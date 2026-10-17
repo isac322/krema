@@ -58,6 +58,8 @@ add_library(krema_lib STATIC
     models/dockmodel.cpp
     models/taskbackend.h
     models/taskbackend.cpp
+    models/trashmanager.h
+    models/trashmanager.cpp
     models/dockactions.h
     models/dockactions.cpp
     models/dockcontextmenu.h

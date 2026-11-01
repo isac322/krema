@@ -273,6 +273,101 @@ Item {
                 announcePreviewThumbnail()
                 event.accepted = true
                 break
+            case Qt.Key_M:
+            case Qt.Key_VolumeMute:
+                if (PreviewController.parentIndex >= 0) {
+                    let taskIdx = DockModel.tasksModel.index(PreviewController.parentIndex, 0)
+                    let appPid = DockModel.tasksModel.data(taskIdx, TaskManager.AbstractTasksModel.AppPid) || 0
+                    let appId = DockModel.appId(PreviewController.parentIndex)
+                    MediaController.toggleAudioMute(appId, Number(appPid))
+                    let state = MediaController.audioState(appId, Number(appPid))
+                    Accessible.announce(state.muted ? i18n("Audio muted") : i18n("Audio unmuted"), Accessible.Polite)
+                    event.accepted = true
+                }
+                break
+            case Qt.Key_MediaPlay:
+            case Qt.Key_MediaPause:
+            case Qt.Key_MediaTogglePlayPause:
+            case Qt.Key_P:
+                if (PreviewController.parentIndex >= 0) {
+                    let taskIdx = DockModel.tasksModel.index(PreviewController.parentIndex, 0)
+                    let appPid = DockModel.tasksModel.data(taskIdx, TaskManager.AbstractTasksModel.AppPid) || 0
+                    let player = MediaController.playerForApp(DockModel.appId(PreviewController.parentIndex), Number(appPid))
+                    if (player.service) {
+                        MediaController.playPause(player.service)
+                        event.accepted = true
+                    }
+                }
+                break
+            case Qt.Key_MediaPrevious:
+                if (PreviewController.parentIndex >= 0) {
+                    let taskIdx = DockModel.tasksModel.index(PreviewController.parentIndex, 0)
+                    let appPid = DockModel.tasksModel.data(taskIdx, TaskManager.AbstractTasksModel.AppPid) || 0
+                    let player = MediaController.playerForApp(DockModel.appId(PreviewController.parentIndex), Number(appPid))
+                    if (player.service && player.canGoPrevious) {
+                        MediaController.previous(player.service)
+                        event.accepted = true
+                    }
+                }
+                break
+            case Qt.Key_MediaNext:
+                if (PreviewController.parentIndex >= 0) {
+                    let taskIdx = DockModel.tasksModel.index(PreviewController.parentIndex, 0)
+                    let appPid = DockModel.tasksModel.data(taskIdx, TaskManager.AbstractTasksModel.AppPid) || 0
+                    let player = MediaController.playerForApp(DockModel.appId(PreviewController.parentIndex), Number(appPid))
+                    if (player.service && player.canGoNext) {
+                        MediaController.next(player.service)
+                        event.accepted = true
+                    }
+                }
+                break
+            case Qt.Key_BracketLeft:
+                if (PreviewController.parentIndex >= 0) {
+                    let taskIdx = DockModel.tasksModel.index(PreviewController.parentIndex, 0)
+                    let appPid = DockModel.tasksModel.data(taskIdx, TaskManager.AbstractTasksModel.AppPid) || 0
+                    let player = MediaController.playerForApp(DockModel.appId(PreviewController.parentIndex), Number(appPid))
+                    if (player.service && player.canSeek) {
+                        MediaController.seekBackward(player.service)
+                        event.accepted = true
+                    }
+                }
+                break
+            case Qt.Key_BracketRight:
+                if (PreviewController.parentIndex >= 0) {
+                    let taskIdx = DockModel.tasksModel.index(PreviewController.parentIndex, 0)
+                    let appPid = DockModel.tasksModel.data(taskIdx, TaskManager.AbstractTasksModel.AppPid) || 0
+                    let player = MediaController.playerForApp(DockModel.appId(PreviewController.parentIndex), Number(appPid))
+                    if (player.service && player.canSeek) {
+                        MediaController.seekForward(player.service)
+                        event.accepted = true
+                    }
+                }
+                break
+            case Qt.Key_VolumeUp:
+            case Qt.Key_Plus:
+            case Qt.Key_Equal:
+                if (PreviewController.parentIndex >= 0) {
+                    let taskIdx = DockModel.tasksModel.index(PreviewController.parentIndex, 0)
+                    let appPid = DockModel.tasksModel.data(taskIdx, TaskManager.AbstractTasksModel.AppPid) || 0
+                    let appId = DockModel.appId(PreviewController.parentIndex)
+                    let state = MediaController.audioState(appId, Number(appPid))
+                    let curVol = state.volume !== undefined ? state.volume : 100
+                    MediaController.setAppVolume(appId, Number(appPid), Math.min(100, curVol + 5))
+                    event.accepted = true
+                }
+                break
+            case Qt.Key_VolumeDown:
+            case Qt.Key_Minus:
+                if (PreviewController.parentIndex >= 0) {
+                    let taskIdx = DockModel.tasksModel.index(PreviewController.parentIndex, 0)
+                    let appPid = DockModel.tasksModel.data(taskIdx, TaskManager.AbstractTasksModel.AppPid) || 0
+                    let appId = DockModel.appId(PreviewController.parentIndex)
+                    let state = MediaController.audioState(appId, Number(appPid))
+                    let curVol = state.volume !== undefined ? state.volume : 100
+                    MediaController.setAppVolume(appId, Number(appPid), Math.max(0, curVol - 5))
+                    event.accepted = true
+                }
+                break
             case Qt.Key_Return:
             case Qt.Key_Enter:
                 PreviewController.activatePreviewThumbnail()
@@ -345,6 +440,18 @@ Item {
                 }
             }
             event.accepted = true
+            break
+        case Qt.Key_M:
+        case Qt.Key_VolumeMute:
+            if (hoveredIndex >= 0) {
+                let item = dockRepeater.itemAt(hoveredIndex)
+                if (item && item._audioState && item._audioState.hasAudio) {
+                    item.toggleAppAudioMute()
+                    let stateMsg = item._audioState.muted ? i18n("Audio unmuted") : i18n("Audio muted")
+                    Accessible.announce(stateMsg, Accessible.Polite)
+                    event.accepted = true
+                }
+            }
             break
         case Qt.Key_Menu:
             if (hoveredIndex >= 0) {
@@ -824,6 +931,15 @@ Item {
             let pressedItem = root.hoveredIndex >= 0 ? dockRepeater.itemAt(root.hoveredIndex) : null
             let pressedAudioButton = mouse.button === Qt.LeftButton && pressedItem
                 && pressedItem.audioButtonContainsPoint(dockMouseArea, mouse.x, mouse.y)
+            if (!pressedAudioButton && mouse.button === Qt.LeftButton) {
+                for (let i = 0; i < dockRepeater.count; ++i) {
+                    let it = dockRepeater.itemAt(i)
+                    if (it && it.audioButtonContainsPoint(dockMouseArea, mouse.x, mouse.y)) {
+                        pressedAudioButton = true
+                        break
+                    }
+                }
+            }
             if (mouse.button === Qt.LeftButton && root.hoveredIndex >= 0 && !pressedAudioButton) {
                 root._dragStartX = mouse.x
                 root._dragStartY = mouse.y
@@ -861,13 +977,22 @@ Item {
         onClicked: function(mouse) {
             // Suppress clicks for the entire held-button cycle after a drag.
             if (root._dragWasActive) return
-            if (root.hoveredIndex < 0) return
             if (mouse.button === Qt.LeftButton) {
-                let item = dockRepeater.itemAt(root.hoveredIndex)
+                let item = root.hoveredIndex >= 0 ? dockRepeater.itemAt(root.hoveredIndex) : null
                 if (item && item.audioButtonContainsPoint(dockMouseArea, mouse.x, mouse.y)) {
                     item.toggleAppAudioMute()
                     return
                 }
+                for (let i = 0; i < dockRepeater.count; ++i) {
+                    let it = dockRepeater.itemAt(i)
+                    if (it && it.audioButtonContainsPoint(dockMouseArea, mouse.x, mouse.y)) {
+                        it.toggleAppAudioMute()
+                        return
+                    }
+                }
+            }
+            if (root.hoveredIndex < 0) return
+            if (mouse.button === Qt.LeftButton) {
                 let idx = DockModel.tasksModel.index(root.hoveredIndex, 0)
                 let isWindow = DockModel.tasksModel.data(
                     idx, TaskManager.AbstractTasksModel.IsWindow)

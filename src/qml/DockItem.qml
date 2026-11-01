@@ -774,10 +774,10 @@ Item {
         objectName: "audioMuteButton"
         z: 3
         visible: dockItem._audioState.hasAudio
-        width: Math.max(20, Math.round(iconSize * 0.42))
+        width: Math.max(18, Math.round(iconSize * 0.38))
         height: width
-        x: iconImage.x + iconImage.width - width * 0.8
-        y: iconImage.y - height * 0.2
+        x: iconImage.x + iconImage.width - width
+        y: iconImage.y
         Accessible.role: Accessible.Button
         Accessible.name: dockItem._audioState.muted ? i18n("Unmute %1", dockItem.displayName) : i18n("Mute %1", dockItem.displayName)
         Accessible.description: dockItem._audioState.muted ? i18n("Audio is muted") : i18n("Audio is playing")

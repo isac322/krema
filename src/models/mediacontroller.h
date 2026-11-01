@@ -7,6 +7,7 @@
 #include <QHash>
 #include <QObject>
 #include <QProcess>
+#include <QTimer>
 #include <QVariantMap>
 #include <QVector>
 
@@ -36,9 +37,10 @@ public:
     Q_INVOKABLE void previous(const QString &service);
     Q_INVOKABLE void next(const QString &service);
 
-    /// Return {hasAudio, muted, streamCount} for the app identity/process.
+    /// Return {hasAudio, muted, volume, streamCount} for the app identity/process.
     [[nodiscard]] Q_INVOKABLE QVariantMap audioState(const QString &appId, int processId) const;
     Q_INVOKABLE void toggleAudioMute(const QString &appId, int processId);
+    Q_INVOKABLE void setAppVolume(const QString &appId, int processId, int volumePercent);
 
 Q_SIGNALS:
     void revisionChanged();
@@ -62,6 +64,7 @@ private:
         QString trackId;
         uint processId = 0;
         quint64 generation = 0;
+        QHash<QString, quint64> propertySignalSeq;
         bool canControl = false;
         bool canPlay = false;
         bool canPause = false;
@@ -76,14 +79,19 @@ private:
         QString applicationId;
         QString processBinary;
         QString applicationName;
+        int volume = 100;
         bool muted = false;
         bool corked = false;
     };
 
     void watchMprisService(const QString &service);
     void queryPlayerProcessId(const QString &service, quint64 generation);
-    void queryPlayerProperties(const QString &service, const QString &interfaceName, quint64 generation);
-    void applyPlayerProperties(const QString &service, const QString &interfaceName, const QVariantMap &properties);
+    void queryPlayerProperties(const QString &service, const QString &interfaceName, quint64 generation, quint64 querySeq);
+    void applyPlayerProperties(const QString &service,
+                               const QString &interfaceName,
+                               const QVariantMap &properties,
+                               bool isSignal = false,
+                               quint64 querySeq = 0);
     void callPlayerMethod(const QString &service, const QString &method);
     void seek(const QString &service, qlonglong offsetMicroseconds);
     void startAudioMonitor();
@@ -97,12 +105,15 @@ private:
     QHash<QString, Player> m_players;
     QHash<QString, QString> m_ownerToService;
     quint64 m_playerGeneration = 0;
+    quint64 m_propertySequence = 0;
 
     QString m_pactlPath;
     QProcess m_audioSubscription;
     QByteArray m_audioSubscriptionBuffer;
+    QTimer m_audioReconnectTimer;
     QProcess *m_audioQuery = nullptr;
     bool m_audioRefreshPending = false;
+    bool m_isShuttingDown = false;
     QVector<AudioStream> m_audioStreams;
 
     int m_revision = 0;

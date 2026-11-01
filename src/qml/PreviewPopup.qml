@@ -72,6 +72,16 @@ Item {
             DockModel.appId(PreviewController.parentIndex), Number(appPid))
     }
 
+    readonly property var _audioState: {
+        let _rev = MediaController.revision
+        if (!PreviewController.visible || PreviewController.parentIndex < 0)
+            return ({})
+        const taskIndex = DockModel.tasksModel.index(PreviewController.parentIndex, 0)
+        const appPid = DockModel.tasksModel.data(taskIndex, TaskManager.AbstractTasksModel.AppPid) || 0
+        return MediaController.audioState(
+            DockModel.appId(PreviewController.parentIndex), Number(appPid))
+    }
+
     function rememberThumbnailFrame(winId, result) {
         if (winId === undefined || winId === null || !result || !result.url
                 || result.url.toString() === "") {
@@ -263,8 +273,9 @@ Item {
         Kirigami.Theme.colorSet: Kirigami.Theme.Window
         Kirigami.Theme.inherit: false
 
-        // Shadow-like border (guard against undefined during theme init)
-        border.color: "#808080"
+        // Shadow-like border (derived from Kirigami Theme)
+        readonly property color outlineColor: Kirigami.Theme.separatorColor ?? Qt.alpha(Kirigami.Theme.textColor, 0.25)
+        border.color: popup.outlineColor
         border.width: acrylicBackground ? 0 : 2
 
         // Match the dock's Acrylic treatment: when KWin blur-behind is
@@ -291,7 +302,7 @@ Item {
             visible: popup.acrylicBackground
             radius: popup.radius
             color: "transparent"
-            border.color: "#808080"
+            border.color: popup.outlineColor
             border.width: 2
             Accessible.ignored: true
         }
@@ -361,11 +372,11 @@ Item {
                 Layout.fillWidth: true
                 Layout.maximumWidth: groupedRow.implicitWidth
                 spacing: Kirigami.Units.smallSpacing
-                visible: root._mediaPlayer.available === true
+                visible: root._mediaPlayer.available === true || root._audioState.hasAudio === true
 
                 QQC2.Label {
                     Layout.fillWidth: true
-                    text: root._mediaPlayer.title || root._mediaPlayer.identity || ""
+                    text: root._mediaPlayer.title || root._mediaPlayer.identity || (root._audioState.hasAudio ? i18n("Audio playing") : "")
                     font.weight: Font.Medium
                     elide: Text.ElideRight
                     horizontalAlignment: Text.AlignHCenter
@@ -383,6 +394,7 @@ Item {
                 RowLayout {
                     Layout.alignment: Qt.AlignHCenter
                     spacing: 2
+                    visible: root._mediaPlayer.available === true
 
                     QQC2.ToolButton {
                         visible: root._mediaPlayer.canSeek === true
@@ -480,6 +492,57 @@ Item {
                         QQC2.ToolTip.visible: hovered
                         QQC2.ToolTip.text: i18n("Forward 10 seconds")
                         onClicked: MediaController.seekForward(root._mediaPlayer.service)
+                    }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: groupedRow.implicitWidth
+                    Layout.alignment: Qt.AlignHCenter
+                    spacing: Kirigami.Units.smallSpacing
+
+                    QQC2.ToolButton {
+                        id: previewMuteBtn
+                        width: 28
+                        height: 28
+                        padding: 1
+                        icon.name: root._audioState.muted ? "audio-volume-muted" : "audio-volume-high"
+                        icon.width: 16
+                        icon.height: 16
+                        Accessible.name: root._audioState.muted ? i18n("Unmute application") : i18n("Mute application")
+                        QQC2.ToolTip.visible: hovered
+                        QQC2.ToolTip.text: Accessible.name
+                        onClicked: {
+                            const taskIndex = DockModel.tasksModel.index(PreviewController.parentIndex, 0)
+                            const appPid = DockModel.tasksModel.data(taskIndex, TaskManager.AbstractTasksModel.AppPid) || 0
+                            MediaController.toggleAudioMute(DockModel.appId(PreviewController.parentIndex), Number(appPid))
+                        }
+                    }
+
+                    QQC2.Slider {
+                        id: previewVolumeSlider
+                        Layout.fillWidth: true
+                        from: 0
+                        to: 100
+                        stepSize: 1
+                        value: root._audioState.volume !== undefined ? root._audioState.volume : 100
+                        Accessible.name: i18n("Application volume")
+                        QQC2.ToolTip.visible: hovered || pressed
+                        QQC2.ToolTip.text: i18n("%1%", Math.round(value))
+
+                        onMoved: {
+                            const taskIndex = DockModel.tasksModel.index(PreviewController.parentIndex, 0)
+                            const appPid = DockModel.tasksModel.data(taskIndex, TaskManager.AbstractTasksModel.AppPid) || 0
+                            MediaController.setAppVolume(DockModel.appId(PreviewController.parentIndex), Number(appPid), Math.round(value))
+                        }
+                    }
+
+                    QQC2.Label {
+                        text: i18n("%1%", Math.round(previewVolumeSlider.value))
+                        font.pixelSize: Kirigami.Theme.smallFont.pixelSize
+                        opacity: 0.75
+                        Layout.minimumWidth: Kirigami.Units.gridUnit * 2
+                        horizontalAlignment: Text.AlignRight
                     }
                 }
             }

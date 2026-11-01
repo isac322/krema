@@ -3,6 +3,7 @@
 
 #include "mediacontroller.h"
 
+#include <QDBusArgument>
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
 #include <QDBusPendingCallWatcher>
@@ -15,6 +16,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLoggingCategory>
+#include <QProcessEnvironment>
 #include <QStandardPaths>
 
 #include <algorithm>
@@ -46,36 +48,50 @@ QString lastIdentifierComponent(const QString &value)
     return value.section(QLatin1Char('.'), -1);
 }
 
-bool identifiersMatch(const QString &left, const QString &right)
+enum class MatchQuality {
+    None,
+    WeakAlias,
+    Exact
+};
+
+MatchQuality matchQuality(const QString &left, const QString &right)
 {
     const QString normalizedLeft = normalizedIdentifier(left);
     const QString normalizedRight = normalizedIdentifier(right);
     if (normalizedLeft.isEmpty() || normalizedRight.isEmpty()) {
-        return false;
+        return MatchQuality::None;
     }
     if (normalizedLeft == normalizedRight) {
-        return true;
+        return MatchQuality::Exact;
     }
 
-    // TaskManager may return a reverse-DNS desktop id while Pulse exposes the
-    // executable name (for example org.videolan.VLC versus vlc). Snap desktop
-    // IDs can also be generated as snap_app.desktop (for example
-    // brave_brave.desktop) while MPRIS and Pulse report only "brave".
     const QString leftLeaf = lastIdentifierComponent(normalizedLeft);
     const QString rightLeaf = lastIdentifierComponent(normalizedRight);
     if (leftLeaf == rightLeaf) {
-        return true;
+        return MatchQuality::Exact;
     }
 
-    const auto hasUnderscoreAlias = [](const QString &longer, const QString &shorter) {
-        return longer.startsWith(shorter + QLatin1Char('_')) || longer.endsWith(QLatin1Char('_') + shorter);
+    // Snap desktop files commonly have the form "app_app" or "pkg_app"
+    const auto hasSnapAlias = [](const QString &longer, const QString &shorter) {
+        return longer == (shorter + QLatin1Char('_') + shorter)
+            || longer.startsWith(shorter + QLatin1Char('_'))
+            || longer.endsWith(QLatin1Char('_') + shorter);
     };
+    if (hasSnapAlias(leftLeaf, rightLeaf) || hasSnapAlias(rightLeaf, leftLeaf)) {
+        return MatchQuality::Exact;
+    }
+
+    // Distro / subvariant suffix like "firefox-esr" vs "firefox" or "player-beta"
     const auto hasDistroSuffix = [](const QString &longer, const QString &shorter) {
         return longer.startsWith(shorter + QLatin1Char('-'));
     };
-    return hasUnderscoreAlias(leftLeaf, rightLeaf) || hasUnderscoreAlias(rightLeaf, leftLeaf)
-        || hasDistroSuffix(leftLeaf, rightLeaf) || hasDistroSuffix(rightLeaf, leftLeaf);
+    if (hasDistroSuffix(leftLeaf, rightLeaf) || hasDistroSuffix(rightLeaf, leftLeaf)) {
+        return MatchQuality::WeakAlias;
+    }
+
+    return MatchQuality::None;
 }
+
 
 int parentProcessId(int processId)
 {
@@ -118,6 +134,19 @@ QVariant unwrapDbusVariant(const QVariant &value)
     return value;
 }
 
+QVariantMap demarshalMetadata(const QVariant &value)
+{
+    const QVariant unwrapped = unwrapDbusVariant(value);
+    if (unwrapped.metaType() == QMetaType::fromType<QVariantMap>()) {
+        return unwrapped.toMap();
+    }
+    if (unwrapped.canConvert<QDBusArgument>()) {
+        const QDBusArgument arg = unwrapped.value<QDBusArgument>();
+        return qdbus_cast<QVariantMap>(arg);
+    }
+    return {};
+}
+
 QStringList stringListValue(const QVariant &value)
 {
     const QVariant unwrapped = unwrapDbusVariant(value);
@@ -137,6 +166,18 @@ MediaController::MediaController(QObject *parent)
     : QObject(parent)
     , m_audioSubscription(this)
 {
+    m_audioReconnectTimer.setSingleShot(true);
+    m_audioReconnectTimer.setInterval(2000);
+    connect(&m_audioReconnectTimer, &QTimer::timeout, this, [this] {
+        if (m_isShuttingDown || m_pactlPath.isEmpty()) {
+            return;
+        }
+        if (m_audioSubscription.state() == QProcess::NotRunning) {
+            m_audioSubscription.start(m_pactlPath, {QStringLiteral("subscribe")});
+            refreshAudioStreams();
+        }
+    });
+
     QDBusConnection sessionBus = QDBusConnection::sessionBus();
     const bool watchingServiceChanges = sessionBus.connect(QStringLiteral("org.freedesktop.DBus"),
                                                            QStringLiteral("/org/freedesktop/DBus"),
@@ -165,11 +206,27 @@ MediaController::MediaController(QObject *parent)
 
 MediaController::~MediaController()
 {
+    m_isShuttingDown = true;
+    m_audioReconnectTimer.stop();
+    m_audioSubscription.disconnect(this);
     if (m_audioSubscription.state() != QProcess::NotRunning) {
         m_audioSubscription.terminate();
         if (!m_audioSubscription.waitForFinished(200)) {
             m_audioSubscription.kill();
+            m_audioSubscription.waitForFinished(500);
         }
+    }
+    if (m_audioQuery) {
+        m_audioQuery->disconnect(this);
+        if (m_audioQuery->state() != QProcess::NotRunning) {
+            m_audioQuery->terminate();
+            if (!m_audioQuery->waitForFinished(100)) {
+                m_audioQuery->kill();
+                m_audioQuery->waitForFinished(300);
+            }
+        }
+        delete m_audioQuery;
+        m_audioQuery = nullptr;
     }
 }
 
@@ -203,14 +260,14 @@ QVariantMap MediaController::playerForApp(const QString &appId, int processId) c
         int matchScore = 0;
         if (desktopEntry == taskId) {
             matchScore = 3;
-        } else if (identifiersMatch(desktopEntry, taskId)) {
+        } else if (matchQuality(desktopEntry, taskId) == MatchQuality::Exact) {
             matchScore = 2;
         } else if (processMatches) {
             matchScore = 2;
-        } else if (serviceEntry == taskId || identifiersMatch(serviceApplication, taskId)
-                   || identifiersMatch(serviceEntry, taskId)) {
+        } else if (serviceEntry == taskId || matchQuality(serviceApplication, taskId) == MatchQuality::Exact
+                   || matchQuality(serviceEntry, taskId) == MatchQuality::Exact) {
             matchScore = 1;
-        } else if (identifiersMatch(identity, taskId)) {
+        } else if (matchQuality(identity, taskId) == MatchQuality::Exact) {
             matchScore = 1;
         }
         if (matchScore == 0) {
@@ -291,9 +348,18 @@ QVariantMap MediaController::audioState(const QString &appId, int processId) con
     const bool muted = hasAudio && std::all_of(streams.cbegin(), streams.cend(), [](const AudioStream &stream) {
         return stream.muted;
     });
+    int avgVolume = 100;
+    if (!streams.isEmpty()) {
+        int sum = 0;
+        for (const AudioStream &s : streams) {
+            sum += s.volume;
+        }
+        avgVolume = sum / streams.size();
+    }
     return {
         {QStringLiteral("hasAudio"), hasAudio},
         {QStringLiteral("muted"), muted},
+        {QStringLiteral("volume"), avgVolume},
         {QStringLiteral("streamCount"), streams.size()},
     };
 }
@@ -324,6 +390,35 @@ void MediaController::toggleAudioMute(const QString &appId, int processId)
                        {QStringLiteral("set-sink-input-mute"),
                         QString::number(stream.index),
                         shouldMute ? QStringLiteral("1") : QStringLiteral("0")});
+    }
+}
+
+void MediaController::setAppVolume(const QString &appId, int processId, int volumePercent)
+{
+    const QVector<AudioStream> streams = matchingAudioStreams(appId, processId);
+    if (streams.isEmpty() || m_pactlPath.isEmpty()) {
+        return;
+    }
+
+    const int clampedVolume = qBound(0, volumePercent, 100);
+    const QString volumeArg = QString::number(clampedVolume) + QLatin1Char('%');
+
+    for (const AudioStream &stream : streams) {
+        auto *process = new QProcess(this);
+        connect(process, &QProcess::finished, this, [this, process](int, QProcess::ExitStatus) {
+            process->deleteLater();
+            refreshAudioStreams();
+        });
+        connect(process, &QProcess::errorOccurred, this, [this, process](QProcess::ProcessError error) {
+            if (error == QProcess::FailedToStart) {
+                process->deleteLater();
+                refreshAudioStreams();
+            }
+        });
+        process->start(m_pactlPath,
+                       {QStringLiteral("set-sink-input-volume"),
+                        QString::number(stream.index),
+                        volumeArg});
     }
 }
 
@@ -382,9 +477,9 @@ void MediaController::onMprisPropertiesChanged(const QString &interfaceName,
         return;
     }
 
-    applyPlayerProperties(service, interfaceName, changed);
+    applyPlayerProperties(service, interfaceName, changed, /*isSignal=*/true, ++m_propertySequence);
     if (!invalidated.isEmpty()) {
-        queryPlayerProperties(service, interfaceName, player->generation);
+        queryPlayerProperties(service, interfaceName, player->generation, ++m_propertySequence);
     }
 }
 
@@ -412,8 +507,8 @@ void MediaController::watchMprisService(const QString &service)
                                           QStringLiteral("PropertiesChanged"),
                                           this,
                                           SLOT(onMprisPropertiesChanged(QString,QVariantMap,QStringList,QDBusMessage)));
-    queryPlayerProperties(service, s_mprisInterface, generation);
-    queryPlayerProperties(service, s_playerInterface, generation);
+    queryPlayerProperties(service, s_mprisInterface, generation, ++m_propertySequence);
+    queryPlayerProperties(service, s_playerInterface, generation, ++m_propertySequence);
     queryPlayerProcessId(service, generation);
     bumpRevision();
 }
@@ -451,7 +546,7 @@ void MediaController::queryPlayerProcessId(const QString &service, quint64 gener
     });
 }
 
-void MediaController::queryPlayerProperties(const QString &service, const QString &interfaceName, quint64 generation)
+void MediaController::queryPlayerProperties(const QString &service, const QString &interfaceName, quint64 generation, quint64 querySeq)
 {
     QDBusMessage message = QDBusMessage::createMethodCall(service,
                                                           s_mprisPath,
@@ -460,7 +555,7 @@ void MediaController::queryPlayerProperties(const QString &service, const QStrin
     message << interfaceName;
 
     auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(message), this);
-    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher, service, interfaceName, generation] {
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher, service, interfaceName, generation, querySeq] {
         watcher->deleteLater();
         const auto player = m_players.constFind(service);
         if (player == m_players.cend() || player->generation != generation) {
@@ -473,13 +568,15 @@ void MediaController::queryPlayerProperties(const QString &service, const QStrin
                              << reply.error().message();
             return;
         }
-        applyPlayerProperties(service, interfaceName, reply.value());
+        applyPlayerProperties(service, interfaceName, reply.value(), /*isSignal=*/false, querySeq);
     });
 }
 
 void MediaController::applyPlayerProperties(const QString &service,
                                             const QString &interfaceName,
-                                            const QVariantMap &properties)
+                                            const QVariantMap &properties,
+                                            bool isSignal,
+                                            quint64 querySeq)
 {
     auto it = m_players.find(service);
     if (it == m_players.end()) {
@@ -487,14 +584,26 @@ void MediaController::applyPlayerProperties(const QString &service,
     }
 
     bool changed = false;
-    auto updateString = [&changed](QString &target, const QVariant &value) {
+    auto updateString = [&](QString &target, const QString &propName, const QVariant &value) {
+        if (!isSignal && it->propertySignalSeq.value(propName, 0) > querySeq) {
+            return;
+        }
+        if (isSignal) {
+            it->propertySignalSeq[propName] = querySeq;
+        }
         const QString nextValue = unwrapDbusVariant(value).toString();
         if (target != nextValue) {
             target = nextValue;
             changed = true;
         }
     };
-    auto updateBool = [&changed](bool &target, const QVariant &value) {
+    auto updateBool = [&](bool &target, const QString &propName, const QVariant &value) {
+        if (!isSignal && it->propertySignalSeq.value(propName, 0) > querySeq) {
+            return;
+        }
+        if (isSignal) {
+            it->propertySignalSeq[propName] = querySeq;
+        }
         const bool nextValue = unwrapDbusVariant(value).toBool();
         if (target != nextValue) {
             target = nextValue;
@@ -504,47 +613,51 @@ void MediaController::applyPlayerProperties(const QString &service,
 
     if (interfaceName == s_mprisInterface) {
         if (properties.contains(QStringLiteral("DesktopEntry"))) {
-            updateString(it->desktopEntry, properties.value(QStringLiteral("DesktopEntry")));
+            updateString(it->desktopEntry, QStringLiteral("DesktopEntry"), properties.value(QStringLiteral("DesktopEntry")));
         }
         if (properties.contains(QStringLiteral("Identity"))) {
-            updateString(it->identity, properties.value(QStringLiteral("Identity")));
+            updateString(it->identity, QStringLiteral("Identity"), properties.value(QStringLiteral("Identity")));
         }
     } else if (interfaceName == s_playerInterface) {
         if (properties.contains(QStringLiteral("PlaybackStatus"))) {
-            updateString(it->playbackStatus, properties.value(QStringLiteral("PlaybackStatus")));
+            updateString(it->playbackStatus, QStringLiteral("PlaybackStatus"), properties.value(QStringLiteral("PlaybackStatus")));
         }
         if (properties.contains(QStringLiteral("CanControl"))) {
-            updateBool(it->canControl, properties.value(QStringLiteral("CanControl")));
+            updateBool(it->canControl, QStringLiteral("CanControl"), properties.value(QStringLiteral("CanControl")));
         }
         if (properties.contains(QStringLiteral("CanPlay"))) {
-            updateBool(it->canPlay, properties.value(QStringLiteral("CanPlay")));
+            updateBool(it->canPlay, QStringLiteral("CanPlay"), properties.value(QStringLiteral("CanPlay")));
         }
         if (properties.contains(QStringLiteral("CanPause"))) {
-            updateBool(it->canPause, properties.value(QStringLiteral("CanPause")));
+            updateBool(it->canPause, QStringLiteral("CanPause"), properties.value(QStringLiteral("CanPause")));
         }
         if (properties.contains(QStringLiteral("CanSeek"))) {
-            updateBool(it->canSeek, properties.value(QStringLiteral("CanSeek")));
+            updateBool(it->canSeek, QStringLiteral("CanSeek"), properties.value(QStringLiteral("CanSeek")));
         }
         if (properties.contains(QStringLiteral("CanGoPrevious"))) {
-            updateBool(it->canGoPrevious, properties.value(QStringLiteral("CanGoPrevious")));
+            updateBool(it->canGoPrevious, QStringLiteral("CanGoPrevious"), properties.value(QStringLiteral("CanGoPrevious")));
         }
         if (properties.contains(QStringLiteral("CanGoNext"))) {
-            updateBool(it->canGoNext, properties.value(QStringLiteral("CanGoNext")));
+            updateBool(it->canGoNext, QStringLiteral("CanGoNext"), properties.value(QStringLiteral("CanGoNext")));
         }
         if (properties.contains(QStringLiteral("Metadata"))) {
-            const QVariant metadataValue = unwrapDbusVariant(properties.value(QStringLiteral("Metadata")));
-            const QVariantMap metadata = metadataValue.toMap();
-            if (metadataValue.metaType() == QMetaType::fromType<QVariantMap>()) {
-                const QString nextTitle = unwrapDbusVariant(metadata.value(QStringLiteral("xesam:title"))).toString();
-                const QString nextArtist = stringListValue(metadata.value(QStringLiteral("xesam:artist")))
-                                               .join(QStringLiteral(", "));
-                const QVariant trackValue = unwrapDbusVariant(metadata.value(QStringLiteral("mpris:trackid")));
-                const QString nextTrackId = trackValue.toString();
-                if (it->title != nextTitle || it->artist != nextArtist || it->trackId != nextTrackId) {
-                    it->title = nextTitle;
-                    it->artist = nextArtist;
-                    it->trackId = nextTrackId;
-                    changed = true;
+            if (isSignal || it->propertySignalSeq.value(QStringLiteral("Metadata"), 0) <= querySeq) {
+                if (isSignal) {
+                    it->propertySignalSeq[QStringLiteral("Metadata")] = querySeq;
+                }
+                const QVariantMap metadata = demarshalMetadata(properties.value(QStringLiteral("Metadata")));
+                if (!metadata.isEmpty()) {
+                    const QString nextTitle = unwrapDbusVariant(metadata.value(QStringLiteral("xesam:title"))).toString();
+                    const QString nextArtist = stringListValue(metadata.value(QStringLiteral("xesam:artist")))
+                                                   .join(QStringLiteral(", "));
+                    const QVariant trackValue = unwrapDbusVariant(metadata.value(QStringLiteral("mpris:trackid")));
+                    const QString nextTrackId = trackValue.toString();
+                    if (it->title != nextTitle || it->artist != nextArtist || it->trackId != nextTrackId) {
+                        it->title = nextTitle;
+                        it->artist = nextArtist;
+                        it->trackId = nextTrackId;
+                        changed = true;
+                    }
                 }
             }
         }
@@ -583,6 +696,10 @@ void MediaController::startAudioMonitor()
         return;
     }
 
+    QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+    env.insert(QStringLiteral("LC_ALL"), QStringLiteral("C"));
+    m_audioSubscription.setProcessEnvironment(env);
+
     connect(&m_audioSubscription,
             &QProcess::readyReadStandardOutput,
             this,
@@ -593,6 +710,14 @@ void MediaController::startAudioMonitor()
             m_audioStreams.clear();
             bumpRevision();
         }
+        if (!m_isShuttingDown) {
+            m_audioReconnectTimer.start();
+        }
+    });
+    connect(&m_audioSubscription, &QProcess::errorOccurred, this, [this](QProcess::ProcessError) {
+        if (!m_isShuttingDown) {
+            m_audioReconnectTimer.start();
+        }
     });
     m_audioSubscription.start(m_pactlPath, {QStringLiteral("subscribe")});
     refreshAudioStreams();
@@ -600,7 +725,7 @@ void MediaController::startAudioMonitor()
 
 void MediaController::refreshAudioStreams()
 {
-    if (m_pactlPath.isEmpty()) {
+    if (m_isShuttingDown || m_pactlPath.isEmpty()) {
         return;
     }
     if (m_audioQuery && m_audioQuery->state() != QProcess::NotRunning) {
@@ -609,8 +734,15 @@ void MediaController::refreshAudioStreams()
     }
 
     auto *query = new QProcess(this);
+    QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+    env.insert(QStringLiteral("LC_ALL"), QStringLiteral("C"));
+    query->setProcessEnvironment(env);
     m_audioQuery = query;
     connect(query, &QProcess::finished, this, [this, query](int exitCode, QProcess::ExitStatus exitStatus) {
+        if (m_isShuttingDown) {
+            query->deleteLater();
+            return;
+        }
         const QByteArray output = query->readAllStandardOutput();
         if (exitCode == 0 && exitStatus == QProcess::NormalExit) {
             parseAudioStreams(output);
@@ -621,7 +753,7 @@ void MediaController::refreshAudioStreams()
         }
         query->deleteLater();
 
-        if (m_audioRefreshPending) {
+        if (m_audioRefreshPending && !m_isShuttingDown) {
             m_audioRefreshPending = false;
             refreshAudioStreams();
         }
@@ -668,6 +800,32 @@ void MediaController::parseAudioStreams(const QByteArray &json)
         stream.applicationName = properties.value(QStringLiteral("application.name")).toString();
         stream.muted = object.value(QStringLiteral("mute")).toBool();
         stream.corked = object.value(QStringLiteral("corked")).toBool();
+
+        int streamVolume = 100;
+        const QJsonObject volumeObj = object.value(QStringLiteral("volume")).toObject();
+        if (!volumeObj.isEmpty()) {
+            int sum = 0;
+            int count = 0;
+            for (auto it = volumeObj.constBegin(); it != volumeObj.constEnd(); ++it) {
+                if (it.value().isObject()) {
+                    QString pctStr = it.value().toObject().value(QStringLiteral("value_percent")).toString();
+                    if (pctStr.endsWith(QLatin1Char('%'))) {
+                        pctStr.chop(1);
+                    }
+                    bool ok = false;
+                    int pct = pctStr.toInt(&ok);
+                    if (ok) {
+                        sum += pct;
+                        count++;
+                    }
+                }
+            }
+            if (count > 0) {
+                streamVolume = qBound(0, sum / count, 150);
+            }
+        }
+        stream.volume = streamVolume;
+
         if (stream.index >= 0) {
             streams.append(std::move(stream));
         }
@@ -700,10 +858,15 @@ QVector<MediaController::AudioStream> MediaController::matchingAudioStreams(cons
 {
     QVector<AudioStream> matches;
     const QString taskId = normalizedIdentifier(appId);
+    if (taskId.isEmpty()) {
+        return matches;
+    }
+
     for (const AudioStream &stream : m_audioStreams) {
-        const bool idMatches = identifiersMatch(taskId, stream.applicationId)
-            || identifiersMatch(taskId, stream.processBinary);
-        const bool nameMatches = identifiersMatch(taskId, stream.applicationName);
+        const MatchQuality idQuality = std::max(matchQuality(taskId, stream.applicationId),
+                                                matchQuality(taskId, stream.processBinary));
+        const MatchQuality nameQuality = matchQuality(taskId, stream.applicationName);
+
         // Match stream subprocesses to their owning task, as Latte does. The
         // bounded ancestry walk avoids relying on a browser's changing child PID.
         const bool processMatches = processId > 1
@@ -711,7 +874,25 @@ QVector<MediaController::AudioStream> MediaController::matchingAudioStreams(cons
         // TaskManager's AppPid can be KWin's PID on some Wayland setups. Use a
         // non-exact display-name match only when that PID confirms the task.
         const bool processConfirms = processId > 1 && processId == stream.processId;
-        const bool attributable = idMatches || processMatches || (nameMatches && (processId <= 1 || processConfirms));
+
+        // Attribution:
+        // 1. Process matching directly attributes the stream to the owning task.
+        // 2. Exact identifier matches (e.g. VLC vs vlc, spotify vs spotify).
+        // 3. Weak aliases (e.g. hyphen suffix "player-beta" vs "player", or PWAs
+        //    "brave-xxx-Default" vs "brave") MUST be corroborated by process
+        //    membership to prevent cross-attribution between distinct applications.
+        // 4. Application name matches are corroborated when process confirms.
+        bool attributable = false;
+        if (processMatches) {
+            attributable = true;
+        } else if (idQuality == MatchQuality::Exact) {
+            attributable = true;
+        } else if (idQuality == MatchQuality::WeakAlias) {
+            attributable = (processId > 1 && processMatches);
+        } else if (nameQuality != MatchQuality::None && (processId <= 1 || processConfirms)) {
+            attributable = (nameQuality == MatchQuality::Exact) || (processId > 1 && processConfirms);
+        }
+
         if (attributable && (!stream.corked || stream.muted)) {
             matches.append(stream);
         }
@@ -729,7 +910,7 @@ bool MediaController::sameAudioStreams(const QVector<AudioStream> &left, const Q
         const AudioStream &b = right.at(i);
         if (a.index != b.index || a.processId != b.processId || a.applicationId != b.applicationId
             || a.processBinary != b.processBinary || a.applicationName != b.applicationName
-            || a.muted != b.muted || a.corked != b.corked) {
+            || a.volume != b.volume || a.muted != b.muted || a.corked != b.corked) {
             return false;
         }
     }

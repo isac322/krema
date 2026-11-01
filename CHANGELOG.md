@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Added a per-application volume slider in the window-preview popup to control app volume independently of the global system volume.
+- Added keyboard shortcuts for audio controls: mute toggle (`M` / Volume Mute) from the dock and preview, volume adjustment (`+` / `-` / Volume keys), and media playback keys in preview mode.
 - Bundled the experimental minimized-window KWin effect with native Krema installs and enabled it by default for new KWin setups, allowing live previews to continue when KWin can render minimized windows.
 - Added a rounded 2 px gray outline to the window-preview popup.
 - Applied KWin blur-behind and the dock's Acrylic tint to the window-preview popup when Acrylic is selected and blur-behind is available.
@@ -22,12 +24,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Window-preview popup outlines now derive from the active Kirigami theme instead of hardcoded colors.
 - Moved the audio mute badge to the upper-right corner of each dock icon.
 - The Floating margin setting went up to 128 px instead of 32 px (#90)
 - Bounded retained inactive notification history to 100 records while preserving active notifications and their unread counts.
 
 ### Fixed
 
+- Resolved cross-attribution of audio streams between browsers and installed PWAs by requiring process corroboration for hyphenated subvariant application IDs.
+- Fixed nested MPRIS Metadata demarshalling for players delivering dictionary arguments as QDBusArgument.
+- Preserved newer MPRIS property change signals over delayed GetAll query replies.
+- Enforced a stable C locale for pactl subscription parsing to prevent missing audio stream events in non-English desktop environments.
+- Added automatic recovery of audio stream monitoring when the audio server or PipeWire restarts.
+- Prevented potential heap-use-after-free during audio subscriber shutdown by disconnecting callbacks and synchronously waiting for process termination.
 - Discovered MPRIS players launched after Krema and matched application IDs, player names, and task processes so controls stay associated with their dock apps.
 - Made the window-preview close glyph visible independently of the system icon theme.
 - Kept up to four window-preview PipeWire streams active while the popup is open and retained the last captured frame when KWin stops sending frames for a minimized window.

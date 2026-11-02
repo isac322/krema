@@ -76,6 +76,7 @@ FormCard.AbstractFormDelegate {
         QQC2.Slider {
             id: slider
             Layout.fillWidth: true
+            implicitHeight: 28
             from: root.from
             to: root.to
             // Breeze draws a tick mark per step whenever stepSize > 0, which
@@ -85,6 +86,69 @@ FormCard.AbstractFormDelegate {
             // keys step by root.stepSize.
             stepSize: 0
             value: root.value
+
+            background: Rectangle {
+                x: slider.leftPadding
+                y: slider.topPadding + slider.availableHeight / 2 - height / 2
+                implicitWidth: 200
+                implicitHeight: 8
+                width: slider.availableWidth
+                height: (slider.hovered || slider.pressed) ? 12 : 8
+                radius: height / 2
+                color: Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g, Kirigami.Theme.textColor.b, 0.22)
+
+                Behavior on height {
+                    NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
+                }
+
+                Rectangle {
+                    x: slider.mirrored ? parent.width - width : 0
+                    width: slider.visualPosition * parent.width
+                    height: parent.height
+                    radius: height / 2
+                    color: root.enabled ? Kirigami.Theme.highlightColor : Kirigami.Theme.disabledTextColor
+
+                    Behavior on color {
+                        ColorAnimation { duration: 120 }
+                    }
+                }
+            }
+
+            handle: Rectangle {
+                x: slider.leftPadding + slider.visualPosition * (slider.availableWidth - width)
+                y: slider.topPadding + slider.availableHeight / 2 - height / 2
+                implicitWidth: 16
+                implicitHeight: 16
+                radius: width / 2
+                color: !root.enabled ? Kirigami.Theme.disabledTextColor
+                    : (slider.pressed ? Qt.lighter(Kirigami.Theme.highlightColor, 1.25) : Kirigami.Theme.highlightColor)
+                border.color: Qt.rgba(1, 1, 1, 0.9)
+                border.width: 1.5
+
+                readonly property bool isHovered: slider.hovered || slider.pressed
+                scale: isHovered ? 1.35 : 0.95
+
+                Behavior on scale {
+                    NumberAnimation { duration: 160; easing.type: Easing.OutBack }
+                }
+                Behavior on color {
+                    ColorAnimation { duration: 120 }
+                }
+
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: parent.width + 10
+                    height: parent.height + 10
+                    radius: width / 2
+                    color: Kirigami.Theme.highlightColor
+                    opacity: (slider.hovered || slider.pressed) ? 0.25 : 0.0
+                    z: -1
+
+                    Behavior on opacity {
+                        NumberAnimation { duration: 150 }
+                    }
+                }
+            }
 
             function snapped(v) {
                 const s = root.stepSize > 0 ? Math.round((v - root.from) / root.stepSize) * root.stepSize + root.from : v

@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Added an interactive YouTube Music Android-style media seekbar with current position, total duration, and live seeking to window-preview media controls.
 - Added a per-application volume slider in the window-preview popup to control app volume independently of the global system volume.
 - Added keyboard shortcuts for audio controls: mute toggle (`M` / Volume Mute) from the dock and preview, volume adjustment (`+` / `-` / Volume keys), and media playback keys in preview mode.
 - Bundled the experimental minimized-window KWin effect with native Krema installs and enabled it by default for new KWin setups, allowing live previews to continue when KWin can render minimized windows.
@@ -24,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Redesigned seekbars and sliders across preview controls and settings to YouTube Music Android style thick capsule bars with hover zoom scaling and ambient glow, overriding thin desktop widget styles.
 - Window-preview popup outlines now derive from the active Kirigami theme instead of hardcoded colors.
 - Moved the audio mute badge to the upper-right corner of each dock icon.
 - The Floating margin setting went up to 128 px instead of 32 px (#90)
@@ -31,6 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Prevented child processes and launched applications from inheriting `ELECTRON_RUN_AS_NODE` when Krema runs from an IDE environment.
 - Resolved cross-attribution of audio streams between browsers and installed PWAs by requiring process corroboration for hyphenated subvariant application IDs.
 - Fixed nested MPRIS Metadata demarshalling for players delivering dictionary arguments as QDBusArgument.
 - Preserved newer MPRIS property change signals over delayed GetAll query replies.

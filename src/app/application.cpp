@@ -48,6 +48,9 @@ namespace krema
 Application::Application(int &argc, char **argv)
     : QApplication(argc, argv)
 {
+    // Prevent child processes (especially Electron apps like Antigravity IDE)
+    // from inheriting ELECTRON_RUN_AS_NODE if Krema was launched from an IDE terminal.
+    qunsetenv("ELECTRON_RUN_AS_NODE");
 }
 
 Application::~Application()
@@ -276,6 +279,7 @@ int Application::run(const KAboutData &aboutData)
     // The dock window is now created with layer-shell.
     // Unset the env var so child processes (launched apps) don't inherit it.
     qunsetenv("QT_WAYLAND_SHELL_INTEGRATION");
+    qunsetenv("ELECTRON_RUN_AS_NODE");
 
     // Register global shortcuts (KGlobalAccel)
     registerGlobalShortcuts();

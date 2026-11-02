@@ -304,6 +304,8 @@ QVariantMap MediaController::playerForApp(const QString &appId, int processId) c
         {QStringLiteral("canSeek"), bestPlayer->canSeek},
         {QStringLiteral("canGoPrevious"), bestPlayer->canGoPrevious},
         {QStringLiteral("canGoNext"), bestPlayer->canGoNext},
+        {QStringLiteral("length"), bestPlayer->length},
+        {QStringLiteral("position"), bestPlayer->position},
     };
 }
 
@@ -339,6 +341,38 @@ void MediaController::next(const QString &service)
     if (it != m_players.cend() && it->canControl && it->canGoNext) {
         callPlayerMethod(service, QStringLiteral("Next"));
     }
+}
+
+qlonglong MediaController::position(const QString &service)
+{
+    const auto it = m_players.find(service);
+    if (it == m_players.end()) {
+        return 0;
+    }
+    QDBusMessage msg = QDBusMessage::createMethodCall(service, s_mprisPath, s_propertiesInterface, QStringLiteral("Get"));
+    msg << s_playerInterface << QStringLiteral("Position");
+    QDBusReply<QDBusVariant> reply = QDBusConnection::sessionBus().call(msg);
+    if (reply.isValid()) {
+        it->position = unwrapDbusVariant(reply.value().variant()).toLongLong();
+    }
+    return it->position;
+}
+
+void MediaController::setPosition(const QString &service, qlonglong positionMicroseconds)
+{
+    const auto it = m_players.find(service);
+    if (it == m_players.end()) {
+        return;
+    }
+    if (!it->trackId.isEmpty() && it->trackId != QLatin1String("/org/mpris/MediaPlayer2/TrackList/NoTrack")) {
+        QDBusMessage message = QDBusMessage::createMethodCall(service, s_mprisPath, s_playerInterface, QStringLiteral("SetPosition"));
+        message << QVariant::fromValue(QDBusObjectPath(it->trackId)) << positionMicroseconds;
+        QDBusConnection::sessionBus().asyncCall(message);
+    } else {
+        qlonglong diff = positionMicroseconds - it->position;
+        seek(service, diff);
+    }
+    it->position = positionMicroseconds;
 }
 
 QVariantMap MediaController::audioState(const QString &appId, int processId) const
@@ -640,6 +674,13 @@ void MediaController::applyPlayerProperties(const QString &service,
         if (properties.contains(QStringLiteral("CanGoNext"))) {
             updateBool(it->canGoNext, QStringLiteral("CanGoNext"), properties.value(QStringLiteral("CanGoNext")));
         }
+        if (properties.contains(QStringLiteral("Position"))) {
+            const qlonglong nextPos = unwrapDbusVariant(properties.value(QStringLiteral("Position"))).toLongLong();
+            if (it->position != nextPos) {
+                it->position = nextPos;
+                changed = true;
+            }
+        }
         if (properties.contains(QStringLiteral("Metadata"))) {
             if (isSignal || it->propertySignalSeq.value(QStringLiteral("Metadata"), 0) <= querySeq) {
                 if (isSignal) {
@@ -652,10 +693,12 @@ void MediaController::applyPlayerProperties(const QString &service,
                                                    .join(QStringLiteral(", "));
                     const QVariant trackValue = unwrapDbusVariant(metadata.value(QStringLiteral("mpris:trackid")));
                     const QString nextTrackId = trackValue.toString();
-                    if (it->title != nextTitle || it->artist != nextArtist || it->trackId != nextTrackId) {
+                    const qlonglong nextLength = unwrapDbusVariant(metadata.value(QStringLiteral("mpris:length"))).toLongLong();
+                    if (it->title != nextTitle || it->artist != nextArtist || it->trackId != nextTrackId || it->length != nextLength) {
                         it->title = nextTitle;
                         it->artist = nextArtist;
                         it->trackId = nextTrackId;
+                        it->length = nextLength;
                         changed = true;
                     }
                 }

@@ -36,6 +36,8 @@ public:
     Q_INVOKABLE void seekForward(const QString &service);
     Q_INVOKABLE void previous(const QString &service);
     Q_INVOKABLE void next(const QString &service);
+    [[nodiscard]] Q_INVOKABLE qlonglong position(const QString &service);
+    Q_INVOKABLE void setPosition(const QString &service, qlonglong positionMicroseconds);
 
     /// Return {hasAudio, muted, volume, streamCount} for the app identity/process.
     [[nodiscard]] Q_INVOKABLE QVariantMap audioState(const QString &appId, int processId) const;
@@ -62,6 +64,8 @@ private:
         QString title;
         QString artist;
         QString trackId;
+        qlonglong length = 0;
+        qlonglong position = 0;
         uint processId = 0;
         quint64 generation = 0;
         QHash<QString, quint64> propertySignalSeq;

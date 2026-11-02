@@ -82,6 +82,34 @@ Item {
             DockModel.appId(PreviewController.parentIndex), Number(appPid))
     }
 
+    property real _mediaSeekPosition: 0
+
+    function formatDuration(totalSeconds) {
+        if (!totalSeconds || isNaN(totalSeconds) || totalSeconds < 0) return "0:00"
+        const m = Math.floor(totalSeconds / 60)
+        const s = Math.floor(totalSeconds % 60)
+        return m + ":" + (s < 10 ? "0" : "") + s
+    }
+
+    on_MediaPlayerChanged: {
+        if (!previewSeekbar.pressed && root._mediaPlayer.position !== undefined) {
+            root._mediaSeekPosition = Math.floor(root._mediaPlayer.position / 1000000)
+        }
+    }
+
+    Timer {
+        id: positionSyncTimer
+        interval: 1000
+        repeat: true
+        running: PreviewController.visible && root._mediaPlayer.available === true && root._mediaPlayer.playbackStatus === "Playing"
+        onTriggered: {
+            if (root._mediaPlayer.service && !previewSeekbar.pressed) {
+                const micro = MediaController.position(root._mediaPlayer.service)
+                root._mediaSeekPosition = Math.floor(micro / 1000000)
+            }
+        }
+    }
+
     function rememberThumbnailFrame(winId, result) {
         if (winId === undefined || winId === null || !result || !result.url
                 || result.url.toString() === "") {
@@ -370,7 +398,7 @@ Item {
             ColumnLayout {
                 id: mediaControls
                 Layout.fillWidth: true
-                Layout.maximumWidth: groupedRow.implicitWidth
+                Layout.maximumWidth: Math.max(groupedRow.implicitWidth, 240)
                 spacing: Kirigami.Units.smallSpacing
                 visible: root._mediaPlayer.available === true || root._audioState.hasAudio === true
 
@@ -389,6 +417,117 @@ Item {
                     opacity: 0.75
                     elide: Text.ElideRight
                     horizontalAlignment: Text.AlignHCenter
+                }
+
+                RowLayout {
+                    id: seekbarRow
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: Math.max(groupedRow.implicitWidth, 240)
+                    Layout.alignment: Qt.AlignHCenter
+                    spacing: Kirigami.Units.smallSpacing
+                    visible: root._mediaPlayer.available === true && (root._mediaPlayer.length > 0 || root._mediaPlayer.canSeek === true)
+
+                    QQC2.Label {
+                        text: root.formatDuration(Math.floor(previewSeekbar.value))
+                        font.pixelSize: Kirigami.Theme.smallFont.pixelSize
+                        font.features: ({ "tnum": 1 })
+                        opacity: 0.75
+                        Layout.minimumWidth: Kirigami.Units.gridUnit * 2
+                        horizontalAlignment: Text.AlignRight
+                    }
+
+                    QQC2.Slider {
+                        id: previewSeekbar
+                        Layout.fillWidth: true
+                        implicitHeight: 28
+                        from: 0
+                        to: root._mediaPlayer.length > 0 ? Math.floor(root._mediaPlayer.length / 1000000) : 100
+                        stepSize: 1
+                        value: root._mediaSeekPosition
+                        enabled: root._mediaPlayer.canSeek === true
+                        Accessible.name: i18n("Playback position")
+                        QQC2.ToolTip.visible: hovered || pressed
+                        QQC2.ToolTip.text: root.formatDuration(Math.floor(value))
+
+                        background: Rectangle {
+                            x: previewSeekbar.leftPadding
+                            y: previewSeekbar.topPadding + previewSeekbar.availableHeight / 2 - height / 2
+                            implicitWidth: 160
+                            implicitHeight: 8
+                            width: previewSeekbar.availableWidth
+                            height: (previewSeekbar.hovered || previewSeekbar.pressed) ? 12 : 8
+                            radius: height / 2
+                            color: Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g, Kirigami.Theme.textColor.b, 0.22)
+
+                            Behavior on height {
+                                NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
+                            }
+
+                            Rectangle {
+                                x: previewSeekbar.mirrored ? parent.width - width : 0
+                                width: previewSeekbar.visualPosition * parent.width
+                                height: parent.height
+                                radius: height / 2
+                                color: previewSeekbar.enabled ? Kirigami.Theme.highlightColor : Kirigami.Theme.disabledTextColor
+
+                                Behavior on color {
+                                    ColorAnimation { duration: 120 }
+                                }
+                            }
+                        }
+
+                        handle: Rectangle {
+                            x: previewSeekbar.leftPadding + previewSeekbar.visualPosition * (previewSeekbar.availableWidth - width)
+                            y: previewSeekbar.topPadding + previewSeekbar.availableHeight / 2 - height / 2
+                            implicitWidth: 16
+                            implicitHeight: 16
+                            radius: width / 2
+                            color: !previewSeekbar.enabled ? Kirigami.Theme.disabledTextColor
+                                : (previewSeekbar.pressed ? Qt.lighter(Kirigami.Theme.highlightColor, 1.25) : Kirigami.Theme.highlightColor)
+                            border.color: Qt.rgba(1, 1, 1, 0.9)
+                            border.width: 1.5
+
+                            readonly property bool isHovered: previewSeekbar.hovered || previewSeekbar.pressed
+                            scale: isHovered ? 1.35 : 0.95
+
+                            Behavior on scale {
+                                NumberAnimation { duration: 160; easing.type: Easing.OutBack }
+                            }
+                            Behavior on color {
+                                ColorAnimation { duration: 120 }
+                            }
+
+                            Rectangle {
+                                anchors.centerIn: parent
+                                width: parent.width + 10
+                                height: parent.height + 10
+                                radius: width / 2
+                                color: Kirigami.Theme.highlightColor
+                                opacity: (previewSeekbar.hovered || previewSeekbar.pressed) ? 0.25 : 0.0
+                                z: -1
+
+                                Behavior on opacity {
+                                    NumberAnimation { duration: 150 }
+                                }
+                            }
+                        }
+
+                        onMoved: {
+                            if (root._mediaPlayer.service) {
+                                MediaController.setPosition(root._mediaPlayer.service, Math.round(value * 1000000))
+                                root._mediaSeekPosition = value
+                            }
+                        }
+                    }
+
+                    QQC2.Label {
+                        text: root.formatDuration(Math.floor((root._mediaPlayer.length || 0) / 1000000))
+                        font.pixelSize: Kirigami.Theme.smallFont.pixelSize
+                        font.features: ({ "tnum": 1 })
+                        opacity: 0.75
+                        Layout.minimumWidth: Kirigami.Units.gridUnit * 2
+                        horizontalAlignment: Text.AlignLeft
+                    }
                 }
 
                 RowLayout {
@@ -497,7 +636,7 @@ Item {
 
                 RowLayout {
                     Layout.fillWidth: true
-                    Layout.maximumWidth: groupedRow.implicitWidth
+                    Layout.maximumWidth: Math.max(groupedRow.implicitWidth, 240)
                     Layout.alignment: Qt.AlignHCenter
                     spacing: Kirigami.Units.smallSpacing
 
@@ -522,6 +661,7 @@ Item {
                     QQC2.Slider {
                         id: previewVolumeSlider
                         Layout.fillWidth: true
+                        implicitHeight: 28
                         from: 0
                         to: 100
                         stepSize: 1
@@ -529,6 +669,68 @@ Item {
                         Accessible.name: i18n("Application volume")
                         QQC2.ToolTip.visible: hovered || pressed
                         QQC2.ToolTip.text: i18n("%1%", Math.round(value))
+
+                        background: Rectangle {
+                            x: previewVolumeSlider.leftPadding
+                            y: previewVolumeSlider.topPadding + previewVolumeSlider.availableHeight / 2 - height / 2
+                            implicitWidth: 160
+                            implicitHeight: 8
+                            width: previewVolumeSlider.availableWidth
+                            height: (previewVolumeSlider.hovered || previewVolumeSlider.pressed) ? 12 : 8
+                            radius: height / 2
+                            color: Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g, Kirigami.Theme.textColor.b, 0.22)
+
+                            Behavior on height {
+                                NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
+                            }
+
+                            Rectangle {
+                                x: previewVolumeSlider.mirrored ? parent.width - width : 0
+                                width: previewVolumeSlider.visualPosition * parent.width
+                                height: parent.height
+                                radius: height / 2
+                                color: Kirigami.Theme.highlightColor
+
+                                Behavior on color {
+                                    ColorAnimation { duration: 120 }
+                                }
+                            }
+                        }
+
+                        handle: Rectangle {
+                            x: previewVolumeSlider.leftPadding + previewVolumeSlider.visualPosition * (previewVolumeSlider.availableWidth - width)
+                            y: previewVolumeSlider.topPadding + previewVolumeSlider.availableHeight / 2 - height / 2
+                            implicitWidth: 16
+                            implicitHeight: 16
+                            radius: width / 2
+                            color: previewVolumeSlider.pressed ? Qt.lighter(Kirigami.Theme.highlightColor, 1.25) : Kirigami.Theme.highlightColor
+                            border.color: Qt.rgba(1, 1, 1, 0.9)
+                            border.width: 1.5
+
+                            readonly property bool isHovered: previewVolumeSlider.hovered || previewVolumeSlider.pressed
+                            scale: isHovered ? 1.35 : 0.95
+
+                            Behavior on scale {
+                                NumberAnimation { duration: 160; easing.type: Easing.OutBack }
+                            }
+                            Behavior on color {
+                                ColorAnimation { duration: 120 }
+                            }
+
+                            Rectangle {
+                                anchors.centerIn: parent
+                                width: parent.width + 10
+                                height: parent.height + 10
+                                radius: width / 2
+                                color: Kirigami.Theme.highlightColor
+                                opacity: (previewVolumeSlider.hovered || previewVolumeSlider.pressed) ? 0.25 : 0.0
+                                z: -1
+
+                                Behavior on opacity {
+                                    NumberAnimation { duration: 150 }
+                                }
+                            }
+                        }
 
                         onMoved: {
                             const taskIndex = DockModel.tasksModel.index(PreviewController.parentIndex, 0)

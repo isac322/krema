@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Made icon size normalization perceptually uniform across squares, rounded squares, circles, small rasters, and icons with baked drop shadows by removing threshold discontinuities and measuring visual body mass against actual pixmap dimensions.
 - Kept local file drops working when Qt's Wayland portal returned a transfer token instead of the original file URL.
 - Stopped Krema from crashing when turning off the dock shadow or switching away from the Shadow page while the Settings window remained open.
 

@@ -17,8 +17,8 @@
 #include <QScopeGuard>
 #include <QSize>
 #include <QString>
-#include <QTemporaryDir>
 #include <QStringList>
+#include <QTemporaryDir>
 
 #include <algorithm>
 
@@ -203,13 +203,14 @@ TEST_CASE("TaskIconProvider preserves healthy named theme lookup", "[taskiconpro
     const QString indexPath = themeDirectory.path() + QLatin1Char('/') + themeName + QStringLiteral("/index.theme");
     QFile indexFile(indexPath);
     REQUIRE(indexFile.open(QIODevice::WriteOnly | QIODevice::Truncate));
-    indexFile.write("[Icon Theme]\n"
-                    "Name=Krema Named Fixture\n"
-                    "Directories=32x32\n"
-                    "\n"
-                    "[32x32]\n"
-                    "Size=32\n"
-                    "Type=Fixed\n");
+    indexFile.write(
+        "[Icon Theme]\n"
+        "Name=Krema Named Fixture\n"
+        "Directories=32x32\n"
+        "\n"
+        "[32x32]\n"
+        "Size=32\n"
+        "Type=Fixed\n");
     indexFile.close();
 
     const QString artworkPath = iconDirectory + QLatin1Char('/') + iconName + QStringLiteral(".png");
@@ -246,4 +247,73 @@ TEST_CASE("TaskIconProvider preserves healthy named theme lookup", "[taskiconpro
     REQUIRE_FALSE(rendered.isNull());
     REQUIRE(rendered.size() == QSize(32, 32));
     REQUIRE(rendered.toImage().convertToFormat(QImage::Format_ARGB32_Premultiplied) == expected);
+}
+
+TEST_CASE("TaskIconProvider normalizes squares, squircles, small rasters, and shadowed icons evenly", "[taskiconprovider][normalization]")
+{
+    Q_UNUSED(guiApplication());
+
+    krema::TaskIconProvider provider(true);
+
+    const auto makeRoundedIcon = [](int canvasSize, int margin, qreal radiusRatio, int shadowAlpha = 0) -> QIcon {
+        QImage img(canvasSize, canvasSize, QImage::Format_ARGB32_Premultiplied);
+        img.fill(Qt::transparent);
+        QPainter p(&img);
+        p.setRenderHint(QPainter::Antialiasing, true);
+        p.setPen(Qt::NoPen);
+        if (shadowAlpha > 0) {
+            p.setBrush(QColor(0, 0, 0, shadowAlpha));
+            p.drawRoundedRect(QRectF(2, 2, canvasSize - 4, canvasSize - 4), canvasSize * 0.2, canvasSize * 0.2);
+        }
+        const int bodySize = canvasSize - margin * 2;
+        const qreal r = bodySize * radiusRatio;
+        p.setBrush(QColor(60, 140, 230));
+        p.drawRoundedRect(QRectF(margin, margin, bodySize, bodySize), r, r);
+        p.end();
+        return QIcon(QPixmap::fromImage(img));
+    };
+
+    const auto bodyBoundsAt = [](const QPixmap &pm) -> QRect {
+        const QImage img = pm.toImage().convertToFormat(QImage::Format_ARGB32_Premultiplied);
+        int left = img.width(), top = img.height(), right = -1, bottom = -1;
+        for (int y = 0; y < img.height(); ++y) {
+            for (int x = 0; x < img.width(); ++x) {
+                if (qAlpha(img.pixel(x, y)) >= 96) {
+                    left = std::min(left, x);
+                    top = std::min(top, y);
+                    right = std::max(right, x);
+                    bottom = std::max(bottom, y);
+                }
+            }
+        }
+        return bottom < 0 ? QRect() : QRect(left, top, right - left + 1, bottom - top + 1);
+    };
+
+    // 1. No cliff between 96% and 94% padded squircles: identical shapes render identically.
+    const QString kSquircle96 = QStringLiteral("raw:norm-squircle-96");
+    const QString kSquircle94 = QStringLiteral("raw:norm-squircle-94");
+    const QString kSquare90 = QStringLiteral("raw:norm-square-90");
+    const QString kSmallRaster64 = QStringLiteral("raw:norm-small-raster-64");
+    const QString kShadowed = QStringLiteral("raw:norm-shadowed");
+
+    krema::TaskIconProvider::registerRawIcon(kSquircle96, makeRoundedIcon(256, 5, 0.22));
+    krema::TaskIconProvider::registerRawIcon(kSquircle94, makeRoundedIcon(256, 8, 0.22));
+    krema::TaskIconProvider::registerRawIcon(kSquare90, makeRoundedIcon(256, 13, 0.0));
+    krema::TaskIconProvider::registerRawIcon(kSmallRaster64, makeRoundedIcon(64, 4, 0.22));
+    krema::TaskIconProvider::registerRawIcon(kShadowed, makeRoundedIcon(256, 26, 0.22, 40));
+
+    const QRect bSquircle96 = bodyBoundsAt(provider.requestPixmap(kSquircle96, nullptr, QSize(100, 100)));
+    const QRect bSquircle94 = bodyBoundsAt(provider.requestPixmap(kSquircle94, nullptr, QSize(100, 100)));
+    const QRect bSquare90 = bodyBoundsAt(provider.requestPixmap(kSquare90, nullptr, QSize(100, 100)));
+    const QRect bSmall64 = bodyBoundsAt(provider.requestPixmap(kSmallRaster64, nullptr, QSize(100, 100)));
+    const QRect bShadowed = bodyBoundsAt(provider.requestPixmap(kShadowed, nullptr, QSize(100, 100)));
+
+    REQUIRE(std::abs(bSquircle96.width() - bSquircle94.width()) <= 2);
+    // Squircle should only be slightly wider than a sharp square (~3-4px at 100px), not 10px+ wider.
+    REQUIRE(bSquircle94.width() >= bSquare90.width());
+    REQUIRE(bSquircle94.width() - bSquare90.width() <= 6);
+    // Small 64px raster icon must normalize to the same visual size as its 256px equivalent (not shrink!).
+    REQUIRE(std::abs(bSmall64.width() - bSquircle94.width()) <= 2);
+    // Soft baked drop shadow (alpha=40) must not shrink the visual body.
+    REQUIRE(std::abs(bShadowed.width() - bSquircle94.width()) <= 2);
 }

@@ -2263,7 +2263,11 @@ Item {
 
 
                     // Drag and drop visual feedback
-                    animateEntrance: dockPanel.animationsReady && !root._dragActive && !root._dragCommitHold && !root._resizing && !root._resizeAnimationHold
+                    animateEntrance: dockPanel.animationsReady
+                        && !root._dragActive && !root._dragCommitHold
+                        && !root._resizing && !root._resizeAnimationHold
+                        && !(DockItems.isTaskRow(index) && DockModel.isPinned(DockItems.taskRow(index)))
+                        && !DockItems.isSectionRow(index)
                     suppressOpacityAnimation: root._dragActive || root._dragCommitHold
                     isDragSource: root._dragActive && root._dragSourceIndex === index
                     isExternalDropTarget: externalDropArea.containsDrag

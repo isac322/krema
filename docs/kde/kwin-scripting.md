@@ -21,7 +21,9 @@ that rests past such panels can still be revealed from the outer screen edge.
 The dock surface cannot put its own reveal strip on the screen edge there:
 that strip would sit over the panels and take their clicks. `DockVisibilityController`
 compares the reported position against the 4 px strip along the outer edge of
-the dock's output. The script never takes input, so clicks there still reach
+the dock's output. The script reports only positions within that 4 px of an
+output edge, plus the first one after leaving it, so ordinary pointer motion
+costs no D-Bus traffic. The script never takes input, so clicks there still reach
 the panel. Meanwhile the hidden dock surface keeps a 1x1 input region instead
 of a strip (an empty region would accept input on the whole surface). Without
 KWin scripting, panel-relative placement is unavailable; both reveal choices

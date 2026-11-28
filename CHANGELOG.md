@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - Kept local file drops working when Qt's Wayland portal returned a transfer token instead of the original file URL.
+- Stopped Krema from using CPU on every pointer movement anywhere on screen; it now followed the pointer only along the screen edges, where the Screen edge reveal trigger needed it.
 - Stopped Krema from crashing when turning off the dock shadow or switching away from the Shadow page while the Settings window remained open.
 
 ## [0.13.0] - 2026-11-02

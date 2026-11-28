@@ -62,6 +62,8 @@ public:
     [[nodiscard]] OutputPanels output(const QString &outputName) const;
 
     /// Last reported cursor position in global screen coordinates; nullopt before the first report.
+    /// Exact while the pointer is within kEdgeTriggerThickness of an output edge;
+    /// otherwise the first position after it left that strip.
     [[nodiscard]] std::optional<QPoint> cursorPos() const;
 public Q_SLOTS:
     /// Called by the KWin script over D-Bus with a JSON object keyed by output
@@ -69,8 +71,8 @@ public Q_SLOTS:
     /// [[x,y,w,h], ...]}. Panels are visible frames; the probe-derived
     /// exclusive-zone depth may still be zero while panels is non-empty.
     Q_SCRIPTABLE void updatePanels(const QString &json);
-    /// Called by the KWin script on pointer motion while at least one dock
-    /// watches the outer screen edge.
+    /// Called by the KWin script on pointer motion within kEdgeTriggerThickness
+    /// of an output edge, and once when the pointer leaves that strip.
     Q_SCRIPTABLE void notifyCursorMoved(int x, int y);
 
 Q_SIGNALS:

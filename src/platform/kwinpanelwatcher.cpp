@@ -3,6 +3,8 @@
 
 #include "kwinpanelwatcher.h"
 
+#include "utils/inputregion.h"
+
 #include <QCoreApplication>
 #include <QDBusConnection>
 #include <QDBusMessage>
@@ -44,6 +46,8 @@ const char kScript[] = R"JS(
 var kremaPid = %1;
 var lastReport = "";
 var lastX = null, lastY = null;
+var edgeStrip = %5;
+var wasNearEdge = false;
 var debounce = new QTimer();
 debounce.singleShot = true;
 debounce.interval = 50;
@@ -85,9 +89,29 @@ function report() {
     callDBus("%2", "%3", "%4", "updatePanels", json);
 }
 
+function nearOutputEdge(x, y) {
+    var screens = workspace.screens;
+    for (var i = 0; i < screens.length; ++i) {
+        var g = screens[i].geometry;
+        var left = x - g.x, top = y - g.y, right = g.x + g.width - x, bottom = g.y + g.height - y;
+        if (left >= 0 && top >= 0 && right > 0 && bottom > 0 && (left < edgeStrip || top < edgeStrip || right <= edgeStrip || bottom <= edgeStrip)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Every report is a D-Bus call and a wakeup of Krema, and the reveal trigger
+// only tests the strip along an output edge: report positions inside such a
+// strip, and the first one after leaving it.
 function reportCursor() {
     var p = workspace.cursorPos;
     var x = Math.round(p.x), y = Math.round(p.y);
+    var near = nearOutputEdge(x, y);
+    if (!near && !wasNearEdge) {
+        return;
+    }
+    wasNearEdge = near;
     if (x === lastX && y === lastY) {
         return;
     }
@@ -209,8 +233,11 @@ bool KWinPanelWatcher::ensureScriptFile()
         bus.unregisterObject(m_objectPath);
         return false;
     }
-    const QString script =
-        QString::fromLatin1(kScript).arg(QString::number(QCoreApplication::applicationPid()), bus.baseService(), m_objectPath, kWatcherInterface);
+    const QString script = QString::fromLatin1(kScript).arg(QString::number(QCoreApplication::applicationPid()),
+                                                            bus.baseService(),
+                                                            m_objectPath,
+                                                            kWatcherInterface,
+                                                            QString::number(kEdgeTriggerThickness));
     file->write(script.toUtf8());
     file->flush();
     m_scriptFile = std::move(file);

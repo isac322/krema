@@ -51,6 +51,7 @@
 #include "models/dockmodel.h"
 #include "models/launcherentrytracker.h"
 #include "models/notificationtracker.h"
+#include "platform/kwinpanelwatcher.h"
 #include "shell/dockshell.h"
 #include "shell/dockview.h"
 #include "shell/dockvisibilitycontroller.h"
@@ -1724,11 +1725,17 @@ TEST_CASE("Maximized windows follow the reservation as it moves between the dock
     restart(1, false, "restarted in Panels mode right after the previous dock went away");
 }
 
+// KWin's fake-input protocol moves the pointer and clicks. One device for the
+// life of the process so the seat's pointer capability stays up.
+krema::test::FakePointer &fakePointer()
+{
+    static krema::test::FakePointer pointer("krema_panel_margin_tests", "reveal trigger test");
+    return pointer;
+}
+
 TEST_CASE("Auto-hide dock beside a panel reveals from the screen edge without stealing panel clicks, or from the dock position", "[panel-margin][reveal]")
 {
-    // Needs KWin's fake-input protocol to move the pointer and click. Keep one
-    // device for the life of the process so the seat's pointer capability stays up.
-    static krema::test::FakePointer pointer("krema_panel_margin_tests", "reveal trigger test");
+    auto &pointer = fakePointer();
     REQUIRE(pointer.isValid());
 
     auto *s = app().settings.get();
@@ -1919,6 +1926,47 @@ TEST_CASE("Auto-hide dock beside a panel reveals from the screen edge without st
             return shell && shell->view()->isExposed() && shell->view()->mask() == QRegion(0, 0, 1, 1);
         },
         kTimeoutMs));
+}
+
+// Every reported pointer motion costs a D-Bus call from KWin and a wakeup of
+// Krema, and only the strip along an output edge matters to the reveal trigger.
+TEST_CASE("KWin reports the pointer only along the output edges", "[panel-margin][reveal]")
+{
+    auto &pointer = fakePointer();
+    REQUIRE(pointer.isValid());
+
+    configure(1, 8);
+    auto manager = startDock();
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            auto *shell = manager->primaryShell();
+            return shell && shell->view()->isExposed() && shell->view()->screen();
+        },
+        kTimeoutMs));
+    const QRect screen = manager->primaryShell()->view()->screen()->geometry();
+    const QPoint inside(screen.center().x(), screen.y() + screen.height() / 4);
+    const QPoint edge(screen.center().x(), screen.y() + screen.height() - 1);
+
+    const auto watcher = krema::KWinPanelWatcher::acquire();
+    const auto reported = [&](const QPoint &pos) {
+        return QTest::qWaitFor(
+            [&] {
+                return watcher->cursorPos() == pos;
+            },
+            kTimeoutMs);
+    };
+
+    pointer.moveTo(edge);
+    REQUIRE(reported(edge));
+    // Leaving the strip is reported once, so the dock sees the pointer go.
+    pointer.moveTo(inside);
+    REQUIRE(reported(inside));
+    pointer.moveTo(inside + QPoint(40, 30));
+    REQUIRE(holdsFor(500, [&] {
+        return watcher->cursorPos() == inside;
+    }));
+    pointer.moveTo(edge);
+    REQUIRE(reported(edge));
 }
 
 int main(int argc, char *argv[])

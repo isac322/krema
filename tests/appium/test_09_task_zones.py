@@ -95,7 +95,7 @@ def _open_behavior_switch(krema: Krema):
     # Move off the dock to end keyboard navigation and dismiss any hover
     # preview before driving the Settings sidebar.
     krema.move_away()
-    open_page(krema, "Behavior")
+    open_page(krema, "Panel Style")
     return scroll_into_view(krema, SEPARATE_SWITCH)
 
 
@@ -417,16 +417,20 @@ def test_tzone005_on_reorders_inside_both_zones_and_clamps_cross_boundary(
         )
         assert set(_launcher_ids(krema)) == original_membership
 
-        # The last running app dropped before the pinned zone must move to the
-        # first running position, without becoming pinned.
-        _drag_from_rest(krema, UNPINNED_A, PINNED_A, "running-to-pinned-clamped", announcements)
+        # Dragging an unpinned running app into the pinned zone pins it at
+        # the dropped position (macOS behavior).
+        _drag_from_rest(krema, UNPINNED_A, PINNED_A, "running-to-pinned-pins", announcements)
         wait_until(
-            lambda: krema.item_names() == [PINNED_A, PINNED_B, UNPINNED_A, UNPINNED_B],
-            message="running-to-pinned drop clamped to the first running position",
+            lambda: krema.item_names() == [UNPINNED_A, PINNED_A, PINNED_B, UNPINNED_B],
+            message="running-to-pinned drop pins app at the target position",
         )
-        assert set(_launcher_ids(krema)) == original_membership
+        expected_membership = original_membership | {config.launcher(KWRITE_ID)}
+        wait_until(
+            lambda: set(_launcher_ids(krema)) == expected_membership,
+            message="KWrite persisted to PinnedLaunchers after drag-to-pin",
+        )
         stable_order = wait_stable(krema.item_names, duration=0.6)
-        assert stable_order == [PINNED_A, PINNED_B, UNPINNED_A, UNPINNED_B], "queued partition must not roll back the clamped order"
+        assert stable_order == [UNPINNED_A, PINNED_A, PINNED_B, UNPINNED_B], "queued partition must preserve pinned position"
         env.artifact_path(f"{krema.name}/native-clamp-announcements.json").write_text(
             json.dumps({"order": krema.item_names(), "messages": announcements.messages("krema")}),
             encoding="utf-8",

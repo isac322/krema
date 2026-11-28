@@ -67,6 +67,11 @@ public:
     /// Used to restrict the input region to the visible panel area.
     Q_INVOKABLE void setPanelRect(qreal x, qreal y, qreal width, qreal height);
 
+    /// Called from QML with the panel's resting (non-sliding, non-zoomed) rect
+    /// in surface coordinates so DodgeWindows overlap checks never drift during
+    /// hide/reveal slide animations.
+    Q_INVOKABLE void setPanelRestRect(qreal x, qreal y, qreal width, qreal height);
+
     /// Set the delay before the dock appears when the mouse enters the trigger area.
     void setShowDelay(int ms);
 
@@ -189,6 +194,13 @@ private:
     // Panel Y coordinate when the dock is visible (for overlap detection).
     // This value persists even while m_panelY moves off-screen during hide animation.
     int m_panelRefY = 0;
+
+    // Resting panel geometry (surface-local) reported separately from animated slide offsets.
+    int m_panelRestX = 0;
+    int m_panelRestY = 0;
+    int m_panelRestWidth = 0;
+    int m_panelRestHeight = 0;
+    bool m_hasRestRect = false;
 
     // Animated outward extent (pixels beyond the panel that transformed icons
     // occupy). Used to restrict hovered input to the interactive area.

@@ -48,6 +48,18 @@
       <max>2.0</max>
     </entry>
 
+    <entry name="MacMagnification" type="Bool">
+      <label>Magnify like the macOS Dock: its curve and reach, up to an absolute size (MagnificationSize)</label>
+      <default>false</default>
+    </entry>
+
+    <entry name="MagnificationSize" type="Int">
+      <label>Size of a fully magnified icon with macOS magnification, in pixels</label>
+      <default>96</default>
+      <min>32</min>
+      <max>256</max>
+    </entry>
+
     <entry name="ZoomStyle" type="Int">
       <label>How magnified icons make room (0=Parabolic, 1=InPlace)</label>
       <default>0</default>
@@ -367,6 +379,118 @@
     <entry name="SeparateLaunchers" type="Bool">
       <label>Separate pinned and running applications</label>
       <default>false</default>
+    </entry>
+
+    <entry name="ShowRecentApps" type="Bool">
+      <label>Keep recently closed apps after the running apps, as in the macOS Dock</label>
+      <default>false</default>
+    </entry>
+
+    <entry name="RecentAppsCount" type="Int">
+      <label>Number of apps in the recent apps section, running unpinned apps included</label>
+      <default>3</default>
+      <min>1</min>
+      <max>10</max>
+    </entry>
+
+    <entry name="RecentApps" type="StringList">
+      <label>Launcher URLs of recently closed apps, newest first</label>
+    </entry>
+
+    <entry name="RecentAppsExcluded" type="StringList">
+      <label>Application IDs or patterns excluded from the recent apps section</label>
+      <default>com.bhyoo.krema,org.kde.kdialog,org.kde.kiod6,org.kde.polkit-kde-authentication-agent-1,org.kde.kwalletd6,org.freedesktop.impl.portal.desktop.kde,org.kde.drkonqi,org.kde.kaccess,org.kde.plasmashell,org.kde.ksmserver-logout-greeter,org.kde.xwaylandvideobridge,kcm_*</default>
+    </entry>
+
+    <entry name="DockFolders" type="StringList">
+      <label>Folder stacks before the minimized windows and the Trash, each "url TAB sort TAB display TAB view" (macOS numbering)</label>
+    </entry>
+
+    <entry name="StackGridWidth" type="Int">
+      <label>Width of an opened stack's grid, set by dragging its edges; 0 fits its contents</label>
+      <default>0</default>
+    </entry>
+
+    <entry name="StackGridHeight" type="Int">
+      <label>Height of an opened stack's grid, set by dragging its top edge; 0 fits its contents</label>
+      <default>0</default>
+    </entry>
+
+    <entry name="StackGridIconSize" type="Int">
+      <label>Icon size in an opened stack's grid, in pixels</label>
+      <default>64</default>
+      <min>32</min>
+      <max>128</max>
+    </entry>
+
+    <entry name="StackFanIconSize" type="Int">
+      <label>Icon size in an opened stack's fan, in pixels (independent of the dock's icon size)</label>
+      <default>58</default>
+      <min>32</min>
+      <max>96</max>
+    </entry>
+
+    <entry name="StackFanCount" type="Int">
+      <label>Most items an opened stack's fan shows before "More in File Manager"</label>
+      <default>12</default>
+      <min>3</min>
+      <max>20</max>
+    </entry>
+
+    <entry name="StackListCount" type="Int">
+      <label>Most items an opened stack's list shows before "more items"</label>
+      <default>25</default>
+      <min>5</min>
+      <max>100</max>
+    </entry>
+
+    <entry name="ShowMinimizedWindows" type="Bool">
+      <label>Show each minimized window as a live thumbnail before the Trash, as in macOS</label>
+      <default>false</default>
+    </entry>
+
+    <entry name="SnapshotBadgeSize" type="Int">
+      <label>Size of the app badge on a minimized window's thumbnail, as a percentage of the icon size</label>
+      <default>31</default>
+      <min>20</min>
+      <max>50</max>
+    </entry>
+
+    <entry name="ShowTrash" type="Bool">
+      <label>Show the Trash at the end of the dock, after its own divider</label>
+      <default>false</default>
+    </entry>
+
+    <entry name="SpaciousSeparators" type="Bool">
+      <label>Leave a quarter of an icon of space on each side of a dock separator (macOS proportions)</label>
+      <default>false</default>
+    </entry>
+
+    <entry name="SingleRunningIndicator" type="Bool">
+      <label>Show one running indicator per app instead of one per window (macOS behaviour)</label>
+      <default>false</default>
+    </entry>
+
+    <entry name="StillSeparators" type="Bool">
+      <label>Keep separators at their rest position across the dock while icons zoom (macOS behaviour)</label>
+      <default>false</default>
+    </entry>
+
+    <entry name="ResizeFromSeparators" type="Bool">
+      <label>Drag a dock separator to change the icon size, as in macOS</label>
+      <default>false</default>
+    </entry>
+
+    <entry name="SeparatorHeight" type="Int">
+      <label>Dock separator length as a percentage of the icon size</label>
+      <default>75</default>
+      <min>20</min>
+      <max>150</max>
+    </entry>
+
+    <entry name="TrashIconTheme" type="String">
+      <label>Icon theme the Trash icon is taken from; "krema" uses Krema's built-in frosted icon and empty follows the system icon theme</label>
+      <default>krema</default>
     </entry>
   </group>
 </kcfg>

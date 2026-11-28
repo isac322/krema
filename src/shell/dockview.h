@@ -44,6 +44,9 @@ class DockView : public QQuickView
     Q_PROPERTY(int edge READ edge NOTIFY edgeChanged)
     Q_PROPERTY(bool isVertical READ isVertical NOTIFY edgeChanged)
     Q_PROPERTY(int sideTooltipReserve READ sideTooltipReserve WRITE setSideTooltipReserve NOTIFY sideTooltipReserveChanged)
+    /// The screen's length along the dock (width for a horizontal dock): a
+    /// dock with too many items shrinks its icons to fit it (macOS).
+    Q_PROPERTY(int screenLength READ screenLength NOTIFY screenLengthChanged)
     /// Whether the compositor's pointer focus is on the dock surface. Unlike
     /// Qt's hover state this ignores the leave QtWayland fakes for a popup
     /// grab (see PointerFocusTracker). False without a Wayland pointer.
@@ -104,6 +107,16 @@ public:
     Q_INVOKABLE void beginFloatingPaddingTransition();
     Q_INVOKABLE void releaseFloatingPaddingEnvelope();
 
+    /// Size the surface for icons up to @p maxIconSize (0 = the current icon
+    /// size). The dock reserves this while the pointer is over a separator,
+    /// before any press, so a live resize never resizes the surface under a
+    /// held button (pointer coordinates would race the new surface size).
+    Q_INVOKABLE void setIconResizeEnvelope(int maxIconSize);
+
+    /// Live icon-size drag: settings are saved once, at endIconResize().
+    Q_INVOKABLE void beginIconResize(int maxIconSize);
+    Q_INVOKABLE void endIconResize();
+
     /// Apply the FloatingMarginReference setting: measure the gap from the
     /// screen edge, or from the always-visible panels on the dock's edge
     /// (watched through KWin scripting; the screen edge when unavailable).
@@ -115,6 +128,19 @@ public:
     // --- Platform access ---
     [[nodiscard]] DockPlatform *platform() const;
     [[nodiscard]] DockVisibilityController *visibilityController() const;
+    [[nodiscard]] int screenLength() const;
+    /// The icon size the dock's items fit the screen at (set by the QML
+    /// layout); 0 when the configured size fits.
+    Q_INVOKABLE void setFittedIconSize(int size);
+    /// The configured icon size, shrunk to fit the screen when needed.
+    [[nodiscard]] int effectiveIconSize() const;
+    /// The magnification factor in use: with macOS magnification, the
+    /// absolute magnified size over the icon size.
+    [[nodiscard]] double effectiveMaxZoomFactor() const;
+    [[nodiscard]] KremaSettings *settings() const
+    {
+        return m_settings;
+    }
     [[nodiscard]] TaskIconProvider *iconProvider() const;
 
     /// Dock zoom layout for QML (see krema::computeDockZoom).
@@ -141,11 +167,28 @@ public:
                                        qreal minEdge,
                                        qreal maxEdge) const;
 
+    /// Like zoomLayout(), with any number of fixed section gaps: @p gaps is a
+    /// list of {index, size} maps, each a gap inserted before item index.
+    Q_INVOKABLE QVariantMap zoomLayoutWithGaps(int count,
+                                               qreal restStart,
+                                               qreal iconSize,
+                                               qreal spacing,
+                                               const QVariantList &gaps,
+                                               qreal restBackgroundStart,
+                                               qreal restBackgroundEnd,
+                                               qreal maxZoomFactor,
+                                               int style,
+                                               bool active,
+                                               qreal cursor,
+                                               qreal minEdge,
+                                               qreal maxEdge) const;
+
     /// See the pointerInside property.
     [[nodiscard]] bool isPointerInside() const;
 
 public Q_SLOTS:
     void applyBackgroundStyle();
+    void updateBackgroundRegion();
     void bumpIconCacheVersion();
 
 Q_SIGNALS:
@@ -156,6 +199,7 @@ Q_SIGNALS:
     void iconCacheVersionChanged();
     void edgeChanged();
     void sideTooltipReserveChanged();
+    void screenLengthChanged();
     void pointerInsideChanged();
     void displayedEdgeDistanceChanged();
 
@@ -179,11 +223,15 @@ private:
     TaskIconProvider *m_iconProvider = nullptr;
     int m_iconCacheVersion = 0;
     int m_sideTooltipReserve = 0;
+    int m_fittedIconSize = 0;
     DockPlatform::Edge m_edge = DockPlatform::Edge::Bottom;
     std::shared_ptr<KWinPanelWatcher> m_panelWatcher;
     QMetaObject::Connection m_screenGeometryConnection;
     PanelInset m_panelInset;
     int m_surfaceFloatingPadding = -1;
+    /// Icon size the surface is allocated for during a live resize (0 = none).
+    int m_iconResizeEnvelope = 0;
+    bool m_iconResizeActive = false;
     qreal m_displayedEdgeDistance = 0;
 
     static constexpr int s_padding = 8;

@@ -9,6 +9,8 @@
 #include <QMetaEnum>
 #include <QQmlEngine>
 
+#include "models/sectionitemsmodel.h"
+
 namespace KremaQmlTest
 {
 
@@ -20,6 +22,14 @@ MockTasksModel::MockTasksModel(QObject *parent)
     for (int i = 0; i < roles.keyCount(); ++i) {
         m_roleNames.insert(roles.value(i), QByteArray(roles.key(i)));
     }
+    // Trailing-section roles, with the production ids (DockItems merges both).
+    m_roleNames.insert(krema::SectionItemsModel::ItemKindRole, QByteArrayLiteral("ItemKind"));
+    m_roleNames.insert(krema::SectionItemsModel::SectionTitleRole, QByteArrayLiteral("SectionTitle"));
+    m_roleNames.insert(krema::SectionItemsModel::SectionIconRole, QByteArrayLiteral("SectionIcon"));
+    m_roleNames.insert(krema::SectionItemsModel::SectionUrlRole, QByteArrayLiteral("SectionUrl"));
+    m_roleNames.insert(krema::SectionItemsModel::SectionWindowIdRole, QByteArrayLiteral("SectionWindowId"));
+    m_roleNames.insert(krema::SectionItemsModel::SectionAspectRole, QByteArrayLiteral("SectionAspect"));
+    m_roleNames.insert(krema::SectionItemsModel::SectionBadgeIconRole, QByteArrayLiteral("SectionBadgeIcon"));
     connect(this, &QAbstractItemModel::rowsInserted, this, &MockTasksModel::countChanged);
     connect(this, &QAbstractItemModel::rowsRemoved, this, &MockTasksModel::countChanged);
 }
@@ -197,6 +207,36 @@ QVariantMap ZoomLayoutEngine::zoomLayout(int count,
                                     spacing,
                                     boundary,
                                     boundaryGap,
+                                    restBackgroundStart,
+                                    restBackgroundEnd,
+                                    maxZoomFactor,
+                                    style,
+                                    active,
+                                    cursor,
+                                    minEdge,
+                                    maxEdge);
+}
+
+QVariantMap ZoomLayoutEngine::zoomLayoutWithGaps(int count,
+                                                 qreal restStart,
+                                                 qreal iconSize,
+                                                 qreal spacing,
+                                                 const QVariantList &gaps,
+                                                 qreal restBackgroundStart,
+                                                 qreal restBackgroundEnd,
+                                                 qreal maxZoomFactor,
+                                                 int style,
+                                                 bool active,
+                                                 qreal cursor,
+                                                 qreal minEdge,
+                                                 qreal maxEdge) const
+{
+    // The production conversion, as DockView::zoomLayoutWithGaps uses it.
+    return krema::zoomLayoutVariant(count,
+                                    restStart,
+                                    iconSize,
+                                    spacing,
+                                    krema::zoomGapsFromVariant(gaps),
                                     restBackgroundStart,
                                     restBackgroundEnd,
                                     maxZoomFactor,

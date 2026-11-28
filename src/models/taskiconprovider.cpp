@@ -63,7 +63,8 @@ QPixmap TaskIconProvider::requestPixmap(const QString &id, QSize *size, const QS
         icon = QIcon::fromTheme(iconName);
     }
     if (icon.isNull()) {
-        icon = QIcon(iconName);
+        const QString path = iconName.startsWith(QLatin1String("qrc:/")) ? iconName.mid(3) : iconName;
+        icon = QIcon(path);
     }
     if (icon.isNull()) {
         icon = QIcon::fromTheme(QStringLiteral("application-x-executable"));
@@ -184,8 +185,7 @@ IconNormalizationInfo TaskIconProvider::analyzeIcon(const QString &iconName, con
 {
     // QIcon::cacheKey changes when the artwork is replaced. Include it in
     // the normalization key so geometry cannot outlive the pixels it describes.
-    const QString cacheKey = iconName + QLatin1Char('\x1f')
-        + QString::number(static_cast<qulonglong>(icon.cacheKey()), 16);
+    const QString cacheKey = iconName + QLatin1Char('\x1f') + QString::number(static_cast<qulonglong>(icon.cacheKey()), 16);
     quint64 cacheGeneration;
     {
         const QMutexLocker locker(&m_mutex);

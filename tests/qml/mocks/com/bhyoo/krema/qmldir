@@ -1,5 +1,8 @@
 module com.bhyoo.krema
 singleton DockModel 1.0 DockModel.qml
+singleton DockItems 1.0 DockItems.qml
+singleton DockSections 1.0 DockSections.qml
+singleton DockRecents 1.0 DockRecents.qml
 singleton DockSettings 1.0 DockSettings.qml
 singleton DockView 1.0 DockView.qml
 singleton DockVisibility 1.0 DockVisibility.qml

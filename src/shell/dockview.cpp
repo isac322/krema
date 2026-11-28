@@ -3,6 +3,8 @@
 
 #include "dockview.h"
 
+#include "models/filepreviewprovider.h"
+
 #include "config/screensettings.h"
 #include "dockvisibilitycontroller.h"
 #include "krema.h"
@@ -21,7 +23,9 @@
 
 #include <QQmlEngine>
 #include <QScreen>
+
 #include <QtQml>
+#include <algorithm>
 
 Q_LOGGING_CATEGORY(lcDockView, "krema.shell.dockview")
 
@@ -83,6 +87,8 @@ void DockView::initialize(QAbstractItemModel *tasksModel,
     m_iconProvider = new TaskIconProvider(m_settings->iconNormalization());
     m_iconProvider->setIconScale(m_settings->iconScale());
     engine()->addImageProvider(QStringLiteral("icon"), m_iconProvider);
+    // Thumbnails for the items of open folder stacks (the engine owns it).
+    engine()->addImageProvider(QStringLiteral("filepreview"), new FilePreviewProvider);
 
     // Invalidate icon normalization cache when icon theme changes
     connect(KIconLoader::global(), &KIconLoader::iconChanged, this, [this]() {
@@ -122,6 +128,15 @@ void DockView::initialize(QAbstractItemModel *tasksModel,
 
     // React to screen changes (e.g. DPMS off/on replaces QScreen objects)
     connect(this, &QWindow::screenChanged, this, &DockView::handleScreenChanged);
+    connect(this, &QWindow::screenChanged, this, [this](QScreen *screen) {
+        if (screen) {
+            connect(screen, &QScreen::geometryChanged, this, &DockView::screenLengthChanged, Qt::UniqueConnection);
+        }
+        Q_EMIT screenLengthChanged();
+    });
+    if (QScreen *current = screen()) {
+        connect(current, &QScreen::geometryChanged, this, &DockView::screenLengthChanged, Qt::UniqueConnection);
+    }
     if (screen()) {
         m_screenGeometryConnection = connect(screen(), &QScreen::geometryChanged, this, &DockView::handleScreenGeometryChanged);
     }
@@ -190,7 +205,7 @@ int DockView::shadowOverflow() const
         return 0;
     }
 
-    const int iconSize = m_screenSettings ? m_screenSettings->iconSize() : m_settings->iconSize();
+    const int iconSize = effectiveIconSize();
     return krema::shadowOverflowHeight(iconSize + s_padding * 2,
                                        isVertical() ? m_settings->shadowLightX() : m_settings->shadowLightY(),
                                        m_settings->shadowLightZ(),
@@ -260,6 +275,33 @@ void DockView::releaseFloatingPaddingEnvelope()
     updateSize();
 }
 
+void DockView::setIconResizeEnvelope(int maxIconSize)
+{
+    if (m_iconResizeEnvelope == maxIconSize) {
+        return;
+    }
+    m_iconResizeEnvelope = maxIconSize;
+    updateSize();
+}
+
+void DockView::beginIconResize(int maxIconSize)
+{
+    m_iconResizeActive = true;
+    setIconResizeEnvelope(maxIconSize); // normally already reserved on hover
+    // Application's auto-save skips settings writes while this is set.
+    m_settings->setProperty("kremaDeferSave", true);
+}
+
+void DockView::endIconResize()
+{
+    m_iconResizeActive = false;
+    if (m_settings->property("kremaDeferSave").toBool()) {
+        m_settings->setProperty("kremaDeferSave", false);
+        m_settings->save();
+    }
+    updateSize();
+}
+
 void DockView::refreshFloatingPadding()
 {
     beginFloatingPaddingTransition();
@@ -320,6 +362,7 @@ void DockView::setEdge(DockPlatform::Edge edge)
     // The inset is per edge; this may resize again and emit floatingPaddingChanged.
     refreshPanelInset();
     Q_EMIT edgeChanged();
+    Q_EMIT screenLengthChanged();
 }
 
 TaskIconProvider *DockView::iconProvider() const
@@ -340,14 +383,47 @@ void DockView::setScreenSettings(ScreenSettings *screenSettings)
 
 int DockView::panelBarHeight() const
 {
-    const int iconSize = m_screenSettings ? m_screenSettings->iconSize() : m_settings->iconSize();
+    const int iconSize = effectiveIconSize();
     return krema::panelBarHeight(iconSize, s_padding, floatingPadding());
 }
 
 int DockView::displayedPanelBarHeight() const
 {
-    const int iconSize = m_screenSettings ? m_screenSettings->iconSize() : m_settings->iconSize();
+    const int iconSize = effectiveIconSize();
     return krema::panelBarHeight(iconSize, s_padding, qRound(m_displayedEdgeDistance));
+}
+
+int DockView::screenLength() const
+{
+    const QScreen *current = screen();
+    if (!current) {
+        return 0;
+    }
+    return isVertical() ? current->geometry().height() : current->geometry().width();
+}
+
+void DockView::setFittedIconSize(int size)
+{
+    if (m_fittedIconSize == size) {
+        return;
+    }
+    m_fittedIconSize = size;
+    updateSize();
+}
+
+double DockView::effectiveMaxZoomFactor() const
+{
+    const int iconSize = effectiveIconSize();
+    if (m_settings->macMagnification() && iconSize > 0) {
+        return std::max(1.0, static_cast<double>(m_settings->magnificationSize()) / iconSize);
+    }
+    return m_screenSettings ? m_screenSettings->maxZoomFactor() : m_settings->maxZoomFactor();
+}
+
+int DockView::effectiveIconSize() const
+{
+    const int configured = m_screenSettings ? m_screenSettings->iconSize() : m_settings->iconSize();
+    return m_fittedIconSize > 0 ? std::min(configured, m_fittedIconSize) : configured;
 }
 
 DockPlatform *DockView::platform() const
@@ -391,10 +467,42 @@ QVariantMap DockView::zoomLayout(int count,
                              maxEdge);
 }
 
+QVariantMap DockView::zoomLayoutWithGaps(int count,
+                                         qreal restStart,
+                                         qreal iconSize,
+                                         qreal spacing,
+                                         const QVariantList &gaps,
+                                         qreal restBackgroundStart,
+                                         qreal restBackgroundEnd,
+                                         qreal maxZoomFactor,
+                                         int style,
+                                         bool active,
+                                         qreal cursor,
+                                         qreal minEdge,
+                                         qreal maxEdge) const
+{
+    return zoomLayoutVariant(count,
+                             restStart,
+                             iconSize,
+                             spacing,
+                             zoomGapsFromVariant(gaps),
+                             restBackgroundStart,
+                             restBackgroundEnd,
+                             maxZoomFactor,
+                             style,
+                             active,
+                             cursor,
+                             minEdge,
+                             maxEdge);
+}
+
 void DockView::updateSize()
 {
-    const int iconSize = m_screenSettings ? m_screenSettings->iconSize() : m_settings->iconSize();
-    const double maxZoom = m_screenSettings ? m_screenSettings->maxZoomFactor() : m_settings->maxZoomFactor();
+    if (m_iconResizeActive) {
+        return;
+    }
+    const int iconSize = effectiveIconSize();
+    const double maxZoom = effectiveMaxZoomFactor();
     // Allocate the largest edge distance seen during a displayed transition;
     // the QML panel itself follows displayedEdgeDistance independently.
     const int targetPadding = floatingPadding();
@@ -403,7 +511,15 @@ void DockView::updateSize()
     }
     const int tooltipReserve = isVertical() ? std::max(s_tooltipReserve, m_sideTooltipReserve) : s_tooltipReserve;
     const int shadowOverflow = this->shadowOverflow();
-    const int h = krema::surfaceHeight(iconSize, s_padding, maxZoom, tooltipReserve, m_surfaceFloatingPadding, shadowOverflow);
+    // A live icon-size drag keeps the surface at its largest size throughout.
+    const int surfaceIconSize = std::max(iconSize, m_iconResizeEnvelope);
+    // macOS magnification has an absolute magnified size: room for it over
+    // the reserved icon size, so the surface keeps its height while the icons
+    // are resized (a ratio to the current size would change it every step and
+    // move the pointer's coordinates under a held button).
+    const double surfaceZoom =
+        m_settings->macMagnification() && surfaceIconSize > 0 ? std::max(1.0, static_cast<double>(m_settings->magnificationSize()) / surfaceIconSize) : maxZoom;
+    const int h = krema::surfaceHeight(surfaceIconSize, s_padding, surfaceZoom, tooltipReserve, m_surfaceFloatingPadding, shadowOverflow);
     const QRect screenGeo = screen() ? screen()->geometry() : QRect();
 
     if (isVertical()) {
@@ -435,8 +551,8 @@ void DockView::updateSize()
 
 int DockView::animationOverflowHeight() const
 {
-    const int iconSize = m_screenSettings ? m_screenSettings->iconSize() : m_settings->iconSize();
-    const double maxZoom = m_screenSettings ? m_screenSettings->maxZoomFactor() : m_settings->maxZoomFactor();
+    const int iconSize = effectiveIconSize();
+    const double maxZoom = effectiveMaxZoomFactor();
     return krema::animationOverflowHeight(iconSize, s_padding, maxZoom);
 }
 
@@ -524,6 +640,13 @@ void DockView::handleScreenLockChanged(bool active)
 
 void DockView::applyBackgroundStyle()
 {
+    updateBackgroundRegion();
+    Q_EMIT backgroundColorChanged();
+    Q_EMIT backgroundStyleTypeChanged();
+}
+
+void DockView::updateBackgroundRegion()
+{
     auto type = static_cast<BackgroundStyleType>(m_settings->backgroundStyle());
     qreal opacity = m_settings->backgroundOpacity();
 
@@ -531,8 +654,6 @@ void DockView::applyBackgroundStyle()
     // Otherwise KWindowEffects creates a visible frosted layer even with transparent QML color.
     if (styleUsesBlur(type) && qFuzzyIsNull(opacity)) {
         removeBackgroundFromWindow(this);
-        Q_EMIT backgroundColorChanged();
-        Q_EMIT backgroundStyleTypeChanged();
         return;
     }
 
@@ -543,14 +664,16 @@ void DockView::applyBackgroundStyle()
     QRegion region;
     if (m_visibilityController) {
         const QRect panel = m_visibilityController->panelRect();
-        if (panel.width() > 0) {
+        const QRect surfaceRect(0, 0, width(), height());
+        const QRect visiblePanel = panel.intersected(surfaceRect);
+        if (!visiblePanel.isEmpty()) {
             const int radius = m_settings->cornerRadius();
             if (radius > 0) {
                 QPainterPath path;
                 path.addRoundedRect(QRectF(panel), radius, radius);
-                region = QRegion(path.toFillPolygon().toPolygon());
+                region = QRegion(path.toFillPolygon().toPolygon()).intersected(surfaceRect);
             } else {
-                region = QRegion(panel);
+                region = QRegion(visiblePanel);
             }
         }
     }
@@ -563,8 +686,6 @@ void DockView::applyBackgroundStyle()
     } else {
         applyBackgroundToWindow(this, type, region);
     }
-    Q_EMIT backgroundColorChanged();
-    Q_EMIT backgroundStyleTypeChanged();
 }
 
 } // namespace krema

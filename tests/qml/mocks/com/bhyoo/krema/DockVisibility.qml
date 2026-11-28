@@ -16,7 +16,9 @@ QtObject {
     property bool keyboardActive: false
     property bool dragActive: false
     property rect panelRect
+    property rect panelRestRect
     function setPanelRect(x, y, w, h) { panelRect = Qt.rect(x, y, w, h) }
+    function setPanelRestRect(x, y, w, h) { panelRestRect = Qt.rect(x, y, w, h) }
     function setHovered(v) { _record("setHovered", arguments); hovered = v }
     function setInteracting(v) { _record("setInteracting", arguments); interacting = v }
     function setKeyboardActive(v) { _record("setKeyboardActive", arguments); keyboardActive = v }

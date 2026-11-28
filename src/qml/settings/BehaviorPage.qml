@@ -662,15 +662,6 @@ SettingsPage {
     }
 
     FormCard.FormCard {
-        FormCard.FormSwitchDelegate {
-            text: i18n("Separate pinned and running apps")
-            description: i18n("Pinned apps, including running apps, stay together; unpinned running apps appear after the divider.")
-            checked: DockSettings.separateLaunchers
-            onToggled: DockSettings.separateLaunchers = checked
-        }
-
-        FormCard.FormDelegateSeparator {}
-
         FormCard.FormComboBoxDelegate {
             text: i18n("Single window click action")
             displayMode: FormCard.FormComboBoxDelegate.Dialog

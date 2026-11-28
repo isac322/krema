@@ -166,7 +166,10 @@ Quick reference: which scenarios to re-run when a source file changes.
 | Changed File | Re-run Scenarios |
 |---|---|
 | `src/qml/main.qml` (including the drag ghost) | 01, 02, 03, 04, 05, 06 (SET-021), 07 (VIS-004, VIS-009, VIS-010) |
-| `src/qml/DockItem.qml` | 01, 02, 05, 06 |
+| `src/qml/DockItem.qml`, `src/qml/MinimizedWindowTile.qml`, `src/qml/FolderStackTile.qml` | 01, 02, 05, 06 |
+| `src/qml/DragOverlay.qml`, `src/shell/dragoverlaycontroller.*` | 05 |
+| `src/qml/StackPopup.qml`, `src/shell/stackpopupcontroller.*` | 02, 04, 06 |
+| `src/models/dockitemsmodel.*`, `src/models/recentappsmodel.*`, `src/models/sectionitemsmodel.*`, `src/models/foldercontentsmodel.*`, `src/models/filepreviewprovider.*` | 01, 02, 04, 05, 06 |
 | `src/qml/ZoomAnimationProfile.qml` | 02, 06 |
 | `src/qml/shadowgeometry.js` | 06 |
 | `src/utils/zoomcalculator.h` | 01, 02, 05, 06, 07 |
@@ -218,7 +221,7 @@ duplicating their full procedures.
 | Reservation geometry | VIS-001, VIS-009, SET-020, SET-021 | Maximized frame/output bounds on all four edges, floating off/on, floating margin, gap reference (screen edge or panels), current icon size, reservation off/on, and no reservation in Auto Hide/Dodge Windows |
 | Section control/default/persistence | SET-016 | Real Behavior switch, ordered dock app names, pinned membership, accessible separator, and restart |
 | Pin/unpin and app lifecycle | CTX-007 | Running pinned apps retain one pinned slot; unpinned apps follow; live launch/close/group and empty-section transitions |
-| Zone drag policy | DND-006 | Real drags reorder within the source section, clamp cross-section moves without pinning, and allow free ordering when separation is off |
+| Zone drag policy | DND-006 | Real drags reorder within the source section, clamp pinned-to-running drops to pinned zone, pin running-to-pinned drops at the target slot, and allow free ordering when separation is off |
 | Boundary interactions | KBD-010, MOUSE-018, PREV-010 | Correct task activation/preview indices, non-focusable separator, hover geometry, and unchanged item input targets |
 
 The divider reserves a dedicated primary-axis stroke slot outside the task

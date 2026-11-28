@@ -12,10 +12,17 @@
 - src/qml/main.qml
 - src/config/krema.kcfg
 - src/qml/DockItem.qml
+- src/qml/DragOverlay.qml
+- src/shell/dragoverlaycontroller.h
+- src/shell/dragoverlaycontroller.cpp
 - src/models/dockactions.h
 - src/models/dockactions.cpp
 - src/models/dockmodel.h
 - src/models/dockmodel.cpp
+- src/models/dockitemsmodel.h
+- src/models/dockitemsmodel.cpp
+- src/models/sectionitemsmodel.h
+- src/models/sectionitemsmodel.cpp
 - src/shell/dockvisibilitycontroller.h
 - src/shell/dockvisibilitycontroller.cpp
 
@@ -31,28 +38,25 @@ external MIME delivery and the task context menu's pin action.
 ## TC DND-001: Drag Reorder Dock Items
 
 **Precondition:** Dock visible with 3+ items.
-**Important:** Krema drag requires press-hold (300ms) then move (10px+). Press,
-hold, move and release as separate pointer events; an instant drag without the
-hold delay does not start a Krema drag.
+**Important:** Krema arms drag on left-button press and activates drag once the
+pointer moves past 5 px (`_dragThreshold`).
 **Steps:**
 1. Show dock and note item order in the AT-SPI tree
 2. Move the pointer to the first item center
-3. Wait 300ms
-4. Press the left button on the first item
-5. Wait 400ms (hold timer 300ms + buffer)
-6. Move the pointer 80px right, to the third item position (>10px threshold)
-7. Screenshot — verify drag ghost and drop indicator visible
-8. Release the button
-9. Wait 300ms
-10. Check the AT-SPI tree — item order changed
+3. Press the left button on the first item
+4. Move the pointer 80px right, to the third item position (>5px threshold)
+5. Confirm DragOverlay surface mapped and sibling items shifted to open the live gap
+6. Release the button
+7. Wait for landing animation (290ms)
+8. Check the AT-SPI tree — item order changed
 
 **Expected:**
-- During drag: ghost icon follows cursor (opacity 0.8), drop indicator line appears
+- During drag: `DragOverlay` renders the grabbed icon at full opacity following the pointer while sibling tiles shift live to open the target gap
 - After drop: item moved to new position, order persists
 - AT-SPI button order reflects new arrangement
 - The window that was active before the drag is active again (the dock holds keyboard interactivity only while dragging)
 
-**Verification:** AT-SPI (button order changed), screenshot (drag ghost visible during drag)
+**Verification:** AT-SPI (button order changed), KWin DragOverlay surface state / screenshot
 
 **Automated:** tests/appium/test_05_drag.py::test_dnd_001_drag_reorders_dock_items
 
@@ -82,18 +86,16 @@ hold delay does not start a Krema drag.
 **Precondition:** Dock with multiple items, visible.
 **Steps:**
 1. Press the left button on a dock item
-2. Wait 400ms (hold timer)
-3. Move the pointer slowly to the right (>10px, step by step)
-4. Screenshot — capture mid-drag state
-5. Release the button at the new position
+2. Move the pointer slowly across the dock (>5px, step by step)
+3. Screenshot — capture mid-drag state
+4. Release the button at the new position
 
 **Expected:**
-- Dragged item: opacity reduced at original position
-- Ghost icon: follows cursor at 80% opacity (Image with source icon)
-- Drop indicator: 2px wide highlight-colored line at insertion point
-- Other items: base scale (zoom disabled during drag)
+- Dragged item: original slot cleared (opacity 0) as siblings slide to open the target gap
+- Ghost icon: `DragOverlay` draws the grabbed icon following the cursor at full opacity
+- Magnification: hover magnification continues following the pointer along the dock
 
-**Verification:** screenshot (ghost icon + opacity change + drop indicator line)
+**Verification:** screenshot (DragOverlay ghost + cleared source slot)
 
 **Automated:** tests/appium/test_05_drag.py::test_dnd_003_drag_shows_ghost_dimmed_source_and_drop_indicator
 **Automated (ICON-009 raw drag ghost):** `tests/appium/test_05_drag.py::test_icon009_drag_ghost_uses_raw_client_artwork` (requires a DRM-capable KWin capture session)
@@ -168,12 +170,12 @@ held-left/right release-order controls).
 
 **Expected:**
 - With separation enabled, within-zone drags reorder only tasks in the source zone.
-- A cross-boundary release clamps to the nearest valid position in the source zone; the drop indicator and any accessible drag announcement identify that clamped position.
-- Cross-boundary dragging with separation enabled does not auto-pin or unpin the task, and no duplicate item appears.
-- With separation disabled, the existing free reorder behavior permits the cross-zone moves without an artificial boundary.
+- A pinned task released beyond the divider clamps to the last pinned position and never unpins.
+- An unpinned running task dragged into the pinned zone pins itself (`DockActions::pinTaskAt`) and lands at the dropped pinned position without duplicating items.
+- With separation disabled, the existing free reorder behavior permits cross-zone moves without pinning.
 
 **Verification:** AT-SPI item order and drag feedback, persisted pin membership, and the post-release task order for both option states.
-**Automated (native Tier 2 coverage):** `tests/appium/test_09_task_zones.py::test_tzone005_on_reorders_inside_both_zones_and_clamps_cross_boundary`, `tests/appium/test_09_task_zones.py::test_tzone006_off_allows_real_cross_zone_reorder_without_auto_pin` (both pinned-to-running and running-to-pinned directions; exact nearest-valid source-zone positions and membership asserted; visual drop-indicator/drag ghost/paint remain unverified)
+**Automated (native Tier 2 coverage):** `tests/appium/test_09_task_zones.py::test_tzone005_on_reorders_inside_both_zones_and_clamps_cross_boundary`, `tests/appium/test_09_task_zones.py::test_tzone006_off_allows_real_cross_zone_reorder_without_auto_pin` (both pinned-to-running clamping and running-to-pinned drag-to-pin directions; membership and exact positions asserted; visual live-gap/overlay paint covered by DND-003)
 
 ---
 

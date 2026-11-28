@@ -39,6 +39,10 @@ SettingsPage {
                 unit: stage.unit
                 backdrop: stage.backdrop
                 active: stage.active
+                showSections: DockSettings.separateLaunchers
+                    || DockSettings.showRecentApps
+                    || DockSettings.showMinimizedWindows
+                    || DockSettings.showTrash
             }
 
             // Screen edge picker: four focusable edge zones covering the
@@ -280,6 +284,42 @@ SettingsPage {
             value: DockSettings.cornerRadius
             valueText: i18nc("@label pixels", "%1 px", value)
             onMoved: (value) => DockSettings.cornerRadius = Math.round(value)
+        }
+    }
+
+    // --- Separators ---
+    FormCard.FormHeader {
+        title: i18n("Separators")
+    }
+
+    FormCard.FormCard {
+        FormCard.FormSwitchDelegate {
+            text: i18n("Spacious separators")
+            description: i18n("Leave a quarter of an icon of space on each side of a section divider")
+            checked: DockSettings.spaciousSeparators
+            onToggled: DockSettings.spaciousSeparators = checked
+        }
+
+        FormCard.FormDelegateSeparator {}
+
+        FormCard.FormSwitchDelegate {
+            text: i18n("Keep separators still while zooming")
+            description: i18n("Slide dividers along the dock without magnifying them during hover zoom")
+            checked: DockSettings.stillSeparators
+            onToggled: DockSettings.stillSeparators = checked
+        }
+
+        FormCard.FormDelegateSeparator {}
+
+        SliderDelegate {
+            text: i18n("Separator height")
+            description: i18n("Length of a separator line relative to icon size")
+            from: 20
+            to: 150
+            stepSize: 5
+            value: DockSettings.separatorHeight
+            valueText: i18nc("@label percentage of the icon size", "%1%", value)
+            onMoved: (value) => DockSettings.separatorHeight = value
         }
     }
 }

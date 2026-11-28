@@ -180,12 +180,15 @@ Item {
             tryCompare(icon, "opacity", data.opacity)
         }
 
-        function test_dragSourceIsDimmed() {
+        function test_dragSourceLeavesItsSlot() {
+            // The dragged item is hidden (its slot is the gap); a copy follows
+            // the pointer.
             let item = makeRow([{ display: "App", IsWindow: true, IsActive: true }]).itemAt(0)
-            let icon = T.iconImage(item)
-            tryCompare(icon, "opacity", 1.0)
+            tryCompare(item, "opacity", 1.0)
             item.isDragSource = true
-            tryCompare(icon, "opacity", 0.3)
+            tryCompare(item, "opacity", 0)
+            item.isDragSource = false
+            tryCompare(item, "opacity", 1.0)
         }
 
         function test_otherDesktopDimming_data() {

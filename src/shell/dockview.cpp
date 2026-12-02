@@ -48,6 +48,12 @@ DockView::~DockView()
     // members (m_platform) are already destroyed. Hide first while both the
     // platform and the visibility controller are still alive.
     hide();
+    // Destroyed mid-resize (output unplugged, shells rebuilt): settings are
+    // global, so lift the save deferral or nothing would be saved again.
+    if (m_iconResizeActive && m_settings && m_settings->property("kremaDeferSave").toBool()) {
+        m_settings->setProperty("kremaDeferSave", false);
+        m_settings->save();
+    }
 }
 
 void DockView::initialize(QAbstractItemModel *tasksModel,

@@ -99,10 +99,10 @@ QString SectionItemsModel::Item::key() const
     return QString::number(kind) + QLatin1Char(':') + (kind == MinimizedWindow ? windowId : url.toString());
 }
 
-QString SectionItemsModel::folderEntry(const QUrl &url, int sort, int display, int view)
+QString SectionItemsModel::folderEntry(const QUrl &url, int sort, int display, int view, bool isFile)
 {
-    return url.toString() + QLatin1Char('\t') + QString::number(sort) + QLatin1Char('\t') + QString::number(display) + QLatin1Char('\t')
-        + QString::number(view);
+    return url.toString() + QLatin1Char('\t') + QString::number(sort) + QLatin1Char('\t') + QString::number(display) + QLatin1Char('\t') + QString::number(view)
+        + (isFile ? QStringLiteral("\tfile") : QString());
 }
 
 QString SectionItemsModel::iconNameForUrl(const QUrl &url)
@@ -119,7 +119,7 @@ QStringList SectionItemsModel::folders() const
 {
     QStringList entries;
     for (const FolderStack &folder : m_folders) {
-        entries.append(folderEntry(folder.url, folder.sort, folder.display, folder.view));
+        entries.append(folderEntry(folder.url, folder.sort, folder.display, folder.view, folder.isFile));
     }
     return entries;
 }
@@ -145,10 +145,16 @@ void SectionItemsModel::setFolders(const QStringList &entries)
             continue;
         }
         const QFileInfo info(url.toLocalFile());
-        const bool isFile = url.isLocalFile() && !info.isDir();
-        if (isFile && !info.exists()) {
-            continue; // a file that has gone away leaves the dock
+        const auto known = std::find_if(old.begin(), old.end(), [&url](const FolderStack &f) {
+            return f.url == url;
+        });
+        const bool markedFile = fields.value(4) == QLatin1String("file") || (known != old.end() && known->isFile);
+        // Missing on disk: a file has gone away (it leaves the dock); a
+        // missing folder (an unmounted drive, say) stays.
+        if (url.isLocalFile() && !info.exists() && markedFile) {
+            continue;
         }
+        const bool isFile = url.isLocalFile() && info.exists() ? !info.isDir() : markedFile;
         FolderStack folder{
             .url = url,
             .sort = fields.value(1, QStringLiteral("1")).toInt(),
@@ -156,8 +162,10 @@ void SectionItemsModel::setFolders(const QStringList &entries)
             .view = fields.value(3, QStringLiteral("0")).toInt(),
             .isFile = isFile,
         };
-        const auto previous = std::find_if(old.begin(), old.end(), [&url](const FolderStack &f) {
-            return f.url == url;
+        // Reuse the entry's model only while it is still the same kind (a file
+        // replaced by a folder of the same name needs a contents model).
+        const auto previous = std::find_if(old.begin(), old.end(), [&url, isFile](const FolderStack &f) {
+            return f.url == url && f.isFile == isFile;
         });
         if (previous != old.end()) {
             folder.contents = previous->contents;
@@ -230,17 +238,17 @@ void SectionItemsModel::insertUrls(int position, const QList<QUrl> &urls)
             if (at < position) {
                 --position;
             }
-            inserted.append(folderEntry(existing->url, existing->sort, existing->display, existing->view));
+            inserted.append(folderEntry(existing->url, existing->sort, existing->display, existing->view, existing->isFile));
             current.erase(existing);
         } else {
-            inserted.append(folderEntry(clean));
+            inserted.append(folderEntry(clean, 1, 0, 0, clean.isLocalFile() && QFileInfo(clean.toLocalFile()).isFile()));
         }
     }
     if (inserted.isEmpty()) {
         return;
     }
     for (const FolderStack &folder : std::as_const(current)) {
-        entries.append(folderEntry(folder.url, folder.sort, folder.display, folder.view));
+        entries.append(folderEntry(folder.url, folder.sort, folder.display, folder.view, folder.isFile));
     }
     position = std::clamp(position, 0, static_cast<int>(entries.size()));
     for (int i = 0; i < inserted.size(); ++i) {
@@ -382,7 +390,12 @@ void SectionItemsModel::setTasksModel(QAbstractItemModel *tasks)
         }
         connect(m_tasks, &QAbstractItemModel::modelReset, this, &SectionItemsModel::scheduleRebuild);
         connect(m_tasks, &QAbstractItemModel::layoutChanged, this, &SectionItemsModel::scheduleRebuild);
-        connect(m_tasks, &QAbstractItemModel::dataChanged, this, &SectionItemsModel::scheduleRebuild);
+        // Task data only feeds the minimized-window tiles.
+        connect(m_tasks, &QAbstractItemModel::dataChanged, this, [this]() {
+            if (m_showMinimizedWindows) {
+                scheduleRebuild();
+            }
+        });
     }
     scheduleRebuild();
 }

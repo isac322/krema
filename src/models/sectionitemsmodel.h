@@ -81,7 +81,10 @@ public:
     Q_ENUM(FolderView)
 
     /// Builds a folders() entry: "url<TAB>sort<TAB>display<TAB>view".
-    Q_INVOKABLE static QString folderEntry(const QUrl &url, int sort = 1, int display = 0, int view = 0);
+    /// A single file is marked with a fifth field, "file", so a file that has
+    /// gone away can be told from a folder that is merely unavailable (an
+    /// unmounted drive), which stays.
+    Q_INVOKABLE static QString folderEntry(const QUrl &url, int sort = 1, int display = 0, int view = 0, bool isFile = false);
     /// Icon name of a folder or file (for the settings list).
     Q_INVOKABLE static QString iconNameForUrl(const QUrl &url);
     /// True when @p url points to an existing local directory.

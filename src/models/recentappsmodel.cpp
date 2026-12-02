@@ -3,6 +3,8 @@
 
 #include "recentappsmodel.h"
 
+#include <algorithm>
+
 #include "sectionitemsmodel.h"
 #include "taskbackend.h"
 
@@ -81,7 +83,17 @@ RecentAppsModel::RecentAppsModel(QAbstractItemModel *tasks, QObject *parent)
     connect(m_tasks, &QAbstractItemModel::rowsRemoved, this, &RecentAppsModel::syncFromTasks);
     connect(m_tasks, &QAbstractItemModel::rowsInserted, this, &RecentAppsModel::syncFromTasks);
     connect(m_tasks, &QAbstractItemModel::modelReset, this, &RecentAppsModel::syncFromTasks);
-    connect(m_tasks, &QAbstractItemModel::dataChanged, this, &RecentAppsModel::syncFromTasks);
+    // Only changes that can start, end or rename an app matter (not titles,
+    // activity or geometry, which change all the time).
+    connect(m_tasks, &QAbstractItemModel::dataChanged, this, [this](const QModelIndex &, const QModelIndex &, const QList<int> &changed) {
+        const auto &r = tasks::roles();
+        const QList<int> relevant{r.LauncherUrlWithoutIcon, r.IsWindow, r.IsLauncher, r.IsStartup, r.AppId, r.AppPid};
+        if (changed.isEmpty() || std::any_of(changed.cbegin(), changed.cend(), [&relevant](int role) {
+                return relevant.contains(role);
+            })) {
+            syncFromTasks();
+        }
+    });
     tasks::connectSignal(m_tasks, "launcherListChanged", this, [this]() {
         syncFromTasks();
     });

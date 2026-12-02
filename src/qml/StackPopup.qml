@@ -181,6 +181,9 @@ Item {
     }
     function updateBlur() {
         if (!dockStack.visible || root.closing || root.progress < 1) return
+        // Hidden while an item is dragged out: no blur either, though the
+        // stack still follows its tile as the dock magnifies under the drag.
+        if (root.draggingOut) return
         let shapes = []
         if (root.resolvedView === 1) {
             for (let i = 0; i < fanItems.count; ++i) {
@@ -204,25 +207,20 @@ Item {
     // it closes when the drag ends.
     property bool draggingOut: false
     opacity: draggingOut ? 0 : 1
-    function startItemDrag(item, url) {
+    // The grabbed item (as shown in the stack) follows the pointer as the
+    // drag's icon, held where it was pressed, like the dock's own icons.
+    function startItemDrag(item, url, pressPosition) {
         if (draggingOut) return
         item.grabToImage(function(result) {
-            dragSource.Drag.imageSource = result.url
-            dragSource.Drag.hotSpot = Qt.point(result.image.width / 2, result.image.height / 2)
-            dragSource.Drag.mimeData = { "text/uri-list": String(url) }
             root.draggingOut = true
             dockStack.setBlurShapes([])
             dockStack.setPassThrough(true)
-            dragSource.Drag.active = true
+            dockStack.startFileDrag(url, result.image, pressPosition)
         })
     }
-    Item {
-        id: dragSource
-        Drag.dragType: Drag.Automatic
-        Drag.supportedActions: Qt.CopyAction | Qt.MoveAction | Qt.LinkAction
-        Drag.proposedAction: Qt.MoveAction
-        Drag.onDragFinished: {
-            dragSource.Drag.active = false
+    Connections {
+        target: root.dockStack
+        function onFileDragFinished() {
             root.dockStack.setPassThrough(false)
             root.draggingOut = false
             root.dockStack.close()
@@ -233,7 +231,7 @@ Item {
     component DragOut: DragHandler {
         property url url
         target: null
-        onActiveChanged: if (active) root.startItemDrag(parent, url)
+        onActiveChanged: if (active) root.startItemDrag(parent, url, centroid.pressPosition)
     }
 
     focus: true

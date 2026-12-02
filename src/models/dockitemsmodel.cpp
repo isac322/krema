@@ -102,6 +102,16 @@ int DockItemsModel::recentCount() const
     return m_recents ? m_recents->rowCount() : 0;
 }
 
+int DockItemsModel::pinnedCount() const
+{
+    if (!m_unifiedActive) {
+        return -1;
+    }
+    return static_cast<int>(std::count_if(m_entries.cbegin(), m_entries.cend(), [](const Entry &e) {
+        return e.source == Source::Tasks && e.isPinned;
+    }));
+}
+
 int DockItemsModel::sectionCount() const
 {
     if (m_unifiedActive) {
@@ -518,7 +528,10 @@ void DockItemsModel::applyUnifiedEntries(const QList<Entry> &entries)
     for (int row = 0; row < entries.size(); ++row) {
         const Entry &now = entries.at(row);
         Entry &old = m_entries[row];
-        if (old.source != now.source || old.sourceRow != now.sourceRow || old.isPinned != now.isPinned) {
+        // The source row may hold another item now even when the entry kept
+        // its key and row (see markShifted()).
+        const bool shifted = now.sourceRow >= m_shiftedFrom.at(static_cast<std::size_t>(now.source));
+        if (old.source != now.source || old.sourceRow != now.sourceRow || old.isPinned != now.isPinned || shifted) {
             old = now;
             const QModelIndex idx = index(row, 0);
             Q_EMIT dataChanged(idx, idx);
@@ -533,6 +546,7 @@ void DockItemsModel::rebuildUnified()
     }
     m_rebuilding = true;
     applyUnifiedEntries(buildUnifiedEntries());
+    m_shiftedFrom.fill(NotShifted);
     m_rebuilding = false;
     const int tc = taskCount();
     const int rc = recentCount();
@@ -545,6 +559,18 @@ void DockItemsModel::rebuildUnified()
     }
 }
 
+void DockItemsModel::markShifted(const QAbstractItemModel *source, int firstRow)
+{
+    Source which = Source::Sections;
+    if (source == m_tasks) {
+        which = Source::Tasks;
+    } else if (source == m_recents) {
+        which = Source::Recents;
+    }
+    int &from = m_shiftedFrom.at(static_cast<std::size_t>(which));
+    from = std::min(from, std::max(0, firstRow));
+}
+
 void DockItemsModel::syncUnifiedMode()
 {
     const bool next = isUnifiedMiddleMode();
@@ -554,6 +580,7 @@ void DockItemsModel::syncUnifiedMode()
     beginResetModel();
     m_unifiedActive = next;
     m_middleOrder.clear();
+    m_shiftedFrom.fill(NotShifted);
     if (m_unifiedActive) {
         m_rebuilding = true;
         m_entries = buildUnifiedEntries();
@@ -580,11 +607,12 @@ void DockItemsModel::connectSource(QAbstractItemModel *source)
         const int offset = offsetOf(source);
         beginInsertRows({}, first + offset, last + offset);
     });
-    connect(source, &QAbstractItemModel::rowsInserted, this, [this](const QModelIndex &parent) {
+    connect(source, &QAbstractItemModel::rowsInserted, this, [this, source](const QModelIndex &parent, int first) {
         if (parent.isValid()) {
             return;
         }
         if (m_unifiedActive) {
+            markShifted(source, first);
             rebuildUnified();
             return;
         }
@@ -598,11 +626,12 @@ void DockItemsModel::connectSource(QAbstractItemModel *source)
         const int offset = offsetOf(source);
         beginRemoveRows({}, first + offset, last + offset);
     });
-    connect(source, &QAbstractItemModel::rowsRemoved, this, [this](const QModelIndex &parent) {
+    connect(source, &QAbstractItemModel::rowsRemoved, this, [this, source](const QModelIndex &parent, int first) {
         if (parent.isValid()) {
             return;
         }
         if (m_unifiedActive) {
+            markShifted(source, first);
             rebuildUnified();
             return;
         }
@@ -619,11 +648,12 @@ void DockItemsModel::connectSource(QAbstractItemModel *source)
                 const int offset = offsetOf(source);
                 beginMoveRows({}, first + offset, last + offset, {}, dest + offset);
             });
-    connect(source, &QAbstractItemModel::rowsMoved, this, [this](const QModelIndex &srcParent, int, int, const QModelIndex &dstParent) {
+    connect(source, &QAbstractItemModel::rowsMoved, this, [this, source](const QModelIndex &srcParent, int first, int, const QModelIndex &dstParent, int dest) {
         if (srcParent.isValid() || dstParent.isValid()) {
             return;
         }
         if (m_unifiedActive) {
+            markShifted(source, std::min(first, dest));
             rebuildUnified();
             return;
         }
@@ -665,11 +695,12 @@ void DockItemsModel::connectSource(QAbstractItemModel *source)
         }
         Q_EMIT layoutAboutToBeChanged();
     });
-    connect(source, &QAbstractItemModel::layoutChanged, this, [this](const QList<QPersistentModelIndex> &parents) {
+    connect(source, &QAbstractItemModel::layoutChanged, this, [this, source](const QList<QPersistentModelIndex> &parents) {
         if (!parents.isEmpty() && parents.first().isValid()) {
             return;
         }
         if (m_unifiedActive) {
+            markShifted(source, 0);
             rebuildUnified();
             return;
         }
@@ -681,8 +712,9 @@ void DockItemsModel::connectSource(QAbstractItemModel *source)
         }
         beginResetModel();
     });
-    connect(source, &QAbstractItemModel::modelReset, this, [this]() {
+    connect(source, &QAbstractItemModel::modelReset, this, [this, source]() {
         if (m_unifiedActive) {
+            markShifted(source, 0);
             rebuildUnified();
             return;
         }

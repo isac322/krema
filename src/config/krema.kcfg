@@ -394,7 +394,7 @@
     </entry>
 
     <entry name="RecentApps" type="StringList">
-      <label>Launcher URLs of recently closed apps, newest first</label>
+      <label>Launcher URLs of recently closed apps, oldest first</label>
     </entry>
 
     <entry name="RecentAppsExcluded" type="StringList">

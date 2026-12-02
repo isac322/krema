@@ -3,7 +3,9 @@
 
 #pragma once
 
+#include <QImage>
 #include <QObject>
+#include <QPointF>
 #include <QPointer>
 #include <QUrl>
 
@@ -92,10 +94,17 @@ public:
     /// drag's source, until the drag ends.
     Q_INVOKABLE void setPassThrough(bool passThrough);
 
+    /// Drag @p url out of the stack (to a folder, the desktop, an app...).
+    /// @p image, the grabbed item, follows the pointer as the drag's icon,
+    /// held at @p hotSpot (logical pixels from its top-left corner), as the
+    /// dock's own icons do. Emits fileDragFinished when the drag ends.
+    Q_INVOKABLE void startFileDrag(const QUrl &url, const QImage &image, QPointF hotSpot);
+
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
 
 Q_SIGNALS:
+    void fileDragFinished();
     void visibleChanged();
     void openedChanged();
     /// Ask the popup to animate closed (it calls close() when done).
@@ -124,6 +133,7 @@ private:
     int m_dockExtent = 0;
     bool m_visible = false;
     bool m_collapsing = false;
+    bool m_fileDragging = false;
 };
 
 } // namespace krema

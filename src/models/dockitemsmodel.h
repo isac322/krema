@@ -7,6 +7,8 @@
 #include <QPointer>
 #include <QStringList>
 
+#include <array>
+#include <limits>
 #include <utility>
 
 namespace krema
@@ -33,6 +35,8 @@ class DockItemsModel : public QAbstractListModel
     Q_PROPERTY(int taskCount READ taskCount NOTIFY countsChanged)
     Q_PROPERTY(int recentCount READ recentCount NOTIFY countsChanged)
     Q_PROPERTY(int sectionCount READ sectionCount NOTIFY countsChanged)
+    /// Pinned rows at the start (unified middle-section mode), else -1.
+    Q_PROPERTY(int pinnedCount READ pinnedCount NOTIFY countsChanged)
 
 public:
     /// @p recents may be null (no recents rows).
@@ -45,6 +49,7 @@ public:
     [[nodiscard]] int taskCount() const;
     [[nodiscard]] int recentCount() const;
     [[nodiscard]] int sectionCount() const;
+    [[nodiscard]] int pinnedCount() const;
 
     /// True when dock row @p row is a task-manager row (pinned or running).
     Q_INVOKABLE bool isTaskRow(int row) const;
@@ -93,6 +98,12 @@ private:
     void applyUnifiedEntries(const QList<Entry> &entries);
     void rebuildUnified();
     void syncUnifiedMode();
+    /// Unified mode: a structural change in @p source (rows inserted,
+    /// removed or moved, a layout change, a reset) may have put another item
+    /// at @p firstRow and after it, under an unchanged entry key and row (a
+    /// pinned launcher replaced by its window): the next rebuild refreshes
+    /// those entries.
+    void markShifted(const QAbstractItemModel *source, int firstRow);
     [[nodiscard]] int dockRowForSource(const QAbstractItemModel *source, int srcRow) const;
 
     /// The source model holding dock row @p row and its row there.
@@ -105,6 +116,10 @@ private:
     QStringList m_middleOrder;
     bool m_unifiedActive = false;
     bool m_rebuilding = false;
+    static constexpr int NotShifted = std::numeric_limits<int>::max();
+    /// Per Source, the first source row markShifted() reported since the
+    /// last rebuild.
+    std::array<int, 3> m_shiftedFrom{NotShifted, NotShifted, NotShifted};
     int m_lastTaskCount = 0;
     int m_lastRecentCount = 0;
     int m_lastSectionCount = 0;

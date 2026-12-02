@@ -184,9 +184,18 @@ TEST_CASE("Folders and files are added, moved and removed in the dock", "[folder
     SECTION("A file that no longer exists is not kept")
     {
         QStringList entries = model.folders();
-        entries.append(krema::SectionItemsModel::folderEntry(QUrl::fromLocalFile(dir.filePath(u"gone.txt"_s))));
+        entries.append(krema::SectionItemsModel::folderEntry(QUrl::fromLocalFile(dir.filePath(u"gone.txt"_s)), 1, 0, 0, true));
         model.setFolders(entries);
         REQUIRE(model.entryCount() == 2);
+    }
+
+    SECTION("A folder that is unavailable (an unmounted drive) is kept")
+    {
+        QStringList entries = model.folders();
+        entries.append(krema::SectionItemsModel::folderEntry(QUrl::fromLocalFile(dir.filePath(u"unmounted"_s))));
+        model.setFolders(entries);
+        REQUIRE(model.entryCount() == 3);
+        REQUIRE(model.kind(2) == krema::SectionItemsModel::Folder);
     }
 }
 

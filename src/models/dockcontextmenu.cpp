@@ -80,21 +80,11 @@ struct AudioStreamState {
     bool allMuted = false;
 };
 
-AudioStreamState queryAudioStreams(const QSet<qint64> &pids, const QString &appId, const QString &appName)
+/// The app's audio streams in `pactl --format=json list sink-inputs` output.
+AudioStreamState parseAudioStreams(const QByteArray &json, const QSet<qint64> &pids, const QString &appId, const QString &appName)
 {
     AudioStreamState state;
-    const QString pactl = QStandardPaths::findExecutable(QStringLiteral("pactl"));
-    if (pactl.isEmpty() || (pids.isEmpty() && appId.isEmpty() && appName.isEmpty())) {
-        return state;
-    }
-
-    QProcess proc;
-    proc.start(pactl, {QStringLiteral("--format=json"), QStringLiteral("list"), QStringLiteral("sink-inputs")});
-    if (!proc.waitForFinished(250) || proc.exitStatus() != QProcess::NormalExit || proc.exitCode() != 0) {
-        return state;
-    }
-
-    const QJsonDocument doc = QJsonDocument::fromJson(proc.readAllStandardOutput());
+    const QJsonDocument doc = QJsonDocument::fromJson(json);
     if (!doc.isArray()) {
         return state;
     }
@@ -242,23 +232,36 @@ void DockContextMenu::showForTask(int index)
             }
         }
         const QString appName = roles.AppName >= 0 ? idx.data(roles.AppName).toString() : name;
-        const AudioStreamState audio = queryAudioStreams(pids, appId, appName);
-        if (!audio.sinkInputIds.isEmpty()) {
-            QAction *muteAction = menu->addAction(QIcon::fromTheme(audio.allMuted ? QStringLiteral("audio-volume-muted") : QStringLiteral("audio-volume-high")),
-                                                  i18nc("@action:inmenu", "Mute"));
+        // The app's audio streams are listed asynchronously so the menu opens
+        // at once: the Mute entry appears when pactl answers and the app has
+        // any (it stays hidden otherwise).
+        const QString pactl = QStandardPaths::findExecutable(QStringLiteral("pactl"));
+        if (!pactl.isEmpty() && (!pids.isEmpty() || !appId.isEmpty() || !appName.isEmpty())) {
+            QAction *muteAction = menu->addAction(QIcon::fromTheme(QStringLiteral("audio-volume-high")), i18nc("@action:inmenu", "Mute"));
             muteAction->setCheckable(true);
-            muteAction->setChecked(audio.allMuted);
-            const QList<int> streamIds = audio.sinkInputIds;
-            connect(muteAction, &QAction::toggled, this, [streamIds](bool muted) {
-                const QString pactl = QStandardPaths::findExecutable(QStringLiteral("pactl"));
-                if (pactl.isEmpty()) {
+            muteAction->setVisible(false);
+            auto *proc = new QProcess(menu);
+            connect(proc, &QProcess::finished, muteAction, [proc, muteAction, pids, appId, appName, pactl](int exitCode, QProcess::ExitStatus status) {
+                proc->deleteLater();
+                if (status != QProcess::NormalExit || exitCode != 0) {
                     return;
                 }
-                const QString value = muted ? QStringLiteral("1") : QStringLiteral("0");
-                for (const int id : streamIds) {
-                    QProcess::startDetached(pactl, {QStringLiteral("set-sink-input-mute"), QString::number(id), value});
+                const AudioStreamState audio = parseAudioStreams(proc->readAllStandardOutput(), pids, appId, appName);
+                if (audio.sinkInputIds.isEmpty()) {
+                    return;
                 }
+                muteAction->setIcon(QIcon::fromTheme(audio.allMuted ? QStringLiteral("audio-volume-muted") : QStringLiteral("audio-volume-high")));
+                muteAction->setChecked(audio.allMuted);
+                const QList<int> streamIds = audio.sinkInputIds;
+                QObject::connect(muteAction, &QAction::toggled, muteAction, [streamIds, pactl](bool muted) {
+                    const QString value = muted ? QStringLiteral("1") : QStringLiteral("0");
+                    for (const int id : streamIds) {
+                        QProcess::startDetached(pactl, {QStringLiteral("set-sink-input-mute"), QString::number(id), value});
+                    }
+                });
+                muteAction->setVisible(true);
             });
+            proc->start(pactl, {QStringLiteral("--format=json"), QStringLiteral("list"), QStringLiteral("sink-inputs")});
         }
     }
 
@@ -465,13 +468,17 @@ void DockContextMenu::showForTask(int index)
             }
         });
 
-        if (roles.IsGroupable >= 0 && idx.data(roles.IsGroupable).toBool()) {
+        if (roles.IsGroupable >= 0) {
+            // A checkbox, as in Plasma's task manager: unchecking adds the app
+            // to the grouping blacklist, checking it again removes it.
             moreMenu->addSeparator();
-            moreMenu->addAction(i18nc("@action:inmenu", "Allow this program to be grouped"), this, [this, persistentIdx]() {
+            QAction *groupAction = moreMenu->addAction(i18nc("@action:inmenu", "Allow this program to be grouped"), this, [this, persistentIdx]() {
                 if (persistentIdx.isValid()) {
                     m_model->tasks().requestToggleGrouping(persistentIdx);
                 }
             });
+            groupAction->setCheckable(true);
+            groupAction->setChecked(idx.data(roles.IsGroupable).toBool());
         }
     }
 

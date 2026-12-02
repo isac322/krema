@@ -574,4 +574,51 @@ TEST_CASE("DockItems + RecentAppsModel match 1:1 macOS Section 2 open/close sequ
     REQUIRE(dock.sectionCount() == 1);
 }
 
+TEST_CASE("DockItems refreshes a pinned app when its window takes the launcher's row", "[dockitems]")
+{
+    QStandardItemModel tasks;
+    EnabledRecentsModel recents;
+    QStandardItemModel sections;
+    tasks.setItemRoleNames({
+        {Qt::DisplayRole, "display"},
+        {kUrlRole, "LauncherUrlWithoutIcon"},
+        {kLauncherRole, "IsLauncher"},
+        {kIsWindowRole, "IsWindow"},
+    });
+    recents.setItemRoleNames({
+        {Qt::DisplayRole, "display"},
+        {krema::SectionItemsModel::SectionUrlRole, "SectionUrl"},
+        {krema::SectionItemsModel::ItemKindRole, "ItemKind"},
+    });
+    sections.setItemRoleNames({{Qt::DisplayRole, "display"}, {krema::SectionItemsModel::ItemKindRole, "ItemKind"}});
+
+    const QUrl url(QStringLiteral("applications:org.kde.dolphin.desktop"));
+    tasks.appendRow(unifiedTask(QStringLiteral("Dolphin"), url, true));
+
+    krema::DockItemsModel dock(&tasks, &recents, &sections);
+    REQUIRE(dock.rowCount() == 1);
+    REQUIRE_FALSE(dock.data(dock.index(0, 0), kIsWindowRole).toBool());
+
+    QList<int> changedRows;
+    QObject::connect(&dock, &QAbstractItemModel::dataChanged, [&changedRows](const QModelIndex &topLeft, const QModelIndex &bottomRight) {
+        for (int row = topLeft.row(); row <= bottomRight.row(); ++row) {
+            changedRows.append(row);
+        }
+    });
+
+    // As libtaskmanager does when a pinned app opens (launch in place): its
+    // window row comes in, then the launcher row leaves, so the window ends
+    // up in the launcher's row under the same entry key.
+    auto *window = unifiedTask(QStringLiteral("Dolphin"), url, true);
+    window->setData(true, kIsWindowRole);
+    tasks.appendRow(window);
+    changedRows.clear();
+    tasks.removeRow(0);
+
+    REQUIRE(dock.rowCount() == 1);
+    REQUIRE(dock.data(dock.index(0, 0), kIsWindowRole).toBool());
+    // The delegate is told, so it shows the running dot.
+    REQUIRE(changedRows.contains(0));
+}
+
 #include "test_dock_items_model.moc"

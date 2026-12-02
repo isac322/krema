@@ -67,9 +67,12 @@ Item {
     readonly property int recentCount: DockItems.recentCount
     // Pinned apps | running unpinned and recent apps. Without the pinned
     // split, recents still get a separator after every task.
-    readonly property int taskZoneBoundary: DockSettings.separateLaunchers
-        ? (DockModel.pinnedTaskCount > 0 && DockModel.pinnedTaskCount < taskCount + recentCount
-           ? DockModel.pinnedTaskCount : -1)
+    // With recents mixed into the middle (unified mode) the pinned apps lead
+    // the row, so the boundary is their count either way.
+    readonly property int _pinnedRows: (DockItems.pinnedCount ?? -1) >= 0
+        ? DockItems.pinnedCount : DockModel.pinnedTaskCount
+    readonly property int taskZoneBoundary: DockSettings.separateLaunchers || (DockItems.pinnedCount ?? -1) >= 0
+        ? (_pinnedRows > 0 && _pinnedRows < taskCount + recentCount ? _pinnedRows : -1)
         : (recentCount > 0 && taskCount > 0 ? taskCount : -1)
     readonly property real taskZoneSeparatorThickness: 1
     // Extra primary-axis space a separator slot adds to the normal icon gap.
@@ -983,7 +986,9 @@ Item {
         onTriggered: root._dragCommitHold = false
     }
     function _endDrag(holdOverlay = false) {
-        const holdSlot = (holdOverlay && _overlayDrag && !_dragPoofed)
+        // Read before it is reset: a removal ends in a puff of smoke.
+        const poofed = _dragPoofed
+        const holdSlot = (holdOverlay && _overlayDrag && !poofed)
             ? (_dragTargetIndex >= 0 ? _dragTargetIndex : _dragSourceIndex)
             : -1
         _dragPoofed = false
@@ -1008,7 +1013,7 @@ Item {
                 overlayCloseTimer.restart()
             } else {
                 overlayCloseTimer.stop()
-                root.dockDragOverlay.end(_dragPoofed)
+                root.dockDragOverlay.end(poofed)
             }
         }
         root.dockVisibility.setDragActive(false)

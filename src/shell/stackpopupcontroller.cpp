@@ -12,9 +12,12 @@
 #include <KIO/OpenUrlJob>
 #include <LayerShellQt/Window>
 
+#include <QDrag>
 #include <QKeyEvent>
 #include <QLoggingCategory>
+#include <QMimeData>
 #include <QPainterPath>
+#include <QPixmap>
 #include <QQmlContext>
 #include <QQmlEngine>
 #include <QQuickView>
@@ -243,6 +246,11 @@ void StackPopupController::toggle(int sectionRow, QObject *contents, const QStri
         qCWarning(lcStack) << "Stack popup not shown: its QML did not load";
         return;
     }
+    // Switching to another stack: its subfolder listers are no longer needed.
+    if (m_visible && sectionRow != m_sectionRow) {
+        qDeleteAll(m_subContents);
+        m_subContents.clear();
+    }
     m_contents = contents;
     m_title = title;
     m_viewMode = view;
@@ -365,6 +373,43 @@ void StackPopupController::setPassThrough(bool passThrough)
     } else {
         applyEdgeLayout();
     }
+}
+
+void StackPopupController::startFileDrag(const QUrl &url, const QImage &image, QPointF hotSpot)
+{
+    if (!m_view || m_fileDragging || !url.isValid()) {
+        return;
+    }
+    m_fileDragging = true;
+    // QDrag::exec() runs its own event loop: start it from the event loop,
+    // not from inside the QML callback that asked for it.
+    QMetaObject::invokeMethod(
+        this,
+        [this, url, image, hotSpot]() {
+            if (!m_view) {
+                m_fileDragging = false;
+                Q_EMIT fileDragFinished();
+                return;
+            }
+            auto *drag = new QDrag(m_view.get());
+            auto *mimeData = new QMimeData;
+            mimeData->setUrls({url});
+            drag->setMimeData(mimeData);
+            if (!image.isNull()) {
+                // The grab carries the surface's device pixel ratio, so the
+                // icon keeps the size it had in the stack.
+                drag->setPixmap(QPixmap::fromImage(image));
+                drag->setHotSpot(hotSpot.toPoint());
+            }
+            const QPointer<StackPopupController> guard(this);
+            drag->exec(Qt::CopyAction | Qt::MoveAction | Qt::LinkAction, Qt::MoveAction);
+            if (!guard) {
+                return;
+            }
+            m_fileDragging = false;
+            Q_EMIT fileDragFinished();
+        },
+        Qt::QueuedConnection);
 }
 
 void StackPopupController::setBlurShapes(const QVariantList &shapes)

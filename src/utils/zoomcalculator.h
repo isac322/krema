@@ -38,7 +38,28 @@ enum class ZoomStyle : int {
     Parabolic = 0,
     /// Icons scale in place with the Gaussian curve; nothing moves.
     InPlace = 1,
+    /// As Parabolic, along the macOS Dock's measured curve (macZoomFactor).
+    MacOS = 2,
 };
+
+/// Reach of the macOS Dock's magnification on each side of the pointer, in
+/// tile pitches (icon plus spacing). Measured on macOS 26 from the Dock's
+/// accessibility frames: 2.9 to 3.1 pitches at tile sizes 40 to 128,
+/// independent of the magnified size.
+inline constexpr double kMacZoomRadiusFactor = 3.0;
+
+/// The macOS Dock's magnification curve (measured):
+/// 1 + (maxZoomFactor - 1) * cos(pi/2 * distance / radius) within the radius,
+/// radius = pitch * kMacZoomRadiusFactor; 1 beyond it.
+[[nodiscard]] inline double macZoomFactor(double distance, double pitch, double maxZoomFactor)
+{
+    const double radius = pitch * kMacZoomRadiusFactor;
+    const double d = std::abs(distance);
+    if (maxZoomFactor <= 1.0 || radius <= 0.0 || d >= radius) {
+        return 1.0;
+    }
+    return 1.0 + (maxZoomFactor - 1.0) * std::cos(std::numbers::pi / 2.0 * d / radius);
+}
 
 /// Zoomed layout of a row of dock items along the dock's primary axis.
 struct DockZoomLayout {
@@ -46,6 +67,13 @@ struct DockZoomLayout {
     std::vector<double> offsets; ///< Per-item translation of the icon centre from its rest centre
     double leadingGrowth = 0.0; ///< Background extension before its rest leading edge (>= 0)
     double trailingGrowth = 0.0; ///< Background extension after its rest trailing edge (>= 0)
+};
+
+/// A fixed, unscaled gap inserted on the primary axis before item @p index
+/// (a section divider). Gaps are never scaled or compressed by zoom.
+struct ZoomGap {
+    int index = -1; ///< First item after the gap
+    double size = 0.0; ///< Extra primary-axis extent of the gap
 };
 
 /// Compute the zoom layout of @p count equally sized dock items for one cursor
@@ -110,8 +138,7 @@ struct DockZoomLayout {
                                                     double restStart,
                                                     double iconSize,
                                                     double spacing,
-                                                    int boundary,
-                                                    double boundaryGap,
+                                                    const std::vector<ZoomGap> &gaps,
                                                     double restBackgroundStart,
                                                     double restBackgroundEnd,
                                                     double maxZoomFactor,
@@ -135,14 +162,39 @@ struct DockZoomLayout {
         return layout;
     }
 
-    const bool hasBoundary = boundary >= 0 && boundary < count && boundaryGap > 0.0;
-    const auto restCentre = [restStart, pitch, iconSize, boundary, boundaryGap, hasBoundary](std::size_t i) {
-        const double extra = hasBoundary && static_cast<int>(i) >= boundary ? boundaryGap : 0.0;
-        return restStart + static_cast<double>(i) * pitch + extra + iconSize * 0.5;
+    // Only gaps that fall strictly inside the row take effect. gapAt[i] is the
+    // fixed gap directly before item i, gapBefore[i] the running total.
+    std::vector<double> gapAt(n, 0.0);
+    double totalGap = 0.0;
+    for (const ZoomGap &gap : gaps) {
+        if (gap.index >= 0 && gap.index < count && gap.size > 0.0) {
+            gapAt[static_cast<std::size_t>(gap.index)] += gap.size;
+            totalGap += gap.size;
+        }
+    }
+    std::vector<double> gapBefore(n, 0.0);
+    for (std::size_t i = 0; i < n; ++i) {
+        gapBefore[i] = (i > 0 ? gapBefore[i - 1] : 0.0) + gapAt[i];
+    }
+    const auto restCentre = [restStart, pitch, iconSize, &gapBefore](std::size_t i) {
+        return restStart + static_cast<double>(i) * pitch + gapBefore[i] + iconSize * 0.5;
     };
 
+    // Magnification ignores the fixed gaps (separators), as in the macOS
+    // Dock: the bump keeps its size while sweeping across a section divider
+    // instead of shrinking because icons past the gap seem farther away.
+    // A cursor inside a gap stays at the gap's edge.
+    double cursorWithoutGaps = cursor;
     for (std::size_t i = 0; i < n; ++i) {
-        layout.scales[i] = parabolicZoomFactor(restCentre(i) - cursor, iconSize, maxZoomFactor);
+        if (gapAt[i] > 0.0) {
+            const double gapStart = restStart + static_cast<double>(i) * pitch - spacing * 0.5 + gapBefore[i] - gapAt[i];
+            cursorWithoutGaps -= std::clamp(cursor - gapStart, 0.0, gapAt[i]);
+        }
+    }
+    for (std::size_t i = 0; i < n; ++i) {
+        const double centreWithoutGaps = restStart + static_cast<double>(i) * pitch + iconSize * 0.5;
+        const double distance = centreWithoutGaps - cursorWithoutGaps;
+        layout.scales[i] = style == ZoomStyle::MacOS ? macZoomFactor(distance, pitch, maxZoomFactor) : parabolicZoomFactor(distance, iconSize, maxZoomFactor);
     }
     if (style == ZoomStyle::InPlace) {
         return layout;
@@ -153,25 +205,43 @@ struct DockZoomLayout {
         growth += iconSize * (scale - 1.0);
     }
 
-    const double sigma = iconSize * kDefaultZoomSigmaFactor;
+    // Spread of the bump, for sharing the growth between the two ends.
+    const double sigma = style == ZoomStyle::MacOS ? pitch * kMacZoomRadiusFactor / 2.4 : iconSize * kDefaultZoomSigmaFactor;
     const double rowStart = restStart - spacing * 0.5;
-    const double rowEnd = rowStart + static_cast<double>(n) * pitch + (hasBoundary ? boundaryGap : 0.0);
+    const double rowEnd = rowStart + static_cast<double>(n) * pitch + totalGap;
     const double before = std::erf(std::max(0.0, cursor - rowStart) / sigma);
     const double after = std::erf(std::max(0.0, rowEnd - cursor) / sigma);
     const double leadingShare = before + after > 0.0 ? before / (before + after) : 0.5;
 
+    // The macOS curve reaches only a few icons, so the sum of their sampled
+    // growth wobbles by a few percent as the pointer moves between icons,
+    // and a centred dock would twitch. Lay out its continuous equivalent
+    // instead (the area under the curve over the row): the magnified Dock
+    // keeps its width while sweeping, as in macOS.
+    double layoutGrowth = growth;
+    if (style == ZoomStyle::MacOS && growth > 0.0) {
+        const double radius = pitch * kMacZoomRadiusFactor;
+        const double rowStartWithoutGaps = restStart - spacing * 0.5;
+        const double rowEndWithoutGaps = rowStartWithoutGaps + static_cast<double>(n) * pitch;
+        const double from = std::max(rowStartWithoutGaps, cursorWithoutGaps - radius);
+        const double to = std::min(rowEndWithoutGaps, cursorWithoutGaps + radius);
+        if (to > from) {
+            const double k = std::numbers::pi / 2.0 / radius;
+            const double area = (std::sin(k * (to - cursorWithoutGaps)) - std::sin(k * (from - cursorWithoutGaps))) / k;
+            layoutGrowth = (maxZoomFactor - 1.0) * iconSize * area / pitch;
+        }
+    }
+
     // Slack between the background's rest edges and the surface bounds.
     const double roomL = std::max(0.0, restBackgroundStart - minEdge);
     const double roomR = std::max(0.0, maxEdge - restBackgroundEnd);
-    const double fitted = std::min(growth, roomL + roomR);
+    const double fitted = std::min(layoutGrowth, roomL + roomR);
     const double leading = std::clamp(fitted * leadingShare, fitted - roomR, roomL);
     const double positionalShare = growth > 0.0 ? fitted / growth : 0.0;
 
     double edge = restStart - leading;
     for (std::size_t i = 0; i < n; ++i) {
-        if (hasBoundary && static_cast<int>(i) == boundary) {
-            edge += boundaryGap;
-        }
+        edge += gapAt[i];
         const double width = iconSize + iconSize * (layout.scales[i] - 1.0) * positionalShare;
         layout.offsets[i] = edge + width * 0.5 - restCentre(i);
         edge += width + spacing;
@@ -179,6 +249,42 @@ struct DockZoomLayout {
     layout.leadingGrowth = leading;
     layout.trailingGrowth = fitted - leading;
     return layout;
+}
+
+/// Single-separator form kept for existing callers: @p boundary is the
+/// first item in the second zone (or -1) and @p boundaryGap its fixed gap.
+[[nodiscard]] inline DockZoomLayout computeDockZoom(int count,
+                                                    double restStart,
+                                                    double iconSize,
+                                                    double spacing,
+                                                    int boundary,
+                                                    double boundaryGap,
+                                                    double restBackgroundStart,
+                                                    double restBackgroundEnd,
+                                                    double maxZoomFactor,
+                                                    ZoomStyle style,
+                                                    bool active,
+                                                    double cursor,
+                                                    double minEdge,
+                                                    double maxEdge)
+{
+    std::vector<ZoomGap> gaps;
+    if (boundary >= 0) {
+        gaps.push_back({boundary, boundaryGap});
+    }
+    return computeDockZoom(count,
+                           restStart,
+                           iconSize,
+                           spacing,
+                           gaps,
+                           restBackgroundStart,
+                           restBackgroundEnd,
+                           maxZoomFactor,
+                           style,
+                           active,
+                           cursor,
+                           minEdge,
+                           maxEdge);
 }
 
 } // namespace krema

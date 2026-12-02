@@ -6,6 +6,7 @@
 #include "config/screensettings.h"
 #include "dockview.h"
 #include "dockvisibilitycontroller.h"
+#include "dragoverlaycontroller.h"
 #include "krema.h"
 #include "models/dockactions.h"
 #include "models/dockcontextmenu.h"
@@ -13,6 +14,7 @@
 #include "models/taskiconprovider.h"
 #include "previewcontroller.h"
 #include "settingswindow.h"
+#include "stackpopupcontroller.h"
 
 #include <QQuickItem>
 #include <QtQml>
@@ -36,6 +38,8 @@ DockShell::DockShell(KremaSettings *globalSettings,
     , m_actions(std::make_unique<DockActions>(model, this))
     , m_contextMenu(std::make_unique<DockContextMenu>(model, m_actions.get(), tracker, this))
     , m_previewController(std::make_unique<PreviewController>(model, m_view.get(), globalSettings))
+    , m_stackPopup(std::make_unique<StackPopupController>(m_view.get()))
+    , m_dragOverlay(std::make_unique<DragOverlayController>(m_view.get()))
 {
 }
 
@@ -59,6 +63,8 @@ void DockShell::initialize(DockPlatform::Edge edge, DockPlatform::VisibilityMode
     ctx->setContextProperty(QStringLiteral("DockActions"), m_actions.get());
     ctx->setContextProperty(QStringLiteral("DockContextMenu"), m_contextMenu.get());
     ctx->setContextProperty(QStringLiteral("PreviewController"), m_previewController.get());
+    ctx->setContextProperty(QStringLiteral("DockStack"), m_stackPopup.get());
+    ctx->setContextProperty(QStringLiteral("DockDragOverlay"), m_dragOverlay.get());
 
     // Initialize dock view (creates DockVisibility, registers it, loads QML, shows window)
     m_view->initialize(m_model->tasksModel(), m_model->virtualDesktopInfo(), m_model->activityInfo(), edge, visibilityMode);
@@ -130,6 +136,8 @@ void DockShell::connectSettingsSignals()
     // Per-screen overrideable: iconSize, maxZoomFactor, floating → use ScreenSettings signals
     connect(ss, &ScreenSettings::iconSizeChanged, m_view.get(), &DockView::updateSize);
     connect(ss, &ScreenSettings::maxZoomFactorChanged, m_view.get(), &DockView::updateSize);
+    connect(m_settings, &KremaSettings::MacMagnificationChanged, m_view.get(), &DockView::updateSize);
+    connect(m_settings, &KremaSettings::MagnificationSizeChanged, m_view.get(), &DockView::updateSize);
     // The preview shares the displayed dock depth, not only its target inset.
     connect(m_view.get(), &DockView::displayedEdgeDistanceChanged, m_previewController.get(), [this]() {
         if (m_previewController->isVisible()) {
@@ -170,8 +178,8 @@ void DockShell::connectSettingsSignals()
     connect(s, &KremaSettings::UseSystemColorChanged, m_view.get(), &DockView::applyBackgroundStyle);
 
     // Re-apply blur region when panel geometry or corner radius changes
-    connect(m_view->visibilityController(), &DockVisibilityController::panelRectChanged, m_view.get(), &DockView::applyBackgroundStyle);
-    connect(ss, &ScreenSettings::cornerRadiusChanged, m_view.get(), &DockView::applyBackgroundStyle);
+    connect(m_view->visibilityController(), &DockVisibilityController::panelRectChanged, m_view.get(), &DockView::updateBackgroundRegion);
+    connect(ss, &ScreenSettings::cornerRadiusChanged, m_view.get(), &DockView::updateBackgroundRegion);
 
     // Platform-level changes — per-screen overrideable: edge, visibilityMode
     connect(ss, &ScreenSettings::edgeChanged, this, [this]() {

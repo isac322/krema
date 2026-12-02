@@ -20,6 +20,8 @@ class DockModel;
 class DockView;
 class NotificationTracker;
 class PreviewController;
+class StackPopupController;
+class DragOverlayController;
 class ScreenSettings;
 class SettingsWindow;
 
@@ -71,6 +73,8 @@ private:
     // Declared after m_view so it is destroyed first: the preview surface
     // shares the dock's QML engine and binds to its "DockView" context property.
     std::unique_ptr<PreviewController> m_previewController;
+    std::unique_ptr<StackPopupController> m_stackPopup;
+    std::unique_ptr<DragOverlayController> m_dragOverlay;
 };
 
 } // namespace krema

@@ -11,6 +11,7 @@
 #include <QDateTime>
 #include <QFileInfo>
 #include <QLoggingCategory>
+#include <QTimer>
 
 Q_DECLARE_LOGGING_CATEGORY(lcModel)
 
@@ -301,18 +302,13 @@ QString menuIdForDesktopFile(const QUrl &url)
     return {};
 }
 
-}
-
-bool DockActions::addLauncher(const QUrl &url)
+// Resolve a launcher URL (.desktop path or applications: URL) to the canonical
+// applications:<menuId> URL known to Plasma's service database.
+QUrl resolveLauncherUrl(const QUrl &url)
 {
     if (!url.isValid()) {
-        return false;
+        return {};
     }
-
-    // Resolve the URL to a canonical applications: menu ID. Local .desktop
-    // files are accepted only when they are an installed service entry, so a
-    // copy outside the application directories (or a menu symlink such as
-    // LibreOffice's writer.desktop) maps to its real menu ID.
     QString menuId;
     if (url.isLocalFile()) {
         menuId = menuIdForDesktopFile(url);
@@ -326,15 +322,76 @@ bool DockActions::addLauncher(const QUrl &url)
             menuId = service->menuId();
         }
     }
-
     // requestAddLauncher() dereferences the service without a null check, so
     // only pass menu IDs the service database resolves to themselves.
     const KService::Ptr service = menuId.isEmpty() ? KService::Ptr() : KService::serviceByMenuId(menuId);
     if (!service || service->menuId() != menuId) {
+        return {};
+    }
+    return QUrl(QStringLiteral("applications:") + menuId);
+}
+
+} // namespace
+
+bool DockActions::pinTaskAt(int index, int position)
+{
+    const auto tasksModel = m_model->tasks();
+    const QModelIndex idx = tasksModel.index(index, 0);
+    if (!idx.isValid() || m_model->isPinned(index)) {
+        return false;
+    }
+    return pinUrlAt(idx.data(tasks::roles().LauncherUrlWithoutIcon).toUrl(), position);
+}
+
+bool DockActions::pinUrlAt(const QUrl &url, int position)
+{
+    const QUrl resolvedUrl = resolveLauncherUrl(url);
+    if (!resolvedUrl.isValid()) {
+        return false;
+    }
+    const auto existing = m_model->tasks();
+    if (existing.launcherPosition(resolvedUrl) != -1 || (url != resolvedUrl && existing.launcherPosition(url) != -1)) {
+        return false;
+    }
+    if (!addLauncher(url)) {
+        return false;
+    }
+    // The pinned task joins the pinned apps once the model has re-sorted:
+    // then move it where it was dropped. Compare both raw and canonicalized
+    // URLs so file:// and applications: forms match reliably. Try immediately
+    // first so the dock does not linger in the unpinned zone for an extra frame.
+    auto tryMovePinned = [this, url, resolvedUrl, position]() -> bool {
+        const auto model = m_model->tasks();
+        for (int row = 0; row < model.rowCount(); ++row) {
+            if (!m_model->isPinned(row)) {
+                continue;
+            }
+            const QUrl rowUrl = model.index(row, 0).data(tasks::roles().LauncherUrlWithoutIcon).toUrl();
+            if (rowUrl == url || rowUrl == resolvedUrl || resolveLauncherUrl(rowUrl) == resolvedUrl) {
+                if (row != position) {
+                    moveTask(row, position);
+                }
+                return true;
+            }
+        }
+        return false;
+    };
+    if (!tryMovePinned()) {
+        QTimer::singleShot(0, this, tryMovePinned);
+    }
+    return true;
+}
+
+bool DockActions::addLauncher(const QUrl &url)
+{
+    if (!url.isValid()) {
+        return false;
+    }
+    const QUrl resolvedUrl = resolveLauncherUrl(url);
+    if (!resolvedUrl.isValid()) {
         qCWarning(lcModel) << "Refusing to pin launcher unknown to the service database:" << url;
         return false;
     }
-    const QUrl resolvedUrl = QUrl(QStringLiteral("applications:") + menuId);
 
     const bool ok = m_model->tasks().requestAddLauncher(resolvedUrl);
     if (ok) {

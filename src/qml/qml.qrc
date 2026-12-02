@@ -8,6 +8,11 @@
         <file>SettingsDialog.qml</file>
         <file>PreviewPopup.qml</file>
         <file>PreviewThumbnail.qml</file>
+        <file>MinimizedWindowTile.qml</file>
+        <file>FolderStackTile.qml</file>
+        <file>StackPopup.qml</file>
+        <file>PanelShadow.qml</file>
+        <file>DragOverlay.qml</file>
         <file>settings/ChoiceCard.qml</file>
         <file>settings/SliderDelegate.qml</file>
         <file>settings/SettingsPage.qml</file>
@@ -16,12 +21,20 @@
         <file>settings/ColorSwatchButton.qml</file>
         <file>settings/ShadowScene3D.qml</file>
         <file>settings/IconsPage.qml</file>
+        <file>settings/PresetsPage.qml</file>
         <file>settings/LayoutPage.qml</file>
         <file>settings/PanelStylePage.qml</file>
         <file>settings/ShadowPage.qml</file>
         <file>settings/AnimationsPage.qml</file>
         <file>settings/BehaviorPage.qml</file>
+        <file>settings/FoldersPage.qml</file>
         <file>settings/MonitorsPage.qml</file>
         <file>settings/PreviewPage.qml</file>
+    </qresource>
+    <qresource prefix="/icons/trash">
+        <file alias="krema-trash-empty-light.svg">../icons/trash/krema-trash-empty-light.svg</file>
+        <file alias="krema-trash-full-light.svg">../icons/trash/krema-trash-full-light.svg</file>
+        <file alias="krema-trash-empty-dark.svg">../icons/trash/krema-trash-empty-dark.svg</file>
+        <file alias="krema-trash-full-dark.svg">../icons/trash/krema-trash-full-dark.svg</file>
     </qresource>
 </RCC>

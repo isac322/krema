@@ -202,7 +202,7 @@ Extensible widget architecture.
 | Desktop Environment | **KDE Plasma 6** (Wayland only) |
 | UI Framework | Qt 6.8+ / Qt Quick |
 | KDE Frameworks | KDE Frameworks 6.0+ (Config, WindowSystem, I18n, CoreAddons, DBusAddons, GlobalAccel, IconThemes) |
-| KDE Plasma Integration | Task Manager and Notification Manager QML modules, LayerShellQt, KPipeWire |
+| KDE Plasma Integration | Task Manager and Notification Manager QML modules, LayerShellQt, KPipeWire, PlasmaActivitiesStats (optional) |
 | Additional KDE Libraries | Kirigami, Kirigami Addons, KColorScheme, KService, KIO, KJobWidgets, KCrash, KXmlGui |
 | Rendering | QRhi (automatic Vulkan/OpenGL selection) |
 | Build System | CMake + ECM + Ninja |

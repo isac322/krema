@@ -592,12 +592,15 @@ class DescriptionChanges:
 
 def context_menu_entries(pinned: bool, is_window: bool, has_notifications: bool = False, desktop_actions: Sequence[str] = ()) -> list[str]:
     """Enabled entries of a dock item's context menu in order (the disabled
-    app-name header and separators are skipped by keyboard navigation);
-    mirrors src/models/dockcontextmenu.cpp. ``desktop_actions`` are the
-    visible desktop-file actions of the app, in their Actions= order."""
+    app-name header, section headers, and separators are skipped by keyboard
+    navigation); mirrors src/models/dockcontextmenu.cpp. ``desktop_actions`` are
+    the visible desktop-file actions of the app, in their Actions= order."""
     entries = [*desktop_actions, "Unpin from Dock" if pinned else "Pin to Dock", "New Instance"]
+    if is_window:
+        entries.append("More")
     if has_notifications:
         entries.append("Clear Notifications")
+    entries.append("Configure Krema...")
     if is_window:
         entries.append("Close")
     return entries

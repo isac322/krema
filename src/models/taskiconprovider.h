@@ -16,13 +16,14 @@ namespace krema
 
 /// Cached normalization analysis for an icon.
 struct IconNormalizationInfo {
-    /// Bounding-box ratio: max(content width, height) / probeSize (0.0–1.0).
+    /// Bounding-box ratio: max(body width, height) / actualProbeDim (0.0–1.0).
     qreal contentRatio = 1.0;
-    /// Fill ratio within content bounding box (square=~1.0, circle=~π/4≈0.785).
-    qreal fillRatio = 1.0;
-    /// Size at which the icon was analyzed.
+    /// Alpha-weighted visual mass within the square bodyDim × bodyDim box
+    /// (square≈1.0, squircle≈0.90, circle≈0.785).
+    qreal squareFill = 1.0;
+    /// Actual canvas dimension at which the icon was analyzed.
     int probeSize = 0;
-    /// Content bounding rect within the probe image.
+    /// Visual body bounding rect within the probe image.
     QRect contentBounds;
 };
 
@@ -65,11 +66,8 @@ private:
     /// normalization geometry.
     IconNormalizationInfo analyzeIcon(const QString &iconName, const QIcon &icon);
 
-    /// Load, crop, and scale an icon to fill the target size.
-    QPixmap normalizePixmap(const QIcon &icon, int targetSize, const IconNormalizationInfo &info);
-
-    /// Shrink an icon to add breathing room. Factor 1.0 = no shrink, 0.88 = 12% smaller.
-    static QPixmap shrinkPixmap(const QIcon &icon, int targetSize, qreal shrinkFactor);
+    /// Load, rescale, and center an icon to a perceptually uniform target size.
+    QPixmap normalizePixmap(const QIcon &icon, int targetSize, const IconNormalizationInfo &info, qreal iconScale);
 
     QMutex m_mutex;
     QHash<QString, IconNormalizationInfo> m_cache;
@@ -84,11 +82,20 @@ private:
     static QCache<QString, QIcon> s_rawIcons;
     static constexpr int kRawIconCacheCapacity = 256;
 
+    /// Alpha threshold for core icon body bounds (ignores faint baked drop shadows).
+    static constexpr int kBodyAlphaThreshold = 96;
+    /// Fallback alpha threshold for translucent icons with no opaque body pixels.
     static constexpr int kAlphaThreshold = 25;
-    static constexpr qreal kMinContentRatio = 0.92;
+    /// Alpha threshold below which pixels are ignored in optical area weighting.
+    static constexpr int kMassAlphaThreshold = 64;
+    /// Target canvas fill for a solid full square (1.0 squareFill).
+    static constexpr qreal kTargetSquareFill = 0.84;
+    /// Maximum canvas fill for circular / irregular icons (leaves ≥3% margin per side).
+    static constexpr qreal kMaxFill = 0.94;
+    /// Optical compensation exponent: targetFill = clamp(kTargetSquareFill / squareFill^p).
+    static constexpr qreal kOpticalExponent = 0.35;
+    /// Safety cap on upscaling tiny or heavily padded icons.
     static constexpr qreal kMaxEffectiveScale = 1.5;
-    static constexpr qreal kMinMarginRatio = 0.06;
-    static constexpr qreal kEdgeToEdgeFill = 0.88;
 };
 
 } // namespace krema

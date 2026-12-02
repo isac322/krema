@@ -893,11 +893,22 @@ def _tooltip_bbox(shot: np.ndarray, baseline: np.ndarray) -> Rect | None:
     return bbox if bbox is not None and 14 <= bbox.height <= 48 else None
 
 
-def _tooltip_glyph_mask(shot: np.ndarray, rect: Rect) -> np.ndarray:
+def _tooltip_glyph_mask(shot: np.ndarray, rect: Rect, *, interior: bool = False) -> np.ndarray:
     region = shot[rect.y : rect.y + rect.height, rect.x : rect.x + rect.width]
     luminance = region[..., :3] @ np.array([0.299, 0.587, 0.114])
     background = np.median(luminance)
-    return np.abs(luminance - background) > 80
+    mask = np.abs(luminance - background) > 80
+    if interior:
+        # Exclude the rounded capsule corners and 6 px pointer arrow tip so
+        # background peeking outside the capsule silhouette does not count as glyphs.
+        pill_rows = (np.abs(luminance - background) < 40).mean(axis=1) > 0.6
+        ys = np.where(pill_rows)[0]
+        body = np.zeros_like(mask, dtype=bool)
+        if len(ys) > 4:
+            trim_x = min(8, rect.width // 6)
+            body[ys[0] + 1 : ys[-1], trim_x : rect.width - trim_x] = True
+        mask &= body
+    return mask
 
 
 def _tooltip_glyph_count(shot: np.ndarray, rect: Rect, glyphs: np.ndarray | None = None) -> int:
@@ -968,7 +979,7 @@ def test_mouse013_group_preview_clears_tooltip_and_restores_it_after_close(
     )
     assert target_tip is not None and 14 <= target_tip.height <= 48
     target_reference = _pixels(krema.screenshot("qa011-target-tooltip-glyphs", band))
-    target_glyphs = _tooltip_glyph_mask(target_reference, target_tip)
+    target_glyphs = _tooltip_glyph_mask(target_reference, target_tip, interior=True)
     assert _tooltip_glyph_count(target_reference, target_tip, target_glyphs) >= 40
     krema.move_away(close_preview=False)
     wait_until(
@@ -983,7 +994,7 @@ def test_mouse013_group_preview_clears_tooltip_and_restores_it_after_close(
     )
     assert group_tip is not None
     group_reference = _pixels(krema.screenshot("qa011-group-tooltip-glyphs", band))
-    group_glyphs = _tooltip_glyph_mask(group_reference, group_tip)
+    group_glyphs = _tooltip_glyph_mask(group_reference, group_tip, interior=True)
     assert _tooltip_glyph_count(group_reference, group_tip, group_glyphs) >= 40
     krema.click_item(NAME1)
     wait_until(krema.preview_visible, message="explicit group preview to become visible")

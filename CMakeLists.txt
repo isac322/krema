@@ -60,6 +60,7 @@ find_package(KF6Kirigami ${KF6_MIN_VERSION} REQUIRED)
 find_package(KF6KirigamiAddons REQUIRED)
 find_package(LayerShellQt ${LAYER_SHELL_QT_MIN_VERSION} REQUIRED)
 find_package(KPipeWire REQUIRED)
+find_package(PlasmaActivitiesStats QUIET)
 find_package(Wayland 1.22 REQUIRED COMPONENTS Client)
 find_package(WaylandScanner REQUIRED)
 

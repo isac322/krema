@@ -71,12 +71,14 @@ SIDEBAR = SETTINGS_PAGES_XPATH
 SETTINGS_TITLE = "Settings — Krema"
 COLOR_DIALOG = "//frame[@name='Choose tint color']"
 PAGES = [
+    "Presets",
     "Icons",
     "Layout & Position",
     "Panel Style",
     "Shadow",
     "Animations & Badges",
     "Behavior",
+    "Folders & Files",
     "Monitors & Desktops",
     "Window Preview",
     "About Krema",
@@ -462,8 +464,13 @@ def test_set001_settings_opens_once_with_formcard_controls_and_keeps_dock_shown(
     app_windows_after = [w for w in kwin.app_windows() if w.pid == krema.pid]
     assert len(app_windows_after) == len(app_windows_before) + 1
     assert win.title == SETTINGS_TITLE and win.normal_window
-    # Sidebar pages in order, Icons shown by default.
-    wait_until(lambda: [e.get_attribute("name") for e in krema.find_all(SIDEBAR)] == PAGES, message="sidebar pages")
+    # Sidebar pages in visual top-to-bottom order, Icons shown by default.
+    sidebar_items = wait_until(
+        lambda: items if len(items := krema.find_all(SIDEBAR)) == len(PAGES) else None,
+        message="all sidebar pages in Settings",
+    )
+    ordered = [e.get_attribute("name") for e in sorted(sidebar_items, key=lambda e: krema.screen_rect(e, "settings").y)]
+    assert ordered == PAGES, f"unexpected sidebar order: {ordered}"
     assert current_page(krema) == "Icons"
     assert krema.find(f"{SETTINGS}//{PAGE_ROLE}[@name='Icons']") is not None
     # FormCard widgets exposed with labels.

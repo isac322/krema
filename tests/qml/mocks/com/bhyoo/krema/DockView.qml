@@ -21,6 +21,9 @@ QtObject {
 
     function beginFloatingPaddingTransition() {}
     function releaseFloatingPaddingEnvelope() {}
+    function setIconResizeEnvelope(maxIconSize) {}
+    function beginIconResize(maxIconSize) {}
+    function endIconResize() {}
 
     // Production DockView::zoomLayout (krema::computeDockZoom), not a copy.
     function zoomLayout(count, restStart, iconSize, spacing, boundary, boundaryGap,
@@ -30,6 +33,16 @@ QtObject {
                                            boundaryGap, restBackgroundStart, restBackgroundEnd,
                                            maxZoomFactor, style, active, cursor,
                                            minEdge, maxEdge)
+    }
+
+    // Production DockView::zoomLayoutWithGaps, not a copy.
+    function zoomLayoutWithGaps(count, restStart, iconSize, spacing, gaps,
+                                restBackgroundStart, restBackgroundEnd, maxZoomFactor, style,
+                                active, cursor, minEdge, maxEdge) {
+        return ZoomLayoutEngine.zoomLayoutWithGaps(count, restStart, iconSize, spacing, gaps,
+                                                   restBackgroundStart, restBackgroundEnd,
+                                                   maxZoomFactor, style, active, cursor,
+                                                   minEdge, maxEdge)
     }
 
     function surfaceHeight(iconSize, padding, maxZoomFactor, tooltipReserve, floatingPadding) {

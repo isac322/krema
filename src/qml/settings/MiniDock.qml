@@ -39,8 +39,15 @@ Item {
     property real iconSize: DockSettings.iconSize
     property real iconSpacing: DockSettings.iconSpacing
     property real maxZoomFactor: DockSettings.maxZoomFactor
+    property bool macMagnification: DockSettings.macMagnification
+    property real magnificationSize: DockSettings.magnificationSize
     /// 0 Parabolic, 1 In place.
     property int zoomStyle: DockSettings.zoomStyle
+    readonly property real effectiveMaxZoom: macMagnification
+        ? Math.max(1.0, magnificationSize / Math.max(1.0, iconSize))
+        : maxZoomFactor
+    /// 0 Parabolic, 1 In place, 2 macOS.
+    readonly property int effectiveZoomStyle: macMagnification ? 2 : zoomStyle
     property real iconScale: DockSettings.iconScale
     property bool iconNormalization: DockSettings.iconNormalization
     property real cornerRadius: DockSettings.cornerRadius
@@ -61,6 +68,22 @@ Item {
     property int badgePosition: DockSettings.badgePosition
     property bool badgeUseAccentColor: DockSettings.badgeUseAccentColor
     property string badgeCustomColor: DockSettings.badgeCustomColor
+
+    /// Optional multi-section preview (Pinned | Recent & Running | Minimized & Trash)
+    /// for Presets and Layout previews. Off by default so existing pages keep `apps`.
+    property bool showSections: false
+    property bool separateLaunchers: DockSettings.separateLaunchers
+    property bool showRecentApps: DockSettings.showRecentApps
+    property bool showMinimizedWindows: DockSettings.showMinimizedWindows
+    property bool showTrash: DockSettings.showTrash
+    property bool spaciousSeparators: DockSettings.spaciousSeparators
+    property bool stillSeparators: DockSettings.stillSeparators
+    property int separatorHeight: DockSettings.separatorHeight
+    property bool singleRunningIndicator: DockSettings.singleRunningIndicator
+    property int snapshotBadgeSize: DockSettings.snapshotBadgeSize
+    property string trashIconTheme: DockSettings.trashIconTheme
+    property int recentAppsCount: DockSettings.recentAppsCount
+    property bool interactive: true
 
     readonly property bool _badgeOnLeft: badgePosition === 1
         || (badgePosition === 2 && edge === 2)
@@ -113,13 +136,61 @@ Item {
     /// "inactive", "minimized" or "launcher"), badge count and the simulated
     /// internal padding (icon fill ratio) that icon size normalization removes.
     property var apps: [
-        { icon: "org.kde.dolphin", fallback: "system-file-manager", state: "inactive", badge: 0, padding: 1.0 },
-        { icon: "org.kde.konsole", fallback: "utilities-terminal", state: "active", badge: 0, padding: 1.0 },
-        { icon: "org.kde.kate", fallback: "accessories-text-editor", state: "minimized", badge: 0, padding: 0.82 },
-        { icon: "firefox", fallback: "org.kde.falkon", state: "inactive", badge: 0, padding: 1.0 },
-        { icon: "systemsettings", fallback: "preferences-system", state: "launcher", badge: 0, padding: 0.88 },
-        { icon: "org.kde.discover", fallback: "system-software-install", state: "launcher", badge: 3, padding: 1.0 }
+        { icon: "org.kde.dolphin", fallback: "system-file-manager", state: "inactive", badge: 0, padding: 1.0, windows: 1 },
+        { icon: "org.kde.konsole", fallback: "utilities-terminal", state: "active", badge: 0, padding: 1.0, windows: 2 },
+        { icon: "org.kde.kate", fallback: "accessories-text-editor", state: "minimized", badge: 0, padding: 0.82, windows: 1 },
+        { icon: "firefox", fallback: "org.kde.falkon", state: "inactive", badge: 0, padding: 1.0, windows: 1 },
+        { icon: "systemsettings", fallback: "preferences-system", state: "launcher", badge: 0, padding: 0.88, windows: 0 },
+        { icon: "org.kde.discover", fallback: "system-software-install", state: "launcher", badge: 3, padding: 1.0, windows: 0 }
     ]
+
+    readonly property bool _hasMiddleZone: showSections && (separateLaunchers || showRecentApps)
+    readonly property bool _hasTrailingZone: showSections && (showMinimizedWindows || showTrash)
+    readonly property int _closedRecentDemoCount: showRecentApps
+        ? Math.min(3, Math.max(1, recentAppsCount - (separateLaunchers ? 1 : 0)))
+        : 0
+    readonly property int _middleCount: _hasMiddleZone ? ((separateLaunchers ? 1 : 0) + _closedRecentDemoCount) : 0
+    readonly property int _middleBoundary: _hasMiddleZone ? 4 : -1
+    readonly property int _trailingBoundary: _hasTrailingZone ? 4 + _middleCount : -1
+    readonly property var _separatorBoundaries: {
+        let b = []
+        if (_middleBoundary > 0) b.push(_middleBoundary)
+        if (_trailingBoundary > 0) b.push(_trailingBoundary)
+        return b
+    }
+    readonly property var displayedApps: {
+        if (!showSections || (!_hasMiddleZone && !_hasTrailingZone)) {
+            return apps
+        }
+        let items = [
+            { icon: "org.kde.dolphin", fallback: "system-file-manager", state: "inactive", badge: 0, padding: 1.0, windows: 1 },
+            { icon: "org.kde.konsole", fallback: "utilities-terminal", state: "active", badge: 0, padding: 1.0, windows: 2 },
+            { icon: "systemsettings", fallback: "preferences-system", state: "launcher", badge: 0, padding: 0.88, windows: 0 },
+            { icon: "org.kde.discover", fallback: "system-software-install", state: "launcher", badge: 3, padding: 1.0, windows: 0 }
+        ]
+        if (_hasMiddleZone) {
+            if (separateLaunchers) {
+                items.push({ icon: "firefox", fallback: "org.kde.falkon", state: "inactive", badge: 0, padding: 1.0, windows: 1 })
+            }
+            const recentSamples = [
+                { icon: "org.kde.kate", fallback: "accessories-text-editor", state: "launcher", badge: 0, padding: 0.82, windows: 0 },
+                { icon: "org.kde.gwenview", fallback: "image-x-generic", state: "launcher", badge: 0, padding: 1.0, windows: 0 },
+                { icon: "org.kde.ark", fallback: "package-x-generic", state: "launcher", badge: 0, padding: 1.0, windows: 0 }
+            ]
+            for (let i = 0; i < _closedRecentDemoCount; ++i) {
+                items.push(recentSamples[i])
+            }
+        }
+        if (_hasTrailingZone) {
+            if (showMinimizedWindows) {
+                items.push({ icon: "org.kde.dolphin", fallback: "system-file-manager", state: "launcher", badge: 0, padding: 1.0, windows: 0, kind: "minimized" })
+            }
+            if (showTrash) {
+                items.push({ icon: "user-trash", fallback: "user-trash", state: "launcher", badge: 0, padding: 1.0, windows: 0, kind: "trash" })
+            }
+        }
+        return items
+    }
 
     /// Item drawn behind the dock (the stage wallpaper), blurred under the
     /// Panel Inherit and Acrylic styles. Must share the dock's parent
@@ -142,16 +213,23 @@ Item {
     property int zoomOutEasing: zoomProfile.zoomOutEasingType
 
     readonly property bool vertical: edge === 2 || edge === 3
-    readonly property int count: apps.length
+    readonly property int count: displayedApps.length
     readonly property int middleIndex: Math.floor(count / 2)
     /// Icon the measurement markers refer to.
     readonly property int focusIndex: hoveredIndex >= 0 ? Math.min(hoveredIndex, count - 1) : middleIndex
     /// The pointer is over the miniature.
     readonly property bool hovered: hoverArea.containsMouse
 
+    readonly property real _sepExtraReal: showSections
+        ? (spaciousSeparators
+            ? Math.max(iconSpacing + 1, 2 * Math.round(iconSize / 4) + 1 - iconSpacing)
+            : iconSpacing + 1)
+        : 0
+
     /// Length of the resting dock along its edge in real pixels.
     readonly property real restLengthReal: Math.max(
-        count * iconSize + Math.max(0, count - 1) * iconSpacing + 2 * Kirigami.Units.largeSpacing,
+        count * iconSize + Math.max(0, count - 1) * iconSpacing
+            + _separatorBoundaries.length * _sepExtraReal + 2 * Kirigami.Units.largeSpacing,
         Kirigami.Units.gridUnit * 6)
 
     /// Bounds of the focus icon at its current zoom.
@@ -177,12 +255,36 @@ Item {
     readonly property real padPx: Kirigami.Units.largeSpacing * unit
     readonly property real floatPx: floating ? floatingMargin * unit : 0
     readonly property real pitch: iconPx + gapPx
+    readonly property real _sepThickness: Math.max(1, unit)
+    readonly property real _sepExtraGap: showSections
+        ? (spaciousSeparators
+            ? Math.max(gapPx + _sepThickness, 2 * Math.round(iconPx / 4) + _sepThickness - gapPx)
+            : gapPx + _sepThickness)
+        : 0
+    readonly property real _totalSepGap: _separatorBoundaries.length * _sepExtraGap
+    function _gapBefore(idx) {
+        let g = 0
+        if (_middleBoundary > 0 && idx >= _middleBoundary) g += _sepExtraGap
+        if (_trailingBoundary > 0 && idx >= _trailingBoundary) g += _sepExtraGap
+        return g
+    }
+    function _cursorWithoutGaps(c) {
+        let adjusted = c
+        let prev = 0
+        for (let i = 0; i < _separatorBoundaries.length; ++i) {
+            const b = _separatorBoundaries[i]
+            const gapStart = b * pitch - gapPx / 2 + prev
+            adjusted -= Math.max(0, Math.min(_sepExtraGap, c - gapStart))
+            prev += _sepExtraGap
+        }
+        return adjusted
+    }
     readonly property real thickness: iconPx + 2 * padPx
     readonly property real length: restLengthReal * unit
-    readonly property real restContentLength: count * iconPx + Math.max(0, count - 1) * gapPx
+    readonly property real restContentLength: count * iconPx + Math.max(0, count - 1) * gapPx + _totalSepGap
     readonly property real restStart: (length - restContentLength) / 2
     // How far zoomed icons reach past the panel, away from the edge.
-    readonly property real zoomOverflow: iconPx * Math.max(0, maxZoomFactor - 1.0)
+    readonly property real zoomOverflow: iconPx * Math.max(0, effectiveMaxZoom - 1.0)
 
     width: vertical ? thickness : length
     height: vertical ? length : thickness
@@ -199,7 +301,7 @@ Item {
 
     property bool _pulseOn: false
     readonly property bool zoomed: hoverArea.containsMouse || hoveredIndex >= 0 || _pulseOn
-    readonly property real _staticCursor: focusIndex * pitch + iconPx / 2
+    readonly property real _staticCursor: focusIndex * pitch + _gapBefore(focusIndex) + iconPx / 2
     // Cursor in rest-row coordinates (0 = start of the first icon). Kept when
     // the pointer leaves so the zoom collapses where it left, as in the dock.
     property real _mouseCursor: _staticCursor
@@ -214,7 +316,7 @@ Item {
     }
 
     // 0 = rest, 1 = full zoom.
-    property real zoomAmount: zoomed && maxZoomFactor > 1.0 ? 1.0 : 0.0
+    property real zoomAmount: zoomed && effectiveMaxZoom > 1.0 ? 1.0 : 0.0
     Behavior on zoomAmount {
         id: zoomBehavior
         enabled: dock.zoomInDuration > 0 || dock.zoomOutDuration > 0
@@ -234,10 +336,10 @@ Item {
         iconPx, gapPx,
         -1, 0,
         -restStart, restContentLength + restStart,
-        1.0 + (maxZoomFactor - 1.0) * zoomAmount,
-        zoomStyle,
+        1.0 + (effectiveMaxZoom - 1.0) * zoomAmount,
+        effectiveZoomStyle,
         zoomAmount > 0,
-        cursor, -Infinity, Infinity)
+        _cursorWithoutGaps(cursor), -Infinity, Infinity)
 
     SequentialAnimation {
         id: pulseAnimation
@@ -361,7 +463,7 @@ Item {
 
         Repeater {
             id: repeater
-            model: dock.apps
+            model: dock.displayedApps
 
             Item {
                 id: slot
@@ -375,10 +477,14 @@ Item {
                 // extent; neighbours are pushed aside through zoomOffset.
                 // In place: the slot keeps its rest size and the icon
                 // magnifies over its neighbours (offsets are always 0).
-                readonly property real slotLength: dock.zoomStyle === 1 ? dock.iconPx : dock.iconPx * zoomScale
-                // Slot centre = rest centre + the layout's centre shift.
-                readonly property real primaryCenter: index * dock.pitch + dock.iconPx / 2 + zoomOffset
+                readonly property real slotLength: dock.effectiveZoomStyle === 1 ? dock.iconPx : dock.iconPx * zoomScale
+                // Slot centre = rest centre + fixed section gap + the layout's centre shift.
+                readonly property real primaryCenter: index * dock.pitch + dock._gapBefore(index) + dock.iconPx / 2 + zoomOffset
                 readonly property string windowState: modelData.state ?? "launcher"
+                readonly property string itemKind: modelData.kind ?? "app"
+                readonly property int dotCount: windowState === "launcher" || itemKind !== "app"
+                    ? 0
+                    : (dock.singleRunningIndicator ? 1 : Math.min(3, Math.max(1, modelData.windows ?? 1)))
                 readonly property int chatState: dock._chatStateFor(modelData)
                 readonly property int badgeCount: dock._badgeCountFor(modelData)
                 readonly property bool numericBadge:
@@ -409,41 +515,123 @@ Item {
                 // Cell rendered at the maximum zoom size and scaled down to
                 // the current zoom, so magnified icons stay crisp.
                 Item {
-                    readonly property real cellSize: dock.iconPx * Math.max(1.0, dock.maxZoomFactor)
+                    readonly property real cellSize: dock.iconPx * Math.max(1.0, dock.effectiveMaxZoom)
                     x: box.x + (box.width - width) / 2
                     y: box.y + (box.height - height) / 2
                     width: cellSize
                     height: cellSize
-                    scale: slot.zoomScale / Math.max(1.0, dock.maxZoomFactor)
+                    scale: slot.zoomScale / Math.max(1.0, dock.effectiveMaxZoom)
+                    visible: slot.index !== dock.hiddenIconIndex
 
                     Kirigami.Icon {
                         anchors.centerIn: parent
+                        visible: slot.itemKind !== "minimized"
                         // Simulated internal padding of padded icons, which
                         // icon size normalization removes in the dock.
                         readonly property real paddingRatio: dock.iconNormalization ? 1.0 : (slot.modelData.padding ?? 1.0)
                         width: parent.width * dock.iconScale * paddingRatio
                         height: width
-                        source: slot.modelData.icon
+                        source: slot.itemKind === "trash" && typeof DockSections !== "undefined"
+                            ? DockSections.trashIconForTheme(dock.trashIconTheme, false)
+                            : slot.modelData.icon
                         fallback: slot.modelData.fallback ?? "application-x-executable"
-                        visible: slot.index !== dock.hiddenIconIndex
                         opacity: slot.windowState === "active" ? dock.opacityActive
                             : slot.windowState === "minimized" ? dock.opacityMinimized
                             : dock.opacityInactive
+                    }
+
+                    // Miniature minimized-window snapshot card with app icon badge.
+                    Item {
+                        anchors.centerIn: parent
+                        visible: slot.itemKind === "minimized"
+                        width: parent.width * dock.iconScale * 0.92
+                        height: width
+
+                        Rectangle {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            anchors.bottom: parent.bottom
+                            width: parent.width
+                            height: parent.height * 0.72
+                            radius: Math.max(2, width * 0.08)
+                            color: Kirigami.Theme.backgroundColor
+                            border.width: 1
+                            border.color: Qt.alpha(Kirigami.Theme.textColor, 0.22)
+                            clip: true
+
+                            Rectangle {
+                                anchors.top: parent.top
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                height: Math.max(2, parent.height * 0.22)
+                                color: Qt.alpha(Kirigami.Theme.textColor, 0.12)
+                            }
+                            Column {
+                                anchors.fill: parent
+                                anchors.topMargin: Math.max(3, parent.height * 0.3)
+                                anchors.margins: Math.max(2, parent.width * 0.1)
+                                spacing: Math.max(1, parent.height * 0.08)
+                                Rectangle {
+                                    width: parent.width * 0.65
+                                    height: Math.max(1, parent.height * 0.12)
+                                    radius: height / 2
+                                    color: Qt.alpha(Kirigami.Theme.textColor, 0.24)
+                                }
+                                Rectangle {
+                                    width: parent.width * 0.85
+                                    height: Math.max(1, parent.height * 0.12)
+                                    radius: height / 2
+                                    color: Qt.alpha(Kirigami.Theme.textColor, 0.16)
+                                }
+                            }
+                        }
+
+                        Kirigami.Icon {
+                            anchors.right: parent.right
+                            anchors.bottom: parent.bottom
+                            anchors.margins: Math.max(1, parent.width * 0.04)
+                            width: parent.width * Math.max(0.2, Math.min(0.55, dock.snapshotBadgeSize / 100))
+                            height: width
+                            source: slot.modelData.icon
+                            fallback: slot.modelData.fallback ?? "application-x-executable"
+                        }
                     }
                 }
 
                 // Running indicator between the icon and the screen edge
                 // (launchers have none).
-                Rectangle {
-                    readonly property real gap: (dock.padPx - width) / 2
-                    visible: slot.windowState !== "launcher"
-                    width: Math.max(2, Math.round(dock.iconPx / 10))
-                    height: width
-                    radius: width / 2
+                Item {
+                    id: indicatorHolder
+                    readonly property real dotSize: dock.singleRunningIndicator
+                        ? Math.max(2, Math.round(dock.iconPx * 4 / 48))
+                        : Math.max(2, Math.round(dock.iconPx / 10))
+                    readonly property real gap: (dock.padPx - dotSize) / 2
+                    readonly property bool darkDock: Kirigami.ColorUtils.brightnessForColor(Kirigami.Theme.backgroundColor) === Kirigami.ColorUtils.Dark
+                    visible: slot.dotCount > 0
+                    width: dock.vertical ? dotSize : indicatorFlow.implicitWidth
+                    height: dock.vertical ? indicatorFlow.implicitHeight : dotSize
                     x: dock.vertical ? (dock.edge === 2 ? -dock.padPx + gap : slot.width + gap) : (slot.width - width) / 2
                     y: dock.vertical ? (slot.height - height) / 2 : (dock.edge === 0 ? -dock.padPx + gap : slot.height + gap)
-                    color: slot.windowState === "active" ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor
-                    opacity: slot.windowState === "active" ? 1.0 : slot.windowState === "minimized" ? 0.35 : 0.6
+
+                    Grid {
+                        id: indicatorFlow
+                        columns: dock.vertical ? 1 : Math.max(1, slot.dotCount)
+                        spacing: Math.max(1, Math.round(indicatorHolder.dotSize * 0.5))
+
+                        Repeater {
+                            model: slot.dotCount
+                            Rectangle {
+                                width: indicatorHolder.dotSize
+                                height: width
+                                radius: width / 2
+                                color: dock.singleRunningIndicator
+                                    ? Kirigami.Theme.textColor
+                                    : (slot.windowState === "active" ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor)
+                                opacity: dock.singleRunningIndicator
+                                    ? (indicatorHolder.darkDock ? 0.6 : 0.9)
+                                    : (slot.windowState === "active" ? 1.0 : slot.windowState === "minimized" ? 0.35 : 0.6)
+                            }
+                        }
+                    }
                 }
 
                 // Badge (DockItem.qml): number or dot at the icon's corner.
@@ -477,6 +665,41 @@ Item {
                 }
             }
         }
+
+        // Section dividers (shown in multi-section preview).
+        Repeater {
+            model: dock._separatorBoundaries
+            delegate: Rectangle {
+                required property int modelData
+                readonly property int b: modelData
+                readonly property Item leftSlot: b > 0 && b - 1 < repeater.count ? repeater.itemAt(b - 1) : null
+                readonly property Item rightSlot: b < repeater.count ? repeater.itemAt(b) : null
+                readonly property real leftFar: leftSlot
+                    ? (dock.vertical ? leftSlot.y + leftSlot.height : leftSlot.x + leftSlot.width)
+                    : 0
+                readonly property real rightNear: rightSlot
+                    ? (dock.vertical ? rightSlot.y : rightSlot.x)
+                    : 0
+                readonly property real primaryMid: (leftFar + rightNear) / 2
+                readonly property real avgScale: dock.stillSeparators
+                    ? 1.0
+                    : (((leftSlot ? leftSlot.zoomScale : 1.0) + (rightSlot ? rightSlot.zoomScale : 1.0)) / 2)
+                readonly property real crossLen: Math.max(2, Math.round(dock.iconPx * dock.separatorHeight / 100) * avgScale)
+                readonly property real secondaryCenter: dock.stillSeparators
+                    ? dock.iconPx / 2
+                    : (dock.edge === 0 || dock.edge === 2
+                        ? (dock.iconPx * avgScale) / 2
+                        : dock.iconPx - (dock.iconPx * avgScale) / 2)
+
+                visible: leftSlot !== null && rightSlot !== null
+                width: dock.vertical ? crossLen : dock._sepThickness
+                height: dock.vertical ? dock._sepThickness : crossLen
+                radius: Math.min(width, height) / 2
+                x: Math.round((dock.vertical ? secondaryCenter : primaryMid) - width / 2)
+                y: Math.round((dock.vertical ? primaryMid : secondaryCenter) - height / 2)
+                color: Qt.alpha(Kirigami.Theme.textColor, 0.28)
+            }
+        }
     }
 
     // --- Measurement markers (geometry only, never drawn) ---
@@ -508,6 +731,7 @@ Item {
     // edge, which is the dock's input region while it is hovered.
     MouseArea {
         id: hoverArea
+        visible: dock.interactive
         x: dock.edge === 3 ? -dock.zoomOverflow : 0
         y: dock.edge === 1 ? -dock.zoomOverflow : 0
         width: dock.width + (dock.vertical ? dock.zoomOverflow : 0)

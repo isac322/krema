@@ -47,6 +47,15 @@ public:
     /// Move the task at @p fromIndex to @p toIndex. Returns true on success.
     Q_INVOKABLE bool moveTask(int fromIndex, int toIndex);
 
+    /// Pin the unpinned task at @p index and place it at @p position among
+    /// the pinned apps (macOS: dragging a running app into the pinned apps
+    /// keeps it in the Dock). Returns true when it was pinned.
+    Q_INVOKABLE bool pinTaskAt(int index, int position);
+
+    /// Pin @p url (.desktop file or applications: URL) and place it at @p position
+    /// among the pinned apps (e.g. dragging a recently closed app into pinned).
+    Q_INVOKABLE bool pinUrlAt(const QUrl &url, int position);
+
     /// Add a pinned launcher from a URL (.desktop file or applications: URL).
     Q_INVOKABLE bool addLauncher(const QUrl &url);
 

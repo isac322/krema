@@ -5,9 +5,12 @@
 
 #include "krema.h"
 #include "models/dockactions.h"
+#include "models/dockitemsmodel.h"
 #include "models/dockmodel.h"
 #include "models/launcherentrytracker.h"
 #include "models/notificationtracker.h"
+#include "models/recentappsmodel.h"
+#include "models/sectionitemsmodel.h"
 #include "models/taskbackend.h"
 #include "models/taskiconprovider.h"
 #include "shell/dockshell.h"
@@ -69,6 +72,10 @@ KAboutData Application::makeAboutData()
 void Application::connectSettingsAutoSave(KremaSettings *settings, QObject *context)
 {
     auto saveSettings = [settings]() {
+        // A live icon-size drag saves once when it ends (DockView::endIconResize).
+        if (settings->property("kremaDeferSave").toBool()) {
+            return;
+        }
         settings->save();
     };
     connect(settings, &KremaSettings::IconSizeChanged, context, saveSettings);
@@ -77,6 +84,8 @@ void Application::connectSettingsAutoSave(KremaSettings *settings, QObject *cont
     connect(settings, &KremaSettings::IconOpacityInactiveChanged, context, saveSettings);
     connect(settings, &KremaSettings::IconOpacityMinimizedChanged, context, saveSettings);
     connect(settings, &KremaSettings::MaxZoomFactorChanged, context, saveSettings);
+    connect(settings, &KremaSettings::MacMagnificationChanged, context, saveSettings);
+    connect(settings, &KremaSettings::MagnificationSizeChanged, context, saveSettings);
     connect(settings, &KremaSettings::ZoomStyleChanged, context, saveSettings);
     connect(settings, &KremaSettings::ZoomAnimationPresetChanged, context, saveSettings);
     connect(settings, &KremaSettings::ZoomInDurationChanged, context, saveSettings);
@@ -128,6 +137,25 @@ void Application::connectSettingsAutoSave(KremaSettings *settings, QObject *cont
     connect(settings, &KremaSettings::DodgeActiveOnlyChanged, context, saveSettings);
     connect(settings, &KremaSettings::ReserveScreenSpaceChanged, context, saveSettings);
     connect(settings, &KremaSettings::SeparateLaunchersChanged, context, saveSettings);
+    connect(settings, &KremaSettings::ShowRecentAppsChanged, context, saveSettings);
+    connect(settings, &KremaSettings::RecentAppsCountChanged, context, saveSettings);
+    connect(settings, &KremaSettings::RecentAppsExcludedChanged, context, saveSettings);
+    connect(settings, &KremaSettings::DockFoldersChanged, context, saveSettings);
+    connect(settings, &KremaSettings::StackGridIconSizeChanged, context, saveSettings);
+    connect(settings, &KremaSettings::StackFanIconSizeChanged, context, saveSettings);
+    connect(settings, &KremaSettings::StackFanCountChanged, context, saveSettings);
+    connect(settings, &KremaSettings::StackListCountChanged, context, saveSettings);
+    connect(settings, &KremaSettings::StackGridWidthChanged, context, saveSettings);
+    connect(settings, &KremaSettings::StackGridHeightChanged, context, saveSettings);
+    connect(settings, &KremaSettings::ShowMinimizedWindowsChanged, context, saveSettings);
+    connect(settings, &KremaSettings::SnapshotBadgeSizeChanged, context, saveSettings);
+    connect(settings, &KremaSettings::ShowTrashChanged, context, saveSettings);
+    connect(settings, &KremaSettings::SpaciousSeparatorsChanged, context, saveSettings);
+    connect(settings, &KremaSettings::SeparatorHeightChanged, context, saveSettings);
+    connect(settings, &KremaSettings::ResizeFromSeparatorsChanged, context, saveSettings);
+    connect(settings, &KremaSettings::StillSeparatorsChanged, context, saveSettings);
+    connect(settings, &KremaSettings::SingleRunningIndicatorChanged, context, saveSettings);
+    connect(settings, &KremaSettings::TrashIconThemeChanged, context, saveSettings);
 }
 
 void Application::migrateLegacySettings(KremaSettings *settings)
@@ -202,6 +230,21 @@ int Application::run(const KAboutData &aboutData)
     m_dockModel->setPinnedLaunchers(m_settings->pinnedLaunchers());
     m_dockModel->setSeparateLaunchers(m_settings->separateLaunchers());
 
+    // Trailing section (folders, minimized windows, Trash) and the flat list of
+    // every dock row that the dock's Repeater shows.
+    m_sectionItems = std::make_unique<SectionItemsModel>();
+    m_sectionItems->setShowTrash(m_settings->showTrash());
+    m_sectionItems->setTrashIconTheme(m_settings->trashIconTheme());
+    m_sectionItems->setShowMinimizedWindows(m_settings->showMinimizedWindows());
+    m_sectionItems->setFolders(m_settings->dockFolders());
+    m_sectionItems->setTasksModel(m_dockModel->tasksModel());
+    m_recentApps = std::make_unique<RecentAppsModel>(m_dockModel->tasksModel());
+    m_recentApps->setExcludedApps(m_settings->recentAppsExcluded());
+    m_recentApps->setClosedApps(m_settings->recentApps());
+    m_recentApps->setMaximum(m_settings->recentAppsCount());
+    m_recentApps->setEnabled(m_settings->showRecentApps());
+    m_dockItems = std::make_unique<DockItemsModel>(m_dockModel->tasksModel(), m_recentApps.get(), m_sectionItems.get());
+
     // Create notification trackers (before QML loading)
     m_notificationTracker = std::make_unique<NotificationTracker>();
     m_launcherEntryTracker = std::make_unique<LauncherEntryTracker>();
@@ -213,6 +256,21 @@ int Application::run(const KAboutData &aboutData)
     qmlRegisterSingletonType<DockModel>("com.bhyoo.krema", 1, 0, "DockModel", [model](QQmlEngine *, QJSEngine *) -> QObject * {
         QQmlEngine::setObjectOwnership(model, QQmlEngine::CppOwnership);
         return model;
+    });
+    auto *sectionItems = m_sectionItems.get();
+    qmlRegisterSingletonType<SectionItemsModel>("com.bhyoo.krema", 1, 0, "DockSections", [sectionItems](QQmlEngine *, QJSEngine *) -> QObject * {
+        QQmlEngine::setObjectOwnership(sectionItems, QQmlEngine::CppOwnership);
+        return sectionItems;
+    });
+    auto *recentApps = m_recentApps.get();
+    qmlRegisterSingletonType<RecentAppsModel>("com.bhyoo.krema", 1, 0, "DockRecents", [recentApps](QQmlEngine *, QJSEngine *) -> QObject * {
+        QQmlEngine::setObjectOwnership(recentApps, QQmlEngine::CppOwnership);
+        return recentApps;
+    });
+    auto *dockItems = m_dockItems.get();
+    qmlRegisterSingletonType<DockItemsModel>("com.bhyoo.krema", 1, 0, "DockItems", [dockItems](QQmlEngine *, QJSEngine *) -> QObject * {
+        QQmlEngine::setObjectOwnership(dockItems, QQmlEngine::CppOwnership);
+        return dockItems;
     });
     auto *settings = m_settings.get();
     qmlRegisterSingletonType<KremaSettings>("com.bhyoo.krema", 1, 0, "DockSettings", [settings](QQmlEngine *, QJSEngine *) -> QObject * {
@@ -265,6 +323,42 @@ int Application::run(const KAboutData &aboutData)
     // Keep task partitioning in sync with the live settings page.
     connect(s, &KremaSettings::SeparateLaunchersChanged, this, [this]() {
         m_dockModel->setSeparateLaunchers(m_settings->separateLaunchers());
+    });
+    connect(s, &KremaSettings::ShowTrashChanged, this, [this]() {
+        m_sectionItems->setShowTrash(m_settings->showTrash());
+    });
+    connect(s, &KremaSettings::ShowRecentAppsChanged, this, [this]() {
+        m_recentApps->setEnabled(m_settings->showRecentApps());
+    });
+    connect(s, &KremaSettings::RecentAppsCountChanged, this, [this]() {
+        m_recentApps->setMaximum(m_settings->recentAppsCount());
+    });
+    connect(s, &KremaSettings::RecentAppsExcludedChanged, this, [this]() {
+        m_recentApps->setExcludedApps(m_settings->recentAppsExcluded());
+    });
+    // The recents list is runtime state the settings file keeps across restarts.
+    connect(m_recentApps.get(), &RecentAppsModel::closedAppsChanged, this, [this]() {
+        m_settings->setRecentApps(m_recentApps->closedApps());
+        m_settings->save();
+    });
+    // "Keep in Dock" pins the app like the task menu's "Pin to Dock".
+    connect(m_recentApps.get(), &RecentAppsModel::pinRequested, this, [this](const QUrl &url) {
+        if (DockShell *shell = m_dockManager->primaryShell()) {
+            shell->actions()->addLauncher(url);
+        }
+    });
+    connect(s, &KremaSettings::DockFoldersChanged, this, [this]() {
+        m_sectionItems->setFolders(m_settings->dockFolders());
+    });
+    // Folder menu changes (sort, display, view, removal) are kept in settings.
+    connect(m_sectionItems.get(), &SectionItemsModel::foldersChanged, this, [this]() {
+        m_settings->setDockFolders(m_sectionItems->folders());
+    });
+    connect(s, &KremaSettings::ShowMinimizedWindowsChanged, this, [this]() {
+        m_sectionItems->setShowMinimizedWindows(m_settings->showMinimizedWindows());
+    });
+    connect(s, &KremaSettings::TrashIconThemeChanged, this, [this]() {
+        m_sectionItems->setTrashIconTheme(m_settings->trashIconTheme());
     });
 
     // Monitor mode change

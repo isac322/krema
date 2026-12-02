@@ -21,7 +21,10 @@ SettingsPage {
     // Seeded once (not bound) so switching to Custom does not reset it.
     property int lastZoomPreset: 0
 
-    readonly property bool zoomEnabled: DockSettings.maxZoomFactor > 1.0
+    readonly property real effectiveMaxZoom: DockSettings.macMagnification
+        ? Math.max(1.0, DockSettings.magnificationSize / Math.max(1, DockSettings.iconSize))
+        : DockSettings.maxZoomFactor
+    readonly property bool zoomEnabled: effectiveMaxZoom > 1.0
     // The stage's middle icon is shown magnified until the pointer hovers it.
     property bool showStaticHover: true
 
@@ -91,7 +94,7 @@ SettingsPage {
         // Fit the resting dock along the edge and the zoomed icons across it.
         unit: Math.min(0.85 * (tileDock.vertical ? height : width) / tileDock.restLengthReal,
                        0.7 * (tileDock.vertical ? width : height)
-                           / (tileDock.iconSize * Math.max(1.0, tileDock.maxZoomFactor) + 2 * Kirigami.Units.largeSpacing + 8))
+                           / (tileDock.iconSize * Math.max(1.0, tileDock.effectiveMaxZoom) + 2 * Kirigami.Units.largeSpacing + 8))
         Accessible.ignored: true
 
         MiniDock {
@@ -247,24 +250,26 @@ SettingsPage {
                 measureOrientation: dock.vertical ? Qt.Vertical : Qt.Horizontal
                 measureTarget: iconSizeSlider.active ? dock.focusIcon
                     : iconSpacingSlider.active ? dock.spacingMarker
-                    : zoomFactorSlider.active ? dock.focusIcon
+                    : (zoomFactorSlider.active || magnificationSizeSlider.active) ? dock.focusIcon
                     : null
                 measureText: iconSpacingSlider.active
                     ? i18nc("@label pixels", "%1 px", DockSettings.iconSpacing)
-                    : zoomFactorSlider.active
-                        ? i18nc("@label zoom factor and zoomed icon size", "%1x · %2 px",
-                                DockSettings.maxZoomFactor.toFixed(1),
-                                Math.round(DockSettings.iconSize * DockSettings.maxZoomFactor))
-                        : i18nc("@label pixels", "%1 px", DockSettings.iconSize)
+                    : magnificationSizeSlider.active
+                        ? i18nc("@label pixels", "%1 px", Math.max(DockSettings.iconSize, DockSettings.magnificationSize))
+                        : zoomFactorSlider.active
+                            ? i18nc("@label zoom factor and zoomed icon size", "%1x · %2 px",
+                                    DockSettings.maxZoomFactor.toFixed(1),
+                                    Math.round(DockSettings.iconSize * DockSettings.maxZoomFactor))
+                            : i18nc("@label pixels", "%1 px", DockSettings.iconSize)
 
                 MiniDock {
                     id: dock
                     unit: stage.unit
                     backdrop: stage.backdrop
                     active: stage.active
-                    // Zoomed while the zoom factor is adjusted, at rest while
-                    // size or spacing are measured.
-                    hoveredIndex: zoomFactorSlider.active ? middleIndex
+                    // Zoomed while the zoom or magnification slider is adjusted,
+                    // at rest while size or spacing are measured.
+                    hoveredIndex: (zoomFactorSlider.active || magnificationSizeSlider.active) ? middleIndex
                         : (iconSizeSlider.active || iconSpacingSlider.active) ? -1
                         : page.showStaticHover ? middleIndex : -1
                 }
@@ -329,6 +334,15 @@ SettingsPage {
             valueText: i18nc("@label pixels", "%1 px", value)
             onMoved: (value) => DockSettings.iconSpacing = value
         }
+
+        FormCard.FormDelegateSeparator {}
+
+        FormCard.FormSwitchDelegate {
+            text: i18n("Resize from separators")
+            description: i18n("Drag a dock separator away from the screen edge to grow icons, or toward it to shrink them")
+            checked: DockSettings.resizeFromSeparators
+            onToggled: DockSettings.resizeFromSeparators = checked
+        }
     }
 
     // --- Zoom ---
@@ -337,8 +351,29 @@ SettingsPage {
     }
 
     FormCard.FormCard {
+        FormCard.FormSwitchDelegate {
+            text: i18n("macOS magnification")
+            description: i18n("Magnify along the macOS Dock's curve, which reaches about three icons on each side, up to a fixed size whatever the icon size.")
+            checked: DockSettings.macMagnification
+            onToggled: DockSettings.macMagnification = checked
+        }
+
+        FormCard.FormDelegateSeparator {}
+
+        SliderDelegate {
+            id: magnificationSizeSlider
+            visible: DockSettings.macMagnification
+            text: i18n("Magnification size")
+            description: i18n("Size of the icon under the pointer, as the macOS Magnification slider sets it.")
+            from: 32; to: 256; stepSize: 4
+            value: DockSettings.magnificationSize
+            valueText: i18nc("@label pixels", "%1 px", value)
+            onMoved: (value) => DockSettings.magnificationSize = value
+        }
+
         SliderDelegate {
             id: zoomFactorSlider
+            visible: !DockSettings.macMagnification
             text: i18n("Zoom factor")
             from: 1.0; to: 2.0; stepSize: 0.1
             value: DockSettings.maxZoomFactor
@@ -352,6 +387,7 @@ SettingsPage {
 
         FormCard.AbstractFormDelegate {
             id: zoomStyleDelegate
+            visible: !DockSettings.macMagnification
             background: null
             enabled: page.zoomEnabled
             focusPolicy: Qt.NoFocus
@@ -393,6 +429,7 @@ SettingsPage {
                         onChosen: DockSettings.zoomStyle = 0
 
                         DockTile {
+                            dock.macMagnification: false
                             dock.zoomStyle: 0
                             dock.maxZoomFactor: Math.max(DockSettings.maxZoomFactor, 1.5)
                             dock.hoveredIndex: dock.middleIndex
@@ -407,6 +444,7 @@ SettingsPage {
                         onChosen: DockSettings.zoomStyle = 1
 
                         DockTile {
+                            dock.macMagnification: false
                             dock.zoomStyle: 1
                             dock.maxZoomFactor: Math.max(DockSettings.maxZoomFactor, 1.5)
                             dock.hoveredIndex: dock.middleIndex
@@ -516,7 +554,8 @@ SettingsPage {
                         // preset's timing.
                         DockTile {
                             active: presetCard.visible && page.zoomEnabled && page.windowActive
-                            dock.maxZoomFactor: Math.max(DockSettings.maxZoomFactor, 1.5)
+                            dock.maxZoomFactor: Math.max(page.effectiveMaxZoom, 1.5)
+                            dock.magnificationSize: Math.max(DockSettings.magnificationSize, DockSettings.iconSize * 1.5)
                             dock.pulse: true
                             dock.zoomInDuration: page.effectiveDuration(presetCard.timing.inDuration)
                             dock.zoomOutDuration: page.effectiveDuration(presetCard.timing.outDuration)
@@ -574,7 +613,8 @@ SettingsPage {
                     DockTile {
                         radius: Kirigami.Units.cornerRadius * 2
                         active: visible && page.zoomEnabled && page.windowActive
-                        dock.maxZoomFactor: Math.max(DockSettings.maxZoomFactor, 1.5)
+                        dock.maxZoomFactor: Math.max(page.effectiveMaxZoom, 1.5)
+                        dock.magnificationSize: Math.max(DockSettings.magnificationSize, DockSettings.iconSize * 1.5)
                         dock.pulse: true
                         dock.zoomInDuration: page.effectiveDuration(DockSettings.zoomInDuration)
                         dock.zoomOutDuration: page.effectiveDuration(DockSettings.zoomOutDuration)
@@ -753,6 +793,15 @@ SettingsPage {
             value: DockSettings.iconOpacityMinimized
             valueText: i18nc("@label percent", "%1%", Math.round(value * 100))
             onMoved: (value) => DockSettings.iconOpacityMinimized = value
+        }
+
+        FormCard.FormDelegateSeparator {}
+
+        FormCard.FormSwitchDelegate {
+            text: i18n("One running indicator per app")
+            description: i18n("Show a single uniform dot under every running app regardless of window count or state")
+            checked: DockSettings.singleRunningIndicator
+            onToggled: DockSettings.singleRunningIndicator = checked
         }
     }
 }

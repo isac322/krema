@@ -10,6 +10,7 @@
 #include <QLoggingCategory>
 #include <QPainter>
 #include <QPlatformSurfaceEvent>
+#include <QQuickWindow>
 #include <QRasterWindow>
 #include <qpa/qplatformnativeinterface.h>
 
@@ -83,9 +84,10 @@ private:
 };
 
 /// Commit @p window's pending layer-surface state (exclusive zone) now,
-/// without waiting for its next frame. The native surface must already exist;
-/// unlike exposure, a native handle is still available during transient
-/// configure/unexpose transitions.
+/// without waiting for its next frame. Only for a surface with no buffer swap
+/// in progress (see publishSurfaceState). The native surface must already
+/// exist; unlike exposure, a native handle is still available during
+/// transient configure/unexpose transitions.
 void commitMappedSurface(QWindow *window)
 {
     auto *nativeInterface = QGuiApplication::platformNativeInterface();
@@ -119,6 +121,20 @@ QSize probeSize(DockPlatform::Edge edge)
     return edge == DockPlatform::Edge::Left || edge == DockPlatform::Edge::Right ? QSize(1, 2) : QSize(2, 1);
 }
 } // namespace
+
+void publishSurfaceState(QWindow *window)
+{
+    if (!window) {
+        return;
+    }
+    if (auto *quickWindow = qobject_cast<QQuickWindow *>(window); quickWindow && quickWindow->isExposed()) {
+        // update(), not requestUpdate(): it renders and swaps even when the
+        // scene itself has no changes.
+        quickWindow->update();
+        return;
+    }
+    commitMappedSurface(window);
+}
 
 WaylandDockPlatform::WaylandDockPlatform() = default;
 
@@ -382,14 +398,15 @@ void WaylandDockPlatform::applyExclusiveZone()
     if (m_panelRelative && (m_probeMapped || m_probeOwnsReservation) && m_probeLayerWindow) {
         // The dock stays at the screen edge and draws its offset from the
         // panels itself; the probe sits right past their reserved space and
-        // carries the dock's reservation from there. Both surfaces commit
-        // together so KWin re-arranges once (see setPanelRelative). Keep this
-        // owner branch active across transient exposure loss during re-anchor.
+        // carries the dock's reservation from there. The probe commits now;
+        // the dock's zone rides its next frame (publishSurfaceState), which
+        // follows within a display refresh. Keep this owner branch active
+        // across transient exposure loss during re-anchor.
         m_probeLayerWindow->setExclusiveZone(probeZone);
         m_layerWindow->setExclusiveZone(-1);
         commitMappedSurface(m_probe.get());
         if (m_window && m_window->isExposed()) {
-            commitMappedSurface(m_window);
+            publishSurfaceState(m_window);
         }
         return;
     }
@@ -416,7 +433,7 @@ void WaylandDockPlatform::applyExclusiveZone()
         // stay at the real screen edge.
         m_layerWindow->setExclusiveZone(-1);
     }
-    commitMappedSurface(m_window);
+    publishSurfaceState(m_window);
 }
 
 void WaylandDockPlatform::setSize(const QSize &size)
@@ -441,7 +458,7 @@ void WaylandDockPlatform::setInputRegion(const QRegion &region)
 {
     if (m_window && m_window->mask() != region) {
         m_window->setMask(region);
-        commitMappedSurface(m_window);
+        publishSurfaceState(m_window);
     }
 }
 

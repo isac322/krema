@@ -121,5 +121,9 @@ previews via PipeWire, and deep integration with KDE Plasma desktop.
 %else
 %{_sysconfdir}/xdg/autostart/com.bhyoo.krema.autostart.desktop
 %endif
+%dir %{_prefix}/lib/systemd/user/app-com.bhyoo.krema.autostart@.service.d
+%{_prefix}/lib/systemd/user/app-com.bhyoo.krema.autostart@.service.d/10-restart.conf
+%dir %{_prefix}/lib/systemd/user/app-com.bhyoo.krema@.service.d
+%{_prefix}/lib/systemd/user/app-com.bhyoo.krema@.service.d/10-restart.conf
 %{_datadir}/metainfo/com.bhyoo.krema.metainfo.xml
 %{_datadir}/icons/hicolor/*/apps/com.bhyoo.krema.*

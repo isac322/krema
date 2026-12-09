@@ -9,7 +9,8 @@ import QtQuick
 import krema.test
 
 QtObject {
-    readonly property MockTasksModel tasksModel: MockTasksModel {}
+    // The same instance as DockItems: fixtures have no trailing-section rows.
+    readonly property MockTasksModel tasksModel: DockItems
     property int currentDesktop: 1
     // 0=ShowAll, 1=DimOtherDesktops, 2=CurrentOnly
     property int virtualDesktopMode: 0

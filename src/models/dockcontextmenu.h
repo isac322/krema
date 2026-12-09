@@ -38,6 +38,14 @@ public:
     /// Show dock-wide actions from empty dock space, including Quit Krema.
     Q_INVOKABLE void showForDock();
 
+    /// Show a menu built from @p entries for row @p row of @p target (a
+    /// recents or trailing-section model). Each entry is a map with one of:
+    /// "header" (bold title followed by a separator), "label" (a greyed
+    /// section caption), "separator": true, "text" + "submenu" (a list of
+    /// entries), or "id" + "text" with optional "icon"/"enabled"/"checked".
+    /// Choosing an entry calls target.triggerMenuEntry(row, id).
+    Q_INVOKABLE void showEntries(const QVariantList &entries, QObject *target, int row);
+
     [[nodiscard]] bool isOpen() const;
 
 Q_SIGNALS:

@@ -30,6 +30,7 @@ Build-Depends: debhelper-compat (= 13),
                kirigami-addons-dev,
                liblayershellqtinterface-dev (>= 6.0.0),
                libkpipewire-dev,
+               libplasmaactivitiesstats-dev,
                libwayland-dev (>= 1.22)
 Standards-Version: 4.7.0
 Homepage: https://krema.bhyoo.com/

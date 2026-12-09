@@ -285,17 +285,33 @@ void DockVisibilityController::setDodgeActiveOnly(bool activeOnly)
 
 void DockVisibilityController::setPanelRect(qreal x, qreal y, qreal width, qreal height)
 {
-    m_panelX = static_cast<int>(x);
-    m_panelY = static_cast<int>(y);
-    m_panelWidth = static_cast<int>(width);
-    m_panelHeight = static_cast<int>(height);
+    const int nx = static_cast<int>(x);
+    const int ny = static_cast<int>(y);
+    const int nw = static_cast<int>(width);
+    const int nh = static_cast<int>(height);
+    if (nx == m_panelX && ny == m_panelY && nw == m_panelWidth && nh == m_panelHeight && (!m_visible || m_panelRefY == ny)) {
+        return;
+    }
+
+    m_panelX = nx;
+    m_panelY = ny;
+    m_panelWidth = nw;
+    m_panelHeight = nh;
 
     // Record the Y coordinate only while the dock is visible (for overlap detection).
     // During hide animation m_panelY moves off-screen, but hasOverlappingWindow()
     // needs to answer "would there be overlap if the dock were visible?",
-    // so we must use the last visible-state Y.
+    // so we must use the last visible-state Y. If we started hidden before ever
+    // becoming visible, estimate the resting Y along the anchored edge so
+    // switching into DodgeWindows computes an accurate screen rect.
     if (m_visible) {
         m_panelRefY = m_panelY;
+    } else if (m_panelRefY == 0 && nh > 0 && m_dockWindow) {
+        if (m_platform->edge() == DockPlatform::Edge::Bottom) {
+            m_panelRefY = std::max(0, m_dockWindow->height() - nh - m_edgeInset);
+        } else if (m_platform->edge() == DockPlatform::Edge::Left || m_platform->edge() == DockPlatform::Edge::Right) {
+            m_panelRefY = ny;
+        }
     }
 
     qCDebug(lcVisibility) << "setPanelRect: y=" << m_panelY << "refY=" << m_panelRefY << "visible=" << m_visible;
@@ -307,6 +323,24 @@ void DockVisibilityController::setPanelRect(qreal x, qreal y, qreal width, qreal
     updateRegionGeometry();
 
     Q_EMIT panelRectChanged();
+}
+
+void DockVisibilityController::setPanelRestRect(qreal x, qreal y, qreal width, qreal height)
+{
+    const int rx = static_cast<int>(x);
+    const int ry = static_cast<int>(y);
+    const int rw = static_cast<int>(width);
+    const int rh = static_cast<int>(height);
+    if (m_hasRestRect && rx == m_panelRestX && ry == m_panelRestY && rw == m_panelRestWidth && rh == m_panelRestHeight) {
+        return;
+    }
+
+    m_hasRestRect = true;
+    m_panelRestX = rx;
+    m_panelRestY = ry;
+    m_panelRestWidth = rw;
+    m_panelRestHeight = rh;
+    updateRegionGeometry();
 }
 
 void DockVisibilityController::setShowDelay(int ms)
@@ -625,7 +659,8 @@ void DockVisibilityController::applyInputRegion()
 
 QRect DockVisibilityController::dockScreenRect() const
 {
-    if (!m_dockWindow || !m_dockWindow->screen() || m_panelWidth <= 0) {
+    const bool useRest = m_hasRestRect && m_panelRestWidth > 0 && m_panelRestHeight > 0;
+    if (!m_dockWindow || !m_dockWindow->screen() || (!useRest && m_panelWidth <= 0)) {
         return {};
     }
 
@@ -638,10 +673,10 @@ QRect DockVisibilityController::dockScreenRect() const
     params.screenHeight = screenGeo.height();
     params.surfaceWidth = m_dockWindow->width();
     params.surfaceHeight = m_dockWindow->height();
-    params.panelX = m_panelX;
-    params.panelRefY = m_panelRefY;
-    params.panelWidth = m_panelWidth;
-    params.panelHeight = m_panelHeight;
+    params.panelX = useRest ? m_panelRestX : m_panelX;
+    params.panelRefY = useRest ? m_panelRestY : m_panelRefY;
+    params.panelWidth = useRest ? m_panelRestWidth : m_panelWidth;
+    params.panelHeight = useRest ? m_panelRestHeight : m_panelHeight;
     params.edge = static_cast<int>(m_platform->edge());
 
     return computeDockScreenRect(params);
@@ -727,6 +762,9 @@ void DockVisibilityController::updateRegionGeometry()
     }
     qCDebug(lcVisibility) << "updateRegionGeometry:" << rect;
     m_overlapModel.setProperty("regionGeometry", rect);
+    if (m_mode == DockPlatform::VisibilityMode::DodgeWindows) {
+        m_evaluateTimer.start();
+    }
 }
 
 } // namespace krema

@@ -29,6 +29,7 @@ depends=(
     'kirigami-addons'
     'layer-shell-qt>=6.0'
     'plasma-workspace'
+    'plasma-activities-stats'
     'kpipewire'
     'pipewire'
     'wayland>=1.22'

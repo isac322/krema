@@ -277,8 +277,9 @@ TEST_CASE("Separated parabolic zoom keeps its fixed boundary gap and bounded mot
         const auto inPlace = calculate(centre(boundary), kBgStart, backgroundEnd, true, krema::ZoomStyle::InPlace);
         for (int i = 0; i < count; ++i) {
             REQUIRE(inPlace.offsets[static_cast<std::size_t>(i)] == 0.0);
-            REQUIRE_THAT(inPlace.scales[static_cast<std::size_t>(i)],
-                         WithinAbs(krema::parabolicZoomFactor(centre(i) - centre(boundary), kIconSize, 1.6), 1e-12));
+            // Magnification ignores the separator gap (macOS): distances are
+            // whole pitches, as if the gap were not there.
+            REQUIRE_THAT(inPlace.scales[static_cast<std::size_t>(i)], WithinAbs(krema::parabolicZoomFactor((i - boundary) * kPitch, kIconSize, 1.6), 1e-12));
         }
     }
 
@@ -544,5 +545,160 @@ TEST_CASE("In-place dock zoom scales without moving anything", "[zoom][layout]")
             REQUIRE(bounded.scales == layout.scales);
             REQUIRE(bounded.offsets == layout.offsets);
         }
+    }
+}
+
+TEST_CASE("Multiple section gaps match the single-separator layout and stack", "[zoom][layout][separator]")
+{
+    constexpr double inf = std::numeric_limits<double>::infinity();
+    constexpr int count = 9;
+    constexpr double icon = 48.0;
+    constexpr double spacing = 4.0;
+    constexpr double gap = 24.0;
+    const double restEnd = count * (icon + spacing) + 2 * gap;
+
+    SECTION("One gap in the list equals the single-boundary overload")
+    {
+        for (double cursor : {0.0, 60.0, 150.0, 260.0, 400.0}) {
+            const auto single =
+                krema::computeDockZoom(count, 0.0, icon, spacing, 4, gap, 0.0, restEnd, 1.7, krema::ZoomStyle::Parabolic, true, cursor, -inf, inf);
+            const auto multi = krema::computeDockZoom(count,
+                                                      0.0,
+                                                      icon,
+                                                      spacing,
+                                                      std::vector<krema::ZoomGap>{{4, gap}},
+                                                      0.0,
+                                                      restEnd,
+                                                      1.7,
+                                                      krema::ZoomStyle::Parabolic,
+                                                      true,
+                                                      cursor,
+                                                      -inf,
+                                                      inf);
+            REQUIRE(single.offsets.size() == multi.offsets.size());
+            for (std::size_t i = 0; i < single.offsets.size(); ++i) {
+                REQUIRE_THAT(single.scales[i], WithinAbs(multi.scales[i], 1e-12));
+                REQUIRE_THAT(single.offsets[i], WithinAbs(multi.offsets[i], 1e-12));
+            }
+            REQUIRE_THAT(single.leadingGrowth, WithinAbs(multi.leadingGrowth, 1e-12));
+            REQUIRE_THAT(single.trailingGrowth, WithinAbs(multi.trailingGrowth, 1e-12));
+        }
+    }
+
+    SECTION("Two gaps keep both fixed increments between zoomed neighbours")
+    {
+        const std::vector<krema::ZoomGap> gaps{{3, gap}, {6, gap}};
+        const double pitch = icon + spacing;
+        const auto restCentre = [&](int i) {
+            return i * pitch + (i >= 3 ? gap : 0.0) + (i >= 6 ? gap : 0.0) + icon * 0.5;
+        };
+        const double cursor = restCentre(4);
+        const auto layout = krema::computeDockZoom(count, 0.0, icon, spacing, gaps, 0.0, restEnd, 1.7, krema::ZoomStyle::Parabolic, true, cursor, -inf, inf);
+        // Gap between the zoomed edges of items 2|3 and 5|6 is spacing + gap;
+        // elsewhere it is just spacing.
+        const auto edgeGap = [&](int a) {
+            const double ca = restCentre(a) + layout.offsets[a];
+            const double cb = restCentre(a + 1) + layout.offsets[a + 1];
+            const double wa = icon * layout.scales[a];
+            const double wb = icon * layout.scales[a + 1];
+            return (cb - wb * 0.5) - (ca + wa * 0.5);
+        };
+        REQUIRE_THAT(edgeGap(2), WithinAbs(spacing + gap, 1e-9));
+        REQUIRE_THAT(edgeGap(5), WithinAbs(spacing + gap, 1e-9));
+        REQUIRE_THAT(edgeGap(0), WithinAbs(spacing, 1e-9));
+        REQUIRE_THAT(edgeGap(4), WithinAbs(spacing, 1e-9));
+        REQUIRE_THAT(edgeGap(7), WithinAbs(spacing, 1e-9));
+    }
+
+    SECTION("Gaps outside the row are ignored")
+    {
+        const auto plain = krema::computeDockZoom(count,
+                                                  0.0,
+                                                  icon,
+                                                  spacing,
+                                                  std::vector<krema::ZoomGap>{},
+                                                  0.0,
+                                                  restEnd,
+                                                  1.7,
+                                                  krema::ZoomStyle::Parabolic,
+                                                  true,
+                                                  120.0,
+                                                  -inf,
+                                                  inf);
+        const auto outside = krema::computeDockZoom(count,
+                                                    0.0,
+                                                    icon,
+                                                    spacing,
+                                                    std::vector<krema::ZoomGap>{{-1, gap}, {count, gap}, {2, 0.0}},
+                                                    0.0,
+                                                    restEnd,
+                                                    1.7,
+                                                    krema::ZoomStyle::Parabolic,
+                                                    true,
+                                                    120.0,
+                                                    -inf,
+                                                    inf);
+        for (std::size_t i = 0; i < plain.offsets.size(); ++i) {
+            REQUIRE_THAT(plain.offsets[i], WithinAbs(outside.offsets[i], 1e-12));
+        }
+    }
+}
+
+TEST_CASE("Magnification keeps its size across a separator", "[zoom][separator]")
+{
+    // The bump's total growth is the same whether the cursor is in the
+    // middle of a section or next to the separator (macOS: the magnified
+    // Dock keeps its width while sweeping). Cursors stay far from the ends.
+    constexpr int count = 25;
+    constexpr int boundary = 12;
+    constexpr double extra = 30.0;
+    const auto centre = [](int i) {
+        return kRestStart + i * kPitch + kIconSize / 2.0 + (i >= boundary ? extra : 0.0);
+    };
+    const auto growthAt = [](double cursor) {
+        const auto layout = krema::
+            computeDockZoom(count, kRestStart, kIconSize, kSpacing, boundary, extra, -kInf, kInf, 1.6, krema::ZoomStyle::Parabolic, true, cursor, -kInf, kInf);
+        double growth = 0.0;
+        for (double scale : layout.scales) {
+            growth += scale - 1.0;
+        }
+        return growth;
+    };
+    const double reference = growthAt(centre(6));
+    REQUIRE_THAT(growthAt(centre(boundary - 1)), WithinAbs(reference, 1e-9));
+    REQUIRE_THAT(growthAt(centre(boundary)), WithinAbs(reference, 1e-9));
+    REQUIRE_THAT(growthAt(centre(18)), WithinAbs(reference, 1e-9));
+}
+
+TEST_CASE("macOS magnification follows the Dock's cosine curve", "[zoom][macos]")
+{
+    // Measured on macOS 26: at 1, 2 and 3 pitches from the pointer the extra
+    // size is about 0.87, 0.50 and 0.06 of the full magnification.
+    constexpr double pitch = 52.0;
+    REQUIRE_THAT(krema::macZoomFactor(0.0, pitch, 1.75), WithinAbs(1.75, 1e-12));
+    const auto share = [](double d) {
+        return (krema::macZoomFactor(d * pitch, pitch, 1.75) - 1.0) / 0.75;
+    };
+    REQUIRE_THAT(share(1.0), WithinAbs(0.87, 0.02));
+    REQUIRE_THAT(share(2.0), WithinAbs(0.50, 0.02));
+    REQUIRE(share(3.0) == 0.0);
+    REQUIRE_THAT(share(-1.0), WithinAbs(share(1.0), 1e-12));
+    REQUIRE(krema::macZoomFactor(10.0 * pitch, pitch, 1.75) == 1.0);
+}
+
+TEST_CASE("macOS magnification keeps the Dock's width while sweeping", "[zoom][macos]")
+{
+    // Away from the ends the grown width is the same wherever the pointer is
+    // between two icons, so a centred dock does not twitch.
+    constexpr int count = 21;
+    const auto widthAt = [](double cursor) {
+        const auto layout =
+            krema::computeDockZoom(count, kRestStart, kIconSize, kSpacing, -1, 0.0, -kInf, kInf, 1.8, krema::ZoomStyle::MacOS, true, cursor, -kInf, kInf);
+        return layout.leadingGrowth + layout.trailingGrowth;
+    };
+    const double centre10 = kRestStart + 10 * kPitch + kIconSize / 2.0;
+    const double reference = widthAt(centre10);
+    for (double phase : {0.1, 0.25, 0.5, 0.75}) {
+        REQUIRE_THAT(widthAt(centre10 + phase * kPitch), WithinAbs(reference, 1e-9));
     }
 }

@@ -12,9 +12,12 @@
 
 #include "krema.h"
 #include "models/dockcontextmenu.h"
+#include "models/dockitemsmodel.h"
 #include "models/dockmodel.h"
 #include "models/launcherentrytracker.h"
 #include "models/notificationtracker.h"
+#include "models/recentappsmodel.h"
+#include "models/sectionitemsmodel.h"
 #include "shell/dockshell.h"
 #include "shell/dockview.h"
 #include "shell/multidockmanager.h"
@@ -32,8 +35,8 @@
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
 #include <QDBusMessage>
-#include <QMenu>
 #include <QDateTime>
+#include <QMenu>
 #include <QQuickItem>
 #include <QQuickStyle>
 #include <QStandardPaths>
@@ -69,6 +72,9 @@ const QString kDolphinUri = QStringLiteral("application://org.kde.dolphin.deskto
 struct App {
     std::unique_ptr<KremaSettings> settings;
     std::unique_ptr<krema::DockModel> model;
+    std::unique_ptr<krema::SectionItemsModel> sectionItems;
+    std::unique_ptr<krema::RecentAppsModel> recentApps;
+    std::unique_ptr<krema::DockItemsModel> dockItems;
     std::unique_ptr<krema::NotificationTracker> tracker;
     std::unique_ptr<LauncherEntryTracker> launcherEntries;
     std::unique_ptr<krema::MultiDockManager> manager;
@@ -83,6 +89,18 @@ App &app()
         a->settings->setMonitorMode(krema::MultiDockManager::PrimaryOnly);
         a->model = std::make_unique<krema::DockModel>();
         a->model->setPinnedLaunchers(a->settings->pinnedLaunchers());
+        a->sectionItems = std::make_unique<krema::SectionItemsModel>();
+        a->sectionItems->setShowTrash(a->settings->showTrash());
+        a->sectionItems->setTrashIconTheme(a->settings->trashIconTheme());
+        a->sectionItems->setShowMinimizedWindows(a->settings->showMinimizedWindows());
+        a->sectionItems->setFolders(a->settings->dockFolders());
+        a->sectionItems->setTasksModel(a->model->tasksModel());
+        a->recentApps = std::make_unique<krema::RecentAppsModel>(a->model->tasksModel());
+        a->recentApps->setExcludedApps(a->settings->recentAppsExcluded());
+        a->recentApps->setClosedApps(a->settings->recentApps());
+        a->recentApps->setMaximum(a->settings->recentAppsCount());
+        a->recentApps->setEnabled(a->settings->showRecentApps());
+        a->dockItems = std::make_unique<krema::DockItemsModel>(a->model->tasksModel(), a->recentApps.get(), a->sectionItems.get());
         a->tracker = std::make_unique<krema::NotificationTracker>();
         a->launcherEntries = std::make_unique<LauncherEntryTracker>();
 
@@ -90,6 +108,21 @@ App &app()
         qmlRegisterSingletonType<krema::DockModel>("com.bhyoo.krema", 1, 0, "DockModel", [model](QQmlEngine *, QJSEngine *) -> QObject * {
             QQmlEngine::setObjectOwnership(model, QQmlEngine::CppOwnership);
             return model;
+        });
+        auto *sectionItems = a->sectionItems.get();
+        qmlRegisterSingletonType<krema::SectionItemsModel>("com.bhyoo.krema", 1, 0, "DockSections", [sectionItems](QQmlEngine *, QJSEngine *) -> QObject * {
+            QQmlEngine::setObjectOwnership(sectionItems, QQmlEngine::CppOwnership);
+            return sectionItems;
+        });
+        auto *recentApps = a->recentApps.get();
+        qmlRegisterSingletonType<krema::RecentAppsModel>("com.bhyoo.krema", 1, 0, "DockRecents", [recentApps](QQmlEngine *, QJSEngine *) -> QObject * {
+            QQmlEngine::setObjectOwnership(recentApps, QQmlEngine::CppOwnership);
+            return recentApps;
+        });
+        auto *dockItems = a->dockItems.get();
+        qmlRegisterSingletonType<krema::DockItemsModel>("com.bhyoo.krema", 1, 0, "DockItems", [dockItems](QQmlEngine *, QJSEngine *) -> QObject * {
+            QQmlEngine::setObjectOwnership(dockItems, QQmlEngine::CppOwnership);
+            return dockItems;
         });
         auto *settings = a->settings.get();
         qmlRegisterSingletonType<KremaSettings>("com.bhyoo.krema", 1, 0, "DockSettings", [settings](QQmlEngine *, QJSEngine *) -> QObject * {

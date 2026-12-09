@@ -16,5 +16,9 @@ QtObject {
         NotificationTracker.reset()
         LauncherEntryTracker.reset()
         DockModel.reset()
+        DockItems.recentCount = 0
+        DockItems.sectionCount = 0
+        DockRecents.reset()
+        DockSections.reset()
     }
 }

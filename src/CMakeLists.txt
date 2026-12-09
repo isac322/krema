@@ -39,6 +39,9 @@ add_library(krema_lib STATIC
     shell/settingswindow.cpp
     shell/outputordermonitor.h
     shell/outputordermonitor.cpp
+    shell/stackpopupcontroller.h
+    shell/stackpopupcontroller.cpp
+    shell/dragoverlaycontroller.cpp
 
     config/screensettings.h
     config/screensettings.cpp
@@ -62,6 +65,15 @@ add_library(krema_lib STATIC
     models/notificationtracker.cpp
     models/launcherentrytracker.h
     models/launcherentrytracker.cpp
+    models/sectionitemsmodel.h
+    models/sectionitemsmodel.cpp
+    models/dockitemsmodel.h
+    models/dockitemsmodel.cpp
+    models/recentappsmodel.h
+    models/recentappsmodel.cpp
+    models/foldercontentsmodel.h
+    models/foldercontentsmodel.cpp
+    models/filepreviewprovider.cpp
 
     utils/zoomcalculator.h
     utils/zoomlayoutvariant.h
@@ -111,10 +123,15 @@ target_link_libraries(krema_lib PUBLIC
     KF6::XmlGui
     KF6::Service
     KF6::KIOGui
+    KF6::KIOWidgets
     KF6::JobWidgets
     LayerShellQt::Interface
     Wayland::Client
 )
+if(TARGET Plasma::ActivitiesStats)
+    target_link_libraries(krema_lib PUBLIC Plasma::ActivitiesStats)
+    target_compile_definitions(krema_lib PRIVATE KREMA_HAVE_ACTIVITIES_STATS=1)
+endif()
 target_link_libraries(krema_lib PRIVATE Qt6::GuiPrivate)
 
 target_include_directories(krema_lib PUBLIC

@@ -72,7 +72,7 @@ public:
 
     /// Zoom layout for settings previews (MiniDock), identical to
     /// DockView::zoomLayout (see krema::computeDockZoom).
-    /// @p style is a krema::ZoomStyle int (0=Parabolic, 1=InPlace);
+    /// @p style is a krema::ZoomStyle int (0=Parabolic, 1=InPlace, 2=MacOS);
     /// unknown values fall back to Parabolic. @p boundary is the first item
     /// in the second zone, or -1 when no separator is present. @p boundaryGap
     /// is the fixed extra primary-axis gap inserted before it.

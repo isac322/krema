@@ -161,6 +161,33 @@ Item {
             tryCompare(T.indicatorDots(item), "length", data.dots)
         }
 
+        function test_singleRunningIndicatorShowsOneDotPerApp_data() {
+            return [
+                { tag: "launcher", roles: { IsWindow: false }, dots: 0 },
+                { tag: "one-window", roles: { IsWindow: true, ChildCount: 0 }, dots: 1 },
+                { tag: "three-windows", roles: { IsWindow: true, ChildCount: 3 }, dots: 1 },
+            ]
+        }
+
+        function test_singleRunningIndicatorShowsOneDotPerApp(data) {
+            DockSettings.singleRunningIndicator = true
+            let item = makeItem(data.roles)
+            tryCompare(T.indicatorDots(item), "length", data.dots)
+        }
+
+        function test_singleRunningIndicatorLooksTheSameInEveryState() {
+            DockSettings.singleRunningIndicator = true
+            let item = makeItem({ IsWindow: true, IsActive: false })
+            let dot = T.indicatorDots(item)[0]
+            let width = dot.width
+            let opacity = dot.opacity
+            compare(width, Math.max(3, Math.round(DockSettings.iconSize * 4 / 48)))
+            DockModel.tasksModel.setTaskData(0, "IsActive", true)
+            tryCompare(T.indicatorDots(item)[0], "width", width)
+            DockModel.tasksModel.setTaskData(0, "IsMinimized", true)
+            tryCompare(T.indicatorDots(item)[0], "opacity", opacity)
+        }
+
         function test_dotsUpdateWhenModelRolesChange() {
             let item = makeItem({ IsWindow: false })
             compare(T.indicatorDots(item).length, 0)

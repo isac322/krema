@@ -10,16 +10,19 @@
 
 #include "krema.h"
 #include "models/dockcontextmenu.h"
+#include "models/dockitemsmodel.h"
 #include "models/dockmodel.h"
 #include "models/launcherentrytracker.h"
 #include "models/notificationtracker.h"
+#include "models/recentappsmodel.h"
+#include "models/sectionitemsmodel.h"
 #include "shell/dockshell.h"
 #include "shell/dockview.h"
 #include "shell/dockvisibilitycontroller.h"
-#include "shell/previewcontroller.h"
 #include "shell/edgetrigger.h"
 #include "shell/multidockmanager.h"
 #include "shell/outputordermonitor.h"
+#include "shell/previewcontroller.h"
 
 #include "config/screensettings.h"
 #include <catch2/catch_session.hpp>
@@ -86,6 +89,9 @@ void messageHandler(QtMsgType type, const QMessageLogContext &context, const QSt
 struct App {
     std::unique_ptr<KremaSettings> settings;
     std::unique_ptr<krema::DockModel> model;
+    std::unique_ptr<krema::SectionItemsModel> sectionItems;
+    std::unique_ptr<krema::RecentAppsModel> recentApps;
+    std::unique_ptr<krema::DockItemsModel> dockItems;
     std::unique_ptr<krema::NotificationTracker> tracker;
     std::unique_ptr<krema::LauncherEntryTracker> launcherEntries;
     std::unique_ptr<MultiDockManager> manager;
@@ -105,6 +111,18 @@ App &app()
         a->settings->setHideDelay(kHideDelayMs);
         a->settings->setMonitorMode(MultiDockManager::PrimaryOnly);
         a->model = std::make_unique<krema::DockModel>();
+        a->sectionItems = std::make_unique<krema::SectionItemsModel>();
+        a->sectionItems->setShowTrash(a->settings->showTrash());
+        a->sectionItems->setTrashIconTheme(a->settings->trashIconTheme());
+        a->sectionItems->setShowMinimizedWindows(a->settings->showMinimizedWindows());
+        a->sectionItems->setFolders(a->settings->dockFolders());
+        a->sectionItems->setTasksModel(a->model->tasksModel());
+        a->recentApps = std::make_unique<krema::RecentAppsModel>(a->model->tasksModel());
+        a->recentApps->setExcludedApps(a->settings->recentAppsExcluded());
+        a->recentApps->setClosedApps(a->settings->recentApps());
+        a->recentApps->setMaximum(a->settings->recentAppsCount());
+        a->recentApps->setEnabled(a->settings->showRecentApps());
+        a->dockItems = std::make_unique<krema::DockItemsModel>(a->model->tasksModel(), a->recentApps.get(), a->sectionItems.get());
         a->tracker = std::make_unique<krema::NotificationTracker>();
         a->launcherEntries = std::make_unique<krema::LauncherEntryTracker>();
 
@@ -112,6 +130,21 @@ App &app()
         qmlRegisterSingletonType<krema::DockModel>("com.bhyoo.krema", 1, 0, "DockModel", [model](QQmlEngine *, QJSEngine *) -> QObject * {
             QQmlEngine::setObjectOwnership(model, QQmlEngine::CppOwnership);
             return model;
+        });
+        auto *sectionItems = a->sectionItems.get();
+        qmlRegisterSingletonType<krema::SectionItemsModel>("com.bhyoo.krema", 1, 0, "DockSections", [sectionItems](QQmlEngine *, QJSEngine *) -> QObject * {
+            QQmlEngine::setObjectOwnership(sectionItems, QQmlEngine::CppOwnership);
+            return sectionItems;
+        });
+        auto *recentApps = a->recentApps.get();
+        qmlRegisterSingletonType<krema::RecentAppsModel>("com.bhyoo.krema", 1, 0, "DockRecents", [recentApps](QQmlEngine *, QJSEngine *) -> QObject * {
+            QQmlEngine::setObjectOwnership(recentApps, QQmlEngine::CppOwnership);
+            return recentApps;
+        });
+        auto *dockItems = a->dockItems.get();
+        qmlRegisterSingletonType<krema::DockItemsModel>("com.bhyoo.krema", 1, 0, "DockItems", [dockItems](QQmlEngine *, QJSEngine *) -> QObject * {
+            QQmlEngine::setObjectOwnership(dockItems, QQmlEngine::CppOwnership);
+            return dockItems;
         });
         auto *settings = a->settings.get();
         qmlRegisterSingletonType<KremaSettings>("com.bhyoo.krema", 1, 0, "DockSettings", [settings](QQmlEngine *, QJSEngine *) -> QObject * {
@@ -132,6 +165,21 @@ App &app()
                                                                   QQmlEngine::setObjectOwnership(launcherEntries, QQmlEngine::CppOwnership);
                                                                   return launcherEntries;
                                                               });
+        QObject::connect(settings, &KremaSettings::SeparateLaunchersChanged, model, [settings, model]() {
+            model->setSeparateLaunchers(settings->separateLaunchers());
+        });
+        QObject::connect(settings, &KremaSettings::ShowTrashChanged, sectionItems, [settings, sectionItems]() {
+            sectionItems->setShowTrash(settings->showTrash());
+        });
+        QObject::connect(settings, &KremaSettings::ShowRecentAppsChanged, recentApps, [settings, recentApps]() {
+            recentApps->setEnabled(settings->showRecentApps());
+        });
+        QObject::connect(settings, &KremaSettings::RecentAppsCountChanged, recentApps, [settings, recentApps]() {
+            recentApps->setMaximum(settings->recentAppsCount());
+        });
+        QObject::connect(settings, &KremaSettings::RecentAppsExcludedChanged, recentApps, [settings, recentApps]() {
+            recentApps->setExcludedApps(settings->recentAppsExcluded());
+        });
         return a;
     }();
     return *instance;
@@ -791,9 +839,14 @@ TEST_CASE("Rebuilding docks releases every dock surface", "[settings][teardown]"
     REQUIRE(dockRoot);
     REQUIRE(previewController);
     bool previewDestroyedAfterRoot = false;
-    QObject::connect(previewController, &QObject::destroyed, oldShell->view(), [&] {
-        previewDestroyedAfterRoot = dockRoot.isNull();
-    }, Qt::DirectConnection);
+    QObject::connect(
+        previewController,
+        &QObject::destroyed,
+        oldShell->view(),
+        [&] {
+            previewDestroyedAfterRoot = dockRoot.isNull();
+        },
+        Qt::DirectConnection);
     // QA-07: synchronously rebuilding the manager destroys the dock root before
     // its PreviewController and leaves no QML errors behind.
     app().manager.reset();
@@ -923,7 +976,7 @@ TEST_CASE("Every settings page loads without QML warnings", "[settings][pages]")
     REQUIRE(loader);
 
     const auto modules = dialog->property("modules").toList();
-    REQUIRE(modules.size() == 10);
+    REQUIRE(modules.size() == 12);
     for (const auto &entry : modules) {
         const QString moduleId = entry.toMap().value(QStringLiteral("moduleId")).toString();
         INFO("module " << moduleId.toStdString());
@@ -1019,8 +1072,7 @@ TEST_CASE("Shadow 3D stage survives page switches, shadow toggles, and window re
     app().settings->setShadowEnabled(true);
     REQUIRE(QTest::qWaitFor(
         [&dialog] {
-            return settingsShowsAccessible(dialog, QStringLiteral("Light position"))
-                && settingsShowsAccessible(dialog, QStringLiteral("Panel elevation"));
+            return settingsShowsAccessible(dialog, QStringLiteral("Light position")) && settingsShowsAccessible(dialog, QStringLiteral("Panel elevation"));
         },
         kTimeoutMs));
     QTest::qWait(80);
@@ -1051,8 +1103,7 @@ TEST_CASE("Shadow 3D stage survives page switches, shadow toggles, and window re
         waitPageReady();
         REQUIRE(QTest::qWaitFor(
             [&dialog] {
-            return settingsShowsAccessible(dialog, QStringLiteral("Light position"))
-                && settingsShowsAccessible(dialog, QStringLiteral("Panel elevation"));
+                return settingsShowsAccessible(dialog, QStringLiteral("Light position")) && settingsShowsAccessible(dialog, QStringLiteral("Panel elevation"));
             },
             kTimeoutMs));
         QTest::qWait(45);
@@ -1093,7 +1144,6 @@ TEST_CASE("Shadow 3D stage survives page switches, shadow toggles, and window re
     CHECK(g_settingsQmlWarnings.isEmpty());
     CHECK(g_qmlErrors.isEmpty());
 }
-
 
 // The settings miniatures lay out Parabolic zoom with the dock's own
 // computeDockZoom, which splits the growth between both ends: with the

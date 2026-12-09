@@ -27,6 +27,27 @@ QtObject {
     property int floatingMarginReference: 1
     property bool reserveScreenSpace: true
     property bool separateLaunchers: false
+    property bool spaciousSeparators: false
+    property int separatorHeight: 75
+    property bool stillSeparators: false
+    property bool resizeFromSeparators: false
+    property bool singleRunningIndicator: false
+    property bool showTrash: false
+    property bool showMinimizedWindows: false
+    property var dockFolders: []
+    property bool macMagnification: false
+    property int magnificationSize: 96
+    property int stackGridIconSize: 64
+    property int stackFanIconSize: 58
+    property int stackFanCount: 12
+    property int stackListCount: 25
+    property int stackGridWidth: 0
+    property int stackGridHeight: 0
+    property int snapshotBadgeSize: 31
+    property bool showRecentApps: false
+    property int recentAppsCount: 3
+    property var recentAppsExcluded: []
+    property string trashIconTheme: ""
     property int attentionAnimation: 2
     property int attentionAnimationDuration: 5
     property int badgeDisplayMode: 0
@@ -49,7 +70,7 @@ QtObject {
     property real shadowIntensity: 0.3
 
     // Restores every property listed in _resettable to its declared value.
-    readonly property var _resettable: ["iconSize", "iconSpacing", "maxZoomFactor", "zoomStyle", "zoomAnimationPreset", "zoomInDuration", "zoomOutDuration", "zoomInEasing", "zoomOutEasing", "iconOpacityActive", "iconOpacityInactive", "iconOpacityMinimized", "iconScale", "cornerRadius", "floatingMarginReference", "reserveScreenSpace", "separateLaunchers", "attentionAnimation", "attentionAnimationDuration", "badgeDisplayMode", "badgePosition", "badgeUseAccentColor", "badgeCustomColor", "otherDesktopOpacity", "previewEnabled", "previewHoverDelay", "singleWindowClickAction", "groupedWindowClickAction", "previewThumbnailSize", "shadowEnabled", "shadowElevation", "shadowLightX", "shadowLightY", "shadowLightZ", "shadowLightRadius", "shadowColor", "shadowIntensity"]
+    readonly property var _resettable: ["iconSize", "iconSpacing", "maxZoomFactor", "zoomStyle", "zoomAnimationPreset", "zoomInDuration", "zoomOutDuration", "zoomInEasing", "zoomOutEasing", "iconOpacityActive", "iconOpacityInactive", "iconOpacityMinimized", "iconScale", "cornerRadius", "floatingMarginReference", "reserveScreenSpace", "separateLaunchers", "spaciousSeparators", "separatorHeight", "stillSeparators", "resizeFromSeparators", "singleRunningIndicator", "showRecentApps", "recentAppsCount", "recentAppsExcluded", "showMinimizedWindows", "dockFolders", "macMagnification", "magnificationSize", "stackGridIconSize", "stackFanIconSize", "stackFanCount", "stackListCount", "stackGridWidth", "stackGridHeight", "snapshotBadgeSize", "showTrash", "trashIconTheme", "attentionAnimation", "attentionAnimationDuration", "badgeDisplayMode", "badgePosition", "badgeUseAccentColor", "badgeCustomColor", "otherDesktopOpacity", "previewEnabled", "previewHoverDelay", "singleWindowClickAction", "groupedWindowClickAction", "previewThumbnailSize", "shadowEnabled", "shadowElevation", "shadowLightX", "shadowLightY", "shadowLightZ", "shadowLightRadius", "shadowColor", "shadowIntensity"]
     property var _defaults: ({})
     Component.onCompleted: {
         for (const k of _resettable) _defaults[k] = this[k]

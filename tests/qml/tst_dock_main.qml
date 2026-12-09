@@ -224,6 +224,28 @@ Item {
             return T.findFirst(dock, o => o.objectName === "taskZonesSeparator")
         }
 
+        function sectionSeparatorOf(dock) {
+            return T.findFirst(dock, o => o.objectName === "sectionSeparator")
+        }
+
+        // Two task rows followed by one trailing-section row (the Trash).
+        function addTasksAndTrash() {
+            addTasks(["A", "B"])
+            DockModel.tasksModel.addTask({ display: "Trash", ItemKind: 3, SectionIcon: "user-trash" })
+            DockItems.sectionCount = 1
+        }
+
+        // Clearance between items[i] and items[i + 1] on either side of @p separator.
+        function separatorClearances(separator, before, after) {
+            let line = drawnBounds(separator)
+            let b = drawnBounds(before)
+            let a = drawnBounds(after)
+            return {
+                before: primaryNear(line) - primaryNear(b) - primaryExtent(b),
+                after: primaryNear(a) - primaryNear(line) - primaryExtent(line),
+            }
+        }
+
         function verifyRestProxies(dock, its, restBounds) {
             for (let i = 0; i < its.length; ++i) {
                 let proxy = drawnBounds(its[i].delegateGeometryTarget, dock)
@@ -259,6 +281,323 @@ Item {
                          DockSettings.iconSpacing, 0.51)
         }
 
+
+        // --- Trailing section (folders, minimized windows, Trash) ---
+
+        function test_trailingSectionGetsItsOwnSeparator() {
+            addTasksAndTrash()
+            let dock = makeDock(3)
+            let its = items(dock)
+            let separator = sectionSeparatorOf(dock)
+            verify(separator, "no trailing-section separator")
+            tryVerify(() => separator.visible, 2000, "trailing-section separator stayed hidden")
+            compare(its[2].displayName, "Trash")
+            verify(its[2].isSectionItem)
+            verify(!its[1].isSectionItem)
+            let gap = separatorClearances(separator, its[1], its[2])
+            fuzzyCompare(gap.before, DockSettings.iconSpacing, 0.51)
+            fuzzyCompare(gap.after, DockSettings.iconSpacing, 0.51)
+            fuzzyCompare(primaryExtent(drawnBounds(separator)), 1, 1e-6)
+            // The pinned/running separator stays hidden without that split.
+            verify(!separatorOf(dock).visible)
+        }
+
+        function test_trailingSectionSeparatorNeedsBothSides() {
+            DockModel.tasksModel.addTask({ display: "Trash", ItemKind: 3, SectionIcon: "user-trash" })
+            DockItems.sectionCount = 1
+            let dock = makeDock(1)
+            verify(!sectionSeparatorOf(dock).visible, "a lone section needs no separator")
+        }
+
+        function test_spaciousSeparatorsLeaveAQuarterIcon() {
+            DockSettings.spaciousSeparators = true
+            addTasksAndTrash()
+            let dock = makeDock(3)
+            let its = items(dock)
+            let separator = sectionSeparatorOf(dock)
+            tryVerify(() => separator.visible)
+            let quarter = Math.round(DockSettings.iconSize / 4)
+            let gap = separatorClearances(separator, its[1], its[2])
+            fuzzyCompare(gap.before, quarter, 0.51)
+            fuzzyCompare(gap.after, quarter, 0.51)
+        }
+
+        function test_stillSeparatorsKeepTheirRestPositionWhileZooming() {
+            DockSettings.stillSeparators = true
+            DockSettings.separateLaunchers = true
+            DockSettings.previewEnabled = false
+            addSeparatedTasks()
+            let dock = makeDock(4)
+            let its = items(dock)
+            let panel = its[0].parent.parent
+            let separator = separatorOf(dock)
+            tryVerify(() => separator.visible)
+            let rest = drawnBounds(separator, panel)
+            let point = centerOf(T.iconImage(its[2]))
+            mouseMove(stage, point.x, point.y)
+            tryCompare(panel, "zoomAmount", 1)
+            tryVerify(() => its[2].currentScale > 1)
+            settleDeferredCallbacks()
+            let zoomed = drawnBounds(separator, panel)
+            fuzzyCompare(secondaryCenter(zoomed), secondaryCenter(rest), 0.51)
+            fuzzyCompare(DockView.isVertical ? zoomed.width : zoomed.height,
+                         DockView.isVertical ? rest.width : rest.height, 1e-6)
+            mouseMove(stage, -1, -1)
+        }
+
+        function test_separatorHeightIsAPercentageOfTheIconSize() {
+            DockSettings.separateLaunchers = true
+            DockSettings.separatorHeight = 100
+            addSeparatedTasks()
+            let dock = makeDock(4)
+            let separator = separatorOf(dock)
+            tryVerify(() => separator.visible)
+            compare(separator.length, DockSettings.iconSize)
+            DockSettings.separatorHeight = 50
+            tryCompare(separator, "length", Math.round(DockSettings.iconSize / 2))
+        }
+
+        // Two task rows followed by one recently closed app.
+        function addTasksAndRecent() {
+            addTasks(["A", "B"])
+            DockModel.tasksModel.addTask({ display: "Chess", ItemKind: 4, SectionIcon: "chess" })
+            DockItems.recentCount = 1
+        }
+
+        function test_recentAppsGetASeparatorAfterTheTasks() {
+            addTasksAndRecent()
+            let dock = makeDock(3)
+            let its = items(dock)
+            let separator = separatorOf(dock)
+            tryVerify(() => separator.visible, 2000, "no separator before the recent apps")
+            compare(separator.boundary, 2)
+            verify(its[2].isSectionItem)
+            verify(!sectionSeparatorOf(dock).visible, "no trailing section, no second separator")
+        }
+
+        function test_recentsSitBetweenTheTwoSeparators() {
+            DockSettings.separateLaunchers = true
+            addTasks(["Pinned"], { IsLauncher: true })
+            addTasks(["Running"])
+            DockModel.pinnedTaskCount = 1
+            DockModel.tasksModel.addTask({ display: "Chess", ItemKind: 4, SectionIcon: "chess" })
+            DockModel.tasksModel.addTask({ display: "Trash", ItemKind: 3, SectionIcon: "user-trash" })
+            DockItems.recentCount = 1
+            DockItems.sectionCount = 1
+            let dock = makeDock(4)
+            tryVerify(() => separatorOf(dock).visible && sectionSeparatorOf(dock).visible)
+            compare(separatorOf(dock).boundary, 1)
+            compare(sectionSeparatorOf(dock).boundary, 3)
+        }
+
+        function test_clickOnRecentAppLaunchesIt() {
+            addTasksAndRecent()
+            let dock = makeDock(3)
+            let c = hoverItem(items(dock)[2])
+            mouseClick(stage, c.x, c.y, Qt.LeftButton)
+            tryCompare(DockRecents, "activateRequests", 1, 2000)
+            compare(DockRecents.lastActivatedRow, 0)
+            compare(DockSections.activateRequests, 0)
+            compare(DockActions.callsTo("activate").length, 0)
+        }
+
+        function test_rightClickOnRecentAppShowsItsMenu() {
+            addTasksAndRecent()
+            let dock = makeDock(3)
+            let c = hoverItem(items(dock)[2])
+            mouseClick(stage, c.x, c.y, Qt.RightButton)
+            tryVerify(() => DockContextMenu.callsTo("showEntries").length === 1, 2000)
+            let call = DockContextMenu.callsTo("showEntries")[0]
+            compare(call.args[2], 0)
+            compare(DockContextMenu.callsTo("showForTask").length, 0)
+        }
+
+        function test_minimizedWindowTileKeepsTheWindowShape() {
+            addTasks(["A"])
+            DockModel.tasksModel.addTask({ display: "Notes", ItemKind: 2, SectionWindowId: "{w1}",
+                                           SectionAspect: 2.0, SectionBadgeIcon: "kate" })
+            DockItems.sectionCount = 1
+            let dock = makeDock(2)
+            let tileItem = items(dock)[1]
+            let loader = T.findFirst(tileItem, o => o.objectName === "" && o.sourceComponent !== undefined
+                                     && o.active === true && o.item && o.item.windowId !== undefined)
+            verify(loader, "minimized item has no live tile")
+            let tile = loader.item
+            compare(tile.windowId, "{w1}")
+            compare(tile.badgeIcon, "kate")
+            // A 2:1 window fills the width and half the height of the icon box.
+            fuzzyCompare(tile.frameWidth / tile.frameHeight, 2.0, 1e-6)
+            verify(tile.frameWidth <= tile.width && tile.frameHeight <= tile.height)
+        }
+
+        function test_minimizedWindowMenuComesFromTheSection() {
+            addTasks(["A"])
+            DockModel.tasksModel.addTask({ display: "Notes", ItemKind: 2, SectionWindowId: "{w1}" })
+            DockItems.sectionCount = 1
+            let dock = makeDock(2)
+            let c = hoverItem(items(dock)[1])
+            mouseClick(stage, c.x, c.y, Qt.RightButton)
+            tryVerify(() => DockContextMenu.callsTo("showEntries").length === 1, 2000)
+            compare(DockContextMenu.callsTo("showEntries")[0].args[2], 0)
+        }
+
+        function separatorCentreOnStage(dock) {
+            let separator = sectionSeparatorOf(dock)
+            return separator.mapToItem(stage, separator.width / 2, separator.height / 2)
+        }
+
+        function test_draggingASeparatorResizesTheIcons() {
+            DockView.edge = 1
+            DockSettings.resizeFromSeparators = true
+            addTasksAndTrash()
+            let dock = makeDock(3)
+            tryVerify(() => sectionSeparatorOf(dock).visible)
+            let p = separatorCentreOnStage(dock)
+            mouseMove(stage, p.x, p.y)
+            tryVerify(() => dock._separatorHover, 2000, "separator hover not detected")
+            let start = DockSettings.iconSize
+            mousePress(stage, p.x, p.y, Qt.LeftButton)
+            verify(dock._resizing)
+            // The resize is live, as in macOS.
+            mouseMove(stage, p.x, p.y - 20)
+            tryCompare(DockSettings, "iconSize", start + 20)
+            mouseMove(stage, p.x, p.y + 10)
+            tryCompare(DockSettings, "iconSize", start - 10)
+            mouseRelease(stage, p.x, p.y + 10, Qt.LeftButton)
+            verify(!dock._resizing)
+            compare(DockSettings.iconSize, start - 10)
+            compare(DockSections.activateRequests, 0, "a resize must not click the Trash")
+        }
+
+        // The real surface grows when a resize starts (DockView.beginIconResize)
+        // and its coordinates shift under the held pointer; the size must
+        // follow the pointer's distance from the screen edge regardless.
+        function test_separatorResizeSurvivesTheSurfaceGrowing() {
+            DockView.edge = 1
+            DockSettings.resizeFromSeparators = true
+            addTasksAndTrash()
+            let dock = makeDock(3)
+            tryVerify(() => sectionSeparatorOf(dock).visible)
+            let p = separatorCentreOnStage(dock)
+            mouseMove(stage, p.x, p.y)
+            tryVerify(() => dock._separatorHover)
+            let start = DockSettings.iconSize
+            mousePress(stage, p.x, p.y, Qt.LeftButton)
+            // The surface grows upward by 80 px: the same screen point is now
+            // 80 px further down in surface coordinates.
+            root.height += 80
+            mouseMove(stage, p.x, p.y + 80 - 30)
+            tryCompare(DockSettings, "iconSize", start + 30)
+            mouseRelease(stage, p.x, p.y + 80 - 30, Qt.LeftButton)
+            compare(DockSettings.iconSize, start + 30)
+        }
+
+        // Pressing a separator must not collapse the hover zoom: magnified
+        // neighbours keep their scale instead of snapping to rest.
+        // macOS suspends magnification while its divider is dragged: the
+        // bump collapses on press, tiles resize flat, and it grows back after
+        // release.
+        function test_separatorResizeSuspendsTheHoverZoom() {
+            DockView.edge = 1
+            DockSettings.resizeFromSeparators = true
+            DockSettings.zoomAnimationPreset = 4
+            DockSettings.zoomInDuration = 0
+            DockSettings.zoomOutDuration = 0
+            addTasksAndTrash()
+            let dock = makeDock(3)
+            let its = items(dock)
+            tryVerify(() => sectionSeparatorOf(dock).visible)
+            // Zoom engages on an icon, as when the pointer travels to the separator.
+            hoverItem(its[2])
+            // Parabolic zoom moves the separator as the pointer moves: home in.
+            let p = separatorCentreOnStage(dock)
+            for (let step = 0; step < 6; ++step) {
+                mouseMove(stage, p.x, p.y)
+                settleDeferredCallbacks()
+                if (dock._separatorHover) break
+                p = separatorCentreOnStage(dock)
+            }
+            tryVerify(() => dock._separatorHover)
+            tryVerify(() => its[2].currentScale > 1.05, 2000, "no hover zoom next to the separator")
+            mousePress(stage, p.x, p.y, Qt.LeftButton)
+            tryVerify(() => Math.abs(its[2].currentScale - 1) < 0.01, 1000, "zoom not suspended on press")
+            mouseMove(stage, p.x, p.y - 30)
+            tryCompare(DockSettings, "iconSize", 48 + 30)
+            verify(Math.abs(its[2].currentScale - 1) < 0.01, "zoom came back during the resize")
+            mouseRelease(stage, p.x, p.y - 30, Qt.LeftButton)
+            tryCompare(dock, "_resizeZoomKeep", 1, 1000)
+        }
+
+        // Icons that grow under the pointer's press position must not be
+        // hovered (name tooltip) during the resize, nor zoomed after it.
+        function test_separatorResizeHoversNothing() {
+            DockView.edge = 1
+            DockSettings.resizeFromSeparators = true
+            addTasksAndTrash()
+            let dock = makeDock(3)
+            tryVerify(() => sectionSeparatorOf(dock).visible)
+            let p = separatorCentreOnStage(dock)
+            mouseMove(stage, p.x, p.y)
+            tryVerify(() => dock._separatorHover)
+            mousePress(stage, p.x, p.y, Qt.LeftButton)
+            compare(dock.hoveredIndex, -1)
+            for (let dy = 8; dy <= 40; dy += 8) {
+                mouseMove(stage, p.x, p.y - dy)
+                settleDeferredCallbacks()
+                compare(dock.hoveredIndex, -1, "an icon was hovered during the resize")
+            }
+            // After release the hover reflects the real pointer, not a stale
+            // press position: nudging the pointer must not change it.
+            mouseRelease(stage, p.x, p.y - 40, Qt.LeftButton)
+            settleDeferredCallbacks()
+            let afterRelease = dock.hoveredIndex
+            mouseMove(stage, p.x + 1, p.y - 40)
+            settleDeferredCallbacks()
+            compare(dock.hoveredIndex, afterRelease, "hover was stale after the resize")
+        }
+
+        // A quick drag and release: the final size lands in place; icons do
+        // not slide after the release.
+        function test_quickSeparatorResizeLandsWithoutSliding() {
+            DockView.edge = 1
+            DockSettings.resizeFromSeparators = true
+            addTasksAndTrash()
+            let dock = makeDock(3)
+            let its = items(dock)
+            tryVerify(() => sectionSeparatorOf(dock).visible)
+            let p = separatorCentreOnStage(dock)
+            mouseMove(stage, p.x, p.y)
+            tryVerify(() => dock._separatorHover)
+            mousePress(stage, p.x, p.y, Qt.LeftButton)
+            mouseMove(stage, p.x, p.y - 24)
+            mouseRelease(stage, p.x, p.y - 24, Qt.LeftButton)
+            settleDeferredCallbacks()
+            let xs = its.map(it => it.x)
+            wait(60)
+            compare(its.map(it => it.x), xs, "icons kept moving after the release")
+        }
+
+        function test_separatorResizeIsOffByDefault() {
+            addTasksAndTrash()
+            let dock = makeDock(3)
+            tryVerify(() => sectionSeparatorOf(dock).visible)
+            let p = separatorCentreOnStage(dock)
+            mouseMove(stage, p.x, p.y)
+            wait(50)
+            verify(!dock._separatorHover)
+        }
+
+        function test_clickOnSectionItemActivatesTheSection() {
+            addTasksAndTrash()
+            let dock = makeDock(3)
+            let trash = items(dock)[2]
+            let c = hoverItem(trash)
+            mouseClick(stage, c.x, c.y, Qt.LeftButton)
+            tryCompare(DockSections, "activateRequests", 1, 2000)
+            compare(DockSections.lastActivatedRow, 0)
+            compare(DockActions.callsTo("activate").length, 0, "a section click must not activate a task")
+            compare(DockActions.callsTo("activateOrMinimize").length, 0)
+        }
 
         // --- Layout from settings ---
 
@@ -503,42 +842,32 @@ Item {
             verifySeparatorIconCenter(separator, pinnedIcon, runningIcon, panel)
         }
 
-        function test_dropIndicatorSecondaryCenter_data() {
+        function test_dragOpensGapAtTarget_data() {
             return dockEdges()
         }
 
-        function test_dropIndicatorSecondaryCenter(data) {
+        function test_dragOpensGapAtTarget(data) {
             DockView.edge = data.edge
             DockSettings.maxZoomFactor = 1
             DockSettings.previewEnabled = false
             addTasks(["A", "B", "C"])
             let dock = makeDock(3)
             let its = items(dock)
-            let panel = its[0].parent.parent
-            // Isolate insertion-marker geometry from the hold-to-drag gesture.
+            // Dragging A to C's place: B and C slide back one slot (macOS).
             dock._dragSourceIndex = 0
             dock._dragTargetIndex = 2
             dock._dragActive = true
-            let indicator = T.findFirst(dock, o => o.z === 150 && o.radius === 1
-                && o.color !== undefined && primaryExtent(o) === 2)
-            verify(indicator, "drop indicator not found")
-            tryCompare(indicator, "visible", true)
-            let icon = T.iconImage(its[2])
-            verify(icon)
-            let marker = drawnBounds(indicator, panel)
-            let bounds = drawnBounds(icon, panel)
-            let markerNear = DockView.isVertical ? marker.x : marker.y
-            let markerExtent = DockView.isVertical ? marker.width : marker.height
-            let iconNear = DockView.isVertical ? bounds.x : bounds.y
-            let iconExtent = DockView.isVertical ? bounds.width : bounds.height
-            fuzzyCompare(markerNear, Kirigami.Units.largeSpacing, 1e-6)
-            fuzzyCompare(markerNear, iconNear, 1e-6)
-            fuzzyCompare(markerExtent, DockSettings.iconSize, 1e-6)
-            fuzzyCompare(markerExtent, iconExtent, 1e-6)
-            fuzzyCompare(secondaryCenter(marker),
-                         (DockView.isVertical ? panel.width : panel.height) / 2, 1e-6)
-            dock.cancelDrag()
-            tryCompare(indicator, "visible", false)
+            let pitch = DockSettings.iconSize + DockSettings.iconSpacing
+            tryCompare(its[1], "restOffset", -pitch)
+            tryCompare(its[2], "restOffset", -pitch)
+            compare(its[0].isDragSource, true)
+            compare(its[0].opacity, 0)
+            dock._dragTargetIndex = 0
+            tryCompare(its[2], "restOffset", 0)
+            dock._dragActive = false
+            dock._dragSourceIndex = -1
+            dock._dragTargetIndex = -1
+            tryCompare(its[1], "restOffset", 0)
         }
 
         function test_hoveredIndexHitTestWithSymmetricPadding_data() {
@@ -678,8 +1007,8 @@ Item {
             compare(dock.computeDropIndex(midpoint + 1), 3)
             if (!DockView.isVertical) {
                 let panelBounds = drawnBounds(its[2], its[2].parent.parent)
-                compare(dock.computeExternalDropIndex(panelBounds.x + panelBounds.width - 1), 2)
-                compare(dock.computeExternalDropIndex(panelBounds.x - 1), -1)
+                compare(dock.externalDropAt(panelBounds.x + panelBounds.width - 1, false, -1).target, 2)
+                compare(dock.externalDropAt(panelBounds.x - 1, false, -1).target, -1)
             }
             let drawn = drawnBounds(its[2])
             let point = DockView.isVertical
@@ -1810,16 +2139,20 @@ Item {
             verify(outside.x >= 0 && outside.x < stage.width
                 && outside.y >= 0 && outside.y < stage.height)
             mouseMove(stage, outside.x, outside.y, -1, Qt.LeftButton)
-            tryCompare(item, "isDragSource", false, 2000)
+            // Off the dock the drag goes on (releasing there would remove a
+            // pinned app, as in macOS); nothing is removed yet.
+            tryCompare(dock, "_dragOff", true, 2000)
+            verify(item.isDragSource)
             verify(!PreviewController.visible)
             verify(!dockTooltip(dock).visible)
 
             // The same held-button sequence returns to the icon and releases.
-            // It is still a cancelled drag, not a fresh explicit-preview click.
+            // It ends the drag in place, not a fresh explicit-preview click.
             let reentry = centerOf(item)
             mouseMove(stage, reentry.x, reentry.y, -1, Qt.LeftButton)
             mouseRelease(stage, reentry.x, reentry.y, Qt.LeftButton)
-            verify(!item.isDragSource)
+            // The icon glides into its slot, then the drag ends.
+            tryVerify(() => !item.isDragSource, 2000)
             compare(PreviewController.visible, false)
             verify(!dockTooltip(dock).visible)
 
@@ -2012,6 +2345,24 @@ Item {
             compare(dock.computeDropIndex(-1000), 0)
             compare(dock.computeDropIndex(100000), 3)
         }
+        // macOS: a running app can be dragged among the pinned apps (dropping
+        // it there pins it); a pinned app stays among the pinned.
+        function test_runningAppDragReachesPinnedApps() {
+            DockSettings.separateLaunchers = true
+            DockSettings.maxZoomFactor = 1
+            addTasks(["P1", "P2"], { IsLauncher: true })
+            addTasks(["R1", "R2"])
+            DockModel.pinnedTaskCount = 2
+            let dock = makeDock(4)
+            let its = items(dock)
+            let centre = (i) => its[i].mapToItem(dock, its[i].width / 2, 0).x
+            dock._dragSourceIndex = 3
+            compare(dock.computeDropIndex(centre(0)), 0)
+            dock._dragSourceIndex = 0
+            compare(dock.computeDropIndex(centre(3)), 1)
+            dock._dragSourceIndex = -1
+        }
+
         function test_separatedDragIndicatorUsesRunningRestSlots_data() {
             return dockEdges()
         }
@@ -2051,24 +2402,17 @@ Item {
                           from.y + (DockView.isVertical ? 12 : 0), -1, Qt.LeftButton)
                 tryCompare(source, "isDragSource", true)
                 mouseMove(stage, to.x, to.y, -1, Qt.LeftButton)
-                let indicator = null
-                tryVerify(() => {
-                    indicator = T.findFirst(dock, o => o.visible && o.color !== undefined
-                        && primaryExtent(o) === 2
-                        && (DockView.isVertical ? o.width : o.height) === DockSettings.iconSize)
-                    return indicator !== null
-                }, 2000, "real running-zone drag did not draw an insertion indicator")
-                let targetBounds = drawnBounds(its[direction.to], dock)
-                let marker = drawnBounds(indicator, dock)
-                let expected = direction.to > direction.from
-                    ? primaryNear(targetBounds) + primaryExtent(targetBounds) + DockSettings.iconSpacing / 2
-                    : primaryNear(targetBounds) - DockSettings.iconSpacing / 2
-                fuzzyCompare(primaryNear(marker) + primaryExtent(marker) / 2, expected, 1e-6)
+                // The target slides one slot towards the source, opening the gap.
+                let shift = direction.to > direction.from ? -dock._dragPitch : dock._dragPitch
+                tryVerify(() => Math.abs(its[direction.to].restOffset
+                                         - dock.restGapBefore(direction.to) - shift) < 1e-6,
+                          2000, "real running-zone drag did not open a gap at the target")
                 dock.forceActiveFocus()
                 keyClick(Qt.Key_Escape)
                 tryCompare(source, "isDragSource", false)
                 mouseRelease(stage, to.x, to.y, Qt.LeftButton)
-                verify(!indicator.visible)
+                tryVerify(() => Math.abs(its[direction.to].restOffset
+                                         - dock.restGapBefore(direction.to)) < 1e-6, 2000)
             }
         }
 

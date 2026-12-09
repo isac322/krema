@@ -20,13 +20,52 @@ Item {
     required property int index
     required property var model
 
+    readonly property var dockView: DockView
+    readonly property bool isVertical: dockView.isVertical
+    readonly property int dockEdge: dockView.edge
+    readonly property var dockStack: typeof DockStack !== "undefined" ? DockStack : null
+
+    // DockItems kind: 0 = task row; otherwise a trailing-section row
+    // (folder, minimized window, Trash) drawn from its own icon and title.
+    readonly property int itemKind: model.ItemKind ?? 0
+    readonly property bool isSectionItem: itemKind !== 0
+    // While its stack is open, a folder tile shows the macOS close button (a
+    // grey rounded square with a down chevron) instead of its icon.
+    readonly property bool stackOpen: itemKind === 1 && typeof DockStack !== "undefined"
+        && dockItem.dockStack.visible && dockItem.dockStack.sectionRow === DockItems.sectionRow(index)
+    // macOS, while a folder's stack is open: for a Fan or Grid the tile's
+    // art leaves the slot at once (the open stack covers it) and the grey
+    // chevron button appears about 110 ms later; closing drops the chevron at
+    // once and the art returns when the stack has collapsed into the slot.
+    // A List just dims the tile, like a context menu.
+    readonly property bool stackListOpen: stackOpen && dockItem.dockStack.view === 3
+    readonly property real _stackArtOpacity: stackOpen && !stackListOpen ? 0 : 1
+    property bool _stackChevronDue: false
+    readonly property bool _stackChevron: stackOpen && !stackListOpen && _stackChevronDue && !dockItem.dockStack.collapsing
+    onStackOpenChanged: {
+        _stackChevronDue = false
+        if (stackOpen)
+            stackChevronTimer.restart()
+    }
+    Timer {
+        id: stackChevronTimer
+        interval: 110
+        onTriggered: dockItem._stackChevronDue = dockItem.stackOpen
+    }
+    /// The icon's visual, for placing an open stack (StackPopup) on it.
+    readonly property Item iconVisual: iconImage
+    // A folder displayed as a stack draws its first items instead of an icon.
+    readonly property bool showsFolderStack: itemKind === 1
+        && (model.SectionFolderDisplay ?? 0) === 0
+        && (model.SectionStackIcons ?? []).length > 0
+
     // Display name for tooltip (readable by parent)
     readonly property string displayName: model.display || ""
 
     // Accessible description for screen readers (state summary)
     readonly property string accessibleDescription: {
         let parts = []
-        if (DockModel.isPinned(index)) parts.push(i18n("Pinned"))
+        if (DockItems.isTaskRow(index) && DockModel.isPinned(DockItems.taskRow(index))) parts.push(i18n("Pinned"))
         if (model.IsActive) parts.push(i18n("Active"))
         if (model.IsMinimized) parts.push(i18n("Minimized"))
         let count = model.ChildCount || 0
@@ -49,13 +88,22 @@ Item {
 
     // Keyboard focus state (set by main.qml during keyboard navigation)
     property bool isKeyboardFocused: false
+    // Whether the dock surface/panel is currently visible enough to keep GPU streams live
+    property bool streamAllowed: true
 
     Accessible.role: Accessible.Button
     Accessible.name: displayName
     Accessible.description: accessibleDescription
     Accessible.focusable: true
     Accessible.focused: isKeyboardFocused
-    Accessible.onPressAction: DockActions.activate(index)
+    Accessible.onPressAction: {
+        if (DockItems.isTaskRow(index))
+            DockActions.activate(DockItems.taskRow(index))
+        else if (DockItems.isRecentRow(index))
+            DockRecents.activate(DockItems.recentRow(index))
+        else if (DockItems.isSectionRow(index))
+            DockSections.activate(DockItems.sectionRow(index))
+    }
 
     // Launcher URL of this item's app, the key for LauncherEntryTracker (Unity API)
     readonly property url _launcherUrl: model.LauncherUrlWithoutIcon ?? ""
@@ -85,7 +133,7 @@ Item {
     // Desktop entry name for notification and chat lookup (e.g. "slack").
     readonly property string _appId: {
         let _dep = model.display  // reactive dependency on model data
-        return DockModel.appId(index)
+        return DockItems.isTaskRow(index) ? DockModel.appId(DockItems.taskRow(index)) : ""
     }
     readonly property bool _sniAttentionActive: {
         let _rev = NotificationTracker.revision
@@ -131,7 +179,7 @@ Item {
             return 0
         if (_isSlackApp)
             return NotificationTracker.sniChatUnreadState(_appId)
-        return Math.max(DockModel.taskChatUnreadState(index),
+        return Math.max(DockItems.isTaskRow(index) ? DockModel.taskChatUnreadState(DockItems.taskRow(index)) : 0,
                         NotificationTracker.sniChatUnreadState(_appId))
     }
     readonly property int _chatMentionCount: {
@@ -141,7 +189,7 @@ Item {
             return 0
         if (_isSlackApp)
             return NotificationTracker.sniChatMentionCount(_appId)
-        return Math.max(DockModel.taskChatMentionCount(index),
+        return Math.max(DockItems.isTaskRow(index) ? DockModel.taskChatMentionCount(DockItems.taskRow(index)) : 0,
                         NotificationTracker.sniChatMentionCount(_appId))
     }
 
@@ -177,7 +225,7 @@ Item {
 
 
     readonly property bool _badgeOnLeft: DockSettings.badgePosition === 1
-        || (DockSettings.badgePosition === 2 && DockView.edge === 2)
+        || (DockSettings.badgePosition === 2 && dockItem.dockEdge === 2)
     readonly property color _badgeBgColor: {
         if (_chatUnreadState === 2 || (_isDiscordOrVesktopApp && _badgeCount > 0))
             return Kirigami.Theme.negativeTextColor
@@ -293,15 +341,52 @@ Item {
     property bool isDragSource: false
     property bool isExternalDropTarget: false
 
+    // Smooth entrance animation for newly added items (enabled after initial dock load)
+    property bool animateEntrance: false
+    property real _entranceScale: 1.0
+    property real _entranceOpacity: 1.0
+    property real _entranceOffset: 0.0
+    ParallelAnimation {
+        id: entranceAnim
+        NumberAnimation {
+            target: dockItem
+            property: "_entranceScale"
+            from: 0.72
+            to: 1.0
+            duration: Kirigami.Units.longDuration
+            easing.type: Easing.InOutQuad
+        }
+        NumberAnimation {
+            target: dockItem
+            property: "_entranceOpacity"
+            from: 0.0
+            to: 1.0
+            duration: Kirigami.Units.longDuration
+            easing.type: Easing.InOutQuad
+        }
+        NumberAnimation {
+            target: dockItem
+            property: "_entranceOffset"
+            from: dockItem.iconSize * 0.3
+            to: 0.0
+            duration: Kirigami.Units.longDuration
+            easing.type: Easing.InOutQuad
+        }
+    }
+
     // Configuration from DockView
-    property int iconSize: 48
+    property real iconSize: 48
     property real maxZoomFactor: 1.6
+    /// Pixel size icons are rendered at; the dock pins it to the largest size
+    /// during a live resize so steps do not re-render every icon.
+    property real iconSourceSize: Math.ceil(iconSize * maxZoomFactor)
     property int spacing: 4
     // Fixed separator-slot displacement for items in the second zone.
     property real restOffset: 0
     property bool restOffsetAnimationEnabled: false
+    property bool _restOffsetReady: false
     Behavior on restOffset {
-        enabled: dockItem.restOffsetAnimationEnabled
+        enabled: dockItem._restOffsetReady && dockItem.restOffsetAnimationEnabled
         NumberAnimation {
             duration: Kirigami.Units.longDuration
             easing.type: Easing.InOutQuad
@@ -333,7 +418,7 @@ Item {
     //   - maxLaunchTimer fires (30s absolute safety net)
 
     readonly property bool _isWindow: model.IsWindow ?? false
-    readonly property bool _canPublishDelegateGeometry: model.IsWindow || model.IsGroupParent || false
+    readonly property bool _canPublishDelegateGeometry: model.IsWindow || model.IsGroupParent || itemKind === 2 || false
     readonly property bool _isStartup: model.IsStartup ?? false
     readonly property bool _isActive: model.IsActive ?? false
     readonly property int _childCount: model.ChildCount || 0
@@ -341,11 +426,12 @@ Item {
     // DockModel.currentDesktop is a reactive dependency — triggers re-evaluation on desktop switch
     readonly property bool _isOnCurrentDesktop: {
         let _dep = DockModel.currentDesktop
-        return DockModel.isOnCurrentDesktop(index)
-
+        return !DockItems.isTaskRow(index) || DockModel.isOnCurrentDesktop(DockItems.taskRow(index))
     }
-    opacity: (DockModel.virtualDesktopMode === 1 && !_isOnCurrentDesktop) ? DockSettings.otherDesktopOpacity : 1.0
-    Behavior on opacity { NumberAnimation { duration: 150 } }
+    property bool suppressOpacityAnimation: false
+    // A dragged item leaves its slot (the gap); a copy follows the pointer.
+    opacity: isDragSource ? 0 : (DockModel.virtualDesktopMode === 1 && !_isOnCurrentDesktop) ? DockSettings.otherDesktopOpacity : 1.0
+    Behavior on opacity { enabled: !dockItem.suppressOpacityAnimation; NumberAnimation { duration: 150 } }
     property int _prevChildCount: 0
 
     property bool _delegateGeometryReady: false
@@ -360,7 +446,12 @@ Item {
         if (!_delegateGeometryReady || !_canPublishDelegateGeometry || !delegateGeometryTarget
                 || delegateGeometryTarget.width <= 0 || delegateGeometryTarget.height <= 0)
             return
-        DockModel.publishDelegateGeometry(index, delegateGeometryTarget)
+        // A minimized window's snapshot tile is where it minimized to and
+        // restores from (KWin's minimize effects).
+        if (itemKind === 2)
+            DockSections.publishWindowGeometry(DockItems.sectionRow(index), delegateGeometryTarget)
+        else if (DockItems.isTaskRow(index))
+            DockModel.publishDelegateGeometry(DockItems.taskRow(index), delegateGeometryTarget)
     }
 
     function scheduleDelegateGeometryPublication() {
@@ -515,9 +606,14 @@ Item {
         _prevChildCount = _childCount
         _delegateGeometryReady = true
         scheduleDelegateGeometryPublication()
-
-        // Debug: log appId for notification matching verification
+        if (animateEntrance) {
+            _entranceScale = 0.72
+            _entranceOpacity = 0.0
+            _entranceOffset = iconSize * 0.3
+            entranceAnim.start()
+        }
         Qt.callLater(function() {
+            _restOffsetReady = true
             if (dockItem._appId.length > 0)
                 console.log("[NOTIF-TRACE] DockItem created: '" + dockItem.displayName + "' appId=" + dockItem._appId)
         })
@@ -528,10 +624,10 @@ Item {
     readonly property int _indicatorSpace: 4 + Kirigami.Units.smallSpacing
 
     // Size: base icon size + fixed indicator space (toward screen edge)
-    width: DockView.isVertical
+    width: dockItem.isVertical
         ? (iconSize + _indicatorSpace)
         : iconSize
-    height: DockView.isVertical
+    height: dockItem.isVertical
         ? iconSize
         : (iconSize + _indicatorSpace)
 
@@ -541,14 +637,14 @@ Item {
     transform: [
         Scale {
             origin.x: {
-                switch (DockView.edge) {
+                switch (dockItem.dockEdge) {
                 case 2: return 0           // Left: grow right
                 case 3: return width       // Right: grow left
                 default: return width / 2
                 }
             }
             origin.y: {
-                switch (DockView.edge) {
+                switch (dockItem.dockEdge) {
                 case 0: return 0           // Top: grow down
                 case 1: return height      // Bottom: grow up
                 default: return height / 2
@@ -558,8 +654,8 @@ Item {
             yScale: currentScale
         },
         Translate {
-            x: DockView.isVertical ? 0 : dockItem.primaryTranslate
-            y: DockView.isVertical ? dockItem.primaryTranslate : 0
+            x: dockItem.isVertical ? 0 : dockItem.primaryTranslate
+            y: dockItem.isVertical ? dockItem.primaryTranslate : 0
         }
     ]
 
@@ -575,6 +671,59 @@ Item {
         border.width: 2
         visible: dockItem.isKeyboardFocused
         Accessible.ignored: true
+    }
+
+    Rectangle {
+        id: stackCloseButton
+        anchors.centerIn: iconImage
+        width: iconImage.width * 0.84
+        height: width
+        radius: width * 0.22
+        z: 1
+        color: Kirigami.ColorUtils.brightnessForColor(Kirigami.Theme.backgroundColor) === Kirigami.ColorUtils.Dark
+            ? Qt.rgba(1, 1, 1, 0.22) : Qt.rgba(0, 0, 0, 0.16)
+        opacity: dockItem._stackChevron ? 1 : 0
+        visible: opacity > 0
+        Kirigami.Icon {
+            anchors.centerIn: parent
+            width: parent.width * 0.45
+            height: width
+            source: "go-down-symbolic"
+            isMask: true
+            color: Kirigami.Theme.textColor
+        }
+    }
+
+    // Folder stack (trailing section): the folder's first items, piled up.
+    Loader {
+        id: folderStackTile
+        active: dockItem.showsFolderStack
+        anchors.fill: iconImage
+        opacity: dockItem._stackArtOpacity * (dockItem.stackListOpen ? 0.5 : 1)
+        z: 1
+        sourceComponent: FolderStackTile {
+            icons: dockItem.model.SectionStackIcons || []
+            previews: dockItem.model.SectionStackPreviews || []
+            iconSourceSize: dockItem.iconSourceSize
+            maxZoomFactor: dockItem.maxZoomFactor
+        }
+    }
+
+    // Minimized window (trailing section): a live thumbnail in the icon box.
+    Loader {
+        id: minimizedWindowTile
+        active: dockItem.itemKind === 2
+        anchors.fill: iconImage
+        z: 1
+        sourceComponent: MinimizedWindowTile {
+            windowId: dockItem.model.SectionWindowId || ""
+            streamActive: dockItem.streamAllowed && (dockItem.model.SectionStreamActive ?? true)
+            aspect: dockItem.model.SectionAspect || 0
+            badgeIcon: dockItem.model.SectionBadgeIcon || ""
+            maxZoomFactor: dockItem.maxZoomFactor
+            zoomScale: dockItem.currentScale
+            badgePercent: DockSettings.snapshotBadgeSize
+        }
     }
 
     // Application icon
@@ -597,20 +746,28 @@ Item {
             // whatever (possibly empty) icon name was computed at creation,
             // even after the real icon becomes available moments later.
             let _dep2 = model.decoration
-            let iconCacheVersion = DockView.iconCacheVersion
-            let name = DockModel.iconName(dockItem.index)
+            let iconCacheVersion = dockItem.dockView.iconCacheVersion
+            if (dockItem.showsFolderStack)
+                return ""
+            let name = dockItem.isSectionItem
+                ? (dockItem.model.SectionIcon || "")
+                : (DockItems.isTaskRow(dockItem.index) ? DockModel.iconName(DockItems.taskRow(dockItem.index)) : "")
             if (name && name.length > 0) {
                 return "image://icon/" + name + "?v=" + iconCacheVersion
             }
             return ""
         }
-        sourceSize: Qt.size(Math.ceil(iconSize * maxZoomFactor), Math.ceil(iconSize * maxZoomFactor))
+        sourceSize: Qt.size(dockItem.iconSourceSize, dockItem.iconSourceSize)
         smooth: true
 
-        // Transforms: launch bounce + attention animations
+        // Transforms: launch bounce + attention + entrance animations
         transform: [
             Translate { id: bounceTranslate; x: 0; y: 0 },
             Translate { id: attentionBounceT; x: 0; y: 0 },
+            Translate {
+                x: dockItem.isVertical ? 0 : dockItem._entranceOffset
+                y: dockItem.isVertical ? dockItem._entranceOffset : 0
+            },
             Rotation {
                 id: attentionRotateT
                 origin.x: iconSize / 2; origin.y: iconSize / 2
@@ -620,23 +777,26 @@ Item {
                 id: attentionScaleT
                 origin.x: iconSize / 2; origin.y: iconSize / 2
                 xScale: 1.0; yScale: xScale
+            },
+            Scale {
+                origin.x: iconSize / 2; origin.y: iconSize / 2
+                xScale: dockItem._entranceScale; yScale: dockItem._entranceScale
             }
         ]
 
         // Highlight for active window / drag source dimming (× blink for type 6)
         opacity: {
             let base
-            if (dockItem.isDragSource) base = 0.3
-            else if (dockItem.model.IsActive) base = DockSettings.iconOpacityActive
+            if (dockItem.model.IsActive) base = DockSettings.iconOpacityActive
             else if (dockItem.model.IsMinimized) base = DockSettings.iconOpacityMinimized
             else base = DockSettings.iconOpacityInactive
-            return base * dockItem._blinkOpacity
+            return base * dockItem._blinkOpacity * dockItem._entranceOpacity * (dockItem.itemKind === 1 ? dockItem._stackArtOpacity : 1) * (dockItem.stackListOpen ? 0.5 : 1)
         }
 
         Behavior on opacity {
-            // Disable during blink animation — rapid _blinkOpacity changes cause
-            // the Behavior to restart every frame, preventing opacity from changing.
-            enabled: !blinkAnim.running
+            // Disable during blink/entrance animation — rapid changes would restart
+            // the Behavior every frame.
+            enabled: !blinkAnim.running && !entranceAnim.running
             NumberAnimation { duration: Kirigami.Units.shortDuration }
         }
 
@@ -646,7 +806,9 @@ Item {
             anchors.fill: parent
             radius: Kirigami.Units.largeSpacing
             color: Kirigami.Theme.highlightColor
-            visible: iconImage.status !== Image.Ready
+            // A minimized-window tile draws its own content over the icon box.
+            visible: iconImage.status !== Image.Ready && !minimizedWindowTile.active && !folderStackTile.active
+                && !dockItem.stackOpen
             Accessible.ignored: true
 
             QQC2.Label {
@@ -665,7 +827,7 @@ Item {
         states: [
             State {
                 name: "bottom"
-                when: DockView.edge === 1
+                when: dockItem.dockEdge === 1
                 AnchorChanges {
                     target: iconImage
                     anchors.top: parent.top
@@ -678,7 +840,7 @@ Item {
             },
             State {
                 name: "top"
-                when: DockView.edge === 0
+                when: dockItem.dockEdge === 0
                 AnchorChanges {
                     target: iconImage
                     anchors.top: undefined
@@ -691,7 +853,7 @@ Item {
             },
             State {
                 name: "left"
-                when: DockView.edge === 2
+                when: dockItem.dockEdge === 2
                 AnchorChanges {
                     target: iconImage
                     anchors.top: undefined
@@ -704,7 +866,7 @@ Item {
             },
             State {
                 name: "right"
-                when: DockView.edge === 3
+                when: dockItem.dockEdge === 3
                 AnchorChanges {
                     target: iconImage
                     anchors.top: undefined
@@ -759,8 +921,8 @@ Item {
                 return nom
             }
             let s = dockItem.currentScale
-            let ox = (DockView.edge === 2) ? 0 : ((DockView.edge === 3) ? dockItem.width : dockItem.width / 2)
-            let tx = DockView.isVertical ? 0 : dockItem.primaryTranslate
+            let ox = (dockItem.dockEdge === 2) ? 0 : ((dockItem.dockEdge === 3) ? dockItem.width : dockItem.width / 2)
+            let tx = dockItem.isVertical ? 0 : dockItem.primaryTranslate
             let base = panel.restX + row.x + dockItem.x + tx + ox
             let minX = ox - base / s
             let maxX = ox + (surface.width - base) / s - width
@@ -783,8 +945,8 @@ Item {
                 return nom
             }
             let s = dockItem.currentScale
-            let oy = (DockView.edge === 0) ? 0 : ((DockView.edge === 1) ? dockItem.height : dockItem.height / 2)
-            let ty = DockView.isVertical ? dockItem.primaryTranslate : 0
+            let oy = (dockItem.dockEdge === 0) ? 0 : ((dockItem.dockEdge === 1) ? dockItem.height : dockItem.height / 2)
+            let ty = dockItem.isVertical ? dockItem.primaryTranslate : 0
             let base = panel.restY + row.y + dockItem.y + ty + oy
             let minY = oy - base / s
             let maxY = oy + (surface.height - base) / s - height
@@ -892,9 +1054,9 @@ Item {
     property bool _finishingBounce: false
 
     // Bounce property/value depends on edge direction
-    readonly property string _bounceProp: DockView.isVertical ? "x" : "y"
+    readonly property string _bounceProp: dockItem.isVertical ? "x" : "y"
     readonly property real _bounceTarget: {
-        switch (DockView.edge) {
+        switch (dockItem.dockEdge) {
         case 0: return 8    // Top: bounce down
         case 1: return -8   // Bottom: bounce up
         case 2: return 8    // Left: bounce right
@@ -952,7 +1114,7 @@ Item {
 
     // Attention bounce target (bigger than launch bounce)
     readonly property real _attentionBounceTarget: {
-        switch (DockView.edge) {
+        switch (dockItem.dockEdge) {
         case 0: return 14   // Top: down
         case 1: return -14  // Bottom: up
         case 2: return 14   // Left: right
@@ -1066,7 +1228,7 @@ Item {
     // Uses States + AnchorChanges for clean runtime edge switching.
     Flow {
         id: indicatorRow
-        flow: DockView.isVertical ? Flow.TopToBottom : Flow.LeftToRight
+        flow: dockItem.isVertical ? Flow.TopToBottom : Flow.LeftToRight
         spacing: Kirigami.Units.smallSpacing
         Accessible.ignored: true
 
@@ -1077,7 +1239,7 @@ Item {
         states: [
             State {
                 name: "bottom"
-                when: DockView.edge === 1
+                when: dockItem.dockEdge === 1
                 AnchorChanges {
                     target: indicatorRow
                     anchors.top: iconImage.bottom
@@ -1094,7 +1256,7 @@ Item {
             },
             State {
                 name: "top"
-                when: DockView.edge === 0
+                when: dockItem.dockEdge === 0
                 AnchorChanges {
                     target: indicatorRow
                     anchors.top: undefined
@@ -1111,7 +1273,7 @@ Item {
             },
             State {
                 name: "left"
-                when: DockView.edge === 2
+                when: dockItem.dockEdge === 2
                 AnchorChanges {
                     target: indicatorRow
                     anchors.top: undefined
@@ -1128,7 +1290,7 @@ Item {
             },
             State {
                 name: "right"
-                when: DockView.edge === 3
+                when: dockItem.dockEdge === 3
                 AnchorChanges {
                     target: indicatorRow
                     anchors.top: undefined
@@ -1146,15 +1308,23 @@ Item {
         ]
 
         Repeater {
-            // Show dots based on window count (max 3)
+            // One dot per window (max 3), or one per app as in macOS.
             model: {
                 if (!dockItem.model.IsWindow) return 0
+                if (DockSettings.singleRunningIndicator) return 1
                 let count = dockItem.model.ChildCount || 1
                 return Math.min(count, 3)
             }
 
             Rectangle {
-                width: dockItem.model.IsActive ? 4 : 3
+                // macOS: one dot of fixed size (4 pt for 48 pt icons) and look for
+                // every state: no active enlargement, no minimized dimming; black
+                // on light docks, white at about 60% on dark ones.
+                readonly property bool macStyle: DockSettings.singleRunningIndicator
+                readonly property bool darkDock: Kirigami.ColorUtils.brightnessForColor(Kirigami.Theme.backgroundColor)
+                    === Kirigami.ColorUtils.Dark
+                width: macStyle ? Math.max(3, Math.round(dockItem.iconSize * 4 / 48))
+                    : (dockItem.model.IsActive ? 4 : 3)
                 height: width
                 radius: width / 2
                 color: (dockItem._showAttentionAnim && dockItem._attentionType === 5)
@@ -1162,6 +1332,7 @@ Item {
                        : Kirigami.Theme.textColor
                 opacity: (dockItem._showAttentionAnim && dockItem._attentionType === 5)
                          ? dockItem._dotBlinkOpacity
+                         : macStyle ? (darkDock ? 0.6 : 1.0)
                          : (dockItem.model.IsMinimized ? 0.4 : 0.8)
 
                 Behavior on color {

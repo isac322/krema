@@ -177,6 +177,19 @@ public:
                                        qreal cursor,
                                        qreal minEdge,
                                        qreal maxEdge) const;
+    Q_INVOKABLE QVariantMap zoomLayoutWithGaps(int count,
+                                               qreal restStart,
+                                               qreal iconSize,
+                                               qreal spacing,
+                                               const QVariantList &gaps,
+                                               qreal restBackgroundStart,
+                                               qreal restBackgroundEnd,
+                                               qreal maxZoomFactor,
+                                               int style,
+                                               bool active,
+                                               qreal cursor,
+                                               qreal minEdge,
+                                               qreal maxEdge) const;
 };
 
 void registerMockTypes();

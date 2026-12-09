@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <!-- Soft outer drop shadow -->
+    <filter id="dropShadow" x="-15%" y="-10%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="8" stdDeviation="7" flood-color="#18110D" flood-opacity="0.16"/>
+    </filter>
+    <!-- Frosted glass body gradient (Light: luminous Krema bone + Breeze porcelain) -->
+    <linearGradient id="glassBody" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#CFD6DF" stop-opacity="0.92"/>
+      <stop offset="14%" stop-color="#E7ECF1" stop-opacity="0.86"/>
+      <stop offset="50%" stop-color="#F6F3EE" stop-opacity="0.82"/>
+      <stop offset="86%" stop-color="#E4E9F0" stop-opacity="0.86"/>
+      <stop offset="100%" stop-color="#C8D0DA" stop-opacity="0.92"/>
+    </linearGradient>
+    <!-- Vertical frosted depth overlay -->
+    <linearGradient id="glassDepth" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.48"/>
+      <stop offset="22%" stop-color="#F4ECE0" stop-opacity="0.14"/>
+      <stop offset="78%" stop-color="#B9C3CF" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#A6B0BD" stop-opacity="0.42"/>
+    </linearGradient>
+    <!-- Inner cavity gradient -->
+    <linearGradient id="cavityGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#B7C0CC"/>
+      <stop offset="55%" stop-color="#D7DEE6"/>
+      <stop offset="100%" stop-color="#ECE8E1"/>
+    </linearGradient>
+    <!-- Top rim stroke gradient -->
+    <linearGradient id="rimStroke" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.96"/>
+      <stop offset="50%" stop-color="#E4E8EE" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#C2CBD6" stop-opacity="0.88"/>
+    </linearGradient>
+    <!-- Subtle inner base reflection -->
+    <radialGradient id="baseGlow" cx="50%" cy="88%" r="44%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.55"/>
+      <stop offset="65%" stop-color="#F4ECE0" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+    <!-- Left specular glass highlight -->
+    <linearGradient id="specLeft" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0"/>
+      <stop offset="45%" stop-color="#FFFFFF" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <!-- Outer body silhouette clip -->
+    <clipPath id="binClip">
+      <path d="M 44 64 C 44 56 54 51 128 51 C 202 51 212 56 212 64 L 198 212 C 196 226 186 234 171 234 L 85 234 C 70 234 60 226 58 212 Z"/>
+    </clipPath>
+  </defs>
+
+  <g filter="url(#dropShadow)">
+    <!-- Back wall & interior cavity -->
+    <path d="M 44 64 C 44 56 54 51 128 51 C 202 51 212 56 212 64 L 198 212 C 196 226 186 234 171 234 L 85 234 C 70 234 60 226 58 212 Z"
+          fill="url(#cavityGrad)"/>
+
+    <!-- Inner floor subtle ellipse visible through frosted wall -->
+    <ellipse cx="128" cy="212" rx="58" ry="12" fill="#A6B1BF" fill-opacity="0.28" clip-path="url(#binClip)"/>
+
+    <!-- Front frosted glass wall -->
+    <path d="M 44 64 C 44 73 60 77 128 77 C 196 77 212 73 212 64 L 198 212 C 196 226 186 234 171 234 L 85 234 C 70 234 60 226 58 212 Z"
+          fill="url(#glassBody)"/>
+    <path d="M 44 64 C 44 73 60 77 128 77 C 196 77 212 73 212 64 L 198 212 C 196 226 186 234 171 234 L 85 234 C 70 234 60 226 58 212 Z"
+          fill="url(#glassDepth)"/>
+    <path d="M 44 64 C 44 73 60 77 128 77 C 196 77 212 73 212 64 L 198 212 C 196 226 186 234 171 234 L 85 234 C 70 234 60 226 58 212 Z"
+          fill="url(#baseGlow)"/>
+
+    <!-- Vertical frosted specular reflections -->
+    <path d="M 60 74 L 74 224 L 94 224 L 82 76 Z" fill="url(#specLeft)" clip-path="url(#binClip)"/>
+    <path d="M 182 76 L 170 224 L 184 224 L 195 74 Z" fill="url(#specLeft)" opacity="0.65" clip-path="url(#binClip)"/>
+
+    <!-- Top opening inner shadow -->
+    <path d="M 50 64 C 50 58 64 55 128 55 C 192 55 206 58 206 64 C 206 70 192 73 128 73 C 64 73 50 70 50 64 Z"
+          fill="#9FA9B6" fill-opacity="0.34"/>
+    <path d="M 52 65 C 54 60 70 58 128 58 C 186 58 202 60 204 65 C 200 70 184 72 128 72 C 72 72 56 70 52 65 Z"
+          fill="#C5CDD8" fill-opacity="0.45"/>
+
+    <!-- Crisp translucent top rim -->
+    <path d="M 44 64 C 44 56 58 51 128 51 C 198 51 212 56 212 64 C 212 72 198 77 128 77 C 58 77 44 72 44 64 Z"
+          fill="none" stroke="url(#rimStroke)" stroke-width="4.5"/>
+    <path d="M 47 64 C 47 58 61 54 128 54 C 195 54 209 58 209 64"
+          fill="none" stroke="#FFFFFF" stroke-opacity="0.85" stroke-width="1.5"/>
+
+    <!-- Outer glass contour -->
+    <path d="M 44 64 C 44 56 58 51 128 51 C 198 51 212 56 212 64 L 198 212 C 196 226 186 234 171 234 L 85 234 C 70 234 60 226 58 212 Z"
+          fill="none" stroke="#98A3B0" stroke-opacity="0.35" stroke-width="1.5"/>
+  </g>
+</svg>

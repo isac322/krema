@@ -63,6 +63,7 @@ BuildRequires:  cmake(KF6KirigamiAddons)
 # Plasma and system
 BuildRequires:  cmake(LayerShellQt) >= 6.0.0
 BuildRequires:  cmake(KPipeWire)
+BuildRequires:  cmake(PlasmaActivitiesStats)
 BuildRequires:  pkgconfig(wayland-client) >= 1.22
 # Owns the hicolor icon theme directories used by the installed app icons
 BuildRequires:  hicolor-icon-theme

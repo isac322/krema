@@ -63,7 +63,8 @@ QPixmap TaskIconProvider::requestPixmap(const QString &id, QSize *size, const QS
         icon = QIcon::fromTheme(iconName);
     }
     if (icon.isNull()) {
-        icon = QIcon(iconName);
+        const QString path = iconName.startsWith(QLatin1String("qrc:/")) ? iconName.mid(3) : iconName;
+        icon = QIcon(path);
     }
     if (icon.isNull()) {
         icon = QIcon::fromTheme(QStringLiteral("application-x-executable"));
@@ -86,39 +87,20 @@ QPixmap TaskIconProvider::requestPixmap(const QString &id, QSize *size, const QS
             result = QPixmap(targetSize, targetSize);
             result.fill(Qt::transparent);
         }
-    } else {
-        // Analyze icon padding (cached)
-        auto info = analyzeIcon(iconName, icon);
-
-        // Shape correction only applies when there's actual padding to reclaim.
-        // If the bounding box already fills the canvas (contentRatio > 0.95), scaling up
-        // would clip the icon edges — so skip normalization entirely.
-        // For icons WITH padding, use effective ratio that penalizes round shapes
-        // (a circle's visual mass is ~sqrt(π/4) ≈ 89% of same-bbox square).
-        const bool hasSignificantPadding = info.contentRatio < 0.95;
-        const qreal effectiveRatio = hasSignificantPadding ? info.contentRatio * std::sqrt(info.fillRatio) : info.contentRatio;
-
-        // If content fills most of the icon (accounting for shape), skip normalization.
-        // Shrink so that content fills exactly kEdgeToEdgeFill of the canvas,
-        // matching the target fill used by normalizePixmap for square icons.
-        if (effectiveRatio >= kMinContentRatio) {
-            const qreal shrinkFactor = (info.contentRatio > kEdgeToEdgeFill) ? kEdgeToEdgeFill / info.contentRatio : 1.0;
-            result = shrinkPixmap(icon, targetSize, shrinkFactor);
-        } else {
-            // Normalize: crop padding and rescale
-            result = normalizePixmap(icon, targetSize, info);
+        // Apply uniform icon scale (adds equal padding around all icons)
+        if (iconScale < 1.0) {
+            const int shrunkSize = std::max(1, static_cast<int>(std::round(targetSize * iconScale)));
+            const QImage scaled = result.toImage().scaled(shrunkSize, shrunkSize, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+            result = QPixmap(targetSize, targetSize);
+            result.fill(Qt::transparent);
+            QPainter painter(&result);
+            painter.drawImage((targetSize - scaled.width()) / 2, (targetSize - scaled.height()) / 2, scaled);
+            painter.end();
         }
-    }
-
-    // Apply uniform icon scale (adds equal padding around all icons)
-    if (iconScale < 1.0) {
-        int shrunkSize = static_cast<int>(std::round(targetSize * iconScale));
-        QImage scaled = result.toImage().scaled(shrunkSize, shrunkSize, Qt::KeepAspectRatio, Qt::SmoothTransformation);
-        result = QPixmap(targetSize, targetSize);
-        result.fill(Qt::transparent);
-        QPainter painter(&result);
-        painter.drawImage((targetSize - scaled.width()) / 2, (targetSize - scaled.height()) / 2, scaled);
-        painter.end();
+    } else {
+        // Analyze icon visual body and optical fill (cached), then rescale in one pass.
+        const auto info = analyzeIcon(iconName, icon);
+        result = normalizePixmap(icon, targetSize, info, iconScale);
     }
 
     if (size) {
@@ -184,8 +166,7 @@ IconNormalizationInfo TaskIconProvider::analyzeIcon(const QString &iconName, con
 {
     // QIcon::cacheKey changes when the artwork is replaced. Include it in
     // the normalization key so geometry cannot outlive the pixels it describes.
-    const QString cacheKey = iconName + QLatin1Char('\x1f')
-        + QString::number(static_cast<qulonglong>(icon.cacheKey()), 16);
+    const QString cacheKey = iconName + QLatin1Char('\x1f') + QString::number(static_cast<qulonglong>(icon.cacheKey()), 16);
     quint64 cacheGeneration;
     {
         const QMutexLocker locker(&m_mutex);
@@ -196,53 +177,64 @@ IconNormalizationInfo TaskIconProvider::analyzeIcon(const QString &iconName, con
         cacheGeneration = m_cacheGeneration;
     }
 
-    // Determine probe size: use the largest available raster, or 256 for SVG
+    // Determine probe size: 256 for SVGs or large rasters, or the largest native raster size
+    // when the icon only ships smaller bitmaps.
     const auto sizes = icon.availableSizes();
     int probeSize = 256;
     if (!sizes.isEmpty()) {
-        // Find the largest available size
+        int largestAvailable = 0;
         for (const auto &s : sizes) {
-            int maxDim = std::max(s.width(), s.height());
-            if (maxDim > probeSize) {
-                probeSize = maxDim;
-            }
+            largestAvailable = std::max(largestAvailable, std::max(s.width(), s.height()));
+        }
+        if (largestAvailable > 0) {
+            probeSize = std::min(largestAvailable, 256);
         }
     }
-    // For SVG icons, availableSizes() is empty; 256 is a good probe size
 
     QImage probeImage = icon.pixmap(QSize(probeSize, probeSize), 1.0).toImage();
     if (probeImage.isNull() || probeImage.format() != QImage::Format_ARGB32_Premultiplied) {
         probeImage = probeImage.convertToFormat(QImage::Format_ARGB32_Premultiplied);
     }
 
-    QRect bounds = findContentBounds(probeImage, kAlphaThreshold);
+    // Use the actual returned pixmap dimensions so small rasters that QIcon
+    // refuses to upscale are never divided by a larger requested probeSize.
+    const int actualProbeDim = std::max(probeImage.width(), probeImage.height());
+
+    // Measure core visual body first (ignores faint baked drop shadows),
+    // falling back to kAlphaThreshold for translucent artwork.
+    QRect bounds = findContentBounds(probeImage, kBodyAlphaThreshold);
+    if (bounds.isEmpty()) {
+        bounds = findContentBounds(probeImage, kAlphaThreshold);
+    }
 
     IconNormalizationInfo info;
-    info.probeSize = probeSize;
+    info.probeSize = actualProbeDim;
 
-    if (bounds.isEmpty()) {
+    if (bounds.isEmpty() || actualProbeDim <= 0) {
         // Fully transparent icon — treat as no padding
         info.contentRatio = 1.0;
-        info.fillRatio = 1.0;
-        info.contentBounds = QRect(0, 0, probeSize, probeSize);
+        info.squareFill = 1.0;
+        info.contentBounds = QRect(0, 0, actualProbeDim, actualProbeDim);
     } else {
-        int contentDim = std::max(bounds.width(), bounds.height());
-        info.contentRatio = static_cast<qreal>(contentDim) / probeSize;
+        const int bodyDim = std::max(bounds.width(), bounds.height());
+        info.contentRatio = static_cast<qreal>(bodyDim) / actualProbeDim;
         info.contentBounds = bounds;
 
-        // Count non-transparent pixels within content bounds to measure shape fill.
-        // Square icon fills ~100% of bbox, circle fills ~π/4 ≈ 78.5%.
-        int contentPixels = 0;
+        // Measure alpha-weighted visual mass within the square bodyDim × bodyDim box.
+        // Using bodyDim² (rather than w×h) ensures non-square aspect ratios and
+        // rounded corners/circles are weighted consistently by true optical area.
+        qreal visualMass = 0.0;
         for (int y = bounds.top(); y <= bounds.bottom(); ++y) {
             const auto *scanline = reinterpret_cast<const QRgb *>(probeImage.constScanLine(y));
             for (int x = bounds.left(); x <= bounds.right(); ++x) {
-                if (qAlpha(scanline[x]) > kAlphaThreshold) {
-                    ++contentPixels;
+                const int alpha = qAlpha(scanline[x]);
+                if (alpha >= kMassAlphaThreshold) {
+                    visualMass += static_cast<qreal>(alpha) / 255.0;
                 }
             }
         }
-        const qreal bboxArea = static_cast<qreal>(bounds.width()) * bounds.height();
-        info.fillRatio = (bboxArea > 0) ? contentPixels / bboxArea : 1.0;
+        const qreal squareArea = static_cast<qreal>(bodyDim) * bodyDim;
+        info.squareFill = (squareArea > 0.0) ? std::clamp(visualMass / squareArea, 0.25, 1.0) : 1.0;
     }
 
     {
@@ -255,31 +247,27 @@ IconNormalizationInfo TaskIconProvider::analyzeIcon(const QString &iconName, con
     return info;
 }
 
-QPixmap TaskIconProvider::normalizePixmap(const QIcon &icon, int targetSize, const IconNormalizationInfo &info)
+QPixmap TaskIconProvider::normalizePixmap(const QIcon &icon, int targetSize, const IconNormalizationInfo &info, qreal iconScale)
 {
-    // Adaptive margin: circular icons (low fillRatio) have inherent visual spacing
-    // in their transparent corners, so they need less explicit margin.
-    // Square (fill≈1.0) → full margin (4%), Circle (fill≈0.785) → minimal margin (1%).
-    const qreal margin = (info.fillRatio < 0.95) ? 0.01 : kMinMarginRatio;
-    const qreal maxFill = 1.0 - margin * 2;
+    // Continuous perceptual sizing with no threshold cliffs:
+    //   square (1.00)   → 0.84
+    //   squircle (0.90) → 0.87
+    //   circle (0.785)  → 0.915
+    //   irregular       → capped at 0.94 (≥3% margin per side)
+    const qreal opticalTarget = std::clamp(kTargetSquareFill / std::pow(info.squareFill, kOpticalExponent), kTargetSquareFill, kMaxFill);
+    const qreal targetFill = std::min(opticalTarget, info.contentRatio * kMaxEffectiveScale) * iconScale;
+    const qreal targetContentPx = targetSize * targetFill;
 
-    const qreal effectiveRatio = info.contentRatio * std::sqrt(info.fillRatio);
-    qreal targetFill = std::min(effectiveRatio * kMaxEffectiveScale, maxFill);
-    int targetContentPx = static_cast<int>(std::round(targetSize * targetFill));
+    // Load at high enough resolution so the visual body is >= targetContentPx.
+    const int requiredLoadSize = std::max(targetSize, static_cast<int>(std::ceil(targetContentPx / std::max(info.contentRatio, 0.05))));
 
-    // How large we need to load the icon so that its content region is >= targetContentPx
-    int requiredLoadSize = static_cast<int>(std::ceil(static_cast<qreal>(targetContentPx) / info.contentRatio));
-
-    // Determine actual load size
     const auto sizes = icon.availableSizes();
     int loadSize = requiredLoadSize;
-
     if (!sizes.isEmpty()) {
-        // Raster icon: find smallest available size >= requiredLoadSize
         int bestSize = 0;
         int largestAvailable = 0;
         for (const auto &s : sizes) {
-            int maxDim = std::max(s.width(), s.height());
+            const int maxDim = std::max(s.width(), s.height());
             if (maxDim >= requiredLoadSize && (bestSize == 0 || maxDim < bestSize)) {
                 bestSize = maxDim;
             }
@@ -289,9 +277,7 @@ QPixmap TaskIconProvider::normalizePixmap(const QIcon &icon, int targetSize, con
         }
         loadSize = (bestSize > 0) ? bestSize : largestAvailable;
     }
-    // SVG: loadSize = requiredLoadSize (exact render)
 
-    // Load icon at the determined size
     QImage loadedImage = icon.pixmap(QSize(loadSize, loadSize), 1.0).toImage();
     if (loadedImage.isNull()) {
         QPixmap fallback(targetSize, targetSize);
@@ -302,59 +288,34 @@ QPixmap TaskIconProvider::normalizePixmap(const QIcon &icon, int targetSize, con
         loadedImage = loadedImage.convertToFormat(QImage::Format_ARGB32_Premultiplied);
     }
 
-    // Find actual content bounds in the loaded image
-    QRect bounds = findContentBounds(loadedImage, kAlphaThreshold);
+    QRect bounds = findContentBounds(loadedImage, kBodyAlphaThreshold);
+    if (bounds.isEmpty()) {
+        bounds = findContentBounds(loadedImage, kAlphaThreshold);
+    }
     if (bounds.isEmpty()) {
         return icon.pixmap(QSize(targetSize, targetSize), 1.0);
     }
 
-    // Expand to square, centered on the content center
-    int contentDim = std::max(bounds.width(), bounds.height());
-    int cx = bounds.center().x();
-    int cy = bounds.center().y();
-    int half = contentDim / 2;
+    const int bodyDim = std::max(bounds.width(), bounds.height());
+    const qreal drawScale = targetContentPx / static_cast<qreal>(bodyDim);
+    const int scaledW = std::max(1, static_cast<int>(std::round(loadedImage.width() * drawScale)));
+    const int scaledH = std::max(1, static_cast<int>(std::round(loadedImage.height() * drawScale)));
 
-    QRect squareBounds(cx - half, cy - half, contentDim, contentDim);
-
-    // Clamp to image bounds
-    squareBounds = squareBounds.intersected(loadedImage.rect());
-
-    // Crop the content
-    QImage cropped = loadedImage.copy(squareBounds);
-
-    // Scale the cropped content to targetContentPx
-    QImage scaled = cropped.scaled(targetContentPx, targetContentPx, Qt::KeepAspectRatio, Qt::SmoothTransformation);
-
-    // Place centered on the target canvas
-    QPixmap result(targetSize, targetSize);
-    result.fill(Qt::transparent);
-    QPainter painter(&result);
-    int offsetX = (targetSize - scaled.width()) / 2;
-    int offsetY = (targetSize - scaled.height()) / 2;
-    painter.drawImage(offsetX, offsetY, scaled);
-    painter.end();
-
-    return result;
-}
-
-QPixmap TaskIconProvider::shrinkPixmap(const QIcon &icon, int targetSize, qreal shrinkFactor)
-{
-    QPixmap original = icon.pixmap(QSize(targetSize, targetSize), 1.0);
-    if (original.isNull()) {
-        original = QPixmap(targetSize, targetSize);
-        original.fill(Qt::transparent);
-        return original;
-    }
-
-    int shrunkSize = static_cast<int>(std::round(targetSize * shrinkFactor));
-    QImage scaled = original.toImage().scaled(shrunkSize, shrunkSize, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+    // Rescale the full icon image (preserving soft shadows/anti-aliasing outside
+    // bodyBounds) and align the visual body's center to the canvas center.
+    const QImage scaled = loadedImage.scaled(scaledW, scaledH, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    const qreal sx = static_cast<qreal>(scaled.width()) / loadedImage.width();
+    const qreal sy = static_cast<qreal>(scaled.height()) / loadedImage.height();
+    const qreal bodyCenterX = bounds.x() + bounds.width() / 2.0;
+    const qreal bodyCenterY = bounds.y() + bounds.height() / 2.0;
+    const qreal dstX = targetSize / 2.0 - bodyCenterX * sx;
+    const qreal dstY = targetSize / 2.0 - bodyCenterY * sy;
 
     QPixmap result(targetSize, targetSize);
     result.fill(Qt::transparent);
     QPainter painter(&result);
-    int offsetX = (targetSize - scaled.width()) / 2;
-    int offsetY = (targetSize - scaled.height()) / 2;
-    painter.drawImage(offsetX, offsetY, scaled);
+    painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
+    painter.drawImage(QPointF(dstX, dstY), scaled);
     painter.end();
 
     return result;

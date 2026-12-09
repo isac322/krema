@@ -9,10 +9,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Added a **Presets** settings page (`Krema` and `macOS` presets with a live interactive dock preview) and reorganized settings across **Panel Style** and **Folders & Files** to support separated dock zones, interactive dock section pills, single running-app dot indicators, Section 2 recent/running apps, minimized window live thumbnails, folder stacks, single-file tiles, the Trash, spacious still dividers, drag-to-resize dividers, and macOS magnification.
+- Added macOS-style Section 2 **recent apps** (preserving chronological order, pushing out the leftmost closed app with a slide-out animation when launching a new app at or above the keep limit, removing closed apps past the keep limit, and keeping slots intact on close), plus a collapsible **Excluded from recent apps** list with default KDE system/alert exclusions and a click-to-detect KWin window picker.
+- Added **folder stacks** (Fan, Grid, and List views with KIO file previews, subfolder navigation, resizable grids, and drag-out support), **single-file tiles**, a live **Trash** icon with built-in frosted-glass Light/Dark **Krema** default icons, context-menu "Empty Trash" confirmation, custom Trash icon theme selection, and undoable drag-to-trash / drag-to-folder file drops.
+- Added **minimized window live thumbnails** before the Trash for all minimized windows using GPU-mipmapped PipeWire screencasting (paused when hidden or resizing, with subtle anti-aliasing to prevent shimmering during magnification), click-to-restore, and minimize-to-snapshot target geometry.
+- Added **macOS magnification** (cosine curve reaching 3 icon pitches to a configurable pixel size, including bottom-edge activation regardless of floating margin), **divider drag-to-resize** (with temporary magnification suspension), **live-gap drag reordering**, smooth neighbor dodging for external file drags, full-screen drag overlay with distant "Remove" poof animation, **drag-to-pin** for running and recently closed apps dropped into the pinned zone, and automatic dock shrinking to fit long screens.
+- Expanded the application right-click context menu with per-app **Recent Files** and **Forget Recent Files** (via `PlasmaActivitiesStats`), a checkable **Mute** toggle (`pactl`), a **More** window actions submenu (virtual desktops, activities, maximize/minimize/fullscreen, keep above/below, move/resize, grouping), and **Configure Krema...**.
 - Added Fedora 45 to the OBS packaging targets for x86_64 and aarch64 (#153)
+
+### Changed
+
+- Updated Settings previews with an interactive Dock Sections stage in **Panel Style**, interactive Fan/Grid/List live demos (with live Grid drag-resize) in **Folders & Files**, icons/magnification live previews, and updated sidebar search keywords across pages.
 
 ### Fixed
 
+- Made icon size normalization perceptually uniform across squares, rounded squares, circles, small rasters, and icons with baked drop shadows by removing threshold discontinuities and measuring visual body mass against actual pixmap dimensions.
 - Kept local file drops working when Qt's Wayland portal returned a transfer token instead of the original file URL.
 - Stopped Krema from crashing when turning off the dock shadow or switching away from the Shadow page while the Settings window remained open.
 - Stopped the dock from vanishing mid-animation, which happened about once a day on systems that used Wayland explicit sync (for example, current NVIDIA drivers): KWin closed Krema's connection with a protocol error while the dock was sliding in or resizing, and Krema had to be restarted by hand.

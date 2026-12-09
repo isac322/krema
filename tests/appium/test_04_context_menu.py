@@ -206,6 +206,9 @@ def test_ctx001_right_click_opens_native_menu_at_the_item(krema: Krema, apps: Te
     assert area.x >= 0 and area.y >= 0
     assert area.x + area.width <= env.SCREEN_WIDTH and area.y + area.height <= env.SCREEN_HEIGHT
 
+    # Wait for QMenu's fade-in transition to settle before capturing the baseline,
+    # otherwise the brightness jump between fade frames marks the whole menu as changed.
+    time.sleep(0.25)
     # Rendered with content (text/separators), not an empty surface.
     shot = crop(capture(krema, "menu-open", area), area)
     colors = shot.getcolors(maxcolors=1 << 16)

@@ -40,13 +40,23 @@ Kirigami.AbstractApplicationWindow {
     // the page so the search field also finds pages by their settings.
     readonly property var modules: [
         {
+            moduleId: "presets",
+            text: i18n("Presets"),
+            iconName: "preferences-desktop-theme-global",
+            group: "",
+            keywords: [i18n("Preset"), i18n("macOS"), i18n("Krema"), i18n("Dock mode"), i18n("Custom")]
+        },
+        {
             moduleId: "icons",
             text: i18n("Icons"),
             iconName: "preferences-desktop-icons",
             group: "",
-            keywords: [i18n("Icon size"), i18n("Icon spacing"), i18n("Zoom factor"), i18n("Zoom style"), i18n("Zoom animation"),
-                i18n("Icon size normalization"), i18n("Icon scale"), i18n("Active window icon opacity"),
-                i18n("Inactive window and launcher icon opacity"), i18n("Minimized window icon opacity")]
+            keywords: [i18n("Icon size"), i18n("Icon spacing"), i18n("Resize from separators"),
+                i18n("macOS magnification"), i18n("Magnification size"), i18n("Zoom factor"),
+                i18n("Zoom style"), i18n("Zoom animation"), i18n("Icon size normalization"),
+                i18n("Icon scale"), i18n("One running indicator per app"),
+                i18n("Active window icon opacity"), i18n("Inactive window and launcher icon opacity"),
+                i18n("Minimized window icon opacity")]
         },
         {
             moduleId: "layout",
@@ -54,14 +64,19 @@ Kirigami.AbstractApplicationWindow {
             iconName: "preferences-desktop-display",
             group: "",
             keywords: [i18n("Screen edge"), i18n("Floating"), i18n("Floating margin"), i18n("Margin"), i18n("Gap"),
-                i18n("Measure gap from"), i18n("Panels"), i18n("Taskbar"), i18n("Corner radius")]
+                i18n("Measure gap from"), i18n("Panels"), i18n("Taskbar"), i18n("Corner radius"),
+                i18n("Separators"), i18n("Spacious separators"),
+                i18n("Keep separators still while zooming"), i18n("Separator height")]
         },
         {
             moduleId: "panelstyle",
             text: i18n("Panel Style"),
             iconName: "preferences-desktop-color",
             group: "",
-            keywords: [i18n("Style"), i18n("Opacity"), i18n("Use system color"), i18n("Use accent color"), i18n("Tint color")]
+            keywords: [i18n("Style"), i18n("Opacity"), i18n("Use system color"), i18n("Use accent color"), i18n("Tint color"),
+                i18n("Dock Sections"), i18n("Separate pinned and running apps"),
+                i18n("Show recent apps"), i18n("Recent apps"), i18n("Excluded from recent apps"),
+                i18n("Show minimized windows"), i18n("Snapshot badge size"), i18n("Show Trash"), i18n("Trash icon")]
         },
         {
             moduleId: "shadow",
@@ -85,9 +100,17 @@ Kirigami.AbstractApplicationWindow {
             iconName: "preferences-system",
             group: "",
             keywords: [i18n("Visibility mode"), i18n("Reserve screen space"), i18n("Only dodge active window"),
-                i18n("Show delay (ms)"), i18n("Hide delay (ms)"), i18n("Separate pinned and running apps"),
-                i18n("Single window click action"), i18n("Grouped window click action"), i18n("Reveal trigger"),
-                i18n("Dock position")]
+                i18n("Show delay (ms)"), i18n("Hide delay (ms)"), i18n("Reveal trigger"), i18n("Dock position"),
+                i18n("Single window click action"), i18n("Grouped window click action")]
+        },
+        {
+            moduleId: "folders",
+            text: i18n("Folders & Files"),
+            iconName: "folder",
+            group: "",
+            keywords: [i18n("Folders and files"), i18n("Display as"), i18n("View content as"),
+                i18n("Grid icon size"), i18n("Fan icon size"),
+                i18n("Items in a fan"), i18n("Items in a list")]
         },
         {
             moduleId: "monitors",
@@ -122,12 +145,14 @@ Kirigami.AbstractApplicationWindow {
     ]
 
     readonly property var pageUrls: ({
+        "presets": "settings/PresetsPage.qml",
         "icons": "settings/IconsPage.qml",
         "layout": "settings/LayoutPage.qml",
         "panelstyle": "settings/PanelStylePage.qml",
         "shadow": "settings/ShadowPage.qml",
         "animations": "settings/AnimationsPage.qml",
         "behavior": "settings/BehaviorPage.qml",
+        "folders": "settings/FoldersPage.qml",
         "monitors": "settings/MonitorsPage.qml",
         "preview": "settings/PreviewPage.qml"
     })

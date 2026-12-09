@@ -8,6 +8,8 @@
 #include <QVariantList>
 #include <QVariantMap>
 
+#include <vector>
+
 namespace krema
 {
 
@@ -25,8 +27,7 @@ namespace krema
                                                    qreal restStart,
                                                    qreal iconSize,
                                                    qreal spacing,
-                                                   int boundary,
-                                                   qreal boundaryGap,
+                                                   const std::vector<ZoomGap> &gaps,
                                                    qreal restBackgroundStart,
                                                    qreal restBackgroundEnd,
                                                    qreal maxZoomFactor,
@@ -37,13 +38,14 @@ namespace krema
                                                    qreal maxEdge)
 {
     // Unknown values fall back to the default, Parabolic.
-    const ZoomStyle zoomStyle = style == static_cast<int>(ZoomStyle::InPlace) ? ZoomStyle::InPlace : ZoomStyle::Parabolic;
+    const ZoomStyle zoomStyle = style == static_cast<int>(ZoomStyle::InPlace) ? ZoomStyle::InPlace
+        : style == static_cast<int>(ZoomStyle::MacOS)                         ? ZoomStyle::MacOS
+                                                                              : ZoomStyle::Parabolic;
     const DockZoomLayout layout = computeDockZoom(count,
                                                   restStart,
                                                   iconSize,
                                                   spacing,
-                                                  boundary,
-                                                  boundaryGap,
+                                                  gaps,
                                                   restBackgroundStart,
                                                   restBackgroundEnd,
                                                   maxZoomFactor,
@@ -70,6 +72,54 @@ namespace krema
         {QStringLiteral("leadingGrowth"), layout.leadingGrowth},
         {QStringLiteral("trailingGrowth"), layout.trailingGrowth},
     };
+}
+
+/// Single-separator form: @p boundary is the first item in the second zone
+/// (or -1) and @p boundaryGap its fixed extra gap.
+[[nodiscard]] inline QVariantMap zoomLayoutVariant(int count,
+                                                   qreal restStart,
+                                                   qreal iconSize,
+                                                   qreal spacing,
+                                                   int boundary,
+                                                   qreal boundaryGap,
+                                                   qreal restBackgroundStart,
+                                                   qreal restBackgroundEnd,
+                                                   qreal maxZoomFactor,
+                                                   int style,
+                                                   bool active,
+                                                   qreal cursor,
+                                                   qreal minEdge,
+                                                   qreal maxEdge)
+{
+    std::vector<ZoomGap> gaps;
+    if (boundary >= 0) {
+        gaps.push_back({boundary, boundaryGap});
+    }
+    return zoomLayoutVariant(count,
+                             restStart,
+                             iconSize,
+                             spacing,
+                             gaps,
+                             restBackgroundStart,
+                             restBackgroundEnd,
+                             maxZoomFactor,
+                             style,
+                             active,
+                             cursor,
+                             minEdge,
+                             maxEdge);
+}
+
+/// Converts QML's list of {index, size} maps into ZoomGap entries.
+[[nodiscard]] inline std::vector<ZoomGap> zoomGapsFromVariant(const QVariantList &list)
+{
+    std::vector<ZoomGap> gaps;
+    gaps.reserve(static_cast<std::size_t>(list.size()));
+    for (const QVariant &entry : list) {
+        const QVariantMap map = entry.toMap();
+        gaps.push_back({map.value(QStringLiteral("index"), -1).toInt(), map.value(QStringLiteral("size"), 0.0).toDouble()});
+    }
+    return gaps;
 }
 
 } // namespace krema

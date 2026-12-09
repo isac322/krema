@@ -1228,9 +1228,16 @@ TEST_CASE("Floating margin animates the native dock bar on every edge", "[panel-
             REQUIRE(converged);
             REQUIRE(barContained);
 
-            const auto finalPlacement = measure(*manager, {}, {}, false);
-            REQUIRE(finalPlacement);
-            REQUIRE(edgeGap(finalPlacement->output, finalPlacement->dockBar, edge) == kTargetMargin);
+            // KWin sees the final surface state with the dock's next frame.
+            std::optional<Placement> finalPlacement;
+            const bool placed = QTest::qWaitFor(
+                [&] {
+                    finalPlacement = measure(*manager, {}, {}, false);
+                    return finalPlacement && edgeGap(finalPlacement->output, finalPlacement->dockBar, edge) == kTargetMargin;
+                },
+                kTimeoutMs);
+            INFO("final placement: " << describe(finalPlacement));
+            REQUIRE(placed);
         }
     }
 }

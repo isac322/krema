@@ -19,6 +19,37 @@ namespace krema
 {
 
 /**
+ * Publish @p window's pending double-buffered Wayland state (input region,
+ * layer-shell state) without racing its renderer.
+ *
+ * An exposed Qt Quick window renders on the scene-graph render thread, and
+ * the graphics driver (EGL / Vulkan WSI) commits its wl_surface inside the
+ * buffer swap, together with the attach and explicit-sync requests of that
+ * frame. A commit from any other thread can land in the middle of that
+ * sequence; with linux-drm-syncobj the compositor then disconnects the client
+ * (protocol error, the app exits). Such a window therefore gets a new frame
+ * instead, and that frame's swap commits the pending state.
+ *
+ * A raster window, or a Qt Quick window that is not exposed (the threaded
+ * render loop finishes the in-flight frame while the window handles its loss
+ * of exposure, before other GUI code runs), has no swap in progress; its
+ * surface is committed right away.
+ */
+void publishSurfaceState(QWindow *window);
+
+/**
+ * Publish @p window's pending Wayland state now, for state that must reach
+ * the compositor before the window's next frame (e.g. a popup's input region,
+ * which KWin needs before the popup appears under a resting pointer).
+ *
+ * For an exposed Qt Quick window the render thread is held between two frames
+ * (QQuickWindow::scheduleRenderJob) while the GUI thread commits, so the
+ * commit cannot land inside a buffer swap. Prefer publishSurfaceState: a
+ * commit outside the swap is outside the driver's frame pacing.
+ */
+void commitSurfaceNow(QWindow *window);
+
+/**
  * Wayland implementation of DockPlatform using LayerShellQt.
  *
  * Uses the wlr-layer-shell protocol to position the dock at a screen edge,

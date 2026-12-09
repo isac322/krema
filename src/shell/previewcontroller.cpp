@@ -8,10 +8,10 @@
 #include "krema.h"
 #include "models/dockmodel.h"
 #include "models/taskbackend.h"
+#include "platform/waylanddockplatform.h"
 #include "utils/inputregion.h"
 
 #include <LayerShellQt/Window>
-#include <wayland-client.h>
 
 #include <cmath>
 
@@ -20,7 +20,6 @@
 #include <QQmlEngine>
 #include <QQuickView>
 #include <QScreen>
-#include <qpa/qplatformnativeinterface.h>
 
 Q_LOGGING_CATEGORY(lcPreview, "krema.shell.preview")
 
@@ -642,25 +641,6 @@ void PreviewController::recalcContentPosition()
     }
 }
 
-void PreviewController::commitInputRegion()
-{
-    if (!m_previewView) {
-        return;
-    }
-
-    auto *nativeInterface = QGuiApplication::platformNativeInterface();
-    if (!nativeInterface) {
-        return;
-    }
-
-    auto *surface = static_cast<wl_surface *>(nativeInterface->nativeResourceForWindow(QByteArrayLiteral("surface"), m_previewView.get()));
-    if (surface) {
-        // setMask() leaves the Wayland input region pending. Publish it now,
-        // rather than waiting for the next rendered frame.
-        wl_surface_commit(surface);
-    }
-}
-
 void PreviewController::updateInputRegion()
 {
     if (!m_previewView) {
@@ -695,9 +675,12 @@ void PreviewController::updateInputRegion()
         return;
     }
 
+    // setMask() only queues the region. Publish it before the popup's first
+    // frame: KWin sends no pointer enter for a region that appears under a
+    // resting pointer, and the hide timer would close the popup (#55).
     m_previewView->setMask(inputRegion);
     m_inputRegion = inputRegion;
-    commitInputRegion();
+    commitSurfaceNow(m_previewView.get());
 }
 
 } // namespace krema

@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Kept local file drops working when Qt's Wayland portal returned a transfer token instead of the original file URL.
 - Stopped Krema from crashing when turning off the dock shadow or switching away from the Shadow page while the Settings window remained open.
 - Stopped the dock from vanishing mid-animation, which happened about once a day on systems that used Wayland explicit sync (for example, current NVIDIA drivers): KWin closed Krema's connection with a protocol error while the dock was sliding in or resizing, and Krema had to be restarted by hand.
+- Krema now starts again by itself after it crashes or loses its connection to KWin, instead of staying gone until restarted by hand. This applies when Plasma started it (autostart, the application launcher, or KRunner); quitting Krema still closes it for good.
 
 ## [0.13.0] - 2026-11-02
 

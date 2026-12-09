@@ -288,7 +288,8 @@ rule for the dock and the preview:
   exposed: commit directly through
   `nativeResourceForWindow("surface", window)`. No swap can be running: a
   raster window commits on the GUI thread, and Qt's threaded render loop
-  waits for the in-flight frame before it handles the loss of exposure.
+  finishes the in-flight frame while the window handles its loss of exposure,
+  before other GUI code runs.
 
 The native-interface API needs `<qpa/qplatformnativeinterface.h>` and
 `Qt6::GuiPrivate`. Qt 6.9+ requires finding the separate `Qt6GuiPrivate`

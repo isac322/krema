@@ -30,9 +30,10 @@ namespace krema
  * (protocol error, the app exits). Such a window therefore gets a new frame
  * instead, and that frame's swap commits the pending state.
  *
- * A raster window, or a Qt Quick window that is not exposed (Qt waits for the
- * in-flight frame before it reports the loss of exposure), has no swap in
- * progress; its surface is committed right away.
+ * A raster window, or a Qt Quick window that is not exposed (the threaded
+ * render loop finishes the in-flight frame while the window handles its loss
+ * of exposure, before other GUI code runs), has no swap in progress; its
+ * surface is committed right away.
  */
 void publishSurfaceState(QWindow *window);
 

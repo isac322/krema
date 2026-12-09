@@ -291,6 +291,26 @@ rule for the dock and the preview:
   finishes the in-flight frame while the window handles its loss of exposure,
   before other GUI code runs.
 
+Two kinds of state cannot wait for a frame, and go through
+`commitSurfaceNow()` / the `RenderPause` guard in
+`src/platform/waylanddockplatform.cpp` instead:
+
+- The preview input region (#55): KWin sends no `wl_pointer.enter` for a
+  region that appears under a resting pointer, so it must arrive before the
+  popup's first frame.
+- Moving the reservation between the probe and the dock (lesson 21): both
+  surfaces must commit in one flush, or KWin re-arranges twice.
+
+The guard posts `QQuickWindow::scheduleRenderJob(job, NoStage)`. Qt runs a
+NoStage job only while the render thread is not rendering a frame, and the job
+blocks there until the guard ends, so the GUI thread's commits cannot land
+inside a swap. A dropped job (window lost exposure, no render thread) means
+nothing renders the window; the non-threaded loop runs the job on the GUI
+thread. The guard gives up after 1 s and falls back to the next frame. In a
+standalone repro under the stress that disconnects raw GUI commits within a
+second, ~70,000 guarded commits ran without an error. These commits are still
+outside the driver's frame pacing, so keep them to these rare state changes.
+
 The native-interface API needs `<qpa/qplatformnativeinterface.h>` and
 `Qt6::GuiPrivate`. Qt 6.9+ requires finding the separate `Qt6GuiPrivate`
 CMake package at the exact public Qt GUI version.

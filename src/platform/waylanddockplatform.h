@@ -38,6 +38,18 @@ namespace krema
 void publishSurfaceState(QWindow *window);
 
 /**
+ * Publish @p window's pending Wayland state now, for state that must reach
+ * the compositor before the window's next frame (e.g. a popup's input region,
+ * which KWin needs before the popup appears under a resting pointer).
+ *
+ * For an exposed Qt Quick window the render thread is held between two frames
+ * (QQuickWindow::scheduleRenderJob) while the GUI thread commits, so the
+ * commit cannot land inside a buffer swap. Prefer publishSurfaceState: a
+ * commit outside the swap is outside the driver's frame pacing.
+ */
+void commitSurfaceNow(QWindow *window);
+
+/**
  * Wayland implementation of DockPlatform using LayerShellQt.
  *
  * Uses the wlr-layer-shell protocol to position the dock at a screen edge,

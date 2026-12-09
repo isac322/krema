@@ -675,12 +675,12 @@ void PreviewController::updateInputRegion()
         return;
     }
 
-    // setMask() only queues the region. Publish it with a frame now, not with
-    // the next content change, so a pointer already over the popup gets its
-    // enter event.
+    // setMask() only queues the region. Publish it before the popup's first
+    // frame: KWin sends no pointer enter for a region that appears under a
+    // resting pointer, and the hide timer would close the popup (#55).
     m_previewView->setMask(inputRegion);
     m_inputRegion = inputRegion;
-    publishSurfaceState(m_previewView.get());
+    commitSurfaceNow(m_previewView.get());
 }
 
 } // namespace krema

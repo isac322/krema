@@ -12,6 +12,9 @@
 #include <QPlatformSurfaceEvent>
 #include <QQuickWindow>
 #include <QRasterWindow>
+#include <QRunnable>
+#include <QSemaphore>
+#include <QThread>
 #include <qpa/qplatformnativeinterface.h>
 
 #include <wayland-client.h>
@@ -99,6 +102,121 @@ void commitMappedSurface(QWindow *window)
     }
 }
 
+/// Holds the scene-graph render thread of a Qt Quick window between two frames
+/// for the guard's lifetime, so the GUI thread can commit that window's
+/// wl_surface without landing inside a buffer swap (see publishSurfaceState).
+///
+/// The guard posts a render job (QQuickWindow::scheduleRenderJob, NoStage),
+/// which runs only while the render thread is not rendering a frame, and
+/// keeps that job parked until the guard ends. Nested guards for the same
+/// window are no-ops. Use it only for state that must reach the compositor
+/// without waiting for a frame; everything else goes through
+/// publishSurfaceState.
+class RenderPause
+{
+public:
+    explicit RenderPause(QWindow *window)
+    {
+        auto *quickWindow = qobject_cast<QQuickWindow *>(window);
+        // Not exposed: the render loop has finished the in-flight frame and
+        // renders nothing more for this window. Raster windows commit on the
+        // GUI thread anyway.
+        if (!quickWindow || !quickWindow->isExposed() || s_paused.contains(window)) {
+            return;
+        }
+        m_state = std::make_shared<State>();
+        quickWindow->scheduleRenderJob(new ParkJob(m_state), QQuickWindow::NoStage);
+        // A frame may block in the swap for a while (Qt waits up to 100 ms for
+        // a frame callback); a render thread that never parks must not hang
+        // the dock.
+        if (!m_state->parked.tryAcquire(1, kParkTimeoutMs)) {
+            qCWarning(lcWayland) << "Render thread did not pause; publishing surface state with the next frame instead";
+            m_safe = false;
+            return;
+        }
+        m_window = window;
+        s_paused.append(window);
+    }
+
+    ~RenderPause()
+    {
+        if (m_state) {
+            m_state->resume.release();
+        }
+        if (m_window) {
+            s_paused.removeOne(m_window);
+        }
+    }
+
+    RenderPause(const RenderPause &) = delete;
+    RenderPause &operator=(const RenderPause &) = delete;
+
+    /// The GUI thread may commit the window's surface now.
+    [[nodiscard]] bool safe() const
+    {
+        return m_safe;
+    }
+
+private:
+    static constexpr int kParkTimeoutMs = 1000;
+
+    struct State {
+        QSemaphore parked;
+        QSemaphore resume;
+    };
+
+    class ParkJob : public QRunnable
+    {
+    public:
+        explicit ParkJob(std::shared_ptr<State> state)
+            : m_state(std::move(state))
+        {
+        }
+
+        ~ParkJob() override
+        {
+            // Qt drops the job without running it when nothing renders the
+            // window any more (lost exposure, render thread gone): no swap can
+            // be in progress then either.
+            if (!m_ran) {
+                m_state->parked.release();
+            }
+        }
+
+        void run() override
+        {
+            m_ran = true;
+            m_state->parked.release();
+            // The non-threaded render loop runs jobs synchronously on the GUI
+            // thread; there is no other thread to hold.
+            if (QThread::currentThread() != QCoreApplication::instance()->thread()) {
+                m_state->resume.acquire();
+            }
+        }
+
+    private:
+        std::shared_ptr<State> m_state;
+        bool m_ran = false;
+    };
+
+    /// Windows paused by an enclosing guard (GUI thread only).
+    static inline QList<QWindow *> s_paused;
+
+    std::shared_ptr<State> m_state;
+    QWindow *m_window = nullptr;
+    bool m_safe = true;
+};
+
+/// Commit @p window now if its renderer is paused or idle, else with its next frame.
+void commitWithPause(QWindow *window, const RenderPause &pause)
+{
+    if (pause.safe()) {
+        commitMappedSurface(window);
+    } else {
+        publishSurfaceState(window);
+    }
+}
+
 LayerShellQt::Window::Anchors edgeAnchor(DockPlatform::Edge edge)
 {
     switch (edge) {
@@ -134,6 +252,12 @@ void publishSurfaceState(QWindow *window)
         return;
     }
     commitMappedSurface(window);
+}
+
+void commitSurfaceNow(QWindow *window)
+{
+    const RenderPause pause(window);
+    commitWithPause(window, pause);
 }
 
 WaylandDockPlatform::WaylandDockPlatform() = default;
@@ -231,6 +355,9 @@ void WaylandDockPlatform::setPanelRelative(bool enabled)
         // Hand the reservation back to the dock surface: clear the probe's
         // reservation and commit it while its native surface still exists,
         // even if Qt transiently reports it as unexposed.
+        // Both surfaces change in one flush (lesson 21): hold the dock's
+        // renderer between frames until the dock has committed its zone.
+        const RenderPause pause(m_window);
         m_probeResetting = true;
         if (m_probeLayerWindow) {
             m_probeLayerWindow->setExclusiveZone(0);
@@ -269,6 +396,7 @@ void WaylandDockPlatform::setPanelRelative(bool enabled)
         applyExclusiveZone();
     };
     probe->surfaceUnmapped = [this] {
+        const RenderPause pause(m_window);
         if (!m_probeResetting && m_probeLayerWindow) {
             m_probeLayerWindow->setExclusiveZone(0);
             commitMappedSurface(m_probe.get());
@@ -304,6 +432,7 @@ void WaylandDockPlatform::setPanelRelative(bool enabled)
         if (visible) {
             showProbe();
         } else if (m_probe) {
+            const RenderPause pause(m_window);
             m_probeResetting = true;
             if (m_probeLayerWindow) {
                 m_probeLayerWindow->setExclusiveZone(0);
@@ -334,6 +463,7 @@ void WaylandDockPlatform::showProbe()
     // compositor reports the output, so also place the window on the target
     // screen. (The platform window itself must survive: LayerShellQt set its
     // shell integration when it was created.)
+    const RenderPause pause(m_window);
     m_probeResetting = true;
     if (m_probeLayerWindow) {
         m_probeLayerWindow->setExclusiveZone(0);
@@ -393,20 +523,22 @@ void WaylandDockPlatform::applyExclusiveZone()
         return;
     }
 
+    // Commits below must reach KWin in one flush and before the dock's next
+    // frame; the dock's renderer stays between frames meanwhile.
+    const RenderPause pause(m_window);
     const bool reserve = m_visibilityMode == VisibilityMode::AlwaysVisible;
     const int probeZone = reserve ? std::max(m_exclusiveZone, 0) : 0;
     if (m_panelRelative && (m_probeMapped || m_probeOwnsReservation) && m_probeLayerWindow) {
         // The dock stays at the screen edge and draws its offset from the
         // panels itself; the probe sits right past their reserved space and
-        // carries the dock's reservation from there. The probe commits now;
-        // the dock's zone rides its next frame (publishSurfaceState), which
-        // follows within a display refresh. Keep this owner branch active
-        // across transient exposure loss during re-anchor.
+        // carries the dock's reservation from there. Both surfaces commit
+        // together so KWin re-arranges once (see setPanelRelative). Keep this
+        // owner branch active across transient exposure loss during re-anchor.
         m_probeLayerWindow->setExclusiveZone(probeZone);
         m_layerWindow->setExclusiveZone(-1);
         commitMappedSurface(m_probe.get());
         if (m_window && m_window->isExposed()) {
-            publishSurfaceState(m_window);
+            commitWithPause(m_window, pause);
         }
         return;
     }
@@ -433,7 +565,7 @@ void WaylandDockPlatform::applyExclusiveZone()
         // stay at the real screen edge.
         m_layerWindow->setExclusiveZone(-1);
     }
-    publishSurfaceState(m_window);
+    commitWithPause(m_window, pause);
 }
 
 void WaylandDockPlatform::setSize(const QSize &size)

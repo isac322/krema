@@ -650,8 +650,11 @@ QQuickView reproduced it within 3 s of spaced GUI-thread commits; with
 **Fix:** Publish pending surface state through a frame
 (`publishSurfaceState()`, see
 [wayland-layer-shell.md](wayland-layer-shell.md#publishing-a-changed-input-mask-or-layer-surface-state)).
-Commit directly only when no swap can be running: raster windows, or a Qt
-Quick window that is not exposed.
+State that cannot wait for a frame (the preview input region, the
+probe/dock reservation handoff) is committed while the render thread is held
+between frames (`RenderPause`). A first version used frames for those too;
+Distro E2E then failed the preview fast-entry test (#55) on every target and
+the reservation handoff (lesson 21) on several.
 
 **Key lessons:**
 - The race window is a few microseconds per frame, so a commit that looks

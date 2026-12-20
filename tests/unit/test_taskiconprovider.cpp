@@ -17,8 +17,8 @@
 #include <QScopeGuard>
 #include <QSize>
 #include <QString>
-#include <QTemporaryDir>
 #include <QStringList>
+#include <QTemporaryDir>
 
 #include <algorithm>
 
@@ -203,13 +203,14 @@ TEST_CASE("TaskIconProvider preserves healthy named theme lookup", "[taskiconpro
     const QString indexPath = themeDirectory.path() + QLatin1Char('/') + themeName + QStringLiteral("/index.theme");
     QFile indexFile(indexPath);
     REQUIRE(indexFile.open(QIODevice::WriteOnly | QIODevice::Truncate));
-    indexFile.write("[Icon Theme]\n"
-                    "Name=Krema Named Fixture\n"
-                    "Directories=32x32\n"
-                    "\n"
-                    "[32x32]\n"
-                    "Size=32\n"
-                    "Type=Fixed\n");
+    indexFile.write(
+        "[Icon Theme]\n"
+        "Name=Krema Named Fixture\n"
+        "Directories=32x32\n"
+        "\n"
+        "[32x32]\n"
+        "Size=32\n"
+        "Type=Fixed\n");
     indexFile.close();
 
     const QString artworkPath = iconDirectory + QLatin1Char('/') + iconName + QStringLiteral(".png");
@@ -246,4 +247,108 @@ TEST_CASE("TaskIconProvider preserves healthy named theme lookup", "[taskiconpro
     REQUIRE_FALSE(rendered.isNull());
     REQUIRE(rendered.size() == QSize(32, 32));
     REQUIRE(rendered.toImage().convertToFormat(QImage::Format_ARGB32_Premultiplied) == expected);
+}
+
+TEST_CASE("TaskIconProvider normalizes full-bleed small raster icons like 256px artwork", "[taskiconprovider][normalization][raw]")
+{
+    Q_UNUSED(guiApplication());
+
+    krema::TaskIconProvider provider(true);
+    const QSize targetSize(116, 116);
+    const QColor artwork(255, 0, 220);
+
+    const QString referenceKey = QStringLiteral("raw:test-small-raster-ref-256");
+    krema::TaskIconProvider::registerRawIcon(referenceKey, coloredIcon(artwork, QRect(0, 0, 256, 256), 256));
+    const QPixmap referencePixmap = provider.requestPixmap(referenceKey, nullptr, targetSize);
+    const QRect referenceBounds = alphaBounds(referencePixmap);
+    REQUIRE(referencePixmap.size() == targetSize);
+    REQUIRE(referenceBounds.width() >= 95);
+    REQUIRE(referenceBounds.height() >= 95);
+
+    for (const int rasterSize : {16, 32, 48, 64, 128}) {
+        const QString key = QStringLiteral("raw:test-small-raster-full-%1").arg(rasterSize);
+        krema::TaskIconProvider::registerRawIcon(key, coloredIcon(artwork, QRect(0, 0, rasterSize, rasterSize), rasterSize));
+
+        QSize returnedSize;
+        const QPixmap rendered = provider.requestPixmap(key, &returnedSize, targetSize);
+        const QRect bounds = alphaBounds(rendered);
+
+        INFO("rasterSize=" << rasterSize << " bounds=" << bounds.width() << "x" << bounds.height());
+        REQUIRE(returnedSize == targetSize);
+        REQUIRE(rendered.size() == targetSize);
+        REQUIRE(bounds == referenceBounds);
+    }
+}
+
+TEST_CASE("TaskIconProvider normalizes padded small raster icons using actual probe size", "[taskiconprovider][normalization][raw]")
+{
+    Q_UNUSED(guiApplication());
+
+    krema::TaskIconProvider provider(true);
+    const QSize targetSize(116, 116);
+    const QColor artwork(40, 180, 250);
+
+    // 0.75 content ratio at both 32px (24x24 centered) and 256px (192x192 centered).
+    const QString smallKey = QStringLiteral("raw:test-small-raster-padded-32");
+    const QString referenceKey = QStringLiteral("raw:test-small-raster-padded-256");
+    krema::TaskIconProvider::registerRawIcon(smallKey, coloredIcon(artwork, QRect(4, 4, 24, 24), 32));
+    krema::TaskIconProvider::registerRawIcon(referenceKey, coloredIcon(artwork, QRect(32, 32, 192, 192), 256));
+
+    const QRect smallBounds = alphaBounds(provider.requestPixmap(smallKey, nullptr, targetSize));
+    const QRect referenceBounds = alphaBounds(provider.requestPixmap(referenceKey, nullptr, targetSize));
+
+    INFO("small=" << smallBounds.width() << "x" << smallBounds.height() << " ref=" << referenceBounds.width() << "x" << referenceBounds.height());
+    REQUIRE(std::abs(smallBounds.width() - referenceBounds.width()) <= 2);
+    REQUIRE(std::abs(smallBounds.height() - referenceBounds.height()) <= 2);
+}
+
+TEST_CASE("TaskIconProvider normalizes PNG-only theme icons limited to 32x32", "[taskiconprovider][normalization][theme]")
+{
+    Q_UNUSED(guiApplication());
+
+    QTemporaryDir themeDirectory;
+    REQUIRE(themeDirectory.isValid());
+
+    const QString themeName = QStringLiteral("krema-small-png-theme");
+    const QString iconName = QStringLiteral("krema-small-png-icon");
+    const QString iconDirectory = themeDirectory.path() + QLatin1Char('/') + themeName + QStringLiteral("/32x32");
+    REQUIRE(QDir().mkpath(iconDirectory));
+
+    const QString indexPath = themeDirectory.path() + QLatin1Char('/') + themeName + QStringLiteral("/index.theme");
+    QFile indexFile(indexPath);
+    REQUIRE(indexFile.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    indexFile.write(
+        "[Icon Theme]\n"
+        "Name=Krema Small PNG Fixture\n"
+        "Directories=32x32\n"
+        "\n"
+        "[32x32]\n"
+        "Size=32\n"
+        "Type=Fixed\n");
+    indexFile.close();
+
+    QImage fixture(32, 32, QImage::Format_ARGB32_Premultiplied);
+    fixture.fill(QColor(255, 190, 0));
+    REQUIRE(fixture.save(iconDirectory + QLatin1Char('/') + iconName + QStringLiteral(".png")));
+
+    const QStringList previousSearchPaths = QIcon::themeSearchPaths();
+    const QString previousThemeName = QIcon::themeName();
+    const auto restoreTheme = qScopeGuard([&] {
+        QIcon::setThemeSearchPaths(previousSearchPaths);
+        QIcon::setThemeName(previousThemeName);
+    });
+    QIcon::setThemeSearchPaths(QStringList{themeDirectory.path()});
+    QIcon::setThemeName(themeName);
+
+    krema::TaskIconProvider provider(true);
+    const QSize targetSize(116, 116);
+    QSize returnedSize;
+    const QPixmap rendered = provider.requestPixmap(iconName, &returnedSize, targetSize);
+    const QRect bounds = alphaBounds(rendered);
+
+    INFO("bounds=" << bounds.width() << "x" << bounds.height());
+    REQUIRE(returnedSize == targetSize);
+    REQUIRE(rendered.size() == targetSize);
+    REQUIRE(bounds.width() >= 95);
+    REQUIRE(bounds.height() >= 95);
 }

@@ -144,8 +144,8 @@ In Selected monitors mode, Toggle Dock and app-number shortcuts target the selec
 | Fedora | 42, 43, 44, 45, Rawhide | x86_64, aarch64 |
 | openSUSE Tumbleweed | Rolling | x86_64, aarch64 |
 | openSUSE Slowroll | Rolling | x86_64 |
-| openSUSE Leap | 16.0 | x86_64, aarch64 |
-| Ubuntu | 25.04, 25.10, 26.04, 26.10 | x86_64, aarch64 |
+| openSUSE Leap | 16.0, 16.1 | x86_64, aarch64 |
+| Ubuntu | 25.04, 25.10, 26.04, 26.10, 27.04 | x86_64, aarch64 |
 | Debian | 13 (Trixie) | x86_64, aarch64 |
 
 <details>
@@ -183,6 +183,11 @@ sudo zypper install krema
 
 # Leap 16.0
 sudo zypper addrepo https://download.opensuse.org/repositories/home:isac322/openSUSE_Leap_16.0/home:isac322.repo
+sudo zypper refresh
+sudo zypper install krema
+
+# Leap 16.1
+sudo zypper addrepo https://download.opensuse.org/repositories/home:isac322/openSUSE_Leap_16.1/home:isac322.repo
 sudo zypper refresh
 sudo zypper install krema
 ```

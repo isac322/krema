@@ -184,8 +184,7 @@ IconNormalizationInfo TaskIconProvider::analyzeIcon(const QString &iconName, con
 {
     // QIcon::cacheKey changes when the artwork is replaced. Include it in
     // the normalization key so geometry cannot outlive the pixels it describes.
-    const QString cacheKey = iconName + QLatin1Char('\x1f')
-        + QString::number(static_cast<qulonglong>(icon.cacheKey()), 16);
+    const QString cacheKey = iconName + QLatin1Char('\x1f') + QString::number(static_cast<qulonglong>(icon.cacheKey()), 16);
     quint64 cacheGeneration;
     {
         const QMutexLocker locker(&m_mutex);
@@ -196,7 +195,9 @@ IconNormalizationInfo TaskIconProvider::analyzeIcon(const QString &iconName, con
         cacheGeneration = m_cacheGeneration;
     }
 
-    // Determine probe size: use the largest available raster, or 256 for SVG
+    // Probe at 256px (or larger when the icon offers bigger rasters) so SVGs
+    // and hybrid themes render sharply, while dividing below by the actual
+    // returned image size because QIcon does not upscale smaller rasters.
     const auto sizes = icon.availableSizes();
     int probeSize = 256;
     if (!sizes.isEmpty()) {
@@ -215,19 +216,20 @@ IconNormalizationInfo TaskIconProvider::analyzeIcon(const QString &iconName, con
         probeImage = probeImage.convertToFormat(QImage::Format_ARGB32_Premultiplied);
     }
 
+    const int actualProbeSize = std::max(probeImage.width(), probeImage.height());
     QRect bounds = findContentBounds(probeImage, kAlphaThreshold);
 
     IconNormalizationInfo info;
-    info.probeSize = probeSize;
+    info.probeSize = actualProbeSize;
 
-    if (bounds.isEmpty()) {
-        // Fully transparent icon — treat as no padding
+    if (actualProbeSize <= 0 || bounds.isEmpty()) {
+        // Fully transparent or empty icon — treat as no padding
         info.contentRatio = 1.0;
         info.fillRatio = 1.0;
-        info.contentBounds = QRect(0, 0, probeSize, probeSize);
+        info.contentBounds = QRect(0, 0, actualProbeSize, actualProbeSize);
     } else {
         int contentDim = std::max(bounds.width(), bounds.height());
-        info.contentRatio = static_cast<qreal>(contentDim) / probeSize;
+        info.contentRatio = static_cast<qreal>(contentDim) / actualProbeSize;
         info.contentBounds = bounds;
 
         // Count non-transparent pixels within content bounds to measure shape fill.

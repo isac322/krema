@@ -11,7 +11,6 @@
 #include "models/dockmodel.h"
 #include "models/taskiconprovider.h"
 
-
 #include <catch2/catch_session.hpp>
 #include <catch2/catch_test_macros.hpp>
 
@@ -19,20 +18,19 @@
 
 #include <QApplication>
 #include <QDir>
-#include <QFileInfo>
 #include <QFile>
+#include <QFileInfo>
 #include <QImage>
 #include <QMainWindow>
 #include <QProcess>
 #include <QScopeGuard>
 #include <QStandardPaths>
-#include <QTest>
 #include <QStringList>
 #include <QTemporaryDir>
+#include <QTest>
 
 namespace
 {
-
 
 constexpr int kTimeoutMs = 15000;
 const QString kHealthyAppId = QStringLiteral("krema-icon-healthy");
@@ -71,7 +69,6 @@ bool taskHasDecoration(const QString &title)
     }
     return !model().tasksModel()->index(row, 0).data(Qt::DecorationRole).value<QIcon>().isNull();
 }
-
 
 bool appIdMatches(const QString &actual, const QString &expected)
 {
@@ -186,11 +183,9 @@ TEST_CASE("TaskManager named icon reaches DockModel and provider", "[task-icons]
     REQUIRE(QTest::qWaitFor(
         [] {
             const int row = taskRow(kHealthyTitle);
-            return row >= 0 && appIdMatches(model().appId(row), kHealthyAppId) && model().iconName(row) == kHealthyIcon
-                && taskHasDecoration(kHealthyTitle);
+            return row >= 0 && appIdMatches(model().appId(row), kHealthyAppId) && model().iconName(row) == kHealthyIcon && taskHasDecoration(kHealthyTitle);
         },
         kTimeoutMs));
-
 
     const int row = taskRow(kHealthyTitle);
     REQUIRE(row >= 0);
@@ -274,8 +269,7 @@ TEST_CASE("TaskManager nameless client artwork reaches the raw icon provider", "
         }
         if (!decoration.name().isEmpty()) {
             SKIP("Raw producer seam unavailable: QMainWindow::setWindowIcon(QIcon(PNG)) yielded named TaskManager DecorationRole '"
-                 << decoration.name().toStdString() << "' after " << kTimeoutMs << " ms on "
-                 << QGuiApplication::platformName().toStdString());
+                 << decoration.name().toStdString() << "' after " << kTimeoutMs << " ms on " << QGuiApplication::platformName().toStdString());
         }
     }
 
@@ -301,12 +295,23 @@ TEST_CASE("TaskManager nameless client artwork reaches the raw icon provider", "
     REQUIRE_FALSE(providerPixmap.isNull());
     CHECK(returnedSize == iconSize);
     CHECK(providerPixmap.toImage().convertToFormat(QImage::Format_ARGB32_Premultiplied) == expectedArtwork);
+
+    // A full-bleed 64x64 client icon must remain full-sized under
+    // normalization instead of being scaled down relative to a 256px probe.
+    krema::TaskIconProvider normalizedProvider(true);
+    const QSize normalizedTargetSize(116, 116);
+    QSize normalizedReturnedSize;
+    const QPixmap normalizedPixmap = normalizedProvider.requestPixmap(rawKey, &normalizedReturnedSize, normalizedTargetSize);
+    REQUIRE_FALSE(normalizedPixmap.isNull());
+    CHECK(normalizedReturnedSize == normalizedTargetSize);
+    const QRect normalizedBounds = artworkBounds(normalizedPixmap);
+    CHECK(normalizedBounds.width() >= 95);
+    CHECK(normalizedBounds.height() >= 95);
 }
 
 TEST_CASE("TaskManager keeps an unresolved app identity on the placeholder path", "[task-icons]")
 {
     REQUIRE(noTestWindows());
-
 
     QProcess child;
     const auto stopChild = startChild(child, kUnresolvedAppId, kUnresolvedTitle);
@@ -316,7 +321,6 @@ TEST_CASE("TaskManager keeps an unresolved app identity on the placeholder path"
             return taskRow(kUnresolvedTitle) >= 0;
         },
         kTimeoutMs));
-
 
     const int row = taskRow(kUnresolvedTitle);
     REQUIRE(row >= 0);
@@ -331,8 +335,7 @@ TEST_CASE("TaskManager keeps an unresolved app identity on the placeholder path"
 
     const QString iconName = model().iconName(row);
     INFO("DecorationRole icon name: " << iconName.toStdString());
-    CHECK((iconName.isEmpty() || iconName == kGenericIcon || iconName == QStringLiteral("wayland")
-           || iconName == QStringLiteral("unknown")));
+    CHECK((iconName.isEmpty() || iconName == kGenericIcon || iconName == QStringLiteral("wayland") || iconName == QStringLiteral("unknown")));
 
     const QIcon decoration = index.data(Qt::DecorationRole).value<QIcon>();
     if (iconName.isEmpty()) {

@@ -7,16 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.13.1] - 2026-12-21
+
+Krema v0.13.1 improved stability and icon sizing on this lightweight KDE Plasma 6 dock for Wayland, fixing mid-animation explicit-sync disconnects, Shadow settings crashes, Wayland portal file drops, and tiny small-raster icons such as Steam games. It also added automatic recovery when Plasma-launched Krema exits unexpectedly and Fedora 45 OBS packaging targets.
+
 ### Added
 
-- Added Fedora 45 to the OBS packaging targets for x86_64 and aarch64 (#153)
+- Added Fedora 45 to the OBS packaging targets for x86_64 and aarch64.
 
 ### Fixed
 
 - Kept local file drops working when Qt's Wayland portal returned a transfer token instead of the original file URL.
 - Stopped Krema from crashing when turning off the dock shadow or switching away from the Shadow page while the Settings window remained open.
-- Stopped the dock from vanishing mid-animation, which happened about once a day on systems that used Wayland explicit sync (for example, current NVIDIA drivers): KWin closed Krema's connection with a protocol error while the dock was sliding in or resizing, and Krema had to be restarted by hand.
-- Krema now starts again by itself after it crashes or loses its connection to KWin, instead of staying gone until restarted by hand. This applies when Plasma started it (autostart, the application launcher, or KRunner); quitting Krema still closes it for good.
+- Stopped the dock from vanishing mid-animation on systems using Wayland explicit sync (such as current NVIDIA drivers), where KWin previously closed Krema's connection with a protocol error during slides or resizes.
+- Restarted Krema automatically after a crash or lost KWin connection when started by Plasma (autostart, the application launcher, or KRunner), while keeping explicit quit permanent.
 - Stopped dock icons for apps and games that only provide small raster icons (such as Steam and Proton windows with 32×32 window icons) from shrinking to a tiny icon when icon size normalization was enabled.
 
 ## [0.13.0] - 2026-11-02

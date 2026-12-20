@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Krema Contributors
 
 Name:           krema
-Version:        0.13.0
+Version:        0.13.1
 Release:        1%{?dist}
 Summary:        A lightweight dock for KDE Plasma 6
 

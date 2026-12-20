@@ -71,6 +71,11 @@
     <color type="primary" scheme_preference="dark">#231A14</color>
   </branding>
   <releases>
+    <release version="0.13.1" date="2026-12-21">
+      <description>
+        <p>Krema v0.13.1 fixed mid-animation Wayland explicit-sync disconnects, Shadow settings crashes, local file drops through Wayland portals, and tiny icons for apps and Steam games with small raster icons. It also added automatic restart on unexpected exits when launched by Plasma and Fedora 45 OBS packaging support.</p>
+      </description>
+    </release>
     <release version="0.13.0" date="2026-11-02">
       <description>
         <p>Krema v0.13.0 brought unread and mention signals from Slack, Discord, Mattermost, Telegram, Element, and Ferdium into the dock, while panel-aware gap and reveal controls adapted placement around Plasma panels. New badge styling choices and separate dock and app menus made attention states and everyday actions easier to manage.</p>

@@ -254,6 +254,7 @@ plus `arch`:
 | `opensuse-tumbleweed` | suse | `opensuse/tumbleweed` | amd64, arm64 |
 | `opensuse-slowroll` | suse | `opensuse/tumbleweed` switched to the Slowroll repositories | amd64 |
 | `opensuse-leap-16.0` | suse | `opensuse/leap:16.0` | amd64, arm64 |
+| `opensuse-leap-16.1` | suse | `opensuse/leap:16.1` | amd64, arm64 |
 | `debian-13` | debian | `debian:13-slim` | amd64, arm64 |
 | `ubuntu-25.04` | debian | `ubuntu:25.04` | amd64, arm64 |
 | `ubuntu-25.10` | debian | `ubuntu:25.10` | amd64, arm64 |

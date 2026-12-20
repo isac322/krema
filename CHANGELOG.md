@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Added openSUSE Leap 16.1 to the OBS packaging targets for x86_64 and aarch64 (#174).
+
 ## [0.13.1] - 2026-12-21
 
 Krema v0.13.1 improved stability and icon sizing on this lightweight KDE Plasma 6 dock for Wayland, fixing mid-animation explicit-sync disconnects, Shadow settings crashes, Wayland portal file drops, and tiny small-raster icons such as Steam games. It also added automatic recovery when Plasma-launched Krema exits unexpectedly and Fedora 45 OBS packaging targets.

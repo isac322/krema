@@ -61,6 +61,28 @@ class DistroTargetMatrixTests(unittest.TestCase):
         self.assertRegex(rows[0][3], DIGEST_RE)
         self.assertEqual(rows[0][4:], ["Fedora_45", "*.rpm"])
 
+    def test_opensuse_leap_16_1_target_contract(self) -> None:
+        root = ET.parse(META).getroot()
+        repository = root.find("repository[@name='openSUSE_Leap_16.1']")
+        self.assertIsNotNone(repository)
+        assert repository is not None
+        path = repository.find(
+            "path[@project='openSUSE:Leap:16.1'][@repository='standard']"
+        )
+        self.assertIsNotNone(path)
+        self.assertEqual(
+            {node.text for node in repository.findall("arch")},
+            {"aarch64", "x86_64"},
+        )
+
+        rows = [row for row in target_rows() if row[0] == "opensuse-leap-16.1"]
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(
+            rows[0][0:3], ["opensuse-leap-16.1", "suse", "opensuse/leap:16.1"]
+        )
+        self.assertRegex(rows[0][3], DIGEST_RE)
+        self.assertEqual(rows[0][4:], ["openSUSE_Leap_16.1", "*.rpm"])
+
 
 if __name__ == "__main__":
     unittest.main()

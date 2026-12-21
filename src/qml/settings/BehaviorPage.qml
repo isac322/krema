@@ -638,13 +638,12 @@ SettingsPage {
 
         // Indices follow the kcfg RevealTriggerLocation: 0 Screen edge,
         // 1 Dock position.
-        FormCard.FormComboBoxDelegate {
+        SettingsComboBoxDelegate {
             id: revealTriggerRow
             visible: DockSettings.visibilityMode !== 0
             text: i18n("Reveal trigger")
             description: i18n("Where the pointer reveals the hidden dock when panels are on the same edge")
             Accessible.name: text
-            displayMode: FormCard.FormComboBoxDelegate.Dialog
             model: [
                 i18n("Screen edge"),
                 i18n("Dock position")
@@ -671,9 +670,8 @@ SettingsPage {
 
         FormCard.FormDelegateSeparator {}
 
-        FormCard.FormComboBoxDelegate {
+        SettingsComboBoxDelegate {
             text: i18n("Single window click action")
-            displayMode: FormCard.FormComboBoxDelegate.Dialog
             model: [
                 i18n("Activate window"),
                 i18n("Minimize active window")
@@ -686,9 +684,8 @@ SettingsPage {
 
         FormCard.FormDelegateSeparator {}
 
-        FormCard.FormComboBoxDelegate {
+        SettingsComboBoxDelegate {
             text: i18n("Grouped window click action")
-            displayMode: FormCard.FormComboBoxDelegate.Dialog
             model: [
                 i18n("Cycle through windows"),
                 i18n("Show window previews"),

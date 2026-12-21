@@ -681,13 +681,12 @@ SettingsPage {
             visible: DockSettings.badgeDisplayMode !== 2
         }
 
-        FormCard.FormComboBoxDelegate {
+        SettingsComboBoxDelegate {
             id: badgePositionDelegate
             visible: DockSettings.badgeDisplayMode !== 2
             text: i18n("Badge position")
             description: i18n("Corner of the icon where notification badges appear")
             Accessible.name: text
-            displayMode: FormCard.FormComboBoxDelegate.Dialog
             model: page.badgePositionOptions
             currentIndex: DockSettings.badgePosition
             onActivated: function(index) {

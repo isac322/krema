@@ -25,6 +25,7 @@
 - src/qml/settings/ShadowScene3D.qml
 - src/qml/settings/ChoiceCard.qml
 - src/qml/settings/SliderDelegate.qml
+- src/qml/settings/SettingsComboBoxDelegate.qml
 - src/qml/settings/ColorSwatchButton.qml
 - src/qml/settings/IconsPage.qml
 - src/qml/settings/LayoutPage.qml

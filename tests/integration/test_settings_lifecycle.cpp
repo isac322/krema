@@ -1329,6 +1329,105 @@ TEST_CASE("An idle empty dock receives compositor keyboard focus", "[context-men
     QTest::keyClick(view, Qt::Key_Escape);
 }
 
+TEST_CASE("Settings combo dialogs support keyboard navigation and Escape, and search suppresses its Ctrl+F tooltip", "[settings][keyboard]")
+{
+    resetTo(MultiDockManager::PrimaryOnly);
+    const int oldSingleClick = app().settings->singleWindowClickAction();
+    const auto restore = qScopeGuard([&] {
+        app().settings->setSingleWindowClickAction(oldSingleClick);
+        if (auto *win = settingsWindow()) {
+            win->close();
+            (void)QTest::qWaitFor(
+                [] {
+                    return settingsWindow() == nullptr;
+                },
+                kTimeoutMs);
+        }
+    });
+
+    app().settings->setSingleWindowClickAction(0);
+    openSettingsFrom(app().manager->primaryShell());
+    auto *window = settingsWindow();
+    REQUIRE(window);
+    REQUIRE(QTest::qWaitForWindowExposed(window));
+
+    // U1: SearchField suppresses ActionTextField's floating "Ctrl+F" tooltip
+    // when hovered while preserving Ctrl+F focus.
+    auto *searchField = findItem(window->contentItem(), [](QQuickItem *item) {
+        return item->objectName() == QLatin1String("settingsSearchField");
+    });
+    REQUIRE(searchField);
+    window->requestActivate();
+    REQUIRE(QTest::qWaitForWindowActive(window, kTimeoutMs));
+    const QPointF searchCenter = searchField->mapToScene(QPointF(searchField->width() / 2.0, searchField->height() / 2.0));
+    QTest::mouseMove(window, searchCenter.toPoint());
+    QTest::qWait(800);
+    for (QObject *child : searchField->findChildren<QObject *>()) {
+        if (child->metaObject()->indexOfProperty("visible") >= 0 && QString::fromLatin1(child->metaObject()->className()).contains(QLatin1String("ToolTip"))) {
+            CHECK_FALSE(child->property("visible").toBool());
+        }
+    }
+    QTest::keyClick(window, Qt::Key_F, Qt::ControlModifier);
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            return searchField->hasActiveFocus();
+        },
+        kTimeoutMs));
+
+    // B1: Open Behavior → Single window click action dialog and drive with keyboard.
+    showPage(QStringLiteral("Behavior"), QStringLiteral("Single window click action"));
+    auto *comboRow = findInSettings(QStringLiteral("Single window click action"), "activated(int)", true);
+    REQUIRE(comboRow);
+
+    const auto findSelectionList = [&] {
+        return findItem(window->contentItem(), [](QQuickItem *item) {
+            return item->objectName() == QLatin1String("selectionList");
+        });
+    };
+
+    QMetaObject::invokeMethod(comboRow, "clicked");
+    QQuickItem *selectionList = nullptr;
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            selectionList = findSelectionList();
+            return selectionList && selectionList->isVisible() && selectionList->hasActiveFocus();
+        },
+        kTimeoutMs));
+    CHECK(selectionList->property("currentIndex").toInt() == 0);
+
+    // Down + Return selects "Minimize active window" (index 1) and closes dialog.
+    QTest::keyClick(window, Qt::Key_Down);
+    CHECK(selectionList->property("currentIndex").toInt() == 1);
+    QTest::keyClick(window, Qt::Key_Return);
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            return app().settings->singleWindowClickAction() == 1 && findSelectionList() == nullptr;
+        },
+        kTimeoutMs));
+    // Closing the combo dialog must keep Settings open.
+    CHECK(settingsWindow() == window);
+
+    // Reopen, move Up, then Escape: closes only the dialog without changing the setting.
+    QMetaObject::invokeMethod(comboRow, "clicked");
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            selectionList = findSelectionList();
+            return selectionList && selectionList->isVisible() && selectionList->hasActiveFocus();
+        },
+        kTimeoutMs));
+    QTest::keyClick(window, Qt::Key_Up);
+    CHECK(selectionList->property("currentIndex").toInt() == 0);
+    QTest::keyClick(window, Qt::Key_Escape);
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            return findSelectionList() == nullptr;
+        },
+        kTimeoutMs));
+    CHECK(settingsWindow() == window);
+    CHECK(app().settings->singleWindowClickAction() == 1);
+    CHECK(g_settingsQmlWarnings.isEmpty());
+}
+
 int main(int argc, char *argv[])
 {
     QApplication application(argc, argv);

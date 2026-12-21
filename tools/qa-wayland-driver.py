@@ -74,6 +74,8 @@ enum {
 
 static struct wl_display *g_display = NULL;
 static struct wl_proxy *g_fake = NULL;
+static int g_probe_mode = 0;
+static int g_fake_available = 0;
 static struct wl_seat *g_seat = NULL;
 static uint32_t g_seat_caps = 0;
 
@@ -89,8 +91,11 @@ static const struct wl_seat_listener seat_listener = {seat_caps, seat_name};
 static void on_global(void *data, struct wl_registry *reg, uint32_t name,
                       const char *iface, uint32_t version) {
     (void)data;
-    if (!g_fake && strcmp(iface, "org_kde_kwin_fake_input") == 0 && version >= 6) {
-        g_fake = wl_registry_bind(reg, name, &fake_iface, 6);
+    if (strcmp(iface, "org_kde_kwin_fake_input") == 0 && version >= 6) {
+        g_fake_available = 1;
+        if (!g_probe_mode && !g_fake) {
+            g_fake = wl_registry_bind(reg, name, &fake_iface, 6);
+        }
     } else if (!g_seat && strcmp(iface, wl_seat_interface.name) == 0) {
         uint32_t v = version < 5 ? version : 5;
         g_seat = wl_registry_bind(reg, name, &wl_seat_interface, v);
@@ -102,7 +107,12 @@ static void on_remove(void *d, struct wl_registry *r, uint32_t n) {
 }
 static const struct wl_registry_listener reg_listener = {on_global, on_remove};
 
-static void flush_wl(void) { wl_display_roundtrip(g_display); }
+static void flush_wl(void) {
+    if (wl_display_roundtrip(g_display) < 0) {
+        fprintf(stderr, "wayland connection lost\n");
+        exit(1);
+    }
+}
 
 static void do_move(double x, double y) {
     wl_proxy_marshal_flags(g_fake, OP_MOVE, NULL, 6, 0,
@@ -136,6 +146,7 @@ int main(int argc, char **argv) {
         fprintf(stderr, "usage: qa-fake-input probe | hold | daemon\n");
         return 2;
     }
+    g_probe_mode = (strcmp(argv[1], "probe") == 0);
     g_display = wl_display_connect(NULL);
     if (!g_display) {
         fprintf(stderr, "no wayland display (WAYLAND_DISPLAY=%s)\n",
@@ -148,12 +159,12 @@ int main(int argc, char **argv) {
     wl_display_roundtrip(g_display);
     wl_registry_destroy(reg);
 
-    if (strcmp(argv[1], "probe") == 0) {
+    if (g_probe_mode) {
         int ptr = (g_seat_caps & WL_SEAT_CAPABILITY_POINTER) ? 1 : 0;
         int kbd = (g_seat_caps & WL_SEAT_CAPABILITY_KEYBOARD) ? 1 : 0;
         int tch = (g_seat_caps & WL_SEAT_CAPABILITY_TOUCH) ? 1 : 0;
         printf("caps=0x%x pointer=%d keyboard=%d touch=%d fake_input=%d\n",
-               g_seat_caps, ptr, kbd, tch, g_fake ? 1 : 0);
+               g_seat_caps, ptr, kbd, tch, g_fake_available);
         wl_display_disconnect(g_display);
         return (ptr && kbd) ? 0 : 1;
     }
@@ -435,6 +446,9 @@ class FrameRecorder:
             width = int(meta["width"])
             height = int(meta["height"])
             stride = int(meta.get("stride", width * 4))
+            origin_x = float(meta.get("x", 0.0))
+            origin_y = float(meta.get("y", 0.0))
+            scale = float(meta.get("scale", 1.0))
         finally:
             if w_fd >= 0:
                 os.close(w_fd)
@@ -444,11 +458,15 @@ class FrameRecorder:
             return False
         img = Image.frombuffer("RGBA", (width, height), bytes(raw), "raw", "BGRA", stride, 1).copy()
         click_age = time.monotonic() - self.driver.last_click_time if self.driver.last_click_time > 0 else -1.0
-        self.composite_cursor(img, self.driver.x, self.driver.y, self.driver.pressed, click_age, self.driver.hud_label)
+        px = (self.driver.x - origin_x) * scale
+        py = (self.driver.y - origin_y) * scale
+        self.composite_cursor(img, px, py, self.driver.pressed, click_age, self.driver.hud_label)
         img.convert("RGB").save(dest)
         return True
 
     def start(self) -> None:
+        if self._thread is not None and self._thread.is_alive():
+            raise RuntimeError("FrameRecorder is already running")
         self._stop.clear()
         self.frames.clear()
 
@@ -471,6 +489,8 @@ class FrameRecorder:
         self._stop.set()
         if self._thread is not None:
             self._thread.join(timeout=5)
+            if self._thread.is_alive():
+                raise RuntimeError("FrameRecorder capture thread did not exit within 5s")
             self._thread = None
         return list(self.frames)
 
@@ -516,15 +536,18 @@ class FrameRecorder:
         """Encode timestamped PNG frames to a browser-playable H.264 MP4."""
         if not frames:
             raise ValueError("No frames to encode")
+        def _esc(p: Path) -> str:
+            return str(p.resolve()).replace("'", "'\\''")
+
         with tempfile.NamedTemporaryFile("w", suffix=".ffconcat", delete=False) as f:
             concat_path = Path(f.name)
             f.write("ffconcat version 1.0\n")
             for i, (path, ts) in enumerate(frames):
-                f.write(f"file '{path}'\n")
+                f.write(f"file '{_esc(path)}'\n")
                 if i + 1 < len(frames):
                     dur = max(0.02, frames[i + 1][1] - ts)
                     f.write(f"duration {dur:.4f}\n")
-            f.write(f"file '{frames[-1][0]}'\n")
+            f.write(f"file '{_esc(frames[-1][0])}'\n")
         try:
             subprocess.run(
                 [

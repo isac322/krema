@@ -1351,21 +1351,28 @@ TEST_CASE("Settings combo dialogs support keyboard navigation and Escape, and se
     REQUIRE(window);
     REQUIRE(QTest::qWaitForWindowExposed(window));
 
-    // U1: SearchField suppresses ActionTextField's floating "Ctrl+F" tooltip.
+    // U1: SearchField suppresses ActionTextField's floating "Ctrl+F" tooltip
+    // when hovered while preserving Ctrl+F focus.
     auto *searchField = findItem(window->contentItem(), [](QQuickItem *item) {
-        return item->property("autoAccept").isValid() && item->property("focusSequences").isValid();
+        return item->objectName() == QLatin1String("settingsSearchField");
     });
     REQUIRE(searchField);
-    QObject *attachedToolTip = nullptr;
-    for (QObject *child : searchField->children()) {
+    window->requestActivate();
+    REQUIRE(QTest::qWaitForWindowActive(window, kTimeoutMs));
+    const QPointF searchCenter = searchField->mapToScene(QPointF(searchField->width() / 2.0, searchField->height() / 2.0));
+    QTest::mouseMove(window, searchCenter.toPoint());
+    QTest::qWait(800);
+    for (QObject *child : searchField->findChildren<QObject *>()) {
         if (child->metaObject()->indexOfProperty("visible") >= 0 && QString::fromLatin1(child->metaObject()->className()).contains(QLatin1String("ToolTip"))) {
-            attachedToolTip = child;
-            break;
+            CHECK_FALSE(child->property("visible").toBool());
         }
     }
-    if (attachedToolTip) {
-        CHECK_FALSE(attachedToolTip->property("visible").toBool());
-    }
+    QTest::keyClick(window, Qt::Key_F, Qt::ControlModifier);
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            return searchField->hasActiveFocus();
+        },
+        kTimeoutMs));
 
     // B1: Open Behavior → Single window click action dialog and drive with keyboard.
     showPage(QStringLiteral("Behavior"), QStringLiteral("Single window click action"));

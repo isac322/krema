@@ -280,15 +280,31 @@ Kirigami.AbstractApplicationWindow {
 
                 Kirigami.SearchField {
                     id: searchField
+                    objectName: "settingsSearchField"
                     Layout.fillWidth: true
                     Layout.topMargin: Kirigami.Units.largeSpacing
                     Layout.leftMargin: Kirigami.Units.largeSpacing
                     Layout.rightMargin: Kirigami.Units.largeSpacing
                     Layout.bottomMargin: Kirigami.Units.smallSpacing
                     Accessible.name: i18n("Search settings")
-                    // Suppress ActionTextField's floating "Ctrl+F" tooltip so it
-                    // never covers the sidebar entry directly below the field.
+                    // Suppress ActionTextField's floating "Ctrl+F" tooltip on both
+                    // newer Kirigami (attached QQC2.ToolTip) and older Kirigami
+                    // (child QQC2.ToolTip instance) while keeping SearchField's
+                    // native Ctrl+F focus shortcut intact.
                     QQC2.ToolTip.visible: false
+                    Component.onCompleted: {
+                        for (let i = 0; i < data.length; ++i) {
+                            const obj = data[i]
+                            if (obj && obj.toString().indexOf("ToolTip") !== -1 && obj.visible !== undefined) {
+                                obj.visible = false
+                                obj.visibleChanged.connect(() => {
+                                    if (obj.visible) {
+                                        obj.visible = false
+                                    }
+                                })
+                            }
+                        }
+                    }
                     // Filtering follows `text` live; only Return opens a
                     // match (the default auto-accept would switch pages
                     // while the user is still typing).

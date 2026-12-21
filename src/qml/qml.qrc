@@ -10,6 +10,8 @@
         <file>PreviewThumbnail.qml</file>
         <file>settings/ChoiceCard.qml</file>
         <file>settings/SliderDelegate.qml</file>
+        <file>settings/SettingsComboBoxDelegate.qml</file>
+
         <file>settings/SettingsPage.qml</file>
         <file>settings/DesktopStage.qml</file>
         <file>settings/MiniDock.qml</file>

@@ -238,12 +238,11 @@ SettingsPage {
         // Indices follow the kcfg FloatingMarginReference: 0 Screen edge,
         // 1 Panels. Applies with Floating off too: the dock is then flush
         // with the chosen reference.
-        FormCard.FormComboBoxDelegate {
+        SettingsComboBoxDelegate {
             id: referenceRow
             text: i18n("Measure gap from")
             description: i18n("Panels: start from the inner edge of always-visible panels on this edge")
             Accessible.name: text
-            displayMode: FormCard.FormComboBoxDelegate.Dialog
             model: [
                 i18n("Screen edge"),
                 i18n("Panels")

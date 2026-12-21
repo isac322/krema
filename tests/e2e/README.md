@@ -194,6 +194,8 @@ Quick reference: which scenarios to re-run when a source file changes.
 | `src/platform/pointerfocustracker.*` | 02, 03, 04 |
 | `src/app/application.*` | 01, 06, 07 |
 | `src/qml/SettingsDialog.qml` | 04, 06 |
+| `src/qml/settings/SettingsComboBoxDelegate.qml` | 06 |
+
 | `src/shell/settingswindow.*` | 04, 06, 07 |
 | `src/shell/dockview.*` | 02, 06 (SET-021), 07 (VIS-004, VIS-009, VIS-010) |
 | `src/models/dockmodel.*` | 01, 02, 03, 04, 05, 06 |

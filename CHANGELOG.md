@@ -11,6 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - Added openSUSE Leap 16.1 to the OBS packaging targets for x86_64 and aarch64 (#174).
 
+### Fixed
+
+- Settings selection dialogs (click actions, reveal trigger, gap reference, and badge position) now respond to `Up`/`Down`, `Return`/`Space`, and `Escape` from the keyboard, and `Escape` closes only the dialog instead of the Settings window.
+- Stopped the Settings search field from showing a floating `Ctrl+F` tooltip over the sidebar label below it.
+
 ## [0.13.1] - 2026-12-21
 
 Krema v0.13.1 improved stability and icon sizing on this lightweight KDE Plasma 6 dock for Wayland, fixing mid-animation explicit-sync disconnects, Shadow settings crashes, Wayland portal file drops, and tiny small-raster icons such as Steam games. It also added automatic recovery when Plasma-launched Krema exits unexpectedly and Fedora 45 OBS packaging targets.

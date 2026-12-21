@@ -286,6 +286,9 @@ Kirigami.AbstractApplicationWindow {
                     Layout.rightMargin: Kirigami.Units.largeSpacing
                     Layout.bottomMargin: Kirigami.Units.smallSpacing
                     Accessible.name: i18n("Search settings")
+                    // Suppress ActionTextField's floating "Ctrl+F" tooltip so it
+                    // never covers the sidebar entry directly below the field.
+                    QQC2.ToolTip.visible: false
                     // Filtering follows `text` live; only Return opens a
                     // match (the default auto-accept would switch pages
                     // while the user is still typing).

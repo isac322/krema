@@ -23,8 +23,10 @@ Detection rule:
 Qt gaps on COPR:
     krema packages only accept the Qt minor they were built against, and COPR
     does not rebuild when Fedora moves to the next one (see copr_qt.py). Each
-    affected (Fedora release, Qt minor) pair gets an issue the same way, titled
-    "COPR rebuild: Fedora <N> needs Krema built against Qt <X.Y>".
+    affected Fedora release gets an issue the same way, titled "COPR rebuild:
+    Krema <version> on Fedora <N> for Qt <X.Y>". The Krema version is part of
+    it so that a later release with the same gap is not hidden by a closed
+    issue.
 
 Channels:
     Fedora   : OBS (Fedora_<N> in project.meta.xml), COPR (fedora-<N>-* chroots)
@@ -100,7 +102,7 @@ POLICY_LINK = (
     "#distribution-support-policy) in AGENTS.md."
 )
 
-MARKER_RE = re.compile(r"<!--\s*distro-release:([\w-]+):([\d.]+):([\w-]+)\s*-->")
+MARKER_RE = re.compile(r"<!--\s*distro-release:([\w.-]+):([\d.]+):([\w-]+)\s*-->")
 
 
 def warn(msg: str) -> None:
@@ -342,13 +344,13 @@ class QtGap:
 
     @property
     def key(self) -> str:
-        return f"fedora-{self.release}:{self.qt}:copr-qt"
+        return f"fedora-{self.release}-krema-{self.krema}:{self.qt}:copr-qt"
 
     @property
     def title(self) -> str:
         return (
-            f"COPR rebuild: Fedora {self.release} needs Krema built "
-            f"against Qt {self.qt}"
+            f"COPR rebuild: Krema {self.krema} on Fedora {self.release} "
+            f"for Qt {self.qt}"
         )
 
     @property

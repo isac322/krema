@@ -265,6 +265,21 @@ class WatchIssues(unittest.TestCase):
             match = watch.MARKER_RE.search(gap.body)
             self.assertEqual(":".join(match.groups()), gap.key)
 
+    def test_closed_issue_does_not_hide_the_gap_of_a_later_release(self) -> None:
+        old, new = (
+            watch.QtGap("45", "6.13", v, ["fedora-45-x86_64"])
+            for v in ("0.14.0", "0.15.0")
+        )
+        closed = {"number": 1, "title": old.title, "state": "CLOSED", "body": old.body}
+        with (
+            mock.patch.object(watch, "list_issues", return_value=[closed]),
+            mock.patch.object(watch, "gh_write", return_value=True) as write,
+        ):
+            watch.reconcile([old], "o/p", dry_run=False)
+            write.assert_not_called()
+            watch.reconcile([new], "o/p", dry_run=False)
+        self.assertEqual(write.call_args.args[0][:2], ["issue", "create"])
+
     def test_resolved_gap_closes_and_open_gap_stays(self) -> None:
         kept, gone = (
             watch.QtGap(r, "6.13", "0.13.1", [f"fedora-{r}-x86_64"])

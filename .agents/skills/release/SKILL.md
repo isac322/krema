@@ -234,7 +234,7 @@ To retry one channel, rerun `publish` for the same context with `--channel C`, p
 
 ### Rebuild on COPR for a new Qt
 
-krema packages accept only the Qt minor they were built against. OBS rebuilds on its own when Qt changes; COPR does not. When Fedora moves to a new Qt minor, `distro-release-watch.yml` opens an issue titled "COPR rebuild: Fedora N needs Krema built against Qt X.Y". Rebuild the published tag; no version bump, commit or new tag is needed:
+krema packages accept only the Qt minor they were built against. OBS rebuilds on its own when Qt changes; COPR does not. When Fedora moves to a new Qt minor, `distro-release-watch.yml` opens an issue titled "COPR rebuild: Krema x.y.z on Fedora N for Qt X.Y". Rebuild the published tag; no version bump, commit or new tag is needed:
 
 ```bash
 OUT=$(mktemp -d)/vx.y.z

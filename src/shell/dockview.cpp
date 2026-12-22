@@ -9,13 +9,13 @@
 #include "models/taskiconprovider.h"
 #include "platform/kwinpanelwatcher.h"
 #include "platform/pointerfocustracker.h"
+#include "style/systemcolors.h"
 #include "utils/surfacegeometry.h"
 #include "utils/zoomlayoutvariant.h"
 
 #include <QDBusConnection>
 #include <QEvent>
 #include <QLoggingCategory>
-#include <QPainterPath>
 
 #include <KIconLoader>
 #include <KLocalizedQmlContext>
@@ -35,6 +35,8 @@ DockView::DockView(std::unique_ptr<DockPlatform> platform, KremaSettings *settin
     , m_settings(settings)
 {
     setColor(Qt::transparent);
+    connect(SystemColors::instance(), &SystemColors::changed, this, &DockView::backgroundColorChanged);
+    connect(SystemColors::instance(), &SystemColors::changed, this, &DockView::borderColorChanged);
     setResizeMode(QQuickView::SizeRootObjectToView);
 }
 
@@ -317,9 +319,7 @@ bool DockView::event(QEvent *event)
         Q_EMIT displayScaleChanged();
         break;
     case QEvent::ApplicationPaletteChange:
-        // Color scheme or accent color changed.
-        Q_EMIT backgroundColorChanged();
-        Q_EMIT borderColorChanged();
+        Q_EMIT SystemColors::instance()->changed();
         break;
     default:
         break;
@@ -568,23 +568,11 @@ void DockView::applyBackgroundStyle()
     // Restrict blur/contrast to the panel rectangle only.
     // Without a region, KWindowEffects applies effects to the entire layer-shell surface,
     // which covers the full screen width and causes a colored bar across the bottom.
-    // Use a rounded rectangle to match the panel's corner radius.
+    // The region is rounded like the panel and leaves out its border.
     QRegion region;
     if (m_visibilityController) {
-        // Stop the blur short of a border: the region is in whole logical pixels,
-        // so it could otherwise show as a frosted fringe outside the line.
-        const int inset = m_settings->borderEnabled() ? 1 : 0;
-        const QRect panel = m_visibilityController->panelRect().adjusted(inset, inset, -inset, -inset);
-        if (panel.width() > 0) {
-            const int radius = std::max(0, m_settings->cornerRadius() - inset);
-            if (radius > 0) {
-                QPainterPath path;
-                path.addRoundedRect(QRectF(panel), radius, radius);
-                region = QRegion(path.toFillPolygon().toPolygon());
-            } else {
-                region = QRegion(panel);
-            }
-        }
+        region =
+            computeBlurRegion(m_visibilityController->panelRect(), m_settings->cornerRadius(), m_settings->borderEnabled() ? m_settings->borderWidth() : 0);
     }
 
     // An empty region means "whole surface" to KWin, which would blur the entire

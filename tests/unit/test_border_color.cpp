@@ -58,3 +58,25 @@ TEST_CASE("An invalid custom border color falls back to the header color", "[bor
     CHECK(computeBorderColor(BorderColorSource::Custom, QStringLiteral("not a color")) == header);
     CHECK(computeBorderColor(BorderColorSource::Custom, {}) == header);
 }
+
+TEST_CASE("The blurred area stays inside the border", "[border]")
+{
+    const QRect panel(10, 20, 200, 60);
+
+    // No border: the whole rounded panel.
+    const QRegion full = krema::computeBlurRegion(panel, 12, 0);
+    CHECK(full.boundingRect() == panel);
+    CHECK_FALSE(full.contains(panel.topLeft()));
+
+    for (const int width : {1, 2, 6}) {
+        INFO("border width " << width);
+        const QRegion inner = krema::computeBlurRegion(panel, 12, width);
+        CHECK(inner.boundingRect() == panel.adjusted(width, width, -width, -width));
+        CHECK(inner.subtracted(full).isEmpty());
+    }
+
+    // Border wider than the radius: square inner corners.
+    CHECK(krema::computeBlurRegion(panel, 4, 6) == QRegion(panel.adjusted(6, 6, -6, -6)));
+    // An empty region means "no panel rect yet".
+    CHECK(krema::computeBlurRegion(QRect(), 12, 0).isEmpty());
+}

@@ -57,6 +57,9 @@ class SettingsWindow : public QObject
     /// and the accent colour. Current while the window is open.
     Q_PROPERTY(QColor systemPanelColor READ systemPanelColor NOTIFY panelColorsChanged)
     Q_PROPERTY(QColor accentPanelColor READ accentPanelColor NOTIFY panelColorsChanged)
+    /// The custom border color as the dock draws it (Header color when the
+    /// stored value is invalid).
+    Q_PROPERTY(QColor customBorderColor READ customBorderColor NOTIFY panelColorsChanged)
     /// Undo history of the open window. The keys are the kcfg names of the
     /// settings the next step changes.
     Q_PROPERTY(bool canUndo READ canUndo NOTIFY canUndoChanged)
@@ -92,6 +95,7 @@ public:
     [[nodiscard]] QVariantList previewApps() const;
     [[nodiscard]] QColor systemPanelColor() const;
     [[nodiscard]] QColor accentPanelColor() const;
+    [[nodiscard]] QColor customBorderColor() const;
     [[nodiscard]] bool canUndo() const;
     [[nodiscard]] bool canRedo() const;
     [[nodiscard]] QStringList undoKeys() const;

@@ -47,6 +47,8 @@ add_library(krema_lib STATIC
 
     style/backgroundstyle.h
     style/backgroundstyle.cpp
+    style/systemcolors.h
+    style/systemcolors.cpp
 
     models/dockmodel.h
     models/dockmodel.cpp

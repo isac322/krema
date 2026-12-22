@@ -3,8 +3,14 @@
 
 #include "backgroundstyle.h"
 
+#include "systemcolors.h"
+
 #include <KColorScheme>
 #include <KWindowEffects>
+
+#include <QPainterPath>
+
+#include <algorithm>
 
 namespace krema
 {
@@ -51,6 +57,21 @@ void removeBackgroundFromWindow(QWindow *window)
     KWindowEffects::enableBackgroundContrast(window, false);
 }
 
+QRegion computeBlurRegion(const QRect &panel, int cornerRadius, int borderWidth)
+{
+    const QRect inner = panel.adjusted(borderWidth, borderWidth, -borderWidth, -borderWidth);
+    if (inner.isEmpty()) {
+        return {};
+    }
+    const int radius = std::max(0, cornerRadius - borderWidth);
+    if (radius == 0) {
+        return inner;
+    }
+    QPainterPath path;
+    path.addRoundedRect(QRectF(inner), radius, radius);
+    return QRegion(path.toFillPolygon().toPolygon());
+}
+
 QColor computeBorderColor(BorderColorSource source, const QString &customColorHex)
 {
     if (source == BorderColorSource::Custom) {
@@ -60,8 +81,7 @@ QColor computeBorderColor(BorderColorSource source, const QString &customColorHe
         }
     }
 
-    const auto set = source == BorderColorSource::Accent ? KColorScheme::Selection : KColorScheme::Header;
-    return KColorScheme(QPalette::Normal, set).background(KColorScheme::NormalBackground).color();
+    return source == BorderColorSource::Accent ? SystemColors::accent() : SystemColors::header();
 }
 
 QColor computeBackgroundColor(BackgroundStyleType type, const QString &tintColorHex, qreal opacity, bool useAccentColor, bool useSystemColor)

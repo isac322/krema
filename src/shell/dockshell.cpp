@@ -171,6 +171,7 @@ void DockShell::connectSettingsSignals()
 
     // The blur region stays inside the border
     connect(s, &KremaSettings::BorderEnabledChanged, m_view.get(), &DockView::applyBackgroundStyle);
+    connect(s, &KremaSettings::BorderWidthChanged, m_view.get(), &DockView::applyBackgroundStyle);
     connect(s, &KremaSettings::BorderColorSourceChanged, m_view.get(), &DockView::borderColorChanged);
     connect(s, &KremaSettings::BorderColorChanged, m_view.get(), &DockView::borderColorChanged);
 

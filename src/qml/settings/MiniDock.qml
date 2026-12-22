@@ -56,7 +56,7 @@ Item {
     property real borderWidth: DockSettings.borderWidth
     /// 0 System header, 1 Accent, 2 Custom.
     property int borderColorSource: DockSettings.borderColorSource
-    property color borderColor: DockSettings.borderColor
+    property color borderColor: SettingsWindow.customBorderColor
     property real opacityActive: DockSettings.iconOpacityActive
     property real opacityInactive: DockSettings.iconOpacityInactive
     property real opacityMinimized: DockSettings.iconOpacityMinimized
@@ -355,6 +355,8 @@ Item {
             : (dock.useAccentColor ? SettingsWindow.accentPanelColor : SettingsWindow.systemPanelColor)
         readonly property color panelColor: Qt.alpha(baseColor, dock.backgroundStyle === 1 ? 0.0 : dock.backgroundOpacity)
         readonly property real radius: Math.min(dock.thickness / 2, dock.cornerRadius * dock.unit)
+        // At least one pixel, so the border stays visible in small previews.
+        readonly property real strokeWidth: Math.max(1, dock.borderWidth * dock.unit)
 
         // Rests on the panel extent and grows by the zoom layout's growth
         // on each side (Parabolic only; In place never grows it).
@@ -373,13 +375,20 @@ Item {
             sourceRect: Qt.rect(dock.x + background.x, dock.y + background.y, background.width, background.height)
         }
 
-        Rectangle {
+        // Blur only the fill, not what shows through a translucent border
+        // (computeBlurRegion() in the dock).
+        Item {
             id: backgroundMask
             anchors.fill: parent
             visible: false
-            radius: background.radius
-            color: Kirigami.Theme.textColor
             layer.enabled: background.blurred
+
+            Rectangle {
+                anchors.fill: parent
+                anchors.margins: dock.borderEnabled ? background.strokeWidth : 0
+                radius: Math.max(0, background.radius - anchors.margins)
+                color: Kirigami.Theme.textColor
+            }
         }
 
         MultiEffect {
@@ -396,15 +405,14 @@ Item {
             maskSpreadAtMin: 1.0
         }
 
-        // The dock's own surface. The border keeps at least one pixel so it
-        // stays visible in small previews.
+        // The dock's own surface.
         PanelBackground {
             anchors.fill: parent
             fillColor: background.panelColor
             acrylic: dock.backgroundStyle === 3
             cornerRadius: background.radius
             borderEnabled: dock.borderEnabled
-            borderWidth: Math.max(1, dock.borderWidth * dock.unit)
+            borderWidth: background.strokeWidth
             // Mirrors computeBorderColor().
             borderColor: dock.borderColorSource === 2 ? dock.borderColor
                 : dock.borderColorSource === 1 ? SettingsWindow.accentPanelColor

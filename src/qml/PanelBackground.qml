@@ -41,7 +41,8 @@ Rectangle {
                        alpha)
     }
 
-    radius: Math.min(cornerRadius, width / 2, height / 2)
+    // The shader needs a radius that fits for an even border line.
+    radius: borderEnabled ? Math.min(cornerRadius, width / 2, height / 2) : cornerRadius
     color: acrylic ? "transparent" : fillColor
     border.width: borderEnabled && !acrylic ? borderWidth : 0
     border.color: _over(borderColor, fillColor)

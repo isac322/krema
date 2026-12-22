@@ -26,6 +26,8 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <KAboutData>
+#include <KConfig>
+#include <KConfigGroup>
 
 #include <QAccessible>
 #include <QApplication>
@@ -1285,6 +1287,102 @@ TEST_CASE("Parabolic zoom in a settings preview keeps the panel still under a mo
     INFO("panel left edge moved by " << maxLeft - minLeft << " px over a " << pitch << " px sweep");
     CHECK(maxLeft - minLeft < 0.5);
     closeSettings();
+}
+
+// The largest visible MiniDock of the open settings page (its hero preview).
+static QQuickItem *findPreviewDock()
+{
+    QQuickItem *dock = nullptr;
+    auto *dialog = settingsWindow();
+    QList<QQuickItem *> items{dialog ? dialog->contentItem() : nullptr};
+    for (qsizetype i = 0; i < items.size(); ++i) {
+        auto *item = items.at(i);
+        if (!item) {
+            continue;
+        }
+        items.append(item->childItems());
+        if (item->metaObject()->indexOfProperty("panelItem") >= 0 && item->metaObject()->indexOfProperty("restStart") >= 0 && item->isVisible()
+            && (!dock || item->width() * item->height() > dock->width() * dock->height())) {
+            dock = item;
+        }
+    }
+    return dock;
+}
+
+// The border color the hero preview draws.
+static QColor previewBorderColor()
+{
+    auto *panel = findItem(findPreviewDock(), [](QQuickItem *item) {
+        return item->metaObject()->indexOfProperty("fillColor") >= 0;
+    });
+    return panel ? panel->property("borderColor").value<QColor>() : QColor();
+}
+
+TEST_CASE("Panel colors follow the accent color once it is saved", "[settings][border]")
+{
+    resetTo(MultiDockManager::PrimaryOnly);
+    app().settings->setBorderEnabled(true);
+    app().settings->setBorderColorSource(1);
+    app().settings->setUseAccentColor(true);
+    openSettingsFrom(app().manager->primaryShell());
+    showPage(QStringLiteral("Look"), QStringLiteral("Match Plasma"));
+    const auto *view = app().manager->primaryShell()->view();
+
+    // Only the config changes: no palette event, as when that event arrived
+    // before kdeglobals was written.
+    for (const QColor accent : {QColor(162, 29, 29), QColor(28, 141, 29)}) {
+        INFO("accent " << accent.name().toStdString());
+        KConfig globals(QStringLiteral("kdeglobals"));
+        globals.group(QStringLiteral("Colors:Selection")).writeEntry("BackgroundNormal", accent, KConfig::Notify);
+        REQUIRE(globals.sync());
+
+        const auto dockFollows = [&] {
+            const auto background = view->property("backgroundColor").value<QColor>();
+            return view->rootObject() && view->borderColor() == accent && background.rgb() == accent.rgb();
+        };
+        CHECK(QTest::qWaitFor(dockFollows, kTimeoutMs));
+        auto *dockPanel = findItem(view->rootObject(), [](QQuickItem *item) {
+            return item->metaObject()->indexOfProperty("fillColor") >= 0;
+        });
+        REQUIRE(dockPanel);
+        CHECK(QTest::qWaitFor(
+            [&] {
+                return dockPanel->property("borderColor").value<QColor>() == accent && previewBorderColor() == accent;
+            },
+            kTimeoutMs));
+    }
+
+    KConfig globals(QStringLiteral("kdeglobals"));
+    globals.deleteGroup(QStringLiteral("Colors:Selection"), KConfig::Notify);
+    globals.sync();
+    app().settings->setUseAccentColor(false);
+    app().settings->setBorderEnabled(false);
+    closeSettings();
+    CHECK(g_qmlErrors.isEmpty());
+}
+
+TEST_CASE("The preview falls back like the dock for an invalid border color", "[settings][border]")
+{
+    resetTo(MultiDockManager::PrimaryOnly);
+    const QString defaultColor = app().settings->borderColor();
+    app().settings->setBorderEnabled(true);
+    app().settings->setBorderColorSource(2);
+    openSettingsFrom(app().manager->primaryShell());
+    showPage(QStringLiteral("Look"), QStringLiteral("Match Plasma"));
+    const auto *view = app().manager->primaryShell()->view();
+
+    for (const auto &value : {QStringLiteral("#40ff8000"), QStringLiteral("not a color"), QString()}) {
+        INFO("BorderColor=" << value.toStdString());
+        app().settings->setBorderColor(value);
+        CHECK(view->borderColor().isValid());
+        CHECK(previewBorderColor() == view->borderColor());
+    }
+
+    app().settings->setBorderColor(defaultColor);
+    app().settings->setBorderColorSource(1);
+    app().settings->setBorderEnabled(false);
+    closeSettings();
+    CHECK(g_qmlErrors.isEmpty());
 }
 
 TEST_CASE("Shutting down with the settings dialog open", "[settings][shutdown]")

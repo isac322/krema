@@ -63,5 +63,12 @@ Item {
             let panel = makePanel({ cornerRadius: 24, height: 40 })
             compare(panel.radius, 20)
         }
+
+        // Without a border the shaders get the configured radius, as before.
+        function test_radiusIsUntouchedWithoutBorder() {
+            DockSettings.borderEnabled = false
+            let panel = makePanel({ cornerRadius: 24, height: 40 })
+            compare(panel.radius, 24)
+        }
     }
 }

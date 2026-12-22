@@ -27,7 +27,7 @@ const QString kChat = QStringLiteral("applications:chat.desktop");
 
 TaskAttention task(const QString &key, bool demanding, int badge = 0, bool active = false)
 {
-    return {.key = key, .demanding = demanding, .badgeCount = badge, .active = active};
+    return {.key = key, .demanding = demanding, .unread = {{QStringLiteral("notifications"), badge}}, .active = active};
 }
 
 struct Fixture {
@@ -286,4 +286,27 @@ TEST_CASE("Repeats during Do Not Disturb do not prolong a later reveal", "[atten
     REQUIRE(f.reveal.isRevealing());
     f.reveal.update({task(kMail, false), task(kChat, false)});
     CHECK(f.endsWithin(3000));
+}
+
+TEST_CASE("Each unread source is compared with itself from its first count on", "[attention-reveal]")
+{
+    Fixture f;
+    f.reveal.setHold(AttentionReveal::Hold::UntilCleared);
+    const auto unread = [](const QHash<QString, int> &sources) {
+        return QList<TaskAttention>{{.key = kChat, .unread = sources}};
+    };
+    const QString tray = QStringLiteral("tray");
+    const QString other = QStringLiteral("notifications");
+
+    f.reveal.update(unread({{other, 0}}));
+    f.reveal.update(unread({{other, 0}, {tray, 7}})); // the tray answers
+    CHECK_FALSE(f.reveal.isRevealing());
+    f.reveal.update(unread({{other, 0}})); // its app quits
+    f.reveal.update(unread({{other, 0}, {tray, 9}})); // and returns
+    CHECK_FALSE(f.reveal.isRevealing());
+
+    // Another source's first answer does not swallow this one's news.
+    f.reveal.update(unread({{other, 1}, {tray, 9}, {QStringLiteral("titles"), 4}}));
+    CHECK(f.reveal.isRevealing());
+    CHECK(f.reveal.pendingApps() == QStringList{kChat});
 }

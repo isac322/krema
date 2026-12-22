@@ -12,7 +12,9 @@
 
 #include <QModelIndex>
 #include <QObject>
+#include <QStringList>
 #include <QTimer>
+#include <QUrl>
 #include <QVariantList>
 
 class QWindow;
@@ -38,7 +40,8 @@ class DockVisibilityController : public QObject
 
     Q_PROPERTY(bool dockVisible READ isDockVisible NOTIFY dockVisibleChanged)
     Q_PROPERTY(int mode READ mode WRITE setMode NOTIFY modeChanged)
-    Q_PROPERTY(bool attentionRevealed READ isAttentionRevealed NOTIFY attentionRevealedChanged)
+    /// Apps the dock is shown for; see isAttentionPending().
+    Q_PROPERTY(QStringList attentionApps READ attentionApps NOTIFY attentionAppsChanged)
 public:
     explicit DockVisibilityController(DockPlatform *platform,
                                       QAbstractItemModel *tasksModel,
@@ -61,12 +64,14 @@ public:
     /// In AlwaysVisible mode this is a no-op.
     Q_INVOKABLE void toggleVisibility();
 
-    /// Whether the dock is held shown because an app wants attention.
-    [[nodiscard]] bool isAttentionRevealed() const;
+    /// Hold the dock shown for the attention of @p apps, or return to the
+    /// mode's behavior. Never changes focus or keyboard interactivity.
+    void setAttentionReveal(bool revealed, const QStringList &apps);
 
-    /// Hold the dock shown for attention, or return to the mode's behavior.
-    /// Never changes focus or keyboard interactivity.
-    void setAttentionRevealed(bool revealed);
+    [[nodiscard]] QStringList attentionApps() const;
+
+    /// Whether the dock is shown for this app's attention.
+    Q_INVOKABLE bool isAttentionPending(const QUrl &launcherUrl, const QString &appId) const;
 
     /// Called when the mouse enters/leaves the dock area.
     Q_INVOKABLE void setHovered(bool hovered);
@@ -134,7 +139,7 @@ public:
 
 Q_SIGNALS:
     void dockVisibleChanged();
-    void attentionRevealedChanged();
+    void attentionAppsChanged();
     /// The user hid the dock while it was shown for attention.
     void attentionDismissed();
     void modeChanged();
@@ -231,6 +236,7 @@ private:
 
     // Held shown because an app wants attention (see AttentionReveal)
     bool m_attentionRevealed = false;
+    QStringList m_attentionApps;
 
     // Interaction lock: dock stays visible while context menu / settings window is open
     int m_interactingCount = 0;

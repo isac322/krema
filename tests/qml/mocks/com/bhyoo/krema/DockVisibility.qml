@@ -11,7 +11,9 @@ QtObject {
     function _record(name, args) { calls = calls.concat([{ name: name, args: Array.from(args) }]) }
     function callsTo(name) { return calls.filter(c => c.name === name) }
     property bool dockVisible: true
-    property bool attentionRevealed: false
+    // App ids whose attention reveals the dock (production: keys by launcher URL)
+    property var attentionApps: []
+    function isAttentionPending(launcherUrl, appId) { return attentionApps.includes(appId) }
     property bool hovered: false
     property bool interacting: false
     property bool keyboardActive: false
@@ -28,7 +30,7 @@ QtObject {
     function setDragActive(v) { _record("setDragActive", arguments); dragActive = v; interacting = v }
 
     // Restores every property listed in _resettable to its declared value.
-    readonly property var _resettable: ["calls", "dockVisible", "attentionRevealed", "hovered", "interacting", "keyboardActive", "dragActive", "panelRect"]
+    readonly property var _resettable: ["calls", "dockVisible", "attentionApps", "hovered", "interacting", "keyboardActive", "dragActive", "panelRect"]
     property var _defaults: ({})
     Component.onCompleted: {
         for (const k of _resettable) _defaults[k] = this[k]

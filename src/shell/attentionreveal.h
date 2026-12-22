@@ -8,6 +8,7 @@
 #include <QDeadlineTimer>
 #include <QHash>
 #include <QObject>
+#include <QStringList>
 #include <QTimer>
 
 namespace krema
@@ -20,8 +21,8 @@ namespace krema
  * docks must be held shown. The docks show the same tasks, so one instance
  * serves all of them.
  *
- * An app starts an attention when it begins demanding it or when its badge
- * count grows while its window is not active. The attention ends when it is
+ * An app starts an attention when it begins demanding it or when one of its
+ * unread counts grows while its window is not active. The attention ends when it is
  * cleared, when it has been shown for the configured time (Hold::Duration), or
  * when the user hides the dock (dismiss()).
  */
@@ -40,6 +41,9 @@ public:
 
     [[nodiscard]] bool isRevealing() const;
 
+    /// Keys of the apps the docks are revealed for (TaskAttention::keyFor()).
+    [[nodiscard]] QStringList pendingApps() const;
+
     void setHold(Hold hold);
     void setDuration(int ms);
 
@@ -57,27 +61,26 @@ public:
 
 Q_SIGNALS:
     void revealingChanged();
+    void pendingAppsChanged();
 
 private:
+    /// One unread count of an app.
+    struct Unread {
+        int count = 0;
+        /// Count before the unseen notifications came in.
+        int baseline = 0;
+        bool pending = false;
+    };
+
     struct Entry {
         bool demanding = false;
-        int count = 0;
-        /// Badge count before the unseen notifications came in.
-        int baseline = 0;
-        bool countPending = false;
         /// The current demand was already shown or dismissed.
         bool seen = false;
+        QHash<QString, Unread> unread;
         /// Runs after a demand was cleared; a new one before it ends is a repeat.
         QDeadlineTimer repeatWindow{0};
 
-        [[nodiscard]] bool isExpired() const
-        {
-            return count <= baseline;
-        }
-        [[nodiscard]] bool isPending() const
-        {
-            return countPending || (demanding && !seen);
-        }
+        [[nodiscard]] bool isPending() const;
     };
 
     [[nodiscard]] bool hasPending() const;
@@ -95,6 +98,7 @@ private:
     Hold m_hold = Hold::Duration;
     bool m_inhibited = false;
     bool m_revealing = false;
+    QStringList m_pendingApps;
     /// An app cleared and repeated its demand; reset when the reveal ends.
     bool m_repeating = false;
     QTimer m_durationTimer;

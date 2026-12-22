@@ -47,10 +47,11 @@ public:
 
     /// Return the SNI chat state: 0 = none, 1 = unread, 2 = mention.
     [[nodiscard]] Q_INVOKABLE int sniChatUnreadState(const QString &appId) const;
-    /// Whether the chat state of @p appId is still being read for the first
-    /// time (at startup or after the app or the tray appeared). revisionChanged()
-    /// is emitted when this begins and when it ends.
-    [[nodiscard]] bool isChatStateLoading(const QString &appId) const;
+    /// The unread counts known for @p appId, by source: krema's own count of
+    /// notifications, each of the app's tray items and Ferdium's counters. A
+    /// source is absent until it has answered completely; its first count may
+    /// be old. An app or item that comes back is a new source.
+    [[nodiscard]] QHash<QString, int> unreadSources(const QString &appId) const;
     /// Return Slack's positive mention count reported by its tray tooltip.
     [[nodiscard]] Q_INVOKABLE int sniChatMentionCount(const QString &appId) const;
 
@@ -145,6 +146,7 @@ private:
     void updateSniChatState(SniEntry &entry);
     void ensureSniMetadataQueried(const QString &key, SniEntry &entry);
     void clearSniItems();
+    [[nodiscard]] static bool sniEntryMatches(const SniEntry &entry, const QString &appId);
     [[nodiscard]] const SniEntry *sniEntryForApp(const QString &appId) const;
     enum class ChatRetention : quint8 {
         None,
@@ -188,6 +190,8 @@ private:
         int iconQueryPreviousMentionCount = 0;
         bool initialQueryFailed = false;
         int initialRepliesOutstanding = 0;
+        /// All initial queries were replied to once, so the counts are known.
+        bool answered = false;
         quint64 generation = 0;
         quint64 ferdiumOwnerGeneration = 0;
     };
@@ -205,11 +209,11 @@ private:
     QDBusServiceWatcher m_ferdiumServiceWatcher;
     QTimer m_dndExpiryTimer;
     bool m_sniIconRefreshQueued = false;
-    bool m_sniItemListLoading = false;
     quint64 m_ferdiumOwnerGeneration = 0;
     quint32 m_ferdiumDirectCount = 0;
     quint32 m_ferdiumIndirectCount = 0;
     bool m_ferdiumServiceOwned = false;
+    /// The running Ferdium has reported its direct message count.
     bool m_ferdiumCountsRead = false;
     bool m_ferdiumFallbackSuppressed = false;
     bool m_ferdiumPropertiesMatchConnected = false;

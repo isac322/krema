@@ -487,7 +487,8 @@ and an active maximized window that hides the dock. Run in `Auto hide` and
 and 9 on the bottom edge. `tests/unit/test_attention_reveal.cpp` covers the
 timing, notification, Do Not Disturb, dismissal, and repeat rules.
 `tests/integration/test_attention_tracker.cpp` (ctest `krema_launcher_entry_tests`)
-covers unread Slack mentions from before Krema, the tray, or Slack started, and
+covers unread Slack and Ferdium messages from before Krema, the tray, or the app
+started, and tray items that answer late or not at all, and
 `tests/qml/tst_dockitem_indicators.qml` the animation held back by Do Not Disturb. The other
 edges, step 6, and step 8 are manual checks.
 

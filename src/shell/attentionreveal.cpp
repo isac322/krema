@@ -49,6 +49,11 @@ bool AttentionReveal::isRevealing() const
     return m_revealing;
 }
 
+QStringList AttentionReveal::pendingApps() const
+{
+    return m_pendingApps;
+}
+
 void AttentionReveal::setHold(Hold hold)
 {
     if (m_hold == hold) {
@@ -91,39 +96,37 @@ void AttentionReveal::update(const QList<TaskAttention> &tasks)
     bool started = false;
 
     for (const TaskAttention &task : tasks) {
-        const auto known = m_entries.constFind(task.key);
-        Entry entry;
-        if (known != m_entries.cend()) {
-            entry = *known;
-        }
-        if (known == m_entries.cend() || !task.badgeSettled) {
-            // A badge that comes with a new task, or that is still being read
-            // from the app, is not news.
-            entry.count = task.badgeCount;
-        }
+        const Entry known = m_entries.value(task.key);
+        Entry entry = known;
 
-        if (task.demanding && !entry.demanding) {
+        if (task.demanding && !known.demanding) {
             entry.seen = false;
             started = true;
-            if (!m_inhibited && !entry.repeatWindow.hasExpired()) {
+            if (!m_inhibited && !known.repeatWindow.hasExpired()) {
                 m_repeating = true;
             }
-        } else if (!task.demanding && entry.demanding) {
+        } else if (!task.demanding && known.demanding) {
             entry.repeatWindow.setRemainingTime(kRepeatWindow);
         }
         entry.demanding = task.demanding;
 
-        if (task.active) {
-            // The user is in the app: its notifications are seen.
-            entry.countPending = false;
-        } else if (task.badgeCount > entry.count) {
-            if (!entry.countPending) {
-                entry.baseline = entry.count;
-                entry.countPending = true;
+        // Sources that are gone are forgotten; a new one starts at its first count.
+        entry.unread.clear();
+        for (auto it = task.unread.cbegin(); it != task.unread.cend(); ++it) {
+            Unread unread = known.unread.value(it.key(), Unread{.count = it.value()});
+            if (task.active) {
+                // The user is in the app: its notifications are seen.
+                unread.pending = false;
+            } else if (it.value() > unread.count) {
+                if (!unread.pending) {
+                    unread.baseline = unread.count;
+                    unread.pending = true;
+                }
+                started = true;
             }
-            started = true;
+            unread.count = it.value();
+            entry.unread.insert(it.key(), unread);
         }
-        entry.count = task.badgeCount;
 
         entries.insert(task.key, entry);
     }
@@ -150,6 +153,13 @@ void AttentionReveal::dismiss()
     apply(false);
 }
 
+bool AttentionReveal::Entry::isPending() const
+{
+    return (demanding && !seen) || std::any_of(unread.cbegin(), unread.cend(), [](const Unread &source) {
+               return source.pending;
+           });
+}
+
 bool AttentionReveal::hasPending() const
 {
     return std::any_of(m_entries.cbegin(), m_entries.cend(), [](const Entry &entry) {
@@ -160,8 +170,8 @@ bool AttentionReveal::hasPending() const
 void AttentionReveal::dropExpired()
 {
     for (Entry &entry : m_entries) {
-        if (entry.isExpired()) {
-            entry.countPending = false;
+        for (Unread &source : entry.unread) {
+            source.pending = source.pending && source.count > source.baseline;
         }
     }
 }
@@ -170,7 +180,9 @@ void AttentionReveal::markAllSeen()
 {
     for (Entry &entry : m_entries) {
         entry.seen = true;
-        entry.countPending = false;
+        for (Unread &source : entry.unread) {
+            source.pending = false;
+        }
     }
 }
 
@@ -183,7 +195,21 @@ void AttentionReveal::startDuration()
 
 void AttentionReveal::apply(bool linger)
 {
-    if (!m_inhibited && hasPending()) {
+    QStringList pendingApps;
+    if (!m_inhibited) {
+        for (auto it = m_entries.cbegin(); it != m_entries.cend(); ++it) {
+            if (it->isPending()) {
+                pendingApps.append(it.key());
+            }
+        }
+        pendingApps.sort();
+    }
+    if (m_pendingApps != pendingApps) {
+        m_pendingApps = pendingApps;
+        Q_EMIT pendingAppsChanged();
+    }
+
+    if (!m_pendingApps.isEmpty()) {
         m_lingerTimer.stop();
         setRevealing(true);
         return;

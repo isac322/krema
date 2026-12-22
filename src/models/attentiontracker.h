@@ -3,10 +3,11 @@
 
 #pragma once
 
+#include <QHash>
 #include <QList>
 #include <QObject>
-#include <QSet>
 #include <QString>
+#include <QUrl>
 
 namespace krema
 {
@@ -21,13 +22,16 @@ struct TaskAttention {
     QString key;
     /// Window demands attention, urgent launcher entry or tray NeedsAttention.
     bool demanding = false;
-    /// The count DockItem.qml shows as a badge.
-    int badgeCount = 0;
-    /// False while badgeCount is still being read from the app or was hidden
-    /// until now: such a count says nothing about new notifications.
-    bool badgeSettled = true;
+    /// Unread counts by source. A source is absent while its count is unknown;
+    /// the first known count is not news, only growth after it is.
+    QHash<QString, int> unread;
     /// One of the app's windows is the active window.
     bool active = false;
+
+    [[nodiscard]] static QString keyFor(const QUrl &launcherUrl, const QString &appId)
+    {
+        return launcherUrl.isEmpty() ? appId : launcherUrl.toString();
+    }
 };
 
 /**
@@ -52,7 +56,7 @@ Q_SIGNALS:
 private:
     void connectSources();
     void scheduleUpdate();
-    [[nodiscard]] QList<TaskAttention> collect();
+    [[nodiscard]] QList<TaskAttention> collect() const;
 
     DockModel *m_model;
     LauncherEntryTracker *m_launcherEntries;
@@ -60,8 +64,6 @@ private:
     /// Receiver of all source connections; exists while enabled.
     QObject *m_sources = nullptr;
     bool m_updateQueued = false;
-    /// Tasks whose badge count was not readable in the last update.
-    QSet<QString> m_unreadable;
 };
 
 } // namespace krema

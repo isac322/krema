@@ -3,6 +3,7 @@
 
 #include "dockvisibilitycontroller.h"
 
+#include "models/attentiontracker.h"
 #include "models/taskbackend.h"
 #include "utils/inputregion.h"
 
@@ -170,22 +171,29 @@ void DockVisibilityController::toggleVisibility()
     setVisible(show);
 }
 
-bool DockVisibilityController::isAttentionRevealed() const
+void DockVisibilityController::setAttentionReveal(bool revealed, const QStringList &apps)
 {
-    return m_attentionRevealed;
+    if (m_attentionRevealed != revealed) {
+        m_attentionRevealed = revealed;
+        // A pending hide (pointer just left the dock) evaluates on its own.
+        if (revealed || !m_hideTimer.isActive()) {
+            evaluateVisibility();
+        }
+    }
+    if (m_attentionApps != apps) {
+        m_attentionApps = apps;
+        Q_EMIT attentionAppsChanged();
+    }
 }
 
-void DockVisibilityController::setAttentionRevealed(bool revealed)
+QStringList DockVisibilityController::attentionApps() const
 {
-    if (m_attentionRevealed == revealed) {
-        return;
-    }
-    m_attentionRevealed = revealed;
-    // A pending hide (pointer just left the dock) evaluates on its own.
-    if (revealed || !m_hideTimer.isActive()) {
-        evaluateVisibility();
-    }
-    Q_EMIT attentionRevealedChanged();
+    return m_attentionApps;
+}
+
+bool DockVisibilityController::isAttentionPending(const QUrl &launcherUrl, const QString &appId) const
+{
+    return m_attentionApps.contains(TaskAttention::keyFor(launcherUrl, appId));
 }
 
 void DockVisibilityController::setHovered(bool hovered)

@@ -1699,59 +1699,48 @@ Item {
             compare(badge.isDot, true)
         }
 
-        // Ends Do Not Disturb like production: AttentionReveal reacts first.
-        function endDnd(revealed) {
-            DockVisibility.attentionRevealed = revealed
+        // Do Not Disturb ends and the dock is revealed for `apps`.
+        function endDnd(apps) {
             NotificationTracker.dndActive = false
+            DockVisibility.attentionApps = apps
+        }
+
+        function test_attentionPendingAfterDndPlays_data() {
+            return [{ tag: "demand" }, { tag: "notification" }]
         }
 
         // Attention held back by Do Not Disturb plays once the dock is
-        // revealed for it afterwards.
-        function test_attentionMissedInDndPlaysOnReveal() {
+        // revealed for it.
+        function test_attentionPendingAfterDndPlays(data) {
             DockSettings.attentionAnimation = 1
             NotificationTracker.dndActive = true
             let item = makeItem({ IsWindow: true })
-            NotificationTracker.setSniAttention("org.kde.dolphin", true)
-            tryCompare(item, "_isDemandingAttention", true)
-            verify(!item._showAttentionAnim)
-            endDnd(true)
-            tryCompare(item, "_showAttentionAnim", true)
-        }
-
-        function test_acknowledgedAttentionStaysQuiet_data() {
-            return [{ tag: "app-activated-badge-stays" }, { tag: "demand-withdrawn-old-badge" }, { tag: "not-revealed-after-dnd" }]
-        }
-
-        // Another app reveals the dock; this app's attention was seen before.
-        function test_acknowledgedAttentionStaysQuiet(data) {
-            DockSettings.attentionAnimation = 1
-            let item = makeItem({ IsWindow: true, IsActive: false })
-            if (data.tag === "demand-withdrawn-old-badge") {
-                NotificationTracker.setUnread("org.kde.dolphin", 1)
-                tryCompare(item, "_badgeCount", 1)
-                item._animationActive = false
-            }
-            NotificationTracker.dndActive = true
-            if (data.tag === "demand-withdrawn-old-badge") {
+            if (data.tag === "demand") {
                 NotificationTracker.setSniAttention("org.kde.dolphin", true)
                 tryCompare(item, "_isDemandingAttention", true)
-                NotificationTracker.setSniAttention("org.kde.dolphin", false)
-                tryCompare(item, "_isDemandingAttention", false)
             } else {
                 NotificationTracker.setUnread("org.kde.dolphin", 1)
                 tryCompare(item, "_badgeCount", 1)
             }
-            if (data.tag === "app-activated-badge-stays") {
-                DockModel.tasksModel.setTaskData(0, "IsActive", true)
-                tryCompare(item, "_isActive", true)
-                NotificationTracker.setUnread("org.kde.dolphin", 1)
-                DockModel.tasksModel.setTaskData(0, "IsActive", false)
-                tryCompare(item, "_isActive", false)
-            }
-            verify(item._badgeCount > 0)
-            endDnd(data.tag !== "not-revealed-after-dnd")
-            DockVisibility.attentionRevealed = false
-            DockVisibility.attentionRevealed = true
+            verify(!item._showAttentionAnim)
+            endDnd(["org.kde.dolphin"])
+            tryCompare(item, "_showAttentionAnim", true)
+        }
+
+        function test_attentionNotPendingAfterDndStaysQuiet_data() {
+            return [{ tag: "other-app-reveals", apps: ["org.kde.konsole"] }, { tag: "nothing-reveals", apps: [] }]
+        }
+
+        // The badge appeared during Do Not Disturb but is not news, e.g.
+        // unread messages read from an app that started meanwhile.
+        function test_attentionNotPendingAfterDndStaysQuiet(data) {
+            DockSettings.attentionAnimation = 1
+            NotificationTracker.dndActive = true
+            let item = makeItem({ IsWindow: true })
+            NotificationTracker.setUnread("org.kde.dolphin", 3)
+            tryCompare(item, "_badgeCount", 3)
+            endDnd(data.apps)
+            DockVisibility.attentionApps = ["org.kde.konsole"]
             wait(50)
             verify(!item._showAttentionAnim, data.tag)
         }

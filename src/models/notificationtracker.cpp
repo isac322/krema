@@ -759,29 +759,35 @@ int NotificationTracker::unreadCount(const QString &desktopEntry) const
     return 0;
 }
 
+bool NotificationTracker::sniEntryMatches(const SniEntry &entry, const QString &appId)
+{
+    const QString normalized = canonicalDesktopId(appId);
+    if (normalized.isEmpty()) {
+        return false;
+    }
+    if (canonicalDesktopId(entry.id) == normalized || sniIdsMatch(entry.id, appId)) {
+        return true;
+    }
+    // Chromium's generic Ids: the Title or ToolTip names the app.
+    if (!entry.id.trimmed().startsWith(QLatin1String("chrome_status_icon_"), Qt::CaseInsensitive)) {
+        return false;
+    }
+    return canonicalDesktopId(entry.title) == normalized || canonicalDesktopId(entry.toolTipTitle) == normalized
+        || (sniChatClientForId(appId) == SniChatClient::Slack
+            && (sniChatClientForId(entry.title) == SniChatClient::Slack || sniChatClientForId(entry.toolTipTitle) == SniChatClient::Slack));
+}
+
 const NotificationTracker::SniEntry *NotificationTracker::sniEntryForApp(const QString &appId) const
 {
     if (appId.isEmpty()) {
         return nullptr;
     }
-    const QString normalized = canonicalDesktopId(appId);
-    if (normalized.isEmpty()) {
-        return nullptr;
-    }
+
     const SniEntry *best = nullptr;
     QString bestKey;
     int bestRank = -1;
-    const QString slackId = canonicalDesktopId(QStringLiteral("slack"));
     for (auto it = m_sniItems.cbegin(); it != m_sniItems.cend(); ++it) {
-        const QString rawId = it->id.trimmed().toLower();
-        const QString titleId = canonicalDesktopId(it->title);
-        const QString toolTipId = canonicalDesktopId(it->toolTipTitle);
-        const bool exactMatch = canonicalDesktopId(it->id) == normalized || sniIdsMatch(it->id, appId);
-        const bool chromeTitleMatch = rawId.startsWith(QStringLiteral("chrome_status_icon_"))
-            && (titleId == normalized || toolTipId == normalized
-                || (sniChatClientForId(appId) == SniChatClient::Slack
-                    && (sniChatClientForId(it->title) == SniChatClient::Slack || sniChatClientForId(it->toolTipTitle) == SniChatClient::Slack)));
-        if (!exactMatch && !chromeTitleMatch) {
+        if (!sniEntryMatches(*it, appId)) {
             continue;
         }
         const int rank = it->status == QLatin1String("NeedsAttention") ? 2 : (it->status == QLatin1String("Active") ? 1 : 0);
@@ -794,22 +800,26 @@ const NotificationTracker::SniEntry *NotificationTracker::sniEntryForApp(const Q
     return best;
 }
 
-bool NotificationTracker::isChatStateLoading(const QString &appId) const
+QHash<QString, int> NotificationTracker::unreadSources(const QString &appId) const
 {
-    const SniChatClient client = sniChatClientForId(appId);
-    if (client == SniChatClient::None) {
-        return false;
+    QHash<QString, int> sources;
+    if (!badgesEnabled(appId)) {
+        return sources;
     }
-    if (client == SniChatClient::Ferdium) {
-        return m_ferdiumServiceOwned && !m_ferdiumCountsRead;
+    sources.insert(QStringLiteral("notifications"), unreadCount(appId));
+    if (sniChatClientForId(appId) == SniChatClient::Ferdium) {
+        // Its tray item only mirrors these counters.
+        if (m_ferdiumCountsRead) {
+            sources.insert(QStringLiteral("ferdium"), sniChatMentionCount(appId));
+        }
+        return sources;
     }
-    // Until its Id is read, an item may belong to any app; Chromium's generic
-    // Ids need the Title and ToolTip as well.
-    return m_sniItemListLoading || std::any_of(m_sniItems.cbegin(), m_sniItems.cend(), [&appId](const SniEntry &entry) {
-               return entry.initialRepliesOutstanding > 0
-                   && (entry.id.isEmpty() || sniIdsMatch(entry.id, appId)
-                       || entry.id.trimmed().startsWith(QLatin1String("chrome_status_icon_"), Qt::CaseInsensitive));
-           });
+    for (auto it = m_sniItems.cbegin(); it != m_sniItems.cend(); ++it) {
+        if (it->answered && sniEntryMatches(*it, appId)) {
+            sources.insert(QStringLiteral("tray %1 %2").arg(it->generation).arg(it.key()), it->chatMentionCount);
+        }
+    }
+    return sources;
 }
 
 bool NotificationTracker::sniNeedsAttention(const QString &appId) const
@@ -1247,18 +1257,18 @@ void NotificationTracker::queryFerdiumCounts(quint64 generation)
         if (!m_ferdiumServiceOwned) {
             return;
         }
-        const bool firstReply = !std::exchange(m_ferdiumCountsRead, true);
-        const int revisionBefore = m_revision;
         if (reply.isError()) {
             qCWarning(lcNotif) << "Ferdium count query failed:" << reply.error().message();
         } else {
             const QVariantMap properties = reply.value();
             const quint32 directCount = unwrapDbusVariant(properties.value(QString::fromLatin1(kFerdiumDirectProperty))).toUInt();
             const quint32 indirectCount = unwrapDbusVariant(properties.value(QString::fromLatin1(kFerdiumIndirectProperty))).toUInt();
+            const bool firstAnswer = !std::exchange(m_ferdiumCountsRead, true);
+            const int revisionBefore = m_revision;
             setFerdiumCounts(directCount, indirectCount);
-        }
-        if (firstReply && m_revision == revisionBefore) {
-            bumpRevision();
+            if (firstAnswer && m_revision == revisionBefore) {
+                bumpRevision();
+            }
         }
         if (m_ferdiumQueryPending) {
             m_ferdiumQueryPending = false;
@@ -1279,16 +1289,12 @@ void NotificationTracker::onFerdiumServiceOwnerChanged(const QString &service, c
     m_ferdiumServiceOwned = !newOwner.isEmpty();
     m_ferdiumCountsRead = false;
     m_ferdiumFallbackSuppressed = newOwner.isEmpty();
-    bool sniFallbackCleared = false;
     QStringList ferdiumSniKeys;
     QStringList pendingIdSniKeys;
     for (auto it = m_sniItems.begin(); it != m_sniItems.end(); ++it) {
         const bool isFerdium = sniChatClientForId(it->id) == SniChatClient::Ferdium;
         const bool isPendingId = it->id.isEmpty();
         if (isFerdium || (m_ferdiumServiceOwned && isPendingId)) {
-            if (!it->iconPixmapImage.isNull() || !it->iconImage.isNull() || it->chatUnreadState != 0 || it->chatMentionCount != 0) {
-                sniFallbackCleared = true;
-            }
             it->generation = ++m_sniItemGeneration;
             it->ferdiumOwnerGeneration = m_ferdiumOwnerGeneration;
             it->iconQueryInFlight = false;
@@ -1309,7 +1315,9 @@ void NotificationTracker::onFerdiumServiceOwnerChanged(const QString &service, c
     }
     const int revBefore = m_revision;
     setFerdiumCounts(0, 0);
-    if (sniFallbackCleared && m_revision == revBefore) {
+    // Also when no count changed: listeners must see that the previous
+    // instance's counters are gone before this one answers.
+    if (m_revision == revBefore) {
         bumpRevision();
     }
     qCInfo(lcNotif) << "Ferdium owner changed; owned=" << m_ferdiumServiceOwned;
@@ -1360,7 +1368,7 @@ void NotificationTracker::onFerdiumPropertiesChanged(const QString &interfaceNam
         ++m_ferdiumOwnerGeneration;
         m_ferdiumQueryInFlight = false;
         m_ferdiumQueryPending = false;
-        m_ferdiumCountsRead = true;
+        m_ferdiumCountsRead = m_ferdiumCountsRead || hasDirect;
         setFerdiumCounts(directCount, indirectCount);
     }
     if (invalidated || (hadInFlightOrPending && (!hasDirect || !hasIndirect))) {
@@ -1482,11 +1490,6 @@ void NotificationTracker::bumpRevision()
 
 void NotificationTracker::queryRegisteredSniItems()
 {
-    // Announced before the calls go out, so listeners see the loading state
-    // before any reply.
-    m_sniItemListLoading = true;
-    bumpRevision();
-
     QDBusMessage msg = QDBusMessage::createMethodCall(QString::fromLatin1(kSniWatcherService),
                                                       QStringLiteral("/StatusNotifierWatcher"),
                                                       QStringLiteral("org.freedesktop.DBus.Properties"),
@@ -1501,9 +1504,7 @@ void NotificationTracker::queryRegisteredSniItems()
         if (watcherGeneration != m_sniWatcherGeneration) {
             return;
         }
-        m_sniItemListLoading = false;
         if (reply.isError()) {
-            bumpRevision();
             qCWarning(lcNotif) << "Failed to query SNI items:" << reply.error().message();
             return;
         }
@@ -1513,7 +1514,6 @@ void NotificationTracker::queryRegisteredSniItems()
         for (const QString &item : items) {
             onSniRegistered(item);
         }
-        bumpRevision();
     });
 }
 
@@ -1545,7 +1545,6 @@ void NotificationTracker::trackSniItem(const QString &service, const QString &ob
     entry.ferdiumOwnerGeneration = m_ferdiumOwnerGeneration;
     m_sniItems.insert(key, entry);
     queryAllSniProperties(key, generation, service, objectPath);
-    bumpRevision();
 }
 void NotificationTracker::queryAllSniProperties(const QString &key, quint64 generation, const QString &service, const QString &objectPath)
 {
@@ -1700,6 +1699,7 @@ void NotificationTracker::querySniProperty(const QString &key,
                     it->initialQueryFailed = true;
                 }
                 if (!iconQuery) {
+                    it->answered = it->answered || (initialReadDone && !it->id.isEmpty());
                     updateSniChatState(*it);
                     if (!it->iconQueryInFlight && !it->iconQueryPending) {
                         if (!it->id.isEmpty() && shouldClearChatNotificationsOnTransition(sniChatClientForId(it->id), oldState, it->chatUnreadState)) {
@@ -1763,6 +1763,7 @@ void NotificationTracker::querySniProperty(const QString &key,
         if (iconQuery) {
             finishIconQuery();
         } else {
+            it->answered = it->answered || (initialReadDone && !it->id.isEmpty());
             updateSniChatState(*it);
             if (!it->iconQueryInFlight && !it->iconQueryPending) {
                 if (!it->id.isEmpty() && shouldClearChatNotificationsOnTransition(sniChatClientForId(it->id), oldState, it->chatUnreadState)) {
@@ -2110,9 +2111,6 @@ void NotificationTracker::onSniWatcherServiceOwnerChanged(const QString &service
         return;
     }
     ++m_sniWatcherGeneration;
-    if (std::exchange(m_sniItemListLoading, false)) {
-        bumpRevision();
-    }
     qCInfo(lcNotif) << "SNI watcher owner changed; clearing tracked items";
     clearSniItems();
     if (!newOwner.isEmpty()) {

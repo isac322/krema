@@ -77,7 +77,7 @@ void AttentionTracker::scheduleUpdate()
         Qt::QueuedConnection);
 }
 
-QList<TaskAttention> AttentionTracker::collect()
+QList<TaskAttention> AttentionTracker::collect() const
 {
     const auto &roles = tasks::roles();
     const auto taskModel = m_model->tasks();
@@ -85,33 +85,23 @@ QList<TaskAttention> AttentionTracker::collect()
 
     QList<TaskAttention> result;
     result.reserve(rows);
-    QSet<QString> unreadable;
     for (int row = 0; row < rows; ++row) {
         const QModelIndex index = taskModel.index(row, 0);
         const QUrl launcherUrl = index.data(roles.LauncherUrlWithoutIcon).toUrl();
         const QString appId = index.data(roles.AppId).toString();
 
         TaskAttention task;
-        task.key = launcherUrl.isEmpty() ? appId : launcherUrl.toString();
+        task.key = TaskAttention::keyFor(launcherUrl, appId);
         task.active = index.data(roles.IsActive).toBool();
         task.demanding = index.data(roles.IsDemandingAttention).toBool() || m_launcherEntries->urgent(launcherUrl) || m_notifications->sniNeedsAttention(appId);
 
-        // Same precedence as DockItem.qml's _badgeCount.
-        bool readable = true;
-        if (m_launcherEntries->countVisible(launcherUrl)) {
-            task.badgeCount = m_launcherEntries->count(launcherUrl);
-        } else if (m_notifications->badgesEnabled(appId)) {
-            const int mentions = std::max(m_model->taskChatMentionCount(row), m_notifications->sniChatMentionCount(appId));
-            task.badgeCount = mentions > 0 ? mentions : m_notifications->unreadCount(appId);
-            readable = !m_notifications->isChatStateLoading(appId);
-        } else {
-            readable = false;
+        // The sources DockItem.qml's _badgeCount picks from.
+        task.unread = m_notifications->unreadSources(appId);
+        if (!task.unread.isEmpty() && index.data(roles.IsWindow).toBool()) {
+            task.unread.insert(QStringLiteral("titles"), m_model->taskChatMentionCount(row));
         }
-        if (!readable) {
-            unreadable.insert(task.key);
-        }
-        // The first readable count is the starting point as well.
-        task.badgeSettled = readable && !m_unreadable.contains(task.key);
+        // Apps only push this one, often first when something is unread.
+        task.unread.insert(QStringLiteral("launcher"), m_launcherEntries->countVisible(launcherUrl) ? m_launcherEntries->count(launcherUrl) : 0);
 
         // Without grouping an app has several rows; they count as one.
         const auto same = std::find_if(result.begin(), result.end(), [&task](const TaskAttention &other) {
@@ -119,14 +109,15 @@ QList<TaskAttention> AttentionTracker::collect()
         });
         if (same == result.end()) {
             result.append(task);
-        } else {
-            same->demanding |= task.demanding;
-            same->active |= task.active;
-            same->badgeCount = std::max(same->badgeCount, task.badgeCount);
-            same->badgeSettled &= task.badgeSettled;
+            continue;
+        }
+        same->demanding |= task.demanding;
+        same->active |= task.active;
+        for (auto it = task.unread.cbegin(); it != task.unread.cend(); ++it) {
+            int &count = same->unread[it.key()];
+            count = std::max(count, it.value());
         }
     }
-    m_unreadable = std::move(unreadable);
     return result;
 }
 

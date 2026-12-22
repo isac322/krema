@@ -48,7 +48,7 @@ class StaleChroot:
 
     chroot: str  # e.g. "fedora-45-x86_64"
     release: str  # e.g. "45" or "rawhide"
-    krema: str  # newest published version, e.g. "0.13.1"
+    krema: str  # newest version in any chroot, the one to rebuild, e.g. "0.13.1"
     qt: str  # Fedora's current Qt minor, e.g. "6.13"
 
 
@@ -141,22 +141,23 @@ def stale_chroots(owner: str, project: str) -> list[StaleChroot]:
     repos = data.get("chroot_repos") if isinstance(data, dict) else None
     if not isinstance(repos, dict):
         raise ReleaseError("unexpected COPR project response")
+    # A chroot without krema is a release gap, not a Qt one.
+    published = {
+        chroot: limits
+        for chroot, repo_url in sorted(repos.items())
+        if CHROOT_RE.fullmatch(chroot)
+        and (limits := _published_limits(repo_url)) is not None
+    }
+    newest = max((krema for krema, _ in published.values()), key=_numeric, default="")
     qt_versions: dict[str, Version] = {}
     stale = []
-    for chroot, repo_url in sorted(repos.items()):
-        match = CHROOT_RE.fullmatch(chroot)
-        if match is None:
-            continue
-        published = _published_limits(repo_url)
-        if published is None:
-            continue  # never built there: a release gap, not a Qt one
-        release = match[1]
+    for chroot, (_, limits) in published.items():
+        release = chroot.split("-")[1]
         if release not in qt_versions:
             qt_versions[release] = fedora_qt(release)
         qt = qt_versions[release]
-        krema, limits = published
         if all(limit is not None and qt >= limit for limit in limits):
             stale.append(
-                StaleChroot(chroot, release, krema, ".".join(map(str, qt[:2])))
+                StaleChroot(chroot, release, newest, ".".join(map(str, qt[:2])))
             )
     return stale

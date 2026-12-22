@@ -102,6 +102,16 @@ class StaleChroots(unittest.TestCase):
         rebuilt = primary(*old, pkg("0.13.1", "6.14"))
         self.assertEqual(self.stale(qt, {"fedora-45-x86_64": rebuilt}), [])
 
+    def test_rebuild_targets_the_newest_release_of_any_chroot(self) -> None:
+        got = self.stale(
+            {"f45-updates": "6.13.0"},
+            {
+                "fedora-45-aarch64": primary(pkg("0.9.0", "6.13")),
+                "fedora-45-x86_64": primary(pkg("0.10.0", "6.14")),
+            },
+        )
+        self.assertEqual(got, [StaleChroot("fedora-45-aarch64", "45", "0.10.0", "6.13")])
+
     def test_two_digit_minors_compare_numerically(self) -> None:
         repo = {"fedora-45-x86_64": primary(pkg("0.10.0", "6.10"), pkg("0.9.0", None))}
         self.assertEqual(self.stale({"f45-updates": "6.9.3"}, repo), [])
@@ -171,9 +181,12 @@ class Rebuild(unittest.TestCase):
         ):
             return rpm.rebuild_copr_for_qt(self.ctx, execute=execute)
 
+    def dispatched(self) -> list[list[str]]:
+        return [c for c in self.calls if c[:2] != ["copr-cli", "whoami"]]
+
     def test_plan_writes_nothing(self) -> None:
         self.assertEqual(self.rebuild()["status"], "planned")
-        self.assertEqual(self.calls, [])
+        self.assertEqual(self.dispatched(), [])
 
     def test_execute_builds_only_stale_chroots(self) -> None:
         out = self.rebuild(execute=True)
@@ -193,14 +206,36 @@ class Rebuild(unittest.TestCase):
         for status, kwargs in cases.items():
             with self.subTest(status):
                 self.assertEqual(self.rebuild(execute=True, **kwargs)["status"], status)
-                self.assertEqual(self.calls, [])
+                self.assertEqual(self.dispatched(), [])
         out = self.rebuild(execute=True, committish="v1.2.4")
-        self.assertEqual((out["status"], self.calls), ("blocked", []))
+        self.assertEqual((out["status"], self.dispatched()), ("blocked", []))
+
+    def test_remote_state_is_read_after_the_slow_lookups(self) -> None:
+        # A release that starts during the Qt lookup must stop the rebuild.
+        builds: list[dict] = []
+
+        def lookup(*_):
+            builds.append({"id": 9, "state": "pending"})
+            return self.STALE
+
+        package = {"source_dict": {"committish": "v1.2.3"}}
+        plan = rpm.CoprPlan("published", "x")
+        with (
+            mock.patch.object(rpm, "_check_context"),
+            mock.patch.object(rpm, "_copr_evaluate", return_value=(package, plan)),
+            mock.patch.object(rpm, "_copr_builds", side_effect=lambda *_: builds),
+            mock.patch.object(rpm.copr_qt, "stale_chroots", side_effect=lookup),
+            mock.patch.object(rpm, "_require_copr_cli"),
+            mock.patch.object(rpm, "_copr_build") as dispatch,
+        ):
+            out = rpm.rebuild_copr_for_qt(self.ctx, execute=True)
+        self.assertEqual(out["status"], "pending")
+        dispatch.assert_not_called()
 
     def test_tag_without_qt_release_suffix_is_blocked(self) -> None:
         self.spec.write_text("Release: 1%{?dist}\n")
         out = self.rebuild(execute=True)
-        self.assertEqual((out["status"], self.calls), ("blocked", []))
+        self.assertEqual((out["status"], self.dispatched()), ("blocked", []))
 
     def test_flag_is_rejected_for_other_channels(self) -> None:
         args = release._parser().parse_args(
@@ -216,7 +251,7 @@ class WatchIssues(unittest.TestCase):
             [
                 StaleChroot("fedora-45-x86_64", "45", "0.13.1", "6.13"),
                 StaleChroot("fedora-rawhide-x86_64", "rawhide", "0.13.1", "6.14"),
-                StaleChroot("fedora-45-aarch64", "45", "0.9.0", "6.13"),
+                StaleChroot("fedora-45-aarch64", "45", "0.13.1", "6.13"),
             ]
         )
         self.assertEqual(

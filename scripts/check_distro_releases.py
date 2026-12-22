@@ -337,7 +337,7 @@ class QtGap:
 
     release: str  # e.g. "45" or "rawhide"
     qt: str  # Fedora's current Qt minor, e.g. "6.13"
-    krema: str  # newest published version, e.g. "0.13.1"
+    krema: str  # version to rebuild, e.g. "0.13.1"
     chroots: list[str]
 
     @property
@@ -358,8 +358,8 @@ class QtGap:
     @property
     def body(self) -> str:
         lines = [
-            f"Fedora {self.release} now ships **Qt {self.qt}**, but krema "
-            f"{self.krema} on COPR was built against an older Qt and does not "
+            f"Fedora {self.release} now ships **Qt {self.qt}**, but the krema "
+            "package on COPR was built against an older Qt and does not "
             "accept it. Users cannot install krema, and dnf holds back their "
             "Qt update, until it is rebuilt.",
             "",
@@ -368,8 +368,10 @@ class QtGap:
             "*Rebuild on COPR for a new Qt*):",
             "",
             "```sh",
-            f"python3 scripts/release.py prepare --tag v{self.krema} --output DIR",
-            "python3 scripts/release.py publish --context DIR/context.json "
+            f"OUT=$(mktemp -d)/v{self.krema}",
+            f"python3 scripts/release.py prepare --tag v{self.krema} "
+            '--output "$OUT"',
+            'python3 scripts/release.py publish --context "$OUT/context.json" '
             "--channel copr --rebuild-for-qt",
             "# after checking the plan, repeat the last command with --execute",
             "```",
@@ -385,15 +387,13 @@ class QtGap:
 def qt_gaps(stale: list[StaleChroot]) -> list[QtGap]:
     """One gap per (Fedora release, Qt minor)."""
 
-    def group(s: StaleChroot) -> tuple[str, str]:
-        return s.release, s.qt
+    def group(s: StaleChroot) -> tuple[str, str, str]:
+        return s.release, s.qt, s.krema  # krema is the same for every chroot
 
-    gaps = []
-    for (release, qt), members in groupby(sorted(stale, key=group), group):
-        chroots = {s.chroot: s.krema for s in members}
-        krema = max(chroots.values(), key=version_key)
-        gaps.append(QtGap(release, qt, krema, sorted(chroots)))
-    return gaps
+    return [
+        QtGap(release, qt, krema, sorted(s.chroot for s in members))
+        for (release, qt, krema), members in groupby(sorted(stale, key=group), group)
+    ]
 
 
 # ---------------------------------------------------------------------------

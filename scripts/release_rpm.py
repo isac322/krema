@@ -971,8 +971,15 @@ def rebuild_copr_for_qt(ctx: ReleaseContext, *, execute: bool = False) -> dict:
     try:
         _check_context(ctx)
         owner, project = _copr_names(ctx)
+        # Slow lookups first: the pin and running builds are read right before
+        # the dispatch, so a concurrent release is neither duplicated nor built
+        # from the wrong tag.
+        stale = copr_qt.stale_chroots(owner, project)
+        if stale and execute:
+            _require_copr_cli()
         package, plan = _copr_evaluate(ctx)
         extra = _copr_extra(ctx, package, plan)
+        extra["chroots"] = [s.chroot for s in stale]
         if plan.status == "pending":
             return result("copr", "pending", plan.detail, **extra)
         if plan.status != "published":
@@ -988,8 +995,6 @@ def rebuild_copr_for_qt(ctx: ReleaseContext, *, execute: bool = False) -> dict:
             extra["build_ids"] = active
             return result("copr", "pending", "COPR builds are in progress", **extra)
 
-        stale = copr_qt.stale_chroots(owner, project)
-        extra["chroots"] = [s.chroot for s in stale]
         if not stale:
             return result(
                 "copr",
@@ -1008,7 +1013,6 @@ def rebuild_copr_for_qt(ctx: ReleaseContext, *, execute: bool = False) -> dict:
             return result(
                 "copr", "planned", f"would rebuild {ctx.tag} in {where}", **extra
             )
-        _require_copr_cli()
         extra["build_ids"] = _copr_build(f"{owner}/{project}", extra["chroots"])
         return result(
             "copr",

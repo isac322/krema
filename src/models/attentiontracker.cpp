@@ -100,8 +100,11 @@ QList<TaskAttention> AttentionTracker::collect() const
         if (!task.unread.isEmpty() && index.data(roles.IsWindow).toBool()) {
             task.unread.insert(QStringLiteral("titles"), m_model->taskChatMentionCount(row));
         }
-        // Apps only push this one, often first when something is unread.
-        task.unread.insert(QStringLiteral("launcher"), m_launcherEntries->countVisible(launcherUrl) ? m_launcherEntries->count(launcherUrl) : 0);
+        // Apps only push this one, often first when something is unread, so
+        // it starts at zero.
+        if (m_launcherEntries->countAllowedFor(launcherUrl)) {
+            task.unread.insert(QStringLiteral("launcher"), m_launcherEntries->countVisible(launcherUrl) ? m_launcherEntries->count(launcherUrl) : 0);
+        }
 
         // Without grouping an app has several rows; they count as one.
         const auto same = std::find_if(result.begin(), result.end(), [&task](const TaskAttention &other) {

@@ -22,7 +22,8 @@ struct TaskAttention {
     QString key;
     /// Window demands attention, urgent launcher entry or tray NeedsAttention.
     bool demanding = false;
-    /// Unread counts by source. A source is absent while its count is unknown;
+    /// Unread counts by source. A source is absent while its count is unknown
+    /// or hidden by Plasma's badge settings;
     /// the first known count is not news, only growth after it is.
     QHash<QString, int> unread;
     /// One of the app's windows is the active window.

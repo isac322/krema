@@ -15,11 +15,15 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
+#include <KConfigGroup>
+#include <KSharedConfig>
+
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QDBusVariant>
 #include <QDBusVirtualObject>
 #include <QFile>
+#include <QScopeGuard>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QUrl>
@@ -48,14 +52,18 @@ QVariant mentions(int count)
 class Session
 {
 public:
+    /// @p app is a launcher URL, or the id of an app that is not installed.
     explicit Session(const QString &app)
     {
-        const QString path = m_dir.filePath(app + QStringLiteral(".desktop"));
-        QFile file(path);
-        REQUIRE(file.open(QIODevice::WriteOnly));
-        file.write("[Desktop Entry]\nType=Application\nName=App\nExec=true\nIcon=" + app.toUtf8() + "\n");
-        file.close();
-        m_model.setPinnedLaunchers({QUrl::fromLocalFile(path).toString()});
+        QString launcher = app;
+        if (!app.contains(QLatin1Char(':'))) {
+            const QString path = m_dir.filePath(app + QStringLiteral(".desktop"));
+            QFile file(path);
+            REQUIRE(file.open(QIODevice::WriteOnly));
+            file.write("[Desktop Entry]\nType=Application\nName=App\nExec=true\nIcon=" + app.toUtf8() + "\n");
+            launcher = QUrl::fromLocalFile(path).toString();
+        }
+        m_model.setPinnedLaunchers({launcher});
 
         reveal.setHold(krema::AttentionReveal::Hold::UntilCleared);
         QObject::connect(&reveal, &krema::AttentionReveal::revealingChanged, &reveal, [this] {
@@ -83,16 +91,16 @@ public:
 private:
     QTemporaryDir m_dir;
     krema::DockModel m_model;
-    krema::LauncherEntryTracker m_launcherEntries;
 
 public:
+    krema::LauncherEntryTracker launcherEntries;
     krema::NotificationTracker notifications;
     krema::AttentionReveal reveal;
     bool everRevealed = false;
     bool hasTask = false;
 
 private:
-    krema::AttentionTracker m_tracker{&m_model, &m_launcherEntries, &notifications};
+    krema::AttentionTracker m_tracker{&m_model, &launcherEntries, &notifications};
 };
 
 /// A tray item that answers only some property queries. The others fail, or
@@ -155,6 +163,48 @@ public:
 
     QVariantMap properties;
     Missing missing;
+    bool asked = false;
+
+private:
+    QDBusConnection m_bus;
+};
+
+/// Ferdium whose counters are only known from PropertiesChanged.
+class SilentFerdium : public QDBusVirtualObject
+{
+public:
+    SilentFerdium()
+        : m_bus(QDBusConnection::connectToBus(QDBusConnection::SessionBus, QStringLiteral("silent-ferdium")))
+    {
+        REQUIRE(m_bus.registerVirtualObject(QStringLiteral("/org/ferdium"), this));
+        REQUIRE(m_bus.registerService(QStringLiteral("org.ferdium.Ferdium")));
+    }
+
+    ~SilentFerdium() override
+    {
+        m_bus.unregisterService(QStringLiteral("org.ferdium.Ferdium"));
+        QDBusConnection::disconnectFromBus(QStringLiteral("silent-ferdium"));
+    }
+
+    QString introspect(const QString &) const override
+    {
+        return {};
+    }
+
+    bool handleMessage(const QDBusMessage &, const QDBusConnection &) override
+    {
+        asked = true;
+        return true;
+    }
+
+    void announce(uint directCount)
+    {
+        auto signal =
+            QDBusMessage::createSignal(QStringLiteral("/org/ferdium"), QStringLiteral("org.freedesktop.DBus.Properties"), QStringLiteral("PropertiesChanged"));
+        signal << QStringLiteral("org.ferdium.Ferdium") << QVariantMap{{QStringLiteral("UnreadDirectMessageCount"), directCount}} << QStringList{};
+        m_bus.send(signal);
+    }
+
     bool asked = false;
 
 private:
@@ -246,9 +296,11 @@ TEST_CASE("A new tray item that does not answer does not hide Slack's new mentio
 
 TEST_CASE("Slack's new mentions count although its tray item lacks a property", "[attention-tracker][slack]")
 {
+    const auto missing = GENERATE(PartialItem::Missing::Fails, PartialItem::Missing::NeverReplies);
+    INFO("other properties " << (missing == PartialItem::Missing::Fails ? "fail" : "never reply"));
     // Registers the tooltip type on D-Bus.
     const krema::test::StatusNotifierItemPeer types(QStringLiteral("org.example.unused"));
-    PartialItem item({{QStringLiteral("Id"), QStringLiteral("Slack_status_icon_1")}, {QStringLiteral("ToolTip"), mentions(3)}}, PartialItem::Missing::Fails);
+    PartialItem item({{QStringLiteral("Id"), QStringLiteral("Slack_status_icon_1")}, {QStringLiteral("ToolTip"), mentions(3)}}, missing);
     krema::test::StatusNotifierWatcherPeer watcher;
     watcher.setRegisteredItems({PartialItem::service() + PartialItem::path()});
     REQUIRE(watcher.start());
@@ -304,5 +356,75 @@ TEST_CASE("Ferdium's unread messages from before it started do not reveal the do
     CHECK_FALSE(session.everRevealed);
 
     ferdium.setUnreadDirectMessageCount(6);
+    CHECK(session.waitForReveal());
+}
+
+TEST_CASE("Ferdium's first message counts when it announced zero before", "[attention-tracker][ferdium]")
+{
+    Session session(kFerdium);
+    REQUIRE(waitFor([&] {
+        return session.hasTask;
+    }));
+    SilentFerdium ferdium;
+    REQUIRE(waitFor([&] {
+        return ferdium.asked;
+    }));
+    ferdium.announce(0);
+    QTest::qWait(300);
+    REQUIRE_FALSE(session.everRevealed);
+    ferdium.announce(1);
+    CHECK(session.waitForReveal());
+}
+
+TEST_CASE("Showing badges again does not reveal the dock for the counts they hid", "[attention-tracker][launcher-entry]")
+{
+    const QUrl konsole(QStringLiteral("applications:org.kde.konsole.desktop"));
+    const auto announce = [](int count) {
+        auto signal = QDBusMessage::createSignal(QStringLiteral("/test"), QStringLiteral("com.canonical.Unity.LauncherEntry"), QStringLiteral("Update"));
+        signal << QStringLiteral("application://org.kde.konsole.desktop")
+               << QVariantMap{{QStringLiteral("count"), qint64(count)}, {QStringLiteral("count-visible"), true}};
+        QDBusConnection::sessionBus().send(signal);
+    };
+    auto config = KSharedConfig::openConfig(QStringLiteral("plasmanotifyrc"));
+    KConfigGroup group = config->group(QStringLiteral("Badges"));
+    QString key = QStringLiteral("InTaskManager");
+    SECTION("badges off")
+    {
+    }
+    SECTION("badges off for the app")
+    {
+        group = config->group(QStringLiteral("Applications")).group(QStringLiteral("org.kde.konsole"));
+        key = QStringLiteral("ShowBadges");
+    }
+    const auto restore = qScopeGuard([&] {
+        group.deleteEntry(key, KConfig::Notify);
+        config->sync();
+        announce(0);
+    });
+
+    Session session(konsole.toString());
+    REQUIRE(waitFor([&] {
+        return session.hasTask;
+    }));
+    announce(3);
+    REQUIRE(session.waitForReveal());
+    session.reveal.dismiss();
+    session.everRevealed = false;
+
+    group.writeEntry(key, false, KConfig::Notify);
+    config->sync();
+    REQUIRE(waitFor([&] {
+        return !session.launcherEntries.countVisible(konsole);
+    }));
+    QTest::qWait(300);
+    group.deleteEntry(key, KConfig::Notify);
+    config->sync();
+    REQUIRE(waitFor([&] {
+        return session.launcherEntries.count(konsole) == 3;
+    }));
+    QTest::qWait(300);
+    CHECK_FALSE(session.everRevealed);
+
+    announce(4);
     CHECK(session.waitForReveal());
 }

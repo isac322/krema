@@ -815,7 +815,7 @@ QHash<QString, int> NotificationTracker::unreadSources(const QString &appId) con
         return sources;
     }
     for (auto it = m_sniItems.cbegin(); it != m_sniItems.cend(); ++it) {
-        if (it->answered && sniEntryMatches(*it, appId)) {
+        if (!it->id.isEmpty() && it->toolTipRead && sniEntryMatches(*it, appId)) {
             sources.insert(QStringLiteral("tray %1 %2").arg(it->generation).arg(it.key()), it->chatMentionCount);
         }
     }
@@ -1210,9 +1210,13 @@ void NotificationTracker::setupFerdiumWatcher()
     }
 }
 
-void NotificationTracker::setFerdiumCounts(quint32 directCount, quint32 indirectCount)
+void NotificationTracker::setFerdiumCounts(quint32 directCount, quint32 indirectCount, bool directRead)
 {
+    const bool readChanged = std::exchange(m_ferdiumCountsRead, directRead) != directRead;
     if (m_ferdiumDirectCount == directCount && m_ferdiumIndirectCount == indirectCount) {
+        if (readChanged) {
+            bumpRevision();
+        }
         return;
     }
 
@@ -1263,12 +1267,7 @@ void NotificationTracker::queryFerdiumCounts(quint64 generation)
             const QVariantMap properties = reply.value();
             const quint32 directCount = unwrapDbusVariant(properties.value(QString::fromLatin1(kFerdiumDirectProperty))).toUInt();
             const quint32 indirectCount = unwrapDbusVariant(properties.value(QString::fromLatin1(kFerdiumIndirectProperty))).toUInt();
-            const bool firstAnswer = !std::exchange(m_ferdiumCountsRead, true);
-            const int revisionBefore = m_revision;
-            setFerdiumCounts(directCount, indirectCount);
-            if (firstAnswer && m_revision == revisionBefore) {
-                bumpRevision();
-            }
+            setFerdiumCounts(directCount, indirectCount, true);
         }
         if (m_ferdiumQueryPending) {
             m_ferdiumQueryPending = false;
@@ -1287,7 +1286,6 @@ void NotificationTracker::onFerdiumServiceOwnerChanged(const QString &service, c
     m_ferdiumQueryInFlight = false;
     m_ferdiumQueryPending = false;
     m_ferdiumServiceOwned = !newOwner.isEmpty();
-    m_ferdiumCountsRead = false;
     m_ferdiumFallbackSuppressed = newOwner.isEmpty();
     QStringList ferdiumSniKeys;
     QStringList pendingIdSniKeys;
@@ -1300,7 +1298,7 @@ void NotificationTracker::onFerdiumServiceOwnerChanged(const QString &service, c
             it->iconQueryInFlight = false;
             it->iconQueryPending = false;
             it->iconQueryOutstanding = 0;
-            it->initialRepliesOutstanding = 0;
+            it->toolTipRead = false;
             it->iconPixmapImage = {};
             it->iconImage = {};
             it->chatUnreadState = 0;
@@ -1314,9 +1312,7 @@ void NotificationTracker::onFerdiumServiceOwnerChanged(const QString &service, c
         }
     }
     const int revBefore = m_revision;
-    setFerdiumCounts(0, 0);
-    // Also when no count changed: listeners must see that the previous
-    // instance's counters are gone before this one answers.
+    setFerdiumCounts(0, 0, false);
     if (m_revision == revBefore) {
         bumpRevision();
     }
@@ -1368,8 +1364,7 @@ void NotificationTracker::onFerdiumPropertiesChanged(const QString &interfaceNam
         ++m_ferdiumOwnerGeneration;
         m_ferdiumQueryInFlight = false;
         m_ferdiumQueryPending = false;
-        m_ferdiumCountsRead = m_ferdiumCountsRead || hasDirect;
-        setFerdiumCounts(directCount, indirectCount);
+        setFerdiumCounts(directCount, indirectCount, m_ferdiumCountsRead || hasDirect);
     }
     if (invalidated || (hadInFlightOrPending && (!hasDirect || !hasIndirect))) {
         queryFerdiumCounts(m_ferdiumOwnerGeneration);
@@ -1548,18 +1543,12 @@ void NotificationTracker::trackSniItem(const QString &service, const QString &ob
 }
 void NotificationTracker::queryAllSniProperties(const QString &key, quint64 generation, const QString &service, const QString &objectPath)
 {
-    static const QStringList properties{QStringLiteral("Id"),
-                                        QStringLiteral("Status"),
-                                        QStringLiteral("Title"),
-                                        QStringLiteral("AttentionIconName"),
-                                        QStringLiteral("OverlayIconName"),
-                                        QStringLiteral("ToolTip")};
-    if (auto it = m_sniItems.find(key); it != m_sniItems.end()) {
-        it->initialRepliesOutstanding += properties.size();
-    }
-    for (const QString &property : properties) {
-        querySniProperty(key, generation, service, objectPath, property, {}, false, true);
-    }
+    querySniProperty(key, generation, service, objectPath, QStringLiteral("Id"));
+    querySniProperty(key, generation, service, objectPath, QStringLiteral("Status"));
+    querySniProperty(key, generation, service, objectPath, QStringLiteral("Title"));
+    querySniProperty(key, generation, service, objectPath, QStringLiteral("AttentionIconName"));
+    querySniProperty(key, generation, service, objectPath, QStringLiteral("OverlayIconName"));
+    querySniProperty(key, generation, service, objectPath, QStringLiteral("ToolTip"));
     querySniIconProperties(key, generation, service, objectPath, QStringLiteral("org.kde.StatusNotifierItem"));
 }
 void NotificationTracker::updateSniIconImage(SniEntry &entry)
@@ -1622,19 +1611,17 @@ void NotificationTracker::querySniProperty(const QString &key,
                                            const QString &objectPath,
                                            const QString &property,
                                            const QString &interfaceName,
-                                           bool iconQuery,
-                                           bool initialQuery)
+                                           bool iconQuery)
 {
     const QString interface = interfaceName.isEmpty() ? QStringLiteral("org.kde.StatusNotifierItem") : interfaceName;
     QDBusMessage msg = QDBusMessage::createMethodCall(service, objectPath, QStringLiteral("org.freedesktop.DBus.Properties"), QStringLiteral("Get"));
     msg << interface << property;
     const quint64 ferdiumGeneration = m_ferdiumOwnerGeneration;
     auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(msg), this);
-    const auto onReply = [this, key, generation, ferdiumGeneration, property, iconQuery, initialQuery](QDBusPendingCallWatcher *w) {
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, key, generation, ferdiumGeneration, property, iconQuery](QDBusPendingCallWatcher *w) {
         QDBusPendingReply<QDBusVariant> reply = *w;
         w->deleteLater();
         auto it = m_sniItems.find(key);
-        const bool initialReadDone = initialQuery && it != m_sniItems.end() && it->generation == generation && --it->initialRepliesOutstanding == 0;
         const auto finishIconQuery = [this, key, generation] {
             auto current = m_sniItems.find(key);
             if (current == m_sniItems.end() || current->generation != generation) {
@@ -1699,7 +1686,6 @@ void NotificationTracker::querySniProperty(const QString &key,
                     it->initialQueryFailed = true;
                 }
                 if (!iconQuery) {
-                    it->answered = it->answered || (initialReadDone && !it->id.isEmpty());
                     updateSniChatState(*it);
                     if (!it->iconQueryInFlight && !it->iconQueryPending) {
                         if (!it->id.isEmpty() && shouldClearChatNotificationsOnTransition(sniChatClientForId(it->id), oldState, it->chatUnreadState)) {
@@ -1709,7 +1695,7 @@ void NotificationTracker::querySniProperty(const QString &key,
                     }
                     if (it->chatUnreadState != oldState || it->chatMentionCount != oldCount || it->title != oldTitle
                         || it->attentionIconName != oldAttentionIcon || it->overlayIconName != oldOverlayIcon || it->toolTipTitle != oldToolTipTitle
-                        || it->toolTipSubTitle != oldToolTipSubTitle || initialReadDone) {
+                        || it->toolTipSubTitle != oldToolTipSubTitle) {
                         bumpRevision();
                     }
                 }
@@ -1729,6 +1715,7 @@ void NotificationTracker::querySniProperty(const QString &key,
             const auto toolTip = parseSniToolTip(value);
             it->toolTipTitle = toolTip.title;
             it->toolTipSubTitle = toolTip.subTitle;
+            it->toolTipRead = true;
         } else if (property == QLatin1String("IconPixmap")) {
             it->iconPixmapImage = decodeSniPixmap(value);
         } else if (property == QLatin1String("IconName")) {
@@ -1763,7 +1750,6 @@ void NotificationTracker::querySniProperty(const QString &key,
         if (iconQuery) {
             finishIconQuery();
         } else {
-            it->answered = it->answered || (initialReadDone && !it->id.isEmpty());
             updateSniChatState(*it);
             if (!it->iconQueryInFlight && !it->iconQueryPending) {
                 if (!it->id.isEmpty() && shouldClearChatNotificationsOnTransition(sniChatClientForId(it->id), oldState, it->chatUnreadState)) {
@@ -1773,8 +1759,7 @@ void NotificationTracker::querySniProperty(const QString &key,
             }
             bumpRevision();
         }
-    };
-    connect(watcher, &QDBusPendingCallWatcher::finished, this, onReply);
+    });
 }
 
 void NotificationTracker::querySniIconProperties(const QString &key,

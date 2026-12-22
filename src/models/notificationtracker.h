@@ -49,7 +49,7 @@ public:
     [[nodiscard]] Q_INVOKABLE int sniChatUnreadState(const QString &appId) const;
     /// The unread counts known for @p appId, by source: krema's own count of
     /// notifications, each of the app's tray items and Ferdium's counters. A
-    /// source is absent until it has answered completely; its first count may
+    /// source is absent until its count was read; its first count may
     /// be old. An app or item that comes back is a new source.
     [[nodiscard]] QHash<QString, int> unreadSources(const QString &appId) const;
     /// Return Slack's positive mention count reported by its tray tooltip.
@@ -130,7 +130,7 @@ private:
     void queryRegisteredSniItems();
     void trackSniItem(const QString &service, const QString &objectPath);
     void queryFerdiumCounts(quint64 generation);
-    void setFerdiumCounts(quint32 directCount, quint32 indirectCount);
+    void setFerdiumCounts(quint32 directCount, quint32 indirectCount, bool directRead);
     void queryAllSniProperties(const QString &key, quint64 generation, const QString &service, const QString &objectPath);
     void querySniProperty(const QString &key,
                           quint64 generation,
@@ -138,8 +138,7 @@ private:
                           const QString &objectPath,
                           const QString &property,
                           const QString &interfaceName = {},
-                          bool iconQuery = false,
-                          bool initialQuery = false);
+                          bool iconQuery = false);
     void scheduleSniIconRefresh(const QString &key, const QString &interfaceName);
     void querySniIconProperties(const QString &key, quint64 generation, const QString &service, const QString &objectPath, const QString &interfaceName);
     void updateSniIconImage(SniEntry &entry);
@@ -189,9 +188,8 @@ private:
         int iconQueryPreviousChatState = 0;
         int iconQueryPreviousMentionCount = 0;
         bool initialQueryFailed = false;
-        int initialRepliesOutstanding = 0;
-        /// All initial queries were replied to once, so the counts are known.
-        bool answered = false;
+        /// The property that carries the mention count was read.
+        bool toolTipRead = false;
         quint64 generation = 0;
         quint64 ferdiumOwnerGeneration = 0;
     };

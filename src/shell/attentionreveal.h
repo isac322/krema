@@ -70,6 +70,10 @@ private:
         /// Runs after a demand was cleared; a new one before it ends is a repeat.
         QDeadlineTimer repeatWindow{0};
 
+        [[nodiscard]] bool isExpired() const
+        {
+            return count <= baseline;
+        }
         [[nodiscard]] bool isPending() const
         {
             return countPending || (demanding && !seen);
@@ -77,6 +81,9 @@ private:
     };
 
     [[nodiscard]] bool hasPending() const;
+    /// Forget notifications that are gone again. Only a running reveal with a
+    /// set time outlives them.
+    void dropExpired();
     void markAllSeen();
     void startDuration();
     /// Reveal or stop revealing for the current entries. @p linger keeps the
@@ -88,7 +95,7 @@ private:
     Hold m_hold = Hold::Duration;
     bool m_inhibited = false;
     bool m_revealing = false;
-    /// An app cleared and repeated its demand during this reveal.
+    /// An app cleared and repeated its demand; reset when the reveal ends.
     bool m_repeating = false;
     QTimer m_durationTimer;
     QTimer m_lingerTimer;

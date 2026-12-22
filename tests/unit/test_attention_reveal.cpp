@@ -229,3 +229,61 @@ TEST_CASE("Changing how long to hold applies to a running reveal", "[attention-r
     f.reveal.setHold(AttentionReveal::Hold::Duration);
     CHECK(f.endsWithin(3000));
 }
+
+TEST_CASE("Switching to until cleared drops notifications that already expired", "[attention-reveal]")
+{
+    Fixture f;
+    f.reveal.setDuration(60000);
+    f.reveal.update({task(kMail, false)});
+    f.reveal.update({task(kMail, false, 1)});
+    f.reveal.update({task(kMail, false, 0)});
+    REQUIRE(f.reveal.isRevealing());
+    f.reveal.setHold(AttentionReveal::Hold::UntilCleared);
+    CHECK(f.endsWithin(3000));
+}
+
+TEST_CASE("A notification that expired during Do Not Disturb does not reveal afterwards", "[attention-reveal]")
+{
+    Fixture f;
+    f.reveal.setDuration(60000);
+    f.reveal.update({task(kMail, false)});
+
+    SECTION("arrived during Do Not Disturb")
+    {
+        f.reveal.setInhibited(true);
+        f.reveal.update({task(kMail, false, 1)});
+        f.reveal.update({task(kMail, false, 0)});
+    }
+    SECTION("arrived and expired before it")
+    {
+        f.reveal.update({task(kMail, false, 1)});
+        f.reveal.update({task(kMail, false, 0)});
+        f.reveal.setInhibited(true);
+    }
+    f.reveal.setInhibited(false);
+    CHECK_FALSE(f.reveal.isRevealing());
+
+    // One that is still there is shown.
+    f.reveal.setInhibited(true);
+    f.reveal.update({task(kMail, false, 1)});
+    f.reveal.setInhibited(false);
+    CHECK(f.reveal.isRevealing());
+}
+
+TEST_CASE("Repeats during Do Not Disturb do not prolong a later reveal", "[attention-reveal]")
+{
+    Fixture f;
+    f.reveal.setDuration(60000);
+    f.reveal.setInhibited(true);
+    for (int i = 0; i < 3; ++i) {
+        f.reveal.update({task(kMail, true)});
+        f.reveal.update({task(kMail, false)});
+    }
+    f.reveal.setInhibited(false);
+    REQUIRE_FALSE(f.reveal.isRevealing());
+
+    f.reveal.update({task(kMail, false), task(kChat, true)});
+    REQUIRE(f.reveal.isRevealing());
+    f.reveal.update({task(kMail, false), task(kChat, false)});
+    CHECK(f.endsWithin(3000));
+}

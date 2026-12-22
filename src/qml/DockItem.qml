@@ -226,12 +226,14 @@ Item {
     // Timed attention animation state — triggers on new attention events, auto-clears after duration
     property bool _animationActive: false
     property int _prevBadgeCount: 0
-    // Attention that came in during Do Not Disturb and was not animated
-    property bool _attentionMissed: false
+    // Attention that came in during Do Not Disturb, was not animated and is
+    // still unseen: a demand, and the badge count before the missed
+    // notifications (-1: none)
+    property bool _demandMissed: false
+    property int _badgeMissedFrom: -1
 
     function _triggerAttention() {
-        _attentionMissed = NotificationTracker.dndActive
-        if (_attentionMissed) return
+        if (NotificationTracker.dndActive) return
         _animationActive = true
         let dur = DockSettings.attentionAnimationDuration
         if (dur > 0) {
@@ -245,14 +247,16 @@ Item {
         onTriggered: dockItem._animationActive = false
     }
 
-    // The dock was revealed for attention that Do Not Disturb had held back:
-    // play its animation now.
+    // Do Not Disturb ended: if that revealed the dock (already decided at this
+    // point), play the animation it had held back.
     Connections {
-        target: DockVisibility
-        function onAttentionRevealedChanged() {
-            if (!DockVisibility.attentionRevealed || !dockItem._attentionMissed) return
-            dockItem._attentionMissed = false
-            if (dockItem._isDemandingAttention || dockItem._badgeCount > 0)
+        target: NotificationTracker
+        function onDndActiveChanged() {
+            if (NotificationTracker.dndActive) return
+            const missed = dockItem._demandMissed || dockItem._badgeMissedFrom >= 0
+            dockItem._demandMissed = false
+            dockItem._badgeMissedFrom = -1
+            if (missed && DockVisibility.attentionRevealed)
                 dockItem._triggerAttention()
         }
     }
@@ -269,7 +273,11 @@ Item {
         console.log("[NOTIF-TRACE] '" + displayName + "' appId=" + _appId
                     + " badgeCount=" + _badgeCount)
         if (_badgeCount > _prevBadgeCount) {
+            if (NotificationTracker.dndActive && !_isActive && _badgeMissedFrom < 0)
+                _badgeMissedFrom = _prevBadgeCount
             _triggerAttention()
+        } else if (_badgeCount <= _badgeMissedFrom) {
+            _badgeMissedFrom = -1
         }
         _prevBadgeCount = _badgeCount
     }
@@ -280,6 +288,7 @@ Item {
                     + " | launcherEntry.urgent=" + _launcherUrgent
                     + " | sniNeedsAttention=" + (_appId.length > 0 ? NotificationTracker.sniNeedsAttention(_appId) : false)
                     + " | badgeCount=" + _badgeCount)
+        _demandMissed = _isDemandingAttention && NotificationTracker.dndActive
         if (_isDemandingAttention) {
             _triggerAttention()
         }
@@ -430,6 +439,7 @@ Item {
     }
 
     on_IsActiveChanged: {
+        if (_isActive) _badgeMissedFrom = -1
         if (_isActive && manualLaunching) manualLaunching = false
         if (_isActive && _waitingForWindow) {
             _waitingForWindow = false

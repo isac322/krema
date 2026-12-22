@@ -137,6 +137,7 @@ frame/displayed-edge samples, and input/preview behavior during movement
 
 **Automated:** tests/appium/test_07_visibility.py::test_vis004_dodge_windows_hides_while_a_window_overlaps_the_dock, tests/appium/test_07_visibility.py::test_vis004_dodge_windows_hides_for_an_inactive_overlapping_window
 and `test_vis004_dodge_windows_keeps_a_vertical_dock_hidden` (left and right edges)
+and `tests/kwin/test_panel_margin.cpp` `[dodge]` (interrupted slide, four edges)
 cover the virtual-session window-overlap hide/show checks; they do not cover
 the genuine Plasma panel visibility, resize, or interrupted-transition cases
 listed in SET-021 and VIS-010.
@@ -476,6 +477,7 @@ and an active maximized window that hides the dock. Run in `Auto hide` and
   acknowledges the current attention.
 - Repeated attention keeps the dock shown instead of sliding it in and out.
 - Every dock that shows the task is revealed.
+- Unread messages from before Krema or the app started do not reveal the dock.
 - With the setting off (the default) the dock stays hidden.
 
 **Verification:** AT-SPI dock state, KWin active window, screenshots.
@@ -483,7 +485,10 @@ and an active maximized window that hides the dock. Run in `Auto hide` and
 `test_vis012_attention_holds_the_dock_until_cleared`, and
 `test_vis012_attention_leaves_the_dock_hidden_by_default` cover steps 1, 2, 4,
 and 9 on the bottom edge. `tests/unit/test_attention_reveal.cpp` covers the
-timing, notification, Do Not Disturb, dismissal, and repeat rules. The other
+timing, notification, Do Not Disturb, dismissal, and repeat rules.
+`tests/integration/test_attention_tracker.cpp` (ctest `krema_launcher_entry_tests`)
+covers unread Slack mentions from before Krema, the tray, or Slack started, and
+`tests/qml/tst_dockitem_indicators.qml` the animation held back by Do Not Disturb. The other
 edges, step 6, and step 8 are manual checks.
 
 ---

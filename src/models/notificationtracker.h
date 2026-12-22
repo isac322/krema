@@ -47,6 +47,10 @@ public:
 
     /// Return the SNI chat state: 0 = none, 1 = unread, 2 = mention.
     [[nodiscard]] Q_INVOKABLE int sniChatUnreadState(const QString &appId) const;
+    /// Whether the chat state of @p appId is still being read for the first
+    /// time (at startup or after the app or the tray appeared). revisionChanged()
+    /// is emitted when this begins and when it ends.
+    [[nodiscard]] bool isChatStateLoading(const QString &appId) const;
     /// Return Slack's positive mention count reported by its tray tooltip.
     [[nodiscard]] Q_INVOKABLE int sniChatMentionCount(const QString &appId) const;
 
@@ -133,7 +137,8 @@ private:
                           const QString &objectPath,
                           const QString &property,
                           const QString &interfaceName = {},
-                          bool iconQuery = false);
+                          bool iconQuery = false,
+                          bool initialQuery = false);
     void scheduleSniIconRefresh(const QString &key, const QString &interfaceName);
     void querySniIconProperties(const QString &key, quint64 generation, const QString &service, const QString &objectPath, const QString &interfaceName);
     void updateSniIconImage(SniEntry &entry);
@@ -182,6 +187,7 @@ private:
         int iconQueryPreviousChatState = 0;
         int iconQueryPreviousMentionCount = 0;
         bool initialQueryFailed = false;
+        int initialRepliesOutstanding = 0;
         quint64 generation = 0;
         quint64 ferdiumOwnerGeneration = 0;
     };
@@ -199,10 +205,12 @@ private:
     QDBusServiceWatcher m_ferdiumServiceWatcher;
     QTimer m_dndExpiryTimer;
     bool m_sniIconRefreshQueued = false;
+    bool m_sniItemListLoading = false;
     quint64 m_ferdiumOwnerGeneration = 0;
     quint32 m_ferdiumDirectCount = 0;
     quint32 m_ferdiumIndirectCount = 0;
     bool m_ferdiumServiceOwned = false;
+    bool m_ferdiumCountsRead = false;
     bool m_ferdiumFallbackSuppressed = false;
     bool m_ferdiumPropertiesMatchConnected = false;
     bool m_ferdiumQueryInFlight = false;

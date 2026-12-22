@@ -59,6 +59,8 @@ void AttentionReveal::setHold(Hold hold)
         startDuration();
     } else {
         m_durationTimer.stop();
+        dropExpired();
+        apply(true);
     }
 }
 
@@ -77,6 +79,7 @@ void AttentionReveal::setInhibited(bool inhibited)
         return;
     }
     m_inhibited = inhibited;
+    dropExpired();
     startDuration();
     apply(false);
 }
@@ -92,15 +95,17 @@ void AttentionReveal::update(const QList<TaskAttention> &tasks)
         Entry entry;
         if (known != m_entries.cend()) {
             entry = *known;
-        } else {
-            // A badge that comes with a new task is not news.
+        }
+        if (known == m_entries.cend() || !task.badgeSettled) {
+            // A badge that comes with a new task, or that is still being read
+            // from the app, is not news.
             entry.count = task.badgeCount;
         }
 
         if (task.demanding && !entry.demanding) {
             entry.seen = false;
             started = true;
-            if (!entry.repeatWindow.hasExpired()) {
+            if (!m_inhibited && !entry.repeatWindow.hasExpired()) {
                 m_repeating = true;
             }
         } else if (!task.demanding && entry.demanding) {
@@ -117,10 +122,6 @@ void AttentionReveal::update(const QList<TaskAttention> &tasks)
                 entry.countPending = true;
             }
             started = true;
-        } else if (m_hold == Hold::UntilCleared && task.badgeCount <= entry.baseline) {
-            // With a fixed time, a popup that expires (which drops the count)
-            // does not cut that time short.
-            entry.countPending = false;
         }
         entry.count = task.badgeCount;
 
@@ -128,6 +129,9 @@ void AttentionReveal::update(const QList<TaskAttention> &tasks)
     }
 
     m_entries = std::move(entries);
+    if (m_hold == Hold::UntilCleared || m_inhibited) {
+        dropExpired();
+    }
     if (started) {
         startDuration();
     }
@@ -151,6 +155,15 @@ bool AttentionReveal::hasPending() const
     return std::any_of(m_entries.cbegin(), m_entries.cend(), [](const Entry &entry) {
         return entry.isPending();
     });
+}
+
+void AttentionReveal::dropExpired()
+{
+    for (Entry &entry : m_entries) {
+        if (entry.isExpired()) {
+            entry.countPending = false;
+        }
+    }
 }
 
 void AttentionReveal::markAllSeen()

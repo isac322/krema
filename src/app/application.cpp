@@ -305,6 +305,8 @@ void Application::setupAttentionReveal()
     const auto updateDnd = [this]() {
         m_attentionReveal->setInhibited(m_notificationTracker->dndActive());
     };
+    // Connected before any dock loads: DockItem.qml relies on the reveal being
+    // decided when it hears that Do Not Disturb ended.
     connect(m_notificationTracker.get(), &NotificationTracker::dndActiveChanged, this, updateDnd);
     updateDnd();
 

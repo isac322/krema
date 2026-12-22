@@ -5,6 +5,7 @@
 
 #include <QList>
 #include <QObject>
+#include <QSet>
 #include <QString>
 
 namespace krema
@@ -22,6 +23,9 @@ struct TaskAttention {
     bool demanding = false;
     /// The count DockItem.qml shows as a badge.
     int badgeCount = 0;
+    /// False while badgeCount is still being read from the app or was hidden
+    /// until now: such a count says nothing about new notifications.
+    bool badgeSettled = true;
     /// One of the app's windows is the active window.
     bool active = false;
 };
@@ -48,7 +52,7 @@ Q_SIGNALS:
 private:
     void connectSources();
     void scheduleUpdate();
-    [[nodiscard]] QList<TaskAttention> collect() const;
+    [[nodiscard]] QList<TaskAttention> collect();
 
     DockModel *m_model;
     LauncherEntryTracker *m_launcherEntries;
@@ -56,6 +60,8 @@ private:
     /// Receiver of all source connections; exists while enabled.
     QObject *m_sources = nullptr;
     bool m_updateQueued = false;
+    /// Tasks whose badge count was not readable in the last update.
+    QSet<QString> m_unreadable;
 };
 
 } // namespace krema

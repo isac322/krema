@@ -54,6 +54,8 @@ def drop_on_trash(krema: Krema, path: Path) -> None:
         window = wait_until(
             lambda: next((w for w in kwin.app_windows() if w.pid == source.pid), None), message="drag source mapped"
         )
+        # Its own dock item shifts Trash: aim only after it has appeared.
+        wait_until(lambda: len(krema.items()) == len(APPS) + 2, message="drag source in the dock")
         start = (window.client_x + window.client_width // 2, window.client_y + window.client_height // 2)
         inp.drag(start, krema.settled_item_center(TRASH), steps=24, step_ms=30, hold_ms=400)
         wait_until(lambda: not path.exists(), timeout=15, message=f"{path.name} leaves its directory")

@@ -2153,6 +2153,15 @@ Item {
             compare(PreviewController.callsTo("showPreview").length, 0)
         }
 
+        function test_tooltipHidesWhenRowsDisappearUnderIt() {
+            addTasks(["A", "B"], { IsWindow: false })
+            let dock = makeDock(2)
+            hoverItem(items(dock)[1])
+            tryVerify(() => dockTooltip(dock).visible)
+            DockModel.tasksModel.removeTask(0)
+            verify(!dockTooltip(dock).visible)
+        }
+
         function test_trashBoundaryAtTheEnd() {
             DockSettings.separateLaunchers = true
             addTasks(["A", "B"], { IsLauncher: true, IsWindow: false })

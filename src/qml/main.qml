@@ -1779,7 +1779,9 @@ Item {
         // A file dragged onto Trash names what the drop will do.
         readonly property bool dropHint: externalDropArea.overTrash
         readonly property int itemIndex: dropHint ? DockModel.trashIndex : root.hoveredIndex
-        visible: dropHint || (show && root.hoveredName.length > 0)
+        // Rows can go away before the hover is re-tested; there is no item to
+        // point at then.
+        visible: itemIndex < dockRepeater.count && (dropHint || (show && root.hoveredName.length > 0))
 
         // Reset when hover changes
         onVisibleChanged: if (!visible) show = false

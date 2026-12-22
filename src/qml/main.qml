@@ -53,10 +53,15 @@ Item {
     // A separator is a real primary-axis slot, not an overlay in the normal
     // inter-icon gap. The boundary remains a model-free index so task and
     // keyboard indices are unchanged.
-    readonly property int taskZoneBoundary: DockSettings.separateLaunchers
-        && DockModel.pinnedTaskCount > 0
-        && DockModel.pinnedTaskCount < dockRepeater.count
-        ? DockModel.pinnedTaskCount : -1
+    // Trash is no task: it joins the zone it sits in or next to.
+    readonly property int taskZoneBoundary: {
+        const pinned = DockModel.pinnedTaskCount
+        const trash = DockModel.trashIndex
+        const tasks = dockRepeater.count - (trash >= 0 ? 1 : 0)
+        if (!DockSettings.separateLaunchers || pinned <= 0 || pinned >= tasks)
+            return -1
+        return trash >= 0 && trash <= pinned ? pinned + 1 : pinned
+    }
     readonly property real taskZoneSeparatorThickness: 1
     readonly property real taskZoneGap: taskZoneBoundary >= 0
         ? DockSettings.iconSpacing + taskZoneSeparatorThickness : 0
@@ -358,7 +363,7 @@ Item {
             // Open preview for the focused item (if it has windows); not for
             // a held hover that still awaits its post-menu reconcile.
             if (hoveredIndex >= 0 && !_hoverHeld) {
-                let idx = DockModel.tasksModel.index(hoveredIndex, 0)
+                let idx = DockModel.taskModelIndex(hoveredIndex)
                 let isWindow = DockModel.tasksModel.data(
                     idx, TaskManager.AbstractTasksModel.IsWindow)
                 if (isWindow) {
@@ -445,57 +450,43 @@ Item {
     }
 
 
-    // Compute the target index where the dragged item would be inserted.
-    // Compares mouse X with each icon's center X (including the source so
-    // that dropping near the original position keeps the item in place).
-    function computeDropIndex(globalMousePos) {
-        const separate = DockSettings.separateLaunchers
-        const sourcePinned = separate && DockModel.isPinned(root._dragSourceIndex)
-        if (DockView.isVertical) {
-            let panelRelY = globalMousePos - dockPanel.y
-            let items = []
-            for (let i = 0; i < dockRepeater.count; i++) {
-                let item = dockRepeater.itemAt(i)
-                if (!item) continue
-                if (separate && DockModel.isPinned(i) !== sourcePinned) continue
-                items.push({ idx: i, cx: _primaryRestSlotStart(item) + item.height / 2 })
-            }
-            if (items.length === 0) return -1
-            let bestIdx = items[0].idx
-            let bestDist = Math.abs(panelRelY - items[0].cx)
-            for (let j = 1; j < items.length; j++) {
-                let d = Math.abs(panelRelY - items[j].cx)
-                if (d < bestDist) { bestDist = d; bestIdx = items[j].idx }
-            }
-            return bestIdx
-        } else {
-            let panelRelX = globalMousePos - dockPanel.x
-            let items = []
-            for (let i = 0; i < dockRepeater.count; i++) {
-                let item = dockRepeater.itemAt(i)
-                if (!item) continue
-                if (separate && DockModel.isPinned(i) !== sourcePinned) continue
-                items.push({ idx: i, cx: _primaryRestSlotStart(item) + item.width / 2 })
-            }
-            if (items.length === 0) return -1
-            let bestIdx = items[0].idx
-            let bestDist = Math.abs(panelRelX - items[0].cx)
-            for (let j = 1; j < items.length; j++) {
-                let d = Math.abs(panelRelX - items[j].cx)
-                if (d < bestDist) { bestDist = d; bestIdx = items[j].idx }
-            }
-            return bestIdx
-        }
+    // Whether the drag source may be dropped on item @p i. With separate zones
+    // a task stays among its own kind; Trash can go anywhere.
+    function _acceptsReorder(i) {
+        const source = root._dragSourceIndex
+        if (!DockSettings.separateLaunchers || source === DockModel.trashIndex)
+            return true
+        const sourcePinned = DockModel.isPinned(source)
+        if (i === DockModel.trashIndex)
+            return taskZoneBoundary < 0 || (i < taskZoneBoundary) === sourcePinned
+        return DockModel.isPinned(i) === sourcePinned
     }
 
-    // Compute which icon is under an external drop cursor (unscaled hit test).
-    function computeExternalDropIndex(dropX) {
+    // Compute the target index where the dragged item would be inserted.
+    // Compares the pointer with each icon's rest centre (including the source so
+    // that dropping near the original position keeps the item in place).
+    function computeDropIndex(globalMousePos) {
+        const vertical = DockView.isVertical
+        const panelPos = globalMousePos - (vertical ? dockPanel.y : dockPanel.x)
+        let best = -1
+        let bestDist = Infinity
+        for (let i = 0; i < dockRepeater.count; i++) {
+            let item = dockRepeater.itemAt(i)
+            if (!item || !_acceptsReorder(i)) continue
+            let d = Math.abs(panelPos - _primaryRestSlotStart(item) - (vertical ? item.height : item.width) / 2)
+            if (d < bestDist) { bestDist = d; best = i }
+        }
+        return best
+    }
+
+    // Icon under an external drag at @p pos on the primary axis, in dockPanel
+    // coordinates (unscaled hit test).
+    function computeExternalDropIndex(pos) {
         for (let i = 0; i < dockRepeater.count; i++) {
             let item = dockRepeater.itemAt(i)
             if (!item) continue
-            let itemLeft = _primaryRestSlotStart(item)
-            let itemRight = itemLeft + item.width
-            if (dropX >= itemLeft && dropX <= itemRight) return i
+            let start = _primaryRestSlotStart(item)
+            if (pos >= start && pos <= start + (DockView.isVertical ? item.height : item.width)) return i
         }
         return -1
     }
@@ -509,7 +500,7 @@ Item {
         if (_hoverHeld) return
         if (!DockSettings.previewEnabled) return
         if (hoveredIndex < 0 || PreviewController.visible) return
-        let idx = DockModel.tasksModel.index(hoveredIndex, 0)
+        let idx = DockModel.taskModelIndex(hoveredIndex)
         let isWindow = DockModel.tasksModel.data(
             idx, TaskManager.AbstractTasksModel.IsWindow)
         if (isWindow) {
@@ -949,7 +940,7 @@ Item {
             }
             if (root.hoveredIndex < 0) return
             if (mouse.button === Qt.LeftButton) {
-                let idx = DockModel.tasksModel.index(root.hoveredIndex, 0)
+                let idx = DockModel.taskModelIndex(root.hoveredIndex)
                 let isWindow = DockModel.tasksModel.data(
                     idx, TaskManager.AbstractTasksModel.IsWindow)
                 let isGroup = DockModel.tasksModel.data(
@@ -1419,7 +1410,7 @@ Item {
 
             Repeater {
                 id: dockRepeater
-                model: DockModel.tasksModel
+                model: DockModel.items
                 property int layoutRevision: 0
                 onCountChanged: root.scheduleDelegateGeometryRefresh()
                 onItemAdded: {
@@ -1457,7 +1448,7 @@ Item {
                     }
 
                     delegateGeometryTarget: delegateGeometryProxy
-                    z: (root.hoveredIndex === index) ? 1 : 0
+                    z: root.hoveredIndex === index || dropScale > 1 ? 1 : 0
                     isKeyboardFocused: root.keyboardNavigating && root.hoveredIndex === index
                     iconSize: DockSettings.iconSize
                     maxZoomFactor: DockSettings.maxZoomFactor
@@ -1480,6 +1471,7 @@ Item {
                     isDragSource: root._dragActive && root._dragSourceIndex === index
                     isExternalDropTarget: externalDropArea.containsDrag
                                           && externalDropArea.dropTargetIndex === index
+                                          && (!isTrash || externalDropArea.overTrash)
                 }
             }
         }
@@ -1539,59 +1531,91 @@ Item {
             Accessible.ignored: !visible
 
             Connections {
-                target: DockModel.tasksModel
+                target: DockModel.items
                 function onLayoutChanged() { dockRepeater.layoutRevision++ }
                 function onRowsMoved() { dockRepeater.layoutRevision++ }
                 function onModelReset() { dockRepeater.layoutRevision++ }
             }
         }
+    }
 
-        // External drag and drop (files, .desktop, URLs from other apps)
-        DropArea {
-            id: externalDropArea
-            anchors.fill: parent
-            // DropArea `keys` match Drag.keys of the source, not MIME formats,
-            // so no filter is set here; MIME URI lists are handled in normalizedUrls().
-            property int dropTargetIndex: -1
+    // External drag and drop (files, .desktop, URLs from other apps). Covers the
+    // whole surface: a hidden dock only has its reveal strip under the pointer.
+    DropArea {
+        id: externalDropArea
+        anchors.fill: parent
+        // DropArea `keys` match Drag.keys of the source, not MIME formats,
+        // so no filter is set here; MIME URI lists are handled in normalizedUrls().
 
-            onEntered: function(drag) {
-                drag.accepted = true
+        property int dropTargetIndex: -1
+        readonly property bool overTrash: containsDrag && dropTargetIndex >= 0
+            && dropTargetIndex === DockModel.trashIndex && _carriesFiles
+        property bool _carriesFiles: false
+
+        // Judged by format only: reading the URLs waits for the source
+        // application, which would stall the dock in the middle of the drag.
+        // Browsers offer links and images as URLs too, next to HTML.
+        function _offersFiles(drag) {
+            return drag.hasUrls && !drag.formats.some(
+                format => format === "text/html" || format === "text/x-moz-url")
+        }
+
+        function _onPanel(x, y) {
+            return x >= dockPanel.x && x <= dockPanel.x + dockPanel.width
+                && y >= dockPanel.y && y <= dockPanel.y + dockPanel.height
+        }
+        function _targetAt(x, y) {
+            return _onPanel(x, y)
+                ? root.computeExternalDropIndex(DockView.isVertical ? y - dockPanel.y : x - dockPanel.x) : -1
+        }
+        function _finish() {
+            dropTargetIndex = -1
+            if (!root._pointerOnDock)
+                DockVisibility.setHovered(false)
+        }
+
+        onEntered: function(drag) {
+            drag.accepted = true
+            _carriesFiles = _offersFiles(drag)
+            // The compositor sends no pointer events during a drag, so this is
+            // the only sign that a hidden dock has to come up.
+            DockVisibility.setHovered(true)
+        }
+
+        onPositionChanged: function(drag) {
+            dropTargetIndex = _targetAt(drag.x, drag.y)
+            drag.accepted = dropTargetIndex < 0 || dropTargetIndex !== DockModel.trashIndex || _carriesFiles
+        }
+
+        onDropped: function(drop) {
+            const target = _targetAt(drop.x, drop.y)
+            const urls = _onPanel(drop.x, drop.y) ? ExternalDrop.normalizedUrls(drop) : []
+            _finish()
+            if (urls.length === 0) {
+                drop.accepted = false
+                return
             }
 
-            onPositionChanged: function(drag) {
-                dropTargetIndex = root.computeExternalDropIndex(drag.x)
-            }
-
-            onDropped: function(drop) {
-                let urls = ExternalDrop.normalizedUrls(drop)
-
-                if (urls.length === 0) {
+            if (target >= 0 && target === DockModel.trashIndex) {
+                // Whatever the files are, Trash means trash: a .desktop file too.
+                if (!DockModel.trash.canTrash(urls)) {
                     drop.accepted = false
-                    dropTargetIndex = -1
                     return
                 }
-
-                // Check first URL to classify the drop
-                let firstUrl = urls[0]
-                let isLauncher = DockModel.isDesktopFile(firstUrl)
-
-                if (isLauncher) {
-                    // .desktop file → add as pinned launcher
-                    DockActions.addLauncher(firstUrl)
-                } else if (dropTargetIndex >= 0) {
-                    // Regular file(s) on an app icon → open with that app
-                    DockActions.openUrlsWithTask(dropTargetIndex, urls)
-                }
-                // else: regular file on dock background → no action
-
-                drop.accepted = true
-                dropTargetIndex = -1
+                DockActions.openUrlsWithTask(target, urls)
+            } else if (DockModel.isDesktopFile(urls[0])) {
+                // .desktop file -> add as pinned launcher
+                DockActions.addLauncher(urls[0])
+            } else if (target >= 0) {
+                // Regular file(s) on an app icon -> open with that app
+                DockActions.openUrlsWithTask(target, urls)
             }
+            // else: regular file on dock background -> no action
 
-            onExited: {
-                dropTargetIndex = -1
-            }
+            drop.accepted = true
         }
+
+        onExited: _finish()
     }
 
     // Floating drag ghost icon (follows cursor during internal reorder drag)
@@ -1724,7 +1748,7 @@ Item {
             // Row removed under the hover before the re-hit-test ran.
             if (root.hoveredIndex >= dockRepeater.count
                     || !dockRepeater.itemAt(root.hoveredIndex)) return
-            let idx = DockModel.tasksModel.index(root.hoveredIndex, 0)
+            let idx = DockModel.taskModelIndex(root.hoveredIndex)
             let isWindow = DockModel.tasksModel.data(
                 idx, TaskManager.AbstractTasksModel.IsWindow)
             if (DockSettings.previewEnabled && isWindow) {
@@ -1752,7 +1776,10 @@ Item {
         objectName: "dockTooltip"
         Accessible.ignored: true
         property bool show: false
-        visible: show && root.hoveredName.length > 0
+        // A file dragged onto Trash names what the drop will do.
+        readonly property bool dropHint: externalDropArea.overTrash
+        readonly property int itemIndex: dropHint ? DockModel.trashIndex : root.hoveredIndex
+        visible: dropHint || (show && root.hoveredName.length > 0)
 
         // Reset when hover changes
         onVisibleChanged: if (!visible) show = false
@@ -1760,24 +1787,28 @@ Item {
         // Longer names elide on vertical docks instead of clipping at the surface edge
         readonly property real maxSideWidth: Kirigami.Units.gridUnit * 15
 
+        // Clears the item while it rises towards a dragged file.
+        readonly property real gap: Kirigami.Units.largeSpacing
+            + (dropHint ? DockSettings.iconSize * ((dockRepeater.itemAt(itemIndex)?.dropScale ?? 1) - 1) : 0)
+
         // Position on the opposite side of the dock edge
         x: {
-            if (root.hoveredIndex < 0 || root.hoveredIndex >= dockRepeater.count)
+            if (itemIndex < 0 || itemIndex >= dockRepeater.count)
                 return 0
-            let item = dockRepeater.itemAt(root.hoveredIndex)
+            let item = dockRepeater.itemAt(itemIndex)
             if (!item) return 0
-            let sp = Kirigami.Units.largeSpacing
+            let sp = gap
             if (DockView.edge === 2) return dockPanel.x + dockPanel.width + sp  // Left → right
             if (DockView.edge === 3) return dockPanel.x - width - sp            // Right → left
             // Visual centre: rest centre plus the animated zoom offset (Scale keeps the centre)
             return dockPanel.x + root._primaryRestSlotStart(item) + item.width / 2 + item.currentOffset - width / 2
         }
         y: {
-            if (root.hoveredIndex < 0 || root.hoveredIndex >= dockRepeater.count)
+            if (itemIndex < 0 || itemIndex >= dockRepeater.count)
                 return 0
-            let item = dockRepeater.itemAt(root.hoveredIndex)
+            let item = dockRepeater.itemAt(itemIndex)
             if (!item) return 0
-            let sp = Kirigami.Units.largeSpacing
+            let sp = gap
             if (DockView.edge === 0) return dockPanel.y + dockPanel.height + sp  // Top → below
             if (DockView.edge === 1) return dockPanel.y - height - sp            // Bottom → above
             return dockPanel.y + root._primaryRestSlotStart(item) + item.height / 2 + item.currentOffset - height / 2
@@ -1799,7 +1830,7 @@ Item {
                 ? Math.min(implicitWidth, tooltipItem.maxSideWidth - Kirigami.Units.largeSpacing * 2)
                 : implicitWidth
             elide: Text.ElideRight
-            text: root.hoveredName
+            text: tooltipItem.dropHint ? i18nc("@info:tooltip while dragging files", "Move to Trash") : root.hoveredName
             Accessible.ignored: true
         }
 
@@ -1828,7 +1859,7 @@ Item {
     // Reacts to TasksModel row insertion — more responsive than polling.
     // _tryAutoPreview() honours the hover-preview setting.
     Connections {
-        target: DockModel.tasksModel
+        target: DockModel.items
         function onRowsInserted() {
             root._tryAutoPreview()
             root.scheduleDelegateGeometryRefresh()

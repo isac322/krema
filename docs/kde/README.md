@@ -82,7 +82,7 @@ Verified API documentation from actual KDE headers (`/usr/include/`).
 
 | Document | Description |
 |----------|-------------|
-| [trash.md](trash.md) | KIO Trash — KCoreDirLister `trash:/` watching, EmptyTrashJob, OpenUrlJob, drop-to-trash, KNotificationJobUiDelegate |
+| [trash.md](trash.md) | KIO Trash — empty/full state of `trash:/`, DeleteOrTrashJob, OpenUrlJob, icons, drops |
 
 ### Reference
 

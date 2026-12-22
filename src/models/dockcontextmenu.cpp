@@ -26,30 +26,43 @@ DockContextMenu::DockContextMenu(DockModel *model, DockActions *actions, Notific
 {
 }
 
-void DockContextMenu::showForTask(int index)
+namespace
 {
-    const auto tasksModel = m_model->tasks();
-    const QModelIndex idx = tasksModel.index(index, 0);
-    if (!idx.isValid()) {
-        return;
-    }
 
-    const bool isWindow = idx.data(tasks::roles().IsWindow).toBool();
-    const QString name = idx.data(Qt::DisplayRole).toString();
-
-    const bool pinned = m_model->isPinned(index);
-
+QMenu *createMenu(const QString &title)
+{
     auto *menu = new QMenu();
     menu->setAttribute(Qt::WA_DeleteOnClose);
 
-    // App name header (disabled, bold)
-    QAction *header = menu->addAction(name);
+    // Item name header (disabled, bold)
+    QAction *header = menu->addAction(title);
     header->setEnabled(false);
     QFont boldFont = header->font();
     boldFont.setBold(true);
     header->setFont(boldFont);
 
     menu->addSeparator();
+    return menu;
+}
+
+} // namespace
+
+void DockContextMenu::showForTask(int index)
+{
+    if (index >= 0 && index == m_model->trashIndex()) {
+        showForTrash();
+        return;
+    }
+
+    const QModelIndex idx = m_model->taskModelIndex(index);
+    if (!idx.isValid()) {
+        return;
+    }
+
+    const bool isWindow = idx.data(tasks::roles().IsWindow).toBool();
+    const bool pinned = m_model->isPinned(index);
+
+    QMenu *menu = createMenu(idx.data(Qt::DisplayRole).toString());
 
     // Desktop entry actions (e.g. "New Private Window"), placed like Plasma's
     // task manager. Group parents report their first window's launcher URL.
@@ -113,6 +126,19 @@ void DockContextMenu::showForTask(int index)
     menu->addAction(QIcon::fromTheme(QStringLiteral("configure")), i18nc("@action:inmenu", "Krema Settings..."), this, [this]() {
         Q_EMIT settingsRequested();
     });
+
+    popup(menu);
+}
+
+void DockContextMenu::showForTrash()
+{
+    TrashManager *trash = m_model->trash();
+    QMenu *menu = createMenu(i18nc("@title:menu", "Trash"));
+
+    menu->addAction(QIcon::fromTheme(QStringLiteral("document-open-folder")), i18nc("@action:inmenu", "Open"), trash, &TrashManager::openTrash);
+
+    QAction *empty = menu->addAction(QIcon::fromTheme(QStringLiteral("trash-empty")), i18nc("@action:inmenu", "Empty Trash"), trash, &TrashManager::emptyTrash);
+    empty->setEnabled(!trash->isEmpty());
 
     popup(menu);
 }

@@ -178,6 +178,7 @@ Quick reference: which scenarios to re-run when a source file changes.
 | `src/shell/attentionreveal.*`, `src/models/attentiontracker.*` | 07 (VIS-012) |
 | `src/models/dockactions.*` | 02, 03, 04, 05, 06 |
 | `src/models/dockcontextmenu.*` | 04 |
+| `src/models/trashmanager.*` | 04, 05, 06 |
 | `src/models/desktopactions.*` | 04 |
 | `src/models/notificationtracker.*` | 01, 04, 06 |
 | `src/models/launcherentrytracker.*` | 01 |
@@ -205,6 +206,7 @@ Quick reference: which scenarios to re-run when a source file changes.
 | `src/qml/PanelBackground.qml`, `src/style/backgroundstyle.*`, `src/style/systemcolors.*` | 06 (SET-004, SET-007, SET-029) |
 | `src/shell/dockview.*` | 02, 06 (SET-021), 07 (VIS-004, VIS-009, VIS-010) |
 | `src/models/dockmodel.*` | 01, 02, 03, 04, 05, 06 |
+| `src/models/dockitemsmodel.*` | 01, 02, 03, 04, 05, 06 |
 | `src/models/taskiconprovider.*` | 01, 03, 05 |
 | `src/shell/multidockmanager.*` | 02, 03, 06, 07 |
 | `src/shell/edgetrigger.*` | 06 |

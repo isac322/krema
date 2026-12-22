@@ -1266,3 +1266,18 @@ Settings → Behavior.
 covers step 1, the switch and the timeline of steps 2 and 4, and step 8.
 `tests/qml/tst_settings_behavior.qml` covers the resize. The other stage scenes, Exact Values, undo, and search are manual checks. The real dock
 is covered by VIS-012.
+## TC SET-TRASH: Show Trash Applies Live and Persists
+
+**Precondition:** Default configuration; Settings → Behavior is open.
+
+**Steps:**
+1. Check that the dock has no Trash item, then turn on **Show Trash in the dock**.
+2. Turn it off again.
+
+**Expected:**
+- The Trash item appears at the end of the dock and in the page's preview at once, and
+  disappears again. `[General]` saves `ShowTrash=true`.
+
+**Verification:** AT-SPI switch and dock items, kremarc
+
+**Automated:** tests/appium/test_13_trash.py::test_show_trash_switch

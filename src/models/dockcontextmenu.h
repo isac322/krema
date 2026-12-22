@@ -32,7 +32,7 @@ class DockContextMenu : public QObject
 public:
     explicit DockContextMenu(DockModel *model, DockActions *actions, NotificationTracker *tracker, QObject *parent = nullptr);
 
-    /// Show the native context menu for the task at @p index.
+    /// Show the native context menu for the item (task or Trash) at @p index.
     Q_INVOKABLE void showForTask(int index);
 
     /// Show dock-wide actions from empty dock space, including Quit Krema.
@@ -52,6 +52,7 @@ private:
     bool m_open = false;
 
     void setOpen(bool open);
+    void showForTrash();
     void popup(QMenu *menu);
 };
 

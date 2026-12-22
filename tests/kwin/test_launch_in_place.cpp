@@ -1220,6 +1220,113 @@ TEST_CASE("Real startup replacement preserves mixed-mode unpinned anchors", "[la
     CHECK(windowRows() == 0);
 }
 
+namespace
+{
+
+// layout() with Trash as "T".
+QStringList itemLayout()
+{
+    const QStringList tasks = layout();
+    QStringList items;
+    for (int index = 0; index < model().items()->rowCount(); ++index) {
+        const int row = model().taskRow(index);
+        items.append(row < 0 ? QStringLiteral("T") : tasks.value(row));
+    }
+    return items;
+}
+
+bool awaitItems(const QString &expected)
+{
+    const auto reached = [&expected] {
+        return itemLayout().join(QLatin1Char(' ')) == expected;
+    };
+    const bool settled = QTest::qWaitFor(reached, kTimeoutMs) && settleEvents() && reached();
+    UNSCOPED_INFO("expected " << expected.toStdString() << ", have " << itemLayout().join(QLatin1Char(' ')).toStdString());
+    return settled;
+}
+
+} // namespace
+
+TEST_CASE("Trash keeps its place among launchers, windows and restarts", "[launch-in-place][trash]")
+{
+    const auto cleanup = qScopeGuard([] {
+        model().setTrashVisible(false);
+        model().setTrashSlot(-1);
+        configure(false);
+        CHECK(awaitLayout({QStringLiteral("L0"), QStringLiteral("L1"), QStringLiteral("L2")}));
+    });
+    REQUIRE(installDesktopEntries());
+    configure(false);
+    REQUIRE(awaitItems(QStringLiteral("L0 L1 L2")));
+
+    // Default place: the end, also for windows opened later.
+    model().setTrashVisible(true);
+    REQUIRE(awaitItems(QStringLiteral("L0 L1 L2 T")));
+    CHECK(model().itemIndex(2) == 2);
+    {
+        Children children;
+        REQUIRE(children.start(QStringLiteral("krema-inplace-unpinned-u")));
+        CHECK(awaitItems(QStringLiteral("L0 L1 L2 W-1 T")));
+
+        // Between pinned launchers. Task rows, and so Meta+number, are unchanged.
+        REQUIRE(model().moveTask(4, 1));
+        CHECK(awaitItems(QStringLiteral("L0 T L1 L2 W-1")));
+        CHECK(model().trashSlot() == 1);
+        CHECK(layout() == QStringList{QStringLiteral("L0"), QStringLiteral("L1"), QStringLiteral("L2"), QStringLiteral("W-1")});
+        CHECK(model().itemIndex(1) == 2);
+
+        // A launcher in front of Trash is replaced by its window in place.
+        REQUIRE(children.start(kAppIds[0]));
+        CHECK(awaitItems(QStringLiteral("W0 T L1 L2 W-1")));
+
+        // Behind the launchers, in front of running apps.
+        REQUIRE(model().moveTask(1, 3));
+        CHECK(awaitItems(QStringLiteral("W0 L1 L2 T W-1")));
+        CHECK(model().trashSlot() == 3);
+    }
+    REQUIRE(awaitItems(QStringLiteral("L0 L1 L2 T")));
+    {
+        // The saved slot, not "currently last", decides where new windows go.
+        Children children;
+        REQUIRE(children.start(QStringLiteral("krema-inplace-unpinned-u")));
+        CHECK(awaitItems(QStringLiteral("L0 L1 L2 T W-1")));
+
+        // With zones Trash may sit in either one, but a task stays in its own.
+        model().setSeparateLaunchers(true);
+        REQUIRE(settleEvents());
+        CHECK_FALSE(model().moveTask(4, 1));
+        REQUIRE(model().moveTask(3, 4));
+        CHECK(awaitItems(QStringLiteral("L0 L1 L2 W-1 T")));
+        CHECK(model().trashSlot() == -1);
+        CHECK_FALSE(model().moveTask(2, 4));
+        model().setSeparateLaunchers(false);
+    }
+    REQUIRE(awaitItems(QStringLiteral("L0 L1 L2 T")));
+
+    // Dragging a launcher across Trash changes what is in front of it.
+    REQUIRE(model().moveTask(3, 1));
+    REQUIRE(model().moveTask(3, 0));
+    CHECK(awaitItems(QStringLiteral("L0 L1 T L2")));
+    CHECK(model().trashSlot() == 2);
+    CHECK(model().pinnedLaunchers() == QStringList{launcher(kAppIds[2]), launcher(kAppIds[0]), launcher(kAppIds[1])});
+    // Dropping it on Trash only swaps the two.
+    REQUIRE(model().moveTask(1, 2));
+    CHECK(awaitItems(QStringLiteral("L0 T L1 L2")));
+    CHECK(model().trashSlot() == 1);
+
+    // Unpinning a launcher in front of Trash moves the slot with it.
+    REQUIRE(model().tasks().requestRemoveLauncher(QUrl(launcher(kAppIds[2]))));
+    CHECK(awaitItems(QStringLiteral("T L0 L1")));
+    CHECK(model().trashSlot() == 0);
+
+    // A saved slot is restored when the item is shown again (as on startup).
+    model().setTrashVisible(false);
+    configure(false);
+    model().setTrashSlot(2);
+    model().setTrashVisible(true);
+    CHECK(awaitItems(QStringLiteral("L0 L1 T L2")));
+}
+
 int main(int argc, char *argv[])
 {
     if (argc > 1 && qstrcmp(argv[1], "--child") == 0) {

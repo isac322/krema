@@ -3,20 +3,24 @@
 
 #include "trashmanager.h"
 
-#include <KCoreDirLister>
-#include <KIO/CopyJob>
-#include <KJob>
-#include <KIO/EmptyTrashJob>
+#include <KDirNotify>
+#include <KDirWatch>
+#include <KIO/DeleteOrTrashJob>
+#include <KIO/ListJob>
 #include <KIO/OpenUrlJob>
-#include <KIconLoader>
 #include <KNotificationJobUiDelegate>
 
-#include <QDir>
+#include <QDBusConnection>
+#include <QDirIterator>
 #include <QFileInfo>
-#include <QFileSystemWatcher>
 #include <QIcon>
+#include <QLoggingCategory>
 #include <QStandardPaths>
-#include <QStringList>
+
+#include <algorithm>
+#include <memory>
+
+Q_LOGGING_CATEGORY(lcTrash, "krema.trash")
 
 namespace krema
 {
@@ -24,14 +28,38 @@ namespace krema
 namespace
 {
 
-constexpr int s_fewMaximum = 4;
-constexpr int s_moderateMaximum = 19;
-
-void startWithErrorNotifications(KJob *job)
+QUrl trashRoot()
 {
-    if (!job) {
-        return;
+    return QUrl(QStringLiteral("trash:/"));
+}
+
+QString homeTrash()
+{
+    return QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QLatin1String("/Trash");
+}
+
+// An entry is a .trashinfo record together with its file, as in kio_trash.
+bool homeTrashHasItems()
+{
+    const QString trash = homeTrash();
+    QDirIterator records(trash + QLatin1String("/info"), {QStringLiteral("*.trashinfo")}, QDir::Files | QDir::Hidden);
+    while (records.hasNext()) {
+        records.next();
+        const QFileInfo file(trash + QLatin1String("/files/") + records.fileInfo().completeBaseName());
+        if (file.exists() || file.isSymLink()) {
+            return true;
+        }
     }
+    return false;
+}
+
+bool isInTrash(const QString &url)
+{
+    return url.startsWith(QLatin1String("trash:"));
+}
+
+void startWithNotifiedErrors(KJob *job)
+{
     job->setUiDelegate(new KNotificationJobUiDelegate(KJobUiDelegate::AutoErrorHandlingEnabled));
     job->start();
 }
@@ -40,77 +68,47 @@ void startWithErrorNotifications(KJob *job)
 
 TrashManager::TrashManager(QObject *parent)
     : QObject(parent)
-    , m_watcher(new QFileSystemWatcher(this))
-    , m_lister(new KCoreDirLister(this))
 {
-    connect(m_lister, &KCoreDirLister::newItems, this, [this](const auto &) {
-        updateState();
-    });
-    connect(m_lister, &KCoreDirLister::itemsAdded, this, [this](const auto &, const auto &) {
-        updateState();
-    });
-    connect(m_lister, &KCoreDirLister::itemsDeleted, this, [this](const auto &) {
-        updateState();
-    });
-    connect(m_lister, qOverload<>(&KCoreDirLister::clear), this, &TrashManager::updateState);
-    connect(m_lister, qOverload<>(&KCoreDirLister::completed), this, &TrashManager::updateState);
-    connect(m_watcher, &QFileSystemWatcher::directoryChanged, this, [this] {
-        updateTrashWatcher();
-        m_lister->openUrl(QUrl(QStringLiteral("trash:/")), KCoreDirLister::Reload);
-    });
-
-    if (auto *iconLoader = KIconLoader::global()) {
-        connect(iconLoader, &KIconLoader::iconChanged, this, [this] {
-            updateIconName();
-        });
-    }
-    updateTrashWatcher();
-    m_lister->setAutoUpdate(true);
-    m_lister->openUrl(QUrl(QStringLiteral("trash:/")));
-    updateState();
-}
-
-void TrashManager::updateTrashWatcher()
-{
-    const QString dataLocation = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);
-    if (dataLocation.isEmpty()) {
-        return;
-    }
-
-    const QString trashDirectory = QDir(dataLocation).filePath(QStringLiteral("Trash"));
-    QStringList paths;
-    if (QFileInfo(trashDirectory).isDir()) {
-        paths.append(trashDirectory);
-
-        const QString filesDirectory = QDir(trashDirectory).filePath(QStringLiteral("files"));
-        if (QFileInfo(filesDirectory).isDir()) {
-            paths.append(filesDirectory);
-        }
-        const QString infoDirectory = QDir(trashDirectory).filePath(QStringLiteral("info"));
-        if (QFileInfo(infoDirectory).isDir()) {
-            paths.append(infoDirectory);
-        }
-    } else if (QFileInfo(dataLocation).isDir()) {
-        paths.append(dataLocation);
-    }
-
-    for (const QString &path : m_watcher->directories()) {
-        if (!paths.contains(path)) {
-            m_watcher->removePath(path);
-        }
-    }
-    for (const QString &path : paths) {
-        if (!m_watcher->directories().contains(path)) {
-            m_watcher->addPath(path);
-        }
-    }
 }
 
 TrashManager::~TrashManager() = default;
 
-int TrashManager::itemCount() const
+void TrashManager::setActive(bool active)
 {
-    return m_itemCount;
+    if (active == (m_watch != nullptr)) {
+        return;
+    }
+    if (!active) {
+        delete std::exchange(m_watch, nullptr);
+        delete std::exchange(m_dirNotify, nullptr);
+        return;
+    }
+
+    m_watch = new KDirWatch(this);
+    // Works for a trash that does not exist yet, too.
+    m_watch->addDir(homeTrash() + QLatin1String("/info"));
+    connect(m_watch, &KDirWatch::dirty, this, &TrashManager::refresh);
+    connect(m_watch, &KDirWatch::created, this, &TrashManager::refresh);
+    connect(m_watch, &KDirWatch::deleted, this, &TrashManager::refresh);
+
+    m_dirNotify = new OrgKdeKDirNotifyInterface(QString(), QString(), QDBusConnection::sessionBus(), this);
+    connect(m_dirNotify, &OrgKdeKDirNotifyInterface::FilesAdded, this, [this](const QString &directory) {
+        if (isInTrash(directory)) {
+            refresh();
+        }
+    });
+    connect(m_dirNotify, &OrgKdeKDirNotifyInterface::FilesRemoved, this, [this](const QStringList &files) {
+        if (std::any_of(files.cbegin(), files.cend(), isInTrash)) {
+            refresh();
+        }
+    });
+    connect(m_dirNotify, &OrgKdeKDirNotifyInterface::FileMoved, this, [this](const QString &source, const QString &destination) {
+        if (isInTrash(source) || isInTrash(destination)) {
+            refresh();
+        }
+    });
+
+    refresh();
 }
 
 bool TrashManager::isEmpty() const
@@ -118,78 +116,95 @@ bool TrashManager::isEmpty() const
     return m_empty;
 }
 
-TrashManager::Level TrashManager::level() const
-{
-    return m_level;
-}
-
 QString TrashManager::iconName() const
 {
-    return m_iconName;
+    const QString full = QStringLiteral("user-trash-full");
+    return !m_empty && QIcon::hasThemeIcon(full) ? full : QStringLiteral("user-trash");
+}
+
+QList<QUrl> TrashManager::trashableUrls(const QList<QUrl> &urls)
+{
+    QList<QUrl> trashable;
+    std::copy_if(urls.cbegin(), urls.cend(), std::back_inserter(trashable), [](const QUrl &url) {
+        return url.isLocalFile();
+    });
+    return trashable;
+}
+
+bool TrashManager::canTrash(const QList<QUrl> &urls) const
+{
+    return !trashableUrls(urls).isEmpty();
 }
 
 void TrashManager::openTrash()
 {
-    auto *job = new KIO::OpenUrlJob(QUrl(QStringLiteral("trash:/")));
-    startWithErrorNotifications(job);
+    startWithNotifiedErrors(new KIO::OpenUrlJob(trashRoot(), QStringLiteral("inode/directory")));
 }
 
 void TrashManager::trashUrls(const QList<QUrl> &urls)
 {
-    if (urls.isEmpty()) {
+    const QList<QUrl> trashable = trashableUrls(urls);
+    if (trashable.isEmpty()) {
         return;
     }
-    auto *job = KIO::trash(urls);
-    if (!job) {
-        return;
-    }
-    connect(job, &KJob::result, this, [this] {
-        m_lister->openUrl(QUrl(QStringLiteral("trash:/")), KCoreDirLister::Reload);
-    });
-    startWithErrorNotifications(job);
+    startWithNotifiedErrors(new KIO::DeleteOrTrashJob(trashable, KIO::AskUserActionInterface::Trash, KIO::AskUserActionInterface::DefaultConfirmation, this));
 }
 
 void TrashManager::emptyTrash()
 {
-    auto *job = KIO::emptyTrash();
-    if (!job) {
+    // One confirmation dialog at a time.
+    if (m_emptyJob) {
         return;
     }
-    connect(job, &KJob::result, this, [this] {
-        m_lister->openUrl(QUrl(QStringLiteral("trash:/")), KCoreDirLister::Reload);
+    m_emptyJob = new KIO::DeleteOrTrashJob({}, KIO::AskUserActionInterface::EmptyTrash, KIO::AskUserActionInterface::DefaultConfirmation, this);
+    startWithNotifiedErrors(m_emptyJob);
+}
+
+void TrashManager::refresh()
+{
+    // One record in the home trash answers the question; only an empty home
+    // trash needs KIO to look at the other volumes.
+    if (homeTrashHasItems()) {
+        setEmpty(false);
+    } else {
+        listAllVolumes();
+    }
+}
+
+void TrashManager::listAllVolumes()
+{
+    if (m_listJob) {
+        m_listAgain = true;
+        return;
+    }
+    auto *job = KIO::listDir(trashRoot(), KIO::HideProgressInfo);
+    m_listJob = job;
+    const auto found = std::make_shared<bool>(false);
+    connect(job, &KIO::ListJob::entries, this, [found](KIO::Job *, const KIO::UDSEntryList &entries) {
+        *found = *found || std::any_of(entries.cbegin(), entries.cend(), [](const KIO::UDSEntry &entry) {
+            const QString name = entry.stringValue(KIO::UDSEntry::UDS_NAME);
+            return name != QLatin1String(".") && name != QLatin1String("..");
+        });
     });
-    startWithErrorNotifications(job);
+    connect(job, &KJob::result, this, [this, found](KJob *finished) {
+        m_listJob = nullptr;
+        if (std::exchange(m_listAgain, false)) {
+            refresh();
+        } else if (finished->error()) {
+            qCWarning(lcTrash) << "Could not list the trash:" << finished->errorString();
+        } else {
+            setEmpty(!*found);
+        }
+    });
 }
 
-void TrashManager::updateState()
+void TrashManager::setEmpty(bool empty)
 {
-    const int itemCount = m_lister ? m_lister->items().size() : 0;
-    const bool empty = itemCount == 0;
-    const Level level = itemCount == 0 ? Empty : itemCount <= s_fewMaximum ? Few : itemCount <= s_moderateMaximum ? Moderate : Many;
-
-    if (m_itemCount != itemCount) {
-        m_itemCount = itemCount;
-        Q_EMIT itemCountChanged();
-    }
-    if (m_empty != empty) {
-        m_empty = empty;
-        Q_EMIT emptyChanged();
-    }
-    if (m_level != level) {
-        m_level = level;
-        Q_EMIT levelChanged();
-    }
-    updateIconName();
-}
-
-void TrashManager::updateIconName()
-{
-    const QString iconName = m_empty || !QIcon::hasThemeIcon(QStringLiteral("user-trash-full")) ? QStringLiteral("user-trash") : QStringLiteral("user-trash-full");
-    if (m_iconName == iconName) {
+    if (m_empty == empty) {
         return;
     }
-    m_iconName = iconName;
-    Q_EMIT iconNameChanged();
+    m_empty = empty;
+    Q_EMIT emptyChanged();
 }
 
 } // namespace krema

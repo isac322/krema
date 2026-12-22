@@ -58,6 +58,8 @@ add_library(krema_lib STATIC
     models/dockmodel.cpp
     models/taskbackend.h
     models/taskbackend.cpp
+    models/dockitemsmodel.h
+    models/dockitemsmodel.cpp
     models/trashmanager.h
     models/trashmanager.cpp
     models/dockactions.h
@@ -121,6 +123,7 @@ target_link_libraries(krema_lib PUBLIC
     KF6::XmlGui
     KF6::Service
     KF6::KIOGui
+    KF6::KIOWidgets
     KF6::JobWidgets
     LayerShellQt::Interface
     Wayland::Client

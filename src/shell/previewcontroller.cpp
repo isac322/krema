@@ -166,7 +166,7 @@ QString PreviewController::appName() const
     if (m_parentIndex < 0) {
         return {};
     }
-    const QModelIndex idx = m_model->tasksModel()->index(m_parentIndex, 0);
+    const QModelIndex idx = m_model->taskModelIndex(m_parentIndex);
     return idx.data(tasks::roles().AppName).toString();
 }
 
@@ -437,7 +437,7 @@ int PreviewController::previewThumbnailCount() const
     int childCount = m_model->childCount(m_parentIndex);
     if (childCount == 0) {
         // Check if it's a window (not just a launcher)
-        const QModelIndex parentIdx = m_model->tasksModel()->index(m_parentIndex, 0);
+        const QModelIndex parentIdx = m_model->taskModelIndex(m_parentIndex);
         bool isWindow = parentIdx.data(tasks::roles().IsWindow).toBool();
         return isWindow ? 1 : 0;
     }
@@ -479,12 +479,12 @@ QModelIndex PreviewController::focusedThumbnailModelIndex() const
     int childCount = m_model->childCount(m_parentIndex);
     if (childCount == 0) {
         // Single window: use parent row directly
-        return m_model->tasksModel()->index(m_parentIndex, 0);
+        return m_model->taskModelIndex(m_parentIndex);
     }
     if (m_focusedThumbnailIndex >= childCount) {
         return {};
     }
-    return m_model->tasks().makeModelIndex(m_parentIndex, m_focusedThumbnailIndex);
+    return m_model->tasks().makeModelIndex(m_model->taskRow(m_parentIndex), m_focusedThumbnailIndex);
 }
 
 void PreviewController::setHideDelay(int ms)

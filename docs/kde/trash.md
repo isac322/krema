@@ -1,85 +1,57 @@
-# Trash (KIO + KCoreDirLister)
+# Trash (KIO)
 
-Verified against the KF6 KIO and KJobWidgets public headers
-(`KIOCore/KCoreDirLister`, `KIOCore/CopyJob`, `KIOCore/EmptyTrashJob`,
-`KIOGui/OpenUrlJob`, and `KJobWidgets/KNotificationJobUiDelegate`) used by
-Krema. The implementation lives in `src/models/trashmanager.{h,cpp}`.
+Verified against the KF6 KIO headers (`KIOCore/KDirNotify`, `KIOCore/KIO/ListJob`,
+`KIOWidgets/KIO/DeleteOrTrashJob`, `KIOGui/KIO/OpenUrlJob`), KCoreAddons
+(`KDirWatch`) and KJobWidgets (`KNotificationJobUiDelegate`). The implementation
+is `src/models/trashmanager.{h,cpp}`; `src/models/dockitemsmodel.{h,cpp}` puts the
+item between the task rows.
 
-## Watching `trash:/`
+## Is the trash empty?
 
-`KCoreDirLister` is the signal-driven directory lister for the Trash URL:
+`trash:/` merges the home trash (`$XDG_DATA_HOME/Trash`) with one trash per
+mounted volume. The dock needs a yes/no answer, not the items, so it does not keep
+a `KCoreDirLister` (which holds a `KFileItem` per trashed file):
 
-```cpp
-#include <KCoreDirLister>
+1. One `info/*.trashinfo` record with its file in the home trash means "not empty".
+2. Otherwise `KIO::listDir(QUrl("trash:/"), KIO::HideProgressInfo)` looks at every
+   volume. The listing contains a `.` entry, which is not an item.
 
-auto *lister = new KCoreDirLister(parent);
-connect(lister, &KCoreDirLister::newItems, receiver, [receiver](const auto &) {
-    receiver->updateCount();
-});
-connect(lister, &KCoreDirLister::itemsAdded, receiver, [receiver](const auto &, const auto &) {
-    receiver->updateCount();
-});
-connect(lister, &KCoreDirLister::itemsDeleted, receiver, [receiver](const auto &) {
-    receiver->updateCount();
-});
-connect(lister, &KCoreDirLister::clear, receiver, &Receiver::updateCount);
-connect(lister, &KCoreDirLister::completed, receiver, &Receiver::updateCount);
-lister->setAutoUpdate(true);
-lister->openUrl(QUrl(QStringLiteral("trash:/")));
-```
+Refreshes are signal driven:
 
-`items()` returns the currently listed `KFileItemList`. Re-reading that list
-from the lister's change signals keeps the count live without timer polling.
-The initial `completed()` signal covers the asynchronous first listing.
+| Source | Covers |
+|--------|--------|
+| `OrgKdeKDirNotifyInterface` `FilesAdded`, `FilesRemoved`, `FileMoved` with `trash:` URLs | every KIO client, every volume |
+| `KDirWatch::addDir()` on the home trash's `info` directory (it may not exist yet) | programs that do not use KIO (`gio trash`, browsers) |
 
-## Opening Trash
+## Moving to and emptying the trash
 
-`KIO::OpenUrlJob` opens the virtual Trash location. KIO jobs are started with a
-`KNotificationJobUiDelegate` so failures use KDE's normal notification UI:
+`KIO::DeleteOrTrashJob` (KF 5.100) is what Dolphin uses:
 
 ```cpp
-#include <KIO/OpenUrlJob>
-#include <KNotificationJobUiDelegate>
-
-auto *job = new KIO::OpenUrlJob(QUrl(QStringLiteral("trash:/")));
+auto *job = new KIO::DeleteOrTrashJob(urls, KIO::AskUserActionInterface::Trash,
+                                      KIO::AskUserActionInterface::DefaultConfirmation, parent);
 job->setUiDelegate(new KNotificationJobUiDelegate(KJobUiDelegate::AutoErrorHandlingEnabled));
 job->start();
 ```
 
-## Moving URLs to Trash and emptying it
+- `Trash` honors the user's confirmation setting, offers permanent deletion when
+  the trash is too small and records the operation in `KIO::FileUndoManager`.
+- `EmptyTrash` ignores the URL list and shows KDE's own confirmation dialog.
+- The job must be started explicitly and deletes itself.
 
-The KIO jobs create operations for moving URLs to Trash and emptying it:
+## Opening it
 
-```cpp
-#include <KIO/CopyJob>
-#include <KIO/EmptyTrashJob>
+`KIO::OpenUrlJob(QUrl("trash:/"), "inode/directory")` starts the default file
+manager; passing the MIME type skips the probe.
 
-KIO::CopyJob *moveJob = KIO::trash(urls);
-KIO::EmptyTrashJob *emptyJob = KIO::emptyTrash();
-```
+## Icons
 
-Both jobs use the same notification delegate. `emptyTrash()` is exposed to the
-menu layer, which must ask for confirmation before invoking it.
+`user-trash` and `user-trash-full` are full-color at dock sizes; the `-symbolic`
+variants are the ones Plasma's widget uses in panels. Themes may lack
+`user-trash-full`, so check `QIcon::hasThemeIcon()`.
 
-## Theme icons and logical levels
+## Drops
 
-`QIcon::hasThemeIcon()` checks whether the optional non-empty variant exists.
-The empty state uses `user-trash`; a non-empty state uses `user-trash-full` when
-provided by the active theme and otherwise falls back to `user-trash`.
-
-Trash count is also exposed as four stable logical bands for tooltip and
-accessibility consumers:
-
-| Level | Count |
-|-------|-------|
-| `Empty` | 0 |
-| `Few` | 1–4 |
-| `Moderate` | 5–19 |
-| `Many` | 20 or more |
-
-The thresholds are presentation bands, not an estimate of disk usage.
-
-## Build dependencies
-
-The target links `KF6::KIOGui` and `KF6::JobWidgets`; KIO's core directory
-lister and file-operation jobs are provided transitively by the KIO component.
+A drag is judged by its MIME formats while it moves. Reading the URLs is a
+round trip to the source application (and, for sandboxed ones, the FileTransfer
+portal), so it happens only on the drop.

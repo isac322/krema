@@ -8,9 +8,12 @@
 #include <QUrl>
 
 #include "taskbackend.h"
+#include "trashmanager.h"
 
 namespace krema
 {
+
+class DockItemsModel;
 
 /**
  * Central model for the dock's task manager section.
@@ -23,6 +26,13 @@ class DockModel : public QObject
 {
     Q_OBJECT
     Q_PROPERTY(QAbstractItemModel *tasksModel READ tasksModel CONSTANT)
+    /// What the dock shows: the top-level tasks plus Trash. Every @p index of
+    /// this class, DockActions, DockContextMenu and PreviewController is a row
+    /// of this model.
+    Q_PROPERTY(QAbstractItemModel *items READ items CONSTANT)
+    Q_PROPERTY(krema::TrashManager *trash READ trash CONSTANT)
+    /// Index of Trash, or -1 while it is hidden.
+    Q_PROPERTY(int trashIndex READ trashIndex NOTIFY trashIndexChanged)
     Q_PROPERTY(QStringList pinnedLaunchers READ pinnedLaunchers WRITE setPinnedLaunchers NOTIFY pinnedLaunchersChanged)
     Q_PROPERTY(int pinnedTaskCount READ pinnedTaskCount NOTIFY pinnedTaskCountChanged)
     Q_PROPERTY(int chatStateRevision READ chatStateRevision NOTIFY chatStateRevisionChanged)
@@ -35,6 +45,8 @@ public:
 
     [[nodiscard]] QAbstractItemModel *tasksModel() const;
     [[nodiscard]] krema::tasks::TasksModel tasks() const;
+    [[nodiscard]] QAbstractItemModel *items() const;
+    [[nodiscard]] TrashManager *trash() const;
     [[nodiscard]] QObject *virtualDesktopInfo() const;
     [[nodiscard]] QObject *activityInfo() const;
 
@@ -47,9 +59,21 @@ public:
     [[nodiscard]] int pinnedTaskCount() const;
     [[nodiscard]] int chatStateRevision() const;
 
-    /// Move the task at @p fromIndex to @p toIndex as an explicit user
-    /// reorder and save the new launcher order. Returns true on success.
-    bool moveTask(int fromIndex, int toIndex);
+    /// Move the item at @p from to @p to as an explicit user reorder and save
+    /// the new launcher order and Trash position. Returns true on success.
+    bool moveTask(int from, int to);
+
+    [[nodiscard]] int trashIndex() const;
+    void setTrashVisible(bool visible);
+    /// Persistent Trash position: the number of pinned launchers in front of
+    /// it, or -1 for the end of the dock.
+    [[nodiscard]] int trashSlot() const;
+    void setTrashSlot(int slot);
+
+    /// Row in tasksModel of the item at @p index, or -1 for Trash.
+    Q_INVOKABLE int taskRow(int index) const;
+    /// Index of the item for row @p taskRow of tasksModel.
+    [[nodiscard]] int itemIndex(int taskRow) const;
 
     /// Virtual desktop display mode: 0=ShowAll, 1=DimOtherDesktops, 2=CurrentOnly
     [[nodiscard]] int virtualDesktopMode() const;
@@ -100,6 +124,8 @@ public:
 Q_SIGNALS:
     void pinnedLaunchersChanged();
     void pinnedTaskCountChanged();
+    void trashIndexChanged();
+    void trashSlotChanged();
     void chatStateRevisionChanged();
     void virtualDesktopModeChanged();
     void currentDesktopChanged();
@@ -122,6 +148,13 @@ private:
         QString appId;
     };
 
+    /// Put Trash where its slot says, moving it only when it has to.
+    void placeTrash();
+    /// Derive the slot from where the user put Trash.
+    void storeTrashPosition();
+    /// Keep the slot next to the same launchers when some are (un)pinned.
+    void followLauncherChanges();
+    [[nodiscard]] int launcherPositionAt(int taskRow) const;
     void scheduleTaskPartition();
     void reconcileTaskPartition();
     bool placeStartedTasksInLauncherSlots();
@@ -136,6 +169,12 @@ private:
     int m_chatStateRevision = 0;
     int m_virtualDesktopMode = 0;
     QList<SettledRow> m_settledRows;
+    QStringList m_knownLaunchers;
+    bool m_movingItem = false;
+    bool m_trashVisible = false;
+    int m_trashSlot = -1;
+    TrashManager *m_trash;
+    DockItemsModel *m_items;
     QAbstractItemModel *m_tasksModel = nullptr;
     QObject *m_virtualDesktopInfo = nullptr;
     QObject *m_activityInfo = nullptr;

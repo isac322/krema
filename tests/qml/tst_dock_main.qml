@@ -2117,6 +2117,55 @@ Item {
             compare(dock.computeDropIndex(-1000), 0)
             compare(dock.computeDropIndex(100000), 3)
         }
+        // Trash is an item between the tasks: zones, drag targets and previews
+        // must not take it for a task.
+        function test_trashItem() {
+            DockSettings.separateLaunchers = true
+            DockSettings.previewEnabled = true
+            addTasks(["A", "B"], { IsLauncher: true, IsWindow: false })
+            addTasks(["C", "D"])
+            DockModel.pinnedTaskCount = 2
+            DockModel.showTrash(1)
+            let dock = makeDock(5)
+            let its = items(dock)
+            compare(its.map(it => it.displayName), ["A", "Trash", "B", "C", "D"])
+            compare(dock.taskZoneBoundary, 3)
+            verify(its[1].isTrash)
+            compare(its[1].accessibleDescription, "Empty")
+            DockModel.trash.empty = false
+            compare(its[1].accessibleDescription, "Contains items")
+
+            const at = i => its[i].mapToItem(dock, its[i].width / 2, 0).x
+            // A pinned task may cross Trash in its zone, a running one may not.
+            dock._dragSourceIndex = 0
+            compare(dock.computeDropIndex(at(1)), 1)
+            compare(dock.computeDropIndex(at(4)), 2)
+            dock._dragSourceIndex = 4
+            compare(dock.computeDropIndex(at(1)), 3)
+            // Trash itself goes anywhere.
+            dock._dragSourceIndex = 1
+            compare(dock.computeDropIndex(at(4)), 4)
+            dock._dragSourceIndex = -1
+
+            hoverItem(its[1])
+            tryCompare(dock, "hoveredName", "Trash")
+            tryVerify(() => dockTooltip(dock).visible)
+            compare(PreviewController.callsTo("showPreview").length, 0)
+        }
+
+        function test_trashBoundaryAtTheEnd() {
+            DockSettings.separateLaunchers = true
+            addTasks(["A", "B"], { IsLauncher: true, IsWindow: false })
+            DockModel.pinnedTaskCount = 2
+            DockModel.showTrash(2)
+            let dock = makeDock(3)
+            // No running app: nothing to separate from Trash.
+            compare(dock.taskZoneBoundary, -1)
+            addTasks(["C"])
+            DockModel.showTrash(3)
+            tryCompare(dock, "taskZoneBoundary", 2)
+        }
+
         function test_separatedDragIndicatorUsesRunningRestSlots_data() {
             return dockEdges()
         }

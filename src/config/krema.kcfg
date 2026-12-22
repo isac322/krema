@@ -400,9 +400,15 @@
       <default>applications:org.kde.dolphin.desktop,applications:org.kde.konsole.desktop,applications:org.kde.kate.desktop,applications:systemsettings.desktop</default>
     </entry>
 
+    <entry name="ShowTrash" type="Bool">
+      <label>Show a Trash item in the dock</label>
+      <default>false</default>
+    </entry>
+
     <entry name="TrashSlot" type="Int">
-      <label>Trash item position after the pinned launcher set</label>
+      <label>Number of pinned launchers in front of the Trash item (-1 = end of the dock)</label>
       <default>-1</default>
+      <min>-1</min>
     </entry>
 
     <entry name="SeparateLaunchers" type="Bool">

@@ -7,6 +7,7 @@
 - dnd-visual-feedback: Visual feedback during drag (placeholder, opacity change)
 - dnd-file-drop: Drop file onto app icon to open with that app
 - dnd-task-zones: Separation constrains drags to the source zone and preserves free reorder when disabled
+- dnd-trash: Files dropped on the Trash item are trashed; the item itself can be dragged anywhere
 
 ## Affected Files
 - src/qml/main.qml
@@ -15,6 +16,10 @@
 - src/models/dockactions.h
 - src/models/dockactions.cpp
 - src/models/dockmodel.h
+- src/models/dockitemsmodel.h
+- src/models/dockitemsmodel.cpp
+- src/models/trashmanager.h
+- src/models/trashmanager.cpp
 - src/models/dockmodel.cpp
 - src/shell/dockvisibilitycontroller.h
 - src/shell/dockvisibilitycontroller.cpp
@@ -253,3 +258,29 @@ and video capture were not verified.
 **Expected:** The pressed icon moves to the front; its neighbors keep their order.
 
 **Automated (Tier 2):** `tests/appium/test_05_drag.py::test_dnd008_drag_on_a_busy_machine_moves_the_pressed_item`
+
+---
+
+## TC DND-009: Drop Files on Trash and Move the Trash Item
+
+**Precondition:** `ShowTrash=true`; two pinned launchers; a disposable file outside the Trash.
+
+**Steps:**
+1. Drag the file onto the Trash item and hold it there.
+2. Release it.
+3. Press and hold the Trash item, drag it between the two launchers and release.
+4. Restart Krema.
+
+**Expected:**
+- While the file is over Trash the item is highlighted and labeled "Move to Trash".
+- The file moves to the Trash and the item changes from "Empty" to "Contains items".
+  A `.desktop` file is trashed too, not pinned.
+- The Trash item starts at the end of the dock and stays where it was dragged, also
+  after the restart (`TrashSlot`). The launcher order does not change.
+
+**Verification:** Home trash directory, AT-SPI item order and description, kremarc
+
+**Automated:**
+- tests/appium/test_13_trash.py::test_trash_receives_a_file_and_is_emptied
+- tests/appium/test_13_trash.py::test_trash_is_moved_by_drag_and_stays
+- tests/kwin/test_launch_in_place.cpp ("Trash keeps its place among launchers, windows and restarts")

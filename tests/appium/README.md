@@ -447,6 +447,7 @@ Tier 3 runs the Tier 2 Appium scenarios against installed distro packages.
 | DND-004 | `test_05_drag.py::test_dnd_004_drag_released_outside_dock_keeps_order`, `test_dnd_004_escape_cancels_drag` (both also: focus returns to the previously active window) | AT-SPI, kremarc, screenshot, KWin | pass |
 | DND-007 | `test_05_external_drop.py::test_dnd007_unknown_local_task_pin_is_rejected`, `test_05_external_drop.py::test_dnd007_external_launcher_and_document_drops` | Real Qt `QDrag`/`text/uri-list`, pointer and context-menu input, KWin identity, process liveness, AT-SPI pin state, exact `kremarc` URLs, installed `Exec` document receipt, restart | real KWin external-boundary path passed for #137/#155; original SIGSEGV and visual capture unverified |
 | DND-008 | `test_05_drag.py::test_dnd008_drag_on_a_busy_machine_moves_the_pressed_item` | Krema stopped with SIGSTOP between press and hold, real pointer drag, AT-SPI item order | automated |
+| DND-009, CTX-013, SET-TRASH | `test_13_trash.py` | Real Qt `QDrag`, KIO trash directory, KWin (menu, confirmation dialog), AT-SPI item order and state, `kremarc`, restart | pass |
 | SET-001 | `test_06_settings.py::test_set001_settings_opens_once_with_labelled_controls_and_keeps_dock_shown` | KWin, AT-SPI | pass |
 | SET-002 | `test_06_settings.py::test_set002_icon_size_slider_resizes_dock_live_and_keeps_zoom_proportion` | AT-SPI, kremarc | pass |
 | SET-003 | `test_06_settings.py::test_set003_auto_hide_applies_immediately_and_persists` | AT-SPI, kremarc | pass |

@@ -292,6 +292,16 @@ void DockView::limitDragToCopy()
     dragoffer::limitToCopy(this);
 }
 
+QList<QUrl> DockView::portalFiles(const QString &key) const
+{
+    return dragoffer::portalFiles(key);
+}
+
+bool DockView::dragNamesFiles(const QList<QUrl> &files)
+{
+    return dragoffer::namesFiles(dragoffer::uriList(this), files);
+}
+
 void DockView::refuseDrag()
 {
     dragoffer::refuse(this);

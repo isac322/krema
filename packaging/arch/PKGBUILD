@@ -19,6 +19,7 @@ depends=(
     'ki18n>=6.0'
     'kglobalaccel>=6.0'
     'kcolorscheme>=6.0'
+    'kguiaddons>=6.0'
     'kiconthemes>=6.0'
     'kcrash>=6.0'
     'kxmlgui>=6.0'

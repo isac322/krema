@@ -97,6 +97,16 @@ Item {
             compare(ExternalDrop.normalizedUrls(drop), ["file:///tmp/native.txt"])
         }
 
+        function test_externalDrop_ignores_an_unknown_transfer_key() {
+            let drop = {
+                hasUrls: true,
+                urls: ["http://1234567890"],
+                text: "file:///tmp/a.txt\nhttps://example.org/",
+                getDataAsString: function(format) { return "http://1234567890" }
+            }
+            compare(ExternalDrop.normalizedUrls(drop, true).map(String), ["file:///tmp/a.txt"])
+        }
+
         function test_externalDrop_keeps_remote_urls() {
             let drop = { hasUrls: true, urls: ["https://example.org/document"], text: "A document" }
             compare(ExternalDrop.normalizedUrls(drop), ["https://example.org/document"])
@@ -123,7 +133,7 @@ Item {
         }
 
         function test_dropDecision_data() {
-            const files = { copyOnly: true, urls: 1, launcher: false, trashable: true }
+            const files = { copyOnly: true, urls: 1, launcher: false, trashable: true, copies: false }
             const dock = { settled: true, target: "trash", highlighted: true }
             const row = (tag, offer, state, expected) => ({
                 tag: tag, offer: Object.assign({}, files, offer), dock: Object.assign({}, dock, state), expected: expected })
@@ -134,7 +144,9 @@ Item {
                 row("source could still hear Move, app", { copyOnly: false }, { target: "app" }, "reject"),
                 row("source could still hear Move, launcher", { copyOnly: false, launcher: true }, { target: "panel" }, "reject"),
                 row("remote, trashed or not given away", { trashable: false }, {}, "reject"),
-                row("no data", { urls: 0 }, {}, "reject"),
+                row("Ctrl held, Trash", { copies: true }, {}, "reject"),
+            row("Ctrl held, app", { copies: true }, { target: "app" }, "open"),
+            row("no data", { urls: 0 }, {}, "reject"),
                 row("dock sliding in, Trash", {}, { settled: false }, "reject"),
                 row("dock sliding in, app", {}, { settled: false, target: "app" }, "reject"),
                 row("Trash slid under the pointer", {}, { highlighted: false }, "reject"),

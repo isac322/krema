@@ -65,6 +65,22 @@ drop, both while hovering and on release.
   the offer, so KWin cannot choose it. A Move-only source is refused.
 - `drag.accept(Qt.IgnoreAction)` still accepts the event. Set
   `accepted = false` to refuse.
+- **Only files the portal vouches for are trashed.** The source's
+  `application/vnd.portal.filetransfer` key is redeemed with
+  `org.freedesktop.portal.FileTransfer.RetrieveFiles`
+  (`krema::dragoffer::portalFiles()`). `QMimeData::urls()` cannot be trusted
+  here: Qt waits 10 ms for the portal and then silently returns other data of
+  the source, even the key itself as a URL.
+- **The portal resolves symbolic links.** For a dragged link, Qt's sources make
+  it return the file behind the link. The answer must therefore name the same
+  files as the source's own `text/uri-list`, read past Qt with
+  `krema::dragoffer::uriList()`. Dragged links are refused.
+- **Ctrl means copy**, so Trash refuses it. An external drag gives the dock no
+  keyboard focus, and Qt's drag events carry no modifiers;
+  `KModifierKeyInfo` asks KWin (`org_kde_kwin_keystate`).
+- Start jobs and applications after the drop handler has returned (queued
+  call). A nested event loop inside it lets the end of the drag free what Qt
+  Quick still uses, which crashes in `deliverDragEvent()`.
 - KIO's trash worker uses only `path()`: `file://other-host/x` would trash the
   local `/x`. Only URLs without an authority are taken.
 - A resting pointer sends no event when items move under it, so the acceptance

@@ -43,6 +43,7 @@ if(Qt6Gui_VERSION VERSION_GREATER_EQUAL "6.9.0")
     find_package(Qt6WaylandClientPrivate ${Qt6Gui_VERSION} EXACT REQUIRED)
 endif()
 find_package(KF6 ${KF6_MIN_VERSION} REQUIRED COMPONENTS
+    GuiAddons
     WindowSystem
     Config
     CoreAddons

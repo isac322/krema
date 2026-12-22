@@ -95,10 +95,11 @@ private:
 class DragSourceWindow : public QWidget
 {
 public:
-    DragSourceWindow(QStringList paths, QString eventsPath, Qt::DropActions actions)
+    DragSourceWindow(QStringList paths, QString eventsPath, Qt::DropActions actions, bool staleKey)
         : m_paths(std::move(paths))
         , m_eventsPath(std::move(eventsPath))
         , m_actions(actions)
+        , m_staleKey(staleKey)
     {
         setWindowTitle(QStringLiteral("PR137 external MIME source"));
         resize(240, 120);
@@ -164,6 +165,9 @@ protected:
         }
         mime->setText(uriLines.join(QLatin1Char('\n')));
 
+        if (m_staleKey) {
+            mime->setData(QStringLiteral("application/vnd.portal.filetransfer"), QByteArrayLiteral("expired"));
+        }
         QDrag drag(this);
         drag.setMimeData(mime);
         const Qt::DropAction action = drag.exec(m_actions, Qt::CopyAction);
@@ -183,6 +187,7 @@ private:
     QStringList m_paths;
     QString m_eventsPath;
     Qt::DropActions m_actions;
+    bool m_staleKey;
     std::optional<QPoint> m_pressPosition;
 };
 
@@ -216,6 +221,7 @@ int main(int argc, char **argv)
     parser.addOption({QStringLiteral("drag-source"), QStringLiteral("Run as an external MIME drag source")});
     parser.addOption(
         {QStringLiteral("actions"), QStringLiteral("Actions offered by --drag-source: copy, move or both"), QStringLiteral("actions"), QStringLiteral("copy")});
+    parser.addOption({QStringLiteral("stale-key"), QStringLiteral("Send a file transfer key the portal does not know in --drag-source mode")});
     parser.addOption({QStringLiteral("events"), QStringLiteral("JSONL event log path"), QStringLiteral("path")});
     parser.addPositionalArgument(QStringLiteral("paths"), QStringLiteral("Local files to include in the drag"));
     parser.setOptionsAfterPositionalArgumentsMode(QCommandLineParser::ParseAsOptions);
@@ -238,10 +244,14 @@ int main(int argc, char **argv)
             fprintf(stderr, "--drag-source requires --events and at least one path\n");
             return 2;
         }
-        DragSourceWindow window(paths, eventsPath, [&parser]() -> Qt::DropActions {
-            const QString actions = parser.value(QStringLiteral("actions"));
-            return actions == QLatin1String("move") ? Qt::MoveAction : actions == QLatin1String("both") ? Qt::CopyAction | Qt::MoveAction : Qt::CopyAction;
-        }());
+        DragSourceWindow window(
+            paths,
+            eventsPath,
+            [&parser]() -> Qt::DropActions {
+                const QString actions = parser.value(QStringLiteral("actions"));
+                return actions == QLatin1String("move") ? Qt::MoveAction : actions == QLatin1String("both") ? Qt::CopyAction | Qt::MoveAction : Qt::CopyAction;
+            }(),
+            parser.isSet(QStringLiteral("stale-key")));
         QObject::connect(&app, &QCoreApplication::aboutToQuit, &window, [&window] {
             window.close();
         });

@@ -8,6 +8,7 @@
 #include <KIO/DeleteOrTrashJob>
 #include <KIO/ListJob>
 #include <KIO/OpenUrlJob>
+#include <KModifierKeyInfo>
 #include <KNotificationJobUiDelegate>
 
 #include <QDBusConnection>
@@ -101,8 +102,16 @@ void TrashManager::setActive(bool active)
     if (!active) {
         delete std::exchange(m_watch, nullptr);
         delete std::exchange(m_dirNotify, nullptr);
+        delete std::exchange(m_keys, nullptr);
         return;
     }
+
+    m_keys = new KModifierKeyInfo(this);
+    connect(m_keys, &KModifierKeyInfo::keyPressed, this, [this](Qt::Key key) {
+        if (key == Qt::Key_Control) {
+            Q_EMIT copyKeyHeldChanged();
+        }
+    });
 
     m_watch = new KDirWatch(this);
     // Works for a trash that does not exist yet, too.
@@ -140,6 +149,11 @@ void TrashManager::setActive(bool active)
 bool TrashManager::isEmpty() const
 {
     return m_empty;
+}
+
+bool TrashManager::isCopyKeyHeld() const
+{
+    return m_keys && m_keys->isKeyPressed(Qt::Key_Control);
 }
 
 QString TrashManager::iconName() const

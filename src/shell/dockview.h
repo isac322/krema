@@ -10,6 +10,8 @@
 #include <QQuickView>
 #include <QVariant>
 
+#include <QUrl>
+
 #include <memory>
 
 class QAbstractItemModel;
@@ -161,6 +163,8 @@ public Q_SLOTS:
     /// See krema::dragoffer: narrow or withdraw the answer to an external drag.
     Q_INVOKABLE void limitDragToCopy();
     Q_INVOKABLE void refuseDrag();
+    Q_INVOKABLE QList<QUrl> portalFiles(const QString &key) const;
+    Q_INVOKABLE bool dragNamesFiles(const QList<QUrl> &files);
 
 Q_SIGNALS:
     void backgroundColorChanged();

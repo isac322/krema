@@ -3,6 +3,7 @@
 
 #include "models/dockitemsmodel.h"
 #include "models/trashmanager.h"
+#include "platform/waylanddragoffer.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -268,4 +269,44 @@ TEST_CASE("An old empty listing does not hide a new trashed file", "[trash]")
     QSignalSpy changed(&trash, &TrashManager::emptyChanged);
     CHECK_FALSE(changed.wait(1500));
     CHECK_FALSE(trash.isEmpty());
+}
+
+TEST_CASE("The portal's files must be the ones the source names", "[trash]")
+{
+    const QTemporaryDir root;
+    REQUIRE(root.isValid());
+    const QDir dir(root.path());
+    REQUIRE(dir.mkpath(QStringLiteral("real")));
+    for (const auto &name : {QStringLiteral("real/a b.txt"), QStringLiteral("real/c.txt")}) {
+        QFile file(dir.filePath(name));
+        REQUIRE(file.open(QIODevice::WriteOnly));
+    }
+    REQUIRE(QFile::link(dir.filePath(QStringLiteral("real/c.txt")), dir.filePath(QStringLiteral("real/link.txt"))));
+    REQUIRE(QFile::link(dir.filePath(QStringLiteral("real")), dir.filePath(QStringLiteral("home"))));
+    const auto url = [&dir](const char *name) {
+        return QUrl::fromLocalFile(dir.filePath(QString::fromLatin1(name)));
+    };
+    const auto list = [](const QList<QUrl> &urls) {
+        QByteArray data;
+        for (const QUrl &url : urls) {
+            data += url.toEncoded() + "\r\n";
+        }
+        return data;
+    };
+    const QUrl a = url("real/a b.txt");
+    const QUrl c = url("real/c.txt");
+    using krema::dragoffer::namesFiles;
+
+    CHECK(namesFiles("# comment\r\n" + list({a, c}), {c, a}));
+    CHECK(namesFiles(list({url("real/")}), {url("real")}));
+    // The portal resolves a linked directory, e.g. /home -> /var/home.
+    CHECK(namesFiles(list({url("home/c.txt")}), {c}));
+    // It also resolves a dragged link, whose target was not dragged.
+    CHECK_FALSE(namesFiles(list({url("real/link.txt")}), {c}));
+    CHECK_FALSE(namesFiles(list({url("home")}), {url("real")}));
+    CHECK_FALSE(namesFiles(list({a}), {a, c}));
+    CHECK_FALSE(namesFiles(list({a, c}), {a}));
+    CHECK_FALSE(namesFiles(list({QUrl(QStringLiteral("https://example.org/c.txt"))}), {c}));
+    CHECK_FALSE(namesFiles({}, {a}));
+    CHECK_FALSE(namesFiles({}, {}));
 }

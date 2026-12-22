@@ -9,6 +9,7 @@
 #include <QUrl>
 
 class KDirWatch;
+class KModifierKeyInfo;
 class KJob;
 class OrgKdeKDirNotifyInterface;
 
@@ -26,6 +27,10 @@ class TrashManager : public QObject
 {
     Q_OBJECT
     Q_PROPERTY(bool empty READ isEmpty NOTIFY emptyChanged)
+    /// Ctrl is held: files dragged now are to be copied, not trashed. Watched
+    /// as long as Trash is shown, because an external drag gives the dock no
+    /// keyboard focus and asking only then could answer too late.
+    Q_PROPERTY(bool copyKeyHeld READ isCopyKeyHeld NOTIFY copyKeyHeldChanged)
 
 public:
     explicit TrashManager(QObject *parent = nullptr);
@@ -34,6 +39,7 @@ public:
     void setActive(bool active);
 
     [[nodiscard]] bool isEmpty() const;
+    [[nodiscard]] bool isCopyKeyHeld() const;
     /// Full-color theme icon for the current state.
     [[nodiscard]] QString iconName() const;
 
@@ -49,6 +55,7 @@ public:
 
 Q_SIGNALS:
     void emptyChanged();
+    void copyKeyHeldChanged();
 
 private:
     Q_INVOKABLE void refresh();
@@ -56,6 +63,7 @@ private:
     void setEmpty(bool empty);
 
     KDirWatch *m_watch = nullptr;
+    KModifierKeyInfo *m_keys = nullptr;
     OrgKdeKDirNotifyInterface *m_dirNotify = nullptr;
     QPointer<KJob> m_listJob;
     QPointer<KJob> m_emptyJob;

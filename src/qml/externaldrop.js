@@ -30,10 +30,20 @@ function isPortalTransferToken(url) {
     return /^https?:\/\/[A-Za-z0-9-]+_[A-Za-z0-9_-]+(?:[/?#].*)?$/.test(String(url))
 }
 
-function normalizedUrls(drop) {
+const portalFormat = "application/vnd.portal.filetransfer"
+
+// Every list a source can send, for harmless uses. Not for the Trash: these
+// can name other files than the ones being dragged.
+//
+// unknownKey: the portal did not know the source's transfer key. Qt then
+// returns the key itself as a URL, so only the source's own text is left.
+function normalizedUrls(drop, unknownKey) {
+    let textUrls = typeof drop.text === "string" ? parseUris(drop.text) : []
+    if (unknownKey) {
+        return textUrls.filter(isLocalFile)
+    }
     let mimeUrls = typeof drop.getDataAsString === "function"
         ? parseUris(drop.getDataAsString("text/uri-list")) : []
-    let textUrls = typeof drop.text === "string" ? parseUris(drop.text) : []
     let mimeTokensOnly = mimeUrls.length > 0 && mimeUrls.every(isPortalTransferToken)
     let fallback = mimeUrls.length > 0 ? mimeUrls : textUrls
     if (mimeTokensOnly && textUrls.some(isLocalFile)) {
@@ -65,7 +75,9 @@ function normalizedUrls(drop) {
 // offer: copyOnly   - the source can only be told "copied", never "moved"
 //        urls       - number of URLs
 //        launcher   - the first one is a .desktop file
-//        trashable  - all are local files that the source gives away
+//        trashable  - all are local files that the source gives away, as
+//                     vouched for by the file transfer portal and the source
+//        copies     - the user asks for a copy (Ctrl)
 // dock:  settled    - fully shown; nothing lands on icons still sliding in
 //        target     - under the pointer now: "trash", "app", "panel" or "" (outside)
 //        highlighted - on release: that target is the one the user was shown
@@ -73,7 +85,7 @@ function decide(offer, dock) {
     if (!offer.copyOnly || offer.urls === 0 || !dock.settled || dock.target === "" || !dock.highlighted)
         return "reject"
     if (dock.target === "trash")
-        return offer.trashable ? "trash" : "reject"
+        return offer.trashable && !offer.copies ? "trash" : "reject"
     if (offer.launcher)
         return "pin"
     return dock.target === "app" ? "open" : "reject"

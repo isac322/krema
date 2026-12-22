@@ -3,6 +3,9 @@
 
 #pragma once
 
+#include <QList>
+#include <QUrl>
+
 class QWindow;
 
 /**
@@ -25,5 +28,20 @@ void limitToCopy(QWindow *window);
 /// Withdraw an earlier acceptance without waiting for the next motion, so a
 /// release cancels the drag.
 void refuse(QWindow *window);
+
+/// The files behind an "application/vnd.portal.filetransfer" key, empty if the
+/// portal does not know it. Asks once: most sources let a key be used one time.
+/// Qt asks too when it reads the URLs of a drag, but waits only 10 ms and then
+/// returns whatever other list the source sent, without telling.
+[[nodiscard]] QList<QUrl> portalFiles(const QString &key);
+
+/// The source's own text/uri-list. Qt answers this format with the portal's
+/// files instead whenever the source sends a transfer key.
+[[nodiscard]] QByteArray uriList(QWindow *window);
+
+/// Whether @p uriList names exactly @p files. The portal follows symbolic
+/// links, so for a dragged link it returns the file behind it, which the user
+/// did not drag. Links in the directory part make no difference.
+[[nodiscard]] bool namesFiles(const QByteArray &uriList, const QList<QUrl> &files);
 
 } // namespace krema::dragoffer

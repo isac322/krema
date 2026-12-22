@@ -126,6 +126,7 @@ target_link_libraries(krema_lib PUBLIC
     KF6::Service
     KF6::KIOGui
     KF6::KIOWidgets
+    KF6::GuiAddons
     KF6::JobWidgets
     LayerShellQt::Interface
     Wayland::Client

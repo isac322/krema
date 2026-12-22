@@ -1573,8 +1573,12 @@ Item {
             const onPanel = drag.x >= dockPanel.restX && drag.x <= dockPanel.restX + dockPanel.width
                 && drag.y >= dockPanel.restY && drag.y <= dockPanel.restY + dockPanel.height
             if (settled && copyOnly && onPanel && _urls === null) {
-                _urls = ExternalDrop.normalizedUrls(drag)
-                _trashable = _givesFiles && DockModel.trash.canTrash(_urls)
+                const key = drag.formats.some(format => format === ExternalDrop.portalFormat)
+                    ? drag.getDataAsString(ExternalDrop.portalFormat) : ""
+                const files = key !== "" ? DockView.portalFiles(key) : []
+                _urls = files.length > 0 ? files : ExternalDrop.normalizedUrls(drag, key !== "")
+                _trashable = _givesFiles && DockModel.trashIndex >= 0 && DockModel.trash.canTrash(files)
+                    && DockView.dragNamesFiles(files)
             }
             const item = onPanel ? _itemAt(drag.x, drag.y) : null
             const action = ExternalDrop.decide({
@@ -1582,6 +1586,7 @@ Item {
                 urls: _urls?.length ?? 0,
                 launcher: (_urls?.length ?? 0) > 0 && DockModel.isDesktopFile(_urls[0]),
                 trashable: _trashable,
+                copies: DockModel.trash.copyKeyHeld,
             }, {
                 settled: settled,
                 target: !onPanel ? "" : !item ? "panel" : item.isTrash ? "trash" : "app",
@@ -1596,13 +1601,19 @@ Item {
             if (!root._pointerOnDock)
                 DockVisibility.setHovered(false)
         }
-        // Items can move away from a resting pointer, which sends no event:
-        // take back the acceptance the highlight stood for.
+        // Items can move away from a resting pointer, or Ctrl be pressed, which
+        // sends no event: take back the acceptance the highlight stood for.
         function recheck() {
-            if (containsDrag && dropTarget && _itemAt(drag.x, drag.y) !== dropTarget) {
+            if (containsDrag && dropTarget
+                    && (_itemAt(drag.x, drag.y) !== dropTarget || (overTrash && DockModel.trash.copyKeyHeld))) {
                 dropTarget = null
                 DockView.refuseDrag()
             }
+        }
+
+        Connections {
+            target: DockModel.trash
+            function onCopyKeyHeldChanged() { externalDropArea.recheck() }
         }
 
         onEntered: function(drag) {

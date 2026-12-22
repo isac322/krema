@@ -216,7 +216,7 @@ sudo pacman -S --needed \
     cmake extra-cmake-modules ninja ccache just gcc \
     qt6-base qt6-declarative qt6-wayland qt6-shadertools \
     kwindowsystem kconfig kcoreaddons ki18n \
-    kglobalaccel kcolorscheme kiconthemes kcrash kxmlgui kservice kio kjobwidgets \
+    kglobalaccel kcolorscheme kguiaddons kiconthemes kcrash kxmlgui kservice kio kjobwidgets \
     kirigami layer-shell-qt wayland kpipewire plasma-workspace \
     catch2
 ```

@@ -59,6 +59,7 @@ BuildRequires:  cmake(KF6DBusAddons) >= 6.0.0
 BuildRequires:  cmake(KF6I18n) >= 6.0.0
 BuildRequires:  cmake(KF6GlobalAccel) >= 6.0.0
 BuildRequires:  cmake(KF6ColorScheme) >= 6.0.0
+BuildRequires:  cmake(KF6GuiAddons) >= 6.0.0
 BuildRequires:  cmake(KF6IconThemes) >= 6.0.0
 BuildRequires:  cmake(KF6Crash) >= 6.0.0
 BuildRequires:  cmake(KF6XmlGui) >= 6.0.0

@@ -15,6 +15,7 @@ QtObject {
     property int trashIndex: -1
     readonly property QtObject trash: QtObject {
         property bool empty: true
+        property bool copyKeyHeld: false
         function canTrash(urls) { return urls.some(u => String(u).startsWith("file:")) }
     }
     readonly property ListModel _itemsWithTrash: ListModel {}

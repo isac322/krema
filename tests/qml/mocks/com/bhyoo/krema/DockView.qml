@@ -27,6 +27,8 @@ QtObject {
     function beginFloatingPaddingTransition() {}
     function releaseFloatingPaddingEnvelope() {}
     function limitDragToCopy() {}
+    function portalFiles(key) { return [] }
+    function dragNamesFiles(files) { return true }
     function refuseDrag() {}
 
     // Production DockView::zoomLayout (krema::computeDockZoom), not a copy.

@@ -37,9 +37,7 @@ public:
     /// Full-color theme icon for the current state.
     [[nodiscard]] QString iconName() const;
 
-    /// Those of @p urls that can be moved to the trash: local files, not web
-    /// addresses, applications: launchers or entries of trash:/ itself.
-    [[nodiscard]] static QList<QUrl> trashableUrls(const QList<QUrl> &urls);
+    /// Whether all of @p urls are local files that are not in the trash yet.
     Q_INVOKABLE bool canTrash(const QList<QUrl> &urls) const;
 
     /// Open trash:/ in the file manager.

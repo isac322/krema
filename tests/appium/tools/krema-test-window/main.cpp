@@ -95,9 +95,10 @@ private:
 class DragSourceWindow : public QWidget
 {
 public:
-    DragSourceWindow(QStringList paths, QString eventsPath)
+    DragSourceWindow(QStringList paths, QString eventsPath, Qt::DropActions actions)
         : m_paths(std::move(paths))
         , m_eventsPath(std::move(eventsPath))
+        , m_actions(actions)
     {
         setWindowTitle(QStringLiteral("PR137 external MIME source"));
         resize(240, 120);
@@ -165,7 +166,7 @@ protected:
 
         QDrag drag(this);
         drag.setMimeData(mime);
-        const Qt::DropAction action = drag.exec(Qt::CopyAction);
+        const Qt::DropAction action = drag.exec(m_actions, Qt::CopyAction);
         record(QJsonObject{{QStringLiteral("event"), QStringLiteral("drag-finished")},
                            {QStringLiteral("action"), int(action)}});
     }
@@ -181,6 +182,7 @@ protected:
 private:
     QStringList m_paths;
     QString m_eventsPath;
+    Qt::DropActions m_actions;
     std::optional<QPoint> m_pressPosition;
 };
 
@@ -212,6 +214,7 @@ int main(int argc, char **argv)
     parser.addOption({QStringLiteral("color"), QStringLiteral("Solid background color of the window content (e.g. red, #00ff00)"), QStringLiteral("color")});
     parser.addOption({QStringLiteral("icon-path"), QStringLiteral("Explicit local test icon path"), QStringLiteral("path")});
     parser.addOption({QStringLiteral("drag-source"), QStringLiteral("Run as an external MIME drag source")});
+    parser.addOption({QStringLiteral("allow-move"), QStringLiteral("Offer Move besides Copy in --drag-source mode")});
     parser.addOption({QStringLiteral("events"), QStringLiteral("JSONL event log path"), QStringLiteral("path")});
     parser.addPositionalArgument(QStringLiteral("paths"), QStringLiteral("Local files to include in the drag"));
     parser.setOptionsAfterPositionalArgumentsMode(QCommandLineParser::ParseAsOptions);
@@ -234,7 +237,7 @@ int main(int argc, char **argv)
             fprintf(stderr, "--drag-source requires --events and at least one path\n");
             return 2;
         }
-        DragSourceWindow window(paths, eventsPath);
+        DragSourceWindow window(paths, eventsPath, parser.isSet(QStringLiteral("allow-move")) ? Qt::CopyAction | Qt::MoveAction : Qt::CopyAction);
         QObject::connect(&app, &QCoreApplication::aboutToQuit, &window, [&window] {
             window.close();
         });

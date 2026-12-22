@@ -11,10 +11,12 @@
 #include <KNotificationJobUiDelegate>
 
 #include <QDBusConnection>
+#include <QDir>
 #include <QDirIterator>
 #include <QFileInfo>
 #include <QIcon>
 #include <QLoggingCategory>
+#include <QRegularExpression>
 #include <QStandardPaths>
 
 #include <algorithm>
@@ -56,6 +58,16 @@ bool homeTrashHasItems()
 bool isInTrash(const QString &url)
 {
     return url.startsWith(QLatin1String("trash:"));
+}
+
+// Dolphin's Trash view drags the stored file (file:///.../Trash/files/x), and
+// trashing that again would lose where it came from. Other volumes use
+// .Trash/$uid or .Trash-$uid at their top directory.
+bool isTrashedFile(const QString &path)
+{
+    static const QRegularExpression volumeTrash(QStringLiteral("/\\.Trash(-|/)\\d+/(files|info)(/|$)"));
+    const QString clean = QDir::cleanPath(path);
+    return clean == homeTrash() || clean.startsWith(homeTrash() + QLatin1Char('/')) || volumeTrash.match(clean).hasMatch();
 }
 
 void startWithNotifiedErrors(KJob *job)
@@ -122,18 +134,11 @@ QString TrashManager::iconName() const
     return !m_empty && QIcon::hasThemeIcon(full) ? full : QStringLiteral("user-trash");
 }
 
-QList<QUrl> TrashManager::trashableUrls(const QList<QUrl> &urls)
-{
-    QList<QUrl> trashable;
-    std::copy_if(urls.cbegin(), urls.cend(), std::back_inserter(trashable), [](const QUrl &url) {
-        return url.isLocalFile();
-    });
-    return trashable;
-}
-
 bool TrashManager::canTrash(const QList<QUrl> &urls) const
 {
-    return !trashableUrls(urls).isEmpty();
+    return !urls.isEmpty() && std::all_of(urls.cbegin(), urls.cend(), [](const QUrl &url) {
+        return url.isLocalFile() && !isTrashedFile(url.toLocalFile());
+    });
 }
 
 void TrashManager::openTrash()
@@ -143,11 +148,10 @@ void TrashManager::openTrash()
 
 void TrashManager::trashUrls(const QList<QUrl> &urls)
 {
-    const QList<QUrl> trashable = trashableUrls(urls);
-    if (trashable.isEmpty()) {
+    if (!canTrash(urls)) {
         return;
     }
-    startWithNotifiedErrors(new KIO::DeleteOrTrashJob(trashable, KIO::AskUserActionInterface::Trash, KIO::AskUserActionInterface::DefaultConfirmation, this));
+    startWithNotifiedErrors(new KIO::DeleteOrTrashJob(urls, KIO::AskUserActionInterface::Trash, KIO::AskUserActionInterface::DefaultConfirmation, this));
 }
 
 void TrashManager::emptyTrash()

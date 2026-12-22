@@ -13,6 +13,7 @@
 #include <QPersistentModelIndex>
 #include <QScopeGuard>
 #include <QSignalSpy>
+#include <QStandardPaths>
 #include <QStringListModel>
 #include <QTemporaryDir>
 
@@ -220,12 +221,23 @@ TEST_CASE("Trash state follows files written by other programs", "[trash]")
     CHECK_FALSE(trash.isEmpty());
 }
 
-TEST_CASE("Only local files can go to the trash", "[trash]")
+TEST_CASE("Only local files outside the trash can be trashed", "[trash]")
 {
-    const QList<QUrl> urls{QUrl(QStringLiteral("file:///tmp/a.txt")),
-                           QUrl(QStringLiteral("https://example.org/a.txt")),
-                           QUrl(QStringLiteral("applications:org.kde.dolphin.desktop")),
-                           QUrl(QStringLiteral("trash:/0-a.txt"))};
-    CHECK(TrashManager::trashableUrls(urls) == QList<QUrl>{urls.first()});
-    CHECK_FALSE(TrashManager().canTrash(urls.mid(1)));
+    const TrashManager trash;
+    const QString home = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);
+    const QUrl file(QStringLiteral("file:///tmp/a.txt"));
+    CHECK(trash.canTrash({file, QUrl::fromLocalFile(home + QStringLiteral("/Trashcan/a.txt"))}));
+    CHECK_FALSE(trash.canTrash({}));
+    for (const QUrl &refused : {QUrl(QStringLiteral("https://example.org/a.txt")),
+                                QUrl(QStringLiteral("sftp://host/a.txt")),
+                                QUrl(QStringLiteral("applications:org.kde.dolphin.desktop")),
+                                QUrl(QStringLiteral("trash:/0-a.txt")),
+                                QUrl::fromLocalFile(home + QStringLiteral("/Trash/files/a.txt")),
+                                QUrl(QStringLiteral("file:///mnt/usb/.Trash-1000/files/a.txt")),
+                                QUrl(QStringLiteral("file:///mnt/usb/.Trash/1000/files/a.txt"))}) {
+        INFO(refused.toString().toStdString());
+        CHECK_FALSE(trash.canTrash({refused}));
+        // Never a part of a drop.
+        CHECK_FALSE(trash.canTrash({file, refused}));
+    }
 }

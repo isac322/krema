@@ -54,4 +54,8 @@ variants are the ones Plasma's widget uses in panels. Themes may lack
 
 A drag is judged by its MIME formats while it moves. Reading the URLs is a
 round trip to the source application (and, for sandboxed ones, the FileTransfer
-portal), so it happens only on the drop.
+portal), so it happens only on the drop. A source that
+offers no Move action is refused, and the drop is answered with Copy: the job runs
+later and may fail, and a source that hears "Move" may remove the files itself.
+Dolphin's Trash view drags the stored files (`file:///.../Trash/files/x`); those
+are refused, since trashing them again would lose their original location.

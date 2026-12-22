@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import json
 import subprocess
 from pathlib import Path
 from xml.etree import ElementTree
@@ -44,10 +45,10 @@ def trashed(krema: Krema) -> list[str]:
     return sorted(p.name for p in (krema.home / "data/Trash/files").glob("*"))
 
 
-def drop_on_trash(krema: Krema, path: Path) -> None:
-    events = env.artifact_path(f"trash-{path.suffix[1:]}-drag.jsonl")
+def drop_on_trash(krema: Krema, path: Path, *, allow_move: bool = True) -> None:
+    events = env.artifact_path(f"trash-{path.stem}-{path.suffix[1:]}-drag.jsonl")
     source = subprocess.Popen(
-        [env.TEST_WINDOW_BINARY, "--drag-source", "--events", str(events), "--app-id", "org.krema.trash.source", str(path)],
+        [env.TEST_WINDOW_BINARY, "--drag-source", *(["--allow-move"] if allow_move else []), "--events", str(events), "--app-id", "org.krema.trash.source", str(path)],
         env=krema.environment(),
     )
     try:
@@ -64,7 +65,14 @@ def drop_on_trash(krema: Krema, path: Path) -> None:
         inp.press("left", *start)
         inp.move_path(path_points, step_ms=30)
         inp.release()
-        wait_until(lambda: not path.exists(), timeout=15, message=f"{path.name} leaves its directory")
+        finished = wait_until(
+            lambda: next((r for r in map(json.loads, events.read_text().splitlines()) if r["event"] == "drag-finished"), None),
+            message="drag finished",
+        )
+        # The source must never hear "moved" (Qt::MoveAction, 2).
+        assert finished["action"] == (1 if allow_move else 0)
+        if allow_move:
+            wait_until(lambda: not path.exists(), timeout=15, message=f"{path.name} leaves its directory")
     finally:
         source.terminate()
         source.wait(timeout=10)
@@ -82,6 +90,13 @@ def test_trash_receives_a_file_and_is_emptied(krema: Krema) -> None:
     assert wait_stable(krema.item_names) == [*APPS, TRASH]
     assert state(krema) == "Empty"
     pins = general(krema)["PinnedLaunchers"]
+
+    # A source that offers only Copy keeps its file.
+    kept = Path.home() / "keep-me.txt"
+    kept.write_text("keep")
+    drop_on_trash(krema, kept, allow_move=False)
+    assert kept.exists()
+    assert trashed(krema) == []
 
     # A .desktop file is trashed like any other, not pinned.
     for name in ("trash-me.txt", "trash-me.desktop"):

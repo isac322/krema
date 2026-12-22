@@ -1470,7 +1470,7 @@ Item {
                     // Drag and drop visual feedback
                     isDragSource: root._dragActive && root._dragSourceIndex === index
                     isExternalDropTarget: externalDropArea.containsDrag
-                                          && externalDropArea.dropTargetIndex === index
+                                          && externalDropArea.dropTarget === taskDelegate
                                           && (!isTrash || externalDropArea.overTrash)
                 }
             }
@@ -1547,73 +1547,90 @@ Item {
         // DropArea `keys` match Drag.keys of the source, not MIME formats,
         // so no filter is set here; MIME URI lists are handled in normalizedUrls().
 
-        property int dropTargetIndex: -1
-        readonly property bool overTrash: containsDrag && DockVisibility.dockVisible && dropTargetIndex >= 0
-            && dropTargetIndex === DockModel.trashIndex && _carriesFiles
-        property bool _carriesFiles: false
+        // The highlighted item itself, not its index: rows can shift during a
+        // drag, and a file aimed at an app must never end up in the Trash or
+        // the other way round. Becomes null when the item goes away.
+        property DockItem dropTarget: null
+        readonly property bool overTrash: containsDrag && DockVisibility.dockVisible
+            && (dropTarget?.isTrash ?? false) && _trashable
+        property bool _trashable: false
 
         // Judged by format only: reading the URLs waits for the source
         // application, which would stall the dock in the middle of the drag.
-        // Browsers offer links and images as URLs too, next to HTML.
+        // Browsers offer links and images as URLs too, next to HTML. A source
+        // that offers no Move does not give its files away.
         function _offersFiles(drag) {
-            return drag.hasUrls && !drag.formats.some(
-                format => format === "text/html" || format === "text/x-moz-url")
+            return drag.hasUrls && (drag.supportedActions & Qt.MoveAction)
+                && !drag.formats.some(format => format === "text/html" || format === "text/x-moz-url")
+        }
+        // The files are moved by a job that may still fail, so the source is
+        // never told "moved": it could remove them itself.
+        function _acceptForTrash(drag) {
+            drag.accept(drag.supportedActions & Qt.CopyAction ? Qt.CopyAction : Qt.IgnoreAction)
         }
 
-        function _onPanel(x, y) {
+        function _itemAt(x, y) {
             // Rest position: the panel may still be sliding in under the drag.
-            return x >= dockPanel.restX && x <= dockPanel.restX + dockPanel.width
-                && y >= dockPanel.restY && y <= dockPanel.restY + dockPanel.height
-        }
-        function _targetAt(x, y) {
-            return _onPanel(x, y)
-                ? root.computeExternalDropIndex(DockView.isVertical ? y - dockPanel.restY : x - dockPanel.restX) : -1
+            if (x < dockPanel.restX || x > dockPanel.restX + dockPanel.width
+                    || y < dockPanel.restY || y > dockPanel.restY + dockPanel.height)
+                return null
+            return dockRepeater.itemAt(root.computeExternalDropIndex(
+                DockView.isVertical ? y - dockPanel.restY : x - dockPanel.restX))
         }
         function _finish() {
-            dropTargetIndex = -1
+            dropTarget = null
+            _trashable = false
             if (!root._pointerOnDock)
                 DockVisibility.setHovered(false)
         }
 
         onEntered: function(drag) {
             drag.accepted = true
-            _carriesFiles = _offersFiles(drag)
+            _trashable = _offersFiles(drag)
             // The compositor sends no pointer events during a drag, so this is
             // the only sign that a hidden dock has to come up.
             DockVisibility.setHovered(true)
         }
 
         onPositionChanged: function(drag) {
-            dropTargetIndex = _targetAt(drag.x, drag.y)
-            drag.accepted = dropTargetIndex < 0 || dropTargetIndex !== DockModel.trashIndex || _carriesFiles
+            dropTarget = _itemAt(drag.x, drag.y)
+            if (!dropTarget?.isTrash)
+                drag.accepted = true
+            else if (_trashable)
+                _acceptForTrash(drag)
+            else
+                drag.accepted = false
         }
 
         onDropped: function(drop) {
-            const target = _targetAt(drop.x, drop.y)
+            const target = dropTarget
+            const trashable = _trashable
             // Nothing may be dropped on icons the user cannot see yet.
-            const urls = DockVisibility.dockVisible && _onPanel(drop.x, drop.y) ? ExternalDrop.normalizedUrls(drop) : []
+            const urls = DockVisibility.dockVisible ? ExternalDrop.normalizedUrls(drop) : []
             _finish()
             if (urls.length === 0) {
                 drop.accepted = false
                 return
             }
 
-            if (target >= 0 && target === DockModel.trashIndex) {
+            if (target?.isTrash) {
                 // Whatever the files are, Trash means trash: a .desktop file too.
-                if (!DockModel.trash.canTrash(urls)) {
+                if (!trashable || !DockModel.trash.canTrash(urls)) {
                     drop.accepted = false
                     return
                 }
-                DockActions.openUrlsWithTask(target, urls)
-            } else if (DockModel.isDesktopFile(urls[0])) {
+                DockActions.openUrlsWithTask(target.index, urls)
+                _acceptForTrash(drop)
+                return
+            }
+            if (DockModel.isDesktopFile(urls[0])) {
                 // .desktop file -> add as pinned launcher
                 DockActions.addLauncher(urls[0])
-            } else if (target >= 0) {
+            } else if (target) {
                 // Regular file(s) on an app icon -> open with that app
-                DockActions.openUrlsWithTask(target, urls)
+                DockActions.openUrlsWithTask(target.index, urls)
             }
             // else: regular file on dock background -> no action
-
             drop.accepted = true
         }
 

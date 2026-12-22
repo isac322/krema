@@ -1548,7 +1548,7 @@ Item {
         // so no filter is set here; MIME URI lists are handled in normalizedUrls().
 
         property int dropTargetIndex: -1
-        readonly property bool overTrash: containsDrag && dropTargetIndex >= 0
+        readonly property bool overTrash: containsDrag && DockVisibility.dockVisible && dropTargetIndex >= 0
             && dropTargetIndex === DockModel.trashIndex && _carriesFiles
         property bool _carriesFiles: false
 
@@ -1561,12 +1561,13 @@ Item {
         }
 
         function _onPanel(x, y) {
-            return x >= dockPanel.x && x <= dockPanel.x + dockPanel.width
-                && y >= dockPanel.y && y <= dockPanel.y + dockPanel.height
+            // Rest position: the panel may still be sliding in under the drag.
+            return x >= dockPanel.restX && x <= dockPanel.restX + dockPanel.width
+                && y >= dockPanel.restY && y <= dockPanel.restY + dockPanel.height
         }
         function _targetAt(x, y) {
             return _onPanel(x, y)
-                ? root.computeExternalDropIndex(DockView.isVertical ? y - dockPanel.y : x - dockPanel.x) : -1
+                ? root.computeExternalDropIndex(DockView.isVertical ? y - dockPanel.restY : x - dockPanel.restX) : -1
         }
         function _finish() {
             dropTargetIndex = -1
@@ -1589,7 +1590,8 @@ Item {
 
         onDropped: function(drop) {
             const target = _targetAt(drop.x, drop.y)
-            const urls = _onPanel(drop.x, drop.y) ? ExternalDrop.normalizedUrls(drop) : []
+            // Nothing may be dropped on icons the user cannot see yet.
+            const urls = DockVisibility.dockVisible && _onPanel(drop.x, drop.y) ? ExternalDrop.normalizedUrls(drop) : []
             _finish()
             if (urls.length === 0) {
                 drop.accepted = false

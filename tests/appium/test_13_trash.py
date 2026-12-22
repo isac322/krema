@@ -57,7 +57,13 @@ def drop_on_trash(krema: Krema, path: Path) -> None:
         # Its own dock item shifts Trash: aim only after it has appeared.
         wait_until(lambda: len(krema.items()) == len(APPS) + 2, message="drag source in the dock")
         start = (window.client_x + window.client_width // 2, window.client_y + window.client_height // 2)
-        inp.drag(start, krema.settled_item_center(TRASH), steps=24, step_ms=30, hold_ms=400)
+        end = krema.settled_item_center(TRASH)
+        # Rest on the target: the source learns only after a round trip that the
+        # dock accepts, and a release before that cancels any Wayland drag.
+        path_points = [*inp.line(start, end, 24), *[(end[0] + i % 2, end[1]) for i in range(16)]]
+        inp.press("left", *start)
+        inp.move_path(path_points, step_ms=30)
+        inp.release()
         wait_until(lambda: not path.exists(), timeout=15, message=f"{path.name} leaves its directory")
     finally:
         source.terminate()

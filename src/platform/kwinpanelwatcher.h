@@ -61,24 +61,26 @@ public:
     /// Last report for @p outputName; empty when it has not been reported.
     [[nodiscard]] OutputPanels output(const QString &outputName) const;
 
-    /// Last reported cursor position in global screen coordinates; nullopt before the first report.
-    /// Exact while the pointer is within kEdgeTriggerThickness of an output edge;
-    /// otherwise the first position after it left that strip.
+    /// Last reported cursor position in the coordinates of OutputPanels::geometry;
+    /// nullopt before the first report. The pointer may have moved since, but
+    /// only within the same edge strips (kEdgeTriggerThickness along the edges
+    /// of each reported output) or outside all of them.
     [[nodiscard]] std::optional<QPoint> cursorPos() const;
 public Q_SLOTS:
     /// Called by the KWin script over D-Bus with a JSON object keyed by output
     /// name: {"geometry": [x,y,w,h], "anchor": [x,y,w,h] | null, "panels":
     /// [[x,y,w,h], ...]}. Panels are visible frames; the probe-derived
     /// exclusive-zone depth may still be zero while panels is non-empty.
-    Q_SCRIPTABLE void updatePanels(const QString &json);
-    /// Called by the KWin script on pointer motion within kEdgeTriggerThickness
-    /// of an output edge, and once when the pointer leaves that strip.
+    /// The cursor position comes along because the pointer can be in another
+    /// edge strip of the new geometry without having moved.
+    Q_SCRIPTABLE void updatePanels(const QString &json, int cursorX, int cursorY);
+    /// Called by the KWin script when the pointer enters or leaves an edge strip.
     Q_SCRIPTABLE void notifyCursorMoved(int x, int y);
 
 Q_SIGNALS:
     void panelsChanged();
     void availableChanged();
-    void cursorMoved(const QPoint &pos);
+    void cursorMoved();
 
 private:
     KWinPanelWatcher();

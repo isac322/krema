@@ -86,8 +86,8 @@ public:
     /// 1 = the dock's resting edge, past the panels' band.
     void setRevealTriggerLocation(int location);
 
-    /// Recompute the outer screen-edge strip watched for revealing the dock
-    /// (after a screen, screen geometry or edge change).
+    /// Re-check the pointer against the outer screen-edge strip that reveals
+    /// the dock (after a screen, screen geometry or edge change).
     void updateEdgeTriggerStrip();
 
     /// Increment/decrement interaction lock (context menu, settings window open).
@@ -169,7 +169,9 @@ private:
     /// Arm the screen-edge watcher when the reveal trigger must sit on the
     /// outer screen edge, and refresh the input region accordingly.
     void updateEdgeTriggerWatcher();
-    void checkCursorAtEdge(const QPoint &pos);
+    void checkCursorAtEdge();
+    /// The strip along the outer edge of the dock's output, in KWin's coordinates.
+    [[nodiscard]] QRect edgeTriggerStrip() const;
     void applyInputRegion();
     void updateRegionGeometry();
 
@@ -212,7 +214,6 @@ private:
 
     // Shared KWin script when watching the outer screen edge past panels
     std::shared_ptr<KWinPanelWatcher> m_edgeWatcher;
-    QRect m_edgeStripRect;
     bool m_watchingEdge = false;
 
     // Interaction lock: dock stays visible while context menu / settings window is open

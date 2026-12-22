@@ -363,30 +363,33 @@ void DockVisibilityController::setRevealTriggerLocation(int location)
     updateEdgeTriggerWatcher();
 }
 
+QRect DockVisibilityController::edgeTriggerStrip() const
+{
+    if (!m_edgeWatcher || !m_dockWindow || !m_dockWindow->screen()) {
+        return {};
+    }
+    // KWin's own geometry, as the script last reported it: the script tests the
+    // pointer against the same rectangle, so the strips cannot differ.
+    const QRect geo = m_edgeWatcher->output(m_dockWindow->screen()->name()).geometry;
+    if (geo.isEmpty()) {
+        return {};
+    }
+    switch (m_platform->edge()) {
+    case DockPlatform::Edge::Top:
+        return {geo.x(), geo.y(), geo.width(), kEdgeTriggerThickness};
+    case DockPlatform::Edge::Bottom:
+        return {geo.x(), geo.y() + geo.height() - kEdgeTriggerThickness, geo.width(), kEdgeTriggerThickness};
+    case DockPlatform::Edge::Left:
+        return {geo.x(), geo.y(), kEdgeTriggerThickness, geo.height()};
+    case DockPlatform::Edge::Right:
+        return {geo.x() + geo.width() - kEdgeTriggerThickness, geo.y(), kEdgeTriggerThickness, geo.height()};
+    }
+    return {};
+}
+
 void DockVisibilityController::updateEdgeTriggerStrip()
 {
-    QRect strip;
-    if (m_dockWindow && m_dockWindow->screen()) {
-        const QRect geo = m_dockWindow->screen()->geometry();
-        switch (m_platform->edge()) {
-        case DockPlatform::Edge::Top:
-            strip = QRect(geo.x(), geo.y(), geo.width(), kEdgeTriggerThickness);
-            break;
-        case DockPlatform::Edge::Bottom:
-            strip = QRect(geo.x(), geo.y() + geo.height() - kEdgeTriggerThickness, geo.width(), kEdgeTriggerThickness);
-            break;
-        case DockPlatform::Edge::Left:
-            strip = QRect(geo.x(), geo.y(), kEdgeTriggerThickness, geo.height());
-            break;
-        case DockPlatform::Edge::Right:
-            strip = QRect(geo.x() + geo.width() - kEdgeTriggerThickness, geo.y(), kEdgeTriggerThickness, geo.height());
-            break;
-        }
-    }
-    m_edgeStripRect = strip;
-    if (m_watchingEdge && m_edgeWatcher && m_edgeWatcher->cursorPos()) {
-        checkCursorAtEdge(*m_edgeWatcher->cursorPos());
-    }
+    checkCursorAtEdge();
     updateEdgeTriggerWatcher();
 }
 
@@ -395,9 +398,10 @@ bool DockVisibilityController::isExternalEdgeTriggerActive() const
     return m_watchingEdge && m_edgeWatcher && m_edgeWatcher->isAvailable();
 }
 
-void DockVisibilityController::checkCursorAtEdge(const QPoint &pos)
+void DockVisibilityController::checkCursorAtEdge()
 {
-    const bool hovered = m_watchingEdge && !m_edgeStripRect.isEmpty() && m_edgeStripRect.contains(pos);
+    const auto pos = m_watchingEdge ? m_edgeWatcher->cursorPos() : std::nullopt;
+    const bool hovered = pos && edgeTriggerStrip().contains(*pos);
     if (m_edgeHovered == hovered) {
         return;
     }
@@ -410,6 +414,7 @@ void DockVisibilityController::updateEdgeTriggerWatcher()
     if (!m_edgeWatcher && m_edgeInset > 0) {
         m_edgeWatcher = KWinPanelWatcher::acquire();
         connect(m_edgeWatcher.get(), &KWinPanelWatcher::cursorMoved, this, &DockVisibilityController::checkCursorAtEdge);
+        connect(m_edgeWatcher.get(), &KWinPanelWatcher::panelsChanged, this, &DockVisibilityController::checkCursorAtEdge);
         connect(m_edgeWatcher.get(), &KWinPanelWatcher::availableChanged, this, &DockVisibilityController::updateEdgeTriggerWatcher);
     }
     const bool want = m_mode != DockPlatform::VisibilityMode::AlwaysVisible && m_edgeInset > 0 && m_revealTriggerLocation == 0 && m_edgeWatcher
@@ -417,9 +422,7 @@ void DockVisibilityController::updateEdgeTriggerWatcher()
     const bool wasActive = isExternalEdgeTriggerActive();
     if (want && !m_watchingEdge) {
         m_watchingEdge = true;
-        if (m_edgeWatcher->cursorPos()) {
-            checkCursorAtEdge(*m_edgeWatcher->cursorPos());
-        }
+        checkCursorAtEdge();
     } else if (!want && m_watchingEdge) {
         m_watchingEdge = false;
         if (m_edgeHovered) {

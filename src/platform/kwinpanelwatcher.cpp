@@ -45,9 +45,10 @@ const QString kObjectPath = QStringLiteral("/com/bhyoo/krema/PanelWatcher");
 const char kScript[] = R"JS(
 var kremaPid = %1;
 var lastReport = "";
-var lastX = null, lastY = null;
-var edgeStrip = %5;
-var wasNearEdge = false;
+var stripDepth = %5;
+// Output geometries of the last report: Krema tests the pointer against the same ones.
+var outputRects = [];
+var lastStrips = 0;
 var debounce = new QTimer();
 debounce.singleShot = true;
 debounce.interval = 50;
@@ -86,38 +87,43 @@ function report() {
         return;
     }
     lastReport = json;
-    callDBus("%2", "%3", "%4", "updatePanels", json);
+    outputRects = [];
+    for (var name in outputs) {
+        outputRects.push(outputs[name].geometry);
+    }
+    // The pointer can be in another strip now without having moved.
+    var p = workspace.cursorPos;
+    lastStrips = stripsAt(p.x, p.y);
+    callDBus("%2", "%3", "%4", "updatePanels", json, p.x, p.y);
 }
 
-function nearOutputEdge(x, y) {
-    var screens = workspace.screens;
-    for (var i = 0; i < screens.length; ++i) {
-        var g = screens[i].geometry;
-        var left = x - g.x, top = y - g.y, right = g.x + g.width - x, bottom = g.y + g.height - y;
-        if (left >= 0 && top >= 0 && right > 0 && bottom > 0 && (left < edgeStrip || top < edgeStrip || right <= edgeStrip || bottom <= edgeStrip)) {
-            return true;
+// Which edge strips (x, y) lies in: 0 for none, else unique per outputs and
+// edges. Mirrored outputs overlap, so every output counts.
+function stripsAt(x, y) {
+    var strips = 0;
+    for (var i = 0; i < outputRects.length; ++i) {
+        var g = outputRects[i];
+        var left = x - g[0], top = y - g[1];
+        var right = g[2] - 1 - left, bottom = g[3] - 1 - top;
+        strips *= 16;
+        if (left >= 0 && top >= 0 && right >= 0 && bottom >= 0) {
+            strips += (top < stripDepth ? 1 : 0) + (bottom < stripDepth ? 2 : 0) + (left < stripDepth ? 4 : 0) + (right < stripDepth ? 8 : 0);
         }
     }
-    return false;
+    return strips;
 }
 
 // Every report is a D-Bus call and a wakeup of Krema, and the reveal trigger
-// only tests the strip along an output edge: report positions inside such a
-// strip, and the first one after leaving it.
+// only asks whether the pointer is in one of these strips: report it when it
+// enters or leaves one, not while it moves inside or outside them.
 function reportCursor() {
     var p = workspace.cursorPos;
-    var x = Math.round(p.x), y = Math.round(p.y);
-    var near = nearOutputEdge(x, y);
-    if (!near && !wasNearEdge) {
+    var strips = stripsAt(p.x, p.y);
+    if (strips === lastStrips) {
         return;
     }
-    wasNearEdge = near;
-    if (x === lastX && y === lastY) {
-        return;
-    }
-    lastX = x;
-    lastY = y;
-    callDBus("%2", "%3", "%4", "notifyCursorMoved", x, y);
+    lastStrips = strips;
+    callDBus("%2", "%3", "%4", "notifyCursorMoved", p.x, p.y);
 }
 
 function schedule() {
@@ -146,7 +152,6 @@ for (var k = 0; k < existing.length; ++k) {
 }
 report();
 workspace.cursorPosChanged.connect(reportCursor);
-reportCursor();
 )JS";
 
 QDBusMessage scriptingCall(const QString &method)
@@ -304,7 +309,7 @@ void KWinPanelWatcher::setAvailable(bool available)
     Q_EMIT availableChanged();
 }
 
-void KWinPanelWatcher::updatePanels(const QString &json)
+void KWinPanelWatcher::updatePanels(const QString &json, int cursorX, int cursorY)
 {
     if (m_pluginName.isEmpty()) {
         return; // stale report from a script being unloaded
@@ -330,6 +335,7 @@ void KWinPanelWatcher::updatePanels(const QString &json)
         outputs.insert(it.key(), panels);
     }
     m_outputs = std::move(outputs);
+    m_cursorPos = QPoint(cursorX, cursorY);
     qCDebug(lcPanelWatcher) << "Panel report:" << json;
     Q_EMIT panelsChanged();
 }
@@ -339,12 +345,8 @@ void KWinPanelWatcher::notifyCursorMoved(int x, int y)
     if (m_pluginName.isEmpty()) {
         return;
     }
-    const QPoint pos(x, y);
-    if (m_cursorPos == pos) {
-        return;
-    }
-    m_cursorPos = pos;
-    Q_EMIT cursorMoved(pos);
+    m_cursorPos = QPoint(x, y);
+    Q_EMIT cursorMoved();
 }
 
 } // namespace krema

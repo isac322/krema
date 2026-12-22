@@ -3,6 +3,8 @@
 
 #include "multidockmanager.h"
 
+#include "attentionreveal.h"
+
 #include "outputordermonitor.h"
 
 #include "config/screensettings.h"
@@ -65,6 +67,17 @@ MultiDockManager::MultiDockManager(KremaSettings *settings, DockModel *model, No
 }
 
 MultiDockManager::~MultiDockManager() = default;
+
+void MultiDockManager::setAttentionReveal(AttentionReveal *reveal)
+{
+    m_attentionReveal = reveal;
+    // Every dock shows the same tasks, so all of them reveal the one that asks.
+    connect(reveal, &AttentionReveal::revealingChanged, this, [this]() {
+        for (const auto &[screen, shell] : m_shells) {
+            shell->view()->visibilityController()->setAttentionRevealed(m_attentionReveal->isRevealing());
+        }
+    });
+}
 
 void MultiDockManager::initialize()
 {
@@ -285,6 +298,12 @@ DockShell *MultiDockManager::createShellForScreen(QScreen *screen)
     auto edge = static_cast<DockPlatform::Edge>(screenSettings->edge());
     auto visibilityMode = static_cast<DockPlatform::VisibilityMode>(screenSettings->visibilityMode());
     shell->initialize(edge, visibilityMode);
+
+    if (m_attentionReveal) {
+        auto *visibility = shell->view()->visibilityController();
+        visibility->setAttentionRevealed(m_attentionReveal->isRevealing());
+        connect(visibility, &DockVisibilityController::attentionDismissed, m_attentionReveal, &AttentionReveal::dismiss);
+    }
 
     // Forward pinned launcher changes from this shell to the manager-level signal
     connect(shell->actions(), &DockActions::pinnedLaunchersChanged, this, &MultiDockManager::pinnedLaunchersChanged);

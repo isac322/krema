@@ -10,10 +10,15 @@
 - vis-keyboard-lock: Keyboard navigation prevents auto-hide
 - vis-screen-edge-trigger: Mouse at screen edge triggers dock show, also past an always-visible panel on the same edge (Reveal trigger: Screen edge or Dock position)
 - vis-show-desktop: Show Desktop (Meta+D) hides app windows but not the dock
+- vis-attention-reveal: An app demanding attention reveals the hidden dock without taking focus
 
 ## Affected Files
 - src/shell/dockvisibilitycontroller.h
 - src/shell/dockvisibilitycontroller.cpp
+- src/shell/attentionreveal.h
+- src/shell/attentionreveal.cpp
+- src/models/attentiontracker.h
+- src/models/attentiontracker.cpp
 - src/platform/waylanddockplatform.h
 - src/platform/waylanddockplatform.cpp
 - src/platform/kwinpanelwatcher.h
@@ -435,5 +440,50 @@ picker and samples the Settings frame, asserting `y < 140`.
 **Automated:** `tests/kwin/test_panel_margin.cpp` `[issue-135]`; the real
 Settings control is covered by
 `tests/appium/test_06_settings.py::test_set006_screen_edge_top_moves_dock_to_top`.
+
+---
+
+## TC VIS-012: An app demanding attention reveals the hidden dock
+
+**Precondition:** "Reveal when an app demands attention" on, "Keep revealed" at
+"For a set time", "Reveal duration (seconds)" at 3. A background app window
+and an active maximized window that hides the dock. Run in `Auto hide` and
+`Dodge windows`, on each screen edge.
+
+**Steps:**
+1. Let the background window demand attention (KWin `demandsAttention`).
+2. Wait for the reveal duration to pass without clearing the attention.
+3. Send a notification for a pinned or running app in the background.
+4. Set "Keep revealed" to "Until attention is cleared", demand attention
+   again, wait longer than the reveal duration, then activate the window.
+5. Turn on Do Not Disturb and repeat step 1; turn it off again.
+6. While the dock is revealed, move the pointer onto it and away again, and
+   press the "Toggle Dock" shortcut.
+7. Toggle the attention of one window on and off every second.
+8. With two outputs and docks on all screens, repeat step 1.
+9. Turn the setting off and repeat step 1.
+
+**Expected:**
+- The dock slides in over the maximized window and the app's icon plays the
+  configured attention animation. The active window and keyboard focus never
+  change.
+- With a set time the dock hides after it, once, even if the attention stays
+  pending; several apps extend one reveal. With "Until attention is cleared"
+  it stays until the last attention is cleared.
+- Do Not Disturb keeps the dock hidden; attention still pending when it ends
+  reveals the dock.
+- The dock stays while the pointer is on it. "Toggle Dock" hides it and
+  acknowledges the current attention.
+- Repeated attention keeps the dock shown instead of sliding it in and out.
+- Every dock that shows the task is revealed.
+- With the setting off (the default) the dock stays hidden.
+
+**Verification:** AT-SPI dock state, KWin active window, screenshots.
+**Automated:** `tests/appium/test_07_visibility.py::test_vis012_attention_reveals_the_hidden_dock_for_the_set_time`,
+`test_vis012_attention_holds_the_dock_until_cleared`, and
+`test_vis012_attention_leaves_the_dock_hidden_by_default` cover steps 1, 2, 4,
+and 9 on the bottom edge. `tests/unit/test_attention_reveal.cpp` covers the
+timing, notification, Do Not Disturb, dismissal, and repeat rules. The other
+edges, step 6, and step 8 are manual checks.
 
 ---

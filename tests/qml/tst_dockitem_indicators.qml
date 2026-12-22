@@ -1699,6 +1699,20 @@ Item {
             compare(badge.isDot, true)
         }
 
+        // Attention held back by Do Not Disturb plays once the dock is
+        // revealed for it afterwards.
+        function test_attentionMissedInDndPlaysOnReveal() {
+            DockSettings.attentionAnimation = 1
+            NotificationTracker.dndActive = true
+            let item = makeItem({ IsWindow: true })
+            NotificationTracker.setSniAttention("org.kde.dolphin", true)
+            tryCompare(item, "_isDemandingAttention", true)
+            NotificationTracker.dndActive = false
+            verify(!item._showAttentionAnim)
+            DockVisibility.attentionRevealed = true
+            tryCompare(item, "_showAttentionAnim", true)
+        }
+
         function test_urgentAndWindowAttentionShowPersistentDot() {
             let item = makeItem({ IsWindow: true })
             let badge = T.badge(item)

@@ -161,7 +161,31 @@ void DockVisibilityController::toggleVisibility()
     m_showTimer.stop();
     m_hideTimer.stop();
     m_crossingBand = false;
-    setVisible(!m_visible);
+
+    const bool show = !m_visible;
+    if (!show && m_attentionRevealed) {
+        // Hiding the dock acknowledges the attention that revealed it.
+        Q_EMIT attentionDismissed();
+    }
+    setVisible(show);
+}
+
+bool DockVisibilityController::isAttentionRevealed() const
+{
+    return m_attentionRevealed;
+}
+
+void DockVisibilityController::setAttentionRevealed(bool revealed)
+{
+    if (m_attentionRevealed == revealed) {
+        return;
+    }
+    m_attentionRevealed = revealed;
+    // A pending hide (pointer just left the dock) evaluates on its own.
+    if (revealed || !m_hideTimer.isActive()) {
+        evaluateVisibility();
+    }
+    Q_EMIT attentionRevealedChanged();
 }
 
 void DockVisibilityController::setHovered(bool hovered)
@@ -247,6 +271,12 @@ void DockVisibilityController::evaluateVisibility()
 
     // If hovered, always show
     if (m_hovered) {
+        setVisible(true);
+        return;
+    }
+
+    // An app wants attention: show the dock over other windows
+    if (m_attentionRevealed) {
         setVisible(true);
         return;
     }

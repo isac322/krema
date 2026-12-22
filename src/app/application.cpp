@@ -4,12 +4,14 @@
 #include "application.h"
 
 #include "krema.h"
+#include "models/attentiontracker.h"
 #include "models/dockactions.h"
 #include "models/dockmodel.h"
 #include "models/launcherentrytracker.h"
 #include "models/notificationtracker.h"
 #include "models/taskbackend.h"
 #include "models/taskiconprovider.h"
+#include "shell/attentionreveal.h"
 #include "shell/dockshell.h"
 #include "shell/dockview.h"
 #include "shell/dockvisibilitycontroller.h"
@@ -130,6 +132,9 @@ void Application::connectSettingsAutoSave(KremaSettings *settings, QObject *cont
     connect(settings, &KremaSettings::UseSystemColorChanged, context, saveSettings);
     connect(settings, &KremaSettings::UseAccentColorChanged, context, saveSettings);
     connect(settings, &KremaSettings::DodgeActiveOnlyChanged, context, saveSettings);
+    connect(settings, &KremaSettings::RevealOnAttentionChanged, context, saveSettings);
+    connect(settings, &KremaSettings::AttentionRevealHoldChanged, context, saveSettings);
+    connect(settings, &KremaSettings::AttentionRevealDurationChanged, context, saveSettings);
     connect(settings, &KremaSettings::ReserveScreenSpaceChanged, context, saveSettings);
     connect(settings, &KremaSettings::SeparateLaunchersChanged, context, saveSettings);
 }
@@ -243,6 +248,7 @@ int Application::run(const KAboutData &aboutData)
     // Launching Krema again, e.g. from the application launcher, opens its
     // settings: the dock itself is already there.
     connect(&service, &KDBusService::activateRequested, m_dockManager.get(), &MultiDockManager::showSettings);
+    setupAttentionReveal();
     auto *outputOrder = OutputOrderMonitor::instance();
     if (outputOrder->orderReady()) {
         m_dockManager->initialize();
@@ -288,6 +294,39 @@ int Application::run(const KAboutData &aboutData)
     registerGlobalShortcuts();
 
     return exec();
+}
+
+void Application::setupAttentionReveal()
+{
+    m_attentionTracker = std::make_unique<AttentionTracker>(m_dockModel.get(), m_launcherEntryTracker.get(), m_notificationTracker.get());
+    m_attentionReveal = std::make_unique<AttentionReveal>();
+    connect(m_attentionTracker.get(), &AttentionTracker::updated, m_attentionReveal.get(), &AttentionReveal::update);
+
+    const auto updateDnd = [this]() {
+        m_attentionReveal->setInhibited(m_notificationTracker->dndActive());
+    };
+    connect(m_notificationTracker.get(), &NotificationTracker::dndActiveChanged, this, updateDnd);
+    updateDnd();
+
+    auto *s = m_settings.get();
+    const auto updateHold = [this, s]() {
+        m_attentionReveal->setHold(static_cast<AttentionReveal::Hold>(s->attentionRevealHold()));
+        m_attentionReveal->setDuration(s->attentionRevealDuration() * 1000);
+    };
+    connect(s, &KremaSettings::AttentionRevealHoldChanged, this, updateHold);
+    connect(s, &KremaSettings::AttentionRevealDurationChanged, this, updateHold);
+    updateHold();
+
+    const auto updateEnabled = [this, s]() {
+        m_attentionTracker->setEnabled(s->revealOnAttention());
+        if (!s->revealOnAttention()) {
+            m_attentionReveal->reset();
+        }
+    };
+    connect(s, &KremaSettings::RevealOnAttentionChanged, this, updateEnabled);
+    updateEnabled();
+
+    m_dockManager->setAttentionReveal(m_attentionReveal.get());
 }
 
 void Application::registerGlobalShortcuts()

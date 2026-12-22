@@ -38,6 +38,7 @@ class DockVisibilityController : public QObject
 
     Q_PROPERTY(bool dockVisible READ isDockVisible NOTIFY dockVisibleChanged)
     Q_PROPERTY(int mode READ mode WRITE setMode NOTIFY modeChanged)
+    Q_PROPERTY(bool attentionRevealed READ isAttentionRevealed NOTIFY attentionRevealedChanged)
 public:
     explicit DockVisibilityController(DockPlatform *platform,
                                       QAbstractItemModel *tasksModel,
@@ -59,6 +60,13 @@ public:
     /// Toggle dock visibility. Used by global shortcut.
     /// In AlwaysVisible mode this is a no-op.
     Q_INVOKABLE void toggleVisibility();
+
+    /// Whether the dock is held shown because an app wants attention.
+    [[nodiscard]] bool isAttentionRevealed() const;
+
+    /// Hold the dock shown for attention, or return to the mode's behavior.
+    /// Never changes focus or keyboard interactivity.
+    void setAttentionRevealed(bool revealed);
 
     /// Called when the mouse enters/leaves the dock area.
     Q_INVOKABLE void setHovered(bool hovered);
@@ -124,6 +132,9 @@ public:
 
 Q_SIGNALS:
     void dockVisibleChanged();
+    void attentionRevealedChanged();
+    /// The user hid the dock while it was shown for attention.
+    void attentionDismissed();
     void modeChanged();
     void panelRectChanged();
     /// The pointer moved (anywhere on screen) during keyboard navigation.
@@ -215,6 +226,9 @@ private:
     std::shared_ptr<KWinPanelWatcher> m_edgeWatcher;
     QRect m_edgeStripRect;
     bool m_watchingEdge = false;
+
+    // Held shown because an app wants attention (see AttentionReveal)
+    bool m_attentionRevealed = false;
 
     // Interaction lock: dock stays visible while context menu / settings window is open
     int m_interactingCount = 0;

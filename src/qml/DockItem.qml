@@ -226,9 +226,12 @@ Item {
     // Timed attention animation state — triggers on new attention events, auto-clears after duration
     property bool _animationActive: false
     property int _prevBadgeCount: 0
+    // Attention that came in during Do Not Disturb and was not animated
+    property bool _attentionMissed: false
 
     function _triggerAttention() {
-        if (NotificationTracker.dndActive) return
+        _attentionMissed = NotificationTracker.dndActive
+        if (_attentionMissed) return
         _animationActive = true
         let dur = DockSettings.attentionAnimationDuration
         if (dur > 0) {
@@ -240,6 +243,18 @@ Item {
     Timer {
         id: attentionTimer
         onTriggered: dockItem._animationActive = false
+    }
+
+    // The dock was revealed for attention that Do Not Disturb had held back:
+    // play its animation now.
+    Connections {
+        target: DockVisibility
+        function onAttentionRevealedChanged() {
+            if (!DockVisibility.attentionRevealed || !dockItem._attentionMissed) return
+            dockItem._attentionMissed = false
+            if (dockItem._isDemandingAttention || dockItem._badgeCount > 0)
+                dockItem._triggerAttention()
+        }
     }
 
     // Attention waits for the final launch bounce cycle as well as launching.

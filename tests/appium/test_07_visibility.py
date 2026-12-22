@@ -720,3 +720,63 @@ def test_vis004_dodge_windows_keeps_a_vertical_dock_hidden(krema: Krema, apps: T
     wait_until(lambda: not showing(), timeout=SETTLE_TIMEOUT, message="dock to hide under the maximized window")
     # The slide takes 0.25 s and the overlap check follows 0.3 s later.
     assert_stays(lambda: not showing(), 3.0, "vertical dock hidden while the window covers it")
+
+
+# --------------------------------------------------------------------------- VIS-012
+
+ATTENTION_REVEAL = {"PinnedLaunchers": [], "RevealOnAttention": True, "AttentionRevealDuration": 3}
+
+
+def demand_attention(tw: TestWindow, on: bool = True) -> None:
+    kwin.evaluate(_find_js(tw) + f"w.demandsAttention = {'true' if on else 'false'}; report(true);")
+
+
+def _open_attention_pair(krema: Krema, apps: TestWindows) -> tuple[TestWindow, TestWindow]:
+    """A background window and an active maximized one that hides the dock."""
+    asking = apps.open("Asking", app_id=env.TEST_APP_ID)
+    front = apps.open("Front", app_id=env.TEST_APP2_ID)
+    krema.wait_for_item("Asking")
+    inp.move(*CENTRE)
+    maximize(front)
+    kwin.activate(front.internal_id)
+    wait_until(front.is_active, message="maximized window to be active")
+    wait_hidden(krema, "Asking", why=" under the maximized window")
+    return asking, front
+
+
+@pytest.mark.parametrize(
+    "mode",
+    [
+        pytest.param(mode, id=name, marks=pytest.mark.kremarc({**ATTENTION_REVEAL, "VisibilityMode": mode}))
+        for name, mode in (("autohide", config.AUTO_HIDE), ("dodge", config.DODGE_WINDOWS))
+    ],
+)
+def test_vis012_attention_reveals_the_hidden_dock_for_the_set_time(krema: Krema, apps: TestWindows, mode: int) -> None:
+    asking, front = _open_attention_pair(krema, apps)
+
+    demand_attention(asking)
+    wait_shown(krema, "Asking", why=" for the window demanding attention")
+    assert front.is_active(), "revealing the dock must not move focus"
+    assert_stays(lambda: dock_shown(krema, "Asking"), 1.5, "dock shown during the reveal duration")
+    wait_hidden(krema, "Asking", why=" after the reveal duration")
+    assert_stays(lambda: dock_hidden(krema, "Asking"), 1.5, "dock hidden while the shown attention is still pending")
+    assert front.is_active()
+
+
+@pytest.mark.kremarc({**ATTENTION_REVEAL, "VisibilityMode": config.DODGE_WINDOWS, "AttentionRevealHold": 1})
+def test_vis012_attention_holds_the_dock_until_cleared(krema: Krema, apps: TestWindows) -> None:
+    asking, front = _open_attention_pair(krema, apps)
+
+    demand_attention(asking)
+    wait_shown(krema, "Asking", why=" for the window demanding attention")
+    assert_stays(lambda: dock_shown(krema, "Asking"), 4.0, "dock shown past the reveal duration while attention is pending")
+    demand_attention(asking, False)
+    wait_hidden(krema, "Asking", why=" after the attention was cleared")
+    assert front.is_active()
+
+
+@pytest.mark.kremarc({"PinnedLaunchers": [], "VisibilityMode": config.AUTO_HIDE})
+def test_vis012_attention_leaves_the_dock_hidden_by_default(krema: Krema, apps: TestWindows) -> None:
+    asking, _front = _open_attention_pair(krema, apps)
+    demand_attention(asking)
+    assert_stays(lambda: dock_hidden(krema, "Asking"), 2.0, "dock hidden with the setting off")

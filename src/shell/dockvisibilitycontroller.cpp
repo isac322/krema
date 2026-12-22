@@ -313,27 +313,19 @@ void DockVisibilityController::setDodgeActiveOnly(bool activeOnly)
     }
 }
 
-void DockVisibilityController::setPanelRect(qreal x, qreal y, qreal width, qreal height)
+void DockVisibilityController::setPanelRect(qreal x, qreal y, qreal width, qreal height, qreal restX, qreal restY)
 {
     m_panelX = static_cast<int>(x);
     m_panelY = static_cast<int>(y);
     m_panelWidth = static_cast<int>(width);
     m_panelHeight = static_cast<int>(height);
 
-    // Record the coordinate on the slide axis only while the dock is visible
-    // (for overlap detection). During hide animation the panel moves off-screen,
-    // but hasOverlappingWindow() needs to answer "would there be overlap if the
-    // dock were visible?", so we must use the last visible-state position.
-    const auto edge = m_platform->edge();
-    const bool slidesAlongX = edge == DockPlatform::Edge::Left || edge == DockPlatform::Edge::Right;
-    if (m_visible || !slidesAlongX) {
-        m_panelRefX = m_panelX;
-    }
-    if (m_visible || slidesAlongX) {
-        m_panelRefY = m_panelY;
-    }
+    // hasOverlappingWindow() answers "would there be overlap if the dock were
+    // visible?", so it needs the resting place, not the sliding panel.
+    m_panelRestX = static_cast<int>(restX);
+    m_panelRestY = static_cast<int>(restY);
 
-    qCDebug(lcVisibility) << "setPanelRect: y=" << m_panelY << "refY=" << m_panelRefY << "visible=" << m_visible;
+    qCDebug(lcVisibility) << "setPanelRect: pos=" << QPoint(m_panelX, m_panelY) << "rest=" << QPoint(m_panelRestX, m_panelRestY) << "visible=" << m_visible;
 
     // Reapply input region with the updated panel geometry
     applyInputRegion();
@@ -371,17 +363,7 @@ void DockVisibilityController::setEdgeInset(int inset)
     if (m_edgeInset == inset) {
         return;
     }
-    const int delta = inset - m_edgeInset;
     m_edgeInset = inset;
-    // While hidden, QML reports the slid-out position, so m_panelRefX/Y keep
-    // the last rest position. On the top and left edges that position is
-    // measured from the screen edge and moves with the inset; on the bottom and
-    // right edges it is relative to the surface, which grows with the inset.
-    if (!m_visible && m_platform->edge() == DockPlatform::Edge::Top) {
-        m_panelRefY += delta;
-    } else if (!m_visible && m_platform->edge() == DockPlatform::Edge::Left) {
-        m_panelRefX += delta;
-    }
     // Arms or disarms the screen-edge watcher and reapplies the input region.
     updateEdgeTriggerWatcher();
     applyInputRegion();
@@ -680,8 +662,8 @@ QRect DockVisibilityController::dockScreenRect() const
     params.screenHeight = screenGeo.height();
     params.surfaceWidth = m_dockWindow->width();
     params.surfaceHeight = m_dockWindow->height();
-    params.panelX = m_panelRefX;
-    params.panelRefY = m_panelRefY;
+    params.panelX = m_panelRestX;
+    params.panelRefY = m_panelRestY;
     params.panelWidth = m_panelWidth;
     params.panelHeight = m_panelHeight;
     params.edge = static_cast<int>(m_platform->edge());

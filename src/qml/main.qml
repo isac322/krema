@@ -1333,8 +1333,13 @@ Item {
             DockView.setFillRect(Qt.rect(x + dockBackground.x + stroke, y + dockBackground.y + stroke,
                                          dockBackground.width - 2 * stroke, dockBackground.height - 2 * stroke),
                                  Math.max(0, dockBackground.radius - stroke))
-            DockVisibility.setPanelRect(left, top, right - left, bottom - top)
+            // Same rect with the dock shown: only the slide axis differs.
+            let restLeft = DockView.isVertical ? Math.floor(restX + dockBackground.x) : left
+            let restTop = DockView.isVertical ? top : Math.floor(restY + dockBackground.y)
+            DockVisibility.setPanelRect(left, top, right - left, bottom - top, restLeft, restTop)
         }
+        // Moves without x/y while the dock is hidden.
+        onRestEdgePosChanged: reportPanelRect()
         onXChanged: {
             reportPanelRect()
             root.scheduleDelegateGeometryRefresh()

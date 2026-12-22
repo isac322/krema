@@ -73,7 +73,9 @@ public:
 
     /// Called from QML when the panel geometry changes.
     /// Used to restrict the input region to the visible panel area.
-    Q_INVOKABLE void setPanelRect(qreal x, qreal y, qreal width, qreal height);
+    /// @p restX and @p restY are where the panel is while the dock is shown and
+    /// not sliding.
+    Q_INVOKABLE void setPanelRect(qreal x, qreal y, qreal width, qreal height, qreal restX, qreal restY);
 
     /// Set the delay before the dock appears when the mouse enters the trigger area.
     void setShowDelay(int ms);
@@ -201,10 +203,10 @@ private:
     int m_panelWidth = 0;
     int m_panelHeight = 0;
 
-    // Panel position when the dock is visible (for overlap detection). On the
-    // slide axis it persists while the panel moves off-screen to hide.
-    int m_panelRefX = 0;
-    int m_panelRefY = 0;
+    // Panel position when the dock is shown (for overlap detection), unaffected
+    // by the hide and show slides.
+    int m_panelRestX = 0;
+    int m_panelRestY = 0;
 
     // Animated outward extent (pixels beyond the panel that transformed icons
     // occupy). Used to restrict hovered input to the interactive area.

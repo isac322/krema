@@ -693,3 +693,30 @@ def test_clk012_repeated_explicit_preview_releases_follow_active_screen_hold(
     assert_stays(lambda: dock_shown(krema, env.TEST_APP_NAME), 1.0, "second-output edge can show the dock after the hold releases")
     inp.move(width + width // 2, height // 2)
     wait_hidden(krema, env.TEST_APP_NAME, why=" after leaving the second-output dock")
+
+
+@pytest.mark.parametrize(
+    "edge",
+    [
+        pytest.param(
+            edge,
+            id=name,
+            marks=pytest.mark.kremarc({"PinnedLaunchers": [], "VisibilityMode": config.DODGE_WINDOWS, "Edge": edge}),
+        )
+        for name, edge in (("left", 2), ("right", 3))
+    ],
+)
+def test_vis004_dodge_windows_keeps_a_vertical_dock_hidden(krema: Krema, apps: TestWindows, edge: int) -> None:
+    """The overlap is measured at the dock's resting place, not where it slid to."""
+
+    def showing() -> bool:
+        state = _item_state(krema, "Side")
+        return state is not None and state[0]
+
+    win = apps.open("Side")
+    krema.wait_for_item("Side")
+    inp.move(*CENTRE)
+    maximize(win)
+    wait_until(lambda: not showing(), timeout=SETTLE_TIMEOUT, message="dock to hide under the maximized window")
+    # The slide takes 0.25 s and the overlap check follows 0.3 s later.
+    assert_stays(lambda: not showing(), 3.0, "vertical dock hidden while the window covers it")

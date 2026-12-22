@@ -131,6 +131,7 @@ geometry in all states; screenshot when capture is available.
 frame/displayed-edge samples, and input/preview behavior during movement
 
 **Automated:** tests/appium/test_07_visibility.py::test_vis004_dodge_windows_hides_while_a_window_overlaps_the_dock, tests/appium/test_07_visibility.py::test_vis004_dodge_windows_hides_for_an_inactive_overlapping_window
+and `test_vis004_dodge_windows_keeps_a_vertical_dock_hidden` (left and right edges)
 cover the virtual-session window-overlap hide/show checks; they do not cover
 the genuine Plasma panel visibility, resize, or interrupted-transition cases
 listed in SET-021 and VIS-010.

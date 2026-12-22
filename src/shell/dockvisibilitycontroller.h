@@ -190,8 +190,9 @@ private:
     int m_panelWidth = 0;
     int m_panelHeight = 0;
 
-    // Panel Y coordinate when the dock is visible (for overlap detection).
-    // This value persists even while m_panelY moves off-screen during hide animation.
+    // Panel position when the dock is visible (for overlap detection). On the
+    // slide axis it persists while the panel moves off-screen to hide.
+    int m_panelRefX = 0;
     int m_panelRefY = 0;
 
     // Animated outward extent (pixels beyond the panel that transformed icons

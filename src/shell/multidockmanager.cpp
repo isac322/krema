@@ -330,6 +330,11 @@ void MultiDockManager::destroyShellForScreen(QScreen *screen)
         m_followActiveDebounce.stop();
         m_pendingScreen = nullptr;
     }
+    // A debounced follow-active switch can still run before the topology update
+    // picks a new active screen; the removed QScreen is gone by then.
+    if (m_activeScreen == screen) {
+        m_activeScreen = nullptr;
+    }
     if (auto it = m_shells.find(screen); it != m_shells.end()) {
         qCInfo(lcMultiDock) << "Destroying dock shell for screen:" << screen->name();
         m_shells.erase(it);

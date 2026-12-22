@@ -13,6 +13,7 @@
 #include "utils/zoomlayoutvariant.h"
 
 #include <QDBusConnection>
+#include <QEvent>
 #include <QLoggingCategory>
 #include <QPainterPath>
 
@@ -153,6 +154,11 @@ QColor DockView::backgroundColor() const
 bool DockView::isPointerInside() const
 {
     return m_pointerFocusTracker && m_pointerFocusTracker->isPointerInside();
+}
+
+QColor DockView::borderColor() const
+{
+    return computeBorderColor(static_cast<BorderColorSource>(m_settings->borderColorSource()), m_settings->borderColor());
 }
 
 int DockView::backgroundStyleType() const
@@ -296,6 +302,29 @@ bool DockView::isVertical() const
 int DockView::sideTooltipReserve() const
 {
     return m_sideTooltipReserve;
+}
+
+qreal DockView::displayScale() const
+{
+    return devicePixelRatio();
+}
+
+bool DockView::event(QEvent *event)
+{
+    const bool handled = QQuickView::event(event);
+    switch (event->type()) {
+    case QEvent::DevicePixelRatioChange:
+        Q_EMIT displayScaleChanged();
+        break;
+    case QEvent::ApplicationPaletteChange:
+        // Color scheme or accent color changed.
+        Q_EMIT backgroundColorChanged();
+        Q_EMIT borderColorChanged();
+        break;
+    default:
+        break;
+    }
+    return handled;
 }
 
 void DockView::setSideTooltipReserve(int reserve)
@@ -542,9 +571,12 @@ void DockView::applyBackgroundStyle()
     // Use a rounded rectangle to match the panel's corner radius.
     QRegion region;
     if (m_visibilityController) {
-        const QRect panel = m_visibilityController->panelRect();
+        // Stop the blur short of a border: the region is in whole logical pixels,
+        // so it could otherwise show as a frosted fringe outside the line.
+        const int inset = m_settings->borderEnabled() ? 1 : 0;
+        const QRect panel = m_visibilityController->panelRect().adjusted(inset, inset, -inset, -inset);
         if (panel.width() > 0) {
-            const int radius = m_settings->cornerRadius();
+            const int radius = std::max(0, m_settings->cornerRadius() - inset);
             if (radius > 0) {
                 QPainterPath path;
                 path.addRoundedRect(QRectF(panel), radius, radius);

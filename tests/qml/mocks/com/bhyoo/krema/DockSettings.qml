@@ -45,6 +45,11 @@ QtObject {
     property bool badgeUseAccentColor: true
     property string badgeCustomColor: "#e93a40"
     property real otherDesktopOpacity: 0.4
+    property bool borderEnabled: false
+    property int borderWidth: 1
+    // 0 = System header, 1 = Accent, 2 = Custom
+    property int borderColorSource: 1
+    property string borderColor: "#80ffffff"
     property bool previewEnabled: true
     property int previewHoverDelay: 500
     property int singleWindowClickAction: 0
@@ -60,7 +65,7 @@ QtObject {
     property real shadowIntensity: 0.3
 
     // Restores every property listed in _resettable to its declared value.
-    readonly property var _resettable: ["edge", "floating", "floatingMargin", "backgroundStyle", "backgroundOpacity", "useAccentColor", "useSystemColor", "tintColor", "iconNormalization", "iconSize", "iconSpacing", "maxZoomFactor", "zoomStyle", "zoomAnimationPreset", "zoomInDuration", "zoomOutDuration", "zoomInEasing", "zoomOutEasing", "iconOpacityActive", "iconOpacityInactive", "iconOpacityMinimized", "iconScale", "cornerRadius", "floatingMarginReference", "reserveScreenSpace", "separateLaunchers", "attentionAnimation", "attentionAnimationDuration", "badgeDisplayMode", "badgePosition", "badgeUseAccentColor", "badgeCustomColor", "otherDesktopOpacity", "previewEnabled", "previewHoverDelay", "singleWindowClickAction", "groupedWindowClickAction", "previewThumbnailSize", "shadowEnabled", "shadowElevation", "shadowLightX", "shadowLightY", "shadowLightZ", "shadowLightRadius", "shadowColor", "shadowIntensity"]
+    readonly property var _resettable: ["edge", "floating", "floatingMargin", "backgroundStyle", "backgroundOpacity", "useAccentColor", "useSystemColor", "tintColor", "iconNormalization", "iconSize", "iconSpacing", "maxZoomFactor", "zoomStyle", "zoomAnimationPreset", "zoomInDuration", "zoomOutDuration", "zoomInEasing", "zoomOutEasing", "iconOpacityActive", "iconOpacityInactive", "iconOpacityMinimized", "iconScale", "cornerRadius", "floatingMarginReference", "reserveScreenSpace", "separateLaunchers", "attentionAnimation", "attentionAnimationDuration", "badgeDisplayMode", "badgePosition", "badgeUseAccentColor", "badgeCustomColor", "otherDesktopOpacity", "borderEnabled", "borderWidth", "borderColorSource", "borderColor", "previewEnabled", "previewHoverDelay", "singleWindowClickAction", "groupedWindowClickAction", "previewThumbnailSize", "shadowEnabled", "shadowElevation", "shadowLightX", "shadowLightY", "shadowLightZ", "shadowLightRadius", "shadowColor", "shadowIntensity"]
     property var _defaults: ({})
     Component.onCompleted: {
         for (const k of _resettable) _defaults[k] = this[k]

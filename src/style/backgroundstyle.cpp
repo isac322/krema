@@ -51,6 +51,19 @@ void removeBackgroundFromWindow(QWindow *window)
     KWindowEffects::enableBackgroundContrast(window, false);
 }
 
+QColor computeBorderColor(BorderColorSource source, const QString &customColorHex)
+{
+    if (source == BorderColorSource::Custom) {
+        const QColor color = QColor::fromString(customColorHex);
+        if (color.isValid()) {
+            return color;
+        }
+    }
+
+    const auto set = source == BorderColorSource::Accent ? KColorScheme::Selection : KColorScheme::Header;
+    return KColorScheme(QPalette::Normal, set).background(KColorScheme::NormalBackground).color();
+}
+
 QColor computeBackgroundColor(BackgroundStyleType type, const QString &tintColorHex, qreal opacity, bool useAccentColor, bool useSystemColor)
 {
     if (type == BackgroundStyleType::Transparent) {

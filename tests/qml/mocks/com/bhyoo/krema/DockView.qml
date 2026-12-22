@@ -12,10 +12,12 @@ QtObject {
     readonly property bool isVertical: edge === 2 || edge === 3
     property int backgroundStyleType: 0
     property color backgroundColor: "#99000000"
+    property color borderColor: "#80ffffff"
     property int floatingPadding: 8
     property real displayedEdgeDistance: 0
     property int shadowOverflow: 0
     property int iconCacheVersion: 0
+    property real displayScale: 1
     // Compositor pointer focus (DockView::pointerInside).
     property bool pointerInside: false
 
@@ -42,7 +44,7 @@ QtObject {
     }
 
     // Restores every property listed in _resettable to its declared value.
-    readonly property var _resettable: ["edge", "backgroundStyleType", "backgroundColor", "floatingPadding", "displayedEdgeDistance", "shadowOverflow", "iconCacheVersion", "pointerInside"]
+    readonly property var _resettable: ["edge", "backgroundStyleType", "backgroundColor", "borderColor", "floatingPadding", "displayedEdgeDistance", "shadowOverflow", "iconCacheVersion", "displayScale", "pointerInside"]
     property var _defaults: ({})
     Component.onCompleted: {
         for (const k of _resettable) _defaults[k] = this[k]

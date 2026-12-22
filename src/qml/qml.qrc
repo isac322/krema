@@ -4,6 +4,7 @@
         <file>externaldrop.js</file>
         <file>shadowgeometry.js</file>
         <file>DockItem.qml</file>
+        <file>PanelBackground.qml</file>
         <file>ZoomAnimationProfile.qml</file>
         <file>SettingsDialog.qml</file>
         <file>PreviewPopup.qml</file>

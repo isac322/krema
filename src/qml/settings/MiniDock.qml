@@ -52,6 +52,11 @@ Item {
     property bool useAccentColor: DockSettings.useAccentColor
     property bool useSystemColor: DockSettings.useSystemColor
     property color tintColor: DockSettings.tintColor
+    property bool borderEnabled: DockSettings.borderEnabled
+    property real borderWidth: DockSettings.borderWidth
+    /// 0 System header, 1 Accent, 2 Custom.
+    property int borderColorSource: DockSettings.borderColorSource
+    property color borderColor: DockSettings.borderColor
     property real opacityActive: DockSettings.iconOpacityActive
     property real opacityInactive: DockSettings.iconOpacityInactive
     property real opacityMinimized: DockSettings.iconOpacityMinimized
@@ -360,7 +365,6 @@ Item {
         y: dock.vertical ? -leadingGrowth : 0
         width: dock.vertical ? dock.thickness : dock.length + leadingGrowth + trailingGrowth
         height: dock.vertical ? dock.length + leadingGrowth + trailingGrowth : dock.thickness
-        visible: dock.backgroundStyle !== 1
 
         ShaderEffectSource {
             id: backdropSource
@@ -392,26 +396,19 @@ Item {
             maskSpreadAtMin: 1.0
         }
 
-        Rectangle {
+        // The dock's own surface. The border keeps at least one pixel so it
+        // stays visible in small previews.
+        PanelBackground {
             anchors.fill: parent
-            visible: dock.backgroundStyle !== 3
-            radius: background.radius
-            color: background.panelColor
-        }
-
-        // Acrylic: the dock's own tint + noise overlay (see main.qml).
-        ShaderEffect {
-            anchors.fill: parent
-            visible: dock.backgroundStyle === 3
-            property real tintR: background.panelColor.r
-            property real tintG: background.panelColor.g
-            property real tintB: background.panelColor.b
-            property real tintOpacity: background.panelColor.a
-            property real noiseStrength: 0.02
-            property real resX: width
-            property real resY: height
-            property real cornerRadius: background.radius
-            fragmentShader: "qrc:/qml/shaders/acrylic_overlay.frag.qsb"
+            fillColor: background.panelColor
+            acrylic: dock.backgroundStyle === 3
+            cornerRadius: background.radius
+            borderEnabled: dock.borderEnabled
+            borderWidth: Math.max(1, dock.borderWidth * dock.unit)
+            // Mirrors computeBorderColor().
+            borderColor: dock.borderColorSource === 2 ? dock.borderColor
+                : dock.borderColorSource === 1 ? SettingsWindow.accentPanelColor
+                                               : SettingsWindow.systemPanelColor
         }
     }
 

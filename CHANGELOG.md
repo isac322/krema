@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - Added openSUSE Leap 16.1 to the OBS packaging targets for x86_64 and aarch64 (#174).
 
+### Changed
+
+- Added the Qt version to the Fedora COPR package release (for example `1.fc45.qt6.12`), so a package rebuilt for a new Qt version arrives as a normal `dnf upgrade` (#173).
+
 ### Fixed
 
 - Settings selection dialogs (click actions, reveal trigger, gap reference, and badge position) now respond to `Up`/`Down`, `Return`/`Space`, and `Escape` from the keyboard, and `Escape` closes only the dialog instead of the Settings window.

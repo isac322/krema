@@ -854,6 +854,26 @@ Item {
             verifyAligned("zoomed")
         }
 
+        // The compositor blurs exactly the fill as drawn: aligned edges minus
+        // the rendered stroke, also after a live width change.
+        function test_reportedFillExcludesTheRenderedBorder() {
+            root.width = 801
+            DockView.displayScale = 2
+            DockSettings.borderEnabled = true
+            addTasks(["A", "B"])
+            let dock = makeDock(2)
+            let background = panelBackground(dock)
+            for (const width of [1, 6]) {
+                DockSettings.borderWidth = width
+                let p = background.mapToItem(dock, 0, 0)
+                tryVerify(() => DockView.fillRect.x === p.x + width, 1000)
+                compare(DockView.fillRect.y, p.y + width)
+                compare(DockView.fillRect.width, background.width - 2 * width)
+                compare(DockView.fillRect.height, background.height - 2 * width)
+                compare(DockView.fillRadius, background.radius - width)
+            }
+        }
+
         function test_parabolicHoverGrowsBackgroundAndPushesNeighbours() {
             addTasks(["A", "B", "C", "D", "E"])
             let dock = makeDock(5)

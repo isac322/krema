@@ -31,6 +31,7 @@
 
 #include <QAccessible>
 #include <QApplication>
+#include <QDir>
 #include <QFile>
 #include <QMenu>
 #include <QPointer>
@@ -40,6 +41,7 @@
 #include <QScopeGuard>
 #include <QScreen>
 #include <QSet>
+#include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QtQml>
@@ -1328,12 +1330,28 @@ TEST_CASE("Panel colors follow the accent color once it is saved", "[settings][b
     showPage(QStringLiteral("Look"), QStringLiteral("Match Plasma"));
     const auto *view = app().manager->primaryShell()->view();
 
+    KConfig globals(QStringLiteral("kdeglobals"));
+    KConfigGroup selection = globals.group(QStringLiteral("Colors:Selection"));
+    // Set up by main(); the user's color scheme must stay untouched.
+    REQUIRE(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation).startsWith(QDir::tempPath()));
+    const bool hadEntry = selection.hasKey("BackgroundNormal");
+    const QString previousEntry = selection.readEntry("BackgroundNormal", QString());
+    const auto restore = qScopeGuard([&] {
+        if (hadEntry) {
+            selection.writeEntry("BackgroundNormal", previousEntry, KConfig::Notify);
+        } else {
+            selection.deleteEntry("BackgroundNormal", KConfig::Notify);
+        }
+        globals.sync();
+        app().settings->setUseAccentColor(false);
+        app().settings->setBorderEnabled(false);
+    });
+
     // Only the config changes: no palette event, as when that event arrived
     // before kdeglobals was written.
     for (const QColor accent : {QColor(162, 29, 29), QColor(28, 141, 29)}) {
         INFO("accent " << accent.name().toStdString());
-        KConfig globals(QStringLiteral("kdeglobals"));
-        globals.group(QStringLiteral("Colors:Selection")).writeEntry("BackgroundNormal", accent, KConfig::Notify);
+        selection.writeEntry("BackgroundNormal", accent, KConfig::Notify);
         REQUIRE(globals.sync());
 
         const auto dockFollows = [&] {
@@ -1352,11 +1370,6 @@ TEST_CASE("Panel colors follow the accent color once it is saved", "[settings][b
             kTimeoutMs));
     }
 
-    KConfig globals(QStringLiteral("kdeglobals"));
-    globals.deleteGroup(QStringLiteral("Colors:Selection"), KConfig::Notify);
-    globals.sync();
-    app().settings->setUseAccentColor(false);
-    app().settings->setBorderEnabled(false);
     closeSettings();
     CHECK(g_qmlErrors.isEmpty());
 }
@@ -1647,6 +1660,15 @@ TEST_CASE("Settings choice cards support keyboard navigation, Escape clears the 
 
 int main(int argc, char *argv[])
 {
+    // Tests change kremarc and kdeglobals. Never the user's, also when the
+    // binary is started without run-with-kwin.sh.
+    const QTemporaryDir configHome;
+    if (!configHome.isValid()) {
+        qCritical("No temporary configuration directory");
+        return 1;
+    }
+    qputenv("XDG_CONFIG_HOME", configHome.path().toLocal8Bit());
+
     QApplication application(argc, argv);
     if (QQuickStyle::name().isEmpty()) {
         QQuickStyle::setStyle(QStringLiteral("org.kde.desktop"));

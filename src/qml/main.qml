@@ -1183,6 +1183,9 @@ Item {
             onYChanged: dockPanel.reportPanelRect()
             onWidthChanged: dockPanel.reportPanelRect()
             onHeightChanged: dockPanel.reportPanelRect()
+            onRadiusChanged: dockPanel.reportPanelRect()
+            onBorderWidthChanged: dockPanel.reportPanelRect()
+            onBorderEnabledChanged: dockPanel.reportPanelRect()
         }
 
         // Delay enabling animations until after initial layout to avoid startup flicker
@@ -1326,6 +1329,10 @@ Item {
                 left = Math.max(0, left)
                 right = Math.min(root.width, right)
             }
+            let stroke = dockBackground.borderEnabled ? dockBackground.borderWidth : 0
+            DockView.setFillRect(Qt.rect(x + dockBackground.x + stroke, y + dockBackground.y + stroke,
+                                         dockBackground.width - 2 * stroke, dockBackground.height - 2 * stroke),
+                                 Math.max(0, dockBackground.radius - stroke))
             DockVisibility.setPanelRect(left, top, right - left, bottom - top)
         }
         onXChanged: {

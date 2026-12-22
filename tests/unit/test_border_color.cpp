@@ -4,9 +4,12 @@
 #include "style/backgroundstyle.h"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <QCoreApplication>
 
+#include <algorithm>
+#include <cmath>
 #include <memory>
 
 using krema::BackgroundStyleType;
@@ -59,24 +62,40 @@ TEST_CASE("An invalid custom border color falls back to the header color", "[bor
     CHECK(computeBorderColor(BorderColorSource::Custom, {}) == header);
 }
 
-TEST_CASE("The blurred area stays inside the border", "[border]")
+TEST_CASE("The blurred area never reaches under the border", "[border]")
 {
-    const QRect panel(10, 20, 200, 60);
+    // Fill edges as drawn at 100%, 125%, 150% and 200%, on and off whole
+    // logical pixels.
+    const QRectF fill = GENERATE(QRectF(11, 21, 198, 58), QRectF(101.5, 20.8, 197.6, 58.4), QRectF(424.67, 21.33, 214.66, 57.34));
+    const qreal radius = GENERATE(0.0, 6.5, 11.0, 28.0);
+    INFO("fill x " << fill.x() << " radius " << radius);
 
-    // No border: the whole rounded panel.
-    const QRegion full = krema::computeBlurRegion(panel, 12, 0);
-    CHECK(full.boundingRect() == panel);
-    CHECK_FALSE(full.contains(panel.topLeft()));
+    const QRegion region = krema::computeInnerRegion(fill, radius);
+    REQUIRE_FALSE(region.isEmpty());
+    const QRect bounds = region.boundingRect();
+    // Inward, by less than one logical pixel.
+    CHECK(bounds.left() >= fill.left());
+    CHECK(bounds.left() < fill.left() + 1);
+    CHECK(bounds.right() + 1 <= fill.right());
+    CHECK(bounds.top() >= fill.top());
+    CHECK(bounds.bottom() + 1 <= fill.bottom());
 
-    for (const int width : {1, 2, 6}) {
-        INFO("border width " << width);
-        const QRegion inner = krema::computeBlurRegion(panel, 12, width);
-        CHECK(inner.boundingRect() == panel.adjusted(width, width, -width, -width));
-        CHECK(inner.subtracted(full).isEmpty());
+    // Every corner of every rectangle lies within the rounded fill.
+    for (const QRect &rect : region) {
+        for (const QPointF corner : {QPointF(rect.left(), rect.top()),
+                                     QPointF(rect.right() + 1, rect.top()),
+                                     QPointF(rect.left(), rect.bottom() + 1),
+                                     QPointF(rect.right() + 1, rect.bottom() + 1)}) {
+            const qreal dx = std::max({fill.left() + radius - corner.x(), corner.x() - (fill.right() - radius), 0.0});
+            const qreal dy = std::max({fill.top() + radius - corner.y(), corner.y() - (fill.bottom() - radius), 0.0});
+            CHECK((dx == 0 || dy == 0 || std::hypot(dx, dy) <= radius + 0.05));
+        }
     }
+}
 
-    // Border wider than the radius: square inner corners.
-    CHECK(krema::computeBlurRegion(panel, 4, 6) == QRegion(panel.adjusted(6, 6, -6, -6)));
-    // An empty region means "no panel rect yet".
-    CHECK(krema::computeBlurRegion(QRect(), 12, 0).isEmpty());
+TEST_CASE("No blur region without a drawn panel", "[border]")
+{
+    CHECK(krema::computeInnerRegion(QRectF(), 12).isEmpty());
+    CHECK(krema::computeInnerRegion(QRectF(5, 5, 0.6, 40), 0).isEmpty());
+    CHECK(krema::computePanelRegion(QRect(), 12).isEmpty());
 }

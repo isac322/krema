@@ -147,6 +147,10 @@ public:
                                        qreal minEdge,
                                        qreal maxEdge) const;
 
+    /// Report the panel fill inside the border as drawn (surface frame,
+    /// logical pixels). Takes effect with the setPanelRect() that follows it.
+    Q_INVOKABLE void setFillRect(const QRectF &rect, qreal cornerRadius);
+
     /// See the pointerInside property.
     [[nodiscard]] bool isPointerInside() const;
 
@@ -196,6 +200,8 @@ private:
     PanelInset m_panelInset;
     int m_surfaceFloatingPadding = -1;
     qreal m_displayedEdgeDistance = 0;
+    QRectF m_fillRect;
+    qreal m_fillRadius = 0;
 
     static constexpr int s_padding = 8;
     /// Minimum tooltip reserve; covers the tooltip height above/below a horizontal panel.

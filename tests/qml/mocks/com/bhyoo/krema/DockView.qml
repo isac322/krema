@@ -21,6 +21,9 @@ QtObject {
     // Compositor pointer focus (DockView::pointerInside).
     property bool pointerInside: false
 
+    property rect fillRect
+    property real fillRadius: 0
+    function setFillRect(rect, radius) { fillRect = rect; fillRadius = radius }
     function beginFloatingPaddingTransition() {}
     function releaseFloatingPaddingEnvelope() {}
 
@@ -44,7 +47,7 @@ QtObject {
     }
 
     // Restores every property listed in _resettable to its declared value.
-    readonly property var _resettable: ["edge", "backgroundStyleType", "backgroundColor", "borderColor", "floatingPadding", "displayedEdgeDistance", "shadowOverflow", "iconCacheVersion", "displayScale", "pointerInside"]
+    readonly property var _resettable: ["edge", "backgroundStyleType", "backgroundColor", "borderColor", "floatingPadding", "displayedEdgeDistance", "shadowOverflow", "iconCacheVersion", "displayScale", "fillRect", "fillRadius", "pointerInside"]
     property var _defaults: ({})
     Component.onCompleted: {
         for (const k of _resettable) _defaults[k] = this[k]

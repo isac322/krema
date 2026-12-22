@@ -11,6 +11,8 @@
 #include <QPainterPath>
 
 #include <algorithm>
+#include <cmath>
+#include <utility>
 
 namespace krema
 {
@@ -57,19 +59,52 @@ void removeBackgroundFromWindow(QWindow *window)
     KWindowEffects::enableBackgroundContrast(window, false);
 }
 
-QRegion computeBlurRegion(const QRect &panel, int cornerRadius, int borderWidth)
+QRegion computePanelRegion(const QRect &panel, int cornerRadius)
 {
-    const QRect inner = panel.adjusted(borderWidth, borderWidth, -borderWidth, -borderWidth);
-    if (inner.isEmpty()) {
+    if (panel.isEmpty()) {
         return {};
     }
-    const int radius = std::max(0, cornerRadius - borderWidth);
-    if (radius == 0) {
-        return inner;
+    if (cornerRadius <= 0) {
+        return panel;
     }
     QPainterPath path;
-    path.addRoundedRect(QRectF(inner), radius, radius);
+    path.addRoundedRect(QRectF(panel), cornerRadius, cornerRadius);
     return QRegion(path.toFillPolygon().toPolygon());
+}
+
+QRegion computeInnerRegion(const QRectF &fill, qreal cornerRadius)
+{
+    // Absorbs float error of edges that are whole logical pixels.
+    constexpr qreal tolerance = 0.01;
+    const auto roundUp = [](qreal value) {
+        return static_cast<int>(std::ceil(value - tolerance));
+    };
+    const auto roundDown = [](qreal value) {
+        return static_cast<int>(std::floor(value + tolerance));
+    };
+    const int top = roundUp(fill.top());
+    const int bottom = roundDown(fill.bottom());
+
+    // Horizontal extent of a row at the narrowest point of the curve within it.
+    // Equal neighbours form one rectangle.
+    const auto spanOf = [&](int row) {
+        const qreal depth = std::clamp(cornerRadius - std::min(row - fill.top(), fill.bottom() - row - 1), 0.0, cornerRadius);
+        const qreal cut = cornerRadius - std::sqrt(cornerRadius * cornerRadius - depth * depth);
+        return std::pair(roundUp(fill.left() + cut), roundDown(fill.right() - cut));
+    };
+    QRegion region;
+    for (int row = top; row < bottom;) {
+        const auto span = spanOf(row);
+        int end = row + 1;
+        while (end < bottom && spanOf(end) == span) {
+            ++end;
+        }
+        if (span.first < span.second) {
+            region += QRect(span.first, row, span.second - span.first, end - row);
+        }
+        row = end;
+    }
+    return region;
 }
 
 QColor computeBorderColor(BorderColorSource source, const QString &customColorHex)

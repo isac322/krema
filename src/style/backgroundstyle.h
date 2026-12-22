@@ -32,9 +32,12 @@ enum class BorderColorSource : int {
     Custom = 2,
 };
 
-/// Compositor effect region of a rounded @p panel: the fill inside a border of
-/// @p borderWidth (0 = no border), so a translucent border is not blurred.
-QRegion computeBlurRegion(const QRect &panel, int cornerRadius, int borderWidth);
+/// Compositor effect region of a rounded panel without a border.
+QRegion computePanelRegion(const QRect &panel, int cornerRadius);
+
+/// Compositor effect region of the @p fill inside a panel border, in logical
+/// pixels. Rounded inward everywhere: nothing under the border is included.
+QRegion computeInnerRegion(const QRectF &fill, qreal cornerRadius);
 
 /// Compute the color of the panel border. It does not depend on the background
 /// style or its opacity.

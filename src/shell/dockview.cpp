@@ -551,6 +551,12 @@ void DockView::handleScreenLockChanged(bool active)
     }
 }
 
+void DockView::setFillRect(const QRectF &rect, qreal cornerRadius)
+{
+    m_fillRect = rect;
+    m_fillRadius = cornerRadius;
+}
+
 void DockView::applyBackgroundStyle()
 {
     auto type = static_cast<BackgroundStyleType>(m_settings->backgroundStyle());
@@ -570,9 +576,10 @@ void DockView::applyBackgroundStyle()
     // which covers the full screen width and causes a colored bar across the bottom.
     // The region is rounded like the panel and leaves out its border.
     QRegion region;
-    if (m_visibilityController) {
-        region =
-            computeBlurRegion(m_visibilityController->panelRect(), m_settings->cornerRadius(), m_settings->borderEnabled() ? m_settings->borderWidth() : 0);
+    if (m_settings->borderEnabled()) {
+        region = computeInnerRegion(m_fillRect, m_fillRadius);
+    } else if (m_visibilityController) {
+        region = computePanelRegion(m_visibilityController->panelRect(), m_settings->cornerRadius());
     }
 
     // An empty region means "whole surface" to KWin, which would blur the entire

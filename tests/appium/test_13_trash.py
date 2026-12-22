@@ -16,9 +16,11 @@ from krema_e2e import config, env, kwin
 from krema_e2e import input as inp
 from krema_e2e.krema import Krema
 from krema_e2e.waits import wait_stable, wait_until
-from test_06_settings import open_page, scroll_into_view
+from krema_e2e.windows import TestWindows
+from test_06_settings import mapped_dock_xs, open_page, scroll_into_view
 
 TRASH = "Trash"
+IGNORED, COPY = 0, 1  # Qt::DropAction; 2 is Move
 MENU = ["Open", "Empty Trash"]
 SWITCH = "//frame[@name='Settings']//check_box[@name='Show Trash in the dock']"
 APPS = [env.TEST_APP_NAME, env.TEST_APP2_NAME]
@@ -45,37 +47,76 @@ def trashed(krema: Krema) -> list[str]:
     return sorted(p.name for p in (krema.home / "data/Trash/files").glob("*"))
 
 
-def drop_on_trash(krema: Krema, path: Path, *, allow_move: bool = True) -> None:
-    events = env.artifact_path(f"trash-{path.stem}-{path.suffix[1:]}-drag.jsonl")
+def shift_key(action: str) -> None:
+    inp.run_actions([{"type": "key", "id": "keyboard", "actions": [{"type": action, "value": inp.key_value("Shift")}]}])
+
+
+def drag_from_source(krema, path, aim, *, actions="both", shift=False, before_release=None, after=lambda: None) -> int:
+    """Drag ``path`` out of a real Qt window onto ``aim(krema)`` and return the
+    Qt::DropAction the source ends with (0 ignored, 1 copy, 2 move)."""
+    events = env.artifact_path(f"trash-{path.stem}-{path.suffix[1:]}-{actions}-{int(shift)}.jsonl")
+    count = len(krema.items())
     source = subprocess.Popen(
-        [env.TEST_WINDOW_BINARY, "--drag-source", *(["--allow-move"] if allow_move else []), "--events", str(events), "--app-id", "org.krema.trash.source", str(path)],
+        [env.TEST_WINDOW_BINARY, "--drag-source", "--actions", actions, "--events", str(events),
+         "--app-id", "org.krema.trash.source", str(path)],
         env=krema.environment(),
     )
     try:
         window = wait_until(
             lambda: next((w for w in kwin.app_windows() if w.pid == source.pid), None), message="drag source mapped"
         )
-        # Its own dock item shifts Trash: aim only after it has appeared.
-        wait_until(lambda: len(krema.items()) == len(APPS) + 2, message="drag source in the dock")
+        # Its own dock item shifts the others: aim only after it has appeared.
+        wait_until(lambda: len(krema.items()) > count, message="drag source in the dock")
+        end = aim(krema)
         start = (window.client_x + window.client_width // 2, window.client_y + window.client_height // 2)
-        end = krema.settled_item_center(TRASH)
+        inp.press("left", *start)
+        way = inp.line(start, end, 24)
+        inp.move_path(way[:8], step_ms=30)
+        if shift:
+            # Only now: KWin refuses a drag that starts after a key press.
+            shift_key("keyDown")
         # Rest on the target: the source learns only after a round trip that the
         # dock accepts, and a release before that cancels any Wayland drag.
-        path_points = [*inp.line(start, end, 24), *[(end[0] + i % 2, end[1]) for i in range(16)]]
-        inp.press("left", *start)
-        inp.move_path(path_points, step_ms=30)
-        inp.release()
+        inp.move_path([*way[8:], *[(end[0] + i % 2, end[1]) for i in range(16)]], step_ms=30)
+        try:
+            if before_release:
+                before_release()
+        finally:
+            inp.release()
+            if shift:
+                shift_key("keyUp")
         finished = wait_until(
             lambda: next((r for r in map(json.loads, events.read_text().splitlines()) if r["event"] == "drag-finished"), None),
-            message="drag finished",
+            message="the source's drag ends",
         )
-        # The source must never hear "moved" (Qt::MoveAction, 2).
-        assert finished["action"] == (1 if allow_move else 0)
-        if allow_move:
-            wait_until(lambda: not path.exists(), timeout=15, message=f"{path.name} leaves its directory")
+        return finished["action"]
     finally:
         source.terminate()
         source.wait(timeout=10)
+        after()
+        wait_until(lambda: len(krema.items()) == count, message="drag source gone")
+        krema.move_away()
+
+
+def on_trash(krema: Krema) -> tuple[int, int]:
+    return krema.settled_item_center(TRASH)
+
+
+def on_app(krema: Krema) -> tuple[int, int]:
+    return krema.settled_item_center(APPS[0])
+
+
+def on_background(krema: Krema) -> tuple[int, int]:
+    """The panel's padding in front of the first icon."""
+    x, y = krema.settled_item_center(APPS[0])
+    return krema.screen_rect(krema.item(APPS[0])).x - 4, y
+
+
+def home_file(name: str) -> Path:
+    # KIO offers the home trash only to files on the file system of $HOME.
+    path = Path.home() / name
+    path.write_text("[Desktop Entry]\nType=Application\nName=Trash me\nExec=/bin/true\n")
+    return path
 
 
 def confirm_dialog():
@@ -87,23 +128,18 @@ def confirm_dialog():
 
 @pytest.mark.kremarc(CONFIG)
 def test_trash_receives_a_file_and_is_emptied(krema: Krema) -> None:
+    # "Do not ask again" chosen in another KDE application.
+    (krema.home / "config/kiorc").write_text("[Confirmations]\nConfirmEmptyTrash=false\n")
     assert wait_stable(krema.item_names) == [*APPS, TRASH]
     assert state(krema) == "Empty"
     pins = general(krema)["PinnedLaunchers"]
 
-    # A source that offers only Copy keeps its file.
-    kept = Path.home() / "keep-me.txt"
-    kept.write_text("keep")
-    drop_on_trash(krema, kept, allow_move=False)
-    assert kept.exists()
-    assert trashed(krema) == []
-
-    # A .desktop file is trashed like any other, not pinned.
-    for name in ("trash-me.txt", "trash-me.desktop"):
-        # KIO offers the home trash only to files on the file system of $HOME.
-        path = Path.home() / name
-        path.write_text("[Desktop Entry]\nType=Application\nName=Trash me\nExec=/bin/true\n")
-        drop_on_trash(krema, path)
+    # A .desktop file is trashed like any other, not pinned. Shift asks KWin for
+    # Move; the source must hear Copy all the same, or it may delete the file.
+    for name, shift in (("trash-me.txt", True), ("trash-me.desktop", False)):
+        path = home_file(name)
+        assert drag_from_source(krema, path, on_trash, shift=shift) == COPY
+        wait_until(lambda: not path.exists(), timeout=15, message=f"{name} leaves its directory")
     assert trashed(krema) == ["trash-me.desktop", "trash-me.txt"]
     wait_until(lambda: state(krema) == "Contains items", message="full state")
     assert general(krema)["PinnedLaunchers"] == pins
@@ -122,6 +158,58 @@ def test_trash_receives_a_file_and_is_emptied(krema: Krema) -> None:
     inp.key("Return")
     wait_until(lambda: trashed(krema) == [], timeout=15, message="trash emptied")
     wait_until(lambda: state(krema) == "Empty", message="empty state")
+
+
+@pytest.mark.kremarc(CONFIG)
+@pytest.mark.parametrize("actions", ["copy", "move"])
+def test_trash_refuses_sources_that_keep_or_delete_themselves(krema: Krema, actions: str) -> None:
+    """Copy only: not the source's to give away. Move only: it could not be told
+    anything but Move, and would delete the file on its own."""
+    path = home_file(f"keep-{actions}.txt")
+    assert drag_from_source(krema, path, on_trash, actions=actions) == IGNORED
+    assert path.exists()
+    assert trashed(krema) == []
+
+
+@pytest.mark.kremarc(CONFIG)
+def test_trash_slipping_away_before_the_release_takes_nothing(krema: Krema, apps: TestWindows) -> None:
+    path = home_file("keep-slipped.txt")
+
+    def shift_items() -> None:
+        # Two apps open in front of Trash: the resting pointer is over one now.
+        # Real app ids, or they would group with the drag source.
+        before = krema.item_center(TRASH)
+        apps.open("Slip one", app_id="org.kde.kwrite")
+        apps.open("Slip two", app_id="org.kde.kfind")
+        wait_until(lambda: krema.settled_item_center(TRASH)[0] > before[0] + 40, message="Trash moved aside")
+
+    assert drag_from_source(krema, path, on_trash, before_release=shift_items, after=apps.close_all) == IGNORED
+    assert path.exists()
+    assert trashed(krema) == []
+
+
+@pytest.mark.kremarc({**CONFIG, "ShowTrash": False})
+@pytest.mark.parametrize("target", [on_app, on_background])
+@pytest.mark.parametrize("actions", ["both", "move"])
+def test_drops_never_report_move_without_trash_either(krema: Krema, target, actions: str) -> None:
+    path = home_file(f"plain-{target.__name__}-{actions}.txt")
+    expected = COPY if target is on_app and actions == "both" else IGNORED
+    assert drag_from_source(krema, path, target, actions=actions, shift=True) == expected
+    assert path.exists()
+
+
+@pytest.mark.outputs(2)
+@pytest.mark.kremarc({**CONFIG, "MonitorMode": 2, "FollowActiveTrigger": 0, "VisibilityMode": config.AUTO_HIDE})
+def test_file_drag_brings_the_dock_to_the_other_output(krema: Krema) -> None:
+    width, height = env.SCREEN_WIDTH, env.SCREEN_HEIGHT
+    wait_until(lambda: mapped_dock_xs(krema) == [0], message="dock on the primary output")
+
+    def shown() -> None:
+        wait_until(lambda: mapped_dock_xs(krema) == [width], timeout=5, message="dock follows the drag")
+
+    path = home_file("follow.txt")
+    drag_from_source(krema, path, lambda _: (width + width // 2, height - 1), before_release=shown)
+    assert path.exists()
 
 
 @pytest.mark.kremarc(CONFIG)

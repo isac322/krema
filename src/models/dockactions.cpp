@@ -316,7 +316,7 @@ bool DockActions::addLauncher(const QUrl &url)
     }
     const QUrl resolvedUrl = QUrl(QStringLiteral("applications:") + menuId);
 
-    const bool ok = m_model->tasks().requestAddLauncher(resolvedUrl);
+    const bool ok = m_model->addLauncher(resolvedUrl);
     if (ok) {
         Q_EMIT pinnedLaunchersChanged();
     }

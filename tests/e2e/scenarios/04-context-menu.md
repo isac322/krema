@@ -368,7 +368,7 @@ widths through `painted_rect`), screenshot (menu entry highlight), krema's
 
 ## TC CTX-013: Trash Menu Empties the Trash After a Confirmation
 
-**Precondition:** `ShowTrash=true`; one file in the Trash.
+**Precondition:** `ShowTrash=true`; one file in the Trash; `kiorc` has `[Confirmations] ConfirmEmptyTrash=false`.
 
 **Steps:**
 1. Right-click the Trash item.

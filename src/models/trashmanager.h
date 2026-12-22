@@ -51,7 +51,7 @@ Q_SIGNALS:
     void emptyChanged();
 
 private:
-    void refresh();
+    Q_INVOKABLE void refresh();
     void listAllVolumes();
     void setEmpty(bool empty);
 

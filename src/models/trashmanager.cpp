@@ -66,8 +66,16 @@ bool isInTrash(const QString &url)
 bool isTrashedFile(const QString &path)
 {
     static const QRegularExpression volumeTrash(QStringLiteral("/\\.Trash(-|/)\\d+/(files|info)(/|$)"));
-    const QString clean = QDir::cleanPath(path);
-    return clean == homeTrash() || clean.startsWith(homeTrash() + QLatin1Char('/')) || volumeTrash.match(clean).hasMatch();
+    const auto inTrash = [](const QString &clean, const QString &trash) {
+        return clean == trash || clean.startsWith(trash + QLatin1Char('/')) || volumeTrash.match(clean).hasMatch();
+    };
+    if (inTrash(QDir::cleanPath(path), homeTrash())) {
+        return true;
+    }
+    // The same through a symlinked directory (/home is one on some systems).
+    const QString directory = QFileInfo(path).dir().canonicalPath();
+    const QString trash = QFileInfo(homeTrash()).canonicalFilePath();
+    return !directory.isEmpty() && !trash.isEmpty() && inTrash(directory, trash);
 }
 
 void startWithNotifiedErrors(KJob *job)
@@ -114,6 +122,12 @@ void TrashManager::setActive(bool active)
             refresh();
         }
     });
+    // Emptying reports a change of trash:/ itself.
+    connect(m_dirNotify, &OrgKdeKDirNotifyInterface::FilesChanged, this, [this](const QStringList &files) {
+        if (std::any_of(files.cbegin(), files.cend(), isInTrash)) {
+            refresh();
+        }
+    });
     connect(m_dirNotify, &OrgKdeKDirNotifyInterface::FileMoved, this, [this](const QString &source, const QString &destination) {
         if (isInTrash(source) || isInTrash(destination)) {
             refresh();
@@ -137,7 +151,8 @@ QString TrashManager::iconName() const
 bool TrashManager::canTrash(const QList<QUrl> &urls) const
 {
     return !urls.isEmpty() && std::all_of(urls.cbegin(), urls.cend(), [](const QUrl &url) {
-        return url.isLocalFile() && !isTrashedFile(url.toLocalFile());
+        // KIO works on path() alone: file://other-host/x would hit the local /x.
+        return url.isLocalFile() && url.authority().isEmpty() && QDir::isAbsolutePath(url.path()) && !isTrashedFile(url.path());
     });
 }
 
@@ -151,21 +166,30 @@ void TrashManager::trashUrls(const QList<QUrl> &urls)
     if (!canTrash(urls)) {
         return;
     }
-    startWithNotifiedErrors(new KIO::DeleteOrTrashJob(urls, KIO::AskUserActionInterface::Trash, KIO::AskUserActionInterface::DefaultConfirmation, this));
+    auto *job = new KIO::DeleteOrTrashJob(urls, KIO::AskUserActionInterface::Trash, KIO::AskUserActionInterface::DefaultConfirmation, this);
+    connect(job, &KJob::result, this, &TrashManager::refresh);
+    startWithNotifiedErrors(job);
 }
 
 void TrashManager::emptyTrash()
 {
-    // One confirmation dialog at a time.
+    // One confirmation dialog at a time, and never none: "Do not ask again" in
+    // another application must not turn a menu click into permanent deletion.
     if (m_emptyJob) {
         return;
     }
-    m_emptyJob = new KIO::DeleteOrTrashJob({}, KIO::AskUserActionInterface::EmptyTrash, KIO::AskUserActionInterface::DefaultConfirmation, this);
+    m_emptyJob = new KIO::DeleteOrTrashJob({}, KIO::AskUserActionInterface::EmptyTrash, KIO::AskUserActionInterface::ForceConfirmation, this);
+    connect(m_emptyJob, &KJob::result, this, &TrashManager::refresh);
     startWithNotifiedErrors(m_emptyJob);
 }
 
 void TrashManager::refresh()
 {
+    if (!m_watch) {
+        return;
+    }
+    // A running listing may have started before this change.
+    m_listAgain = m_listJob;
     // One record in the home trash answers the question; only an empty home
     // trash needs KIO to look at the other volumes.
     if (homeTrashHasItems()) {
@@ -178,7 +202,6 @@ void TrashManager::refresh()
 void TrashManager::listAllVolumes()
 {
     if (m_listJob) {
-        m_listAgain = true;
         return;
     }
     auto *job = KIO::listDir(trashRoot(), KIO::HideProgressInfo);

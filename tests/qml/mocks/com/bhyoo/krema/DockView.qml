@@ -26,6 +26,8 @@ QtObject {
     function setFillRect(rect, radius) { fillRect = rect; fillRadius = radius }
     function beginFloatingPaddingTransition() {}
     function releaseFloatingPaddingEnvelope() {}
+    function limitDragToCopy() {}
+    function refuseDrag() {}
 
     // Production DockView::zoomLayout (krema::computeDockZoom), not a copy.
     function zoomLayout(count, restStart, iconSize, spacing, boundary, boundaryGap,

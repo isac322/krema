@@ -282,5 +282,9 @@ and video capture were not verified.
 
 **Automated:**
 - tests/appium/test_13_trash.py::test_trash_receives_a_file_and_is_emptied
+- tests/appium/test_13_trash.py::test_trash_refuses_sources_that_keep_or_delete_themselves
+- tests/appium/test_13_trash.py::test_trash_slipping_away_before_the_release_takes_nothing
+- tests/appium/test_13_trash.py::test_drops_never_report_move_without_trash_either
+- tests/appium/test_13_trash.py::test_file_drag_brings_the_dock_to_the_other_output (two outputs)
 - tests/appium/test_13_trash.py::test_trash_is_moved_by_drag_and_stays
 - tests/kwin/test_launch_in_place.cpp ("Trash keeps its place among launchers, windows and restarts")

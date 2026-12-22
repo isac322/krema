@@ -143,6 +143,7 @@ Item {
                     item.publishDelegateGeometry()
             }
             root._runHoverRehit()
+            externalDropArea.recheck()
         }
     }
 
@@ -1548,90 +1549,94 @@ Item {
         // so no filter is set here; MIME URI lists are handled in normalizedUrls().
 
         // The highlighted item itself, not its index: rows can shift during a
-        // drag, and a file aimed at an app must never end up in the Trash or
-        // the other way round. Becomes null when the item goes away.
+        // drag. Becomes null when the item goes away.
         property DockItem dropTarget: null
-        readonly property bool overTrash: containsDrag && DockVisibility.dockVisible
-            && (dropTarget?.isTrash ?? false) && _trashable
-        property bool _trashable: false
+        readonly property bool overTrash: containsDrag && (dropTarget?.isTrash ?? false)
 
-        // Judged by format only: reading the URLs waits for the source
-        // application, which would stall the dock in the middle of the drag.
-        // Browsers offer links and images as URLs too, next to HTML. A source
-        // that offers no Move does not give its files away.
-        function _offersFiles(drag) {
-            return drag.hasUrls && (drag.supportedActions & Qt.MoveAction)
-                && !drag.formats.some(format => format === "text/html" || format === "text/x-moz-url")
-        }
-        // The files are moved by a job that may still fail, so the source is
-        // never told "moved": it could remove them itself.
-        function _acceptForTrash(drag) {
-            drag.accept(drag.supportedActions & Qt.CopyAction ? Qt.CopyAction : Qt.IgnoreAction)
-        }
+        // Read once per drag, when it first reaches the shown panel: it asks the
+        // source application, and a portal hands the files out only once.
+        property var _urls: null
+        property bool _trashable: false
+        // Browsers offer links and images as URLs too, next to HTML, and a
+        // source without Move does not give its files away.
+        property bool _givesFiles: false
 
         function _itemAt(x, y) {
-            // Rest position: the panel may still be sliding in under the drag.
-            if (x < dockPanel.restX || x > dockPanel.restX + dockPanel.width
-                    || y < dockPanel.restY || y > dockPanel.restY + dockPanel.height)
-                return null
             return dockRepeater.itemAt(root.computeExternalDropIndex(
                 DockView.isVertical ? y - dockPanel.restY : x - dockPanel.restX))
         }
+        function _decide(drag, isRelease) {
+            const settled = DockVisibility.dockVisible && dockPanel.revealFraction === 1
+            // Move is still offered in the event that brings the drag here;
+            // limitDragToCopy() shows from the next one on.
+            const copyOnly = !(drag.supportedActions & Qt.MoveAction) && !!(drag.supportedActions & Qt.CopyAction)
+            const onPanel = drag.x >= dockPanel.restX && drag.x <= dockPanel.restX + dockPanel.width
+                && drag.y >= dockPanel.restY && drag.y <= dockPanel.restY + dockPanel.height
+            if (settled && copyOnly && onPanel && _urls === null) {
+                _urls = ExternalDrop.normalizedUrls(drag)
+                _trashable = _givesFiles && DockModel.trash.canTrash(_urls)
+            }
+            const item = onPanel ? _itemAt(drag.x, drag.y) : null
+            const action = ExternalDrop.decide({
+                copyOnly: copyOnly,
+                urls: _urls?.length ?? 0,
+                launcher: (_urls?.length ?? 0) > 0 && DockModel.isDesktopFile(_urls[0]),
+                trashable: _trashable,
+            }, {
+                settled: settled,
+                target: !onPanel ? "" : !item ? "panel" : item.isTrash ? "trash" : "app",
+                highlighted: !isRelease || item === dropTarget,
+            })
+            return { action: action, item: item }
+        }
         function _finish() {
             dropTarget = null
+            _urls = null
             _trashable = false
             if (!root._pointerOnDock)
                 DockVisibility.setHovered(false)
         }
+        // Items can move away from a resting pointer, which sends no event:
+        // take back the acceptance the highlight stood for.
+        function recheck() {
+            if (containsDrag && dropTarget && _itemAt(drag.x, drag.y) !== dropTarget) {
+                dropTarget = null
+                DockView.refuseDrag()
+            }
+        }
 
         onEntered: function(drag) {
             drag.accepted = true
-            _trashable = _offersFiles(drag)
+            _givesFiles = drag.hasUrls && !!(drag.supportedActions & Qt.MoveAction)
+                && !drag.formats.some(format => format === "text/html" || format === "text/x-moz-url")
+            DockView.limitDragToCopy()
             // The compositor sends no pointer events during a drag, so this is
             // the only sign that a hidden dock has to come up.
             DockVisibility.setHovered(true)
         }
 
         onPositionChanged: function(drag) {
-            dropTarget = _itemAt(drag.x, drag.y)
-            if (!dropTarget?.isTrash)
-                drag.accepted = true
-            else if (_trashable)
-                _acceptForTrash(drag)
-            else
+            const result = _decide(drag, false)
+            dropTarget = result.action === "reject" ? null : result.item
+            if (result.action === "reject")
                 drag.accepted = false
+            else
+                drag.accept(Qt.CopyAction)
         }
 
         onDropped: function(drop) {
-            const target = dropTarget
-            const trashable = _trashable
-            // Nothing may be dropped on icons the user cannot see yet.
-            const urls = DockVisibility.dockVisible ? ExternalDrop.normalizedUrls(drop) : []
+            const result = _decide(drop, true)
+            const urls = _urls
             _finish()
-            if (urls.length === 0) {
+            let done = result.action !== "reject"
+            if (result.action === "pin")
+                done = DockActions.addLauncher(urls[0])
+            else if (done)
+                DockActions.openUrlsWithTask(result.item.index, urls)
+            if (done)
+                drop.accept(Qt.CopyAction)
+            else
                 drop.accepted = false
-                return
-            }
-
-            if (target?.isTrash) {
-                // Whatever the files are, Trash means trash: a .desktop file too.
-                if (!trashable || !DockModel.trash.canTrash(urls)) {
-                    drop.accepted = false
-                    return
-                }
-                DockActions.openUrlsWithTask(target.index, urls)
-                _acceptForTrash(drop)
-                return
-            }
-            if (DockModel.isDesktopFile(urls[0])) {
-                // .desktop file -> add as pinned launcher
-                DockActions.addLauncher(urls[0])
-            } else if (target) {
-                // Regular file(s) on an app icon -> open with that app
-                DockActions.openUrlsWithTask(target.index, urls)
-            }
-            // else: regular file on dock background -> no action
-            drop.accepted = true
         }
 
         onExited: _finish()

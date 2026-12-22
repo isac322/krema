@@ -37,6 +37,8 @@ job->start();
 - `Trash` honors the user's confirmation setting, offers permanent deletion when
   the trash is too small and records the operation in `KIO::FileUndoManager`.
 - `EmptyTrash` ignores the URL list and shows KDE's own confirmation dialog.
+  Use `ForceConfirmation`: `DefaultConfirmation` skips it after "Do not ask
+  again" in any other KDE application (`kiorc`, `ConfirmEmptyTrash=false`).
 - The job must be started explicitly and deletes itself.
 
 ## Opening it
@@ -52,10 +54,21 @@ variants are the ones Plasma's widget uses in panels. Themes may lack
 
 ## Drops
 
-A drag is judged by its MIME formats while it moves. Reading the URLs is a
-round trip to the source application (and, for sandboxed ones, the FileTransfer
-portal), so it happens only on the drop. A source that
-offers no Move action is refused, and the drop is answered with Copy: the job runs
-later and may fail, and a source that hears "Move" may remove the files itself.
-Dolphin's Trash view drags the stored files (`file:///.../Trash/files/x`); those
-are refused, since trashing them again would lose their original location.
+`src/qml/externaldrop.js` `decide()` is the one place that accepts or rejects a
+drop, both while hovering and on release.
+
+- **The source must never hear "Move".** The trash job runs later and may fail,
+  and a source that hears Move may delete the files itself. A preferred Copy is
+  not enough: QtWayland offers every action the source supports, and KWin
+  (`datadevice.cpp`, `chooseDndAction()`) picks Move when Shift is held or
+  nothing else is possible. `krema::dragoffer::limitToCopy()` takes Move out of
+  the offer, so KWin cannot choose it. A Move-only source is refused.
+- `drag.accept(Qt.IgnoreAction)` still accepts the event. Set
+  `accepted = false` to refuse.
+- KIO's trash worker uses only `path()`: `file://other-host/x` would trash the
+  local `/x`. Only URLs without an authority are taken.
+- A resting pointer sends no event when items move under it, so the acceptance
+  is withdrawn (`refuse()`) and the release tests the position again.
+- Dolphin's Trash view drags the stored files (`file:///.../Trash/files/x`);
+  those are refused, since trashing them again would lose their original
+  location.

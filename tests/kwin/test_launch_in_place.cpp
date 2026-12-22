@@ -1319,6 +1319,25 @@ TEST_CASE("Trash keeps its place among launchers, windows and restarts", "[launc
     CHECK(awaitItems(QStringLiteral("T L0 L1")));
     CHECK(model().trashSlot() == 0);
 
+    // Pinning a running app between launchers and Trash: A U T B stays put, and
+    // the stored launcher order matches it for the next start.
+    configure(false);
+    model().setPinnedLaunchers({launcher(kAppIds[0]), launcher(kAppIds[1])});
+    model().setTrashSlot(1);
+    {
+        const QString unpinned = QStringLiteral("krema-inplace-unpinned-u");
+        Children children;
+        REQUIRE(children.start(unpinned));
+        REQUIRE(awaitItems(QStringLiteral("L0 T L1 W-1")));
+        REQUIRE(model().moveTask(3, 1));
+        REQUIRE(awaitItems(QStringLiteral("L0 W-1 T L1")));
+        REQUIRE(model().addLauncher(QUrl(launcher(unpinned))));
+        CHECK(awaitItems(QStringLiteral("L0 W1 T L2")));
+        CHECK(model().trashSlot() == 2);
+        CHECK(model().pinnedLaunchers() == QStringList{launcher(kAppIds[0]), launcher(unpinned), launcher(kAppIds[1])});
+    }
+    CHECK(awaitItems(QStringLiteral("L0 L1 T L2")));
+
     // A saved slot is restored when the item is shown again (as on startup).
     model().setTrashVisible(false);
     configure(false);

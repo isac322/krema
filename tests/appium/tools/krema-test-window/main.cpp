@@ -214,7 +214,8 @@ int main(int argc, char **argv)
     parser.addOption({QStringLiteral("color"), QStringLiteral("Solid background color of the window content (e.g. red, #00ff00)"), QStringLiteral("color")});
     parser.addOption({QStringLiteral("icon-path"), QStringLiteral("Explicit local test icon path"), QStringLiteral("path")});
     parser.addOption({QStringLiteral("drag-source"), QStringLiteral("Run as an external MIME drag source")});
-    parser.addOption({QStringLiteral("allow-move"), QStringLiteral("Offer Move besides Copy in --drag-source mode")});
+    parser.addOption(
+        {QStringLiteral("actions"), QStringLiteral("Actions offered by --drag-source: copy, move or both"), QStringLiteral("actions"), QStringLiteral("copy")});
     parser.addOption({QStringLiteral("events"), QStringLiteral("JSONL event log path"), QStringLiteral("path")});
     parser.addPositionalArgument(QStringLiteral("paths"), QStringLiteral("Local files to include in the drag"));
     parser.setOptionsAfterPositionalArgumentsMode(QCommandLineParser::ParseAsOptions);
@@ -237,7 +238,10 @@ int main(int argc, char **argv)
             fprintf(stderr, "--drag-source requires --events and at least one path\n");
             return 2;
         }
-        DragSourceWindow window(paths, eventsPath, parser.isSet(QStringLiteral("allow-move")) ? Qt::CopyAction | Qt::MoveAction : Qt::CopyAction);
+        DragSourceWindow window(paths, eventsPath, [&parser]() -> Qt::DropActions {
+            const QString actions = parser.value(QStringLiteral("actions"));
+            return actions == QLatin1String("move") ? Qt::MoveAction : actions == QLatin1String("both") ? Qt::CopyAction | Qt::MoveAction : Qt::CopyAction;
+        }());
         QObject::connect(&app, &QCoreApplication::aboutToQuit, &window, [&window] {
             window.close();
         });

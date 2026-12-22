@@ -158,6 +158,10 @@ public Q_SLOTS:
     void applyBackgroundStyle();
     void bumpIconCacheVersion();
 
+    /// See krema::dragoffer: narrow or withdraw the answer to an external drag.
+    Q_INVOKABLE void limitDragToCopy();
+    Q_INVOKABLE void refuseDrag();
+
 Q_SIGNALS:
     void backgroundColorChanged();
     void borderColorChanged();

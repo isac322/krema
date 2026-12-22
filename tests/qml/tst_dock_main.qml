@@ -122,6 +122,36 @@ Item {
             compare(urls.map(String), ["file:///tmp/a.txt", "file:///tmp/b.txt"])
         }
 
+        function test_dropDecision_data() {
+            const files = { copyOnly: true, urls: 1, launcher: false, trashable: true }
+            const dock = { settled: true, target: "trash", highlighted: true }
+            const row = (tag, offer, state, expected) => ({
+                tag: tag, offer: Object.assign({}, files, offer), dock: Object.assign({}, dock, state), expected: expected })
+            return [
+                row("files on Trash", {}, {}, "trash"),
+                row("a .desktop file on Trash", { launcher: true }, {}, "trash"),
+                row("source could still hear Move, Trash", { copyOnly: false }, {}, "reject"),
+                row("source could still hear Move, app", { copyOnly: false }, { target: "app" }, "reject"),
+                row("source could still hear Move, launcher", { copyOnly: false, launcher: true }, { target: "panel" }, "reject"),
+                row("remote, trashed or not given away", { trashable: false }, {}, "reject"),
+                row("no data", { urls: 0 }, {}, "reject"),
+                row("dock sliding in, Trash", {}, { settled: false }, "reject"),
+                row("dock sliding in, app", {}, { settled: false, target: "app" }, "reject"),
+                row("Trash slid under the pointer", {}, { highlighted: false }, "reject"),
+                row("app slid under the pointer", {}, { target: "app", highlighted: false }, "reject"),
+                row("files on an app", {}, { target: "app" }, "open"),
+                row("remote URL on an app", { trashable: false }, { target: "app" }, "open"),
+                row("files on the background", {}, { target: "panel" }, "reject"),
+                row("launcher on the background", { launcher: true }, { target: "panel" }, "pin"),
+                row("launcher on an app", { launcher: true }, { target: "app" }, "pin"),
+                row("launcher outside the panel", { launcher: true }, { target: "" }, "reject"),
+                row("files outside the panel", {}, { target: "" }, "reject"),
+            ]
+        }
+        function test_dropDecision(data) {
+            compare(ExternalDrop.decide(data.offer, data.dock), data.expected)
+        }
+
         function addGroupTask(name = "Grouped") {
             let row = DockModel.tasksModel.addTask({
                 display: name,

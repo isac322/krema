@@ -59,6 +59,9 @@ public:
     [[nodiscard]] int pinnedTaskCount() const;
     [[nodiscard]] int chatStateRevision() const;
 
+    /// Pin the application @p url (a menu id the caller has validated). Launchers
+    /// follow the visual order when that decides where Trash goes.
+    bool addLauncher(const QUrl &url);
     /// Move the item at @p from to @p to as an explicit user reorder and save
     /// the new launcher order and Trash position. Returns true on success.
     bool moveTask(int from, int to);

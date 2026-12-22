@@ -58,3 +58,23 @@ function normalizedUrls(drop) {
     }
     return urls
 }
+
+// What a drop would do: "reject", "trash", "open" (files with an app) or "pin".
+// The one place that decides, both while hovering and on release.
+//
+// offer: copyOnly   - the source can only be told "copied", never "moved"
+//        urls       - number of URLs
+//        launcher   - the first one is a .desktop file
+//        trashable  - all are local files that the source gives away
+// dock:  settled    - fully shown; nothing lands on icons still sliding in
+//        target     - under the pointer now: "trash", "app", "panel" or "" (outside)
+//        highlighted - on release: that target is the one the user was shown
+function decide(offer, dock) {
+    if (!offer.copyOnly || offer.urls === 0 || !dock.settled || dock.target === "" || !dock.highlighted)
+        return "reject"
+    if (dock.target === "trash")
+        return offer.trashable ? "trash" : "reject"
+    if (offer.launcher)
+        return "pin"
+    return dock.target === "app" ? "open" : "reject"
+}

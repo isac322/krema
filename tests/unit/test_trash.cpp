@@ -229,6 +229,8 @@ TEST_CASE("Only local files outside the trash can be trashed", "[trash]")
     CHECK(trash.canTrash({file, QUrl::fromLocalFile(home + QStringLiteral("/Trashcan/a.txt"))}));
     CHECK_FALSE(trash.canTrash({}));
     for (const QUrl &refused : {QUrl(QStringLiteral("https://example.org/a.txt")),
+                                QUrl(QStringLiteral("file://other-host/home/user/report")),
+                                QUrl(QStringLiteral("file://localhost/tmp/a.txt")),
                                 QUrl(QStringLiteral("sftp://host/a.txt")),
                                 QUrl(QStringLiteral("applications:org.kde.dolphin.desktop")),
                                 QUrl(QStringLiteral("trash:/0-a.txt")),
@@ -240,4 +242,30 @@ TEST_CASE("Only local files outside the trash can be trashed", "[trash]")
         // Never a part of a drop.
         CHECK_FALSE(trash.canTrash({file, refused}));
     }
+}
+
+TEST_CASE("An old empty listing does not hide a new trashed file", "[trash]")
+{
+    guiApplication();
+    const QTemporaryDir data;
+    REQUIRE(data.isValid());
+    const QByteArray previous = qgetenv("XDG_DATA_HOME");
+    qputenv("XDG_DATA_HOME", data.path().toLocal8Bit());
+    const auto restore = qScopeGuard([&previous] {
+        previous.isNull() ? qunsetenv("XDG_DATA_HOME") : qputenv("XDG_DATA_HOME", previous);
+    });
+    REQUIRE(QDir(data.path()).mkpath(QStringLiteral("Trash/info")));
+    REQUIRE(QDir(data.path()).mkpath(QStringLiteral("Trash/files")));
+    TrashManager trash;
+    trash.setActive(true); // Empty home trash: lists the other volumes.
+    for (const QString &path : {QStringLiteral("Trash/files/a"), QStringLiteral("Trash/info/a.trashinfo")}) {
+        QFile file(data.filePath(path));
+        REQUIRE(file.open(QIODevice::WriteOnly));
+    }
+    // Seen before the listing, which has not run yet, can answer.
+    QMetaObject::invokeMethod(&trash, "refresh", Qt::DirectConnection);
+    REQUIRE_FALSE(trash.isEmpty());
+    QSignalSpy changed(&trash, &TrashManager::emptyChanged);
+    CHECK_FALSE(changed.wait(1500));
+    CHECK_FALSE(trash.isEmpty());
 }

@@ -87,9 +87,14 @@ void EdgeTrigger::setHovered(bool hovered)
 bool EdgeTrigger::event(QEvent *event)
 {
     switch (event->type()) {
+    case QEvent::DragEnter:
+        // A drag sends no pointer events. The strip itself takes no drops: the
+        // event stays unaccepted, and the revealed dock gets the drag.
     case QEvent::Enter:
         setHovered(true);
         break;
+    case QEvent::DragLeave:
+    case QEvent::Drop:
     case QEvent::Leave:
         setHovered(false);
         break;

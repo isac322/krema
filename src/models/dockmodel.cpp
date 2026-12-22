@@ -514,7 +514,7 @@ void DockModel::followLauncherChanges()
     if (m_movingItem || m_trashSlot < 0) {
         return;
     }
-    // Keep Trash after the same launchers, plus those pinned in front of it.
+    // Keep Trash after the same launchers.
     int slot = 0;
     for (qsizetype i = 0; i < m_knownLaunchers.size(); ++i) {
         const qsizetype old = previous.indexOf(m_knownLaunchers.at(i));
@@ -522,16 +522,44 @@ void DockModel::followLauncherChanges()
             slot = static_cast<int>(i) + 1;
         }
     }
-    for (int row = 0; row < m_items->trashRow(); ++row) {
-        const int position = launcherPositionAt(row);
-        if (position >= 0 && position < m_knownLaunchers.size() && !previous.contains(m_knownLaunchers.at(position))) {
-            slot = std::max(slot, position + 1);
-        }
-    }
     if (slot != m_trashSlot) {
         m_trashSlot = slot;
         Q_EMIT trashSlotChanged();
     }
+}
+
+bool DockModel::addLauncher(const QUrl &url)
+{
+    {
+        const QScopedValueRollback moving(m_movingItem, true);
+        if (!tasks().requestAddLauncher(url)) {
+            return false;
+        }
+        m_knownLaunchers = pinnedLaunchers();
+        if (!m_trashVisible || m_trashSlot < 0) {
+            return true;
+        }
+        // A new launcher is stored last, wherever its running app is shown. The
+        // slot counts launchers, so store them in the order of the dock.
+        QStringList ordered;
+        for (int row = 0; row < tasks().rowCount(); ++row) {
+            const QString launcher = m_knownLaunchers.value(launcherPositionAt(row));
+            if (!launcher.isEmpty() && !ordered.contains(launcher)) {
+                ordered.append(launcher);
+            }
+        }
+        for (const QString &launcher : std::as_const(m_knownLaunchers)) {
+            if (!ordered.contains(launcher)) {
+                ordered.append(launcher);
+            }
+        }
+        if (ordered != m_knownLaunchers) {
+            tasks().setLauncherList(ordered);
+            m_knownLaunchers = pinnedLaunchers();
+        }
+    }
+    storeTrashPosition();
+    return true;
 }
 
 bool DockModel::moveTask(int from, int to)

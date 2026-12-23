@@ -169,6 +169,10 @@ int Application::run(const KAboutData &aboutData)
         QQuickStyle::setStyle(QStringLiteral("org.kde.desktop"));
     }
 
+    // While a dock moves off an unplugged monitor no dock window exists:
+    // closing Settings then must not count as closing the last window.
+    setQuitOnLastWindowClosed(false);
+
     // Initialize KDE crash handler (must be called early)
     KCrash::initialize();
 

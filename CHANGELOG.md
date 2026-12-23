@@ -7,28 +7,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-### Added
+## [0.14.0] - 2026-12-24
 
-- Added openSUSE Leap 16.1 to the OBS packaging targets for x86_64 and aarch64 (#174).
-- Added **Krema Settings...** to the right-click menu of every app icon, so opening Settings no longer takes a click on the narrow empty space of the dock.
-- Launching Krema while it is already running, for example from the application launcher or KRunner, now opens Settings instead of doing nothing.
-- Added undo and redo (`Ctrl+Z`, `Ctrl+Shift+Z`) and a per-page Restore Defaults to Settings.
-- Added light moods (Noon, Morning, Evening, Studio, Night) that set up the dock shadow in one click.
-- Added Exact Values (`Ctrl+E`) to Settings: a numeric field for every size, delay, and opacity, hidden until asked for.
+A new Settings window: shape your dock by hand instead of moving sliders.
+
+### Highlights
+
+- **Direct manipulation:** pull a corner to resize icons, spread them apart, carry the dock to another edge.
+- **3D light and shadow:** move a lamp and the shadow follows, or pick one of five moods.
+- **Easier to open:** right-click any app icon, or start Krema again.
+
+![The Light & Shadow page in the new Settings window](https://media.githubusercontent.com/media/isac322/krema/v0.14.0/branding/screenshots/settings.png)
+
+### New
+
+- Undo, redo and per-page Restore Defaults in Settings
+- Exact Values (`Ctrl+E`): a numeric field for every size, delay and opacity
+- openSUSE Leap 16.1 packages (#174)
 
 ### Changed
 
-- Rebuilt the Settings window around direct manipulation of your own dock: pull a corner to resize icons, spread two icons apart, carry the dock to another screen edge, lift it off the edge, or drop a badge on another corner.
-- Rebuilt the shadow settings as a 3D scene drawn with the dock's real shadow: move the lamp, raise it, soften it, or lift the dock, and light rays show how the shadow follows.
-- Behavior and Window Previews settings became live playgrounds that react with your real delays.
-- Settings pages were regrouped: icon opacity, icon scale, and corner radius moved to Look, and both About pages became one.
-- Added the Qt version to the Fedora COPR package release (for example `1.fc45.qt6.12`), so a package rebuilt for a new Qt version arrives as a normal `dnf upgrade` (#173).
+- Icon opacity, icon scale and corner radius moved to the Look page
+- Fedora COPR packages follow Qt updates (#173)
 
-### Fixed
+<details>
+<summary><b>Small fixes and details</b></summary>
 
-- Dragging an icon while the computer was busy no longer moved its neighbor instead.
-- Kept Settings in front when it was opened from the dock with the keyboard and the pointer moved right afterwards; the previous window could cover it.
-- Stopped the Settings search field from showing a floating `Ctrl+F` tooltip over the sidebar label below it.
+- Dragging an icon on a busy machine could move its neighbor instead
+- Settings could fall behind another window when opened from the keyboard
+- A `Ctrl+F` tooltip covered the sidebar in Settings
+- Behavior and Window Previews react with your real delays
+- The two About pages became one
+
+</details>
+
+Thanks to @zakaria-kabir for reporting the Fedora crash after a Qt update (#173).
 
 ## [0.13.1] - 2026-12-21
 

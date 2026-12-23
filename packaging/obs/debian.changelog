@@ -1,3 +1,17 @@
+krema (0.14.0-1) unstable; urgency=medium
+
+  * New upstream release v0.14.0
+  * Rebuilt the Settings window around direct manipulation of the dock, with a
+    3D light and shadow scene
+  * Added undo and redo, Restore Defaults, light moods, and Exact Values to
+    Settings
+  * Open Settings from any app icon's menu or by launching Krema again
+  * Fixed dragging an icon on a busy machine moving its neighbor instead
+  * Kept Settings in front when opened from the dock with the keyboard
+  * Added openSUSE Leap 16.1 to the OBS packaging targets
+
+ -- Byeonghoon Yoo <isac322@gmail.com>  Thu, 24 Dec 2026 01:11:50 +0900
+
 krema (0.13.1-1) unstable; urgency=medium
 
   * New upstream release v0.13.1

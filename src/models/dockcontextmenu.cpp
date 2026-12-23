@@ -107,6 +107,13 @@ void DockContextMenu::showForTask(int index)
         });
     }
 
+    // Icons cover most of the dock, so its empty space alone is hard to hit.
+    // Named after Krema, as the other entries are about the app.
+    menu->addSeparator();
+    menu->addAction(QIcon::fromTheme(QStringLiteral("configure")), i18nc("@action:inmenu", "Krema Settings..."), this, [this]() {
+        Q_EMIT settingsRequested();
+    });
+
     popup(menu);
 }
 

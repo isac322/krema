@@ -114,7 +114,7 @@ In `kremarc`, `MonitorMode=3` means `SelectedScreens`; `SelectedOutputs` is a st
 - **Wayland Native** — Built on Layer Shell protocol for proper dock behavior
 - **Smart Visibility** — Always visible, auto-hide, or dodge windows modes
 - **Drag & Drop** — Reorder dock items, drop files onto apps, add launchers by dragging .desktop files
-- **Settings UI** — Kirigami-based settings window where you shape a live preview of your dock by hand, with exact numeric values one click away
+- **Settings UI** — Kirigami-based settings window where you shape a live preview of your dock by hand, with exact numeric values one click away; right-click any icon or launch Krema again to open it
 - **Keyboard Accessibility** — Full keyboard navigation with AT-SPI screen reader support
 
 ### Keyboard Shortcuts

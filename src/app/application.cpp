@@ -175,9 +175,6 @@ int Application::run(const KAboutData &aboutData)
 
     // Enforce single instance via D-Bus (exits if another instance is already running)
     KDBusService service(KDBusService::Unique);
-    connect(&service, &KDBusService::activateRequested, this, [](const QStringList &args, const QString &) {
-        qCInfo(lcApp) << "Another instance attempted to start, ignoring. args:" << args;
-    });
 
     // Initialize Qt resources from static library
     initResources();
@@ -235,6 +232,9 @@ int Application::run(const KAboutData &aboutData)
     // KWin's first order list when the protocol is present so the dock does not
     // briefly land on the wrong (first-announced) output before moving.
     m_dockManager = std::make_unique<MultiDockManager>(m_settings.get(), m_dockModel.get(), m_notificationTracker.get(), this);
+    // Launching Krema again, e.g. from the application launcher, opens its
+    // settings: the dock itself is already there.
+    connect(&service, &KDBusService::activateRequested, m_dockManager.get(), &MultiDockManager::showSettings);
     auto *outputOrder = OutputOrderMonitor::instance();
     if (outputOrder->orderReady()) {
         m_dockManager->initialize();

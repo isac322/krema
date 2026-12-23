@@ -2,6 +2,7 @@
 
 ## Features
 - settings-window: Sidebar of 9 pages (Size & Zoom, Position, Look, Light & Shadow, Attention & Badges, Behavior, Displays & Desktops, Window Previews, About), settings search, Exact Values inspector (Ctrl+E), undo/redo, one window per open
+- settings-launch-again: Launching Krema while it runs opens or raises Settings
 - settings-icons: Icon size, spacing, zoom factor as dock handles on a live stage (real wallpaper, miniature dock with real theme icons), zoom style cards, zoom animation tiles with a Custom curve editor for zoom-in/zoom-out timing
 - settings-layout: Screen edge picked on the stage, floating, effective per-screen Floating state, floating margin handle, gap reference (screen edge or panels), corner radius
 - settings-visual-pickers: Card pickers (ChoiceCard) and screen edge radios that work by mouse, keyboard, and AT-SPI
@@ -1171,3 +1172,22 @@ rendering, and accessible tooltip descriptions.
 
 **Verification:** AT-SPI (handle value, checked card, button state, dock item width), `kremarc`
 **Automated:** `tests/appium/test_06_settings.py::test_set027_restore_defaults_resets_only_the_shown_page`
+
+---
+
+## TC SET-028: Launching Krema again opens Settings
+
+**Precondition:** Krema running with an auto-hidden dock, Settings closed.
+
+**Steps:**
+1. Launch Krema again, from the application launcher, KRunner, or a terminal.
+2. Open another window over Settings, then launch Krema once more.
+3. Minimize Settings, then launch Krema once more.
+
+**Expected:**
+- Step 1 opens Settings with keyboard focus; the second process exits with status 0
+- Steps 2 and 3 bring the same Settings window back to the front; no second one opens
+- The running dock is not restarted
+
+**Verification:** KWin window list (active window, window id), process id
+**Automated:** `tests/appium/test_06_settings.py::test_set028_launching_krema_again_opens_settings` (step 1), `::test_set028_launching_krema_again_raises_open_settings` (steps 2 and 3, Qt 6.9 or newer)

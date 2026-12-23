@@ -68,6 +68,9 @@ public:
     /// primaryShell(). In Follow Active mode returns activeShell().
     [[nodiscard]] DockShell *shellAtCursor() const;
 
+    /// Open the settings window, or raise it if it is open.
+    void showSettings();
+
     /// Return all active shells.
     [[nodiscard]] QList<DockShell *> shells() const;
 

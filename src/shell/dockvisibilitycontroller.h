@@ -101,6 +101,10 @@ public:
     /// task was just activated (that activation already moves focus).
     Q_INVOKABLE void setKeyboardActive(bool active, bool restoreFocus = true);
 
+    /// Leave the focus where it is when keyboard navigation or a drag ends,
+    /// because the dock itself just opened a window.
+    void forgetReturnWindow();
+
     /// Set internal (reorder) drag active state. Holds the interaction lock and
     /// grabs layer-shell keyboard interactivity so Escape can cancel the drag;
     /// the release hands focus back to the previously active window.

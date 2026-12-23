@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Added
 
 - Added openSUSE Leap 16.1 to the OBS packaging targets for x86_64 and aarch64 (#174).
+- Added **Krema Settings...** to the right-click menu of every app icon, so opening Settings no longer takes a click on the narrow empty space of the dock.
+- Launching Krema while it is already running, for example from the application launcher or KRunner, now opens Settings instead of doing nothing.
 - Added undo and redo (`Ctrl+Z`, `Ctrl+Shift+Z`) and a per-page Restore Defaults to Settings.
 - Added light moods (Noon, Morning, Evening, Studio, Night) that set up the dock shadow in one click.
 - Added Exact Values (`Ctrl+E`) to Settings: a numeric field for every size, delay, and opacity, hidden until asked for.
@@ -24,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Kept Settings in front when it was opened from the dock with the keyboard and the pointer moved right afterwards; the previous window could cover it.
 - Stopped the Settings search field from showing a floating `Ctrl+F` tooltip over the sidebar label below it.
 
 ## [0.13.1] - 2026-12-21

@@ -262,6 +262,97 @@ Item {
             }
         }
 
+        function test_dotsMakeWayForBadgeInsideBorder_data() {
+            let rows = []
+            for (let edge of dockEdges()) {
+                for (let position of [0, 1, 2]) {
+                    for (let mode of [0, 1]) {
+                        for (let size of [24, 64]) {
+                            rows.push({ tag: edge.tag + "-position-" + position + (mode ? "-dot-" : "-number-") + size,
+                                        edge: edge.edge, position: position, mode: mode, size: size })
+                        }
+                    }
+                }
+            }
+            return rows
+        }
+        function test_dotsMakeWayForBadgeInsideBorder(data) {
+            DockView.edge = data.edge
+            DockSettings.badgePosition = data.position
+            DockSettings.badgeDisplayMode = data.mode
+            DockSettings.iconSize = data.size
+            let item = makeBadgedItem({ IsWindow: true, IsActive: true, ChildCount: 3 })
+            tryVerify(() => T.indicatorDots(item).length === 3)
+            let dots = T.indicatorDots(item)
+            let badge = T.badge(item)
+            verify(badge.visible)
+            let boxes = () => dots.map(dot => dot.mapToItem(item, 0, 0, dot.width, dot.height))
+            let rest = JSON.stringify(boxes())
+            DockSettings.borderEnabled = true
+            for (let width = 1; width <= 6; ++width) {
+                DockSettings.borderWidth = width
+                waitForRendering(item, 200)
+                let vertical = data.edge > 1
+                let now = boxes()
+                if (width === 1) compare(JSON.stringify(now), rest, "1 px already clears")
+                for (let box of now) {
+                    verify(box.x + box.width <= badge.x || box.x >= badge.x + badge.width
+                           || box.y + box.height <= badge.y || box.y >= badge.y + badge.height, "border " + width + ": dot " + box + " under the badge")
+                }
+                for (let i = 0; i < 3; ++i) {
+                    let start = vertical ? now[i].y - T.iconImage(item).y : now[i].x - T.iconImage(item).x
+                    verify(start >= 0 && start + dots[i].width <= data.size, "border " + width + ": dot outside the icon's length")
+                    if (i > 0) verify((vertical ? now[i].y - now[i - 1].y : now[i].x - now[i - 1].x) >= dots[i].width + 1, "border " + width + ": dots run together")
+                }
+                verify(edgeClearance(dots[0], item, data.edge) >= width + 1)
+            }
+            DockSettings.borderEnabled = false
+            tryVerify(() => JSON.stringify(boxes()) === rest, 1000, "no change without a border")
+            DockSettings.borderEnabled = true
+            NotificationTracker.setUnread("org.kde.dolphin", 0)
+            tryVerify(() => !badge.visible)
+            let icon = T.iconImage(item)
+            tryVerify(() => {
+                let first = boxes()[0], last = boxes()[2]
+                return data.edge > 1 ? first.y - icon.y === icon.y + data.size - last.y - last.height
+                                     : first.x - icon.x === icon.x + data.size - last.x - last.width
+            }, 1000, "centred without a badge")
+        }
+
+        // The tray's overlay icon sits on the bottom right corner.
+        function test_dotsMakeWayForOverlayIconInsideBorder_data() {
+            return [{ tag: "bottom", edge: 1 }, { tag: "right", edge: 3 }]
+        }
+        function test_dotsMakeWayForOverlayIconInsideBorder(data) {
+            DockView.edge = data.edge
+            DockSettings.iconSize = 24
+            DockSettings.borderEnabled = true
+            DockSettings.borderWidth = 6
+            let item = makeItem({ IsWindow: true, IsActive: true, ChildCount: 3 })
+            tryVerify(() => T.indicatorDots(item).length === 3)
+            NotificationTracker.setSniMetadata("org.kde.dolphin", { overlayIconName: "mail-unread" })
+            let overlay = T.sniBadgeIcon(item)
+            tryVerify(() => overlay.visible)
+            tryVerify(() => T.indicatorDots(item).every(dot => {
+                let box = dot.mapToItem(item, 0, 0, dot.width, dot.height)
+                return data.edge === 1 ? box.x + box.width <= overlay.x : box.y + box.height <= overlay.y
+            }), 1000, "a dot lies under the overlay icon")
+        }
+
+        function test_borderLiftsDotsOnlyAsFarAsNeeded() {
+            // A smaller icon already keeps its dots away from the edge.
+            DockSettings.iconSize = 64
+            DockSettings.iconScale = 0.8
+            let item = makeItem({ IsWindow: true, IsActive: true })
+            tryVerify(() => T.indicatorDots(item).length === 1)
+            let dot = T.indicatorDots(item)[0]
+            let rest = edgeClearance(dot, item, DockView.edge)
+            verify(rest >= 7)
+            DockSettings.borderEnabled = true
+            DockSettings.borderWidth = 6
+            compare(edgeClearance(dot, item, DockView.edge), rest)
+        }
+
         function test_miniDockDotsKeepClearOfPanelBorder_data() {
             return dockEdges()
         }

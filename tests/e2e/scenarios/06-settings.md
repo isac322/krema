@@ -1211,7 +1211,7 @@ rendering, and accessible tooltip descriptions.
 8. Repeat steps 2 and 3 with the dock on each screen edge, and with the largest corner radius. Verify the "Border width" and "Corner radius" handles never cover each other.
 9. Open Light & Shadow. Verify the dock in the 3D scene and the light mood tiles show the border in its own color, also while the pointer rests on the dock; only dragging the dock turns its rim to the accent color.
 10. Repeat with each material at 100%, 125%, 150% and 200% display scale. Zoom into a screenshot of the corners.
-11. Set the width to its maximum and the color to that of the running indicators, with an open window. Verify the indicators stay visible inside the border on each screen edge.
+11. Set the width to its maximum and the color to that of the running indicators, with an open window. Verify the indicators stay visible inside the border on each screen edge, also with three windows and a numeric badge at 24 px icons.
 12. With "Accent" selected, change the accent color and the color scheme in System Settings.
 
 **Expected:**
@@ -1222,4 +1222,4 @@ rendering, and accessible tooltip descriptions.
 
 **Verification:** AT-SPI (controls), `kremarc` (`BorderEnabled`, `BorderWidth`, `BorderColorSource`, `BorderColor`), dock surface screenshot, process identity.
 
-**Automated:** `tests/appium/test_06_settings.py::test_set029_panel_border_applies_live_and_persists` covers steps 1-6 except the stage and tile previews. `tests/qml/tst_dock_main.qml` checks the device-pixel alignment for every edge and five scales, `tests/qml/tst_panel_background.qml` how the border is blended over the fill, and `tests/unit/test_border_color.cpp` the color sources. `tests/qml/tst_dockitem_indicators.qml` checks that the indicators keep clear of the border for every edge and width. Steps 7 to 12 are manual.
+**Automated:** `tests/appium/test_06_settings.py::test_set029_panel_border_applies_live_and_persists` covers steps 1-6 except the stage and tile previews. `tests/qml/tst_dock_main.qml` checks the device-pixel alignment for every edge and five scales, `tests/qml/tst_panel_background.qml` how the border is blended over the fill, and `tests/unit/test_border_color.cpp` the color sources. `tests/qml/tst_dockitem_indicators.qml` checks that the indicators keep clear of the border and of the badge for every edge and width. Steps 7 to 12 are manual.

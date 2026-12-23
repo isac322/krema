@@ -65,7 +65,7 @@ public:
         }
         m_model.setPinnedLaunchers({launcher});
 
-        reveal.setHold(krema::AttentionReveal::Hold::UntilCleared);
+        reveal.setDuration(0);
         QObject::connect(&reveal, &krema::AttentionReveal::revealingChanged, &reveal, [this] {
             everRevealed = everRevealed || reveal.isRevealing();
         });

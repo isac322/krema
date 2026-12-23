@@ -54,28 +54,23 @@ QStringList AttentionReveal::pendingApps() const
     return m_pendingApps;
 }
 
-void AttentionReveal::setHold(Hold hold)
-{
-    if (m_hold == hold) {
-        return;
-    }
-    m_hold = hold;
-    if (hold == Hold::Duration) {
-        startDuration();
-    } else {
-        m_durationTimer.stop();
-        dropExpired();
-        apply(true);
-    }
-}
-
 void AttentionReveal::setDuration(int ms)
 {
     if (m_durationTimer.interval() == ms) {
         return;
     }
-    // setInterval() restarts a running timer with the new time.
+    const bool wasUntilCleared = isUntilCleared();
+    if (ms == 0) {
+        m_durationTimer.stop();
+    }
+    // Restarts a running timer with the new time.
     m_durationTimer.setInterval(ms);
+    if (ms == 0) {
+        dropExpired();
+        apply(true);
+    } else if (wasUntilCleared) {
+        startDuration();
+    }
 }
 
 void AttentionReveal::setInhibited(bool inhibited)
@@ -132,7 +127,7 @@ void AttentionReveal::update(const QList<TaskAttention> &tasks)
     }
 
     m_entries = std::move(entries);
-    if (m_hold == Hold::UntilCleared || m_inhibited) {
+    if (isUntilCleared() || m_inhibited) {
         dropExpired();
     }
     if (started) {
@@ -158,6 +153,11 @@ bool AttentionReveal::Entry::isPending() const
     return (demanding && !seen) || std::any_of(unread.cbegin(), unread.cend(), [](const Unread &source) {
                return source.pending;
            });
+}
+
+bool AttentionReveal::isUntilCleared() const
+{
+    return m_durationTimer.interval() == 0;
 }
 
 bool AttentionReveal::hasPending() const
@@ -188,7 +188,7 @@ void AttentionReveal::markAllSeen()
 
 void AttentionReveal::startDuration()
 {
-    if (m_hold == Hold::Duration && !m_inhibited && hasPending()) {
+    if (!isUntilCleared() && !m_inhibited && hasPending()) {
         m_durationTimer.start();
     }
 }

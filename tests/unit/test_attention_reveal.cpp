@@ -104,7 +104,7 @@ TEST_CASE("Another app's demand extends one continuous reveal", "[attention-reve
 TEST_CASE("Until cleared, the dock waits for the last attention", "[attention-reveal]")
 {
     Fixture f;
-    f.reveal.setHold(AttentionReveal::Hold::UntilCleared);
+    f.reveal.setDuration(0);
     f.reveal.update({task(kMail, false), task(kChat, false)});
     f.reveal.update({task(kMail, true), task(kChat, false, 2)});
     Fixture::spin(400);
@@ -125,7 +125,7 @@ TEST_CASE("Until cleared, the dock waits for the last attention", "[attention-re
 TEST_CASE("A badge reveals only when it grows for an app in the background", "[attention-reveal]")
 {
     Fixture f;
-    f.reveal.setHold(AttentionReveal::Hold::UntilCleared);
+    f.reveal.setDuration(0);
 
     // The badge an app already has when krema starts, or a new task brings along.
     f.reveal.update({task(kMail, false, 40)});
@@ -173,7 +173,7 @@ TEST_CASE("Attention cleared early ends the reveal before the set time", "[atten
 TEST_CASE("An app toggling its demand does not make the dock flap", "[attention-reveal]")
 {
     Fixture f;
-    f.reveal.setHold(AttentionReveal::Hold::UntilCleared);
+    f.reveal.setDuration(0);
     for (int i = 0; i < 3; ++i) {
         f.reveal.update({task(kMail, true)});
         Fixture::spin(20);
@@ -209,7 +209,7 @@ TEST_CASE("Do Not Disturb hides the dock and holds attention back", "[attention-
 TEST_CASE("Hiding the dock acknowledges the current attention only", "[attention-reveal]")
 {
     Fixture f;
-    f.reveal.setHold(AttentionReveal::Hold::UntilCleared);
+    f.reveal.setDuration(0);
     f.reveal.update({task(kMail, true), task(kChat, false)});
     f.reveal.dismiss();
     CHECK_FALSE(f.reveal.isRevealing());
@@ -222,11 +222,11 @@ TEST_CASE("Hiding the dock acknowledges the current attention only", "[attention
 TEST_CASE("Changing how long to hold applies to a running reveal", "[attention-reveal]")
 {
     Fixture f;
-    f.reveal.setHold(AttentionReveal::Hold::UntilCleared);
+    f.reveal.setDuration(0);
     f.reveal.update({task(kMail, true)});
     Fixture::spin(400);
     REQUIRE(f.reveal.isRevealing());
-    f.reveal.setHold(AttentionReveal::Hold::Duration);
+    f.reveal.setDuration(200);
     CHECK(f.endsWithin(3000));
 }
 
@@ -238,7 +238,7 @@ TEST_CASE("Switching to until cleared drops notifications that already expired",
     f.reveal.update({task(kMail, false, 1)});
     f.reveal.update({task(kMail, false, 0)});
     REQUIRE(f.reveal.isRevealing());
-    f.reveal.setHold(AttentionReveal::Hold::UntilCleared);
+    f.reveal.setDuration(0);
     CHECK(f.endsWithin(3000));
 }
 
@@ -291,7 +291,7 @@ TEST_CASE("Repeats during Do Not Disturb do not prolong a later reveal", "[atten
 TEST_CASE("Each unread source is compared with itself from its first count on", "[attention-reveal]")
 {
     Fixture f;
-    f.reveal.setHold(AttentionReveal::Hold::UntilCleared);
+    f.reveal.setDuration(0);
     const auto unread = [](const QHash<QString, int> &sources) {
         return QList<TaskAttention>{{.key = kChat, .unread = sources}};
     };

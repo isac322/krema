@@ -133,7 +133,6 @@ void Application::connectSettingsAutoSave(KremaSettings *settings, QObject *cont
     connect(settings, &KremaSettings::UseAccentColorChanged, context, saveSettings);
     connect(settings, &KremaSettings::DodgeActiveOnlyChanged, context, saveSettings);
     connect(settings, &KremaSettings::RevealOnAttentionChanged, context, saveSettings);
-    connect(settings, &KremaSettings::AttentionRevealHoldChanged, context, saveSettings);
     connect(settings, &KremaSettings::AttentionRevealDurationChanged, context, saveSettings);
     connect(settings, &KremaSettings::ReserveScreenSpaceChanged, context, saveSettings);
     connect(settings, &KremaSettings::SeparateLaunchersChanged, context, saveSettings);
@@ -309,13 +308,11 @@ void Application::setupAttentionReveal()
     updateDnd();
 
     auto *s = m_settings.get();
-    const auto updateHold = [this, s]() {
-        m_attentionReveal->setHold(static_cast<AttentionReveal::Hold>(s->attentionRevealHold()));
+    const auto updateDuration = [this, s]() {
         m_attentionReveal->setDuration(s->attentionRevealDuration() * 1000);
     };
-    connect(s, &KremaSettings::AttentionRevealHoldChanged, this, updateHold);
-    connect(s, &KremaSettings::AttentionRevealDurationChanged, this, updateHold);
-    updateHold();
+    connect(s, &KremaSettings::AttentionRevealDurationChanged, this, updateDuration);
+    updateDuration();
 
     const auto updateEnabled = [this, s]() {
         m_attentionTracker->setEnabled(s->revealOnAttention());

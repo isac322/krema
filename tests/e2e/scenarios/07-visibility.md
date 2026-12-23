@@ -446,17 +446,18 @@ Settings control is covered by
 
 ## TC VIS-012: An app demanding attention reveals the hidden dock
 
-**Precondition:** "Reveal when an app demands attention" on, "Keep revealed" at
-"For a set time", "Reveal duration (seconds)" at 3. A background app window
-and an active maximized window that hides the dock. Run in `Auto hide` and
-`Dodge windows`, on each screen edge.
+**Precondition:** "Show the dock when an app calls" on, "Reveal duration" at 3 s
+(`AttentionRevealDuration=3`). A background app window and an active maximized
+window that hides the dock. Run in `Auto hide` and `Dodge windows`, on each
+screen edge.
 
 **Steps:**
 1. Let the background window demand attention (KWin `demandsAttention`).
 2. Wait for the reveal duration to pass without clearing the attention.
 3. Send a notification for a pinned or running app in the background.
-4. Set "Keep revealed" to "Until attention is cleared", demand attention
-   again, wait longer than the reveal duration, then activate the window.
+4. Move "Reveal duration" to the infinity stop ("Once I answer",
+   `AttentionRevealDuration=0`), demand attention again, wait, then activate
+   the window.
 5. Turn on Do Not Disturb and repeat step 1; turn it off again.
 6. While the dock is revealed, move the pointer onto it and away again, and
    press the "Toggle Dock" shortcut.
@@ -469,8 +470,8 @@ and an active maximized window that hides the dock. Run in `Auto hide` and
   configured attention animation. The active window and keyboard focus never
   change.
 - With a set time the dock hides after it, once, even if the attention stays
-  pending; several apps extend one reveal. With "Until attention is cleared"
-  it stays until the last attention is cleared.
+  pending; several apps extend one reveal. With "Once I answer" it stays
+  until the last attention is cleared.
 - Do Not Disturb keeps the dock hidden; attention still pending when it ends
   reveals the dock.
 - The dock stays while the pointer is on it. "Toggle Dock" hides it and

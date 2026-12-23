@@ -763,7 +763,7 @@ def test_vis012_attention_reveals_the_hidden_dock_for_the_set_time(krema: Krema,
     assert front.is_active()
 
 
-@pytest.mark.kremarc({**ATTENTION_REVEAL, "VisibilityMode": config.DODGE_WINDOWS, "AttentionRevealHold": 1})
+@pytest.mark.kremarc({**ATTENTION_REVEAL, "VisibilityMode": config.DODGE_WINDOWS, "AttentionRevealDuration": 0})
 def test_vis012_attention_holds_the_dock_until_cleared(krema: Krema, apps: TestWindows) -> None:
     asking, front = _open_attention_pair(krema, apps)
 

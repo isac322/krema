@@ -23,7 +23,7 @@ namespace krema
  *
  * An app starts an attention when it begins demanding it or when one of its
  * unread counts grows while its window is not active. The attention ends when it is
- * cleared, when it has been shown for the configured time (Hold::Duration), or
+ * cleared, when it has been shown for the configured time (setDuration()), or
  * when the user hides the dock (dismiss()).
  */
 class AttentionReveal : public QObject
@@ -31,12 +31,6 @@ class AttentionReveal : public QObject
     Q_OBJECT
 
 public:
-    /// Values of the AttentionRevealHold setting.
-    enum class Hold {
-        Duration = 0, ///< Show the dock for a fixed time per attention
-        UntilCleared = 1, ///< Show the dock until every attention is cleared
-    };
-
     explicit AttentionReveal(QObject *parent = nullptr);
 
     [[nodiscard]] bool isRevealing() const;
@@ -44,7 +38,7 @@ public:
     /// Keys of the apps the docks are revealed for (TaskAttention::keyFor()).
     [[nodiscard]] QStringList pendingApps() const;
 
-    void setHold(Hold hold);
+    /// How long one attention shows the dock. 0: until every attention is cleared.
     void setDuration(int ms);
 
     /// Do Not Disturb: nothing is revealed; what is still pending afterwards is.
@@ -83,6 +77,8 @@ private:
         [[nodiscard]] bool isPending() const;
     };
 
+    /// No set time: only the end of every attention hides the dock.
+    [[nodiscard]] bool isUntilCleared() const;
     [[nodiscard]] bool hasPending() const;
     /// Forget notifications that are gone again. Only a running reveal with a
     /// set time outlives them.
@@ -95,7 +91,6 @@ private:
     void setRevealing(bool revealing);
 
     QHash<QString, Entry> m_entries;
-    Hold m_hold = Hold::Duration;
     bool m_inhibited = false;
     bool m_revealing = false;
     QStringList m_pendingApps;

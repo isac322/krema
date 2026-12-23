@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import ast
 import json
 import os
 import signal
@@ -55,9 +56,26 @@ def trashed(krema: Krema) -> list[str]:
 @pytest.fixture(scope="module", autouse=True)
 def file_transfer_portal():
     """The session's document portal, or a stand-in where it cannot mount."""
-    call = ["gdbus", "call", "--session", "--dest", "org.freedesktop.portal.Documents", "--object-path",
-            "/org/freedesktop/portal/documents", "--method", "org.freedesktop.portal.FileTransfer.StartTransfer", "{}"]
-    if subprocess.run(call, capture_output=True).returncode == 0:
+
+    def ask(method: str) -> str | None:
+        call = ["gdbus", "call", "--session", "--dest", "org.freedesktop.portal.Documents", "--object-path",
+                "/org/freedesktop/portal/documents", "--method", *method.split()]
+        result = subprocess.run(call, capture_output=True, text=True)
+        return result.stdout if result.returncode == 0 else None
+
+    def usable() -> bool | None:
+        # Without FUSE the portal still answers for a moment before it exits,
+        # so an answer alone proves nothing: its file system has to be there.
+        mount = ask("org.freedesktop.portal.Documents.GetMountPoint")
+        if mount is None:
+            return False
+        # gdbus prints a byte string: (b'/run/user/1000/doc',)
+        return os.path.ismount(ast.literal_eval(mount)[0]) or None
+
+    deadline = time.monotonic() + 10
+    while (real := usable()) is None and time.monotonic() < deadline:
+        time.sleep(0.1)
+    if real:
         yield
         return
     tool = Path(__file__).parent / "tools/file_transfer_portal.py"
@@ -81,9 +99,11 @@ def hold_key(action: str, name: str) -> None:
     inp.run_actions([{"type": "key", "id": "keyboard", "actions": [{"type": action, "value": inp.key_value(name)}]}])
 
 
-def drag_from_source(krema, path, aim, *, actions="both", key=None, payload="portal", jump=False, before_release=None, after=lambda: None) -> int:
+def drag_from_source(krema, path, aim, *, actions="both", key=None, payload="portal", jump=False, before_release=None, after=lambda: None, accepted=False) -> int:
     """Drag ``path`` (one or a list) out of a real Qt window onto ``aim(krema)`` and return the
-    Qt::DropAction the source ends with (0 ignored, 1 copy, 2 move)."""
+    Qt::DropAction the source ends with (0 ignored, 1 copy, 2 move). With
+    ``accepted`` the button is held until the target accepts: KWin cancels an
+    earlier release, and then nothing is dropped at all."""
     paths = path if isinstance(path, list) else [path]
     path = paths[0]
     events = env.artifact_path(f"trash-{path.stem}-{path.suffix[1:]}-{actions}-{key}-{payload}.jsonl")
@@ -118,6 +138,11 @@ def drag_from_source(krema, path, aim, *, actions="both", key=None, payload="por
         else:
             inp.move_path([*way[8:], *[(end[0] + i % 2, end[1]) for i in range(16)]], step_ms=30)
         try:
+            if accepted:
+                wait_until(
+                    lambda: next((r["action"] for r in map(json.loads, reversed(events.read_text().splitlines())) if r["event"] == "drag-action"), IGNORED),
+                    message="the target accepts the drag",
+                )
             if before_release:
                 before_release()
         finally:
@@ -180,7 +205,7 @@ def test_trash_receives_a_file_and_is_emptied(krema: Krema) -> None:
     several = [home_file("보고서 100%#1.txt"), home_file("trash-me.txt"), Path.home() / "trash-dir"]
     several[-1].mkdir()
     for paths in (several, [home_file("trash-me.desktop")]):
-        assert drag_from_source(krema, paths, on_trash) == COPY
+        assert drag_from_source(krema, paths, on_trash, accepted=True) == COPY
         wait_until(lambda: not any(p.exists() for p in paths), timeout=15, message=f"{paths} leave their directory")
     assert trashed(krema) == sorted(["trash-me.desktop", "보고서 100%#1.txt", "trash-me.txt", "trash-dir"])
     wait_until(lambda: state(krema) == "Contains items", message="full state")
@@ -219,7 +244,7 @@ def test_trash_judges_the_drop_when_it_happens(krema: Krema) -> None:
     path = home_file("keep-ctrl.txt")
     held = lambda: (hold_key("keyDown", "Ctrl"), time.sleep(0.3))  # noqa: E731
     try:
-        assert drag_from_source(krema, path, on_trash, before_release=held) != MOVE
+        assert drag_from_source(krema, path, on_trash, before_release=held, accepted=True) != MOVE
     finally:
         hold_key("keyUp", "Ctrl")
     assert path.exists()
@@ -235,7 +260,7 @@ def test_trash_judges_the_drop_when_it_happens(krema: Krema) -> None:
             else:
                 replaced.write_text("another file")
 
-        assert drag_from_source(krema, replaced, on_trash, before_release=replace) != MOVE
+        assert drag_from_source(krema, replaced, on_trash, before_release=replace, accepted=True) != MOVE
         time.sleep(1)
         assert replaced.is_symlink() == (kind == "link")
         assert replaced.exists() and other.exists()
@@ -251,7 +276,7 @@ def test_trash_takes_a_file_after_a_key_was_pressed_and_released(krema: Krema) -
             hold_key(action, "Ctrl")
             time.sleep(0.3)
 
-    assert drag_from_source(krema, path, on_trash, before_release=tap) == COPY
+    assert drag_from_source(krema, path, on_trash, before_release=tap, accepted=True) == COPY
     wait_until(lambda: trashed(krema) == ["trash-tapped.txt"], timeout=15, message="file trashed")
 
 
@@ -284,8 +309,8 @@ def test_trash_needs_the_portal_to_know_the_files(krema: Krema) -> None:
     """The source still lists the file as text/plain; that is enough to open
     it, not to delete it."""
     path = home_file("keep-stale.txt")
-    assert drag_from_source(krema, path, on_trash, payload="stale-key") != MOVE
-    assert drag_from_source(krema, path, on_app, payload="stale-key") == COPY
+    assert drag_from_source(krema, path, on_trash, payload="stale-key", accepted=True) != MOVE
+    assert drag_from_source(krema, path, on_app, payload="stale-key", accepted=True) == COPY
     assert path.exists()
     assert trashed(krema) == []
 
@@ -295,12 +320,23 @@ def test_trash_leaves_dragged_links_and_their_targets_alone(krema: Krema) -> Non
     target = home_file("keep-target.txt")
     links = Path.home() / "keep-links"
     links.mkdir()
+    refusals = 0
+
+    def drop_is_refused(paths) -> None:
+        # Accepted while it hovers and refused after a look at the files. Wait
+        # for that answer: until then "nothing happened" proves nothing.
+        nonlocal refusals
+        refusals += 1
+        assert drag_from_source(krema, paths, on_trash, accepted=True) == COPY
+        refused = "krema.trash: Drop refused: not everything in it can go to the trash"
+        wait_until(lambda: krema.log_path.read_text(errors="replace").count(refused) == refusals, message=f"refusal of {paths}")
+
     for name in ("another-name.txt", target.name):
         (links / name).symlink_to(target)
-        assert drag_from_source(krema, links / name, on_trash) != MOVE
+        drop_is_refused(links / name)
     # One link refuses the whole drop.
     plain = home_file("keep-plain.txt")
-    assert drag_from_source(krema, [plain, links / target.name], on_trash) != MOVE
+    drop_is_refused([plain, links / target.name])
     time.sleep(1)
     assert target.exists() and plain.exists()
     assert all(link.is_symlink() for link in links.iterdir())
@@ -316,15 +352,15 @@ def test_trash_takes_a_file_from_a_resting_pointer(krema: Krema) -> None:
         return krema.settled_item_center(TRASH)[0], env.SCREEN_HEIGHT - 1
 
     settle = lambda: time.sleep(1)  # noqa: E731 - show delay and slide
-    assert drag_from_source(krema, path, edge, jump=True, before_release=settle) == COPY
+    assert drag_from_source(krema, path, edge, jump=True, before_release=settle, accepted=True) == COPY
     wait_until(lambda: trashed(krema) == ["trash-resting.txt"], timeout=15, message="file trashed")
 
 
 @pytest.mark.kremarc(CONFIG)
 def test_app_and_trash_take_a_file_after_one_jump(krema: Krema) -> None:
     path = home_file("trash-jump.txt")
-    assert drag_from_source(krema, path, on_app, jump=True) == COPY
-    assert drag_from_source(krema, path, on_trash, jump=True) == COPY
+    assert drag_from_source(krema, path, on_app, jump=True, accepted=True) == COPY
+    assert drag_from_source(krema, path, on_trash, jump=True, accepted=True) == COPY
     wait_until(lambda: trashed(krema) == ["trash-jump.txt"], timeout=15, message="file trashed")
 
 
@@ -340,7 +376,7 @@ def test_trash_slipping_away_before_the_release_takes_nothing(krema: Krema, apps
         apps.open("Slip two", app_id="org.kde.kfind")
         wait_until(lambda: krema.settled_item_center(TRASH)[0] > before[0] + 40, message="Trash moved aside")
 
-    assert drag_from_source(krema, path, on_trash, before_release=shift_items, after=apps.close_all) != MOVE
+    assert drag_from_source(krema, path, on_trash, before_release=shift_items, after=apps.close_all, accepted=True) != MOVE
     assert path.exists()
     assert trashed(krema) == []
 

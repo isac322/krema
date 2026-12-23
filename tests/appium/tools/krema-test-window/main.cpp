@@ -116,7 +116,7 @@ QByteArray portalKey(const QStringList &paths)
     }
     const QDBusMessage added = call(QStringLiteral("AddFiles"), {key.value(), QVariant::fromValue(files), QVariantMap()});
     if (!key.isValid() || added.type() == QDBusMessage::ErrorMessage) {
-        qFatal("The file transfer portal refused the files");
+        qFatal("The file transfer portal refused the files: %s; %s", qPrintable(key.error().message()), qPrintable(added.errorMessage()));
     }
     return key.value().toUtf8();
 }
@@ -206,6 +206,11 @@ protected:
         }
         QDrag drag(this);
         drag.setMimeData(mime);
+        // The action the target under the pointer accepts, 0 for none. The
+        // compositor cancels a drag that is released before one is accepted.
+        connect(&drag, &QDrag::actionChanged, this, [this](Qt::DropAction accepted) {
+            record(QJsonObject{{QStringLiteral("event"), QStringLiteral("drag-action")}, {QStringLiteral("action"), int(accepted)}});
+        });
         const Qt::DropAction action = drag.exec(m_actions, Qt::CopyAction);
         record(QJsonObject{{QStringLiteral("event"), QStringLiteral("drag-finished")},
                            {QStringLiteral("action"), int(action)}});

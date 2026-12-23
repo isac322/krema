@@ -816,7 +816,7 @@ QHash<QString, int> NotificationTracker::unreadSources(const QString &appId) con
     }
     for (auto it = m_sniItems.cbegin(); it != m_sniItems.cend(); ++it) {
         if (!it->id.isEmpty() && it->toolTipRead && sniEntryMatches(*it, appId)) {
-            sources.insert(QStringLiteral("tray %1 %2").arg(it->generation).arg(it.key()), it->chatMentionCount);
+            sources.insert(QStringLiteral("tray %1 %2").arg(it->generation).arg(it.key()), it->keptMentionCount.value_or(it->chatMentionCount));
         }
     }
     return sources;
@@ -1299,6 +1299,7 @@ void NotificationTracker::onFerdiumServiceOwnerChanged(const QString &service, c
             it->iconQueryPending = false;
             it->iconQueryOutstanding = 0;
             it->toolTipRead = false;
+            it->keptMentionCount.reset();
             it->iconPixmapImage = {};
             it->iconImage = {};
             it->chatUnreadState = 0;
@@ -1668,6 +1669,12 @@ void NotificationTracker::querySniProperty(const QString &key,
                 const QString oldToolTipTitle = it->toolTipTitle;
                 const QString oldToolTipSubTitle = it->toolTipSubTitle;
                 if (property == QLatin1String("ToolTip")) {
+                    if (it->id.isEmpty()) {
+                        // Not counted yet: only a known app has a mention count.
+                        it->toolTipRead = false;
+                    } else if (it->toolTipRead && !it->keptMentionCount) {
+                        it->keptMentionCount = it->chatMentionCount;
+                    }
                     it->toolTipTitle.clear();
                     it->toolTipSubTitle.clear();
                 } else if (property == QLatin1String("IconPixmap")) {
@@ -1716,6 +1723,7 @@ void NotificationTracker::querySniProperty(const QString &key,
             it->toolTipTitle = toolTip.title;
             it->toolTipSubTitle = toolTip.subTitle;
             it->toolTipRead = true;
+            it->keptMentionCount.reset();
         } else if (property == QLatin1String("IconPixmap")) {
             it->iconPixmapImage = decodeSniPixmap(value);
         } else if (property == QLatin1String("IconName")) {

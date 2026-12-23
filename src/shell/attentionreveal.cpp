@@ -113,7 +113,8 @@ void AttentionReveal::update(const QList<TaskAttention> &tasks)
                 // The user is in the app: its notifications are seen.
                 unread.pending = false;
             } else if (it.value() > unread.count) {
-                if (!unread.pending) {
+                // Older messages may have been read since the pending ones came in.
+                if (!unread.pending || unread.count < unread.baseline) {
                     unread.baseline = unread.count;
                     unread.pending = true;
                 }

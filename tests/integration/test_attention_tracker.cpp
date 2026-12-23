@@ -319,6 +319,44 @@ TEST_CASE("Slack's new mentions count although its tray item lacks a property", 
     CHECK(session.waitForReveal());
 }
 
+TEST_CASE("A failed tooltip refresh does not make Slack's old mentions new", "[attention-tracker][slack]")
+{
+    // Registers the tooltip type on D-Bus.
+    const krema::test::StatusNotifierItemPeer types(QStringLiteral("org.example.unused"));
+    PartialItem item({{QStringLiteral("Id"), QStringLiteral("Slack_status_icon_1")}, {QStringLiteral("ToolTip"), mentions(3)}}, PartialItem::Missing::Fails);
+    krema::test::StatusNotifierWatcherPeer watcher;
+    watcher.setRegisteredItems({PartialItem::service() + PartialItem::path()});
+    REQUIRE(watcher.start());
+
+    Session session(kSlack);
+    const auto shows = [&](int count) {
+        return waitFor([&] {
+            return session.hasTask && session.notifications.sniChatMentionCount(kSlack) == count;
+        });
+    };
+    REQUIRE(shows(3));
+    QTest::qWait(300);
+
+    const auto failRefresh = [&] {
+        item.properties.remove(QStringLiteral("ToolTip"));
+        item.announceToolTip();
+        REQUIRE(shows(0));
+        QTest::qWait(300);
+    };
+    failRefresh();
+    item.properties.insert(QStringLiteral("ToolTip"), mentions(3));
+    item.announceToolTip();
+    REQUIRE(shows(3));
+    QTest::qWait(300);
+    CHECK_FALSE(session.everRevealed);
+
+    // A mention that came in meanwhile is new.
+    failRefresh();
+    item.properties.insert(QStringLiteral("ToolTip"), mentions(4));
+    item.announceToolTip();
+    CHECK(session.waitForReveal());
+}
+
 TEST_CASE("Ferdium's unread messages from before it started do not reveal the dock", "[attention-tracker][ferdium]")
 {
     krema::test::FerdiumPeer ferdium;

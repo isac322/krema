@@ -242,6 +242,31 @@ TEST_CASE("Switching to until cleared drops notifications that already expired",
     CHECK(f.endsWithin(3000));
 }
 
+TEST_CASE("A message after the unread ones were read counts as new", "[attention-reveal]")
+{
+    Fixture f;
+    f.reveal.setDuration(60000);
+    // Three old messages and a new one; all read elsewhere, then another one.
+    for (const int count : {3, 4, 0, 1}) {
+        f.reveal.update({task(kMail, false, count)});
+    }
+    REQUIRE(f.reveal.isRevealing());
+
+    SECTION("switching to until cleared")
+    {
+        f.reveal.setDuration(0);
+        Fixture::spin(1300); // past the linger time
+        CHECK(f.reveal.isRevealing());
+    }
+    SECTION("Do Not Disturb")
+    {
+        f.reveal.setInhibited(true);
+        CHECK_FALSE(f.reveal.isRevealing());
+        f.reveal.setInhibited(false);
+        CHECK(f.reveal.isRevealing());
+    }
+}
+
 TEST_CASE("A notification that expired during Do Not Disturb does not reveal afterwards", "[attention-reveal]")
 {
     Fixture f;

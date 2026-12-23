@@ -13,6 +13,8 @@
 #include <QTimer>
 #include <QVariantMap>
 
+#include <optional>
+
 namespace krema
 {
 
@@ -190,6 +192,8 @@ private:
         bool initialQueryFailed = false;
         /// The property that carries the mention count was read.
         bool toolTipRead = false;
+        /// The count of the last tooltip that was read, while a refresh failed.
+        std::optional<int> keptMentionCount;
         quint64 generation = 0;
         quint64 ferdiumOwnerGeneration = 0;
     };

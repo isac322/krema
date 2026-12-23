@@ -377,7 +377,8 @@
 
   const drawAttention = (now) => {
     const t = now - attStart;
-    if (attStart >= 0 && S.dur > 0 && t > S.dur * 1000) { attStart = -1; syncPlay(); }
+    // Undo can bring back None while an animation plays.
+    if (attStart >= 0 && (S.att === 'none' || (S.dur > 0 && t > S.dur * 1000))) { attStart = -1; syncPlay(); }
     const a = attStart >= 0 && page === 'attention' ? ATT[S.att](t % ATT_LOOP[S.att]) : {};
     callerImg.style.transform = `translateY(${(-(a.up || 0) * 30).toFixed(2)}px) rotate(${((a.rot || 0) * 1.6).toFixed(2)}deg) scale(${(1 + (a.grow || 0)).toFixed(3)})`;
     callerImg.style.opacity = a.fade === undefined ? 1 : a.fade.toFixed(3);

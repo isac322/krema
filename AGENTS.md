@@ -23,6 +23,7 @@ Rules that apply to every agent working on this repository, regardless of harnes
 - QA means exercising the changed behavior in a real KWin Wayland session (for example, maximize a window to check space reservation) and observing the result. Use `kwin-mcp` when the check needs automation. Passing unit tests or reading the code is not QA; never report a feature as working without having observed it.
 - Fix E2E and CI failures the PR causes or exposes in that same PR. Do not merge with known E2E breakage or defer it to a follow-up.
 - Reproduce and iterate on E2E failures locally with `tests/appium/run-e2e.sh` (Docker) until they pass; do not use repeated CI pushes as the debug loop.
+- For the settings window follow the `settings-qa` skill; for a judgement of its design, the `design-review` skill.
 
 ## Visual Evidence for Pull Requests
 

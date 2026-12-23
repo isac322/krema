@@ -178,6 +178,9 @@ int Application::run(const KAboutData &aboutData)
     // While a dock moves off an unplugged monitor no dock window exists:
     // closing Settings then must not count as closing the last window.
     setQuitOnLastWindowClosed(false);
+    // Nor may a finished KIO job (a folder listing, a launch) quit Krema while
+    // there is no window yet: it releases the last QEventLoopLocker.
+    setQuitLockEnabled(false);
 
     // Initialize KDE crash handler (must be called early)
     KCrash::initialize();

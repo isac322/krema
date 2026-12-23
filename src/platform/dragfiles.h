@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <QDeadlineTimer>
 #include <QList>
 #include <QObject>
 #include <QUrl>
@@ -54,16 +55,20 @@ public:
     [[nodiscard]] bool pending() const;
     [[nodiscard]] QList<QUrl> urls() const;
 
-    /// The drag was dropped here: check the files, emit released() once and
-    /// delete this object.
-    Q_INVOKABLE void release();
+    /// The drag was dropped here. False if its files cannot be told: the drop
+    /// must then not be accepted. Else they are checked and released() follows,
+    /// and this object deletes itself either way.
+    [[nodiscard]] Q_INVOKABLE bool release();
     /// The drag left: delete this object.
     Q_INVOKABLE void discard();
 
-    /// The entries of a text/uri-list; empty when any line is not a URL or when
-    /// there are more than MaxEntries.
+    /// The entries of a text/uri-list; empty when any line is not a URL, or when
+    /// there are more than MaxEntries or twice as many lines.
     static constexpr int MaxEntries = 4096;
     [[nodiscard]] static QList<QUrl> parseUriList(const QByteArray &data);
+    /// What the source writes to @p pipe until it closes it; nothing if that is
+    /// longer than a transfer key or not complete at @p deadline.
+    [[nodiscard]] static QByteArray readKey(int pipe, const QDeadlineTimer &deadline);
     /// Whether the portal @p granted exactly the @p listed files. A listed
     /// symbolic link matches the file it leads to.
     [[nodiscard]] static bool matches(const QList<QUrl> &listed, const QStringList &granted);
@@ -87,7 +92,7 @@ private:
     /// Ask the source for @p mimeType; @p done gets nothing if that fails.
     void receive(const QString &mimeType, std::function<void(const QByteArray &)> done);
     /// Ask the portal which files it granted, while the transfer still exists.
-    void redeemKey();
+    [[nodiscard]] bool redeemKey();
     void check();
     /// Compare with what the portal granted, if it takes part, and with the
     /// files as they were when the drag came in.
@@ -97,10 +102,11 @@ private:
     QWindow *m_window;
     QList<QUrl> m_urls;
     QList<std::optional<Identity>> m_identities;
-    QByteArray m_key;
     std::optional<QStringList> m_granted;
+    int m_keyPipe = -1; ///< The transfer key waits in it until the release.
     int m_reading = 0;
     bool m_listRead = false;
+    bool m_hasOffer = false;
     bool m_hasPortal = false;
     bool m_released = false;
     bool m_finished = false;

@@ -160,6 +160,37 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             compare(ExternalDrop.decide(data.offer, data.dock), data.expected)
         }
 
+        Component {
+            id: dragFilesMock
+            QtObject {
+                property bool redeemable: true
+                signal released(var urls)
+                function release() { return redeemable }
+                function discard() {}
+            }
+        }
+
+        function test_dropOnTrashIsTakenOnlyIfItsFilesCanBeTold() {
+            addTasks(["A"])
+            DockModel.showTrash(1)
+            let dock = makeDock(2)
+            let area = findChild(dock, "externalDropArea")
+            let trash = items(dock)[1]
+            let at = trash.mapToItem(area, trash.width / 2, trash.height / 2)
+            for (const redeemable of [true, false]) {
+                DockModel.trash.trashed = []
+                area._offer = { copy: true, move: true, files: true }
+                let files = dragFilesMock.createObject(area, { redeemable: redeemable })
+                area._files = files
+                tryVerify(() => area._aim(at.x, at.y) && area.dropTarget === trash)
+                compare(area._dropWithTrash({ x: at.x, y: at.y }), redeemable)
+                compare(DockModel.trash.trashed.length, 0, "nothing before the check")
+                files.released(redeemable ? ["file:///tmp/a.txt"] : [])
+                compare(DockModel.trash.trashed.map(String), redeemable ? ["file:///tmp/a.txt"] : [])
+                area._finish()
+            }
+        }
+
         function addGroupTask(name = "Grouped") {
             let row = DockModel.tasksModel.addTask({
                 display: name,

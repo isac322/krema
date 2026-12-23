@@ -1541,6 +1541,7 @@ Item {
     // External drag and drop (files, .desktop, URLs from other apps)
     DropArea {
         id: externalDropArea
+        objectName: "externalDropArea"
         // With Trash, the whole surface: a hidden dock only has its reveal
         // strip under the pointer.
         readonly property bool withTrash: DockModel.trashIndex >= 0
@@ -1640,8 +1641,7 @@ Item {
                     if (urls.length > 0)
                         DockModel.trash.trashUrls(urls)
                 })
-                files.release()
-                return true
+                return files.release()
             }
             if (first === "reject")
                 return false

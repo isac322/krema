@@ -5,11 +5,18 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <QDeadlineTimer>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QTemporaryDir>
 
+#include <array>
+#include <chrono>
 #include <filesystem>
+#include <thread>
+#include <unistd.h>
+#include <utility>
 
 using namespace Qt::StringLiterals;
 using krema::DragFiles;
@@ -95,6 +102,53 @@ TEST_CASE("A URI list is read as a whole", "[dragfiles]")
     const QByteArray entry("file:///a\n");
     REQUIRE(DragFiles::parseUriList(entry.repeated(DragFiles::MaxEntries)).size() == DragFiles::MaxEntries);
     REQUIRE(DragFiles::parseUriList(entry.repeated(DragFiles::MaxEntries + 1)).isEmpty());
+    // Lines that are no entries count as well: the scan has an end.
+    REQUIRE(DragFiles::parseUriList(entry + QByteArray(DragFiles::MaxEntries, '\n')).size() == 1);
+    REQUIRE(DragFiles::parseUriList(entry + QByteArray(3 * DragFiles::MaxEntries, '\n')).isEmpty());
+}
+
+TEST_CASE("The transfer key is waited for, but not for long", "[dragfiles]")
+{
+    using namespace std::chrono_literals;
+    std::array<int, 2> pipe{};
+    REQUIRE(::pipe(pipe.data()) == 0);
+    const auto send = [&pipe](const QByteArray &data) {
+        REQUIRE(::write(pipe[1], data.constData(), data.size()) == data.size());
+    };
+
+    SECTION("It arrives in time")
+    {
+        std::jthread source([&pipe] {
+            std::this_thread::sleep_for(30ms);
+            [[maybe_unused]] const auto written = ::write(pipe[1], "key", 3);
+            ::close(std::exchange(pipe[1], -1));
+        });
+        REQUIRE(DragFiles::readKey(pipe[0], QDeadlineTimer(5s)) == "key");
+    }
+    SECTION("It never arrives, or not all of it")
+    {
+        QElapsedTimer timer;
+        timer.start();
+        REQUIRE(DragFiles::readKey(pipe[0], QDeadlineTimer(50ms)).isEmpty());
+        send("ke");
+        REQUIRE(DragFiles::readKey(pipe[0], QDeadlineTimer(50ms)).isEmpty());
+        REQUIRE(timer.elapsed() < 2000);
+    }
+    SECTION("It is no key")
+    {
+        send(QByteArray(8192, 'x'));
+        REQUIRE(DragFiles::readKey(pipe[0], QDeadlineTimer(5s)).isEmpty());
+    }
+    SECTION("The source gives up")
+    {
+        ::close(std::exchange(pipe[1], -1));
+        REQUIRE(DragFiles::readKey(pipe[0], QDeadlineTimer(5s)).isEmpty());
+    }
+    REQUIRE(DragFiles::readKey(-1, QDeadlineTimer(5s)).isEmpty());
+    ::close(pipe[0]);
+    if (pipe[1] >= 0) {
+        ::close(pipe[1]);
+    }
 }
 
 TEST_CASE("A replaced file is told from the dragged one", "[dragfiles]")

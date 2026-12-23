@@ -26,6 +26,7 @@
 #include <array>
 #include <cerrno>
 #include <fcntl.h>
+#include <poll.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -45,7 +46,8 @@ const QString PortalKey = QStringLiteral("application/vnd.portal.filetransfer");
 constexpr int MaxSize = 16 * 1024 * 1024;
 constexpr std::chrono::milliseconds Timeout{3000};
 constexpr std::chrono::minutes HoverTimeout{1}; // release() still allows only Timeout
-constexpr std::chrono::milliseconds PortalWait{250}; // it answers in about 1 ms
+constexpr std::chrono::milliseconds PortalWait{250}; // for the key and the portal; about 1 ms in practice
+constexpr int MaxKeySize = 4096;
 
 // QWaylandDataDevice::dragOffer() is not exported. An explicit instantiation
 // may name a private member, and a renamed one fails to compile.
@@ -84,7 +86,14 @@ DragFiles::DragFiles(QWindow *window, QObject *parent)
     , m_window(window)
 {
     if (QWaylandDataOffer *offer = currentOffer(window)) {
+        m_hasOffer = true;
         m_hasPortal = offer->mimeData()->hasFormat(PortalKey);
+        std::array<int, 2> pipe{};
+        if (m_hasPortal && ::pipe2(pipe.data(), O_CLOEXEC) == 0) {
+            offer->startReceiving(PortalKey, pipe[1]);
+            ::close(pipe[1]);
+            m_keyPipe = pipe[0];
+        }
     }
     receive(UriList, [this](const QByteArray &data) {
         m_urls = parseUriList(data);
@@ -104,14 +113,14 @@ DragFiles::DragFiles(QWindow *window, QObject *parent)
         });
         Q_EMIT urlsChanged();
     });
-    if (m_hasPortal) {
-        receive(PortalKey, [this](const QByteArray &data) {
-            m_key = data;
-        });
-    }
 }
 
-DragFiles::~DragFiles() = default;
+DragFiles::~DragFiles()
+{
+    if (m_keyPipe >= 0) {
+        ::close(m_keyPipe);
+    }
+}
 
 bool DragFiles::pending() const
 {
@@ -165,16 +174,21 @@ void DragFiles::receive(const QString &mimeType, std::function<void(const QByteA
     });
 }
 
-void DragFiles::release()
+bool DragFiles::release()
 {
     if (m_released) {
-        return;
+        return false;
     }
     m_released = true;
+    if (!m_hasOffer || (m_listRead && m_urls.isEmpty()) || (m_hasPortal && !redeemKey())) {
+        finish(false);
+        return false;
+    }
     QTimer::singleShot(Timeout, this, [this]() {
         finish(false);
     });
     check();
+    return true;
 }
 
 void DragFiles::discard()
@@ -184,32 +198,57 @@ void DragFiles::discard()
     }
 }
 
-void DragFiles::redeemKey()
+bool DragFiles::redeemKey()
 {
+    const QDeadlineTimer deadline(PortalWait);
+    const QByteArray key = readKey(m_keyPipe, deadline);
+    if (key.isEmpty()) {
+        qCWarning(lcDragFiles) << "The source did not send its transfer key";
+        return false;
+    }
     auto message = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.portal.Documents"),
                                                   QStringLiteral("/org/freedesktop/portal/documents"),
                                                   QStringLiteral("org.freedesktop.portal.FileTransfer"),
                                                   QStringLiteral("RetrieveFiles"));
-    message.setArguments({QString::fromUtf8(std::exchange(m_key, {})), QVariantMap()});
-    const QDBusReply<QStringList> reply = QDBusConnection::sessionBus().call(message, QDBus::Block, int(PortalWait.count()));
-    if (reply.isValid()) {
-        m_granted = reply.value();
-    } else {
+    message.setArguments({QString::fromUtf8(key), QVariantMap()});
+    const int remaining = std::max<int>(1, int(deadline.remainingTime()));
+    const QDBusReply<QStringList> reply = QDBusConnection::sessionBus().call(message, QDBus::Block, remaining);
+    if (!reply.isValid()) {
         qCWarning(lcDragFiles) << "The document portal did not name the files:" << reply.error().message();
+        return false;
     }
+    m_granted = reply.value();
+    return true;
+}
+
+QByteArray DragFiles::readKey(int pipe, const QDeadlineTimer &deadline)
+{
+    QByteArray key;
+    pollfd source{.fd = pipe, .events = POLLIN, .revents = 0};
+    while (pipe >= 0 && key.size() <= MaxKeySize) {
+        const int ready = ::poll(&source, 1, int(deadline.remainingTime()));
+        if (ready < 0 && errno == EINTR) {
+            continue;
+        }
+        if (ready <= 0) {
+            break;
+        }
+        std::array<char, 512> buffer;
+        const ssize_t size = ::read(pipe, buffer.data(), buffer.size());
+        if (size == 0) {
+            return key;
+        }
+        if (size < 0) {
+            break;
+        }
+        key.append(buffer.data(), size);
+    }
+    return {};
 }
 
 void DragFiles::check()
 {
-    if (!m_key.isEmpty()) {
-        redeemKey();
-    }
-    if (m_reading > 0 || m_finished) {
-        return;
-    }
-    if (m_hasPortal && !m_granted && !m_urls.isEmpty()) {
-        finish(false);
-    } else {
+    if (m_reading == 0 && !m_finished) {
         verify();
     }
 }
@@ -244,15 +283,23 @@ void DragFiles::finish(bool valid)
 QList<QUrl> DragFiles::parseUriList(const QByteArray &data)
 {
     QList<QUrl> urls;
-    const QList<QByteArray> lines = data.split('\n');
-    for (const QByteArray &line : lines) {
-        const QByteArray uri = line.trimmed();
+    const QByteArrayView list(data);
+    int lines = 0;
+    for (qsizetype start = 0, end = 0; start < list.size(); start = end + 1) {
+        end = list.indexOf('\n', start);
+        if (end < 0) {
+            end = list.size();
+        }
+        if (++lines > 2 * MaxEntries) {
+            return {};
+        }
+        const QByteArrayView uri = list.sliced(start, end - start).trimmed();
         if (uri.isEmpty() || uri.startsWith('#')) {
             continue;
         }
         // "link/" would mean the directory behind the link.
-        const QUrl url = QUrl::fromEncoded(uri).adjusted(QUrl::StripTrailingSlash);
-        if (!url.isValid() || url.isRelative() || urls.size() == MaxEntries) {
+        const QUrl url = urls.size() < MaxEntries ? QUrl::fromEncoded(uri).adjusted(QUrl::StripTrailingSlash) : QUrl();
+        if (!url.isValid() || url.isRelative()) {
             return {};
         }
         urls.append(url);

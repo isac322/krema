@@ -69,8 +69,9 @@ and again on release. `krema::DragFiles` finds out which files a drop on Trash m
   `application/vnd.portal.filetransfer` key often works only once, so hovering looks
   at formats, actions and keys, and never reads `DropEvent.urls` or `text/uri-list`,
   which redeem it. Once the handler returns, Dolphin ends the transfer.
-  `DragFiles::release()` asks the portal (at most 250 ms); looking at the files
-  happens in another thread.
+  `DragFiles::release()` asks the portal (at most 250 ms) and returns false if it
+  gets no answer; the drop is then refused. Looking at the files happens in another
+  thread.
 - **The portal resolves symbolic links**, and Qt replaces the source's list with the
   portal's answer, so a dragged link looks like the file behind it. `DragFiles` acts
   on the source's own list, if the portal granted exactly those files and none was

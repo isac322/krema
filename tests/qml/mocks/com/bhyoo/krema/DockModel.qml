@@ -98,6 +98,8 @@ QtObject {
     function reset() {
         trashIndex = -1
         trash.empty = true
+        trash.heldModifiers = 0
+        trash.trashed = []
         tasksModel.reset()
         currentDesktop = 1
         virtualDesktopMode = 0

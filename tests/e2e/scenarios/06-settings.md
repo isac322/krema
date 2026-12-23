@@ -1190,4 +1190,4 @@ rendering, and accessible tooltip descriptions.
 - The running dock is not restarted
 
 **Verification:** KWin window list (active window, window id), process id
-**Automated:** `tests/appium/test_06_settings.py::test_set028_launching_krema_again_opens_settings`
+**Automated:** `tests/appium/test_06_settings.py::test_set028_launching_krema_again_opens_settings` (steps 1 and 3; step 2 is manual, as KWin 6.3 needs an activation token from the launcher)

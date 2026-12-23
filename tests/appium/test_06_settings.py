@@ -2220,7 +2220,9 @@ def test_set027_restore_defaults_resets_only_the_shown_page(krema: Krema, apps: 
 
 
 @pytest.mark.kremarc({"PinnedLaunchers": [], "VisibilityMode": kcfg.AUTO_HIDE})
-def test_set028_launching_krema_again_opens_settings(krema: Krema, apps: TestWindows) -> None:
+def test_set028_launching_krema_again_opens_settings(krema: Krema) -> None:
+    # No other window: KWin 6.3 lets a launch take the focus from one
+    # only with an activation token, which this plain process does not have.
     def launch_again() -> None:
         # The second process hands over to the running one and ends.
         assert subprocess.run([env.KREMA_BINARY], env=krema.environment(), timeout=20).returncode == 0
@@ -2236,11 +2238,7 @@ def test_set028_launching_krema_again_opens_settings(krema: Krema, apps: TestWin
     launch_again()
     first = wait_until(focused_settings, timeout=15, message="Settings after launching Krema again")
 
-    # Behind another window or minimized, it comes back instead of opening twice.
-    apps.open("Alpha")
-    wait_until(lambda: focused_settings() is None, message="Alpha to take the focus")
-    launch_again()
-    wait_until(focused_settings, timeout=15, message="Settings to come to the front")
+    # A minimized window comes back instead of opening twice.
     kwin.set_minimized(first.internal_id, True)
     wait_until(lambda: focused_settings() is None, message="Settings to minimize")
     launch_again()

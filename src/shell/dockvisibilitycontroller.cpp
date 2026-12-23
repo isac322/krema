@@ -468,6 +468,11 @@ void DockVisibilityController::setKeyboardActive(bool active, bool restoreFocus)
     applyKeyboardInteractivity();
 }
 
+void DockVisibilityController::forgetReturnWindow()
+{
+    m_returnWindowIds.clear();
+}
+
 void DockVisibilityController::restoreReturnTask()
 {
     // Dropping layer-shell keyboard interactivity does not deactivate the dock:

@@ -99,6 +99,14 @@ def is_up(name: str) -> bool:
         return False
 
 
+def start_time(pid: int) -> str | None:
+    """When the process started; tells it from a later one with the same pid."""
+    try:
+        return Path(f"/proc/{pid}/stat").read_text().rpartition(")")[2].split()[19]
+    except (FileNotFoundError, ProcessLookupError):
+        return None
+
+
 def cmd_build(args: argparse.Namespace) -> int:
     script = 'cmake --preset "$1" && cmake --build --preset "$1"'
     return subprocess.run([*sandbox({}), "bash", "-c", script, "build", args.preset]).returncode
@@ -136,7 +144,8 @@ def cmd_up(args: argparse.Namespace) -> int:
     with os.fdopen(read_fd) as info:
         text = info.read()
     if text:
-        (out / "pid").write_text(str(json.loads(text)["child-pid"]))
+        pid = json.loads(text)["child-pid"]
+        (out / "pid").write_text(f"{pid} {start_time(pid)}")
     for _ in range(120):
         if is_up(args.name):
             print(f"{args.name}: ready; files in {out}")
@@ -161,16 +170,10 @@ def cmd_run(args: argparse.Namespace) -> int:
 def cmd_down(args: argparse.Namespace) -> int:
     pid_file = STATE / args.name / "pid"
     if pid_file.exists():
-        pid = int(pid_file.read_text())
-        try:
-            # Process 1 of the sandbox: everything in it dies with it. The pid
-            # may have been reused if the session ended on its own.
-            if b"QA_NAME=" + args.name.encode() in Path(f"/proc/{pid}/environ").read_bytes() or b"bwrap" in Path(
-                f"/proc/{pid}/cmdline"
-            ).read_bytes():
-                os.kill(pid, signal.SIGKILL)
-        except (FileNotFoundError, ProcessLookupError):
-            pass
+        pid, started = pid_file.read_text().split()
+        if start_time(int(pid)) == started:
+            # Process 1 of the sandbox: everything in it dies with it.
+            os.kill(int(pid), signal.SIGKILL)
         pid_file.unlink()
     (STATE / args.name / "sock").unlink(missing_ok=True)
     return 0

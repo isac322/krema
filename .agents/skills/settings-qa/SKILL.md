@@ -15,7 +15,7 @@ They are cheaper and stricter than a manual pass. Run what covers the change:
 
 | What | Command |
 |---|---|
-| Undo, defaults, config logic | `ctest --test-dir build/dev -R unit` |
+| Config logic | `build/dev/bin/krema_unit_tests "[settings]"` |
 | Pages load, window lifetime | `ctest --test-dir build/dev -R krema_integration_tests` |
 | Real input, saved values, dock reaction | `tests/appium/run-e2e.sh test_06_settings.py` (Docker) |
 

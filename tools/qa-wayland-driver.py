@@ -290,17 +290,19 @@ def _ensure_binary() -> Path:
     binary = cache_base / f"qa-fake-input-{digest}"
     if binary.exists() and os.access(binary, os.X_OK):
         return binary
-    src = cache_base / f"qa-fake-input-{digest}.c"
-    src.write_text(_C_SOURCE)
     cc = shutil.which("cc") or shutil.which("gcc") or shutil.which("clang")
     if not cc:
         raise RuntimeError("No C compiler found to build qa-fake-input helper")
-    tmp_bin = cache_base / f"qa-fake-input-{digest}.tmp.{os.getpid()}"
-    subprocess.run(
-        [cc, "-O2", "-Wall", "-Wextra", str(src), "-o", str(tmp_bin), "-lwayland-client", "-lm"],
-        check=True,
-    )
-    tmp_bin.replace(binary)
+    # Sandboxes share this cache but not their pids, so those are no unique names.
+    with tempfile.TemporaryDirectory(dir=cache_base) as tmp:
+        src = Path(tmp) / "qa-fake-input.c"
+        src.write_text(_C_SOURCE)
+        tmp_bin = Path(tmp) / "qa-fake-input"
+        subprocess.run(
+            [cc, "-O2", "-Wall", "-Wextra", str(src), "-o", str(tmp_bin), "-lwayland-client", "-lm"],
+            check=True,
+        )
+        tmp_bin.replace(binary)
     return binary
 
 

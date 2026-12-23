@@ -39,7 +39,7 @@
     </screenshot>
     <screenshot>
       <image type="source" width="1920" height="1080">https://media.githubusercontent.com/media/isac322/krema/b2ac9249f0f3eb7467e24582ca27f624cd5ec0c1/branding/screenshots/settings.png</image>
-      <caption>Appearance settings for icon size, spacing, zoom and attention animations</caption>
+      <caption>Move the lamp in Settings and the dock's shadow follows</caption>
     </screenshot>
   </screenshots>
   <developer id="com.bhyoo">

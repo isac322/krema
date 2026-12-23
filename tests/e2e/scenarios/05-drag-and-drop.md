@@ -240,3 +240,16 @@ is used only as the installed desktop entry's document receipt process.
 The real KWin external-boundary path was exercised for PRs #137/#155. The
 original SIGSEGV was not reproduced, and paint, cursor appearance, screenshot,
 and video capture were not verified.
+
+---
+
+## TC DND-008: Drag on a Busy Machine
+
+**Steps:**
+1. Pin four apps and press the last icon.
+2. While Krema is too busy to respond, move the pointer over its neighbors.
+3. Once Krema responds again, move to the first icon and release.
+
+**Expected:** The pressed icon moves to the front; its neighbors keep their order.
+
+**Automated (Tier 2):** `tests/appium/test_05_drag.py::test_dnd008_drag_on_a_busy_machine_moves_the_pressed_item`

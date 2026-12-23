@@ -1632,7 +1632,8 @@ Item {
             const first = ExternalDrop.decide(_offerNow({ urls: 1, launcher: true }), dock)
             if (first === "trash") {
                 // Which files these are is known only after a check that takes
-                // a moment. It names all of them or none.
+                // a moment. It names all of them or none. Start it before this
+                // handler returns: then the source ends the file transfer.
                 const files = _files
                 _files = null
                 files.released.connect(urls => {

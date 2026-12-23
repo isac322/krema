@@ -13,8 +13,7 @@
 
 #include <QDBusConnection>
 #include <QDBusMessage>
-#include <QDBusPendingCallWatcher>
-#include <QDBusPendingReply>
+#include <QDBusReply>
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QLoggingCategory>
@@ -45,6 +44,8 @@ const QString UriList = QStringLiteral("text/uri-list");
 const QString PortalKey = QStringLiteral("application/vnd.portal.filetransfer");
 constexpr int MaxSize = 16 * 1024 * 1024;
 constexpr std::chrono::milliseconds Timeout{3000};
+constexpr std::chrono::minutes HoverTimeout{1}; // release() still allows only Timeout
+constexpr std::chrono::milliseconds PortalWait{250}; // it answers in about 1 ms
 
 // QWaylandDataDevice::dragOffer() is not exported. An explicit instantiation
 // may name a private member, and a renamed one fails to compile.
@@ -94,7 +95,7 @@ DragFiles::DragFiles(QWindow *window, QObject *parent)
             std::ranges::transform(urls, std::back_inserter(identities), &DragFiles::identity);
             return identities;
         };
-        offThread(this, Timeout, identify, [this](const std::optional<QList<std::optional<Identity>>> &identities) {
+        offThread(this, HoverTimeout, identify, [this](const std::optional<QList<std::optional<Identity>>> &identities) {
             m_identities = identities.value_or(QList<std::optional<Identity>>());
             --m_reading;
             if (m_released) {
@@ -183,34 +184,39 @@ void DragFiles::discard()
     }
 }
 
-void DragFiles::check()
+void DragFiles::redeemKey()
 {
-    if (m_reading > 0 || m_finished) {
-        return;
-    }
-    if (!m_hasPortal || m_urls.isEmpty()) {
-        verify(std::nullopt);
-        return;
-    }
     auto message = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.portal.Documents"),
                                                   QStringLiteral("/org/freedesktop/portal/documents"),
                                                   QStringLiteral("org.freedesktop.portal.FileTransfer"),
                                                   QStringLiteral("RetrieveFiles"));
-    message.setArguments({QString::fromUtf8(m_key), QVariantMap()});
-    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(message, int(Timeout.count())), this);
-    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher]() {
-        const QDBusPendingReply<QStringList> reply = *watcher;
-        if (reply.isError()) {
-            finish(false);
-        } else {
-            verify(reply.value());
-        }
-    });
+    message.setArguments({QString::fromUtf8(std::exchange(m_key, {})), QVariantMap()});
+    const QDBusReply<QStringList> reply = QDBusConnection::sessionBus().call(message, QDBus::Block, int(PortalWait.count()));
+    if (reply.isValid()) {
+        m_granted = reply.value();
+    } else {
+        qCWarning(lcDragFiles) << "The document portal did not name the files:" << reply.error().message();
+    }
 }
 
-void DragFiles::verify(const std::optional<QStringList> &granted)
+void DragFiles::check()
 {
-    const auto isUnchanged = [urls = m_urls, identities = m_identities, granted]() {
+    if (!m_key.isEmpty()) {
+        redeemKey();
+    }
+    if (m_reading > 0 || m_finished) {
+        return;
+    }
+    if (m_hasPortal && !m_granted && !m_urls.isEmpty()) {
+        finish(false);
+    } else {
+        verify();
+    }
+}
+
+void DragFiles::verify()
+{
+    const auto isUnchanged = [urls = m_urls, identities = m_identities, granted = m_granted]() {
         // The identities last: the shorter the gap before the caller acts.
         return (!granted || matches(urls, *granted)) && std::ranges::equal(urls, identities, [](const QUrl &url, const std::optional<Identity> &before) {
                    return !url.isLocalFile() || (before && before == identity(url));

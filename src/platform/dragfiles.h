@@ -24,7 +24,11 @@ namespace krema
  * works only once, so asking while hovering spoils the drop for others.
  *
  * This reads the source's own list instead, without blocking, and redeems the
- * key only after the release, to check that list against the granted files.
+ * key only at the release, to check that list against the granted files.
+ *
+ * release() must be called from the drop event: once that returns, Qt tells the
+ * source that the drag is over, and the source ends the transfer. This is the
+ * only wait in the caller's thread, for at most PortalWait.
  *
  * Files are looked at in another thread and with a deadline, so a mount that
  * does not answer refuses the drop instead of stopping the dock. A file that is
@@ -82,16 +86,19 @@ Q_SIGNALS:
 private:
     /// Ask the source for @p mimeType; @p done gets nothing if that fails.
     void receive(const QString &mimeType, std::function<void(const QByteArray &)> done);
+    /// Ask the portal which files it granted, while the transfer still exists.
+    void redeemKey();
     void check();
-    /// Compare with what the portal @p granted, if it was asked, and with the
+    /// Compare with what the portal granted, if it takes part, and with the
     /// files as they were when the drag came in.
-    void verify(const std::optional<QStringList> &granted);
+    void verify();
     void finish(bool valid);
 
     QWindow *m_window;
     QList<QUrl> m_urls;
     QList<std::optional<Identity>> m_identities;
     QByteArray m_key;
+    std::optional<QStringList> m_granted;
     int m_reading = 0;
     bool m_listRead = false;
     bool m_hasPortal = false;

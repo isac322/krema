@@ -65,10 +65,12 @@ and again on release. `krema::DragFiles` finds out which files a drop on Trash m
   then does nothing with the drop, but the source hears Move. Dolphin, Thunar,
   Nautilus and PCManFM do not delete files then. `drag.accept(Qt.IgnoreAction)`
   accepts the event; set `accepted = false` to refuse.
-- **Redeem the transfer key after the release only.** An
-  `application/vnd.portal.filetransfer` key often works only once. `DropEvent.urls`
-  and `getDataAsString("text/uri-list")` redeem it, so hovering looks at formats,
-  actions and keys, and `DragFiles` reads the source's raw list without blocking.
+- **Redeem the transfer key in the drop handler, neither earlier nor later.** An
+  `application/vnd.portal.filetransfer` key often works only once, so hovering looks
+  at formats, actions and keys, and never reads `DropEvent.urls` or `text/uri-list`,
+  which redeem it. Once the handler returns, Dolphin ends the transfer.
+  `DragFiles::release()` asks the portal (at most 250 ms); looking at the files
+  happens in another thread.
 - **The portal resolves symbolic links**, and Qt replaces the source's list with the
   portal's answer, so a dragged link looks like the file behind it. `DragFiles` acts
   on the source's own list, if the portal granted exactly those files and none was

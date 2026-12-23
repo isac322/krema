@@ -302,10 +302,12 @@ initial and post-close Settings opens use the keyboard path described above.
 **Steps:**
 1. Right-click empty dock space → "Settings...", then immediately right-click empty dock space → "Quit Krema"
 2. Start Krema again, open "Settings...", wait until the window is drawn, then right-click empty dock space → "Quit Krema"
+3. With two outputs and "Primary monitor only", start Krema again and open Settings. Disable the output with the dock (`kscreen-doctor output.NAME.disable`) and close Settings at once, before the dock appears on the other output
 
 **Expected:**
-- Krema exits normally both times (exit status 0, no crash report)
+- Krema exits normally in steps 1 and 2 (exit status 0, no crash report)
 - No Settings window remains after exit
+- Step 3: Krema keeps running and the dock appears on the remaining output (manual check)
 
 **Verification:** process exit status, window list
 **Automated:** tests/appium/test_06_settings.py::test_set009_quit_while_settings_is_open_exits_cleanly (retains the pointer menu for both the Settings and Quit steps; CTX-011 covers keyboard dock menus; Fedora 43 image only; the Debian 13 / Ubuntu 25.04 run is out of this harness's scope; reruns remain pending)

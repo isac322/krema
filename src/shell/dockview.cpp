@@ -10,7 +10,6 @@
 #include "platform/kwinpanelwatcher.h"
 #include "platform/pointerfocustracker.h"
 #include "style/systemcolors.h"
-#include "platform/waylanddragoffer.h"
 #include "utils/surfacegeometry.h"
 #include "utils/zoomlayoutvariant.h"
 
@@ -285,31 +284,6 @@ void DockView::refreshFloatingPadding()
     // Exclusive-zone state is double-buffered; publish it with a frame.
     update();
     Q_EMIT floatingPaddingChanged();
-}
-
-void DockView::limitDragToCopy()
-{
-    dragoffer::limitToCopy(this);
-}
-
-QList<QUrl> DockView::portalFiles(const QString &key) const
-{
-    return dragoffer::portalFiles(key);
-}
-
-bool DockView::dragNamesFiles(const QList<QUrl> &files)
-{
-    return dragoffer::namesFiles(dragoffer::uriList(this), files);
-}
-
-void DockView::repeatDragMotion(const QPointF &position)
-{
-    dragoffer::repeatMotion(this, position.toPoint());
-}
-
-void DockView::refuseDrag()
-{
-    dragoffer::refuse(this);
 }
 
 int DockView::iconCacheVersion() const

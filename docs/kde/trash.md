@@ -54,37 +54,29 @@ variants are the ones Plasma's widget uses in panels. Themes may lack
 
 ## Drops
 
-`src/qml/externaldrop.js` `decide()` is the one place that accepts or rejects a
-drop, both while hovering and on release.
+`decide()` in `src/qml/externaldrop.js` accepts or rejects a drop, while hovering
+and again on release. `TrashManager::draggedFiles()` picks the files.
 
-- **The source must never hear "Move".** The trash job runs later and may fail,
-  and a source that hears Move may delete the files itself. A preferred Copy is
-  not enough: QtWayland offers every action the source supports, and KWin
-  (`datadevice.cpp`, `chooseDndAction()`) picks Move when Shift is held or
-  nothing else is possible. `krema::dragoffer::limitToCopy()` takes Move out of
-  the offer, so KWin cannot choose it. A Move-only source is refused.
-- `drag.accept(Qt.IgnoreAction)` still accepts the event. Set
-  `accepted = false` to refuse.
-- **Only files the portal vouches for are trashed.** The source's
-  `application/vnd.portal.filetransfer` key is redeemed with
-  `org.freedesktop.portal.FileTransfer.RetrieveFiles`
-  (`krema::dragoffer::portalFiles()`). `QMimeData::urls()` cannot be trusted
-  here: Qt waits 10 ms for the portal and then silently returns other data of
-  the source, even the key itself as a URL.
-- **The portal resolves symbolic links.** For a dragged link, Qt's sources make
-  it return the file behind the link. The answer must therefore name the same
-  files as the source's own `text/uri-list`, read past Qt with
-  `krema::dragoffer::uriList()`. Dragged links are refused.
-- **Ctrl means copy**, so Trash refuses it. An external drag gives the dock no
-  keyboard focus, and Qt's drag events carry no modifiers;
-  `KModifierKeyInfo` asks KWin (`org_kde_kwin_keystate`).
-- Start jobs and applications after the drop handler has returned (queued
-  call). A nested event loop inside it lets the end of the drag free what Qt
-  Quick still uses, which crashes in `deliverDragEvent()`.
-- KIO's trash worker uses only `path()`: `file://other-host/x` would trash the
-  local `/x`. Only URLs without an authority are taken.
-- A resting pointer sends no event when items move under it, so the acceptance
-  is withdrawn (`refuse()`) and the release tests the position again.
-- Dolphin's Trash view drags the stored files (`file:///.../Trash/files/x`);
-  those are refused, since trashing them again would lose their original
-  location.
+- **Never answer Move.** The trash job runs later and may fail, and a source that
+  hears Move may delete the files itself. Krema answers Copy, but KWin
+  (`datadevice.cpp`, `chooseDndAction()`) still picks Move when nothing else is
+  offered or Shift is held, so both are refused. One gap is left: when Shift is
+  first pressed over a resting pointer, no event follows in which to refuse. Krema
+  then does nothing with the drop, but the source hears Move. `drag.accept(Qt.IgnoreAction)`
+  accepts the event; set `accepted = false` to refuse.
+- **Read the data on release only.** Hovering looks at formats, actions and keys.
+  Reading asks the source application and redeems its
+  `application/vnd.portal.filetransfer` key, which often works only once.
+- **The portal resolves symbolic links.** With such a key Qt fills `text/uri-list`
+  with the portal's files, and for a dragged link that is the file behind it. The
+  list must name the same entries as the source's own one
+  (`application/x-kde4-urilist` or plain text). Without the portal's answer Qt
+  returns the bare key, which is no file.
+- **All or nothing.** Every entry must be an existing local entry, no link, and
+  not in a trash directory: Dolphin's Trash view drags the stored files. KIO uses
+  only `path()`, so a URL with a host is refused too.
+- An external drag gives the dock no keyboard focus, and Qt's drag events carry no
+  modifiers; `KModifierKeyInfo` asks KWin (`org_kde_kwin_keystate`).
+- Start jobs and applications after the drop handler has returned (queued call). A
+  nested event loop inside it lets the end of the drag free what Qt Quick still
+  uses, which crashes in `deliverDragEvent()`.

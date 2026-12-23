@@ -49,6 +49,11 @@ void EdgeTrigger::setEdge(DockPlatform::Edge edge)
     applySize();
 }
 
+void EdgeTrigger::setFollowsDrags(bool follows)
+{
+    m_followsDrags = follows;
+}
+
 bool EdgeTrigger::isHovered() const
 {
     return m_hovered;
@@ -90,6 +95,10 @@ bool EdgeTrigger::event(QEvent *event)
     case QEvent::DragEnter:
         // A drag sends no pointer events. The strip itself takes no drops: the
         // event stays unaccepted, and the revealed dock gets the drag.
+        if (m_followsDrags) {
+            setHovered(true);
+        }
+        break;
     case QEvent::Enter:
         setHovered(true);
         break;

@@ -97,16 +97,6 @@ Item {
             compare(ExternalDrop.normalizedUrls(drop), ["file:///tmp/native.txt"])
         }
 
-        function test_externalDrop_ignores_an_unknown_transfer_key() {
-            let drop = {
-                hasUrls: true,
-                urls: ["http://1234567890"],
-                text: "file:///tmp/a.txt\nhttps://example.org/",
-                getDataAsString: function(format) { return "http://1234567890" }
-            }
-            compare(ExternalDrop.normalizedUrls(drop, true).map(String), ["file:///tmp/a.txt"])
-        }
-
         function test_externalDrop_keeps_remote_urls() {
             let drop = { hasUrls: true, urls: ["https://example.org/document"], text: "A document" }
             compare(ExternalDrop.normalizedUrls(drop), ["https://example.org/document"])
@@ -133,26 +123,32 @@ Item {
         }
 
         function test_dropDecision_data() {
-            const files = { copyOnly: true, urls: 1, launcher: false, trashable: true, copies: false }
+const files = { copy: true, move: true, files: true, modifiers: 0, urls: 1, launcher: false }
             const dock = { settled: true, target: "trash", highlighted: true }
             const row = (tag, offer, state, expected) => ({
                 tag: tag, offer: Object.assign({}, files, offer), dock: Object.assign({}, dock, state), expected: expected })
             return [
                 row("files on Trash", {}, {}, "trash"),
                 row("a .desktop file on Trash", { launcher: true }, {}, "trash"),
-                row("source could still hear Move, Trash", { copyOnly: false }, {}, "reject"),
-                row("source could still hear Move, app", { copyOnly: false }, { target: "app" }, "reject"),
-                row("source could still hear Move, launcher", { copyOnly: false, launcher: true }, { target: "panel" }, "reject"),
-                row("remote, trashed or not given away", { trashable: false }, {}, "reject"),
-                row("Ctrl held, Trash", { copies: true }, {}, "reject"),
-            row("Ctrl held, app", { copies: true }, { target: "app" }, "open"),
-            row("no data", { urls: 0 }, {}, "reject"),
+row("Move only, Trash", { copy: false }, {}, "reject"),
+                row("Move only, app", { copy: false }, { target: "app" }, "reject"),
+                row("Move only, launcher", { copy: false, launcher: true }, { target: "panel" }, "reject"),
+                row("Shift asks for Move, Trash", { modifiers: Qt.ShiftModifier }, {}, "reject"),
+                row("Shift asks for Move, app", { modifiers: Qt.ShiftModifier }, { target: "app" }, "reject"),
+                row("Shift without Move, app", { modifiers: Qt.ShiftModifier, move: false }, { target: "app" }, "open"),
+                row("Copy only, Trash", { move: false }, {}, "reject"),
+                row("Copy only, app", { move: false }, { target: "app" }, "open"),
+                row("no files, Trash", { files: false }, {}, "reject"),
+                row("no files, app", { files: false }, { target: "app" }, "open"),
+                row("Ctrl, Trash", { modifiers: Qt.ControlModifier }, {}, "reject"),
+                row("Alt, Trash", { modifiers: Qt.AltModifier }, {}, "reject"),
+                row("Ctrl, app", { modifiers: Qt.ControlModifier }, { target: "app" }, "open"),
+                row("no data", { urls: 0 }, {}, "reject"),
                 row("dock sliding in, Trash", {}, { settled: false }, "reject"),
                 row("dock sliding in, app", {}, { settled: false, target: "app" }, "reject"),
                 row("Trash slid under the pointer", {}, { highlighted: false }, "reject"),
                 row("app slid under the pointer", {}, { target: "app", highlighted: false }, "reject"),
                 row("files on an app", {}, { target: "app" }, "open"),
-                row("remote URL on an app", { trashable: false }, { target: "app" }, "open"),
                 row("files on the background", {}, { target: "panel" }, "reject"),
                 row("launcher on the background", { launcher: true }, { target: "panel" }, "pin"),
                 row("launcher on an app", { launcher: true }, { target: "app" }, "pin"),

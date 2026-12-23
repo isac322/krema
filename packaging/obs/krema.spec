@@ -36,7 +36,6 @@ BuildRequires:  cmake(Qt6Core) >= 6.8.0
 BuildRequires:  cmake(Qt6Gui) >= 6.8.0
 %if 0%{?suse_version}
 BuildRequires:  qt6-gui-private-devel >= 6.8.0
-BuildRequires:  qt6-waylandclient-private-devel >= 6.8.0
 %else
 BuildRequires:  qt6-qtbase-private-devel >= 6.8.0
 %endif

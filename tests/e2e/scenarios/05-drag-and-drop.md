@@ -275,7 +275,7 @@ and video capture were not verified.
 - While the file is over Trash the item is highlighted and labeled "Move to Trash".
 - The file moves to the Trash and the item changes from "Empty" to "Contains items".
   A `.desktop` file is trashed too, not pinned.
-- With Ctrl held, or for a symbolic link, nothing is highlighted and nothing is trashed.
+- With Ctrl or Shift held, or for a symbolic link, nothing is trashed.
 - The Trash item starts at the end of the dock and stays where it was dragged, also
   after the restart (`TrashSlot`). The launcher order does not change.
 
@@ -283,14 +283,14 @@ and video capture were not verified.
 
 **Automated:**
 - tests/appium/test_13_trash.py::test_trash_receives_a_file_and_is_emptied
-- tests/appium/test_13_trash.py::test_trash_refuses_sources_that_keep_or_delete_themselves
-- tests/appium/test_13_trash.py::test_trash_does_not_take_a_copy
-- tests/appium/test_13_trash.py::test_trash_takes_only_files_the_portal_vouches_for
-- tests/appium/test_13_trash.py::test_trash_leaves_the_target_of_a_dragged_link_alone
+- tests/appium/test_13_trash.py::test_trash_refuses_drags_that_do_not_give_the_file_away
+- tests/appium/test_13_trash.py::test_trash_judges_the_drop_when_it_happens
+- tests/appium/test_13_trash.py::test_trash_needs_the_portal_to_know_the_files
+- tests/appium/test_13_trash.py::test_trash_leaves_dragged_links_and_their_targets_alone
 - tests/appium/test_13_trash.py::test_trash_takes_a_file_from_a_resting_pointer
 - tests/appium/test_13_trash.py::test_app_and_trash_take_a_file_after_one_jump
 - tests/appium/test_13_trash.py::test_trash_slipping_away_before_the_release_takes_nothing
-- tests/appium/test_13_trash.py::test_drops_never_report_move_without_trash_either
+- tests/appium/test_13_trash.py::test_drops_beside_trash_never_report_move
 - tests/appium/test_13_trash.py::test_file_drag_brings_the_dock_to_the_other_output (two outputs)
 - tests/appium/test_13_trash.py::test_trash_is_moved_by_drag_and_stays
 - tests/kwin/test_launch_in_place.cpp ("Trash keeps its place among launchers, windows and restarts")

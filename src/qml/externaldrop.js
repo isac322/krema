@@ -30,20 +30,10 @@ function isPortalTransferToken(url) {
     return /^https?:\/\/[A-Za-z0-9-]+_[A-Za-z0-9_-]+(?:[/?#].*)?$/.test(String(url))
 }
 
-const portalFormat = "application/vnd.portal.filetransfer"
-
-// Every list a source can send, for harmless uses. Not for the Trash: these
-// can name other files than the ones being dragged.
-//
-// unknownKey: the portal did not know the source's transfer key. Qt then
-// returns the key itself as a URL, so only the source's own text is left.
-function normalizedUrls(drop, unknownKey) {
-    let textUrls = typeof drop.text === "string" ? parseUris(drop.text) : []
-    if (unknownKey) {
-        return textUrls.filter(isLocalFile)
-    }
+function normalizedUrls(drop) {
     let mimeUrls = typeof drop.getDataAsString === "function"
         ? parseUris(drop.getDataAsString("text/uri-list")) : []
+    let textUrls = typeof drop.text === "string" ? parseUris(drop.text) : []
     let mimeTokensOnly = mimeUrls.length > 0 && mimeUrls.every(isPortalTransferToken)
     let fallback = mimeUrls.length > 0 ? mimeUrls : textUrls
     if (mimeTokensOnly && textUrls.some(isLocalFile)) {
@@ -69,24 +59,42 @@ function normalizedUrls(drop, unknownKey) {
     return urls
 }
 
+// Whether the source is certain to hear "copied". A source that hears "moved"
+// may delete its files, and the compositor picks Move when nothing else is
+// offered or Shift is held.
+function hearsCopy(offer) {
+    return offer.copy && !(offer.move && (offer.modifiers & Qt.ShiftModifier))
+}
+
 // What a drop would do: "reject", "trash", "open" (files with an app) or "pin".
-// The one place that decides, both while hovering and on release.
+// The one place that decides, while hovering and on release.
 //
-// offer: copyOnly   - the source can only be told "copied", never "moved"
-//        urls       - number of URLs
-//        launcher   - the first one is a .desktop file
-//        trashable  - all are local files that the source gives away, as
-//                     vouched for by the file transfer portal and the source
-//        copies     - the user asks for a copy (Ctrl)
-// dock:  settled    - fully shown; nothing lands on icons still sliding in
-//        target     - under the pointer now: "trash", "app", "panel" or "" (outside)
+// offer: copy, move  - actions the source offers
+//        files       - carries files, judged by its formats
+//        modifiers   - keys held
+//        urls        - number of URLs     (hovering: 1, nothing is read yet)
+//        launcher    - a .desktop file    (hovering: true, it could be one)
+// dock:  settled     - fully shown; nothing lands on icons still sliding in
+//        target      - under the pointer now: "trash", "app", "panel" or "" (outside)
 //        highlighted - on release: that target is the one the user was shown
 function decide(offer, dock) {
-    if (!offer.copyOnly || offer.urls === 0 || !dock.settled || dock.target === "" || !dock.highlighted)
+    if (!hearsCopy(offer) || offer.urls === 0 || !dock.settled || dock.target === "" || !dock.highlighted)
         return "reject"
-    if (dock.target === "trash")
-        return offer.trashable && !offer.copies ? "trash" : "reject"
+    if (dock.target === "trash") {
+        // Ctrl asks for a copy, Alt for a link, and without Move the source
+        // does not give its files away.
+        const keeps = offer.modifiers & (Qt.ControlModifier | Qt.AltModifier)
+        return offer.files && offer.move && !keeps ? "trash" : "reject"
+    }
     if (offer.launcher)
         return "pin"
     return dock.target === "app" ? "open" : "reject"
+}
+
+// The source's own list of what is dragged, "" if it sends none. Only to check
+// the text/uri-list against, never to act on.
+function originalList(drop) {
+    const format = ["application/x-kde4-urilist", "text/plain;charset=utf-8", "text/plain"]
+        .find(name => drop.formats.some(format => format === name))
+    return format ? drop.getDataAsString(format) : ""
 }

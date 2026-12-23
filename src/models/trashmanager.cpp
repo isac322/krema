@@ -79,6 +79,59 @@ bool isTrashedFile(const QString &path)
     return !directory.isEmpty() && !trash.isEmpty() && inTrash(directory, trash);
 }
 
+// The path of @p url if it is exactly one existing entry of the local file
+// system and no symbolic link, else empty. KIO works on path() alone:
+// file://other-host/x would hit the local /x.
+QString localEntry(const QUrl &url)
+{
+    if (!url.isValid() || url.scheme() != QLatin1String("file") || !url.authority().isEmpty() || url.hasQuery() || url.hasFragment()) {
+        return {};
+    }
+    QString path = url.path(QUrl::FullyDecoded);
+    // "link/" would be the directory behind the link.
+    if (path.size() > 1 && path.endsWith(QLatin1Char('/'))) {
+        path.chop(1);
+    }
+    const QFileInfo entry(path);
+    if (!QDir::isAbsolutePath(path) || QDir::cleanPath(path) != path || entry.fileName().isEmpty() || entry.isSymbolicLink() || !entry.exists()) {
+        return {};
+    }
+    return path;
+}
+
+// Where @p path is, whatever links its directory goes through.
+QString location(const QString &path)
+{
+    const QFileInfo entry(path);
+    return QString(QFileInfo(entry.path()).canonicalFilePath() + QLatin1Char('/') + entry.fileName());
+}
+
+QList<QUrl> parseList(const QString &list)
+{
+    QList<QUrl> urls;
+    const auto lines = QStringView(list).split(QLatin1Char('\n'));
+    for (QStringView line : lines) {
+        if (line.endsWith(QLatin1Char('\r'))) {
+            line.chop(1);
+        }
+        if (line.isEmpty() || line.startsWith(QLatin1Char('#'))) {
+            continue;
+        }
+        if (line.startsWith(QLatin1Char('/'))) {
+            urls.append(QUrl::fromLocalFile(line.toString()));
+            continue;
+        }
+        QUrl url = QUrl::fromEncoded(line.toUtf8());
+        // Plasma's desktop names its files like this (kio_desktop).
+        if (url.scheme() == QLatin1String("desktop") && url.authority().isEmpty()) {
+            url = QUrl::fromLocalFile(QStandardPaths::writableLocation(QStandardPaths::DesktopLocation) + QLatin1Char('/')
+                                      + url.path(QUrl::FullyDecoded).section(QLatin1Char('/'), 0, -1, QString::SectionSkipEmpty));
+        }
+        urls.append(url);
+    }
+    return urls;
+}
+
 void startWithNotifiedErrors(KJob *job)
 {
     job->setUiDelegate(new KNotificationJobUiDelegate(KJobUiDelegate::AutoErrorHandlingEnabled));
@@ -108,8 +161,8 @@ void TrashManager::setActive(bool active)
 
     m_keys = new KModifierKeyInfo(this);
     connect(m_keys, &KModifierKeyInfo::keyPressed, this, [this](Qt::Key key) {
-        if (key == Qt::Key_Control) {
-            Q_EMIT copyKeyHeldChanged();
+        if (key == Qt::Key_Control || key == Qt::Key_Shift || key == Qt::Key_Alt) {
+            Q_EMIT heldModifiersChanged();
         }
     });
 
@@ -151,9 +204,15 @@ bool TrashManager::isEmpty() const
     return m_empty;
 }
 
-bool TrashManager::isCopyKeyHeld() const
+int TrashManager::heldModifiers() const
 {
-    return m_keys && m_keys->isKeyPressed(Qt::Key_Control);
+    Qt::KeyboardModifiers held;
+    if (m_keys) {
+        held.setFlag(Qt::ControlModifier, m_keys->isKeyPressed(Qt::Key_Control));
+        held.setFlag(Qt::ShiftModifier, m_keys->isKeyPressed(Qt::Key_Shift));
+        held.setFlag(Qt::AltModifier, m_keys->isKeyPressed(Qt::Key_Alt));
+    }
+    return held.toInt();
 }
 
 QString TrashManager::iconName() const
@@ -165,9 +224,32 @@ QString TrashManager::iconName() const
 bool TrashManager::canTrash(const QList<QUrl> &urls) const
 {
     return !urls.isEmpty() && std::all_of(urls.cbegin(), urls.cend(), [](const QUrl &url) {
-        // KIO works on path() alone: file://other-host/x would hit the local /x.
-        return url.isLocalFile() && url.authority().isEmpty() && QDir::isAbsolutePath(url.path()) && !isTrashedFile(url.path());
+        const QString path = localEntry(url);
+        return !path.isEmpty() && !isTrashedFile(path);
     });
+}
+
+QList<QUrl> TrashManager::draggedFiles(const QString &uriList, const QString &original, bool fromPortal) const
+{
+    const QList<QUrl> files = parseList(uriList);
+    if (!canTrash(files)) {
+        return {};
+    }
+    if (fromPortal) {
+        const auto locations = [](const QList<QUrl> &urls) {
+            QStringList found;
+            for (const QUrl &url : urls) {
+                found.append(location(localEntry(url)));
+            }
+            found.sort();
+            return found;
+        };
+        const QList<QUrl> named = parseList(original);
+        if (!canTrash(named) || locations(named) != locations(files)) {
+            return {};
+        }
+    }
+    return files;
 }
 
 void TrashManager::openTrash()

@@ -386,6 +386,11 @@ void MultiDockManager::setupFollowActive()
             connect(edgeTriggerPtr, &EdgeTrigger::hoveredChanged, this, [this, screen = screen](bool hovered) {
                 onEdgeTriggerHovered(screen, hovered);
             });
+            // Only Trash is a reason to bring up a dock with a dragged file.
+            edgeTriggerPtr->setFollowsDrags(m_settings->showTrash());
+            connect(m_settings, &KremaSettings::ShowTrashChanged, edgeTriggerPtr, [this, edgeTriggerPtr]() {
+                edgeTriggerPtr->setFollowsDrags(m_settings->showTrash());
+            });
             m_edgeTriggers.emplace(screen, std::move(edgeTrigger));
         }
         updateEdgeTriggers();

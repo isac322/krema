@@ -15,8 +15,8 @@ QtObject {
     property int trashIndex: -1
     readonly property QtObject trash: QtObject {
         property bool empty: true
-        property bool copyKeyHeld: false
-        function canTrash(urls) { return urls.some(u => String(u).startsWith("file:")) }
+        property int heldModifiers: 0
+        function draggedFiles(uriList, original, fromPortal) { return [] }
     }
     readonly property ListModel _itemsWithTrash: ListModel {}
     // Rebuilds the item rows from the current tasks, with Trash at @p index.

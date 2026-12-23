@@ -36,6 +36,9 @@ public:
     /// Move the strip to another edge of its screen.
     void setEdge(DockPlatform::Edge edge);
 
+    /// Whether a drag from another application counts as pointer entry.
+    void setFollowsDrags(bool follows);
+
     [[nodiscard]] bool isHovered() const;
 
 Q_SIGNALS:
@@ -50,6 +53,7 @@ private:
     void setHovered(bool hovered);
 
     std::unique_ptr<DockPlatform> m_platform;
+    bool m_followsDrags = false;
     bool m_hovered = false;
 };
 

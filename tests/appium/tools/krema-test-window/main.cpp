@@ -166,7 +166,7 @@ protected:
         mime->setText(uriLines.join(QLatin1Char('\n')));
 
         if (m_staleKey) {
-            mime->setData(QStringLiteral("application/vnd.portal.filetransfer"), QByteArrayLiteral("expired"));
+            mime->setData(QStringLiteral("application/vnd.portal.filetransfer"), QByteArrayLiteral("expired_key"));
         }
         QDrag drag(this);
         drag.setMimeData(mime);

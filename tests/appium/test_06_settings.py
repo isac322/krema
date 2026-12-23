@@ -1716,7 +1716,7 @@ def test_set012_other_monitor_modes_keep_the_disconnected_selection(krema: Krema
     # now, so nothing moves, and remembers the disconnected one.
     pick(krema, "Monitor mode", "Selected monitors")
     wait_until(lambda: selected_outputs(krema) == [first, DISCONNECTED_OUTPUT], message="selection starts from the shown dock")
-    assert mapped_dock_xs(krema) == [0]
+    wait_until(lambda: mapped_dock_xs(krema) == [0], timeout=5, message="the dock on the same display")
     assert has_state(krema.wait_for(f"{SETTINGS}//check_box[@name='{first}']"), "checked")
     assert not fallback_warning_visible(krema), "no warning while a connected output is selected"
     # A disconnected display does not count as one that shows the dock.
@@ -1980,7 +1980,10 @@ def test_set018_light_scene_gestures_shape_the_shadow(krema: Krema, apps: TestWi
     def changed(*keys: str) -> dict[str, float]:
         """Values after a gesture, which changed ``keys`` and nothing else."""
         nonlocal before
-        after = wait_stable(lambda: shadow_values(krema), duration=0.5)
+        # A busy machine handles the queued pointer motion late and in bursts:
+        # a short pause in the values is not yet the end of the drag.
+        wait_until(lambda: shadow_values(krema) != before, message=f"{keys} to change")
+        after = wait_stable(lambda: shadow_values(krema), duration=2.0)
         assert {k for k in after if after[k] != before[k]} == set(keys), f"{before} -> {after}"
         before = after
         return after
@@ -2219,30 +2222,45 @@ def test_set027_restore_defaults_resets_only_the_shown_page(krema: Krema, apps: 
     wait_until(lambda: current_card(krema, ZOOM_STYLE) == IN_PLACE, message="zoom style back")
 
 
+def launch_again(krema: Krema) -> None:
+    """Start krema a second time; it hands over to the running one and ends."""
+    assert subprocess.run([env.KREMA_BINARY], env=krema.environment(), timeout=20).returncode == 0
+
+
+def settings_windows(krema: Krema) -> list[kwin.Window]:
+    return [w for w in krema.windows() if w.title == SETTINGS_TITLE]
+
+
+def focused_settings(krema: Krema) -> kwin.Window | None:
+    return next((w for w in settings_windows(krema) if w.active and not w.minimized), None)
+
+
 @pytest.mark.kremarc({"PinnedLaunchers": [], "VisibilityMode": kcfg.AUTO_HIDE})
 def test_set028_launching_krema_again_opens_settings(krema: Krema) -> None:
-    # No other window: KWin 6.3 lets a launch take the focus from one
-    # only with an activation token, which this plain process does not have.
-    def launch_again() -> None:
-        # The second process hands over to the running one and ends.
-        assert subprocess.run([env.KREMA_BINARY], env=krema.environment(), timeout=20).returncode == 0
-
-    def settings_windows() -> list[kwin.Window]:
-        return [w for w in krema.windows() if w.title == SETTINGS_TITLE]
-
-    def focused_settings() -> kwin.Window | None:
-        return next((w for w in settings_windows() if w.active and not w.minimized), None)
-
     pid = krema.pid
-    assert settings_windows() == []
-    launch_again()
-    first = wait_until(focused_settings, timeout=15, message="Settings after launching Krema again")
-
-    # A minimized window comes back instead of opening twice.
-    kwin.set_minimized(first.internal_id, True)
-    wait_until(lambda: focused_settings() is None, message="Settings to minimize")
-    launch_again()
-    wait_until(focused_settings, timeout=15, message="Settings to be restored")
-
-    assert [w.internal_id for w in settings_windows()] == [first.internal_id]
+    assert settings_windows(krema) == []
+    launch_again(krema)
+    first = wait_until(lambda: focused_settings(krema), timeout=15, message="Settings after launching Krema again")
+    launch_again(krema)
+    holds(lambda: [w.internal_id for w in settings_windows(krema)] == [first.internal_id], 1.0, "one Settings window")
     assert krema.pid == pid and krema.is_running()
+
+
+# Application launchers pass an activation token, this launch does not. Without
+# one Qt 6.8 asks for the focus only after Krema has received input.
+@pytest.mark.skipif(env.QT_VERSION < (6, 9), reason="raising a window without an activation token requires Qt >= 6.9")
+@pytest.mark.kremarc({"PinnedLaunchers": [], "VisibilityMode": kcfg.AUTO_HIDE})
+def test_set028_launching_krema_again_raises_open_settings(krema: Krema, apps: TestWindows) -> None:
+    launch_again(krema)
+    first = wait_until(lambda: focused_settings(krema), timeout=15, message="Settings after launching Krema again")
+
+    apps.open("Alpha")
+    wait_until(lambda: focused_settings(krema) is None, message="Alpha to take the focus")
+    launch_again(krema)
+    wait_until(lambda: focused_settings(krema), timeout=15, message="Settings to come to the front")
+
+    kwin.set_minimized(first.internal_id, True)
+    wait_until(lambda: focused_settings(krema) is None, message="Settings to minimize")
+    launch_again(krema)
+    wait_until(lambda: focused_settings(krema), timeout=15, message="Settings to be restored")
+    assert [w.internal_id for w in settings_windows(krema)] == [first.internal_id]

@@ -5,21 +5,21 @@ Every frame comes from the compositor output of a headless KDE Plasma 6 session
 running Krema built from this repository. Nothing is drawn or composited by
 hand. The pipeline only trims and encodes the recording.
 
-The landing clips come from the GPU session on an RK3588 board (rock5bp, see
-"GPU session"): KWin on the Mali GPU, real time, VPU-encoded intermediate.
-The Xvfb session (`session.sh`, slowed clock, QPainter) is the fallback for a
-machine without a GPU; it cannot show window previews.
+The landing clips come from the local session (`local.py`, see "Local session"): KWin on
+this machine's GPU, real time, no Docker. The RK3588 board session ("GPU session") and the
+Xvfb session (`session.sh`, slowed clock, QPainter, no window previews) are the older routes.
 
 | File | Shows |
 |---|---|
 | `zoom` | The pointer sweeps across the 8 icons and back. Icons magnify on a parabolic curve (MaxZoomFactor 1.6) and the neighbors move aside; text tooltips. |
-| `launch` | A click on Kate. The icon bounces while Kate starts, its window opens (620×440), and the running dot appears. The window then closes. |
+| `launch` | A click on KCalc. The icon bounces while it starts, its window opens and the running dot appears. The window then closes. |
 | `attention` | Three `notify-send` notifications for Konsole. The badge counts 1, 2, 3, the Wiggle animation plays, and the badge clears when the notifications close. |
 | `wheel` | Three Dolphin windows. Scrolling over the Dolphin icon brings each window to the front in turn. |
 | `middle` | Xvfb session only, review only: a middle click on the running Konsole opens a second window. |
 | `reorder` | Kate is dragged two places to the right and then back. |
-| `settings` | Icon size 72 → 88 → 72 with the spin box in Krema's settings window. The dock resizes live. |
-| `styles` | Background style Tinted, Acrylic, Transparent, then Panel Inherit, picked in the settings window. |
+| `settings` | Size & Zoom page: pull the corner to grow the icons, spread two icons apart, then undo. The dock follows live. |
+| `light` | Light & Shadow page: the lamp moves around the dock, then the Evening and Night moods, then undo. The dock's own shadow follows. |
+| `styles` | Look page: Transparent, Tinted, Acrylic, then Match Plasma. The dock follows live. |
 | `dodge` | Dodge mode: a Kate window dragged over the dock makes it slide away, and dragging it back brings the dock back. |
 | `keyboard` | Meta+Alt+D focuses the dock, the arrow keys move the focus, and Escape leaves. |
 | `autohide` | Auto-hide: the dock slides in at the bottom edge, zooms under the pointer, and slides out after the pointer leaves. |
@@ -29,17 +29,29 @@ machine without a GPU; it cannot show window previews.
 
 Sizes and durations are printed by `encode.sh`. Clips are 2560×1280 (2×
 density of a 1280×640 logical crop), 60 fps constant frame rate resampled
-from the variable-rate capture, no audio, at most 1.8 MB per file. The
-wallpaper is Roast Contours (`branding/wallpaper/roast-contours.png`); its
-thin lines band at high compression, so every video is encoded to use its
-whole 1.8 MB budget. Each clip starts and ends in the same resting state, so
+from the variable-rate capture, no audio, at most 2 MB per file. The
+wallpaper is Latte Contours
+(`branding/wallpaper/latte-contours.png`); its
+thin lines band at high compression, so every video gets the best quality that fits 2 MB. Each clip starts and ends in the same resting state, so
 it loops cleanly. Posters (`.webp`) are the first frame.
 
-`stills.sh` retakes `branding/screenshots/{dock-overview,dock-zoom,settings}.png`
-in its own GPU session at 1920×1080, scale 1:
-`W=1920 H=1080 SCALE=1 clips/thumbs.sh up`, then
-`docker exec krema-thumbs bash /clips/stills.sh` (PNGs in `out/stills/`).
-Optimize them with `oxipng -o 4 --strip safe`.
+`local.py` also takes the stills, see `branding/screenshots/NOTES.md`.
+
+## Local session
+
+`local.py` runs inside an isolated `tools/qa-session` session (bubblewrap, private D-Bus,
+`kwin_wayland --virtual` on the render node), so it never touches the desktop you work on.
+
+```sh
+tools/qa-session/qa-session build release
+tools/qa-session/qa-session up shoot --nvenc --size 2560x1440 --bin build/release/bin/krema
+(cat branding/clips/local.py; echo 'setup(); clip("zoom", "settings", "light")') |
+    tools/qa-session/qa-session run shoot
+branding/clips/encode.sh /tmp/krema-qa-sessions/shoot/raw
+```
+
+Record on an idle machine: each clip prints its frame rate while moving, and anything below
+50 fps looks uneven. Retake that clip instead of publishing it.
 
 ## Xvfb session: the launch-clip jitter (root cause)
 
@@ -198,7 +210,7 @@ clips/thumbs.sh run all     # setup + every clip; raws in out/raw
 W=1920 H=1080 SCALE=1 clips/thumbs.sh up && docker exec krema-thumbs bash /clips/stills.sh
 clips/thumbs.sh down        # (clean also removes the image, hw/ and out/)
 # On the Mac:
-nix shell nixpkgs#ffmpeg -c branding/clips/encode.sh RAW_DIR
+branding/clips/encode.sh RAW_DIR   # on a machine with an NVIDIA GPU
 ```
 
 Shooting, measured on rock5bp (CPUS=7, `bash -x` timestamps): image build
@@ -208,9 +220,7 @@ about 1 s; `styles`, `groups` and `dodge` open windows first (8, 7 and 5 s).
 Nothing sleeps a fixed time to wait for a program: `start_krema` waits for
 the dock's layer surface, KWin scripts for their own marker, windows for
 KWin's window list, `rec_start` for the first frame. Copying the raws
-(50 MB) to the Mac takes 2 s. Encoding is the long part: 2560×1280 VP9 at
-`-cpu-used 2` needs several minutes per clip even with all encodes in
-parallel.
+(50 MB) to another machine takes 2 s.
 
 Measured capture rate while something moves (`record.py`, CPUS=7, idle
 node): zoom 49, launch 48, reorder 52, dodge 56, wheel 52, autohide 50,
@@ -244,7 +254,7 @@ Re-measure them if the layout changes.
 | `clips.sh` | `setup`, then one `clip_*` function per clip that drives input and records. Any helper can be called by name (`clips.sh open_settings geometry`). The clip list depends on the session; `clips.sh timing` is the timing probe. |
 | `stills.sh` | The three product stills in a 1920×1080 GPU session. |
 | `kwinscript.sh` | Runs a KWin script over D-Bus (`clips.sh` generates small scripts to place and close windows) and unloads it once its last line has printed a marker. |
-| `encode.sh` | Host side: trim to the recorder's marks, 60 fps CFR, encode WebM/MP4/WebP within 1.8 MB, every encode in parallel. |
+| `encode.sh` | Host side: trim to the recorder's marks, 60 fps CFR, encode MP4 (NVENC) within 2 MB and the WebP poster. |
 
 Xvfb session recording: `ffmpeg -f x11grab -framerate 120 -video_size
 2560x1280 -i :99+0,160 -draw_mouse 1 -c:v utvideo` writes a lossless capture
@@ -274,13 +284,11 @@ about 40 GB. `clips.sh all` must run in a fresh container: the launch clip
 relies on Firefox's first (cold) start.
 
 Encoding: `fps=60`, Lanczos scale to 2560×1280, BT.709 limited-range
-yuv420p. Each video is a 2-pass encode at the bitrate that fills 96 % of
-1.8 MB over the clip's length: VP9 in constrained quality (`-crf 20`,
-`-deadline good`, `-cpu-used 4` for pass 1 and 2 for pass 2, `-row-mt 1
--tile-columns 2`) and H.264 High (`-preset slow`, faststart). The trim comes
+yuv420p, H.264 High on an NVIDIA GPU (`h264_nvenc`, faststart), at the best
+constant quality (`-cq`) that fits 2 MB. No VP9 or AV1: that GPU cannot encode
+them, and software encoding took minutes per clip. The trim comes
 from `RAW/<clip>.trim`, written by the recorder (the Xvfb clips `middle`
-and `pin` have fixed trims in `encode.sh`). All encodes of all clips run at
-once, `JOBS` at a time (default: half the cores), longest first.
+and `pin` have fixed trims in `encode.sh`).
 
 ## Limitations
 
@@ -308,7 +316,3 @@ once, `JOBS` at a time (default: half the cores), longest first.
   drop, without moving the pointer, picks the icon that now sits in the
   dragged icon's old slot. `clip_reorder` moves the pointer 6 px before its
   second drag.
-- **`encode.sh` can overshoot 1.8 MB.** The 2-pass target (96 % of the
-  budget) came out over it for groups (VP9 and H.264), styles and progress
-  (H.264) on the last run; those need a lower target before they are
-  re-encoded.

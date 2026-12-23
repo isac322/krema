@@ -4,20 +4,32 @@ Real captures of Krema running in a headless KDE Plasma 6 session. Nothing in th
 
 | File | Shows | Size |
 |---|---|---|
-| `dock-overview.png` | Desktop with Dolphin and Konsole open and Kate minimized. The dock holds 10 pinned launchers; Dolphin, Konsole, and Kate have running indicators. | 1920×1080 |
+| `dock-overview.png` | Desktop with Dolphin and Konsole open and Kate minimized. The dock holds 10 pinned launchers; the running ones have indicators. | 1920×1080 |
 | `dock-zoom.png` | Parabolic zoom (default `MaxZoomFactor` 1.6) with the pointer over Okular, including the in-scene tooltip | 1920×1080 |
-| `settings.png` | The Krema settings window (FormCard UI, Appearance page). The Zoom K app icon shows in its title bar and on its dock entry; other windows are minimized and dimmed in the dock. | 1920×1080 |
+| `settings.png` | The Krema settings window on the Light & Shadow page, with the lamp moved to the left of the dock; other windows are minimized. | 1920×1080 |
 
 All files are 8-bit RGB PNGs optimized with `nix shell nixpkgs#oxipng -c oxipng -o 4 --strip safe`.
 
-The current PNGs come from the GPU session in `branding/clips/` (`stills.sh`, KWin on a Mali GPU at 1920×1080, scale 1, Krema from `origin/master`, Roast Contours wallpaper), with the same composition as below. That build has no brand app icon, so the settings window shows a generic "S" icon in the dock. The `regen/` pipeline below is the older Xvfb variant.
+The current PNGs come from `branding/clips/local.py` (see "Local session" in
+`branding/clips/NOTES.md`): Breeze Light, the Latte Contours wallpaper, Krema built from
+this repository. To retake them from the repository root:
+
+```sh
+tools/qa-session/qa-session build release
+tools/qa-session/qa-session up still --size 1920x1080 --bin build/release/bin/krema
+(cat branding/clips/local.py; echo 'setup(scale=1); stills()') | tools/qa-session/qa-session run still
+cp /tmp/krema-qa-sessions/still/stills/*.png branding/screenshots/
+nix shell nixpkgs#oxipng -c oxipng -o 4 --strip safe branding/screenshots/*.png
+```
+
+The rest of this file describes the older Xvfb pipeline in `regen/`.
 
 ## Environment
 
 - Container: `fedora:44` (linux/arm64, running under OrbStack on macOS)
 - Krema: built from this repository's working tree, including the brand identity from PR #32. The build installs the hicolor `com.bhyoo.krema` app icon and sets it as the window icon. The `copr` target installs `krema` from COPR `isac322/krema` instead.
 - KDE: KWin 6.7.5, plasma-workspace 6.7.5, Breeze (Fedora defaults: Breeze Light apps, Breeze icons, Noto Sans)
-- Wallpaper: Roast Contours (`branding/wallpaper/roast-contours.png`) for the current PNGs; `regen/capture.sh` still sets Plasma's stock `Next`. The default Plasma panel is removed so Krema is the only dock.
+- Wallpaper: `regen/capture.sh` still sets Plasma's stock `Next`. The default Plasma panel is removed so Krema is the only dock.
 - Resolution: 1920×1080 at scale 1
 - Krema config (`~/.config/kremarc`): `IconSize=56`; `PinnedLaunchers` = Dolphin, Firefox, Konsole, Kate, Okular, Gwenview, Elisa, KCalc, System Monitor, System Settings. Everything else uses defaults.
 - User `alex`, hostname `fedora`, so no root warnings or container IDs show up in the apps.
@@ -53,7 +65,7 @@ cp /tmp/krema-shots-out/*.png branding/screenshots/
 nix shell nixpkgs#oxipng -c oxipng -o 4 --strip safe branding/screenshots/*.png
 ```
 
-`/out` must be writable by uid 1000 (`chmod 777 /tmp/krema-shots-out` if needed). The committed PNGs came from exactly this pipeline with the `local` target; capturing takes about 70 s once the image is built. `/repo` supplies only the demo files that Konsole lists (`README.md`, `src/`, …). The hover and click coordinates in `capture.sh` assume the resolution, icon size, and launcher list above. If any of those change, recompute them: icon *i* is centered at `x = 690 + 60*i`, `y ≈ 1035`.
+`/out` must be writable by uid 1000 (`chmod 777 /tmp/krema-shots-out` if needed). Capturing takes about 70 s once the image is built. `/repo` supplies only the demo files that Konsole lists (`README.md`, `src/`, …). The hover and click coordinates in `capture.sh` assume the resolution, icon size, and launcher list above. If any of those change, recompute them: icon *i* is centered at `x = 690 + 60*i`, `y ≈ 1035`.
 
 ## Why Xvfb instead of `kwin_wayland --virtual` + ScreenShot2
 

@@ -114,7 +114,9 @@ Version bumps stay manual: the tooling only reads them, and `prepare` rejects a 
   ```
 - Dependency audit: compare `find_package()` in `CMakeLists.txt` and `target_link_libraries()` in `src/CMakeLists.txt` with `BuildRequires` in `krema.spec`, `Build-Depends` in `debian.control`, and `depends`/`makedepends` in `packaging/arch/PKGBUILD`. Fix mismatches before continuing.
 - `packaging/arch/PKGBUILD`: leave `pkgver` and `sha256sums` alone. The AUR adapter copies the tagged PKGBUILD to a scratch directory and sets both from the context, so the repository copy may lag one version behind; that is expected. There is no second "update PKGBUILD" commit any more.
-- `CHANGELOG.md`: move every `[Unreleased]` entry into `## [x.y.z] - YYYY-MM-DD` directly below it, keeping the categories, and put the one- or two-sentence lead paragraph directly under that heading, before the first `###`. Leave `## [Unreleased]` empty, without category headers. This section becomes the GitHub release notes verbatim (section 5), so write it to those rules now.
+- `CHANGELOG.md`: turn the `[Unreleased]` entries into `## [x.y.z] - YYYY-MM-DD` directly below it, written with the
+  `release-notes` skill. Leave `## [Unreleased]` empty, without category headers. This section becomes the GitHub
+  release notes verbatim (section 5).
 - `ROADMAP.md`: verify the current (⬅️) milestone's items against the code and tick what is implemented. If the milestone is complete, mark it ✅ and move ⬅️ to the next one.
 - `src/com.bhyoo.krema.metainfo.xml`: add a `<release>` at the top of `<releases>`. Never skip this.
   ```xml
@@ -165,32 +167,9 @@ Never move or re-push a pushed tag. Every command re-checks the tag against the 
 
 ## 5. GitHub release notes
 
-Search engines index release pages, so write them for users. `prepare` writes `notes.md` as the release banner (when the tagged tree has `branding/social/release-banner.png`) followed by the tagged CHANGELOG `## [x.y.z]` section body, verbatim. The lead sentence is the paragraph directly under that heading, before the first `###`; `prepare` does not write one for you. So write the CHANGELOG section to these rules in section 3. Read the keyword tiers in `marketing/strategy.md` and the previous release (`gh release view <previous tag>`) for style.
-
-The resulting `notes.md`:
-
-```markdown
-![Krema release notes](https://media.githubusercontent.com/media/isac322/krema/master/branding/social/release-banner.png)
-
-Krema vx.y.z <one or two sentences on the user-facing value, with primary keywords such as "KDE Plasma 6 dock", "Wayland", "parabolic zoom">.
-
-### Added
-- <user benefit first> — <technical detail if useful>
-
-### Changed
-- ...
-
-### Fixed
-- ...
-```
-
-- Use the same categories as the CHANGELOG section, and omit empty ones.
-- Lead with value: write "Live window previews on hover", not "Implemented PipeWire stream capture".
-- Rephrase internal work as a user benefit, or leave it out. Never list CI or agent configuration.
-- Refer to Latte Dock only as the "spiritual successor", never as a "replacement", "fork" or "clone".
-- Write in English and past tense, and don't stuff keywords.
-
-The banner is a Git LFS file, so it is linked through `media.githubusercontent.com`; `raw.githubusercontent.com` would serve the LFS pointer.
+`prepare` writes `notes.md` as the release banner (when the tagged tree has `branding/social/release-banner.png`)
+followed by the tagged CHANGELOG `## [x.y.z]` section body, verbatim. The `release-notes` skill holds the shape and
+the writing rules.
 
 Before pushing the tag, show the user the notes and get approval. Render them from the local signed tag without publishing anything:
 

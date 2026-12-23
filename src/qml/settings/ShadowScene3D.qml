@@ -968,8 +968,10 @@ FocusScope {
                 maxZoomFactor: 1.0
             }
             // Lit rim of the glass; accent coloured while the dock is held.
+            // A panel border lies in the same place and shows its own colour.
             Rectangle {
                 anchors.fill: parent
+                visible: !DockSettings.borderEnabled || root.activeTarget === "elevation"
                 radius: root.panelRadius * dockSource.unit
                 color: "transparent"
                 border.width: root.activeTarget === "elevation" ? 2.5 : 1.5

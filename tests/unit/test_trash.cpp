@@ -251,6 +251,8 @@ TEST_CASE("Only existing local entries outside the trash can be trashed", "[tras
     REQUIRE(QFile::link(path("dir/a.txt"), path("link.txt")));
     REQUIRE(QFile::link(path("dir"), path("linkdir")));
     REQUIRE(QFile::link(path("gone"), path("broken")));
+    REQUIRE(QFile::link(path("Trash/files"), path("stored")));
+    REQUIRE(QFile::link(path("usb/.Trash-1000/files"), path("usbstored")));
 
     const QUrl file = QUrl::fromLocalFile(path("보고서 100%#1?.txt"));
     CHECK(trash.canTrash({file, QUrl::fromLocalFile(path("dir/")), QUrl::fromLocalFile(path("linkdir/a.txt")), QUrl::fromLocalFile(path("Trashcan/a.txt"))}));
@@ -275,6 +277,8 @@ TEST_CASE("Only existing local entries outside the trash can be trashed", "[tras
                                 QUrl::fromLocalFile(path("broken")),
                                 QUrl::fromLocalFile(path("linkdir/../dir/a.txt")),
                                 QUrl::fromLocalFile(path("Trash/files/a.txt")),
+                                QUrl::fromLocalFile(path("stored/a.txt")),
+                                QUrl::fromLocalFile(path("usbstored/a.txt")),
                                 QUrl::fromLocalFile(path("usb/.Trash-1000/files/a.txt")),
                                 QUrl::fromLocalFile(path("usb/.Trash/1000/files/a.txt"))}) {
         INFO(refused.toString().toStdString());

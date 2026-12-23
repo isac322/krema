@@ -20,6 +20,7 @@
 #include <QIcon>
 #include <QLoggingCategory>
 #include <QRegularExpression>
+#include <QSet>
 #include <QStandardPaths>
 
 #include <algorithm>
@@ -63,22 +64,12 @@ bool isInTrash(const QString &url)
     return url.startsWith(QLatin1String("trash:"));
 }
 
-// Dolphin's Trash view drags the stored file (file:///.../Trash/files/x), and
-// trashing that again would lose where it came from. Other volumes use
-// .Trash/$uid or .Trash-$uid at their top directory.
-bool isTrashedFile(const QString &path)
+// Whether the clean @p path is in a trash, given the @p homeTrash directory.
+// Other volumes use .Trash/$uid or .Trash-$uid at their top directory.
+bool isInTrashDirectory(const QString &path, const QString &homeTrash)
 {
     static const QRegularExpression volumeTrash(QStringLiteral("/\\.Trash(-|/)\\d+/(files|info)(/|$)"));
-    const auto inTrash = [](const QString &clean, const QString &trash) {
-        return clean == trash || clean.startsWith(trash + QLatin1Char('/')) || volumeTrash.match(clean).hasMatch();
-    };
-    if (inTrash(QDir::cleanPath(path), homeTrash())) {
-        return true;
-    }
-    // The same through a symlinked directory (/home is one on some systems).
-    const QString directory = QFileInfo(path).dir().canonicalPath();
-    const QString trash = QFileInfo(homeTrash()).canonicalFilePath();
-    return !directory.isEmpty() && !trash.isEmpty() && inTrash(directory, trash);
+    return (!homeTrash.isEmpty() && (path == homeTrash || path.startsWith(homeTrash + QLatin1Char('/')))) || volumeTrash.match(path).hasMatch();
 }
 
 // The path of @p url if it is exactly one existing entry of the local file
@@ -195,9 +186,22 @@ QString TrashManager::iconName() const
 
 bool TrashManager::canTrash(const QList<QUrl> &urls)
 {
-    return !urls.isEmpty() && std::all_of(urls.cbegin(), urls.cend(), [](const QUrl &url) {
+    // Dolphin's Trash view drags the stored files (file:///.../Trash/files/x),
+    // and trashing those again would lose where they came from.
+    const QString trash = homeTrash();
+    QSet<QString> directories;
+    for (const QUrl &url : urls) {
         const QString path = localEntry(url);
-        return !path.isEmpty() && !isTrashedFile(path);
+        if (path.isEmpty() || isInTrashDirectory(path, trash)) {
+            return false;
+        }
+        directories.insert(QFileInfo(path).path());
+    }
+    // The same through a symlinked directory (/home is one on some systems).
+    // Resolve each directory once: a large selection usually shares one.
+    const QString canonicalTrash = QFileInfo(trash).canonicalFilePath();
+    return !urls.isEmpty() && std::none_of(directories.cbegin(), directories.cend(), [&canonicalTrash](const QString &directory) {
+        return isInTrashDirectory(QFileInfo(directory).canonicalFilePath(), canonicalTrash);
     });
 }
 

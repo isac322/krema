@@ -599,7 +599,7 @@ def context_menu_entries(pinned: bool, is_window: bool, has_notifications: bool 
         entries.append("Clear Notifications")
     if is_window:
         entries.append("Close")
-    return entries
+    return [*entries, "Krema Settings..."]
 
 
 DOCK_CONTEXT_MENU_ENTRIES = ["Settings...", "About Krema", "Quit Krema"]

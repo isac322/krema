@@ -19,6 +19,7 @@ asserted outcome::
     1  New Instance                    CTX-004 (KWin window count +1)
     2  Close                           CTX-005 (KWin windows of the app gone)
 
+The last entry of every app menu is Krema Settings... (CTX-013).
 The empty-area dock menu has Settings..., About Krema, and Quit Krema.
 Only its final entry exits the dock (CTX-010).
 
@@ -429,6 +430,28 @@ def test_ctx006_settings_entry_opens_the_settings_window(krema: Krema, apps: Tes
     shot = crop(capture(krema, "settings"), Rect(*win.client_geometry))
     colors = shot.getcolors(maxcolors=1 << 16)
     assert colors is None or len(colors) > 16, "settings window looks blank"
+
+
+# ------------------------------------------------------------------ CTX-013
+
+@pytest.mark.kremarc({"PinnedLaunchers": [LAUNCHER]})
+@pytest.mark.parametrize("running", [False, True], ids=["launcher", "running-app"])
+def test_ctx013_app_menu_opens_settings(krema: Krema, apps: TestWindows, running: bool) -> None:
+    if running:
+        apps.open("Alpha")
+    name = "Alpha" if running else APP_NAME
+    krema.wait_for_item(name)
+    before = [w.internal_id for w in app_windows()]
+
+    krema.open_context_menu(name)
+    krema.choose_context_menu_entry("Krema Settings...", context_menu_entries(pinned=True, is_window=running))
+
+    win = wait_until(lambda: settings_window(krema), timeout=15, message="Settings from the app menu")
+    assert win.pid == krema.pid
+    wait_until(lambda: settings_window(krema).active, message="Settings to get the focus")
+    # The entry left the app itself alone.
+    assert [w.internal_id for w in app_windows()] == before
+    assert pinned_launchers(krema) == [LAUNCHER]
 
 
 # ------------------------------------------------------------------ CTX-008

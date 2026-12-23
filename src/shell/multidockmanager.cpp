@@ -88,6 +88,11 @@ void MultiDockManager::setMonitorMode(MonitorMode mode)
     }
 }
 
+void MultiDockManager::showSettings()
+{
+    m_settingsWindow->show();
+}
+
 DockShell *MultiDockManager::primaryShell() const
 {
     auto *primary = OutputOrderMonitor::instance()->primaryScreen();

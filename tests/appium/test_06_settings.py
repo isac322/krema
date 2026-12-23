@@ -41,6 +41,7 @@ SET-013 also has a two-output shared-dock case; SET-012's subset test uses
 from __future__ import annotations
 
 import math
+import subprocess
 import time
 from pathlib import Path
 from typing import Callable
@@ -2216,3 +2217,34 @@ def test_set027_restore_defaults_resets_only_the_shown_page(krema: Krema, apps: 
     inp.key("ctrl", "z")
     wait_icon_size(krema, 64)
     wait_until(lambda: current_card(krema, ZOOM_STYLE) == IN_PLACE, message="zoom style back")
+
+
+@pytest.mark.kremarc({"PinnedLaunchers": [], "VisibilityMode": kcfg.AUTO_HIDE})
+def test_set028_launching_krema_again_opens_settings(krema: Krema, apps: TestWindows) -> None:
+    def launch_again() -> None:
+        # The second process hands over to the running one and ends.
+        assert subprocess.run([env.KREMA_BINARY], env=krema.environment(), timeout=20).returncode == 0
+
+    def settings_windows() -> list[kwin.Window]:
+        return [w for w in krema.windows() if w.title == SETTINGS_TITLE]
+
+    def focused_settings() -> kwin.Window | None:
+        return next((w for w in settings_windows() if w.active and not w.minimized), None)
+
+    pid = krema.pid
+    assert settings_windows() == []
+    launch_again()
+    first = wait_until(focused_settings, timeout=15, message="Settings after launching Krema again")
+
+    # Behind another window or minimized, it comes back instead of opening twice.
+    apps.open("Alpha")
+    wait_until(lambda: focused_settings() is None, message="Alpha to take the focus")
+    launch_again()
+    wait_until(focused_settings, timeout=15, message="Settings to come to the front")
+    kwin.set_minimized(first.internal_id, True)
+    wait_until(lambda: focused_settings() is None, message="Settings to minimize")
+    launch_again()
+    wait_until(focused_settings, timeout=15, message="Settings to be restored")
+
+    assert [w.internal_id for w in settings_windows()] == [first.internal_id]
+    assert krema.pid == pid and krema.is_running()

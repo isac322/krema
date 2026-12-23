@@ -675,15 +675,16 @@ SettingsPage {
                     readonly property real slotWidth: slot ? slot.width : 0
                     readonly property real slotHeight: slot ? slot.height : 0
                     readonly property real gap: (dock.padPx - width) / 2
+                    readonly property real lift: dock.indicatorLift(width)
 
                     visible: slot !== null
                     width: Math.max(2, Math.round(3 * dock.unit))
                     height: width
                     radius: width / 2
-                    x: slotPos.x + (dock.vertical ? (dock.edge === 2 ? -dock.padPx + gap : slotWidth + gap)
+                    x: slotPos.x + (dock.vertical ? (dock.edge === 2 ? -dock.padPx + gap + lift : slotWidth + gap - lift)
                                                   : (slotWidth - width) / 2)
                     y: slotPos.y + (dock.vertical ? (slotHeight - height) / 2
-                                                  : (dock.edge === 0 ? -dock.padPx + gap : slotHeight + gap))
+                                                  : (dock.edge === 0 ? -dock.padPx + gap + lift : slotHeight + gap - lift))
                     scale: 1 + 0.8 * peak
                     color: calls ? Kirigami.Theme.negativeTextColor : dock._dotColor
                     // Keeps the bright red distinct from the panel.
@@ -692,15 +693,16 @@ SettingsPage {
                     opacity: attentionIcon.dotBlinkOpacity
 
                     // The tile's halo while calling, else MiniDock's outline
-                    // for dots on a mostly clear panel.
+                    // for dots on a mostly clear panel or over the icon.
                     Rectangle {
                         anchors.centerIn: parent
                         z: -1
-                        visible: callDot.calls || dock.backgroundStyle === 1 || dock.backgroundOpacity < 0.5
-                        width: callDot.calls ? parent.width * 1.45 : parent.width + 2
+                        visible: callDot.calls || callDot.lift > 0 || dock.backgroundStyle === 1 || dock.backgroundOpacity < 0.5
+                        width: callDot.calls ? parent.width * 1.45 : parent.width + 2 * (callDot.lift > 0 ? Math.max(1, dock.unit) : 1)
                         height: width
                         radius: width / 2
                         color: callDot.calls ? Qt.alpha(Kirigami.Theme.negativeTextColor, 0.35)
+                            : callDot.lift > 0 ? dock._solidPanelColor
                             : dock._luminance(callDot.color) > 0.179 ? "#80000000" : "#80ffffff"
                     }
                 }

@@ -238,6 +238,50 @@ Item {
             }
         }
 
+        // Distance of `dot` from the panel's screen edge side in `frame`.
+        function edgeClearance(dot, frame, edge) {
+            let p = dot.mapToItem(frame, 0, 0)
+            return edge === 0 ? p.y : edge === 1 ? frame.height - p.y - dot.height
+                : edge === 2 ? p.x : frame.width - p.x - dot.width
+        }
+
+        function test_dotsKeepClearOfPanelBorder_data() {
+            return test_indicatorDotCenteredInIndicatorSpace_data()
+        }
+        function test_dotsKeepClearOfPanelBorder(data) {
+            DockView.edge = data.edge
+            let item = makeItem({ IsWindow: true, IsActive: data.active })
+            tryVerify(() => T.indicatorDots(item).length === 1)
+            let dot = T.indicatorDots(item)[0]
+            let rest = edgeClearance(dot, item, data.edge)
+            DockSettings.borderEnabled = true
+            for (let width = 1; width <= 6; ++width) {
+                DockSettings.borderWidth = width
+                // The item ends at the panel's edge.
+                compare(edgeClearance(dot, item, data.edge), Math.max(rest, width + 1), "border " + width)
+            }
+        }
+
+        function test_miniDockDotsKeepClearOfPanelBorder_data() {
+            return dockEdges()
+        }
+        function test_miniDockDotsKeepClearOfPanelBorder(data) {
+            let comp = Qt.createComponent(Qt.resolvedUrl("../../src/qml/settings/MiniDock.qml"))
+            compare(comp.status, Component.Ready, comp.errorString())
+            let mini = createTemporaryObject(comp, stage, {
+                unit: 2, edge: data.edge, floating: false, apps: [{ name: "Konsole", icon: "utilities-terminal", state: "active", badge: 0 }]
+            })
+            verify(mini)
+            let dot = T.findFirst(mini, o => o.objectName === "miniDockDot")
+            verify(dot, "miniDockDot not found")
+            let rest = edgeClearance(dot, mini, data.edge)
+            DockSettings.borderEnabled = true
+            for (let width = 1; width <= 6; ++width) {
+                DockSettings.borderWidth = width
+                fuzzyCompare(edgeClearance(dot, mini, data.edge), Math.max(rest, 2 * (width + 1)), 0.01, "border " + width)
+            }
+        }
+
         function test_iconPositionStationaryAcrossWindowTransitions_data() {
             return dockEdges()
         }

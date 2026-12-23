@@ -344,6 +344,12 @@ Item {
         return result
     }
 
+    /// How far the border pushes a dot of `width` in from its place between
+    /// icon and panel edge (DockItem.qml).
+    function indicatorLift(width) {
+        return borderEnabled ? Math.max(0, background.strokeWidth + unit - (padPx - width) / 2) : 0
+    }
+
     // --- Panel background (mirrors computeBackgroundColor()) ---
 
     Item {
@@ -517,25 +523,29 @@ Item {
                 // Running indicator between the icon and the screen edge
                 // (launchers have none).
                 Rectangle {
+                    objectName: "miniDockDot"
                     readonly property real gap: (dock.padPx - width) / 2
+                    readonly property real lift: dock.indicatorLift(width)
                     visible: slot.windowState !== "launcher"
                     width: Math.max(2, Math.round((slot.windowState === "active" ? 4 : 3) * dock.unit))
                     height: width
                     radius: width / 2
-                    x: dock.vertical ? (dock.edge === 2 ? -dock.padPx + gap : slot.width + gap) : (slot.width - width) / 2
-                    y: dock.vertical ? (slot.height - height) / 2 : (dock.edge === 0 ? -dock.padPx + gap : slot.height + gap)
+                    x: dock.vertical ? (dock.edge === 2 ? -dock.padPx + gap + lift : slot.width + gap - lift) : (slot.width - width) / 2
+                    y: dock.vertical ? (slot.height - height) / 2 : (dock.edge === 0 ? -dock.padPx + gap + lift : slot.height + gap - lift)
                     color: slot.windowState === "minimized" ? dock._minimizedDotColor : dock._dotColor
 
                     // On a mostly clear panel the wallpaper decides the
                     // contrast: a faint halo in the opposite tone, thin
-                    // enough for the dot itself to stay dominant.
+                    // enough for the dot itself to stay dominant. A dot the
+                    // border pushed over the icon gets a ring instead.
                     Rectangle {
                         anchors.fill: parent
-                        anchors.margins: -Math.max(0.5, parent.width * 0.15)
+                        anchors.margins: -(parent.lift > 0 ? Math.max(1, dock.unit) : Math.max(0.5, parent.width * 0.15))
                         z: -1
-                        visible: background.panelColor.a < 0.5
+                        visible: parent.lift > 0 || background.panelColor.a < 0.5
                         radius: width / 2
-                        color: dock._luminance(parent.color) > 0.179 ? "#59000000" : "#40ffffff"
+                        color: parent.lift > 0 ? dock._solidPanelColor
+                            : dock._luminance(parent.color) > 0.179 ? "#59000000" : "#40ffffff"
                     }
                 }
 

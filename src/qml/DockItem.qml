@@ -1072,7 +1072,13 @@ Item {
 
         // Margin compensation for icon padding from iconScale
         property real _iconPaddingCompensation: iconImage.height * (1.0 - DockSettings.iconScale) / 2.0
-        readonly property real _dotSecondaryMargin: Math.round((dockItem._indicatorSpace - (dockItem.model.IsActive ? 4 : 3)) / 2)
+        readonly property int _dotSize: dockItem.model.IsActive ? 4 : 3
+        readonly property real _restMargin: Math.round((dockItem._indicatorSpace - _dotSize) / 2)
+        // A panel border thicker than the gap to the panel's edge pushes the
+        // dots inwards, over the icon's edge, and keeps 1 px clear of them.
+        readonly property real _borderLift: DockSettings.borderEnabled
+            ? Math.max(0, DockSettings.borderWidth + 1 - (Kirigami.Units.largeSpacing - _restMargin - _dotSize)) : 0
+        readonly property real _dotSecondaryMargin: _restMargin - _borderLift
 
         states: [
             State {
@@ -1170,6 +1176,16 @@ Item {
                 Behavior on opacity {
                     enabled: !(dockItem._showAttentionAnim && dockItem._attentionType === 5)
                     NumberAnimation { duration: Kirigami.Units.shortDuration }
+                }
+
+                // Sets a lifted dot off from the icon under it.
+                Rectangle {
+                    anchors.fill: parent
+                    anchors.margins: -1
+                    z: -1
+                    visible: indicatorRow._borderLift > 0
+                    radius: width / 2
+                    color: Kirigami.Theme.backgroundColor
                 }
             }
         }

@@ -1251,7 +1251,7 @@ Settings → Behavior.
 - Steps 2 and 3: the stage acts the call out. The hidden miniature dock slides
   in, the calling app plays the configured attention animation with its badge
   counting one more, and the dock hides when the playhead arrives after the
-  real time. Leaving the play button ends the scene.
+  real time. Leaving the play button or resizing the window ends the scene.
 - Step 4: at the infinity stop the timeline reads "Once I answer". The scene
   then ends by the pointer clicking the calling app: its window comes to the
   front and the dock hides after the pointer left it.
@@ -1263,6 +1263,6 @@ Settings → Behavior.
 **Verification:** AT-SPI (switch and slider state, value and description),
 `kremarc`, screenshots of the stage.
 **Automated:** `tests/appium/test_06_settings.py::test_set030_attention_reveal_applies_to_hiding_modes_autosaves_and_persists`
-covers step 1, the switch and the timeline of steps 2 and 4, and step 8. The
-stage scenes, Exact Values, undo, and search are manual checks. The real dock
+covers step 1, the switch and the timeline of steps 2 and 4, and step 8.
+`tests/qml/tst_settings_behavior.qml` covers the resize. The other stage scenes, Exact Values, undo, and search are manual checks. The real dock
 is covered by VIS-012.

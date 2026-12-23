@@ -1,0 +1,66 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 Krema Contributors
+
+import QtQuick
+import QtTest
+import com.bhyoo.krema 1.0
+import "TestUtils.js" as T
+
+// The Behavior page's stage acting out an app that calls.
+Item {
+    id: root
+    width: 900
+    height: 700
+
+    TestCase {
+        name: "SettingsBehavior"
+        when: windowShown
+
+        property var page: null
+        property var scenes: null
+        property var timeline: null
+
+        function init() {
+            KremaMocks.resetAll()
+            DockSettings.visibilityMode = 1
+            DockSettings.revealOnAttention = true
+            const component = Qt.createComponent(Qt.resolvedUrl("../../src/qml/settings/BehaviorPage.qml"))
+            compare(component.status, Component.Ready, component.errorString())
+            page = createTemporaryObject(component, root, { width: 900, height: 700 })
+            verify(page)
+            tryVerify(() => page.stageItem !== null)
+            scenes = page.stageItem.scenes
+            timeline = T.findFirst(page, o => o.settingName === "Reveal duration" && o.play !== undefined)
+            verify(timeline, "Reveal duration timeline not found")
+            // The first frames still lay the page out.
+            let zone = -1
+            tryVerify(() => {
+                const settled = scenes.dockZone === zone
+                zone = scenes.dockZone
+                return settled && waitForRendering(page, 200) === false
+            })
+        }
+
+        // The ghost pointer's way to the app is measured for one stage size.
+        function test_resizeEndsTheCallScene_data() {
+            return [
+                { tag: "narrower", width: 720, height: 700 },
+                { tag: "lower", width: 900, height: 480 },
+            ]
+        }
+        function test_resizeEndsTheCallScene(data) {
+            DockSettings.attentionRevealDuration = 0
+            timeline.play()
+            tryCompare(scenes, "ghosting", true, 8000)
+            compare(scenes.acting, "call")
+
+            page.width = data.width
+            page.height = data.height
+            // At once: left alone, the scene ends by itself a few seconds later.
+            tryCompare(scenes, "acting", "", 500)
+            compare(scenes.ghosting, false)
+            compare(scenes.callingIndex, -1)
+            compare(timeline.playing, false)
+        }
+    }
+}

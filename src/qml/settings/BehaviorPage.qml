@@ -899,6 +899,7 @@ SettingsPage {
             zonesScene.stop()
             callScene.stop()
             answerScene.stop()
+            callAnimationTimer.stop()
             epilogue.stop()
             _calling = false
             callPlaying = false
@@ -992,6 +993,7 @@ SettingsPage {
             dockShown = true
         }
         function _answer() {
+            callAnimationTimer.stop()
             _calling = false
             callPlaying = false
             _answered = true
@@ -1068,6 +1070,15 @@ SettingsPage {
                 interrupt()
             }
         }
+        // The scene's window and ghost pointer go where its start placed them.
+        function _callGeometryChanged() {
+            if (acting === "call") {
+                interrupt()
+            }
+        }
+        onDepthChanged: _callGeometryChanged()
+        onAlongChanged: _callGeometryChanged()
+        onDockZoneChanged: _callGeometryChanged()
         onLiveChanged: {
             if (!live && (ghosting || acting === "call")) {
                 interrupt()

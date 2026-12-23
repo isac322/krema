@@ -149,6 +149,22 @@ TEST_CASE("A new change clears redo", "[settings][history]")
     CHECK(f.settings.iconSpacing() == 10);
 }
 
+TEST_CASE("Dragging back to the start keeps redo", "[settings][history]")
+{
+    Fixture f;
+    f.settings.setIconSize(60);
+    f.history.undo();
+
+    f.settings.setIconSpacing(10);
+    CHECK(f.history.redoKeys().isEmpty());
+    f.settings.setIconSpacing(4);
+    CHECK(f.history.redoKeys() == QStringList{QStringLiteral("IconSize")});
+    pauseEditing();
+
+    f.history.redo();
+    CHECK(f.settings.iconSize() == 60);
+}
+
 TEST_CASE("Restoring defaults is one undoable step of its own", "[settings][history]")
 {
     Fixture f;

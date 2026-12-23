@@ -207,12 +207,11 @@ QStringList SettingsHistory::keysOf(const Step &step) const
 void SettingsHistory::updateKeys()
 {
     const Step pending = pendingStep();
-    if (!pending.isEmpty()) {
-        m_redo.clear();
-    }
 
     QStringList undoKeys = !pending.isEmpty() ? keysOf(pending) : m_undo.isEmpty() ? QStringList() : keysOf(m_undo.constLast());
-    QStringList redoKeys = m_redo.isEmpty() ? QStringList() : keysOf(m_redo.constLast());
+    // A pending change hides redo; committing it clears redo, returning to the
+    // start brings it back.
+    QStringList redoKeys = !pending.isEmpty() || m_redo.isEmpty() ? QStringList() : keysOf(m_redo.constLast());
     const bool undoChanged = undoKeys != m_undoKeys;
     const bool redoChanged = redoKeys != m_redoKeys;
     m_undoKeys = std::move(undoKeys);

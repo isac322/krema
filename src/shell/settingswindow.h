@@ -3,11 +3,13 @@
 
 #pragma once
 
+#include <QColor>
 #include <QList>
 #include <QObject>
 #include <QPointer>
 #include <QSize>
 #include <QSizeF>
+#include <QStringList>
 #include <QUrl>
 #include <QVariantList>
 #include <QVariantMap>
@@ -20,6 +22,8 @@ class QScreen;
 
 namespace krema
 {
+
+class SettingsHistory;
 
 /**
  * Settings dialog window.
@@ -39,10 +43,29 @@ class SettingsWindow : public QObject
     Q_PROPERTY(bool hasSelectedMonitorFallback READ hasSelectedMonitorFallback NOTIFY hasSelectedMonitorFallbackChanged)
     /// Current Plasma wallpaper image of the primary screen (empty if unknown).
     Q_PROPERTY(QUrl wallpaperUrl READ wallpaperUrl NOTIFY wallpaperUrlChanged)
+    /// Image.sourceSize of the wallpaper kept decoded while the window is
+    /// open; with it and PreserveAspectCrop an Image shows at once.
+    Q_PROPERTY(QSize wallpaperThumbnailSize READ wallpaperThumbnailSize CONSTANT)
     /// Width / height of the primary screen (16/9 when unknown).
     Q_PROPERTY(qreal screenAspect READ screenAspect NOTIFY screenGeometryChanged)
     /// Logical size of the primary screen (1920x1080 when unknown).
     Q_PROPERTY(QSizeF screenSize READ screenSize NOTIFY screenGeometryChanged)
+    /// The user's pinned apps padded with common ones, for settings previews:
+    /// {icon, fallback, name, state, badge, padding}.
+    Q_PROPERTY(QVariantList previewApps READ previewApps NOTIFY previewAppsChanged)
+    /// Opaque base colours of the live dock's panel: the system panel colour
+    /// and the accent colour. Current while the window is open.
+    Q_PROPERTY(QColor systemPanelColor READ systemPanelColor NOTIFY panelColorsChanged)
+    Q_PROPERTY(QColor accentPanelColor READ accentPanelColor NOTIFY panelColorsChanged)
+    /// Undo history of the open window. The keys are the kcfg names of the
+    /// settings the next step changes.
+    Q_PROPERTY(bool canUndo READ canUndo NOTIFY canUndoChanged)
+    Q_PROPERTY(bool canRedo READ canRedo NOTIFY canRedoChanged)
+    Q_PROPERTY(QStringList undoKeys READ undoKeys NOTIFY undoKeysChanged)
+    Q_PROPERTY(QStringList redoKeys READ redoKeys NOTIFY redoKeysChanged)
+    /// Increments on every settings change; bind to it to re-evaluate
+    /// isDefault().
+    Q_PROPERTY(int revision READ revision NOTIFY revisionChanged)
 
 public:
     explicit SettingsWindow(KremaSettings *settings, QObject *parent = nullptr);
@@ -63,8 +86,24 @@ public:
     [[nodiscard]] QVariantList availableScreens() const;
     [[nodiscard]] bool hasSelectedMonitorFallback() const;
     [[nodiscard]] QUrl wallpaperUrl() const;
+    [[nodiscard]] QSize wallpaperThumbnailSize() const;
     [[nodiscard]] qreal screenAspect() const;
     [[nodiscard]] QSizeF screenSize() const;
+    [[nodiscard]] QVariantList previewApps() const;
+    [[nodiscard]] QColor systemPanelColor() const;
+    [[nodiscard]] QColor accentPanelColor() const;
+    [[nodiscard]] bool canUndo() const;
+    [[nodiscard]] bool canRedo() const;
+    [[nodiscard]] QStringList undoKeys() const;
+    [[nodiscard]] QStringList redoKeys() const;
+    [[nodiscard]] int revision() const;
+
+    Q_INVOKABLE void undo();
+    Q_INVOKABLE void redo();
+    /// Reset settings (kcfg names) to their defaults as one undo step.
+    Q_INVOKABLE void restoreDefaults(const QStringList &keys);
+    /// Whether all of the settings (kcfg names) have their default value.
+    Q_INVOKABLE bool isDefault(const QStringList &keys) const;
 
     /// Check if a background style is available on this system (for settings
     /// QML).
@@ -101,6 +140,17 @@ Q_SIGNALS:
     void hasSelectedMonitorFallbackChanged();
     void wallpaperUrlChanged();
     void screenGeometryChanged();
+    void previewAppsChanged();
+    void panelColorsChanged();
+    void canUndoChanged();
+    void canRedoChanged();
+    void undoKeysChanged();
+    void redoKeysChanged();
+    void revisionChanged();
+
+protected:
+    /// Watches the application for palette changes while the window is open.
+    bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
     void open(const QString &defaultModule);
@@ -110,8 +160,12 @@ private:
     void updateAvailableScreens();
     void updateScreenGeometry();
     void updateWallpaper();
+    void keepWallpaperWarm(QQuickWindow *win);
+    void updatePreviewApps();
+    void updatePanelColors();
 
     KremaSettings *m_settings;
+    SettingsHistory *m_history;
     QQmlEngine *m_engine = nullptr;
     QQmlComponent *m_component = nullptr;
     // The open window, if any.
@@ -122,6 +176,9 @@ private:
     bool m_hasSelectedMonitorFallback = false;
     bool m_visible = false;
     QUrl m_wallpaperUrl;
+    QVariantList m_previewApps;
+    QColor m_systemPanelColor;
+    QColor m_accentPanelColor;
     QSizeF m_screenSize;
     // Device pixels of the primary screen, for picking the wallpaper size.
     QSize m_screenPixels;

@@ -37,6 +37,8 @@ add_library(krema_lib STATIC
     shell/dockwidget.cpp
     shell/settingswindow.h
     shell/settingswindow.cpp
+    shell/settingshistory.h
+    shell/settingshistory.cpp
     shell/outputordermonitor.h
     shell/outputordermonitor.cpp
 

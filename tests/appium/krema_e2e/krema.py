@@ -36,13 +36,12 @@ THUMBNAILS_XPATH = PREVIEW_XPATH + "/button"
 SETTINGS_XPATH = "/*/frame[@name='Settings']"
 #: AT-SPI role of a Kirigami/QQC2 Page: QQuickPage::accessibleRole() is
 #: PageTab before Qt 6.11 and Pane (AT-SPI "panel") since. Each settings
-#: page is a FormCardPage named after its sidebar entry.
+#: page (settings/SettingsPage.qml) is named after its sidebar entry.
 PAGE_ROLE = "panel" if env.QT_VERSION >= (6, 11) else "page_tab"
 #: The Settings window's sidebar ListView (Accessible.List "Settings pages").
 SETTINGS_SIDEBAR_XPATH = SETTINGS_XPATH + "//list[@name='Settings pages']"
-#: The sidebar's page entries (checkable RoundedItemDelegates; the checked one
-#: is the shown page). Matched by their description so the "About" section
-#: header is never counted as a page.
+#: The sidebar's page entries (checkable ItemDelegates; the checked one is the
+#: shown page), matched by their description.
 SETTINGS_PAGES_XPATH = SETTINGS_SIDEBAR_XPATH + "//list_item[starts-with(@description, 'Settings page: ')]"
 
 #: Default kremarc for tests: nothing pinned, so the dock shows only what the

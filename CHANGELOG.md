@@ -10,14 +10,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Added
 
 - Added openSUSE Leap 16.1 to the OBS packaging targets for x86_64 and aarch64 (#174).
+- Added undo and redo (`Ctrl+Z`, `Ctrl+Shift+Z`) and a per-page Restore Defaults to Settings.
+- Added light moods (Noon, Morning, Evening, Studio, Night) that set up the dock shadow in one click.
+- Added Exact Values (`Ctrl+E`) to Settings: a numeric field for every size, delay, and opacity, hidden until asked for.
 
 ### Changed
 
+- Rebuilt the Settings window around direct manipulation of your own dock: pull a corner to resize icons, spread two icons apart, carry the dock to another screen edge, lift it off the edge, or drop a badge on another corner.
+- Rebuilt the shadow settings as a 3D scene drawn with the dock's real shadow: move the lamp, raise it, soften it, or lift the dock, and light rays show how the shadow follows.
+- Behavior and Window Previews settings became live playgrounds that react with your real delays.
+- Settings pages were regrouped: icon opacity, icon scale, and corner radius moved to Look, and both About pages became one.
 - Added the Qt version to the Fedora COPR package release (for example `1.fc45.qt6.12`), so a package rebuilt for a new Qt version arrives as a normal `dnf upgrade` (#173).
 
 ### Fixed
 
-- Settings selection dialogs (click actions, reveal trigger, gap reference, and badge position) now respond to `Up`/`Down`, `Return`/`Space`, and `Escape` from the keyboard, and `Escape` closes only the dialog instead of the Settings window.
 - Stopped the Settings search field from showing a floating `Ctrl+F` tooltip over the sidebar label below it.
 
 ## [0.13.1] - 2026-12-21

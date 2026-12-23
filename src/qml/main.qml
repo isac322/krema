@@ -1046,6 +1046,7 @@ Item {
         property real shadowB: _shadowColor.b
         property real shadowA: DockSettings.shadowIntensity
         property real margin: _margin
+        property real maskPanel: 1
 
         // Compute shadow margin: how far the shadow can extend beyond the panel
         // The panel dimensions are part of the projective overhang, so this

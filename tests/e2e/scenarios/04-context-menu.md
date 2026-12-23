@@ -217,12 +217,12 @@ entries with the keyboard (Down/Return) or by position on a screenshot.
 6. Check the AT-SPI tree for the "Icon size" control
 
 **Expected:**
-- Settings window titled "Settings" opens as separate window, on the Icons page
-- Sidebar pages: Icons, Layout & Position, Panel Style, Shadow, Animations & Badges, Behavior, Monitors & Desktops, Window Preview, About Krema, About KDE
-- FormCard-based layout with sliders, card pickers, switches, spin boxes and combo boxes
+- Settings window titled "Settings" opens as separate window, on the Size & Zoom page
+- Sidebar pages: Size & Zoom, Position, Look, Light & Shadow, Attention & Badges, Behavior, Displays & Desktops, Window Previews, About
+- Stage with dock handles above grouped cards of card pickers, switches, and timelines
 - Settings UI is fully accessible via AT-SPI
 
-**Verification:** window list (krema window count +1), AT-SPI (FormCard widgets), screenshot (dialog layout)
+**Verification:** window list (krema window count +1), AT-SPI (page list, handles, card pickers), screenshot (dialog layout)
 
 **Automated:** tests/appium/test_04_context_menu.py::test_ctx006_settings_entry_opens_the_settings_window
 

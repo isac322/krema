@@ -6,14 +6,19 @@
 #include "krema.h"
 #include "multidockmanager.h"
 #include "outputordermonitor.h"
+#include "settingshistory.h"
 #include "style/backgroundstyle.h"
 #include "utils/zoomlayoutvariant.h"
 
+#include <KApplicationTrader>
 #include <KConfigGroup>
+#include <KLazyLocalizedString>
 #include <KLocalizedQmlContext>
+#include <KService>
 #include <KSharedConfig>
 
 #include <QDir>
+#include <QEvent>
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QLoggingCategory>
@@ -26,6 +31,8 @@
 #include <QScreen>
 #include <QStandardPaths>
 
+#include <algorithm>
+#include <array>
 #include <utility>
 
 Q_LOGGING_CATEGORY(lcSettingsWindow, "krema.settings.window")
@@ -35,6 +42,8 @@ namespace
 
 // Fallback when no screen is known (also gives the 16:9 aspect).
 constexpr QSizeF kFallbackScreenSize(1920.0, 1080.0);
+
+constexpr QSize kWallpaperThumbnailSize(960, 600);
 
 // Picks the image of a wallpaper package (contents/images[_dark]/WxH.ext)
 // closest to the screen: the smallest image covering it, else the largest.
@@ -146,6 +155,94 @@ QString plasmaWallpaperEntry()
     return anyImage;
 }
 
+constexpr qsizetype kMinPreviewApps = 5;
+constexpr qsizetype kMaxPreviewApps = 6;
+
+// Apps that fill up the previews when few are pinned. The icon name is also
+// (part of) the app's desktop entry name.
+struct CommonApp {
+    QLatin1StringView icon;
+    QLatin1StringView fallback;
+    KLazyLocalizedString name;
+};
+
+constexpr std::array<CommonApp, 6> kCommonApps{{
+    {QLatin1StringView("org.kde.dolphin"), QLatin1StringView("system-file-manager"), kli18nc("@label application name", "Dolphin")},
+    {QLatin1StringView("org.kde.konsole"), QLatin1StringView("utilities-terminal"), kli18nc("@label application name", "Konsole")},
+    {QLatin1StringView("org.kde.kate"), QLatin1StringView("accessories-text-editor"), kli18nc("@label application name", "Kate")},
+    {QLatin1StringView("firefox"), QLatin1StringView("org.kde.falkon"), kli18nc("@label application name", "Firefox")},
+    {QLatin1StringView("systemsettings"), QLatin1StringView("preferences-system"), kli18nc("@label application name", "System Settings")},
+    {QLatin1StringView("org.kde.discover"), QLatin1StringView("system-software-install"), kli18nc("@label application name", "Discover")},
+}};
+
+// The user's default app for one of the task manager's preferred:// launchers.
+KService::Ptr preferredService(const QString &role)
+{
+    if (role == QLatin1String("browser")) {
+        return KApplicationTrader::preferredService(QStringLiteral("x-scheme-handler/http"));
+    }
+    if (role == QLatin1String("mailer")) {
+        return KApplicationTrader::preferredService(QStringLiteral("x-scheme-handler/mailto"));
+    }
+    if (role == QLatin1String("filemanager")) {
+        return KApplicationTrader::preferredService(QStringLiteral("inode/directory"));
+    }
+    if (role == QLatin1String("terminal")) {
+        const KConfigGroup general = KSharedConfig::openConfig()->group(QStringLiteral("General"));
+        return KService::serviceByStorageId(general.readEntry("TerminalService", QStringLiteral("org.kde.konsole.desktop")));
+    }
+    return {};
+}
+
+// App behind a pinned launcher entry: an applications:, preferred:// or
+// desktop file URL. Null if the app is not installed.
+KService::Ptr serviceForLauncher(const QString &launcher)
+{
+    // Launchers limited to some activities are stored as "[ids]\nurl".
+    const QUrl url(launcher.sliced(launcher.lastIndexOf(QLatin1Char('\n')) + 1));
+    KService::Ptr service;
+    if (url.scheme() == QLatin1String("preferred")) {
+        service = preferredService(url.host());
+    } else if (url.scheme() == QLatin1String("applications")) {
+        service = KService::serviceByStorageId(url.path());
+    } else if (url.isLocalFile()) {
+        service = KService::serviceByStorageId(url.toLocalFile());
+    }
+    return service && service->isValid() ? service : KService::Ptr();
+}
+
+// Its position decides the entry's window state, so previews show all of them.
+void appendPreviewApp(QVariantList &apps, const QString &icon, const QString &fallback, const QString &name)
+{
+    QString state;
+    qreal padding = 1.0;
+    switch (apps.size()) {
+    case 0:
+    case 3:
+        state = QStringLiteral("inactive");
+        break;
+    case 1:
+        state = QStringLiteral("active");
+        break;
+    case 2:
+        state = QStringLiteral("minimized");
+        padding = 0.82;
+        break;
+    default:
+        state = QStringLiteral("launcher");
+        padding = apps.size() == 4 ? 0.88 : 1.0;
+        break;
+    }
+    apps.append(QVariantMap{
+        {QStringLiteral("icon"), icon},
+        {QStringLiteral("fallback"), fallback},
+        {QStringLiteral("name"), name},
+        {QStringLiteral("state"), state},
+        {QStringLiteral("badge"), 0},
+        {QStringLiteral("padding"), padding},
+    });
+}
+
 } // namespace
 
 namespace krema
@@ -154,7 +251,20 @@ namespace krema
 SettingsWindow::SettingsWindow(KremaSettings *settings, QObject *parent)
     : QObject(parent)
     , m_settings(settings)
+    , m_history(new SettingsHistory(settings, this))
 {
+    connect(m_history, &SettingsHistory::undoKeysChanged, this, &SettingsWindow::undoKeysChanged);
+    connect(m_history, &SettingsHistory::undoKeysChanged, this, &SettingsWindow::canUndoChanged);
+    connect(m_history, &SettingsHistory::redoKeysChanged, this, &SettingsWindow::redoKeysChanged);
+    connect(m_history, &SettingsHistory::redoKeysChanged, this, &SettingsWindow::canRedoChanged);
+    connect(m_history, &SettingsHistory::revisionChanged, this, &SettingsWindow::revisionChanged);
+    // While closed, the next open() picks the change up.
+    connect(m_settings, &KremaSettings::PinnedLaunchersChanged, this, [this] {
+        if (m_configWindow) {
+            updatePreviewApps();
+        }
+    });
+
     auto *outputOrder = OutputOrderMonitor::instance();
     connect(outputOrder, &OutputOrderMonitor::primaryOutputChanged, this, &SettingsWindow::updateAvailableScreens);
     connect(m_settings, &KremaSettings::SelectedOutputsChanged, this, &SettingsWindow::updateAvailableScreens);
@@ -226,6 +336,35 @@ qreal SettingsWindow::screenAspect() const
     return size.width() / size.height();
 }
 
+QSize SettingsWindow::wallpaperThumbnailSize() const
+{
+    return kWallpaperThumbnailSize;
+}
+
+// Qt Quick soon drops decoded images that no Image refers to. An Image that
+// is never shown holds the thumbnail across page changes. Its size and fill
+// mode are part of the cache key and must match those in DesktopStage.qml.
+void SettingsWindow::keepWallpaperWarm(QQuickWindow *win)
+{
+    constexpr int preserveAspectCrop = 2; // Image.PreserveAspectCrop
+    QQmlComponent component(m_engine);
+    component.loadFromModule("QtQuick", "Image");
+    QObject *image = component.createWithInitialProperties({
+        {QStringLiteral("asynchronous"), true},
+        {QStringLiteral("fillMode"), preserveAspectCrop},
+        {QStringLiteral("sourceSize"), kWallpaperThumbnailSize},
+        {QStringLiteral("source"), m_wallpaperUrl},
+    });
+    if (!image) {
+        qCWarning(lcSettingsWindow) << "Failed to preload the wallpaper:" << component.errorString();
+        return;
+    }
+    image->setParent(win);
+    connect(this, &SettingsWindow::wallpaperUrlChanged, image, [this, image] {
+        image->setProperty("source", m_wallpaperUrl);
+    });
+}
+
 QSizeF SettingsWindow::screenSize() const
 {
     return m_screenSize.isEmpty() ? kFallbackScreenSize : m_screenSize;
@@ -259,6 +398,126 @@ void SettingsWindow::updateWallpaper()
         m_wallpaperUrl = url;
         Q_EMIT wallpaperUrlChanged();
     }
+}
+
+QVariantList SettingsWindow::previewApps() const
+{
+    return m_previewApps;
+}
+
+void SettingsWindow::updatePreviewApps()
+{
+    std::array<bool, kCommonApps.size()> present{};
+
+    QVariantList apps;
+    apps.reserve(kMaxPreviewApps);
+    const QStringList launchers = m_settings->pinnedLaunchers();
+    for (const QString &launcher : launchers) {
+        if (apps.size() == kMaxPreviewApps) {
+            break;
+        }
+        const KService::Ptr service = serviceForLauncher(launcher);
+        if (!service) {
+            continue;
+        }
+        QString fallback = QStringLiteral("application-x-executable");
+        const auto match = std::ranges::find_if(kCommonApps, [entryName = service->desktopEntryName()](const CommonApp &app) {
+            return entryName.contains(app.icon, Qt::CaseInsensitive);
+        });
+        if (match != kCommonApps.end()) {
+            present[match - kCommonApps.begin()] = true;
+            fallback = match->fallback;
+        }
+        appendPreviewApp(apps, service->icon(), fallback, service->name());
+    }
+    for (std::size_t i = 0; i < kCommonApps.size() && apps.size() < kMinPreviewApps; ++i) {
+        if (!present[i]) {
+            const CommonApp &app = kCommonApps[i];
+            appendPreviewApp(apps, app.icon, app.fallback, app.name.toString());
+        }
+    }
+    QVariantMap last = apps.constLast().toMap();
+    last.insert(QStringLiteral("badge"), 3);
+    apps.last() = last;
+
+    if (apps != m_previewApps) {
+        m_previewApps = std::move(apps);
+        Q_EMIT previewAppsChanged();
+    }
+}
+
+QColor SettingsWindow::systemPanelColor() const
+{
+    return m_systemPanelColor;
+}
+
+QColor SettingsWindow::accentPanelColor() const
+{
+    return m_accentPanelColor;
+}
+
+void SettingsWindow::updatePanelColors()
+{
+    const QColor system = computeBackgroundColor(BackgroundStyleType::PanelInherit, QString(), 1.0, false);
+    const QColor accent = computeBackgroundColor(BackgroundStyleType::PanelInherit, QString(), 1.0, true);
+    if (system != m_systemPanelColor || accent != m_accentPanelColor) {
+        m_systemPanelColor = system;
+        m_accentPanelColor = accent;
+        Q_EMIT panelColorsChanged();
+    }
+}
+
+bool SettingsWindow::eventFilter(QObject *watched, QEvent *event)
+{
+    if (event->type() == QEvent::ApplicationPaletteChange && watched == qGuiApp) {
+        updatePanelColors();
+    }
+    return QObject::eventFilter(watched, event);
+}
+
+bool SettingsWindow::canUndo() const
+{
+    return !m_history->undoKeys().isEmpty();
+}
+
+bool SettingsWindow::canRedo() const
+{
+    return !m_history->redoKeys().isEmpty();
+}
+
+QStringList SettingsWindow::undoKeys() const
+{
+    return m_history->undoKeys();
+}
+
+QStringList SettingsWindow::redoKeys() const
+{
+    return m_history->redoKeys();
+}
+
+int SettingsWindow::revision() const
+{
+    return m_history->revision();
+}
+
+void SettingsWindow::undo()
+{
+    m_history->undo();
+}
+
+void SettingsWindow::redo()
+{
+    m_history->redo();
+}
+
+void SettingsWindow::restoreDefaults(const QStringList &keys)
+{
+    m_history->restoreDefaults(keys);
+}
+
+bool SettingsWindow::isDefault(const QStringList &keys) const
+{
+    return m_history->isDefault(keys);
 }
 
 void SettingsWindow::watchScreen(QScreen *screen)
@@ -371,10 +630,14 @@ void SettingsWindow::open(const QString &defaultModule)
     } else {
         // Pick up wallpaper changes made since the last open.
         updateWallpaper();
+        updatePreviewApps();
+        updatePanelColors();
         m_configWindow = createWindow(defaultModule);
         if (!m_configWindow) {
             return;
         }
+        qGuiApp->installEventFilter(this);
+        m_history->start();
     }
 
     m_configWindow->show();
@@ -424,6 +687,7 @@ QQuickWindow *SettingsWindow::createWindow(const QString &defaultModule)
     // never by the QML garbage collector.
     QQmlEngine::setObjectOwnership(win, QQmlEngine::CppOwnership);
     win->setIcon(QGuiApplication::windowIcon());
+    keepWallpaperWarm(win);
 
     connect(win, &QWindow::visibleChanged, this, [this, win](bool visible) {
         // Only forward close events — open is emitted by open().
@@ -451,6 +715,8 @@ void SettingsWindow::onWindowHidden(QQuickWindow *win)
     });
     m_closedWindows.append(win);
     win->deleteLater();
+    qGuiApp->removeEventFilter(this);
+    m_history->stop();
 
     if (m_visible) {
         m_visible = false;

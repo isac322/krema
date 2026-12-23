@@ -396,6 +396,10 @@ class SessionDriver:
         self.close()
 
 
+# Byte order of the 32-bit QImage::Format values KWin ScreenShot2 reports.
+SCREENSHOT_BYTE_ORDER = {4: "BGRA", 5: "BGRA", 6: "BGRA", 16: "RGBA", 17: "RGBA", 18: "RGBA"}
+
+
 class FrameRecorder:
     """Capture KWin ScreenShot2 frames and composite cursor + click ripple + HUD."""
 
@@ -446,6 +450,7 @@ class FrameRecorder:
             width = int(meta["width"])
             height = int(meta["height"])
             stride = int(meta.get("stride", width * 4))
+            byte_order = SCREENSHOT_BYTE_ORDER[int(meta["format"])]
             origin_x = float(meta.get("x", 0.0))
             origin_y = float(meta.get("y", 0.0))
             scale = float(meta.get("scale", 1.0))
@@ -456,7 +461,7 @@ class FrameRecorder:
             os.close(r_fd)
         if len(raw) < stride * height:
             return False
-        img = Image.frombuffer("RGBA", (width, height), bytes(raw), "raw", "BGRA", stride, 1).copy()
+        img = Image.frombuffer("RGBA", (width, height), bytes(raw), "raw", byte_order, stride, 1).copy()
         click_age = time.monotonic() - self.driver.last_click_time if self.driver.last_click_time > 0 else -1.0
         px = (self.driver.x - origin_x) * scale
         py = (self.driver.y - origin_y) * scale

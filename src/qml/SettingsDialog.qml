@@ -5,13 +5,10 @@ import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
-import org.kde.kirigamiaddons.delegates as Delegates
-import org.kde.kirigamiaddons.formcard as FormCard
 
 // Settings window: a searchable sidebar of pages next to the selected page.
-// Kirigami.AbstractApplicationWindow has no pageStack (Kirigami's
-// ApplicationWindow PageRow intercepts input) but provides
-// showPassiveNotification(), which FormCard's AboutPage calls. AT-SPI2
+// Kirigami.AbstractApplicationWindow has no pageStack: Kirigami's
+// ApplicationWindow PageRow intercepts input. AT-SPI2
 // accessibility works correctly — sidebar and content share one coordinate
 // space.
 //
@@ -22,10 +19,10 @@ Kirigami.AbstractApplicationWindow {
     id: root
 
     title: i18n("Settings")
-    width: Kirigami.Units.gridUnit * 56
-    height: Kirigami.Units.gridUnit * 40
-    minimumWidth: Kirigami.Units.gridUnit * 36
-    minimumHeight: Kirigami.Units.gridUnit * 24
+    width: Kirigami.Units.gridUnit * 60
+    height: Kirigami.Units.gridUnit * 44
+    minimumWidth: Kirigami.Units.gridUnit * 46
+    minimumHeight: Kirigami.Units.gridUnit * 34
 
     color: Kirigami.Theme.backgroundColor
     Kirigami.Theme.colorSet: Kirigami.Theme.Window
@@ -35,89 +32,204 @@ Kirigami.AbstractApplicationWindow {
     property string defaultModule: ""
     // Module whose page is shown.
     property string currentModule: ""
+    // Numbers are shown next to the page (its inspector); shared by all pages.
+    // Changed through setExactValuesShown().
+    property bool exactValuesShown: false
 
-    // Sidebar entries in display order. `keywords` are the setting names of
-    // the page so the search field also finds pages by their settings.
+    // The window was widened for the inspector.
+    readonly property bool inspectorGrown: _inspectorGrowth > 0
+    // Width gained since: what the inspector takes without covering the page.
+    // The compositor may refuse the wider size, so it follows the real width.
+    readonly property real inspectorRoom: Math.max(0, Math.min(_inspectorGrowth, width - _widthBeforeInspector))
+    property real _inspectorGrowth: 0
+    property real _widthBeforeInspector: 0
+
+    // Labels of disabled controls. Opaque, and taken from the window because
+    // Theme.textColor inside a disabled item is already the disabled color.
+    readonly property color fadedTextColor: Kirigami.ColorUtils.linearInterpolation(
+        Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.5)
+
+    // Sidebar entries in display order. `tile` names the icon tile's color.
+    // `settings` drives the search and leads from a change to its setting:
+    // - name: what the search result shows
+    // - control: accessible name of its control, where that differs
+    // - keys: kcfg names
+    // - words: other texts of the page about it (group, tiles, descriptions)
+    //   and synonyms; one text may hold several, separated by commas
     readonly property var modules: [
         {
             moduleId: "icons",
-            text: i18n("Icons"),
-            iconName: "preferences-desktop-icons",
-            group: "",
-            keywords: [i18n("Icon size"), i18n("Icon spacing"), i18n("Zoom factor"), i18n("Zoom style"), i18n("Zoom animation"),
-                i18n("Icon size normalization"), i18n("Icon scale"), i18n("Active window icon opacity"),
-                i18n("Inactive window and launcher icon opacity"), i18n("Minimized window icon opacity")]
+            text: i18n("Size & Zoom"),
+            iconName: "zoom-in-symbolic",
+            iconFallback: "zoom-in",
+            tile: "blue",
+            settings: [
+                { name: i18n("Icon size"), keys: ["IconSize"], words: [i18nc("search keywords", "bigger, smaller, large, small, dock size, height")] },
+                { name: i18n("Icon spacing"), keys: ["IconSpacing"], words: [i18nc("search keywords", "gap, distance, padding, between icons")] },
+                { name: i18n("Zoom factor"), keys: ["MaxZoomFactor"], words: [i18nc("search keywords", "magnification, magnify, hover, enlarge")] },
+                { name: i18n("Zoom style"), keys: ["ZoomStyle"],
+                    words: [i18n("Neighbors move aside"), i18n("Icons overlap"), i18nc("search keywords", "parabolic, in place, magnification")] },
+                { name: i18n("Zoom animation"), keys: ["ZoomAnimationPreset", "ZoomInDuration", "ZoomOutDuration", "ZoomInEasing", "ZoomOutEasing"],
+                    words: [i18n("Natural"), i18n("Quick"), i18n("Relaxed"), i18n("Instant"), i18n("Custom"), i18n("Zoom-in duration"),
+                        i18n("Zoom-out duration"), i18nc("search keywords", "speed, fast, slow, easing, curve")] }
+            ]
         },
         {
             moduleId: "layout",
-            text: i18n("Layout & Position"),
-            iconName: "preferences-desktop-display",
-            group: "",
-            keywords: [i18n("Screen edge"), i18n("Floating"), i18n("Floating margin"), i18n("Margin"), i18n("Gap"),
-                i18n("Measure gap from"), i18n("Panels"), i18n("Taskbar"), i18n("Corner radius")]
+            text: i18n("Position"),
+            iconName: "transform-move-symbolic",
+            iconFallback: "transform-move",
+            tile: "green",
+            settings: [
+                { name: i18n("Screen edge"), keys: ["Edge"],
+                    words: [i18n("Top"), i18n("Bottom"), i18n("Left"), i18n("Right"),
+                        i18nc("search keywords", "side, location, place, move, orientation, vertical, horizontal")] },
+                { name: i18n("Floating"), keys: ["Floating"], words: [i18nc("search keywords", "attached, detached, lift, hover")] },
+                { name: i18n("Floating margin"), keys: ["FloatingMargin"], words: [i18nc("search keywords", "gap, distance, offset, lift")] },
+                { name: i18n("Measure gap from"), keys: ["FloatingMarginReference"],
+                    words: [i18n("Ignores panels"), i18n("Keeps clear of an always-visible panel"), i18nc("search keywords", "taskbar, margin")] }
+            ]
         },
         {
             moduleId: "panelstyle",
-            text: i18n("Panel Style"),
-            iconName: "preferences-desktop-color",
-            group: "",
-            keywords: [i18n("Style"), i18n("Opacity"), i18n("Use system color"), i18n("Use accent color"), i18n("Tint color")]
+            text: i18n("Look"),
+            iconName: "color-fill-symbolic",
+            iconFallback: "color-fill",
+            tile: "purple",
+            settings: [
+                { name: i18n("Material"), control: i18n("Style"), keys: ["BackgroundStyle"],
+                    words: [i18n("Match Plasma"), i18n("Smooth blur, like the Plasma panel"), i18n("Transparent"), i18n("Only the icons"),
+                        i18n("Tinted"), i18n("Colored glass without blur"), i18n("Acrylic"), i18n("Blur with a fine grain"),
+                        i18nc("search keywords", "panel style, background, theme, translucent, frosted, appearance")] },
+                { name: i18n("Corner radius"), keys: ["CornerRadius"], words: [i18nc("search keywords", "rounded, round, square, shape")] },
+                { name: i18n("Opacity"), keys: ["BackgroundOpacity"],
+                    words: [i18nc("search keywords", "transparent, transparency, translucent, see-through, alpha, solid, clear")] },
+                { name: i18n("Panel color"), keys: ["UseSystemColor", "UseAccentColor", "TintColor"],
+                    words: [i18n("Tint color"), i18n("Use system color"), i18n("Use accent color"), i18nc("search keywords", "system, accent, colour, background, dark, light")] },
+                { name: i18n("Active window icon opacity"), keys: ["IconOpacityActive"],
+                    words: [i18n("Icon presence"), i18nc("search keywords", "transparent, transparency, fade, dim")] },
+                { name: i18n("Inactive window and launcher icon opacity"), keys: ["IconOpacityInactive"],
+                    words: [i18n("Icon presence"), i18nc("search keywords", "transparent, transparency, fade, dim, background")] },
+                { name: i18n("Minimized window icon opacity"), keys: ["IconOpacityMinimized"],
+                    words: [i18n("Icon presence"), i18nc("search keywords", "transparent, transparency, fade, dim")] },
+                { name: i18n("Icon fit"), control: i18n("Icon size normalization"), keys: ["IconNormalization"],
+                    words: [i18nc("@option:radio icon sizes", "As shipped"), i18nc("@option:radio icon sizes", "Evened out"),
+                        i18n("Keeps built-in margins"), i18n("Removes built-in margins"), i18nc("search keywords", "normalize, padding, uneven")] },
+                { name: i18n("Icon scale"), keys: ["IconScale"], words: [i18n("Icon fit"), i18nc("search keywords", "size, padding, margin")] }
+            ]
         },
         {
             moduleId: "shadow",
-            text: i18n("Shadow"),
-            iconName: "preferences-desktop-effects",
-            group: "",
-            keywords: [i18n("Enable shadow"), i18n("Light X"), i18n("Light Y"), i18n("Light height"), i18n("Light radius"),
-                i18n("Panel elevation"), i18n("Shadow intensity"), i18n("Shadow color")]
+            text: i18n("Light & Shadow"),
+            iconName: "weather-clear-symbolic",
+            iconFallback: "weather-clear",
+            tile: "orange",
+            settings: [
+                { name: i18n("Enable shadow"), keys: ["ShadowEnabled"], words: [i18nc("search keywords", "drop shadow, turn on, turn off")] },
+                { name: i18n("Light position"), keys: ["ShadowLightX", "ShadowLightY"],
+                    words: [i18n("Light X"), i18n("Light Y"), i18nc("search keywords", "lamp, sun, direction, angle")] },
+                { name: i18n("Light height"), keys: ["ShadowLightZ"], words: [i18nc("search keywords", "lamp, sun, distance")] },
+                { name: i18n("Light radius"), keys: ["ShadowLightRadius"], words: [i18nc("search keywords", "lamp, soft, softness, blur, sharp")] },
+                { name: i18n("Panel elevation"), keys: ["ShadowElevation"], words: [i18nc("search keywords", "lift, depth, height, raise")] },
+                { name: i18n("Shadow intensity"), keys: ["ShadowIntensity"],
+                    words: [i18n("Strength"), i18nc("search keywords", "dark, faint, opacity, strong")] },
+                { name: i18n("Light mood"), keys: [],
+                    words: [i18n("Noon"), i18n("Morning"), i18n("Evening"), i18n("Studio"), i18n("Night"), i18nc("search keywords", "preset, lamp")] },
+                { name: i18n("Shadow color"), keys: ["ShadowColor"], words: [i18nc("search keywords", "colour, tint")] }
+            ]
         },
         {
             moduleId: "animations",
-            text: i18n("Animations & Badges"),
-            iconName: "preferences-desktop-notification",
-            group: "",
-            keywords: [i18n("Attention animation"), i18n("Badge display"), i18n("Badge position"),
-                i18n("Use accent color"), i18n("Badge color")]
+            text: i18n("Attention & Badges"),
+            iconName: "notifications-symbolic",
+            iconFallback: "preferences-desktop-notification",
+            tile: "red",
+            settings: [
+                { name: i18n("Attention animation"), keys: ["AttentionAnimation"],
+                    words: [i18n("None"), i18n("Bounce"), i18n("Wiggle"), i18n("Pulse"), i18n("Glow"), i18n("Dot color"), i18n("Blink"),
+                        i18nc("search keywords", "notifications, urgent, alert, shake, flash")] },
+                { name: i18n("Attention duration"), keys: ["AttentionAnimationDuration"],
+                    words: [i18n("Dock calms down"), i18nc("search keywords", "time, how long, notifications, seconds")] },
+                { name: i18n("Badge display"), keys: ["BadgeDisplayMode"],
+                    words: [i18n("Badges"), i18n("Number"), i18n("Dot"), i18n("Off"), i18nc("search keywords", "notifications, unread, count, counter")] },
+                { name: i18n("Badge position"), keys: ["BadgePosition"],
+                    words: [i18n("Top-Right"), i18n("Top-Left"), i18n("Auto (edge-aware)"), i18nc("search keywords", "corner")] },
+                { name: i18n("Badge color"), keys: ["BadgeUseAccentColor", "BadgeCustomColor"],
+                    words: [i18n("Accent"), i18n("Use accent color"), i18nc("search keywords", "colour")] }
+            ]
         },
         {
             moduleId: "behavior",
             text: i18n("Behavior"),
-            iconName: "preferences-system",
-            group: "",
-            keywords: [i18n("Visibility mode"), i18n("Reserve screen space"), i18n("Only dodge active window"),
-                i18n("Show delay (ms)"), i18n("Hide delay (ms)"), i18n("Separate pinned and running apps"),
-                i18n("Single window click action"), i18n("Grouped window click action"), i18n("Reveal trigger"),
-                i18n("Dock position")]
+            iconName: "configure-symbolic",
+            iconFallback: "configure",
+            tile: "pink",
+            settings: [
+                { name: i18n("Visibility"), control: i18n("Visibility mode"), keys: ["VisibilityMode"],
+                    words: [i18n("Always visible"), i18n("Stays on screen"), i18n("Auto hide"), i18n("Shows at the screen edge"),
+                        i18n("Dodge windows"), i18n("Hides under windows"), i18nc("search keywords", "autohide, hidden, disappear, show")] },
+                { name: i18n("Reserve screen space"), keys: ["ReserveScreenSpace"],
+                    words: [i18n("Maximized windows avoid the dock"), i18nc("search keywords", "maximize, strut, cover")] },
+                { name: i18n("Only dodge active window"), keys: ["DodgeActiveOnly"],
+                    words: [i18n("When off, hides for any overlapping window")] },
+                { name: i18n("Show delay"), keys: ["ShowDelay"], words: [i18n("Timing"), i18nc("search keywords", "time, speed, wait, reveal, appear")] },
+                { name: i18n("Hide delay"), keys: ["HideDelay"], words: [i18n("Timing"), i18nc("search keywords", "time, speed, wait, autohide")] },
+                { name: i18n("Reveal trigger"), keys: ["RevealTriggerLocation"],
+                    words: [i18n("Screen edge"), i18n("Dock position"), i18n("When a panel shares the dock's edge"), i18nc("search keywords", "autohide, show")] },
+                { name: i18n("Single window click action"), keys: ["SingleWindowClickAction"],
+                    words: [i18n("Clicking an app"), i18n("Activate window"), i18n("Minimize active window"), i18nc("search keywords", "mouse, focus")] },
+                { name: i18n("Grouped window click action"), keys: ["GroupedWindowClickAction"],
+                    words: [i18n("Clicking an app"), i18n("Cycle through windows"), i18n("Show window previews"), i18n("Minimize active window"),
+                        i18nc("search keywords", "mouse, several windows, group")] },
+                { name: i18n("Separate pinned and running apps"), keys: ["SeparateLaunchers"],
+                    words: [i18n("Apps that are only running follow after a divider"), i18nc("search keywords", "launchers, favorites, separator, line")] }
+            ]
         },
         {
             moduleId: "monitors",
-            text: i18n("Monitors & Desktops"),
-            iconName: "video-display",
-            group: "",
-            keywords: [i18n("Monitor mode"), i18n("Selected monitors"), i18n("Follow trigger"), i18n("Screen transition"),
-                i18n("Virtual desktops"), i18n("Display mode"), i18n("Other desktop opacity")]
+            text: i18n("Displays & Desktops"),
+            iconName: "monitor-symbolic",
+            iconFallback: "video-display",
+            tile: "indigo",
+            settings: [
+                { name: i18n("Displays"), control: i18n("Monitor mode"), keys: ["MonitorMode", "SelectedOutputs"],
+                    words: [i18n("Primary display only"), i18n("All displays"), i18n("Follow active display"), i18n("Selected displays"),
+                        i18nc("search keywords", "monitors, screens, multiple")] },
+                { name: i18n("What the dock follows"), control: i18n("Follow trigger"), keys: ["FollowActiveTrigger"],
+                    words: [i18n("Mouse position"), i18n("Active window focus"), i18nc("search keywords", "pointer, monitor, screen")] },
+                { name: i18n("How it travels"), control: i18n("Screen transition"), keys: ["ScreenTransition"],
+                    words: [i18n("Fade"), i18n("Slide"), i18n("Instant"), i18nc("search keywords", "animation, speed, monitor")] },
+                { name: i18n("Virtual desktops"), control: i18n("Display mode"), keys: ["VirtualDesktopMode"],
+                    words: [i18n("Show all windows"), i18n("Dim other desktops"), i18n("Current desktop only"), i18nc("search keywords", "workspaces")] },
+                { name: i18n("Other desktop opacity"), keys: ["OtherDesktopOpacity"],
+                    words: [i18n("Other desktops"), i18nc("search keywords", "transparent, transparency, dim, fade, workspaces")] }
+            ]
         },
         {
             moduleId: "preview",
-            text: i18n("Window Preview"),
-            iconName: "view-preview",
-            group: "",
-            keywords: [i18n("Show window previews on hover"), i18n("Thumbnail width (px)"), i18n("Hover delay (ms)"),
-                i18n("Hide delay (ms)")]
+            text: i18n("Window Previews"),
+            iconName: "view-preview-symbolic",
+            iconFallback: "view-preview",
+            tile: "teal",
+            settings: [
+                { name: i18n("Show window previews on hover"), keys: ["PreviewEnabled"],
+                    words: [i18nc("search keywords", "thumbnails, popup, tooltip, turn on, turn off")] },
+                { name: i18n("Thumbnail width"), keys: ["PreviewThumbnailSize"], words: [i18nc("search keywords", "preview size, bigger, smaller, large")] },
+                { name: i18n("Hover delay"), keys: ["PreviewHoverDelay"], words: [i18n("Timing"), i18nc("search keywords", "time, speed, wait, open")] },
+                { name: i18n("Hide delay"), keys: ["PreviewHideDelay"], words: [i18n("Timing"), i18nc("search keywords", "time, speed, wait, close")] }
+            ]
         },
         {
             moduleId: "about",
-            text: i18n("About Krema"),
-            iconName: "help-about",
-            group: i18nc("@title:group", "About"),
-            keywords: [i18n("Version"), i18n("Authors"), i18n("License")]
-        },
-        {
-            moduleId: "aboutkde",
-            text: i18n("About KDE"),
-            iconName: "kde",
-            group: i18nc("@title:group", "About"),
-            keywords: [i18n("KDE")]
+            text: i18n("About"),
+            iconName: "help-about-symbolic",
+            iconFallback: "help-about",
+            tile: "gray",
+            settings: [
+                { name: i18n("Credits"), keys: [], words: [i18nc("search keywords", "authors, translators, developers")] },
+                { name: i18n("KDE"), keys: [], words: [i18n("Get Involved")] },
+                { name: i18n("License"), keys: [], words: [i18n("Krema"), i18nc("search keywords", "version, homepage, report bug, help")] }
+            ]
         }
     ]
 
@@ -129,8 +241,36 @@ Kirigami.AbstractApplicationWindow {
         "animations": "settings/AnimationsPage.qml",
         "behavior": "settings/BehaviorPage.qml",
         "monitors": "settings/MonitorsPage.qml",
-        "preview": "settings/PreviewPage.qml"
+        "preview": "settings/PreviewPage.qml",
+        "about": "settings/AboutPage.qml"
     })
+
+    // The lighter of the theme's two inks: symbols on the colored tiles.
+    readonly property color tileInk: Kirigami.ColorUtils.brightnessForColor(Kirigami.Theme.backgroundColor) === Kirigami.ColorUtils.Light
+        ? Kirigami.Theme.backgroundColor : Kirigami.Theme.textColor
+
+    function tileColor(name) {
+        switch (name) {
+        case "blue":
+            return Kirigami.Theme.linkColor;
+        case "green":
+            return Kirigami.Theme.positiveTextColor;
+        case "purple":
+            return Kirigami.Theme.visitedLinkColor;
+        case "orange":
+            return Kirigami.Theme.neutralTextColor;
+        case "red":
+            return Kirigami.Theme.negativeTextColor;
+        // The theme has no more hues of its own: blends of two.
+        case "pink":
+            return Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.negativeTextColor, Kirigami.Theme.visitedLinkColor, 0.5);
+        case "indigo":
+            return Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.linkColor, Kirigami.Theme.visitedLinkColor, 0.5);
+        case "teal":
+            return Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.linkColor, Kirigami.Theme.positiveTextColor, 0.5);
+        }
+        return Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.5);
+    }
 
     // Page components created on first use, keyed by module id.
     property var pageComponents: ({})
@@ -138,21 +278,143 @@ Kirigami.AbstractApplicationWindow {
     property Item _shadowScene: null
     property Item _shadowSceneHost: null
 
-    // Entries matching the search text. The current page always stays listed
-    // so the selection never disappears from the sidebar.
-    readonly property var visibleModules: {
-        const query = searchField.text.trim().toLowerCase();
-        if (query.length === 0) {
-            return modules;
+    // Words of the search text, without hyphens and signs like "&".
+    readonly property var searchWords: searchField.text.toLowerCase().split(/\s+/)
+        .map(word => word.replace(/[-\u2010-\u2014&,]/g, "")).filter(word => word.length > 0)
+    // Module id -> its best matching setting, null if only the page's title
+    // matches. Pages that do not match are missing.
+    readonly property var searchMatches: {
+        const matches = {};
+        if (searchWords.length > 0) {
+            for (const module of modules) {
+                const setting = matchingSetting(module);
+                if (setting !== undefined) {
+                    matches[module.moduleId] = setting;
+                }
+            }
         }
-        return modules.filter(entry => entry.moduleId === currentModule
-                              || entry.text.toLowerCase().includes(query)
-                              || entry.keywords.some(keyword => keyword.toLowerCase().includes(query)));
+        return matches;
+    }
+    // Entries matching the search text.
+    readonly property var visibleModules: searchWords.length === 0 ? modules
+        : modules.filter(entry => searchMatches[entry.moduleId] !== undefined)
+
+    // Whether @p text has @p word inside one of its words, or starting at one
+    // and running over spaces and hyphens ("autohide" finds "Auto hide").
+    function textMatches(text, word) {
+        return text.toLowerCase().split(",").some(phrase => {
+            const parts = phrase.split(/[\s\-\u2010-\u2014&]+/);
+            return parts.some((part, index) => part.includes(word) || parts.slice(index).join("").startsWith(word));
+        });
     }
 
-    // Unknown ids (e.g. the former "appearance" module) open the first page.
+    // The setting of a page every search word matches: by its name if
+    // possible, then by its other words, then together with the page's title.
+    // null if the title alone matches, undefined if nothing does.
+    function matchingSetting(module) {
+        const allIn = texts => searchWords.every(word => texts.some(text => textMatches(text, word)));
+        const names = setting => [setting.name, setting.control ?? ""];
+        return module.settings.find(setting => allIn(names(setting)))
+            ?? module.settings.find(setting => allIn(names(setting).concat(setting.words)))
+            ?? (allIn([module.text]) ? null
+                : module.settings.find(setting => allIn(names(setting).concat(setting.words, module.text))));
+    }
+
+    // Opens a page from the sidebar; a search result also points at the
+    // setting that was found.
+    function openEntry(entry) {
+        const setting = searchMatches[entry.moduleId];
+        openModule(entry.moduleId);
+        highlightSetting(setting);
+    }
+
+    function highlightSetting(setting) {
+        if (setting && contentLoader.item) {
+            contentLoader.item.highlightSetting(setting.control ?? setting.name);
+        }
+    }
+
+    // The page holding the settings @p keys (kcfg names), preferably the
+    // current one; undefined for settings of no page.
+    function moduleForKeys(keys) {
+        const holds = module => module.settings.some(setting => setting.keys.some(key => keys.includes(key)));
+        return modules.find(module => module.moduleId === currentModule && holds(module)) ?? modules.find(holds);
+    }
+
+    function undoChange() {
+        if (SettingsWindow.canUndo) {
+            stepHistory(SettingsWindow.undoKeys, () => SettingsWindow.undo());
+        }
+    }
+
+    function redoChange() {
+        if (SettingsWindow.canRedo) {
+            stepHistory(SettingsWindow.redoKeys, () => SettingsWindow.redo());
+        }
+    }
+
+    // A change on another page is shown where it happens: that page opens
+    // first, then the step is taken and its setting pointed at.
+    function stepHistory(keys, step) {
+        const module = moduleForKeys(keys);
+        if (!module || module.moduleId === currentModule) {
+            step();
+            return;
+        }
+        const setting = module.settings.find(entry => entry.keys.some(key => keys.includes(key)));
+        openModule(module.moduleId);
+        step();
+        highlightSetting(setting);
+    }
+
+    // Shows or hides the inspector. The window widens by its width where the
+    // screen has room, so the page keeps its size, and shrinks back after.
+    function setExactValuesShown(shown) {
+        if (shown === exactValuesShown) {
+            return;
+        }
+        const growth = contentLoader.item?.inspectorWidth ?? 0;
+        if (shown) {
+            if (visibility === Window.Windowed && width + growth <= contentLoader.Screen.width) {
+                _widthBeforeInspector = width;
+                _inspectorGrowth = growth;
+                width += growth;
+            }
+            exactValuesShown = true;
+            return;
+        }
+        // Only what was really gained: the user may have resized meanwhile.
+        const gained = inspectorRoom;
+        exactValuesShown = false;
+        if (gained > 0 && visibility === Window.Windowed) {
+            width = Math.max(minimumWidth, width - gained);
+        }
+        _inspectorGrowth = 0;
+    }
+
+    // "aboutkde" is part of the About page; unknown ids (e.g. the former
+    // "appearance" module) open the first page.
     function resolveModule(moduleId) {
+        if (moduleId === "aboutkde") {
+            return "about";
+        }
         return modules.some(entry => entry.moduleId === moduleId) ? moduleId : "icons";
+    }
+
+    // Title of the page holding the settings @p keys (kcfg names).
+    function pageTitleForKeys(keys) {
+        return moduleForKeys(keys)?.text ?? "";
+    }
+
+    // Opens Exact Values with the field of DockSettings property @p key
+    // focused; called by the handles and tracks of the pages.
+    function focusExactValue(key) {
+        const page = contentLoader.item;
+        if (!page || !page.exactValues.some(entry => entry.key === key)) {
+            return;
+        }
+        setExactValuesShown(true);
+        page.focusExactValue(key);
     }
 
     // Called by SettingsWindow to select a page, also while already open.
@@ -212,12 +474,6 @@ Kirigami.AbstractApplicationWindow {
     }
 
     function componentFor(moduleId) {
-        if (moduleId === "about") {
-            return aboutPageComponent;
-        }
-        if (moduleId === "aboutkde") {
-            return aboutKdeComponent;
-        }
         if (!pageComponents[moduleId]) {
             pageComponents[moduleId] = Qt.createComponent(
                 Qt.resolvedUrl(pageUrls[moduleId]),
@@ -234,18 +490,32 @@ Kirigami.AbstractApplicationWindow {
 
     Component.onCompleted: openModule(defaultModule)
 
-    // Same as kirigami-addons' ConfigWindow: Escape closes the window. Key
+    // Escape clears the search first, then closes the window. Key
     // events not taken by the focused control propagate up to contentItem,
     // which also works while the window lacks shortcut focus.
-    contentItem.Keys.onEscapePressed: root.close()
-
-    Component {
-        id: aboutPageComponent
-        FormCard.AboutPage {}
+    contentItem.Keys.onEscapePressed: {
+        if (searchField.text.length > 0) {
+            searchField.clear()
+        } else {
+            root.close()
+        }
     }
-    Component {
-        id: aboutKdeComponent
-        FormCard.AboutKDE {}
+
+    // Ctrl+F belongs to the search field.
+    Shortcut {
+        sequences: ["Ctrl+Z"]
+        enabled: SettingsWindow.canUndo
+        onActivated: root.undoChange()
+    }
+    Shortcut {
+        sequences: ["Ctrl+Shift+Z"]
+        enabled: SettingsWindow.canRedo
+        onActivated: root.redoChange()
+    }
+    Shortcut {
+        sequences: ["Ctrl+E"]
+        enabled: (contentLoader.item?.exactValues.length ?? 0) > 0
+        onActivated: root.setExactValuesShown(!root.exactValuesShown)
     }
 
     // Keeps ShadowScene3D's View3D bound to this QQuickWindow while open.
@@ -267,12 +537,17 @@ Kirigami.AbstractApplicationWindow {
         anchors.fill: parent
         spacing: 0
 
-        // Sidebar: search pill on top, entries with color icons, the
-        // selected entry filled with the accent color.
+        // Sidebar: search pill on top, then one entry per page, the selected
+        // one filled with the accent color.
         Rectangle {
-            Layout.preferredWidth: Kirigami.Units.gridUnit * 14
+            Layout.preferredWidth: Kirigami.Units.gridUnit * 13
             Layout.fillHeight: true
-            color: Kirigami.Theme.backgroundColor
+            color: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.03)
+
+            // Breeze moves the window on presses nothing accepts.
+            MouseArea {
+                anchors.fill: parent
+            }
 
             ColumnLayout {
                 anchors.fill: parent
@@ -317,15 +592,29 @@ Kirigami.AbstractApplicationWindow {
                         border.color: Kirigami.Theme.focusColor
                     }
 
-                    KeyNavigation.down: sidebarList
-                    KeyNavigation.tab: sidebarList
-                    // Return opens the first match other than the current page.
-                    onAccepted: {
-                        const match = root.visibleModules.find(entry => entry.moduleId !== root.currentModule)
-                        if (match && text.trim().length > 0) {
-                            root.openModule(match.moduleId)
+                    // The shown page may not be among the results.
+                    Keys.onDownPressed: {
+                        sidebarList.forceActiveFocus(Qt.TabFocusReason)
+                        if (sidebarList.currentIndex < 0) {
+                            sidebarList.step(1)
                         }
                     }
+                    KeyNavigation.tab: sidebarList
+                    // Return opens the first match.
+                    onAccepted: {
+                        if (root.searchWords.length > 0 && root.visibleModules.length > 0) {
+                            root.openEntry(root.visibleModules[0])
+                        }
+                    }
+                }
+
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    Layout.margins: Kirigami.Units.gridUnit
+                    visible: root.visibleModules.length === 0
+                    text: i18n("No results")
+                    horizontalAlignment: Text.AlignHCenter
+                    color: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.7)
                 }
 
                 QQC2.ScrollView {
@@ -345,9 +634,10 @@ Kirigami.AbstractApplicationWindow {
                         currentIndex: root.moduleIndex(root.currentModule)
                         activeFocusOnTab: true
                         keyNavigationEnabled: false
-                        leftMargin: Kirigami.Units.smallSpacing
-                        rightMargin: Kirigami.Units.smallSpacing
-                        bottomMargin: Kirigami.Units.smallSpacing
+                        leftMargin: Kirigami.Units.largeSpacing
+                        rightMargin: Kirigami.Units.largeSpacing
+                        topMargin: Kirigami.Units.smallSpacing
+                        bottomMargin: Kirigami.Units.largeSpacing
                         Accessible.role: Accessible.List
                         Accessible.name: i18n("Settings pages")
 
@@ -357,7 +647,7 @@ Kirigami.AbstractApplicationWindow {
                                 return
                             }
                             const index = Math.max(0, Math.min(count - 1, currentIndex + delta))
-                            root.openModule(root.visibleModules[index].moduleId)
+                            root.openEntry(root.visibleModules[index])
                             positionViewAtIndex(index, ListView.Contain)
                         }
 
@@ -372,76 +662,125 @@ Kirigami.AbstractApplicationWindow {
                         Keys.onReturnPressed: contentLoader.forceActiveFocus()
                         Keys.onEnterPressed: contentLoader.forceActiveFocus()
 
-                        delegate: ColumnLayout {
+                        delegate: Item {
                             id: entryItem
 
                             required property var modelData
                             required property int index
 
-                            readonly property bool startsGroup: modelData.group.length > 0
-                                && (index === 0 || root.visibleModules[index - 1].group !== modelData.group)
+                            // Name of the setting the search found here.
+                            readonly property string foundSetting: root.searchMatches[modelData.moduleId]?.name ?? ""
+
+                            // About sits apart from the settings.
+                            readonly property real gap: modelData.moduleId === "about" && index > 0 ? Kirigami.Units.gridUnit : 0
 
                             width: ListView.view.width - ListView.view.leftMargin - ListView.view.rightMargin
-                            spacing: 0
+                            height: gap + entryDelegate.implicitHeight
 
-                            // Group title (e.g. "About"), not a page.
-                            QQC2.Label {
-                                Layout.fillWidth: true
-                                Layout.topMargin: Kirigami.Units.largeSpacing * 2
-                                Layout.bottomMargin: Kirigami.Units.smallSpacing
-                                Layout.leftMargin: Kirigami.Units.largeSpacing
-                                visible: entryItem.startsGroup
-                                text: entryItem.modelData.group
-                                elide: Text.ElideRight
-                                font.pointSize: Kirigami.Theme.smallFont.pointSize
-                                font.weight: Font.DemiBold
-                                color: Kirigami.ColorUtils.linearInterpolation(
-                                    Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.7)
-                                Accessible.role: Accessible.Heading
-                            }
-
-                            Delegates.RoundedItemDelegate {
+                            QQC2.ItemDelegate {
                                 id: entryDelegate
-                                Layout.fillWidth: true
 
-                                // The selected entry uses the Selection colors:
-                                // accent background, matching text color.
-                                Kirigami.Theme.colorSet: checked ? Kirigami.Theme.Selection : Kirigami.Theme.Window
-                                Kirigami.Theme.inherit: false
-
-                                verticalPadding: Math.round(Kirigami.Units.smallSpacing / 2)
-                                implicitHeight: Math.max(Math.round(Kirigami.Units.gridUnit * 1.5),
-                                                         Kirigami.Units.iconSizes.smallMedium + 2 * verticalPadding)
-                                    + topInset + bottomInset
-                                icon.width: Kirigami.Units.iconSizes.smallMedium
-                                icon.height: Kirigami.Units.iconSizes.smallMedium
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.bottom: parent.bottom
+                                topInset: 1
+                                bottomInset: 1
+                                leftInset: 0
+                                rightInset: 0
+                                topPadding: Kirigami.Units.smallSpacing + 1
+                                bottomPadding: Kirigami.Units.smallSpacing + 1
+                                leftPadding: Kirigami.Units.smallSpacing * 1.5
+                                rightPadding: Kirigami.Units.smallSpacing * 1.5
 
                                 text: entryItem.modelData.text
-                                icon.name: entryItem.modelData.iconName
                                 checkable: true
                                 checked: entryItem.modelData.moduleId === root.currentModule
                                 highlighted: checked
                                 focusPolicy: Qt.NoFocus
 
                                 Accessible.name: text
-                                Accessible.description: i18n("Settings page: %1", text)
+                                Accessible.description: entryItem.foundSetting.length > 0
+                                    ? i18nc("@info %1 is a page, %2 a setting found on it", "Settings page: %1, %2", text, entryItem.foundSetting)
+                                    : i18n("Settings page: %1", text)
 
                                 // Clicking the selected entry must keep it checked.
                                 onToggled: checked = Qt.binding(() => entryItem.modelData.moduleId === root.currentModule)
-                                onClicked: root.openModule(entryItem.modelData.moduleId)
+                                onClicked: root.openEntry(entryItem.modelData)
 
-                                // Keyboard focus on the list marks the selected entry.
-                                Rectangle {
-                                    anchors.fill: parent
-                                    anchors.leftMargin: entryDelegate.leftInset + 2
-                                    anchors.rightMargin: entryDelegate.rightInset + 2
-                                    anchors.topMargin: entryDelegate.topInset + 2
-                                    anchors.bottomMargin: entryDelegate.bottomInset + 2
-                                    visible: entryDelegate.checked && sidebarList.activeFocus
-                                    radius: Kirigami.Units.cornerRadius
-                                    color: Qt.alpha(Kirigami.Theme.backgroundColor, 0)
-                                    border.width: 1
-                                    border.color: Qt.alpha(Kirigami.Theme.textColor, 0.8)
+                                contentItem: RowLayout {
+                                    spacing: Kirigami.Units.largeSpacing
+
+                                    Rectangle {
+                                        id: tile
+
+                                        readonly property color base: root.tileColor(entryItem.modelData.tile)
+
+                                        implicitWidth: Kirigami.Units.iconSizes.smallMedium + Kirigami.Units.smallSpacing
+                                        implicitHeight: implicitWidth
+                                        radius: Math.round(width * 0.26)
+                                        gradient: Gradient {
+                                            GradientStop { position: 0; color: Qt.lighter(tile.base, 1.12) }
+                                            GradientStop { position: 1; color: Qt.darker(tile.base, 1.12) }
+                                        }
+                                        // Keeps the accent tile apart from the accent pill.
+                                        border.width: entryDelegate.checked ? 1 : 0
+                                        border.color: Qt.alpha(root.tileInk, 0.35)
+
+                                        Kirigami.Icon {
+                                            anchors.centerIn: parent
+                                            width: Kirigami.Units.iconSizes.small
+                                            height: width
+                                            source: entryItem.modelData.iconName
+                                            fallback: entryItem.modelData.iconFallback
+                                            isMask: true
+                                            color: root.tileInk
+                                        }
+                                    }
+
+                                    ColumnLayout {
+                                        id: entryLabels
+
+                                        readonly property color ink: entryDelegate.checked
+                                            ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
+
+                                        Layout.fillWidth: true
+                                        spacing: 0
+
+                                        QQC2.Label {
+                                            Layout.fillWidth: true
+                                            text: entryDelegate.text
+                                            elide: Text.ElideRight
+                                            color: entryLabels.ink
+                                            Accessible.ignored: true
+                                        }
+
+                                        QQC2.Label {
+                                            Layout.fillWidth: true
+                                            visible: text.length > 0
+                                            text: entryItem.foundSetting
+                                            elide: Text.ElideRight
+                                            font: Kirigami.Theme.smallFont
+                                            color: Qt.alpha(entryLabels.ink, entryDelegate.checked ? 0.9 : 0.7)
+                                            Accessible.ignored: true
+                                        }
+                                    }
+                                }
+
+                                background: Rectangle {
+                                    radius: 8
+                                    color: entryDelegate.checked ? Kirigami.Theme.highlightColor
+                                        : Qt.alpha(Kirigami.Theme.textColor, entryDelegate.down ? 0.1 : entryDelegate.hovered ? 0.05 : 0)
+
+                                    // Keyboard focus on the list marks the selected entry.
+                                    Rectangle {
+                                        anchors.fill: parent
+                                        anchors.margins: 2
+                                        visible: entryDelegate.checked && sidebarList.activeFocus
+                                        radius: 6
+                                        color: "transparent"
+                                        border.width: 1
+                                        border.color: Qt.alpha(Kirigami.Theme.highlightedTextColor, 0.8)
+                                    }
                                 }
                             }
                         }
@@ -450,8 +789,10 @@ Kirigami.AbstractApplicationWindow {
             }
         }
 
-        Kirigami.Separator {
+        Rectangle {
+            Layout.preferredWidth: 1
             Layout.fillHeight: true
+            color: Qt.alpha(Kirigami.Theme.textColor, 0.1)
         }
 
         // Content area
@@ -462,6 +803,37 @@ Kirigami.AbstractApplicationWindow {
             Layout.fillHeight: true
             clip: true
             sourceComponent: root.currentModule.length > 0 ? root.componentFor(root.currentModule) : null
+            transform: Translate { id: pageSettle }
+            onLoaded: {
+                pageEntrance.restart()
+                // The focused control of the old page is gone and focus fell
+                // back to the window's root item, above contentItem and its
+                // Escape handler. The page takes it.
+                if (!searchField.activeFocus && !sidebarList.activeFocus) {
+                    forceActiveFocus()
+                }
+            }
+
+            ParallelAnimation {
+                id: pageEntrance
+
+                NumberAnimation {
+                    target: contentLoader
+                    property: "opacity"
+                    from: 0
+                    to: 1
+                    duration: Kirigami.Units.longDuration
+                    easing.type: Easing.OutCubic
+                }
+                NumberAnimation {
+                    target: pageSettle
+                    property: "y"
+                    from: 8
+                    to: 0
+                    duration: Kirigami.Units.longDuration
+                    easing.type: Easing.OutCubic
+                }
+            }
         }
     }
 }

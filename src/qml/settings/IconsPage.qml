@@ -2,757 +2,757 @@
 // SPDX-FileCopyrightText: 2026 Krema Contributors
 
 import QtQuick
-import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import QtQuick.Shapes
 import org.kde.kirigami as Kirigami
-import org.kde.kirigamiaddons.formcard as FormCard
 import com.bhyoo.krema 1.0
 import ".."
 
 SettingsPage {
     id: page
-    title: i18n("Icons")
-    subtitle: i18n("Size, spacing, hover zoom and opacity of the dock icons")
+
+    title: i18n("Size & Zoom")
+    subtitle: i18n("Take hold of the dock and shape it")
+    // The zoom handle sits on the side of the icon that faces away from the
+    // screen edge. Beside a side dock, which fills the stage's height, there
+    // is only room for a short line.
+    hint: sideDock ? i18n("Drag the corner, gap or icon edge")
+        : DockSettings.edge === 0 ? i18n("Drag the corner, the gap or the bottom of the big icon")
+        : i18n("Drag the corner, the gap or the top of the big icon")
+    settingKeys: ["IconSize", "IconSpacing", "MaxZoomFactor", "ZoomStyle", "ZoomAnimationPreset",
+        "ZoomInDuration", "ZoomOutDuration", "ZoomInEasing", "ZoomOutEasing"]
 
     readonly property ZoomAnimationProfile zoomProfile: ZoomAnimationProfile {}
-    readonly property bool zoomCustom: DockSettings.zoomAnimationPreset === zoomProfile.customPreset
-    // Last non-custom preset chosen in this page session; the Preset tab restores it.
-    // Seeded once (not bound) so switching to Custom does not reset it.
-    property int lastZoomPreset: 0
-
     readonly property bool zoomEnabled: DockSettings.maxZoomFactor > 1.0
-    // The stage's middle icon is shown magnified until the pointer hovers it.
-    property bool showStaticHover: true
+    readonly property bool zoomCustom: DockSettings.zoomAnimationPreset === zoomProfile.customPreset
+    /// Zoom played by the tiles: at least clearly visible.
+    readonly property real sampleZoom: Math.max(DockSettings.maxZoomFactor, 1.5)
+    readonly property bool sideDock: DockSettings.edge === 2 || DockSettings.edge === 3
+    /// A dock on a side edge needs taller tiles.
+    readonly property real styleTileHeight: Kirigami.Units.gridUnit * (sideDock ? 13 : 6)
+    /// Tile corner away from the dock.
+    readonly property int styleBadgeCorner: DockSettings.edge === 0 ? Qt.BottomLeftCorner
+        : DockSettings.edge === 2 ? Qt.TopRightCorner
+        : Qt.TopLeftCorner
 
-    Component.onCompleted: {
-        const preset = DockSettings.zoomAnimationPreset
-        if (preset >= 0 && preset < zoomProfile.customPreset) {
-            lastZoomPreset = preset
-        }
-    }
+    // The length of a side dock is the stage's short side.
+    stageHeight: Kirigami.Units.gridUnit * (sideDock ? 25 : 20)
 
-    function selectZoomPreset(preset) {
-        lastZoomPreset = preset
-        DockSettings.zoomAnimationPreset = preset
-    }
-
-    function zoomTimingSummary(preset) {
-        const timing = zoomProfile.presets[preset]
-        return i18n("Zoom in %1 ms, zoom out %2 ms", timing.inDuration, timing.outDuration)
-    }
-
-    // Same scaling as ZoomAnimationProfile.effectiveZoom*Duration, so the
-    // previews play at the speed the dock will use.
-    function effectiveDuration(ms) {
-        return Math.round(ms * Kirigami.Units.shortDuration / 100.0)
-    }
-
-    readonly property var zoomEasingNames: [
-        i18n("Linear"),
-        i18n("Ease in"),
-        i18n("Ease out"),
-        i18n("Ease in and out"),
-        i18n("Gentle ease in and out")
+    exactValues: [
+        { key: "iconSize", label: i18n("Icon size"), from: 24, to: 96, step: 1, decimals: 0, scale: 1, suffix: i18n("px") },
+        { key: "iconSpacing", label: i18n("Icon spacing"), from: 0, to: 64, step: 1, decimals: 0, scale: 1, suffix: i18n("px") },
+        { key: "maxZoomFactor", label: i18n("Zoom factor"), from: 1.0, to: 2.0, step: 0.05, decimals: 2, scale: 1, suffix: i18nc("@label multiplication sign after a factor", "×") },
+        { key: "zoomInDuration", label: i18n("Zoom-in duration"), from: 0, to: 1000, step: 10, decimals: 0, scale: 1, suffix: i18n("ms"), enabled: zoomEnabled && zoomCustom, disabledReason: durationHint },
+        { key: "zoomOutDuration", label: i18n("Zoom-out duration"), from: 0, to: 1000, step: 10, decimals: 0, scale: 1, suffix: i18n("ms"), enabled: zoomEnabled && zoomCustom, disabledReason: durationHint }
     ]
+    /// Why the zoom durations cannot be edited. Without zoom the animation
+    /// tiles are disabled too.
+    readonly property string durationHint: zoomEnabled ? i18n("Choose Custom to edit") : i18n("Turn on zoom to edit")
 
-    readonly property var zoomPresetChoices: [
-        {
-            text: i18n("Natural"),
-            description: i18n("Eases in and out, similar to the macOS Dock (default)") + "\n" + zoomTimingSummary(0)
-        },
-        {
-            text: i18n("Quick"),
-            description: i18n("Fast ease-out, the previous Krema default") + "\n" + zoomTimingSummary(1)
-        },
-        {
-            text: i18n("Relaxed"),
-            description: i18n("Slow, gentle magnification") + "\n" + zoomTimingSummary(2)
-        },
-        {
-            text: i18n("Instant"),
-            description: i18n("No zoom transition")
-        }
-    ]
-
-    // --- Inline preview components ---
-
-    // Picker thumbnail: the desktop cropped around a dock sized to fit the
-    // tile. Configure the dock through `dock`.
-    component DockTile: DesktopStage {
-        id: tile
-
-        property alias dock: tileDock
-
-        anchors.fill: parent
-        elevated: false
-        radius: 0
-        active: page.windowActive
-        // Fit the resting dock along the edge and the zoomed icons across it.
-        unit: Math.min(0.85 * (tileDock.vertical ? height : width) / tileDock.restLengthReal,
-                       0.7 * (tileDock.vertical ? width : height)
-                           / (tileDock.iconSize * Math.max(1.0, tileDock.maxZoomFactor) + 2 * Kirigami.Units.largeSpacing + 8))
-        Accessible.ignored: true
-
-        MiniDock {
-            id: tileDock
-            unit: tile.unit
-            edge: tile.edge
-            backdrop: tile.backdrop
-            active: tile.active
-        }
+    /// Distance of a side dock's middle from its own side in a picture `width`
+    /// wide. Its real distance from the screen edge is the Position page's
+    /// matter; here it stands where it and its handles have room.
+    function sideDockCentre(width) {
+        return width * 0.28
     }
 
-    // Zoom amount over time for a zoom-in, a short hold and a zoom-out.
-    // Durations are settings milliseconds; easings are easing indices
-    // (ZoomAnimationProfile order).
-    component ZoomCurve: Item {
-        id: curve
-
-        property int inDuration
-        property int outDuration
-        property int inEasing
-        property int outEasing
-
-        readonly property real holdDuration: 200
-        readonly property real margin: Kirigami.Units.smallSpacing
-
-        function ease(index, t) {
-            switch (index) {
-            case 0: return t
-            case 1: return t * t * t
-            case 2: return 1 - Math.pow(1 - t, 3)
-            case 4: return -(Math.cos(Math.PI * t) - 1) / 2
-            default: return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2
-            }
-        }
-
-        readonly property var points: {
-            const w = width - margin * 2
-            const h = height - margin * 2
-            if (w <= 0 || h <= 0) {
-                return []
-            }
-            const total = Math.max(1, inDuration + holdDuration + outDuration)
-            const xAt = ms => margin + w * ms / total
-            const yAt = amount => margin + h * (1 - amount)
-            const samples = 24
-            const result = []
-            for (let i = 0; i <= samples; ++i) {
-                const t = i / samples
-                result.push(Qt.point(xAt(inDuration * t), yAt(ease(inEasing, t))))
-            }
-            const outStart = inDuration + holdDuration
-            for (let i = 0; i <= samples; ++i) {
-                const t = i / samples
-                result.push(Qt.point(xAt(outStart + outDuration * t), yAt(1 - ease(outEasing, t))))
-            }
-            return result
-        }
-
-        // Baseline (rest size) and top line (full zoom).
-        Rectangle {
-            x: curve.margin
-            y: curve.height - curve.margin
-            width: curve.width - curve.margin * 2
-            height: 1
-            color: page.secondaryTextColor
-        }
-        Rectangle {
-            x: curve.margin
-            y: curve.margin
-            width: curve.width - curve.margin * 2
-            height: 1
-            color: Qt.alpha(page.secondaryTextColor, 0.4)
-        }
-
-        Shape {
-            anchors.fill: parent
-            preferredRendererType: Shape.CurveRenderer
-
-            ShapePath {
-                strokeColor: Kirigami.Theme.highlightColor
-                strokeWidth: 2
-                fillColor: Qt.alpha(Kirigami.Theme.highlightColor, 0)
-                capStyle: ShapePath.RoundCap
-                joinStyle: ShapePath.RoundJoin
-
-                PathPolyline {
-                    path: curve.points
-                }
-            }
-        }
+    function sizeWords(size) {
+        return size < 36 ? i18n("Small")
+            : size < 56 ? i18n("Medium")
+            : size < 76 ? i18n("Large")
+            : i18n("Very large")
     }
 
-    // A padded icon on a small tile, for the normalization comparison.
-    component NormalizationSample: ColumnLayout {
-        id: sample
-
-        property real fill
-        property string label
-        property bool current
-
-        spacing: Kirigami.Units.smallSpacing
-
-        Rectangle {
-            Layout.alignment: Qt.AlignHCenter
-            implicitWidth: Kirigami.Units.gridUnit * 2.5
-            implicitHeight: implicitWidth
-            radius: Kirigami.Units.cornerRadius * 2
-            color: Kirigami.Theme.alternateBackgroundColor
-            border.width: sample.current ? 2 : 0
-            border.color: Kirigami.Theme.highlightColor
-
-            Kirigami.Icon {
-                anchors.centerIn: parent
-                width: (parent.width - Kirigami.Units.smallSpacing * 2) * sample.fill
-                height: width
-                source: "org.kde.kate"
-                fallback: "accessories-text-editor"
-            }
-        }
-
-        QQC2.Label {
-            Layout.alignment: Qt.AlignHCenter
-            text: sample.label
-            font.pointSize: Kirigami.Theme.smallFont.pointSize
-            font.bold: sample.current
-            color: sample.current ? Kirigami.Theme.textColor : page.secondaryTextColor
-        }
+    function spacingWords(spacing) {
+        return spacing <= 0 ? i18n("Touching")
+            : spacing <= 6 ? i18n("Close together")
+            : spacing <= 20 ? i18n("Airy")
+            : i18n("Far apart")
     }
 
-    // --- Stage: the desktop with a live dock ---
+    function zoomWords(factor) {
+        return factor <= 1.0 ? i18n("No zoom")
+            : factor < 1.3 ? i18n("Subtle")
+            : factor < 1.7 ? i18n("Clear")
+            : factor < 2.0 ? i18n("Strong")
+            : i18n("Double size")
+    }
+
+    // The first `count` preview apps; the magnified one, `front`, is running.
+    function sampleApps(count, front) {
+        return SettingsWindow.previewApps.slice(0, count).map((app, index) => {
+            const state = index === front ? "active" : app.state === "active" ? "inactive" : app.state
+            return Object.assign({}, app, { state: state })
+        })
+    }
 
     stage: Component {
         Item {
-            implicitHeight: stage.implicitHeight
+            id: hero
+
+            readonly property bool vertical: dock.vertical
+            readonly property real acrossSize: vertical ? width : height
+            readonly property bool keyboardFocus: Window.activeFocusItem?.visualFocus ?? false
+
+            // The handles sit on the dock's start-to-corner axis: left to
+            // right on a horizontal dock, bottom to top on a vertical one, so
+            // the corner is always a free top corner.
+            readonly property vector2d alongAxis: vertical ? Qt.vector2d(0, -1) : Qt.vector2d(1, 0)
+            readonly property vector2d acrossAxis: dock.edge === 0 ? Qt.vector2d(0, 1)
+                : dock.edge === 2 ? Qt.vector2d(1, 0)
+                : dock.edge === 3 ? Qt.vector2d(-1, 0)
+                : Qt.vector2d(0, -1)
+
+            // --- Framing ---
+
+            // The dock is shown whole, its middle icon magnified, centred
+            // along its edge. A side dock has the stage's short side for its
+            // length, so it holds three icons.
+            readonly property int front: dock.vertical ? 1 : 2
+            readonly property real originAlong: (vertical ? height : width) / 2
+
+            readonly property real pad: Kirigami.Units.largeSpacing
+            readonly property real floatReal: dock.floating ? dock.floatingMargin : 0
+            // Height a bottom dock stands at: clear of the hint, which lies
+            // over the bottom edge, and a little higher on a tall stage. The
+            // compact stage (11 grid units) never shows the hint and gives its
+            // room to the dock.
+            readonly property real lift: {
+                if (dock.edge !== 1) {
+                    return 0
+                }
+                const unit = Kirigami.Units.gridUnit
+                const hintShare = Math.max(0, Math.min(1, (height - 11 * unit) / (2 * unit)))
+                return hintShare * (page.hintInset + Kirigami.Units.largeSpacing) + Math.max(0, height - 13 * unit) * 0.2
+            }
+            // Room from the origin to the corner and from the screen edge to
+            // the crown; whole handles fit into the margins beyond.
+            readonly property real cornerRoom: originAlong - Kirigami.Units.gridUnit * (vertical ? 1 : 1.25)
+            readonly property real crownRoom: acrossSize - Kirigami.Units.gridUnit * 1.75
+            // Scale of a dock that is small enough to have all the room. On a
+            // side it is one at which about 290 real pixels fill the stage, so
+            // the default dock has room to grow before the scale gives way.
+            readonly property real freeUnit: vertical ? cornerRoom / 146
+                : 1.6 * Math.min(...limitsFor(layoutFor(96, 4, 1.6), 96, 1.6))
+
+            // Scales that keep the dock inside the stage along and across the
+            // edge. They fall more slowly than the dock grows, so a handle
+            // always moves outwards with its value; the constants make the
+            // largest dock end at the margins, a side dock slightly inside
+            // them. A side dock has width to spare.
+            function limitsFor(layout, icon, zoom) {
+                if (vertical) {
+                    return [Math.max(0.05, 1.24 * cornerRoom / (layout.corner + 0.4 * (icon + 2 * pad)))]
+                }
+                const along = 1.29 * cornerRoom / (layout.corner + icon + 2 * pad)
+                const tallest = pad + 96 * 2
+                const across = Math.min(crownRoom / (tallest + floatReal), (crownRoom - lift) / tallest)
+                const ease = 90
+                return [Math.max(0.05, along), Math.max(0.05, across * (ease + 96 * 2) / (ease + icon * zoom))]
+            }
+
+            // Smooth minimum of the free scale and the limits.
+            function unitFor(layout, icon, zoom) {
+                const sharpness = vertical ? 10 : 5
+                const sum = limitsFor(layout, icon, zoom)
+                    .reduce((total, limit) => total + Math.pow(limit, -sharpness), Math.pow(freeUnit, -sharpness))
+                return Math.pow(sum, -1 / sharpness)
+            }
+
+            // --- Geometry with the front icon magnified ---
+
+            // In real pixels: the zoom layout, the padding at the panel's
+            // ends, the distance of the front icon from the leading end (left
+            // or top) and that of the corner from the origin.
+            function layoutFor(icon, gap, zoom) {
+                const content = dock.count * icon + (dock.count - 1) * gap
+                const cursor = front * (icon + gap) + icon / 2
+                const zoomed = SettingsWindow.zoomLayout(dock.count, 0, icon, gap, -1, 0, -pad, content + pad, zoom, dock.zoomStyle,
+                    zoom > 1.0, cursor, -Infinity, Infinity)
+                // A short dock keeps the minimum length of MiniDock.restLengthReal.
+                const end = Math.max(pad, (Kirigami.Units.gridUnit * 6 - content) / 2)
+                return {
+                    zoomed: zoomed,
+                    end: end,
+                    crown: end + cursor + (zoomed.offsets[front] ?? 0) + zoomed.leadingGrowth,
+                    corner: (content + zoomed.leadingGrowth + zoomed.trailingGrowth) / 2 + end
+                }
+            }
+
+            // In stage pixels. Distances along the edge count from the origin
+            // towards the corner, distances across it from the dock's side of
+            // the stage.
+            function shapeFor(icon, gap, zoom) {
+                const layout = layoutFor(icon, gap, zoom)
+                const zoomed = layout.zoomed
+                const unit = unitFor(layout, icon, zoom)
+                const inset = vertical ? page.sideDockCentre(width) - (icon / 2 + pad) * unit
+                    : Math.max(floatReal * unit, lift)
+                const along = distance => (vertical ? layout.corner - distance : distance - layout.corner) * unit
+                // The outermost icon at the corner's end and the gap on its
+                // inner side.
+                const outer = vertical ? 0 : dock.count - 1
+                const inner = vertical ? 1 : dock.count - 2
+                const inwards = vertical ? 1 : -1
+                const scale = zoomed.scales[outer] ?? 1
+                const slot = dock.zoomStyle === 1 ? icon : icon * scale
+                const gapEdge = layout.end + outer * (icon + gap) + icon / 2 + (zoomed.offsets[outer] ?? 0) + zoomed.leadingGrowth
+                    + inwards * slot / 2
+                const tallest = Math.max(scale, zoomed.scales[inner] ?? 1)
+                const crownInset = inset + (pad + icon * zoom) * unit
+                // The grip stands beside the icons at the gap, and farther out
+                // where a small dock brings it close to the zoom handle.
+                const grid = Kirigami.Units.gridUnit
+                const beside = inset + Math.max(icon + 2 * pad, pad + icon * tallest) * unit + grid
+                const apart = Math.abs(gapEdge - layout.crown) * unit
+                const clear = crownInset + grid / 2 + Math.sqrt(Math.max(0, 4 * grid * grid - apart * apart))
+                const crowding = Math.max(0, Math.min(1, (2 * grid - apart) * 2 / grid))
+                return {
+                    unit: unit,
+                    inset: inset,
+                    corner: layout.corner * unit,
+                    thickness: (icon + 2 * pad) * unit,
+                    gap: along(gapEdge + inwards * gap / 2),
+                    // Its outer side, the inner edge of the outermost icon.
+                    gapEdge: along(gapEdge),
+                    gripInset: beside + Math.max(0, clear - beside) * crowding,
+                    crown: along(layout.crown),
+                    crownInset: crownInset,
+                    // Leading end of the resting panel, from the origin.
+                    restStart: (zoomed.leadingGrowth - layout.corner) * unit
+                }
+            }
+
+            readonly property var shape: shapeFor(dock.iconSize, dock.iconSpacing, dock.maxZoomFactor)
+
+            // Stage point `along` from the origin, `inset` from the dock's side.
+            function pointAt(along, inset) {
+                const across = acrossAt(inset, 0)
+                return vertical ? Qt.point(across, originAlong - along) : Qt.point(originAlong + along, across)
+            }
+
+            // Coordinate across the edge of something `size` thick that starts
+            // `inset` away from the dock's side of the stage.
+            function acrossAt(inset, size) {
+                return dock.edge === 1 || dock.edge === 3 ? acrossSize - inset - size : inset
+            }
+
+            // --- Dragging ---
+
+            // The scale changes with the value, so a drag looks up the value
+            // that puts the handle under the pointer. `measure` is how far the
+            // handle is out along `axis` for a value; it grows with the value.
+            property var drag: null
+
+            function beginDrag(handle, axis, measure, write) {
+                drag = {
+                    handle: handle, axis: axis, measure: measure, write: write,
+                    start: measure(handle.value), pressed: -1
+                }
+                drag.pressed = stepAt(drag.start)
+                drag.lowest = measure(handle.minimumValue)
+                drag.highest = measure(handle.maximumValue)
+            }
+
+            // Nearest step of the dragged handle for a distance.
+            function stepAt(distance) {
+                const handle = drag.handle
+                let low = 0
+                let high = Math.round((handle.maximumValue - handle.minimumValue) / handle.stepSize)
+                while (low < high) {
+                    const middle = (low + high) >> 1
+                    if (drag.measure(handle.minimumValue + (middle + 0.5) * handle.stepSize) < distance) {
+                        low = middle + 1
+                    } else {
+                        high = middle
+                    }
+                }
+                return low
+            }
+
+            function followPointer() {
+                if (!drag || !drag.handle.pressed) {
+                    return
+                }
+                const from = mapFromItem(null, pointer.point.scenePressPosition)
+                const to = mapFromItem(null, pointer.point.scenePosition)
+                const distance = drag.start + (to.x - from.x) * drag.axis.x + (to.y - from.y) * drag.axis.y
+                if (drag.handle === gapHandle) {
+                    const beyond = distance - Math.max(drag.lowest, Math.min(drag.highest, distance))
+                    gapHandle.strain = Kirigami.Units.gridUnit * beyond / (Math.abs(beyond) + Kirigami.Units.gridUnit * 3)
+                }
+                const step = stepAt(distance)
+                // A plain click never rounds a value between two steps.
+                if (step === drag.pressed) {
+                    return
+                }
+                drag.pressed = -1
+                drag.write(drag.handle.minimumValue + step * drag.handle.stepSize)
+            }
 
             DesktopStage {
                 id: stage
 
-                readonly property real coverUnit: Math.max(width / screenSize.width, height / screenSize.height)
-
                 anchors.fill: parent
+                // The wallpaper keeps its own scale: it stands still while the
+                // dock is resized.
+                framedLength: hero.vertical ? 300 : 650
                 active: page.windowActive
-                // Default framing around the dock, shrunk when a large dock
-                // would not fit along its edge.
-                unit: Math.max(coverUnit, Math.min(framingUnit,
-                    0.85 * (dock.vertical ? height : width) / dock.restLengthReal))
 
                 Accessible.role: Accessible.Graphic
                 Accessible.name: i18n("Dock preview")
-                Accessible.description: i18n("Sample dock showing the icon size, spacing, zoom, zoom animation, normalization, scale and icon opacities")
-
-                // Measurement overlay for the geometry sliders.
-                measureOrientation: dock.vertical ? Qt.Vertical : Qt.Horizontal
-                measureTarget: iconSizeSlider.active ? dock.focusIcon
-                    : iconSpacingSlider.active ? dock.spacingMarker
-                    : zoomFactorSlider.active ? dock.focusIcon
-                    : null
-                measureText: iconSpacingSlider.active
-                    ? i18nc("@label pixels", "%1 px", DockSettings.iconSpacing)
-                    : zoomFactorSlider.active
-                        ? i18nc("@label zoom factor and zoomed icon size", "%1x · %2 px",
-                                DockSettings.maxZoomFactor.toFixed(1),
-                                Math.round(DockSettings.iconSize * DockSettings.maxZoomFactor))
-                        : i18nc("@label pixels", "%1 px", DockSettings.iconSize)
 
                 MiniDock {
                     id: dock
-                    unit: stage.unit
+
+                    apps: page.sampleApps(dock.vertical ? 3 : 5, hero.front)
+                    // The corner handle sits where a badge would.
+                    badgeDisplayMode: 2
+                    unit: hero.shape.unit
                     backdrop: stage.backdrop
                     active: stage.active
-                    // Zoomed while the zoom factor is adjusted, at rest while
-                    // size or spacing are measured.
-                    hoveredIndex: zoomFactorSlider.active ? middleIndex
-                        : (iconSizeSlider.active || iconSpacingSlider.active) ? -1
-                        : page.showStaticHover ? middleIndex : -1
+                    // Poses with its front icon magnified, also under the
+                    // pointer: the handles belong to this pose.
+                    hoveredIndex: hero.front
+                    _cursorSlot: hero.front
+                    x: dock.vertical ? hero.acrossAt(hero.shape.inset, dock.width) - stage.desktop.x
+                        : hero.originAlong + hero.shape.restStart - stage.desktop.x
+                    y: dock.vertical ? hero.originAlong + hero.shape.restStart - stage.desktop.y
+                        : hero.acrossAt(hero.shape.inset, dock.height) - stage.desktop.y
                 }
             }
 
-            // Toggle: show/hide the static hover zoom on the stage, as a pill
-            // in the stage's top corner.
+            // Reach of the zoom.
+            Shape {
+                id: dome
+
+                anchors.fill: parent
+                preferredRendererType: Shape.CurveRenderer
+                opacity: crownHandle.pressed || crownHandle.hovered || (crownHandle.activeFocus && hero.keyboardFocus) ? 1 : 0
+                visible: opacity > 0
+                Behavior on opacity {
+                    NumberAnimation { duration: Kirigami.Units.shortDuration; easing.type: Easing.OutCubic }
+                }
+
+                ShapePath {
+                    strokeColor: Qt.alpha(Kirigami.Theme.highlightColor, 0.75)
+                    strokeWidth: 2
+                    fillColor: Qt.alpha(Kirigami.Theme.highlightColor, 0.1)
+                    capStyle: ShapePath.RoundCap
+                    joinStyle: ShapePath.RoundJoin
+
+                    PathPolyline {
+                        path: {
+                            if (!dome.visible) {
+                                return []
+                            }
+                            const shape = hero.shape
+                            const iconPx = dock.iconSize * shape.unit
+                            const zoom = dock.maxZoomFactor
+                            // Spread of krema::parabolicZoomFactor().
+                            const sigma = iconPx * 1.2
+                            // Neighbours that move aside stretch the curve by the
+                            // integral of the zoom; tanh stands in for erf.
+                            const stretch = dock.zoomStyle === 1 ? 0
+                                : (zoom - 1) * dock.iconSize / (dock.iconSize + dock.iconSpacing) * sigma * Math.sqrt(Math.PI) / 2
+                            const samples = 48
+                            const result = []
+                            for (let i = 0; i <= samples; ++i) {
+                                const reach = (i / samples - 0.5) * 5
+                                const rise = iconPx * (1 + (zoom - 1) * Math.exp(-reach * reach))
+                                result.push(hero.pointAt(
+                                    shape.crown + reach * sigma + stretch * Math.tanh(1.2025 * reach),
+                                    shape.inset + hero.pad * shape.unit + rise))
+                            }
+                            return result
+                        }
+                    }
+                }
+            }
+
+            // The gap between two guides that lead to its grip beside the
+            // icons. Faint until the grip is in use.
             Rectangle {
-                anchors.top: parent.top
-                anchors.right: parent.right
-                anchors.margins: Kirigami.Units.largeSpacing
-                implicitWidth: hoverToggleRow.implicitWidth + Kirigami.Units.largeSpacing * 2
-                implicitHeight: hoverToggleRow.implicitHeight + Kirigami.Units.smallSpacing
-                radius: height / 2
-                Kirigami.Theme.colorSet: Kirigami.Theme.Window
-                Kirigami.Theme.inherit: false
-                color: Qt.alpha(Kirigami.Theme.backgroundColor, 0.92)
+                id: gapLight
 
-                RowLayout {
-                    id: hoverToggleRow
-                    anchors.centerIn: parent
-                    spacing: Kirigami.Units.smallSpacing
+                readonly property real breadth: Math.max(1, dock.iconSpacing * hero.shape.unit)
+                readonly property real reach: hero.shape.gripInset - hero.shape.inset
+                    - Kirigami.Units.gridUnit + Kirigami.Units.smallSpacing
+                readonly property real across: hero.acrossAt(hero.shape.inset, reach)
+                readonly property point middle: hero.pointAt(hero.shape.gap, 0)
 
-                    QQC2.Label {
-                        text: i18n("Hover")
-                        font.pointSize: Kirigami.Theme.smallFont.pointSize
-                        color: Kirigami.Theme.textColor
-                        Accessible.ignored: true
-                    }
-                    QQC2.Switch {
-                        checked: page.showStaticHover
-                        onToggled: page.showStaticHover = checked
-                        Accessible.name: i18n("Show hover zoom in preview")
-                    }
+                x: hero.vertical ? across : middle.x - breadth / 2
+                y: hero.vertical ? middle.y - breadth / 2 : across
+                width: hero.vertical ? reach : breadth
+                height: hero.vertical ? breadth : reach
+                color: Qt.alpha(Kirigami.Theme.highlightColor, 0.3)
+                opacity: gapHandle.pressed || gapHandle.hovered || (gapHandle.activeFocus && hero.keyboardFocus) ? 1 : 0.45
+                Behavior on opacity {
+                    NumberAnimation { duration: Kirigami.Units.shortDuration; easing.type: Easing.OutCubic }
                 }
-            }
-        }
-    }
-
-    // --- Size & Spacing ---
-    FormCard.FormHeader {
-        title: i18n("Size & Spacing")
-    }
-
-    FormCard.FormCard {
-        SliderDelegate {
-            id: iconSizeSlider
-            text: i18n("Icon size")
-            from: 24; to: 96; stepSize: 4
-            value: DockSettings.iconSize
-            valueText: i18nc("@label pixels", "%1 px", value)
-            onMoved: (value) => DockSettings.iconSize = value
-        }
-
-        FormCard.FormDelegateSeparator {}
-
-        SliderDelegate {
-            id: iconSpacingSlider
-            text: i18n("Icon spacing")
-            from: 0; to: 64; stepSize: 1
-            value: DockSettings.iconSpacing
-            valueText: i18nc("@label pixels", "%1 px", value)
-            onMoved: (value) => DockSettings.iconSpacing = value
-        }
-    }
-
-    // --- Zoom ---
-    FormCard.FormHeader {
-        title: i18n("Zoom")
-    }
-
-    FormCard.FormCard {
-        SliderDelegate {
-            id: zoomFactorSlider
-            text: i18n("Zoom factor")
-            from: 1.0; to: 2.0; stepSize: 0.1
-            value: DockSettings.maxZoomFactor
-            valueText: i18nc("@label zoom factor", "%1x", value.toFixed(1))
-            minLabel: i18nc("@label zoom factor slider minimum", "No zoom")
-            maxLabel: i18nc("@label zoom factor slider maximum", "Double size")
-            onMoved: (value) => DockSettings.maxZoomFactor = value
-        }
-
-        FormCard.FormDelegateSeparator {}
-
-        FormCard.AbstractFormDelegate {
-            id: zoomStyleDelegate
-            background: null
-            enabled: page.zoomEnabled
-            focusPolicy: Qt.NoFocus
-            activeFocusOnTab: false
-            Accessible.role: Accessible.Grouping
-            Accessible.name: i18n("Zoom style")
-            Accessible.description: i18n("How neighboring icons make room for the magnified icon")
-
-            contentItem: ColumnLayout {
-                spacing: Kirigami.Units.smallSpacing
-
-                QQC2.Label {
-                    Layout.fillWidth: true
-                    text: i18n("Zoom style")
-                    color: zoomStyleDelegate.enabled ? Kirigami.Theme.textColor : Kirigami.Theme.disabledTextColor
-                    Accessible.ignored: true
-                }
-                QQC2.Label {
-                    Layout.fillWidth: true
-                    text: i18n("How neighboring icons make room for the magnified icon")
-                    wrapMode: Text.Wrap
-                    font: Kirigami.Theme.smallFont
-                    color: page.secondaryTextColor
-                    Accessible.ignored: true
-                }
-
-                GridLayout {
-                    Layout.fillWidth: true
-                    Layout.topMargin: Kirigami.Units.largeSpacing
-                    columns: Math.max(1, Math.min(2, Math.floor(width / (Kirigami.Units.gridUnit * 9))))
-                    columnSpacing: Kirigami.Units.largeSpacing * 2
-                    rowSpacing: Kirigami.Units.largeSpacing
-
-                    ChoiceCard {
-                        id: parabolicCard
-                        text: i18n("Parabolic - neighbors move aside")
-                        previewHeight: Kirigami.Units.gridUnit * 5
-                        Binding { target: parabolicCard; property: "checked"; value: DockSettings.zoomStyle === 0 }
-                        onChosen: DockSettings.zoomStyle = 0
-
-                        DockTile {
-                            dock.zoomStyle: 0
-                            dock.maxZoomFactor: Math.max(DockSettings.maxZoomFactor, 1.5)
-                            dock.hoveredIndex: dock.middleIndex
-                        }
-                    }
-
-                    ChoiceCard {
-                        id: inPlaceCard
-                        text: i18n("In place - icons overlap")
-                        previewHeight: Kirigami.Units.gridUnit * 5
-                        Binding { target: inPlaceCard; property: "checked"; value: DockSettings.zoomStyle === 1 }
-                        onChosen: DockSettings.zoomStyle = 1
-
-                        DockTile {
-                            dock.zoomStyle: 1
-                            dock.maxZoomFactor: Math.max(DockSettings.maxZoomFactor, 1.5)
-                            dock.hoveredIndex: dock.middleIndex
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    // --- Zoom animation ---
-    FormCard.FormHeader {
-        title: i18n("Zoom animation")
-    }
-
-    FormCard.FormCard {
-        enabled: page.zoomEnabled
-
-        FormCard.AbstractFormDelegate {
-            background: null
-            contentItem: QQC2.TabBar {
-                id: zoomAnimationTabs
-                // Guards onCurrentIndexChanged until the Binding below has
-                // applied: with a Custom preset the tab bar starts at index 0
-                // and must not write the preset back before construction ends.
-                property bool _zoomTabsReady: false
-                Component.onCompleted: _zoomTabsReady = true
-
-                // Plain item in place of the org.kde.desktop style's
-                // background MouseArea, whose onWheel flipped tabs and
-                // swallowed page scrolling under the pointer.
-                background: Item {}
-
-                // Binding element (not a property binding) so imperative
-                // currentIndex writes — clicks, keys — re-sync to the setting.
-                Binding {
-                    target: zoomAnimationTabs
-                    property: "currentIndex"
-                    value: page.zoomCustom ? 1 : 0
-                }
-
-                // Covers every currentIndex change source (clicks reach us via
-                // Container's internal checked->currentIndex write), so the
-                // TabButtons need no onClicked handlers. Loop-safe: each branch
-                // writes the preset only when it disagrees with the tab.
-                onCurrentIndexChanged: {
-                    if (!_zoomTabsReady) {
-                        return
-                    }
-                    if (currentIndex === 1 && !page.zoomCustom) {
-                        DockSettings.zoomAnimationPreset = page.zoomProfile.customPreset
-                    } else if (currentIndex === 0 && page.zoomCustom) {
-                        DockSettings.zoomAnimationPreset = page.lastZoomPreset
-                    }
-                }
-
-                QQC2.TabButton {
-                    text: i18n("Preset")
-                    Accessible.name: text
-                }
-
-                QQC2.TabButton {
-                    text: i18n("Custom")
-                    Accessible.name: text
-                }
-            }
-        }
-
-        // Preset tab. Auto-exclusive cards keep a click on the checked card
-        // from unchecking it; the per-card Binding re-applies the setting
-        // after a click toggled `checked`, so programmatic preset changes
-        // stay in sync.
-        FormCard.FormDelegateSeparator { visible: !page.zoomCustom }
-
-        FormCard.AbstractFormDelegate {
-            visible: !page.zoomCustom
-            background: null
-            focusPolicy: Qt.NoFocus
-            activeFocusOnTab: false
-            Accessible.role: Accessible.Grouping
-            Accessible.name: i18n("Zoom animation")
-
-            contentItem: GridLayout {
-                id: zoomPresetGrid
-                columns: Math.max(1, Math.min(4, Math.floor(width / (Kirigami.Units.gridUnit * 8))))
-                columnSpacing: Kirigami.Units.largeSpacing
-                rowSpacing: Kirigami.Units.largeSpacing
 
                 Repeater {
-                    model: page.zoomPresetChoices
+                    model: 2
 
-                    ChoiceCard {
-                        id: presetCard
-                        required property var modelData
+                    Rectangle {
                         required property int index
 
-                        readonly property var timing: page.zoomProfile.presets[index]
-
-                        text: modelData.text
-                        description: modelData.description
-                        previewHeight: Kirigami.Units.gridUnit * 3.5
-
-                        Binding { target: presetCard; property: "checked"; value: DockSettings.zoomAnimationPreset === presetCard.index }
-                        onChosen: page.selectZoomPreset(presetCard.index)
-
-                        // The middle icon zooms in and out in a loop with this
-                        // preset's timing.
-                        DockTile {
-                            active: presetCard.visible && page.zoomEnabled && page.windowActive
-                            dock.maxZoomFactor: Math.max(DockSettings.maxZoomFactor, 1.5)
-                            dock.pulse: true
-                            dock.zoomInDuration: page.effectiveDuration(presetCard.timing.inDuration)
-                            dock.zoomOutDuration: page.effectiveDuration(presetCard.timing.outDuration)
-                            dock.zoomInEasing: page.zoomProfile.easingType(presetCard.timing.inEasing)
-                            dock.zoomOutEasing: page.zoomProfile.easingType(presetCard.timing.outEasing)
-                        }
+                        x: hero.vertical ? 0 : (index === 0 ? -width : gapLight.width)
+                        y: hero.vertical ? (index === 0 ? -height : gapLight.height) : 0
+                        width: hero.vertical ? gapLight.width : 1
+                        height: hero.vertical ? 1 : gapLight.height
+                        color: Kirigami.Theme.highlightColor
                     }
                 }
             }
-        }
 
-        // Custom tab
-        FormCard.FormDelegateSeparator { visible: page.zoomCustom }
+            // --- Handles ---
+            // While one is pressed followPointer() sets the value; onMoved
+            // serves the keyboard, the wheel, assistive technology and Escape.
 
-        FormCard.AbstractFormDelegate {
-            visible: page.zoomCustom
-            background: null
-            focusPolicy: Qt.NoFocus
-            activeFocusOnTab: false
-            Accessible.role: Accessible.Graphic
-            Accessible.name: i18n("Custom zoom animation preview")
-            Accessible.description: i18n("Zoom in %1 ms, zoom out %2 ms", DockSettings.zoomInDuration, DockSettings.zoomOutDuration)
+            StageHandle {
+                id: cornerHandle
 
-            contentItem: RowLayout {
-                spacing: Kirigami.Units.largeSpacing * 2
+                readonly property point spot: hero.pointAt(hero.shape.corner, hero.shape.inset + hero.shape.thickness)
 
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: Kirigami.Units.smallSpacing
-
-                    ZoomCurve {
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: Kirigami.Units.gridUnit * 3.5
-                        inDuration: DockSettings.zoomInDuration
-                        outDuration: DockSettings.zoomOutDuration
-                        inEasing: DockSettings.zoomInEasing
-                        outEasing: DockSettings.zoomOutEasing
-                    }
-
-                    QQC2.Label {
-                        Layout.fillWidth: true
-                        text: i18n("Zoom in %1 ms, zoom out %2 ms", DockSettings.zoomInDuration, DockSettings.zoomOutDuration)
-                        font.pointSize: Kirigami.Theme.smallFont.pointSize
-                        font.features: ({ "tnum": 1 })
-                        color: page.secondaryTextColor
-                        wrapMode: Text.Wrap
-                    }
+                function write(value) {
+                    DockSettings.iconSize = Math.round(value)
                 }
 
-                // The middle icon zooms in and out with the custom timing.
-                Item {
-                    Layout.preferredWidth: Kirigami.Units.gridUnit * 8
-                    Layout.preferredHeight: Kirigami.Units.gridUnit * 4.5
-
-                    DockTile {
-                        radius: Kirigami.Units.cornerRadius * 2
-                        active: visible && page.zoomEnabled && page.windowActive
-                        dock.maxZoomFactor: Math.max(DockSettings.maxZoomFactor, 1.5)
-                        dock.pulse: true
-                        dock.zoomInDuration: page.effectiveDuration(DockSettings.zoomInDuration)
-                        dock.zoomOutDuration: page.effectiveDuration(DockSettings.zoomOutDuration)
-                        dock.zoomInEasing: page.zoomProfile.easingType(DockSettings.zoomInEasing)
-                        dock.zoomOutEasing: page.zoomProfile.easingType(DockSettings.zoomOutEasing)
+                centerX: spot.x
+                centerY: spot.y
+                settingName: i18n("Icon size")
+                exactKey: "iconSize"
+                suffix: i18n("px")
+                kind: StageHandle.Corner
+                value: DockSettings.iconSize
+                minimumValue: 24
+                maximumValue: 96
+                stepSize: 1
+                // Outwards and away from the edge count alike.
+                axis: hero.alongAxis.plus(hero.acrossAxis)
+                valueText: page.sizeWords(DockSettings.iconSize)
+                onPressedChanged: {
+                    if (pressed) {
+                        hero.beginDrag(cornerHandle, axis, value => {
+                            const shape = hero.shapeFor(value, dock.iconSpacing, dock.maxZoomFactor)
+                            return shape.corner + shape.inset + shape.thickness
+                        }, write)
+                    }
+                }
+                onMoved: value => {
+                    if (!pressed) {
+                        write(value)
                     }
                 }
             }
-        }
 
-        FormCard.FormDelegateSeparator { visible: page.zoomCustom }
+            StageHandle {
+                id: gapHandle
 
-        FormCard.FormSpinBoxDelegate {
-            visible: page.zoomCustom
-            label: i18n("Zoom-in duration (ms)")
-            from: 0; to: 1000; stepSize: 10
-            value: DockSettings.zoomInDuration
-            onValueChanged: DockSettings.zoomInDuration = value
-        }
+                // On the edge of the outermost icon, which the drag pulls away
+                // from the others.
+                readonly property point spot: hero.pointAt(hero.shape.gapEdge + strain, hero.shape.gripInset)
+                /// How far the pointer has stretched the grip past a limit.
+                property real strain: 0
 
-        FormCard.FormDelegateSeparator { visible: page.zoomCustom }
+                function write(value) {
+                    DockSettings.iconSpacing = Math.round(value)
+                }
 
-        FormCard.FormComboBoxDelegate {
-            visible: page.zoomCustom
-            text: i18n("Zoom-in easing")
-            Accessible.name: text
-            model: page.zoomEasingNames
-            currentIndex: DockSettings.zoomInEasing
-            onActivated: function(index) { DockSettings.zoomInEasing = index }
-        }
+                centerX: spot.x
+                centerY: spot.y
+                settingName: i18n("Icon spacing")
+                exactKey: "iconSpacing"
+                suffix: i18n("px")
+                kind: hero.vertical ? StageHandle.VerticalGrip : StageHandle.HorizontalGrip
+                value: DockSettings.iconSpacing
+                minimumValue: 0
+                maximumValue: 64
+                stepSize: 1
+                // Outwards, away from the middle of the dock.
+                axis: hero.alongAxis
+                // Away from the icons of a dock at the top.
+                bubbleBelow: DockSettings.edge === 0
+                valueText: page.spacingWords(DockSettings.iconSpacing)
+                onPressedChanged: {
+                    if (pressed) {
+                        relax.stop()
+                        strain = 0
+                        hero.beginDrag(gapHandle, axis,
+                            value => hero.shapeFor(dock.iconSize, value, dock.maxZoomFactor).gapEdge, write)
+                    } else {
+                        relax.start()
+                    }
+                }
+                NumberAnimation {
+                    id: relax
+                    target: gapHandle
+                    property: "strain"
+                    to: 0
+                    duration: Kirigami.Units.longDuration
+                    easing.type: Easing.OutCubic
+                }
+                onMoved: value => {
+                    if (!pressed) {
+                        write(value)
+                    }
+                }
+            }
 
-        FormCard.FormDelegateSeparator { visible: page.zoomCustom }
+            StageHandle {
+                id: crownHandle
 
-        FormCard.FormSpinBoxDelegate {
-            visible: page.zoomCustom
-            label: i18n("Zoom-out duration (ms)")
-            from: 0; to: 1000; stepSize: 10
-            value: DockSettings.zoomOutDuration
-            onValueChanged: DockSettings.zoomOutDuration = value
-        }
+                // Just clear of the icon.
+                readonly property point spot: hero.pointAt(hero.shape.crown, hero.shape.crownInset + Kirigami.Units.gridUnit / 2)
 
-        FormCard.FormDelegateSeparator { visible: page.zoomCustom }
+                function write(value) {
+                    // Free of the binary noise of the steps.
+                    DockSettings.maxZoomFactor = Math.round(value * 100) / 100
+                }
 
-        FormCard.FormComboBoxDelegate {
-            visible: page.zoomCustom
-            text: i18n("Zoom-out easing")
-            Accessible.name: text
-            model: page.zoomEasingNames
-            currentIndex: DockSettings.zoomOutEasing
-            onActivated: function(index) { DockSettings.zoomOutEasing = index }
+                centerX: spot.x
+                centerY: spot.y
+                settingName: i18n("Zoom factor")
+                exactKey: "maxZoomFactor"
+                suffix: i18nc("@label multiplication sign after a factor", "×")
+                kind: StageHandle.Dot
+                value: DockSettings.maxZoomFactor
+                minimumValue: 1.0
+                maximumValue: 2.0
+                stepSize: 0.05
+                axis: hero.acrossAxis
+                valueText: page.zoomWords(DockSettings.maxZoomFactor)
+                onPressedChanged: {
+                    if (pressed) {
+                        hero.beginDrag(crownHandle, axis,
+                            value => hero.shapeFor(dock.iconSize, dock.iconSpacing, value).crownInset, write)
+                    }
+                }
+                onMoved: value => {
+                    if (!pressed) {
+                        write(value)
+                    }
+                }
+            }
+
+            // On top, so its passive grab sees every press before the handle
+            // below takes it.
+            Item {
+                anchors.fill: parent
+                z: 10
+
+                PointHandler {
+                    id: pointer
+                    onPointChanged: hero.followPointer()
+                }
+            }
         }
     }
 
-    // --- Icon appearance ---
-    FormCard.FormHeader {
-        title: i18n("Icon appearance")
+    // A whole dock with its middle icon magnified, on the dock's own edge and
+    // framed alike in both styles: five icons, or three on a side edge.
+    component StyleTile: DesktopStage {
+        id: styleTile
+
+        property alias zoomStyle: tileDock.zoomStyle
+
+        anchors.fill: parent
+        framed: false
+        active: page.windowActive
+        Accessible.ignored: true
+
+        MiniDock {
+            id: tileDock
+
+            // Strong enough to tell pushed from overlapped neighbours.
+            readonly property real zoom: Math.max(DockSettings.maxZoomFactor, 1.8)
+            readonly property real sideCentre: page.sideDockCentre(styleTile.width)
+
+            apps: page.sampleApps(page.sideDock ? 3 : 5, page.sideDock ? 1 : 2)
+            floating: false
+            iconSize: 48
+            iconSpacing: 4
+            maxZoomFactor: zoom
+            badgeDisplayMode: 2
+            hoveredIndex: tileDock.middleIndex
+            // Neighbours that move aside add about two icons' growth.
+            unit: Math.min((tileDock.vertical ? 0.95 * styleTile.height : 0.9 * styleTile.width)
+                    / (tileDock.restLengthReal + 2 * tileDock.iconSize * (zoom - 1)),
+                0.85 * (tileDock.vertical ? styleTile.width : styleTile.height)
+                    / (tileDock.iconSize * zoom + 2 * Kirigami.Units.largeSpacing))
+            x: (tileDock.vertical
+                ? (tileDock.edge === 2 ? sideCentre : styleTile.width - sideCentre) - styleTile.desktop.x
+                : styleTile.desktop.width / 2) - tileDock.width / 2
+            backdrop: styleTile.backdrop
+            active: styleTile.active
+        }
     }
 
-    FormCard.FormCard {
-        RowLayout {
+    // A zoom animation as its curve, all drawn on one time scale. Plays while
+    // the card is hovered or focused.
+    component MotionCard: ChoiceCard {
+        id: motionCard
+
+        required property int preset
+        readonly property bool custom: preset === page.zoomProfile.customPreset
+        readonly property var timing: custom
+            ? { inDuration: DockSettings.zoomInDuration, outDuration: DockSettings.zoomOutDuration,
+                inEasing: DockSettings.zoomInEasing, outEasing: DockSettings.zoomOutEasing }
+            : page.zoomProfile.presets[preset]
+        readonly property var app: SettingsWindow.previewApps[0]
+
+        previewHeight: Kirigami.Units.gridUnit * 6
+        onChosen: DockSettings.zoomAnimationPreset = preset
+
+        Binding {
+            target: motionCard
+            property: "checked"
+            value: DockSettings.zoomAnimationPreset === motionCard.preset
+        }
+
+        Item {
+            anchors.fill: parent
+            anchors.margins: Kirigami.Units.largeSpacing
+
+            ZoomCurveEditor.ZoomedIcon {
+                anchors.top: parent.top
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: height
+                height: parent.height * 0.52
+                source: motionCard.app.icon
+                fallback: motionCard.app.fallback
+                zoomFactor: page.sampleZoom
+                amount: motionCurve.amount
+                running: motionCurve.running
+            }
+
+            ZoomCurveEditor.Curve {
+                id: motionCurve
+
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                height: parent.height * 0.38
+                holdWidth: width * 0.2
+                span: Math.max(400, motionCard.timing.inDuration, motionCard.timing.outDuration)
+                inDuration: motionCard.timing.inDuration
+                outDuration: motionCard.timing.outDuration
+                inEasing: motionCard.timing.inEasing
+                outEasing: motionCard.timing.outEasing
+                playing: motionCard.previewActive && page.windowActive && page.zoomEnabled
+            }
+        }
+    }
+
+    SettingsGroup {
+        title: i18n("Zoom style")
+        enabled: page.zoomEnabled
+
+        ChoiceRow {
             Layout.fillWidth: true
-            spacing: 0
+            name: i18n("Zoom style")
+            columns: 2
 
-            FormCard.FormSwitchDelegate {
-                Layout.fillWidth: true
-                text: i18n("Icon size normalization")
-                description: i18n("Automatically adjust icons with excess padding to appear visually consistent")
-                checked: DockSettings.iconNormalization
-                onToggled: DockSettings.iconNormalization = checked
+            ChoiceCard {
+                id: parabolicCard
+                text: i18n("Neighbors move aside")
+                Accessible.name: i18n("Parabolic - neighbors move aside")
+                previewHeight: page.styleTileHeight
+                badgeCorner: page.styleBadgeCorner
+                Binding {
+                    target: parabolicCard
+                    property: "checked"
+                    value: DockSettings.zoomStyle === 0
+                }
+                onChosen: DockSettings.zoomStyle = 0
+                StyleTile { zoomStyle: 0 }
             }
 
-            // Before/After: the same padded icon without and with padding removal.
-            RowLayout {
-                Layout.rightMargin: Kirigami.Units.largeSpacing * 2
-                Layout.alignment: Qt.AlignVCenter
-                spacing: Kirigami.Units.smallSpacing
-                Accessible.role: Accessible.Graphic
-                Accessible.name: i18n("Icon size normalization comparison")
-                Accessible.description: i18n("The same icon before and after its internal padding is removed")
-
-                NormalizationSample {
-                    fill: 0.72
-                    label: i18nc("@label icon normalization comparison", "Before")
-                    current: !DockSettings.iconNormalization
+            ChoiceCard {
+                id: inPlaceCard
+                text: i18n("Icons overlap")
+                Accessible.name: i18n("In place - icons overlap")
+                previewHeight: page.styleTileHeight
+                badgeCorner: page.styleBadgeCorner
+                Binding {
+                    target: inPlaceCard
+                    property: "checked"
+                    value: DockSettings.zoomStyle === 1
                 }
-
-                Kirigami.Icon {
-                    Layout.alignment: Qt.AlignVCenter
-                    Layout.bottomMargin: Kirigami.Units.gridUnit
-                    implicitWidth: Kirigami.Units.iconSizes.small
-                    implicitHeight: implicitWidth
-                    source: page.LayoutMirroring.enabled ? "go-previous-symbolic" : "go-next-symbolic"
-                    color: page.secondaryTextColor
-                }
-
-                NormalizationSample {
-                    fill: 1.0
-                    label: i18nc("@label icon normalization comparison", "After")
-                    current: DockSettings.iconNormalization
-                }
+                onChosen: DockSettings.zoomStyle = 1
+                StyleTile { zoomStyle: 1 }
             }
         }
+    }
 
-        FormCard.FormDelegateSeparator {}
+    SettingsGroup {
+        title: i18n("Zoom animation")
+        enabled: page.zoomEnabled
 
-        RowLayout {
+        ChoiceRow {
             Layout.fillWidth: true
-            spacing: 0
+            name: i18n("Zoom animation")
+            columns: 5
 
-            SliderDelegate {
-                Layout.fillWidth: true
-                text: i18n("Icon scale")
-                from: 0.5; to: 1.0; stepSize: 0.05
-                value: DockSettings.iconScale
-                valueText: i18nc("@label percent", "%1%", Math.round(value * 100))
-                onMoved: (value) => DockSettings.iconScale = value
+            MotionCard {
+                preset: 0
+                text: i18n("Natural")
             }
-
-            // Enlarged single icon: its cell vs the icon at the chosen scale.
-            Rectangle {
-                Layout.rightMargin: Kirigami.Units.largeSpacing * 2
-                Layout.alignment: Qt.AlignVCenter
-                implicitWidth: Kirigami.Units.gridUnit * 3.5
-                implicitHeight: implicitWidth
-                radius: Kirigami.Units.cornerRadius * 2
-                color: Kirigami.Theme.alternateBackgroundColor
-                Accessible.role: Accessible.Graphic
-                Accessible.name: i18n("Icon scale preview")
-                Accessible.description: i18n("The icon fills %1% of its cell", Math.round(DockSettings.iconScale * 100))
-
-                // Cell outline at full scale.
-                Rectangle {
-                    anchors.fill: parent
-                    anchors.margins: Kirigami.Units.smallSpacing
-                    radius: Kirigami.Units.cornerRadius
-                    color: Qt.alpha(Kirigami.Theme.highlightColor, 0)
-                    border.width: 1
-                    border.color: Qt.alpha(Kirigami.Theme.highlightColor, 0.5)
-                }
-
-                Kirigami.Icon {
-                    anchors.centerIn: parent
-                    width: (parent.width - Kirigami.Units.smallSpacing * 2) * DockSettings.iconScale
-                    height: width
-                    source: "org.kde.konsole"
-                    fallback: "utilities-terminal"
-                }
+            MotionCard {
+                preset: 1
+                text: i18n("Quick")
+            }
+            MotionCard {
+                preset: 2
+                text: i18n("Relaxed")
+            }
+            MotionCard {
+                preset: 3
+                text: i18n("Instant")
+            }
+            MotionCard {
+                preset: 4
+                text: i18n("Custom")
             }
         }
 
-        FormCard.FormDelegateSeparator {}
+        Item {
+            id: reveal
 
-        SliderDelegate {
-            text: i18n("Active window icon opacity")
-            from: 0.1; to: 1.0; stepSize: 0.05
-            value: DockSettings.iconOpacityActive
-            valueText: i18nc("@label percent", "%1%", Math.round(value * 100))
-            onMoved: (value) => DockSettings.iconOpacityActive = value
-        }
+            property real shown: page.zoomCustom ? 1 : 0
+            Behavior on shown {
+                NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic }
+            }
 
-        FormCard.FormDelegateSeparator {}
+            Layout.fillWidth: true
+            implicitHeight: curveEditor.implicitHeight * shown
+            visible: shown > 0
+            opacity: shown
+            // The value bubbles may reach past the editor once it is open.
+            clip: shown < 1
 
-        SliderDelegate {
-            text: i18n("Inactive window and launcher icon opacity")
-            from: 0.1; to: 1.0; stepSize: 0.05
-            value: DockSettings.iconOpacityInactive
-            valueText: i18nc("@label percent", "%1%", Math.round(value * 100))
-            onMoved: (value) => DockSettings.iconOpacityInactive = value
-        }
+            ZoomCurveEditor {
+                id: curveEditor
 
-        FormCard.FormDelegateSeparator {}
+                readonly property var app: SettingsWindow.previewApps[0]
 
-        SliderDelegate {
-            text: i18n("Minimized window icon opacity")
-            from: 0.1; to: 1.0; stepSize: 0.05
-            value: DockSettings.iconOpacityMinimized
-            valueText: i18nc("@label percent", "%1%", Math.round(value * 100))
-            onMoved: (value) => DockSettings.iconOpacityMinimized = value
+                width: parent.width
+                height: implicitHeight
+                enabled: page.zoomCustom
+                active: page.windowActive
+                inDuration: DockSettings.zoomInDuration
+                outDuration: DockSettings.zoomOutDuration
+                inEasing: DockSettings.zoomInEasing
+                outEasing: DockSettings.zoomOutEasing
+                zoomFactor: page.sampleZoom
+                iconSource: app.icon
+                iconFallback: app.fallback
+                onInDurationPicked: value => DockSettings.zoomInDuration = value
+                onOutDurationPicked: value => DockSettings.zoomOutDuration = value
+                onInEasingPicked: index => DockSettings.zoomInEasing = index
+                onOutEasingPicked: index => DockSettings.zoomOutEasing = index
+            }
         }
     }
 }

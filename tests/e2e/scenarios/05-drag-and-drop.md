@@ -276,6 +276,7 @@ and video capture were not verified.
 - The file moves to the Trash and the item changes from "Empty" to "Contains items".
   A `.desktop` file is trashed too, not pinned.
 - With Ctrl or Shift held, or for a symbolic link, nothing is trashed.
+- Dragged text is refused and does not bring up a hidden dock.
 - The Trash item starts at the end of the dock and stays where it was dragged, also
   after the restart (`TrashSlot`). The launcher order does not change.
 
@@ -285,6 +286,9 @@ and video capture were not verified.
 - tests/appium/test_13_trash.py::test_trash_receives_a_file_and_is_emptied
 - tests/appium/test_13_trash.py::test_trash_refuses_drags_that_do_not_give_the_file_away
 - tests/appium/test_13_trash.py::test_trash_judges_the_drop_when_it_happens
+- tests/appium/test_13_trash.py::test_trash_takes_a_file_after_a_key_was_pressed_and_released
+- tests/appium/test_13_trash.py::test_dock_refuses_dragged_text
+- tests/appium/test_13_trash.py::test_dragged_text_does_not_bring_up_the_dock
 - tests/appium/test_13_trash.py::test_trash_needs_the_portal_to_know_the_files
 - tests/appium/test_13_trash.py::test_trash_leaves_dragged_links_and_their_targets_alone
 - tests/appium/test_13_trash.py::test_trash_takes_a_file_from_a_resting_pointer

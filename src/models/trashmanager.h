@@ -45,7 +45,8 @@ public:
 
     /// Whether every one of @p urls is an existing local entry, not a symbolic
     /// link and not in the trash yet.
-    [[nodiscard]] bool canTrash(const QList<QUrl> &urls) const;
+    /// Slow on a slow mount.
+    [[nodiscard]] static bool canTrash(const QList<QUrl> &urls);
 
     /// Open trash:/ in the file manager.
     void openTrash();

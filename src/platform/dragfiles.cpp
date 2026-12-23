@@ -3,6 +3,8 @@
 
 #include "dragfiles.h"
 
+#include "utils/offthread.h"
+
 #include <QtWaylandClient/private/qwaylanddatadevice_p.h>
 #include <QtWaylandClient/private/qwaylanddataoffer_p.h>
 #include <QtWaylandClient/private/qwaylanddisplay_p.h>
@@ -21,6 +23,7 @@
 #include <QTimer>
 #include <QWindow>
 
+#include <algorithm>
 #include <array>
 #include <cerrno>
 #include <fcntl.h>
@@ -41,7 +44,7 @@ using QtWaylandClient::QWaylandDataOffer;
 const QString UriList = QStringLiteral("text/uri-list");
 const QString PortalKey = QStringLiteral("application/vnd.portal.filetransfer");
 constexpr int MaxSize = 16 * 1024 * 1024;
-constexpr int TimeoutMs = 3000;
+constexpr std::chrono::milliseconds Timeout{3000};
 
 // QWaylandDataDevice::dragOffer() is not exported. An explicit instantiation
 // may name a private member, and a renamed one fails to compile.
@@ -60,8 +63,8 @@ QWaylandDataOffer *currentOffer(QWindow *window)
     if (!window || !window->handle() || !QGuiApplication::platformName().startsWith(QLatin1String("wayland"))) {
         return nullptr;
     }
-    auto *seat = static_cast<QtWaylandClient::QWaylandWindow *>(window->handle())->display()->currentInputDevice();
-    QWaylandDataDevice *device = seat ? seat->dataDevice() : nullptr;
+    const QList<QtWaylandClient::QWaylandInputDevice *> seats = static_cast<QtWaylandClient::QWaylandWindow *>(window->handle())->display()->inputDevices();
+    QWaylandDataDevice *device = seats.size() == 1 ? seats.first()->dataDevice() : nullptr;
     return device ? dragOfferOf(*device).get() : nullptr;
 }
 
@@ -84,10 +87,20 @@ DragFiles::DragFiles(QWindow *window, QObject *parent)
     }
     receive(UriList, [this](const QByteArray &data) {
         m_urls = parseUriList(data);
-        for (const QUrl &url : std::as_const(m_urls)) {
-            m_identities.append(identity(url));
-        }
         m_listRead = true;
+        ++m_reading;
+        const auto identify = [urls = m_urls]() {
+            QList<std::optional<Identity>> identities;
+            std::ranges::transform(urls, std::back_inserter(identities), &DragFiles::identity);
+            return identities;
+        };
+        offThread(this, Timeout, identify, [this](const std::optional<QList<std::optional<Identity>>> &identities) {
+            m_identities = identities.value_or(QList<std::optional<Identity>>());
+            --m_reading;
+            if (m_released) {
+                check();
+            }
+        });
         Q_EMIT urlsChanged();
     });
     if (m_hasPortal) {
@@ -157,7 +170,7 @@ void DragFiles::release()
         return;
     }
     m_released = true;
-    QTimer::singleShot(TimeoutMs, this, [this]() {
+    QTimer::singleShot(Timeout, this, [this]() {
         finish(false);
     });
     check();
@@ -172,11 +185,11 @@ void DragFiles::discard()
 
 void DragFiles::check()
 {
-    if (m_reading > 0) {
+    if (m_reading > 0 || m_finished) {
         return;
     }
     if (!m_hasPortal || m_urls.isEmpty()) {
-        finish(true);
+        verify(std::nullopt);
         return;
     }
     auto message = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.portal.Documents"),
@@ -184,25 +197,41 @@ void DragFiles::check()
                                                   QStringLiteral("org.freedesktop.portal.FileTransfer"),
                                                   QStringLiteral("RetrieveFiles"));
     message.setArguments({QString::fromUtf8(m_key), QVariantMap()});
-    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(message, TimeoutMs), this);
+    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(message, int(Timeout.count())), this);
     connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, watcher]() {
         const QDBusPendingReply<QStringList> reply = *watcher;
-        finish(!reply.isError() && matches(m_urls, reply.value()));
+        if (reply.isError()) {
+            finish(false);
+        } else {
+            verify(reply.value());
+        }
+    });
+}
+
+void DragFiles::verify(const std::optional<QStringList> &granted)
+{
+    const auto isUnchanged = [urls = m_urls, identities = m_identities, granted]() {
+        // The identities last: the shorter the gap before the caller acts.
+        return (!granted || matches(urls, *granted)) && std::ranges::equal(urls, identities, [](const QUrl &url, const std::optional<Identity> &before) {
+                   return !url.isLocalFile() || (before && before == identity(url));
+               });
+    };
+    offThread(this, Timeout, isUnchanged, [this](const std::optional<bool> &unchanged) {
+        finish(unchanged.value_or(false));
     });
 }
 
 void DragFiles::finish(bool valid)
 {
-    // Also refuse files that were replaced since the drag came in.
-    for (qsizetype i = 0; valid && i < m_urls.size(); ++i) {
-        valid = !m_urls.at(i).isLocalFile() || (m_identities.at(i) && m_identities.at(i) == identity(m_urls.at(i)));
+    if (m_finished) {
+        return; // too late
     }
+    m_finished = true;
     if (!valid) {
         qCWarning(lcDragFiles) << "Drop refused: its files could not be verified";
     }
     disconnect(this, &DragFiles::urlsChanged, nullptr, nullptr);
     Q_EMIT released(valid ? m_urls : QList<QUrl>());
-    disconnect(this, &DragFiles::released, nullptr, nullptr); // once
     deleteLater();
 }
 
@@ -217,7 +246,7 @@ QList<QUrl> DragFiles::parseUriList(const QByteArray &data)
         }
         // "link/" would mean the directory behind the link.
         const QUrl url = QUrl::fromEncoded(uri).adjusted(QUrl::StripTrailingSlash);
-        if (!url.isValid() || url.isRelative()) {
+        if (!url.isValid() || url.isRelative() || urls.size() == MaxEntries) {
             return {};
         }
         urls.append(url);

@@ -3,6 +3,8 @@
 
 #include "trashmanager.h"
 
+#include "utils/offthread.h"
+
 #include <KDirNotify>
 #include <KDirWatch>
 #include <KIO/DeleteOrTrashJob>
@@ -112,7 +114,10 @@ TrashManager::TrashManager(QObject *parent)
 {
 }
 
-TrashManager::~TrashManager() = default;
+TrashManager::~TrashManager()
+{
+    finishOffThread();
+}
 
 void TrashManager::setActive(bool active)
 {
@@ -188,7 +193,7 @@ QString TrashManager::iconName() const
     return !m_empty && QIcon::hasThemeIcon(full) ? full : QStringLiteral("user-trash");
 }
 
-bool TrashManager::canTrash(const QList<QUrl> &urls) const
+bool TrashManager::canTrash(const QList<QUrl> &urls)
 {
     return !urls.isEmpty() && std::all_of(urls.cbegin(), urls.cend(), [](const QUrl &url) {
         const QString path = localEntry(url);
@@ -203,12 +208,19 @@ void TrashManager::openTrash()
 
 void TrashManager::trashUrls(const QList<QUrl> &urls)
 {
-    if (!canTrash(urls)) {
-        return;
-    }
-    auto *job = new KIO::DeleteOrTrashJob(urls, KIO::AskUserActionInterface::Trash, KIO::AskUserActionInterface::DefaultConfirmation, this);
-    connect(job, &KJob::result, this, &TrashManager::refresh);
-    startWithNotifiedErrors(job);
+    const auto look = [urls]() {
+        return canTrash(urls);
+    };
+    // The files may be on a mount that does not answer.
+    offThread(this, std::chrono::seconds(3), look, [this, urls](const std::optional<bool> &possible) {
+        if (!possible.value_or(false)) {
+            qCWarning(lcTrash) << "Drop refused: not everything in it can go to the trash";
+            return;
+        }
+        auto *job = new KIO::DeleteOrTrashJob(urls, KIO::AskUserActionInterface::Trash, KIO::AskUserActionInterface::DefaultConfirmation, this);
+        connect(job, &KJob::result, this, &TrashManager::refresh);
+        startWithNotifiedErrors(job);
+    });
 }
 
 void TrashManager::emptyTrash()

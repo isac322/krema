@@ -62,7 +62,8 @@ and again on release. `krema::DragFiles` finds out which files a drop on Trash m
   (`datadevice.cpp`, `chooseDndAction()`) still picks Move when nothing else is
   offered or Shift is held, so both are refused. One gap is left: when Shift is
   first pressed over a resting pointer, no event follows in which to refuse. Krema
-  then does nothing with the drop, but the source hears Move. `drag.accept(Qt.IgnoreAction)`
+  then does nothing with the drop, but the source hears Move. Dolphin, Thunar,
+  Nautilus and PCManFM do not delete files then. `drag.accept(Qt.IgnoreAction)`
   accepts the event; set `accepted = false` to refuse.
 - **Redeem the transfer key after the release only.** An
   `application/vnd.portal.filetransfer` key often works only once. `DropEvent.urls`
@@ -72,6 +73,10 @@ and again on release. `krema::DragFiles` finds out which files a drop on Trash m
   portal's answer, so a dragged link looks like the file behind it. `DragFiles` acts
   on the source's own list, if the portal granted exactly those files and none was
   replaced since the drag came in. Reading that list needs private QtWayland API.
+- A drag without a transfer key (common for unsandboxed applications) counts with
+  the source's own list, as in Plasma's Trash widget.
+- Drags without a URI list are refused when they enter the dock: an editor may
+  delete dragged text when it hears Move.
 - **All or nothing.** Every entry must be an existing local entry, no link, and
   not in a trash directory: Dolphin's Trash view drags the stored files. KIO uses
   only `path()`, so a URL with a host is refused too.

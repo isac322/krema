@@ -18,7 +18,7 @@ import pytest
 
 from krema_e2e import config, env, kwin
 from krema_e2e import input as inp
-from krema_e2e.krema import Krema
+from krema_e2e.krema import Krema, has_state
 from krema_e2e.waits import wait_stable, wait_until
 from krema_e2e.windows import TestWindows
 from test_06_settings import mapped_dock_xs, open_page, scroll_into_view
@@ -80,17 +80,17 @@ def hold_key(action: str, name: str) -> None:
     inp.run_actions([{"type": "key", "id": "keyboard", "actions": [{"type": action, "value": inp.key_value(name)}]}])
 
 
-def drag_from_source(krema, path, aim, *, actions="both", key=None, stale_key=False, jump=False, before_release=None, after=lambda: None) -> int:
+def drag_from_source(krema, path, aim, *, actions="both", key=None, payload="portal", jump=False, before_release=None, after=lambda: None) -> int:
     """Drag ``path`` (one or a list) out of a real Qt window onto ``aim(krema)`` and return the
     Qt::DropAction the source ends with (0 ignored, 1 copy, 2 move)."""
     paths = path if isinstance(path, list) else [path]
     path = paths[0]
-    events = env.artifact_path(f"trash-{path.stem}-{path.suffix[1:]}-{actions}-{key}.jsonl")
+    events = env.artifact_path(f"trash-{path.stem}-{path.suffix[1:]}-{actions}-{key}-{payload}.jsonl")
     events.unlink(missing_ok=True)
     count = len(krema.items())
     source = subprocess.Popen(
         [env.TEST_WINDOW_BINARY, "--drag-source", "--actions", actions, "--events", str(events),
-         *(["--stale-key"] if stale_key else []),
+         "--payload", payload,
          "--app-id", "org.krema.trash.source", *map(str, paths)],
         env=krema.environment(),
     )
@@ -242,12 +242,49 @@ def test_trash_judges_the_drop_when_it_happens(krema: Krema) -> None:
 
 
 @pytest.mark.kremarc(CONFIG)
+def test_trash_takes_a_file_after_a_key_was_pressed_and_released(krema: Krema) -> None:
+    path = home_file("trash-tapped.txt")
+
+    def tap() -> None:
+        for action in ("keyDown", "keyUp"):
+            hold_key(action, "Ctrl")
+            time.sleep(0.3)
+
+    assert drag_from_source(krema, path, on_trash, before_release=tap) == COPY
+    wait_until(lambda: trashed(krema) == ["trash-tapped.txt"], timeout=15, message="file trashed")
+
+
+@pytest.mark.kremarc(CONFIG)
+@pytest.mark.parametrize("key", [None, "Shift"])
+def test_dock_refuses_dragged_text(krema: Krema, key: str | None) -> None:
+    """An editor deletes the selected text when it hears Move."""
+    path = home_file("text.txt")
+    for aim in (on_app, on_trash, on_background):
+        for jump in (False, True):
+            assert drag_from_source(krema, path, aim, key=key, payload="text", jump=jump) == IGNORED, aim.__name__
+
+
+@pytest.mark.kremarc({**CONFIG, "VisibilityMode": config.AUTO_HIDE, "FloatingMargin": 0})
+@pytest.mark.parametrize("key", [None, "Shift"])
+def test_dragged_text_does_not_bring_up_the_dock(krema: Krema, key: str | None) -> None:
+    def edge(krema: Krema) -> tuple[int, int]:
+        return krema.settled_item_center(TRASH)[0], env.SCREEN_HEIGHT - 1
+
+    def hidden() -> None:
+        time.sleep(1)
+        assert not has_state(krema.item(TRASH), "showing")
+
+    path = home_file("text.txt")
+    assert drag_from_source(krema, path, edge, key=key, payload="text", jump=True, before_release=hidden) == IGNORED
+
+
+@pytest.mark.kremarc(CONFIG)
 def test_trash_needs_the_portal_to_know_the_files(krema: Krema) -> None:
     """The source still lists the file as text/plain; that is enough to open
     it, not to delete it."""
     path = home_file("keep-stale.txt")
-    assert drag_from_source(krema, path, on_trash, stale_key=True) != MOVE
-    assert drag_from_source(krema, path, on_app, stale_key=True) == COPY
+    assert drag_from_source(krema, path, on_trash, payload="stale-key") != MOVE
+    assert drag_from_source(krema, path, on_app, payload="stale-key") == COPY
     assert path.exists()
     assert trashed(krema) == []
 

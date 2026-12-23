@@ -92,6 +92,9 @@ TEST_CASE("A URI list is read as a whole", "[dragfiles]")
     REQUIRE(DragFiles::parseUriList("file:///dirlink/\n") == QList<QUrl>{QUrl::fromLocalFile(u"/dirlink"_s)});
     REQUIRE(DragFiles::parseUriList("file:///a\r\nsBw2t_zMlT2gNZ\r\n").isEmpty());
     REQUIRE(DragFiles::parseUriList("").isEmpty());
+    const QByteArray entry("file:///a\n");
+    REQUIRE(DragFiles::parseUriList(entry.repeated(DragFiles::MaxEntries)).size() == DragFiles::MaxEntries);
+    REQUIRE(DragFiles::parseUriList(entry.repeated(DragFiles::MaxEntries + 1)).isEmpty());
 }
 
 TEST_CASE("A replaced file is told from the dragged one", "[dragfiles]")

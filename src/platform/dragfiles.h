@@ -25,6 +25,13 @@ namespace krema
  *
  * This reads the source's own list instead, without blocking, and redeems the
  * key only after the release, to check that list against the granted files.
+ *
+ * Files are looked at in another thread and with a deadline, so a mount that
+ * does not answer refuses the drop instead of stopping the dock. A file that is
+ * replaced after the last check, before the caller acts on its path, goes
+ * unnoticed, as in any path-based file operation.
+ *
+ * With several seats Qt does not tell whose drag this is: no files then.
  */
 class DragFiles : public QObject
 {
@@ -49,7 +56,9 @@ public:
     /// The drag left: delete this object.
     Q_INVOKABLE void discard();
 
-    /// The entries of a text/uri-list; empty when any line is not a URL.
+    /// The entries of a text/uri-list; empty when any line is not a URL or when
+    /// there are more than MaxEntries.
+    static constexpr int MaxEntries = 4096;
     [[nodiscard]] static QList<QUrl> parseUriList(const QByteArray &data);
     /// Whether the portal @p granted exactly the @p listed files. A listed
     /// symbolic link matches the file it leads to.
@@ -74,6 +83,9 @@ private:
     /// Ask the source for @p mimeType; @p done gets nothing if that fails.
     void receive(const QString &mimeType, std::function<void(const QByteArray &)> done);
     void check();
+    /// Compare with what the portal @p granted, if it was asked, and with the
+    /// files as they were when the drag came in.
+    void verify(const std::optional<QStringList> &granted);
     void finish(bool valid);
 
     QWindow *m_window;
@@ -84,6 +96,7 @@ private:
     bool m_listRead = false;
     bool m_hasPortal = false;
     bool m_released = false;
+    bool m_finished = false;
 };
 
 } // namespace krema

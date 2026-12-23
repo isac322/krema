@@ -1562,6 +1562,11 @@ Item {
         // Qt names the file behind it. Only for the Trash.
         property var _files: null
         property bool _revealing: false
+        // The answer to the last event. A resting pointer sends no other, so a
+        // drag refused then stays refused.
+        property bool _accepted: false
+        // The item under the pointer at that event or once the dock was shown.
+        property DockItem _aimed: null
 
         function highlights(item, index) {
             return containsDrag && (withTrash ? dropTarget === item : dropTargetIndex === index)
@@ -1589,22 +1594,28 @@ Item {
             const dock = _dockAt(x, y, false)
             const offer = _offerNow({ urls: 1, launcher: true })
             const possible = ExternalDrop.decide(offer, dock) !== "reject"
+            _aimed = dock.settled ? dock.item : null
             dropTarget = possible ? dock.item : null
             // A resting pointer sends no event once the dock has slid in.
             return possible || (!dock.settled && ExternalDrop.hearsCopy(offer))
         }
-        // Items can move away from a resting pointer, or a key be pressed, and
-        // no event follows: drop the highlight, without which nothing happens.
+        // Items can move away from a resting pointer, or a key be pressed or
+        // released, and no event follows: update the highlight, without which
+        // nothing happens. Never move it to another item, which the user did
+        // not aim at.
         function recheck() {
-            if (withTrash && containsDrag && dropTarget) {
-                const dock = _dockAt(drag.x, drag.y, true)
-                if (ExternalDrop.decide(_offerNow({ urls: 1, launcher: true }), dock) === "reject")
-                    dropTarget = null
-            }
+            if (!withTrash || !containsDrag || !_offer)
+                return
+            const dock = _dockAt(drag.x, drag.y, false)
+            const possible = _accepted && dock.item === _aimed
+                && ExternalDrop.decide(_offerNow({ urls: 1, launcher: true }), dock) !== "reject"
+            dropTarget = possible ? dock.item : null
         }
         function _finish() {
             dropTargetIndex = -1
             dropTarget = null
+            _aimed = null
+            _accepted = false
             _offer = null
             if (_files)
                 _files.discard()
@@ -1624,7 +1635,10 @@ Item {
                 // a moment. It names all of them or none.
                 const files = _files
                 _files = null
-                files.released.connect(urls => Qt.callLater(DockModel.trash.trashUrls, urls))
+                files.released.connect(urls => {
+                    if (urls.length > 0)
+                        DockModel.trash.trashUrls(urls)
+                })
                 files.release()
                 return true
             }
@@ -1655,14 +1669,20 @@ Item {
         }
 
         onEntered: function(drag) {
+            // Text and other data are not for the dock. An editor may delete the
+            // text when it hears "moved", so do not even take the drag.
+            if (withTrash && !drag.hasUrls) {
+                drag.accepted = false
+                return
+            }
             drag.accepted = true
             if (withTrash) {
+                _accepted = true
                 _offer = {
                     copy: !!(drag.supportedActions & Qt.CopyAction),
                     move: !!(drag.supportedActions & Qt.MoveAction),
                     // Browsers offer links and images as URLs too, next to HTML.
-                    files: drag.hasUrls
-                        && !drag.formats.some(format => format === "text/html" || format === "text/x-moz-url"),
+                    files: !drag.formats.some(format => format === "text/html" || format === "text/x-moz-url"),
                 }
                 if (_offer.files && _offer.move)
                     _files = DockView.readDrag()
@@ -1676,7 +1696,7 @@ Item {
         onPositionChanged: function(drag) {
             if (!withTrash)
                 dropTargetIndex = root.computeExternalDropIndex(DockView.isVertical ? drag.y : drag.x)
-            else if (_offer && _aim(drag.x, drag.y))
+            else if ((_accepted = _aim(drag.x, drag.y)))
                 drag.accept(Qt.CopyAction)
             else
                 drag.accepted = false

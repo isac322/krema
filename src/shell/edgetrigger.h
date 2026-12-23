@@ -36,7 +36,7 @@ public:
     /// Move the strip to another edge of its screen.
     void setEdge(DockPlatform::Edge edge);
 
-    /// Whether a drag from another application counts as pointer entry.
+    /// Whether files dragged from another application count as pointer entry.
     void setFollowsDrags(bool follows);
 
     [[nodiscard]] bool isHovered() const;

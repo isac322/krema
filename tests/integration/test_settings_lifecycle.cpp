@@ -91,9 +91,11 @@ struct App {
     std::unique_ptr<MultiDockManager> manager;
 };
 
+App *g_app = nullptr;
+
 App &app()
 {
-    static App *instance = [] {
+    static App *instance = g_app = [] {
         auto *a = new App;
         a->settings = std::make_unique<KremaSettings>();
         a->settings->load();
@@ -1559,5 +1561,9 @@ int main(int argc, char *argv[])
     qputenv("QT_WAYLAND_SHELL_INTEGRATION", "layer-shell");
     g_previousHandler = qInstallMessageHandler(messageHandler);
 
-    return Catch::Session().run(argc, argv);
+    const int result = Catch::Session().run(argc, argv);
+    // As in ~Application(): the docks go before QApplication, whose thread pool
+    // their image loading threads still use.
+    delete g_app;
+    return result;
 }

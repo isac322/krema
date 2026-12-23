@@ -928,7 +928,9 @@ def test_set008_follow_active_shortcuts_act_on_the_shown_dock(krema: Krema, apps
     # apps.open returns once KWin maps the window; whether Beta auto-activated
     # already is a coin flip, so a bare activeWindow=w can be a no-op. Activate
     # Alpha first: the second assignment always produces an IsActive edge.
+    # krema must see both steps, or the two changes cancel out.
     kwin.activate(apps.open_windows[0].internal_id)
+    wait_until(lambda: _item_has_description(krema, "Alpha", "Active"), message="krema to see Alpha active")
     kwin.activate(beta.internal_id)
     wait_until(
         lambda: (aw := kwin.active_window()) is not None and aw.internal_id == beta.internal_id,

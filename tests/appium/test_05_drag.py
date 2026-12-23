@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 Krema Contributors
-"""TC DND-001..DND-004 (tests/e2e/scenarios/05-drag-and-drop.md): reordering
+"""TC DND-001..DND-004, DND-008 (tests/e2e/scenarios/05-drag-and-drop.md): reordering
 dock items with a real press-hold-move-release pointer drag.
 
 main.qml starts an internal drag when the left button stays pressed on an
@@ -20,6 +20,8 @@ screenshots (needs the OpenGL compositor, i.e. a DRM render node).
 
 from __future__ import annotations
 
+import os
+import signal
 import time
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -722,3 +724,32 @@ def test_dnd005_release_inside_outside_and_exit_reenter_preserves_window_state(
                 1.0,
                 f"{source!r} chord release order {release_order} changed state",
             )
+
+
+@pytest.mark.kremarc(kremarc(TW, TW2, KWRITE, KFIND))
+def test_dnd008_drag_on_a_busy_machine_moves_the_pressed_item(krema: Krema) -> None:
+    """The pointer is over a neighbor before krema handles the hold timer."""
+    scene = Scene.capture(krema, [TW, TW2, KWRITE, KFIND])
+    start, end = scene.rects[KFIND].center, scene.rects[TW].center
+    path = inp.line(start, end, 10)
+    inp.move(*start)
+    inp.press("left", *start)
+    try:
+        time.sleep(0.1)  # krema handles the press, not yet the hold
+        os.kill(krema.pid, signal.SIGSTOP)
+        try:
+            time.sleep(HOLD_MS / 1000)
+            inp.move_path(path[:4], step_ms=STEP_MS)
+            wait_cursor(path[3])
+        finally:
+            os.kill(krema.pid, signal.SIGCONT)
+        krema.wait_for_item(KFIND)
+        time.sleep(0.3)
+        inp.move_path(path[4:], step_ms=STEP_MS)
+        wait_cursor(end)
+    finally:
+        inp.release("left")
+    wait_until(
+        lambda: krema.item_names() == [KFIND, TW, TW2, KWRITE],
+        message=lambda: f"{KFIND} moved to the front (have {krema.item_names()})",
+    )

@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Dragging an icon while the computer was busy no longer moved its neighbor instead.
 - Kept Settings in front when it was opened from the dock with the keyboard and the pointer moved right afterwards; the previous window could cover it.
 - Stopped the Settings search field from showing a floating `Ctrl+F` tooltip over the sidebar label below it.
 

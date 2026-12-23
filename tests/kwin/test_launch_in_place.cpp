@@ -1338,6 +1338,19 @@ TEST_CASE("Trash keeps its place among launchers, windows and restarts", "[launc
         REQUIRE(awaitItems(QStringLiteral("L0 T L1 W-1")));
         REQUIRE(model().moveTask(3, 1));
         REQUIRE(awaitItems(QStringLiteral("L0 W-1 T L1")));
+        // Settings moves it away and back (Escape or undo): behind the same app.
+        for (const int away : {0, -1}) {
+            model().setTrashSlot(away);
+            CHECK(awaitItems(away == 0 ? QStringLiteral("T L0 W-1 L1") : QStringLiteral("L0 W-1 L1 T")));
+            model().setTrashSlot(1);
+            CHECK(awaitItems(QStringLiteral("L0 W-1 T L1")));
+        }
+        // Restore Defaults and its undo.
+        model().setTrashVisible(false);
+        model().setTrashSlot(-1);
+        model().setTrashVisible(true);
+        model().setTrashSlot(1);
+        CHECK(awaitItems(QStringLiteral("L0 W-1 T L1")));
         REQUIRE(model().addLauncher(QUrl(launcher(unpinned))));
         CHECK(awaitItems(QStringLiteral("L0 W1 T L2")));
         CHECK(model().trashSlot() == 2);

@@ -41,7 +41,8 @@ public:
     void undo();
     void redo();
 
-    /// Store a value set on the dock itself; it is part of no step.
+    /// Store a value set on the dock itself. It is part of no step, and the
+    /// steps no longer change this setting.
     void adopt(const QString &key, const QVariant &value);
 
     /// Settings changed by the next undo/redo step (empty: nothing to do).

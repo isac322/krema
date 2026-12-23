@@ -118,7 +118,8 @@ Item {
     /// Dock entries: icon name, fallback icon, window state ("active",
     /// "inactive", "minimized" or "launcher"), badge count and the simulated
     /// internal padding (icon fill ratio) that icon size normalization removes.
-    /// Defaults to the user's pinned apps and the Trash.
+    /// Defaults to the user's pinned apps and the Trash (`isTrash`), which is
+    /// no app: it has no windows, attention or previews.
     property var apps: {
         const own = SettingsWindow.previewApps
         const shown = own && own.length > 0 ? own : fallbackApps

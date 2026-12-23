@@ -433,9 +433,10 @@ void DockModel::setTrashVisible(bool visible)
     if (m_trashVisible == visible) {
         return;
     }
+    rememberTrashPlace();
     m_trashVisible = visible;
     m_trash->setActive(visible);
-    placeTrash();
+    placeTrash(rememberedTrashRow());
 }
 
 int DockModel::trashSlot() const
@@ -449,9 +450,43 @@ void DockModel::setTrashSlot(int slot)
     if (m_trashSlot == slot) {
         return;
     }
+    rememberTrashPlace();
     m_trashSlot = slot;
-    placeTrash(0);
-    Q_EMIT trashSlotChanged();
+    placeTrash(rememberedTrashRow());
+}
+
+void DockModel::rememberTrashPlace()
+{
+    const int trash = m_items->trashRow();
+    if (trash < 0 || m_trashSlot < 0) {
+        return;
+    }
+    QList<QPersistentModelIndex> tasksBefore;
+    for (int row = trash - 1; row >= 0 && launcherPositionAt(row) < 0; --row) {
+        tasksBefore.append(tasks().index(row, 0));
+    }
+    // Right behind the launcher is where the slot alone puts it.
+    if (!tasksBefore.isEmpty() || m_trashSlot == m_rememberedSlot) {
+        m_rememberedSlot = m_trashSlot;
+        m_tasksBeforeTrash = std::move(tasksBefore);
+    }
+}
+
+int DockModel::rememberedTrashRow() const
+{
+    int row = 0;
+    if (m_trashSlot == m_rememberedSlot) {
+        for (const QPersistentModelIndex &task : m_tasksBeforeTrash) {
+            row = std::max(row, task.isValid() ? task.row() + 1 : 0);
+        }
+    }
+    return row;
+}
+
+void DockModel::forgetTrashPlace()
+{
+    m_rememberedSlot = -1;
+    m_tasksBeforeTrash.clear();
 }
 
 int DockModel::launcherPositionAt(int taskRow) const
@@ -507,32 +542,33 @@ void DockModel::storeTrashPosition()
             slot = std::max(slot, launcherPositionAt(row) + 1);
         }
     }
-    const bool changed = std::exchange(m_trashSlot, slot) != slot;
+    m_trashSlot = slot;
     // Also when the slot is unchanged: whether Trash stays last may differ.
     placeTrash();
-    if (changed) {
-        Q_EMIT trashSlotChanged();
-    }
+    forgetTrashPlace();
+    Q_EMIT trashMoved();
 }
 
 void DockModel::followLauncherChanges()
 {
     const QStringList previous = std::exchange(m_knownLaunchers, pinnedLaunchers());
-    if (m_movingItem || m_trashSlot < 0) {
+    // A launcher pinned at the end leaves the meaning of every slot alone.
+    if (m_knownLaunchers.size() >= previous.size() && m_knownLaunchers.first(previous.size()) == previous) {
         return;
     }
-    // Keep Trash after the same launchers.
-    int slot = 0;
-    for (qsizetype i = 0; i < m_knownLaunchers.size(); ++i) {
-        const qsizetype old = previous.indexOf(m_knownLaunchers.at(i));
-        if (old >= 0 && old < m_trashSlot) {
-            slot = static_cast<int>(i) + 1;
+    forgetTrashPlace();
+    if (!m_movingItem && m_trashSlot >= 0) {
+        // Keep Trash after the same launchers.
+        int slot = 0;
+        for (qsizetype i = 0; i < m_knownLaunchers.size(); ++i) {
+            const qsizetype old = previous.indexOf(m_knownLaunchers.at(i));
+            if (old >= 0 && old < m_trashSlot) {
+                slot = static_cast<int>(i) + 1;
+            }
         }
-    }
-    if (slot != m_trashSlot) {
         m_trashSlot = slot;
-        Q_EMIT trashSlotChanged();
     }
+    Q_EMIT trashMoved();
 }
 
 bool DockModel::addLauncher(const QUrl &url)

@@ -4,7 +4,9 @@
 #pragma once
 
 #include <QAbstractItemModel>
+#include <QList>
 #include <QObject>
+#include <QPersistentModelIndex>
 #include <QUrl>
 
 #include "taskbackend.h"
@@ -71,7 +73,8 @@ public:
     /// Persistent Trash position: the number of pinned launchers in front of
     /// it, or -1 for the end of the dock.
     [[nodiscard]] int trashSlot() const;
-    /// Moves Trash right behind those launchers, in front of running apps.
+    /// Puts Trash back among the running apps it left in this slot, else right
+    /// behind the launchers.
     void setTrashSlot(int slot);
 
     /// Row in tasksModel of the item at @p index, or -1 for Trash.
@@ -129,7 +132,9 @@ Q_SIGNALS:
     void pinnedLaunchersChanged();
     void pinnedTaskCountChanged();
     void trashIndexChanged();
-    void trashSlotChanged();
+    /// Trash was moved on the dock, or its slot counts other launchers now.
+    /// Not emitted by setTrashSlot().
+    void trashMoved();
     void chatStateRevisionChanged();
     void virtualDesktopModeChanged();
     void currentDesktopChanged();
@@ -156,6 +161,11 @@ private:
     void placeTrash(int row);
     /// Put Trash where its slot says, moving it only when it has to.
     void placeTrash();
+    /// The slot does not say between which running apps Trash is. Remember that
+    /// for the slot it leaves, so that a canceled or undone move returns there.
+    void rememberTrashPlace();
+    [[nodiscard]] int rememberedTrashRow() const;
+    void forgetTrashPlace();
     /// Derive the slot from where the user put Trash.
     void storeTrashPosition();
     /// Keep the slot next to the same launchers when some are (un)pinned.
@@ -179,6 +189,8 @@ private:
     bool m_movingItem = false;
     bool m_trashVisible = false;
     int m_trashSlot = -1;
+    int m_rememberedSlot = -1;
+    QList<QPersistentModelIndex> m_tasksBeforeTrash;
     TrashManager *m_trash;
     DockItemsModel *m_items;
     QAbstractItemModel *m_tasksModel = nullptr;

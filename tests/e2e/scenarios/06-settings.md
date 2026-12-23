@@ -1287,6 +1287,9 @@ is covered by VIS-012.
 - Step 4: the picture follows; "Undo" does not take the move back, as it was not made in Settings
 - Step 5: the Trash disappears and `TrashSlot` is back to the end
 - Escape during a drag in the picture puts the Trash back and keeps the window open
+- With `A U1 Trash U2` on the dock (only A pinned), Escape and Ctrl+Z bring back exactly this order
+- After a move on the dock, Ctrl+Z skips the earlier Trash moves made in Settings
+- The Window Previews stage opens no preview for the Trash
 
 **Verification:** AT-SPI (switch, handle value and description, dock item order), `kremarc` (`ShowTrash`, `TrashSlot`)
 

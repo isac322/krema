@@ -20,7 +20,8 @@ function trashIndex(apps, slot) {
 function withTrash(apps, slot) {
     const items = Array.from(apps)
     items.splice(trashIndex(apps, slot), 0, {
-        icon: "user-trash", fallback: "user-trash", name: "", state: "launcher", badge: 0, padding: 1.0
+        icon: "user-trash", fallback: "user-trash", name: "", state: "launcher", badge: 0, padding: 1.0,
+        isTrash: true
     })
     return items
 }

@@ -169,7 +169,7 @@ struct CommonApp {
     KLazyLocalizedString name;
 };
 
-constexpr std::array<CommonApp, 8> kCommonApps{{
+constexpr std::array<CommonApp, 10> kCommonApps{{
     {QLatin1StringView("org.kde.dolphin"), QLatin1StringView("system-file-manager"), kli18nc("@label application name", "Dolphin")},
     {QLatin1StringView("org.kde.konsole"), QLatin1StringView("utilities-terminal"), kli18nc("@label application name", "Konsole")},
     {QLatin1StringView("org.kde.kate"), QLatin1StringView("accessories-text-editor"), kli18nc("@label application name", "Kate")},
@@ -178,6 +178,9 @@ constexpr std::array<CommonApp, 8> kCommonApps{{
     {QLatin1StringView("org.kde.discover"), QLatin1StringView("system-software-install"), kli18nc("@label application name", "Discover")},
     {QLatin1StringView("okular"), QLatin1StringView("x-office-document"), kli18nc("@label application name", "Okular")},
     {QLatin1StringView("gwenview"), QLatin1StringView("image-x-generic"), kli18nc("@label application name", "Gwenview")},
+    // No real apps: never pinned, so that dockApps always has running ones.
+    {QLatin1StringView("applications-multimedia"), QLatin1StringView("applications-other"), kli18nc("@label application name", "Media Player")},
+    {QLatin1StringView("applications-graphics"), QLatin1StringView("applications-other"), kli18nc("@label application name", "Image Editor")},
 }};
 
 // The user's default app for one of the task manager's preferred:// launchers.

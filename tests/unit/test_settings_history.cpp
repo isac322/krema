@@ -244,3 +244,31 @@ TEST_CASE("A change made on the dock is no undo step and leaves the others alone
     f.history.undo();
     CHECK(f.settings.trashSlot() == 3);
 }
+
+TEST_CASE("A change made on the dock supersedes the steps of that setting only", "[settings][history]")
+{
+    Fixture f;
+    f.settings.setTrashSlot(1);
+    pauseEditing();
+    f.settings.setIconSize(60);
+    f.settings.setTrashSlot(2);
+    pauseEditing();
+    f.settings.setTrashSlot(4);
+    pauseEditing();
+    f.history.undo();
+    REQUIRE(f.history.redoKeys() == QStringList{QStringLiteral("TrashSlot")});
+
+    // Also when the place among running apps changed, but not the slot.
+    f.history.adopt(QStringLiteral("TrashSlot"), 2);
+    CHECK(f.history.redoKeys().isEmpty());
+    CHECK(f.history.undoKeys() == QStringList{QStringLiteral("IconSize")});
+
+    f.history.undo();
+    CHECK(f.settings.iconSize() == 48);
+    CHECK(f.settings.trashSlot() == 2);
+    CHECK(f.history.undoKeys().isEmpty());
+
+    f.history.redo();
+    CHECK(f.settings.iconSize() == 60);
+    CHECK(f.settings.trashSlot() == 2);
+}

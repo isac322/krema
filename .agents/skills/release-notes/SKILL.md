@@ -59,7 +59,7 @@ A release with only fixes has no Highlights or picture: one sentence, then the f
 
 1. Read `[Unreleased]` and `git log <previous tag>..HEAD`. `[Unreleased]` keeps its Added / Changed / Fixed / Removed entries until the release, because the version number is derived from them.
 2. Rewrite those entries in the shape above. Account for every entry: shown, folded, or left out for a reason you can name.
-3. Show the rendered notes to the maintainer and get approval before the tag is pushed.
+3. Show the rendered notes to the maintainer and get approval before the tag is pushed. The picture's URL works only once the tag exists: for the preview, point it at the local file and leave the CHANGELOG as it is.
 
 ## Changing the style
 

@@ -36,10 +36,11 @@ FocusScope {
     property real stepSize: 50
     /// The value 0 means "never on its own" and sits at the far right.
     property bool infiniteAtZero: false
+    property string infiniteText: i18n("Until I look")
     /// Real milliseconds per value unit (1000 for seconds) and its name.
     property real millisecondsPerUnit: 1
     property string suffix: i18nc("@label milliseconds", "ms")
-    property string exactText: infinite ? i18n("Until I look")
+    property string exactText: infinite ? infiniteText
         : i18nc("@label number and unit", "%1 %2", control.numberText(value), suffix)
     property string exactKey
     property var words: value => defaultWords(value)
@@ -75,6 +76,14 @@ FocusScope {
             : ms <= 250 ? i18n("Quick")
             : ms <= 800 ? i18n("Relaxed")
             : i18n("Slow")
+    }
+
+    /// `words` for how long something lasts, up to a minute.
+    function lastingWords(v) {
+        const ms = v * millisecondsPerUnit
+        return ms <= 5000 ? i18n("A moment")
+            : ms <= 25000 ? i18n("A while")
+            : i18n("A long while")
     }
 
     /// Plays the delay, or stops it while it is playing.
@@ -284,7 +293,7 @@ FocusScope {
         stepFrom: root._stepFrom
         homeValue: root.infiniteAtZero ? root.from + root._step : root.from
         endValue: root.infiniteAtZero ? root.from : root.to
-        valueText: root.infinite ? i18n("Until I look") : root.words(root.value)
+        valueText: root.infinite ? root.infiniteText : root.words(root.value)
         exactText: root.exactText
         exactKey: root.exactKey
         onRequested: value => root.moved(value)

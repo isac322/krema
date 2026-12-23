@@ -148,6 +148,10 @@ Item {
     /// Icon not drawn, for a page that draws its own animated copy in its
     /// place (-1: none). Its cell, indicator and badge stay.
     property int hiddenIconIndex: -1
+    /// App that calls for attention (-1: none): its badge counts one more and,
+    /// while `callPlaying`, its icon plays the attention animation.
+    property int callingIndex: -1
+    property bool callPlaying: false
     /// First app after the divider between pinned and running apps (-1:
     /// none), and how far the divider's gap is open, 0..1.
     property int zoneBoundary: -1
@@ -467,7 +471,8 @@ Item {
                     NumberAnimation { duration: Kirigami.Units.shortDuration; easing.type: Easing.OutCubic }
                 }
                 readonly property int chatState: dock._chatStateFor(modelData)
-                readonly property int badgeCount: dock._badgeCountFor(modelData)
+                readonly property bool calling: index === dock.callingIndex
+                readonly property int badgeCount: dock._badgeCountFor(modelData) + (calling ? 1 : 0)
                 readonly property bool numericBadge:
                     badgeCount > 0 && dock.badgeDisplayMode !== 2
                 readonly property bool chatStateDot:
@@ -504,6 +509,7 @@ Item {
                     scale: slot.zoomScale / Math.max(1.0, dock.maxZoomFactor)
 
                     Kirigami.Icon {
+                        id: appIcon
                         anchors.centerIn: parent
                         // Simulated internal padding of padded icons, which
                         // icon size normalization removes in the dock.
@@ -512,11 +518,26 @@ Item {
                         height: width
                         source: slot.modelData.icon
                         fallback: slot.modelData.fallback ?? "application-x-executable"
-                        visible: slot.index !== dock.hiddenIconIndex
+                        visible: slot.index !== dock.hiddenIconIndex && !slot.calling
                         readonly property real stateOpacity: slot.windowState === "active" ? dock.opacityActive
                             : slot.windowState === "minimized" ? dock.opacityMinimized
                             : dock.opacityInactive
                         opacity: stateOpacity + (1 - stateOpacity) * slot.emphasis
+                    }
+
+                    Loader {
+                        id: callingIcon
+                        anchors.centerIn: parent
+                        active: slot.calling
+                        sourceComponent: AttentionIconSample {
+                            width: appIcon.width
+                            iconSource: appIcon.source
+                            iconFallback: appIcon.fallback
+                            baseOpacity: appIcon.opacity
+                            edge: dock.edge
+                            animationType: DockSettings.attentionAnimation
+                            playing: dock.callPlaying
+                        }
                     }
                 }
 
@@ -524,15 +545,21 @@ Item {
                 // (launchers have none).
                 Rectangle {
                     objectName: "miniDockDot"
+                    // "Dot color" calls with a red dot that swells as it blinks.
+                    readonly property bool calls: slot.calling && dock.callPlaying && DockSettings.attentionAnimation === 5
+                    readonly property real blinkOpacity: calls ? callingIcon.item?.dotBlinkOpacity ?? 1 : 1
                     readonly property real gap: (dock.padPx - width) / 2
                     readonly property real lift: dock.indicatorLift(width)
+                    scale: calls ? 1 + 0.8 * (blinkOpacity - 0.3) / 0.7 : 1
+                    opacity: blinkOpacity
                     visible: slot.windowState !== "launcher"
                     width: Math.max(2, Math.round((slot.windowState === "active" ? 4 : 3) * dock.unit))
                     height: width
                     radius: width / 2
                     x: dock.vertical ? (dock.edge === 2 ? -dock.padPx + gap + lift : slot.width + gap - lift) : (slot.width - width) / 2
                     y: dock.vertical ? (slot.height - height) / 2 : (dock.edge === 0 ? -dock.padPx + gap + lift : slot.height + gap - lift)
-                    color: slot.windowState === "minimized" ? dock._minimizedDotColor : dock._dotColor
+                    color: calls ? Kirigami.Theme.negativeTextColor
+                        : slot.windowState === "minimized" ? dock._minimizedDotColor : dock._dotColor
 
                     // On a mostly clear panel the wallpaper decides the
                     // contrast: a faint halo in the opposite tone, thin

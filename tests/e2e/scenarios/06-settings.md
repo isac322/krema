@@ -8,7 +8,7 @@
 - settings-visual-pickers: Card pickers (ChoiceCard) and screen edge radios that work by mouse, keyboard, and AT-SPI
 - settings-click-actions: Independent single and grouped left-click choices
 - settings-click-persistence: Six policy pairs apply live, save, and restore
-- settings-behavior: Visibility mode cards, reservation, dodge and delay controls, reveal trigger (screen edge or dock position)
+- settings-behavior: Visibility mode cards, reservation, dodge and delay controls, reveal trigger (screen edge or dock position), showing the hidden dock when an app calls
 - settings-monitors: Monitor mode cards, selected display switches and temporary fallback, follow trigger, screen transition, virtual desktop display mode (Displays & Desktops page)
 - settings-reserve-screen-space: Independent Always Visible reservation switch applies to maximized windows live and persists
 - settings-separate-launchers: Optional pinned/running sections apply live and persist without duplicating running pinned apps
@@ -24,6 +24,7 @@
 - src/qml/settings/SettingsPage.qml
 - src/qml/settings/DesktopStage.qml
 - src/qml/settings/MiniDock.qml
+- src/qml/settings/AttentionIconSample.qml
 - src/qml/settings/ShadowScene3D.qml
 - src/qml/settings/ChoiceCard.qml
 - src/qml/settings/SettingsGroup.qml
@@ -1223,3 +1224,45 @@ rendering, and accessible tooltip descriptions.
 **Verification:** AT-SPI (controls), `kremarc` (`BorderEnabled`, `BorderWidth`, `BorderColorSource`, `BorderColor`), dock surface screenshot, process identity.
 
 **Automated:** `tests/appium/test_06_settings.py::test_set029_panel_border_applies_live_and_persists` covers steps 1-6 except the stage and tile previews. `tests/qml/tst_dock_main.qml` checks the device-pixel alignment for every edge and five scales, `tests/qml/tst_panel_background.qml` how the border is blended over the fill, and `tests/unit/test_border_color.cpp` the color sources. `tests/qml/tst_dockitem_indicators.qml` checks that the indicators keep clear of the border and of the badge for every edge and width. Steps 7 to 12 are manual.
+
+---
+
+## TC SET-030: An app that calls can show the hidden dock
+
+**Precondition:** A fresh configuration (no `RevealOnAttention` or
+`AttentionRevealDuration` key), visibility mode `Always visible`. Open
+Settings → Behavior.
+
+**Steps:**
+1. In "Always visible", look at the group "When an app calls".
+2. Select "Auto hide", then switch on "Show the dock when an app calls".
+3. Press the play button of the "Reveal duration" timeline and keep the
+   pointer on it.
+4. Drag the marker to another time, then onto the infinity stop at the end.
+   Press play again.
+5. Open Exact Values and enter `7` for "Reveal duration", then `0`.
+6. Undo each change, then use Restore Defaults.
+7. Search for "attention" and "do not disturb".
+8. Set the time to the infinity stop again, restart Krema, and reopen the page.
+
+**Expected:**
+- Step 1: the group is disabled and says it applies to Auto hide and Dodge
+  windows. In both of these it is enabled; the timeline follows its switch.
+- Steps 2 and 3: the stage acts the call out. The hidden miniature dock slides
+  in, the calling app plays the configured attention animation with its badge
+  counting one more, and the dock hides when the playhead arrives after the
+  real time. Leaving the play button ends the scene.
+- Step 4: at the infinity stop the timeline reads "Once I answer". The scene
+  then ends by the pointer clicking the calling app: its window comes to the
+  front and the dock hides after the pointer left it.
+- `RevealOnAttention` and `AttentionRevealDuration` (seconds, 0 = until the
+  attention is cleared) are saved at once; a drag is one undo step.
+- Step 7: the search leads to the switch on the Behavior page.
+- Step 8: the switch and the infinity stop are restored.
+
+**Verification:** AT-SPI (switch and slider state, value and description),
+`kremarc`, screenshots of the stage.
+**Automated:** `tests/appium/test_06_settings.py::test_set030_attention_reveal_applies_to_hiding_modes_autosaves_and_persists`
+covers step 1, the switch and the timeline of steps 2 and 4, and step 8. The
+stage scenes, Exact Values, undo, and search are manual checks. The real dock
+is covered by VIS-012.

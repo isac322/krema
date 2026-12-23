@@ -21,7 +21,8 @@ SettingsPage {
         i18n("Drag a window over the dock and it slips away")
     ][DockSettings.visibilityMode] ?? ""
     settingKeys: ["VisibilityMode", "ReserveScreenSpace", "DodgeActiveOnly", "ShowDelay", "HideDelay",
-                  "RevealTriggerLocation", "SeparateLaunchers", "SingleWindowClickAction", "GroupedWindowClickAction"]
+                  "RevealTriggerLocation", "RevealOnAttention", "AttentionRevealDuration",
+                  "SeparateLaunchers", "SingleWindowClickAction", "GroupedWindowClickAction"]
 
     // Settings shown only in some visibility modes: where a search for them
     // leads meanwhile, and why.
@@ -76,7 +77,12 @@ SettingsPage {
         { key: "showDelay", label: i18n("Show delay"), from: 0, to: 2000, step: 50, decimals: 0, scale: 1,
           suffix: i18n("ms"), enabled: page.canHide, disabledReason: i18n("Applies to Auto hide and Dodge windows") },
         { key: "hideDelay", label: i18n("Hide delay"), from: 0, to: 2000, step: 50, decimals: 0, scale: 1,
-          suffix: i18n("ms"), enabled: page.canHide, disabledReason: i18n("Applies to Auto hide and Dodge windows") }
+          suffix: i18n("ms"), enabled: page.canHide, disabledReason: i18n("Applies to Auto hide and Dodge windows") },
+        { key: "attentionRevealDuration", label: i18n("Reveal duration"), description: i18n("0 = until the app is answered"),
+          from: 0, to: 60, step: 1, decimals: 0, scale: 1, suffix: i18nc("@label unit, seconds", "s"),
+          enabled: page.canHide && DockSettings.revealOnAttention,
+          disabledReason: page.canHide ? i18n("Turn on Show the dock when an app calls")
+              : i18n("Applies to Auto hide and Dodge windows") }
     ]
 
     // --- Drawing ---
@@ -754,7 +760,7 @@ SettingsPage {
         property int travelTime: 800
 
         /// The scene played for an option or a delay below the stage: "show",
-        /// "hide", "activate", "minimize", "cycle", "previews",
+        /// "hide", "call", "activate", "minimize", "cycle", "previews",
         /// "minimizeGrouped", "zones" (the divider opens) or "zonesSet" (the
         /// divider as set). The dock does not follow the pointer meanwhile.
         property string acting: ""
@@ -769,11 +775,35 @@ SettingsPage {
         readonly property int ghostIcon: !ghosting || !dockShown || dock === null || !_onDock(ghostX, ghostY) ? -1
             : acting.length > 0 && !_delayScene ? _appIndex : dock.middleIndex
 
-        // The clicked app: the one of the main window.
-        readonly property int _appIndex: Math.max(0, (dock?.apps ?? []).findIndex(app => app.state === "active"))
+        // The clicked app: the one of the main window, or the one that calls.
+        readonly property int _appIndex: acting === "call" ? _callIndex
+            : Math.max(0, (dock?.apps ?? []).findIndex(app => app.state === "active"))
         readonly property real _appAlong: dock ? (along - dock.length) / 2 + dock.restStart + _appIndex * dock.pitch + dock.iconPx / 2
             + (_appIndex >= dock.zoneBoundary ? dock.zoneGapPx : 0) : 0
         readonly property point _appPoint: pointAt(dock ? dock.floatPx + dock.thickness / 2 : 0, _appAlong)
+        /// In the "call" scene the dock stays until the ghost pointer answers
+        /// the app, not until delayReached().
+        property bool callUntilAnswered: false
+        /// The app that calls: the one of the second window.
+        readonly property int _callIndex: {
+            const apps = dock?.apps ?? []
+            const others = []
+            let active = false
+            apps.forEach((app, index) => {
+                if (app.state === "active") {
+                    active = true
+                } else if (app.state !== "launcher") {
+                    others.push(index)
+                }
+            })
+            return others[active ? 0 : 1] ?? dock?.middleIndex ?? 0
+        }
+        property bool _calling: false
+        property bool _answered: false
+        readonly property int callingIndex: _calling ? _callIndex : -1
+        /// The calling app's animation, as long as the dock plays it.
+        property bool callPlaying: false
+
         // Windows of the app brought to the front by cycling.
         property int _turn: 0
         property bool _previewsOpen: false
@@ -795,6 +825,8 @@ SettingsPage {
         /// The hide delay started running, or was abandoned.
         signal hideStarted()
         signal hideCanceled()
+        /// The "call" scene ended other than by delayReached().
+        signal callEnded()
 
         property PlayWindow activeWindow: mainWindow
         readonly property bool _dragging: mainWindow.dragging || secondWindow.dragging
@@ -820,9 +852,9 @@ SettingsPage {
 
         // Dodge windows brings a second window onto the desktop, and so does
         // activating a window that is behind another one.
-        property real company: acting === "activate" || (mode === 2 && !_groupScene) ? 1 : 0
+        property real company: acting === "activate" || _answered || (mode === 2 && !_groupScene) ? 1 : 0
         // It waits over the dock when only the active window matters.
-        property real companyOverDock: activeOnly && acting !== "activate" ? 1 : 0
+        property real companyOverDock: mode === 2 && activeOnly && acting !== "activate" ? 1 : 0
         property real companyOverlap: acting === "activate" ? 1 : 0
         // Other windows of the main window's app.
         property real mates: _groupScene ? 1 : 0
@@ -858,13 +890,19 @@ SettingsPage {
             if (!ghosting && acting.length === 0) {
                 return
             }
+            const callCut = acting === "call" && !epilogue.running
             alwaysDemo.stop()
             autoHideDemo.stop()
             dodgeDemo.stop()
             approach.stop()
             clickScene.stop()
             zonesScene.stop()
+            callScene.stop()
+            answerScene.stop()
             epilogue.stop()
+            _calling = false
+            callPlaying = false
+            _answered = false
             ghostDragging = false
             // Before `acting`, or the ghost would touch the dock once more.
             ghosting = false
@@ -876,6 +914,9 @@ SettingsPage {
             mainWindow.away = 0
             _parkWindows()
             judgeTimer.restart()
+            if (callCut) {
+                callEnded()
+            }
         }
 
         /// Plays a scene (see `acting`). "show" and "hide" set the opposite
@@ -901,6 +942,14 @@ SettingsPage {
             _ghostDrop = scene === "show" ? pointAt(1, along / 2) : scene === "hide" ? start : _appPoint
             ghostX = _ghostStart.x
             ghostY = _ghostStart.y
+            if (scene === "call") {
+                dockShown = false
+                if (mode === 2) {
+                    _coverDock()
+                }
+                callScene.restart()
+                return
+            }
             ghostOpacity = 1
             ghosting = true
             if (_delayScene) {
@@ -915,7 +964,7 @@ SettingsPage {
                 clickScene.restart()
             }
         }
-        /// The delay of the "show" or "hide" scene is over.
+        /// The delay of the "show", "hide" or "call" scene is over.
         function delayReached(scene) {
             if (acting === scene) {
                 dockShown = scene === "show"
@@ -924,15 +973,29 @@ SettingsPage {
         }
         /// The delay was stopped early.
         function delayStopped(scene) {
-            if (acting === scene) {
+            if (acting === scene && !epilogue.running) {
                 interrupt()
             }
         }
         /// The pointer left the option whose scene is playing.
         function leaveOption() {
-            if (acting.length > 0 && !_delayScene && acting !== "zonesSet") {
+            if (acting.length > 0 && !_delayScene && acting !== "call" && acting !== "zonesSet") {
                 interrupt()
             }
+        }
+        function _call() {
+            _calling = true
+            callPlaying = true
+            if (callAnimationTimer.interval > 0) {
+                callAnimationTimer.restart()
+            }
+            dockShown = true
+        }
+        function _answer() {
+            _calling = false
+            callPlaying = false
+            _answered = true
+            activeWindow = secondWindow
         }
         // Brings the main window where the dock dodges it.
         function _coverDock() {
@@ -1006,7 +1069,7 @@ SettingsPage {
             }
         }
         onLiveChanged: {
-            if (!live && ghosting) {
+            if (!live && (ghosting || acting === "call")) {
                 interrupt()
             }
         }
@@ -1105,6 +1168,11 @@ SettingsPage {
             onTriggered: ground.dockShown = ground._restsVisible
         }
         Timer {
+            id: callAnimationTimer
+            interval: DockSettings.attentionAnimationDuration * 1000
+            onTriggered: ground.callPlaying = false
+        }
+        Timer {
             id: judgeTimer
             interval: 300
             onTriggered: {
@@ -1142,6 +1210,37 @@ SettingsPage {
                 } else {
                     ground.interrupt()
                 }
+            }
+        }
+        // The app calls and the dock comes out.
+        SequentialAnimation {
+            id: callScene
+            PauseAnimation { duration: ground.travelTime }
+            ScriptAction { script: ground._call() }
+            onFinished: {
+                if (ground.callUntilAnswered) {
+                    answerScene.restart()
+                }
+            }
+        }
+        // Clicks the calling app; the dock leaves once the pointer has.
+        SequentialAnimation {
+            id: answerScene
+            PauseAnimation { duration: 2400 }
+            PropertyAction { target: ground; property: "ghosting"; value: true }
+            NumberAnimation { target: ground; property: "ghostOpacity"; to: 1; duration: 250 }
+            GhostMove { ghost: ground; destination: ground._ghostDrop }
+            PauseAnimation { duration: 200 }
+            NumberAnimation { target: ground; property: "ghostPress"; to: 1; duration: Kirigami.Units.shortDuration }
+            ScriptAction { script: ground._answer() }
+            NumberAnimation { target: ground; property: "ghostPress"; to: 0; duration: Kirigami.Units.shortDuration }
+            PauseAnimation { duration: 500 }
+            GhostMove { ghost: ground; destination: ground._ghostStart }
+            PauseAnimation { duration: 500 }
+            onFinished: {
+                ground.dockShown = false
+                epilogue.restart()
+                ground.callEnded()
             }
         }
         SequentialAnimation {
@@ -1390,6 +1489,8 @@ SettingsPage {
                 onRevealCanceled: showDelayTimeline.stop()
                 onHideStarted: hideDelayTimeline.follow()
                 onHideCanceled: hideDelayTimeline.stop()
+                callUntilAnswered: attentionTimeline.infinite
+                onCallEnded: attentionTimeline.stop()
             }
 
             // The edge that brings a hidden dock back.
@@ -1450,6 +1551,8 @@ SettingsPage {
                 active: stage.active
                 hidden: playground.dockHidden
                 hoveredIndex: playground.ghostIcon
+                callingIndex: playground.callingIndex
+                callPlaying: playground.callPlaying && page.animate
                 zoneBoundary: Math.min(3, count - 1)
                 zoneOpening: playground.zoneOpening
                 // Apps after the divider are there because they run.
@@ -2114,6 +2217,7 @@ SettingsPage {
             onMoved: (value) => DockSettings.showDelay = value
             onPlayStarted: {
                 hideDelayTimeline.stop()
+                attentionTimeline.stop()
                 page.stageItem?.scenes.actOut("show")
             }
             onReached: page.stageItem?.scenes.delayReached("show")
@@ -2135,6 +2239,7 @@ SettingsPage {
             onMoved: (value) => DockSettings.hideDelay = value
             onPlayStarted: {
                 showDelayTimeline.stop()
+                attentionTimeline.stop()
                 page.stageItem?.scenes.actOut("hide")
             }
             onReached: page.stageItem?.scenes.delayReached("hide")
@@ -2169,6 +2274,51 @@ SettingsPage {
                 onChosen: DockSettings.revealTriggerLocation = 1
                 RevealTile { location: 1 }
             }
+        }
+    }
+
+    SettingsGroup {
+        enabled: page.canHide
+        title: i18n("When an app calls")
+        description: page.canHide ? "" : i18n("Applies to Auto hide and Dodge windows")
+
+        SwitchRow {
+            text: i18n("Show the dock when an app calls")
+            description: i18n("The hidden dock comes out, except during Do Not Disturb")
+            checked: DockSettings.revealOnAttention
+            onToggled: (checked) => {
+                DockSettings.revealOnAttention = checked
+                if (checked) {
+                    attentionTimeline.play()
+                }
+            }
+        }
+        Timeline {
+            id: attentionTimeline
+            enabled: DockSettings.revealOnAttention
+            startLabel: i18n("App calls")
+            startIcon: "notifications-symbolic"
+            endLabel: i18n("Dock hides again")
+            settingName: i18n("Reveal duration")
+            exactKey: "attentionRevealDuration"
+            from: 0
+            to: 60
+            stepSize: 1
+            infiniteAtZero: true
+            infiniteText: i18n("Once I answer")
+            millisecondsPerUnit: 1000
+            suffix: i18nc("@label unit, seconds", "s")
+            words: value => lastingWords(value)
+            value: DockSettings.attentionRevealDuration
+            leadIn: page.ghostTravel
+            onMoved: (value) => DockSettings.attentionRevealDuration = value
+            onPlayStarted: {
+                showDelayTimeline.stop()
+                hideDelayTimeline.stop()
+                page.stageItem?.scenes.actOut("call")
+            }
+            onReached: page.stageItem?.scenes.delayReached("call")
+            onPlayStopped: page.stageItem?.scenes.delayStopped("call")
         }
     }
 

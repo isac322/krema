@@ -30,7 +30,7 @@ the lamp and the shadow answers. You understand a setting by doing it, not by re
 | `panelstyle` | Look | Close-up dock; drag the panel corner (`CornerRadius`); while the border is on, pull the panel edge (`BorderWidth`) | `BackgroundStyle` tiles, `BackgroundOpacity` material track, colour row (`UseSystemColor`, `UseAccentColor`, `TintColor`), None and Outline tiles (`BorderEnabled`), border color swatches (`BorderColorSource`, `BorderColor`), icon presence (`IconOpacityActive/Inactive/Minimized`), icon fit (`IconScale`, `IconNormalization`) |
 | `shadow` | Light & Shadow | 3D scene drawn with the dock's own shadow shader (no shadow maps): lamp position (`ShadowLightX/Y`), stem = height (`ShadowLightZ`), halo = softness (`ShadowLightRadius`), lift the dock (`ShadowElevation`), wheel = strength (`ShadowIntensity`) | `ShadowEnabled` in the header, light mood presets, `ShadowColor` swatches |
 | `animations` | Attention & Badges | Dock with an app calling for attention; drag its badge to the other corner (`BadgePosition`) | `AttentionAnimation` tiles, `AttentionAnimationDuration` timeline, `BadgeDisplayMode` tiles, `BadgeUseAccentColor`, `BadgeCustomColor` |
-| `behavior` | Behavior | Playground: a miniature desktop with a window you can drag over the dock and a dock that really hides (`VisibilityMode`) | mode tiles, `ReserveScreenSpace`, `DodgeActiveOnly`, `ShowDelay`/`HideDelay` timeline, `RevealTriggerLocation` tiles, `SeparateLaunchers`, `SingleWindowClickAction`, `GroupedWindowClickAction` tiles |
+| `behavior` | Behavior | Playground: a miniature desktop with a window you can drag over the dock and a dock that really hides (`VisibilityMode`) | mode tiles, `ReserveScreenSpace`, `DodgeActiveOnly`, `ShowDelay`/`HideDelay` timeline, `RevealTriggerLocation` tiles, `RevealOnAttention` with the `AttentionRevealDuration` timeline (acted out on the stage), `SeparateLaunchers`, `SingleWindowClickAction`, `GroupedWindowClickAction` tiles |
 | `monitors` | Displays & Desktops | The user's monitors; click one to put the dock there (`SelectedOutputs`) | `MonitorMode` tiles, `FollowActiveTrigger`, `ScreenTransition`, `VirtualDesktopMode` tiles, `OtherDesktopOpacity` material track |
 | `preview` | Window Previews | Preview popup over the dock; drag its corner (`PreviewThumbnailSize`) | `PreviewEnabled` in the header, `PreviewHoverDelay`/`PreviewHideDelay` timeline with a live try-it area |
 | `about` | About | | Krema and KDE |
@@ -103,8 +103,8 @@ Timeline {
     startLabel: i18n("Pointer reaches the edge"); startIcon: "input-mouse"
     endLabel: i18n("Dock appears")
     settingName: i18n("Show delay"); value: DockSettings.showDelay; from: 0; to: 2000; stepSize: 50
-    infiniteAtZero: false              // the zero stop reads "Until I look" and sits at the far end
-    words: (value) => string           // optional, default "Immediately" / "Quick" / "Relaxed" / "Slow"
+    infiniteAtZero: false              // the zero stop reads `infiniteText` ("Until I look") and sits at the far end
+    words: (value) => string           // optional, default "Immediately" / "Quick" / "Relaxed" / "Slow"; lastingWords() for seconds
     onMoved: (value) => ...
     function play()                    // runs a playhead from start to marker in real time; signal reached()
 }
@@ -118,6 +118,7 @@ Leading options without a colour value (system, accent) go in `options: [{ id, t
 ### `MiniDock`, `DesktopStage`
 
 Kept. `MiniDock.apps` defaults to `SettingsWindow.previewApps` (the user's pinned apps, padded with common ones) and exposes `iconItemAt(index)`.
+`callingIndex` and `callPlaying` make one app call: badge plus one and the configured attention animation (`AttentionIconSample`).
 
 ### `SettingsWindow` (C++ context object) additions
 

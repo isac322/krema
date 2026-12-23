@@ -46,7 +46,7 @@ def render_node() -> str | None:
     return None
 
 
-def sandbox(env: dict[str, str]) -> list[str]:
+def sandbox(env: dict[str, str], nvenc: bool = False) -> list[str]:
     git_dir = subprocess.run(
         ["git", "-C", str(REPO), "rev-parse", "--path-format=absolute", "--git-common-dir"],
         check=True, capture_output=True, text=True,
@@ -56,6 +56,11 @@ def sandbox(env: dict[str, str]) -> list[str]:
     cmd = ["bwrap", "--ro-bind", "/", "/", "--dev", "/dev"]
     if node:
         cmd += ["--dev-bind", node, node]
+    if nvenc:
+        for device in Path("/dev").glob("nvidia*"):
+            cmd += ["--dev-bind", str(device), str(device)]
+        # Only the encoder may use that GPU; everything still renders with Mesa.
+        env = {"__EGL_VENDOR_LIBRARY_FILENAMES": "/usr/share/glvnd/egl_vendor.d/50_mesa.json", **env}
     cmd += ["--proc", "/proc", "--tmpfs", "/tmp", "--tmpfs", "/run", "--tmpfs", "/home", "--dir", "/home/qa"]
     cmd += ["--ro-bind", git_dir, git_dir, "--bind", str(REPO), str(REPO)]
     cmd += ["--bind", str(STATE), "/home/qa/share", "--bind", str(STATE / "cache"), "/home/qa/.cache"]
@@ -132,7 +137,7 @@ def cmd_up(args: argparse.Namespace) -> int:
         key, _, value = extra.partition("=")
         env[key] = value
     read_fd, write_fd = os.pipe()
-    cmd = sandbox(env)
+    cmd = sandbox(env, args.nvenc)
     cmd[1:1] = ["--info-fd", str(write_fd)]
     with (out / "session.log").open("w") as log:
         proc = subprocess.Popen(
@@ -198,6 +203,7 @@ def main() -> int:
     up.add_argument("--outputs", type=int, default=1)
     up.add_argument("--scheme", choices=["BreezeLight", "BreezeDark"], default="BreezeLight")
     up.add_argument("--bin", type=Path, help="krema binary (default build/dev/bin/krema)")
+    up.add_argument("--nvenc", action="store_true", help="let the session encode video on an NVIDIA GPU")
     up.add_argument("--env", action="append", default=[], metavar="VAR=VALUE")
     up.set_defaults(func=cmd_up)
     run = commands.add_parser("run", help="run Python from stdin in the session; see `help()` there")

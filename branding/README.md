@@ -89,7 +89,8 @@ live desktop's theme, not the old brand palette. Same for `panel-ref/` and the
 | File | Use it for |
 |------|------------|
 | `wallpaper/roast-contours.png` (+ `gen.py`) | 3840×2160 desktop wallpaper used across all captures |
-| `clips/` scripts | Reproducible capture pipeline for `website/media/*.webm/mp4/webp` and `screenshots/` stills |
+| `wallpaper/latte-contours.png` (+ `gen.py`) | 2560×1440 light wallpaper of the clips and screenshots |
+| `clips/` scripts | Reproducible capture pipeline for `website/media/*.mp4/webp` and `screenshots/` stills |
 | `panel-ref/*.png` | Truth references for the site's HTML/CSS Plasma-panel demo — do not rebrand |
 
 ### Deploy copies (not part of the kit — generated from it)

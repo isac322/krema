@@ -297,4 +297,5 @@ and video capture were not verified.
 - tests/appium/test_13_trash.py::test_drops_beside_trash_never_report_move
 - tests/appium/test_13_trash.py::test_file_drag_brings_the_dock_to_the_other_output (two outputs)
 - tests/appium/test_13_trash.py::test_trash_is_moved_by_drag_and_stays
+- tests/appium/test_13_trash.py::test_trash_pressed_on_a_busy_machine_is_what_moves
 - tests/kwin/test_launch_in_place.cpp ("Trash keeps its place among launchers, windows and restarts")

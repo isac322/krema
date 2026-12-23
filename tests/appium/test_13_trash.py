@@ -422,6 +422,30 @@ def test_trash_is_moved_by_drag_and_stays(krema: Krema) -> None:
     assert wait_stable(krema.item_names) == moved
 
 
+@pytest.mark.kremarc(CONFIG)
+def test_trash_pressed_on_a_busy_machine_is_what_moves(krema: Krema) -> None:
+    """The pointer is over a neighbor before krema handles the hold timer (DND-008)."""
+    assert wait_stable(krema.item_names) == [*APPS, TRASH]
+    start, end = krema.settled_item_center(TRASH), krema.settled_item_center(APPS[0])
+    path = inp.line(start, end, 10)
+    inp.move(*start)
+    inp.press("left", *start)
+    try:
+        time.sleep(0.1)  # krema handles the press, not yet the hold
+        os.kill(krema.pid, signal.SIGSTOP)
+        try:
+            time.sleep(0.45)
+            inp.move_path(path[:7], step_ms=30)
+        finally:
+            os.kill(krema.pid, signal.SIGCONT)
+        krema.wait_for_item(TRASH)
+        time.sleep(0.3)
+        inp.move_path(path[7:], step_ms=30)
+    finally:
+        inp.release("left")
+    wait_until(lambda: krema.item_names() == [TRASH, *APPS], message="Trash at the start")
+
+
 @pytest.mark.kremarc({**CONFIG, "ShowTrash": False})
 def test_show_trash_switch(krema: Krema) -> None:
     assert wait_stable(krema.item_names) == APPS

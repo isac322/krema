@@ -345,7 +345,7 @@
   let raf = 0, last = 0, onScreen = false;
   let direct = null; // drawn values that follow the pointer without easing: Set, 'all' or null
   let attStart = -1;
-  let demoStart = 0, demoLeft = true;
+  let demoTime = 0, stageHover = false, demoLeft = true;
 
   // World point (x right, y towards the viewer, z up) to stage pixels.
   const project = (x, y, z) => {
@@ -465,9 +465,10 @@
     const dt = last ? Math.min(64, now - last) : 16;
     last = now;
 
-    if (demoLeft && page === 'light' && !reduced) {
-      if (!demoStart) demoStart = now;
-      const t = (now - demoStart) / 1000;
+    const drifting = demoLeft && !stageHover && page === 'light' && !reduced;
+    if (drifting) {
+      demoTime += dt;
+      const t = demoTime / 1000;
       const ease = Math.min(1, t / 2.5); // leaves the resting place gently
       const s = Math.sin(t * 0.55 * ease);
       demo = {
@@ -491,11 +492,14 @@
     }
     draw();
     drawAttention(now);
-    const acting = !reduced && ((demoLeft && page === 'light') || (attStart >= 0 && page === 'attention'));
+    const acting = drifting || (!reduced && attStart >= 0 && page === 'attention');
     if ((moving || acting) && onScreen && !document.hidden) raf = requestAnimationFrame(frame);
     else last = 0;
   };
   const request = () => { if (!raf) raf = requestAnimationFrame(frame); };
+  // The lamp holds still under a pointer that comes to take it.
+  stage.addEventListener('pointerenter', () => { stageHover = true; });
+  stage.addEventListener('pointerleave', () => { stageHover = false; request(); });
 
   // Sizes and colours are written when a setting changes, never per frame.
   let laidOut = '';

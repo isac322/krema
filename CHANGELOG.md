@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Added an optional border around the dock panel in Settings -> Look, so the dock stands out from a busy wallpaper. Pull the edge of the dock preview to make it thicker, and choose the system header color, the accent color, or a color of your own with transparency. It is independent of the material and its opacity (#165).
+
+### Fixed
+
+- Made the dock background follow color scheme and accent color changes right away; it kept the old color until a restart.
+- Stopped Krema from quitting when Settings was closed right after the monitor with the dock was unplugged or turned off.
+- Stopped Settings -> Position from trying to load the wallpaper at an enormous size while the page opened, which could take up huge amounts of memory.
+
 ## [0.14.0] - 2026-12-24
 
 A new Settings window: shape your dock by hand instead of moving sliders.

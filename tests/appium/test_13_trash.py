@@ -224,15 +224,20 @@ def test_trash_judges_the_drop_when_it_happens(krema: Krema) -> None:
     assert path.exists()
 
     other = home_file("keep-other.txt")
-    replaced = home_file("keep-replaced.txt")
+    for kind in ("link", "file"):
+        replaced = home_file(f"keep-replaced-{kind}.txt")
 
-    def replace() -> None:
-        replaced.unlink()
-        replaced.symlink_to(other)
+        def replace() -> None:
+            replaced.rename(replaced.with_suffix(".moved"))
+            if kind == "link":
+                replaced.symlink_to(other)
+            else:
+                replaced.write_text("another file")
 
-    assert drag_from_source(krema, replaced, on_trash, before_release=replace) != MOVE
-    assert replaced.is_symlink()
-    assert other.exists()
+        assert drag_from_source(krema, replaced, on_trash, before_release=replace) != MOVE
+        time.sleep(1)
+        assert replaced.is_symlink() == (kind == "link")
+        assert replaced.exists() and other.exists()
     assert trashed(krema) == []
 
 

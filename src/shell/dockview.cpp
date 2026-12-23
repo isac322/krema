@@ -7,6 +7,7 @@
 #include "dockvisibilitycontroller.h"
 #include "krema.h"
 #include "models/taskiconprovider.h"
+#include "platform/dragfiles.h"
 #include "platform/kwinpanelwatcher.h"
 #include "platform/pointerfocustracker.h"
 #include "style/systemcolors.h"
@@ -284,6 +285,13 @@ void DockView::refreshFloatingPadding()
     // Exclusive-zone state is double-buffered; publish it with a frame.
     update();
     Q_EMIT floatingPaddingChanged();
+}
+
+QObject *DockView::readDrag()
+{
+    auto *files = new DragFiles(this, this);
+    QQmlEngine::setObjectOwnership(files, QQmlEngine::CppOwnership);
+    return files;
 }
 
 int DockView::iconCacheVersion() const

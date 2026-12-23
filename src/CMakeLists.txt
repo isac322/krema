@@ -10,6 +10,8 @@ add_library(krema_lib STATIC
     app/application.h
 
     platform/dockplatform.h
+    platform/dragfiles.h
+    platform/dragfiles.cpp
     platform/dockplatformfactory.h
     platform/dockplatformfactory.cpp
     platform/kwinpanelwatcher.h
@@ -129,7 +131,16 @@ target_link_libraries(krema_lib PUBLIC
     LayerShellQt::Interface
     Wayland::Client
 )
-target_link_libraries(krema_lib PRIVATE Qt6::GuiPrivate)
+target_link_libraries(krema_lib PRIVATE Qt6::GuiPrivate Qt6::WaylandClientPrivate)
+
+# qwaylanddatadevice_p.h includes a sibling header as <qtwaylandclientglobal_p.h>.
+get_target_property(_wayland_client_includes Qt6::WaylandClient INTERFACE_INCLUDE_DIRECTORIES)
+foreach(_dir IN LISTS _wayland_client_includes)
+    set(_private_dir "${_dir}/${Qt6WaylandClient_VERSION}/QtWaylandClient/private")
+    if(EXISTS "${_private_dir}/qtwaylandclientglobal_p.h")
+        set_property(SOURCE platform/dragfiles.cpp APPEND PROPERTY INCLUDE_DIRECTORIES "${_private_dir}")
+    endif()
+endforeach()
 
 target_include_directories(krema_lib PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}

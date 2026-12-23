@@ -229,15 +229,6 @@ void createFile(const QString &path)
     QFile file(path);
     REQUIRE(file.open(QIODevice::WriteOnly));
 }
-
-QString uriList(const QList<QUrl> &urls)
-{
-    QByteArray data;
-    for (const QUrl &url : urls) {
-        data += url.toEncoded() + "\r\n";
-    }
-    return QString::fromUtf8(data);
-}
 } // namespace
 
 TEST_CASE("Only existing local entries outside the trash can be trashed", "[trash]")
@@ -317,74 +308,4 @@ TEST_CASE("An old empty listing does not hide a new trashed file", "[trash]")
     QSignalSpy changed(&trash, &TrashManager::emptyChanged);
     CHECK_FALSE(changed.wait(1500));
     CHECK_FALSE(trash.isEmpty());
-}
-
-TEST_CASE("A drop trashes exactly the entries the source names", "[trash]")
-{
-    const QTemporaryDir root;
-    REQUIRE(root.isValid());
-    const TrashManager trash;
-    const auto url = [&root](const char *name) {
-        return QUrl::fromLocalFile(root.filePath(QString::fromUtf8(name)));
-    };
-    const QUrl a = url("real/한 글%20.txt");
-    const QUrl c = url("real/c.txt");
-    createFile(a.toLocalFile());
-    createFile(c.toLocalFile());
-    REQUIRE(QDir(root.path()).mkpath(QStringLiteral("links")));
-    REQUIRE(QFile::link(c.toLocalFile(), url("links/other.txt").toLocalFile()));
-    REQUIRE(QFile::link(c.toLocalFile(), url("links/c.txt").toLocalFile()));
-    REQUIRE(QFile::link(root.filePath(QStringLiteral("real")), root.filePath(QStringLiteral("home"))));
-    const QList<QUrl> both{a, c};
-
-    SECTION("without the portal, the list is the source's own")
-    {
-        CHECK(trash.draggedFiles(QStringLiteral("# comment\r\n") + uriList(both), {}, false) == both);
-        CHECK(trash.draggedFiles(uriList({a, url("links/c.txt")}), {}, false).isEmpty());
-        CHECK(trash.draggedFiles(uriList({a, QUrl(QStringLiteral("https://example.org/"))}), {}, false).isEmpty());
-        CHECK(trash.draggedFiles(QStringLiteral("some text"), {}, false).isEmpty());
-        CHECK(trash.draggedFiles({}, {}, false).isEmpty());
-    }
-
-    SECTION("the portal must confirm the source's list")
-    {
-        CHECK(trash.draggedFiles(uriList(both), uriList({c, a}), true) == both);
-        CHECK(trash.draggedFiles(uriList(both), a.toLocalFile() + QLatin1Char('\n') + c.toLocalFile(), true) == both);
-        // It resolves links in the directory, e.g. /home -> /var/home.
-        CHECK(trash.draggedFiles(uriList({c}), uriList({url("home/c.txt")}), true) == QList<QUrl>{c});
-        CHECK(trash.draggedFiles(uriList({url("real")}), uriList({url("real/")}), true) == QList<QUrl>{url("real")});
-
-        QUrl otherHost = c;
-        otherHost.setHost(QStringLiteral("other-host"));
-        for (const QList<QUrl> &named : {QList<QUrl>{url("links/other.txt")}, {url("links/c.txt")}, {a}, {a, c}, {c, c}, {otherHost}, {}}) {
-            INFO(uriList(named).toStdString());
-            CHECK(trash.draggedFiles(uriList({c}), uriList(named), true).isEmpty());
-        }
-        CHECK(trash.draggedFiles(uriList({url("real")}), uriList({url("home")}), true).isEmpty());
-        // Qt's answer when the portal does not know the key.
-        CHECK(trash.draggedFiles(QStringLiteral("expired_key"), uriList({c}), true).isEmpty());
-    }
-
-    SECTION("files on Plasma's desktop")
-    {
-        const QString desktop = QStandardPaths::writableLocation(QStandardPaths::DesktopLocation);
-        const QString name = QStringLiteral("krema trash test %1.txt").arg(QCoreApplication::applicationPid());
-        createFile(desktop + QLatin1Char('/') + name);
-        const auto remove = qScopeGuard([&] {
-            QFile::remove(desktop + QLatin1Char('/') + name);
-        });
-        const QUrl file = QUrl::fromLocalFile(desktop + QLatin1Char('/') + name);
-        QUrl named;
-        named.setScheme(QStringLiteral("desktop"));
-        named.setPath(QLatin1Char('/') + name);
-        CHECK(trash.draggedFiles(uriList({file}), uriList({named}), true) == QList<QUrl>{file});
-    }
-
-    SECTION("a file replaced during the drag")
-    {
-        REQUIRE(QFile::remove(c.toLocalFile()));
-        REQUIRE(QFile::link(a.toLocalFile(), c.toLocalFile()));
-        CHECK(trash.draggedFiles(uriList({c}), {}, false).isEmpty());
-        CHECK(trash.draggedFiles(uriList({a}), uriList({c}), true).isEmpty());
-    }
 }

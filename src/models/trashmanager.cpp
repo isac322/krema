@@ -99,39 +99,6 @@ QString localEntry(const QUrl &url)
     return path;
 }
 
-// Where @p path is, whatever links its directory goes through.
-QString location(const QString &path)
-{
-    const QFileInfo entry(path);
-    return QString(QFileInfo(entry.path()).canonicalFilePath() + QLatin1Char('/') + entry.fileName());
-}
-
-QList<QUrl> parseList(const QString &list)
-{
-    QList<QUrl> urls;
-    const auto lines = QStringView(list).split(QLatin1Char('\n'));
-    for (QStringView line : lines) {
-        if (line.endsWith(QLatin1Char('\r'))) {
-            line.chop(1);
-        }
-        if (line.isEmpty() || line.startsWith(QLatin1Char('#'))) {
-            continue;
-        }
-        if (line.startsWith(QLatin1Char('/'))) {
-            urls.append(QUrl::fromLocalFile(line.toString()));
-            continue;
-        }
-        QUrl url = QUrl::fromEncoded(line.toUtf8());
-        // Plasma's desktop names its files like this (kio_desktop).
-        if (url.scheme() == QLatin1String("desktop") && url.authority().isEmpty()) {
-            url = QUrl::fromLocalFile(QStandardPaths::writableLocation(QStandardPaths::DesktopLocation) + QLatin1Char('/')
-                                      + url.path(QUrl::FullyDecoded).section(QLatin1Char('/'), 0, -1, QString::SectionSkipEmpty));
-        }
-        urls.append(url);
-    }
-    return urls;
-}
-
 void startWithNotifiedErrors(KJob *job)
 {
     job->setUiDelegate(new KNotificationJobUiDelegate(KJobUiDelegate::AutoErrorHandlingEnabled));
@@ -227,29 +194,6 @@ bool TrashManager::canTrash(const QList<QUrl> &urls) const
         const QString path = localEntry(url);
         return !path.isEmpty() && !isTrashedFile(path);
     });
-}
-
-QList<QUrl> TrashManager::draggedFiles(const QString &uriList, const QString &original, bool fromPortal) const
-{
-    const QList<QUrl> files = parseList(uriList);
-    if (!canTrash(files)) {
-        return {};
-    }
-    if (fromPortal) {
-        const auto locations = [](const QList<QUrl> &urls) {
-            QStringList found;
-            for (const QUrl &url : urls) {
-                found.append(location(localEntry(url)));
-            }
-            found.sort();
-            return found;
-        };
-        const QList<QUrl> named = parseList(original);
-        if (!canTrash(named) || locations(named) != locations(files)) {
-            return {};
-        }
-    }
-    return files;
 }
 
 void TrashManager::openTrash()

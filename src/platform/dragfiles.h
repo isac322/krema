@@ -1,0 +1,89 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 Krema Contributors
+
+#pragma once
+
+#include <QList>
+#include <QObject>
+#include <QUrl>
+
+#include <functional>
+#include <optional>
+
+class QWindow;
+
+namespace krema
+{
+
+/**
+ * The files of one drag from another application, as the user dragged them.
+ *
+ * Qt answers "text/uri-list" (and with it DropEvent.urls) with the files the
+ * document portal returns for the drag's transfer key. The portal follows
+ * symbolic links, so a dragged link becomes the file behind it, and the key
+ * works only once, so asking while hovering spoils the drop for others.
+ *
+ * This reads the source's own list instead, without blocking, and redeems the
+ * key only after the release, to check that list against the granted files.
+ */
+class DragFiles : public QObject
+{
+    Q_OBJECT
+
+    /// The source's list is still on its way.
+    Q_PROPERTY(bool pending READ pending NOTIFY urlsChanged)
+    /// What the source lists. Unchecked: for hover feedback only.
+    Q_PROPERTY(QList<QUrl> urls READ urls NOTIFY urlsChanged)
+
+public:
+    /// Start reading the drag that is over @p window.
+    explicit DragFiles(QWindow *window, QObject *parent = nullptr);
+    ~DragFiles() override;
+
+    [[nodiscard]] bool pending() const;
+    [[nodiscard]] QList<QUrl> urls() const;
+
+    /// The drag was dropped here: check the files, emit released() once and
+    /// delete this object.
+    Q_INVOKABLE void release();
+    /// The drag left: delete this object.
+    Q_INVOKABLE void discard();
+
+    /// The entries of a text/uri-list; empty when any line is not a URL.
+    [[nodiscard]] static QList<QUrl> parseUriList(const QByteArray &data);
+    /// Whether the portal @p granted exactly the @p listed files. A listed
+    /// symbolic link matches the file it leads to.
+    [[nodiscard]] static bool matches(const QList<QUrl> &listed, const QStringList &granted);
+
+    /// Which file is at a path, a link not followed: tells a replaced file.
+    struct Identity {
+        quint64 device = 0;
+        quint64 inode = 0;
+        qint64 created = 0;
+        bool operator==(const Identity &) const = default;
+    };
+    /// Nothing for a path that does not exist or a URL that is not local.
+    [[nodiscard]] static std::optional<Identity> identity(const QUrl &url);
+
+Q_SIGNALS:
+    void urlsChanged();
+    /// The dropped files, every one of them checked, or none at all.
+    void released(const QList<QUrl> &urls);
+
+private:
+    /// Ask the source for @p mimeType; @p done gets nothing if that fails.
+    void receive(const QString &mimeType, std::function<void(const QByteArray &)> done);
+    void check();
+    void finish(bool valid);
+
+    QWindow *m_window;
+    QList<QUrl> m_urls;
+    QList<std::optional<Identity>> m_identities;
+    QByteArray m_key;
+    int m_reading = 0;
+    bool m_listRead = false;
+    bool m_hasPortal = false;
+    bool m_released = false;
+};
+
+} // namespace krema

@@ -47,17 +47,11 @@ public:
     /// link and not in the trash yet.
     [[nodiscard]] bool canTrash(const QList<QUrl> &urls) const;
 
-    /// The files a drop may move to the trash, all of them or none.
-    /// @p uriList is its text/uri-list. For a @p fromPortal drop Qt fills that
-    /// with what the file transfer portal returns, which for a dragged link is
-    /// the file behind it. So it must name the same entries as @p original, the
-    /// source's own list (URLs, or paths in plain text).
-    Q_INVOKABLE QList<QUrl> draggedFiles(const QString &uriList, const QString &original, bool fromPortal) const;
-
     /// Open trash:/ in the file manager.
     void openTrash();
     /// Move @p urls to the trash, honoring the user's KDE confirmation settings.
-    void trashUrls(const QList<QUrl> &urls);
+    /// Does nothing unless canTrash().
+    Q_INVOKABLE void trashUrls(const QList<QUrl> &urls);
     /// Empty the trash after KDE's standard confirmation.
     void emptyTrash();
 

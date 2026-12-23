@@ -346,19 +346,9 @@ bool DockActions::removeLauncher(int index)
 
 void DockActions::openUrlsWithTask(int index, const QList<QUrl> &urls)
 {
-    // Called from a drop handler. Starting an application or a job can run a
-    // nested event loop, where the end of the drag would free what Qt Quick
-    // still uses to deliver the drop. Start after the delivery.
-    if (index >= 0 && index == m_model->trashIndex()) {
-        QMetaObject::invokeMethod(
-            m_model->trash(),
-            [trash = m_model->trash(), urls] {
-                trash->trashUrls(urls);
-            },
-            Qt::QueuedConnection);
-        return;
-    }
-
+    // Called from a drop handler. Starting an application can run a nested
+    // event loop, where the end of the drag would free what Qt Quick still uses
+    // to deliver the drop. Start after the delivery.
     const QPersistentModelIndex task = m_model->taskModelIndex(index);
     if (!task.isValid() || urls.isEmpty()) {
         return;

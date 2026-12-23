@@ -19,6 +19,7 @@ add_executable(krema_unit_tests
     test_settings_migration.cpp
     test_taskiconprovider.cpp
     test_desktop_actions.cpp
+    test_drag_files.cpp
     test_trash.cpp
 )
 

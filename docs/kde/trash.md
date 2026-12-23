@@ -55,7 +55,7 @@ variants are the ones Plasma's widget uses in panels. Themes may lack
 ## Drops
 
 `decide()` in `src/qml/externaldrop.js` accepts or rejects a drop, while hovering
-and again on release. `TrashManager::draggedFiles()` picks the files.
+and again on release. `krema::DragFiles` finds out which files a drop on Trash means.
 
 - **Never answer Move.** The trash job runs later and may fail, and a source that
   hears Move may delete the files itself. Krema answers Copy, but KWin
@@ -64,14 +64,14 @@ and again on release. `TrashManager::draggedFiles()` picks the files.
   first pressed over a resting pointer, no event follows in which to refuse. Krema
   then does nothing with the drop, but the source hears Move. `drag.accept(Qt.IgnoreAction)`
   accepts the event; set `accepted = false` to refuse.
-- **Read the data on release only.** Hovering looks at formats, actions and keys.
-  Reading asks the source application and redeems its
-  `application/vnd.portal.filetransfer` key, which often works only once.
-- **The portal resolves symbolic links.** With such a key Qt fills `text/uri-list`
-  with the portal's files, and for a dragged link that is the file behind it. The
-  list must name the same entries as the source's own one
-  (`application/x-kde4-urilist` or plain text). Without the portal's answer Qt
-  returns the bare key, which is no file.
+- **Redeem the transfer key after the release only.** An
+  `application/vnd.portal.filetransfer` key often works only once. `DropEvent.urls`
+  and `getDataAsString("text/uri-list")` redeem it, so hovering looks at formats,
+  actions and keys, and `DragFiles` reads the source's raw list without blocking.
+- **The portal resolves symbolic links**, and Qt replaces the source's list with the
+  portal's answer, so a dragged link looks like the file behind it. `DragFiles` acts
+  on the source's own list, if the portal granted exactly those files and none was
+  replaced since the drag came in. Reading that list needs private QtWayland API.
 - **All or nothing.** Every entry must be an existing local entry, no link, and
   not in a trash directory: Dolphin's Trash view drags the stored files. KIO uses
   only `path()`, so a URL with a host is refused too.

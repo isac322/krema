@@ -1558,6 +1558,9 @@ Item {
         // What the drag offers, without its data: reading that asks the source
         // application, and a file transfer can often be read only once.
         property var _offer: null
+        // The dragged files (krema::DragFiles), read past Qt: for a dragged link
+        // Qt names the file behind it. Only for the Trash.
+        property var _files: null
         property bool _revealing: false
 
         function highlights(item, index) {
@@ -1603,6 +1606,9 @@ Item {
             dropTargetIndex = -1
             dropTarget = null
             _offer = null
+            if (_files)
+                _files.discard()
+            _files = null
             if (_revealing) {
                 _revealing = false
                 if (!root._pointerOnDock)
@@ -1613,18 +1619,22 @@ Item {
         function _dropWithTrash(drop) {
             const dock = _dockAt(drop.x, drop.y, true)
             const first = ExternalDrop.decide(_offerNow({ urls: 1, launcher: true }), dock)
+            if (first === "trash") {
+                // Which files these are is known only after a check that takes
+                // a moment. It names all of them or none.
+                const files = _files
+                _files = null
+                files.released.connect(urls => Qt.callLater(DockModel.trash.trashUrls, urls))
+                files.release()
+                return true
+            }
             if (first === "reject")
                 return false
-            const urls = first === "trash"
-                ? DockModel.trash.draggedFiles(drop.getDataAsString("text/uri-list"),
-                                               ExternalDrop.originalList(drop),
-                                               drop.formats.some(format => format === "application/vnd.portal.filetransfer"))
-                : ExternalDrop.normalizedUrls(drop)
+            const urls = ExternalDrop.normalizedUrls(drop)
             const offer = _offerNow({ urls: urls.length, launcher: urls.length > 0 && DockModel.isDesktopFile(urls[0]) })
             switch (ExternalDrop.decide(offer, dock)) {
             case "pin":
                 return DockActions.addLauncher(urls[0])
-            case "trash":
             case "open":
                 DockActions.openUrlsWithTask(dock.item.index, urls)
                 return true
@@ -1654,6 +1664,8 @@ Item {
                     files: drag.hasUrls
                         && !drag.formats.some(format => format === "text/html" || format === "text/x-moz-url"),
                 }
+                if (_offer.files && _offer.move)
+                    _files = DockView.readDrag()
                 // The compositor sends no pointer events during a drag, so this
                 // is the only sign that a hidden dock has to come up.
                 _revealing = true

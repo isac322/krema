@@ -72,8 +72,8 @@ function hearsCopy(offer) {
 // offer: copy, move  - actions the source offers
 //        files       - carries files, judged by its formats
 //        modifiers   - keys held
-//        urls        - number of URLs     (hovering: 1, nothing is read yet)
-//        launcher    - a .desktop file    (hovering: true, it could be one)
+//        urls        - number of URLs     (1 until they are read)
+//        launcher    - a .desktop file    (true until they are read)
 // dock:  settled     - fully shown; nothing lands on icons still sliding in
 //        target      - under the pointer now: "trash", "app", "panel" or "" (outside)
 //        highlighted - on release: that target is the one the user was shown
@@ -89,12 +89,4 @@ function decide(offer, dock) {
     if (offer.launcher)
         return "pin"
     return dock.target === "app" ? "open" : "reject"
-}
-
-// The source's own list of what is dragged, "" if it sends none. Only to check
-// the text/uri-list against, never to act on.
-function originalList(drop) {
-    const format = ["application/x-kde4-urilist", "text/plain;charset=utf-8", "text/plain"]
-        .find(name => drop.formats.some(format => format === name))
-    return format ? drop.getDataAsString(format) : ""
 }

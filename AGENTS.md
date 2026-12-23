@@ -53,11 +53,12 @@ Rules that apply to every agent working on this repository, regardless of harnes
 - Categories: `### Added`, `### Changed`, `### Fixed`, `### Removed`.
 - Write in English, past tense, from the user's point of view (user benefit, not the commit message).
 - Do not record changes invisible to users (internal refactors, CI, agent configuration).
+- These rules are for `[Unreleased]`. At release time the entries are rewritten as release notes with the `release-notes` skill (`.agents/skills/release-notes/SKILL.md`).
 
 ## Releases
 
 - Releases follow the `release` skill (`.agents/skills/release/SKILL.md`) end to end (version choice, document sync, tag, GitHub release, AUR, OBS, COPR, PPA).
-- On release, move every `[Unreleased]` entry into a `## [x.y.z] - YYYY-MM-DD` section and leave `[Unreleased]` empty.
+- On release, rewrite the `[Unreleased]` entries into a `## [x.y.z] - YYYY-MM-DD` section with the `release-notes` skill and leave `[Unreleased]` empty.
 
 ## Distribution Support Policy
 

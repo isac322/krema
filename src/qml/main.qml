@@ -1601,11 +1601,15 @@ Item {
             if (!root._pointerOnDock)
                 DockVisibility.setHovered(false)
         }
-        // Items can move away from a resting pointer, or Ctrl be pressed, which
-        // sends no event: take back the acceptance the highlight stood for.
+        // The answer changed, but a resting pointer sends no event to give it.
+        function _decideAgain() {
+            if (containsDrag)
+                DockView.repeatDragMotion(mapToItem(null, drag.x, drag.y))
+        }
+        // Items can move away from a resting pointer, which sends no event:
+        // take back the acceptance the highlight stood for.
         function recheck() {
-            if (containsDrag && dropTarget
-                    && (_itemAt(drag.x, drag.y) !== dropTarget || (overTrash && DockModel.trash.copyKeyHeld))) {
+            if (containsDrag && dropTarget && _itemAt(drag.x, drag.y) !== dropTarget) {
                 dropTarget = null
                 DockView.refuseDrag()
             }
@@ -1613,7 +1617,14 @@ Item {
 
         Connections {
             target: DockModel.trash
-            function onCopyKeyHeldChanged() { externalDropArea.recheck() }
+            function onCopyKeyHeldChanged() { externalDropArea._decideAgain() }
+        }
+        Connections {
+            target: dockPanel
+            function onRevealFractionChanged() {
+                if (dockPanel.revealFraction === 1)
+                    externalDropArea._decideAgain()
+            }
         }
 
         onEntered: function(drag) {
@@ -1621,6 +1632,8 @@ Item {
             _givesFiles = drag.hasUrls && !!(drag.supportedActions & Qt.MoveAction)
                 && !drag.formats.some(format => format === "text/html" || format === "text/x-moz-url")
             DockView.limitDragToCopy()
+            // Once Qt has answered this event, still with Move.
+            Qt.callLater(_decideAgain)
             // The compositor sends no pointer events during a drag, so this is
             // the only sign that a hidden dock has to come up.
             DockVisibility.setHovered(true)

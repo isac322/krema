@@ -302,6 +302,11 @@ bool DockView::dragNamesFiles(const QList<QUrl> &files)
     return dragoffer::namesFiles(dragoffer::uriList(this), files);
 }
 
+void DockView::repeatDragMotion(const QPointF &position)
+{
+    dragoffer::repeatMotion(this, position.toPoint());
+}
+
 void DockView::refuseDrag()
 {
     dragoffer::refuse(this);

@@ -30,6 +30,7 @@ QtObject {
     function portalFiles(key) { return [] }
     function dragNamesFiles(files) { return true }
     function refuseDrag() {}
+    function repeatDragMotion(position) {}
 
     // Production DockView::zoomLayout (krema::computeDockZoom), not a copy.
     function zoomLayout(count, restStart, iconSize, spacing, boundary, boundaryGap,

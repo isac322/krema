@@ -287,6 +287,8 @@ and video capture were not verified.
 - tests/appium/test_13_trash.py::test_trash_does_not_take_a_copy
 - tests/appium/test_13_trash.py::test_trash_takes_only_files_the_portal_vouches_for
 - tests/appium/test_13_trash.py::test_trash_leaves_the_target_of_a_dragged_link_alone
+- tests/appium/test_13_trash.py::test_trash_takes_a_file_from_a_resting_pointer
+- tests/appium/test_13_trash.py::test_app_and_trash_take_a_file_after_one_jump
 - tests/appium/test_13_trash.py::test_trash_slipping_away_before_the_release_takes_nothing
 - tests/appium/test_13_trash.py::test_drops_never_report_move_without_trash_either
 - tests/appium/test_13_trash.py::test_file_drag_brings_the_dock_to_the_other_output (two outputs)

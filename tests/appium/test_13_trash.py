@@ -80,7 +80,7 @@ def hold_key(action: str, name: str) -> None:
     inp.run_actions([{"type": "key", "id": "keyboard", "actions": [{"type": action, "value": inp.key_value(name)}]}])
 
 
-def drag_from_source(krema, path, aim, *, actions="both", key=None, stale_key=False, before_release=None, after=lambda: None) -> int:
+def drag_from_source(krema, path, aim, *, actions="both", key=None, stale_key=False, jump=False, before_release=None, after=lambda: None) -> int:
     """Drag ``path`` out of a real Qt window onto ``aim(krema)`` and return the
     Qt::DropAction the source ends with (0 ignored, 1 copy, 2 move)."""
     events = env.artifact_path(f"trash-{path.stem}-{path.suffix[1:]}-{actions}-{key}.jsonl")
@@ -108,7 +108,12 @@ def drag_from_source(krema, path, aim, *, actions="both", key=None, stale_key=Fa
             hold_key("keyDown", key)
         # Rest on the target: the source learns only after a round trip that the
         # dock accepts, and a release before that cancels any Wayland drag.
-        inp.move_path([*way[8:], *[(end[0] + i % 2, end[1]) for i in range(16)]], step_ms=30)
+        if jump:
+            # One event on the dock, then none.
+            inp.move_path([(end[0], end[1] - 200), end], step_ms=30)
+            time.sleep(0.5)
+        else:
+            inp.move_path([*way[8:], *[(end[0] + i % 2, end[1]) for i in range(16)]], step_ms=30)
         try:
             if before_release:
                 before_release()
@@ -236,6 +241,27 @@ def test_trash_leaves_the_target_of_a_dragged_link_alone(krema: Krema) -> None:
     assert target.exists()
     assert link.is_symlink()
     assert trashed(krema) == []
+
+
+@pytest.mark.kremarc({**CONFIG, "VisibilityMode": config.AUTO_HIDE, "FloatingMargin": 0})
+def test_trash_takes_a_file_from_a_resting_pointer(krema: Krema) -> None:
+    """The dock slides in under a pointer that sends one event and no more."""
+    path = home_file("trash-resting.txt")
+
+    def edge(krema: Krema) -> tuple[int, int]:
+        return krema.settled_item_center(TRASH)[0], env.SCREEN_HEIGHT - 1
+
+    settle = lambda: time.sleep(1)  # noqa: E731 - show delay and slide
+    assert drag_from_source(krema, path, edge, jump=True, before_release=settle) == COPY
+    wait_until(lambda: trashed(krema) == ["trash-resting.txt"], timeout=15, message="file trashed")
+
+
+@pytest.mark.kremarc(CONFIG)
+def test_app_and_trash_take_a_file_after_one_jump(krema: Krema) -> None:
+    path = home_file("trash-jump.txt")
+    assert drag_from_source(krema, path, on_app, jump=True) == COPY
+    assert drag_from_source(krema, path, on_trash, jump=True) == COPY
+    wait_until(lambda: trashed(krema) == ["trash-jump.txt"], timeout=15, message="file trashed")
 
 
 @pytest.mark.kremarc(CONFIG)

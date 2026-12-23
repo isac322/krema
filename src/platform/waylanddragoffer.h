@@ -4,6 +4,7 @@
 #pragma once
 
 #include <QList>
+#include <QPoint>
 #include <QUrl>
 
 class QWindow;
@@ -24,6 +25,11 @@ namespace krema::dragoffer
 /// Make Qt answer the drag over @p window with Copy only, from its next event
 /// on. DropEvent.supportedActions shows whether that has taken effect.
 void limitToCopy(QWindow *window);
+
+/// Let Qt handle the drag at @p position once more, as if the pointer had moved.
+/// A resting pointer sends no events, yet the answer can change: after
+/// limitToCopy(), when the dock has finished sliding in, or with Ctrl.
+void repeatMotion(QWindow *window, const QPoint &position);
 
 /// Withdraw an earlier acceptance without waiting for the next motion, so a
 /// release cancels the drag.

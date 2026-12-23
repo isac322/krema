@@ -46,13 +46,18 @@ struct Reveal {
 auto &dragOfferOf(QWaylandDataDevice &device);
 template struct Reveal<&QWaylandDataDevice::m_dragOffer>;
 
-QWaylandDataOffer *currentOffer(QWindow *window)
+QWaylandDataDevice *currentDevice(QWindow *window)
 {
     if (!window || !window->handle() || !QGuiApplication::platformName().startsWith(QLatin1String("wayland"))) {
         return nullptr;
     }
     auto *seat = static_cast<QtWaylandClient::QWaylandWindow *>(window->handle())->display()->currentInputDevice();
-    QWaylandDataDevice *device = seat ? seat->dataDevice() : nullptr;
+    return seat ? seat->dataDevice() : nullptr;
+}
+
+QWaylandDataOffer *currentOffer(QWindow *window)
+{
+    QWaylandDataDevice *device = currentDevice(window);
     return device ? dragOfferOf(*device).get() : nullptr;
 }
 
@@ -70,6 +75,17 @@ void limitToCopy(QWindow *window)
     const uint32_t actions =
         offer->supportedActions().testFlag(Qt::CopyAction) ? WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY : WL_DATA_DEVICE_MANAGER_DND_ACTION_NONE;
     listener->source_actions(wl_proxy_get_user_data(proxy), offer->object(), actions);
+}
+
+void repeatMotion(QWindow *window, const QPoint &position)
+{
+    if (!currentOffer(window)) {
+        return;
+    }
+    QWaylandDataDevice *device = currentDevice(window);
+    auto *proxy = reinterpret_cast<wl_proxy *>(device->object());
+    const auto *listener = static_cast<const wl_data_device_listener *>(wl_proxy_get_listener(proxy));
+    listener->motion(wl_proxy_get_user_data(proxy), device->object(), 0, wl_fixed_from_int(position.x()), wl_fixed_from_int(position.y()));
 }
 
 void refuse(QWindow *window)

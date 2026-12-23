@@ -103,7 +103,7 @@ Krema brings back the beloved dock experience for KDE Plasma users who miss Latt
 - **Virtual Desktop Filtering** — Show all desktops, dim other desktops, or current only
 - **Automatic Startup** — Launches on login, enforces single instance
 
-Choose **Selected monitors** in Settings → Monitors & Desktops, then enable the switches for the output names you want. Each selected connected output with usable geometry gets a dock. Primary-display changes and unselected monitor connections or disconnections leave retained docks and previews in place. Disconnected selections stay listed and can be removed by turning their switches off.
+Click the displays that should have a dock in Settings → Displays & Desktops, or choose **Selected displays** there. Each selected connected output with usable geometry gets a dock. Primary-display changes and unselected monitor connections or disconnections leave retained docks and previews in place. Disconnected selections stay listed and can be removed with a click.
 
 If the selection is empty or no selected output is usable, Krema shows a temporary dock on the primary display and a warning in Settings. The saved selection stays unchanged; reconnecting a selected monitor restores its dock and removes the fallback. Switching to another mode hides the selection controls without clearing the saved names.
 
@@ -114,7 +114,7 @@ In `kremarc`, `MonitorMode=3` means `SelectedScreens`; `SelectedOutputs` is a st
 - **Wayland Native** — Built on Layer Shell protocol for proper dock behavior
 - **Smart Visibility** — Always visible, auto-hide, or dodge windows modes
 - **Drag & Drop** — Reorder dock items, drop files onto apps, add launchers by dragging .desktop files
-- **Settings UI** — Kirigami-based settings dialog (FormCard) for easy customization
+- **Settings UI** — Kirigami-based settings window where you shape a live preview of your dock by hand, with exact numeric values one click away
 - **Keyboard Accessibility** — Full keyboard navigation with AT-SPI screen reader support
 
 ### Keyboard Shortcuts

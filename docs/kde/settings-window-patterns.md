@@ -182,18 +182,18 @@ StatefulApp.StatefulWindow {
 SettingsWindow (C++)
   └── QQmlEngine (m_engine, created on first open)
         └── QQmlComponent (m_component, qrc:/qml/SettingsDialog.qml)
-              └── SettingsDialog.qml (QQC2.ApplicationWindow, one instance per open)
+              └── SettingsDialog.qml (Kirigami.AbstractApplicationWindow, one instance per open)
                     ├── Sidebar: Kirigami.SearchField + ListView of RoundedItemDelegate
-                    └── Loader (objectName "settingsPageLoader") → FormCard.FormCardPage
+                    └── Loader (objectName "settingsPageLoader") → SettingsPage
 ```
 
-The window is a plain `QQC2.ApplicationWindow` titled "Settings". It draws its own sidebar:
+The window is a plain `Kirigami.AbstractApplicationWindow` titled "Settings". It draws its own sidebar:
 a `Kirigami.SearchField` ("Search settings") above a `ListView` ("Settings pages") of
-checkable `Delegates.RoundedItemDelegate` entries — Icons, Layout & Position, Panel Style,
-Shadow, Animations & Badges, Behavior, Monitors & Desktops, Window Preview, then an "About"
-section with About Krema and About KDE. Each sidebar entry carries the names of its page's
+checkable `Delegates.RoundedItemDelegate` entries — Size & Zoom, Position, Look,
+Light & Shadow, Attention & Badges, Behavior, Displays & Desktops, Window Previews, then "About"
+section, which holds the Krema and KDE credits. Each sidebar entry carries the names of its page's
 settings as keywords, so the search also matches setting names. The current page is always
-kept in the filtered list. The right side is a `Loader` that shows the `FormCardPage` of the
+kept in the filtered list. The right side is a `Loader` that shows the `SettingsPage` of the
 current module. Escape closes the window.
 
 ### Lifecycle
@@ -211,7 +211,7 @@ current module. Escape closes the window.
 
 Module ids: `icons`, `layout`, `panelstyle`, `shadow`, `animations`, `behavior`, `monitors`,
 `preview`, `about`, `aboutkde`. Unknown ids, including the former `appearance`, open the
-first page (Icons).
+first page (Size & Zoom).
 
 ### Why ConfigurationView was replaced
 
@@ -219,7 +219,7 @@ first page (Icons).
   lives in an `OverlayDrawer` while pages live in the `pageStack`. Accessible bounding
   boxes of the sidebar entries did not match where they were drawn, so screen readers and
   AT-SPI-driven tests could not reliably locate or click them, and the page stack
-  intercepted input. In a `QQC2.ApplicationWindow` the sidebar and the page share one
+  intercepted input. In a `Kirigami.AbstractApplicationWindow` (no page stack) the sidebar and the page share one
   coordinate space.
 - **Window lifecycle**: `ConfigurationView` created a hidden host window plus a
   `ConfigWindow`. Getting a reference to that window depended on the kirigami-addons

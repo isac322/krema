@@ -109,9 +109,9 @@ While Settings is open, the same application also has a settings frame
   [frame] "Settings"
     [text] "Search settings"
     [list] "Settings pages"
-      [list item] "Icons" … "Window Preview", "About Krema", "About KDE"   ← checkable; current page is checked
+      [list item] "Size & Zoom" … "Window Previews", "About"   ← checkable; current page is checked
     …page content…                    ← card pickers are [radio button]s named by option,
-                                         sliders are [slider]s named by their label
+                                         handles and timelines are [slider]s named by their setting
 ```
 
 ### Important Patterns
@@ -180,7 +180,11 @@ Quick reference: which scenarios to re-run when a source file changes.
 | `src/models/desktopactions.*` | 04 |
 | `src/models/notificationtracker.*` | 01, 04, 06 |
 | `src/models/launcherentrytracker.*` | 01 |
-| `src/qml/settings/SettingsPage.qml`, `DesktopStage.qml`, `MiniDock.qml`, `ChoiceCard.qml`, `SliderDelegate.qml`, `ColorSwatchButton.qml` | 06, 07 |
+| `src/qml/settings/SettingsPage.qml`, `SettingsGroup.qml`, `SettingRow.qml`, `SwitchRow.qml`, `ChoiceRow.qml`, `ChoiceCard.qml` | 06, 07 |
+| `src/qml/settings/StageHandle.qml`, `ValueControl.qml`, `VisualTrack.qml`, `Timeline.qml`, `SwatchRow.qml`, `ExactValuesPanel.qml` | 06, 07 |
+| `src/qml/settings/DesktopStage.qml`, `MiniDock.qml` | 06, 07 |
+| `src/qml/settings/ZoomCurveEditor.qml` | 02, 06 |
+| `src/qml/settings/AboutPage.qml` | 04, 06 |
 | `src/qml/settings/ShadowScene3D.qml` | 06 |
 | `src/qml/settings/IconsPage.qml` | 02, 06, 07 |
 | `src/qml/settings/LayoutPage.qml` | 06, 07 |
@@ -194,7 +198,7 @@ Quick reference: which scenarios to re-run when a source file changes.
 | `src/platform/pointerfocustracker.*` | 02, 03, 04 |
 | `src/app/application.*` | 01, 06, 07 |
 | `src/qml/SettingsDialog.qml` | 04, 06 |
-| `src/qml/settings/SettingsComboBoxDelegate.qml` | 06 |
+| `src/shell/settingshistory.*` | 06 |
 | `src/shell/settingswindow.*` | 04, 06, 07 |
 | `src/shell/dockview.*` | 02, 06 (SET-021), 07 (VIS-004, VIS-009, VIS-010) |
 | `src/models/dockmodel.*` | 01, 02, 03, 04, 05, 06 |

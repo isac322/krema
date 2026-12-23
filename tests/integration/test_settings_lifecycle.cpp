@@ -16,10 +16,10 @@
 #include "shell/dockshell.h"
 #include "shell/dockview.h"
 #include "shell/dockvisibilitycontroller.h"
-#include "shell/previewcontroller.h"
 #include "shell/edgetrigger.h"
 #include "shell/multidockmanager.h"
 #include "shell/outputordermonitor.h"
+#include "shell/previewcontroller.h"
 
 #include "config/screensettings.h"
 #include <catch2/catch_session.hpp>
@@ -213,9 +213,22 @@ int settingsWindowObjectCount()
     }));
 }
 
-// Item in the open settings dialog whose text is @p text and, when @p signal
-// is given, that exposes it (a sidebar entry's clicked(), a choice card's
-// chosen(), a switch's toggled(), ...). @p extra narrows the match further.
+// Name a settings control goes by: the accessible name or output name it was
+// given apart from its label, else its label.
+QString controlName(const QQuickItem *item)
+{
+    for (const char *property : {"accessibleName", "outputName"}) {
+        if (const QString name = item->property(property).toString(); !name.isEmpty()) {
+            return name;
+        }
+    }
+    return item->property("text").toString();
+}
+
+// Item in the open settings dialog named @p text (see controlName()) and, when
+// @p signal is given, that exposes it (a sidebar entry's clicked(), a choice
+// card's chosen(), a display's activated(), ...). @p extra narrows the match
+// further.
 // Items outside the window's item tree are found through its QObject tree.
 QQuickItem *findInSettings(const QString &text, const char *signal, bool mustBeVisible, const std::function<bool(QQuickItem *)> &extra = {})
 {
@@ -224,7 +237,7 @@ QQuickItem *findInSettings(const QString &text, const char *signal, bool mustBeV
         return nullptr;
     }
     const auto match = [&](QQuickItem *item) {
-        return (!mustBeVisible || item->isVisible()) && item->property("text").toString() == text && (!signal || item->metaObject()->indexOfSignal(signal) >= 0)
+        return (!mustBeVisible || item->isVisible()) && controlName(item) == text && (!signal || item->metaObject()->indexOfSignal(signal) >= 0)
             && (!extra || extra(item));
     };
     if (auto *item = findItem(window->contentItem(), match)) {
@@ -285,9 +298,8 @@ void chooseCard(const QString &text)
     REQUIRE(guard);
 }
 
-// Monitor mode card labels on the "Monitors & Desktops" page
-// (MonitorsPage.qml monitorModeNames), indexed by
-// MultiDockManager::MonitorMode.
+// Accessible names of the monitor mode cards on the "Displays & Desktops" page
+// (MonitorsPage.qml), indexed by MultiDockManager::MonitorMode.
 QString monitorModeCard(MultiDockManager::MonitorMode mode)
 {
     switch (mode) {
@@ -305,7 +317,7 @@ QString monitorModeCard(MultiDockManager::MonitorMode mode)
 
 void showMonitorsPage()
 {
-    showPage(QStringLiteral("Monitors & Desktops"), monitorModeCard(MultiDockManager::PrimaryOnly));
+    showPage(QStringLiteral("Displays & Desktops"), monitorModeCard(MultiDockManager::PrimaryOnly));
 }
 
 void chooseMonitorMode(MultiDockManager::MonitorMode mode)
@@ -313,7 +325,7 @@ void chooseMonitorMode(MultiDockManager::MonitorMode mode)
     chooseCard(monitorModeCard(mode));
 }
 
-// Screen edge zone labels on the "Layout & Position" page (LayoutPage.qml
+// Screen edge zone labels on the "Position" page (LayoutPage.qml
 // edgeNames), indexed by the kcfg Edge enum.
 QString edgeZoneText(int edge)
 {
@@ -321,12 +333,12 @@ QString edgeZoneText(int edge)
     return names.at(edge);
 }
 
-// Picks a screen edge the way a click on the monitor schematic does: the edge
+// Picks a screen edge the way a click on the miniature screen does: the edge
 // zone's clicked() runs its onClicked handler, which writes DockSettings.edge.
 void chooseEdge(int edge)
 {
     auto *zone = findInSettings(edgeZoneText(edge), "clicked()", true, [](QQuickItem *item) {
-        return item->property("edgeIdx").isValid();
+        return item->property("isHorizontalEdge").isValid();
     });
     REQUIRE(zone);
     QPointer<QQuickItem> guard(zone);
@@ -375,17 +387,57 @@ void resetTo(MultiDockManager::MonitorMode mode)
     g_qmlErrors.clear();
 }
 
-void setOutputSelected(const QString &name, bool selected)
+// The check box of output @p name: a display on the stage, or a saved output
+// that is not connected.
+QQuickItem *outputCheckBox(const QString &name)
 {
     QQuickItem *control = nullptr;
     REQUIRE(QTest::qWaitFor(
         [&] {
-            control = findInSettings(name, "toggled()", true);
+            control = findInSettings(name, "activated()", true);
             return control != nullptr;
         },
         kTimeoutMs));
-    REQUIRE(control->setProperty("checked", selected));
-    REQUIRE(QMetaObject::invokeMethod(control, "toggled"));
+    return control;
+}
+
+bool hasVisibleAlert(QAccessibleInterface *iface)
+{
+    if (!iface || !iface->isValid()) {
+        return false;
+    }
+    if (iface->role() == QAccessible::AlertMessage && !iface->state().invisible) {
+        return true;
+    }
+    const int count = iface->childCount();
+    for (int i = 0; i < count; ++i) {
+        if (hasVisibleAlert(iface->child(i))) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Waits until the settings window shows an alert message, or none.
+bool waitForAlert(QQuickWindow *dialog, bool shown)
+{
+    return QTest::qWaitFor(
+        [&] {
+            return hasVisibleAlert(QAccessible::queryAccessibleInterface(dialog)) == shown;
+        },
+        kTimeoutMs);
+}
+
+// Turns a display on or off the way a click on its check box on the stage does.
+void setOutputSelected(const QString &name, bool selected)
+{
+    auto *control = outputCheckBox(name);
+    REQUIRE(control->property("checked").toBool() != selected);
+    QPointer<QQuickItem> guard(control);
+    REQUIRE(QMetaObject::invokeMethod(control, "activated"));
+    // The check box survives the docks it adds or removes, and shows the result.
+    REQUIRE(guard);
+    CHECK(control->property("checked").toBool() == selected);
 }
 
 DockShell *shellForOutput(const QString &name)
@@ -497,13 +549,45 @@ TEST_CASE(
         },
         kTimeoutMs));
 
-    // Selecting the fallback's own output adopts the existing shell; adding a
-    // second output must preserve it while the new dock inherits the dialog's
-    // interaction lock.
+    // The selection starts from the display that shows the dock, so nothing
+    // moves.
+    CHECK(app().settings->selectedOutputs() == QStringList{primary});
+    REQUIRE(app().manager->shells().size() == 1);
     QPointer<DockShell> origin = shellForOutput(primary);
     REQUIRE(origin);
+
+    // The last display showing the dock cannot be turned off: the click is
+    // answered with a message that goes away again.
+    CHECK(waitForAlert(dialog, false));
+    auto *lastDisplay = outputCheckBox(primary);
+    REQUIRE(QMetaObject::invokeMethod(lastDisplay, "activated"));
+    CHECK(lastDisplay->property("checked").toBool());
+    CHECK(app().settings->selectedOutputs() == QStringList{primary});
+    REQUIRE(app().manager->shells().size() == 1);
+    REQUIRE(shellForOutput(primary) == origin);
+    CHECK(waitForAlert(dialog, true));
+    CHECK(waitForAlert(dialog, false));
+
+    // With only a disconnected output selected the same dock stays as the
+    // fallback, with a warning, and selecting the fallback's own output adopts
+    // the existing shell.
+    const auto disconnected = QStringLiteral("disconnected-output");
+    app().settings->setSelectedOutputs({disconnected});
+    REQUIRE(app().manager->shells().size() == 1);
+    REQUIRE(shellForOutput(primary) == origin);
+    CHECK(waitForAlert(dialog, true));
     setOutputSelected(primary, true);
     REQUIRE(shellForOutput(primary) == origin);
+    CHECK(app().settings->selectedOutputs() == QStringList{disconnected, primary});
+    CHECK(waitForAlert(dialog, false));
+
+    // The disconnected output can be removed from the selection.
+    REQUIRE(QMetaObject::invokeMethod(outputCheckBox(disconnected), "activated"));
+    CHECK(app().settings->selectedOutputs() == QStringList{primary});
+    REQUIRE(shellForOutput(primary) == origin);
+
+    // Adding a second output must preserve the first dock while the new one
+    // inherits the dialog's interaction lock.
     setOutputSelected(other, true);
     REQUIRE(app().manager->shells().size() == 2);
     QPointer<DockShell> retained = shellForOutput(other);
@@ -764,11 +848,11 @@ TEST_CASE("Background style cards report style availability", "[settings][panel-
     // from.
     showMonitorsPage();
     chooseMonitorMode(MultiDockManager::AllScreens);
-    showPage(QStringLiteral("Panel Style"), QStringLiteral("Panel Inherit"));
+    showPage(QStringLiteral("Look"), QStringLiteral("Match Plasma"));
 
     // QA-06: every style is available on this system, so none of the four
     // style cards is marked unavailable
-    static const QStringList styles{QStringLiteral("Panel Inherit"), QStringLiteral("Transparent"), QStringLiteral("Tinted"), QStringLiteral("Acrylic")};
+    static const QStringList styles{QStringLiteral("Match Plasma"), QStringLiteral("Transparent"), QStringLiteral("Tinted"), QStringLiteral("Acrylic")};
     for (const auto &style : styles) {
         INFO("style " << style.toStdString());
         auto *card = findCard(style);
@@ -791,9 +875,14 @@ TEST_CASE("Rebuilding docks releases every dock surface", "[settings][teardown]"
     REQUIRE(dockRoot);
     REQUIRE(previewController);
     bool previewDestroyedAfterRoot = false;
-    QObject::connect(previewController, &QObject::destroyed, oldShell->view(), [&] {
-        previewDestroyedAfterRoot = dockRoot.isNull();
-    }, Qt::DirectConnection);
+    QObject::connect(
+        previewController,
+        &QObject::destroyed,
+        oldShell->view(),
+        [&] {
+            previewDestroyedAfterRoot = dockRoot.isNull();
+        },
+        Qt::DirectConnection);
     // QA-07: synchronously rebuilding the manager destroys the dock root before
     // its PreviewController and leaves no QML errors behind.
     app().manager.reset();
@@ -858,7 +947,7 @@ TEST_CASE("Control: non-topology settings change from the dialog", "[settings][c
     resetTo(MultiDockManager::PrimaryOnly);
     openSettingsFrom(app().manager->primaryShell());
     QPointer<QQuickWindow> dialog = settingsWindow();
-    showPage(QStringLiteral("Layout & Position"), edgeZoneText(0));
+    showPage(QStringLiteral("Position"), edgeZoneText(0));
 
     // QA-09: changing the edge (Top) is applied without rebuilding the dock
     chooseEdge(0);
@@ -923,7 +1012,7 @@ TEST_CASE("Every settings page loads without QML warnings", "[settings][pages]")
     REQUIRE(loader);
 
     const auto modules = dialog->property("modules").toList();
-    REQUIRE(modules.size() == 10);
+    REQUIRE(modules.size() == 9);
     for (const auto &entry : modules) {
         const QString moduleId = entry.toMap().value(QStringLiteral("moduleId")).toString();
         INFO("module " << moduleId.toStdString());
@@ -941,6 +1030,12 @@ TEST_CASE("Every settings page loads without QML warnings", "[settings][pages]")
             g_settingsQmlWarnings.clear();
         }
     }
+
+    // The former "About KDE" page is part of About.
+    QMetaObject::invokeMethod(dialog, "openModule", Q_ARG(QVariant, QStringLiteral("icons")));
+    QMetaObject::invokeMethod(dialog, "openModule", Q_ARG(QVariant, QStringLiteral("aboutkde")));
+    CHECK(dialog->property("currentModule").toString() == QLatin1String("about"));
+
     closeSettings();
     CHECK(g_settingsQmlWarnings.isEmpty());
 }
@@ -982,7 +1077,9 @@ bool settingsShowsAccessible(QQuickWindow *dialog, const QString &name)
 // window() before ~QQuick3DViewport(), scheduling evaluateEol() on the GUI
 // thread and freeing backend material/root nodes while QSGRenderThread still
 // renders the sub-scenegraph. Under MALLOC_PERTURB_=85 this crashes
-// deterministically unless the 3D scene stays window-bound until close.
+// deterministically unless the 3D scene stays window-bound until close: it is
+// mounted on the Light & Shadow page, also while the shadow is off, and parked
+// in the window while another page is shown.
 TEST_CASE("Shadow 3D stage survives page switches, shadow toggles, and window reopens", "[settings][shadow][lifecycle]")
 {
     resetTo(MultiDockManager::PrimaryOnly);
@@ -1010,29 +1107,41 @@ TEST_CASE("Shadow 3D stage survives page switches, shadow toggles, and window re
 
     QMetaObject::invokeMethod(dialog, "openModule", Q_ARG(QVariant, QStringLiteral("shadow")));
     waitPageReady();
-    // ShadowPage also has a collapsed "Advanced settings" Panel elevation
-    // slider (invisible while shadow is off); neither stage handle may be
-    // shown, and the 3D-only Light position handle must not exist at all.
+    // The scene is there with its lamp unlit: the lamp is a button and the
+    // light's handles are gone.
+    REQUIRE(QTest::qWaitFor(
+        [&dialog] {
+            return settingsShowsAccessible(dialog, QStringLiteral("Turn on the light"));
+        },
+        kTimeoutMs));
+    const QPointer<QQuickItem> scene = findItem(dialog->contentItem(), [](QQuickItem *item) {
+        return item->property("parked").isValid();
+    });
+    REQUIRE(scene);
+    CHECK_FALSE(scene->property("parked").toBool());
     CHECK_FALSE(settingsExposesAccessible(dialog, QStringLiteral("Light position")));
     CHECK_FALSE(settingsShowsAccessible(dialog, QStringLiteral("Panel elevation")));
 
     app().settings->setShadowEnabled(true);
     REQUIRE(QTest::qWaitFor(
         [&dialog] {
-            return settingsShowsAccessible(dialog, QStringLiteral("Light position"))
-                && settingsShowsAccessible(dialog, QStringLiteral("Panel elevation"));
+            return settingsShowsAccessible(dialog, QStringLiteral("Light position")) && settingsShowsAccessible(dialog, QStringLiteral("Panel elevation"));
         },
         kTimeoutMs));
+    CHECK_FALSE(settingsExposesAccessible(dialog, QStringLiteral("Turn on the light")));
     QTest::qWait(80);
 
     for (int i = 0; i < 12; ++i) {
-        // Unload via stageLoader while staying on the Shadow page.
+        // Turning the shadow off keeps the scene mounted.
         app().settings->setShadowEnabled(false);
         QTest::qWait(45);
+        REQUIRE(scene);
+        CHECK_FALSE(scene->property("parked").toBool());
+        CHECK(settingsShowsAccessible(dialog, QStringLiteral("Turn on the light")));
         CHECK_FALSE(settingsExposesAccessible(dialog, QStringLiteral("Light position")));
         CHECK_FALSE(settingsShowsAccessible(dialog, QStringLiteral("Panel elevation")));
 
-        // Reload stageLoader, then unload ShadowPage via contentLoader.
+        // Light the lamp again, then unload ShadowPage via contentLoader.
         app().settings->setShadowEnabled(true);
         REQUIRE(QTest::qWaitFor(
             [&dialog] {
@@ -1044,6 +1153,11 @@ TEST_CASE("Shadow 3D stage survives page switches, shadow toggles, and window re
         QMetaObject::invokeMethod(dialog, "openModule", Q_ARG(QVariant, QStringLiteral("layout")));
         waitPageReady();
         QTest::qWait(45);
+        // The page is gone; its scene is parked, never leaving the window.
+        REQUIRE(scene);
+        CHECK(scene->property("parked").toBool());
+        CHECK_FALSE(scene->isVisible());
+        CHECK(scene->window() == dialog);
         CHECK_FALSE(settingsExposesAccessible(dialog, QStringLiteral("Light position")));
         CHECK_FALSE(settingsExposesAccessible(dialog, QStringLiteral("Panel elevation")));
 
@@ -1051,10 +1165,12 @@ TEST_CASE("Shadow 3D stage survives page switches, shadow toggles, and window re
         waitPageReady();
         REQUIRE(QTest::qWaitFor(
             [&dialog] {
-            return settingsShowsAccessible(dialog, QStringLiteral("Light position"))
-                && settingsShowsAccessible(dialog, QStringLiteral("Panel elevation"));
+                return settingsShowsAccessible(dialog, QStringLiteral("Light position")) && settingsShowsAccessible(dialog, QStringLiteral("Panel elevation"));
             },
             kTimeoutMs));
+        // The very same scene is mounted again.
+        REQUIRE(scene);
+        CHECK_FALSE(scene->property("parked").toBool());
         QTest::qWait(45);
     }
 
@@ -1094,7 +1210,6 @@ TEST_CASE("Shadow 3D stage survives page switches, shadow toggles, and window re
     CHECK(g_qmlErrors.isEmpty());
 }
 
-
 // The settings miniatures lay out Parabolic zoom with the dock's own
 // computeDockZoom, which splits the growth between both ends: with the
 // pointer in the middle of the row the panel background stays put. Pinning
@@ -1109,7 +1224,9 @@ TEST_CASE("Parabolic zoom in a settings preview keeps the panel still under a mo
     REQUIRE(dialog);
     auto *loader = dialog->findChild<QQuickItem *>(QStringLiteral("settingsPageLoader"));
     REQUIRE(loader);
-    QMetaObject::invokeMethod(dialog, "openModule", Q_ARG(QVariant, QStringLiteral("icons")));
+    // The dock on the Window Previews stage follows the pointer; the one on
+    // Size & Zoom holds a pose.
+    QMetaObject::invokeMethod(dialog, "openModule", Q_ARG(QVariant, QStringLiteral("preview")));
     REQUIRE(QTest::qWaitFor(
         [loader] {
             return loader->property("status").toInt() == 1 /* Loader.Ready */ && loader->property("item").value<QQuickItem *>();
@@ -1117,7 +1234,7 @@ TEST_CASE("Parabolic zoom in a settings preview keeps the panel still under a mo
         kTimeoutMs));
     QTest::qWait(300);
 
-    // The page's hero miniature: the largest visible MiniDock in the page's
+    // The stage's miniature: the largest visible MiniDock in the page's
     // visual tree.
     QQuickItem *dock = nullptr;
     QList<QQuickItem *> items{loader->property("item").value<QQuickItem *>()};
@@ -1143,9 +1260,12 @@ TEST_CASE("Parabolic zoom in a settings preview keeps the panel still under a mo
     const int to = qRound(centre.x() + pitch / 2);
     const int y = qRound(centre.y());
     QTest::mouseMove(dialog, QPoint(from, y));
+    // The zoom glides from the posed icon to the pointer first.
+    const qreal pointer = dock->mapFromScene(QPointF(from, y)).x() - dock->property("restStart").toReal();
     REQUIRE(QTest::qWaitFor(
-        [dock] {
-            return dock->property("hovered").toBool() && dock->property("zoomAmount").toReal() == 1.0;
+        [dock, pointer] {
+            return dock->property("hovered").toBool() && dock->property("zoomAmount").toReal() == 1.0
+                && qAbs(dock->property("cursor").toReal() - pointer) < 0.01;
         },
         kTimeoutMs));
     // Engaged: the background grew around the zoomed icons.
@@ -1329,7 +1449,7 @@ TEST_CASE("An idle empty dock receives compositor keyboard focus", "[context-men
     QTest::keyClick(view, Qt::Key_Escape);
 }
 
-TEST_CASE("Settings combo dialogs support keyboard navigation and Escape, and search suppresses its Ctrl+F tooltip", "[settings][keyboard]")
+TEST_CASE("Settings choice cards support keyboard navigation, Escape clears the search first, and search suppresses its Ctrl+F tooltip", "[settings][keyboard]")
 {
     resetTo(MultiDockManager::PrimaryOnly);
     const int oldSingleClick = app().settings->singleWindowClickAction();
@@ -1374,55 +1494,52 @@ TEST_CASE("Settings combo dialogs support keyboard navigation and Escape, and se
         },
         kTimeoutMs));
 
-    // B1: Open Behavior → Single window click action dialog and drive with keyboard.
-    showPage(QStringLiteral("Behavior"), QStringLiteral("Single window click action"));
-    auto *comboRow = findInSettings(QStringLiteral("Single window click action"), "activated(int)", true);
-    REQUIRE(comboRow);
+    // B1: drive the single window click action on Behavior with the keyboard.
+    showPage(QStringLiteral("Behavior"), QStringLiteral("Activate window"));
+    auto *activateCard = findCard(QStringLiteral("Activate window"));
+    REQUIRE(activateCard);
+    // The first of two cards with this name; the other one is for groups.
+    auto *minimizeCard = findCard(QStringLiteral("Minimize active window"));
+    REQUIRE(minimizeCard);
+    activateCard->forceActiveFocus(Qt::TabFocusReason);
+    REQUIRE(activateCard->hasActiveFocus());
 
-    const auto findSelectionList = [&] {
-        return findItem(window->contentItem(), [](QQuickItem *item) {
-            return item->objectName() == QLatin1String("selectionList");
-        });
-    };
-
-    QMetaObject::invokeMethod(comboRow, "clicked");
-    QQuickItem *selectionList = nullptr;
-    REQUIRE(QTest::qWaitFor(
-        [&] {
-            selectionList = findSelectionList();
-            return selectionList && selectionList->isVisible() && selectionList->hasActiveFocus();
-        },
-        kTimeoutMs));
-    CHECK(selectionList->property("currentIndex").toInt() == 0);
-
-    // Down + Return selects "Minimize active window" (index 1) and closes dialog.
-    QTest::keyClick(window, Qt::Key_Down);
-    CHECK(selectionList->property("currentIndex").toInt() == 1);
+    // Right moves to "Minimize active window" (value 1) without choosing it.
+    QTest::keyClick(window, Qt::Key_Right);
+    CHECK(minimizeCard->hasActiveFocus());
+    CHECK(app().settings->singleWindowClickAction() == 0);
+    // Return chooses it and keeps Settings open.
     QTest::keyClick(window, Qt::Key_Return);
-    REQUIRE(QTest::qWaitFor(
-        [&] {
-            return app().settings->singleWindowClickAction() == 1 && findSelectionList() == nullptr;
-        },
-        kTimeoutMs));
-    // Closing the combo dialog must keep Settings open.
+    CHECK(app().settings->singleWindowClickAction() == 1);
+    CHECK(minimizeCard->property("checked").toBool());
     CHECK(settingsWindow() == window);
 
-    // Reopen, move Up, then Escape: closes only the dialog without changing the setting.
-    QMetaObject::invokeMethod(comboRow, "clicked");
+    // Moving back leaves the setting alone.
+    QTest::keyClick(window, Qt::Key_Left);
+    CHECK(activateCard->hasActiveFocus());
+    CHECK(app().settings->singleWindowClickAction() == 1);
+
+    // Escape with a search text only clears it: neither the window nor the
+    // setting goes away with it.
+    QTest::keyClick(window, Qt::Key_F, Qt::ControlModifier);
     REQUIRE(QTest::qWaitFor(
         [&] {
-            selectionList = findSelectionList();
-            return selectionList && selectionList->isVisible() && selectionList->hasActiveFocus();
+            return searchField->hasActiveFocus();
         },
         kTimeoutMs));
-    QTest::keyClick(window, Qt::Key_Up);
-    CHECK(selectionList->property("currentIndex").toInt() == 0);
+    QTest::keyClick(window, 'z');
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            return searchField->property("text").toString() == QLatin1String("z");
+        },
+        kTimeoutMs));
     QTest::keyClick(window, Qt::Key_Escape);
     REQUIRE(QTest::qWaitFor(
         [&] {
-            return findSelectionList() == nullptr;
+            return searchField->property("text").toString().isEmpty();
         },
         kTimeoutMs));
+    QCoreApplication::processEvents();
     CHECK(settingsWindow() == window);
     CHECK(app().settings->singleWindowClickAction() == 1);
     CHECK(g_settingsQmlWarnings.isEmpty());

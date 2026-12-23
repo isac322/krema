@@ -5,10 +5,11 @@ description: "Apply when building settings or other Kirigami UI, choosing colors
 # KDE UI and Configuration
 
 ## Settings UI
-- Settings pages use `FormCard` (`org.kde.kirigamiaddons.formcard`): `FormCardPage` + `FormHeader` + `FormCard` + built-in delegates.
-- If no built-in delegate fits, extend `AbstractFormDelegate`. Do not hand-build `GridLayout` + `QQC2.Label` forms.
-- New or changed settings follow the principles in `docs/settings-redesign-prd.md` (macOS System Settings-level UX): every setting gets visual context (the page's desktop stage preview or live-apply to the real dock, 60 fps while dragging), common choices are direct-manipulation controls or presets, and exact numeric inputs and fine-tuning go behind a "Custom"/advanced disclosure.
-- Previews must look like the real dock (real theme icons, the dock's own shaders; a 3D scene where depth matters, as for shadows). Do not substitute flat 2D diagrams or web-style layouts.
+- Pages use `SettingsPage` with `SettingsGroup` cards and the contract components in `src/qml/settings/` (`StageHandle`, `ChoiceRow`/`ChoiceCard`, `SwitchRow`, `Timeline`, `VisualTrack`, `SwatchRow`). Extend a contract component instead of forking it.
+- Every setting has a physical handle on the page's stage or a pictured choice. No text-only pickers and no bare numeric sliders.
+- Numbers appear only in the page's `exactValues` (the Exact Values inspector, Ctrl+E).
+- A new kcfg key must be listed in its page's `settingKeys`; if it is numeric, also add it to `exactValues`.
+- Design and component contract: `docs/settings-redesign-prd.md`.
 
 ## Color and theming
 - No hardcoded colors; use `Kirigami.Theme`.

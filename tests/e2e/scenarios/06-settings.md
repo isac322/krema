@@ -1,22 +1,22 @@
 # Settings UI
 
 ## Features
-- settings-window: Sidebar of 8 pages plus About (Icons, Layout & Position, Panel Style, Shadow, Animations & Badges, Behavior, Monitors & Desktops, Window Preview, About Krema, About KDE), settings search, one window per open
-- settings-icons: Icon size, spacing, scale, icon opacity (active, inactive/launcher, minimized), zoom factor, zoom style cards, zoom animation preset cards and custom zoom-in/zoom-out timing, with a live desktop preview (real wallpaper, miniature dock with real theme icons) and measurement guides
-- settings-layout: Screen edge picker on the live desktop preview, floating, effective per-screen Floating state, floating margin, gap reference (screen edge or panels), corner radius
+- settings-window: Sidebar of 9 pages (Size & Zoom, Position, Look, Light & Shadow, Attention & Badges, Behavior, Displays & Desktops, Window Previews, About), settings search, Exact Values inspector (Ctrl+E), undo/redo, one window per open
+- settings-icons: Icon size, spacing, zoom factor as dock handles on a live stage (real wallpaper, miniature dock with real theme icons), zoom style cards, zoom animation tiles with a Custom curve editor for zoom-in/zoom-out timing
+- settings-layout: Screen edge picked on the stage, floating, effective per-screen Floating state, floating margin handle, gap reference (screen edge or panels), corner radius
 - settings-visual-pickers: Card pickers (ChoiceCard) and screen edge radios that work by mouse, keyboard, and AT-SPI
 - settings-click-actions: Independent single and grouped left-click choices
 - settings-click-persistence: Six policy pairs apply live, save, and restore
 - settings-behavior: Visibility mode cards, reservation, dodge and delay controls, reveal trigger (screen edge or dock position)
-- settings-monitors: Monitor mode cards, selected monitor switches and temporary fallback, follow trigger, screen transition, virtual desktop display mode (Monitors & Desktops page)
+- settings-monitors: Monitor mode cards, selected display switches and temporary fallback, follow trigger, screen transition, virtual desktop display mode (Displays & Desktops page)
 - settings-reserve-screen-space: Independent Always Visible reservation switch applies to maximized windows live and persists
 - settings-separate-launchers: Optional pinned/running sections apply live and persist without duplicating running pinned apps
 - settings-preview: Preview enable/disable, thumbnail size
 - settings-persist: Settings saved to KConfig and restored on restart
 - settings-live-preview: Changes apply in real-time without restart
-- settings-tint-color: Custom tint color selection through a color swatch button
-- settings-background-style: Background style cards (Panel Inherit, Transparent, Tinted, Acrylic) with live previews
-- settings-shadow: 3D light-source scene (drag lamp, wheel height, Shift+wheel softness, drag dock elevation), "Result" inset with the real shadow, advanced exact values, shadow color
+- settings-tint-color: Custom tint color selection through the Tint color swatch row
+- settings-background-style: Style cards (Match Plasma, Transparent, Tinted, Acrylic) with live previews
+- settings-shadow: 3D light-source scene (drag lamp, wheel height, Shift+wheel softness, drag dock elevation), real shadow on the live dock, Exact Values for every number, shadow color
 
 ## Affected Files
 - src/qml/settings/SettingsPage.qml
@@ -24,9 +24,18 @@
 - src/qml/settings/MiniDock.qml
 - src/qml/settings/ShadowScene3D.qml
 - src/qml/settings/ChoiceCard.qml
-- src/qml/settings/SliderDelegate.qml
-- src/qml/settings/SettingsComboBoxDelegate.qml
-- src/qml/settings/ColorSwatchButton.qml
+- src/qml/settings/SettingsGroup.qml
+- src/qml/settings/SettingRow.qml
+- src/qml/settings/SwitchRow.qml
+- src/qml/settings/ChoiceRow.qml
+- src/qml/settings/StageHandle.qml
+- src/qml/settings/ValueControl.qml
+- src/qml/settings/VisualTrack.qml
+- src/qml/settings/Timeline.qml
+- src/qml/settings/SwatchRow.qml
+- src/qml/settings/ExactValuesPanel.qml
+- src/qml/settings/ZoomCurveEditor.qml
+- src/qml/settings/AboutPage.qml
 - src/qml/settings/IconsPage.qml
 - src/qml/settings/LayoutPage.qml
 - src/qml/settings/PanelStylePage.qml
@@ -47,6 +56,7 @@
 - src/models/dockmodel.cpp
 - src/shell/settingswindow.h
 - src/shell/settingswindow.cpp
+- src/shell/settingshistory.cpp
 - src/shell/dockshell.cpp
 - src/shell/previewcontroller.cpp
 - src/shell/dockview.h
@@ -71,7 +81,7 @@
 - tests/notification/scenarios.json
 - tests/notification/README.md
 **Tier:** Tier 2 (Appium) for real settings controls, persistence, and KWin
-effects. Tier 1 QML does not replace these FormCard and multi-dock checks.
+effects. Tier 1 QML does not replace these settings-control and multi-dock checks.
 Tier 3 reuses the Appium cases against installed packages.
 The existing context-menu Settings entry, keyboard paths, and multi-monitor
 lifecycle remain covered by their original cases. Click-policy, reservation,
@@ -99,35 +109,35 @@ the migrated Settings and reservation entry paths are pending.
 2. Choose "Settings..."
 3. Wait 1500ms (settings window creation)
 4. Check the window list — krema window count increased
-5. Check the AT-SPI tree: frame "Settings", "Search settings" field, list "Settings pages" whose items are, in order, "Icons", "Layout & Position", "Panel Style", "Shadow", "Animations & Badges", "Behavior", "Monitors & Desktops", "Window Preview", "About Krema", "About KDE"; "Icons" is checked. The Icons page shows the "Icon size" slider and the "Zoom animation" card: the "Preset" tab is selected and the "Natural" preset card is checked
+5. Check the AT-SPI tree: frame "Settings", "Search settings" field, list "Settings pages" whose items are, in order, "Size & Zoom", "Position", "Look", "Light & Shadow", "Attention & Badges", "Behavior", "Displays & Desktops", "Window Previews", "About"; "Size & Zoom" is checked. The Size & Zoom page shows the "Icon size" handle and the "Zoom animation" group: the "Natural" tile is checked
 6. Screenshot — verify settings dialog
 7. Right-click the dock again → "Settings..." while the dialog is open
 8. Check the window list — there is still exactly one settings window (it is raised, not duplicated). Run this on the oldest supported kirigami-addons (1.7.0, Debian 13 / Ubuntu 25.04) as well
-9. Click "Monitors & Desktops" in the sidebar — the item becomes checked and the page shows the "Monitor mode" cards. Click the checked item again — it stays checked
-10. Type "corner" in "Search settings" — the list shows "Layout & Position" (matched by the "Corner radius" setting) and keeps the current page's item; clear the field and all entries return
-11. Press Escape, then choose "Settings..." again — a new window opens on the Icons page
+9. Click "Displays & Desktops" in the sidebar — the item becomes checked and the page shows the "Monitor mode" cards. Click the checked item again — it stays checked
+10. Type "corner" in "Search settings" — the list shows "Look" (matched by the "Corner radius" setting) and keeps the current page's item; clear the field and all entries return
+11. Press Escape, then choose "Settings..." again — a new window opens on the Size & Zoom page
 
 **Expected:**
 - Settings dialog opens as separate window ("Settings" title, localized)
-- Left sidebar: search field, then Icons, Layout & Position, Panel Style, Shadow, Animations & Badges, Behavior, Monitors & Desktops, Window Preview, and an "About" section with About Krema and About KDE
-- Icons page shown by default
-- FormCard layout with sliders, card pickers, switches, spin boxes and combo boxes
+- Left sidebar: search field, then Size & Zoom, Position, Look, Light & Shadow, Attention & Badges, Behavior, Displays & Desktops, Window Previews, and About (Krema and KDE sections)
+- Size & Zoom page shown by default
+- Stage with dock handles above grouped cards of card pickers, switches, and timelines
 - All controls accessible via AT-SPI (labels, sliders with Increase/Decrease, cards as radio buttons)
 - The search matches page names and setting names; the selected page never disappears from the list
 - Choosing "Settings..." again raises the same window; the dock stays shown while it is open
 - Escape closes the window; the next open creates a fresh window
 
-**Verification:** window list (window count +1), AT-SPI (sidebar list, FormCard widgets), screenshot
-**Automated:** tests/appium/test_06_settings.py::test_set001_settings_opens_once_with_formcard_controls_and_keeps_dock_shown checks the 10 sidebar entries in order, the Icons default, page switching (to Animations & Badges, which shows 7 "Attention animation" and 3 "Badge display" radio cards), and the single window (English session: title "Settings"; the harness image is Fedora 43 with kirigami-addons ≥ 1.8, so the kirigami-addons 1.7.0 / Debian 13 / Ubuntu 25.04 run is out of this harness's scope). A fresh window after close is checked by `test_set005_changed_settings_persist_across_restart` and `test_set008_monitor_mode_all_monitors_from_open_settings` (closed with Alt+F4). The search (step 10) and Escape (step 11) remain manual checks.
+**Verification:** window list (window count +1), AT-SPI (sidebar list, handles, card pickers), screenshot
+**Automated:** tests/appium/test_06_settings.py::test_set001_settings_opens_once_with_labelled_controls_and_keeps_dock_shown checks the sidebar entries in order, the Size & Zoom default, page switching (to Attention & Badges, which shows its "Attention animation" and "Badge display" cards), and the single window (English session: title "Settings"; the harness image is Fedora 43 with kirigami-addons ≥ 1.8, so the kirigami-addons 1.7.0 / Debian 13 / Ubuntu 25.04 run is out of this harness's scope). A fresh window after close is checked by `test_set005_changed_settings_persist_across_restart` and `test_set008_monitor_mode_all_monitors_from_open_settings` (closed with Alt+F4). The search (step 10) and Escape (step 11) remain manual checks.
 
 ---
 
 ## TC SET-002: Change Icon Size (Live Preview)
 
-**Precondition:** Settings dialog open, Icons page active.
+**Precondition:** Settings dialog open, Size & Zoom page active.
 **Steps:**
 1. Screenshot of dock — capture baseline icon size
-2. In settings, find the "Icon size" slider (its label shows the value, e.g. "48 px")
+2. On the Size & Zoom page, find the "Icon size" handle at the dock's corner (its bubble shows a word; Exact Values shows e.g. "48 px")
 3. Change icon size (e.g., increase it)
 4. Wait 300ms
 5. Screenshot of dock — verify icon size changed
@@ -135,7 +145,7 @@ the migrated Settings and reservation entry paths are pending.
 **Expected:**
 - Dock icons resize in real-time as the value changes
 - No restart required
-- The miniature dock on the Icons page desktop preview resizes too; while the slider is hovered, dragged, or focused, the preview outlines an icon and shows measurement guides with the value (e.g. "48 px")
+- The miniature dock on the stage resizes too; while the Icon size handle is hovered, dragged, or focused, the stage shows the value
 - Zoom proportions adjust accordingly (the Parabolic zoom style keeps icons separated while scaling)
 
 **Verification:** screenshot comparison (icon size changed)
@@ -155,7 +165,7 @@ the migrated Settings and reservation entry paths are pending.
 6. Screenshot — verify dock is hidden
 
 **Expected:**
-- Only the "Auto hide" card is checked; the "Reserve screen space" switch is hidden and the show/hide delay sliders appear
+- Only the "Auto hide" card is checked; the "Reserve screen space" switch is hidden and the Show delay and Hide delay timelines appear
 - Dock hides when mouse moves away
 - Visibility mode change applies immediately
 - Setting persists in KConfig
@@ -167,7 +177,7 @@ the migrated Settings and reservation entry paths are pending.
 
 ## TC SET-004: Change Background Style
 
-**Precondition:** Settings dialog open, Panel Style page.
+**Precondition:** Settings dialog open, Look page.
 **Steps:**
 1. Screenshot of dock — capture current background
 2. Click the "Acrylic" card in the "Style" group
@@ -180,7 +190,7 @@ the migrated Settings and reservation entry paths are pending.
 - Only the "Acrylic" card is checked; each card's mini dock previews its own style
 
 **Verification:** screenshot comparison (background style changed), AT-SPI (card checked state)
-**Automated:** tests/appium/test_06_settings.py::test_set004_acrylic_background_applies_live (pixel oracle: the Panel Inherit panel is flat, the Acrylic panel shows the acrylic shader's per-pixel noise grain over the same black background)
+**Automated:** tests/appium/test_06_settings.py::test_set004_acrylic_background_applies_live (pixel oracle: the Match Plasma panel is flat, the Acrylic panel shows the acrylic shader's per-pixel noise grain over the same black background)
 
 ---
 
@@ -193,11 +203,11 @@ the migrated Settings and reservation entry paths are pending.
 3. Restart krema
 4. Wait 2000ms
 5. Open settings dialog
-6. Verify all settings match previously set values on the Icons, Behavior, and Panel Style pages
+6. Verify all settings match previously set values on the Size & Zoom, Behavior, and Look pages
 
 **Expected:**
 - All settings restored from KConfig
-- Sliders, checked cards, and switches show the saved values
+- Handles, timelines, checked cards, and switches show the saved values
 - Dock appearance matches the saved settings
 
 **Verification:** AT-SPI (control values), screenshot (visual match)
@@ -207,9 +217,9 @@ the migrated Settings and reservation entry paths are pending.
 
 ## TC SET-006: Dock Position Change
 
-**Precondition:** Settings dialog open, Layout & Position page. Dock currently at Bottom, `Measure gap from: Panels`, with an always-visible panel reserving space on the selected edge.
+**Precondition:** Settings dialog open, Position page. Dock currently at Bottom, `Measure gap from: Panels`, with an always-visible panel reserving space on the selected edge.
 **Steps:**
-1. Click the top edge of the desktop preview in the "Screen edge" group (AT-SPI: radio button "Top"; also selectable with Tab + Space/Return)
+1. Click the top edge of the stage in the "Screen edge" group (AT-SPI: radio button "Top"; also selectable with Tab + Space/Return)
 2. During the edge transition, sample the Settings window's KWin frame geometry on every event-loop turn
 3. Wait 500ms
 4. Screenshot — verify dock moved to top of screen
@@ -220,7 +230,7 @@ the migrated Settings and reservation entry paths are pending.
 - The panel probe and dock never commit two positive reservations at once
 - The Settings window's top inset never reaches the doubled reservation bound (`y < 140` in the 1024×768 regression session) and settles at the single reservation
 - All items render correctly in new position
-- The desktop preview shows the miniature dock on the top edge and only the "Top" radio is checked
+- The stage shows the miniature dock on the top edge and only the "Top" radio is checked
 
 **Verification:** screenshot (dock at top), AT-SPI (radio checked state), and the separate Appium Settings-frame geometry oracle.
 **Automated:** tests/appium/test_06_settings.py::test_set006_screen_edge_top_moves_dock_to_top drives the real Settings Top-edge switch and asserts `y < 140`; the primary transient probe expose-loss and maximized-consumer top-inset oracle is native `tests/kwin/test_panel_margin.cpp` `[issue-135]`, asserting `<= 72 px` and never `144 px`.
@@ -228,35 +238,35 @@ the migrated Settings and reservation entry paths are pending.
 
 ## TC SET-007: Tint Color Selection
 
-**Precondition:** Settings dialog open, Panel Style page. Background style set to "Tinted", "Use system color" off.
+**Precondition:** Settings dialog open, Look page. Style set to "Tinted", panel colour "System".
 **Steps:**
-1. Find the tint color swatch button (AT-SPI button named "Tint color: <current color>")
-2. Click it (or focus it and press Space) to open the color dialog
-3. Select a different color
-4. Confirm selection
+1. Find the "Tint color" swatch row (its swatches are radio buttons; "System" is checked)
+2. Activate "More…" (or focus it and press Space). Verify a popover opens inside the window with "Saturation", "Brightness", and "Hue" sliders, and that the tint has not changed yet
+3. Change the color with the arrow keys or by dragging in the field and on the hue strip: the dock follows while the popover is open
+4. Press Escape: the popover closes, Settings stays open, and the color is kept
 5. Screenshot — verify dock background uses new tint color
 
 **Expected:**
 - Dock background tint color changes to selected color
 - Color saved to KConfig
-- The swatch and its accessible name show the new color; the style card previews use it
+- "More…" is checked while the color is none of the row's swatches; the style card previews use it
 
 **Verification:** screenshot (tint color changed)
-**Automated:** tests/appium/test_06_settings.py::test_set007_custom_tint_color_is_applied_and_saved ("Use system color" must be switched off first for the Tint color swatch to appear; the colour is entered in the dialog's Hex field)
+**Automated:** tests/appium/test_06_settings.py::test_set007_custom_tint_color_is_applied_and_saved (the colour is set on the popover's sliders with the keyboard; dragging in the popover remains a manual check)
 
 ---
 
 ## TC SET-008: Change Monitor Mode From Settings
 
-**Precondition:** Two outputs, monitor mode "Primary monitor only", settings dialog open, Monitors & Desktops page. Visibility mode "Auto hide".
+**Precondition:** Two outputs, monitor mode "Primary display only", settings dialog open, Displays & Desktops page. Visibility mode "Auto hide".
 **Steps:**
-1. Click the "All monitors" card in "Monitor mode"
+1. Click the "All displays" card in "Monitor mode"
 2. Wait 500ms
 3. Check the window list — Krema is still running and one dock window exists per output
 4. Screenshot — the settings dialog is still open and docks on both outputs are shown
 5. Right-click the dock on the second output → "Settings..."
 6. Check the window list — there is still exactly one settings window
-7. Click the "Primary monitor only" card, then close the settings dialog
+7. Click the "Primary display only" card, then close the settings dialog
 8. Move the mouse away from the dock and wait for the hide delay
 
 **Expected:**
@@ -265,9 +275,9 @@ the migrated Settings and reservation entry paths are pending.
 - Docks created by the change stay visible while the dialog is open and auto-hide after it closes
 - All docks open the same settings dialog
 - Each output shows its own dock (not two docks stacked on the primary output)
-- Reopening Settings after switching back to "Primary monitor only" works
-- In "Follow active screen" mode with the mouse trigger, opening Settings does not move the dock to another screen (an open dialog, context menu, preview, drag or keyboard navigation holds the dock on its screen)
-- In "Follow active screen" mode with the mouse trigger (dialog closed), moving the pointer to the dock edge of another output moves the dock there
+- Reopening Settings after switching back to "Primary display only" works
+- In "Follow active display" mode with the mouse trigger, opening Settings does not move the dock to another screen (an open dialog, context menu, preview, drag or keyboard navigation holds the dock on its screen)
+- In "Follow active display" mode with the mouse trigger (dialog closed), moving the pointer to the dock edge of another output moves the dock there
 - The Toggle Dock / Focus Dock / Meta+N shortcuts act on the currently shown dock, not the hidden primary-screen dock
 
 **Automated:** `tests/integration/test_settings_lifecycle.cpp` (ctest `krema_integration_tests`)
@@ -299,7 +309,7 @@ initial and post-close Settings opens use the keyboard path described above.
 
 ## TC SET-010: Zoom Style Cards
 
-**Precondition:** Settings dialog open, Icons page. Dock visible with multiple items. Zoom factor > 1.0.
+**Precondition:** Settings dialog open, Size & Zoom page. Dock visible with multiple items. Zoom factor > 1.0.
 **Steps:**
 1. Find the "Zoom style" group in the AT-SPI tree
 2. Verify it holds exactly two radio cards, "Parabolic - neighbors move aside" and "In place - icons overlap", and "Parabolic - neighbors move aside" is checked by default
@@ -309,7 +319,7 @@ initial and post-close Settings opens use the keyboard path described above.
 6. Screenshot and AT-SPI bounding boxes — icons magnify in place without moving; bounding-box centres unchanged, magnified icons may overlap
 7. Check `~/.config/kremarc` (or the cards after reopening Settings) — `ZoomStyle=1` persisted
 8. Click the "Parabolic - neighbors move aside" card, verify `ZoomStyle=0` persisted (or the key is removed as the default)
-9. Set "Zoom factor" slider to 1.0 — verify the zoom style cards and the "Zoom animation" card controls become disabled
+9. Set the "Zoom factor" handle to 1.0 — verify the zoom style cards and the "Zoom animation" controls become disabled
 10. Restore zoom factor > 1.0
 
 **Expected:**
@@ -326,35 +336,33 @@ initial and post-close Settings opens use the keyboard path described above.
 
 ## TC SET-011: Zoom Animation Presets and Custom Timing
 
-**Precondition:** Settings dialog open, Icons page. Dock visible with multiple items. Zoom factor > 1.0 and Zoom style set to Parabolic. Fresh configuration (no `ZoomAnimationPreset` key).
+**Precondition:** Settings dialog open, Size & Zoom page. Dock visible with multiple items. Zoom factor > 1.0 and Zoom style set to Parabolic. Fresh configuration (no `ZoomAnimationPreset` key).
 **Steps:**
-1. Find the "Zoom animation" section and verify it has two tabs, "Preset" and "Custom"; "Preset" is selected and the "Natural" card is checked. The preset cards are "Natural", "Quick", "Relaxed", and "Instant", each with a description, a looping zoom motion preview, and (except Instant) a "Zoom in … ms, zoom out … ms" summary
+1. Find the "Zoom animation" group and verify it is one row of tiles: "Natural", "Quick", "Relaxed", "Instant", and "Custom", with "Natural" checked. Each preset tile has a description, a looping zoom motion preview, and (except Instant) a "Zoom in … ms, zoom out … ms" summary
 2. Move the pointer onto a middle dock item, wait 100ms, capture a screenshot; wait another 150ms and capture again; move the pointer away and repeat. Natural accelerates then decelerates into the peak (180 ms in, 240 ms out at normal animation speed)
 3. Select "Quick" and repeat the hover check: the zoom starts fast and decelerates (100 ms ease-out in both directions, the Krema 0.10 behaviour). Verify `ZoomAnimationPreset=1`
 4. Select "Relaxed" (300 ms in, 400 ms out, gentle ease in and out) and then "Instant" (hover zoom snaps), checking `ZoomAnimationPreset=2` and `3`
-5. Select "Quick", then click the "Custom" tab. Verify `ZoomAnimationPreset=4` and the tab shows an easing curve and motion preview with a "Zoom in … ms, zoom out … ms" summary, then "Zoom-in duration (ms)", "Zoom-in easing", "Zoom-out duration (ms)", and "Zoom-out easing" with the Natural defaults (180 ms / 240 ms, "Ease in and out")
-6. Raise "Zoom-in duration (ms)" by two steps (10 ms each) to 200 and choose "Linear" for "Zoom-out easing". Verify `ZoomInDuration=200` and `ZoomOutEasing=0`; the easing combos offer exactly "Linear", "Ease in", "Ease out", "Ease in and out", "Gentle ease in and out"
+5. Select "Custom". Verify `ZoomAnimationPreset=4` and the curve editor shows the easing curves, a motion preview, and a "Zoom in … ms, zoom out … ms" summary, then "Zoom-in duration", "Zoom-in easing", "Zoom-out duration", and "Zoom-out easing" with the Natural defaults (180 ms / 240 ms, "Ease in and out")
+6. Raise "Zoom-in duration" by two steps (10 ms each) to 200 and choose "Linear" for "Zoom-out easing". Verify `ZoomInDuration=200` and `ZoomOutEasing=0`; the easing choices are exactly "Linear", "Ease in", "Ease out", "Ease in and out", "Gentle ease in and out"
 7. Hover a dock item: zoom-in and zoom-out follow the custom durations and curves without a restart
-8. Click the "Preset" tab: "Quick" is restored (`ZoomAnimationPreset=1`) and its card is checked; "Natural", "Relaxed", and "Instant" are unchecked
-9. Select "Relaxed" (`ZoomAnimationPreset=2`), then "Quick" again (`ZoomAnimationPreset=1`): each time only the selected card is checked. Click the already-checked "Quick" card once more: it stays checked and `ZoomAnimationPreset` stays 1
-10. Scroll the mouse wheel down one step with the pointer over the "Preset"/"Custom" tab bar, then back up: the Settings page scrolls (the tab bar moves with the page and returns), the "Preset" tab stays selected, "Quick" stays checked, and `ZoomAnimationPreset` stays 1
-11. Click "Custom" again: the custom values are unchanged
-12. Click the "In place - icons overlap" zoom style card and repeat a hover check: moving the pointer along the dock tracks it directly without lag; only entering and leaving the dock animate
-13. Set "Zoom factor" to 1.0 and verify the whole section is disabled; restore zoom factor > 1.0
-14. With the "Custom" tab selected, close Settings, restart Krema, and reopen Settings. Verify the "Custom" tab and values are restored. Click "Preset": with no earlier preset in this Settings session, "Natural" is selected
+8. Select "Quick": `ZoomAnimationPreset=1`, its tile is checked, and "Natural", "Relaxed", "Instant", and "Custom" are unchecked
+9. Select "Relaxed" (`ZoomAnimationPreset=2`), then "Quick" again (`ZoomAnimationPreset=1`): each time only the selected tile is checked. Select the already-checked "Quick" tile once more: it stays checked and `ZoomAnimationPreset` stays 1
+10. Select "Custom" again: the custom values are unchanged
+11. Click the "In place - icons overlap" zoom style card and repeat a hover check: moving the pointer along the dock tracks it directly without lag; only entering and leaving the dock animate
+12. Set "Zoom factor" to 1.0 and verify the whole section is disabled; restore zoom factor > 1.0
+13. With "Custom" selected, close Settings, restart Krema, and reopen Settings. Verify "Custom" is still checked and its values are restored
 
 **Expected:**
 - Preset and custom changes apply to hover zoom immediately in both Parabolic and In place styles; durations are unscaled baselines, so Plasma animation scaling remains active and Plasma "Instant" animation speed still snaps
 - Only entering and leaving the dock animate; pointer movement along the dock never lags
 - Zoom-in and zoom-out use independent durations and easing; a 0 ms direction snaps
-- The "Custom" tab stores `ZoomAnimationPreset=4`; the "Preset" tab restores the last preset chosen in the current Settings session, otherwise Natural
-- Card checked state always mirrors the stored preset, including after a Custom → Preset round trip and after clicking the already-checked card
-- The mouse wheel over the tab bar scrolls the page; it never switches the tab or changes the preset
+- "Custom" stores `ZoomAnimationPreset=4`; each preset tile stores its own value
+- Tile checked state always mirrors the stored preset, including after a Custom → Quick round trip and after clicking the already-checked tile
 - The section is disabled while zoom factor is 1.0
 - Preset, custom durations, and custom easing persist across restart
 
-**Verification:** AT-SPI (tab and card checked/enabled state, spin box value and step, combo choice), screenshot (hover transitions), `kremarc` (`ZoomAnimationPreset`, `ZoomInDuration`, `ZoomOutDuration`, `ZoomInEasing`, `ZoomOutEasing` keys)
-**Automated:** `tests/appium/test_06_settings.py::test_set011_zoom_animation_preset_and_custom_tabs_apply_and_persist` covers the tabs, custom spin box and easing combo, Preset restore with exactly one checked card (steps 8–9, including re-clicking the checked card), the tab-bar wheel regression (step 10), and restart; its hover check after the custom edits is only a smoke check (hover still zooms, no restart), not a timing check. `tests/qml/tst_dock_main.qml::test_customZoomTimingDrivesProductionDock` covers the custom zoom-in/zoom-out timing driving the production `main.qml` dock (step 7). `test_set001_settings_opens_once_with_formcard_controls_and_keeps_dock_shown`, `test_set005_changed_settings_persist_across_restart`, and `test_set010_zoom_style_cards_switch_zoom_live_and_persists` cover the Natural default, preset persistence, the Instant preset, and the disabled state. `tests/qml/tst_dockitem_zoom.qml::test_scaleEasesInAndSettlesBackOnExit`, `test_zeroDurationSnapsInAndOut`, `test_customInOutDurationsUseConfiguredTimelines`, `test_presetsResolveTimingAndEasing`, `test_naturalEasesInSlowerThanQuick`, `test_zeroZoomInDurationSnapsInButAnimatesOut`, and `test_inPlaceTracksPointerWithoutLag` cover timing, easing, and pointer tracking in both styles. `tests/unit/test_settings_migration.cpp` covers migrating a legacy duration to the Custom preset. The live-dock screenshot checks of the curve shape remain manual.
+**Verification:** AT-SPI (tile checked/enabled state, handle and field values, easing choice), screenshot (hover transitions), `kremarc` (`ZoomAnimationPreset`, `ZoomInDuration`, `ZoomOutDuration`, `ZoomInEasing`, `ZoomOutEasing` keys)
+**Automated:** `tests/appium/test_06_settings.py::test_set011_zoom_animation_presets_and_custom_apply_and_persist` covers the Custom curve editor, preset restore with exactly one checked tile (steps 8–9, including re-clicking the checked tile), and restart; its hover check after the custom edits is only a smoke check (hover still zooms, no restart), not a timing check. `tests/qml/tst_dock_main.qml::test_customZoomTimingDrivesProductionDock` covers the custom zoom-in/zoom-out timing driving the production `main.qml` dock (step 7). `test_set001_settings_opens_once_with_labelled_controls_and_keeps_dock_shown`, `test_set005_changed_settings_persist_across_restart`, and `test_set010_zoom_style_cards_switch_zoom_live_and_persists` cover the Natural default, preset persistence, the Instant preset, and the disabled state. `tests/qml/tst_dockitem_zoom.qml::test_scaleEasesInAndSettlesBackOnExit`, `test_zeroDurationSnapsInAndOut`, `test_customInOutDurationsUseConfiguredTimelines`, `test_presetsResolveTimingAndEasing`, `test_naturalEasesInSlowerThanQuick`, `test_zeroZoomInDurationSnapsInButAnimatesOut`, and `test_inPlaceTracksPointerWithoutLag` cover timing, easing, and pointer tracking in both styles. `tests/unit/test_settings_migration.cpp` covers migrating a legacy duration to the Custom preset. The live-dock screenshot checks of the curve shape remain manual.
 
 ---
 
@@ -363,27 +371,29 @@ initial and post-close Settings opens use the keyboard path described above.
 **Precondition:** Three usable outputs A, B, and C, with A primary. Krema uses Auto hide. Open two windows of one app for preview checks. The two-output automation covers switches, fallback, and persistence; the three-output automation covers a subset that excludes the primary.
 
 **Steps:**
-1. Confirm "Primary monitor only" shows one dock on A and "All monitors" shows one dock on each output. Open Settings → Monitors & Desktops and record the focused Settings window.
-2. Click the "Selected monitors" card. Enable C, then B, leaving A off. Verify docks and their preview surfaces appear only on B and C, and `kremarc` saves `MonitorMode=3` with `SelectedOutputs` in the exact chosen order C, B.
+1. Confirm "Primary display only" shows one dock on A and "All displays" shows one dock on each output. Open Settings → Displays & Desktops and record the focused Settings window.
+2. Click the "Selected displays" card: A, which shows the dock now, starts selected and nothing moves. Turn C on, then B, then A off. Verify docks and their preview surfaces appear only on B and C, and `kremarc` saves `MonitorMode=3` with `SelectedOutputs` in the exact chosen order C, B.
 3. Turn B off and on. Verify C's dock and preview surfaces keep their window identities. The same Settings window stays open and focused; the newly created B dock stays visible while Settings is open. Close Settings and verify both docks auto-hide normally.
 4. Put the pointer on unselected A and invoke Focus Dock. Verify it targets B when compositor order is A, B, C, despite saved order C, B. Check Toggle Dock, Meta+N, and Meta+Shift+N use B. Make C primary and verify those actions target C without recreating the retained B/C dock or preview surfaces. Restore A as primary.
 5. Disconnect and reconnect unselected A while B and C remain usable. Verify their retained dock and preview surfaces stay on their outputs with the same window identities.
 6. Open Settings again. Disconnect B, then C. Verify one temporary dock appears on primary A, the warning appears, and saved names remain C, B. Reconnect B, then C; verify the selected subset returns and the temporary dock and warning disappear without closing Settings.
 7. Disconnect C again and turn off its disconnected switch. Verify C is removed from `SelectedOutputs` and its disconnected row disappears. Reconnect C and verify it remains unselected, with no dock.
-8. Turn B off so the selection is empty. Verify one temporary primary dock and the warning, with an empty saved list rather than A being added. Select B again and verify the warning clears and only B has a dock.
-9. Switch through the other monitor modes. Verify the selected switches and warning are hidden without clearing the saved B name. Return to Selected monitors, close Settings, restart Krema, and verify mode 3, the exact B name, its dock placement, and its output-aligned preview restore.
+8. Click B, the last display with the dock. Verify it shakes, "The dock needs at least one display" appears, B stays checked, and `SelectedOutputs` and B's dock do not change.
+9. Close Settings, quit Krema, set `SelectedOutputs` to an empty list with `MonitorMode=3` in `kremarc`, and start Krema. Verify one temporary primary dock and the warning, with an empty saved list rather than A being added. Select B: the warning clears and only B has a dock. Press Ctrl+Z: the empty selection, the temporary dock, and the warning return. Select B again.
+10. Switch through the other monitor modes. Verify the selected switches and warning are hidden without clearing the saved B name. Return to Selected displays, close Settings, restart Krema, and verify mode 3, the exact B name, its dock placement, and its output-aligned preview restore.
 
 **Expected:**
 - Mode 3 selects only exact saved output names that are connected and have non-empty geometry; modes 0, 1, and 2 retain their behavior, and the default remains 0
 - Primary changes and unselected topology changes preserve retained selected dock and preview surfaces
 - Empty or wholly unavailable selections use one temporary primary dock without changing the saved names; a returning selected output replaces it
+- The last connected display that shows the dock cannot be deselected by a click; a disconnected selection does not count as one
 - Disconnected selections remain removable, and removing one prevents its dock from returning
 - Selection changes preserve the shared, focused Settings window; new docks inherit its interaction lock until the dialog closes
 - Shortcut order is selected primary, adopted compositor order, then saved selection order; Focus Dock on an unselected output uses the same fallback
 - Mode 3 and exact selected names persist across restart; previews stay aligned with their own output
 
 **Verification:** AT-SPI (native switches, disconnected rows, warning, focused Settings), KWin (mapped dock/preview output and window identity, keyboard focus), `kremarc` (mode and exact name list), KGlobalAccel actions, and output enable/disable or cable reconnection for topology steps.
-**Automated:** `tests/appium/test_06_settings.py::test_set012_selected_monitors_toggle_keeps_settings_open` and `test_set012_selected_monitors_fallback_warns_and_keeps_saved_names[empty]` / `[disconnected]` run with two outputs. `test_set012_selected_subset_preserves_docks_and_routes_shortcuts` runs with three outputs. `tests/kwin/test_selected_outputs.cpp` (ctest `krema_selected_output_tests`) covers primary changes, actual virtual-output disable/enable, retained shells, and deterministic routing; `tests/integration/test_settings_lifecycle.cpp` covers the shared Settings lifecycle. Physical cable reconnection remains a manual check.
+**Automated:** `tests/appium/test_06_settings.py::test_set012_selected_monitors_toggle_keeps_settings_open` and `test_set012_selected_monitors_fallback_warns_and_keeps_saved_names[empty]` / `[disconnected]` (fallback, warning, refused last display, undo to the empty selection) and `test_set012_other_monitor_modes_keep_the_disconnected_selection` run with two outputs. `test_set012_selected_subset_preserves_docks_and_routes_shortcuts` runs with three outputs. `tests/kwin/test_selected_outputs.cpp` (ctest `krema_selected_output_tests`) covers primary changes, actual virtual-output disable/enable, retained shells, and deterministic routing; `tests/integration/test_settings_lifecycle.cpp` covers the shared Settings lifecycle. Physical cable reconnection remains a manual check.
 
 ---
 
@@ -398,7 +408,7 @@ labels `Single window click action` and `Grouped window click action`.
 2. Change both controls from their initial values and observe single and
    grouped windows without restarting.
 3. Restart Krema, reopen Settings, and repeat the state checks.
-4. In a two-output session, choose the `All monitors` card on the Monitors &
+4. In a two-output session, choose the `All displays` card on the Displays &
    Desktops page, recreate the second dock, return to Behavior, and verify
    the choices remain shared.
 
@@ -407,7 +417,7 @@ labels `Single window click action` and `Grouped window click action`.
 - The saved pair survives restart and remains available to recreated docks.
 - Single and grouped consumer effects match the selected pair.
 
-**Verification:** AT-SPI FormComboBoxDelegate values, `kremarc`, KWin
+**Verification:** AT-SPI choice-card checked states, `kremarc`, KWin
 active/minimized state, popup state, and two-output dock state.
 **Automated (Tier 2):** `tests/appium/test_06_settings.py::test_clk002_click_action_combinations_apply_live_persist_and_restore`
 (six cases) and
@@ -421,9 +431,9 @@ Run the multi-screen cases with:
 
 ## TC SET-014: Hover controls stay independent from explicit preview
 
-**Precondition:** Settings open on Window Preview. The controls show the exact
-labels `Show window previews on hover`, `Thumbnail width (px)`, `Hover delay
-(ms)`, and `Hide delay (ms)`.
+**Precondition:** Settings open on Window Previews. The controls show the exact
+labels `Show window previews on hover`, `Thumbnail width`, `Hover delay`, and
+`Hide delay`.
 
 **Steps:**
 1. Toggle hover previews on and off with each grouped action choice.
@@ -432,9 +442,9 @@ labels `Show window previews on hover`, `Thumbnail width (px)`, `Hover delay
    to the selected controls.
 
 **Expected:**
-- `Thumbnail width (px)` and `Hide delay (ms)` are enabled when hover is
+- `Thumbnail width` and `Hide delay` are enabled when hover is
   enabled or the grouped action is `Show window previews`.
-- `Hover delay (ms)` is enabled only when hover previews are enabled.
+- `Hover delay` is enabled only when hover previews are enabled.
 - Hover-off group1 still opens an explicit popup on click.
 - Changed values are saved to `kremarc` and affect popup width/hide behavior
   without restarting.
@@ -561,19 +571,20 @@ the window, Orca or an AT-SPI inspector available.
 2. Focus "Auto hide" and press Space; focus "Dodge windows" and press Return.
    Verify each choice applies (`VisibilityMode` in `kremarc`) and only the
    chosen card is checked. Return to "Always visible".
-3. Open Layout & Position. Tab to the "Screen edge" group: only the checked
+3. Open Position. Tab to the "Screen edge" group: only the checked
    edge is a Tab stop. Press Up, then Down: the dock moves to the top and
    back to the bottom edge, and the "Top"/"Bottom" radio's checked state
    follows.
-4. Open Panel Style with "Tinted" selected and "Use system color" off. Tab to
-   the tint swatch: AT-SPI reports a button named "Tint color: <color>".
-   Press Return: the color dialog opens; cancel it.
-5. Open Shadow. Tab to the light source: AT-SPI reports a slider named "Light
-   position" whose description lists X, Y, height, and radius. Press Right
-   arrow, Shift+Right, Page Up, and plus; verify the description and the
-   "Advanced settings" values change accordingly. Tab to the "Panel
-   elevation" slider over the dock and press Up and Page Up; verify the
-   "Panel elevation" value rises by 1 and then by 10.
+4. Open Look with Style "Tinted" and a custom panel colour. Tab to the
+   "Tint color" swatch row: its swatches are radio buttons. Press Return on
+   "More…": the colour popover opens with focus on "Saturation". Press Escape:
+   only the popover closes.
+5. Open Light & Shadow. Tab to the light position group: AT-SPI reports it
+   named "Light position", and its description lists X, Y, height, and radius.
+   Tab to the "Light X" handle and press Right and Shift+Right; verify the
+   description and the Exact Values fields change accordingly. Tab to the
+   "Panel elevation" handle over the dock and press Up, then Shift+Up; verify
+   the "Panel elevation" value rises by 1 and then by 10.
 6. Tab to a slider such as "Shadow intensity": its accessible name equals the
    visible label and Increase/Decrease actions change the value.
 
@@ -593,39 +604,36 @@ paths remain manual checks.
 
 ---
 
-## TC SET-018: Shadow 3D light scene and advanced values
+## TC SET-018: Shadow 3D light scene and exact values
 
 **Precondition:** Settings dialog open on the Shadow page, "Enable shadow"
 on, dock visible.
 
 **Steps:**
-1. Verify the stage shows the 3D scene: the bottom of the desktop with the
-   real Plasma wallpaper in perspective, the dock with real theme icons
-   floating above it, a glowing lamp, and a "Result" inset (AT-SPI graphic
-   "Shadow preview") in the bottom-right corner. The hint below reads "Drag
-   the light to move it, scroll for its height, Shift+scroll for softness,
-   and drag the dock for its elevation."
-2. Drag the lamp to the left. Verify the shadow cast on the wallpaper, the
-   shadow in the "Result" inset, and the real dock shadow move away from the
+1. Verify the stage shows the 3D scene: the real Plasma wallpaper in
+   perspective, the dock with real theme icons floating above it, and a lamp.
+2. Drag the lamp to the left. Verify the lamp stays under the pointer, the
+   shadow cast on the wallpaper and the real dock shadow move away from the
    light, and the "Light position" description reports the new X and Y.
-3. With the pointer over the scene, scroll up one notch: the light height
-   rises by 50. Hold Shift and scroll up one notch: the light radius rises by
-   0.5 and the shadow softens.
-4. Drag the dock upward. Verify the panel elevation increases (up to 50) and
-   the cast shadow moves farther from the dock.
+   Press Ctrl+Z once: the light is back where it was.
+3. With the pointer over the scene, scroll up one notch: the shadow gets
+   stronger. Hold Shift and scroll up: the light rises. Drag the grip on the
+   lamp's stem for the same, and the ring around the lamp for softness.
+4. Drag the dock's grip upward. Verify the panel elevation increases (up to 50)
+   and the cast shadow moves farther from the dock.
 5. Drag empty space in the scene: the view orbits within a limited angle.
    Double-click the scene: the view returns to its default angle. No shadow
    setting changes.
-6. Click "Advanced settings". Verify the expander reports "Expanded" and shows
-   the "Light X", "Light Y", "Light height", "Light radius", and "Panel
-   elevation" sliders with the values set above. Change "Light X" and verify
-   the lamp moves in the scene. "Shadow intensity" and "Shadow color" stay in
-   the Shadow group above the expander.
-7. Turn "Enable shadow" off. Verify the 3D scene and the controls below the
-   switch are hidden and the dock shadow disappears.
-8. Enable shadow with Light X=0, Light Y=-150, Light height=100, Panel
-   elevation=15, and Light radius=5. Verify the dock and Result inset have
-   continuous shadow edges. Repeat with high light height as a control.
+6. Press Ctrl+E (Exact Values). Verify the inspector lists the "Light X",
+   "Light Y", "Light height", "Light radius", and "Panel elevation" fields with
+   the values set above. Change "Light X" in its field and verify the lamp
+   moves in the scene.
+7. Pick the "Evening" light mood: the whole light changes as one undo step.
+   Turn "Enable shadow" off: the lamp goes out, the controls are disabled and
+   the dock shadow disappears. Click the lamp: the shadow is back.
+8. Enter Light X=0, Light Y=-150, Light height=100, Panel elevation=15, and
+   Light radius=5 in Exact Values. Verify the dock has continuous shadow edges.
+   Repeat with high light height as a control.
 9. On bottom and right docks, open a window preview with screen reservation
    and floating disabled. Increase the shadow inset while keeping the pointer
    in the preview's overlapping area. Verify the preview follows the panel;
@@ -640,8 +648,8 @@ on, dock visible.
    stops intercepting pointer input.
 
 **Expected:**
-- Scene drags, wheel input, advanced sliders, the "Result" inset, and the
-  real dock shadow stay in sync live.
+- Scene drags, wheel input, Exact Values fields, and the real dock shadow stay
+  in sync live.
 - Values persist in `kremarc` (`ShadowLightX`, `ShadowLightY`,
   `ShadowLightZ`, `ShadowLightRadius`, `ShadowElevation`,
   `ShadowIntensity`).
@@ -652,37 +660,39 @@ on, dock visible.
   than the outward shadow, pixels may be clipped at the layer-surface/output
   boundary; preview placement remains at the requested gap.
 
-**Verification:** AT-SPI (slider values, "Light position" description,
-expander description), screenshot (3D scene, "Result" inset, dock shadow),
-`kremarc`.
+**Verification:** AT-SPI (handle values, "Light position" description, Exact
+Values state), screenshot (3D scene, dock shadow), `kremarc`.
 **Automated:** `qml_tst_shadow_geometry` covers low-height, extreme valid,
 and high-height control projection; `qml_tst_dock_main` covers visible gap
 and inward shadow reserve on all edges; `krema_preview_tests` cases
 "Preview margins follow the visible panel gap and animation reserve on every
 edge" and "Visible preview input follows shadow and native surface resizes"
 cover live preview geometry and input masks.
-Scene gestures and advanced-control persistence remain manual checks.
+`tests/appium/test_06_settings.py::test_set018_light_scene_gestures_shape_the_shadow`
+covers steps 2-4 (without softness and Shift+scroll) and
+`::test_set018_light_mood_and_switch_apply_live_and_persist` step 7's mood and
+lamp. The ring, Shift+scroll, orbiting, and the look of the scene remain manual
+checks.
 
 ---
 
-## TC SET-019: Monitors & Desktops follow, transition, and virtual desktop pickers
+## TC SET-019: Displays & Desktops follow, transition, and virtual desktop pickers
 
-**Precondition:** Settings dialog open on the Monitors & Desktops page.
+**Precondition:** Settings dialog open on the Displays & Desktops page.
 
 **Steps:**
-1. Click the "Follow active screen" card. Verify the "Follow trigger" radio
+1. Click the "Follow active display" card. Verify the "Follow trigger" radio
    buttons ("Mouse position", "Active window focus", "Composite (focus +
    mouse)") and the "Screen transition" cards ("Fade", "Slide", "Instant")
    appear.
 2. Select "Mouse position" and "Slide". Verify `FollowActiveTrigger=0`
    and `ScreenTransition=1` in `kremarc`, and only those options are checked.
-3. Click "Primary monitor only". Verify the follow trigger and transition
+3. Click "Primary display only". Verify the follow trigger and transition
    controls are hidden.
 4. In the "Display mode" group, click "Dim other desktops". Verify the "Other
-   desktop opacity" slider appears and moving it changes the opacity of
+   desktop opacity" track appears and dragging it changes the opacity of
    icons for windows on other virtual desktops.
-5. Click "Current desktop only", then "Show all windows". Verify the slider
-   hides and the dock content follows each mode.
+5. Click "Current desktop only", then "Show all windows". Verify the track hides and the dock content follows each mode.
 
 **Expected:**
 - Each card group has exactly one checked card and applies live.
@@ -691,8 +701,10 @@ Scene gestures and advanced-control persistence remain manual checks.
 
 **Verification:** AT-SPI (checked state, control visibility), `kremarc`,
 dock item opacity/visibility.
-**Automated:** none; monitor mode cards and the selected monitor switches are
-covered by SET-008 and SET-012.
+**Automated:** `tests/appium/test_06_settings.py::test_set019_display_and_desktop_options_are_conditional_and_autosave`
+covers the pickers, their visibility, and saving; the opacity drag and the dock
+content per mode remain manual checks. Monitor mode cards and the selected
+monitor switches are also covered by SET-008 and SET-012.
 
 ---
 
@@ -701,23 +713,23 @@ covered by SET-008 and SET-012.
 **Precondition:** A fresh configuration (no `FloatingMargin` key), one
 output without another panel, visibility mode `Always visible`, `Reserve
 screen space` on, `Floating` on. A real fixture window maximized by KWin.
-Open Settings → Layout & Position. Record Krema's process and the fixture
+Open Settings → Position. Record Krema's process and the fixture
 window's identity and frame geometry.
 
 **Steps:**
-1. Find the "Floating margin" slider under the "Floating" switch. Verify it
-   is an AT-SPI slider named "Floating margin", enabled, with value 8 and a
-   "8 px" value text.
-2. Focus it and press Page Up (ten 1 px steps). Verify the value reads 18,
+1. Find the "Floating margin" handle under the "Floating" switch. Verify it
+   is an AT-SPI slider named "Floating margin", enabled, with value 8
+   (Exact Values shows "8 px").
+2. Focus it and press Shift+arrow in the direction that grows it (ten 1 px steps). Verify the value reads 18,
    `FloatingMargin=18` is saved in `[General]` in `kremarc`, the gap between
    the dock panel and the screen edge widens, and the already-maximized
    fixture's frame moves inward by exactly 10 px at the dock edge (the
    reserved strip is the panel bar plus the margin). Do not
    restore/remaximize the fixture or restart Krema.
-3. Press Home and End. Verify the slider stops at 1 and 128 px and the
+3. Press Home and End. Verify the handle stops at 1 and 128 px and the
    reserved strip follows; return to 18.
 4. Repeat steps 2–3 on the top, left, and right edges using the "Screen
-   edge" picker. Before each repetition, press Home and then Right seven
+   edge" picker. Before each repetition, press Home and then the growing arrow seven
    times to restore 8 px, and record the new edge's fixture frame as the
    baseline, so step 2 again measures 8 → 18 px.
 5. Turn "Floating" off. Verify the effective per-screen Floating state
@@ -740,7 +752,7 @@ window's identity and frame geometry.
    change the normal edge gap; SET-021 covers the same-edge panel matrix.
 
 **Expected:**
-- The gap follows the slider immediately on all four edges, from 1 to 128 px
+- The gap follows the handle immediately on all four edges, from 1 to 128 px
   (default 8, the previous fixed gap); no restart is needed.
 - With reservation on, the reserved strip is the panel bar plus the requested
   floating margin, and existing maximized windows reflow live. Shadow overflow
@@ -748,20 +760,20 @@ window's identity and frame geometry.
   containing surface.
 - With "Floating" off, the effective per-screen Floating state makes the
   visible gap 0 whatever the configured global margin (the dock is flush with
-  its reference); the slider is disabled but keeps its value.
+  its reference); the handle is disabled but keeps its value.
 - Auto Hide and Dodge Windows hide the dock completely and reveal it at the
   configured gap.
 - The configured global margin persists in `kremarc` as `FloatingMargin` and
   survives restart.
 
-**Verification:** AT-SPI (slider name, value, value text, enabled state),
+**Verification:** AT-SPI (handle name, value, enabled state),
 KWin (maximized frame and work area against the full output), `kremarc`
 (`FloatingMargin`), process identity, screenshot of the dock gap when DRM
 capture is available.
 **Automated (Tier 2):**
 `tests/appium/test_08_reservation.py::test_vis009_live_floating_margin_update_maximized_consumer`
 covers steps 1, 2, 4, 5, and 7 on all four edges: the fresh 8 px default,
-a keyboard Page Up to 18 px with autosave, the maximized fixture's reserved
+a keyboard step to 18 px with autosave, the maximized fixture's reserved
 strip growing by exactly 10 px, the disabled slider and full-margin
 shrink with Floating off, the retained value, live application, and the
 restored reserved strip after restart. Its shadow checks keep the visible gap
@@ -780,28 +792,27 @@ bottom edge. Step 3's Home key and steps 6 and 8 remain manual checks.
 **Precondition:** A fresh configuration (no `FloatingMarginReference` or
 `FloatingMargin` key), one output, visibility mode `Always visible`,
 `Reserve screen space` on, `Floating` on. A real fixture window maximized by
-KWin. Open Settings → Layout & Position. Record Krema's process and the
+KWin. Open Settings → Position. Record Krema's process and the
 fixture window's identity and frame geometry.
 
 **Steps:**
 1. Find the "Measure gap from" row next to the "Floating" switch and the
-   "Floating margin" slider. Verify it is an AT-SPI combo row (list item)
-   named "Measure gap from", enabled, showing "Panels", with the choices
-   "Screen edge" and "Panels".
+   "Floating margin" handle. Verify the "Measure gap from" choice row is
+   enabled, showing "Panels", with the choices "Screen edge" and "Panels".
 2. With no Plasma panel on the output, select "Screen edge". Verify
    `FloatingMarginReference=0` is saved in `[General]` in `kremarc`
    immediately, Krema keeps its process, and the dock and the maximized
    fixture's reserved strip do not move: with no panel, Panels is the same
    as the screen edge.
 3. Turn "Floating" off. Verify the "Measure gap from" row stays enabled
-   while the "Floating margin" slider is disabled. Select "Panels" and
+   while the "Floating margin" handle is disabled. Select "Panels" and
    verify `FloatingMarginReference` returns to the default (`1` or no key).
    Turn "Floating" on again.
-4. Press End on the "Floating margin" slider. Verify it reads 128 px,
+4. Press End on the "Floating margin" handle. Verify it reads 128 px,
    `FloatingMargin=128` is saved, and the reserved strip grows by exactly
    120 px from the 8 px default.
 5. Select "Screen edge" again, close Settings, and restart Krema. Reopen
-   Settings → Layout & Position and verify the row shows "Screen edge" and
+   Settings → Position and verify the row shows "Screen edge" and
    the reserved strip is unchanged from before the restart.
 6. Add an always-visible Plasma panel (visibility "Always visible", so it reserves space) on the dock's edge. With "Panels", verify the dock rests the margin in px beyond the panel's inner edge (the side facing the screen centre) and the change applies live when the panel is added, resized, or removed. Turn "Floating" off and verify the dock follows the visible same-edge panel surface flush to its inner edge. Resize the visible panel through 48 px → 72 px → 48 px and verify the dock follows each depth update. Select "Screen edge" and verify the dock moves back to the margin from the screen edge, overlapping the panel area. Then reveal a Dodge/Auto-hide panel with no exclusive zone and verify its visible edge-touching frame is followed.
 7. Put the panel into "Auto hide" or "Dodge windows" and exercise both its hidden and revealed states. With "Panels", verify a hidden panel frame is ignored and the dock returns to the screen-edge reference; when the panel is visible again, its edge-touching frame is followed. Interrupt a hide/reveal or resize transition and verify the dock settles at the current visible panel depth without a stale gap or overlap. For a visible panel that reserves no exclusive zone, apply the same visible-frame rule.
@@ -863,33 +874,31 @@ whose dock context menu opens Settings. The badge defaults are Number
 (`BadgeUseAccentColor=true`), and custom color `#e93a40`.
 
 **Steps:**
-1. Open Settings (default Icons page), search for "Badge position", "Badge
-   color", and "Use accent color", and verify "Animations & Badges" remains
-   listed in the sidebar for each query. Clear the search and open Animations &
-   Badges. Verify "Number" is selected, "Badge position" shows "Top-Right",
-   "Use accent color" is checked, and the "Badge color" swatch is hidden.
-2. Select "Off" in "Badge display". Verify "Badge position", "Use accent
-   color", and the color swatch are hidden.
-3. Select "Dot". Verify the position and accent controls return with
-   "Top-Right" selected and "Use accent color" checked. The swatch stays
-   hidden.
-4. Choose "Top-Left" in "Badge position". Verify the row shows "Top-Left"
-   and `BadgePosition=1` is saved in `[General]` in `kremarc`.
-5. Choose "Auto (edge-aware)". Verify the row shows that choice and
+1. Open Settings (default Size & Zoom page), search for "Badge position", "Badge
+   color", and "Use accent color", and verify "Attention & Badges" remains
+   listed in the sidebar for each query. Clear the search and open Attention &
+   Badges. Verify "Number" is selected, "Top-Right" is checked in the "Badge
+   position" group on the stage, and "Accent" is checked in the "Badge color"
+   swatch row.
+2. Select "Off" in "Badge display". Verify "Badge position" and "Badge color"
+   are hidden.
+3. Select "Dot". Verify both return with "Top-Right" and "Accent" checked.
+4. Choose "Top-Left" in "Badge position". Verify only it is checked and
+   `BadgePosition=1` is saved in `[General]` in `kremarc`.
+5. Choose "Auto (edge-aware)". Verify only it is checked and
    `BadgePosition=2` is saved.
-6. Turn "Use accent color" off. Verify the switch is unchecked,
-   `BadgeUseAccentColor=false` is saved, and the swatch appears with the
-   accessible name "Badge color: #e93a40".
-7. Click the swatch. In "Choose badge color", enter `#1080ff` in the Hex
-   field and click OK. Verify the swatch reads "Badge color: #1080ff" and
-   `BadgeCustomColor=#1080ff` is saved.
-8. Close Settings and restart Krema. Reopen Animations & Badges and verify
-   "Dot", "Auto (edge-aware)", the unchecked accent switch, and the
-   "Badge color: #1080ff" swatch are restored.
+6. Press Ctrl+E to show Exact Values and choose "More…" in the "Badge color"
+   row. Enter `#1080ff` in the popover's "Hex value" field and press Return.
+   Verify "More…" is checked instead of "Accent", and
+   `BadgeCustomColor=#1080ff` and `BadgeUseAccentColor=false` are saved.
+7. Press Escape. Verify only the popover closes.
+8. Close Settings and restart Krema. Reopen Attention & Badges and verify
+   "Dot", "Auto (edge-aware)", and the custom badge color ("More…") are
+   restored.
 
 **Expected Result:**
 - Position and color controls appear in Number and Dot modes and disappear
-  in Off mode. The color swatch appears only when accent color is off.
+  in Off mode. Accent is one of the badge color row's choices.
 - Top-Right and Top-Left select a fixed badge corner. Auto uses Top-Left
   on a left-edge dock and Top-Right on top-, bottom-, and right-edge docks.
 - Accent mode uses the system highlight and highlighted text colors.
@@ -897,8 +906,8 @@ whose dock context menu opens Settings. The badge defaults are Number
   automatically for contrast.
 - Changes save without closing Settings and survive a process restart.
 
-**Verification:** AT-SPI (card selection, combo choice, checkbox state,
-control visibility, swatch name, and native color dialog), `kremarc`
+**Verification:** AT-SPI (card and swatch selection, control visibility, and
+the color popover), `kremarc`
 (`BadgeDisplayMode`, `BadgePosition`, `BadgeUseAccentColor`, and
 `BadgeCustomColor`), and a changed process identity after restart.
 Badge geometry and text contrast are checked separately by QML tests.
@@ -923,9 +932,9 @@ Open Settings → Behavior. Record Krema's process.
 
 **Steps:**
 1. In "Always visible", verify there is no "Reveal trigger" row.
-2. Select "Dodge windows", then "Auto hide". In both, verify an AT-SPI
-   combo row (list item) named "Reveal trigger" appears below "Hide delay
-   (ms)", enabled, showing "Screen edge".
+2. Select "Dodge windows", then "Auto hide". In both, verify a choice row
+   named "Reveal trigger" appears below "Hide delay", enabled, showing
+   "Screen edge".
 3. Open the row. Verify the choices are exactly "Screen edge" and "Dock
    position", in that order. Select "Dock position" and verify
    `RevealTriggerLocation=1` is saved in `[General]` in `kremarc`
@@ -1107,3 +1116,58 @@ and `tests/qml/tst_dockitem_indicators.qml` (`qml_tst_dockitem_indicators`)
 additionally cover StatusNotifierItem `Title`, `AttentionIconName`,
 `OverlayIconName`, and `ToolTip` metadata, `sniBadgeIcon` bottom-right
 rendering, and accessible tooltip descriptions.
+
+---
+
+## TC SET-025: Exact Values entry
+
+**Precondition:** Fresh configuration, a running app in the dock, Settings open on Size & Zoom.
+
+**Steps:**
+1. Verify no number fields are shown.
+2. Press Ctrl+E. Verify "Exact Values" opens beside the page with an "Icon size" field showing 48.
+3. Select the field's text, type 72, and press Return.
+
+**Expected:**
+- The "Icon size" handle and field show 72, `IconSize=72` is saved, and the dock's icons become 72 px wide without a restart
+
+**Verification:** AT-SPI (field and handle values, dock item width), `kremarc` (`IconSize`)
+**Automated:** `tests/appium/test_06_settings.py::test_set025_exact_value_entry_applies_live`
+
+---
+
+## TC SET-026: One stage drag is one undo step
+
+**Precondition:** Fresh configuration, a running app in the dock, Settings open on Size & Zoom. "Undo" and "Redo" are disabled.
+
+**Steps:**
+1. Drag the "Icon size" handle outwards through several values and release it.
+2. Press Ctrl+Z.
+3. Press Ctrl+Shift+Z.
+
+**Expected:**
+- The dock follows the drag, and "Undo" becomes enabled
+- One Ctrl+Z restores 48 px and leaves nothing to undo
+- One Ctrl+Shift+Z restores the dragged size and leaves nothing to redo
+- The handle, `kremarc`, and the dock agree after every step
+
+**Verification:** AT-SPI (handle value, button states, dock item width), `kremarc` (`IconSize`)
+**Automated:** `tests/appium/test_06_settings.py::test_set026_stage_drag_is_one_undo_step`; `tests/unit/test_settings_history.cpp` covers the history itself.
+
+---
+
+## TC SET-027: Restore Defaults resets only the shown page
+
+**Precondition:** `IconSize=64`, `ZoomStyle=1`, and `BackgroundStyle=3` in `kremarc`, a running app in the dock, Settings open on Size & Zoom.
+
+**Steps:**
+1. Click "Restore Defaults" in the page header.
+2. Press Ctrl+Z.
+
+**Expected:**
+- Icon size returns to 48 px and the zoom style to "Parabolic - neighbors move aside", on the page, in `kremarc`, and on the dock; "Restore Defaults" becomes disabled
+- `BackgroundStyle`, a setting of the Look page, stays 3
+- One Ctrl+Z brings back both changed settings
+
+**Verification:** AT-SPI (handle value, checked card, button state, dock item width), `kremarc`
+**Automated:** `tests/appium/test_06_settings.py::test_set027_restore_defaults_resets_only_the_shown_page`

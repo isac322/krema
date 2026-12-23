@@ -23,11 +23,11 @@ from test_06_settings import (
     ICON_SIZE_SLIDER,
     RESERVE_SWITCH,
     SETTINGS,
-    choose,
+    card_xpath,
     click_el,
     close_settings,
     config_value,
-    current_choice,
+    current_card,
     focus_slider,
     open_page,
     pick,
@@ -320,23 +320,18 @@ def test_vis009_live_icon_size_and_floating_update_maximized_consumer(krema: Kre
     initial = _geometry(krema, win, edge, True, "initial-size-flat")
     pid = krema.pid
     _behavior(krema, edge=edge)
-    open_page(krema, "Icons")
-    slider = focus_slider(krema, ICON_SIZE_SLIDER, 24, 96)
+    open_page(krema, "Size & Zoom")
+    slider = focus_slider(krema, ICON_SIZE_SLIDER)
     before_size = slider_value(slider)
-    inp.key("right")
+    inp.key("pageup")
     wait_until(lambda: slider_value(slider) > before_size, message="icon size increased through native control")
     _park()
     resized = _geometry(krema, win, edge, True, "larger-icons")
     assert resized["workarea"][2] * resized["workarea"][3] < initial["workarea"][2] * initial["workarea"][3], (initial, resized)
     assert resized["icon"][2] > initial["icon"][2], (initial, resized)
-    open_page(krema, "Layout & Position")
-    floating_xpath = f"{SETTINGS}//check_box[@name='Floating']"
+    open_page(krema, "Position")
     for floating in (True, False):
-        switch = scroll_into_view(krema, floating_xpath)
-        if has_state(switch, "checked") != floating:
-            click_el(krema, switch)
-        wait_until(lambda: has_state(krema.wait_for(floating_xpath), "checked") == floating, message=f"floating={floating}")
-        _park()
+        _set_floating(krema, floating)
         changed = _geometry(krema, win, edge, True, f"floating-{floating}")
         if floating:
             assert changed["workarea"][2] * changed["workarea"][3] < resized["workarea"][2] * resized["workarea"][3], (resized, changed)
@@ -350,13 +345,13 @@ def test_vis009_live_icon_size_and_floating_update_maximized_consumer(krema: Kre
 
 
 FLOATING_SWITCH = f"{SETTINGS}//check_box[@name='Floating']"
-SHADOW_SWITCH = f"{SETTINGS}//check_box[@name='Enable shadow']"
+#: In the page header. The role of a Switch depends on the Qt version.
+SHADOW_SWITCH = f"{SETTINGS}//*[@name='Enable shadow']"
 FLOATING_MARGIN_SLIDER = f"{SETTINGS}//slider[@name='Floating margin']"
 FLOATING_MARGIN_MAX = 128
-#: FormComboBoxDelegate row choosing what the floating gap is measured from
+#: Picker of what the floating gap is measured from
 #: (kcfg FloatingMarginReference: 0 Screen edge, 1 Panels).
-REFERENCE_ROW = "Measure gap from"
-REFERENCE_ROW_XPATH = f"{SETTINGS}//list_item[@name='{REFERENCE_ROW}']"
+GAP_REFERENCE = "Measure gap from"
 SCREEN_EDGE_REFERENCE = "Screen edge"
 PANELS_REFERENCE = "Panels"
 
@@ -414,15 +409,15 @@ def _surface_depth(observation: dict, edge: int) -> int:
 
 
 def _set_floating(krema: Krema, floating: bool) -> None:
-    switch = scroll_into_view(krema, FLOATING_SWITCH)
-    if has_state(switch, "checked") != floating:
-        click_el(krema, switch)
+    # One check box drawn as two halves: a click picks Attached or Floating.
+    r = krema.screen_rect(scroll_into_view(krema, FLOATING_SWITCH), "settings")
+    inp.click(r.x + r.width * (3 if floating else 1) // 4, r.center[1])
     wait_until(lambda: has_state(krema.wait_for(FLOATING_SWITCH), "checked") == floating, message=f"floating={floating}")
     _park()
 
 
 def _set_shadow(krema: Krema, enabled: bool) -> None:
-    open_page(krema, "Shadow")
+    open_page(krema, "Light & Shadow")
     switch = scroll_into_view(krema, SHADOW_SWITCH)
     if has_state(switch, "checked") != enabled:
         click_el(krema, switch)
@@ -445,8 +440,8 @@ def test_vis009_live_floating_margin_update_maximized_consumer(krema: Krema, app
     default = _geometry(krema, win, edge, True, "margin-default")
     pid = krema.pid
     _behavior(krema, edge=edge)
-    open_page(krema, "Layout & Position")
-    slider = focus_slider(krema, FLOATING_MARGIN_SLIDER, 1, FLOATING_MARGIN_MAX)
+    open_page(krema, "Position")
+    slider = focus_slider(krema, FLOATING_MARGIN_SLIDER)
     assert slider_value(slider) == 8, "a fresh configuration uses the 8 px default margin"
     assert has_state(slider, "enabled"), "the margin is adjustable while the dock floats"
     inp.key("pageup")  # ten 1 px steps, as a user would press it
@@ -489,7 +484,7 @@ def test_vis009_live_floating_margin_update_maximized_consumer(krema: Krema, app
     assert _surface_depth(shadowed, edge) >= _surface_depth(wider, edge), (wider, shadowed)
 
     # Floating off removes the visible gap even while shadow is on.
-    open_page(krema, "Layout & Position")
+    open_page(krema, "Position")
     _set_floating(krema, False)
     shadowed_flat = _geometry(krema, win, edge, True, "margin-18-shadow-floating-off")
     assert _visible_gap(flat, edge) == 0, flat
@@ -530,7 +525,7 @@ def test_vis009_live_floating_margin_update_maximized_consumer(krema: Krema, app
     }
 )
 def test_set021_floating_margin_reference_choice_autosaves_live_and_persists(krema: Krema, apps: TestWindows) -> None:
-    """The "Measure gap from" row is an accessible combo row that defaults to
+    """The "Measure gap from" picker is an accessible radio group that defaults to
     Panels, autosaves live without a restart, stays usable with Floating off,
     and persists; the Floating margin reaches its 128 px maximum. The session
     has no Plasma panel, so Panels must place the dock exactly like Screen edge."""
@@ -542,14 +537,14 @@ def test_set021_floating_margin_reference_choice_autosaves_live_and_persists(kre
     panels = _geometry(krema, win, edge, True, "reference-panels")
     pid = krema.pid
     _behavior(krema, edge=edge)
-    open_page(krema, "Layout & Position")
+    open_page(krema, "Position")
 
-    row = scroll_into_view(krema, REFERENCE_ROW_XPATH)
-    assert has_state(row, "enabled"), "the gap reference is adjustable"
-    assert current_choice(krema, REFERENCE_ROW) == PANELS_REFERENCE, "a fresh configuration measures from panels"
+    card = krema.wait_for(card_xpath(GAP_REFERENCE, SCREEN_EDGE_REFERENCE))
+    assert has_state(card, "enabled"), "the gap reference is adjustable"
+    assert current_card(krema, GAP_REFERENCE) == PANELS_REFERENCE, "a fresh configuration measures from panels"
     assert config_value(krema, "FloatingMarginReference") is None
 
-    choose(krema, REFERENCE_ROW, SCREEN_EDGE_REFERENCE)
+    pick(krema, GAP_REFERENCE, SCREEN_EDGE_REFERENCE)
     wait_until(lambda: config_value(krema, "FloatingMarginReference") == "0", message="gap reference autosaved as Screen edge")
     _park()
     screen_edge = _geometry(krema, win, edge, True, "reference-screen-edge")
@@ -564,10 +559,11 @@ def test_set021_floating_margin_reference_choice_autosaves_live_and_persists(kre
         lambda: not has_state(krema.wait_for(FLOATING_MARGIN_SLIDER), "enabled"),
         message="floating margin disabled while the dock is not floating",
     )
-    assert has_state(scroll_into_view(krema, REFERENCE_ROW_XPATH), "enabled"), "the gap reference stays enabled with Floating off"
+    card = krema.wait_for(card_xpath(GAP_REFERENCE, PANELS_REFERENCE))
+    assert has_state(card, "enabled"), "the gap reference stays enabled with Floating off"
     flat = _geometry(krema, win, edge, True, "reference-floating-off")
     assert _visible_gap(panels, edge) - _visible_gap(flat, edge) == 8, (panels, flat)
-    choose(krema, REFERENCE_ROW, PANELS_REFERENCE)
+    pick(krema, GAP_REFERENCE, PANELS_REFERENCE)
     wait_until(
         lambda: config_value(krema, "FloatingMarginReference") in ("1", None),
         message="gap reference autosaved back to the Panels default",
@@ -576,7 +572,7 @@ def test_set021_floating_margin_reference_choice_autosaves_live_and_persists(kre
     restored = _geometry(krema, win, edge, True, "reference-floating-on")
     assert _visible_gap(restored, edge) == _visible_gap(panels, edge), (panels, restored)
 
-    focus_slider(krema, FLOATING_MARGIN_SLIDER, 1, FLOATING_MARGIN_MAX)
+    focus_slider(krema, FLOATING_MARGIN_SLIDER)
     inp.key("end")
     wait_until(
         lambda: slider_value(krema.wait_for(FLOATING_MARGIN_SLIDER)) == FLOATING_MARGIN_MAX,
@@ -589,7 +585,9 @@ def test_set021_floating_margin_reference_choice_autosaves_live_and_persists(kre
     assert _visible_gap(widest, edge) - _visible_gap(panels, edge) == FLOATING_MARGIN_MAX - 8, (panels, widest)
     assert widest["window"] == panels["window"]
 
-    choose(krema, REFERENCE_ROW, SCREEN_EDGE_REFERENCE)
+    # The raised dock covers the lower part of the card on this small screen.
+    card = krema.screen_rect(krema.wait_for(card_xpath(GAP_REFERENCE, SCREEN_EDGE_REFERENCE)), "settings")
+    inp.click(card.center[0], card.y + card.height // 5)
     wait_until(lambda: config_value(krema, "FloatingMarginReference") == "0", message="gap reference autosaved as Screen edge")
     assert krema.pid == pid, "gap reference and margin changes must apply live"
 
@@ -603,9 +601,8 @@ def test_set021_floating_margin_reference_choice_autosaves_live_and_persists(kre
     assert _reserved_depth(restarted, edge) == _reserved_depth(widest, edge), (widest, restarted)
     assert restarted["window"] == panels["window"], "consumer window must survive dock restart unchanged"
     _behavior(krema, edge=edge)
-    open_page(krema, "Layout & Position")
-    scroll_into_view(krema, REFERENCE_ROW_XPATH)
-    assert current_choice(krema, REFERENCE_ROW) == SCREEN_EDGE_REFERENCE, "the gap reference survives restart"
+    open_page(krema, "Position")
+    assert current_card(krema, GAP_REFERENCE) == SCREEN_EDGE_REFERENCE, "the gap reference survives restart"
     close_settings(krema)
 
 

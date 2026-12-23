@@ -502,6 +502,7 @@ Item {
             verify(label, "miniDockBadgeLabel not found")
             let box = badge.parent.iconBox
             verify(box, "iconBox not found")
+            verify(box.width > 0, "the icon has no size")
 
             // Top-Right (0)
             DockSettings.badgePosition = 0
@@ -539,24 +540,35 @@ Item {
             compare(comp.status, Component.Ready, comp.errorString())
             let page = createTemporaryObject(comp, stage, { width: 720, height: 600 })
             verify(page)
-            let badges = T.findAll(page, o => o.objectName === "choiceCardBadge")
-            compare(badges.length, 3)
+            // The badge display cards (Number, Dot, Off), each with its sample badge.
+            let cards = T.findAll(page, o => o.chosen !== undefined && o.mode !== undefined)
+            compare(cards.length, 3)
+            let badges = cards.map(card => T.findFirst(card, o => o.iconWidth !== undefined && o.dot !== undefined))
             let numberBadge = badges[0]
             let dotBadge = badges[1]
             let offBadge = badges[2]
+            verify(numberBadge && dotBadge && offBadge, "sample badge not found")
             verify(numberBadge.visible)
             verify(dotBadge.visible)
             verify(!offBadge.visible)
-            let numberLabel = T.findFirst(numberBadge, o => o.objectName === "choiceCardBadgeLabel")
+            let numberLabel = T.findFirst(numberBadge, o => o.text !== undefined)
             verify(numberLabel)
+            let icon = T.directChildren(numberBadge.parent, o => o.source !== undefined)[0]
+            verify(icon, "sample icon not found")
+            tryVerify(() => numberBadge.width > 0)
 
-            // Position 0 (Top-Right) vs Position 1 (Top-Left) vs Position 2 (Auto on bottom tile -> Top-Right)
+            // Position 0 (Top-Right), 1 (Top-Left), 2 (Auto: Top-Left on a left dock, else Top-Right)
+            let rightX = () => icon.x + icon.width - numberBadge.width * 0.8
+            let leftX = () => icon.x - numberBadge.width * 0.2
             DockSettings.badgePosition = 0
-            let rightX = numberBadge.x
+            fuzzyCompare(numberBadge.x, rightX(), 0.01)
             DockSettings.badgePosition = 1
-            verify(numberBadge.x < rightX)
+            fuzzyCompare(numberBadge.x, leftX(), 0.01)
             DockSettings.badgePosition = 2
-            fuzzyCompare(numberBadge.x, rightX, 0.01)
+            fuzzyCompare(numberBadge.x, rightX(), 0.01)
+            DockSettings.edge = 2
+            fuzzyCompare(numberBadge.x, leftX(), 0.01)
+            DockSettings.edge = 1
 
             // Color & contrast parity
             DockSettings.badgeUseAccentColor = false

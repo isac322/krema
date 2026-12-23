@@ -203,7 +203,7 @@ listed in SET-021 and VIS-010.
 ## TC VIS-008: Explicit previews release visibility holds
 
 **Precondition:** Use each of AutoHide, DodgeWindows, and SmartHide. In a
-two-output session also use Follow active screen with its existing mouse and
+two-output session also use Follow active display with its existing mouse and
 focus triggers.
 
 **Steps:**
@@ -251,10 +251,10 @@ toggle.
    enabled. Verify the dock remains visible in both
    states; do not accept a maximize-command echo as the result.
 3. Repeat on the top, left, and right edges using the real `Screen edge`
-   picker on the Layout & Position page. For top/left, compare the fixture frame's leading edge with the
+   picker on the Position page. For top/left, compare the fixture frame's leading edge with the
    output's leading edge; for bottom/right, compare its trailing edge.
 4. Repeat each edge with floating mode off and on. Change icon size on the
-   Icons page and the Floating margin on the Layout & Position page while
+   Size & Zoom page and the Floating margin on the Position page while
    reservation is enabled and verify the existing maximized frame updates to
    the current panel-bar thickness plus margin (SET-020). During each live
    update, observe the displayed dock edge animate while the native allocation

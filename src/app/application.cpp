@@ -287,9 +287,6 @@ int Application::run(const KAboutData &aboutData)
     connect(s, &KremaSettings::ShowTrashChanged, this, [this]() {
         m_dockModel->setTrashVisible(m_settings->showTrash());
     });
-    connect(m_dockModel.get(), &DockModel::trashSlotChanged, this, [this]() {
-        m_settings->setTrashSlot(m_dockModel->trashSlot());
-    });
 
     // Monitor mode change
     connect(s, &KremaSettings::MonitorModeChanged, this, [this]() {

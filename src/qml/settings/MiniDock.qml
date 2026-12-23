@@ -7,6 +7,7 @@ import QtQuick.Effects
 import org.kde.kirigami as Kirigami
 import com.bhyoo.krema 1.0
 import ".."
+import "dockapps.js" as DockApps
 
 // Lifelike miniature of the dock: real theme icons on the panel background,
 // drawn at `unit` preview pixels per real pixel. Every look property defaults
@@ -117,10 +118,11 @@ Item {
     /// Dock entries: icon name, fallback icon, window state ("active",
     /// "inactive", "minimized" or "launcher"), badge count and the simulated
     /// internal padding (icon fill ratio) that icon size normalization removes.
-    /// Defaults to the user's pinned apps.
+    /// Defaults to the user's pinned apps and the Trash.
     property var apps: {
         const own = SettingsWindow.previewApps
-        return own && own.length > 0 ? own : fallbackApps
+        const shown = own && own.length > 0 ? own : fallbackApps
+        return DockSettings.showTrash ? DockApps.withTrash(shown, DockSettings.trashSlot) : shown
     }
     readonly property var fallbackApps: [
         { icon: "org.kde.dolphin", fallback: "system-file-manager", state: "inactive", badge: 0, padding: 1.0 },

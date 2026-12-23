@@ -71,6 +71,7 @@ public:
     /// Persistent Trash position: the number of pinned launchers in front of
     /// it, or -1 for the end of the dock.
     [[nodiscard]] int trashSlot() const;
+    /// Moves Trash right behind those launchers, in front of running apps.
     void setTrashSlot(int slot);
 
     /// Row in tasksModel of the item at @p index, or -1 for Trash.
@@ -151,6 +152,8 @@ private:
         QString appId;
     };
 
+    /// Put Trash where its slot says: as close to @p row as the slot allows.
+    void placeTrash(int row);
     /// Put Trash where its slot says, moving it only when it has to.
     void placeTrash();
     /// Derive the slot from where the user put Trash.

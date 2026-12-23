@@ -265,7 +265,7 @@ class DockSettings : public QObject {
 | `ReserveScreenSpace` | bool | true | In Always visible mode, reserve the dock's panel-bar height as the exclusive screen zone so maximized windows avoid the dock; when false, do not reserve that zone |
 | `SeparateLaunchers` | bool | false | Keep pinned applications, including running pinned applications, before unpinned running tasks in the dock |
 | `ShowTrash` | bool | false | Show the Trash item in the dock |
-| `TrashSlot` | int | -1 | Number of pinned launchers in front of the Trash item; -1 keeps it at the end of the dock. Written when Trash is dragged |
+| `TrashSlot` | int | -1 | Number of pinned launchers in front of the Trash item; -1 keeps it at the end of the dock. Written when Trash is dragged on the dock or in Settings |
 | `HideDelay` | int | 500 | Hide delay in ms |
 | `SingleWindowClickAction` | int | `0` | Left-click action (0 to 1): 0 = Activate window; 1 = Minimize active window (restore a minimized window or focus a background window) |
 | `GroupedWindowClickAction` | int | `0` | Grouped left-click action (0 to 2): 0 = Cycle through windows; 1 = Show window previews; 2 = Minimize only the currently active child (activate or restore the most recently used child when none is active) |

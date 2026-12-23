@@ -10,12 +10,13 @@ import krema.test
 
 QtObject {
     readonly property var previewApps: [
-        { icon: "org.kde.dolphin", fallback: "system-file-manager", name: "Dolphin", state: "inactive", badge: 0, padding: 1.0 },
-        { icon: "org.kde.konsole", fallback: "utilities-terminal", name: "Konsole", state: "active", badge: 0, padding: 1.0 },
-        { icon: "org.kde.kate", fallback: "accessories-text-editor", name: "Kate", state: "minimized", badge: 0, padding: 0.82 },
-        { icon: "firefox", fallback: "org.kde.falkon", name: "Firefox", state: "inactive", badge: 0, padding: 1.0 },
-        { icon: "systemsettings", fallback: "preferences-system", name: "System Settings", state: "launcher", badge: 3, padding: 0.88 }
+        { icon: "org.kde.dolphin", fallback: "system-file-manager", name: "Dolphin", state: "inactive", badge: 0, padding: 1.0, launcher: 0 },
+        { icon: "org.kde.konsole", fallback: "utilities-terminal", name: "Konsole", state: "active", badge: 0, padding: 1.0, launcher: 1 },
+        { icon: "org.kde.kate", fallback: "accessories-text-editor", name: "Kate", state: "minimized", badge: 0, padding: 0.82, launcher: 2 },
+        { icon: "firefox", fallback: "org.kde.falkon", name: "Firefox", state: "inactive", badge: 0, padding: 1.0, launcher: 3 },
+        { icon: "systemsettings", fallback: "preferences-system", name: "System Settings", state: "launcher", badge: 3, padding: 0.88, launcher: 4 }
     ]
+    readonly property var dockApps: previewApps
     readonly property color systemPanelColor: "#31363b"
     readonly property color accentPanelColor: "#3daee9"
 

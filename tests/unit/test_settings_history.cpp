@@ -222,3 +222,25 @@ TEST_CASE("Closing the settings window forgets the history", "[settings][history
     f.history.undo();
     CHECK(f.settings.iconSize() == 70);
 }
+
+TEST_CASE("A change made on the dock is no undo step and leaves the others alone", "[settings][history]")
+{
+    Fixture f;
+    f.settings.setIconSize(60);
+    f.settings.setTrashSlot(1);
+    pauseEditing();
+    f.settings.setIconSize(70);
+    f.history.adopt(QStringLiteral("TrashSlot"), 3);
+    CHECK(f.settings.trashSlot() == 3);
+    pauseEditing();
+    CHECK(f.history.undoKeys() == QStringList{QStringLiteral("IconSize")});
+
+    f.history.undo();
+    CHECK(f.settings.iconSize() == 60);
+    CHECK(f.settings.trashSlot() == 3);
+
+    // A change in Settings goes back to the place the user last saw.
+    f.settings.setTrashSlot(0);
+    f.history.undo();
+    CHECK(f.settings.trashSlot() == 3);
+}

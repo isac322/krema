@@ -120,14 +120,18 @@ void DockContextMenu::showForTask(int index)
         });
     }
 
+    addSettingsAction(menu);
+    popup(menu);
+}
+
+void DockContextMenu::addSettingsAction(QMenu *menu)
+{
     // Icons cover most of the dock, so its empty space alone is hard to hit.
-    // Named after Krema, as the other entries are about the app.
+    // Named after Krema, as the other entries are about the item.
     menu->addSeparator();
     menu->addAction(QIcon::fromTheme(QStringLiteral("configure")), i18nc("@action:inmenu", "Krema Settings..."), this, [this]() {
         Q_EMIT settingsRequested();
     });
-
-    popup(menu);
 }
 
 void DockContextMenu::showForTrash()
@@ -140,6 +144,7 @@ void DockContextMenu::showForTrash()
     QAction *empty = menu->addAction(QIcon::fromTheme(QStringLiteral("trash-empty")), i18nc("@action:inmenu", "Empty Trash"), trash, &TrashManager::emptyTrash);
     empty->setEnabled(!trash->isEmpty());
 
+    addSettingsAction(menu);
     popup(menu);
 }
 

@@ -21,12 +21,13 @@ from krema_e2e import input as inp
 from krema_e2e.krema import Krema, has_state
 from krema_e2e.waits import wait_stable, wait_until
 from krema_e2e.windows import TestWindows
-from test_06_settings import mapped_dock_xs, open_page, scroll_into_view
+from test_06_settings import SETTINGS, button_enabled, mapped_dock_xs, open_page, scroll_into_view
 
 TRASH = "Trash"
 IGNORED, COPY, MOVE = 0, 1, 2  # Qt::DropAction
-MENU = ["Open", "Empty Trash"]
-SWITCH = "//frame[@name='Settings']//check_box[@name='Show Trash in the dock']"
+MENU = ["Open", "Empty Trash", "Krema Settings..."]
+SWITCH = f"{SETTINGS}//check_box[@name='Show Trash in the dock']"
+PLACE = f"{SETTINGS}//slider[@name='Trash position']"
 APPS = [env.TEST_APP_NAME, env.TEST_APP2_NAME]
 CONFIG = {
     "PinnedLaunchers": [config.launcher(env.TEST_APP_ID), config.launcher(env.TEST_APP2_ID)],
@@ -399,3 +400,52 @@ def test_show_trash_switch(krema: Krema) -> None:
             lambda: config.as_bool(general(krema).get("ShowTrash", "false")) == expected,
             message=f"ShowTrash saved as {expected}",
         )
+
+
+@pytest.mark.kremarc(CONFIG)
+def test_trash_menu_opens_settings(krema: Krema) -> None:
+    # An empty Trash disables "Empty Trash", which the keyboard then skips.
+    krema.open_context_menu(TRASH)
+    krema.choose_context_menu_entry("Krema Settings...", [entry for entry in MENU if entry != "Empty Trash"])
+    wait_until(lambda: any(w.title.startswith("Settings") and w.active for w in krema.windows()), message="Settings opened and focused")
+
+
+@pytest.mark.kremarc(CONFIG)
+def test_trash_is_placed_in_settings(krema: Krema) -> None:
+    """The Trash in the page's picture of the dock is the one in the dock."""
+
+    def placed(order: list[str], slot: str | None) -> None:
+        # The Settings window is a task of its own; only its order to Trash may differ.
+        wait_until(lambda: [n for n in krema.item_names() if n in order] == order, message=f"dock order {order}")
+        wait_until(lambda: general(krema).get("TrashSlot") == slot, message=f"TrashSlot {slot}")
+
+    def handle() -> tuple[int, int]:
+        return krema.screen_rect(scroll_into_view(krema, PLACE), "settings").center
+
+    end, front, between = [*APPS, TRASH], [TRASH, *APPS], [APPS[0], TRASH, APPS[1]]
+    krema.open_settings()
+    krema.move_away()
+    open_page(krema, "Behavior")
+    x, y = handle()
+    inp.drag((x, y), (x - 400, y))
+    placed(front, "0")
+
+    # The whole drag is one step.
+    inp.key("ctrl", "z")
+    placed(end, None)
+    wait_until(lambda: not button_enabled(krema, "Undo"), message="one undo step for the drag")
+    inp.key("ctrl", "shift", "z")
+    placed(front, "0")
+
+    inp.key("Right")
+    placed(between, "1")
+    wait_until(lambda: krema.find_all(f"{PLACE}[@description='After {APPS[0]}']"), message="place in words")
+
+    # Moving it on the dock moves the picture and is no step to undo in Settings.
+    inp.drag(krema.settled_item_center(TRASH), krema.settled_item_center(APPS[0]), steps=12, step_ms=30, hold_ms=450)
+    placed(front, "0")
+    wait_until(lambda: krema.find_all(f"{PLACE}[@description='At the start']"), message="picture follows the dock")
+    krema.move_away()
+    inp.click(*krema.screen_rect(scroll_into_view(krema, f"{SETTINGS}//button[@name='Restore Defaults']"), "settings").center)
+    wait_until(lambda: TRASH not in krema.item_names(), message="Trash is off by default")
+    assert general(krema).get("TrashSlot") is None

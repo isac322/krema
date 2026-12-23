@@ -53,6 +53,7 @@ private:
 
     void setOpen(bool open);
     void showForTrash();
+    void addSettingsAction(QMenu *menu);
     void popup(QMenu *menu);
 };
 

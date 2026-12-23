@@ -366,7 +366,7 @@ widths through `painted_rect`), screenshot (menu entry highlight), krema's
 
 ---
 
-## TC CTX-013: Trash Menu Empties the Trash After a Confirmation
+## TC CTX-TRASH: Trash Menu Empties the Trash After a Confirmation
 
 **Precondition:** `ShowTrash=true`; one file in the Trash; `kiorc` has `[Confirmations] ConfirmEmptyTrash=false`.
 
@@ -374,12 +374,15 @@ widths through `painted_rect`), screenshot (menu entry highlight), krema's
 1. Right-click the Trash item.
 2. Choose **Empty Trash** and cancel KDE's confirmation dialog.
 3. Choose **Empty Trash** again and confirm.
+4. Right-click the Trash item and choose **Krema Settings...**, the last entry.
 
 **Expected:**
-- The menu has the header "Trash" and the entries Open and Empty Trash only.
+- The menu has the header "Trash", the entries Open and Empty Trash and, after a separator
+  like in app menus, Krema Settings....
 - Canceling keeps the file and the "Contains items" state.
 - Confirming removes the file; the item turns to "Empty" and Empty Trash is disabled.
+- Krema Settings... opens the settings window with keyboard focus.
 
 **Verification:** Home trash directory, KWin (menu and dialog windows), AT-SPI description of the item
 
-**Automated:** tests/appium/test_13_trash.py::test_trash_receives_a_file_and_is_emptied
+**Automated:** tests/appium/test_13_trash.py::test_trash_receives_a_file_and_is_emptied, ::test_trash_menu_opens_settings

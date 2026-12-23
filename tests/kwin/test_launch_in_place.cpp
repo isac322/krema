@@ -1268,6 +1268,13 @@ TEST_CASE("Trash keeps its place among launchers, windows and restarts", "[launc
         REQUIRE(children.start(QStringLiteral("krema-inplace-unpinned-u")));
         CHECK(awaitItems(QStringLiteral("L0 L1 L2 W-1 T")));
 
+        // Settings picks "behind the last launcher", which is also in front of
+        // the running apps, and the end again.
+        model().setTrashSlot(3);
+        CHECK(awaitItems(QStringLiteral("L0 L1 L2 T W-1")));
+        model().setTrashSlot(-1);
+        CHECK(awaitItems(QStringLiteral("L0 L1 L2 W-1 T")));
+
         // Between pinned launchers. Task rows, and so Meta+number, are unchanged.
         REQUIRE(model().moveTask(4, 1));
         CHECK(awaitItems(QStringLiteral("L0 T L1 L2 W-1")));

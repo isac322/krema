@@ -64,6 +64,14 @@ MultiDockManager::MultiDockManager(KremaSettings *settings, DockModel *model, No
             reconcileSelectedScreens();
         }
     });
+
+    // The Trash is moved on the dock and in Settings.
+    connect(m_model, &DockModel::trashSlotChanged, this, [this] {
+        m_settingsWindow->adoptFromDock(QStringLiteral("TrashSlot"), m_model->trashSlot());
+    });
+    connect(m_settings, &KremaSettings::TrashSlotChanged, this, [this] {
+        m_model->setTrashSlot(m_settings->trashSlot());
+    });
 }
 
 MultiDockManager::~MultiDockManager() = default;

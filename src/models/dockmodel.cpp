@@ -450,7 +450,7 @@ void DockModel::setTrashSlot(int slot)
         return;
     }
     m_trashSlot = slot;
-    placeTrash();
+    placeTrash(0);
     Q_EMIT trashSlotChanged();
 }
 
@@ -462,6 +462,11 @@ int DockModel::launcherPositionAt(int taskRow) const
 }
 
 void DockModel::placeTrash()
+{
+    placeTrash(std::max(m_items->trashRow(), 0));
+}
+
+void DockModel::placeTrash(int row)
 {
     if (!m_trashVisible) {
         m_items->setTrashRow(-1, false);
@@ -477,20 +482,19 @@ void DockModel::placeTrash()
     // it is valid, so Trash stays where it is among unpinned tasks.
     int lowest = 0;
     int highest = count;
-    for (int row = 0; row < count; ++row) {
-        const int position = launcherPositionAt(row);
+    for (int task = 0; task < count; ++task) {
+        const int position = launcherPositionAt(task);
         if (position < 0) {
             continue;
         }
         if (position < m_trashSlot) {
-            lowest = row + 1;
+            lowest = task + 1;
         } else {
-            highest = std::min(highest, row);
+            highest = std::min(highest, task);
         }
     }
-    const int current = std::max(m_items->trashRow(), 0);
     // The launcher order can disagree with the rows until the next reorder.
-    m_items->setTrashRow(lowest <= highest ? std::clamp(current, lowest, highest) : std::min(current, count), false);
+    m_items->setTrashRow(lowest <= highest ? std::clamp(row, lowest, highest) : std::clamp(m_items->trashRow(), 0, count), false);
 }
 
 void DockModel::storeTrashPosition()
@@ -503,9 +507,12 @@ void DockModel::storeTrashPosition()
             slot = std::max(slot, launcherPositionAt(row) + 1);
         }
     }
-    setTrashSlot(slot);
+    const bool changed = std::exchange(m_trashSlot, slot) != slot;
     // Also when the slot is unchanged: whether Trash stays last may differ.
     placeTrash();
+    if (changed) {
+        Q_EMIT trashSlotChanged();
+    }
 }
 
 void DockModel::followLauncherChanges()

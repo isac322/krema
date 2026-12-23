@@ -1106,9 +1106,14 @@ Item {
                     continue
                 }
                 const along = DockView.isVertical ? y : x
+                // The neighbor's badge, one step along the dock, reaches over
+                // the other end of this icon while the spacing is small.
+                const pitch = icon + dockItem.spacing
                 if (along + overlay.width / 2 < icon / 2) {
                     from = Math.max(from, Math.ceil(along + overlay.width))
+                    to = Math.min(to, Math.floor(along + pitch))
                 } else {
+                    from = Math.max(from, Math.ceil(along + overlay.width - pitch))
                     to = Math.min(to, Math.floor(along))
                 }
             }

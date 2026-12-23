@@ -176,6 +176,39 @@ Item {
             return dock
         }
 
+        function test_borderedDotsClearNeighborBadges_data() {
+            let rows = []
+            for (let edge of [0, 1, 2, 3]) {
+                for (let position of [0, 1]) {
+                    rows.push({ tag: "edge-" + edge + "-position-" + position, edge: edge, position: position })
+                }
+            }
+            return rows
+        }
+        function test_borderedDotsClearNeighborBadges(data) {
+            DockView.edge = data.edge
+            DockSettings.badgePosition = data.position
+            DockSettings.attentionAnimation = 0
+            DockSettings.iconSize = 24
+            DockSettings.iconSpacing = 0
+            DockSettings.borderEnabled = true
+            addTasks(["A", "B"], { IsActive: true, ChildCount: 3 })
+            let dock = makeDock(2)
+            let its = items(dock)
+            NotificationTracker.setUnread("a", 5)
+            NotificationTracker.setUnread("b", 5)
+            let badges = its.map(item => T.badge(item))
+            tryVerify(() => badges.every(badge => badge.visible))
+            let box = item => item.mapToItem(dock, 0, 0, item.width, item.height)
+            let apart = (a, b) => a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y
+            for (let width = 1; width <= 6; ++width) {
+                DockSettings.borderWidth = width
+                tryVerify(() => its.every(item => T.indicatorDots(item).length === 3
+                    && T.indicatorDots(item).every(dot => badges.every(badge => apart(box(dot), box(badge))))),
+                    1000, "border " + width + ": a dot lies under a badge")
+            }
+        }
+
         // Item center in stage coordinates (valid while the item is at rest scale 1).
         function centerOf(item) {
             return item.mapToItem(stage, item.width / 2, item.height / 2)

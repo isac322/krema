@@ -45,9 +45,9 @@
 # 2 days, and versions whose every tag is a runtime-/builder-/ctest-/vgem-
 # tag not updated for 14 days (superseded hashes; an open pull request
 # still on an old hash builds it locally). Never deleted: anything updated
-# in the last 2 days, and the refs this tree currently computes (the vgem
-# ref for the runner kernel is rebuilt only when missing, so its age says
-# nothing about being superseded).
+# in the last 2 days, and the refs this tree currently computes with the
+# images they list (the vgem ref for the runner kernel is rebuilt only when
+# missing, so its age says nothing about being superseded).
 #
 # Only this workflow has `packages: write`. It publishes to the upstream
 # package, so it does nothing in forks.
@@ -351,13 +351,32 @@ jobs:
           got=$(jq length <<<"$keep_json")
           echo "protected tags: $got of $want"
           (( got == want )) || { echo "::error::could not compute the current refs; not pruning"; exit 1; }
+          # A tag names an index; the images it lists are untagged versions of
+          # their own. Daily rebuilds refresh them, but when rebuilds fail for
+          # over 2 days they look superseded, so protect them by digest.
+          token=$(curl -fsS "https://ghcr.io/token?scope=repository:isac322/krema-ci:pull" | jq -er .token)
+          : > children
+          for tag in $(jq -r '.[]' <<<"$keep_json"); do
+            code=$(curl -sS -o manifest.json -w '%{http_code}' \
+              -H "Authorization: Bearer $token" \
+              -H "Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json" \
+              "https://ghcr.io/v2/isac322/krema-ci/manifests/$tag")
+            case "$code" in
+              200) jq -r '.manifests[]?.digest' manifest.json >> children ;;
+              404) ;; # not published yet
+              *) echo "::error::could not read $tag (HTTP $code); not pruning"; exit 1 ;;
+            esac
+          done
+          children_json=$(jq -Rn '[inputs]' children)
+          echo "protected images: $(jq length <<<"$children_json")"
           gh api --paginate "$VERSIONS?per_page=100" --jq '.[]' |
-            jq -r --argjson keep "$keep_json" '
+            jq -r --argjson keep "$keep_json" --argjson children "$children_json" '
               (.updated_at | sub("\\.[0-9]+"; "") | fromdateiso8601) as $updated
               | (now - $updated) as $age
               | .metadata.container.tags as $tags
               | select($age > 2 * 86400)
               | select(any($tags[]; IN($keep[])) | not)
+              | select(.name | IN($children[]) | not)
               | if ($tags | length) == 0 then "\(.id)\tuntagged\t\(.updated_at)"
                 elif $age > 14 * 86400
                   and all($tags[]; test("^(runtime|builder|ctest|vgem)-"))

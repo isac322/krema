@@ -29,8 +29,8 @@ class SettingsHistory;
  * Settings dialog window.
  *
  * Creates the window from SettingsDialog.qml (a sidebar of pages next to the
- * selected page) on every open and destroys it once it is closed. The QML
- * engine and the compiled component are kept for faster reopening.
+ * selected page) on every open and destroys it, together with its QML engine,
+ * once it is closed: they take more memory than the rest of the dock.
  *
  * One instance serves every dock and must outlive dock shells: settings
  * handlers (e.g. Monitor mode) rebuild the shells while they are running.
@@ -160,6 +160,8 @@ private:
     void open(const QString &defaultModule);
     QQuickWindow *createWindow(const QString &defaultModule);
     void onWindowHidden(QQuickWindow *win);
+    /// Drops the QML engine once no settings window uses it.
+    void releaseEngine();
     void watchScreen(QScreen *screen);
     void updateAvailableScreens();
     void updateScreenGeometry();

@@ -727,6 +727,8 @@ void SettingsWindow::onWindowHidden(QQuickWindow *win)
         return closed.isNull();
     });
     m_closedWindows.append(win);
+    // Queued: destroyed() fires before the window's QML children are gone.
+    connect(win, &QObject::destroyed, this, &SettingsWindow::releaseEngine, Qt::QueuedConnection);
     win->deleteLater();
     qGuiApp->removeEventFilter(this);
     m_history->stop();
@@ -735,6 +737,25 @@ void SettingsWindow::onWindowHidden(QQuickWindow *win)
         m_visible = false;
         Q_EMIT visibleChanged(false);
     }
+}
+
+void SettingsWindow::releaseEngine()
+{
+    const bool closing = std::ranges::any_of(m_closedWindows, [](const QPointer<QQuickWindow> &win) {
+        return !win.isNull();
+    });
+    if (m_configWindow || closing) {
+        return; // reopened meanwhile, or another window still uses the engine
+    }
+    delete m_component;
+    m_component = nullptr;
+    delete m_engine;
+    m_engine = nullptr;
+#ifdef __GLIBC__
+    // The window leaves its freed memory scattered over the arenas of several
+    // threads. glibc keeps those pages, and the dock may run for weeks.
+    malloc_trim(0);
+#endif
 }
 
 } // namespace krema

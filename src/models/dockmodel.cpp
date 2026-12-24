@@ -10,6 +10,7 @@
 
 #include <QAbstractItemModel>
 #include <algorithm>
+#include <chrono>
 #include <iterator>
 
 #include <QCryptographicHash>
@@ -42,6 +43,10 @@ bool isPinnedTask(const tasks::TasksModel &model, const QModelIndex &index)
     const QUrl url = index.data(tasks::roles().LauncherUrlWithoutIcon).toUrl();
     return url.isValid() && model.launcherPosition(url) != -1;
 }
+
+/// How long after its notification ended a starting application may show its
+/// window in the same place. Later it is taken for another start.
+constexpr std::chrono::seconds StartupGrace{10};
 
 QStringList windowIdStrings(const QModelIndex &index)
 {
@@ -483,19 +488,25 @@ void DockModel::rememberTrashPlace()
 void DockModel::returnTrash()
 {
     int behind = 0;
+    QList<qsizetype> hiddenBefore;
     if (m_trashSlot == m_rememberedSlot) {
         const QList<CurrentRow> rows = currentRows();
         for (const SettledRow &task : std::as_const(m_tasksBeforeTrash)) {
             behind = std::max(behind, findRow(rows, task, -1, -1) + 1);
             // Not shown now: it has to come back in front of Trash.
-            for (SettledRow &settled : m_settledRows) {
+            for (qsizetype i = 0; i < m_settledRows.size(); ++i) {
+                const SettledRow &settled = m_settledRows.at(i);
                 if (settled.gone != 0 && settled.windowIds == task.windowIds && settled.appUrl == task.appUrl) {
-                    settled.beforeTrash = true;
+                    hiddenBefore.append(i);
                 }
             }
         }
     }
     placeTrash(behind);
+    settleHiddenSides();
+    for (const qsizetype i : std::as_const(hiddenBefore)) {
+        m_settledRows[i].beforeTrash = true;
+    }
 }
 
 void DockModel::forgetTrashPlace()
@@ -631,6 +642,7 @@ bool DockModel::moveTask(int from, int to)
     if (from == trash) {
         m_items->setTrashRow(to, false);
         storeTrashPosition();
+        settleHiddenSides();
         return true;
     }
 
@@ -695,10 +707,32 @@ void DockModel::scheduleTaskPartition()
     QMetaObject::invokeMethod(
         this,
         [this] {
-            m_partitionPending = false;
+            // settleRows() may have been faster.
+            if (!std::exchange(m_partitionPending, false)) {
+                return;
+            }
+            if (m_rowHolds > 0) {
+                m_partitionHeld = true;
+                return;
+            }
             reconcileTaskPartition();
         },
         Qt::QueuedConnection);
+}
+
+void DockModel::holdRows(bool hold)
+{
+    m_rowHolds += hold ? 1 : -1;
+    if (m_rowHolds == 0 && std::exchange(m_partitionHeld, false)) {
+        scheduleTaskPartition();
+    }
+}
+
+void DockModel::settleRows()
+{
+    if (m_rowHolds == 0 && std::exchange(m_partitionPending, false)) {
+        reconcileTaskPartition();
+    }
 }
 
 void DockModel::reconcileTaskPartition()
@@ -876,6 +910,9 @@ DockModel::SettledRow DockModel::settledRow(const CurrentRow &row)
 
 int DockModel::startedRow(const QList<CurrentRow> &rows, const SettledRow &startup) const
 {
+    if (startup.startupEnd.hasExpired()) {
+        return -1;
+    }
     for (int row = 0; row < rows.size(); ++row) {
         const CurrentRow &current = rows.at(row);
         if (!startup.appUrl.isValid() || current.launcherPosition != -1 || current.windowIds.isEmpty() || current.url != startup.appUrl) {
@@ -926,6 +963,26 @@ void DockModel::noteTrashSides()
     }
 }
 
+void DockModel::settleHiddenSides()
+{
+    const int trash = m_items->trashRow();
+    if (trash < 0) {
+        return;
+    }
+    const auto taskModel = tasks();
+    const QList<CurrentRow> rows = currentRows();
+    bool beforeTrash = false;
+    for (auto settled = m_settledRows.rbegin(); settled != m_settledRows.rend(); ++settled) {
+        if (settled->gone != 0) {
+            settled->beforeTrash = beforeTrash;
+        } else if (!beforeTrash) {
+            const int position = settled->launcherUrl.isValid() ? taskModel.launcherPosition(settled->launcherUrl) : -1;
+            const int row = findRow(rows, *settled, position, -1);
+            beforeTrash = row >= 0 && row < trash;
+        }
+    }
+}
+
 void DockModel::snapshotSettledRows()
 {
     const QList<SettledRow> previous = std::exchange(m_settledRows, {});
@@ -962,6 +1019,9 @@ void DockModel::snapshotSettledRows()
             SettledRow gone = old;
             if (gone.gone == 0) {
                 gone.gone = ++m_lastGone;
+                if (gone.windowIds.isEmpty()) {
+                    gone.startupEnd.setRemainingTime(StartupGrace);
+                }
             }
             m_settledRows.insert(place++, gone);
         }
@@ -969,7 +1029,7 @@ void DockModel::snapshotSettledRows()
     // A closed window looks like a hidden one, so forget the oldest at some point.
     constexpr int MaxGone = 100;
     m_settledRows.removeIf([oldest = m_lastGone - MaxGone](const SettledRow &settled) {
-        return settled.gone != 0 && settled.gone <= oldest;
+        return settled.gone != 0 && (settled.gone <= oldest || settled.startupEnd.hasExpired());
     });
 }
 

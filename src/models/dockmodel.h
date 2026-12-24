@@ -4,6 +4,7 @@
 #pragma once
 
 #include <QAbstractItemModel>
+#include <QDeadlineTimer>
 #include <QList>
 #include <QObject>
 #include <QUrl>
@@ -67,6 +68,11 @@ public:
     /// the new launcher order and Trash position. Returns true on success.
     bool moveTask(int from, int to);
 
+    /// Keep the rows where they are while something is dragged over the dock:
+    /// repairs of the order wait for the last hold to end. Calls nest.
+    Q_INVOKABLE void holdRows(bool hold);
+    /// Do a waiting repair now, before the drop that ended the drag is applied.
+    Q_INVOKABLE void settleRows();
     [[nodiscard]] int trashIndex() const;
     void setTrashVisible(bool visible);
     /// Persistent Trash position: the number of pinned launchers in front of
@@ -153,6 +159,8 @@ private:
         /// Not shown now, but expected back at this place. Counts up, so that
         /// the lowest number has been gone the longest; 0 for shown rows.
         int gone = 0;
+        /// When the window for an ended startup notification is too late.
+        QDeadlineTimer startupEnd{QDeadlineTimer::Forever};
     };
 
     /// A current row, resolved once per launcher-slot pass.
@@ -190,11 +198,16 @@ private:
     /// First row behind all tasks that came back and were in front of Trash.
     [[nodiscard]] int rowBehindReturnedTasks() const;
     void noteTrashSides();
+    /// Trash was put somewhere: rows that are not shown now come back behind
+    /// it, unless it is behind a row that follows them.
+    void settleHiddenSides();
     void snapshotSettledRows();
     [[nodiscard]] QStringList windowTitlesForRow(int row) const;
 
     bool m_separateLaunchers = false;
     bool m_partitionPending = false;
+    int m_rowHolds = 0;
+    bool m_partitionHeld = false;
     bool m_reconcilingPartition = false;
     int m_pinnedTaskCount = 0;
     int m_chatStateRevision = 0;

@@ -34,6 +34,12 @@ QtObject {
     }
     function taskRow(i) { return i === trashIndex ? -1 : trashIndex >= 0 && i > trashIndex ? i - 1 : i }
     function taskModelIndex(i) { return tasksModel.index(taskRow(i), 0) }
+    // Balance of holdRows() calls; onSettle stands for a waiting repair.
+    property int rowHolds: 0
+    property var onSettle: null
+    function holdRows(hold) { rowHolds += hold ? 1 : -1 }
+    function settleRows() { if (rowHolds === 0 && onSettle) onSettle() }
+
     property int currentDesktop: 1
     // 0=ShowAll, 1=DimOtherDesktops, 2=CurrentOnly
     property int virtualDesktopMode: 0
@@ -97,6 +103,8 @@ QtObject {
 
     function reset() {
         trashIndex = -1
+        rowHolds = 0
+        onSettle = null
         trash.empty = true
         trash.heldModifiers = 0
         trash.trashed = []

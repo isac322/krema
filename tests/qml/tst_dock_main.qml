@@ -618,7 +618,7 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             let its = items(dock)
             let panel = its[0].parent.parent
             // Isolate insertion-marker geometry from the hold-to-drag gesture.
-            dock._dragSourceIndex = 0
+            dock._dragItem = its[0]
             dock._dragTargetIndex = 2
             dock._dragActive = true
             let indicator = T.findFirst(dock, o => o.z === 150 && o.radius === 1
@@ -771,7 +771,7 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
 
             // The nearest-drop midpoint and trailing hit edge both move with
             // the running zone. Raw Flow coordinates select the wrong task.
-            dock._dragSourceIndex = 2
+            dock._dragItem = its[2]
             let a = drawnBounds(its[2], dock)
             let b = drawnBounds(its[3], dock)
             let midpoint = (primaryNear(a) + primaryExtent(a) / 2
@@ -2216,15 +2216,15 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
 
             const at = i => its[i].mapToItem(dock, its[i].width / 2, 0).x
             // A pinned task may cross Trash in its zone, a running one may not.
-            dock._dragSourceIndex = 0
+            dock._dragItem = its[0]
             compare(dock.computeDropIndex(at(1)), 1)
             compare(dock.computeDropIndex(at(4)), 2)
-            dock._dragSourceIndex = 4
+            dock._dragItem = its[4]
             compare(dock.computeDropIndex(at(1)), 3)
             // Trash itself goes anywhere.
-            dock._dragSourceIndex = 1
+            dock._dragItem = its[1]
             compare(dock.computeDropIndex(at(4)), 4)
-            dock._dragSourceIndex = -1
+            dock._dragItem = null
 
             hoverItem(its[1])
             tryCompare(dock, "hoveredName", "Trash")
@@ -2314,6 +2314,69 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             }
         }
 
+
+        // Drags @p item onto @p onto without letting go. Returns the pointer.
+        function startDrag(dock, item, onto) {
+            let from = centerOf(item)
+            let to = centerOf(onto)
+            mouseMove(stage, from.x, from.y)
+            tryCompare(dock, "hoveredIndex", item.index)
+            mousePress(stage, from.x, from.y, Qt.LeftButton)
+            tryCompare(dock, "_dragPending", true, 2000)
+            mouseMove(stage, from.x + 12, from.y, -1, Qt.LeftButton)
+            tryCompare(item, "isDragSource", true)
+            mouseMove(stage, to.x, to.y, -1, Qt.LeftButton)
+            return to
+        }
+
+        function setUpDrag() {
+            DockSettings.previewEnabled = false
+            DockSettings.maxZoomFactor = 1
+            addTasks(["A", "B", "C", "D"], { IsLauncher: true, IsWindow: false })
+            return makeDock(4)
+        }
+
+        function test_dragFollowsItsItem() {
+            let dock = setUpDrag()
+            let its = items(dock)
+            startDrag(dock, its[1], its[3])
+            compare(DockModel.rowHolds, 1)
+            DockModel.tasksModel.removeTask(0)
+            verify(its[1].isDragSource)
+            // The layout moved with the row that went away.
+            tryVerify(() => items(dock).length === 3)
+            let to = centerOf(its[3])
+            mouseMove(stage, to.x, to.y, -1, Qt.LeftButton)
+            mouseRelease(stage, to.x, to.y, Qt.LeftButton)
+            compare(DockActions.callsTo("moveTask").map(c => c.args), [[0, 2]])
+            compare(DockModel.rowHolds, 0)
+        }
+
+        function test_dragEndsWithItsItem_data() {
+            return [{ tag: "released", out: false }, { tag: "dragged out", out: true }]
+        }
+        function test_dragEndsWithItsItem(data) {
+            let dock = setUpDrag()
+            let its = items(dock)
+            let to = startDrag(dock, its[1], its[3])
+            DockModel.tasksModel.removeTask(1)
+            compare(dock._dragActive, false)
+            compare(DockModel.rowHolds, 0)
+            compare(DockVisibility.dragActive, false)
+            if (data.out) dock._pointerLeft()
+            mouseRelease(stage, to.x, to.y, Qt.LeftButton)
+            compare(DockActions.calls, [], "the release acted on another app")
+        }
+
+        // A repair that waited for the drop moves rows before the drop counts.
+        function test_dropCountsAfterWaitingRepair() {
+            let dock = setUpDrag()
+            let its = items(dock)
+            let to = startDrag(dock, its[1], its[3])
+            DockModel.onSettle = () => DockModel.tasksModel.removeTask(0)
+            mouseRelease(stage, to.x, to.y, Qt.LeftButton)
+            compare(DockActions.callsTo("moveTask").map(c => c.args), [[0, 2]])
+        }
 
         function test_isDesktopFileUrl_data() {
             return [

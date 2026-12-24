@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Stopped Krema from crashing when a file dropped on an app icon started that app.
 - Dropped files on the icon under the pointer when the dock was on the left or right edge; another icon could receive them before.
 - Kept a starting app where it was dropped in the dock; it jumped to the end when its window opened.
+- Stopped a drag in the dock from moving or unpinning another app when an app closed or opened meanwhile.
 - Showed window titles that contain HTML tags as plain text in dock tooltips.
 - Stopped Krema from quitting when a file operation finished while no dock was on screen, for example during startup.
 

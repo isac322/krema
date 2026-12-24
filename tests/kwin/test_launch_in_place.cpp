@@ -1247,6 +1247,19 @@ bool awaitItems(const QString &expected)
     return settled;
 }
 
+/// reaches() with Trash: the row of a new window can be replaced once more.
+bool reachesItems(const QString &expected)
+{
+    const auto reached = [&expected] {
+        return itemLayout().join(QLatin1Char(' ')) == expected;
+    };
+    if (QTest::qWaitFor(reached, kTimeoutMs)) {
+        QTest::qWait(500);
+    }
+    UNSCOPED_INFO("expected " << expected.toStdString() << ", have " << itemLayout().join(QLatin1Char(' ')).toStdString());
+    return reached();
+}
+
 /// awaitItems() with @p windows windows. Needed after a start: the row of the
 /// startup notification goes away before that of the window comes.
 bool awaitWindows(const QString &expected, int windows)
@@ -1440,6 +1453,21 @@ TEST_CASE("A running app keeps its side of Trash while another desktop is shown"
     REQUIRE(awaitItems(QStringLiteral("L0 T L1")));
     REQUIRE(show(1));
     CHECK(awaitWindows(QStringLiteral("L0 T W-1 L1"), 1));
+
+    // Moving Trash decides anew where hidden windows come back. Both windows
+    // are in front of Trash when the first desktop is left.
+    model().setPinnedLaunchers({});
+    model().setTrashSlot(-1);
+    REQUIRE(children.start(QStringLiteral("krema-inplace-unpinned-v")));
+    REQUIRE(reachesItems(QStringLiteral("W-1 W-1 T")));
+    REQUIRE(show(2));
+    REQUIRE(awaitItems(QStringLiteral("T")));
+    REQUIRE(children.start(QStringLiteral("krema-inplace-unpinned")));
+    REQUIRE(reachesItems(QStringLiteral("W-1 T")));
+    REQUIRE(model().moveTask(1, 0));
+    REQUIRE(awaitItems(QStringLiteral("T W-1")));
+    REQUIRE(show(1));
+    CHECK(reachesItems(QStringLiteral("T W-1 W-1")));
 }
 
 TEST_CASE("A starting app stays where it was dropped when its window arrives", "[launch-in-place][trash]")
@@ -1482,6 +1510,67 @@ TEST_CASE("A starting app stays where it was dropped when its window arrives", "
         model().setTrashSlot(1);
         CHECK(awaitWindows(QStringLiteral("L0 W-1 T L1"), 1));
     }
+}
+
+namespace
+{
+/// Leaves "W-1 L0 L1": an unpinned app that is starting, dragged to the front.
+void requireStartupInFront(StartupChildren &started)
+{
+    REQUIRE(started.install());
+    configure(false);
+    REQUIRE(awaitLayout({QStringLiteral("L0"), QStringLiteral("L1"), QStringLiteral("L2")}));
+    TransitionTrace trace;
+    requireStartupChild(started, 2, trace);
+    REQUIRE(awaitLayout({QStringLiteral("L0"), QStringLiteral("L1"), QStringLiteral("W2")}));
+    started.noteStartupObserved();
+    REQUIRE(model().tasks().requestRemoveLauncher(QUrl(launcher(kAppIds[2]))));
+    REQUIRE(awaitLayout({QStringLiteral("L0"), QStringLiteral("L1"), QStringLiteral("W-1")}));
+    REQUIRE(model().moveTask(2, 0));
+    REQUIRE(awaitLayout({QStringLiteral("W-1"), QStringLiteral("L0"), QStringLiteral("L1")}));
+}
+} // namespace
+
+TEST_CASE("Rows stay put during a drag and are repaired after it", "[launch-in-place][trash]")
+{
+    const auto cleanup = qScopeGuard([] {
+        configure(false);
+        CHECK(awaitLayout({QStringLiteral("L0"), QStringLiteral("L1"), QStringLiteral("L2")}));
+    });
+    const QStringList appended{QStringLiteral("L0"), QStringLiteral("L1"), QStringLiteral("W-1")};
+    const QStringList repaired{QStringLiteral("W-1"), QStringLiteral("L0"), QStringLiteral("L1")};
+    StartupChildren started;
+    requireStartupInFront(started);
+    // Two docks: the rows are free when the last one lets go.
+    model().holdRows(true);
+    model().holdRows(true);
+    REQUIRE(started.release(true));
+    CHECK(reaches(appended));
+    model().holdRows(false);
+    REQUIRE(settleEvents());
+    CHECK(layout() == appended);
+    model().holdRows(false);
+    model().settleRows();
+    CHECK(layout() == repaired);
+    CHECK(reaches(repaired));
+}
+
+TEST_CASE("A failed start leaves no place for a later one", "[launch-in-place][trash]")
+{
+    const auto cleanup = qScopeGuard([] {
+        configure(false);
+        CHECK(awaitLayout({QStringLiteral("L0"), QStringLiteral("L1"), QStringLiteral("L2")}));
+    });
+    {
+        StartupChildren started;
+        requireStartupInFront(started);
+        // The app quits without a window.
+    }
+    REQUIRE(awaitLayout({QStringLiteral("L0"), QStringLiteral("L1")}));
+    QTest::qWait(11000); // DockModel gives a late window 10 s
+    Children children;
+    REQUIRE(children.start(kAppIds[2]));
+    CHECK(reaches({QStringLiteral("L0"), QStringLiteral("L1"), QStringLiteral("W-1")}));
 }
 
 int main(int argc, char *argv[])

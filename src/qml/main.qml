@@ -414,7 +414,23 @@ Item {
 
     // --- Internal drag state ---
     property bool _dragActive: false
-    property int _dragSourceIndex: -1
+    // The pressed item, not its index: rows can come and go meanwhile.
+    property DockItem _dragItem: null
+    readonly property int _dragSourceIndex: _dragItem ? _dragItem.index : -1
+    property bool _dragHeld: false  // from the press to the end of the drag
+    on_DragSourceIndexChanged: {
+        // The item is gone, and what slides into its place was not meant.
+        if (_dragHeld && _dragSourceIndex < 0) {
+            _dragWasActive = true
+            cancelDrag()
+        }
+    }
+
+    // Nothing may move by itself under a dragged icon or file.
+    readonly property bool _holdsRows: _dragActive || externalDropArea.containsDrag
+    on_HoldsRowsChanged: DockModel.holdRows(_holdsRows)
+    Component.onDestruction: if (_holdsRows) DockModel.holdRows(false)
+
     property int _dragTargetIndex: -1
     property real _dragCurrentX: 0
     property real _dragCurrentY: 0
@@ -435,11 +451,35 @@ Item {
     // Cancel an active internal drag without reordering (Escape). The button is
     // still held: _dragWasActive stays set so the eventual release is not a click.
     function cancelDrag() {
+        dragHoldTimer.stop()
+        root._dragHeld = false
         root._dragActive = false
         root._dragPending = false
-        root._dragSourceIndex = -1
+        root._dragItem = null
         root._dragTargetIndex = -1
         DockVisibility.setDragActive(false)
+    }
+
+    // The button was let go: move the item next to the one it was dropped on.
+    function _dropDrag() {
+        const source = root._dragItem
+        const target = dockRepeater.itemAt(computeDropIndex(DockView.isVertical ? root._dragCurrentY : root._dragCurrentX))
+        if (!source || !target || target === source) {
+            cancelDrag()
+            return
+        }
+        const name = source.displayName
+        const behind = target.index > source.index
+        cancelDrag()
+        // Rows that waited for the end of the drag move first.
+        DockModel.settleRows()
+        const from = source.index
+        let to = target.index
+        if (dockRepeater.itemAt(from) !== source || dockRepeater.itemAt(to) !== target) return
+        if (behind && from > to) ++to
+        else if (!behind && from < to) --to
+        if (from !== to && DockActions.moveTask(from, to))
+            Accessible.announce(i18n("Moved %1 to position %2", name, to + 1), Accessible.Polite)
     }
     // Return an item's unscaled rest-slot start in dockPanel coordinates.
     // The primary axis includes the allocated separator slot; the secondary
@@ -781,21 +821,10 @@ Item {
         // Hide preview with delay (allows mouse to move to preview surface)
         PreviewController.hidePreviewDelayed()
         // Drag-out: if an active drag leaves the dock, unpin the launcher
-        if (_dragActive) {
-            if (DockModel.isPinned(_dragSourceIndex)) {
-                DockActions.removeLauncher(_dragSourceIndex)
-            }
-            _dragActive = false
-            _dragPending = false
-            _dragSourceIndex = -1
-            _dragTargetIndex = -1
-            DockVisibility.setDragActive(false)
-        } else {
-            dragHoldTimer.stop()
-            _dragPending = false
-            _dragSourceIndex = -1
-            _dragTargetIndex = -1
+        if (_dragActive && DockModel.isPinned(_dragSourceIndex)) {
+            DockActions.removeLauncher(_dragSourceIndex)
         }
+        cancelDrag()
         // preview visible이면 dock hover 상태 유지 (입력 영역 축소 방지)
         if (!PreviewController.visible) {
             DockVisibility.setHovered(false)
@@ -894,7 +923,8 @@ Item {
             if (mouse.button === Qt.LeftButton && root.hoveredIndex >= 0) {
                 // The pressed item, not the one under the pointer when the hold
                 // timer fires: on a busy machine that is a neighbor.
-                root._dragSourceIndex = root.hoveredIndex
+                root._dragItem = dockRepeater.itemAt(root.hoveredIndex)
+                root._dragHeld = root._dragItem !== null
                 root._dragStartX = mouse.x
                 root._dragStartY = mouse.y
                 dragHoldTimer.restart()
@@ -902,30 +932,11 @@ Item {
         }
 
         onReleased: function(mouse) {
-            dragHoldTimer.stop()
-
-            if (root._dragActive) {
-                // Execute reorder
-                if (root._dragTargetIndex >= 0 && root._dragTargetIndex !== root._dragSourceIndex) {
-                    let item = dockRepeater.itemAt(root._dragSourceIndex)
-                    let name = item ? item.displayName : ""
-                    if (DockActions.moveTask(root._dragSourceIndex, root._dragTargetIndex)) {
-                        Accessible.announce(
-                            i18n("Moved %1 to position %2", name, root._dragTargetIndex + 1),
-                            Accessible.Polite)
-                    }
-                }
-                // Reset drag state
-                root._dragActive = false
-                root._dragPending = false
-                root._dragSourceIndex = -1
-                root._dragTargetIndex = -1
-                DockVisibility.setDragActive(false)
-            } else {
-                root._dragPending = false
-                root._dragSourceIndex = -1
-            }
+            if (root._dragActive) root._dropDrag()
+            else root.cancelDrag()
         }
+        // A popup or the compositor took the pointer away.
+        onCanceled: root.cancelDrag()
 
         // Click handling: uses hoveredIndex from scaled hit testing
         // so clicks work correctly on zoomed icons
@@ -1470,7 +1481,7 @@ Item {
 
                     // Drag and drop visual feedback
                     isDragSource: root._dragActive && root._dragSourceIndex === index
-                    isExternalDropTarget: externalDropArea.highlights(taskDelegate, index)
+                    isExternalDropTarget: externalDropArea.highlights(taskDelegate)
                 }
             }
         }
@@ -1550,9 +1561,7 @@ Item {
         // DropArea `keys` match Drag.keys of the source, not MIME formats,
         // so no filter is set here; MIME URI lists are handled in normalizedUrls().
 
-        property int dropTargetIndex: -1
-
-        // With Trash: the highlighted item itself, not its index, because rows
+        // The highlighted item itself, not its index, because rows
         // can shift during a drag. Becomes null when the item goes away.
         property DockItem dropTarget: null
         readonly property bool overTrash: containsDrag && (dropTarget?.isTrash ?? false)
@@ -1569,8 +1578,8 @@ Item {
         // The item under the pointer at that event or once the dock was shown.
         property DockItem _aimed: null
 
-        function highlights(item, index) {
-            return containsDrag && (withTrash ? dropTarget === item : dropTargetIndex === index)
+        function highlights(item) {
+            return containsDrag && dropTarget === item
         }
         function _itemAt(x, y) {
             return dockRepeater.itemAt(root.computeExternalDropIndex(
@@ -1613,7 +1622,6 @@ Item {
             dropTarget = possible ? dock.item : null
         }
         function _finish() {
-            dropTargetIndex = -1
             dropTarget = null
             _aimed = null
             _accepted = false
@@ -1696,7 +1704,7 @@ Item {
 
         onPositionChanged: function(drag) {
             if (!withTrash)
-                dropTargetIndex = root.computeExternalDropIndex(DockView.isVertical ? drag.y : drag.x)
+                dropTarget = dockRepeater.itemAt(root.computeExternalDropIndex(DockView.isVertical ? drag.y : drag.x))
             else if ((_accepted = _aim(drag.x, drag.y)))
                 drag.accept(Qt.CopyAction)
             else
@@ -1716,7 +1724,7 @@ Item {
 
             if (urls.length === 0) {
                 drop.accepted = false
-                dropTargetIndex = -1
+                dropTarget = null
                 return
             }
 
@@ -1727,14 +1735,14 @@ Item {
             if (isLauncher) {
                 // .desktop file -> add as pinned launcher
                 DockActions.addLauncher(firstUrl)
-            } else if (dropTargetIndex >= 0) {
+            } else if (dropTarget) {
                 // Regular file(s) on an app icon -> open with that app
-                DockActions.openUrlsWithTask(dropTargetIndex, urls)
+                DockActions.openUrlsWithTask(dropTarget.index, urls)
             }
             // else: regular file on dock background -> no action
 
             drop.accepted = true
-            dropTargetIndex = -1
+            dropTarget = null
         }
 
         onExited: _finish()

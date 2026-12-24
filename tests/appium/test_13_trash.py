@@ -146,6 +146,12 @@ def drag_from_source(krema, path, aim, *, actions="both", key=None, payload="por
         inp.press("left", *start)
         way = inp.line(start, end, 24)
         inp.move_path(way[:8], step_ms=30)
+        # Until KWin has the drag, the source window gets the pointer events, and
+        # one that belongs to the dock would be lost.
+        wait_until(
+            lambda: re.search(r"\bwl_data_source[#@]\d+\.(target|action)\(", wire_log(events).read_text(errors="replace")),
+            message="the drag started",
+        )
         if key:
             # Only now: KWin refuses a drag that starts after a key press.
             hold_key("keyDown", key)

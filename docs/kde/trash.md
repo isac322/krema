@@ -104,7 +104,11 @@ and again on release. `krema::DragFiles` finds out which files a drop on Trash m
   not in a trash directory: Dolphin's Trash view drags the stored files. KIO uses
   only `path()`, so a URL with a host is refused too.
 - An external drag gives the dock no keyboard focus, and Qt's drag events carry no
-  modifiers; `KModifierKeyInfo` asks KWin (`org_kde_kwin_keystate`).
+  modifiers; `KModifierKeyInfo` asks KWin (`org_kde_kwin_keystate`). KWin before 6.6 gives that
+  interface only to apps whose desktop file lists it in `X-KDE-Wayland-Interfaces`, and
+  `KModifierKeyInfo` then reports no key as held, without an error. Ours lists it. A binary that KWin
+  cannot match to the installed desktop file, such as one run from the build tree, therefore ignores
+  held keys on such a KWin: the drop moves the files to the Trash, and the source still hears Copy.
 - Start jobs and applications after the drop handler has returned (queued call). A
   nested event loop inside it lets the end of the drag free what Qt Quick still
   uses, which crashes in `deliverDragEvent()`.

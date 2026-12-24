@@ -109,6 +109,10 @@ and again on release. `krema::DragFiles` finds out which files a drop on Trash m
   `KModifierKeyInfo` then reports no key as held, without an error. Ours lists it. A binary that KWin
   cannot match to the installed desktop file, such as one run from the build tree, therefore ignores
   held keys on such a KWin: the drop moves the files to the Trash, and the source still hears Copy.
+- KWin 6.3 keeps the offer of the window that the pointer just left, and applies a late
+  `accept(null)` from it to the drag. If that arrives after the dock has accepted, KWin cancels a
+  release until the pointer moves again. The dock gets no event about it. Nothing is lost: the drop
+  does nothing. KWin 6.4 deletes the old offer (`DataDeviceInterface::updateDragTarget()`).
 - Start jobs and applications after the drop handler has returned (queued call). A
   nested event loop inside it lets the end of the drag free what Qt Quick still
   uses, which crashes in `deliverDragEvent()`.

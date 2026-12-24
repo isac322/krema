@@ -158,7 +158,9 @@ def drag_from_source(krema, path, aim, *, actions="both", key=None, payload="por
         # Rest on the target: the source learns only after a round trip that the
         # dock accepts, and a release before that cancels any Wayland drag.
         if jump:
-            # One event on the dock, then none.
+            # One event on the dock, then none. No app window may lie under the
+            # first point: KWin before 6.4 applies the late refusal of a window
+            # just left to the dock too, which gets no event about it.
             inp.move_path([(end[0], end[1] - 200), end], step_ms=30)
             time.sleep(0.5)
         else:
@@ -193,6 +195,17 @@ def drag_from_source(krema, path, aim, *, actions="both", key=None, payload="por
         wait_until(lambda: not any(w.pid == source.pid for w in kwin.windows()), message="drag source gone")
         wait_stable(krema.item_names)
         krema.move_away()
+
+
+def wait_app_closed(krema: Krema, close_opened_apps, items: list[str]) -> None:
+    """Close the app that a drop opened; its window would disturb the next drag."""
+
+    def closed() -> bool:
+        close_opened_apps()
+        return krema.item_names() == items and not kwin.app_windows()
+
+    time.sleep(1)
+    wait_until(closed, timeout=15, message="the opened app closed")
 
 
 def on_trash(krema: Krema) -> tuple[int, int]:
@@ -339,15 +352,7 @@ def test_no_key_over_a_resting_pointer_ends_a_drag_as_move(
         with open(env.artifact_path("trash-actions.tsv"), "a") as table:
             print(trash, target, when, "+".join(keys) or "none", *krema.drag_end, "trashed" if taken else "kept", sep="\t", file=table)
         if target == "app":
-            # A window that opens during the next drag would disturb it.
-            items = [*APPS, TRASH] if trash else APPS
-
-            def closed() -> bool:
-                close_opened_apps()
-                return krema.item_names() == items and not kwin.app_windows()
-
-            time.sleep(1)
-            wait_until(closed, timeout=15, message="the opened app closed")
+            wait_app_closed(krema, close_opened_apps, [*APPS, TRASH] if trash else APPS)
         # Copy, or no drop at all.
         assert krema.drag_end in (("finished", COPY), ("cancelled", COPY), ("cancelled", IGNORED)), keys
         if target == "app":
@@ -482,9 +487,10 @@ def test_trash_takes_a_file_from_a_resting_pointer(krema: Krema) -> None:
 
 
 @pytest.mark.kremarc(CONFIG)
-def test_app_and_trash_take_a_file_after_one_jump(krema: Krema) -> None:
+def test_app_and_trash_take_a_file_after_one_jump(krema: Krema, close_opened_apps) -> None:
     path = home_file("trash-jump.txt")
     assert drag_from_source(krema, path, on_app, jump=True, accepted=True) == COPY
+    wait_app_closed(krema, close_opened_apps, [*APPS, TRASH])
     assert drag_from_source(krema, path, on_trash, jump=True, accepted=True) == COPY
     wait_until(lambda: trashed(krema) == ["trash-jump.txt"], timeout=15, message="file trashed")
 

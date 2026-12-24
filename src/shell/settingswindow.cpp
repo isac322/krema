@@ -36,7 +36,11 @@
 #include <array>
 #include <utility>
 
-Q_LOGGING_CATEGORY(lcSettingsWindow, "krema.settings.window")
+#ifdef __GLIBC__
+#include <malloc.h>
+#endif
+
+Q_LOGGING_CATEGORY(lcSettingsWindow, "krema.settings.window", QtInfoMsg)
 
 namespace
 {

@@ -8,7 +8,7 @@
 #include <QGuiApplication>
 #include <QLoggingCategory>
 
-Q_LOGGING_CATEGORY(lcPlatformFactory, "krema.platform.factory")
+Q_LOGGING_CATEGORY(lcPlatformFactory, "krema.platform.factory", QtInfoMsg)
 
 namespace krema
 {

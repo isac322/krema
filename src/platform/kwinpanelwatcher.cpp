@@ -18,7 +18,7 @@
 
 #include <cmath>
 
-Q_LOGGING_CATEGORY(lcPanelWatcher, "krema.platform.panelwatcher")
+Q_LOGGING_CATEGORY(lcPanelWatcher, "krema.platform.panelwatcher", QtInfoMsg)
 
 namespace krema
 {

@@ -29,7 +29,7 @@
 #include <algorithm>
 #include <utility>
 
-Q_LOGGING_CATEGORY(lcMultiDock, "krema.shell.multidock")
+Q_LOGGING_CATEGORY(lcMultiDock, "krema.shell.multidock", QtInfoMsg)
 
 namespace krema
 {

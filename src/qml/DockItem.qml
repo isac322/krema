@@ -280,12 +280,6 @@ Item {
 
     // Blink opacity multiplier (animated by type 6)
     property real _blinkOpacity: 1.0
-    on_BlinkOpacityChanged: {
-        if (_blinkOpacity !== 1.0)
-            console.log("[ANIM-TRACE] _blinkOpacity=" + _blinkOpacity.toFixed(3)
-                + " → iconOpacity=" + iconImage.opacity.toFixed(3)
-                + " for '" + displayName + "'")
-    }
 
     // Dot blink opacity (animated by type 5)
     property real _dotBlinkOpacity: 1.0

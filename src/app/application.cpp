@@ -35,7 +35,7 @@
 
 #include <algorithm>
 
-Q_LOGGING_CATEGORY(lcApp, "krema.app")
+Q_LOGGING_CATEGORY(lcApp, "krema.app", QtInfoMsg)
 
 // Static library resources must be explicitly initialized.
 // Must be called from global namespace, not inside krema namespace.

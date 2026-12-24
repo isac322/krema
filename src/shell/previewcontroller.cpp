@@ -21,7 +21,7 @@
 #include <QQuickView>
 #include <QScreen>
 
-Q_LOGGING_CATEGORY(lcPreview, "krema.shell.preview")
+Q_LOGGING_CATEGORY(lcPreview, "krema.shell.preview", QtInfoMsg)
 
 namespace krema
 {

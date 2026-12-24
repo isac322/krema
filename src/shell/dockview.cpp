@@ -24,7 +24,7 @@
 #include <QScreen>
 #include <QtQml>
 
-Q_LOGGING_CATEGORY(lcDockView, "krema.shell.dockview")
+Q_LOGGING_CATEGORY(lcDockView, "krema.shell.dockview", QtInfoMsg)
 
 namespace krema
 {

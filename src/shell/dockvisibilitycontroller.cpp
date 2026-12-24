@@ -13,7 +13,7 @@
 
 #include <algorithm>
 
-Q_LOGGING_CATEGORY(lcVisibility, "krema.shell.visibility")
+Q_LOGGING_CATEGORY(lcVisibility, "krema.shell.visibility", QtInfoMsg)
 
 namespace krema
 {

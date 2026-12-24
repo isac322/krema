@@ -20,7 +20,7 @@
 #include <cmath>
 #include <limits>
 
-Q_LOGGING_CATEGORY(lcLauncherEntry, "krema.launcherentry")
+Q_LOGGING_CATEGORY(lcLauncherEntry, "krema.launcherentry", QtInfoMsg)
 
 namespace krema
 {

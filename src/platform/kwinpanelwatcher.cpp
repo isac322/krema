@@ -49,7 +49,8 @@ var lastReport = "";
 var stripDepth = %5;
 // Output geometries of the last report: Krema tests the pointer against the same ones.
 var outputRects = [];
-var lastStrips = 0;
+// Edge strips holding the pointer, as four bits per entry of outputRects.
+var lastStrips = [];
 var debounce = new QTimer();
 debounce.singleShot = true;
 debounce.interval = 50;
@@ -94,24 +95,29 @@ function report() {
     }
     // The pointer can be in another strip now without having moved.
     var p = workspace.cursorPos;
-    lastStrips = stripsAt(p.x, p.y);
+    lastStrips = [];
+    updateStrips(p.x, p.y);
     callDBus("%2", "%3", "%4", "updatePanels", json, p.x, p.y);
 }
 
-// Which edge strips (x, y) lies in: 0 for none, else unique per outputs and
-// edges. Mirrored outputs overlap, so every output counts.
-function stripsAt(x, y) {
-    var strips = 0;
+// Updates lastStrips for (x, y) in place and returns whether it changed.
+// Mirrored outputs overlap, so every output counts.
+function updateStrips(x, y) {
+    var changed = false;
     for (var i = 0; i < outputRects.length; ++i) {
         var g = outputRects[i];
         var left = x - g[0], top = y - g[1];
         var right = g[2] - 1 - left, bottom = g[3] - 1 - top;
-        strips *= 16;
+        var strips = 0;
         if (left >= 0 && top >= 0 && right >= 0 && bottom >= 0) {
-            strips += (top < stripDepth ? 1 : 0) + (bottom < stripDepth ? 2 : 0) + (left < stripDepth ? 4 : 0) + (right < stripDepth ? 8 : 0);
+            strips = (top < stripDepth ? 1 : 0) + (bottom < stripDepth ? 2 : 0) + (left < stripDepth ? 4 : 0) + (right < stripDepth ? 8 : 0);
+        }
+        if (strips !== lastStrips[i]) {
+            lastStrips[i] = strips;
+            changed = true;
         }
     }
-    return strips;
+    return changed;
 }
 
 // Every report is a D-Bus call and a wakeup of Krema, and the reveal trigger
@@ -119,12 +125,9 @@ function stripsAt(x, y) {
 // enters or leaves one, not while it moves inside or outside them.
 function reportCursor() {
     var p = workspace.cursorPos;
-    var strips = stripsAt(p.x, p.y);
-    if (strips === lastStrips) {
-        return;
+    if (updateStrips(p.x, p.y)) {
+        callDBus("%2", "%3", "%4", "notifyCursorMoved", p.x, p.y);
     }
-    lastStrips = strips;
-    callDBus("%2", "%3", "%4", "notifyCursorMoved", p.x, p.y);
 }
 
 function schedule() {

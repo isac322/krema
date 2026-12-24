@@ -108,8 +108,9 @@ previews via PipeWire, and deep integration with KDE Plasma desktop.
 %prep
 %if "%{?krema_qt_release}" != ""
 # mock writes a source package before it installs Qt, so without the Qt suffix,
-# and another one after the build. It fails if it finds both.
-rm -f %{_srcrpmdir}/%{name}-%{version}-%{krema_base_release}.src.rpm
+# and another one after the build. It fails if it finds both. The path is mock's
+# own build directory, so other builds keep their source packages.
+rm -f /builddir/build/SRPMS/%{name}-%{version}-%{krema_base_release}.src.rpm
 %endif
 %autosetup -p1
 

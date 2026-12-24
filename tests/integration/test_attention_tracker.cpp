@@ -417,10 +417,10 @@ TEST_CASE("Ferdium's first message counts when it announced zero before", "[atte
 TEST_CASE("Showing badges again does not reveal the dock for the counts they hid", "[attention-tracker][launcher-entry]")
 {
     const QUrl konsole(QStringLiteral("applications:org.kde.konsole.desktop"));
-    const auto announce = [](int count) {
+    const auto announce = [](int count, bool visible = true) {
         auto signal = QDBusMessage::createSignal(QStringLiteral("/test"), QStringLiteral("com.canonical.Unity.LauncherEntry"), QStringLiteral("Update"));
         signal << QStringLiteral("application://org.kde.konsole.desktop")
-               << QVariantMap{{QStringLiteral("count"), qint64(count)}, {QStringLiteral("count-visible"), true}};
+               << QVariantMap{{QStringLiteral("count"), qint64(count)}, {QStringLiteral("count-visible"), visible}};
         QDBusConnection::sessionBus().send(signal);
     };
     auto config = KSharedConfig::openConfig(QStringLiteral("plasmanotifyrc"));
@@ -437,7 +437,8 @@ TEST_CASE("Showing badges again does not reveal the dock for the counts they hid
     const auto restore = qScopeGuard([&] {
         group.deleteEntry(key, KConfig::Notify);
         config->sync();
-        announce(0);
+        // The other test cases of this process share the entry.
+        announce(0, false);
     });
 
     Session session(konsole.toString());

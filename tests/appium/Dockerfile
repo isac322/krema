@@ -62,10 +62,11 @@ RUN pip3 install --no-cache-dir --break-system-packages \
 FROM base AS swas-build
 # KDE selenium-webdriver-at-spi. Not packaged in Fedora 43 -> build a pinned
 # commit (master 2026-06-29, "Fix focus action name with Qt 6.12").
+# From KDE's GitHub mirror: invent.kde.org answers CI runners with 403.
 ARG SWAS_COMMIT=d45a21e8f1b3591dc921f0be85f1ecd834cbe413
 COPY tools/inputsynth-fixes.patch tools/run-output-count.patch tools/run-permission-checks.patch tools/session-attach-probe-first.patch tools/pipelined-tree.patch tools/component-interface-cache.patch /src/
 RUN git init /src/swas && cd /src/swas \
-    && git remote add origin https://invent.kde.org/sdk/selenium-webdriver-at-spi.git \
+    && git remote add origin https://github.com/KDE/selenium-webdriver-at-spi.git \
     && git fetch --depth 1 origin "${SWAS_COMMIT}" \
     && git checkout --detach FETCH_HEAD \
     && git apply /src/inputsynth-fixes.patch /src/run-output-count.patch /src/run-permission-checks.patch /src/session-attach-probe-first.patch /src/pipelined-tree.patch /src/component-interface-cache.patch \

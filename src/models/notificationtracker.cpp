@@ -759,29 +759,35 @@ int NotificationTracker::unreadCount(const QString &desktopEntry) const
     return 0;
 }
 
+bool NotificationTracker::sniEntryMatches(const SniEntry &entry, const QString &appId)
+{
+    const QString normalized = canonicalDesktopId(appId);
+    if (normalized.isEmpty()) {
+        return false;
+    }
+    if (canonicalDesktopId(entry.id) == normalized || sniIdsMatch(entry.id, appId)) {
+        return true;
+    }
+    // Chromium's generic Ids: the Title or ToolTip names the app.
+    if (!entry.id.trimmed().startsWith(QLatin1String("chrome_status_icon_"), Qt::CaseInsensitive)) {
+        return false;
+    }
+    return canonicalDesktopId(entry.title) == normalized || canonicalDesktopId(entry.toolTipTitle) == normalized
+        || (sniChatClientForId(appId) == SniChatClient::Slack
+            && (sniChatClientForId(entry.title) == SniChatClient::Slack || sniChatClientForId(entry.toolTipTitle) == SniChatClient::Slack));
+}
+
 const NotificationTracker::SniEntry *NotificationTracker::sniEntryForApp(const QString &appId) const
 {
     if (appId.isEmpty()) {
         return nullptr;
     }
-    const QString normalized = canonicalDesktopId(appId);
-    if (normalized.isEmpty()) {
-        return nullptr;
-    }
+
     const SniEntry *best = nullptr;
     QString bestKey;
     int bestRank = -1;
-    const QString slackId = canonicalDesktopId(QStringLiteral("slack"));
     for (auto it = m_sniItems.cbegin(); it != m_sniItems.cend(); ++it) {
-        const QString rawId = it->id.trimmed().toLower();
-        const QString titleId = canonicalDesktopId(it->title);
-        const QString toolTipId = canonicalDesktopId(it->toolTipTitle);
-        const bool exactMatch = canonicalDesktopId(it->id) == normalized || sniIdsMatch(it->id, appId);
-        const bool chromeTitleMatch = rawId.startsWith(QStringLiteral("chrome_status_icon_"))
-            && (titleId == normalized || toolTipId == normalized
-                || (sniChatClientForId(appId) == SniChatClient::Slack
-                    && (sniChatClientForId(it->title) == SniChatClient::Slack || sniChatClientForId(it->toolTipTitle) == SniChatClient::Slack)));
-        if (!exactMatch && !chromeTitleMatch) {
+        if (!sniEntryMatches(*it, appId)) {
             continue;
         }
         const int rank = it->status == QLatin1String("NeedsAttention") ? 2 : (it->status == QLatin1String("Active") ? 1 : 0);
@@ -792,6 +798,28 @@ const NotificationTracker::SniEntry *NotificationTracker::sniEntryForApp(const Q
         }
     }
     return best;
+}
+
+QHash<QString, int> NotificationTracker::unreadSources(const QString &appId) const
+{
+    QHash<QString, int> sources;
+    if (!badgesEnabled(appId)) {
+        return sources;
+    }
+    sources.insert(QStringLiteral("notifications"), unreadCount(appId));
+    if (sniChatClientForId(appId) == SniChatClient::Ferdium) {
+        // Its tray item only mirrors these counters.
+        if (m_ferdiumCountsRead) {
+            sources.insert(QStringLiteral("ferdium"), sniChatMentionCount(appId));
+        }
+        return sources;
+    }
+    for (auto it = m_sniItems.cbegin(); it != m_sniItems.cend(); ++it) {
+        if (!it->id.isEmpty() && it->toolTipRead && sniEntryMatches(*it, appId)) {
+            sources.insert(QStringLiteral("tray %1 %2").arg(it->generation).arg(it.key()), it->keptMentionCount.value_or(it->chatMentionCount));
+        }
+    }
+    return sources;
 }
 
 bool NotificationTracker::sniNeedsAttention(const QString &appId) const
@@ -1182,9 +1210,13 @@ void NotificationTracker::setupFerdiumWatcher()
     }
 }
 
-void NotificationTracker::setFerdiumCounts(quint32 directCount, quint32 indirectCount)
+void NotificationTracker::setFerdiumCounts(quint32 directCount, quint32 indirectCount, bool directRead)
 {
+    const bool readChanged = std::exchange(m_ferdiumCountsRead, directRead) != directRead;
     if (m_ferdiumDirectCount == directCount && m_ferdiumIndirectCount == indirectCount) {
+        if (readChanged) {
+            bumpRevision();
+        }
         return;
     }
 
@@ -1235,7 +1267,7 @@ void NotificationTracker::queryFerdiumCounts(quint64 generation)
             const QVariantMap properties = reply.value();
             const quint32 directCount = unwrapDbusVariant(properties.value(QString::fromLatin1(kFerdiumDirectProperty))).toUInt();
             const quint32 indirectCount = unwrapDbusVariant(properties.value(QString::fromLatin1(kFerdiumIndirectProperty))).toUInt();
-            setFerdiumCounts(directCount, indirectCount);
+            setFerdiumCounts(directCount, indirectCount, true);
         }
         if (m_ferdiumQueryPending) {
             m_ferdiumQueryPending = false;
@@ -1255,21 +1287,19 @@ void NotificationTracker::onFerdiumServiceOwnerChanged(const QString &service, c
     m_ferdiumQueryPending = false;
     m_ferdiumServiceOwned = !newOwner.isEmpty();
     m_ferdiumFallbackSuppressed = newOwner.isEmpty();
-    bool sniFallbackCleared = false;
     QStringList ferdiumSniKeys;
     QStringList pendingIdSniKeys;
     for (auto it = m_sniItems.begin(); it != m_sniItems.end(); ++it) {
         const bool isFerdium = sniChatClientForId(it->id) == SniChatClient::Ferdium;
         const bool isPendingId = it->id.isEmpty();
         if (isFerdium || (m_ferdiumServiceOwned && isPendingId)) {
-            if (!it->iconPixmapImage.isNull() || !it->iconImage.isNull() || it->chatUnreadState != 0 || it->chatMentionCount != 0) {
-                sniFallbackCleared = true;
-            }
             it->generation = ++m_sniItemGeneration;
             it->ferdiumOwnerGeneration = m_ferdiumOwnerGeneration;
             it->iconQueryInFlight = false;
             it->iconQueryPending = false;
             it->iconQueryOutstanding = 0;
+            it->toolTipRead = false;
+            it->keptMentionCount.reset();
             it->iconPixmapImage = {};
             it->iconImage = {};
             it->chatUnreadState = 0;
@@ -1283,8 +1313,8 @@ void NotificationTracker::onFerdiumServiceOwnerChanged(const QString &service, c
         }
     }
     const int revBefore = m_revision;
-    setFerdiumCounts(0, 0);
-    if (sniFallbackCleared && m_revision == revBefore) {
+    setFerdiumCounts(0, 0, false);
+    if (m_revision == revBefore) {
         bumpRevision();
     }
     qCInfo(lcNotif) << "Ferdium owner changed; owned=" << m_ferdiumServiceOwned;
@@ -1335,7 +1365,7 @@ void NotificationTracker::onFerdiumPropertiesChanged(const QString &interfaceNam
         ++m_ferdiumOwnerGeneration;
         m_ferdiumQueryInFlight = false;
         m_ferdiumQueryPending = false;
-        setFerdiumCounts(directCount, indirectCount);
+        setFerdiumCounts(directCount, indirectCount, m_ferdiumCountsRead || hasDirect);
     }
     if (invalidated || (hadInFlightOrPending && (!hasDirect || !hasIndirect))) {
         queryFerdiumCounts(m_ferdiumOwnerGeneration);
@@ -1639,6 +1669,12 @@ void NotificationTracker::querySniProperty(const QString &key,
                 const QString oldToolTipTitle = it->toolTipTitle;
                 const QString oldToolTipSubTitle = it->toolTipSubTitle;
                 if (property == QLatin1String("ToolTip")) {
+                    if (it->id.isEmpty()) {
+                        // Not counted yet: only a known app has a mention count.
+                        it->toolTipRead = false;
+                    } else if (it->toolTipRead && !it->keptMentionCount) {
+                        it->keptMentionCount = it->chatMentionCount;
+                    }
                     it->toolTipTitle.clear();
                     it->toolTipSubTitle.clear();
                 } else if (property == QLatin1String("IconPixmap")) {
@@ -1686,6 +1722,8 @@ void NotificationTracker::querySniProperty(const QString &key,
             const auto toolTip = parseSniToolTip(value);
             it->toolTipTitle = toolTip.title;
             it->toolTipSubTitle = toolTip.subTitle;
+            it->toolTipRead = true;
+            it->keptMentionCount.reset();
         } else if (property == QLatin1String("IconPixmap")) {
             it->iconPixmapImage = decodeSniPixmap(value);
         } else if (property == QLatin1String("IconName")) {

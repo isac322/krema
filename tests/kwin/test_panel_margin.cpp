@@ -62,6 +62,7 @@
 #include <LayerShellQt/Window>
 #include <catch2/catch_session.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <QApplication>
 #include <QDBusConnection>
@@ -1926,6 +1927,51 @@ TEST_CASE("Auto-hide dock beside a panel reveals from the screen edge without st
             return shell && shell->view()->isExposed() && shell->view()->mask() == QRegion(0, 0, 1, 1);
         },
         kTimeoutMs));
+}
+
+TEST_CASE("Toggling the dock during its slide keeps it hidden under a window", "[panel-margin][dodge]")
+{
+    const int edge = GENERATE(0, 1, 2, 3);
+    configure(0, 8, edge);
+    const auto restore = qScopeGuard([] {
+        configure(1, 8);
+    });
+    OrdinaryWindow window;
+    REQUIRE(window.waitForStarted());
+
+    app().settings->setVisibilityMode(static_cast<int>(krema::DockPlatform::VisibilityMode::DodgeWindows));
+    auto manager = startDock();
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            auto *shell = manager->primaryShell();
+            return shell && shell->view()->isExposed() && shell->view()->screen();
+        },
+        kTimeoutMs));
+    auto *view = manager->primaryShell()->view();
+    auto *visibility = view->visibilityController();
+    const auto isHidden = [&] {
+        return !visibility->isDockVisible();
+    };
+    const QString outputName = view->screen()->name();
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            // Hidden alone is not enough: a starting dock is, before it has a size.
+            const auto placement = measure(*manager, {}, maximizeAction(window.pid(), outputName));
+            const auto w = placement ? windowOf(*placement, window.pid()) : std::nullopt;
+            return w && !w->maximizeArea.isEmpty() && w->frame == w->maximizeArea && isHidden();
+        },
+        kTimeoutMs));
+    REQUIRE(holdsFor(1000, isHidden));
+
+    // Show it and change one's mind while it slides in (longDuration, 200 ms).
+    for (const int delay : {40, 80, 120}) {
+        INFO("edge " << edge << ", toggled back after " << delay << " ms");
+        visibility->toggleVisibility();
+        REQUIRE(visibility->isDockVisible());
+        QTest::qWait(delay);
+        visibility->toggleVisibility();
+        CHECK(holdsFor(1200, isHidden));
+    }
 }
 
 int main(int argc, char *argv[])

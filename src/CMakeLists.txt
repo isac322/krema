@@ -21,6 +21,8 @@ add_library(krema_lib STATIC
     platform/waylanddockplatform.h
     platform/waylanddockplatform.cpp
 
+    shell/attentionreveal.h
+    shell/attentionreveal.cpp
     shell/dockshell.h
     shell/dockshell.cpp
     shell/multidockmanager.h
@@ -50,6 +52,8 @@ add_library(krema_lib STATIC
     style/systemcolors.h
     style/systemcolors.cpp
 
+    models/attentiontracker.h
+    models/attentiontracker.cpp
     models/dockmodel.h
     models/dockmodel.cpp
     models/taskbackend.h

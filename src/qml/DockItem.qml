@@ -242,6 +242,14 @@ Item {
         onTriggered: dockItem._animationActive = false
     }
 
+    // The dock is shown for this app. Usually its animation is playing already;
+    // after Do Not Disturb this is what starts it.
+    readonly property bool _revealedForThis: {
+        let _apps = DockVisibility.attentionApps // reactive dependency
+        return DockVisibility.isAttentionPending(_launcherUrl, _appId)
+    }
+    on_RevealedForThisChanged: if (_revealedForThis) _triggerAttention()
+
     // Attention waits for the final launch bounce cycle as well as launching.
     readonly property bool _showAttentionAnim:
         _animationActive && !launching && !bounceAnim.running && DockSettings.attentionAnimation > 0

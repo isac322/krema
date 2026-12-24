@@ -164,6 +164,18 @@
       <max>1</max>
     </entry>
 
+    <entry name="RevealOnAttention" type="Bool">
+      <label>Show the hidden dock when an app demands attention</label>
+      <default>false</default>
+    </entry>
+
+    <entry name="AttentionRevealDuration" type="Int">
+      <label>Time the dock stays shown for attention in seconds (0 = until the attention is cleared)</label>
+      <default>5</default>
+      <min>0</min>
+      <max>60</max>
+    </entry>
+
     <entry name="BackgroundOpacity" type="Double">
       <label>Background opacity</label>
       <default>0.6</default>

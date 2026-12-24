@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 Krema Contributors
+#
+# Merging a pull request leaves its issue open; the issue closes here, once a
+# release contains the change. See scripts/close_released_issues.py.
+name: Close released issues
+
+on:
+  release:
+    types: [released]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Published release, for example v0.14.0"
+        required: true
+      dry_run:
+        description: "Print the issues without closing them"
+        type: boolean
+        default: true
+
+permissions: {}
+
+concurrency:
+  group: close-released-issues
+  cancel-in-progress: false
+
+jobs:
+  close:
+    name: Close issues shipped in the release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          lfs: false
+
+      - name: Close issues
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+          DRY_RUN: ${{ inputs.dry_run || false }}
+        run: |
+          args=(--tag "$TAG")
+          if [ "$DRY_RUN" = "true" ]; then args+=(--dry-run); fi
+          python3 scripts/close_released_issues.py "${args[@]}"

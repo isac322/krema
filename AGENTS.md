@@ -24,6 +24,7 @@ Rules that apply to every agent working on this repository, regardless of harnes
 - Fix E2E and CI failures the PR causes or exposes in that same PR. Do not merge with known E2E breakage or defer it to a follow-up.
 - Reproduce and iterate on E2E failures locally with `tests/appium/run-e2e.sh` (Docker) until they pass; do not use repeated CI pushes as the debug loop.
 - For the settings window follow the `settings-qa` skill; for a judgement of its design, the `design-review` skill.
+- Issues close when a release ships the change, not at merge. Name each issue the PR completes on its own line as `Implements #123`; `close-released-issues.yml` closes it once the release is published. Do not use GitHub's closing keywords (`Closes`, `Fixes`, `Resolves`) in PR bodies or commit messages, and replace them in contributors' PRs before merging. Use `Related to #123` for partial work.
 
 ## Visual Evidence for Pull Requests
 

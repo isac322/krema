@@ -26,6 +26,7 @@
 #include <KGlobalAccel>
 #include <KLocalizedString>
 #include <KSharedConfig>
+#include <KSignalHandler>
 
 #include <QAction>
 #include <QIcon>
@@ -34,6 +35,7 @@
 #include <QtQml>
 
 #include <algorithm>
+#include <csignal>
 
 Q_LOGGING_CATEGORY(lcApp, "krema.app", QtInfoMsg)
 
@@ -291,6 +293,15 @@ int Application::run(const KAboutData &aboutData)
 
     // Register global shortcuts (KGlobalAccel)
     registerGlobalShortcuts();
+
+    // Leave through the event loop when asked to stop, so that the KWin scripts
+    // and temporary files are cleaned up.
+    auto *signalHandler = KSignalHandler::self();
+    signalHandler->watchSignal(SIGTERM);
+    signalHandler->watchSignal(SIGINT);
+    connect(signalHandler, &KSignalHandler::signalReceived, this, [] {
+        QCoreApplication::exit(0);
+    });
 
     return exec();
 }

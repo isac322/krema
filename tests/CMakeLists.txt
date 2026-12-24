@@ -63,6 +63,11 @@ if(KWIN_WAYLAND_EXECUTABLE AND DBUS_RUN_SESSION_EXECUTABLE)
         COMMAND ${DBUS_RUN_SESSION_EXECUTABLE} -- ${CMAKE_SOURCE_DIR}/tests/run-with-kwin.sh
             ${CMAKE_CURRENT_SOURCE_DIR}/version-while-running.sh $<TARGET_FILE:krema> "krema ${PROJECT_VERSION}"
     )
+    add_test(NAME krema_kwin_script_cleanup
+        COMMAND ${DBUS_RUN_SESSION_EXECUTABLE} -- ${CMAKE_SOURCE_DIR}/tests/run-with-kwin.sh
+            ${CMAKE_CURRENT_SOURCE_DIR}/kwin-script-cleanup.sh $<TARGET_FILE:krema>
+    )
+    set_tests_properties(krema_kwin_script_cleanup PROPERTIES TIMEOUT 120)
     add_test(NAME krema_cli_unknown_option
         COMMAND ${DBUS_RUN_SESSION_EXECUTABLE} -- ${CMAKE_SOURCE_DIR}/tests/run-with-kwin.sh
             ${CMAKE_CURRENT_SOURCE_DIR}/cli-unknown-option.sh $<TARGET_FILE:krema>

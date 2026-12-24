@@ -10,6 +10,7 @@
 #include "platform/kwinpanelwatcher.h"
 #include "platform/pointerfocustracker.h"
 #include "style/systemcolors.h"
+#include "utils/qmlenginesingleton.h"
 #include "utils/surfacegeometry.h"
 #include "utils/zoomlayoutvariant.h"
 
@@ -103,8 +104,7 @@ void DockView::initialize(QAbstractItemModel *tasksModel,
     // Enable i18n() in QML (required for Accessible.name/description strings)
     KLocalization::setupLocalizedContext(engine());
 
-    // Per-engine context property (supports multiple DockView instances for M8 multi-monitor)
-    engine()->rootContext()->setContextProperty(QStringLiteral("DockVisibility"), m_visibilityController);
+    setEngineSingleton(engine(), "DockVisibility", m_visibilityController);
 
     // Apply background effects (blur, contrast)
     applyBackgroundStyle();
@@ -559,6 +559,22 @@ void DockView::setFillRect(const QRectF &rect, qreal cornerRadius)
 
 void DockView::applyBackgroundStyle()
 {
+    updateCompositorEffects();
+    Q_EMIT backgroundColorChanged();
+    Q_EMIT backgroundStyleTypeChanged();
+}
+
+void DockView::updateBackgroundRegion()
+{
+    // Runs on every frame of the zoom animation. The other styles have no
+    // compositor effect that follows the panel.
+    if (styleUsesBlur(static_cast<BackgroundStyleType>(m_settings->backgroundStyle()))) {
+        updateCompositorEffects();
+    }
+}
+
+void DockView::updateCompositorEffects()
+{
     auto type = static_cast<BackgroundStyleType>(m_settings->backgroundStyle());
     qreal opacity = m_settings->backgroundOpacity();
 
@@ -566,8 +582,6 @@ void DockView::applyBackgroundStyle()
     // Otherwise KWindowEffects creates a visible frosted layer even with transparent QML color.
     if (styleUsesBlur(type) && qFuzzyIsNull(opacity)) {
         removeBackgroundFromWindow(this);
-        Q_EMIT backgroundColorChanged();
-        Q_EMIT backgroundStyleTypeChanged();
         return;
     }
 
@@ -590,8 +604,6 @@ void DockView::applyBackgroundStyle()
     } else {
         applyBackgroundToWindow(this, type, region);
     }
-    Q_EMIT backgroundColorChanged();
-    Q_EMIT backgroundStyleTypeChanged();
 }
 
 } // namespace krema

@@ -13,6 +13,7 @@
 #include "models/taskiconprovider.h"
 #include "previewcontroller.h"
 #include "settingswindow.h"
+#include "utils/qmlenginesingleton.h"
 
 #include <QQuickItem>
 #include <QtQml>
@@ -51,14 +52,13 @@ void DockShell::initialize(DockPlatform::Edge edge, DockPlatform::VisibilityMode
     // Pass per-screen settings to DockView for correct surface sizing
     m_view->setScreenSettings(m_screenSettings);
 
-    // Set context properties for shell-owned objects (must be before QML loading).
-    // Context properties are per-engine, unlike qmlRegisterSingletonType which is
-    // process-global. This supports multiple DockShell instances (M8: multi-monitor).
-    auto *ctx = m_view->engine()->rootContext();
-    ctx->setContextProperty(QStringLiteral("DockView"), m_view.get());
-    ctx->setContextProperty(QStringLiteral("DockActions"), m_actions.get());
-    ctx->setContextProperty(QStringLiteral("DockContextMenu"), m_contextMenu.get());
-    ctx->setContextProperty(QStringLiteral("PreviewController"), m_previewController.get());
+    // Expose the shell-owned objects (must be before QML loading). They are
+    // per engine, so every DockShell (one per monitor) has its own.
+    auto *engine = m_view->engine();
+    setEngineSingleton(engine, "DockView", m_view.get());
+    setEngineSingleton(engine, "DockActions", m_actions.get());
+    setEngineSingleton(engine, "DockContextMenu", m_contextMenu.get());
+    setEngineSingleton(engine, "PreviewController", m_previewController.get());
 
     // Initialize dock view (creates DockVisibility, registers it, loads QML, shows window)
     m_view->initialize(m_model->tasksModel(), m_model->virtualDesktopInfo(), m_model->activityInfo(), edge, visibilityMode);
@@ -174,7 +174,7 @@ void DockShell::connectSettingsSignals()
     connect(s, &KremaSettings::BorderColorChanged, m_view.get(), &DockView::borderColorChanged);
 
     // Re-apply blur region when panel geometry or corner radius changes
-    connect(m_view->visibilityController(), &DockVisibilityController::panelRectChanged, m_view.get(), &DockView::applyBackgroundStyle);
+    connect(m_view->visibilityController(), &DockVisibilityController::panelRectChanged, m_view.get(), &DockView::updateBackgroundRegion);
     connect(ss, &ScreenSettings::cornerRadiusChanged, m_view.get(), &DockView::applyBackgroundStyle);
 
     // Platform-level changes — per-screen overrideable: edge, visibilityMode

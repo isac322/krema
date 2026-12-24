@@ -156,6 +156,8 @@ public:
 
 public Q_SLOTS:
     void applyBackgroundStyle();
+    /// Move the blur behind the panel after the panel rect changed.
+    void updateBackgroundRegion();
     void bumpIconCacheVersion();
 
 Q_SIGNALS:
@@ -175,6 +177,7 @@ protected:
     bool event(QEvent *event) override;
 
 private:
+    void updateCompositorEffects();
     void handleScreenChanged(QScreen *newScreen);
     void handleScreenGeometryChanged();
     /// Whether the gap is currently measured from panels (setting on and KWin scripting available).

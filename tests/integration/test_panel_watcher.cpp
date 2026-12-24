@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Krema Contributors
 
-// Who may report panels and the pointer to Krema.
+// Who may report panels and the pointer to Krema, and what a report may hold.
 //
 // The watcher's object is reachable by every process on the session bus. This
 // test plays KWin and an unrelated process on their own bus connections.
@@ -23,6 +23,8 @@
 #include <QDBusReply>
 #include <QSignalSpy>
 #include <QTest>
+
+#include <climits>
 
 // Named, not anonymous: the fake KWin objects go through moc.
 namespace panelwatcher
@@ -209,6 +211,76 @@ TEST_CASE("Only the KWin that runs the script can report the pointer and panels"
     refused(*kwin);
     CHECK_FALSE(next->moveCursor(70, 80).isValid());
     CHECK(watcher->cursorPos() == QPoint(70, 80));
+}
+
+TEST_CASE("A malformed or out of range report changes nothing", "[panel-watcher]")
+{
+    // Krema first, then KWin. Also lets KWin go first at the end: unloading
+    // waits for an answer that this thread could not give.
+    const auto watcher = krema::KWinPanelWatcher::acquire();
+    FakeKWin kwin(QStringLiteral("kwin-4"));
+    REQUIRE(kwin.waitForScript());
+
+    // Real layouts: an output left of the origin, no probe yet, a hidden panel off screen.
+    const QString good =
+        report(QStringLiteral("[-1920,0,1920,1080]"), QStringLiteral("[-960,1035,2,1]"), QStringLiteral("[[-1920,1036,1920,44],[0,1080,0,0]]"));
+    REQUIRE_FALSE(kwin.reportPanels(good, -3, 4).isValid());
+    const auto accepted = watcher->output(QStringLiteral("A"));
+    REQUIRE(accepted.geometry == QRect(-1920, 0, 1920, 1080));
+    REQUIRE(accepted.anchor == QRect(-960, 1035, 2, 1));
+    REQUIRE(accepted.panels == QList<QRect>{QRect(-1920, 1036, 1920, 44), QRect(0, 1080, 0, 0)});
+
+    QSignalSpy panelsChanged(watcher.get(), &krema::KWinPanelWatcher::panelsChanged);
+    QSignalSpy cursorMoved(watcher.get(), &krema::KWinPanelWatcher::cursorMoved);
+    const QString screen = QStringLiteral("[0,0,800,600]");
+    const QString none = QStringLiteral("null");
+    QStringList bad{
+        QString(),
+        QStringLiteral("[]"),
+        QStringLiteral("{\"A\":"),
+        QStringLiteral("{\"A\":null}"),
+        QStringLiteral("{\"A\":{\"geometry\":[0,0,800,600]}}"),
+        // One bad output spoils the report, whatever the order.
+        QStringLiteral(R"({"A":{"geometry":[0,0,8,8],"anchor":null,"panels":[]},"B":{"geometry":[0,0,1e9,8],"anchor":null,"panels":[]}})"),
+        report(screen, none, QStringLiteral("{}")),
+        report(screen, none, QStringLiteral("[null]")),
+    };
+    for (const char *rect : {
+             "null",
+             "7",
+             "[0,0,800]",
+             "[0,0,800,600,1]",
+             "[\"0\",0,800,600]",
+             "[null,0,800,600]",
+             "[0,0,-1,600]",
+             "[0,0,800,-600]",
+             "[2147483647,0,800,600]",
+             "[0,-2147483648,800,600]",
+             "[0,0,2147483647,2147483647]",
+             "[1e300,0,800,600]",
+             "[0,0,1e999,600]",
+         }) {
+        const QString r = QString::fromLatin1(rect);
+        bad << report(r) << report(screen, none, QStringLiteral("[%1]").arg(r));
+        if (r != none) {
+            bad << report(screen, r);
+        }
+    }
+    const auto unchanged = [&] {
+        const auto now = watcher->output(QStringLiteral("A"));
+        return now.geometry == accepted.geometry && now.anchor == accepted.anchor && now.panels == accepted.panels && watcher->cursorPos() == QPoint(-3, 4)
+            && panelsChanged.isEmpty() && cursorMoved.isEmpty();
+    };
+    for (const QString &json : std::as_const(bad)) {
+        INFO(json.toStdString());
+        kwin.reportPanels(json);
+        REQUIRE(unchanged());
+    }
+    for (const QPoint pos : {QPoint(INT_MAX, 0), QPoint(0, INT_MIN)}) {
+        kwin.reportPanels(report(screen), pos.x(), pos.y());
+        kwin.moveCursor(pos.x(), pos.y());
+        REQUIRE(unchanged());
+    }
 }
 
 int main(int argc, char *argv[])

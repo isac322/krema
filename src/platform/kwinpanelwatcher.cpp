@@ -18,6 +18,7 @@
 #include <QLoggingCategory>
 #include <QTemporaryFile>
 
+#include <array>
 #include <cmath>
 
 Q_LOGGING_CATEGORY(lcPanelWatcher, "krema.platform.panelwatcher")
@@ -159,13 +160,60 @@ QDBusMessage scriptingCall(const QString &method)
     return QDBusMessage::createMethodCall(kKWinService, kScriptingPath, kScriptingInterface, method);
 }
 
-QRect rectFrom(const QJsonValue &value)
+// Far beyond any real layout, and small enough that adding coordinates and
+// sizes cannot overflow an int.
+constexpr int kMaxCoordinate = 1 << 20;
+
+bool isSaneCursor(int x, int y)
+{
+    return x >= -kMaxCoordinate && x <= kMaxCoordinate && y >= -kMaxCoordinate && y <= kMaxCoordinate;
+}
+
+/// [x, y, w, h] as a rectangle; nullopt unless it is four sane numbers.
+std::optional<QRect> rectFrom(const QJsonValue &value)
 {
     const QJsonArray a = value.toArray();
     if (a.size() != 4) {
-        return {};
+        return std::nullopt;
     }
-    return QRect(std::lround(a.at(0).toDouble()), std::lround(a.at(1).toDouble()), std::lround(a.at(2).toDouble()), std::lround(a.at(3).toDouble()));
+    std::array<int, 4> v;
+    for (int i = 0; i < 4; ++i) {
+        const QJsonValue number = a.at(i);
+        const double n = number.toDouble();
+        // Negated so that NaN fails too.
+        if (!number.isDouble() || !(std::abs(n) <= kMaxCoordinate)) {
+            return std::nullopt;
+        }
+        v[i] = static_cast<int>(std::lround(n));
+    }
+    if (v[2] < 0 || v[3] < 0) {
+        return std::nullopt;
+    }
+    return QRect(v[0], v[1], v[2], v[3]);
+}
+
+/// The report of one output; nullopt when any part of it is malformed.
+std::optional<KWinPanelWatcher::OutputPanels> outputFrom(const QJsonValue &value)
+{
+    const QJsonObject entry = value.toObject();
+    const auto geometry = rectFrom(entry.value(QStringLiteral("geometry")));
+    const QJsonValue anchorValue = entry.value(QStringLiteral("anchor"));
+    const auto anchor = anchorValue.isNull() ? QRect() : rectFrom(anchorValue);
+    const QJsonValue panels = entry.value(QStringLiteral("panels"));
+    if (!geometry || !anchor || !panels.isArray()) {
+        return std::nullopt;
+    }
+    KWinPanelWatcher::OutputPanels output{*geometry, *anchor, {}};
+    const QJsonArray list = panels.toArray();
+    output.panels.reserve(list.size());
+    for (const QJsonValue &v : list) {
+        const auto panel = rectFrom(v);
+        if (!panel) {
+            return std::nullopt;
+        }
+        output.panels.append(*panel);
+    }
+    return output;
 }
 
 std::weak_ptr<KWinPanelWatcher> s_shared;
@@ -348,25 +396,21 @@ void KWinPanelWatcher::updatePanels(const QString &json, int cursorX, int cursor
     if (m_pluginName.isEmpty()) {
         return; // stale report from a script being unloaded
     }
-    QJsonParseError error;
-    const QJsonDocument doc = QJsonDocument::fromJson(json.toUtf8(), &error);
-    if (error.error != QJsonParseError::NoError || !doc.isObject()) {
-        qCWarning(lcPanelWatcher) << "Malformed panel report:" << error.errorString();
+    const QJsonDocument doc = QJsonDocument::fromJson(json.toUtf8());
+    if (!doc.isObject() || !isSaneCursor(cursorX, cursorY)) {
+        qCWarning(lcPanelWatcher) << "Dropped a malformed panel report";
         return;
     }
 
     QHash<QString, OutputPanels> outputs;
     const QJsonObject root = doc.object();
     for (auto it = root.begin(); it != root.end(); ++it) {
-        const QJsonObject entry = it.value().toObject();
-        OutputPanels panels;
-        panels.geometry = rectFrom(entry.value(QStringLiteral("geometry")));
-        panels.anchor = rectFrom(entry.value(QStringLiteral("anchor")));
-        const QJsonArray list = entry.value(QStringLiteral("panels")).toArray();
-        for (const QJsonValue &v : list) {
-            panels.panels.append(rectFrom(v));
+        auto output = outputFrom(it.value());
+        if (!output) {
+            qCWarning(lcPanelWatcher) << "Dropped a malformed panel report for output" << it.key();
+            return;
         }
-        outputs.insert(it.key(), panels);
+        outputs.insert(it.key(), *std::move(output));
     }
     m_outputs = std::move(outputs);
     m_cursorPos = QPoint(cursorX, cursorY);
@@ -376,7 +420,7 @@ void KWinPanelWatcher::updatePanels(const QString &json, int cursorX, int cursor
 
 void KWinPanelWatcher::notifyCursorMoved(int x, int y)
 {
-    if (refuseForeignCall() || m_pluginName.isEmpty()) {
+    if (refuseForeignCall() || m_pluginName.isEmpty() || !isSaneCursor(x, y)) {
         return;
     }
     m_cursorPos = QPoint(x, y);

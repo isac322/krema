@@ -72,6 +72,7 @@ public Q_SLOTS:
     /// name: {"geometry": [x,y,w,h], "anchor": [x,y,w,h] | null, "panels":
     /// [[x,y,w,h], ...]}. Panels are visible frames; the probe-derived
     /// exclusive-zone depth may still be zero while panels is non-empty.
+    /// A report with anything malformed or out of range is dropped whole.
     /// The cursor position comes along because the pointer can be in another
     /// edge strip of the new geometry without having moved.
     Q_SCRIPTABLE void updatePanels(const QString &json, int cursorX, int cursorY);

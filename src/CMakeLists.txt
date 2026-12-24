@@ -37,6 +37,8 @@ add_library(krema_lib STATIC
     shell/dockwidget.cpp
     shell/settingswindow.h
     shell/settingswindow.cpp
+    shell/settingshistory.h
+    shell/settingshistory.cpp
     shell/outputordermonitor.h
     shell/outputordermonitor.cpp
 
@@ -147,6 +149,16 @@ install(
     FILES ${CMAKE_CURRENT_BINARY_DIR}/com.bhyoo.krema.autostart.desktop
     DESTINATION ${KDE_INSTALL_AUTOSTARTDIR}
 )
+
+# Restart Krema after a crash or a lost compositor connection. The generated
+# autostart unit and the app's launcher units are instances, so one drop-in
+# directory per desktop-file id covers them (see systemd/10-restart.conf).
+foreach(_krema_unit app-com.bhyoo.krema.autostart@.service app-com.bhyoo.krema@.service)
+    install(
+        FILES systemd/10-restart.conf
+        DESTINATION ${KDE_INSTALL_SYSTEMDUSERUNITDIR}/${_krema_unit}.d
+    )
+endforeach()
 
 install(
     FILES com.bhyoo.krema.metainfo.xml

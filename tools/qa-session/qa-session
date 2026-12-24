@@ -1,0 +1,221 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 Krema Contributors
+"""Isolated Krema GUI sessions for manual and scripted QA.
+
+A session is a bubblewrap sandbox with its own home, D-Bus, AT-SPI bus and
+``kwin_wayland --virtual``. The host file system is read-only apart from this
+checkout; the host session, network and running dock are out of reach.
+
+    tools/qa-session/qa-session build            # build/dev, inside the sandbox
+    tools/qa-session/qa-session up light
+    tools/qa-session/qa-session run light <<'PY'
+    print(fresh())
+    PY
+    tools/qa-session/qa-session down light
+
+Needs bwrap, KWin 6, dbus-run-session, at-spi2-core, a C compiler, and Python
+with PyGObject and Pillow; ffmpeg for video().
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import signal
+import socket
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+STATE = Path(os.environ.get("KREMA_QA_DIR", "/tmp/krema-qa-sessions"))
+NVIDIA = "0x10de"
+
+
+def render_node() -> str | None:
+    """A GPU node for the sandbox. NVIDIA's needs more devices than one node."""
+    if node := os.environ.get("KREMA_QA_RENDER_NODE"):
+        return node
+    for node in sorted(Path("/dev/dri").glob("renderD*")):
+        vendor = Path("/sys/class/drm") / node.name / "device/vendor"
+        if vendor.exists() and vendor.read_text().strip() != NVIDIA:
+            return str(node)
+    return None
+
+
+def sandbox(env: dict[str, str], nvenc: bool = False) -> list[str]:
+    git_dir = subprocess.run(
+        ["git", "-C", str(REPO), "rev-parse", "--path-format=absolute", "--git-common-dir"],
+        check=True, capture_output=True, text=True,
+    ).stdout.strip()
+    (STATE / "cache").mkdir(parents=True, exist_ok=True)
+    node = render_node()
+    cmd = ["bwrap", "--ro-bind", "/", "/", "--dev", "/dev"]
+    if node:
+        cmd += ["--dev-bind", node, node]
+    if nvenc:
+        for device in Path("/dev").glob("nvidia*"):
+            cmd += ["--dev-bind", str(device), str(device)]
+        # Only the encoder may use that GPU; everything still renders with Mesa.
+        env = {"__EGL_VENDOR_LIBRARY_FILENAMES": "/usr/share/glvnd/egl_vendor.d/50_mesa.json", **env}
+    cmd += ["--proc", "/proc", "--tmpfs", "/tmp", "--tmpfs", "/run", "--tmpfs", "/home", "--dir", "/home/qa"]
+    cmd += ["--ro-bind", git_dir, git_dir, "--bind", str(REPO), str(REPO)]
+    cmd += ["--bind", str(STATE), "/home/qa/share", "--bind", str(STATE / "cache"), "/home/qa/.cache"]
+    cmd += ["--unshare-pid", "--unshare-ipc", "--unshare-net", "--unshare-uts", "--new-session", "--clearenv"]
+    env = {
+        "PATH": "/usr/bin:/usr/sbin",
+        "HOME": "/home/qa",
+        "USER": "qa",
+        "LANG": "C.UTF-8",
+        "XDG_RUNTIME_DIR": "/run/user",
+        "CCACHE_DIR": "/home/qa/.cache/ccache",
+        "KREMA_QA_REPO": str(REPO),
+        **({} if node else {"LIBGL_ALWAYS_SOFTWARE": "1"}),
+        **env,
+    }
+    for key, value in env.items():
+        cmd += ["--setenv", key, value]
+    return cmd + ["--dir", "/run/user", "--chmod", "0700", "/run/user", "--chdir", str(REPO)]
+
+
+def request(name: str, code: str) -> tuple[int, str]:
+    """Run @p code in the session; returns its exit status and output."""
+    # Relative, because a socket path may not exceed 108 bytes.
+    os.chdir(STATE / name)
+    with socket.socket(socket.AF_UNIX) as sock:
+        sock.connect("sock")
+        sock.sendall(code.encode())
+        sock.shutdown(socket.SHUT_WR)
+        data = b""
+        while chunk := sock.recv(65536):
+            data += chunk
+    if not data:
+        return 1, "the session ended while running this\n"
+    return data[0], data[1:].decode()
+
+
+def is_up(name: str) -> bool:
+    try:
+        return request(name, "")[0] == 0
+    except OSError:
+        return False
+
+
+def start_time(pid: int) -> str | None:
+    """When the process started; tells it from a later one with the same pid."""
+    try:
+        return Path(f"/proc/{pid}/stat").read_text().rpartition(")")[2].split()[19]
+    except (FileNotFoundError, ProcessLookupError):
+        return None
+
+
+def cmd_build(args: argparse.Namespace) -> int:
+    script = 'cmake --preset "$1" && cmake --build --preset "$1"'
+    return subprocess.run([*sandbox({}), "bash", "-c", script, "build", args.preset]).returncode
+
+
+def cmd_up(args: argparse.Namespace) -> int:
+    binary = (args.bin or REPO / "build/dev/bin/krema").resolve()
+    if not binary.exists():
+        sys.exit(f"{binary} does not exist; run `qa-session build` first")
+    if not binary.is_relative_to(REPO):
+        sys.exit(f"{binary} is outside this checkout, so the sandbox cannot see it")
+    if is_up(args.name):
+        sys.exit(f"session {args.name} is already up")
+    out = STATE / args.name
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "sock").unlink(missing_ok=True)
+    width, height = args.size.split("x")
+    env = {
+        "QA_NAME": args.name, "QA_WIDTH": width, "QA_HEIGHT": height, "QA_OUTPUTS": str(args.outputs),
+        "QA_SCHEME": args.scheme, "QA_KREMA": str(binary), "ATSPI_DBUS_IMPLEMENTATION": "dbus-daemon",
+    }
+    for extra in args.env:
+        key, _, value = extra.partition("=")
+        env[key] = value
+    read_fd, write_fd = os.pipe()
+    cmd = sandbox(env, args.nvenc)
+    cmd[1:1] = ["--info-fd", str(write_fd)]
+    with (out / "session.log").open("w") as log:
+        proc = subprocess.Popen(
+            [*cmd, "dbus-run-session", "bash", str(REPO / "tools/qa-session/session.sh")],
+            stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+            pass_fds=[write_fd], start_new_session=True,
+        )
+    os.close(write_fd)
+    with os.fdopen(read_fd) as info:
+        text = info.read()
+    if text:
+        pid = json.loads(text)["child-pid"]
+        (out / "pid").write_text(f"{pid} {start_time(pid)}")
+    for _ in range(120):
+        if is_up(args.name):
+            print(f"{args.name}: ready; files in {out}")
+            return 0
+        if proc.poll() is not None:
+            break
+        time.sleep(0.5)
+    print((out / "session.log").read_text()[-3000:], file=sys.stderr)
+    cmd_down(args)
+    sys.exit(f"session {args.name} did not start; see {out}/session.log")
+
+
+def cmd_run(args: argparse.Namespace) -> int:
+    try:
+        status, output = request(args.name, sys.stdin.read())
+    except OSError:
+        sys.exit(f"session {args.name} is not up")
+    sys.stdout.write(output)
+    return status
+
+
+def cmd_down(args: argparse.Namespace) -> int:
+    pid_file = STATE / args.name / "pid"
+    if pid_file.exists():
+        pid, started = pid_file.read_text().split()
+        if start_time(int(pid)) == started:
+            # Process 1 of the sandbox: everything in it dies with it.
+            os.kill(int(pid), signal.SIGKILL)
+        pid_file.unlink()
+    (STATE / args.name / "sock").unlink(missing_ok=True)
+    return 0
+
+
+def cmd_list(_: argparse.Namespace) -> int:
+    for pid_file in sorted(STATE.glob("*/pid")):
+        name = pid_file.parent.name
+        print(name, "up" if is_up(name) else "dead")
+    return 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    commands = parser.add_subparsers(required=True, metavar="COMMAND")
+    build = commands.add_parser("build", help="configure and build this checkout in the sandbox")
+    build.add_argument("preset", nargs="?", default="dev")
+    build.set_defaults(func=cmd_build)
+    up = commands.add_parser("up", help="start a session")
+    up.add_argument("name")
+    up.add_argument("--size", default="1600x1000", help="size of each output (default %(default)s)")
+    up.add_argument("--outputs", type=int, default=1)
+    up.add_argument("--scheme", choices=["BreezeLight", "BreezeDark"], default="BreezeLight")
+    up.add_argument("--bin", type=Path, help="krema binary (default build/dev/bin/krema)")
+    up.add_argument("--nvenc", action="store_true", help="let the session encode video on an NVIDIA GPU")
+    up.add_argument("--env", action="append", default=[], metavar="VAR=VALUE")
+    up.set_defaults(func=cmd_up)
+    run = commands.add_parser("run", help="run Python from stdin in the session; see `help()` there")
+    run.add_argument("name")
+    run.set_defaults(func=cmd_run)
+    down = commands.add_parser("down", help="stop a session; its files stay")
+    down.add_argument("name")
+    down.set_defaults(func=cmd_down)
+    commands.add_parser("list", help="list sessions").set_defaults(func=cmd_list)
+    args = parser.parse_args()
+    return args.func(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

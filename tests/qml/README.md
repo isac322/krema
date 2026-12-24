@@ -39,7 +39,8 @@ from the source tree. They must not be copied into the build directory.
 Production code exposes C++ objects as `com.bhyoo.krema` singletons
 (`DockModel`, `DockSettings`, `NotificationTracker`, `LauncherEntryTracker`)
 and as per-engine context properties (`DockView`, `DockActions`,
-`DockContextMenu`, `DockVisibility`, `PreviewController`). `main.cpp`
+`DockContextMenu`, `DockVisibility`, `PreviewController`, and `SettingsWindow`
+in the settings window). `main.cpp`
 (`QUICK_TEST_MAIN_WITH_SETUP`) prepends `mocks/` to the QML import path, so
 the same identifiers resolve to test doubles:
 

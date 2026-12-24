@@ -30,16 +30,16 @@
   <url type="vcs-browser">https://github.com/isac322/krema</url>
   <screenshots>
     <screenshot type="default">
-      <image type="source" width="1920" height="1080">https://media.githubusercontent.com/media/isac322/krema/b2ac9249f0f3eb7467e24582ca27f624cd5ec0c1/branding/screenshots/dock-zoom.png</image>
+      <image type="source" width="1920" height="1080">https://media.githubusercontent.com/media/isac322/krema/2eac3f050cc06eb0671ad6a5ca296313d5437280/branding/screenshots/dock-zoom.png</image>
       <caption>Parabolic zoom magnifies the icon under the pointer</caption>
     </screenshot>
     <screenshot>
-      <image type="source" width="1920" height="1080">https://media.githubusercontent.com/media/isac322/krema/b2ac9249f0f3eb7467e24582ca27f624cd5ec0c1/branding/screenshots/dock-overview.png</image>
+      <image type="source" width="1920" height="1080">https://media.githubusercontent.com/media/isac322/krema/2eac3f050cc06eb0671ad6a5ca296313d5437280/branding/screenshots/dock-overview.png</image>
       <caption>Pinned launchers and running apps on the Plasma desktop</caption>
     </screenshot>
     <screenshot>
-      <image type="source" width="1920" height="1080">https://media.githubusercontent.com/media/isac322/krema/b2ac9249f0f3eb7467e24582ca27f624cd5ec0c1/branding/screenshots/settings.png</image>
-      <caption>Appearance settings for icon size, spacing, zoom and attention animations</caption>
+      <image type="source" width="1920" height="1080">https://media.githubusercontent.com/media/isac322/krema/2eac3f050cc06eb0671ad6a5ca296313d5437280/branding/screenshots/settings.png</image>
+      <caption>Move the lamp in Settings and the dock's shadow follows</caption>
     </screenshot>
   </screenshots>
   <developer id="com.bhyoo">
@@ -71,6 +71,16 @@
     <color type="primary" scheme_preference="dark">#231A14</color>
   </branding>
   <releases>
+    <release version="0.14.0" date="2026-12-24">
+      <description>
+        <p>Krema v0.14.0 rebuilt Settings around direct manipulation: shape a live copy of your dock by hand and move a lamp in a 3D scene to set its shadow. It added undo and redo, light moods, and exact numeric values, and Settings now opens from the right-click menu of any app icon or by launching Krema again.</p>
+      </description>
+    </release>
+    <release version="0.13.1" date="2026-12-21">
+      <description>
+        <p>Krema v0.13.1 fixed mid-animation Wayland explicit-sync disconnects, Shadow settings crashes, local file drops through Wayland portals, and tiny icons for apps and Steam games with small raster icons. It also added automatic restart on unexpected exits when launched by Plasma and Fedora 45 OBS packaging support.</p>
+      </description>
+    </release>
     <release version="0.13.0" date="2026-11-02">
       <description>
         <p>Krema v0.13.0 brought unread and mention signals from Slack, Discord, Mattermost, Telegram, Element, and Ferdium into the dock, while panel-aware gap and reveal controls adapted placement around Plasma panels. New badge styling choices and separate dock and app menus made attention states and everyday actions easier to manage.</p>

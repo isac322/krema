@@ -28,6 +28,7 @@ All tools are Python standard-library scripts in `scripts/`. The agent runs them
 | `python3 scripts/release.py status --context DIR/context.json [--channel C]` | Read-only per-channel publication report | No |
 | `python3 scripts/release.py publish --context DIR/context.json --channel C` | Plan only: show what would be published | No |
 | `python3 scripts/release.py publish --context DIR/context.json --channel C --execute` | Publish. `C` is `github`, `aur`, `obs`, `copr`, `ppa` or `all` | Yes |
+| `python3 scripts/release.py publish --context DIR/context.json --channel copr --rebuild-for-qt [--execute]` | Rebuild the published tag on COPR where Fedora moved to a newer Qt minor (section 6) | With `--execute` |
 | `python3 scripts/release_stores.py prepare --context DIR/context.json --output DIR2` | Build this version's KDE Store / AlternativeTo / Launchpad packet in `DIR2/kit`, plus `DIR2/stores.json` and `DIR2/BROWSER-TASKS.md` | No |
 | `python3 scripts/release_stores.py status --context DIR/context.json [--store S]` | Read-only status; `S` is `kde-store`, `alternativeto`, `launchpad`, `github`, `awesome-kde`, `awesome-wayland`, `nixpkgs` or `linuxlinks` | No |
 | `python3 scripts/release_stores.py record --context DIR/context.json [--packet DIR2] --store kde-store\|alternativeto --state start\|pending\|published\|abort [--reference R]` | Take or release the local lock for one browser task and write its receipt in `work_dir/store-receipts/`. `--packet` is required except for `abort` | No |
@@ -113,7 +114,9 @@ Version bumps stay manual: the tooling only reads them, and `prepare` rejects a 
   ```
 - Dependency audit: compare `find_package()` in `CMakeLists.txt` and `target_link_libraries()` in `src/CMakeLists.txt` with `BuildRequires` in `krema.spec`, `Build-Depends` in `debian.control`, and `depends`/`makedepends` in `packaging/arch/PKGBUILD`. Fix mismatches before continuing.
 - `packaging/arch/PKGBUILD`: leave `pkgver` and `sha256sums` alone. The AUR adapter copies the tagged PKGBUILD to a scratch directory and sets both from the context, so the repository copy may lag one version behind; that is expected. There is no second "update PKGBUILD" commit any more.
-- `CHANGELOG.md`: move every `[Unreleased]` entry into `## [x.y.z] - YYYY-MM-DD` directly below it, keeping the categories, and put the one- or two-sentence lead paragraph directly under that heading, before the first `###`. Leave `## [Unreleased]` empty, without category headers. This section becomes the GitHub release notes verbatim (section 5), so write it to those rules now.
+- `CHANGELOG.md`: turn the `[Unreleased]` entries into `## [x.y.z] - YYYY-MM-DD` directly below it, written with the
+  `release-notes` skill. Leave `## [Unreleased]` empty, without category headers. This section becomes the GitHub
+  release notes verbatim (section 5).
 - `ROADMAP.md`: verify the current (⬅️) milestone's items against the code and tick what is implemented. If the milestone is complete, mark it ✅ and move ⬅️ to the next one.
 - `src/com.bhyoo.krema.metainfo.xml`: add a `<release>` at the top of `<releases>`. Never skip this.
   ```xml
@@ -164,32 +167,9 @@ Never move or re-push a pushed tag. Every command re-checks the tag against the 
 
 ## 5. GitHub release notes
 
-Search engines index release pages, so write them for users. `prepare` writes `notes.md` as the release banner (when the tagged tree has `branding/social/release-banner.png`) followed by the tagged CHANGELOG `## [x.y.z]` section body, verbatim. The lead sentence is the paragraph directly under that heading, before the first `###`; `prepare` does not write one for you. So write the CHANGELOG section to these rules in section 3. Read the keyword tiers in `marketing/strategy.md` and the previous release (`gh release view <previous tag>`) for style.
-
-The resulting `notes.md`:
-
-```markdown
-![Krema release notes](https://media.githubusercontent.com/media/isac322/krema/master/branding/social/release-banner.png)
-
-Krema vx.y.z <one or two sentences on the user-facing value, with primary keywords such as "KDE Plasma 6 dock", "Wayland", "parabolic zoom">.
-
-### Added
-- <user benefit first> — <technical detail if useful>
-
-### Changed
-- ...
-
-### Fixed
-- ...
-```
-
-- Use the same categories as the CHANGELOG section, and omit empty ones.
-- Lead with value: write "Live window previews on hover", not "Implemented PipeWire stream capture".
-- Rephrase internal work as a user benefit, or leave it out. Never list CI or agent configuration.
-- Refer to Latte Dock only as the "spiritual successor", never as a "replacement", "fork" or "clone".
-- Write in English and past tense, and don't stuff keywords.
-
-The banner is a Git LFS file, so it is linked through `media.githubusercontent.com`; `raw.githubusercontent.com` would serve the LFS pointer.
+`prepare` writes `notes.md` as the release banner (when the tagged tree has `branding/social/release-banner.png`)
+followed by the tagged CHANGELOG `## [x.y.z]` section body, verbatim. The `release-notes` skill holds the shape and
+the writing rules.
 
 Before pushing the tag, show the user the notes and get approval. Render them from the local signed tag without publishing anything:
 
@@ -231,6 +211,19 @@ Waiting is part of the current request only. When the gate is `pending`, find th
 
 To retry one channel, rerun `publish` for the same context with `--channel C`, plan first, then `--execute`. The tools compare against what is already live, so a repeat run reports `already_published` instead of uploading twice. Run only one release session per tag at a time.
 
+### Rebuild on COPR for a new Qt
+
+krema packages accept only the Qt minor they were built against. OBS rebuilds on its own when Qt changes; COPR does not. When Fedora moves to a new Qt minor, `distro-release-watch.yml` opens an issue titled "COPR rebuild: Krema x.y.z on Fedora N for Qt X.Y". Rebuild the published tag; no version bump, commit or new tag is needed:
+
+```bash
+OUT=$(mktemp -d)/vx.y.z
+python3 scripts/release.py prepare --tag vx.y.z --output "$OUT"
+python3 scripts/release.py publish --context "$OUT/context.json" --channel copr --rebuild-for-qt
+python3 scripts/release.py publish --context "$OUT/context.json" --channel copr --rebuild-for-qt --execute
+```
+
+Only the affected chroots are built. The spec puts the build root's Qt minor into `Release` (`1.fc45.qt6.13`), so dnf sees the rebuild as an upgrade. The usual trust checks and the Distro E2E gate still apply. Tags up to v0.13.1 lack that suffix and report `blocked`: publish a new release instead. If the plan still lists a chroot after its rebuild succeeded, COPR built it before the new Qt reached the Fedora mirrors; run the rebuild again later. If the build fails, krema does not compile against the new Qt and needs a fix and a new release.
+
 ### Standalone adapter commands (read-only)
 
 The channel scripts also run on their own for inspection and dry runs. They cannot publish: their `publish` action only prints the plan. Real uploads go only through `release.py publish --channel C --execute`, which adds the tag, signer, Distro E2E gate and GitHub-asset checks.
@@ -258,7 +251,7 @@ These are enforced by the adapters; know them when reading a `blocked` or `faile
 - **GitHub** (`scripts/release_github.py`): creates the release for the existing tag as a draft, uploads `krema-X.Y.Z.tar.gz` plus `SHA256SUMS` to it, and publishes it after re-checking that the remote tag still points at the context commit. A retry resumes a draft whose notes and target commit match the context exactly (reported as `planned` before `--execute`); any other draft for the tag is `blocked` and is never edited or deleted, so publish or delete it by hand. If the published release or an asset already exists, its hash must match the context or the channel fails; when only assets are missing, `--execute` uploads them from the context without editing the release title, body or existing assets. GitHub has no compare-and-swap for tags, so a tag moved after the last check is detected only by the post-publication check, which fails the channel with `remote tag vX.Y.Z moved during publication`; stop and report it to the user as an integrity problem. The context's `source_url` is this asset (`https://github.com/isac322/krema/releases/download/vX.Y.Z/krema-X.Y.Z.tar.gz`), so `release.py` refuses `--execute` for any other channel until the asset exists with the matching hash.
 - **AUR** (`scripts/release_aur.py`): stages the tagged `packaging/arch/PKGBUILD` in scratch, sets `pkgver`, the source URL and `sha256sums` from the context, regenerates `.SRCINFO` with `makepkg --printsrcinfo` (in an `archlinux` container on the Mac), and pushes to `ssh://aur@aur.archlinux.org/krema.git` over BatchMode SSH with strict host keys. It never edits the checkout and no longer uses `git subtree`. An identical remote state means `already_published`.
 - **OBS** (`scripts/release_rpm.py`, `home:isac322/krema`): uploads only `_service`, `krema.spec`, `krema.dsc`, `debian.changelog`, `debian.control`, `debian.rules` and `debian.copyright` from the tag, with `_service`'s `revision` pinned to the tag instead of `master`. `project.config`, `project.meta.xml` and `apply-project-config.sh` configure the OBS project and are never uploaded, and no repository is removed. Uses the existing `osc` configuration through `uvx --from osc osc`.
-- **COPR** (`scripts/release_rpm.py`, `isac322/krema`): points the SCM package `krema` at the tag (`packaging/obs/krema.spec`) and starts a build unless one for that version and tag already succeeded or is running. Never changes chroots or webhooks. COPR deletes EOL Fedora chroots on its own. Those releases keep building on OBS; don't remove their OBS target or README row.
+- **COPR** (`scripts/release_rpm.py`, `isac322/krema`): points the SCM package `krema` at the tag (`packaging/obs/krema.spec`) and starts a build unless one for that version and tag already succeeded or is running. `--rebuild-for-qt` is the only way to build a published tag again. Never changes chroots or webhooks. COPR deletes EOL Fedora chroots on its own. Those releases keep building on OBS; don't remove their OBS target or README row.
 - **Launchpad PPA** (`scripts/release_ppa.py`, `ppa:isac322/krema`): uploads one source package per active Ubuntu series that ships Qt ≥ 6.8 (25.10 or later), queried from Launchpad rather than hardcoded, because Launchpad rejects uploads to Obsolete series. The version is `x.y.z-<debrev>~ppa1~<series>1`, with `<debrev>` taken from the top `debian.changelog` entry. Sources are built in an Ubuntu container, signed with the pinned key (the private key never leaves the local keyring), and uploaded. A series that already has that exact version, pending or published, is skipped; the revision is never bumped automatically. A packaging-only respin needs a new `debian.changelog` revision and therefore a new release commit and tag.
 
 A series or chroot the platform rejects is reported per channel as `blocked` with the platform's reason. That is a platform action under the Distribution Support Policy, not a reason to remove the target anywhere else.

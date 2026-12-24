@@ -19,6 +19,7 @@ asserted outcome::
     1  New Instance                    CTX-004 (KWin window count +1)
     2  Close                           CTX-005 (KWin windows of the app gone)
 
+The last entry of every app menu is Krema Settings... (CTX-013).
 The empty-area dock menu has Settings..., About Krema, and Quit Krema.
 Only its final entry exits the dock (CTX-010).
 
@@ -237,11 +238,11 @@ def test_ctx010_about_krema_is_the_second_dock_entry(krema: Krema, apps: TestWin
 
     win = wait_until(lambda: settings_window(krema), timeout=15, message="Settings window from About Krema")
     assert win.pid == krema.pid
-    page = krema.wait_for(SETTINGS_XPATH + f"//{PAGE_ROLE}[@name='About Krema']", timeout=15)
+    page = krema.wait_for(SETTINGS_XPATH + f"//{PAGE_ROLE}[@name='About']", timeout=15)
     assert has_state(page, "showing")
-    assert krema.find(SETTINGS_XPATH + f"//{PAGE_ROLE}[@name='Icons']") is None
+    assert krema.find(SETTINGS_XPATH + f"//{PAGE_ROLE}[@name='Size & Zoom']") is None
     checked = [e.get_attribute("name") for e in krema.find_all(SETTINGS_PAGES_XPATH) if has_state(e, "checked")]
-    assert checked == ["About Krema"], f"sidebar selection {checked}"
+    assert checked == ["About"], f"sidebar selection {checked}"
 
 
 @pytest.mark.parametrize("with_app", [False, True], ids=["empty-dock", "running-app"])
@@ -416,12 +417,12 @@ def test_ctx006_settings_entry_opens_the_settings_window(krema: Krema, apps: Tes
     assert has_state(frame, "showing")
     assert krema.surface_rect("settings") == Rect(*win.client_geometry)
     pages = [e.get_attribute("name") for e in krema.find_all(SETTINGS_PAGES_XPATH)]
-    for page in ("Icons", "Panel Style", "Behavior", "Monitors & Desktops", "Window Preview", "About Krema", "About KDE"):
+    for page in ("Size & Zoom", "Look", "Behavior", "Displays & Desktops", "Window Previews", "About"):
         assert page in pages, f"{page!r} missing from settings pages {pages}"
-    # The Icons page is shown by default and selected in the sidebar.
-    krema.wait_for(SETTINGS_XPATH + f"//{PAGE_ROLE}[@name='Icons']")
+    # The first page is shown by default and selected in the sidebar.
+    krema.wait_for(SETTINGS_XPATH + f"//{PAGE_ROLE}[@name='Size & Zoom']")
     checked = [e.get_attribute("name") for e in krema.find_all(SETTINGS_PAGES_XPATH) if has_state(e, "checked")]
-    assert checked == ["Icons"], f"sidebar selection {checked}"
+    assert checked == ["Size & Zoom"], f"sidebar selection {checked}"
     assert krema.find(SETTINGS_XPATH + "//slider[@name='Icon size']") is not None
     slider = krema.find(SETTINGS_XPATH + "//slider[@name='Zoom factor']")
     assert slider is not None and has_state(slider, "focusable")
@@ -429,6 +430,28 @@ def test_ctx006_settings_entry_opens_the_settings_window(krema: Krema, apps: Tes
     shot = crop(capture(krema, "settings"), Rect(*win.client_geometry))
     colors = shot.getcolors(maxcolors=1 << 16)
     assert colors is None or len(colors) > 16, "settings window looks blank"
+
+
+# ------------------------------------------------------------------ CTX-013
+
+@pytest.mark.kremarc({"PinnedLaunchers": [LAUNCHER]})
+@pytest.mark.parametrize("running", [False, True], ids=["launcher", "running-app"])
+def test_ctx013_app_menu_opens_settings(krema: Krema, apps: TestWindows, running: bool) -> None:
+    if running:
+        apps.open("Alpha")
+    name = "Alpha" if running else APP_NAME
+    krema.wait_for_item(name)
+    before = [w.internal_id for w in app_windows()]
+
+    krema.open_context_menu(name)
+    krema.choose_context_menu_entry("Krema Settings...", context_menu_entries(pinned=True, is_window=running))
+
+    win = wait_until(lambda: settings_window(krema), timeout=15, message="Settings from the app menu")
+    assert win.pid == krema.pid
+    wait_until(lambda: settings_window(krema).active, message="Settings to get the focus")
+    # The entry left the app itself alone.
+    assert [w.internal_id for w in app_windows()] == before
+    assert pinned_launchers(krema) == [LAUNCHER]
 
 
 # ------------------------------------------------------------------ CTX-008

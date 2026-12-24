@@ -629,3 +629,38 @@ The native cases `Rejecting unresolved desktop drops preserves launcher state`
 and `Accepted desktop drops resolve to the installed launcher` in
 `tests/kwin/test_grouped_activation.cpp` (`krema_grouped_activation_tests`)
 cover the action layer only; DND-007 supplies the real MIME and menu flow.
+
+## 28. Never commit a surface that a Qt Quick window renders to (2026-12, explicit sync)
+
+**Symptom:** Krema vanished about once a day during a dock animation (slide
+in, width change). The journal showed
+`wp_linux_drm_syncobj_surface_v1#74: error 5: explicit sync is used, but no
+release point is set`, then `The Wayland connection experienced a fatal
+error`, exit 255. NVIDIA driver 620 with egl-wayland2, Qt 6.12, KWin 6.8.
+
+**Cause:** `setInputRegion()` called `setMask()` and then a raw
+`wl_surface_commit()` on the GUI thread, once per animation frame. The scene
+graph's render thread was swapping at the same time, and the driver sends
+`set_acquire_point`, `set_release_point`, `attach`, `commit` without a lock.
+A GUI commit between the first two is a commit with an acquire point and no
+release point, which KWin rejects by disconnecting the client. A standalone
+QQuickView reproduced it within 3 s of spaced GUI-thread commits; with
+`update()` instead of the commit, it ran 90 s without an error.
+
+**Fix:** Publish pending surface state through a frame
+(`publishSurfaceState()`, see
+[wayland-layer-shell.md](wayland-layer-shell.md#publishing-a-changed-input-mask-or-layer-surface-state)).
+State that cannot wait for a frame (the preview input region, the
+probe/dock reservation handoff) is committed while the render thread is held
+between frames (`RenderPause`). A first version used frames for those too;
+Distro E2E then failed the preview fast-entry test (#55) on every target and
+the reservation handoff (lesson 21) on several.
+
+**Key lessons:**
+- The race window is a few microseconds per frame, so a commit that looks
+  harmless in tests can fail once in thousands of animations. Reproduce such
+  races in a minimal client that spaces its commits by a few microseconds: a
+  tight commit loop ran 54 million commits without hitting it.
+- A commit from the render thread between frames avoids the race but still
+  breaks the driver's rule: any commit outside `eglSwapBuffers` can upset
+  fifo/presentation throttling.

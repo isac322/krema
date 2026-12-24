@@ -9,11 +9,24 @@
         <file>PreviewPopup.qml</file>
         <file>PreviewThumbnail.qml</file>
         <file>settings/ChoiceCard.qml</file>
-        <file>settings/SliderDelegate.qml</file>
+        <file>settings/ChoiceRow.qml</file>
+        <file>settings/StageHandle.qml</file>
+        <file>settings/ValueControl.qml</file>
+        <file>settings/ZoomCurveEditor.qml</file>
+        <file>settings/VisualTrack.qml</file>
+        <file>settings/Timeline.qml</file>
+        <file>settings/SwatchRow.qml</file>
+        <file>settings/ColorPopover.qml</file>
+        <file>settings/recentcolors.js</file>
+        <file>settings/SettingsGroup.qml</file>
+        <file>settings/SettingRow.qml</file>
+        <file>settings/SwitchRow.qml</file>
+        <file>settings/ExactValuesPanel.qml</file>
+        <file>settings/QuietScrollBar.qml</file>
+        <file>settings/AboutPage.qml</file>
         <file>settings/SettingsPage.qml</file>
         <file>settings/DesktopStage.qml</file>
         <file>settings/MiniDock.qml</file>
-        <file>settings/ColorSwatchButton.qml</file>
         <file>settings/ShadowScene3D.qml</file>
         <file>settings/IconsPage.qml</file>
         <file>settings/LayoutPage.qml</file>

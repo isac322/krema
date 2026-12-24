@@ -20,6 +20,14 @@ Detection rule:
     channel does not offer yet are only logged as waiting; their issue is
     opened by the first run after the channel starts offering them.
 
+Qt gaps on COPR:
+    krema packages only accept the Qt minor they were built against, and COPR
+    does not rebuild when Fedora moves to the next one (see copr_qt.py). Each
+    affected Fedora release gets an issue the same way, titled "COPR rebuild:
+    Krema <version> on Fedora <N> for Qt <X.Y>". The Krema version is part of
+    it so that a later release with the same gap is not hidden by a closed
+    issue.
+
 Channels:
     Fedora   : OBS (Fedora_<N> in project.meta.xml), COPR (fedora-<N>-* chroots)
     Ubuntu   : OBS (xUbuntu_<ver>), Launchpad PPA (published series)
@@ -31,7 +39,8 @@ Issue lifecycle (one issue per actionable gap, title
 "Distro release: <Distro> <version> on <channel>"):
     absent -> create; open -> edit body when it changed; closed -> untouched.
     An open issue is commented and closed once its gap is gone (the channel
-    builds the release, or stopped offering it).
+    has a working build, stopped offering the release, or a newer Qt gap
+    replaced it).
 
     When any data source is unreachable the result is partial, so the run
     touches no issue at all (no create, edit or close) and exits 1; the next
@@ -57,7 +66,11 @@ import xml.etree.ElementTree as ET
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date
+from itertools import groupby
 from pathlib import Path
+
+from copr_qt import StaleChroot, stale_chroots
+from release_common import ReleaseError
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -80,8 +93,7 @@ LP_SERIES_API = "https://api.launchpad.net/devel/ubuntu/series"
 LABEL = "distro-release"
 LABEL_COLOR = "0E8A16"
 LABEL_DESCRIPTION = (
-    "New distribution release a build channel offers but Krema does not "
-    "build there"
+    "A build channel lacks a working Krema build for a distribution release"
 )
 
 POLICY_LINK = (
@@ -90,7 +102,7 @@ POLICY_LINK = (
     "#distribution-support-policy) in AGENTS.md."
 )
 
-MARKER_RE = re.compile(r"<!--\s*distro-release:([\w-]+):([\d.]+):([\w-]+)\s*-->")
+MARKER_RE = re.compile(r"<!--\s*distro-release:([\w.-]+):([\d.]+):([\w-]+)\s*-->")
 
 
 def warn(msg: str) -> None:
@@ -294,31 +306,96 @@ class Gap:
     def marker(self) -> str:
         return f"<!-- distro-release:{self.key} -->"
 
+    @property
+    def body(self) -> str:
+        status = (
+            f"released {self.released}"
+            if self.released
+            else f"pre-release ({self.channel} already offers it)"
+        )
+        lines = [
+            f"**{self.channel}** now offers **{self.distro} {self.version}**, but "
+            "Krema does not build for it there yet.",
+            "",
+            f"- Release status: {status}",
+            f"- Target: {self.target}",
+            f"- Action: {self.action}",
+            "- Also list the release in the README Installation table if it is "
+            "not there yet.",
+            "",
+            "This issue closes automatically once the channel builds the target.",
+            "",
+            self.marker,
+            "",
+            f"> Reminder: {POLICY_LINK} EOL is not a removal reason; a target is "
+            "retired only when it breaks or blocks product work.",
+        ]
+        return "\n".join(lines)
 
-def build_body(gap: Gap) -> str:
-    status = (
-        f"released {gap.released}"
-        if gap.released
-        else f"pre-release ({gap.channel} already offers it)"
-    )
-    lines = [
-        f"**{gap.channel}** now offers **{gap.distro} {gap.version}**, but "
-        "Krema does not build for it there yet.",
-        "",
-        f"- Release status: {status}",
-        f"- Target: {gap.target}",
-        f"- Action: {gap.action}",
-        "- Also list the release in the README Installation table if it is "
-        "not there yet.",
-        "",
-        "This issue closes automatically once the channel builds the target.",
-        "",
-        gap.marker,
-        "",
-        f"> Reminder: {POLICY_LINK} EOL is not a removal reason; a target is "
-        "retired only when it breaks or blocks product work.",
+
+@dataclass
+class QtGap:
+    """A Fedora release whose COPR krema rejects the Qt that Fedora ships."""
+
+    release: str  # e.g. "45" or "rawhide"
+    qt: str  # Fedora's current Qt minor, e.g. "6.13"
+    krema: str  # version to rebuild, e.g. "0.13.1"
+    chroots: list[str]
+
+    @property
+    def key(self) -> str:
+        return f"fedora-{self.release}-krema-{self.krema}:{self.qt}:copr-qt"
+
+    @property
+    def title(self) -> str:
+        return (
+            f"COPR rebuild: Krema {self.krema} on Fedora {self.release} "
+            f"for Qt {self.qt}"
+        )
+
+    @property
+    def marker(self) -> str:
+        return f"<!-- distro-release:{self.key} -->"
+
+    @property
+    def body(self) -> str:
+        lines = [
+            f"Fedora {self.release} now ships **Qt {self.qt}**, but the krema "
+            "package on COPR was built against an older Qt and does not "
+            "accept it. Users cannot install krema, and dnf holds back their "
+            "Qt update, until it is rebuilt.",
+            "",
+            "- Chroots: " + ", ".join(f"`{c}`" for c in self.chroots),
+            "- Action: rebuild the published tag (release skill, section "
+            "*Rebuild on COPR for a new Qt*):",
+            "",
+            "```sh",
+            f"OUT=$(mktemp -d)/v{self.krema}",
+            f"python3 scripts/release.py prepare --tag v{self.krema} "
+            '--output "$OUT"',
+            'python3 scripts/release.py publish --context "$OUT/context.json" '
+            "--channel copr --rebuild-for-qt",
+            "# after checking the plan, repeat the last command with --execute",
+            "```",
+            "",
+            "This issue closes automatically once COPR serves a build that "
+            f"accepts Qt {self.qt}.",
+            "",
+            self.marker,
+        ]
+        return "\n".join(lines)
+
+
+def qt_gaps(stale: list[StaleChroot]) -> list[QtGap]:
+    """One gap per (Fedora release, Qt minor)."""
+
+    def group(s: StaleChroot) -> tuple[str, str, str]:
+        return s.release, s.qt, s.krema  # krema is the same for every chroot
+
+    return [
+        QtGap(release, qt, krema, sorted(s.chroot for s in members))
+        for (release, qt, krema), members in groupby(sorted(stale, key=group), group)
     ]
-    return "\n".join(lines)
 
 
 # ---------------------------------------------------------------------------
@@ -587,7 +664,7 @@ def gh_write(args: list[str], repo: str) -> bool:
     return True
 
 
-def reconcile(gaps: list[Gap], repo: str, dry_run: bool) -> int:
+def reconcile(gaps: list[Gap | QtGap], repo: str, dry_run: bool) -> int:
     """Sync issues; return 0 on success, 1 if any gh write failed."""
     existing = list_issues(repo)
     if existing is None:
@@ -613,8 +690,9 @@ def reconcile(gaps: list[Gap], repo: str, dry_run: bool) -> int:
             continue
         number, title = issue["number"], issue["title"]
         comment = (
-            "Nothing to do on this channel anymore: Krema builds this "
-            "release there, or the channel stopped offering it. Closing."
+            "Nothing left to do here: the channel has a working Krema build "
+            "for this release, stopped offering it, or a newer issue replaced "
+            "this one. Closing."
         )
         if dry_run:
             print(f"[dry-run] would comment + close issue #{number} ({title})")
@@ -629,7 +707,7 @@ def reconcile(gaps: list[Gap], repo: str, dry_run: bool) -> int:
             failures = 1
 
     for rel in gaps:
-        body = build_body(rel)
+        body = rel.body
         issue = by_title.get(rel.title)
 
         if issue is None:
@@ -712,14 +790,20 @@ def main() -> int:
         warn(f"cannot parse tracked targets from {args.meta}: {e}")
         return 1
 
+    gaps: list[Gap | QtGap]
     gaps, waiting, had_unknown = detect(repo_names)
+    try:
+        gaps += qt_gaps(stale_chroots("isac322", "krema"))
+    except ReleaseError as e:
+        warn(f"cannot compare COPR builds with Fedora's Qt: {e}")
+        had_unknown = True
 
     for where in waiting:
         print(f"waiting: {where} (channel does not offer it yet)")
     for gap in gaps:
-        print(f"actionable: {gap.distro} {gap.version} on {gap.channel}")
+        print(f"actionable: {gap.title}")
     if not gaps:
-        print("No channel offers a release Krema does not build there.")
+        print("Every channel has a working Krema build for what it offers.")
 
     if had_unknown:
         warn(

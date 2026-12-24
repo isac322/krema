@@ -28,6 +28,8 @@ COPR (``<owner>/krema``):
   a decision, so builds of other refs neither satisfy nor block this release.
   A dispatch is reported as ``submitted``; only a succeeded build of the exact
   version is reported as published.
+  ``rebuild_copr_for_qt`` builds an already published tag again, only in the
+  chroots where Fedora moved past the Qt minor krema is pinned to.
 """
 
 from __future__ import annotations
@@ -38,10 +40,12 @@ import shutil
 import tempfile
 import urllib.parse
 import xml.etree.ElementTree as ET
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+import copr_qt
 from release_common import ReleaseContext, ReleaseError, command, http_json, result
 
 PACKAGE = "krema"
@@ -78,6 +82,9 @@ OBS_IGNORED_CODES = frozenset({"disabled", "excluded", "locked"})
 
 SEMVER_RE = re.compile(r"(\d+)\.(\d+)\.(\d+)")
 TAG_RE = re.compile(r"v(\d+\.\d+\.\d+)")
+# The spec macro that puts the Qt minor into Release. Without it, a rebuild has
+# the same version-release as the installed package and dnf ignores it.
+QT_RELEASE_MACRO = "%{?krema_qt_release}"
 CREATED_BUILD_RE = re.compile(r"Created builds?:\s*([\d\s]+)")
 
 
@@ -839,9 +846,7 @@ def _copr_extra(ctx: ReleaseContext, package: dict, plan: CoprPlan) -> dict[str,
     }
 
 
-def _copr_dispatch(ctx: ReleaseContext, package: dict, plan: CoprPlan) -> list[int]:
-    owner, project = _copr_names(ctx)
-    copr = f"{owner}/{project}"
+def _require_copr_cli() -> None:
     if not shutil.which("copr-cli"):
         raise _Blocked("copr-cli is not available")
     try:
@@ -849,6 +854,22 @@ def _copr_dispatch(ctx: ReleaseContext, package: dict, plan: CoprPlan) -> list[i
     except ReleaseError as e:
         raise _Blocked(f"copr-cli is not authenticated: {e}") from None
 
+
+def _copr_build(copr: str, chroots: Sequence[str] = ()) -> list[int]:
+    """Build the package's pinned tag; no ``chroots`` means all of them."""
+    argv = ["copr-cli", "build-package", copr, "--name", PACKAGE, "--nowait"]
+    for chroot in chroots:
+        argv += ["--chroot", chroot]
+    match = CREATED_BUILD_RE.search(command(argv, timeout=COPR_TIMEOUT))
+    if match is None:
+        raise ReleaseError("copr-cli build-package did not report a build id")
+    return [int(x) for x in match[1].split()]
+
+
+def _copr_dispatch(ctx: ReleaseContext, package: dict, plan: CoprPlan) -> list[int]:
+    owner, project = _copr_names(ctx)
+    copr = f"{owner}/{project}"
+    _require_copr_cli()
     if plan.needs_edit:
         source = package["source_dict"]
         before_rebuild = bool(package.get("auto_rebuild"))
@@ -888,14 +909,7 @@ def _copr_dispatch(ctx: ReleaseContext, package: dict, plan: CoprPlan) -> list[i
     _, fresh = _copr_evaluate(ctx)
     if fresh.status in ("published", "pending", "blocked"):
         raise _Skip(fresh)
-    out = command(
-        ["copr-cli", "build-package", copr, "--name", PACKAGE, "--nowait"],
-        timeout=COPR_TIMEOUT,
-    )
-    match = CREATED_BUILD_RE.search(out)
-    if match is None:
-        raise ReleaseError("copr-cli build-package did not report a build id")
-    return [int(x) for x in match[1].split()]
+    return _copr_build(copr)
 
 
 class _Skip(Exception):
@@ -944,6 +958,66 @@ def _copr(ctx: ReleaseContext, *, execute: bool, publishing: bool) -> dict:
             "copr",
             "submitted",
             f"dispatched COPR build(s) {', '.join(f'#{i}' for i in ids)} for {ctx.tag}; completion not yet verified",
+            **extra,
+        )
+    except _Blocked as e:
+        return result("copr", "blocked", str(e))
+    except ReleaseError as e:
+        return result("copr", "failed", str(e))
+
+
+def rebuild_copr_for_qt(ctx: ReleaseContext, *, execute: bool = False) -> dict:
+    """Build the published tag again where Fedora moved to a newer Qt minor."""
+    try:
+        _check_context(ctx)
+        owner, project = _copr_names(ctx)
+        # Slow lookups first: the pin and running builds are read right before
+        # the dispatch, so a concurrent release is neither duplicated nor built
+        # from the wrong tag.
+        stale = copr_qt.stale_chroots(owner, project)
+        if stale and execute:
+            _require_copr_cli()
+        package, plan = _copr_evaluate(ctx)
+        extra = _copr_extra(ctx, package, plan)
+        extra["chroots"] = [s.chroot for s in stale]
+        if plan.status == "pending":
+            return result("copr", "pending", plan.detail, **extra)
+        if plan.status != "published":
+            raise _Blocked(f"{ctx.tag} is not published on COPR: {plan.detail}")
+        if extra["committish"] != ctx.tag:
+            raise _Blocked(f"COPR package points at {extra['committish']!r}, not {ctx.tag}")
+        active = [
+            int(b["id"])
+            for b in _copr_builds(owner, project)
+            if b.get("state") in COPR_ACTIVE_STATES
+        ]
+        if active:
+            extra["build_ids"] = active
+            return result("copr", "pending", "COPR builds are in progress", **extra)
+
+        if not stale:
+            return result(
+                "copr",
+                "already_published",
+                "every chroot's krema accepts the Qt that Fedora ships",
+                **extra,
+            )
+        spec = ctx.source_dir / "packaging" / "obs" / "krema.spec"
+        if QT_RELEASE_MACRO not in spec.read_text(encoding="utf-8"):
+            raise _Blocked(
+                f"{ctx.tag} predates the Qt suffix in Release, so dnf would ignore "
+                "a rebuild; publish a new release instead"
+            )
+        where = ", ".join(f"{s.chroot} (Qt {s.qt})" for s in stale)
+        if not execute:
+            return result(
+                "copr", "planned", f"would rebuild {ctx.tag} in {where}", **extra
+            )
+        extra["build_ids"] = _copr_build(f"{owner}/{project}", extra["chroots"])
+        return result(
+            "copr",
+            "submitted",
+            f"dispatched a rebuild of {ctx.tag} in {where}; completion not yet verified",
             **extra,
         )
     except _Blocked as e:

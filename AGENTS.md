@@ -23,6 +23,8 @@ Rules that apply to every agent working on this repository, regardless of harnes
 - QA means exercising the changed behavior in a real KWin Wayland session (for example, maximize a window to check space reservation) and observing the result. Use `kwin-mcp` when the check needs automation. Passing unit tests or reading the code is not QA; never report a feature as working without having observed it.
 - Fix E2E and CI failures the PR causes or exposes in that same PR. Do not merge with known E2E breakage or defer it to a follow-up.
 - Reproduce and iterate on E2E failures locally with `tests/appium/run-e2e.sh` (Docker) until they pass; do not use repeated CI pushes as the debug loop.
+- For the settings window follow the `settings-qa` skill; for a judgement of its design, the `design-review` skill.
+- Issues close when a release ships the change, not at merge. Put `Implements #123` on its own line in the PR body and in the squash commit message; `close-released-issues.yml` reads the commit message and closes the issue once the release is published. Do not use GitHub's closing keywords (`Closes`, `Fixes`, `Resolves`) in either, and replace them in contributors' PRs before merging. Use `Related to #123` for partial work.
 
 ## Visual Evidence for Pull Requests
 
@@ -52,11 +54,12 @@ Rules that apply to every agent working on this repository, regardless of harnes
 - Categories: `### Added`, `### Changed`, `### Fixed`, `### Removed`.
 - Write in English, past tense, from the user's point of view (user benefit, not the commit message).
 - Do not record changes invisible to users (internal refactors, CI, agent configuration).
+- These rules are for `[Unreleased]`. At release time the entries are rewritten as release notes with the `release-notes` skill (`.agents/skills/release-notes/SKILL.md`).
 
 ## Releases
 
 - Releases follow the `release` skill (`.agents/skills/release/SKILL.md`) end to end (version choice, document sync, tag, GitHub release, AUR, OBS, COPR, PPA).
-- On release, move every `[Unreleased]` entry into a `## [x.y.z] - YYYY-MM-DD` section and leave `[Unreleased]` empty.
+- On release, rewrite the `[Unreleased]` entries into a `## [x.y.z] - YYYY-MM-DD` section with the `release-notes` skill and leave `[Unreleased]` empty.
 
 ## Distribution Support Policy
 
@@ -66,7 +69,7 @@ Rules that apply to every agent working on this repository, regardless of harnes
   2. the product needs a newer dependency (Qt, KDE Frameworks, LayerShellQt, etc.) that the release cannot provide and this blocks product work.
 - Platform-forced removal is per channel: when a build service stops offering a release (COPR deletes EOL Fedora chroots, Launchpad rejects uploads to Obsolete Ubuntu series, OBS removes a distro project), that channel simply stops serving the release. Other channels that still offer it keep building it — record the platform action, do not remove the release elsewhere.
 - Add new distro releases promptly to every channel that offers them (OBS `packaging/obs/project.meta.xml`, COPR chroots, Launchpad PPA series, README Installation table).
-- The scheduled workflow `.github/workflows/distro-release-watch.yml` opens one tracking issue per channel, labeled `distro-release`, once that channel offers a distro release (including pre-releases) that Krema does not build there yet; those issues drive the additions. Releases a channel does not offer yet are only logged, never filed.
+- The scheduled workflow `.github/workflows/distro-release-watch.yml` opens one tracking issue per channel, labeled `distro-release`, once that channel offers a distro release (including pre-releases) that Krema does not build there yet; those issues drive the additions. Releases a channel does not offer yet are only logged, never filed. The same workflow opens an issue when a Fedora release moves to a Qt minor that the krema build on COPR does not accept; resolve it with the release skill's *Rebuild on COPR for a new Qt*.
 
 ### Agent Rules
 

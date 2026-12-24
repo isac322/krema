@@ -27,6 +27,7 @@ finish-args:
   - --env=XDG_DATA_DIRS=/app/share:/usr/share:/usr/share/runtime/share:/run/host/usr/share:/run/host/share:/var/lib/flatpak/exports/share
 cleanup:
   - /include
+  - /lib/systemd
   - /lib/cmake
   - /lib/pkgconfig
   - /share/pkgconfig

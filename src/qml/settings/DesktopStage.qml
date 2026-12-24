@@ -8,11 +8,11 @@ import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import com.bhyoo.krema 1.0
 
-// Hero picture of a settings page: a rounded miniature of the user's desktop
-// (the real Plasma wallpaper, else a theme gradient) at the real screen
-// proportions. Children are laid over the miniature screen `desktop`, whose
-// edges are the screen edges, in preview pixels (`unit` per real pixel); a
-// MiniDock child sits on the dock's edge.
+// Miniature of the user's desktop (the real Plasma wallpaper, else a theme
+// gradient) at the real screen proportions, for a page's hero or a picker
+// tile; both round its corners themselves. Children are laid over the
+// miniature screen `desktop`, whose edges are the screen edges, in preview
+// pixels (`unit` per real pixel); a MiniDock child sits on the dock's edge.
 //
 // The stage shows the whole screen width at `magnification` 1; a larger
 // magnification (or a smaller height than the screen aspect needs) crops the
@@ -42,21 +42,23 @@ Item {
     /// Zoom into the screen around the middle of `edge` (at least this much
     /// over a stage that just covers the screen).
     property real magnification: 1.0
-    /// Real screen pixels shown along `edge` by an elevated stage, so the
+    /// Real screen pixels shown along `edge` by a framed stage, so the
     /// default dock (about 320 px long) covers roughly half of it whatever
     /// the screen resolution.
     property real framedLength: 650
+    /// Frame `framedLength` around the dock; off shows as much of the screen
+    /// as covers the stage.
+    property bool framed: true
     /// Show the whole screen, centred in the stage, instead of cropping.
     property bool fitScreen: false
-    /// Default scale: elevated stages frame `framedLength` along the edge
-    /// (never showing less than the whole screen across it), tiles cover
-    /// the screen; `fitScreen` stages contain it.
+    /// Default scale: framed stages show `framedLength` along the edge,
+    /// others cover the stage with the screen; `fitScreen` stages contain it.
     readonly property real framingUnit: {
         if (fitScreen) {
             return Math.min(width / screenSize.width, height / screenSize.height)
         }
         const cover = Math.max(width / screenSize.width, height / screenSize.height) * magnification
-        if (!elevated) {
+        if (!framed) {
             return cover
         }
         return Math.max(cover, (_verticalEdge ? height : width) / Math.max(1, framedLength))
@@ -67,9 +69,10 @@ Item {
     property real maximumHeight: Kirigami.Units.gridUnit * 11
     /// Shape used for the implicit height.
     property real aspectRatio: screenAspect
-    property real radius: Kirigami.Units.cornerRadius * 3
-    /// Hairline border and soft drop shadow; off for picker thumbnails.
-    property bool elevated: true
+    /// Corner radius for a stage that is not clipped by its host.
+    property real radius: 0
+    /// Hairline border and soft drop shadow for a free-standing stage.
+    property bool elevated: false
 
     /// Logical size of the dock's (primary) screen.
     readonly property size screenSize: SettingsWindow.screenSize
@@ -105,6 +108,32 @@ Item {
     implicitHeight: Math.round(Math.min(maximumHeight, (width > 0 ? width : implicitWidth) / aspectRatio))
     Layout.fillWidth: true
 
+    // Fades in when it had to be loaded; a cached picture shows at once,
+    // since behaviors do not run before the component is complete.
+    component WallpaperImage: Image {
+        property bool loaded: false
+
+        anchors.fill: parent
+        source: SettingsWindow.wallpaperUrl
+        visible: status !== Image.Error
+        asynchronous: true
+        // A rescale swaps the picture without a flash.
+        retainWhileLoading: true
+        fillMode: Image.PreserveAspectCrop
+        opacity: loaded ? 1 : 0
+        onStatusChanged: {
+            if (status === Image.Ready) {
+                loaded = true
+            } else if (status === Image.Error) {
+                loaded = false
+            }
+        }
+
+        Behavior on opacity {
+            NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic }
+        }
+    }
+
     readonly property bool _verticalEdge: edge === 2 || edge === 3
     readonly property color _shadowColor: Qt.alpha(Qt.darker(Kirigami.Theme.backgroundColor, 4.0), 0.35)
 
@@ -123,9 +152,8 @@ Item {
         id: frame
         anchors.fill: parent
 
-        // Rounded corners need the mask; square stages (picker tiles,
-        // rounded by ChoiceCard) only clip.
-        clip: stage.radius <= 0
+        // Also with a mask: StageHandle keeps its bubble inside the clip.
+        clip: true
         layer.enabled: stage.radius > 0
         layer.effect: MultiEffect {
             maskEnabled: true
@@ -138,8 +166,9 @@ Item {
             id: screenItem
             width: stage.screenSize.width * stage.unit
             height: stage.screenSize.height * stage.unit
-            x: stage.fitScreen || !stage._verticalEdge ? (frame.width - width) / 2 : (stage.edge === 2 ? 0 : frame.width - width)
-            y: stage.fitScreen || stage._verticalEdge ? (frame.height - height) / 2 : (stage.edge === 0 ? 0 : frame.height - height)
+            // Whole pixels keep the wallpaper and the icons on it crisp.
+            x: Math.round(stage.fitScreen || !stage._verticalEdge ? (frame.width - width) / 2 : (stage.edge === 2 ? 0 : frame.width - width))
+            y: Math.round(stage.fitScreen || stage._verticalEdge ? (frame.height - height) / 2 : (stage.edge === 0 ? 0 : frame.height - height))
 
             Item {
                 id: wallpaper
@@ -155,17 +184,20 @@ Item {
                     }
                 }
 
-                Image {
+                // Kept decoded by SettingsWindow: there from the first frame
+                // of a new page, while the sharp picture still loads.
+                WallpaperImage {
+                    sourceSize: SettingsWindow.wallpaperThumbnailSize
+                    visible: status !== Image.Error && sharpWallpaper.opacity < 1
+                }
+
+                WallpaperImage {
+                    id: sharpWallpaper
                     // Decoding size in 128 px steps, so resizing the window
                     // rarely reloads and stages of one size share the cache.
                     readonly property real step: 128
-                    anchors.fill: parent
-                    source: SettingsWindow.wallpaperUrl
-                    visible: status === Image.Ready
-                    asynchronous: true
-                    fillMode: Image.PreserveAspectCrop
-                    sourceSize.width: Math.ceil(width * Screen.devicePixelRatio / step) * step
-                    sourceSize.height: Math.ceil(height * Screen.devicePixelRatio / step) * step
+                    sourceSize: Qt.size(Math.ceil(width * Screen.devicePixelRatio / step) * step,
+                                        Math.ceil(height * Screen.devicePixelRatio / step) * step)
                 }
             }
         }

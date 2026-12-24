@@ -7,7 +7,7 @@
 - ctx-pin-unpin: Toggle pin/unpin app in dock
 - ctx-new-instance: Launch new instance from menu
 - ctx-close: Close all windows of the app
-- ctx-settings: Open settings dialog from menu
+- ctx-settings: Open settings dialog from the dock menu and from every app menu
 - ctx-quit: Quit Krema from the empty-area dock menu only
 - ctx-app-name: App name shown as header in menu
 - ctx-task-zones: Pin and unpin live tasks between zones without duplicate dock items
@@ -64,8 +64,8 @@ entries with the keyboard (Down/Return) or by position on a screenshot.
 - Menu header shows app name
 - Menu items (top to bottom): AppName, [the app's .desktop actions, then a
   separator — only when the app declares visible actions, see CTX-008],
-  Pin/Unpin, New Instance, Close
-- Settings..., About Krema, Quit, and Quit Krema never appear in an application's menu
+  Pin/Unpin, New Instance, Close (running apps), separator, Krema Settings...
+- About Krema, Quit, and Quit Krema never appear in an application's menu
 
 **Menu item positions** (approximate y-offsets from menu top):
 - AppName: +0px
@@ -74,7 +74,7 @@ entries with the keyboard (Down/Return) or by position on a screenshot.
 - Close: +90px
 
 **Verification:** screenshot only (menu visible with expected entries)
-**Automated:** tests/appium/test_04_context_menu.py::test_ctx001_right_click_opens_native_menu_at_the_item (QMenu is outside AT-SPI). tests/integration/test_settings_lifecycle.cpp [context-menu] checks native task menus exclude all dock-wide actions.
+**Automated:** tests/appium/test_04_context_menu.py::test_ctx001_right_click_opens_native_menu_at_the_item (QMenu is outside AT-SPI). tests/integration/test_settings_lifecycle.cpp [context-menu] checks that native task menus end with Krema Settings... and have no other dock-wide action.
 
 ---
 
@@ -124,6 +124,20 @@ entries with the keyboard (Down/Return) or by position on a screenshot.
 **Expected:** The dock menu opens and Settings appears; application pinning is unchanged. The click remains inside the panel but outside delegate hit spans, including the secondary span when wide spacing expands a primary hit slot. If clearing hover auto-hides the dock, restore visibility without keyboard-selecting an icon before approaching the padding.
 
 **Automated:** tests/appium/test_04_context_menu.py::test_ctx012_padding_after_zoom_opens_dock_settings (24 pointer-interaction cases with an Always Visible fixture; Settings-window and saved-pin checks verify the routing effect); tests/appium/test_context_menu_geometry.py (inner padding and neutral-point constraints). The AutoHide visibility-restoration clause above remains manual. Rerunning the current helper is pending.
+
+---
+
+## TC CTX-013: App Menu Opens Settings
+
+**Precondition:** Dock visible; repeat with a pinned launcher that is not running and with a running app.
+
+**Steps:**
+1. Right-click the app's icon.
+2. Choose Krema Settings..., the last entry.
+
+**Expected:** The settings window opens with keyboard focus. The app is neither launched, closed nor unpinned.
+
+**Automated:** tests/appium/test_04_context_menu.py::test_ctx013_app_menu_opens_settings (launcher and running-app variants)
 
 ---
 
@@ -217,12 +231,12 @@ entries with the keyboard (Down/Return) or by position on a screenshot.
 6. Check the AT-SPI tree for the "Icon size" control
 
 **Expected:**
-- Settings window titled "Settings" opens as separate window, on the Icons page
-- Sidebar pages: Icons, Layout & Position, Panel Style, Shadow, Animations & Badges, Behavior, Monitors & Desktops, Window Preview, About Krema, About KDE
-- FormCard-based layout with sliders, card pickers, switches, spin boxes and combo boxes
+- Settings window titled "Settings" opens as separate window, on the Size & Zoom page
+- Sidebar pages: Size & Zoom, Position, Look, Light & Shadow, Attention & Badges, Behavior, Displays & Desktops, Window Previews, About
+- Stage with dock handles above grouped cards of card pickers, switches, and timelines
 - Settings UI is fully accessible via AT-SPI
 
-**Verification:** window list (krema window count +1), AT-SPI (FormCard widgets), screenshot (dialog layout)
+**Verification:** window list (krema window count +1), AT-SPI (page list, handles, card pickers), screenshot (dialog layout)
 
 **Automated:** tests/appium/test_04_context_menu.py::test_ctx006_settings_entry_opens_the_settings_window
 

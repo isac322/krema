@@ -55,8 +55,8 @@
       "role": "screenshot",
       "width": 1920,
       "height": 1080,
-      "caption": "Appearance settings for dock icons, zoom, and attention animations",
-      "alt": "Krema's Kirigami Appearance settings show icon size and spacing, zoom factor and style, icon normalization and scale, and attention animation controls."
+      "caption": "Light & Shadow settings: move the lamp and the dock's shadow follows",
+      "alt": "Krema settings window on the Light & Shadow page: a lamp over a 3D view of the dock casts its shadow, with five light moods below."
     }
   ],
   "downloads": [],

@@ -7,15 +7,61 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Stopped Krema from using CPU on every pointer movement anywhere on screen; it now followed the pointer only along the screen edges, where the Screen edge reveal trigger needed it.
+
+## [0.14.0] - 2026-12-24
+
+A new Settings window: shape your dock by hand instead of moving sliders.
+
+### Highlights
+
+- **Direct manipulation:** pull a corner to resize icons, spread them apart, carry the dock to another edge.
+- **3D light and shadow:** move a lamp and the shadow follows, or pick one of five moods.
+- **Easier to open:** right-click any app icon, or start Krema again.
+
+![The Light & Shadow page in the new Settings window](https://media.githubusercontent.com/media/isac322/krema/v0.14.0/branding/screenshots/settings.png)
+
+### New
+
+- Undo, redo and per-page Restore Defaults in Settings
+- Exact Values (`Ctrl+E`): a numeric field for every size, delay and opacity
+- openSUSE Leap 16.1 packages (#174)
+
+### Changed
+
+- Icon opacity, icon scale and corner radius moved to the Look page
+- Fedora COPR packages follow Qt updates (#173)
+
+<details>
+<summary><b>Small fixes and details</b></summary>
+
+- Dragging an icon on a busy machine could move its neighbor instead
+- Settings could fall behind another window when opened from the keyboard
+- A `Ctrl+F` tooltip covered the sidebar in Settings
+- Behavior and Window Previews react with your real delays
+- The two About pages became one
+
+</details>
+
+Thanks to @zakaria-kabir for reporting the Fedora crash after a Qt update (#173).
+
+## [0.13.1] - 2026-12-21
+
+Krema v0.13.1 improved stability and icon sizing on this lightweight KDE Plasma 6 dock for Wayland, fixing mid-animation explicit-sync disconnects, Shadow settings crashes, Wayland portal file drops, and tiny small-raster icons such as Steam games. It also added automatic recovery when Plasma-launched Krema exits unexpectedly and Fedora 45 OBS packaging targets.
+
 ### Added
 
-- Added Fedora 45 to the OBS packaging targets for x86_64 and aarch64 (#153)
+- Added Fedora 45 to the OBS packaging targets for x86_64 and aarch64.
 
 ### Fixed
 
 - Kept local file drops working when Qt's Wayland portal returned a transfer token instead of the original file URL.
-- Stopped Krema from using CPU on every pointer movement anywhere on screen; it now followed the pointer only along the screen edges, where the Screen edge reveal trigger needed it.
 - Stopped Krema from crashing when turning off the dock shadow or switching away from the Shadow page while the Settings window remained open.
+- Stopped the dock from vanishing mid-animation on systems using Wayland explicit sync (such as current NVIDIA drivers), where KWin previously closed Krema's connection with a protocol error during slides or resizes.
+- Restarted Krema automatically after a crash or lost KWin connection when started by Plasma (autostart, the application launcher, or KRunner), while keeping explicit quit permanent.
+- Stopped dock icons for apps and games that only provide small raster icons (such as Steam and Proton windows with 32×32 window icons) from shrinking to a tiny icon when icon size normalization was enabled.
 
 ## [0.13.0] - 2026-11-02
 

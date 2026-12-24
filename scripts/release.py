@@ -7,7 +7,8 @@
            tree, krema-X.Y.Z.tar.gz, notes.md, context.json) outside the repo
   gate     inspect the full Distro E2E matrix for the tagged commit
   status   read-only per-channel publication report
-  publish  plan (default) or, with --execute, publish to channels
+  publish  plan (default) or, with --execute, publish to channels;
+           --rebuild-for-qt rebuilds a published tag on COPR for a new Qt
 
 Every subcommand prints exactly one JSON object on stdout. Exit codes: 0 ok,
 1 a channel or the gate failed, 2 the request itself was rejected.
@@ -739,7 +740,13 @@ def channel_status(channel: str, context: ReleaseContext) -> dict:
     raise ReleaseError(f"unknown channel {channel}")
 
 
-def channel_publish(channel: str, context: ReleaseContext, *, execute: bool) -> dict:
+def channel_publish(
+    channel: str,
+    context: ReleaseContext,
+    *,
+    execute: bool,
+    rebuild_for_qt: bool = False,
+) -> dict:
     if channel == "github":
         import release_github
 
@@ -755,6 +762,8 @@ def channel_publish(channel: str, context: ReleaseContext, *, execute: bool) -> 
     if channel == "copr":
         import release_rpm
 
+        if rebuild_for_qt:
+            return release_rpm.rebuild_copr_for_qt(context, execute=execute)
         return release_rpm.publish_copr(context, execute=execute)
     if channel == "ppa":
         import release_ppa
@@ -783,6 +792,7 @@ def publish(
     signers: tuple[str, ...],
     *,
     execute: bool,
+    rebuild_for_qt: bool = False,
 ) -> dict:
     checks = trust_checks(context, root, signers, fresh=execute)
     try:
@@ -803,7 +813,12 @@ def publish(
     }
     if not execute:
         out["results"] = [
-            _guarded(ch, lambda ch=ch: channel_publish(ch, context, execute=False))
+            _guarded(
+                ch,
+                lambda ch=ch: channel_publish(
+                    ch, context, execute=False, rebuild_for_qt=rebuild_for_qt
+                ),
+            )
             for ch in channels
         ]
         return out
@@ -844,7 +859,12 @@ def publish(
             )
             continue
         results.append(
-            _guarded(ch, lambda ch=ch: channel_publish(ch, context, execute=True))
+            _guarded(
+                ch,
+                lambda ch=ch: channel_publish(
+                    ch, context, execute=True, rebuild_for_qt=rebuild_for_qt
+                ),
+            )
         )
     out["results"] = results
     return out
@@ -889,6 +909,12 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--context", required=True, type=Path)
     p.add_argument("--channel", required=True, choices=[*CHANNELS, "all"])
     p.add_argument("--execute", action="store_true", help="perform external writes")
+    p.add_argument(
+        "--rebuild-for-qt",
+        action="store_true",
+        help="with --channel copr: build the published tag again in the chroots "
+        "where Fedora moved to a newer Qt minor",
+    )
     root_arg(p)
     signer_arg(p)
 
@@ -914,6 +940,8 @@ def _parser() -> argparse.ArgumentParser:
 
 def run(args: argparse.Namespace) -> tuple[dict, int]:
     signers = normalize_signers(args.signer)
+    if args.command == "publish" and args.rebuild_for_qt and args.channel != "copr":
+        raise ReleaseError("--rebuild-for-qt needs --channel copr")
     if args.command == "prepare":
         root = resolve_repo_root(args.repo_root)
         return prepare(args.tag, args.output, root, args.repository, signers), 0
@@ -951,6 +979,7 @@ def run(args: argparse.Namespace) -> tuple[dict, int]:
             resolve_repo_root(args.repo_root),
             signers,
             execute=args.execute,
+            rebuild_for_qt=args.rebuild_for_qt,
         )
     return out, 1 if any(r["status"] == "failed" for r in out["results"]) else 0
 

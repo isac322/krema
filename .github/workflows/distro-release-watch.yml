@@ -2,7 +2,8 @@ name: Distro release watch
 
 on:
   schedule:
-    - cron: "17 3 * * 1" # weekly, Mondays 03:17 UTC
+    # Daily: a new Qt minor in Fedora blocks krema installs until a rebuild.
+    - cron: "17 3 * * *"
   workflow_dispatch:
     inputs:
       dry_run:
@@ -18,7 +19,7 @@ concurrency:
 
 jobs:
   check:
-    name: Check for new distro releases
+    name: Check for new distro releases and Qt minors
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -34,7 +35,7 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Detect missing distro releases and sync issues
+      - name: Detect missing builds and sync issues
         env:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}

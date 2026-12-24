@@ -139,7 +139,6 @@ Q_SIGNALS:
 
 private:
     void updateInputRegion();
-    void commitInputRegion();
     void applyEdgeLayout();
     void refreshPopupGeometry();
 

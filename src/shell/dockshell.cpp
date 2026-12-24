@@ -229,10 +229,14 @@ void DockShell::connectMenuSignals()
         m_previewController->setHeld(open);
     });
 
+    // Keyboard navigation may still be on: its end must not raise the previous
+    // window over Settings before the task model reports Settings as active.
     connect(m_contextMenu.get(), &DockContextMenu::settingsRequested, this, [this]() {
+        m_view->visibilityController()->forgetReturnWindow();
         m_settingsWindow->show();
     });
     connect(m_contextMenu.get(), &DockContextMenu::aboutRequested, this, [this]() {
+        m_view->visibilityController()->forgetReturnWindow();
         m_settingsWindow->show(QStringLiteral("about"));
     });
 

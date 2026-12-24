@@ -3,408 +3,379 @@
 
 import QtQuick
 import QtQuick.Controls as QQC2
-import QtQuick.Effects
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
-import org.kde.kirigamiaddons.formcard as FormCard
 import com.bhyoo.krema 1.0
 import "../shadowgeometry.js" as ShadowGeometry
 
 SettingsPage {
     id: page
-    title: i18n("Shadow")
-    subtitle: i18n("Where the light sits decides where the dock's shadow falls and how soft it is")
 
-    // Clamps to the kcfg range (the 3D scene has its own copy of the setters).
-    function setElevation(e) {
-        DockSettings.shadowElevation = Math.max(1, Math.min(50, Math.round(e)))
-    }
+    title: i18n("Light & Shadow")
+    subtitle: i18n("Move the lamp and watch the shadow answer")
+    hint: DockSettings.shadowEnabled
+        ? i18n("Drag the lamp, its stem, its halo or the dock")
+        : i18n("Click the lamp to turn it on")
+    settingKeys: ["ShadowEnabled", "ShadowLightX", "ShadowLightY", "ShadowLightZ", "ShadowLightRadius",
+        "ShadowElevation", "ShadowIntensity", "ShadowColor"]
+    stageHeight: Kirigami.Units.gridUnit * 22
 
-    // The dock's own projective shadow shader (see main.qml dockShadow), drawn
-    // around a panel of panelWidth x panelHeight centered in this item.
-    // Uniforms are real pixels; scale the item to fit a miniature.
-    component ProjectedShadow: ShaderEffect {
-        property real panelWidth
-        property real panelHeight
-        property real cornerRadius
-        property real elevation: DockSettings.shadowElevation
-        property real lightX: DockSettings.shadowLightX
-        property real lightY: DockSettings.shadowLightY
-        property real lightZ: DockSettings.shadowLightZ
-        property real lightRadius: DockSettings.shadowLightRadius
-        property color _shadowColor: DockSettings.shadowColor
-        property real shadowR: _shadowColor.r
-        property real shadowG: _shadowColor.g
-        property real shadowB: _shadowColor.b
-        property real shadowA: DockSettings.shadowIntensity
-        property real margin: ShadowGeometry.projectedMargin(
-            panelWidth, panelHeight, elevation, lightX, lightY, lightZ, lightRadius)
+    exactValues: [
+        { key: "shadowLightX", label: i18n("Light X"), from: -300, to: 300, step: 1, decimals: 0, scale: 1, suffix: i18n("px"), enabled: DockSettings.shadowEnabled, disabledReason: i18n("Turn on the light to edit") },
+        { key: "shadowLightY", label: i18n("Light Y"), from: -300, to: 300, step: 1, decimals: 0, scale: 1, suffix: i18n("px"), enabled: DockSettings.shadowEnabled, disabledReason: i18n("Turn on the light to edit") },
+        { key: "shadowLightZ", label: i18n("Light height"), from: 100, to: 2000, step: 10, decimals: 0, scale: 1, suffix: i18n("px"), enabled: DockSettings.shadowEnabled, disabledReason: i18n("Turn on the light to edit") },
+        { key: "shadowLightRadius", label: i18n("Light radius"), from: 0.5, to: 20, step: 0.5, decimals: 1, scale: 1, suffix: i18n("px"), enabled: DockSettings.shadowEnabled, disabledReason: i18n("Turn on the light to edit") },
+        { key: "shadowElevation", label: i18n("Panel elevation"), from: 1, to: 50, step: 1, decimals: 0, scale: 1, suffix: i18n("px"), enabled: DockSettings.shadowEnabled, disabledReason: i18n("Turn on the light to edit") },
+        { key: "shadowIntensity", label: i18n("Shadow intensity"), from: 0, to: 1, step: 0.01, decimals: 0, scale: 100, suffix: "%", enabled: DockSettings.shadowEnabled, disabledReason: i18n("Turn on the light to edit") }
+    ]
 
-        width: panelWidth + margin * 2
-        height: panelHeight + margin * 2
-        fragmentShader: "qrc:/qml/shaders/outer_shadow.frag.qsb"
-        Accessible.ignored: true
-    }
-
-    // --- Stage: the 3D light scene with the real shadow as an inset ---
-    // Only mounted while the shadow is on; the 3D scene itself is parked on
-    // SettingsDialog when hidden so Loader teardown never destroys a live View3D.
-
-    property bool _stageMounted: DockSettings.shadowEnabled
-    property Item _hostedSceneClip: null
-
-    Connections {
-        target: DockSettings
-        function onShadowEnabledChanged() {
-            if (DockSettings.shadowEnabled) {
-                page._stageMounted = true
-            } else {
-                if (page._hostedSceneClip) {
-                    page._hostedSceneClip.detachShadowScene()
-                }
-                page._stageMounted = false
+    mainSwitch: Component {
+        QQC2.Switch {
+            id: shadowSwitch
+            Accessible.name: i18n("Enable shadow")
+            // Clicking the switch would break a plain binding on `checked`.
+            Binding {
+                target: shadowSwitch
+                property: "checked"
+                value: DockSettings.shadowEnabled
             }
-        }
-    }
-
-    stage: _stageMounted ? shadowStage : null
-
-    readonly property Component shadowStage: Component {
-        ColumnLayout {
-            spacing: Kirigami.Units.smallSpacing
-
-            Item {
-                id: sceneFrame
-                readonly property real radius: Kirigami.Units.cornerRadius * 3
-
-                Layout.fillWidth: true
-                Layout.preferredHeight: Kirigami.Units.gridUnit * 17
-
-                // Same soft offset drop shadow as DesktopStage.
-                Kirigami.ShadowedRectangle {
-                    anchors.fill: parent
-                    radius: sceneFrame.radius
-                    color: Kirigami.Theme.alternateBackgroundColor
-                    shadow.size: Kirigami.Units.gridUnit * 0.75
-                    shadow.yOffset: 2
-                    shadow.color: Qt.alpha(Qt.darker(Kirigami.Theme.backgroundColor, 4.0), 0.35)
-                }
-
-                Item {
-                    id: sceneClip
-                    anchors.fill: parent
-                    layer.enabled: true
-                    layer.effect: MultiEffect {
-                        maskEnabled: true
-                        maskSource: sceneMask
-                        maskThresholdMin: 0.5
-                        maskSpreadAtMin: 1.0
-                    }
-
-                    property var ownerWindow: null
-                    property Item fallbackScene: null
-
-                    function attachShadowScene() {
-                        const win = Window.window
-                        if (!win) {
-                            return
-                        }
-                        if (win.acquireShadowScene) {
-                            if (ownerWindow !== win) {
-                                ownerWindow = win
-                                page._hostedSceneClip = sceneClip
-                                win.acquireShadowScene(sceneClip)
-                            }
-                        } else if (!fallbackScene) {
-                            const comp = Qt.createComponent("ShadowScene3D.qml", Component.PreferSynchronous, sceneClip)
-                            if (comp.status === Component.Ready) {
-                                fallbackScene = comp.createObject(sceneClip, {
-                                    "active": Qt.binding(() => page.windowActive)
-                                })
-                                if (fallbackScene) {
-                                    fallbackScene.anchors.fill = sceneClip
-                                }
-                            }
-                        }
-                    }
-
-                    function detachShadowScene() {
-                        if (!ownerWindow) {
-                            return
-                        }
-                        const win = ownerWindow
-                        ownerWindow = null
-                        if (page && page._hostedSceneClip === sceneClip) {
-                            page._hostedSceneClip = null
-                        }
-                        win.releaseShadowScene(sceneClip)
-                    }
-
-                    Component.onCompleted: attachShadowScene()
-                    Window.onWindowChanged: {
-                        if (Window.window) {
-                            attachShadowScene()
-                        } else {
-                            detachShadowScene()
-                        }
-                    }
-                    Component.onDestruction: detachShadowScene()
-                }
-
-                Rectangle {
-                    id: sceneMask
-                    anchors.fill: parent
-                    radius: sceneFrame.radius
-                    visible: false
-                    layer.enabled: true
-                }
-                // Result card: the dock's real projective shadow under a
-                // miniature dock on the user's wallpaper. Bottom-right, so it
-                // leaves the light marker and the drag targets free.
-                DesktopStage {
-                    id: inset
-
-                    anchors.bottom: parent.bottom
-                    anchors.right: parent.right
-                    anchors.margins: Kirigami.Units.largeSpacing
-                    width: Math.round(Math.max(Kirigami.Units.gridUnit * 7,
-                                               Math.min(Kirigami.Units.gridUnit * 11, sceneFrame.width * 0.28)))
-                    height: Math.round(width * 0.42)
-                    // Card chrome: hairline + soft shadow.
-                    elevated: true
-                    radius: Kirigami.Units.cornerRadius * 2
-                    magnification: 1.5
-                    active: page.windowActive
-
-                    Accessible.role: Accessible.Graphic
-                    Accessible.name: i18n("Shadow preview")
-                    Accessible.description: i18n("The shadow the real dock casts on the desktop")
-
-                    MiniDock {
-                        id: insetDock
-
-                        // Real-pixel resting length of the dock, then the
-                        // preview scale that fits it into the inset.
-                        readonly property real realLength: count * DockSettings.iconSize
-                            + Math.max(0, count - 1) * DockSettings.iconSpacing
-                            + 2 * Kirigami.Units.largeSpacing
-
-                        unit: 0.8 * (vertical ? inset.height : inset.width) / Math.max(1, realLength)
-                        backdrop: inset.backdrop
-                        active: inset.active
-                        maxZoomFactor: 1.0
-
-                        // Under the panel (z below the background), over the
-                        // wallpaper. Centered on the panel and scaled from
-                        // real pixels, so it is the shadow the dock draws.
-                        ProjectedShadow {
-                            z: -1
-                            panelWidth: insetDock.panelItem.width / Math.max(0.001, insetDock.unit)
-                            panelHeight: insetDock.panelItem.height / Math.max(0.001, insetDock.unit)
-                            cornerRadius: Math.min(DockSettings.cornerRadius, panelHeight / 2)
-                            scale: insetDock.unit
-                            x: insetDock.panelItem.x + insetDock.panelItem.width / 2 - width / 2
-                            y: insetDock.panelItem.y + insetDock.panelItem.height / 2 - height / 2
-                        }
-                    }
-                }
-
-                // "Result" caption chip on the card's top edge.
-                Rectangle {
-                    x: inset.x + Kirigami.Units.smallSpacing
-                    y: inset.y - height / 2
-                    width: resultLabel.implicitWidth + Kirigami.Units.smallSpacing * 2
-                    height: resultLabel.implicitHeight + Kirigami.Units.smallSpacing * 0.5
-                    radius: height / 2
-                    color: Kirigami.Theme.backgroundColor
-                    border.width: 1
-                    border.color: Qt.alpha(Kirigami.Theme.textColor, 0.2)
-
-                    QQC2.Label {
-                        id: resultLabel
-                        anchors.centerIn: parent
-                        text: i18nc("@label chip on the real-shadow inset", "Result")
-                        font: Kirigami.Theme.smallFont
-                        color: page.secondaryTextColor
-                        Accessible.ignored: true
-                    }
-                }
-
-                // Hairline edge of the stage.
-                Rectangle {
-                    anchors.fill: parent
-                    radius: sceneFrame.radius
-                    color: Qt.alpha(Kirigami.Theme.backgroundColor, 0)
-                    border.width: 1
-                    border.color: Qt.alpha(Kirigami.Theme.textColor, 0.15)
-                }
-            }
-
-            QQC2.Label {
-                Layout.fillWidth: true
-                text: i18n("Drag the light to move it, scroll for its height, Shift+scroll for softness, and drag the dock for its elevation.")
-                wrapMode: Text.Wrap
-                font: Kirigami.Theme.smallFont
-                color: page.secondaryTextColor
-                Accessible.ignored: true
-            }
-        }
-    }
-
-    FormCard.FormCard {
-        FormCard.FormSwitchDelegate {
-            text: i18n("Enable shadow")
-            checked: DockSettings.shadowEnabled
             onToggled: DockSettings.shadowEnabled = checked
         }
     }
 
-    // --- Shadow ---
-    FormCard.FormHeader {
-        title: i18n("Shadow")
-        visible: DockSettings.shadowEnabled
+    // --- Stage: the 3D light scene ---
+    // The scene belongs to SettingsDialog, which parks it when this page is
+    // unloaded so Loader teardown never destroys a live View3D. It stays
+    // mounted while the shadow is off (unlit lamp).
+    property Item _scene: null
+
+    stage: Component {
+        Item {
+            id: sceneHost
+
+            property var ownerWindow: null
+            property Item fallbackScene: null
+
+            function attachShadowScene() {
+                const win = Window.window
+                if (!win) {
+                    return
+                }
+                if (win.acquireShadowScene) {
+                    if (ownerWindow !== win) {
+                        ownerWindow = win
+                        page._scene = win.acquireShadowScene(sceneHost)
+                    }
+                } else if (!fallbackScene) {
+                    const comp = Qt.createComponent("ShadowScene3D.qml", Component.PreferSynchronous, sceneHost)
+                    if (comp.status === Component.Ready) {
+                        fallbackScene = comp.createObject(sceneHost, {
+                            "active": Qt.binding(() => page.windowActive)
+                        })
+                        if (fallbackScene) {
+                            fallbackScene.anchors.fill = sceneHost
+                            page._scene = fallbackScene
+                        }
+                    }
+                }
+            }
+
+            function detachShadowScene() {
+                if (!ownerWindow) {
+                    return
+                }
+                const win = ownerWindow
+                ownerWindow = null
+                if (page) {
+                    page._scene = null
+                }
+                win.releaseShadowScene(sceneHost)
+            }
+
+            Component.onCompleted: attachShadowScene()
+            Window.onWindowChanged: {
+                if (Window.window) {
+                    attachShadowScene()
+                } else {
+                    detachShadowScene()
+                }
+            }
+            Component.onDestruction: detachShadowScene()
+
+            // The scene outlives the page, so it must not hold a binding on it.
+            Binding {
+                target: page._scene
+                when: page._scene !== null
+                property: "exactValuesShown"
+                value: page.exactValuesShown
+                restoreMode: Binding.RestoreNone
+            }
+        }
     }
 
-    FormCard.FormCard {
-        visible: DockSettings.shadowEnabled
+    // --- Strength ---
 
-        SliderDelegate {
-            text: i18n("Shadow intensity")
-            from: 0.0; to: 1.0; stepSize: 0.05
+    SettingsGroup {
+        title: i18n("Strength")
+        enabled: DockSettings.shadowEnabled
+
+        VisualTrack {
+            settingName: i18n("Shadow intensity")
+            exactKey: "shadowIntensity"
+            exactText: i18nc("@label percentage", "%1%", Math.round(DockSettings.shadowIntensity * 100))
             value: DockSettings.shadowIntensity
-            valueText: i18nc("@label percentage", "%1%", Math.round(value * 100))
+            from: 0
+            to: 1
+            stepSize: 0.01
+            startLabel: i18n("Faint")
+            endLabel: i18n("Dark")
             onMoved: (value) => DockSettings.shadowIntensity = value
-        }
-
-        FormCard.FormDelegateSeparator {}
-
-        FormCard.AbstractFormDelegate {
-            id: shadowColorDelegate
-            background: null
-            // The swatch is the focusable, accessible control; clicking the
-            // row opens the same dialog.
-            focusPolicy: Qt.NoFocus
-            Accessible.ignored: true
-            onClicked: shadowSwatch.clicked()
-            contentItem: RowLayout {
-                spacing: Kirigami.Units.smallSpacing
-
-                QQC2.Label {
-                    Layout.fillWidth: true
-                    text: i18n("Shadow color")
-                    elide: Text.ElideRight
-                    color: shadowColorDelegate.enabled ? Kirigami.Theme.textColor : Kirigami.Theme.disabledTextColor
-                    Accessible.ignored: true
-                }
-
-                ColorSwatchButton {
-                    id: shadowSwatch
-                    accessibleName: i18n("Shadow color")
-                    dialogTitle: i18n("Choose shadow color")
-                    showAlphaChannel: true
-                    color: DockSettings.shadowColor
-                    onPicked: (color) => DockSettings.shadowColor = color.toString()
+            track: Component {
+                // The shadow on a light ground, which shows its whole range
+                // in dark color schemes too.
+                Rectangle {
+                    id: ground
+                    readonly property color shadow: DockSettings.shadowColor
+                    color: Kirigami.ColorUtils.brightnessForColor(Kirigami.Theme.backgroundColor) === Kirigami.ColorUtils.Light
+                        ? Kirigami.Theme.backgroundColor : Kirigami.Theme.textColor
+                    Rectangle {
+                        anchors.fill: parent
+                        gradient: Gradient {
+                            orientation: Gradient.Horizontal
+                            GradientStop { position: 0; color: Qt.rgba(ground.shadow.r, ground.shadow.g, ground.shadow.b, 0) }
+                            GradientStop { position: 1; color: Qt.rgba(ground.shadow.r, ground.shadow.g, ground.shadow.b, 1) }
+                        }
+                    }
                 }
             }
         }
     }
 
-    // --- Advanced settings (progressive disclosure: exact values) ---
-    FormCard.FormCard {
-        visible: DockSettings.shadowEnabled
+    // --- Moods ---
 
-        FormCard.AbstractFormDelegate {
-            id: advancedToggle
-            property bool expanded: false
+    // One lighting preset: three of the user's icons on the wallpaper with
+    // the shadow the real dock would cast. (Inline components can't see
+    // this file's ids.)
+    component MoodCard: ChoiceCard {
+        id: mood
+        required property int lightX
+        required property int lightY
+        required property int lightZ
+        required property real lightRadius
+        required property int elevation
+        required property real intensity
 
-            text: i18n("Advanced settings")
-            focusPolicy: Qt.StrongFocus
-            Accessible.role: Accessible.Button
-            Accessible.name: text
-            Accessible.description: expanded ? i18nc("@info:status expander", "Expanded")
-                                             : i18nc("@info:status expander", "Collapsed")
-            onClicked: expanded = !expanded
-            Keys.onReturnPressed: expanded = !expanded
-            Keys.onEnterPressed: expanded = !expanded
+        previewHeight: Kirigami.Units.gridUnit * 5
 
-            contentItem: RowLayout {
-                spacing: Kirigami.Units.smallSpacing
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 0
-                    QQC2.Label {
-                        Layout.fillWidth: true
-                        text: advancedToggle.text
-                        color: Kirigami.Theme.textColor
-                        Accessible.ignored: true
-                    }
-                    QQC2.Label {
-                        Layout.fillWidth: true
-                        text: i18n("Exact values for the light position, height, radius and the panel elevation")
-                        wrapMode: Text.Wrap
-                        font: Kirigami.Theme.smallFont
-                        color: page.secondaryTextColor
-                        Accessible.ignored: true
-                    }
-                }
-                Kirigami.Icon {
-                    source: advancedToggle.expanded ? "arrow-up" : "arrow-down"
-                    implicitWidth: Kirigami.Units.iconSizes.small
-                    implicitHeight: Kirigami.Units.iconSizes.small
+        onChosen: {
+            DockSettings.shadowLightX = lightX
+            DockSettings.shadowLightY = lightY
+            DockSettings.shadowLightZ = lightZ
+            DockSettings.shadowLightRadius = lightRadius
+            DockSettings.shadowElevation = elevation
+            DockSettings.shadowIntensity = intensity
+            DockSettings.shadowEnabled = true
+        }
+
+        Binding {
+            target: mood
+            property: "checked"
+            value: DockSettings.shadowEnabled
+                && DockSettings.shadowLightX === mood.lightX
+                && DockSettings.shadowLightY === mood.lightY
+                && DockSettings.shadowLightZ === mood.lightZ
+                && DockSettings.shadowElevation === mood.elevation
+                && Math.abs(DockSettings.shadowLightRadius - mood.lightRadius) < 0.01
+                && Math.abs(DockSettings.shadowIntensity - mood.intensity) < 0.001
+        }
+
+        DesktopStage {
+            anchors.fill: parent
+            magnification: 2.5
+            active: false
+        }
+        // The shadows are what tells the moods apart, so the wallpaper steps
+        // back: paler in a light scheme, dimmed like the stage in a dark one.
+        Rectangle {
+            id: veil
+            readonly property bool lightScheme: Kirigami.ColorUtils.brightnessForColor(Kirigami.Theme.backgroundColor) === Kirigami.ColorUtils.Light
+            anchors.fill: parent
+            color: Qt.alpha(Kirigami.Theme.backgroundColor, lightScheme ? 0.35 : 0.3)
+        }
+        // On the dimmed wallpaper a pool of lamplight around the dock keeps
+        // its shadow visible: the shadow shader as a soft glow.
+        ShaderEffect {
+            readonly property real thickness: Math.min(tileDock.width, tileDock.height)
+            readonly property color glow: Qt.tint("white", Qt.alpha(Kirigami.Theme.neutralTextColor, 0.22))
+            property real panelWidth: tileDock.width + thickness * 0.6
+            property real panelHeight: tileDock.height + thickness * 0.6
+            property real cornerRadius: Math.min(panelWidth, panelHeight) / 2
+            property real elevation: 0
+            property real lightX: 0
+            property real lightY: 0
+            property real lightZ: 1000
+            property real lightRadius: thickness * 0.4
+            property real shadowR: glow.r
+            property real shadowG: glow.g
+            property real shadowB: glow.b
+            property real shadowA: 0.5
+            property real margin: Math.ceil(lightRadius * 3)
+            property real maskPanel: 0
+
+            visible: !veil.lightScheme
+            anchors.centerIn: parent
+            width: panelWidth + margin * 2
+            height: panelHeight + margin * 2
+            fragmentShader: "qrc:/qml/shaders/outer_shadow.frag.qsb"
+            Accessible.ignored: true
+        }
+
+        Item {
+            id: tile
+            anchors.fill: parent
+
+            Item {
+                anchors.centerIn: parent
+                width: tileDock.width
+                height: tileDock.height
+
+                // The dock's own shadow (main.qml dockShadow) in real
+                // pixels, scaled like the miniature.
+                ShaderEffect {
+                    property real panelWidth: tileDock.width / tileDock.unit
+                    property real panelHeight: tileDock.height / tileDock.unit
+                    property real cornerRadius: Math.min(DockSettings.cornerRadius, panelWidth / 2, panelHeight / 2)
+                    property real elevation: mood.elevation
+                    property real lightX: mood.lightX
+                    property real lightY: mood.lightY
+                    property real lightZ: mood.lightZ
+                    property real lightRadius: mood.lightRadius
+                    property color _shadowColor: DockSettings.shadowColor
+                    property real shadowR: _shadowColor.r
+                    property real shadowG: _shadowColor.g
+                    property real shadowB: _shadowColor.b
+                    property real shadowA: mood.intensity
+                    property real margin: ShadowGeometry.projectedMargin(
+                        panelWidth, panelHeight, elevation, lightX, lightY, lightZ, lightRadius)
+                    property real maskPanel: 1
+
+                    anchors.centerIn: parent
+                    width: panelWidth + margin * 2
+                    height: panelHeight + margin * 2
+                    scale: tileDock.unit
+                    fragmentShader: "qrc:/qml/shaders/outer_shadow.frag.qsb"
                     Accessible.ignored: true
+                }
+                MiniDock {
+                    id: tileDock
+                    apps: SettingsWindow.previewApps.slice(0, 3)
+                    // Fits the tile along and across the dock, with room for
+                    // the shadow.
+                    unit: Math.max(0.05, Math.min((vertical ? 0.76 * tile.height : 0.62 * tile.width) / restLengthReal,
+                                                  0.45 * (vertical ? tile.width : tile.height)
+                                                      / (DockSettings.iconSize + 2 * Kirigami.Units.largeSpacing)))
+                    floating: false
+                    maxZoomFactor: 1.0
+                    active: false
                 }
             }
         }
+    }
 
-        FormCard.FormDelegateSeparator { visible: advancedToggle.expanded }
+    SettingsGroup {
+        title: i18n("Light mood")
 
-        SliderDelegate {
-            visible: advancedToggle.expanded
-            text: i18n("Light X")
-            from: -300; to: 300; stepSize: 10
-            value: DockSettings.shadowLightX
-            onMoved: (value) => DockSettings.shadowLightX = value
+        ChoiceRow {
+            name: i18n("Light mood")
+            columns: 5
+            // Narrow enough for one line beside the open Exact Values.
+            minimumCardWidth: Kirigami.Units.gridUnit * 4.5
+
+            MoodCard {
+                text: i18n("Noon")
+                lightX: 0
+                lightY: -200
+                lightZ: 500
+                lightRadius: 1.5
+                elevation: 20
+                intensity: 0.45
+            }
+            MoodCard {
+                text: i18n("Morning")
+                lightX: -300
+                lightY: -120
+                lightZ: 220
+                lightRadius: 4
+                elevation: 22
+                intensity: 0.35
+            }
+            MoodCard {
+                text: i18n("Evening")
+                lightX: 300
+                lightY: -150
+                lightZ: 200
+                lightRadius: 9
+                elevation: 28
+                intensity: 0.4
+            }
+            MoodCard {
+                text: i18n("Studio")
+                lightX: 0
+                lightY: -150
+                lightZ: 600
+                lightRadius: 18
+                elevation: 30
+                intensity: 0.5
+            }
+            MoodCard {
+                text: i18n("Night")
+                lightX: -200
+                lightY: -200
+                lightZ: 500
+                lightRadius: 12
+                elevation: 35
+                intensity: 0.28
+            }
         }
+    }
 
-        FormCard.FormDelegateSeparator { visible: advancedToggle.expanded }
+    // --- Color ---
 
-        SliderDelegate {
-            visible: advancedToggle.expanded
-            text: i18n("Light Y")
-            from: -300; to: 300; stepSize: 10
-            value: DockSettings.shadowLightY
-            onMoved: (value) => DockSettings.shadowLightY = value
-        }
+    SettingsGroup {
+        enabled: DockSettings.shadowEnabled
 
-        FormCard.FormDelegateSeparator { visible: advancedToggle.expanded }
+        SettingRow {
+            text: i18n("Shadow color")
 
-        SliderDelegate {
-            visible: advancedToggle.expanded
-            text: i18n("Light height")
-            from: 100; to: 2000; stepSize: 50
-            value: DockSettings.shadowLightZ
-            onMoved: (value) => DockSettings.shadowLightZ = value
-        }
+            SwatchRow {
+                settingName: i18n("Shadow color")
+                dialogTitle: i18n("Choose shadow color")
+                showAlphaChannel: true
 
-        FormCard.FormDelegateSeparator { visible: advancedToggle.expanded }
-
-        SliderDelegate {
-            visible: advancedToggle.expanded
-            text: i18n("Light radius")
-            from: 0.5; to: 20.0; stepSize: 0.5
-            value: DockSettings.shadowLightRadius
-            valueText: value.toFixed(1)
-            onMoved: (value) => DockSettings.shadowLightRadius = value
-        }
-
-        FormCard.FormDelegateSeparator { visible: advancedToggle.expanded }
-
-        SliderDelegate {
-            visible: advancedToggle.expanded
-            text: i18n("Panel elevation")
-            from: 1; to: 50; stepSize: 1
-            value: DockSettings.shadowElevation
-            onMoved: (value) => page.setElevation(value)
+                readonly property color stored: DockSettings.shadowColor
+                readonly property color accent: Kirigami.Theme.highlightColor
+                // Hex strings have the 8 bits per channel the setting is
+                // stored with, so a picked swatch compares equal to it.
+                readonly property var swatches: [
+                    { color: "#ff000000", name: i18nc("@item color", "Black") },
+                    { color: "#ff0d1f52", name: i18nc("@item color", "Deep blue") },
+                    { color: "#ff472914", name: i18nc("@item color", "Warm brown") },
+                    { color: argb(Qt.alpha(accent, 1)), name: i18nc("@item color", "Accent") }
+                ]
+                colors: swatches
+                // The shader ignores the stored alpha, so a swatch is the
+                // current one whatever alpha is stored with it.
+                current: {
+                    const opaque = argb(Qt.alpha(stored, 1))
+                    return swatches.some(swatch => swatch.color === opaque) ? opaque : stored
+                }
+                // Stored as #AARRGGBB; toString() drops an opaque alpha.
+                function argb(color) {
+                    const hex = channel => Math.round(channel * 255).toString(16).padStart(2, "0")
+                    return "#" + hex(color.a) + hex(color.r) + hex(color.g) + hex(color.b)
+                }
+                onPicked: (color) => DockSettings.shadowColor = argb(color)
+            }
         }
     }
 }

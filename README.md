@@ -26,16 +26,6 @@
 
 > **Note:** Krema is under active development. Core features are functional, but some features are still in progress. See the [Roadmap](ROADMAP.md) for details.
 
-### Planned / Unreleased
-
-The following settings are part of the current unreleased development work and are not included in a numbered release:
-
-- **Reserve screen space** — The Behavior switch is enabled by default and applies to **Always visible** mode. When enabled, maximized windows avoid the dock; Auto hide and Dodge windows keep their existing platform behavior. The switch is saved for the next start and can be changed while the dock is running.
-- **Separate pinned and running apps** — The Behavior switch is disabled by default. When enabled, pinned apps, including pinned apps that are running, stay in the first section; unpinned running apps follow after the divider. Dragging across that boundary stays within the source section and does not pin or unpin an app. With the switch off, dock items keep the existing free-reorder behavior.
-- **Chat notification states** — Slack Desktop distinguishes unread messages with a blue dot from mentions with a red badge. Telegram Desktop reads tray badge states and falls back to window-title counts. A reported count appears in Number mode; Unity launcher counts keep priority. Plasma's global and per-app badge settings apply to these chat states.
-
-These entries describe unreleased behavior; they are not claims about the latest published release.
-
 A lightweight, high-performance dock for KDE Plasma 6 — spiritual successor to [Latte Dock](https://github.com/KDE/latte-dock).
 
 Krema brings back the beloved dock experience for KDE Plasma users who miss Latte Dock. Built from scratch with C++23, Qt 6, and KDE Frameworks 6, it delivers smooth parabolic zoom animations, live window previews via PipeWire, and deep native integration with the Plasma desktop.
@@ -54,7 +44,7 @@ Krema brings back the beloved dock experience for KDE Plasma users who miss Latt
 <table>
   <tr>
     <td><img src="branding/screenshots/dock-overview.png" alt="Krema dock along the bottom of a Plasma desktop, pinned launchers with running-app indicators below open Dolphin and Konsole windows"></td>
-    <td><img src="branding/screenshots/settings.png" alt="Krema settings window — Kirigami form cards controlling icon size, spacing, zoom and behavior"></td>
+    <td><img src="branding/screenshots/settings.png" alt="Krema settings window on the Light & Shadow page: a lamp over a 3D view of the dock casts its shadow, with five light moods below"></td>
   </tr>
 </table>
 
@@ -87,9 +77,9 @@ Krema brings back the beloved dock experience for KDE Plasma users who miss Latt
 - **Notification Badges** — Badge count on dock icons via D-Bus and SmartLauncher Unity API
 - **Discord-family chat badges** — Discord and Vesktop recognize `• Discord` unread and `(N) Discord` mention titles; WebCord recognizes `*WebCord` unread and `[N] WebCord` mention titles. Their tray icons add unread or mention states, while Unity Launcher counts remain authoritative.
 - **Mattermost Desktop badges** — Recognizes `mattermost`, `mattermost-desktop`, and `com.mattermost.desktop`; detects Mention and Unread from lower-right tray-icon pixels or tooltip text, with Mention taking precedence
-- **Telegram Desktop badges (unreleased)** — Supports `org.telegram.desktop`, `telegram`, `telegram-desktop`, and `telegramdesktop`; reads theme icon names or composited tray badges, with window-title counts as a fallback
-- **Element Desktop badges (unreleased)** — Recognizes `io.element.element`, `im.riot.riot`, `element`, and `element-desktop`; `Element [N]` titles report a Mention count, while `Element *` / `Element •` titles, optionally with `[offline]`, report Unread. Grouped windows keep the highest mention count.
-- **Ferdium Desktop badges (unreleased)** — Uses direct-message D-Bus counts for numeric Mention badges and indirect-message counts for state-only Unread badges. When both counts are zero, top-right tray-icon markers provide a red Mention or teal Unread fallback; owner changes invalidate stale state.
+- **Telegram Desktop badges** — Supports `org.telegram.desktop`, `telegram`, `telegram-desktop`, and `telegramdesktop`; reads theme icon names or composited tray badges, with window-title counts as a fallback
+- **Element Desktop badges** — Recognizes `io.element.element`, `im.riot.riot`, `element`, and `element-desktop`; `Element [N]` titles report a Mention count, while `Element *` / `Element •` titles, optionally with `[offline]`, report Unread. Grouped windows keep the highest mention count.
+- **Ferdium Desktop badges** — Uses direct-message D-Bus counts for numeric Mention badges and indirect-message counts for state-only Unread badges. When both counts are zero, top-right tray-icon markers provide a red Mention or teal Unread fallback; owner changes invalidate stale state.
 - **Badge Display Modes** — Choose between Number, Dot, or Off
 - **6 Attention Animations** — Bounce, Wiggle, Pulse, Glow, Dot Color, and Blink
 - **Task Progress Bar** — Progress indicator on dock icons (e.g. file copy in Dolphin)
@@ -103,7 +93,7 @@ Krema brings back the beloved dock experience for KDE Plasma users who miss Latt
 - **Virtual Desktop Filtering** — Show all desktops, dim other desktops, or current only
 - **Automatic Startup** — Launches on login, enforces single instance
 
-Choose **Selected monitors** in Settings → Monitors & Desktops, then enable the switches for the output names you want. Each selected connected output with usable geometry gets a dock. Primary-display changes and unselected monitor connections or disconnections leave retained docks and previews in place. Disconnected selections stay listed and can be removed by turning their switches off.
+Click the displays that should have a dock in Settings → Displays & Desktops, or choose **Selected displays** there. Each selected connected output with usable geometry gets a dock. Primary-display changes and unselected monitor connections or disconnections leave retained docks and previews in place. Disconnected selections stay listed and can be removed with a click.
 
 If the selection is empty or no selected output is usable, Krema shows a temporary dock on the primary display and a warning in Settings. The saved selection stays unchanged; reconnecting a selected monitor restores its dock and removes the fallback. Switching to another mode hides the selection controls without clearing the saved names.
 
@@ -114,7 +104,7 @@ In `kremarc`, `MonitorMode=3` means `SelectedScreens`; `SelectedOutputs` is a st
 - **Wayland Native** — Built on Layer Shell protocol for proper dock behavior
 - **Smart Visibility** — Always visible, auto-hide, or dodge windows modes
 - **Drag & Drop** — Reorder dock items, drop files onto apps, add launchers by dragging .desktop files
-- **Settings UI** — Kirigami-based settings dialog (FormCard) for easy customization
+- **Settings UI** — Kirigami-based settings window where you shape a live preview of your dock by hand, with exact numeric values one click away; right-click any icon or launch Krema again to open it
 - **Keyboard Accessibility** — Full keyboard navigation with AT-SPI screen reader support
 
 ### Keyboard Shortcuts
@@ -144,8 +134,8 @@ In Selected monitors mode, Toggle Dock and app-number shortcuts target the selec
 | Fedora | 42, 43, 44, 45, Rawhide | x86_64, aarch64 |
 | openSUSE Tumbleweed | Rolling | x86_64, aarch64 |
 | openSUSE Slowroll | Rolling | x86_64 |
-| openSUSE Leap | 16.0 | x86_64, aarch64 |
-| Ubuntu | 25.04, 25.10, 26.04, 26.10 | x86_64, aarch64 |
+| openSUSE Leap | 16.0, 16.1 | x86_64, aarch64 |
+| Ubuntu | 25.04, 25.10, 26.04, 26.10, 27.04 | x86_64, aarch64 |
 | Debian | 13 (Trixie) | x86_64, aarch64 |
 
 <details>
@@ -183,6 +173,11 @@ sudo zypper install krema
 
 # Leap 16.0
 sudo zypper addrepo https://download.opensuse.org/repositories/home:isac322/openSUSE_Leap_16.0/home:isac322.repo
+sudo zypper refresh
+sudo zypper install krema
+
+# Leap 16.1
+sudo zypper addrepo https://download.opensuse.org/repositories/home:isac322/openSUSE_Leap_16.1/home:isac322.repo
 sudo zypper refresh
 sudo zypper install krema
 ```

@@ -112,7 +112,12 @@ Item {
     /// Dock entries: icon name, fallback icon, window state ("active",
     /// "inactive", "minimized" or "launcher"), badge count and the simulated
     /// internal padding (icon fill ratio) that icon size normalization removes.
-    property var apps: [
+    /// Defaults to the user's pinned apps.
+    property var apps: {
+        const own = SettingsWindow.previewApps
+        return own && own.length > 0 ? own : fallbackApps
+    }
+    readonly property var fallbackApps: [
         { icon: "org.kde.dolphin", fallback: "system-file-manager", state: "inactive", badge: 0, padding: 1.0 },
         { icon: "org.kde.konsole", fallback: "utilities-terminal", state: "active", badge: 0, padding: 1.0 },
         { icon: "org.kde.kate", fallback: "accessories-text-editor", state: "minimized", badge: 0, padding: 0.82 },
@@ -131,9 +136,17 @@ Item {
     property int hoveredIndex: -1
     /// Zoom in and out on `focusIndex` in a loop (picker previews).
     property bool pulse: false
+    /// Draw the focus icon as a running app at full opacity while the page
+    /// magnifies it (`hoveredIndex` or `pulse`), so that the panel's edge
+    /// does not show through the enlarged icon.
+    property bool opaqueFocus: true
     /// Icon not drawn, for a page that draws its own animated copy in its
     /// place (-1: none). Its cell, indicator and badge stay.
     property int hiddenIconIndex: -1
+    /// First app after the divider between pinned and running apps (-1:
+    /// none), and how far the divider's gap is open, 0..1.
+    property int zoneBoundary: -1
+    property real zoneOpening: 0
 
     /// Zoom transition timing: effective milliseconds and Easing.Type values.
     property int zoomInDuration: zoomProfile.effectiveZoomInDuration
@@ -151,7 +164,7 @@ Item {
 
     /// Length of the resting dock along its edge in real pixels.
     readonly property real restLengthReal: Math.max(
-        count * iconSize + Math.max(0, count - 1) * iconSpacing + 2 * Kirigami.Units.largeSpacing,
+        count * iconSize + Math.max(0, count - 1) * iconSpacing + _zoneGapReal + 2 * Kirigami.Units.largeSpacing,
         Kirigami.Units.gridUnit * 6)
 
     /// Bounds of the focus icon at its current zoom.
@@ -161,6 +174,14 @@ Item {
             return null
         }
         const slot = repeater.itemAt(focusIndex)
+        return slot ? slot.iconBox : null
+    }
+    /// Bounds of the icon at `index` at its current zoom, or null.
+    function iconItemAt(index) {
+        if (index < 0 || index >= repeater.count) {
+            return null
+        }
+        const slot = repeater.itemAt(index)
         return slot ? slot.iconBox : null
     }
     /// The gap after the focus icon (before it for the last icon).
@@ -177,9 +198,13 @@ Item {
     readonly property real padPx: Kirigami.Units.largeSpacing * unit
     readonly property real floatPx: floating ? floatingMargin * unit : 0
     readonly property real pitch: iconPx + gapPx
+    readonly property bool _zoned: zoneBoundary > 0 && zoneBoundary < count && zoneOpening > 0
+    // Extra gap before the divided apps, as main.qml's taskZoneGap.
+    readonly property real _zoneGapReal: _zoned ? (iconSpacing + 1) * zoneOpening : 0
+    readonly property real zoneGapPx: _zoneGapReal * unit
     readonly property real thickness: iconPx + 2 * padPx
     readonly property real length: restLengthReal * unit
-    readonly property real restContentLength: count * iconPx + Math.max(0, count - 1) * gapPx
+    readonly property real restContentLength: count * iconPx + Math.max(0, count - 1) * gapPx + zoneGapPx
     readonly property real restStart: (length - restContentLength) / 2
     // How far zoomed icons reach past the panel, away from the edge.
     readonly property real zoomOverflow: iconPx * Math.max(0, maxZoomFactor - 1.0)
@@ -199,13 +224,26 @@ Item {
 
     property bool _pulseOn: false
     readonly property bool zoomed: hoverArea.containsMouse || hoveredIndex >= 0 || _pulseOn
-    readonly property real _staticCursor: focusIndex * pitch + iconPx / 2
-    // Cursor in rest-row coordinates (0 = start of the first icon). Kept when
-    // the pointer leaves so the zoom collapses where it left, as in the dock.
-    property real _mouseCursor: _staticCursor
+    // Pointer in rest-row coordinates (0 = start of the first icon).
+    property real _mouseCursor: 0
+    // Cursor in icons (n = centre of icon n). Animated in this unit, so that
+    // a size or spacing under the user's hand moves the zoomed icon at once.
     // Not readonly: the Behavior intercepts its writes.
-    property real cursor: hoverArea.containsMouse ? _mouseCursor : _staticCursor
-    Behavior on cursor {
+    property real _cursorSlot: hoverArea.containsMouse ? _slotAt(_mouseCursor) : focusIndex
+    readonly property real cursor: _cursorSlot * pitch + iconPx / 2
+        + (_zoned ? zoneGapPx * Math.max(0, Math.min(1, _cursorSlot - zoneBoundary + 1)) : 0)
+    // Inverse of `cursor`; the divider's gap lies between two slots.
+    function _slotAt(position) {
+        const step = Math.max(1e-6, pitch)
+        const fromFirst = position - iconPx / 2
+        const intoGap = fromFirst - (zoneBoundary - 1) * step
+        if (!_zoned || intoGap <= 0) {
+            return fromFirst / step
+        }
+        return intoGap >= step + zoneGapPx ? (fromFirst - zoneGapPx) / step
+            : zoneBoundary - 1 + intoGap / (step + zoneGapPx)
+    }
+    Behavior on _cursorSlot {
         enabled: !hoverArea.containsMouse
         NumberAnimation {
             duration: Kirigami.Units.longDuration
@@ -232,7 +270,7 @@ Item {
     readonly property var zoomLayout: SettingsWindow.zoomLayout(
         count, 0,
         iconPx, gapPx,
-        -1, 0,
+        _zoned ? zoneBoundary : -1, zoneGapPx,
         -restStart, restContentLength + restStart,
         1.0 + (maxZoomFactor - 1.0) * zoomAmount,
         zoomStyle,
@@ -241,7 +279,7 @@ Item {
 
     SequentialAnimation {
         id: pulseAnimation
-        running: dock.pulse && dock.active
+        running: dock.pulse && dock.active && Kirigami.Units.longDuration > 0
         loops: Animation.Infinite
         onRunningChanged: if (!running) dock._pulseOn = false
 
@@ -259,21 +297,49 @@ Item {
     onZoomInDurationChanged: _restartPulse()
     onZoomOutDurationChanged: _restartPulse()
 
+    // --- Running dots (DockItem.qml, kept readable on any panel) ---
+
+    // The panel as seen over a mid-tone wallpaper.
+    readonly property color _solidPanelColor: _composite(background.panelColor, "#808080")
+    readonly property color _dotColor: _readableOnPanel(Qt.alpha(Kirigami.Theme.textColor, 0.8))
+    readonly property color _minimizedDotColor: _readableOnPanel(Qt.alpha(Kirigami.Theme.textColor, 0.4))
+
+    function _mix(from, to, amount) {
+        return Qt.rgba(from.r + (to.r - from.r) * amount,
+                       from.g + (to.g - from.g) * amount,
+                       from.b + (to.b - from.b) * amount, 1.0)
+    }
+    function _composite(top, bottom) {
+        return _mix(Qt.color(bottom), top, top.a)
+    }
+    // WCAG relative luminance.
+    function _luminance(c) {
+        const linear = v => v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)
+        return 0.2126 * linear(c.r) + 0.7152 * linear(c.g) + 0.0722 * linear(c.b)
+    }
+    /// `ink` on the panel, moved towards black or white until it stands out.
+    /// A light ink stays light and a dark one dark wherever that can work.
+    function _readableOnPanel(ink) {
+        // Above the required 3:1, since the real wallpaper tints the panel.
+        const wanted = 3.5
+        const panel = _luminance(_solidPanelColor)
+        const start = _composite(ink, _solidPanelColor)
+        const whiteWorks = 1.05 / (panel + 0.05) >= wanted
+        const blackWorks = (panel + 0.05) / 0.05 >= wanted
+        const lighter = _luminance(start) > panel ? whiteWorks : !blackWorks
+        const end = Qt.color(lighter ? "#ffffff" : "#000000")
+        let result = start
+        for (let step = 1; step <= 10; ++step) {
+            const own = _luminance(result)
+            if ((Math.max(own, panel) + 0.05) / (Math.min(own, panel) + 0.05) >= wanted) {
+                break
+            }
+            result = _mix(start, end, step / 10)
+        }
+        return result
+    }
+
     // --- Panel background (mirrors computeBackgroundColor()) ---
-
-    Item {
-        id: headerColors
-        visible: false
-        Kirigami.Theme.colorSet: Kirigami.Theme.Header
-        Kirigami.Theme.inherit: false
-    }
-
-    Item {
-        id: accentColors
-        visible: false
-        Kirigami.Theme.colorSet: Kirigami.Theme.Selection
-        Kirigami.Theme.inherit: false
-    }
 
     Item {
         id: background
@@ -281,8 +347,7 @@ Item {
         readonly property bool blurred: (dock.backgroundStyle === 0 || dock.backgroundStyle === 3) && dock.backdrop !== null
         readonly property color baseColor: dock.backgroundStyle === 2 && !dock.useSystemColor
             ? dock.tintColor
-            : (dock.useAccentColor ? accentColors.Kirigami.Theme.backgroundColor
-                                   : headerColors.Kirigami.Theme.backgroundColor)
+            : (dock.useAccentColor ? SettingsWindow.accentPanelColor : SettingsWindow.systemPanelColor)
         readonly property color panelColor: Qt.alpha(baseColor, dock.backgroundStyle === 1 ? 0.0 : dock.backgroundOpacity)
         readonly property real radius: Math.min(dock.thickness / 2, dock.cornerRadius * dock.unit)
 
@@ -378,7 +443,18 @@ Item {
                 readonly property real slotLength: dock.zoomStyle === 1 ? dock.iconPx : dock.iconPx * zoomScale
                 // Slot centre = rest centre + the layout's centre shift.
                 readonly property real primaryCenter: index * dock.pitch + dock.iconPx / 2 + zoomOffset
-                readonly property string windowState: modelData.state ?? "launcher"
+                    + (dock._zoned && index >= dock.zoneBoundary ? dock.zoneGapPx : 0)
+                readonly property bool emphasized: dock.opaqueFocus && index === dock.focusIndex
+                    && (dock.hoveredIndex >= 0 || dock.pulse)
+                readonly property string windowState: {
+                    const state = modelData.state ?? "launcher"
+                    return emphasized && state !== "active" ? "inactive" : state
+                }
+                // 0 = opacity of the window state, 1 = opaque.
+                property real emphasis: emphasized ? 1 : 0
+                Behavior on emphasis {
+                    NumberAnimation { duration: Kirigami.Units.shortDuration; easing.type: Easing.OutCubic }
+                }
                 readonly property int chatState: dock._chatStateFor(modelData)
                 readonly property int badgeCount: dock._badgeCountFor(modelData)
                 readonly property bool numericBadge:
@@ -426,9 +502,10 @@ Item {
                         source: slot.modelData.icon
                         fallback: slot.modelData.fallback ?? "application-x-executable"
                         visible: slot.index !== dock.hiddenIconIndex
-                        opacity: slot.windowState === "active" ? dock.opacityActive
+                        readonly property real stateOpacity: slot.windowState === "active" ? dock.opacityActive
                             : slot.windowState === "minimized" ? dock.opacityMinimized
                             : dock.opacityInactive
+                        opacity: stateOpacity + (1 - stateOpacity) * slot.emphasis
                     }
                 }
 
@@ -437,13 +514,24 @@ Item {
                 Rectangle {
                     readonly property real gap: (dock.padPx - width) / 2
                     visible: slot.windowState !== "launcher"
-                    width: Math.max(2, Math.round(dock.iconPx / 10))
+                    width: Math.max(2, Math.round((slot.windowState === "active" ? 4 : 3) * dock.unit))
                     height: width
                     radius: width / 2
                     x: dock.vertical ? (dock.edge === 2 ? -dock.padPx + gap : slot.width + gap) : (slot.width - width) / 2
                     y: dock.vertical ? (slot.height - height) / 2 : (dock.edge === 0 ? -dock.padPx + gap : slot.height + gap)
-                    color: slot.windowState === "active" ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor
-                    opacity: slot.windowState === "active" ? 1.0 : slot.windowState === "minimized" ? 0.35 : 0.6
+                    color: slot.windowState === "minimized" ? dock._minimizedDotColor : dock._dotColor
+
+                    // On a mostly clear panel the wallpaper decides the
+                    // contrast: a faint halo in the opposite tone, thin
+                    // enough for the dot itself to stay dominant.
+                    Rectangle {
+                        anchors.fill: parent
+                        anchors.margins: -Math.max(0.5, parent.width * 0.15)
+                        z: -1
+                        visible: background.panelColor.a < 0.5
+                        radius: width / 2
+                        color: dock._luminance(parent.color) > 0.179 ? "#59000000" : "#40ffffff"
+                    }
                 }
 
                 // Badge (DockItem.qml): number or dot at the icon's corner.
@@ -477,6 +565,26 @@ Item {
                 }
             }
         }
+    }
+
+    // Divider between pinned and running apps, in the middle of their gap.
+    Rectangle {
+        readonly property Item before: dock._zoned && repeater.count > dock.zoneBoundary
+            ? repeater.itemAt(dock.zoneBoundary - 1) : null
+        readonly property Item after: dock._zoned && repeater.count > dock.zoneBoundary
+            ? repeater.itemAt(dock.zoneBoundary) : null
+        readonly property real middle: !before || !after ? 0
+            : dock.vertical ? (before.y + before.height + after.y) / 2
+            : (before.x + before.width + after.x) / 2
+        readonly property real span: Math.min(dock.iconPx, Kirigami.Units.gridUnit * 2 * dock.unit)
+
+        visible: before !== null && after !== null
+        opacity: dock.zoneOpening
+        x: row.x + (dock.vertical ? (dock.iconPx - width) / 2 : Math.round(middle - 0.5))
+        y: row.y + (dock.vertical ? Math.round(middle - 0.5) : (dock.iconPx - height) / 2)
+        width: dock.vertical ? span : 1
+        height: dock.vertical ? 1 : span
+        color: Qt.alpha(dock._dotColor, 0.5)
     }
 
     // --- Measurement markers (geometry only, never drawn) ---
@@ -514,8 +622,11 @@ Item {
         height: dock.height + (dock.vertical ? 0 : dock.zoomOverflow)
         hoverEnabled: true
         acceptedButtons: Qt.NoButton
-        onPositionChanged: mouse => {
-            dock._mouseCursor = (dock.vertical ? mouse.y + y : mouse.x + x) - dock.restStart
+        function track() {
+            dock._mouseCursor = (dock.vertical ? mouseY + y : mouseX + x) - dock.restStart
         }
+        // Entering does not report a position change.
+        onEntered: track()
+        onPositionChanged: track()
     }
 }

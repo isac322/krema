@@ -90,6 +90,7 @@ Introduces Kirigami/KDE Plasma APIs across QML UI for enhanced native integratio
   - [x] Dock position selection
   - [x] Background opacity slider
   - [x] Background style selection (delivered in M7)
+  - [x] Direct-manipulation redesign: live dock stages, 3D light scene, exact values on demand, undo/redo (`docs/settings-redesign-prd.md`)
 - [x] "Settings..." entry in dock context menu
 
 ---

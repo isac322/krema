@@ -257,26 +257,69 @@ Notes:
 - Empty `QRegion()` means the **entire surface** receives input (no restriction)
 - A hidden dock should still keep a thin trigger strip for hover detection
 
-### Publishing a changed preview mask
+### Publishing a changed input mask or layer-surface state
 
 QtWayland's `QWaylandWindow::setMask()` sends `wl_surface.set_input_region`
-without committing the surface. The input region is double-buffered, so
-the compositor uses the old region until `wl_surface.commit`.
+without committing the surface, and LayerShellQt's setters only send their
+layer-surface request. All of this is double-buffered: the compositor uses the
+old state until the next `wl_surface.commit`.
 AT-SPI visibility does not establish that the new region has been committed.
 
-`PreviewController::updateInputRegion()` commits each changed mask through
-`wl_surface_commit()`. It obtains the existing surface with
-`QGuiApplication::platformNativeInterface()->nativeResourceForWindow("surface", window)`;
-both the native interface and the surface may be null. This Qt 6.8-compatible
-API needs `<qpa/qplatformnativeinterface.h>` and `Qt6::GuiPrivate`.
-Qt 6.9+ requires finding the separate `Qt6GuiPrivate` CMake package at the
-exact public Qt GUI version.
+Never send that commit yourself on a surface a Qt Quick window renders to.
+The scene graph renders on its own thread, and the graphics driver (EGL or
+Vulkan WSI) commits the surface inside the buffer swap, together with the
+frame's `attach` and, with `linux-drm-syncobj-v1`, its acquire and release
+points. Those requests are not sent atomically. A commit from the GUI thread
+can land between them, and KWin then disconnects the client with
+`wp_linux_drm_syncobj_surface_v1` error 5 ("explicit sync is used, but no
+release point is set"). NVIDIA's egl-wayland2 README states the rule: if an
+EGLSurface exists, the application must not commit that surface itself; it
+sends the other double-buffered state and lets `eglSwapBuffers` commit it.
+Plasma's `PanelView` follows it (`setMask`, LayerShellQt setters, then
+`requestUpdate()`).
+
+`publishSurfaceState()` (`src/platform/waylanddockplatform.h`) applies this
+rule for the dock and the preview:
+
+- Exposed Qt Quick window: `QQuickWindow::update()`. It renders and swaps a
+  frame even when the scene has no changes, and that frame's swap commits the
+  pending state.
+- Raster window (the probe, the edge trigger) or a Qt Quick window that is not
+  exposed: commit directly through
+  `nativeResourceForWindow("surface", window)`. No swap can be running: a
+  raster window commits on the GUI thread, and Qt's threaded render loop
+  finishes the in-flight frame while the window handles its loss of exposure,
+  before other GUI code runs.
+
+Two kinds of state cannot wait for a frame, and go through
+`commitSurfaceNow()` / the `RenderPause` guard in
+`src/platform/waylanddockplatform.cpp` instead:
+
+- The preview input region (#55): KWin sends no `wl_pointer.enter` for a
+  region that appears under a resting pointer, so it must arrive before the
+  popup's first frame.
+- Moving the reservation between the probe and the dock (lesson 21): both
+  surfaces must commit in one flush, or KWin re-arranges twice.
+
+The guard posts `QQuickWindow::scheduleRenderJob(job, NoStage)`. Qt runs a
+NoStage job only while the render thread is not rendering a frame, and the job
+blocks there until the guard ends, so the GUI thread's commits cannot land
+inside a swap. A dropped job (window lost exposure, no render thread) means
+nothing renders the window; the non-threaded loop runs the job on the GUI
+thread. The guard gives up after 1 s and falls back to the next frame. In a
+standalone repro under the stress that disconnects raw GUI commits within a
+second, ~70,000 guarded commits ran without an error. These commits are still
+outside the driver's frame pacing, so keep them to these rare state changes.
+
+The native-interface API needs `<qpa/qplatformnativeinterface.h>` and
+`Qt6::GuiPrivate`. Qt 6.9+ requires finding the separate `Qt6GuiPrivate`
+CMake package at the exact public Qt GUI version.
 
 The preview stays mapped with a 1x1 mask while hidden. Its initial mask is
-set before `show()` and left to Qt's normal layer-shell configure sequence;
-the explicit commit is only for later mask changes. Unchanged regions do
-not generate extra commits. Keep the input region limited to the popup:
-expanding it or increasing the hide delay does not fix publication order.
+set before `show()` and left to Qt's normal layer-shell configure sequence.
+Unchanged regions do not request extra frames. Keep the input region limited
+to the popup: expanding it or increasing the hide delay does not fix
+publication order.
 
 ### Tracking the preview content extent
 

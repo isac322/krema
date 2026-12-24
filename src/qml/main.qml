@@ -422,10 +422,7 @@ Item {
         id: dragHoldTimer
         interval: 300
         onTriggered: {
-            if (root.hoveredIndex >= 0) {
-                root._dragPending = true
-                root._dragSourceIndex = root.hoveredIndex
-            }
+            root._dragPending = true
         }
     }
 
@@ -801,11 +798,11 @@ Item {
             _dragSourceIndex = -1
             _dragTargetIndex = -1
             DockVisibility.setDragActive(false)
-        } else if (_dragPending) {
+        } else {
+            dragHoldTimer.stop()
             _dragPending = false
             _dragSourceIndex = -1
             _dragTargetIndex = -1
-            dragHoldTimer.stop()
         }
         // preview visible이면 dock hover 상태 유지 (입력 영역 축소 방지)
         if (!PreviewController.visible) {
@@ -903,6 +900,9 @@ Item {
             else if (!root.keyboardNavigating || mouse.button === Qt.RightButton)
                 root.trackPointer(mouse.x, mouse.y)
             if (mouse.button === Qt.LeftButton && root.hoveredIndex >= 0) {
+                // The pressed item, not the one under the pointer when the hold
+                // timer fires: on a busy machine that is a neighbor.
+                root._dragSourceIndex = root.hoveredIndex
                 root._dragStartX = mouse.x
                 root._dragStartY = mouse.y
                 dragHoldTimer.restart()
@@ -931,6 +931,7 @@ Item {
                 DockVisibility.setDragActive(false)
             } else {
                 root._dragPending = false
+                root._dragSourceIndex = -1
             }
         }
 
@@ -1046,6 +1047,7 @@ Item {
         property real shadowB: _shadowColor.b
         property real shadowA: DockSettings.shadowIntensity
         property real margin: _margin
+        property real maskPanel: 1
 
         // Compute shadow margin: how far the shadow can extend beyond the panel
         // The panel dimensions are part of the projective overhang, so this

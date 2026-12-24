@@ -4,229 +4,825 @@
 import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
+import QtQuick.Shapes
 import org.kde.kirigami as Kirigami
-import org.kde.kirigamiaddons.formcard as FormCard
 import com.bhyoo.krema 1.0
 
 SettingsPage {
     id: page
-    title: i18n("Panel Style")
-    subtitle: i18n("Background style, opacity and tint of the dock panel")
-
-    // Background style indices (BackgroundStyleType): 0 Panel Inherit,
-    // 1 Transparent, 2 Tinted, 3 Acrylic.
-    readonly property var styleNames: [
-        i18n("Panel Inherit"),
-        i18n("Transparent"),
-        i18n("Tinted"),
-        i18n("Acrylic")
+    title: i18n("Look")
+    subtitle: i18n("Shape the panel and choose what it is made of")
+    hint: i18n("Pull the corner to round it")
+    settingKeys: [
+        "CornerRadius", "BackgroundStyle", "BackgroundOpacity", "UseAccentColor", "UseSystemColor", "TintColor",
+        "IconOpacityActive", "IconOpacityInactive", "IconOpacityMinimized", "IconScale", "IconNormalization"
     ]
-    readonly property var styleDescriptions: [
-        i18n("Matches the Plasma panel"),
-        i18n("No background"),
-        i18n("Custom color overlay"),
-        i18n("Frosted glass blur")
+    exactValues: [
+        { key: "cornerRadius", label: i18n("Corner radius"), from: 0, to: 24, step: 1, decimals: 0, scale: 1, suffix: i18n("px") },
+        { key: "backgroundOpacity", label: i18n("Opacity"), from: 0, to: 1, step: 0.01, decimals: 0, scale: 100, suffix: i18n("%"),
+          enabled: !page.transparentStyle, disabledReason: i18n("Transparent has no background") },
+        { key: "iconOpacityActive", label: i18n("Active window icon opacity"), from: 0.1, to: 1, step: 0.01, decimals: 0, scale: 100, suffix: i18n("%") },
+        { key: "iconOpacityInactive", label: i18n("Inactive window and launcher icon opacity"), from: 0.1, to: 1, step: 0.01, decimals: 0, scale: 100, suffix: i18n("%") },
+        { key: "iconOpacityMinimized", label: i18n("Minimized window icon opacity"), from: 0.1, to: 1, step: 0.01, decimals: 0, scale: 100, suffix: i18n("%") },
+        { key: "iconScale", label: i18n("Icon scale"), from: 0.5, to: 1, step: 0.01, decimals: 0, scale: 100, suffix: i18n("%") }
     ]
 
-    // --- Stage: the desktop with the dock in its current style ---
+    // BackgroundStyleType: 0 Panel Inherit, 1 Transparent, 2 Tinted, 3 Acrylic.
+    readonly property bool transparentStyle: DockSettings.backgroundStyle === 1
+    readonly property bool tintedStyle: DockSettings.backgroundStyle === 2
+    readonly property bool customTint: tintedStyle && !DockSettings.useSystemColor
+    // The user chose the system colour, as opposed to never having chosen
+    // one. The settings cannot tell the two apart; an accent colour is always
+    // a choice. Only without a choice does Tinted switch to its tint.
+    property bool systemColorChosen: false
+    readonly property bool keepsPanelColor: DockSettings.useAccentColor || systemColorChosen
+    readonly property bool untouched: {
+        SettingsWindow.revision
+        return SettingsWindow.isDefault(settingKeys)
+    }
+    onUntouchedChanged: {
+        if (untouched) {
+            systemColorChosen = false
+        }
+    }
+    Component.onCompleted: systemColorChosen = tintedStyle && DockSettings.useSystemColor
+
+    function chooseStyle(style) {
+        // Colour first, so the dock never flashes the old one.
+        if (style === 2 && !tintedStyle && !keepsPanelColor) {
+            DockSettings.useSystemColor = false
+        }
+        DockSettings.backgroundStyle = style
+    }
+    // Opaque panel colour, as computeBackgroundColor() resolves it.
+    readonly property color panelColor: customTint ? DockSettings.tintColor
+        : DockSettings.useAccentColor ? SettingsWindow.accentPanelColor
+        : SettingsWindow.systemPanelColor
+
+    function toHundredths(value) {
+        return Math.round(value * 100) / 100
+    }
+
+    function cornerWords(radius) {
+        return radius < 2 ? i18nc("@label corner shape", "Square")
+            : radius < 9 ? i18nc("@label corner shape", "Slightly rounded")
+            : radius < 17 ? i18nc("@label corner shape", "Rounded")
+            : i18nc("@label corner shape", "Very round")
+    }
+
+    function scaleWords(scale) {
+        return scale < 0.65 ? i18nc("@label icon in its cell", "Airy")
+            : scale < 0.85 ? i18nc("@label icon in its cell", "Relaxed")
+            : scale < 0.98 ? i18nc("@label icon in its cell", "Snug")
+            : i18nc("@label icon in its cell", "Fills its place")
+    }
+
+    // The user's own app shown in `state`, or a common one.
+    function previewApp(state, fallbackApp) {
+        const apps = SettingsWindow.previewApps ?? []
+        for (let i = 0; i < apps.length; ++i) {
+            if (apps[i].state === state) {
+                return apps[i]
+            }
+        }
+        return fallbackApp
+    }
+
+    // --- Stage: the dock up close, its corner to take hold of ---
 
     stage: Component {
         Item {
-            implicitHeight: stage.implicitHeight
-
             DesktopStage {
-                id: stage
+                id: scene
 
                 readonly property real coverUnit: Math.max(width / screenSize.width, height / screenSize.height)
+                readonly property real margin: Kirigami.Units.gridUnit * 1.25
+                // The page draws its hint over the bottom of the stage.
+                readonly property real freeHeight: height - page.hintInset
+                readonly property real dockThickness: dock.iconSize + 2 * Kirigami.Units.largeSpacing
 
                 anchors.fill: parent
+                elevated: false
+                radius: 0
                 active: page.windowActive
-                // Zoomed in a little around the dock, shrunk when a large
-                // dock would not fit along its edge.
-                unit: Math.max(coverUnit, Math.min(framingUnit,
-                    0.85 * (dock.vertical ? height : width) / dock.restLengthReal))
+                // A vertical dock is a close-up of its upper end that runs
+                // out of the stage, which is too low to show it whole.
+                unit: Math.max(coverUnit, dock.vertical
+                    ? Math.min(4, 0.55 * freeHeight / dockThickness, 0.3 * width / dockThickness)
+                    : Math.min(4, (width - 2 * margin) / dock.restLengthReal,
+                        (freeHeight - 2 * margin) / dockThickness))
 
                 Accessible.role: Accessible.Graphic
                 Accessible.name: i18n("Dock preview")
-                Accessible.description: i18n("Sample dock showing the panel background style, opacity and tint")
 
                 MiniDock {
                     id: dock
-                    unit: stage.unit
-                    edge: stage.edge
-                    backdrop: stage.backdrop
-                    active: stage.active
+                    unit: scene.unit
+                    edge: scene.edge
+                    backdrop: scene.backdrop
+                    active: scene.active
+                    // Off its edge: the panel itself is the subject here. A
+                    // vertical dock keeps to its side, clear of the hint.
+                    x: {
+                        const inset = Math.max(scene.margin, 0.24 * scene.width - width / 2)
+                        return (!vertical ? (scene.width - width) / 2
+                            : edge === 2 ? inset : scene.width - width - inset) - scene.desktop.x
+                    }
+                    y: (vertical ? scene.margin : (scene.freeHeight - height) / 2) - scene.desktop.y
+                    // The icon opacities are set on this page.
+                    opaqueFocus: false
+                    // A badge would lie under the corner handle.
+                    badgeDisplayMode: 2
+                    // Hover zoom grows the panel, which would carry the
+                    // corner away from the pointer reaching for it.
+                    maxZoomFactor: 1.0
+                }
+            }
+            // The panel corner away from the screen edge.
+            Item {
+                id: corner
+
+                // Outward direction of the corner.
+                readonly property int outX: dock.edge === 3 ? -1 : 1
+                readonly property int outY: dock.edge === 0 ? 1 : -1
+                readonly property real panelX: scene.desktop.x + dock.x + dock.panelItem.x
+                readonly property real panelY: scene.desktop.y + dock.y + dock.panelItem.y
+                readonly property real tipX: panelX + (outX > 0 ? dock.panelItem.width : 0)
+                readonly property real tipY: panelY + (outY > 0 ? dock.panelItem.height : 0)
+                // Drawn radius; the panel is never rounder than a pill.
+                readonly property real arc: Math.min(dock.thickness / 2, DockSettings.cornerRadius * dock.unit)
+                // Insets, per axis, from the sharp corner: the arc's middle
+                // and the handle. The handle runs linearly from a small rest
+                // inset to the circle's centre at the full radius, so it
+                // stays exactly under the pointer.
+                readonly property real arcInset: arc * (1 - Math.SQRT1_2)
+                readonly property real restInset: Kirigami.Units.gridUnit * 0.6
+                readonly property real insetPerUnit: (24 * dock.unit - restInset) / 24
+                readonly property real handleInset: restInset + DockSettings.cornerRadius * insetPerUnit
+
+                anchors.fill: parent
+
+                // Transparent has no panel to see; its shadow still follows
+                // the corner, so show where the panel is.
+                Rectangle {
+                    x: corner.panelX
+                    y: corner.panelY
+                    width: dock.panelItem.width
+                    height: dock.panelItem.height
+                    visible: page.transparentStyle
+                    radius: corner.arc
+                    color: "transparent"
+                    border.width: 1
+                    border.color: Qt.alpha(Kirigami.Theme.backgroundColor, 0.5)
+                }
+
+                // Radius from the handle to the arc.
+                Shape {
+                    anchors.fill: parent
+                    preferredRendererType: Shape.CurveRenderer
+
+                    ShapePath {
+                        strokeColor: Kirigami.Theme.highlightColor
+                        strokeWidth: 1.5
+                        fillColor: "transparent"
+                        startX: corner.tipX - corner.outX * corner.handleInset
+                        startY: corner.tipY - corner.outY * corner.handleInset
+
+                        PathLine {
+                            x: corner.tipX - corner.outX * corner.arcInset
+                            y: corner.tipY - corner.outY * corner.arcInset
+                        }
+                    }
+                }
+
+                // The rounded corner itself.
+                Shape {
+                    anchors.fill: parent
+                    preferredRendererType: Shape.CurveRenderer
+                    opacity: cornerHandle.active && corner.arc >= 1 ? 1 : 0
+                    visible: opacity > 0
+
+                    ShapePath {
+                        strokeColor: Kirigami.Theme.highlightColor
+                        strokeWidth: 3
+                        fillColor: "transparent"
+                        capStyle: ShapePath.RoundCap
+
+                        PathAngleArc {
+                            centerX: corner.tipX - corner.outX * corner.arc
+                            centerY: corner.tipY - corner.outY * corner.arc
+                            radiusX: corner.arc
+                            radiusY: corner.arc
+                            // Clockwise from three o'clock.
+                            startAngle: corner.outY > 0 ? 0 : corner.outX > 0 ? 270 : 180
+                            sweepAngle: 90
+                        }
+                    }
+
+                    Behavior on opacity {
+                        NumberAnimation { duration: Kirigami.Units.shortDuration; easing.type: Easing.OutCubic }
+                    }
+                }
+
+                StageHandle {
+                    id: cornerHandle
+                    settingName: i18n("Corner radius")
+                    exactKey: "cornerRadius"
+                    kind: StageHandle.Dot
+                    value: DockSettings.cornerRadius
+                    minimumValue: 0
+                    maximumValue: 24
+                    stepSize: 1
+                    valueText: page.cornerWords(value)
+                    suffix: i18n("px")
+                    centerX: corner.tipX - corner.outX * corner.handleInset
+                    centerY: corner.tipY - corner.outY * corner.handleInset
+                    axis: Qt.vector2d(-corner.outX, -corner.outY)
+                    // Diagonal travel of the handle per radius unit.
+                    pixelsPerUnit: corner.insetPerUnit * Math.SQRT2
+                    bubbleBelow: DockSettings.edge === 0
+                    onMoved: (value) => DockSettings.cornerRadius = Math.round(value)
                 }
             }
         }
     }
 
-    // Picker thumbnail: the desktop cropped around a dock drawn in one
-    // background style. MiniDock renders Panel Inherit and Acrylic as
-    // blurred wallpaper under a tinted panel, so `backdrop` is required.
-    component StyleTile: DesktopStage {
-        id: tile
+    // Wallpaper swatch: the desktop around the dock's edge, without chrome.
+    component WallpaperCrop: DesktopStage {
+        property real closeness: 1.0
 
-        property int styleIndex: 0
-
-        readonly property real coverUnit: Math.max(width / screenSize.width, height / screenSize.height)
-
-        anchors.fill: parent
         elevated: false
         radius: 0
         active: page.windowActive
-        // Fit the resting dock along the edge and the zoomed icons across it.
-        unit: Math.max(coverUnit, Math.min(
-            0.85 * (styleDock.vertical ? height : width) / styleDock.restLengthReal,
-            0.7 * (styleDock.vertical ? width : height)
-                / (styleDock.iconSize * Math.max(1.0, styleDock.maxZoomFactor) + 2 * Kirigami.Units.largeSpacing + 8)))
+        unit: closeness * Math.max(width / screenSize.width, height / screenSize.height)
         Accessible.ignored: true
+    }
 
-        MiniDock {
-            id: styleDock
-            unit: tile.unit
-            edge: tile.edge
-            backdrop: tile.backdrop
-            active: tile.active
-            backgroundStyle: tile.styleIndex
+    // A whole small dock over a page of text on the wallpaper: the lines stay
+    // sharp behind clear materials and melt behind frosted ones. The same
+    // framing for every style, in the colour and opacity it will really have.
+    component StyleCard: ChoiceCard {
+        id: styleCard
+
+        required property int styleIndex
+        // Kept off the extremes, where every material looks alike.
+        readonly property real sampleOpacity: Math.max(0.35, Math.min(0.75, DockSettings.backgroundOpacity))
+
+        available: SettingsWindow.isStyleAvailable(styleIndex)
+        unavailableReason: i18n("Unavailable: not supported in this session")
+        previewHeight: Kirigami.Units.gridUnit * (tileDock.vertical ? 7.5 : 5)
+        onChosen: page.chooseStyle(styleIndex)
+
+        Binding {
+            target: styleCard
+            property: "checked"
+            value: DockSettings.backgroundStyle === styleCard.styleIndex
+        }
+
+        Item {
+            id: tile
+            anchors.fill: parent
+
+            // One item, so that the dock blurs the text with the wallpaper.
+            Item {
+                id: tileGround
+                anchors.fill: parent
+
+                WallpaperCrop {
+                    anchors.fill: parent
+                    closeness: 1.5
+                }
+
+                Rectangle {
+                    id: sheet
+
+                    readonly property real linePitch: Math.max(5, Math.round(Kirigami.Units.gridUnit * 0.4))
+
+                    x: Math.round(parent.width * 0.42)
+                    width: Math.round(parent.width * 0.44)
+                    height: parent.height
+                    // Unlike the panel in light and dark, so that it shows
+                    // through.
+                    color: Kirigami.Theme.highlightColor
+
+                    Repeater {
+                        model: Math.max(0, Math.floor(sheet.height / sheet.linePitch))
+
+                        Rectangle {
+                            required property int index
+
+                            x: sheet.linePitch
+                            y: Math.round((index + 0.5) * sheet.linePitch)
+                            width: Math.max(0, sheet.width - 2 * x) * [1.0, 0.82, 0.94, 0.55][index % 4]
+                            height: 2
+                            color: Qt.alpha(Kirigami.Theme.highlightedTextColor, 0.85)
+                        }
+                    }
+                }
+            }
+            MiniDock {
+                id: tileDock
+
+                // Clears the checkmark in the tile's corner.
+                readonly property real margin: Kirigami.Units.gridUnit * 1.1
+
+                x: (tile.width - width) / 2
+                y: (tile.height - height) / 2
+                unit: Math.max(0.1, Math.min(
+                    ((vertical ? tile.height : tile.width) - 2 * margin) / restLengthReal,
+                    ((vertical ? tile.width : tile.height) - 2 * margin) / (iconSize + 2 * Kirigami.Units.largeSpacing)))
+                apps: {
+                    const own = SettingsWindow.previewApps
+                    return (own && own.length > 0 ? own : fallbackApps).slice(0, 3)
+                }
+                iconSize: 48
+                iconSpacing: 8
+                maxZoomFactor: 1.0
+                floating: false
+                badgeDisplayMode: 2
+                opacityActive: 1.0
+                opacityInactive: 1.0
+                opacityMinimized: 1.0
+                backdrop: tileGround
+                active: page.windowActive
+                backgroundStyle: styleCard.styleIndex
+                backgroundOpacity: styleCard.sampleOpacity
+                // What chooseStyle() will leave Tinted with.
+                useSystemColor: page.tintedStyle ? DockSettings.useSystemColor
+                    : page.keepsPanelColor && DockSettings.useSystemColor
+            }
         }
     }
 
-    // --- Style card picker ---
-    FormCard.FormHeader {
-        title: i18n("Background")
-    }
+    SettingsGroup {
+        title: i18n("Material")
 
-    FormCard.FormCard {
-        FormCard.AbstractFormDelegate {
-            id: stylePicker
-            background: null
-            // The cards are the focusable controls; the wrapper only groups them.
-            focusPolicy: Qt.NoFocus
-            Accessible.role: Accessible.Grouping
-            Accessible.name: i18n("Style")
+        ChoiceRow {
+            Layout.fillWidth: true
+            name: i18n("Style")
+            columns: 4
 
-            contentItem: ColumnLayout {
-                spacing: Kirigami.Units.smallSpacing
+            StyleCard {
+                styleIndex: 0
+                text: i18n("Match Plasma")
+                description: i18n("Smooth blur, no grain")
+            }
+            StyleCard {
+                styleIndex: 1
+                text: i18n("Transparent")
+                description: i18n("Only the icons")
+            }
+            StyleCard {
+                styleIndex: 2
+                text: i18n("Tinted")
+                description: i18n("Colored glass without blur")
+            }
+            StyleCard {
+                styleIndex: 3
+                text: i18n("Acrylic")
+                description: i18n("Frosted blur, fine grain")
+            }
+        }
 
-                QQC2.Label {
-                    Layout.fillWidth: true
-                    text: i18n("Style")
-                    wrapMode: Text.Wrap
-                    color: stylePicker.enabled ? Kirigami.Theme.textColor : Kirigami.Theme.disabledTextColor
-                    Accessible.ignored: true
-                }
+        ColumnLayout {
+            Layout.fillWidth: true
+            visible: !page.transparentStyle
+            spacing: Kirigami.Units.smallSpacing
 
-                GridLayout {
-                    Layout.fillWidth: true
-                    columns: Math.max(1, Math.min(4, Math.floor(width / (Kirigami.Units.gridUnit * 9))))
-                    columnSpacing: Kirigami.Units.largeSpacing
-                    rowSpacing: Kirigami.Units.largeSpacing
+            QQC2.Label {
+                Layout.fillWidth: true
+                text: i18n("Opacity")
+                color: Kirigami.Theme.textColor
+                elide: Text.ElideRight
+                Accessible.ignored: true
+            }
+            VisualTrack {
+                Layout.fillWidth: true
+                settingName: i18n("Opacity")
+                exactKey: "backgroundOpacity"
+                from: 0
+                to: 1
+                stepSize: 0.01
+                value: DockSettings.backgroundOpacity
+                exactText: i18nc("@label percentage", "%1%", Math.round(value * 100))
+                startLabel: i18nc("@label panel opacity", "Clear")
+                endLabel: i18nc("@label panel opacity", "Solid")
+                onMoved: (value) => DockSettings.backgroundOpacity = page.toHundredths(value)
 
-                    Repeater {
-                        model: 4
+                track: Component {
+                    Item {
+                        // Neutral checkers: the wallpaper's colours would
+                        // read as part of the scale.
+                        Canvas {
+                            id: checkers
 
-                        ChoiceCard {
-                            id: styleCard
-                            required property int index
+                            readonly property color ground: Kirigami.Theme.backgroundColor
+                            readonly property color ink: Qt.alpha(Kirigami.Theme.textColor, 0.18)
 
-                            Layout.fillWidth: true
-                            text: page.styleNames[index]
-                            description: page.styleDescriptions[index]
-                            available: SettingsWindow.isStyleAvailable(index)
-                            unavailableReason: i18n("Unavailable: not supported in this session")
-                            previewHeight: Kirigami.Units.gridUnit * 4.5
-
-                            Binding {
-                                target: styleCard
-                                property: "checked"
-                                value: DockSettings.backgroundStyle === styleCard.index
+                            anchors.fill: parent
+                            onGroundChanged: requestPaint()
+                            onInkChanged: requestPaint()
+                            onPaint: {
+                                const context = getContext("2d")
+                                const cell = Math.max(1, height / 4)
+                                context.reset()
+                                context.fillStyle = ground
+                                context.fillRect(0, 0, width, height)
+                                context.fillStyle = ink
+                                for (let row = 0; row < 4; ++row) {
+                                    for (let x = (row % 2) * cell; x < width; x += 2 * cell) {
+                                        context.fillRect(x, row * cell, cell, cell)
+                                    }
+                                }
                             }
-                            onChosen: DockSettings.backgroundStyle = index
-
-                            StyleTile {
-                                styleIndex: styleCard.index
+                        }
+                        Rectangle {
+                            anchors.fill: parent
+                            gradient: Gradient {
+                                orientation: Gradient.Horizontal
+                                GradientStop { position: 0.0; color: Qt.alpha(page.panelColor, 0) }
+                                GradientStop { position: 1.0; color: page.panelColor }
                             }
                         }
                     }
                 }
             }
         }
-    }
 
-    // --- Controls for the selected style (none for Transparent) ---
-    FormCard.FormCard {
-        visible: DockSettings.backgroundStyle !== 1
+        ColumnLayout {
+            Layout.fillWidth: true
+            visible: !page.transparentStyle
+            spacing: Kirigami.Units.smallSpacing
 
-        // Opacity (hidden for Transparent only)
-        SliderDelegate {
-            text: i18n("Opacity")
-            from: 0; to: 100; stepSize: 5
-            value: Math.round(DockSettings.backgroundOpacity * 100)
-            valueText: i18nc("@label percentage", "%1%", value)
-            onMoved: (value) => DockSettings.backgroundOpacity = value / 100
-        }
-
-        FormCard.FormDelegateSeparator {
-            visible: DockSettings.backgroundStyle === 2  // Tinted
-        }
-
-        // Use system color (Tinted only)
-        FormCard.FormSwitchDelegate {
-            visible: DockSettings.backgroundStyle === 2
-            text: i18n("Use system color")
-            description: i18n("Use the system header color instead of a custom tint color")
-            checked: DockSettings.useSystemColor
-            onToggled: DockSettings.useSystemColor = checked
-        }
-
-        FormCard.FormDelegateSeparator {
-            visible: DockSettings.backgroundStyle === 2 && !DockSettings.useSystemColor
-        }
-
-        // Tint color (Tinted with custom color)
-        FormCard.AbstractFormDelegate {
-            id: tintDelegate
-            visible: DockSettings.backgroundStyle === 2 && !DockSettings.useSystemColor
-            background: null
-            // The swatch is the focusable, accessible control; clicking the
-            // row opens the same dialog.
-            focusPolicy: Qt.NoFocus
-            Accessible.ignored: true
-            onClicked: tintSwatch.clicked()
-            contentItem: RowLayout {
-                spacing: Kirigami.Units.smallSpacing
-
-                QQC2.Label {
-                    Layout.fillWidth: true
-                    text: i18n("Tint color")
-                    elide: Text.ElideRight
-                    color: tintDelegate.enabled ? Kirigami.Theme.textColor : Kirigami.Theme.disabledTextColor
-                    Accessible.ignored: true
+            QQC2.Label {
+                Layout.fillWidth: true
+                text: i18n("Panel color")
+                color: Kirigami.Theme.textColor
+                elide: Text.ElideRight
+                Accessible.ignored: true
+            }
+            SwatchRow {
+                settingName: page.tintedStyle ? i18n("Tint color") : i18n("Panel color")
+                dialogTitle: i18n("Choose tint color")
+                // Only Tinted takes a colour of its own.
+                colors: page.tintedStyle
+                    ? [
+                        { color: "#1e3a5f", name: i18nc("@item color", "Navy") },
+                        { color: "#3f6b45", name: i18nc("@item color", "Forest green") },
+                        { color: "#8a5a2b", name: i18nc("@item color", "Brown") },
+                        { color: "#8c2f39", name: i18nc("@item color", "Burgundy") },
+                        { color: "#5b3a78", name: i18nc("@item color", "Plum") },
+                        { color: "#30343b", name: i18nc("@item color", "Graphite") }
+                    ]
+                    : []
+                current: DockSettings.tintColor
+                options: [
+                    { id: "system", text: i18nc("@option:radio panel color", "System"), color: SettingsWindow.systemPanelColor },
+                    { id: "accent", text: i18nc("@option:radio panel color", "Accent"), color: SettingsWindow.accentPanelColor }
+                ]
+                currentOption: page.customTint ? "" : DockSettings.useAccentColor ? "accent" : "system"
+                onOptionPicked: (id) => {
+                    DockSettings.useAccentColor = id === "accent"
+                    // Also for the other styles, so that Tinted follows the
+                    // latest choice instead of an earlier tint.
+                    DockSettings.useSystemColor = true
+                    page.systemColorChosen = id === "system"
                 }
-
-                ColorSwatchButton {
-                    id: tintSwatch
-                    accessibleName: i18n("Tint color")
-                    dialogTitle: i18n("Choose tint color")
-                    color: DockSettings.tintColor
-                    onPicked: (color) => DockSettings.tintColor = color.toString()
+                onPicked: (color) => {
+                    // Colour first, so the dock never flashes the old tint.
+                    page.systemColorChosen = false
+                    DockSettings.tintColor = color.toString()
+                    DockSettings.useSystemColor = false
                 }
             }
         }
+    }
 
-        FormCard.FormDelegateSeparator {
-            // Use accent color: Panel Inherit, Acrylic, or Tinted + system color
-            visible: DockSettings.backgroundStyle !== 2 || DockSettings.useSystemColor
+    // --- Icon presence ---
+
+    // One icon over the wallpaper: slide on the picture or on the rail below
+    // to fade it.
+    component PresenceIcon: ColumnLayout {
+        id: presence
+
+        required property string label
+        required property string settingName
+        required property string exactKey
+        required property real value
+        required property var app
+
+        signal moved(real newValue)
+
+        Layout.fillWidth: true
+        // Equal columns whatever the label lengths.
+        Layout.preferredWidth: 1
+        spacing: Kirigami.Units.smallSpacing
+
+        Item {
+            id: area
+
+            readonly property real railInset: Kirigami.Units.gridUnit
+
+            Layout.fillWidth: true
+            implicitHeight: well.height + Kirigami.Units.gridUnit * 2
+
+            WallpaperCrop {
+                id: well
+                width: parent.width
+                height: Kirigami.Units.gridUnit * 7
+                radius: Kirigami.Units.cornerRadius * 2
+                closeness: 1.5
+            }
+            Kirigami.Icon {
+                anchors.centerIn: well
+                width: Math.min(Kirigami.Units.gridUnit * 5, well.width * 0.8)
+                height: width
+                source: presence.app.icon
+                fallback: presence.app.fallback ?? "application-x-executable"
+                opacity: presence.value
+            }
+            MouseArea {
+                id: picture
+
+                property real pressX: 0
+                property real pressValue: 0
+                property bool sliding: false
+
+                anchors.fill: well
+                cursorShape: Qt.SizeHorCursor
+                preventStealing: true
+                onPressed: mouse => {
+                    pressX = mouse.x
+                    pressValue = presence.value
+                    sliding = true
+                    forceActiveFocus(Qt.MouseFocusReason)
+                }
+                // Moves the knob below exactly as far as the pointer.
+                onPositionChanged: mouse => {
+                    if (sliding) {
+                        presence.moved(Math.max(0.1, Math.min(1.0,
+                            pressValue + (mouse.x - pressX) / handle.pixelsPerUnit)))
+                    }
+                }
+                onReleased: {
+                    sliding = false
+                    handle.forceActiveFocus(Qt.MouseFocusReason)
+                }
+                onCanceled: sliding = false
+
+                // Escape undoes the slide instead of closing the window.
+                Keys.onShortcutOverride: event => {
+                    event.accepted = picture.sliding && event.key === Qt.Key_Escape
+                }
+                Keys.onEscapePressed: event => {
+                    event.accepted = picture.sliding
+                    if (picture.sliding) {
+                        picture.sliding = false
+                        presence.moved(picture.pressValue)
+                    }
+                }
+            }
+            Rectangle {
+                x: area.railInset
+                y: handle.centerY - height / 2
+                width: parent.width - 2 * area.railInset
+                height: 4
+                radius: 2
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0.0; color: Qt.alpha(Kirigami.Theme.textColor, 0.08) }
+                    GradientStop { position: 1.0; color: Qt.alpha(Kirigami.Theme.textColor, 0.55) }
+                }
+            }
+            StageHandle {
+                id: handle
+                settingName: presence.settingName
+                exactKey: presence.exactKey
+                kind: StageHandle.Dot
+                value: presence.value
+                minimumValue: 0.1
+                maximumValue: 1.0
+                stepSize: 0.01
+                valueText: value < 0.3 ? i18nc("@label icon opacity", "Barely there")
+                    : value < 0.65 ? i18nc("@label icon opacity", "Faded")
+                    : value < 0.95 ? i18nc("@label icon opacity", "Softened")
+                    : i18nc("@label icon opacity", "Solid")
+                exactText: i18nc("@label percentage", "%1%", Math.round(value * 100))
+                axis: Qt.vector2d(1, 0)
+                pixelsPerUnit: Math.max(1, area.width - 2 * area.railInset) / 0.9
+                centerX: area.railInset + (presence.value - 0.1) * pixelsPerUnit
+                centerY: well.height + Kirigami.Units.gridUnit
+                onMoved: (value) => presence.moved(value)
+            }
         }
 
-        FormCard.FormSwitchDelegate {
-            visible: DockSettings.backgroundStyle !== 1
-                     && (DockSettings.backgroundStyle !== 2 || DockSettings.useSystemColor)
-            text: i18n("Use accent color")
-            description: i18n("Use the system accent color instead of the default panel color")
-            checked: DockSettings.useAccentColor
-            onToggled: DockSettings.useAccentColor = checked
+        QQC2.Label {
+            Layout.fillWidth: true
+            text: presence.label
+            color: Kirigami.Theme.textColor
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.Wrap
+            Accessible.ignored: true
+        }
+    }
+
+    SettingsGroup {
+        title: i18n("Icon presence")
+        description: i18n("Slide to fade")
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Kirigami.Units.largeSpacing
+
+            PresenceIcon {
+                label: i18nc("@label window state", "Active")
+                settingName: i18n("Active window icon opacity")
+                exactKey: "iconOpacityActive"
+                app: page.previewApp("active", { icon: "utilities-terminal" })
+                value: DockSettings.iconOpacityActive
+                onMoved: (newValue) => DockSettings.iconOpacityActive = page.toHundredths(newValue)
+            }
+            PresenceIcon {
+                label: i18nc("@label window state", "In the background")
+                settingName: i18n("Inactive window and launcher icon opacity")
+                exactKey: "iconOpacityInactive"
+                app: page.previewApp("inactive", { icon: "system-file-manager" })
+                value: DockSettings.iconOpacityInactive
+                onMoved: (newValue) => DockSettings.iconOpacityInactive = page.toHundredths(newValue)
+            }
+            PresenceIcon {
+                label: i18nc("@label window state", "Minimized")
+                settingName: i18n("Minimized window icon opacity")
+                exactKey: "iconOpacityMinimized"
+                app: page.previewApp("minimized", { icon: "accessories-text-editor" })
+                value: DockSettings.iconOpacityMinimized
+                onMoved: (newValue) => DockSettings.iconOpacityMinimized = page.toHundredths(newValue)
+            }
+        }
+    }
+
+    // --- Icon fit ---
+
+    // Three neighbouring icons, the middle one shipped with a margin around
+    // its artwork; hairlines show the height the others reach.
+    component EvennessCard: ChoiceCard {
+        id: sample
+
+        required property bool evened
+
+        previewHeight: Kirigami.Units.gridUnit * 6.5
+        onChosen: DockSettings.iconNormalization = evened
+
+        Binding {
+            target: sample
+            property: "checked"
+            value: DockSettings.iconNormalization === sample.evened
+        }
+
+        Item {
+            id: icons
+
+            readonly property real gap: Kirigami.Units.smallSpacing
+            readonly property real cell: Math.max(0, Math.min(Kirigami.Units.gridUnit * 3,
+                (width - 2 * gap - 2 * Kirigami.Units.largeSpacing) / 3))
+            readonly property real rowWidth: 3 * cell + 2 * gap
+
+            anchors.fill: parent
+
+            Repeater {
+                model: [
+                    { icon: "system-file-manager", fill: 1.0 },
+                    { icon: "accessories-text-editor", fill: 0.68 },
+                    { icon: "utilities-terminal", fill: 1.0 }
+                ]
+
+                Kirigami.Icon {
+                    id: sampleIcon
+                    required property var modelData
+                    required property int index
+
+                    x: (icons.width - icons.rowWidth) / 2 + index * (icons.cell + icons.gap)
+                    y: (icons.height - height) / 2
+                    width: icons.cell
+                    height: icons.cell
+                    source: sampleIcon.modelData.icon
+                    scale: sample.evened ? 1.0 : sampleIcon.modelData.fill
+                }
+            }
+            Repeater {
+                model: 2
+
+                Rectangle {
+                    required property int index
+
+                    x: (icons.width - width) / 2
+                    y: Math.round(icons.height / 2 + (index === 0 ? -1 : 1) * (icons.cell / 2 + 2))
+                    width: icons.rowWidth
+                    height: 1
+                    color: Qt.alpha(Kirigami.Theme.textColor, 0.2)
+                }
+            }
+        }
+    }
+
+    SettingsGroup {
+        title: i18n("Icon fit")
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: Kirigami.Units.gridUnit
+
+            ColumnLayout {
+                Layout.fillWidth: false
+                Layout.preferredWidth: Kirigami.Units.gridUnit * 9
+                Layout.alignment: Qt.AlignTop
+                spacing: Kirigami.Units.smallSpacing
+
+                Item {
+                    id: fit
+
+                    readonly property real cell: Kirigami.Units.gridUnit * 5.5
+
+                    Layout.fillWidth: true
+                    // As tall as the cards' tiles with their selection ring.
+                    implicitHeight: Kirigami.Units.gridUnit * 6.5 + 10
+
+                    // The place the icon has in the dock.
+                    Rectangle {
+                        anchors.centerIn: parent
+                        width: fit.cell
+                        height: fit.cell
+                        radius: Kirigami.Units.cornerRadius
+                        color: Qt.alpha(Kirigami.Theme.textColor, 0.04)
+                        border.width: 1
+                        border.color: Qt.alpha(Kirigami.Theme.textColor, 0.15)
+                    }
+
+                    // Scaled rather than resized: icons snap to whole sizes,
+                    // which would make the drag stutter.
+                    Kirigami.Icon {
+                        readonly property var app: page.previewApp("inactive", { icon: "system-file-manager" })
+
+                        anchors.centerIn: parent
+                        width: fit.cell
+                        height: fit.cell
+                        source: app.icon
+                        fallback: app.fallback ?? "application-x-executable"
+                        scale: DockSettings.iconScale
+                    }
+
+                    StageHandle {
+                        settingName: i18n("Icon scale")
+                        exactKey: "iconScale"
+                        kind: StageHandle.Corner
+                        value: DockSettings.iconScale
+                        minimumValue: 0.5
+                        maximumValue: 1.0
+                        stepSize: 0.01
+                        valueText: page.scaleWords(value)
+                        exactText: i18nc("@label percentage", "%1%", Math.round(value * 100))
+                        centerX: fit.width / 2 + fit.cell / 2 * DockSettings.iconScale
+                        centerY: fit.height / 2 + fit.cell / 2 * DockSettings.iconScale
+                        axis: Qt.vector2d(1, 1)
+                        // Half the cell's diagonal per whole unit.
+                        pixelsPerUnit: fit.cell * Math.SQRT1_2
+                        // Below, it would cover the caption.
+                        bubbleBelow: false
+                        onMoved: (value) => DockSettings.iconScale = page.toHundredths(value)
+                    }
+                }
+
+                QQC2.Label {
+                    Layout.fillWidth: true
+                    text: i18n("Icon scale")
+                    color: Kirigami.Theme.textColor
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.Wrap
+                    Accessible.ignored: true
+                }
+            }
+            Rectangle {
+                Layout.fillHeight: true
+                implicitWidth: 1
+                color: Qt.alpha(Kirigami.Theme.textColor, 0.1)
+            }
+            ChoiceRow {
+                Layout.fillWidth: true
+                Layout.alignment: Qt.AlignTop
+                name: i18n("Icon size normalization")
+                minimumCardWidth: Kirigami.Units.gridUnit * 5
+
+                EvennessCard {
+                    evened: false
+                    text: i18nc("@option:radio icon sizes", "As shipped")
+                    description: i18n("Keeps built-in margins")
+                }
+                EvennessCard {
+                    evened: true
+                    text: i18nc("@option:radio icon sizes", "Evened out")
+                    description: i18n("Removes built-in margins")
+                }
+            }
         }
     }
 }

@@ -175,6 +175,7 @@ Quick reference: which scenarios to re-run when a source file changes.
 | `src/shell/previewcontroller.*` | 01, 03, 04, 06 (SET-021), 07 (VIS-004, VIS-009, VIS-010) |
 | `src/shell/dockshell.*` | 01, 04, 06 (SET-021), 07 (VIS-004, VIS-009, VIS-010) |
 | `src/shell/dockvisibilitycontroller.*` | 01, 05, 06, 07 |
+| `src/shell/attentionreveal.*`, `src/models/attentiontracker.*` | 07 (VIS-012) |
 | `src/models/dockactions.*` | 02, 03, 04, 05, 06 |
 | `src/models/dockcontextmenu.*` | 04 |
 | `src/models/desktopactions.*` | 04 |
@@ -186,6 +187,7 @@ Quick reference: which scenarios to re-run when a source file changes.
 | `src/qml/settings/ZoomCurveEditor.qml` | 02, 06 |
 | `src/qml/settings/AboutPage.qml` | 04, 06 |
 | `src/qml/settings/ShadowScene3D.qml` | 06 |
+| `src/qml/settings/AttentionIconSample.qml` | 06 |
 | `src/qml/settings/IconsPage.qml` | 02, 06, 07 |
 | `src/qml/settings/LayoutPage.qml` | 06, 07 |
 | `src/qml/settings/BehaviorPage.qml` | 06, 07 |
@@ -200,6 +202,7 @@ Quick reference: which scenarios to re-run when a source file changes.
 | `src/qml/SettingsDialog.qml` | 04, 06 |
 | `src/shell/settingshistory.*` | 06 |
 | `src/shell/settingswindow.*` | 04, 06, 07 |
+| `src/qml/PanelBackground.qml`, `src/style/backgroundstyle.*`, `src/style/systemcolors.*` | 06 (SET-004, SET-007, SET-029) |
 | `src/shell/dockview.*` | 02, 06 (SET-021), 07 (VIS-004, VIS-009, VIS-010) |
 | `src/models/dockmodel.*` | 01, 02, 03, 04, 05, 06 |
 | `src/models/taskiconprovider.*` | 01, 03, 05 |

@@ -257,7 +257,7 @@ SettingsPage {
                     property real shadowA: mood.intensity
                     property real margin: ShadowGeometry.projectedMargin(
                         panelWidth, panelHeight, elevation, lightX, lightY, lightZ, lightRadius)
-                    property real maskPanel: 1
+                    property real maskPanel: DockSettings.borderEnabled ? 2 : 1
 
                     anchors.centerIn: parent
                     width: panelWidth + margin * 2

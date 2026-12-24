@@ -4,12 +4,14 @@
 #include "application.h"
 
 #include "krema.h"
+#include "models/attentiontracker.h"
 #include "models/dockactions.h"
 #include "models/dockmodel.h"
 #include "models/launcherentrytracker.h"
 #include "models/notificationtracker.h"
 #include "models/taskbackend.h"
 #include "models/taskiconprovider.h"
+#include "shell/attentionreveal.h"
 #include "shell/dockshell.h"
 #include "shell/dockview.h"
 #include "shell/dockvisibilitycontroller.h"
@@ -90,6 +92,10 @@ void Application::connectSettingsAutoSave(KremaSettings *settings, QObject *cont
     connect(settings, &KremaSettings::BackgroundOpacityChanged, context, saveSettings);
     connect(settings, &KremaSettings::BackgroundStyleChanged, context, saveSettings);
     connect(settings, &KremaSettings::TintColorChanged, context, saveSettings);
+    connect(settings, &KremaSettings::BorderEnabledChanged, context, saveSettings);
+    connect(settings, &KremaSettings::BorderWidthChanged, context, saveSettings);
+    connect(settings, &KremaSettings::BorderColorSourceChanged, context, saveSettings);
+    connect(settings, &KremaSettings::BorderColorChanged, context, saveSettings);
     connect(settings, &KremaSettings::VisibilityModeChanged, context, saveSettings);
     connect(settings, &KremaSettings::EdgeChanged, context, saveSettings);
     connect(settings, &KremaSettings::ShowDelayChanged, context, saveSettings);
@@ -126,6 +132,8 @@ void Application::connectSettingsAutoSave(KremaSettings *settings, QObject *cont
     connect(settings, &KremaSettings::UseSystemColorChanged, context, saveSettings);
     connect(settings, &KremaSettings::UseAccentColorChanged, context, saveSettings);
     connect(settings, &KremaSettings::DodgeActiveOnlyChanged, context, saveSettings);
+    connect(settings, &KremaSettings::RevealOnAttentionChanged, context, saveSettings);
+    connect(settings, &KremaSettings::AttentionRevealDurationChanged, context, saveSettings);
     connect(settings, &KremaSettings::ReserveScreenSpaceChanged, context, saveSettings);
     connect(settings, &KremaSettings::SeparateLaunchersChanged, context, saveSettings);
 }
@@ -164,6 +172,10 @@ int Application::run(const KAboutData &aboutData)
     if (QQuickStyle::name().isEmpty()) {
         QQuickStyle::setStyle(QStringLiteral("org.kde.desktop"));
     }
+
+    // While a dock moves off an unplugged monitor no dock window exists:
+    // closing Settings then must not count as closing the last window.
+    setQuitOnLastWindowClosed(false);
 
     // Initialize KDE crash handler (must be called early)
     KCrash::initialize();
@@ -235,6 +247,7 @@ int Application::run(const KAboutData &aboutData)
     // Launching Krema again, e.g. from the application launcher, opens its
     // settings: the dock itself is already there.
     connect(&service, &KDBusService::activateRequested, m_dockManager.get(), &MultiDockManager::showSettings);
+    setupAttentionReveal();
     auto *outputOrder = OutputOrderMonitor::instance();
     if (outputOrder->orderReady()) {
         m_dockManager->initialize();
@@ -280,6 +293,37 @@ int Application::run(const KAboutData &aboutData)
     registerGlobalShortcuts();
 
     return exec();
+}
+
+void Application::setupAttentionReveal()
+{
+    m_attentionTracker = std::make_unique<AttentionTracker>(m_dockModel.get(), m_launcherEntryTracker.get(), m_notificationTracker.get());
+    m_attentionReveal = std::make_unique<AttentionReveal>();
+    connect(m_attentionTracker.get(), &AttentionTracker::updated, m_attentionReveal.get(), &AttentionReveal::update);
+
+    const auto updateDnd = [this]() {
+        m_attentionReveal->setInhibited(m_notificationTracker->dndActive());
+    };
+    connect(m_notificationTracker.get(), &NotificationTracker::dndActiveChanged, this, updateDnd);
+    updateDnd();
+
+    auto *s = m_settings.get();
+    const auto updateDuration = [this, s]() {
+        m_attentionReveal->setDuration(s->attentionRevealDuration() * 1000);
+    };
+    connect(s, &KremaSettings::AttentionRevealDurationChanged, this, updateDuration);
+    updateDuration();
+
+    const auto updateEnabled = [this, s]() {
+        m_attentionTracker->setEnabled(s->revealOnAttention());
+        if (!s->revealOnAttention()) {
+            m_attentionReveal->reset();
+        }
+    };
+    connect(s, &KremaSettings::RevealOnAttentionChanged, this, updateEnabled);
+    updateEnabled();
+
+    m_dockManager->setAttentionReveal(m_attentionReveal.get());
 }
 
 void Application::registerGlobalShortcuts()

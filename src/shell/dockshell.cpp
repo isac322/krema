@@ -169,6 +169,10 @@ void DockShell::connectSettingsSignals()
     connect(s, &KremaSettings::UseAccentColorChanged, m_view.get(), &DockView::applyBackgroundStyle);
     connect(s, &KremaSettings::UseSystemColorChanged, m_view.get(), &DockView::applyBackgroundStyle);
 
+    // Border width and visibility reach the blur region through panelRectChanged
+    connect(s, &KremaSettings::BorderColorSourceChanged, m_view.get(), &DockView::borderColorChanged);
+    connect(s, &KremaSettings::BorderColorChanged, m_view.get(), &DockView::borderColorChanged);
+
     // Re-apply blur region when panel geometry or corner radius changes
     connect(m_view->visibilityController(), &DockVisibilityController::panelRectChanged, m_view.get(), &DockView::applyBackgroundStyle);
     connect(ss, &ScreenSettings::cornerRadiusChanged, m_view.get(), &DockView::applyBackgroundStyle);

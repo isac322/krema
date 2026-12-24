@@ -1047,7 +1047,7 @@ Item {
         property real shadowB: _shadowColor.b
         property real shadowA: DockSettings.shadowIntensity
         property real margin: _margin
-        property real maskPanel: 1
+        property real maskPanel: DockSettings.borderEnabled ? 2 : 1
 
         // Compute shadow margin: how far the shadow can extend beyond the panel
         // The panel dimensions are part of the projective overhang, so this
@@ -1140,41 +1140,52 @@ Item {
         // zoom layout's edge-clamped growth on each side (Parabolic only;
         // InPlace never grows it). Tracks the layout directly: the growth is
         // already smoothed by dockPanel.zoomAmount.
-        Rectangle {
+        PanelBackground {
             id: dockBackground
             z: -1
+
             readonly property real leadingGrowth: dockPanel.zoomLayout.leadingGrowth ?? 0
             readonly property real trailingGrowth: dockPanel.zoomLayout.trailingGrowth ?? 0
 
-            x: DockView.isVertical ? 0 : -leadingGrowth
-            y: DockView.isVertical ? -leadingGrowth : 0
-            width: parent.width + (DockView.isVertical ? 0 : leadingGrowth + trailingGrowth)
-            height: parent.height + (DockView.isVertical ? leadingGrowth + trailingGrowth : 0)
-            radius: DockSettings.cornerRadius
-            color: DockView.backgroundStyleType === 3
-                   ? "transparent"
-                   : DockView.backgroundColor
+            // Device pixels per logical pixel on each axis. The buffer has a
+            // whole number of pixels and the scene is stretched over it, so on
+            // a 1067 px wide surface at 150% this is 1601 / 1067, not 1.5.
+            readonly property real _scaleX: _bufferScale(root.width)
+            readonly property real _scaleY: _bufferScale(root.height)
+
+            // Panel edges in the surface frame. With a border they sit on whole
+            // device pixels: a thin line between two pixels would be blurred.
+            readonly property real _left: _aligned(dockPanel.x - (DockView.isVertical ? 0 : leadingGrowth), _scaleX)
+            readonly property real _top: _aligned(dockPanel.y - (DockView.isVertical ? leadingGrowth : 0), _scaleY)
+            readonly property real _right: _aligned(dockPanel.x + dockPanel.width + (DockView.isVertical ? 0 : trailingGrowth), _scaleX)
+            readonly property real _bottom: _aligned(dockPanel.y + dockPanel.height + (DockView.isVertical ? trailingGrowth : 0), _scaleY)
+
+            function _bufferScale(extent: real): real {
+                return extent > 0 ? Math.round(extent * DockView.displayScale) / extent : DockView.displayScale
+            }
+
+            function _aligned(position: real, scale: real): real {
+                return borderEnabled ? Math.round(position * scale) / scale : position
+            }
+
+            x: _left - dockPanel.x
+            y: _top - dockPanel.y
+            width: _right - _left
+            height: _bottom - _top
+            cornerRadius: DockSettings.cornerRadius
+            fillColor: DockView.backgroundColor
+            acrylic: DockView.backgroundStyleType === 3
+            borderColor: DockView.borderColor
+            // At least one device pixel, never a fraction of one.
+            borderWidth: Math.max(1, Math.round(DockSettings.borderWidth * DockView.displayScale)) / DockView.displayScale
 
             onXChanged: dockPanel.reportPanelRect()
             onYChanged: dockPanel.reportPanelRect()
             onWidthChanged: dockPanel.reportPanelRect()
             onHeightChanged: dockPanel.reportPanelRect()
-
-            // Acrylic overlay: tint + noise via GPU shader, composited over KWin blur.
-            // Shader handles rounded corners via SDF mask — no clip wrapper needed.
-            ShaderEffect {
-                anchors.fill: parent
-                visible: DockView.backgroundStyleType === 3
-                property real tintR: DockView.backgroundColor.r
-                property real tintG: DockView.backgroundColor.g
-                property real tintB: DockView.backgroundColor.b
-                property real tintOpacity: DockView.backgroundColor.a
-                property real noiseStrength: 0.02
-                property real resX: width
-                property real resY: height
-                property real cornerRadius: dockBackground.radius
-                fragmentShader: "qrc:/qml/shaders/acrylic_overlay.frag.qsb"
-            }
+            onRadiusChanged: dockPanel.reportPanelRect()
+            onBorderWidthChanged: dockPanel.reportPanelRect()
+            onBorderEnabledChanged: dockPanel.reportPanelRect()
         }
 
         // Delay enabling animations until after initial layout to avoid startup flicker
@@ -1318,8 +1329,17 @@ Item {
                 left = Math.max(0, left)
                 right = Math.min(root.width, right)
             }
-            DockVisibility.setPanelRect(left, top, right - left, bottom - top)
+            let stroke = dockBackground.borderEnabled ? dockBackground.borderWidth : 0
+            DockView.setFillRect(Qt.rect(x + dockBackground.x + stroke, y + dockBackground.y + stroke,
+                                         dockBackground.width - 2 * stroke, dockBackground.height - 2 * stroke),
+                                 Math.max(0, dockBackground.radius - stroke))
+            // Same rect with the dock shown: only the slide axis differs.
+            let restLeft = DockView.isVertical ? Math.floor(restX + dockBackground.x) : left
+            let restTop = DockView.isVertical ? top : Math.floor(restY + dockBackground.y)
+            DockVisibility.setPanelRect(left, top, right - left, bottom - top, restLeft, restTop)
         }
+        // Moves without x/y while the dock is hidden.
+        onRestEdgePosChanged: reportPanelRect()
         onXChanged: {
             reportPanelRect()
             root.scheduleDelegateGeometryRefresh()

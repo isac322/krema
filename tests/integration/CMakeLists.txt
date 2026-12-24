@@ -26,6 +26,9 @@ target_link_libraries(krema_integration_tests PRIVATE
 
 add_executable(krema_launcher_entry_tests
     test_launcher_entry.cpp
+    test_attention_tracker.cpp
+    ../notification/fixtures/dbuspeers.cpp
+    ../notification/fixtures/dbuspeers.h
 )
 
 kde_target_enable_exceptions(krema_launcher_entry_tests PRIVATE)

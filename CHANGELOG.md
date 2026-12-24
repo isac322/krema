@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
-- Stopped Krema from using CPU on every pointer movement anywhere on screen; it now followed the pointer only along the screen edges, where the Screen edge reveal trigger needed it.
+- Stopped Krema from using CPU on every pointer movement anywhere on screen; it is now only notified when the pointer reaches or leaves a screen edge, where the Screen edge reveal trigger needs it.
 
 ## [0.14.0] - 2026-12-24
 

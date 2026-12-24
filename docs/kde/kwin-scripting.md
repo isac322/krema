@@ -91,6 +91,30 @@ API sources:
 [kglobalacceld component.cpp](https://raw.githubusercontent.com/KDE/kglobalacceld/master/src/component.cpp)
 (`invokeShortcut` emits the action even without a key binding).
 
+## Who sends a `callDBus` message
+
+`callDBus` goes out through `QDBusConnection::sessionBus()`, the connection that
+also registers `org.kde.KWin` (`scripting.cpp` and `dbusinterface.cpp`, the same
+in 6.0, 6.3, 6.4 and 6.8). In a KWin 6.8.4 session `dbus-monitor` showed both
+`updatePanels` and `notifyCursorMoved` coming from the unique name that
+`GetNameOwner("org.kde.KWin")` returned, KWin's only connection to the bus.
+
+An object exported for a script is open to every process on the session bus.
+`KWinPanelWatcher` therefore compares the sender with that owner
+(`QDBusContext::message().service()`) and answers anyone else with
+`AccessDenied`:
+
+- The owner is asked for once, asynchronously, before `loadScript`. The bus
+  answers in order, so it is known before the script runs.
+  `QDBusServiceWatcher::serviceOwnerChanged` keeps it current; that signal also
+  covers a direct handover, for which `serviceRegistered` is not emitted.
+- `QDBusPendingCall::reply().service()` cannot replace the question: Qt leaves
+  it empty for replies (seen with Qt 6.12).
+- This does not stop a process that may itself load KWin scripts: its
+  `callDBus` messages come from KWin too. Reports are therefore also checked:
+  four numbers per rectangle, no negative size, nothing beyond 2^20. One bad
+  value drops the whole report.
+
 ## JavaScript API used
 
 - `workspace.cursorPos` (`QPoint`), signal `workspace.cursorPosChanged()`
@@ -98,6 +122,12 @@ API sources:
   fake-input moves).
 - `callDBus(service, path, interface, method, args..., callback?)` — async;
   target the client's unique name (`QDBusConnection::baseService()`).
+  A whole number arrives as D-Bus type `i` (a `QPoint` member or a
+  `Math.round()` result), a fraction as `d`.
+- `workspace.cursorPos` can be in another place relative to an output without a
+  `cursorPosChanged`: the output was resized, moved or removed. A script that
+  reports only changes must re-read it on `screensChanged` and
+  `virtualScreenGeometryChanged`.
 - Signals support `.connect(fn)` / `.disconnect(fn)`.
 
 Panel watcher (verified in the KWin 6.0, 6.3, 6.4 and 6.7 sources, and

@@ -394,6 +394,13 @@ intermediate 8 px → 48 px motion, reversal to 8 px, surface containment
 while the native allocation envelope grows, envelope release after reversal,
 and final convergence on all four edges. It exercises the native dock bar,
 not a genuine Plasma panel, and does not cover preview movement.
+"KWin reports the pointer only when it enters or leaves an edge strip" counts
+the reports of the real script on two outputs and all four edges. "A new output
+geometry re-evaluates the resting pointer for the reveal" hands the watcher
+reports of a resized output; it does not resize one in KWin.
+`tests/integration/test_panel_watcher.cpp` (ctest `krema_panel_watcher_tests`)
+plays KWin on a private bus: reports from other processes and malformed ones
+change nothing, and a restarted KWin is followed.
 These automated stand-in cases do not cover genuine Plasma panel hide/reveal,
 48 px → 72 px → 48 px resizing, interrupted transitions, or preview
 movement. Dodge windows, step 5, and the fallback without KWin scripting

@@ -52,6 +52,19 @@ target_link_libraries(krema_notification_tracker_tests PRIVATE
     PW::LibNotificationManager
 )
 
+add_executable(krema_panel_watcher_tests
+    test_panel_watcher.cpp
+)
+
+kde_target_enable_exceptions(krema_panel_watcher_tests PRIVATE)
+
+target_link_libraries(krema_panel_watcher_tests PRIVATE
+    Catch2::Catch2
+    Qt6::Test
+    Qt6::DBus
+    krema_lib
+)
+
 add_executable(krema_notification_config_writer
     ../notification/config-writer.cpp
 )
@@ -61,6 +74,14 @@ target_link_libraries(krema_notification_config_writer PRIVATE
     Qt6::DBus
     KF6::ConfigCore
 )
+
+# The test is KWin on this bus itself, so it needs no compositor.
+if(DBUS_RUN_SESSION_EXECUTABLE)
+    add_test(NAME krema_panel_watcher_tests
+        COMMAND ${DBUS_RUN_SESSION_EXECUTABLE} -- $<TARGET_FILE:krema_panel_watcher_tests>
+    )
+    set_tests_properties(krema_panel_watcher_tests PROPERTIES TIMEOUT 120)
+endif()
 
 if(KWIN_WAYLAND_EXECUTABLE AND DBUS_RUN_SESSION_EXECUTABLE)
     add_test(NAME krema_integration_tests

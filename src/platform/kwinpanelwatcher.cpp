@@ -186,11 +186,33 @@ KWinPanelWatcher::KWinPanelWatcher()
     : m_objectPath(kObjectPath)
 {
     // Reload the script when KWin (and with it every loaded script) restarts.
-    m_kwinWatcher = std::make_unique<QDBusServiceWatcher>(kKWinService, QDBusConnection::sessionBus(), QDBusServiceWatcher::WatchForRegistration);
-    connect(m_kwinWatcher.get(), &QDBusServiceWatcher::serviceRegistered, this, [this]() {
-        m_pluginName.clear();
-        m_cursorPos.reset();
-        load();
+    m_kwinWatcher = std::make_unique<QDBusServiceWatcher>(kKWinService, QDBusConnection::sessionBus(), QDBusServiceWatcher::WatchForOwnerChange);
+    connect(m_kwinWatcher.get(),
+            &QDBusServiceWatcher::serviceOwnerChanged,
+            this,
+            [this](const QString & /*service*/, const QString & /*oldOwner*/, const QString &newOwner) {
+                m_kwinOwner = newOwner;
+                m_pluginName.clear();
+                m_cursorPos.reset();
+                if (!newOwner.isEmpty()) {
+                    load();
+                }
+            });
+
+    // Sent before load(), so the answer arrives before the script can run.
+    // Asked for explicitly: Qt does not expose the sender of a reply.
+    auto ownerCall = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.DBus"),
+                                                    QStringLiteral("/org/freedesktop/DBus"),
+                                                    QStringLiteral("org.freedesktop.DBus"),
+                                                    QStringLiteral("GetNameOwner"));
+    ownerCall << kKWinService;
+    auto *call = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(ownerCall), this);
+    connect(call, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *w) {
+        w->deleteLater();
+        const QDBusPendingReply<QString> reply = *w;
+        if (reply.isValid() && m_kwinOwner.isEmpty()) {
+            m_kwinOwner = reply.value();
+        }
     });
 }
 
@@ -309,8 +331,20 @@ void KWinPanelWatcher::setAvailable(bool available)
     Q_EMIT availableChanged();
 }
 
+bool KWinPanelWatcher::refuseForeignCall() const
+{
+    if (!calledFromDBus() || message().service() == m_kwinOwner) {
+        return false;
+    }
+    sendErrorReply(QDBusError::AccessDenied, QStringLiteral("Only KWin may call this"));
+    return true;
+}
+
 void KWinPanelWatcher::updatePanels(const QString &json, int cursorX, int cursorY)
 {
+    if (refuseForeignCall()) {
+        return;
+    }
     if (m_pluginName.isEmpty()) {
         return; // stale report from a script being unloaded
     }
@@ -342,7 +376,7 @@ void KWinPanelWatcher::updatePanels(const QString &json, int cursorX, int cursor
 
 void KWinPanelWatcher::notifyCursorMoved(int x, int y)
 {
-    if (m_pluginName.isEmpty()) {
+    if (refuseForeignCall() || m_pluginName.isEmpty()) {
         return;
     }
     m_cursorPos = QPoint(x, y);

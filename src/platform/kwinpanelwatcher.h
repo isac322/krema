@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <QDBusContext>
 #include <QHash>
 #include <QList>
 #include <QObject>
@@ -33,7 +34,7 @@ namespace krema
  *
  * One instance serves the whole process; docks share it through acquire().
  */
-class KWinPanelWatcher : public QObject
+class KWinPanelWatcher : public QObject, protected QDBusContext
 {
     Q_OBJECT
     Q_CLASSINFO("D-Bus Interface", "com.bhyoo.krema.PanelWatcher")
@@ -89,10 +90,14 @@ private:
     void load();
     void unload();
     void setAvailable(bool available);
+    /// Any process on the session bus can call the slots above. Replies with
+    /// an error and returns true unless the caller is KWin (or in-process).
+    [[nodiscard]] bool refuseForeignCall() const;
 
     QString m_objectPath;
     std::unique_ptr<QTemporaryFile> m_scriptFile;
     std::unique_ptr<QDBusServiceWatcher> m_kwinWatcher;
+    QString m_kwinOwner; // unique bus name behind org.kde.KWin
     QString m_pluginName; // non-empty while loaded
     quint64 m_generation = 0;
     bool m_available = true;

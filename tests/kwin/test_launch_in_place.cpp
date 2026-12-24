@@ -1573,6 +1573,45 @@ TEST_CASE("A failed start leaves no place for a later one", "[launch-in-place][t
     CHECK(reaches({QStringLiteral("L0"), QStringLiteral("L1"), QStringLiteral("W-1")}));
 }
 
+TEST_CASE("Trash shown again ignores a start that failed long ago", "[launch-in-place][trash]")
+{
+    const auto cleanup = qScopeGuard([] {
+        model().setTrashVisible(false);
+        model().setTrashSlot(-1);
+        configure(false);
+        CHECK(awaitLayout({QStringLiteral("L0"), QStringLiteral("L1"), QStringLiteral("L2")}));
+    });
+    Children children;
+    {
+        StartupChildren started;
+        REQUIRE(started.install());
+        configure(false);
+        // Another window would end the notification, so it opens first.
+        REQUIRE(children.start(QStringLiteral("krema-inplace-unpinned-u")));
+        REQUIRE(awaitWindows(QStringLiteral("L0 L1 L2 W-1"), 1));
+        TransitionTrace trace;
+        requireStartupChild(started, 2, trace);
+        REQUIRE(awaitItems(QStringLiteral("L0 L1 W2 W-1")));
+        REQUIRE(model().tasks().requestRemoveLauncher(QUrl(launcher(kAppIds[2]))));
+        REQUIRE(awaitWindows(QStringLiteral("L0 L1 W-1 W-1"), 1));
+        model().setTrashSlot(2);
+        model().setTrashVisible(true);
+        REQUIRE(awaitWindows(QStringLiteral("L0 L1 T W-1 W-1"), 1));
+        // Behind the starting app, then hidden.
+        REQUIRE(model().moveTask(2, 3));
+        REQUIRE(awaitWindows(QStringLiteral("L0 L1 W-1 T W-1"), 1));
+        REQUIRE(model().trashSlot() == 2);
+        model().setTrashVisible(false);
+        // The app quits without a window.
+    }
+    REQUIRE(awaitItems(QStringLiteral("L0 L1 W-1")));
+    QTest::qWait(11000); // DockModel gives a late window 10 s
+    REQUIRE(children.start(kAppIds[2]));
+    REQUIRE(reachesItems(QStringLiteral("L0 L1 W-1 W-1")));
+    model().setTrashVisible(true);
+    CHECK(reachesItems(QStringLiteral("L0 L1 T W-1 W-1")));
+}
+
 int main(int argc, char *argv[])
 {
     if (argc > 1 && qstrcmp(argv[1], "--child") == 0) {

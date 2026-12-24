@@ -299,6 +299,10 @@ DockModel::DockModel(QObject *parent)
         m_settledRows.removeIf([](const SettledRow &settled) {
             return settled.gone == 0 || settled.windowIds.isEmpty();
         });
+        // Nothing tells the window of a starting application from older ones then.
+        m_tasksBeforeTrash.removeIf([](const SettledRow &task) {
+            return task.windowIds.isEmpty();
+        });
     });
 
     // Defer sorting until the source model has finished its current change.
@@ -489,10 +493,12 @@ void DockModel::returnTrash()
 {
     int behind = 0;
     QList<qsizetype> hiddenBefore;
+    followStartupsBeforeTrash();
     if (m_trashSlot == m_rememberedSlot) {
         const QList<CurrentRow> rows = currentRows();
         for (const SettledRow &task : std::as_const(m_tasksBeforeTrash)) {
-            behind = std::max(behind, findRow(rows, task, -1, -1) + 1);
+            const int row = task.windowIds.isEmpty() ? startupRow(rows, task) : findRow(rows, task, -1, -1);
+            behind = std::max(behind, row + 1);
             // Not shown now: it has to come back in front of Trash.
             for (qsizetype i = 0; i < m_settledRows.size(); ++i) {
                 const SettledRow &settled = m_settledRows.at(i);
@@ -929,6 +935,39 @@ int DockModel::startedRow(const QList<CurrentRow> &rows, const SettledRow &start
     return -1;
 }
 
+int DockModel::startupRow(const QList<CurrentRow> &rows, const SettledRow &startup)
+{
+    const auto found = std::ranges::find_if(rows, [&startup](const CurrentRow &row) {
+        return startup.appUrl.isValid() && !row.isLauncher && row.windowIds.isEmpty() && row.url == startup.appUrl;
+    });
+    return found == rows.end() ? -1 : static_cast<int>(std::distance(rows.begin(), found));
+}
+
+void DockModel::followStartupsBeforeTrash()
+{
+    m_tasksBeforeTrash.removeIf([](const SettledRow &task) {
+        return task.windowIds.isEmpty() && task.startupEnd.hasExpired();
+    });
+    if (std::ranges::none_of(m_tasksBeforeTrash, [](const SettledRow &task) {
+            return task.windowIds.isEmpty();
+        })) {
+        return;
+    }
+    const QList<CurrentRow> rows = currentRows();
+    for (SettledRow &task : m_tasksBeforeTrash) {
+        if (!task.windowIds.isEmpty()) {
+            continue;
+        }
+        if (const int started = startedRow(rows, task); started >= 0) {
+            task.windowIds = rows.at(started).windowIds;
+        } else if (startupRow(rows, task) >= 0) {
+            task.startupEnd = QDeadlineTimer(QDeadlineTimer::Forever);
+        } else if (task.startupEnd.isForever()) {
+            task.startupEnd.setRemainingTime(StartupGrace);
+        }
+    }
+}
+
 int DockModel::rowBehindReturnedTasks() const
 {
     if (std::ranges::none_of(m_settledRows, &SettledRow::beforeTrash)) {
@@ -985,6 +1024,8 @@ void DockModel::settleHiddenSides()
 
 void DockModel::snapshotSettledRows()
 {
+    // Needs the previous rows to tell new windows.
+    followStartupsBeforeTrash();
     const QList<SettledRow> previous = std::exchange(m_settledRows, {});
     const QList<CurrentRow> rows = currentRows();
     m_settledRows.reserve(rows.size());

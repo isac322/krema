@@ -197,6 +197,11 @@ private:
     [[nodiscard]] int startedRow(const QList<CurrentRow> &rows, const SettledRow &startup) const;
     /// First row behind all tasks that came back and were in front of Trash.
     [[nodiscard]] int rowBehindReturnedTasks() const;
+    /// Row of the startup notification itself, or -1.
+    [[nodiscard]] static int startupRow(const QList<CurrentRow> &rows, const SettledRow &startup);
+    /// Apply the rules for startup notifications to the remembered place of
+    /// Trash: the window that comes in time takes over, a later one does not.
+    void followStartupsBeforeTrash();
     void noteTrashSides();
     /// Trash was put somewhere: rows that are not shown now come back behind
     /// it, unless it is behind a row that follows them.

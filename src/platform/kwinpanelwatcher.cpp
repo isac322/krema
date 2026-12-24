@@ -7,10 +7,10 @@
 
 #include <QCoreApplication>
 #include <QDBusConnection>
-#include <QDBusConnectionInterface>
 #include <QDBusMessage>
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
+#include <QDBusReply>
 #include <QDBusServiceWatcher>
 #include <QDir>
 #include <QJsonArray>
@@ -21,6 +21,7 @@
 
 #include <array>
 #include <cmath>
+#include <limits>
 
 Q_LOGGING_CATEGORY(lcPanelWatcher, "krema.platform.panelwatcher")
 
@@ -30,6 +31,7 @@ namespace krema
 namespace
 {
 const QString kKWinService = QStringLiteral("org.kde.KWin");
+const QString kNameHasNoOwner = QStringLiteral("org.freedesktop.DBus.Error.NameHasNoOwner");
 const QString kScriptingPath = QStringLiteral("/Scripting");
 const QString kScriptingInterface = QStringLiteral("org.kde.kwin.Scripting");
 const QString kScriptInterface = QStringLiteral("org.kde.kwin.Script");
@@ -164,6 +166,19 @@ QDBusMessage scriptingCall(const QString &owner, const QString &method)
     return QDBusMessage::createMethodCall(owner, kScriptingPath, kScriptingInterface, method);
 }
 
+// The answer normally takes well under a millisecond.
+constexpr int kOwnerTimeoutMs = 100;
+
+QDBusMessage ownerCall()
+{
+    auto call = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.DBus"),
+                                               QStringLiteral("/org/freedesktop/DBus"),
+                                               QStringLiteral("org.freedesktop.DBus"),
+                                               QStringLiteral("GetNameOwner"));
+    call << kKWinService;
+    return call;
+}
+
 // Far beyond any real layout, and small enough that adding coordinates and
 // sizes cannot overflow an int.
 constexpr int kMaxCoordinate = 1 << 20;
@@ -235,31 +250,42 @@ KWinPanelWatcher::KWinPanelWatcher()
     : m_objectPath(kObjectPath)
 {
     // Reload the script when KWin (and with it every loaded script) restarts.
+    // A notification may be older than the owner already bound, so it only says
+    // when to ask again.
     m_kwinWatcher = std::make_unique<QDBusServiceWatcher>(kKWinService, QDBusConnection::sessionBus(), QDBusServiceWatcher::WatchForOwnerChange);
-    connect(m_kwinWatcher.get(),
-            &QDBusServiceWatcher::serviceOwnerChanged,
-            this,
-            [this](const QString & /*service*/, const QString & /*oldOwner*/, const QString &newOwner) {
-                if (newOwner == m_kwinOwner) {
-                    return; // registered while the constructor asked for it
-                }
-                // The script, its reports and a pending load went with the old KWin.
-                // Docks fall back to the screen edge until the new script reports.
-                ++m_generation;
-                m_kwinOwner = newOwner;
-                m_pluginName.clear();
-                m_cursorPos.reset();
-                m_outputs.clear();
-                setAvailable(false);
-                load();
-            });
+    connect(m_kwinWatcher.get(), &QDBusServiceWatcher::serviceOwnerChanged, this, &KWinPanelWatcher::queryOwner);
 
-    // One call to the bus daemon, not to KWin. Waiting for it keeps loadScript
+    // The bus daemon answers this, not KWin. Waiting for it keeps loadScript
     // ahead of anything the caller does next: script ids depend on that order.
-    if (auto *bus = QDBusConnection::sessionBus().interface()) { // null without a session bus
-        m_kwinOwner = bus->serviceOwner(kKWinService);
-    }
+    const QDBusReply<QString> owner = QDBusConnection::sessionBus().call(ownerCall(), QDBus::Block, kOwnerTimeoutMs);
+    m_kwinOwner = owner.value();
     load();
+    if (!owner.isValid() && owner.error().name() != kNameHasNoOwner) {
+        queryOwner(); // the bus is stalled: KWin may well be there
+    }
+}
+
+void KWinPanelWatcher::queryOwner()
+{
+    // No timeout: a late answer is still the right one.
+    auto *call = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(ownerCall(), std::numeric_limits<int>::max()), this);
+    connect(call, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *w) {
+        w->deleteLater();
+        const QDBusPendingReply<QString> reply = *w;
+        const QString owner = reply.isValid() ? reply.value() : QString();
+        if (owner == m_kwinOwner) {
+            return;
+        }
+        // The script, its reports and a pending load went with the old KWin.
+        // Docks fall back to the screen edge until the new script reports.
+        ++m_generation;
+        m_kwinOwner = owner;
+        m_pluginName.clear();
+        m_cursorPos.reset();
+        m_outputs.clear();
+        setAvailable(false);
+        load();
+    });
 }
 
 KWinPanelWatcher::~KWinPanelWatcher()

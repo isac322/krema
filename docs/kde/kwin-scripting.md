@@ -104,11 +104,14 @@ An object exported for a script is open to every process on the session bus.
 (`QDBusContext::message().service()`) and answers anyone else with
 `AccessDenied`:
 
-- The owner is asked for once, before loading, with a blocking call that the bus
-  daemon answers. Asking asynchronously let other scripts load first, which ran
+- The owner is asked for before loading, with a call that blocks for 100 ms at
+  most and that the bus daemon answers. If the bus stalls longer, an asynchronous
+  query takes over. Always asking asynchronously let other scripts load first, which ran
   into the script id collision above. `loadScript`, `run` and `unloadScript` go
   to that unique name, so a script id is never used on another KWin.
-  `QDBusServiceWatcher::serviceOwnerChanged` keeps it current; that signal also
+  `QDBusServiceWatcher::serviceOwnerChanged` keeps it current. Notifications
+  queued before the blocking answer are older than it, so each one only triggers
+  a new query, and the same owner is never loaded twice. That signal also
   covers a direct handover, for which `serviceRegistered` is not emitted.
 - `QDBusPendingCall::reply().service()` cannot replace the question: Qt leaves
   it empty for replies (seen with Qt 6.12).

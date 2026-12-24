@@ -88,6 +88,8 @@ private:
     KWinPanelWatcher();
 
     [[nodiscard]] bool ensureScriptFile();
+    /// Asks who owns org.kde.KWin now and starts over when that changed.
+    void queryOwner();
     void load();
     void unload();
     void setAvailable(bool available);

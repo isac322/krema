@@ -22,6 +22,8 @@
 #include <QDBusMessage>
 #include <QDBusPendingCall>
 #include <QDBusReply>
+#include <QDBusServiceWatcher>
+#include <QElapsedTimer>
 #include <QScopeGuard>
 #include <QSignalSpy>
 #include <QTest>
@@ -29,6 +31,8 @@
 #include <climits>
 #include <memory>
 #include <optional>
+
+#include <signal.h>
 
 // Named, not anonymous: the fake KWin objects go through moc.
 namespace panelwatcher
@@ -111,6 +115,7 @@ class FakeScripting : public QObject, protected QDBusContext
 public:
     bool hold = false; // answer loadScript only with answerHeld()
     std::optional<QDBusMessage> held;
+    int loads = 0;
     void answerHeld(QDBusConnection &bus)
     {
         REQUIRE(bus.send(held->createReply(0)));
@@ -118,6 +123,7 @@ public:
 public Q_SLOTS:
     Q_SCRIPTABLE int loadScript(const QString & /*file*/, const QString & /*plugin*/)
     {
+        ++loads;
         if (hold) {
             setDelayedReply(true);
             held = message();
@@ -287,6 +293,68 @@ TEST_CASE("Docks fall back while KWin is gone and until its new script reports",
     CHECK(told == QList<bool>{false});
     REQUIRE_FALSE(kwin->reportPanels(good, 10, 20).isValid());
     REQUIRE(waitForTold({false, true}));
+}
+
+TEST_CASE("Outdated owner notifications do not load the script again", "[panel-watcher]")
+{
+    // The same position as after changes queued during construction: KWin is
+    // bound, and the notifications still to come describe the past.
+    FakeKWin kwin(QStringLiteral("kwin-8"));
+    QDBusServiceWatcher names(kKWinService, QDBusConnection::sessionBus());
+    QSignalSpy changes(&names, &QDBusServiceWatcher::serviceOwnerChanged);
+    auto watcher = krema::KWinPanelWatcher::acquire();
+    REQUIRE(kwin.bus().unregisterService(kKWinService));
+    REQUIRE(kwin.bus().registerService(kKWinService));
+
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            return changes.count() == 2;
+        },
+        kTimeoutMs));
+    QCoreApplication::processEvents(); // the watcher has its notifications too
+    // Answered after everything the watcher asked the bus because of them, and
+    // then after every loadScript that followed.
+    const auto fence = [](const QString &service) {
+        const auto pending = QDBusConnection::sessionBus().asyncCall(
+            QDBusMessage::createMethodCall(service, QStringLiteral("/"), QStringLiteral("org.freedesktop.DBus.Peer"), QStringLiteral("Ping")));
+        REQUIRE(QTest::qWaitFor(
+            [&] {
+                return pending.isFinished();
+            },
+            kTimeoutMs));
+        QCoreApplication::processEvents();
+    };
+    fence(QStringLiteral("org.freedesktop.DBus"));
+    fence(kwin.bus().baseService());
+    REQUIRE(kwin.waitForScript());
+    CHECK(kwin.scripting().loads == 1);
+    CHECK_FALSE(kwin.reportPanels(report(QStringLiteral("[0,0,800,600]"))).isValid());
+    CHECK(watcher->isAvailable());
+}
+
+TEST_CASE("A stalled bus neither blocks Krema nor loses KWin", "[panel-watcher]")
+{
+    FakeKWin kwin(QStringLiteral("kwin-9")); // fails on a bus with a real KWin
+    const QDBusReply<uint> daemon = QDBusConnection::sessionBus().interface()->servicePid(QStringLiteral("org.freedesktop.DBus"));
+    REQUIRE(daemon.isValid());
+    REQUIRE(::kill(daemon.value(), SIGSTOP) == 0);
+    std::shared_ptr<krema::KWinPanelWatcher> watcher;
+    QElapsedTimer elapsed;
+    {
+        const auto resume = qScopeGuard([&] {
+            ::kill(daemon.value(), SIGCONT);
+        });
+        elapsed.start();
+        watcher = krema::KWinPanelWatcher::acquire();
+    }
+    // Far above the bound and far below Qt's default of 25 s.
+    CHECK(elapsed.elapsed() < 5000);
+    CHECK_FALSE(watcher->isAvailable());
+
+    REQUIRE(kwin.waitForScript());
+    CHECK(kwin.scripting().loads == 1);
+    REQUIRE_FALSE(kwin.reportPanels(report(QStringLiteral("[0,0,800,600]"))).isValid());
+    CHECK(watcher->isAvailable());
 }
 
 TEST_CASE("A malformed or out of range report changes nothing", "[panel-watcher]")

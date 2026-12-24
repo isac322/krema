@@ -8,7 +8,7 @@
 #include <algorithm>
 #include <chrono>
 
-Q_LOGGING_CATEGORY(lcAttentionReveal, "krema.shell.attentionreveal")
+Q_LOGGING_CATEGORY(lcAttentionReveal, "krema.shell.attentionreveal", QtInfoMsg)
 
 namespace krema
 {

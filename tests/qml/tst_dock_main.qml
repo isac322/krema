@@ -176,6 +176,39 @@ Item {
             return dock
         }
 
+        function test_borderedDotsClearNeighborBadges_data() {
+            let rows = []
+            for (let edge of [0, 1, 2, 3]) {
+                for (let position of [0, 1]) {
+                    rows.push({ tag: "edge-" + edge + "-position-" + position, edge: edge, position: position })
+                }
+            }
+            return rows
+        }
+        function test_borderedDotsClearNeighborBadges(data) {
+            DockView.edge = data.edge
+            DockSettings.badgePosition = data.position
+            DockSettings.attentionAnimation = 0
+            DockSettings.iconSize = 24
+            DockSettings.iconSpacing = 0
+            DockSettings.borderEnabled = true
+            addTasks(["A", "B"], { IsActive: true, ChildCount: 3 })
+            let dock = makeDock(2)
+            let its = items(dock)
+            NotificationTracker.setUnread("a", 5)
+            NotificationTracker.setUnread("b", 5)
+            let badges = its.map(item => T.badge(item))
+            tryVerify(() => badges.every(badge => badge.visible))
+            let box = item => item.mapToItem(dock, 0, 0, item.width, item.height)
+            let apart = (a, b) => a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y
+            for (let width = 1; width <= 6; ++width) {
+                DockSettings.borderWidth = width
+                tryVerify(() => its.every(item => T.indicatorDots(item).length === 3
+                    && T.indicatorDots(item).every(dot => badges.every(badge => apart(box(dot), box(badge))))),
+                    1000, "border " + width + ": a dot lies under a badge")
+            }
+        }
+
         // Item center in stage coordinates (valid while the item is at rest scale 1).
         function centerOf(item) {
             return item.mapToItem(stage, item.width / 2, item.height / 2)
@@ -802,6 +835,78 @@ Item {
         // Parabolic (default): the magnified row pushes neighbours aside and the
         // reported dock background grows by the row's growth, evenly on both
         // sides for a middle icon, then returns to its rest extent.
+        function panelBackground(dock) {
+            return T.findFirst(dock, o => o.fillColor !== undefined)
+        }
+
+        // The border must not move or resize a dock that has none.
+        function test_panelWithoutBorderKeepsItsGeometry() {
+            root.width = 801
+            DockView.displayScale = 1.25
+            addTasks(["A", "B"])
+            let background = panelBackground(makeDock(2))
+            compare(background.border.width, 0)
+            compare(background.x, 0)
+            compare(background.y, 0)
+            compare(background.width, background.parent.width)
+            compare(background.height, background.parent.height)
+        }
+
+        function test_borderSitsOnDevicePixels_data() {
+            let rows = []
+            for (const scale of [1, 1.25, 1.5, 1.75, 2]) {
+                for (const edge of [0, 1, 2, 3])
+                    rows.push({ tag: scale + " edge " + edge, scale: scale, edge: edge })
+            }
+            return rows
+        }
+
+        function test_borderSitsOnDevicePixels(data) {
+            root.width = 801
+            root.height = 443
+            DockView.edge = data.edge
+            DockView.displayScale = data.scale
+            DockSettings.borderEnabled = true
+            addTasks(["A", "B", "C"])
+            let dock = makeDock(3)
+            let background = panelBackground(dock)
+            function verifyAligned(when) {
+                let p = background.mapToItem(dock, 0, 0)
+                // The scene is stretched over a buffer of whole pixels.
+                let sx = Math.round(dock.width * data.scale) / dock.width
+                let sy = Math.round(dock.height * data.scale) / dock.height
+                for (const device of [p.x * sx, (p.x + background.width) * sx, p.y * sy, (p.y + background.height) * sy,
+                                      background.border.width * data.scale])
+                    verify(Math.abs(device - Math.round(device)) < 1e-6, when + ": " + device + " device px")
+                verify(background.border.width * data.scale >= 1)
+            }
+            verifyAligned("at rest")
+            let c = centerOf(items(dock)[1])
+            mouseMove(stage, c.x, c.y)
+            tryVerify(() => items(dock)[1].zoomScale > 1.5)
+            verifyAligned("zoomed")
+        }
+
+        // The compositor blurs exactly the fill as drawn: aligned edges minus
+        // the rendered stroke, also after a live width change.
+        function test_reportedFillExcludesTheRenderedBorder() {
+            root.width = 801
+            DockView.displayScale = 2
+            DockSettings.borderEnabled = true
+            addTasks(["A", "B"])
+            let dock = makeDock(2)
+            let background = panelBackground(dock)
+            for (const width of [1, 6]) {
+                DockSettings.borderWidth = width
+                let p = background.mapToItem(dock, 0, 0)
+                tryVerify(() => DockView.fillRect.x === p.x + width, 1000)
+                compare(DockView.fillRect.y, p.y + width)
+                compare(DockView.fillRect.width, background.width - 2 * width)
+                compare(DockView.fillRect.height, background.height - 2 * width)
+                compare(DockView.fillRadius, background.radius - width)
+            }
+        }
+
         function test_parabolicHoverGrowsBackgroundAndPushesNeighbours() {
             addTasks(["A", "B", "C", "D", "E"])
             let dock = makeDock(5)

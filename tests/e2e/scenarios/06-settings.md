@@ -17,6 +17,7 @@
 - settings-live-preview: Changes apply in real-time without restart
 - settings-tint-color: Custom tint color selection through the Tint color swatch row
 - settings-background-style: Style cards (Match Plasma, Transparent, Tinted, Acrylic) with live previews
+- settings-border: Optional panel border: None and Outline tiles, width handle on the stage, color swatches with opacity
 - settings-shadow: 3D light-source scene (drag lamp, wheel height, Shift+wheel softness, drag dock elevation), real shadow on the live dock, Exact Values for every number, shadow color
 
 ## Affected Files
@@ -48,6 +49,7 @@
 - src/qml/settings/PreviewPage.qml
 - src/qml/SettingsDialog.qml
 - src/qml/main.qml
+- src/qml/PanelBackground.qml
 - src/qml/ZoomAnimationProfile.qml
 - src/app/application.cpp
 - src/models/dockactions.h
@@ -1191,3 +1193,33 @@ rendering, and accessible tooltip descriptions.
 
 **Verification:** KWin window list (active window, window id), process id
 **Automated:** `tests/appium/test_06_settings.py::test_set028_launching_krema_again_opens_settings` (step 1), `::test_set028_launching_krema_again_raises_open_settings` (steps 2 and 3, Qt 6.9 or newer)
+
+---
+
+## TC SET-029: Panel border
+
+**Precondition:** A fresh configuration (no `Border*` keys), one output. Record Krema's process. Open Settings -> Look.
+
+**Steps:**
+1. Verify the "Border" group has the tiles "None" (checked) and "Outline", and that there is no "Border width" handle on the stage and no "Border color" row.
+2. Choose "Outline". Verify `BorderEnabled=true` is saved, a 1 px line in the accent color appears around the dock at once, and the stage, the material tiles, and the "Outline" tile show it too.
+3. Drag the "Border width" handle on the panel's edge into the panel. Verify the line grows with the pointer and `BorderWidth=6` is saved at the end. Undo and redo: the drag is one step.
+4. Choose "Gold" under "Border color". Verify the dock's border turns that color. Open "More…" and lower the opacity: the border becomes translucent.
+5. Choose the "Transparent" material. Verify the border stays at full strength around an otherwise invisible panel.
+6. Close Settings and restart Krema. Verify the border and all values are restored.
+7. Search for "border width" with "None" chosen. Verify the result points at the tiles and says that it applies to "Outline".
+8. Repeat steps 2 and 3 with the dock on each screen edge, and with the largest corner radius. Verify the "Border width" and "Corner radius" handles never cover each other.
+9. Open Light & Shadow. Verify the dock in the 3D scene and the light mood tiles show the border in its own color, also while the pointer rests on the dock; only dragging the dock turns its rim to the accent color.
+10. Repeat with each material at 100%, 125%, 150% and 200% display scale. Zoom into a screenshot of the corners.
+11. Set the width to its maximum and the color to that of the running indicators, with an open window. Verify the indicators stay visible inside the border on each screen edge, also with three windows and a numeric badge at 24 px icons.
+12. With "Accent" selected, change the accent color and the color scheme in System Settings.
+
+**Expected:**
+- The border is off by default, and turning it on does not change the fill.
+- The line has the same whole number of device pixels on all four sides, follows the corner radius, and has neither a second edge nor a halo from the fill, blur or shadow.
+- Background opacity does not affect the border.
+- Theme and accent color changes apply without a restart.
+
+**Verification:** AT-SPI (controls), `kremarc` (`BorderEnabled`, `BorderWidth`, `BorderColorSource`, `BorderColor`), dock surface screenshot, process identity.
+
+**Automated:** `tests/appium/test_06_settings.py::test_set029_panel_border_applies_live_and_persists` covers steps 1-6 except the stage and tile previews. `tests/qml/tst_dock_main.qml` checks the device-pixel alignment for every edge and five scales, `tests/qml/tst_panel_background.qml` how the border is blended over the fill, and `tests/unit/test_border_color.cpp` the color sources. `tests/qml/tst_dockitem_indicators.qml` checks that the indicators keep clear of the border and of the badge for every edge and width. Steps 7 to 12 are manual.

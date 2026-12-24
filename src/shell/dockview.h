@@ -36,6 +36,7 @@ class DockView : public QQuickView
     Q_OBJECT
 
     Q_PROPERTY(QColor backgroundColor READ backgroundColor NOTIFY backgroundColorChanged)
+    Q_PROPERTY(QColor borderColor READ borderColor NOTIFY borderColorChanged)
     Q_PROPERTY(int backgroundStyleType READ backgroundStyleType NOTIFY backgroundStyleTypeChanged)
     Q_PROPERTY(int floatingPadding READ floatingPadding NOTIFY floatingPaddingChanged)
     Q_PROPERTY(qreal displayedEdgeDistance READ displayedEdgeDistance WRITE setDisplayedEdgeDistance NOTIFY displayedEdgeDistanceChanged)
@@ -44,6 +45,9 @@ class DockView : public QQuickView
     Q_PROPERTY(int edge READ edge NOTIFY edgeChanged)
     Q_PROPERTY(bool isVertical READ isVertical NOTIFY edgeChanged)
     Q_PROPERTY(int sideTooltipReserve READ sideTooltipReserve WRITE setSideTooltipReserve NOTIFY sideTooltipReserveChanged)
+    /// Device pixels per logical pixel of the surface. Fractional, unlike
+    /// Screen.devicePixelRatio, which is rounded up on Wayland.
+    Q_PROPERTY(qreal displayScale READ displayScale NOTIFY displayScaleChanged)
     /// Whether the compositor's pointer focus is on the dock surface. Unlike
     /// Qt's hover state this ignores the leave QtWayland fakes for a popup
     /// grab (see PointerFocusTracker). False without a Wayland pointer.
@@ -62,6 +66,7 @@ public:
 
     // --- Properties ---
     [[nodiscard]] QColor backgroundColor() const;
+    [[nodiscard]] QColor borderColor() const;
     [[nodiscard]] int backgroundStyleType() const;
     [[nodiscard]] int floatingPadding() const;
     [[nodiscard]] qreal displayedEdgeDistance() const;
@@ -71,6 +76,7 @@ public:
     [[nodiscard]] int edge() const;
     [[nodiscard]] bool isVertical() const;
     [[nodiscard]] int sideTooltipReserve() const;
+    [[nodiscard]] qreal displayScale() const;
 
     /// Space the in-scene tooltip needs beside a vertical panel (gap + max tooltip width).
     /// Published by QML from the tooltip's font-derived max width; vertical docks size
@@ -141,6 +147,10 @@ public:
                                        qreal minEdge,
                                        qreal maxEdge) const;
 
+    /// Report the panel fill inside the border as drawn (surface frame,
+    /// logical pixels). Takes effect with the setPanelRect() that follows it.
+    Q_INVOKABLE void setFillRect(const QRectF &rect, qreal cornerRadius);
+
     /// See the pointerInside property.
     [[nodiscard]] bool isPointerInside() const;
 
@@ -150,6 +160,7 @@ public Q_SLOTS:
 
 Q_SIGNALS:
     void backgroundColorChanged();
+    void borderColorChanged();
     void backgroundStyleTypeChanged();
     void floatingPaddingChanged();
     void shadowOverflowChanged();
@@ -157,7 +168,11 @@ Q_SIGNALS:
     void edgeChanged();
     void sideTooltipReserveChanged();
     void pointerInsideChanged();
+    void displayScaleChanged();
     void displayedEdgeDistanceChanged();
+
+protected:
+    bool event(QEvent *event) override;
 
 private:
     void handleScreenChanged(QScreen *newScreen);
@@ -185,6 +200,8 @@ private:
     PanelInset m_panelInset;
     int m_surfaceFloatingPadding = -1;
     qreal m_displayedEdgeDistance = 0;
+    QRectF m_fillRect;
+    qreal m_fillRadius = 0;
 
     static constexpr int s_padding = 8;
     /// Minimum tooltip reserve; covers the tooltip height above/below a horizontal panel.

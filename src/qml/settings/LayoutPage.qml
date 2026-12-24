@@ -276,8 +276,9 @@ SettingsPage {
 
                         // Drawn larger than the miniature screen's scale: at
                         // true scale the dock is too small to take hold of.
-                        readonly property real dockUnit: Math.min(screen.unit * 2.4,
-                            0.62 * Math.min(width, height) / Math.max(1, dock.restLengthReal))
+                        readonly property real enlargement: Math.min(2.4,
+                            0.62 * Math.min(screen.screenSize.width, screen.screenSize.height) / Math.max(1, dock.restLengthReal))
+                        readonly property real dockUnit: screen.unit * enlargement
                         readonly property real gap: DockSettings.floating
                             ? Math.min(DockSettings.floatingMargin * dockUnit, Math.min(width, height) * 0.25) : 0
                         readonly property real restInset: gap + dock.thickness / 2
@@ -784,8 +785,11 @@ SettingsPage {
                         height: lift.height + (lift.vertical ? 0 : lift.pan)
                         active: page.windowActive
                         // The wallpaper is magnified as much as the dock, so
-                        // this is the framed part of the screen picture.
-                        unit: screen.unit * lift.unit / carrier.dockUnit
+                        // this is the framed part of the screen picture. Not
+                        // from screen.unit / dockUnit: while the page is laid
+                        // out one of them can be stale, and the wallpaper
+                        // would be decoded at hundreds of times its size.
+                        unit: lift.unit / carrier.enlargement
 
                         MiniDock {
                             id: slice

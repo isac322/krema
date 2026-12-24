@@ -7,8 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Added an optional border around the dock panel in Settings -> Look, so the dock stands out from a busy wallpaper. Pull the edge of the dock preview to make it thicker, and choose the system header color, the accent color, or a color of your own with transparency. It is independent of the material and its opacity (#165).
+
 ### Fixed
 
+- Made the dock background follow color scheme and accent color changes right away; it kept the old color until a restart.
+- Stopped Krema from quitting when Settings was closed right after the monitor with the dock was unplugged or turned off.
+- Stopped Settings -> Position from trying to load the wallpaper at an enormous size while the page opened, which could take up huge amounts of memory.
 - Reduced Krema's CPU use by reporting pointer movement only when it entered or left a screen-edge strip.
 - Stopped other programs from posing as KWin to show or move the dock, and ignored impossible panel positions.
 - Moved the dock back to the screen edge while KWin restarts, instead of trusting old panel positions.

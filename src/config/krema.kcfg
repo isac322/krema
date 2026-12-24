@@ -193,6 +193,30 @@
       <default>#1e3a5f</default>
     </entry>
 
+    <entry name="BorderEnabled" type="Bool">
+      <label>Draw a border around the dock panel</label>
+      <default>false</default>
+    </entry>
+
+    <entry name="BorderWidth" type="Int">
+      <label>Panel border width in logical pixels</label>
+      <default>1</default>
+      <min>1</min>
+      <max>6</max>
+    </entry>
+
+    <entry name="BorderColorSource" type="Int">
+      <label>Panel border color source (0=System header color, 1=Accent color, 2=Custom color)</label>
+      <default>1</default>
+      <min>0</min>
+      <max>2</max>
+    </entry>
+
+    <entry name="BorderColor" type="String">
+      <label>Custom panel border color (hex RGB or ARGB)</label>
+      <default>#80ffffff</default>
+    </entry>
+
     <entry name="ShadowEnabled" type="Bool">
       <label>Enable drop shadow behind the dock panel</label>
       <default>false</default>

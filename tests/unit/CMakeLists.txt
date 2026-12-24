@@ -10,6 +10,7 @@ add_executable(krema_unit_tests
     test_panel_inset.cpp
     test_output_order.cpp
     test_background_opacity.cpp
+    test_border_color.cpp
     test_settings_autosave.cpp
     test_settings_history.cpp
     test_settings_migration.cpp

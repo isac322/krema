@@ -239,6 +239,34 @@ Flow {
             selected: index === root._colorIndex
             onActivated: root.picked(swatch)
 
+            // Checkers cut to the round face: the usual sign for see-through.
+            Shape {
+                id: checkers
+                anchors.fill: parent
+                visible: root.showAlphaChannel && colorItem.swatch.a < 1
+                opacity: root._fade
+                preferredRendererType: Shape.CurveRenderer
+
+                component Quadrant: ShapePath {
+                    id: quadrant
+                    property real start: 0
+                    strokeColor: "transparent"
+                    fillColor: Qt.alpha(Kirigami.Theme.textColor, 0.5)
+                    startX: checkers.width / 2
+                    startY: checkers.height / 2
+                    PathAngleArc {
+                        moveToStart: false
+                        centerX: checkers.width / 2
+                        centerY: checkers.height / 2
+                        radiusX: checkers.width / 2
+                        radiusY: checkers.height / 2
+                        startAngle: quadrant.start
+                        sweepAngle: 90
+                    }
+                }
+                Quadrant { start: 0 }
+                Quadrant { start: 180 }
+            }
             Rectangle {
                 anchors.fill: parent
                 radius: height / 2

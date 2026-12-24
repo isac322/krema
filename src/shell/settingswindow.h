@@ -60,6 +60,9 @@ class SettingsWindow : public QObject
     /// The custom border color as the dock draws it (Header color when the
     /// stored value is invalid).
     Q_PROPERTY(QColor customBorderColor READ customBorderColor NOTIFY panelColorsChanged)
+    /// Colours picked in any ColorPopover since Krema started, latest first,
+    /// as colour strings.
+    Q_PROPERTY(QStringList recentColors READ recentColors NOTIFY recentColorsChanged)
     /// Undo history of the open window. The keys are the kcfg names of the
     /// settings the next step changes.
     Q_PROPERTY(bool canUndo READ canUndo NOTIFY canUndoChanged)
@@ -96,12 +99,15 @@ public:
     [[nodiscard]] QColor systemPanelColor() const;
     [[nodiscard]] QColor accentPanelColor() const;
     [[nodiscard]] QColor customBorderColor() const;
+    [[nodiscard]] QStringList recentColors() const;
     [[nodiscard]] bool canUndo() const;
     [[nodiscard]] bool canRedo() const;
     [[nodiscard]] QStringList undoKeys() const;
     [[nodiscard]] QStringList redoKeys() const;
     [[nodiscard]] int revision() const;
 
+    /// Puts @p color in front of recentColors.
+    Q_INVOKABLE void rememberColor(const QString &color);
     Q_INVOKABLE void undo();
     Q_INVOKABLE void redo();
     /// Reset settings (kcfg names) to their defaults as one undo step.
@@ -146,6 +152,7 @@ Q_SIGNALS:
     void screenGeometryChanged();
     void previewAppsChanged();
     void panelColorsChanged();
+    void recentColorsChanged();
     void canUndoChanged();
     void canRedoChanged();
     void undoKeysChanged();
@@ -179,6 +186,7 @@ private:
     // Closed windows whose deferred deletion has not run yet.
     QList<QPointer<QQuickWindow>> m_closedWindows;
     QVariantList m_availableScreens;
+    QStringList m_recentColors;
     bool m_hasSelectedMonitorFallback = false;
     bool m_visible = false;
     QUrl m_wallpaperUrl;

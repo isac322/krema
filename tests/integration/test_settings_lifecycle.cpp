@@ -846,6 +846,42 @@ TEST_CASE("Settings reopen cleanly after being closed", "[settings][reopen-after
     CHECK(g_qmlErrors.isEmpty());
 }
 
+TEST_CASE("Recent colors survive closing settings", "[settings][recent-colors]")
+{
+    resetTo(MultiDockManager::PrimaryOnly);
+    const auto settingsObject = [] {
+        return qmlContext(settingsWindow())->contextProperty(QStringLiteral("SettingsWindow")).value<QObject *>();
+    };
+    const auto close = [] {
+        closeSettings();
+        REQUIRE(QTest::qWaitFor(
+            [] {
+                return settingsWindowObjectCount() == 0;
+            },
+            kTimeoutMs));
+        // The QML engine goes in a queued call after the window.
+        QTest::qWait(50);
+    };
+
+    openSettingsFrom(app().manager->primaryShell());
+    for (const char *color : {"#000001", "#000002", "#000003", "#000004", "#000005", "#000006", "#000007", "#000003"}) {
+        QMetaObject::invokeMethod(settingsObject(), "rememberColor", Q_ARG(QString, QString::fromLatin1(color)));
+    }
+    close();
+
+    openSettingsFrom(app().manager->primaryShell());
+    // Latest first, no duplicates, at most six.
+    CHECK(settingsObject()->property("recentColors").toStringList()
+          == QStringList{QStringLiteral("#000003"),
+                         QStringLiteral("#000007"),
+                         QStringLiteral("#000006"),
+                         QStringLiteral("#000005"),
+                         QStringLiteral("#000004"),
+                         QStringLiteral("#000002")});
+    close();
+    CHECK(g_qmlErrors.isEmpty());
+}
+
 TEST_CASE("Background style cards report style availability", "[settings][panel-style]")
 {
     resetTo(MultiDockManager::PrimaryOnly);

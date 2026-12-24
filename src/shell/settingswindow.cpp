@@ -483,6 +483,22 @@ bool SettingsWindow::eventFilter(QObject *watched, QEvent *event)
     return QObject::eventFilter(watched, event);
 }
 
+QStringList SettingsWindow::recentColors() const
+{
+    return m_recentColors;
+}
+
+void SettingsWindow::rememberColor(const QString &color)
+{
+    constexpr qsizetype maximumCount = 6;
+    m_recentColors.removeAll(color);
+    m_recentColors.prepend(color);
+    if (m_recentColors.size() > maximumCount) {
+        m_recentColors.resize(maximumCount);
+    }
+    Q_EMIT recentColorsChanged();
+}
+
 bool SettingsWindow::canUndo() const
 {
     return !m_history->undoKeys().isEmpty();

@@ -336,6 +336,33 @@ TEST_CASE("Outdated owner notifications do not load the script again", "[panel-w
     CHECK(watcher->isAvailable());
 }
 
+TEST_CASE("A KWin that lost its name is refused before the new owner is known", "[panel-watcher]")
+{
+    FakeKWin kwin(QStringLiteral("kwin-10"));
+    const auto watcher = krema::KWinPanelWatcher::acquire();
+    REQUIRE(kwin.waitForScript());
+    REQUIRE_FALSE(kwin.moveCursor(10, 20).isValid());
+    QSignalSpy cursorMoved(watcher.get(), &krema::KWinPanelWatcher::cursorMoved);
+
+    // No event loop runs here, so the notification and the report are both
+    // waiting, in this order, before the watcher can ask for the owner.
+    REQUIRE(kwin.bus().unregisterService(kKWinService));
+    auto message = QDBusMessage::createMethodCall(QDBusConnection::sessionBus().baseService(),
+                                                  QStringLiteral("/com/bhyoo/krema/PanelWatcher"),
+                                                  QStringLiteral("com.bhyoo.krema.PanelWatcher"),
+                                                  QStringLiteral("notifyCursorMoved"));
+    message << 30 << 40;
+    const auto late = kwin.bus().asyncCall(message);
+    REQUIRE(kwin.bus().interface()->isServiceRegistered(QStringLiteral("org.freedesktop.DBus")).isValid());
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            return late.isFinished();
+        },
+        kTimeoutMs));
+    CHECK(late.error().type() == QDBusError::AccessDenied);
+    CHECK(cursorMoved.isEmpty());
+}
+
 TEST_CASE("A stalled bus neither blocks Krema nor loses KWin", "[panel-watcher]")
 {
     FakeKWin kwin(QStringLiteral("kwin-9"));

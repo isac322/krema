@@ -101,6 +101,8 @@ private:
     std::unique_ptr<QTemporaryFile> m_scriptFile;
     std::unique_ptr<QDBusServiceWatcher> m_kwinWatcher;
     QString m_kwinOwner; // unique bus name behind org.kde.KWin
+    bool m_ownerConfirmed = true; // false from its loss until the bus has answered
+    quint64 m_ownerQuery = 0;
     QString m_pluginName; // non-empty while loaded
     quint64 m_generation = 0;
     bool m_available = true;

@@ -253,7 +253,12 @@ KWinPanelWatcher::KWinPanelWatcher()
     // A notification may be older than the owner already bound, so it only says
     // when to ask again.
     m_kwinWatcher = std::make_unique<QDBusServiceWatcher>(kKWinService, QDBusConnection::sessionBus(), QDBusServiceWatcher::WatchForOwnerChange);
-    connect(m_kwinWatcher.get(), &QDBusServiceWatcher::serviceOwnerChanged, this, &KWinPanelWatcher::queryOwner);
+    connect(m_kwinWatcher.get(), &QDBusServiceWatcher::serviceOwnerChanged, this, [this](const QString & /*service*/, const QString &oldOwner) {
+        if (oldOwner == m_kwinOwner) {
+            m_ownerConfirmed = false; // refuse its reports until the answer
+        }
+        queryOwner();
+    });
 
     // The bus daemon answers this, not KWin. Waiting for it keeps loadScript
     // ahead of anything the caller does next: script ids depend on that order.
@@ -267,10 +272,15 @@ KWinPanelWatcher::KWinPanelWatcher()
 
 void KWinPanelWatcher::queryOwner()
 {
+    const quint64 query = ++m_ownerQuery;
     // No timeout: a late answer is still the right one.
     auto *call = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(ownerCall(), std::numeric_limits<int>::max()), this);
-    connect(call, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *w) {
+    connect(call, &QDBusPendingCallWatcher::finished, this, [this, query](QDBusPendingCallWatcher *w) {
         w->deleteLater();
+        if (query != m_ownerQuery) {
+            return; // the owner changed again since
+        }
+        m_ownerConfirmed = true;
         const QDBusPendingReply<QString> reply = *w;
         const QString owner = reply.isValid() ? reply.value() : QString();
         if (owner == m_kwinOwner) {
@@ -404,7 +414,7 @@ void KWinPanelWatcher::setAvailable(bool available)
 
 bool KWinPanelWatcher::refuseForeignCall() const
 {
-    if (!calledFromDBus() || message().service() == m_kwinOwner) {
+    if (!calledFromDBus() || (m_ownerConfirmed && message().service() == m_kwinOwner)) {
         return false;
     }
     sendErrorReply(QDBusError::AccessDenied, QStringLiteral("Only KWin may call this"));

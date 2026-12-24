@@ -111,7 +111,8 @@ An object exported for a script is open to every process on the session bus.
   to that unique name, so a script id is never used on another KWin.
   `QDBusServiceWatcher::serviceOwnerChanged` keeps it current. Notifications
   queued before the blocking answer are older than it, so each one only triggers
-  a new query, and the same owner is never loaded twice. That signal also
+  a new query, and the same owner is never loaded twice. A notification that
+  names the bound owner as the old one also blocks its reports until the answer. That signal also
   covers a direct handover, for which `serviceRegistered` is not emitted.
 - `QDBusPendingCall::reply().service()` cannot replace the question: Qt leaves
   it empty for replies (seen with Qt 6.12).

@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <KService>
 #include <KServiceAction>
 
 #include <QList>
@@ -30,5 +31,8 @@ QList<KServiceAction> desktopActions(const QUrl &launcherUrl);
 /// Launch @p action like TaskManager launches applications (KIO, with XDG
 /// activation and launch errors reported as notifications).
 void launchDesktopAction(const KServiceAction &action);
+
+/// Launch @p service the same way.
+void launchApplication(const KService::Ptr &service);
 
 } // namespace krema

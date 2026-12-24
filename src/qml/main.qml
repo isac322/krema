@@ -67,6 +67,65 @@ Item {
         ? DockSettings.iconSpacing + taskZoneSeparatorThickness : 0
     property string hoveredName: ""
 
+    // --- App menu button ---
+    // Not a task: it lives beside the task repeater, never in the task index
+    // space (hoveredIndex stays -1 on it), and only takes a zoom slot.
+    property Item appMenuButton: null
+    readonly property bool _appMenuLeads: DockSettings.appMenuPosition === 0
+    readonly property int _leadingSlots: appMenuButton && _appMenuLeads ? 1 : 0
+    // The pointer or the keyboard selection is on the button.
+    property bool appMenuHovered: false
+    onAppMenuButtonChanged: if (!appMenuButton) appMenuHovered = false
+    onAppMenuHoveredChanged: {
+        tooltipTimer.stop()
+        tooltipItem.show = false
+    }
+
+    // The hovered dock entry, task or app menu button.
+    readonly property Item hoveredItem: {
+        let revision = dockRepeater.layoutRevision // itemAt() is not observable
+        if (appMenuHovered) return appMenuButton
+        return hoveredIndex >= 0 && hoveredIndex < dockRepeater.count ? dockRepeater.itemAt(hoveredIndex) : null
+    }
+
+    // Hover and focus handling address the button as the entry next to the
+    // task at its end of the dock: -1, or the task count.
+    readonly property int _appMenuEntry: _appMenuLeads ? -1 : dockRepeater.count
+    readonly property int _firstEntry: appMenuButton && _appMenuLeads ? -1 : 0
+    readonly property int _lastEntry: appMenuButton && !_appMenuLeads ? dockRepeater.count : dockRepeater.count - 1
+    function _entryItem(entry) {
+        return appMenuButton && entry === _appMenuEntry ? appMenuButton : dockRepeater.itemAt(entry)
+    }
+    // As above, for the pointer. While the button fades in, the task sliding
+    // out of its slot is what the user sees there.
+    function _hitEntryItem(entry) {
+        const item = _entryItem(entry)
+        return item && item === appMenuButton && item.appearing ? null : item
+    }
+    function _setHoveredEntry(entry) {
+        let onButton = appMenuButton !== null && entry === _appMenuEntry
+        hoveredIndex = onButton ? -1 : entry
+        appMenuHovered = onButton
+        hoveredName = _entryItem(entry)?.displayName ?? ""
+    }
+    function _clearHoveredEntry() {
+        hoveredIndex = -1
+        appMenuHovered = false
+        hoveredName = ""
+    }
+
+    // Also called by DockShell for the global shortcut.
+    function toggleAppMenu() {
+        if (!appMenuButton) return
+        // The menu takes the keyboard over from the dock
+        if (keyboardNavigating)
+            endKeyboardNavigation(false)
+        tooltipTimer.stop()
+        tooltipItem.show = false
+        AppMenu.toggle((DockView.isVertical ? dockPanel.restY : dockPanel.restX)
+                       + appMenuButton.itemCenterX)
+    }
+
     // Keyboard navigation state
     property bool keyboardNavigating: false
 
@@ -97,7 +156,7 @@ Item {
     property real _pointerRootX: -1
     property real _pointerRootY: -1
     function scheduleHoverRehit() {
-        if (hoveredIndex < 0) return
+        if (hoveredIndex < 0 && !appMenuHovered) return
         _hoverRehitPending = true
         scheduleDelegateGeometryRefresh()
     }
@@ -171,11 +230,11 @@ Item {
         // Suppress tooltip and preview auto-triggers during keyboard nav
         tooltipTimer.stop()
         tooltipItem.show = false
-        if (dockRepeater.count > 0) {
-            if (hoveredIndex < 0)
-                hoveredIndex = 0
+        if (dockRepeater.count > 0 || appMenuButton) {
+            if (!hoveredItem)
+                _setHoveredEntry(dockRepeater.count > 0 ? 0 : _appMenuEntry)
             // Set zoom position to the focused item's center
-            let item = dockRepeater.itemAt(hoveredIndex)
+            let item = hoveredItem
             if (item) {
                 dockPanel.mouseX = item.itemCenterX
                 dockPanel.mouseY = dockRow.y + item.height / 2
@@ -208,8 +267,7 @@ Item {
     // already moves focus, returning it would override the user's choice.
     function endKeyboardNavigation(restoreFocus = true) {
         keyboardNavigating = false
-        hoveredIndex = -1
-        hoveredName = ""
+        _clearHoveredEntry()
         _zoomActive = false
         dockPanel.mouseX = -1
         dockPanel.mouseY = -1
@@ -233,17 +291,17 @@ Item {
         keyboardNavigating = true
         _hoverReconciling = false
         let count = dockRepeater.count
-        if (count === 0) return
+        if (count === 0 && !appMenuButton) return
 
-        if (hoveredIndex < 0) {
-            hoveredIndex = delta > 0 ? 0 : count - 1
-        } else {
-            hoveredIndex = Math.max(0, Math.min(count - 1, hoveredIndex + delta))
-        }
-        hoveredName = dockRepeater.itemAt(hoveredIndex)?.displayName ?? ""
+        let entry
+        if (!hoveredItem)
+            entry = count === 0 ? _appMenuEntry : delta > 0 ? 0 : count - 1
+        else
+            entry = (appMenuHovered ? _appMenuEntry : hoveredIndex) + delta
+        _setHoveredEntry(Math.max(_firstEntry, Math.min(_lastEntry, entry)))
 
         // Reuse zoom logic: move the zoom cursor to the focused item's rest center
-        let item = dockRepeater.itemAt(hoveredIndex)
+        let item = hoveredItem
         if (item) {
             dockPanel.mouseX = item.itemCenterX
             dockPanel.mouseY = dockRow.y + item.height / 2
@@ -253,7 +311,8 @@ Item {
             let msg = item.displayName
             if (item.accessibleDescription)
                 msg += ", " + item.accessibleDescription
-            msg += ", " + i18n("%1 of %2", hoveredIndex + 1, count)
+            if (!appMenuHovered)
+                msg += ", " + i18n("%1 of %2", hoveredIndex + 1, count)
             Accessible.announce(msg, Accessible.Polite)
         }
     }
@@ -346,7 +405,9 @@ Item {
         case Qt.Key_Return:
         case Qt.Key_Enter:
         case Qt.Key_Space:
-            if (hoveredIndex >= 0) {
+            if (appMenuHovered) {
+                toggleAppMenu()
+            } else if (hoveredIndex >= 0) {
                 DockActions.activate(hoveredIndex)
                 endKeyboardNavigation(false)
             }
@@ -421,7 +482,7 @@ Item {
     on_DragSourceIndexChanged: {
         // The item is gone, and what slides into its place was not meant.
         if (_dragHeld && _dragSourceIndex < 0) {
-            _dragWasActive = true
+            _pressConsumed = true
             cancelDrag()
         }
     }
@@ -437,7 +498,7 @@ Item {
     property real _dragStartX: 0
     property real _dragStartY: 0
     property bool _dragPending: false      // press-hold started but not yet moved enough
-    property bool _dragWasActive: false     // was drag active during this press cycle (suppress click)
+    property bool _pressConsumed: false     // this press cycle was a drag or the app menu button's: its release is no click
     readonly property real _dragThreshold: 10
 
     Timer {
@@ -449,7 +510,7 @@ Item {
     }
 
     // Cancel an active internal drag without reordering (Escape). The button is
-    // still held: _dragWasActive stays set so the eventual release is not a click.
+    // still held: _pressConsumed stays set so the eventual release is not a click.
     function cancelDrag() {
         dragHoldTimer.stop()
         root._dragHeld = false
@@ -660,7 +721,7 @@ Item {
             }
         }
         updateHoveredItem()
-        if (hoveredIndex < 0 && _inPreviewTransfer(x, y)) {
+        if (!hoveredItem && _inPreviewTransfer(x, y)) {
             _previewTransferActive = true
             dockPanel.mouseX = anchorX
             dockPanel.mouseY = anchorY
@@ -678,8 +739,7 @@ Item {
         // Geometry/scale callbacks must not move the held hover.
         if (_hoverHeld || _previewTransferActive) return
         if (dockPanel.mouseX < 0) {
-            hoveredIndex = -1
-            hoveredName = ""
+            _clearHoveredEntry()
             _zoomActive = false
             return
         }
@@ -709,8 +769,7 @@ Item {
             rowNear -= maxExt
         }
         if (dockPanel.mouseY < rowNear || dockPanel.mouseY > rowFar) {
-            hoveredIndex = -1
-            hoveredName = ""
+            _clearHoveredEntry()
             _zoomActive = false
             return
         }
@@ -721,15 +780,15 @@ Item {
             // tooltip and click follow what is on screen, including while
             // zoomAmount eases in or out.
             let slot = -1
+            let slotItem = null
             let bestDist = Infinity
-            for (let i = 0; i < dockRepeater.count; i++) {
-                let it = dockRepeater.itemAt(i)
+            for (let i = _firstEntry; i <= _lastEntry; i++) {
+                let it = _hitEntryItem(i)
                 if (!it) continue
                 let dist = Math.abs(dockPanel.mouseX - (it.itemCenterX + it.currentOffset))
                 let half = DockSettings.iconSize * it.currentScale / 2 + DockSettings.iconSpacing / 2
-                if (dist <= half && dist < bestDist) { slot = i; bestDist = dist }
+                if (dist <= half && dist < bestDist) { slot = i; slotItem = it; bestDist = dist }
             }
-            let slotItem = slot >= 0 ? dockRepeater.itemAt(slot) : null
             let hit = false
             if (slotItem) {
                 // Secondary axis: scaled extent honours the edge-pinned Scale origin
@@ -738,15 +797,13 @@ Item {
             }
             if (hit) {
                 _zoomActive = true  // Activate zoom; stays until mouse leaves panel
-                if (hoveredIndex !== slot) {
-                    hoveredIndex = slot
-                    hoveredName = slotItem.displayName
+                if (hoveredItem !== slotItem) {
+                    _setHoveredEntry(slot)
                     tooltipTimer.restart()
                 }
             } else {
                 // _zoomActive kept, same hysteresis as in-place mode below.
-                hoveredIndex = -1
-                hoveredName = ""
+                _clearHoveredEntry()
             }
             return
         }
@@ -758,11 +815,12 @@ Item {
         // accidental clicks on the wrong icon when the hovered icon is largest.
         // Ref: Grossman & Balakrishnan (CHI 2005, Bubble Cursor), Amazon mega-menu.
         let bestIndex = -1
+        let bestItem = null
         let bestNormDist = Infinity
         // Hysteresis factor: 0.15 (light) – 0.35 (strong). Default 0.25.
         let hysteresisFactor = 0.25
-        for (let i = 0; i < dockRepeater.count; i++) {
-            let item = dockRepeater.itemAt(i)
+        for (let i = _firstEntry; i <= _lastEntry; i++) {
+            let item = _hitEntryItem(i)
             if (!item) continue
 
             // Primary axis: normalized distance (0 = center, 1 = edge of scaled
@@ -774,7 +832,7 @@ Item {
             let normDist = dist / scaledHalfWidth
 
             // Hysteresis: currently-hovered icon uses wider exit threshold
-            let maxNorm = (i === hoveredIndex) ? (1.0 + hysteresisFactor) : 1.0
+            let maxNorm = (item === hoveredItem) ? (1.0 + hysteresisFactor) : 1.0
             if (normDist >= maxNorm) continue
 
             // Secondary-axis check: scaled extent honours the edge-pinned
@@ -783,20 +841,18 @@ Item {
             if (dockPanel.mouseY < span.near || dockPanel.mouseY > span.far) continue
 
             // Comparison: currently-hovered icon gets distance bonus (sticky)
-            let effectiveDist = (i === hoveredIndex) ? normDist * (1.0 - hysteresisFactor) : normDist
-            if (effectiveDist < bestNormDist) { bestIndex = i; bestNormDist = effectiveDist }
+            let effectiveDist = (item === hoveredItem) ? normDist * (1.0 - hysteresisFactor) : normDist
+            if (effectiveDist < bestNormDist) { bestIndex = i; bestItem = item; bestNormDist = effectiveDist }
         }
 
-        if (bestIndex >= 0) {
+        if (bestItem) {
             _zoomActive = true  // Activate zoom; stays until mouse leaves panel
-            if (hoveredIndex !== bestIndex) {
-                hoveredIndex = bestIndex
-                hoveredName = dockRepeater.itemAt(bestIndex).displayName
+            if (hoveredItem !== bestItem) {
+                _setHoveredEntry(bestIndex)
                 tooltipTimer.restart()
             }
         } else {
-            hoveredIndex = -1
-            hoveredName = ""
+            _clearHoveredEntry()
             // _zoomActive intentionally NOT reset here for primary-axis gap hysteresis.
             // When mouse crosses tiny gaps between icons, zoom stays active to prevent
             // flickering. Zoom deactivates only when mouse leaves the depth zone
@@ -816,8 +872,7 @@ Item {
             dockPanel.mouseY = -1
             _zoomActive = false
         }
-        hoveredIndex = -1
-        hoveredName = ""
+        _clearHoveredEntry()
         // Hide preview with delay (allows mouse to move to preview surface)
         PreviewController.hidePreviewDelayed()
         // Drag-out: if an active drag leaves the dock, unpin the launcher
@@ -908,9 +963,9 @@ Item {
         // press, drag and click target the item actually under the pointer.
         // Keyboard navigation keeps its focused item as the target.
         onPressed: function(mouse) {
-            // Preserve drag suppression while any other button remains held.
+            // Preserve click suppression while any other button remains held.
             if (mouse.buttons === mouse.button)
-                root._dragWasActive = false
+                root._pressConsumed = false
             // MouseArea fills root: mouse.x/y are root coordinates.
             if (!root._menuHeld) {
                 root._pointerRootX = mouse.x
@@ -920,6 +975,14 @@ Item {
                 root._reconcileAt(mouse.x, mouse.y)
             else if (!root.keyboardNavigating || mouse.button === Qt.RightButton)
                 root.trackPointer(mouse.x, mouse.y)
+            // Like any menu button, this one acts on the press.
+            // Sliding onto a task before the release does not click that task.
+            if (root.appMenuHovered && mouse.button === Qt.LeftButton) {
+                root._pressConsumed = true
+                root.toggleAppMenu()
+                return
+            }
+            AppMenu.closeAny() // no dock takes the focus from a menu
             if (mouse.button === Qt.LeftButton && root.hoveredIndex >= 0) {
                 // The pressed item, not the one under the pointer when the hold
                 // timer fires: on a busy machine that is a neighbor.
@@ -941,8 +1004,9 @@ Item {
         // Click handling: uses hoveredIndex from scaled hit testing
         // so clicks work correctly on zoomed icons
         onClicked: function(mouse) {
-            // Suppress clicks for the entire held-button cycle after a drag.
-            if (root._dragWasActive) return
+            // Suppress clicks for the entire held-button cycle after a drag or a
+            // press of the app menu button.
+            if (root._pressConsumed) return
             if (mouse.button === Qt.RightButton) {
                 if (root.hoveredIndex >= 0)
                     DockContextMenu.showForTask(root.hoveredIndex)
@@ -1004,7 +1068,7 @@ Item {
                 let dy = mouse.y - root._dragStartY
                 if (Math.sqrt(dx * dx + dy * dy) > root._dragThreshold) {
                     root._dragActive = true
-                    root._dragWasActive = true
+                    root._pressConsumed = true
                     DockVisibility.setDragActive(true)  // Prevent dock hide + grab keyboard for Escape
                     tooltipItem.show = false
                     tooltipTimer.stop()
@@ -1231,6 +1295,7 @@ Item {
         // prevents zoom flickering when crossing tiny gaps between icons.
         // Zoom is disabled during drag so all icons return to base scale.
         property bool mouseInside: mouseX >= 0 && root._zoomActive && !root._dragActive
+            && !AppMenu.open
 
         // --- Hover zoom ---
         // ZoomStyle (krema.kcfg): 0 = Parabolic (Gaussian magnification;
@@ -1287,9 +1352,9 @@ Item {
             ? root.height - y
             : root.width - x
         readonly property var zoomLayout: DockView.zoomLayout(
-            dockRepeater.count, _restStart,
+            dockRepeater.count + (root.appMenuButton ? 1 : 0), _restStart,
             DockSettings.iconSize, DockSettings.iconSpacing,
-            root.taskZoneBoundary, root.taskZoneGap,
+            root.taskZoneBoundary < 0 ? -1 : root.taskZoneBoundary + root._leadingSlots, root.taskZoneGap,
             0, DockView.isVertical ? height : width,
             1.0 + (DockSettings.maxZoomFactor - 1.0) * _layoutZoomAmount,
             zoomStyle,
@@ -1421,6 +1486,11 @@ Item {
             }
 
             Repeater {
+                model: DockSettings.appMenuEnabled && root._appMenuLeads ? 1 : 0
+                delegate: appMenuButtonDelegate
+            }
+
+            Repeater {
                 id: dockRepeater
                 model: DockModel.items
                 property int layoutRevision: 0
@@ -1469,8 +1539,8 @@ Item {
                         ? taskZoneGap : 0
                     restOffsetAnimationEnabled: dockPanel.animationsReady
                         && !dockPanel.mouseInside
-                    zoomScale: dockPanel.zoomLayout.scales?.[index] ?? 1.0
-                    zoomOffset: dockPanel.zoomLayout.offsets?.[index] ?? 0.0
+                    zoomScale: dockPanel.zoomLayout.scales?.[index + root._leadingSlots] ?? 1.0
+                    zoomOffset: dockPanel.zoomLayout.offsets?.[index + root._leadingSlots] ?? 0.0
                     itemCenterX: DockView.isVertical
                         ? root._primaryRestSlotStart(taskDelegate) + height / 2
                         : root._primaryRestSlotStart(taskDelegate) + width / 2
@@ -1482,6 +1552,48 @@ Item {
                     // Drag and drop visual feedback
                     isDragSource: root._dragActive && root._dragSourceIndex === index
                     isExternalDropTarget: externalDropArea.highlights(taskDelegate)
+                }
+            }
+
+            Repeater {
+                model: DockSettings.appMenuEnabled && !root._appMenuLeads ? 1 : 0
+                delegate: appMenuButtonDelegate
+            }
+        }
+
+        Component {
+            id: appMenuButtonDelegate
+            AppMenuButton {
+                id: menuButton
+                readonly property int zoomSlot: root._appMenuLeads ? 0 : dockRepeater.count
+                readonly property alias appearing: appear.running
+                Component.onCompleted: {
+                    root.appMenuButton = menuButton
+                    if (dockPanel.animationsReady) appear.start()
+                }
+                Component.onDestruction: if (root.appMenuButton === menuButton) root.appMenuButton = null
+                z: root.appMenuHovered ? 1 : 0
+                isKeyboardFocused: root.keyboardNavigating && root.appMenuHovered
+                iconSize: DockSettings.iconSize
+                maxZoomFactor: DockSettings.maxZoomFactor
+                restOffset: root._appMenuLeads ? 0 : root.taskZoneGap
+                currentScale: dockPanel.zoomLayout.scales?.[zoomSlot] ?? 1.0
+                currentOffset: dockPanel.zoomLayout.offsets?.[zoomSlot] ?? 0.0
+                itemCenterX: root._primaryRestSlotStart(menuButton) + DockSettings.iconSize / 2
+                onCurrentOffsetChanged: dockPanel.scheduleHoverUpdate()
+                onCurrentScaleChanged: dockPanel.scheduleHoverUpdate()
+                onActivated: root.toggleAppMenu()
+
+                // Turned on or moved: shows as the tasks slide out of its slot.
+                NumberAnimation {
+                    id: appear
+                    target: menuButton
+                    property: "opacity"
+                    from: 0
+                    to: 1
+                    duration: Kirigami.Units.longDuration
+                    easing.type: Easing.InCubic
+                    onStopped: dockPanel.scheduleHoverUpdate()
                 }
             }
         }
@@ -1833,7 +1945,7 @@ Item {
         id: autoPreviewTimer
         interval: 200
         repeat: true
-        running: tooltipItem.visible && !PreviewController.visible && !root._hoverHeld
+        running: tooltipItem.visible && root.hoveredIndex >= 0 && !PreviewController.visible && !root._hoverHeld
         onTriggered: root._tryAutoPreview()
     }
 
@@ -1874,7 +1986,12 @@ Item {
         id: tooltipTimer
         interval: DockSettings.previewHoverDelay
         onTriggered: {
-            if (root.hoveredIndex < 0 || root._hoverHeld) return
+            if (root._hoverHeld || AppMenu.open) return
+            if (root.appMenuHovered) {
+                tooltipItem.show = !PreviewController.visible
+                return
+            }
+            if (root.hoveredIndex < 0) return
             // Row removed under the hover before the re-hit-test ran.
             if (root.hoveredIndex >= dockRepeater.count
                     || !dockRepeater.itemAt(root.hoveredIndex)) return
@@ -1908,10 +2025,11 @@ Item {
         property bool show: false
         // A file dragged onto Trash names what the drop will do.
         readonly property bool dropHint: externalDropArea.overTrash
-        readonly property int itemIndex: dropHint ? DockModel.trashIndex : root.hoveredIndex
+        readonly property Item anchorItem: dropHint ? dropAnchor : root.hoveredItem
+        readonly property Item dropAnchor: externalDropArea.dropTarget
         // Rows can go away before the hover is re-tested; there is no item to
         // point at then.
-        visible: itemIndex < dockRepeater.count && (dropHint || (show && root.hoveredName.length > 0))
+        visible: anchorItem !== null && (dropHint || (show && root.hoveredName.length > 0))
 
         // Reset when hover changes
         onVisibleChanged: if (!visible) show = false
@@ -1921,29 +2039,23 @@ Item {
 
         // Clears the item while it rises towards a dragged file.
         readonly property real gap: Kirigami.Units.largeSpacing
-            + (dropHint ? DockSettings.iconSize * ((dockRepeater.itemAt(itemIndex)?.dropScale ?? 1) - 1) : 0)
+            + (dropHint ? DockSettings.iconSize * ((dropAnchor?.dropScale ?? 1) - 1) : 0)
 
         // Position on the opposite side of the dock edge
         x: {
-            if (itemIndex < 0 || itemIndex >= dockRepeater.count)
-                return 0
-            let item = dockRepeater.itemAt(itemIndex)
-            if (!item) return 0
+            if (!anchorItem) return 0
             let sp = gap
             if (DockView.edge === 2) return dockPanel.x + dockPanel.width + sp  // Left → right
             if (DockView.edge === 3) return dockPanel.x - width - sp            // Right → left
             // Visual centre: rest centre plus the animated zoom offset (Scale keeps the centre)
-            return dockPanel.x + root._primaryRestSlotStart(item) + item.width / 2 + item.currentOffset - width / 2
+            return dockPanel.x + root._primaryRestSlotStart(anchorItem) + anchorItem.width / 2 + anchorItem.currentOffset - width / 2
         }
         y: {
-            if (itemIndex < 0 || itemIndex >= dockRepeater.count)
-                return 0
-            let item = dockRepeater.itemAt(itemIndex)
-            if (!item) return 0
+            if (!anchorItem) return 0
             let sp = gap
             if (DockView.edge === 0) return dockPanel.y + dockPanel.height + sp  // Top → below
             if (DockView.edge === 1) return dockPanel.y - height - sp            // Bottom → above
-            return dockPanel.y + root._primaryRestSlotStart(item) + item.height / 2 + item.currentOffset - height / 2
+            return dockPanel.y + root._primaryRestSlotStart(anchorItem) + anchorItem.height / 2 + anchorItem.currentOffset - height / 2
         }
 
         Kirigami.Theme.colorSet: Kirigami.Theme.Tooltip

@@ -583,6 +583,15 @@ void DockVisibilityController::applyKeyboardInteractivity()
     }
 }
 
+void DockVisibilityController::setZoomOverflowSuppressed(bool suppressed)
+{
+    if (m_zoomOverflowSuppressed == suppressed) {
+        return;
+    }
+    m_zoomOverflowSuppressed = suppressed;
+    applyInputRegion();
+}
+
 void DockVisibilityController::setInteracting(bool interacting)
 {
     if (interacting) {
@@ -596,6 +605,12 @@ void DockVisibilityController::setInteracting(bool interacting)
     } else {
         m_interactingCount = qMax(0, m_interactingCount - 1);
         qCDebug(lcVisibility) << "Interaction lock released, count:" << m_interactingCount;
+
+        // setHovered(false) kept the zoom area in the input region while
+        // interacting: give it back now that the pointer is elsewhere.
+        if (m_interactingCount == 0 && !m_surfaceHovered) {
+            applyInputRegion();
+        }
 
         // When all interactions are done and mouse is not hovering, start hide timer
         if (m_interactingCount == 0 && !m_hovered) {
@@ -647,7 +662,7 @@ void DockVisibilityController::applyInputRegion()
     params.zoomOverflowHeight = m_zoomOverflowHeight;
     params.visible = m_visible;
     // Zoom overflow is only needed while the pointer is on the dock surface.
-    params.hovered = m_surfaceHovered;
+    params.hovered = m_surfaceHovered && !m_zoomOverflowSuppressed;
     params.edge = static_cast<int>(m_platform->edge());
     params.edgeInset = m_edgeInset;
     params.externalEdgeTrigger = isExternalEdgeTriggerActive();

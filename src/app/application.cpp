@@ -138,6 +138,8 @@ void Application::connectSettingsAutoSave(KremaSettings *settings, QObject *cont
     connect(settings, &KremaSettings::ShowTrashChanged, context, saveSettings);
     connect(settings, &KremaSettings::TrashSlotChanged, context, saveSettings);
     connect(settings, &KremaSettings::SeparateLaunchersChanged, context, saveSettings);
+    connect(settings, &KremaSettings::AppMenuEnabledChanged, context, saveSettings);
+    connect(settings, &KremaSettings::AppMenuPositionChanged, context, saveSettings);
 }
 
 void Application::migrateLegacySettings(KremaSettings *settings)
@@ -374,6 +376,35 @@ void Application::registerGlobalShortcuts()
             shell->focusDock();
         }
     });
+
+    // Open the app menu. No default key: Plasma's launcher owns Meta and
+    // Alt+F1. Offered in System Settings once the button is enabled.
+    const auto updateAppMenuShortcut = [this, kga]() {
+        const QString id = QStringLiteral("toggle-app-menu");
+        auto *registered = m_actionCollection->action(id);
+        if (!m_settings->appMenuEnabled()) {
+            if (registered) {
+                // Not just deleting the action: its key would stay taken.
+                kga->removeAllShortcuts(registered);
+                delete m_actionCollection->takeAction(registered);
+            }
+            return;
+        }
+        if (registered) {
+            return;
+        }
+        auto *appMenuAction = m_actionCollection->addAction(id);
+        appMenuAction->setText(i18nc("@action global shortcut", "Open App Menu"));
+        kga->setDefaultShortcut(appMenuAction, {});
+        kga->setShortcut(appMenuAction, {});
+        connect(appMenuAction, &QAction::triggered, this, [this]() {
+            if (auto *shell = m_dockManager->shellAtCursor()) {
+                shell->toggleAppMenu();
+            }
+        });
+    };
+    updateAppMenuShortcut();
+    connect(m_settings.get(), &KremaSettings::AppMenuEnabledChanged, this, updateAppMenuShortcut);
 
     // Meta+1..9: Activate N-th app, not counting Trash (targets primary dock)
     for (int i = 1; i <= 9; ++i) {

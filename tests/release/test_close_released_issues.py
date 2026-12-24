@@ -25,7 +25,7 @@ RELEASES = [
 
 
 class FakeGitHub:
-    """Answers the script's gh calls; two commits belong to pull request 10."""
+    """Answers the script's gh calls."""
 
     def __init__(self, broken: int | None = None) -> None:
         self.broken = broken
@@ -41,10 +41,8 @@ class FakeGitHub:
         if "/releases" in path:
             return "\n".join(map(json.dumps, RELEASES))
         if "/compare/v1.0.1...v1.1.0" in path:
-            return '"a"\n"b"\n"c"'
-        if path.endswith("/pulls"):
-            number, body = (11, "Implements #3\nImplements #4") if "/c/" in path else (10, "Implements #1, #2\r\n")
-            return json.dumps({"number": number, "body": body})
+            messages = ["feat: a (#10)\n\n* feat: a\n\nImplements #1, #2", "fix: b (#11)\n\nImplements #3\nImplements #4"]
+            return "\n".join(json.dumps({"sha": "0" * 40, "message": m}) for m in messages)
         number = int(path.rsplit("/", 1)[1])
         issue = {"state": "closed" if number == 2 else "open"}
         if number == 4:
@@ -62,7 +60,6 @@ class ImplementedIssues(unittest.TestCase):
     def test_only_a_line_of_its_own_counts(self) -> None:
         body = "## Summary\nImplements #5\nimplements: #6, #7.\nThis implements #8 partly.\nRelated to #9\n> Implements #10"
         self.assertEqual(closer.implemented_issues(body), [5, 6, 7])
-        self.assertEqual(closer.implemented_issues(None), [])
 
 
 class CloseReleasedIssues(unittest.TestCase):

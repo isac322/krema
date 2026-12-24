@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
-"""Close the issues whose pull requests shipped in a release.
+"""Close the issues whose implementation shipped in a release.
 
-A pull request names the issue it delivers on a line of its own:
+The squash commit on master names the issue it delivers on a line of its own:
 
     Implements #165
 
 GitHub does not treat "Implements" as a closing keyword, so the merge leaves the
-issue open. When the release is published, this script takes every commit since
-the previous release, finds its pull request, and closes the issues named there
-with a link to the release. Closed issues are skipped, so a rerun is harmless.
+issue open. When the release is published, this script reads every commit since
+the previous release and closes the issues named there with a link to the
+release. Closed issues are skipped, so a rerun is harmless.
+
+Only commit messages count: they are fixed by whoever merges and are part of the
+release, while a contributor can still edit a pull request's text after the merge.
 
 Usage: close_released_issues.py --tag vX.Y.Z [--dry-run]
 """
@@ -34,8 +37,8 @@ def api_lines(path: str, jq: str) -> list:
     return [json.loads(line) for line in gh("api", "--paginate", path, "--jq", jq).splitlines()]
 
 
-def implemented_issues(body: str | None) -> list[int]:
-    return [int(n) for m in IMPLEMENTS_RE.finditer(body or "") for n in re.findall(r"\d+", m[1])]
+def implemented_issues(message: str) -> list[int]:
+    return [int(n) for m in IMPLEMENTS_RE.finditer(message) for n in re.findall(r"\d+", m[1])]
 
 
 def previous_release(releases: list[dict], tag: str) -> str:
@@ -49,21 +52,16 @@ def previous_release(releases: list[dict], tag: str) -> str:
     return max(older, key=lambda r: r["at"])["tag"]
 
 
-def shipped_issues(repo: str, previous: str, tag: str) -> dict[int, list[int]]:
-    """Issue number -> the merged pull requests that implement it."""
-    issues: dict[int, list[int]] = {}
-    seen = set()
-    for sha in api_lines(f"repos/{repo}/compare/{previous}...{tag}?per_page=100", ".commits[].sha | tojson"):
-        pulls = api_lines(
-            f"repos/{repo}/commits/{sha}/pulls",
-            ".[] | select(.merged_at) | {number, body} | tojson",
-        )
-        for pull in pulls:
-            if pull["number"] in seen:
-                continue
-            seen.add(pull["number"])
-            for issue in implemented_issues(pull["body"]):
-                issues.setdefault(issue, []).append(pull["number"])
+def shipped_issues(repo: str, previous: str, tag: str) -> dict[int, list[str]]:
+    """Issue number -> the commits that implement it."""
+    issues: dict[int, list[str]] = {}
+    commits = api_lines(
+        f"repos/{repo}/compare/{previous}...{tag}?per_page=100",
+        ".commits[] | {sha, message: .commit.message} | tojson",
+    )
+    for commit in commits:
+        for issue in implemented_issues(commit["message"]):
+            issues.setdefault(issue, []).append(commit["sha"][:9])
     return issues
 
 
@@ -84,8 +82,8 @@ def main() -> int:
 
     url = f"https://github.com/{args.repo}/releases/tag/{args.tag}"
     failed = False
-    for number, pulls in sorted(issues.items()):
-        what = f"#{number} (from {', '.join(f'#{p}' for p in pulls)})"
+    for number, commits in sorted(issues.items()):
+        what = f"#{number} (from {', '.join(commits)})"
         try:
             issue = json.loads(gh("api", f"repos/{args.repo}/issues/{number}"))
             if "pull_request" in issue or issue["state"] != "open":

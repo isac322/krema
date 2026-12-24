@@ -11,9 +11,11 @@
 %global krema_qt_release %(v='%{krema_qt_version}'; if [ -n "$v" ]; then printf '.qt%%s' "${v#*:}"; fi)
 %endif
 
+%global krema_base_release 1%{?dist}
+
 Name:           krema
 Version:        0.14.0
-Release:        1%{?dist}%{?krema_qt_release}
+Release:        %{krema_base_release}%{?krema_qt_release}
 Summary:        A lightweight dock for KDE Plasma 6
 
 License:        GPL-3.0-or-later AND MIT-CMU
@@ -104,6 +106,11 @@ successor to Latte Dock. It features parabolic zoom animations, window
 previews via PipeWire, and deep integration with KDE Plasma desktop.
 
 %prep
+%if "%{?krema_qt_release}" != ""
+# mock writes a source package before it installs Qt, so without the Qt suffix,
+# and another one after the build. It fails if it finds both.
+rm -f %{_srcrpmdir}/%{name}-%{version}-%{krema_base_release}.src.rpm
+%endif
 %autosetup -p1
 
 %build

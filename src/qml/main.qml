@@ -522,15 +522,16 @@ Item {
         let source = _dragSourceIndex
         let target = _dragTargetIndex
         if (_dragOutside && dragGhost.removing) {
+            let launcher = DockModel.launcherUrl(source)
             if (item.model.IsWindow || item.model.IsStartup) {
                 // A running app stays, unpinned (see onLanded).
-                _unpinItem = item
                 dragGhost.land(item)
+                _unpinUrl = launcher
                 _dragItem = null
             } else {
                 let count = dockRepeater.count
                 _rearrange(function() {
-                    DockActions.removeLauncher(source)
+                    DockActions.removeLauncher(launcher)
                     return dockRepeater.count < count
                 }, order => order.splice(source, 1))
                 let kept = dockRepeater.count === count ? dockRepeater.itemAt(source) : null
@@ -593,8 +594,9 @@ Item {
         return 0
     }
 
-    // Running app whose launcher goes once its icon is back in the dock.
-    property Item _unpinItem: null
+    // Launcher of a running app, to remove once its icon is back in the dock.
+    // Not the item: the app may quit meanwhile.
+    property url _unpinUrl
 
     // Cancel an active internal drag without reordering (Escape). The button is
     // still held: _dragWasActive stays set so the eventual release is not a click.
@@ -1726,11 +1728,11 @@ Item {
             overlayPainted = false
         }
         onShownChanged: if (!shown) DockView.hideDragLayer()
-        onLanded: item => {
-            if (item === root._unpinItem) {
-                root._unpinItem = null
-                DockActions.removeLauncher(item.index)
-            }
+        onLanded: {
+            let launcher = root._unpinUrl
+            if (launcher.toString() === "") return
+            root._unpinUrl = ""
+            DockActions.removeLauncher(launcher)
         }
     }
 

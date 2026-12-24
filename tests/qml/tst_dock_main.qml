@@ -2059,12 +2059,14 @@ Item {
                 { tag: "let go at once", pause: false, running: false, removed: 0 },
                 { tag: "pinned", pause: true, running: false, removed: 1 },
                 { tag: "pinned and running", pause: true, running: true, removed: 1 },
+                { tag: "quits while flying back", pause: true, running: true, quits: true, removed: 1 },
             ]
         }
         function test_dragOutRemovesOnlyAfterPause(data) {
             DockSettings.iconSize = 32
             DockSettings.previewEnabled = false
-            addTasks(["A", "B", "C"], { IsLauncher: true, IsWindow: data.running })
+            for (let name of ["A", "B", "C"])
+                addTasks([name], { IsLauncher: true, IsWindow: data.running, LauncherUrl: "applications:" + name })
             let dock = makeDock(3)
             let its = items(dock)
             let from = pickUp(dock, its[1])
@@ -2076,9 +2078,14 @@ Item {
                 compare(DockActions.callsTo("removeLauncher").length, 0)
             }
             mouseRelease(stage, from.x, 20, Qt.LeftButton)
+            if (data.quits) {
+                compare(DockActions.callsTo("removeLauncher").length, 0)
+                DockModel.tasksModel.removeTask(1)
+            }
             tryVerify(() => !ghostOf(dock).visible, 2000)
-            compare(DockActions.callsTo("removeLauncher").map(c => c.args), data.removed ? [[1]] : [])
-            tryCompare(its[1], "isDragSource", false)
+            compare(DockActions.callsTo("removeLauncher").map(c => String(c.args[0])),
+                    data.removed ? ["applications:B"] : [])
+            if (!data.quits) tryCompare(its[1], "isDragSource", false)
         }
 
         function test_heldPressOpensMenu() {

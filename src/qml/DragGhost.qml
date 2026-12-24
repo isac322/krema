@@ -38,8 +38,8 @@ Item {
     readonly property point restCentre: Qt.point(pointer.x - _grab.x / _fromScale,
                                                  pointer.y - _grab.y / _fromScale)
 
-    /// The icon arrived in @p item's slot.
-    signal landed(Item item)
+    /// The icon arrived in its slot, or the slot went away before that.
+    signal landed()
 
     /// Pick up @p item, pressed at @p grab from its icon's centre.
     function lift(item, grab) {
@@ -76,7 +76,7 @@ Item {
 
     /// End at once; an icon still in flight counts as landed.
     function finish() {
-        let item = hiddenItem
+        let landing = !_landed
         liftAnimation.stop()
         landAnimation.stop()
         vanishAnimation.stop()
@@ -86,7 +86,7 @@ Item {
         _lift = 0
         _vanish = 0
         _fade = 1
-        if (item) landed(item)
+        if (landing) landed()
     }
 
     // Lift: 0 = in its slot, 1 = at the pointer in rest size
@@ -162,9 +162,8 @@ Item {
         }
         ScriptAction {
             script: {
-                let item = ghost._landingItem
                 ghost._landed = true
-                ghost.landed(item)
+                ghost.landed()
             }
         }
         // The dock item shows on another surface, maybe a frame later.

@@ -287,6 +287,9 @@ and video capture were not verified.
 - tests/appium/test_13_trash.py::test_trash_refuses_drags_that_do_not_give_the_file_away
 - tests/appium/test_13_trash.py::test_trash_judges_the_drop_when_it_happens
 - tests/appium/test_13_trash.py::test_trash_takes_a_file_after_a_key_was_pressed_and_released
+- tests/appium/test_13_trash.py::test_no_key_over_a_resting_pointer_ends_a_drag_as_move
+- tests/appium/test_13_trash.py::test_dock_without_trash_refuses_move_only_drags
+- tests/appium/test_13_trash.py::test_flatpak_does_not_offer_the_trash
 - tests/appium/test_13_trash.py::test_dock_refuses_dragged_text
 - tests/appium/test_13_trash.py::test_dragged_text_does_not_bring_up_the_dock
 - tests/appium/test_13_trash.py::test_trash_needs_the_portal_to_know_the_files

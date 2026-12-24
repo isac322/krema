@@ -38,6 +38,9 @@ public:
 
     void setActive(bool active);
 
+    /// False inside a Flatpak: neither the user's files nor their trash are
+    /// there, and the trash portal can only take files, not list or empty.
+    [[nodiscard]] static bool isAvailable();
     [[nodiscard]] bool isEmpty() const;
     [[nodiscard]] int heldModifiers() const;
     /// Full-color theme icon for the current state.

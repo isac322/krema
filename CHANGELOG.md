@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - Added an optional border around the dock panel in Settings -> Look, so the dock stands out from a busy wallpaper. Pull the edge of the dock preview to make it thicker, and choose the system header color, the accent color, or a color of your own with transparency. It is independent of the material and its opacity (#165).
 - Added **Show the dock when an app calls** to the Behavior settings for Auto hide and Dodge windows: the hidden dock slides in and plays the attention animation without taking focus, for a set time or until you answer the app, and stays hidden during Do Not Disturb. Off by default (#170).
-- Added an optional Trash item (Settings → Behavior → Items in the dock). It uses the full-color theme icon and shows whether the Trash is empty, opens it with a click, moves files dropped on it to the Trash, empties it from the context menu after a confirmation, and can be dragged to any place, in the dock or in its picture in Settings (#93).
+- Added an optional Trash item (Settings → Behavior → Items in the dock). It uses the full-color theme icon and shows whether the Trash is empty, opens it with a click, moves files dropped on it to the Trash, empties it from the context menu after a confirmation, and can be dragged to any place, in the dock or in its picture in Settings. It is not available in the Flatpak package (#93).
 - With the Trash item, dragging files to the screen edge brings up a hidden dock, so they can be dropped on it in the Auto hide and Dodge windows modes.
 
 ### Changed
@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Dropped files on the icon under the pointer when the dock was on the left or right edge; another icon could receive them before.
 - Kept a starting app where it was dropped in the dock; it jumped to the end when its window opened.
 - Stopped a drag in the dock from moving or unpinning another app when an app closed or opened meanwhile.
+- Stopped file drops on the dock from telling the source app that the files were moved, for example with Shift held; that app could then delete them.
 - Showed window titles that contain HTML tags as plain text in dock tooltips.
 - Stopped Krema from quitting when a file operation finished while no dock was on screen, for example during startup.
 

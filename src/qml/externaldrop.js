@@ -59,9 +59,8 @@ function normalizedUrls(drop) {
     return urls
 }
 
-// Whether the source is certain to hear "copied". A source that hears "moved"
-// may delete its files, and the compositor picks Move when nothing else is
-// offered or Shift is held.
+// Whether the user and the source agree to "copied", the only answer the dock
+// gives (see DockView::keepDragCopyOnly()). Shift asks for a move by the source.
 function hearsCopy(offer) {
     return offer.copy && !(offer.move && (offer.modifiers & Qt.ShiftModifier))
 }

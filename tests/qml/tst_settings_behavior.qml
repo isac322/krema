@@ -41,6 +41,19 @@ Item {
             })
         }
 
+        function test_trashIsNotOfferedInAFlatpak() {
+            DockSettings.showTrash = true
+            const row = T.findFirst(page, o => o.text === "Show Trash in the dock" && o.toggled !== undefined)
+            verify(row)
+            verify(row.enabled && row.checked)
+            verify(page.trashShown)
+            SettingsWindow.trashAvailable = false
+            verify(!row.enabled && !row.checked)
+            verify(!page.trashShown)
+            verify(row.description.indexOf("Flatpak") >= 0)
+            SettingsWindow.trashAvailable = true
+        }
+
         // The ghost pointer's way to the app is measured for one stage size.
         function test_resizeEndsTheCallScene_data() {
             return [

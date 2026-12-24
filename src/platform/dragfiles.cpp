@@ -49,17 +49,40 @@ constexpr std::chrono::minutes HoverTimeout{1}; // release() still allows only T
 constexpr std::chrono::milliseconds PortalWait{250}; // for the key and the portal; about 1 ms in practice
 constexpr int MaxKeySize = 4096;
 
-// QWaylandDataDevice::dragOffer() is not exported. An explicit instantiation
-// may name a private member, and a renamed one fails to compile.
-template<auto Member>
+// QWaylandDataDevice::dragOffer() is not exported, and the rest is private. An
+// explicit instantiation may name a private member, and a renamed one fails to
+// compile.
+template<typename Tag, typename Object, auto Member>
 struct Reveal {
-    friend auto &dragOfferOf(QWaylandDataDevice &device)
+    friend auto &reveal(Tag, Object &object)
     {
-        return device.*Member;
+        return object.*Member;
     }
 };
-auto &dragOfferOf(QWaylandDataDevice &device);
-template struct Reveal<&QWaylandDataDevice::m_dragOffer>;
+struct DragOffer { };
+struct EnterSerial { };
+struct SupportedActions { };
+auto &reveal(DragOffer, QWaylandDataDevice &device);
+auto &reveal(EnterSerial, QWaylandDataDevice &device);
+auto &reveal(SupportedActions, QWaylandDataOffer &offer);
+template struct Reveal<DragOffer, QWaylandDataDevice, &QWaylandDataDevice::m_dragOffer>;
+template struct Reveal<EnterSerial, QWaylandDataDevice, &QWaylandDataDevice::m_enterSerial>;
+template struct Reveal<SupportedActions, QWaylandDataOffer, &QWaylandDataOffer::m_supportedActions>;
+
+/// The seats that drag something over this application.
+QList<QWaylandDataDevice *> draggingDevices(QWindow *window)
+{
+    QList<QWaylandDataDevice *> devices;
+    if (window && window->handle() && QGuiApplication::platformName().startsWith(QLatin1String("wayland"))) {
+        const auto seats = static_cast<QtWaylandClient::QWaylandWindow *>(window->handle())->display()->inputDevices();
+        for (const auto *seat : seats) {
+            if (QWaylandDataDevice *device = seat->dataDevice(); device && reveal(DragOffer{}, *device)) {
+                devices.append(device);
+            }
+        }
+    }
+    return devices;
+}
 
 QWaylandDataOffer *currentOffer(QWindow *window)
 {
@@ -68,7 +91,7 @@ QWaylandDataOffer *currentOffer(QWindow *window)
     }
     const QList<QtWaylandClient::QWaylandInputDevice *> seats = static_cast<QtWaylandClient::QWaylandWindow *>(window->handle())->display()->inputDevices();
     QWaylandDataDevice *device = seats.size() == 1 ? seats.first()->dataDevice() : nullptr;
-    return device ? dragOfferOf(*device).get() : nullptr;
+    return device ? reveal(DragOffer{}, *device).get() : nullptr;
 }
 
 /// The directory resolved, the name kept as it is.
@@ -113,6 +136,24 @@ DragFiles::DragFiles(QWindow *window, QObject *parent)
         });
         Q_EMIT urlsChanged();
     });
+}
+
+void DragFiles::withholdMove(QWindow *window)
+{
+    for (QWaylandDataDevice *device : draggingDevices(window)) {
+        reveal(SupportedActions{}, *reveal(DragOffer{}, *device)) &= ~Qt::DropActions(Qt::MoveAction);
+    }
+}
+
+void DragFiles::acceptCopy(QWindow *window)
+{
+    for (QWaylandDataDevice *device : draggingDevices(window)) {
+        QWaylandDataOffer *offer = reveal(DragOffer{}, *device).get();
+        if (offer->version() >= WL_DATA_OFFER_SET_ACTIONS_SINCE_VERSION) {
+            offer->set_actions(WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY, WL_DATA_DEVICE_MANAGER_DND_ACTION_COPY);
+        }
+        offer->accept(reveal(EnterSerial{}, *device), offer->firstFormat());
+    }
 }
 
 DragFiles::~DragFiles()

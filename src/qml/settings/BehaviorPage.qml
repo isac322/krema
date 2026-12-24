@@ -41,6 +41,9 @@ SettingsPage {
         }
     }
 
+    /// Never inside a Flatpak, whatever the setting says.
+    readonly property bool trashShown: DockSettings.showTrash && SettingsWindow.trashAvailable
+
     readonly property bool canHide: DockSettings.visibilityMode !== 0
     /// Tiles picturing the dock on its edge: a side dock needs their height.
     readonly property real dockTileHeight: Kirigami.Units.gridUnit * (DockSettings.edge >= 2 ? 8 : 5)
@@ -1585,9 +1588,9 @@ SettingsPage {
                 readonly property var ownApps:
                     SettingsWindow.dockApps.filter(app => app.launcher < (stage.sideways ? 4 : 10))
                 /// Apps in front of the Trash; -1 without it.
-                readonly property int trashIndex: DockSettings.showTrash
+                readonly property int trashIndex: page.trashShown
                     ? DockApps.trashIndex(ownApps, DockSettings.trashSlot) : -1
-                apps: DockSettings.showTrash ? DockApps.withTrash(ownApps, DockSettings.trashSlot) : ownApps
+                apps: page.trashShown ? DockApps.withTrash(ownApps, DockSettings.trashSlot) : ownApps
             }
 
             // Belongs to stage.desktop, the parent of windows and dock. On an
@@ -2603,7 +2606,7 @@ SettingsPage {
         DockItems {
             Layout.fillWidth: true
             separated: DockSettings.separateLaunchers
-            trashShown: DockSettings.showTrash
+            trashShown: page.trashShown
         }
 
         SwitchRow {
@@ -2616,8 +2619,11 @@ SettingsPage {
 
         SwitchRow {
             text: i18n("Show Trash in the dock")
-            description: i18n("Moves files dropped on it to the Trash. Drag it here or in the dock to place it.")
-            checked: DockSettings.showTrash
+            description: SettingsWindow.trashAvailable
+                    ? i18n("Moves files dropped on it to the Trash. Drag it here or in the dock to place it.")
+                    : i18n("Not available in the Flatpak package, which has no access to your files.")
+            checked: page.trashShown
+                enabled: SettingsWindow.trashAvailable
             onToggled: (checked) => DockSettings.showTrash = checked
         }
     }

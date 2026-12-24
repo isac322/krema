@@ -17,6 +17,7 @@ QtObject {
         { icon: "systemsettings", fallback: "preferences-system", name: "System Settings", state: "launcher", badge: 3, padding: 0.88, launcher: 4 }
     ]
     readonly property var dockApps: previewApps
+    property bool trashAvailable: true
     readonly property color systemPanelColor: "#31363b"
     readonly property color accentPanelColor: "#3daee9"
 

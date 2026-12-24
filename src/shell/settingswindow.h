@@ -56,6 +56,7 @@ class SettingsWindow : public QObject
     Q_PROPERTY(QVariantList previewApps READ previewApps NOTIFY previewAppsChanged)
     /// The same for a picture of the whole dock: every pinned app, then a few
     /// others that are only running.
+    Q_PROPERTY(bool trashAvailable READ trashAvailable CONSTANT)
     Q_PROPERTY(QVariantList dockApps READ dockApps NOTIFY previewAppsChanged)
     /// Opaque base colours of the live dock's panel: the system panel colour
     /// and the accent colour. Current while the window is open.
@@ -98,6 +99,7 @@ public:
     [[nodiscard]] QSizeF screenSize() const;
     [[nodiscard]] QVariantList previewApps() const;
     [[nodiscard]] QVariantList dockApps() const;
+    [[nodiscard]] bool trashAvailable() const;
     [[nodiscard]] QColor systemPanelColor() const;
     [[nodiscard]] QColor accentPanelColor() const;
     [[nodiscard]] QColor customBorderColor() const;

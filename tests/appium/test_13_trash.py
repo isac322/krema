@@ -5,9 +5,9 @@
 
 from __future__ import annotations
 
-import ast
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -16,8 +16,9 @@ from pathlib import Path
 from xml.etree import ElementTree
 
 import pytest
+from gi.repository import GLib
 
-from krema_e2e import config, env, kwin
+from krema_e2e import config, dbus, env, kwin
 from krema_e2e import input as inp
 from krema_e2e.krema import Krema, has_state
 from krema_e2e.waits import wait_stable, wait_until
@@ -57,20 +58,15 @@ def trashed(krema: Krema) -> list[str]:
 def file_transfer_portal():
     """The session's document portal, or a stand-in where it cannot mount."""
 
-    def ask(method: str) -> str | None:
-        call = ["gdbus", "call", "--session", "--dest", "org.freedesktop.portal.Documents", "--object-path",
-                "/org/freedesktop/portal/documents", "--method", *method.split()]
-        result = subprocess.run(call, capture_output=True, text=True)
-        return result.stdout if result.returncode == 0 else None
-
     def usable() -> bool | None:
         # Without FUSE the portal still answers for a moment before it exits,
         # so an answer alone proves nothing: its file system has to be there.
-        mount = ask("org.freedesktop.portal.Documents.GetMountPoint")
-        if mount is None:
+        name = "org.freedesktop.portal.Documents"
+        try:
+            mount = dbus.call(name, "/org/freedesktop/portal/documents", name, "GetMountPoint")
+        except GLib.Error:
             return False
-        # gdbus prints a byte string: (b'/run/user/1000/doc',)
-        return os.path.ismount(ast.literal_eval(mount)[0]) or None
+        return os.path.ismount(bytes(mount).rstrip(b"\0")) or None
 
     deadline = time.monotonic() + 10
     while (real := usable()) is None and time.monotonic() < deadline:
@@ -89,14 +85,35 @@ def file_transfer_portal():
 def close_opened_apps(krema: Krema):
     """A drop on an app opens a window that no fixture owns."""
     before = {w.pid for w in kwin.app_windows()}
-    yield
-    for window in kwin.app_windows():
-        if window.pid not in before:
-            os.kill(window.pid, signal.SIGTERM)
+
+    def close() -> None:
+        for window in kwin.app_windows():
+            if window.pid not in before:
+                os.kill(window.pid, signal.SIGTERM)
+
+    yield close
+    close()
 
 
 def hold_key(action: str, name: str) -> None:
     inp.run_actions([{"type": "key", "id": "keyboard", "actions": [{"type": action, "value": inp.key_value(name)}]}])
+
+
+def wire_log(events: Path) -> Path:
+    return events.with_suffix(".wire")
+
+
+def wire_end(events: Path) -> tuple[str, int]:
+    """How the drag ended in the messages the compositor sent to the source:
+    "finished" or "cancelled", with the last action it was told before."""
+    action = IGNORED
+    text = wire_log(events).read_text(errors="replace")
+    for message, value in re.findall(r"\bwl_data_source[#@]\d+\.(action|dnd_finished|cancelled)\((\d*)", text):
+        if message == "action":
+            action = int(value)
+        else:
+            return ("finished" if message == "dnd_finished" else "cancelled", action)
+    raise AssertionError(f"no end of the drag in {wire_log(events)}")
 
 
 def drag_from_source(krema, path, aim, *, actions="both", key=None, payload="portal", jump=False, before_release=None, after=lambda: None, accepted=False) -> int:
@@ -109,12 +126,15 @@ def drag_from_source(krema, path, aim, *, actions="both", key=None, payload="por
     events = env.artifact_path(f"trash-{path.stem}-{path.suffix[1:]}-{actions}-{key}-{payload}.jsonl")
     events.unlink(missing_ok=True)
     count = len(krema.items())
+    wire = open(wire_log(events), "wb")
     source = subprocess.Popen(
         [env.TEST_WINDOW_BINARY, "--drag-source", "--actions", actions, "--events", str(events),
          "--payload", payload,
          "--app-id", "org.krema.trash.source", *map(str, paths)],
-        env=krema.environment(),
+        env={**krema.environment(), "WAYLAND_DEBUG": "client"},
+        stderr=wire,
     )
+    wire.close()
     try:
         window = wait_until(
             lambda: next((w for w in kwin.app_windows() if w.pid == source.pid), None), message="drag source mapped"
@@ -154,6 +174,10 @@ def drag_from_source(krema, path, aim, *, actions="both", key=None, payload="por
             lambda: next((r for r in map(json.loads, events.read_text().splitlines()) if r["event"] == "drag-finished"), None),
             message="the source's drag ends",
         )
+        end = wire_end(events)
+        # Such a source may delete the files, whatever the dock did with them.
+        assert end != ("finished", MOVE), f"{path.name}: {actions}, {key}"
+        krema.drag_end = end
         return finished["action"]
     finally:
         source.terminate()
@@ -265,6 +289,101 @@ def test_trash_judges_the_drop_when_it_happens(krema: Krema) -> None:
         assert replaced.is_symlink() == (kind == "link")
         assert replaced.exists() and other.exists()
     assert trashed(krema) == []
+
+
+KEYS = [(), ("Shift",), ("Ctrl",), ("Alt",), ("Ctrl", "Shift"), ("Shift", "Alt"), ("Ctrl", "Alt"), ("Ctrl", "Shift", "Alt")]
+
+
+@pytest.mark.kremarc(CONFIG)
+@pytest.mark.parametrize("trash", [True, False], ids=["with-trash", "without-trash"])
+@pytest.mark.parametrize("target", ["trash", "app"])
+@pytest.mark.parametrize("when", ["held", "just-before", "tapped"])
+def test_no_key_over_a_resting_pointer_ends_a_drag_as_move(
+    krema: Krema, close_opened_apps, trash: bool, target: str, when: str
+) -> None:
+    """The pointer rests on an accepted target, which gets no event for a key."""
+    if not trash:
+        if target == "trash":
+            pytest.skip("no Trash to drop on")
+        krema.stop()
+        krema.write_config({**CONFIG, "ShowTrash": False})
+        krema.start()
+
+    def press(action: str, keys) -> None:
+        for key in keys:
+            hold_key(action, key)
+
+    for keys in KEYS:
+        path = home_file(f"rest-{target}-{when}-{'-'.join(keys) or 'none'}.txt")
+
+        def change() -> None:
+            press("keyDown", keys)
+            if when != "just-before":
+                time.sleep(0.3)
+            if when == "tapped":
+                press("keyUp", reversed(keys))
+
+        try:
+            drag_from_source(krema, path, on_trash if target == "trash" else on_app, jump=True, accepted=True, before_release=change)
+        finally:
+            if when != "tapped":
+                press("keyUp", reversed(keys))
+        time.sleep(0.5)
+        taken = not path.exists()
+        with open(env.artifact_path("trash-actions.tsv"), "a") as table:
+            print(trash, target, when, "+".join(keys) or "none", *krema.drag_end, "trashed" if taken else "kept", sep="\t", file=table)
+        if target == "app":
+            # A window that opens during the next drag would disturb it.
+            items = [*APPS, TRASH] if trash else APPS
+
+            def closed() -> bool:
+                close_opened_apps()
+                return krema.item_names() == items and not kwin.app_windows()
+
+            time.sleep(1)
+            wait_until(closed, timeout=15, message="the opened app closed")
+        # Copy, or no drop at all.
+        assert krema.drag_end in (("finished", COPY), ("cancelled", COPY), ("cancelled", IGNORED)), keys
+        if target == "app":
+            assert not taken
+        elif not keys or when == "tapped":
+            wait_until(lambda: not path.exists(), timeout=15, message="file trashed")
+        elif when == "held":
+            assert not taken, keys
+
+
+@pytest.mark.kremarc({**CONFIG, "ShowTrash": False})
+@pytest.mark.parametrize("key", [None, "Shift"])
+def test_dock_without_trash_refuses_move_only_drags(krema: Krema, key: str | None) -> None:
+    path = home_file(f"move-only-{key}.txt")
+    assert drag_from_source(krema, path, on_app, actions="move", key=key) == IGNORED
+    assert krema.drag_end == ("cancelled", IGNORED)
+
+
+@pytest.mark.no_krema_autostart
+def test_flatpak_does_not_offer_the_trash(krema: Krema) -> None:
+    """KSandbox recognizes a Flatpak by this file."""
+    info = Path("/.flatpak-info")
+    try:
+        info.touch(exist_ok=False)
+    except OSError:
+        pytest.skip("cannot create /.flatpak-info here")
+    try:
+        krema.write_config(CONFIG)
+        krema.start()
+        assert wait_stable(krema.item_names) == APPS
+        assert config.as_bool(general(krema)["ShowTrash"])
+        krema.open_settings()
+        krema.move_away()
+        open_page(krema, "Behavior")
+        switch = scroll_into_view(krema, SWITCH)
+        assert not has_state(switch, "enabled")
+        krema.screenshot("flatpak-trash-switch")
+        assert not has_state(switch, "checked")
+        assert not any(has_state(handle, "showing") for handle in krema.driver.find_elements("xpath", PLACE))
+    finally:
+        krema.stop()
+        info.unlink()
 
 
 @pytest.mark.kremarc(CONFIG)

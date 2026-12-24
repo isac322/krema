@@ -4,6 +4,7 @@
 #include "settingswindow.h"
 
 #include "krema.h"
+#include "models/trashmanager.h"
 #include "multidockmanager.h"
 #include "outputordermonitor.h"
 #include "settingshistory.h"
@@ -427,6 +428,11 @@ QVariantList SettingsWindow::previewApps() const
 QVariantList SettingsWindow::dockApps() const
 {
     return m_dockApps;
+}
+
+bool SettingsWindow::trashAvailable() const
+{
+    return TrashManager::isAvailable();
 }
 
 void SettingsWindow::updatePreviewApps()

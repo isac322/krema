@@ -179,6 +179,12 @@ protected:
     bool event(QEvent *event) override;
 
 private:
+    /// Never let a drag end as Move: its source may then delete the files.
+    void keepDragCopyOnly(QEvent *event);
+
+    /// Changes with every event of a drag from outside.
+    int m_dragEvent = 0;
+
     void handleScreenChanged(QScreen *newScreen);
     void handleScreenGeometryChanged();
     /// Whether the gap is currently measured from panels (setting on and KWin scripting available).

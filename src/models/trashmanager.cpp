@@ -12,6 +12,7 @@
 #include <KIO/ListJob>
 #include <KIO/OpenUrlJob>
 #include <KModifierKeyInfo>
+#include <KSandbox>
 
 #include <QDBusConnection>
 #include <QDir>
@@ -160,6 +161,11 @@ void TrashManager::setActive(bool active)
     });
 
     refresh();
+}
+
+bool TrashManager::isAvailable()
+{
+    return !KSandbox::isFlatpak();
 }
 
 bool TrashManager::isEmpty() const

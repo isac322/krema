@@ -62,6 +62,13 @@ public:
     /// The drag left: delete this object.
     Q_INVOKABLE void discard();
 
+    /// From the next event on, Qt accepts the drag over @p window as Copy only.
+    /// It otherwise names every action of the source, and the compositor then
+    /// reports Move while Shift is held, whatever the target prefers.
+    static void withholdMove(QWindow *window);
+    /// Accept the drag over @p window as Copy now, without waiting for an event.
+    static void acceptCopy(QWindow *window);
+
     /// The entries of a text/uri-list; empty when any line is not a URL, or when
     /// there are more than MaxEntries or twice as many lines.
     static constexpr int MaxEntries = 4096;

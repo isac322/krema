@@ -323,6 +323,12 @@ bool DockView::event(QEvent *event)
 {
     const bool handled = QQuickView::event(event);
     switch (event->type()) {
+    case QEvent::DragEnter:
+    case QEvent::DragMove:
+    case QEvent::DragLeave:
+    case QEvent::Drop:
+        keepDragCopyOnly(event);
+        break;
     case QEvent::DevicePixelRatioChange:
         Q_EMIT displayScaleChanged();
         break;
@@ -333,6 +339,34 @@ bool DockView::event(QEvent *event)
         break;
     }
     return handled;
+}
+
+void DockView::keepDragCopyOnly(QEvent *event)
+{
+    const int current = ++m_dragEvent;
+    // QGuiApplication sends a DragMove after each DragEnter and answers with that.
+    if (event->type() != QEvent::DragMove) {
+        return;
+    }
+    auto *drag = static_cast<QDragMoveEvent *>(event);
+    if (!drag->isAccepted() || !drag->possibleActions().testFlag(Qt::MoveAction)) {
+        return;
+    }
+    // Qt would accept with the source's actions, Move included. Refuse, which
+    // names none, and accept again as Copy: a resting pointer sends no event.
+    drag->ignore();
+    if (!drag->possibleActions().testFlag(Qt::CopyAction)) {
+        return;
+    }
+    DragFiles::withholdMove(this);
+    QMetaObject::invokeMethod(
+        this,
+        [this, current] {
+            if (current == m_dragEvent) {
+                DragFiles::acceptCopy(this);
+            }
+        },
+        Qt::QueuedConnection);
 }
 
 void DockView::setSideTooltipReserve(int reserve)

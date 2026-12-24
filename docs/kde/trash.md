@@ -23,6 +23,13 @@ Refreshes are signal driven:
 | `OrgKdeKDirNotifyInterface` `FilesAdded`, `FilesRemoved`, `FileMoved` with `trash:` URLs | every KIO client, every volume |
 | `KDirWatch::addDir()` on the home trash's `info` directory (it may not exist yet) | programs that do not use KIO (`gio trash`, browsers) |
 
+## Flatpak
+
+The Trash is not offered inside a Flatpak (`TrashManager::isAvailable()`): `ShowTrash` is ignored and
+its switch is disabled. The package has no access to the user's files, and its `trash:/` would be the
+sandbox's own. `org.freedesktop.portal.Trash` only has `TrashFile`, which moves one file by descriptor.
+It cannot tell whether the trash is empty, open it or empty it.
+
 ## Moving to and emptying the trash
 
 `KIO::DeleteOrTrashJob` (KF 5.100) is what Dolphin uses:
@@ -59,14 +66,14 @@ variants are the ones Plasma's widget uses in panels. Themes may lack
 `decide()` in `src/qml/externaldrop.js` accepts or rejects a drop, while hovering
 and again on release. `krema::DragFiles` finds out which files a drop on Trash means.
 
-- **Never answer Move.** The trash job runs later and may fail, and a source that
-  hears Move may delete the files itself. Krema answers Copy, but KWin
-  (`datadevice.cpp`, `chooseDndAction()`) still picks Move when nothing else is
-  offered or Shift is held, so both are refused. One gap is left: when Shift is
-  first pressed over a resting pointer, no event follows in which to refuse. Krema
-  then does nothing with the drop, but the source hears Move. Dolphin, Thunar,
-  Nautilus and PCManFM do not delete files then. `drag.accept(Qt.IgnoreAction)`
-  accepts the event; set `accepted = false` to refuse.
+- **Never answer Move.** The trash job runs later and may fail, and a source that hears Move may
+  delete the files itself. Preferring Copy is not enough: KWin (`datadevice.cpp`, `chooseDndAction()`)
+  picks Move while Shift is held if both sides name it, and Qt accepts a drag with every action of the
+  source (`QWaylandDataDevice::sendResponse()`). `DockView::keepDragCopyOnly()` therefore refuses each
+  event and accepts the offer itself with `set_actions(copy, copy)`. KWin then has no Move to pick, also
+  when a key is pressed over a resting pointer, which sends the dock no event. A source that offers only
+  Move is refused. This holds for all drops on the dock, also without the Trash.
+  `drag.accept(Qt.IgnoreAction)` accepts the event; set `accepted = false` to refuse.
 - **Redeem the transfer key in the drop handler, neither earlier nor later.** An
   `application/vnd.portal.filetransfer` key often works only once, so hovering looks
   at formats, actions and keys, and never reads `DropEvent.urls` or `text/uri-list`,

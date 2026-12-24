@@ -443,6 +443,7 @@ int DockModel::itemIndex(int taskRow) const
 
 void DockModel::setTrashVisible(bool visible)
 {
+    visible = visible && TrashManager::isAvailable();
     if (m_trashVisible == visible) {
         return;
     }

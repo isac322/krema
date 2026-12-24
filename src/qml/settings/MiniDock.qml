@@ -123,7 +123,7 @@ Item {
     property var apps: {
         const own = SettingsWindow.previewApps
         const shown = own && own.length > 0 ? own : fallbackApps
-        return DockSettings.showTrash ? DockApps.withTrash(shown, DockSettings.trashSlot) : shown
+        return DockSettings.showTrash && SettingsWindow.trashAvailable ? DockApps.withTrash(shown, DockSettings.trashSlot) : shown
     }
     readonly property var fallbackApps: [
         { icon: "org.kde.dolphin", fallback: "system-file-manager", state: "inactive", badge: 0, padding: 1.0 },

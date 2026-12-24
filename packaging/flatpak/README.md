@@ -124,6 +124,7 @@ Released KWin 6.5.5, 6.6.5, and 6.7.5 were inspected: their `KWinDisplay::fetchR
 
 A successful compiler run is not enough. The smoke outcomes above do not establish every integration; verify remaining supported paths on an appropriate Plasma Wayland session before publishing a functional local bundle:
 
+- Releases with the Trash item do not offer it in this package. It needs the user's files and trash, which the manifest does not grant, and the trash portal cannot show, open or empty the trash. The switch in Settings is disabled and says so.
 - The exported desktop entry remains `com.bhyoo.krema.desktop` with its `X-KDE-Wayland-Interfaces` declaration, and KWin authorizes window management, activation feedback, and screencasting for the installed Flatpak identity.
 - The dock enumerates real host windows. Activation and restore passed; other exposed window actions require their own evidence. Minimization through the dock is not a v0.9.0 feature and is not claimed.
 - A pinned native host application and a pinned Flatpak application launch successfully. Read-only desktop-file access does not by itself make their `Exec` commands runnable across the sandbox. The inspected KDE KIO 6.29.0 application/command launcher and process-runner sources contain no Flatpak host-spawn integration; granting `org.freedesktop.Flatpak` without a caller would not fix that path, so it is not granted here.

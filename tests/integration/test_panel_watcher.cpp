@@ -7,7 +7,7 @@
 // test plays KWin and an unrelated process on their own bus connections.
 // tests/kwin/test_panel_margin.cpp covers the script in a real KWin.
 //
-// Must run under dbus-run-session: it takes the name org.kde.KWin.
+// main() starts a session bus of its own, whatever bus the caller is on.
 
 #include "platform/kwinpanelwatcher.h"
 
@@ -24,6 +24,7 @@
 #include <QDBusReply>
 #include <QDBusServiceWatcher>
 #include <QElapsedTimer>
+#include <QProcess>
 #include <QScopeGuard>
 #include <QSignalSpy>
 #include <QTest>
@@ -33,6 +34,8 @@
 #include <optional>
 
 #include <signal.h>
+#include <sys/prctl.h>
+#include <unistd.h>
 
 // Named, not anonymous: the fake KWin objects go through moc.
 namespace panelwatcher
@@ -40,6 +43,7 @@ namespace panelwatcher
 
 constexpr int kTimeoutMs = 10000;
 const QString kKWinService = QStringLiteral("org.kde.KWin");
+pid_t s_daemonPid = 0; // the bus daemon main() started
 
 /// A process of its own as far as the bus can tell.
 class Peer
@@ -334,15 +338,13 @@ TEST_CASE("Outdated owner notifications do not load the script again", "[panel-w
 
 TEST_CASE("A stalled bus neither blocks Krema nor loses KWin", "[panel-watcher]")
 {
-    FakeKWin kwin(QStringLiteral("kwin-9")); // fails on a bus with a real KWin
-    const QDBusReply<uint> daemon = QDBusConnection::sessionBus().interface()->servicePid(QStringLiteral("org.freedesktop.DBus"));
-    REQUIRE(daemon.isValid());
-    REQUIRE(::kill(daemon.value(), SIGSTOP) == 0);
+    FakeKWin kwin(QStringLiteral("kwin-9"));
+    REQUIRE(::kill(s_daemonPid, SIGSTOP) == 0);
     std::shared_ptr<krema::KWinPanelWatcher> watcher;
     QElapsedTimer elapsed;
     {
         const auto resume = qScopeGuard([&] {
-            ::kill(daemon.value(), SIGCONT);
+            ::kill(s_daemonPid, SIGCONT);
         });
         elapsed.start();
         watcher = krema::KWinPanelWatcher::acquire();
@@ -432,6 +434,33 @@ TEST_CASE("A malformed or out of range report changes nothing", "[panel-watcher]
 int main(int argc, char *argv[])
 {
     QCoreApplication application(argc, argv);
+
+    // Never the bus this was started on: the tests pose as KWin and stop the
+    // daemon. The kernel kills the child, stopped or not, if this process dies.
+    QProcess daemon;
+    const pid_t self = ::getpid();
+    daemon.setChildProcessModifier([self] {
+        if (::prctl(PR_SET_PDEATHSIG, SIGKILL) != 0 || ::getppid() != self) {
+            ::_exit(1);
+        }
+    });
+    daemon.setProcessChannelMode(QProcess::ForwardedErrorChannel);
+    daemon.start(QStringLiteral("dbus-daemon"), {QStringLiteral("--session"), QStringLiteral("--nofork"), QStringLiteral("--print-address")});
+    const auto stop = qScopeGuard([&] {
+        daemon.kill();
+        daemon.waitForFinished();
+    });
+    if (!daemon.waitForReadyRead(kTimeoutMs)) {
+        qCritical("Cannot start a private dbus-daemon");
+        return 1;
+    }
+    qputenv("DBUS_SESSION_BUS_ADDRESS", daemon.readLine().trimmed());
+    auto *bus = QDBusConnection::sessionBus().interface();
+    if (!bus || bus->servicePid(QStringLiteral("org.freedesktop.DBus")).value() != daemon.processId()) {
+        qCritical("Not connected to the private dbus-daemon");
+        return 1;
+    }
+    s_daemonPid = daemon.processId();
     return Catch::Session().run(argc, argv);
 }
 

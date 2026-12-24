@@ -75,11 +75,10 @@ target_link_libraries(krema_notification_config_writer PRIVATE
     KF6::ConfigCore
 )
 
-# The test is KWin on this bus itself, so it needs no compositor.
+# Starts its own dbus-daemon (dbus-run-session needs the same program) and plays
+# KWin on it, so it needs neither a session nor a compositor.
 if(DBUS_RUN_SESSION_EXECUTABLE)
-    add_test(NAME krema_panel_watcher_tests
-        COMMAND ${DBUS_RUN_SESSION_EXECUTABLE} -- $<TARGET_FILE:krema_panel_watcher_tests>
-    )
+    add_test(NAME krema_panel_watcher_tests COMMAND krema_panel_watcher_tests)
     set_tests_properties(krema_panel_watcher_tests PROPERTIES TIMEOUT 120)
 endif()
 

@@ -9,8 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
-- Stopped Krema from using CPU on every pointer movement anywhere on screen; it is now only notified when the pointer reaches or leaves a screen edge, where the Screen edge reveal trigger needs it.
+- Reduced Krema's CPU use by reporting pointer movement only when it entered or left a screen-edge strip.
 - Stopped other programs from posing as KWin to show or move the dock, and ignored impossible panel positions.
+- Moved the dock back to the screen edge while KWin restarts, instead of trusting old panel positions.
 
 ## [0.14.0] - 2026-12-24
 

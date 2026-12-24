@@ -126,6 +126,7 @@ Consumed by `run-e2e.sh`/`entrypoint.sh` (host side) and `krema_e2e.env`
 | `KREMA_E2E_SCREEN_WIDTH`, `KREMA_E2E_SCREEN_HEIGHT` | 1024, 768 | size of each virtual output (px) |
 | `KREMA_E2E_OUTPUT_COUNT` | 1 | number of outputs (`--output-count`), laid out left to right; tests marked `@pytest.mark.outputs(n)` run only when the session has exactly `n` |
 | `KREMA_E2E_DOCKER_ARGS` | unset | extra `docker run` arguments, e.g. `--cpus=2` to approximate a slower CI runner |
+| `LP_NUM_THREADS` | `0` | llvmpipe worker threads of KWin and krema; above `0`, Mesa can freeze or crash either one ([lesson 29](../../docs/kde/lessons-learned.md)) |
 | `KREMA_E2E_SHARD` | unset | `<i>/<N>` (0-based): static round-robin fallback when `KREMA_E2E_WORKQUEUE` is unset. `tests/distro/run-distro-e2e.sh` sets both `KREMA_E2E_SHARD` and `KREMA_E2E_WORKQUEUE` per worker container (`KREMA_E2E_SHARDS`). The default build volume gets a `-shard-<i>` suffix |
 | `KREMA_E2E_WORKQUEUE` | unset | host directory shared across concurrent worker containers; workers claim tests dynamically via atomic lock files instead of static `pos % N` partitioning |
 

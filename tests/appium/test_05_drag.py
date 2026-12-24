@@ -233,13 +233,13 @@ class Scene:
         r = self.rects[name]
         return float(np.median(_lum(self.base)[r.y + 4 : r.y + ICON - 4, r.x - 2]))
 
-    def _icon(self, name: str, rows: int) -> tuple[np.ndarray, float]:
-        """Unblended luminance of ``name``'s icon (first ``rows`` rows),
-        recovered from the resting dock where the icon is drawn at opacity
-        0.8 over the panel (DockItem.qml iconImage: inactive launcher)."""
-        r, panel = self.rects[name], self._panel_lum(name)
-        drawn = _lum(self.base)[r.y : r.y + rows, r.x : r.x + ICON]
-        return (drawn - 0.2 * panel) / 0.8, panel
+    def _icon(self, name: str) -> np.ndarray:
+        """Unblended luminance of ``name``'s icon, recovered from the resting
+        dock where the icon is drawn at opacity 0.8 over the panel
+        (DockItem.qml iconImage: inactive launcher)."""
+        r = self.rects[name]
+        drawn = _lum(self.base[r.y : r.y + ICON, r.x : r.x + ICON])
+        return (drawn - 0.2 * self._panel_lum(name)) / 0.8
 
     def slot_is_empty(self, shot: np.ndarray, name: str) -> bool:
         """Only the panel shows in ``name``'s resting slot."""
@@ -253,13 +253,17 @@ class Scene:
         where the zoomed icon was grabbed, so look for it a bit around and above
         ``cursor``."""
         best = (0.0, -1.0)
-        for dy in range(-20, 1):
-            for dx in range(-10, 11):
-                gx, gy = cursor[0] - ICON // 2 + dx, cursor[1] - ICON // 2 + dy
-                rows = min(ICON, self.row_top - gy)
-                icon, _ = self._icon(name, rows)
-                bg = _lum(self.base)[gy : gy + rows, gx : gx + ICON]
-                seen = _lum(shot)[gy : gy + rows, gx : gx + ICON]
+        whole_icon = self._icon(name)
+        # Screenshots are screen-sized: convert only the searched part, once.
+        left, top = cursor[0] - ICON // 2 - 10, cursor[1] - ICON // 2 - 20
+        area = np.s_[top : self.row_top, left : left + ICON + 20]
+        area_bg, area_seen = _lum(self.base[area]), _lum(shot[area])
+        for y in range(21):
+            rows = min(ICON, self.row_top - top - y)
+            icon = whole_icon[:rows]
+            for x in range(21):
+                bg = area_bg[y : y + rows, x : x + ICON]
+                seen = area_seen[y : y + rows, x : x + ICON]
                 body = np.abs(bg - icon) > 100
                 if seen.std() < 1 or body.sum() <= 100:
                     continue
@@ -580,6 +584,10 @@ def test_dnd005_release_inside_outside_and_exit_reenter_preserves_window_state(
             {w.internal_id for w in krema.windows() if not w.normal_window},
         )
 
+    def wait_landed() -> None:
+        # The icon flies back on a surface of its own, gone once it is in place.
+        wait_until(lambda: observation()[2] == before[2], timeout=5, message="the dragged icon to land")
+
     # Active sources catch accidental minimize/cycle. Background sources catch
     # accidental activation by requiring the unrelated Focus window to survive.
     for source, active in ((TW, alpha), (TW, focus), ("Solo", solo), ("Solo", focus)):
@@ -611,6 +619,7 @@ def test_dnd005_release_inside_outside_and_exit_reenter_preserves_window_state(
             # This helper only waits for KWin's active state; it does not issue
             # activation or otherwise repair a ghost click.
             wait_focus_returned(active)
+            wait_landed()
             assert_stays(
                 observation,
                 before,
@@ -692,6 +701,7 @@ def test_dnd005_release_inside_outside_and_exit_reenter_preserves_window_state(
                     inp.release(button)
 
             wait_focus_returned(active)
+            wait_landed()
             assert_stays(
                 observation,
                 before,

@@ -4,6 +4,7 @@
 #include "trashmanager.h"
 
 #include "utils/offthread.h"
+#include "utils/plaintexterrors.h"
 
 #include <KDirNotify>
 #include <KDirWatch>
@@ -11,7 +12,6 @@
 #include <KIO/ListJob>
 #include <KIO/OpenUrlJob>
 #include <KModifierKeyInfo>
-#include <KNotificationJobUiDelegate>
 
 #include <QDBusConnection>
 #include <QDir>
@@ -94,7 +94,7 @@ QString localEntry(const QUrl &url)
 
 void startWithNotifiedErrors(KJob *job)
 {
-    job->setUiDelegate(new KNotificationJobUiDelegate(KJobUiDelegate::AutoErrorHandlingEnabled));
+    job->setUiDelegate(new PlainTextErrors);
     job->start();
 }
 

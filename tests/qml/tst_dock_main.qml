@@ -1169,6 +1169,16 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             compare(PreviewController.parentIndex, 1)
         }
 
+        function test_tooltipShowsMarkupAsText() {
+            const title = "<img src='x'><b>Bold</b>"
+            DockSettings.previewEnabled = false
+            addTasks([title])
+            let dock = makeDock(1)
+            hoverItem(items(dock)[0])
+            tryVerify(() => T.findFirst(dock, o => o.text === title && o.visible) !== null)
+            compare(T.findFirst(dock, o => o.text === title && o.visible).textFormat, Text.PlainText)
+        }
+
         function test_previewDisabledFallsBackToTooltip() {
             DockSettings.previewEnabled = false
             addTasks(["Konsole"])

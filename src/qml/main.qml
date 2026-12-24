@@ -1954,6 +1954,8 @@ Item {
                 ? Math.min(implicitWidth, tooltipItem.maxSideWidth - Kirigami.Units.largeSpacing * 2)
                 : implicitWidth
             elide: Text.ElideRight
+            // Window titles are chosen by the apps.
+            textFormat: Text.PlainText
             text: tooltipItem.dropHint ? i18nc("@info:tooltip while dragging files", "Move to Trash") : root.hoveredName
             Accessible.ignored: true
         }

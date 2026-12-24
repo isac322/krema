@@ -80,6 +80,7 @@ add_library(krema_lib STATIC
     utils/zoomcalculator.h
     utils/zoomlayoutvariant.h
     utils/offthread.h
+    utils/plaintexterrors.h
     utils/surfacegeometry.h
     utils/panelinset.h
     utils/inputregion.h

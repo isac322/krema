@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Stopped Settings -> Position from trying to load the wallpaper at an enormous size while the page opened, which could take up huge amounts of memory.
 - Stopped Krema from crashing when a file dropped on an app icon started that app.
 - Dropped files on the icon under the pointer when the dock was on the left or right edge; another icon could receive them before.
+- Showed window titles that contain HTML tags as plain text in dock tooltips.
 - Stopped Krema from quitting when a file operation finished while no dock was on screen, for example during startup.
 
 ## [0.14.0] - 2026-12-24

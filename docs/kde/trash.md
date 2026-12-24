@@ -30,10 +30,12 @@ Refreshes are signal driven:
 ```cpp
 auto *job = new KIO::DeleteOrTrashJob(urls, KIO::AskUserActionInterface::Trash,
                                       KIO::AskUserActionInterface::DefaultConfirmation, parent);
-job->setUiDelegate(new KNotificationJobUiDelegate(KJobUiDelegate::AutoErrorHandlingEnabled));
+job->setUiDelegate(new PlainTextErrors); // KNotificationJobUiDelegate, but escaped
 job->start();
 ```
 
+- `KNotificationJobUiDelegate` puts the error into the notification body unescaped, where a file
+  name can act as markup. `src/utils/plaintexterrors.h` escapes it.
 - `Trash` honors the user's confirmation setting, offers permanent deletion when
   the trash is too small and records the operation in `KIO::FileUndoManager`.
 - `EmptyTrash` ignores the URL list and shows KDE's own confirmation dialog.
@@ -76,8 +78,19 @@ and again on release. `krema::DragFiles` finds out which files a drop on Trash m
   portal's answer, so a dragged link looks like the file behind it. `DragFiles` acts
   on the source's own list, if the portal granted exactly those files and none was
   replaced since the drag came in. Reading that list needs private QtWayland API.
-- A drag without a transfer key (common for unsandboxed applications) counts with
-  the source's own list, as in Plasma's Trash widget.
+- **A drag without a transfer key is trusted**, as nothing proves that its source can access the files it
+  lists. A sandboxed application can leave the key out and name any path; if the user drops that drag
+  on Trash, the file goes there with the user's permissions. The platform behaves the same:
+  Plasma's Trash widget (plasma-desktop 6.8.4, `applets/trash/main.qml` and `trash.cpp`) passes
+  `mimeData.urls` to `DeleteOrTrashJob` if the files are writable, and Dolphin uses `KIO::DropJob`
+  (KIO 6.33), whose `KUrlMimeData::urlsFromMimeData()` falls back to `text/uri-list` without a key and
+  also when the portal fails. Krema refuses the drop when an advertised key cannot be redeemed.
+  Requiring a key would refuse applications that do not send one.
+  `wl_data_offer` does not name the source client, and `wp_security_context_v1` gives the sandbox's
+  identity to the compositor only, so a drop target cannot tell a sandboxed source. The active window
+  is no substitute: it is not tied to the offer. What limits the damage: the user must make the drop,
+  and it only moves files to the trash, where they can be restored. If the trash is too small or missing,
+  KIO asks before it deletes a file permanently, and names a single file by its path.
 - Drags without a URI list are refused when they enter the dock: an editor may
   delete dragged text when it hears Move.
 - **All or nothing.** Every entry must be an existing local entry, no link, and

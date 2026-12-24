@@ -1247,7 +1247,8 @@ bool awaitItems(const QString &expected)
     return settled;
 }
 
-/// awaitItems() with @p windows windows: a starting app has a row, but no window yet.
+/// awaitItems() with @p windows windows. Needed after a start: the row of the
+/// startup notification goes away before that of the window comes.
 bool awaitWindows(const QString &expected, int windows)
 {
     const auto reached = [&] {
@@ -1280,7 +1281,7 @@ TEST_CASE("Trash keeps its place among launchers, windows and restarts", "[launc
     {
         Children children;
         REQUIRE(children.start(QStringLiteral("krema-inplace-unpinned-u")));
-        CHECK(awaitItems(QStringLiteral("L0 L1 L2 W-1 T")));
+        CHECK(awaitWindows(QStringLiteral("L0 L1 L2 W-1 T"), 1));
 
         // Settings picks "behind the last launcher", which is also in front of
         // the running apps, and the end again.
@@ -1298,7 +1299,7 @@ TEST_CASE("Trash keeps its place among launchers, windows and restarts", "[launc
 
         // A launcher in front of Trash is replaced by its window in place.
         REQUIRE(children.start(kAppIds[0]));
-        CHECK(awaitItems(QStringLiteral("W0 T L1 L2 W-1")));
+        CHECK(awaitWindows(QStringLiteral("W0 T L1 L2 W-1"), 2));
 
         // Behind the launchers, in front of running apps.
         REQUIRE(model().moveTask(1, 3));
@@ -1310,7 +1311,7 @@ TEST_CASE("Trash keeps its place among launchers, windows and restarts", "[launc
         // The saved slot, not "currently last", decides where new windows go.
         Children children;
         REQUIRE(children.start(QStringLiteral("krema-inplace-unpinned-u")));
-        CHECK(awaitItems(QStringLiteral("L0 L1 L2 T W-1")));
+        CHECK(awaitWindows(QStringLiteral("L0 L1 L2 T W-1"), 1));
 
         // With zones Trash may sit in either one, but a task stays in its own.
         model().setSeparateLaunchers(true);
@@ -1349,9 +1350,14 @@ TEST_CASE("Trash keeps its place among launchers, windows and restarts", "[launc
         const QString unpinned = QStringLiteral("krema-inplace-unpinned-u");
         Children children;
         REQUIRE(children.start(unpinned));
-        REQUIRE(awaitItems(QStringLiteral("L0 T L1 W-1")));
+        // Dropped as soon as it shows up, which can be before its window does.
+        REQUIRE(QTest::qWaitFor(
+            [] {
+                return itemLayout().join(QLatin1Char(' ')) == QLatin1String("L0 T L1 W-1");
+            },
+            kTimeoutMs));
         REQUIRE(model().moveTask(3, 1));
-        REQUIRE(awaitItems(QStringLiteral("L0 W-1 T L1")));
+        REQUIRE(awaitWindows(QStringLiteral("L0 W-1 T L1"), 1));
         // Settings moves it away and back (Escape or undo): behind the same app.
         for (const int away : {0, -1}) {
             model().setTrashSlot(away);

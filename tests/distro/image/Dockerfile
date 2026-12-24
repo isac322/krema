@@ -49,6 +49,7 @@ RUN sh /usr/local/lib/krema-distro/packages.sh runtime
 # build against KPipeWire 6.3 (Ubuntu 25.04: no PipeWireRecord::start()).
 FROM runtime-base AS swas-build
 RUN sh /usr/local/lib/krema-distro/packages.sh build
+# From KDE's GitHub mirror: invent.kde.org answers CI runners with 403.
 ARG SWAS_COMMIT=d45a21e8f1b3591dc921f0be85f1ecd834cbe413
 COPY --from=appium-tools inputsynth-fixes.patch run-output-count.patch run-permission-checks.patch session-attach-probe-first.patch pipelined-tree.patch component-interface-cache.patch /src/
 RUN git init /src/swas && cd /src/swas \

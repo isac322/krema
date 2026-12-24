@@ -517,12 +517,6 @@ Item {
         _prevChildCount = _childCount
         _delegateGeometryReady = true
         scheduleDelegateGeometryPublication()
-
-        // Debug: log appId for notification matching verification
-        Qt.callLater(function() {
-            if (dockItem._appId.length > 0)
-                console.log("[NOTIF-TRACE] DockItem created: '" + dockItem.displayName + "' appId=" + dockItem._appId)
-        })
     }
 
     // Fixed space reserved for indicator dots (max dot size + spacing).

@@ -18,6 +18,11 @@ QtObject {
     property int iconCacheVersion: 0
     // Compositor pointer focus (DockView::pointerInside).
     property bool pointerInside: false
+    // Never mapped here: the drag ghost stays on the dock surface.
+    readonly property Item dragLayer: null
+    signal dragLayerPainted()
+    function showDragLayer() {}
+    function hideDragLayer() {}
 
     function beginFloatingPaddingTransition() {}
     function releaseFloatingPaddingEnvelope() {}

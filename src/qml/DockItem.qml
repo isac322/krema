@@ -290,7 +290,42 @@ Item {
         || _waitingForWindow
 
     // Drag and drop visual feedback (driven from main.qml)
+    property bool isPressed: false
+    /// Picked up: its slot is empty while DragGhost shows the icon.
     property bool isDragSource: false
+    /// Primary-axis shift that opens and closes the gap for a dragged icon.
+    property real dragShift: 0
+    property bool dragShiftAnimationEnabled: false
+    Behavior on dragShift {
+        enabled: dockItem.dragShiftAnimationEnabled
+        NumberAnimation {
+            duration: Kirigami.Units.longDuration
+            easing.type: Easing.OutCubic
+        }
+    }
+    /// What is left of the way to this slot after a drop changed the order.
+    property real settleShift: 0
+    NumberAnimation {
+        id: settleAnimation
+        target: dockItem
+        property: "settleShift"
+        to: 0
+        duration: Kirigami.Units.longDuration
+        easing.type: Easing.OutCubic
+    }
+    function settleFrom(distance) {
+        settleAnimation.stop()
+        settleShift = distance
+        if (Math.abs(distance) > 0.01) settleAnimation.start()
+    }
+
+    // What DragGhost needs to take over the icon without a visible step
+    readonly property alias iconSource: iconImage.source
+    readonly property alias iconSourceSize: iconImage.sourceSize
+    readonly property alias iconDarkness: iconImage.darkness
+    readonly property real iconOpacity: _desktopOpacity * iconImage.opacity
+    readonly property point iconCentre: Qt.point(iconImage.x + iconImage.width / 2,
+                                                 iconImage.y + iconImage.height / 2)
     property bool isExternalDropTarget: false
 
     // Configuration from DockView
@@ -344,8 +379,9 @@ Item {
         return DockModel.isOnCurrentDesktop(index)
 
     }
-    opacity: (DockModel.virtualDesktopMode === 1 && !_isOnCurrentDesktop) ? DockSettings.otherDesktopOpacity : 1.0
-    Behavior on opacity { NumberAnimation { duration: 150 } }
+    property real _desktopOpacity: (DockModel.virtualDesktopMode === 1 && !_isOnCurrentDesktop) ? DockSettings.otherDesktopOpacity : 1.0
+    Behavior on _desktopOpacity { NumberAnimation { duration: 150 } }
+    opacity: isDragSource ? 0 : _desktopOpacity
     property int _prevChildCount: 0
 
     property bool _delegateGeometryReady: false
@@ -509,7 +545,7 @@ Item {
     // animates or retargets per mouse move.
     readonly property real currentScale: zoomScale
     readonly property real currentOffset: zoomOffset
-    readonly property real primaryTranslate: currentOffset + restOffset
+    readonly property real primaryTranslate: currentOffset + restOffset + dragShift + settleShift
 
     Component.onCompleted: {
         _prevChildCount = _childCount
@@ -578,8 +614,11 @@ Item {
     }
 
     // Application icon
-    Image {
+    DockIcon {
         id: iconImage
+        name: dockItem.displayName
+        darkness: dockItem.isPressed ? 0.4 : 0
+        Behavior on darkness { NumberAnimation { duration: Kirigami.Units.shortDuration } }
         // Anchors set via states below (iconAnchorStates)
         width: iconSize
         height: iconSize
@@ -605,7 +644,6 @@ Item {
             return ""
         }
         sourceSize: Qt.size(Math.ceil(iconSize * maxZoomFactor), Math.ceil(iconSize * maxZoomFactor))
-        smooth: true
 
         // Transforms: launch bounce + attention animations
         transform: [
@@ -623,11 +661,10 @@ Item {
             }
         ]
 
-        // Highlight for active window / drag source dimming (× blink for type 6)
+        // Highlight for active window (× blink for type 6)
         opacity: {
             let base
-            if (dockItem.isDragSource) base = 0.3
-            else if (dockItem.model.IsActive) base = DockSettings.iconOpacityActive
+            if (dockItem.model.IsActive) base = DockSettings.iconOpacityActive
             else if (dockItem.model.IsMinimized) base = DockSettings.iconOpacityMinimized
             else base = DockSettings.iconOpacityInactive
             return base * dockItem._blinkOpacity
@@ -638,28 +675,6 @@ Item {
             // the Behavior to restart every frame, preventing opacity from changing.
             enabled: !blinkAnim.running
             NumberAnimation { duration: Kirigami.Units.shortDuration }
-        }
-
-        // Fallback placeholder when icon is not available
-        Rectangle {
-            id: iconPlaceholder
-            anchors.fill: parent
-            radius: Kirigami.Units.largeSpacing
-            color: Kirigami.Theme.highlightColor
-            visible: iconImage.status !== Image.Ready
-            Accessible.ignored: true
-
-            QQC2.Label {
-                anchors.centerIn: parent
-                text: {
-                    let name = dockItem.model.display || ""
-                    return name.length > 0 ? name[0].toUpperCase() : "?"
-                }
-                font.pixelSize: iconSize * 0.4
-                font.bold: true
-                color: Kirigami.Theme.highlightedTextColor
-                Accessible.ignored: true
-            }
         }
 
         states: [

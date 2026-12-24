@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Pressing and holding an icon opened its menu, as in the macOS Dock
+
+### Changed
+
+- Dragging a dock icon worked as in the macOS Dock: it started as soon as the pointer moved, the icon followed the pointer anywhere on the screen, the other icons slid aside to show where it would land, and it flew into place when let go
+- Dragging an app off the dock removed it only after "Remove" showed; letting go earlier put the icon back
+- Pressing an icon darkened it smoothly
+
 ## [0.14.0] - 2026-12-24
 
 A new Settings window: shape your dock by hand instead of moving sliders.

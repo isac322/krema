@@ -183,14 +183,12 @@ std::optional<QRect> rectFrom(const QJsonValue &value)
     for (int i = 0; i < 4; ++i) {
         const QJsonValue number = a.at(i);
         const double n = number.toDouble();
+        const double min = i < 2 ? -kMaxCoordinate : 0; // sizes start at 0
         // Negated so that NaN fails too.
-        if (!number.isDouble() || !(std::abs(n) <= kMaxCoordinate)) {
+        if (!number.isDouble() || !(n >= min && n <= kMaxCoordinate)) {
             return std::nullopt;
         }
         v[i] = static_cast<int>(std::lround(n));
-    }
-    if (v[2] < 0 || v[3] < 0) {
-        return std::nullopt;
     }
     return QRect(v[0], v[1], v[2], v[3]);
 }

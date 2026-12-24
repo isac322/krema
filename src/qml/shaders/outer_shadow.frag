@@ -64,8 +64,15 @@ void main() {
 
     // Mask out shadow inside the panel body (prevents dark overlay on panel);
     // maskPanel 0 keeps it, for a panel drawn floating above the ground.
+    // maskPanel 2 cuts it exactly at the panel edge, so none of it shows
+    // through a panel border.
     float panelDist = roundedBoxSDF(groundPos, halfSize, cornerRadius);
-    shadow *= mix(1.0, smoothstep(-1.5, 0.5, panelDist), maskPanel);
+    if (maskPanel > 1.5) {
+        float px = max(length(vec2(dFdx(panelDist), dFdy(panelDist))), 1e-4);
+        shadow *= clamp(0.5 + panelDist / px, 0.0, 1.0);
+    } else if (maskPanel > 0.5) {
+        shadow *= smoothstep(-1.5, 0.5, panelDist);
+    }
 
     float alpha = shadow * shadowA * qt_Opacity;
     fragColor = vec4(shadowR * alpha, shadowG * alpha, shadowB * alpha, alpha);

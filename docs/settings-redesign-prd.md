@@ -27,7 +27,7 @@ the lamp and the shadow answers. You understand a setting by doing it, not by re
 |---|---|---|---|
 | `icons` | Size & Zoom | Drag the dock's corner: `IconSize`. Drag the gap between two icons: `IconSpacing`. Drag the crown of the magnified icon: `MaxZoomFactor` | `ZoomStyle` tiles; `ZoomAnimationPreset` tiles, "Custom" opens a curve editor (`ZoomIn/OutDuration`, `ZoomIn/OutEasing`) |
 | `layout` | Position | Whole screen: carry the dock to an edge (`Edge`). Close-up: lift the dock off the edge (`Floating`, `FloatingMargin`) | `FloatingMarginReference` tiles |
-| `panelstyle` | Look | Close-up dock; drag the panel corner (`CornerRadius`) | `BackgroundStyle` tiles, `BackgroundOpacity` material track, colour row (`UseSystemColor`, `UseAccentColor`, `TintColor`), icon presence (`IconOpacityActive/Inactive/Minimized`), icon fit (`IconScale`, `IconNormalization`) |
+| `panelstyle` | Look | Close-up dock; drag the panel corner (`CornerRadius`); while the border is on, pull the panel edge (`BorderWidth`) | `BackgroundStyle` tiles, `BackgroundOpacity` material track, colour row (`UseSystemColor`, `UseAccentColor`, `TintColor`), None and Outline tiles (`BorderEnabled`), border color swatches (`BorderColorSource`, `BorderColor`), icon presence (`IconOpacityActive/Inactive/Minimized`), icon fit (`IconScale`, `IconNormalization`) |
 | `shadow` | Light & Shadow | 3D scene drawn with the dock's own shadow shader (no shadow maps): lamp position (`ShadowLightX/Y`), stem = height (`ShadowLightZ`), halo = softness (`ShadowLightRadius`), lift the dock (`ShadowElevation`), wheel = strength (`ShadowIntensity`) | `ShadowEnabled` in the header, light mood presets, `ShadowColor` swatches |
 | `animations` | Attention & Badges | Dock with an app calling for attention; drag its badge to the other corner (`BadgePosition`) | `AttentionAnimation` tiles, `AttentionAnimationDuration` timeline, `BadgeDisplayMode` tiles, `BadgeUseAccentColor`, `BadgeCustomColor` |
 | `behavior` | Behavior | Playground: a miniature desktop with a window you can drag over the dock and a dock that really hides (`VisibilityMode`) | mode tiles, `ReserveScreenSpace`, `DodgeActiveOnly`, `ShowDelay`/`HideDelay` timeline, `RevealTriggerLocation` tiles, `SeparateLaunchers`, `SingleWindowClickAction`, `GroupedWindowClickAction` tiles |
@@ -113,7 +113,7 @@ Timeline {
 ### `SwatchRow`
 
 `settingName`, `colors: [color]`, `current: color`, `showAlphaChannel`, `picked(color)`; the last item is a "More…" well opening `ColorPopover` (field, hue strip, recent colours; hex value only while exact values are shown).
-Leading options without a colour value (system, accent) go in `options: [{ id, text, color }]` with `currentOption` and `optionPicked(id)`.
+Leading options without a colour value (system, accent) go in `options: [{ id, text, color }]` with `currentOption` and `optionPicked(id)`. With `showAlphaChannel` a translucent swatch lies on checkers.
 
 ### `MiniDock`, `DesktopStage`
 

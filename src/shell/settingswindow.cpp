@@ -8,6 +8,7 @@
 #include "outputordermonitor.h"
 #include "settingshistory.h"
 #include "style/backgroundstyle.h"
+#include "style/systemcolors.h"
 #include "utils/zoomlayoutvariant.h"
 
 #include <KApplicationTrader>
@@ -269,6 +270,9 @@ SettingsWindow::SettingsWindow(KremaSettings *settings, QObject *parent)
     connect(outputOrder, &OutputOrderMonitor::primaryOutputChanged, this, &SettingsWindow::updateAvailableScreens);
     connect(m_settings, &KremaSettings::SelectedOutputsChanged, this, &SettingsWindow::updateAvailableScreens);
     connect(m_settings, &KremaSettings::MonitorModeChanged, this, &SettingsWindow::updateAvailableScreens);
+
+    connect(SystemColors::instance(), &SystemColors::changed, this, &SettingsWindow::updatePanelColors);
+    connect(m_settings, &KremaSettings::BorderColorChanged, this, &SettingsWindow::panelColorsChanged);
 
     if (qGuiApp) {
         connect(qGuiApp, &QGuiApplication::screenAdded, this, [this](QScreen *screen) {
@@ -572,6 +576,11 @@ void SettingsWindow::updateAvailableScreens()
         Q_EMIT hasSelectedMonitorFallbackChanged();
     }
     updateScreenGeometry();
+}
+
+QColor SettingsWindow::customBorderColor() const
+{
+    return computeBorderColor(BorderColorSource::Custom, m_settings->borderColor());
 }
 
 bool SettingsWindow::isStyleAvailable(int styleType) const

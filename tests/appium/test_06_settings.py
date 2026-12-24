@@ -2266,3 +2266,74 @@ def test_set028_launching_krema_again_raises_open_settings(krema: Krema, apps: T
     launch_again(krema)
     wait_until(lambda: focused_settings(krema), timeout=15, message="Settings to be restored")
     assert [w.internal_id for w in settings_windows(krema)] == [first.internal_id]
+
+
+# ------------------------------------------------------------------- SET-029
+def border_run(krema: Krema, tag: str, color: tuple[int, int, int]) -> int:
+    """Height in pixels of the ``color`` line at the top of the dock panel,
+    in the padding above the middle of the first item."""
+    img = krema.screenshot(tag, krema.surface_rect("dock"))
+    ir = min((krema.screen_rect(e) for e in krema.items()), key=lambda r: r.x)
+    x = ir.x + ir.width // 2
+    return sum(
+        max(abs(a - b) for a, b in zip(img.getpixel((x, y)), color)) <= 6 for y in range(ir.y - 12, ir.y + 2)
+    )
+
+
+@pytest.mark.kremarc({"PinnedLaunchers": []})
+def test_set029_panel_border_applies_live_and_persists(krema: Krema, apps: TestWindows) -> None:
+    """The panel border is off by default, applies live with every control, is
+    independent of the background style and survives a restart."""
+    requires_capture()
+    apps.open("Alpha")
+    width = f"{SETTINGS}//slider[@name='Border width']"
+    gold = (0xD9, 0xA4, 0x41)
+    open_settings(krema)
+    open_page(krema, "Look")
+    pid = krema.pid
+
+    assert current_card(krema, "Panel border") == "None"
+    assert not any(has_state(el, "showing") for el in krema.find_all(width))
+    pick(krema, "Panel border", "Outline")
+    wait_until(lambda: config_value(krema, "BorderEnabled") == "true", message="border autosaved")
+    assert current_card(krema, "Border color") == "Accent"
+
+    pick(krema, "Border color", "Gold")
+    wait_until(lambda: config_value(krema, "BorderColorSource") == "2", message="custom source autosaved")
+    wait_until(lambda: config_value(krema, "BorderColor") == "#d9a441", message="colour autosaved")
+    inp.move(W - 20, H // 3)
+    wait_until(lambda: border_run(krema, "border-1px", gold) == 1, message="1 px border on the dock")
+
+    # Into the panel of the bottom dock: thicker, and one undo step.
+    x, y = krema.screen_rect(krema.wait_for(width), "settings").center
+    inp.drag((x, y), (x, y + 90))
+    wait_until(lambda: config_value(krema, "BorderWidth") == "6", message="border width autosaved")
+    inp.key("ctrl", "z")
+    wait_until(lambda: slider_value(krema.wait_for(width)) == 1, message="the drag undone in one step")
+    inp.key("ctrl", "shift", "z")
+    wait_until(lambda: slider_value(krema.wait_for(width)) == 6, message="the drag redone")
+    inp.move(W - 20, H // 3)
+    wait_until(lambda: border_run(krema, "border-6px", gold) == 6, message="6 px border on the dock")
+
+    pick(krema, "Style", "Transparent")
+    wait_until(lambda: config_value(krema, "BackgroundStyle") == "1", message="Transparent autosaved")
+    inp.move(W - 20, H // 3)
+    wait_until(lambda: border_run(krema, "border-transparent", gold) == 6, message="border without a background")
+
+    assert krema.pid == pid
+    close_settings(krema)
+    krema.restart()
+    krema.wait_for_item("Alpha")
+    krema.move_away()
+    wait_until(lambda: border_run(krema, "border-restart", gold) == 6, message="border restored after restart")
+
+    # The popover's opacity makes the border translucent.
+    open_settings(krema)
+    open_page(krema, "Look")
+    popover = open_color_popover(krema, "Border color", "Choose border color")
+    tab_to(krema, f"{popover}//slider[@name='Opacity']")
+    inp.key("home")
+    wait_until(lambda: config_value(krema, "BorderColor") == "#00d9a441", message="opacity saved with the colour")
+    close_color_popover(krema, popover)
+    assert custom_color_selected(krema, "Border color")
+    close_settings(krema)

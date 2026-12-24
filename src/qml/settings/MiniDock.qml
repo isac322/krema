@@ -52,6 +52,11 @@ Item {
     property bool useAccentColor: DockSettings.useAccentColor
     property bool useSystemColor: DockSettings.useSystemColor
     property color tintColor: DockSettings.tintColor
+    property bool borderEnabled: DockSettings.borderEnabled
+    property real borderWidth: DockSettings.borderWidth
+    /// 0 System header, 1 Accent, 2 Custom.
+    property int borderColorSource: DockSettings.borderColorSource
+    property color borderColor: SettingsWindow.customBorderColor
     property real opacityActive: DockSettings.iconOpacityActive
     property real opacityInactive: DockSettings.iconOpacityInactive
     property real opacityMinimized: DockSettings.iconOpacityMinimized
@@ -339,6 +344,12 @@ Item {
         return result
     }
 
+    /// How far the border pushes a dot of `width` in from its place between
+    /// icon and panel edge (DockItem.qml).
+    function indicatorLift(width) {
+        return borderEnabled ? Math.max(0, background.strokeWidth + unit - (padPx - width) / 2) : 0
+    }
+
     // --- Panel background (mirrors computeBackgroundColor()) ---
 
     Item {
@@ -350,6 +361,8 @@ Item {
             : (dock.useAccentColor ? SettingsWindow.accentPanelColor : SettingsWindow.systemPanelColor)
         readonly property color panelColor: Qt.alpha(baseColor, dock.backgroundStyle === 1 ? 0.0 : dock.backgroundOpacity)
         readonly property real radius: Math.min(dock.thickness / 2, dock.cornerRadius * dock.unit)
+        // At least one pixel, so the border stays visible in small previews.
+        readonly property real strokeWidth: Math.max(1, dock.borderWidth * dock.unit)
 
         // Rests on the panel extent and grows by the zoom layout's growth
         // on each side (Parabolic only; In place never grows it).
@@ -360,7 +373,6 @@ Item {
         y: dock.vertical ? -leadingGrowth : 0
         width: dock.vertical ? dock.thickness : dock.length + leadingGrowth + trailingGrowth
         height: dock.vertical ? dock.length + leadingGrowth + trailingGrowth : dock.thickness
-        visible: dock.backgroundStyle !== 1
 
         ShaderEffectSource {
             id: backdropSource
@@ -369,13 +381,20 @@ Item {
             sourceRect: Qt.rect(dock.x + background.x, dock.y + background.y, background.width, background.height)
         }
 
-        Rectangle {
+        // Blur only the fill, not what shows through a translucent border
+        // (computeBlurRegion() in the dock).
+        Item {
             id: backgroundMask
             anchors.fill: parent
             visible: false
-            radius: background.radius
-            color: Kirigami.Theme.textColor
             layer.enabled: background.blurred
+
+            Rectangle {
+                anchors.fill: parent
+                anchors.margins: dock.borderEnabled ? background.strokeWidth : 0
+                radius: Math.max(0, background.radius - anchors.margins)
+                color: Kirigami.Theme.textColor
+            }
         }
 
         MultiEffect {
@@ -392,26 +411,18 @@ Item {
             maskSpreadAtMin: 1.0
         }
 
-        Rectangle {
+        // The dock's own surface.
+        PanelBackground {
             anchors.fill: parent
-            visible: dock.backgroundStyle !== 3
-            radius: background.radius
-            color: background.panelColor
-        }
-
-        // Acrylic: the dock's own tint + noise overlay (see main.qml).
-        ShaderEffect {
-            anchors.fill: parent
-            visible: dock.backgroundStyle === 3
-            property real tintR: background.panelColor.r
-            property real tintG: background.panelColor.g
-            property real tintB: background.panelColor.b
-            property real tintOpacity: background.panelColor.a
-            property real noiseStrength: 0.02
-            property real resX: width
-            property real resY: height
-            property real cornerRadius: background.radius
-            fragmentShader: "qrc:/qml/shaders/acrylic_overlay.frag.qsb"
+            fillColor: background.panelColor
+            acrylic: dock.backgroundStyle === 3
+            cornerRadius: background.radius
+            borderEnabled: dock.borderEnabled
+            borderWidth: background.strokeWidth
+            // Mirrors computeBorderColor().
+            borderColor: dock.borderColorSource === 2 ? dock.borderColor
+                : dock.borderColorSource === 1 ? SettingsWindow.accentPanelColor
+                                               : SettingsWindow.systemPanelColor
         }
     }
 
@@ -512,25 +523,29 @@ Item {
                 // Running indicator between the icon and the screen edge
                 // (launchers have none).
                 Rectangle {
+                    objectName: "miniDockDot"
                     readonly property real gap: (dock.padPx - width) / 2
+                    readonly property real lift: dock.indicatorLift(width)
                     visible: slot.windowState !== "launcher"
                     width: Math.max(2, Math.round((slot.windowState === "active" ? 4 : 3) * dock.unit))
                     height: width
                     radius: width / 2
-                    x: dock.vertical ? (dock.edge === 2 ? -dock.padPx + gap : slot.width + gap) : (slot.width - width) / 2
-                    y: dock.vertical ? (slot.height - height) / 2 : (dock.edge === 0 ? -dock.padPx + gap : slot.height + gap)
+                    x: dock.vertical ? (dock.edge === 2 ? -dock.padPx + gap + lift : slot.width + gap - lift) : (slot.width - width) / 2
+                    y: dock.vertical ? (slot.height - height) / 2 : (dock.edge === 0 ? -dock.padPx + gap + lift : slot.height + gap - lift)
                     color: slot.windowState === "minimized" ? dock._minimizedDotColor : dock._dotColor
 
                     // On a mostly clear panel the wallpaper decides the
                     // contrast: a faint halo in the opposite tone, thin
-                    // enough for the dot itself to stay dominant.
+                    // enough for the dot itself to stay dominant. A dot the
+                    // border pushed over the icon gets a ring instead.
                     Rectangle {
                         anchors.fill: parent
-                        anchors.margins: -Math.max(0.5, parent.width * 0.15)
+                        anchors.margins: -(parent.lift > 0 ? Math.max(1, dock.unit) : Math.max(0.5, parent.width * 0.15))
                         z: -1
-                        visible: background.panelColor.a < 0.5
+                        visible: parent.lift > 0 || background.panelColor.a < 0.5
                         radius: width / 2
-                        color: dock._luminance(parent.color) > 0.179 ? "#59000000" : "#40ffffff"
+                        color: parent.lift > 0 ? dock._solidPanelColor
+                            : dock._luminance(parent.color) > 0.179 ? "#59000000" : "#40ffffff"
                     }
                 }
 

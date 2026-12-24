@@ -174,6 +174,12 @@ connect(watcher.data(), &KConfigWatcher::configChanged,
 
 Requires `WriteConfigFlag::Notify` on the writing side for D-Bus notification.
 
+**kdeglobals and colors:** `plasma-apply-colorscheme --accent-color` sends `KGlobalSettings.notifyChange` (which becomes
+`QEvent::ApplicationPaletteChange`) about 1 ms *before* it commits kdeglobals, so a handler may read the old colors.
+`KConfigWatcher` on `kdeglobals` fires after the commit (8 of 8 scheme and accent changes, Plasma 6.8). `KColorScheme`
+reads the application's own `KSharedConfig::openConfig()`, so call `reparseConfiguration()` on that one first.
+`KDirWatch` also works but reports the file about 500 ms later.
+
 ### D-Bus notification flushes
 
 `WriteConfigFlag::Notify` schedules KConfig's client notification through an

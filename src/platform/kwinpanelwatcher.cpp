@@ -112,18 +112,30 @@ function track(w) {
 // A crashed or killed Krema cannot unload this script, and KWin would run it
 // until the end of the session. Krema's surfaces go away with it: ask the bus
 // a moment later, when it has noticed too. Rebuilt docks also end up here.
+// While Krema has no surface (it is starting, or no output is left) nothing
+// would announce its end, so keep asking.
 var farewell = new QTimer();
 farewell.singleShot = true;
-farewell.interval = 200;
+function hasSurface() {
+    return workspace.windowList().some(function (w) {
+        return w.pid === kremaPid && !w.deleted;
+    });
+}
 farewell.timeout.connect(function () {
     callDBus("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameHasOwner", "%2", function (alive) {
         if (!alive) {
             callDBus("org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting", "unloadScript", "%5");
+        } else if (!hasSurface()) {
+            farewell.interval = 1000;
+            farewell.start();
         }
     });
 });
+farewell.interval = 1000;
+farewell.start();
 workspace.windowRemoved.connect(function (w) {
     if (w.pid === kremaPid) {
+        farewell.interval = 200;
         farewell.start();
     }
 });

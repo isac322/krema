@@ -6,7 +6,6 @@
 #include <QAbstractItemModel>
 #include <QList>
 #include <QObject>
-#include <QPersistentModelIndex>
 #include <QUrl>
 
 #include "taskbackend.h"
@@ -147,6 +146,13 @@ private:
         QUrl launcherUrl;
         QStringList windowIds;
         QString appId;
+        /// Application of an unpinned row. Without window IDs the row is a
+        /// startup notification, which the application's window replaces.
+        QUrl appUrl;
+        bool beforeTrash = false;
+        /// Not shown now, but expected back at this place. Counts up, so that
+        /// the lowest number has been gone the longest; 0 for shown rows.
+        int gone = 0;
     };
 
     /// A current row, resolved once per launcher-slot pass.
@@ -155,6 +161,7 @@ private:
         bool isLauncher = false;
         QStringList windowIds;
         QString appId;
+        QUrl url;
     };
 
     /// Put Trash where its slot says: as close to @p row as the slot allows.
@@ -164,7 +171,8 @@ private:
     /// The slot does not say between which running apps Trash is. Remember that
     /// for the slot it leaves, so that a canceled or undone move returns there.
     void rememberTrashPlace();
-    [[nodiscard]] int rememberedTrashRow() const;
+    /// Put Trash back where it was when it left the slot, if it is that one.
+    void returnTrash();
     void forgetTrashPlace();
     /// Derive the slot from where the user put Trash.
     void storeTrashPosition();
@@ -175,6 +183,13 @@ private:
     void reconcileTaskPartition();
     bool placeStartedTasksInLauncherSlots();
     [[nodiscard]] static int findRow(const QList<CurrentRow> &rows, const SettledRow &settled, int settledLauncherPosition, int excludedRow);
+    [[nodiscard]] QList<CurrentRow> currentRows() const;
+    [[nodiscard]] static SettledRow settledRow(const CurrentRow &row);
+    /// Row of the window that came for a startup notification, or -1.
+    [[nodiscard]] int startedRow(const QList<CurrentRow> &rows, const SettledRow &startup) const;
+    /// First row behind all tasks that came back and were in front of Trash.
+    [[nodiscard]] int rowBehindReturnedTasks() const;
+    void noteTrashSides();
     void snapshotSettledRows();
     [[nodiscard]] QStringList windowTitlesForRow(int row) const;
 
@@ -185,12 +200,13 @@ private:
     int m_chatStateRevision = 0;
     int m_virtualDesktopMode = 0;
     QList<SettledRow> m_settledRows;
+    int m_lastGone = 0;
     QStringList m_knownLaunchers;
     bool m_movingItem = false;
     bool m_trashVisible = false;
     int m_trashSlot = -1;
     int m_rememberedSlot = -1;
-    QList<QPersistentModelIndex> m_tasksBeforeTrash;
+    QList<SettledRow> m_tasksBeforeTrash;
     TrashManager *m_trash;
     DockItemsModel *m_items;
     QAbstractItemModel *m_tasksModel = nullptr;

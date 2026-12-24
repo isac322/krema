@@ -10,6 +10,7 @@
 
 #include <QAbstractItemModel>
 #include <algorithm>
+#include <iterator>
 
 #include <QCryptographicHash>
 #include <QGuiApplication>
@@ -289,7 +290,10 @@ DockModel::DockModel(QObject *parent)
     // compares the model with the order it last settled and moves such a
     // task back into its launcher's slot.
     connect(m_tasksModel, &QAbstractItemModel::modelAboutToBeReset, this, [this]() {
-        m_settledRows.clear();
+        // A window on another desktop still comes back to its side of Trash.
+        m_settledRows.removeIf([](const SettledRow &settled) {
+            return settled.gone == 0 || settled.windowIds.isEmpty();
+        });
     });
 
     // Defer sorting until the source model has finished its current change.
@@ -436,7 +440,7 @@ void DockModel::setTrashVisible(bool visible)
     rememberTrashPlace();
     m_trashVisible = visible;
     m_trash->setActive(visible);
-    placeTrash(rememberedTrashRow());
+    returnTrash();
 }
 
 int DockModel::trashSlot() const
@@ -452,7 +456,7 @@ void DockModel::setTrashSlot(int slot)
     }
     rememberTrashPlace();
     m_trashSlot = slot;
-    placeTrash(rememberedTrashRow());
+    returnTrash();
 }
 
 void DockModel::rememberTrashPlace()
@@ -461,10 +465,14 @@ void DockModel::rememberTrashPlace()
     if (trash < 0 || m_trashSlot < 0) {
         return;
     }
-    QList<QPersistentModelIndex> tasksBefore;
-    for (int row = trash - 1; row >= 0 && launcherPositionAt(row) < 0; --row) {
-        tasksBefore.append(tasks().index(row, 0));
+    QList<SettledRow> tasksBefore;
+    const QList<CurrentRow> rows = currentRows();
+    for (int row = trash - 1; row >= 0 && rows.at(row).launcherPosition < 0; --row) {
+        tasksBefore.append(settledRow(rows.at(row)));
     }
+    std::ranges::copy_if(m_settledRows, std::back_inserter(tasksBefore), [](const SettledRow &settled) {
+        return settled.gone != 0 && settled.beforeTrash;
+    });
     // Right behind the launcher is where the slot alone puts it.
     if (!tasksBefore.isEmpty() || m_trashSlot == m_rememberedSlot) {
         m_rememberedSlot = m_trashSlot;
@@ -472,15 +480,22 @@ void DockModel::rememberTrashPlace()
     }
 }
 
-int DockModel::rememberedTrashRow() const
+void DockModel::returnTrash()
 {
-    int row = 0;
+    int behind = 0;
     if (m_trashSlot == m_rememberedSlot) {
-        for (const QPersistentModelIndex &task : m_tasksBeforeTrash) {
-            row = std::max(row, task.isValid() ? task.row() + 1 : 0);
+        const QList<CurrentRow> rows = currentRows();
+        for (const SettledRow &task : std::as_const(m_tasksBeforeTrash)) {
+            behind = std::max(behind, findRow(rows, task, -1, -1) + 1);
+            // Not shown now: it has to come back in front of Trash.
+            for (SettledRow &settled : m_settledRows) {
+                if (settled.gone != 0 && settled.windowIds == task.windowIds && settled.appUrl == task.appUrl) {
+                    settled.beforeTrash = true;
+                }
+            }
         }
     }
-    return row;
+    placeTrash(behind);
 }
 
 void DockModel::forgetTrashPlace()
@@ -530,6 +545,7 @@ void DockModel::placeTrash(int row)
     }
     // The launcher order can disagree with the rows until the next reorder.
     m_items->setTrashRow(lowest <= highest ? std::clamp(row, lowest, highest) : std::clamp(m_items->trashRow(), 0, count), false);
+    noteTrashSides();
 }
 
 void DockModel::storeTrashPosition()
@@ -715,9 +731,10 @@ void DockModel::reconcileTaskPartition()
     if (moved) {
         taskModel.syncLaunchers();
     }
+    const int behindReturned = rowBehindReturnedTasks();
     snapshotSettledRows();
     m_reconcilingPartition = false;
-    placeTrash();
+    placeTrash(std::max({m_items->trashRow(), behindReturned, 0}));
     if (m_pinnedTaskCount != pinnedCount) {
         m_pinnedTaskCount = pinnedCount;
         Q_EMIT pinnedTaskCountChanged();
@@ -740,7 +757,8 @@ bool DockModel::placeStartedTasksInLauncherSlots()
     // slots can anchor to it.
     QList<qsizetype> vacated;
     for (qsizetype settledIndex = 0; settledIndex < m_settledRows.size(); ++settledIndex) {
-        if (settledPositions.at(settledIndex) != -1) {
+        const SettledRow &settled = m_settledRows.at(settledIndex);
+        if (settledPositions.at(settledIndex) != -1 || (settled.appUrl.isValid() && settled.windowIds.isEmpty())) {
             vacated.append(settledIndex);
         }
     }
@@ -748,26 +766,18 @@ bool DockModel::placeStartedTasksInLauncherSlots()
         return false;
     }
 
-    const int count = taskModel.rowCount();
-    QList<CurrentRow> rows;
-    rows.reserve(count);
-    for (int row = 0; row < count; ++row) {
-        const QModelIndex index = taskModel.index(row, 0);
-        const QUrl url = index.data(tasks::roles().LauncherUrlWithoutIcon).toUrl();
-        CurrentRow current;
-        current.launcherPosition = url.isValid() ? taskModel.launcherPosition(url) : -1;
-        current.isLauncher = index.data(tasks::roles().IsLauncher).toBool();
-        current.windowIds = windowIdStrings(index);
-        current.appId = index.data(tasks::roles().AppId).toString();
-        rows.append(current);
-    }
+    QList<CurrentRow> rows = currentRows();
+    const int count = rows.size();
 
     bool moved = false;
     for (const qsizetype settledIndex : std::as_const(vacated)) {
         const int position = settledPositions.at(settledIndex);
         int taskRow = -1;
         bool launcherVisible = false;
-        for (int row = 0; row < count; ++row) {
+        if (position == -1) {
+            taskRow = startedRow(rows, m_settledRows.at(settledIndex));
+        }
+        for (int row = 0; position != -1 && row < count; ++row) {
             if (rows.at(row).launcherPosition != position) {
                 continue;
             }
@@ -832,23 +842,135 @@ int DockModel::findRow(const QList<CurrentRow> &rows, const SettledRow &settled,
     return -1;
 }
 
-void DockModel::snapshotSettledRows()
+QList<DockModel::CurrentRow> DockModel::currentRows() const
 {
     const auto taskModel = tasks();
     const int count = taskModel.rowCount();
-    m_settledRows.clear();
-    m_settledRows.reserve(count);
+    QList<CurrentRow> rows;
+    rows.reserve(count);
     for (int row = 0; row < count; ++row) {
         const QModelIndex index = taskModel.index(row, 0);
-        SettledRow settled;
-        if (isPinnedTask(taskModel, index)) {
-            settled.launcherUrl = index.data(tasks::roles().LauncherUrlWithoutIcon).toUrl();
-        } else {
-            settled.windowIds = windowIdStrings(index);
-            settled.appId = index.data(tasks::roles().AppId).toString();
+        CurrentRow current;
+        current.url = index.data(tasks::roles().LauncherUrlWithoutIcon).toUrl();
+        current.launcherPosition = current.url.isValid() ? taskModel.launcherPosition(current.url) : -1;
+        current.isLauncher = index.data(tasks::roles().IsLauncher).toBool();
+        current.windowIds = windowIdStrings(index);
+        current.appId = index.data(tasks::roles().AppId).toString();
+        rows.append(current);
+    }
+    return rows;
+}
+
+DockModel::SettledRow DockModel::settledRow(const CurrentRow &row)
+{
+    SettledRow settled;
+    if (row.launcherPosition != -1) {
+        settled.launcherUrl = row.url;
+    } else {
+        settled.windowIds = row.windowIds;
+        settled.appId = row.appId;
+        settled.appUrl = row.url;
+    }
+    return settled;
+}
+
+int DockModel::startedRow(const QList<CurrentRow> &rows, const SettledRow &startup) const
+{
+    for (int row = 0; row < rows.size(); ++row) {
+        const CurrentRow &current = rows.at(row);
+        if (!startup.appUrl.isValid() || current.launcherPosition != -1 || current.windowIds.isEmpty() || current.url != startup.appUrl) {
+            continue;
         }
+        // Windows that were there before are not what the notification was for.
+        const bool known = std::ranges::any_of(m_settledRows, [&current](const SettledRow &settled) {
+            return settled.windowIds.contains(current.windowIds.first());
+        });
+        if (!known) {
+            return row;
+        }
+    }
+    return -1;
+}
+
+int DockModel::rowBehindReturnedTasks() const
+{
+    if (std::ranges::none_of(m_settledRows, &SettledRow::beforeTrash)) {
+        return 0;
+    }
+    const QList<CurrentRow> rows = currentRows();
+    int behind = 0;
+    for (const SettledRow &settled : m_settledRows) {
+        if (!settled.beforeTrash) {
+            continue;
+        }
+        if (settled.windowIds.isEmpty()) {
+            behind = std::max(behind, startedRow(rows, settled) + 1);
+        } else if (settled.gone != 0) {
+            behind = std::max(behind, findRow(rows, settled, -1, -1) + 1);
+        }
+    }
+    return behind;
+}
+
+void DockModel::noteTrashSides()
+{
+    const int trash = m_items->trashRow();
+    const QList<CurrentRow> rows = currentRows();
+    for (SettledRow &settled : m_settledRows) {
+        if (settled.gone != 0 || settled.launcherUrl.isValid()) {
+            continue;
+        }
+        if (const int row = findRow(rows, settled, -1, -1); row >= 0) {
+            settled.beforeTrash = row < trash;
+        }
+    }
+}
+
+void DockModel::snapshotSettledRows()
+{
+    const QList<SettledRow> previous = std::exchange(m_settledRows, {});
+    const QList<CurrentRow> rows = currentRows();
+    m_settledRows.reserve(rows.size());
+    const int trash = m_items->trashRow();
+    for (int row = 0; row < rows.size(); ++row) {
+        SettledRow settled = settledRow(rows.at(row));
+        settled.beforeTrash = !settled.launcherUrl.isValid() && row < trash;
         m_settledRows.append(settled);
     }
+
+    // Keep the place of a startup notification until the application shows a
+    // window, which can be after the notification ended, and that of windows
+    // the desktop filter hides.
+    qsizetype place = 0;
+    for (const SettledRow &old : previous) {
+        const auto same = std::ranges::find_if(m_settledRows, [&old](const SettledRow &now) {
+            if (old.launcherUrl.isValid()) {
+                return now.launcherUrl == old.launcherUrl;
+            }
+            if (old.windowIds.isEmpty()) {
+                return now.appUrl == old.appUrl || now.launcherUrl == old.appUrl;
+            }
+            return std::ranges::any_of(now.windowIds, [&old](const QString &id) {
+                return old.windowIds.contains(id);
+            });
+        });
+        if (same != m_settledRows.end()) {
+            place = std::distance(m_settledRows.begin(), same) + 1;
+            continue;
+        }
+        if (old.windowIds.isEmpty() ? old.appUrl.isValid() : m_virtualDesktopMode == 2) {
+            SettledRow gone = old;
+            if (gone.gone == 0) {
+                gone.gone = ++m_lastGone;
+            }
+            m_settledRows.insert(place++, gone);
+        }
+    }
+    // A closed window looks like a hidden one, so forget the oldest at some point.
+    constexpr int MaxGone = 100;
+    m_settledRows.removeIf([oldest = m_lastGone - MaxGone](const SettledRow &settled) {
+        return settled.gone != 0 && settled.gone <= oldest;
+    });
 }
 
 QString DockModel::iconName(int index) const

@@ -21,6 +21,8 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <QApplication>
+#include <QDBusInterface>
+#include <QDBusMessage>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
@@ -1245,6 +1247,18 @@ bool awaitItems(const QString &expected)
     return settled;
 }
 
+/// awaitItems() with @p windows windows: a starting app has a row, but no window yet.
+bool awaitWindows(const QString &expected, int windows)
+{
+    const auto reached = [&] {
+        return windowRows() == windows && itemLayout().join(QLatin1Char(' ')) == expected;
+    };
+    const bool settled = QTest::qWaitFor(reached, kTimeoutMs) && settleEvents() && reached();
+    UNSCOPED_INFO("expected " << expected.toStdString() << " with " << windows << " windows, have " << itemLayout().join(QLatin1Char(' ')).toStdString()
+                              << " with " << windowRows());
+    return settled;
+}
+
 } // namespace
 
 TEST_CASE("Trash keeps its place among launchers, windows and restarts", "[launch-in-place][trash]")
@@ -1364,6 +1378,104 @@ TEST_CASE("Trash keeps its place among launchers, windows and restarts", "[launc
     model().setTrashSlot(2);
     model().setTrashVisible(true);
     CHECK(awaitItems(QStringLiteral("L0 L1 T L2")));
+}
+
+TEST_CASE("A running app keeps its side of Trash while another desktop is shown", "[launch-in-place][trash]")
+{
+    QDBusInterface desktops(QStringLiteral("org.kde.KWin"), QStringLiteral("/VirtualDesktopManager"), QStringLiteral("org.kde.KWin.VirtualDesktopManager"));
+    QDBusInterface kwin(QStringLiteral("org.kde.KWin"), QStringLiteral("/KWin"), QStringLiteral("org.kde.KWin"));
+    REQUIRE(desktops.call(QStringLiteral("createDesktop"), 1U, QStringLiteral("Second")).type() == QDBusMessage::ReplyMessage);
+    const auto show = [&kwin](int desktop) {
+        return kwin.call(QStringLiteral("setCurrentDesktop"), desktop).arguments().value(0).toBool();
+    };
+    const auto cleanup = qScopeGuard([&] {
+        show(1);
+        model().setVirtualDesktopMode(0);
+        model().setTrashVisible(false);
+        model().setTrashSlot(-1);
+        configure(false);
+        CHECK(awaitLayout({QStringLiteral("L0"), QStringLiteral("L1"), QStringLiteral("L2")}));
+    });
+    REQUIRE(installDesktopEntries());
+    configure(false);
+    model().setPinnedLaunchers({launcher(kAppIds[0]), launcher(kAppIds[1])});
+    model().setVirtualDesktopMode(2);
+    model().setTrashVisible(true);
+    model().setTrashSlot(1);
+
+    Children children;
+    REQUIRE(children.start(QStringLiteral("krema-inplace-unpinned-u")));
+    REQUIRE(awaitWindows(QStringLiteral("L0 T L1 W-1"), 1));
+    REQUIRE(model().moveTask(3, 1));
+    REQUIRE(awaitItems(QStringLiteral("L0 W-1 T L1")));
+    REQUIRE(show(2));
+    REQUIRE(awaitItems(QStringLiteral("L0 T L1")));
+    REQUIRE(show(1));
+    CHECK(awaitWindows(QStringLiteral("L0 W-1 T L1"), 1));
+
+    // Settings moves Trash away and back meanwhile (Escape or undo).
+    REQUIRE(show(2));
+    REQUIRE(awaitItems(QStringLiteral("L0 T L1")));
+    model().setTrashSlot(0);
+    model().setTrashSlot(1);
+    REQUIRE(show(1));
+    CHECK(awaitWindows(QStringLiteral("L0 W-1 T L1"), 1));
+    model().setTrashSlot(0);
+    REQUIRE(show(2));
+    REQUIRE(awaitItems(QStringLiteral("T L0 L1")));
+    model().setTrashSlot(1);
+    REQUIRE(show(1));
+    CHECK(awaitWindows(QStringLiteral("L0 W-1 T L1"), 1));
+
+    // Behind Trash it comes back behind Trash.
+    REQUIRE(model().moveTask(1, 2));
+    REQUIRE(awaitItems(QStringLiteral("L0 T W-1 L1")));
+    REQUIRE(show(2));
+    REQUIRE(awaitItems(QStringLiteral("L0 T L1")));
+    REQUIRE(show(1));
+    CHECK(awaitWindows(QStringLiteral("L0 T W-1 L1"), 1));
+}
+
+TEST_CASE("A starting app stays where it was dropped when its window arrives", "[launch-in-place][trash]")
+{
+    const auto cleanup = qScopeGuard([] {
+        model().setTrashVisible(false);
+        model().setTrashSlot(-1);
+        configure(false);
+        CHECK(awaitLayout({QStringLiteral("L0"), QStringLiteral("L1"), QStringLiteral("L2")}));
+    });
+    // A slow app shows its window only after the notification timed out.
+    for (const bool slow : {false, true}) {
+        INFO("slow: " << slow);
+        StartupChildren started;
+        REQUIRE(started.install());
+        model().setTrashVisible(false);
+        configure(false);
+        REQUIRE(awaitLayout({QStringLiteral("L0"), QStringLiteral("L1"), QStringLiteral("L2")}));
+        TransitionTrace trace;
+        requireStartupChild(started, 2, trace);
+        REQUIRE(awaitLayout({QStringLiteral("L0"), QStringLiteral("L1"), QStringLiteral("W2")}));
+        started.noteStartupObserved();
+        // Unpinned, only the notification is left of the app.
+        REQUIRE(model().tasks().requestRemoveLauncher(QUrl(launcher(kAppIds[2]))));
+        model().setTrashSlot(1);
+        model().setTrashVisible(true);
+        REQUIRE(awaitWindows(QStringLiteral("L0 T L1 W-1"), 0));
+        REQUIRE(model().moveTask(3, 1));
+        REQUIRE(awaitWindows(QStringLiteral("L0 W-1 T L1"), 0));
+        if (!slow) {
+            REQUIRE(started.release(true));
+            CHECK(awaitWindows(QStringLiteral("L0 W-1 T L1"), 1));
+            continue;
+        }
+        REQUIRE(awaitItems(QStringLiteral("L0 T L1")));
+        // Settings moves Trash away, and back once the window is there.
+        model().setTrashSlot(0);
+        REQUIRE(started.release());
+        CHECK(awaitWindows(QStringLiteral("T L0 W-1 L1"), 1));
+        model().setTrashSlot(1);
+        CHECK(awaitWindows(QStringLiteral("L0 W-1 T L1"), 1));
+    }
 }
 
 int main(int argc, char *argv[])

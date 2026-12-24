@@ -104,8 +104,10 @@ An object exported for a script is open to every process on the session bus.
 (`QDBusContext::message().service()`) and answers anyone else with
 `AccessDenied`:
 
-- The owner is asked for once, asynchronously, before `loadScript`. The bus
-  answers in order, so it is known before the script runs.
+- The owner is asked for once, before loading, with a blocking call that the bus
+  daemon answers. Asking asynchronously let other scripts load first, which ran
+  into the script id collision above. `loadScript`, `run` and `unloadScript` go
+  to that unique name, so a script id is never used on another KWin.
   `QDBusServiceWatcher::serviceOwnerChanged` keeps it current; that signal also
   covers a direct handover, for which `serviceRegistered` is not emitted.
 - `QDBusPendingCall::reply().service()` cannot replace the question: Qt leaves
@@ -114,6 +116,10 @@ An object exported for a script is open to every process on the session bus.
   `callDBus` messages come from KWin too. Reports are therefore also checked:
   four numbers per rectangle, no negative size, nothing beyond 2^20. One bad
   value drops the whole report.
+
+When the owner goes away, the script and everything it reported are void: the
+watcher drops both and becomes unavailable, so docks use the screen edge until
+the first report of the new script.
 
 ## JavaScript API used
 

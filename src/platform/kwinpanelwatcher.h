@@ -55,8 +55,8 @@ public:
 
     ~KWinPanelWatcher() override;
 
-    /// False once KWin refused or lacks the scripting API; true again when a
-    /// restarted KWin accepts the script.
+    /// False once KWin is gone, refused the script or lacks the scripting API;
+    /// true again with the first report of a restarted KWin.
     [[nodiscard]] bool isAvailable() const;
 
     /// Last report for @p outputName; empty when it has not been reported.

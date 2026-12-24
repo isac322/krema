@@ -7,6 +7,7 @@
 
 #include <QCoreApplication>
 #include <QDBusConnection>
+#include <QDBusConnectionInterface>
 #include <QDBusMessage>
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
@@ -158,9 +159,9 @@ report();
 workspace.cursorPosChanged.connect(reportCursor);
 )JS";
 
-QDBusMessage scriptingCall(const QString &method)
+QDBusMessage scriptingCall(const QString &owner, const QString &method)
 {
-    return QDBusMessage::createMethodCall(kKWinService, kScriptingPath, kScriptingInterface, method);
+    return QDBusMessage::createMethodCall(owner, kScriptingPath, kScriptingInterface, method);
 }
 
 // Far beyond any real layout, and small enough that adding coordinates and
@@ -227,7 +228,6 @@ std::shared_ptr<KWinPanelWatcher> KWinPanelWatcher::acquire()
     }
     std::shared_ptr<KWinPanelWatcher> created(new KWinPanelWatcher());
     s_shared = created;
-    created->load();
     return created;
 }
 
@@ -240,29 +240,26 @@ KWinPanelWatcher::KWinPanelWatcher()
             &QDBusServiceWatcher::serviceOwnerChanged,
             this,
             [this](const QString & /*service*/, const QString & /*oldOwner*/, const QString &newOwner) {
+                if (newOwner == m_kwinOwner) {
+                    return; // registered while the constructor asked for it
+                }
+                // The script, its reports and a pending load went with the old KWin.
+                // Docks fall back to the screen edge until the new script reports.
+                ++m_generation;
                 m_kwinOwner = newOwner;
                 m_pluginName.clear();
                 m_cursorPos.reset();
-                if (!newOwner.isEmpty()) {
-                    load();
-                }
+                m_outputs.clear();
+                setAvailable(false);
+                load();
             });
 
-    // Sent before load(), so the answer arrives before the script can run.
-    // Asked for explicitly: Qt does not expose the sender of a reply.
-    auto ownerCall = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.DBus"),
-                                                    QStringLiteral("/org/freedesktop/DBus"),
-                                                    QStringLiteral("org.freedesktop.DBus"),
-                                                    QStringLiteral("GetNameOwner"));
-    ownerCall << kKWinService;
-    auto *call = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(ownerCall), this);
-    connect(call, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *w) {
-        w->deleteLater();
-        const QDBusPendingReply<QString> reply = *w;
-        if (reply.isValid() && m_kwinOwner.isEmpty()) {
-            m_kwinOwner = reply.value();
-        }
-    });
+    // One call to the bus daemon, not to KWin. Waiting for it keeps loadScript
+    // ahead of anything the caller does next: script ids depend on that order.
+    if (auto *bus = QDBusConnection::sessionBus().interface()) { // null without a session bus
+        m_kwinOwner = bus->serviceOwner(kKWinService);
+    }
+    load();
 }
 
 KWinPanelWatcher::~KWinPanelWatcher()
@@ -325,7 +322,7 @@ void KWinPanelWatcher::load()
     if (!m_pluginName.isEmpty()) {
         return;
     }
-    if (!ensureScriptFile()) {
+    if (m_kwinOwner.isEmpty() || !ensureScriptFile()) {
         setAvailable(false);
         return;
     }
@@ -335,13 +332,13 @@ void KWinPanelWatcher::load()
     const quint64 generation = ++m_generation;
     m_pluginName = QStringLiteral("krema-panels-%1-%2").arg(QCoreApplication::applicationPid()).arg(generation);
 
-    auto loadCall = scriptingCall(QStringLiteral("loadScript"));
+    auto loadCall = scriptingCall(m_kwinOwner, QStringLiteral("loadScript"));
     loadCall << m_scriptFile->fileName() << m_pluginName;
     auto *call = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(loadCall), this);
     connect(call, &QDBusPendingCallWatcher::finished, this, [this, generation](QDBusPendingCallWatcher *w) {
         w->deleteLater();
         if (generation != m_generation) {
-            return; // superseded by a reload
+            return; // that KWin is gone
         }
         const QDBusPendingReply<int> reply = *w;
         if (reply.isError() || reply.value() < 0) {
@@ -352,10 +349,9 @@ void KWinPanelWatcher::load()
             return;
         }
         auto run =
-            QDBusMessage::createMethodCall(kKWinService, QStringLiteral("/Scripting/Script%1").arg(reply.value()), kScriptInterface, QStringLiteral("run"));
+            QDBusMessage::createMethodCall(m_kwinOwner, QStringLiteral("/Scripting/Script%1").arg(reply.value()), kScriptInterface, QStringLiteral("run"));
         QDBusConnection::sessionBus().call(run, QDBus::NoBlock);
         qCDebug(lcPanelWatcher) << "Watching panels with KWin script" << reply.value();
-        setAvailable(true);
     });
 }
 
@@ -364,7 +360,7 @@ void KWinPanelWatcher::unload()
     if (m_pluginName.isEmpty()) {
         return;
     }
-    auto unloadCall = scriptingCall(QStringLiteral("unloadScript"));
+    auto unloadCall = scriptingCall(m_kwinOwner, QStringLiteral("unloadScript"));
     unloadCall << m_pluginName;
     // Wait briefly so the script does not outlive Krema when it quits.
     QDBusConnection::sessionBus().call(unloadCall, QDBus::Block, 1000);
@@ -416,6 +412,7 @@ void KWinPanelWatcher::updatePanels(const QString &json, int cursorX, int cursor
     m_outputs = std::move(outputs);
     m_cursorPos = QPoint(cursorX, cursorY);
     qCDebug(lcPanelWatcher) << "Panel report:" << json;
+    setAvailable(true);
     Q_EMIT panelsChanged();
 }
 

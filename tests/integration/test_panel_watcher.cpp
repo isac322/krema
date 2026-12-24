@@ -17,14 +17,18 @@
 #include <QCoreApplication>
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
+#include <QDBusContext>
 #include <QDBusError>
 #include <QDBusMessage>
 #include <QDBusPendingCall>
 #include <QDBusReply>
+#include <QScopeGuard>
 #include <QSignalSpy>
 #include <QTest>
 
 #include <climits>
+#include <memory>
+#include <optional>
 
 // Named, not anonymous: the fake KWin objects go through moc.
 namespace panelwatcher
@@ -100,13 +104,24 @@ public Q_SLOTS:
     }
 };
 
-class FakeScripting : public QObject
+class FakeScripting : public QObject, protected QDBusContext
 {
     Q_OBJECT
     Q_CLASSINFO("D-Bus Interface", "org.kde.kwin.Scripting")
+public:
+    bool hold = false; // answer loadScript only with answerHeld()
+    std::optional<QDBusMessage> held;
+    void answerHeld(QDBusConnection &bus)
+    {
+        REQUIRE(bus.send(held->createReply(0)));
+    }
 public Q_SLOTS:
     Q_SCRIPTABLE int loadScript(const QString & /*file*/, const QString & /*plugin*/)
     {
+        if (hold) {
+            setDelayedReply(true);
+            held = message();
+        }
         return 0;
     }
 };
@@ -115,12 +130,23 @@ public Q_SLOTS:
 class FakeKWin : public Peer
 {
 public:
-    explicit FakeKWin(const QString &name)
+    explicit FakeKWin(const QString &name, bool holdLoad = false)
         : Peer(name)
     {
+        m_scripting.hold = holdLoad;
         REQUIRE(bus().registerObject(QStringLiteral("/Scripting"), &m_scripting, QDBusConnection::ExportScriptableSlots));
         REQUIRE(bus().registerObject(QStringLiteral("/Scripting/Script0"), &m_script, QDBusConnection::ExportScriptableSlots));
         REQUIRE(bus().registerService(kKWinService));
+    }
+
+    FakeScripting &scripting()
+    {
+        return m_scripting;
+    }
+
+    bool scriptRunning() const
+    {
+        return m_script.running;
     }
 
     bool waitForScript()
@@ -189,7 +215,6 @@ TEST_CASE("Only the KWin that runs the script can report the pointer and panels"
     refused(other);
     kwin = std::make_unique<FakeKWin>(QStringLiteral("kwin-2"));
     REQUIRE(kwin->waitForScript());
-    CHECK(watcher->isAvailable());
     refused(other);
     CHECK_FALSE(kwin->reportPanels(report(QStringLiteral("[0,0,640,480]")), 50, 60).isValid());
     CHECK(watcher->output(QStringLiteral("A")).geometry == QRect(0, 0, 640, 480));
@@ -211,6 +236,57 @@ TEST_CASE("Only the KWin that runs the script can report the pointer and panels"
     refused(*kwin);
     CHECK_FALSE(next->moveCursor(70, 80).isValid());
     CHECK(watcher->cursorPos() == QPoint(70, 80));
+}
+
+TEST_CASE("Docks fall back while KWin is gone and until its new script reports", "[panel-watcher]")
+{
+    const auto watcher = krema::KWinPanelWatcher::acquire();
+    auto kwin = std::make_unique<FakeKWin>(QStringLiteral("kwin-5"));
+    REQUIRE(kwin->waitForScript());
+    const QString good = report(QStringLiteral("[0,0,800,600]"));
+    REQUIRE_FALSE(kwin->reportPanels(good, 10, 599).isValid());
+    REQUIRE(watcher->isAvailable());
+
+    // What a dock sees when it is told.
+    QList<bool> told;
+    QObject::connect(watcher.get(), &krema::KWinPanelWatcher::availableChanged, watcher.get(), [&] {
+        told << watcher->isAvailable();
+        const bool known = !watcher->output(QStringLiteral("A")).geometry.isEmpty() && watcher->cursorPos();
+        CHECK(known == watcher->isAvailable());
+    });
+    const auto disconnect = qScopeGuard([&] {
+        watcher->disconnect(watcher.get());
+    });
+    const auto waitForTold = [&](const QList<bool> &expected) {
+        return QTest::qWaitFor(
+            [&] {
+                return told == expected;
+            },
+            kTimeoutMs);
+    };
+    kwin.reset();
+    REQUIRE(waitForTold({false}));
+
+    // Loses the name while loading, and answers only then.
+    kwin = std::make_unique<FakeKWin>(QStringLiteral("kwin-6"), true);
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            return kwin->scripting().held.has_value();
+        },
+        kTimeoutMs));
+    REQUIRE(kwin->bus().unregisterService(kKWinService));
+    QTest::qWait(100);
+    kwin->scripting().answerHeld(kwin->bus());
+    QTest::qWait(200);
+    CHECK_FALSE(kwin->scriptRunning());
+    CHECK(told == QList<bool>{false});
+
+    // Loading is not enough: only a report tells where the panels are.
+    kwin = std::make_unique<FakeKWin>(QStringLiteral("kwin-7"));
+    REQUIRE(kwin->waitForScript());
+    CHECK(told == QList<bool>{false});
+    REQUIRE_FALSE(kwin->reportPanels(good, 10, 20).isValid());
+    REQUIRE(waitForTold({false, true}));
 }
 
 TEST_CASE("A malformed or out of range report changes nothing", "[panel-watcher]")

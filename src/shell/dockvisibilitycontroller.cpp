@@ -92,6 +92,16 @@ DockVisibilityController::DockVisibilityController(DockPlatform *platform,
         });
     }
 
+    // Reveal timer: a window left the dock's area. Long enough to skip the gap
+    // while a desktop switch swaps one overlapping window for another.
+    m_revealTimer.setSingleShot(true);
+    m_revealTimer.setInterval(20);
+    connect(&m_revealTimer, &QTimer::timeout, this, [this]() {
+        if (m_mode == DockPlatform::VisibilityMode::DodgeWindows && !hasOverlappingWindow(m_dodgeActiveOnly)) {
+            setVisible(true);
+        }
+    });
+
     // Re-evaluate when virtual desktop or activity changes.
     if (m_virtualDesktopInfo) {
         tasks::connectNotify(m_virtualDesktopInfo, "currentDesktop", this, [this]() {
@@ -170,6 +180,7 @@ void DockVisibilityController::setMode(DockPlatform::VisibilityMode mode)
     m_showTimer.stop();
     m_hideTimer.stop();
     m_evaluateTimer.stop();
+    m_revealTimer.stop();
     qCDebug(lcVisibility) << "Visibility mode changed to:" << static_cast<int>(mode);
 
     updateEdgeTriggerWatcher();
@@ -897,6 +908,8 @@ void DockVisibilityController::connectModelSignals()
     });
     connect(overlapModel, &QAbstractItemModel::rowsRemoved, this, [this]() {
         m_evaluateTimer.start();
+        // With no window left to dodge there is nothing to wait for.
+        m_revealTimer.start();
     });
     connect(overlapModel, &QAbstractItemModel::modelReset, this, [this]() {
         m_evaluateTimer.start();

@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <QDBusContext>
 #include <QHash>
 #include <QList>
 #include <QObject>
@@ -33,7 +34,7 @@ namespace krema
  *
  * One instance serves the whole process; docks share it through acquire().
  */
-class KWinPanelWatcher : public QObject
+class KWinPanelWatcher : public QObject, protected QDBusContext
 {
     Q_OBJECT
     Q_CLASSINFO("D-Bus Interface", "com.bhyoo.krema.PanelWatcher")
@@ -54,41 +55,54 @@ public:
 
     ~KWinPanelWatcher() override;
 
-    /// False once KWin refused or lacks the scripting API; true again when a
-    /// restarted KWin accepts the script.
+    /// False once KWin is gone, refused the script or lacks the scripting API;
+    /// true again with the first report of a restarted KWin.
     [[nodiscard]] bool isAvailable() const;
 
     /// Last report for @p outputName; empty when it has not been reported.
     [[nodiscard]] OutputPanels output(const QString &outputName) const;
 
-    /// Last reported cursor position in global screen coordinates; nullopt before the first report.
+    /// Last reported cursor position in the coordinates of OutputPanels::geometry;
+    /// nullopt before the first report. The pointer may have moved since, but
+    /// only within the same edge strips (kEdgeTriggerThickness along the edges
+    /// of each reported output) or outside all of them.
     [[nodiscard]] std::optional<QPoint> cursorPos() const;
 public Q_SLOTS:
     /// Called by the KWin script over D-Bus with a JSON object keyed by output
     /// name: {"geometry": [x,y,w,h], "anchor": [x,y,w,h] | null, "panels":
     /// [[x,y,w,h], ...]}. Panels are visible frames; the probe-derived
     /// exclusive-zone depth may still be zero while panels is non-empty.
-    Q_SCRIPTABLE void updatePanels(const QString &json);
-    /// Called by the KWin script on pointer motion while at least one dock
-    /// watches the outer screen edge.
+    /// A report with anything malformed or out of range is dropped whole.
+    /// The cursor position comes along because the pointer can be in another
+    /// edge strip of the new geometry without having moved.
+    Q_SCRIPTABLE void updatePanels(const QString &json, int cursorX, int cursorY);
+    /// Called by the KWin script when the pointer enters or leaves an edge strip.
     Q_SCRIPTABLE void notifyCursorMoved(int x, int y);
 
 Q_SIGNALS:
     void panelsChanged();
     void availableChanged();
-    void cursorMoved(const QPoint &pos);
+    void cursorMoved();
 
 private:
     KWinPanelWatcher();
 
     [[nodiscard]] bool ensureScriptFile();
+    /// Asks who owns org.kde.KWin now and starts over when that changed.
+    void queryOwner();
     void load();
     void unload();
     void setAvailable(bool available);
+    /// Any process on the session bus can call the slots above. Replies with
+    /// an error and returns true unless the caller is KWin (or in-process).
+    [[nodiscard]] bool refuseForeignCall() const;
 
     QString m_objectPath;
     std::unique_ptr<QTemporaryFile> m_scriptFile;
     std::unique_ptr<QDBusServiceWatcher> m_kwinWatcher;
+    QString m_kwinOwner; // unique bus name behind org.kde.KWin
+    bool m_ownerConfirmed = true; // false from its loss until the bus has answered
+    quint64 m_ownerQuery = 0;
     QString m_pluginName; // non-empty while loaded
     quint64 m_generation = 0;
     bool m_available = true;

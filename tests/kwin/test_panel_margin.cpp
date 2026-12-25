@@ -57,6 +57,7 @@
 #include "shell/dockvisibilitycontroller.h"
 #include "shell/multidockmanager.h"
 #include "shell/outputordermonitor.h"
+#include "utils/inputregion.h"
 #include "utils/surfacegeometry.h"
 
 #include <KAboutData>
@@ -87,6 +88,7 @@
 #include <QScopeGuard>
 #include <QScreen>
 #include <QSet>
+#include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTemporaryFile>
 #include <QTest>
@@ -1736,11 +1738,17 @@ TEST_CASE("Maximized windows follow the reservation as it moves between the dock
     restart(1, false, "restarted in Panels mode right after the previous dock went away");
 }
 
+// KWin's fake-input protocol moves the pointer and clicks. One device for the
+// life of the process so the seat's pointer capability stays up.
+krema::test::FakePointer &fakePointer()
+{
+    static krema::test::FakePointer pointer("krema_panel_margin_tests", "reveal trigger test");
+    return pointer;
+}
+
 TEST_CASE("Auto-hide dock beside a panel reveals from the screen edge without stealing panel clicks, or from the dock position", "[panel-margin][reveal]")
 {
-    // Needs KWin's fake-input protocol to move the pointer and click. Keep one
-    // device for the life of the process so the seat's pointer capability stays up.
-    static krema::test::FakePointer pointer("krema_panel_margin_tests", "reveal trigger test");
+    auto &pointer = fakePointer();
     REQUIRE(pointer.isValid());
 
     auto *s = app().settings.get();
@@ -1929,6 +1937,171 @@ TEST_CASE("Auto-hide dock beside a panel reveals from the screen edge without st
         [&] {
             auto *shell = manager->primaryShell();
             return shell && shell->view()->isExposed() && shell->view()->mask() == QRegion(0, 0, 1, 1);
+        },
+        kTimeoutMs));
+}
+
+// Every report costs a D-Bus call from KWin and a wakeup of Krema, and the
+// reveal trigger only asks which edge strips hold the pointer.
+TEST_CASE("KWin reports the pointer only when it enters or leaves an edge strip", "[panel-margin][reveal]")
+{
+    auto &pointer = fakePointer();
+    REQUIRE(pointer.isValid());
+
+    configure(1, 8);
+    auto manager = startDock();
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            auto *shell = manager->primaryShell();
+            return shell && shell->view()->isExposed() && shell->view()->screen();
+        },
+        kTimeoutMs));
+    REQUIRE(QGuiApplication::screens().size() >= 2);
+    const auto watcher = krema::KWinPanelWatcher::acquire();
+    // Panel reports carry the pointer too: wait for the last one of the startup.
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            return !watcher->output(manager->primaryShell()->view()->screen()->name()).anchor.isNull();
+        },
+        kTimeoutMs));
+    const QSignalSpy reports(watcher.get(), &krema::KWinPanelWatcher::cursorMoved);
+    qsizetype expected = 0;
+    // The latest motion was reported, and it is the only one since the last call.
+    const auto reported = [&](const QPoint &pos) {
+        ++expected;
+        return QTest::qWaitFor(
+                   [&] {
+                       return reports.count() >= expected;
+                   },
+                   kTimeoutMs)
+            && watcher->cursorPos() == pos && reports.count() == expected;
+    };
+    const auto silent = [&] {
+        return holdsFor(200, [&] {
+            return reports.count() == expected;
+        });
+    };
+    // Away from every edge, whatever strip the previous test left the pointer in.
+    pointer.moveTo(QGuiApplication::screens().first()->geometry().center());
+    QTest::qWait(200);
+    expected = reports.count();
+
+    for (const QScreen *output : QGuiApplication::screens()) {
+        const QRect screen = output->geometry();
+        INFO("output " << output->name().toStdString());
+        const QPoint inside = screen.center();
+        const int right = screen.x() + screen.width() - 1;
+        const int bottom = screen.y() + screen.height() - 1;
+        struct Edge {
+            QPoint outermost;
+            QPoint inward; // from the outermost pixel to the innermost one of the strip
+            QPoint along;
+        };
+        const QPoint down(0, krema::kEdgeTriggerThickness - 1);
+        const QPoint across(krema::kEdgeTriggerThickness - 1, 0);
+        for (const Edge &edge : {Edge{{inside.x(), screen.y()}, down, {40, 0}},
+                                 Edge{{inside.x(), bottom}, -down, {40, 0}},
+                                 Edge{{screen.x(), inside.y()}, across, {0, 40}},
+                                 Edge{{right, inside.y()}, -across, {0, 40}}}) {
+            INFO("edge pixel " << edge.outermost.x() << "," << edge.outermost.y());
+            pointer.moveTo(inside);
+            pointer.moveTo(edge.outermost);
+            REQUIRE(reported(edge.outermost));
+
+            // Inside the strip, and then outside it: one report, for leaving.
+            pointer.moveTo(edge.outermost + edge.inward);
+            pointer.moveTo(edge.outermost + edge.along);
+            REQUIRE(silent());
+            pointer.moveTo(inside);
+            REQUIRE(reported(inside));
+            pointer.moveTo(inside + QPoint(40, 30));
+            REQUIRE(silent());
+
+            // The strip's innermost pixel is reported, the next one is not.
+            pointer.moveTo(edge.outermost + edge.inward + edge.inward / (krema::kEdgeTriggerThickness - 1));
+            REQUIRE(silent());
+            pointer.moveTo(edge.outermost + edge.inward);
+            REQUIRE(reported(edge.outermost + edge.inward));
+            pointer.moveTo(inside);
+            REQUIRE(reported(inside));
+        }
+    }
+
+    // From one output's strip straight into another's.
+    const QRect first = QGuiApplication::screens().at(0)->geometry();
+    const QRect second = QGuiApplication::screens().at(1)->geometry();
+    const QPoint from(first.center().x(), first.y() + first.height() - 1);
+    const QPoint to(second.center().x(), second.y() + second.height() - 1);
+    pointer.moveTo(from);
+    REQUIRE(reported(from));
+    pointer.moveTo(to);
+    REQUIRE(reported(to));
+}
+
+// An output can be resized or moved under a resting pointer: the new geometry
+// and the pointer position arrive together, so no motion is needed to reveal
+// the dock, and a position from the old layout cannot.
+TEST_CASE("A new output geometry re-evaluates the resting pointer for the reveal", "[panel-margin][reveal]")
+{
+    auto *s = app().settings.get();
+    const int showDelay = s->showDelay();
+    const int hideDelay = s->hideDelay();
+    configure(1, 8);
+    s->setVisibilityMode(static_cast<int>(krema::DockPlatform::VisibilityMode::AutoHide));
+    s->setShowDelay(50);
+    s->setHideDelay(150);
+    s->setRevealTriggerLocation(0);
+    const auto restore = qScopeGuard([s, showDelay, hideDelay] {
+        configure(1, 8);
+        s->setShowDelay(showDelay);
+        s->setHideDelay(hideDelay);
+    });
+    fakePointer().moveTo(QPoint(300, 200));
+
+    auto manager = startDock();
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            auto *shell = manager->primaryShell();
+            return shell && shell->view()->isExposed() && shell->view()->screen();
+        },
+        kTimeoutMs));
+    auto *view = manager->primaryShell()->view();
+    auto *visibility = view->visibilityController();
+    StandInPanel panel(kPanelZone, view->screen()->name());
+    REQUIRE(panel.waitForStarted());
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            return !visibility->isDockVisible() && view->mask() == QRegion(0, 0, 1, 1);
+        },
+        kTimeoutMs));
+
+    const auto watcher = krema::KWinPanelWatcher::acquire();
+    const auto report = [&](int height, const QPoint &cursor) {
+        const QRect g = view->screen()->geometry();
+        const QJsonObject output{
+            {QStringLiteral("geometry"), QJsonArray{g.x(), g.y(), g.width(), height}},
+            {QStringLiteral("anchor"), QJsonArray{g.x() + 10, g.y() + height - kPanelZone - 1, 2, 1}},
+            {QStringLiteral("panels"), QJsonArray{QJsonArray{g.x(), g.y() + height - kPanelDepth, kPanelLength, kPanelDepth}}},
+        };
+        watcher->updatePanels(QString::fromUtf8(QJsonDocument(QJsonObject{{view->screen()->name(), output}}).toJson()), cursor.x(), cursor.y());
+    };
+    const QRect g = view->screen()->geometry();
+    const QPoint resting(g.x() + 100, g.y() + 599);
+
+    report(g.height(), resting);
+    REQUIRE(holdsFor(300, [&] {
+        return !visibility->isDockVisible();
+    }));
+    report(600, resting);
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            return visibility->isDockVisible();
+        },
+        kTimeoutMs));
+    report(g.height(), resting);
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            return !visibility->isDockVisible();
         },
         kTimeoutMs));
 }

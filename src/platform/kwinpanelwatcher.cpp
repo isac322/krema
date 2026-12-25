@@ -3,11 +3,14 @@
 
 #include "kwinpanelwatcher.h"
 
+#include "utils/inputregion.h"
+
 #include <QCoreApplication>
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
+#include <QDBusReply>
 #include <QDBusServiceWatcher>
 #include <QDir>
 #include <QFileInfo>
@@ -17,7 +20,9 @@
 #include <QLoggingCategory>
 #include <QTemporaryFile>
 
+#include <array>
 #include <cmath>
+#include <limits>
 
 Q_LOGGING_CATEGORY(lcPanelWatcher, "krema.platform.panelwatcher", QtInfoMsg)
 
@@ -27,6 +32,7 @@ namespace krema
 namespace
 {
 const QString kKWinService = QStringLiteral("org.kde.KWin");
+const QString kNameHasNoOwner = QStringLiteral("org.freedesktop.DBus.Error.NameHasNoOwner");
 const QString kScriptingPath = QStringLiteral("/Scripting");
 const QString kScriptingInterface = QStringLiteral("org.kde.kwin.Scripting");
 const QString kScriptInterface = QStringLiteral("org.kde.kwin.Script");
@@ -44,7 +50,11 @@ const QString kObjectPath = QStringLiteral("/com/bhyoo/krema/PanelWatcher");
 const char kScript[] = R"JS(
 var kremaPid = %1;
 var lastReport = "";
-var lastX = null, lastY = null;
+var stripDepth = %5;
+// Output geometries of the last report: Krema tests the pointer against the same ones.
+var outputRects = [];
+// Edge strips holding the pointer, as four bits per entry of outputRects.
+var lastStrips = [];
 var debounce = new QTimer();
 debounce.singleShot = true;
 debounce.interval = 50;
@@ -83,18 +93,45 @@ function report() {
         return;
     }
     lastReport = json;
-    callDBus("%2", "%3", "%4", "updatePanels", json);
+    outputRects = [];
+    for (var name in outputs) {
+        outputRects.push(outputs[name].geometry);
+    }
+    // The pointer can be in another strip now without having moved.
+    var p = workspace.cursorPos;
+    lastStrips = [];
+    updateStrips(p.x, p.y);
+    callDBus("%2", "%3", "%4", "updatePanels", json, p.x, p.y);
 }
 
+// Updates lastStrips for (x, y) in place and returns whether it changed.
+// Mirrored outputs overlap, so every output counts.
+function updateStrips(x, y) {
+    var changed = false;
+    for (var i = 0; i < outputRects.length; ++i) {
+        var g = outputRects[i];
+        var left = x - g[0], top = y - g[1];
+        var right = g[2] - 1 - left, bottom = g[3] - 1 - top;
+        var strips = 0;
+        if (left >= 0 && top >= 0 && right >= 0 && bottom >= 0) {
+            strips = (top < stripDepth ? 1 : 0) + (bottom < stripDepth ? 2 : 0) + (left < stripDepth ? 4 : 0) + (right < stripDepth ? 8 : 0);
+        }
+        if (strips !== lastStrips[i]) {
+            lastStrips[i] = strips;
+            changed = true;
+        }
+    }
+    return changed;
+}
+
+// Every report is a D-Bus call and a wakeup of Krema, and the reveal trigger
+// only asks whether the pointer is in one of these strips: report it when it
+// enters or leaves one, not while it moves inside or outside them.
 function reportCursor() {
     var p = workspace.cursorPos;
-    var x = Math.round(p.x), y = Math.round(p.y);
-    if (x === lastX && y === lastY) {
-        return;
+    if (updateStrips(p.x, p.y)) {
+        callDBus("%2", "%3", "%4", "notifyCursorMoved", p.x, p.y);
     }
-    lastX = x;
-    lastY = y;
-    callDBus("%2", "%3", "%4", "notifyCursorMoved", x, y);
 }
 
 function schedule() {
@@ -124,7 +161,7 @@ function hasSurface() {
 farewell.timeout.connect(function () {
     callDBus("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameHasOwner", "%2", function (alive) {
         if (!alive) {
-            callDBus("org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting", "unloadScript", "%5");
+            callDBus("org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting", "unloadScript", "%6");
         } else if (!hasSurface()) {
             farewell.interval = 1000;
             farewell.start();
@@ -154,21 +191,78 @@ for (var k = 0; k < existing.length; ++k) {
 }
 report();
 workspace.cursorPosChanged.connect(reportCursor);
-reportCursor();
 )JS";
 
-QDBusMessage scriptingCall(const QString &method)
+QDBusMessage scriptingCall(const QString &owner, const QString &method)
 {
-    return QDBusMessage::createMethodCall(kKWinService, kScriptingPath, kScriptingInterface, method);
+    return QDBusMessage::createMethodCall(owner, kScriptingPath, kScriptingInterface, method);
 }
 
-QRect rectFrom(const QJsonValue &value)
+// The answer normally takes well under a millisecond.
+constexpr int kOwnerTimeoutMs = 100;
+
+QDBusMessage ownerCall()
+{
+    auto call = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.DBus"),
+                                               QStringLiteral("/org/freedesktop/DBus"),
+                                               QStringLiteral("org.freedesktop.DBus"),
+                                               QStringLiteral("GetNameOwner"));
+    call << kKWinService;
+    return call;
+}
+
+// Far beyond any real layout, and small enough that adding coordinates and
+// sizes cannot overflow an int.
+constexpr int kMaxCoordinate = 1 << 20;
+
+bool isSaneCursor(int x, int y)
+{
+    return x >= -kMaxCoordinate && x <= kMaxCoordinate && y >= -kMaxCoordinate && y <= kMaxCoordinate;
+}
+
+/// [x, y, w, h] as a rectangle; nullopt unless it is four sane numbers.
+std::optional<QRect> rectFrom(const QJsonValue &value)
 {
     const QJsonArray a = value.toArray();
     if (a.size() != 4) {
-        return {};
+        return std::nullopt;
     }
-    return QRect(std::lround(a.at(0).toDouble()), std::lround(a.at(1).toDouble()), std::lround(a.at(2).toDouble()), std::lround(a.at(3).toDouble()));
+    std::array<int, 4> v;
+    for (int i = 0; i < 4; ++i) {
+        const QJsonValue number = a.at(i);
+        const double n = number.toDouble();
+        const double min = i < 2 ? -kMaxCoordinate : 0; // sizes start at 0
+        // Negated so that NaN fails too.
+        if (!number.isDouble() || !(n >= min && n <= kMaxCoordinate)) {
+            return std::nullopt;
+        }
+        v[i] = static_cast<int>(std::lround(n));
+    }
+    return QRect(v[0], v[1], v[2], v[3]);
+}
+
+/// The report of one output; nullopt when any part of it is malformed.
+std::optional<KWinPanelWatcher::OutputPanels> outputFrom(const QJsonValue &value)
+{
+    const QJsonObject entry = value.toObject();
+    const auto geometry = rectFrom(entry.value(QStringLiteral("geometry")));
+    const QJsonValue anchorValue = entry.value(QStringLiteral("anchor"));
+    const auto anchor = anchorValue.isNull() ? QRect() : rectFrom(anchorValue);
+    const QJsonValue panels = entry.value(QStringLiteral("panels"));
+    if (!geometry || !anchor || !panels.isArray()) {
+        return std::nullopt;
+    }
+    KWinPanelWatcher::OutputPanels output{*geometry, *anchor, {}};
+    const QJsonArray list = panels.toArray();
+    output.panels.reserve(list.size());
+    for (const QJsonValue &v : list) {
+        const auto panel = rectFrom(v);
+        if (!panel) {
+            return std::nullopt;
+        }
+        output.panels.append(*panel);
+    }
+    return output;
 }
 
 std::weak_ptr<KWinPanelWatcher> s_shared;
@@ -181,7 +275,6 @@ std::shared_ptr<KWinPanelWatcher> KWinPanelWatcher::acquire()
     }
     std::shared_ptr<KWinPanelWatcher> created(new KWinPanelWatcher());
     s_shared = created;
-    created->load();
     return created;
 }
 
@@ -189,10 +282,50 @@ KWinPanelWatcher::KWinPanelWatcher()
     : m_objectPath(kObjectPath)
 {
     // Reload the script when KWin (and with it every loaded script) restarts.
-    m_kwinWatcher = std::make_unique<QDBusServiceWatcher>(kKWinService, QDBusConnection::sessionBus(), QDBusServiceWatcher::WatchForRegistration);
-    connect(m_kwinWatcher.get(), &QDBusServiceWatcher::serviceRegistered, this, [this]() {
+    // A notification may be older than the owner already bound, so it only says
+    // when to ask again.
+    m_kwinWatcher = std::make_unique<QDBusServiceWatcher>(kKWinService, QDBusConnection::sessionBus(), QDBusServiceWatcher::WatchForOwnerChange);
+    connect(m_kwinWatcher.get(), &QDBusServiceWatcher::serviceOwnerChanged, this, [this](const QString & /*service*/, const QString &oldOwner) {
+        if (oldOwner == m_kwinOwner) {
+            m_ownerConfirmed = false; // refuse its reports until the answer
+        }
+        queryOwner();
+    });
+
+    // The bus daemon answers this, not KWin. Waiting for it keeps loadScript
+    // ahead of anything the caller does next: script ids depend on that order.
+    const QDBusReply<QString> owner = QDBusConnection::sessionBus().call(ownerCall(), QDBus::Block, kOwnerTimeoutMs);
+    m_kwinOwner = owner.value();
+    load();
+    if (!owner.isValid() && owner.error().name() != kNameHasNoOwner) {
+        queryOwner(); // the bus is stalled: KWin may well be there
+    }
+}
+
+void KWinPanelWatcher::queryOwner()
+{
+    const quint64 query = ++m_ownerQuery;
+    // No timeout: a late answer is still the right one.
+    auto *call = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(ownerCall(), std::numeric_limits<int>::max()), this);
+    connect(call, &QDBusPendingCallWatcher::finished, this, [this, query](QDBusPendingCallWatcher *w) {
+        w->deleteLater();
+        if (query != m_ownerQuery) {
+            return; // the owner changed again since
+        }
+        m_ownerConfirmed = true;
+        const QDBusPendingReply<QString> reply = *w;
+        const QString owner = reply.isValid() ? reply.value() : QString();
+        if (owner == m_kwinOwner) {
+            return;
+        }
+        // The script, its reports and a pending load went with the old KWin.
+        // Docks fall back to the screen edge until the new script reports.
+        ++m_generation;
+        m_kwinOwner = owner;
         m_pluginName.clear();
         m_cursorPos.reset();
+        m_outputs.clear();
+        setAvailable(false);
         load();
     });
 }
@@ -245,6 +378,7 @@ bool KWinPanelWatcher::ensureScriptFile()
                                                             bus.baseService(),
                                                             m_objectPath,
                                                             kWatcherInterface,
+                                                            QString::number(kEdgeTriggerThickness),
                                                             QFileInfo(file->fileName()).completeBaseName());
     file->write(script.toUtf8());
     file->flush();
@@ -257,7 +391,7 @@ void KWinPanelWatcher::load()
     if (!m_pluginName.isEmpty()) {
         return;
     }
-    if (!ensureScriptFile()) {
+    if (m_kwinOwner.isEmpty() || !ensureScriptFile()) {
         setAvailable(false);
         return;
     }
@@ -268,13 +402,13 @@ void KWinPanelWatcher::load()
     const quint64 generation = ++m_generation;
     m_pluginName = QFileInfo(m_scriptFile->fileName()).completeBaseName();
 
-    auto loadCall = scriptingCall(QStringLiteral("loadScript"));
+    auto loadCall = scriptingCall(m_kwinOwner, QStringLiteral("loadScript"));
     loadCall << m_scriptFile->fileName() << m_pluginName;
     auto *call = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(loadCall), this);
     connect(call, &QDBusPendingCallWatcher::finished, this, [this, generation](QDBusPendingCallWatcher *w) {
         w->deleteLater();
         if (generation != m_generation) {
-            return; // superseded by a reload
+            return; // that KWin is gone
         }
         const QDBusPendingReply<int> reply = *w;
         if (reply.isError() || reply.value() < 0) {
@@ -285,10 +419,9 @@ void KWinPanelWatcher::load()
             return;
         }
         auto run =
-            QDBusMessage::createMethodCall(kKWinService, QStringLiteral("/Scripting/Script%1").arg(reply.value()), kScriptInterface, QStringLiteral("run"));
+            QDBusMessage::createMethodCall(m_kwinOwner, QStringLiteral("/Scripting/Script%1").arg(reply.value()), kScriptInterface, QStringLiteral("run"));
         QDBusConnection::sessionBus().call(run, QDBus::NoBlock);
         qCDebug(lcPanelWatcher) << "Watching panels with KWin script" << reply.value();
-        setAvailable(true);
     });
 }
 
@@ -297,7 +430,7 @@ void KWinPanelWatcher::unload()
     if (m_pluginName.isEmpty()) {
         return;
     }
-    auto unloadCall = scriptingCall(QStringLiteral("unloadScript"));
+    auto unloadCall = scriptingCall(m_kwinOwner, QStringLiteral("unloadScript"));
     unloadCall << m_pluginName;
     // Wait briefly so the script does not outlive Krema when it quits.
     QDBusConnection::sessionBus().call(unloadCall, QDBus::Block, 1000);
@@ -313,47 +446,53 @@ void KWinPanelWatcher::setAvailable(bool available)
     Q_EMIT availableChanged();
 }
 
-void KWinPanelWatcher::updatePanels(const QString &json)
+bool KWinPanelWatcher::refuseForeignCall() const
 {
+    if (!calledFromDBus() || (m_ownerConfirmed && message().service() == m_kwinOwner)) {
+        return false;
+    }
+    sendErrorReply(QDBusError::AccessDenied, QStringLiteral("Only KWin may call this"));
+    return true;
+}
+
+void KWinPanelWatcher::updatePanels(const QString &json, int cursorX, int cursorY)
+{
+    if (refuseForeignCall()) {
+        return;
+    }
     if (m_pluginName.isEmpty()) {
         return; // stale report from a script being unloaded
     }
-    QJsonParseError error;
-    const QJsonDocument doc = QJsonDocument::fromJson(json.toUtf8(), &error);
-    if (error.error != QJsonParseError::NoError || !doc.isObject()) {
-        qCWarning(lcPanelWatcher) << "Malformed panel report:" << error.errorString();
+    const QJsonDocument doc = QJsonDocument::fromJson(json.toUtf8());
+    if (!doc.isObject() || !isSaneCursor(cursorX, cursorY)) {
+        qCWarning(lcPanelWatcher) << "Dropped a malformed panel report";
         return;
     }
 
     QHash<QString, OutputPanels> outputs;
     const QJsonObject root = doc.object();
     for (auto it = root.begin(); it != root.end(); ++it) {
-        const QJsonObject entry = it.value().toObject();
-        OutputPanels panels;
-        panels.geometry = rectFrom(entry.value(QStringLiteral("geometry")));
-        panels.anchor = rectFrom(entry.value(QStringLiteral("anchor")));
-        const QJsonArray list = entry.value(QStringLiteral("panels")).toArray();
-        for (const QJsonValue &v : list) {
-            panels.panels.append(rectFrom(v));
+        auto output = outputFrom(it.value());
+        if (!output) {
+            qCWarning(lcPanelWatcher) << "Dropped a malformed panel report for output" << it.key();
+            return;
         }
-        outputs.insert(it.key(), panels);
+        outputs.insert(it.key(), *std::move(output));
     }
     m_outputs = std::move(outputs);
+    m_cursorPos = QPoint(cursorX, cursorY);
     qCDebug(lcPanelWatcher) << "Panel report:" << json;
+    setAvailable(true);
     Q_EMIT panelsChanged();
 }
 
 void KWinPanelWatcher::notifyCursorMoved(int x, int y)
 {
-    if (m_pluginName.isEmpty()) {
+    if (refuseForeignCall() || m_pluginName.isEmpty() || !isSaneCursor(x, y)) {
         return;
     }
-    const QPoint pos(x, y);
-    if (m_cursorPos == pos) {
-        return;
-    }
-    m_cursorPos = pos;
-    Q_EMIT cursorMoved(pos);
+    m_cursorPos = QPoint(x, y);
+    Q_EMIT cursorMoved();
 }
 
 } // namespace krema

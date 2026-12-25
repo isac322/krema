@@ -16,8 +16,10 @@
 // Must run under run-with-kwin.sh, which provides WAYLAND_DISPLAY, a private
 // session bus and throwaway XDG directories.
 
+#include "fakepointer.h"
 #include "krema.h"
 #include "models/dockactions.h"
+#include "models/dockcontextmenu.h"
 #include "models/dockmodel.h"
 #include "models/launcherentrytracker.h"
 #include "models/notificationtracker.h"
@@ -27,6 +29,7 @@
 #include "shell/outputordermonitor.h"
 
 #include <KAboutData>
+#include <LayerShellQt/Window>
 #include <catch2/catch_session.hpp>
 #include <catch2/catch_test_macros.hpp>
 
@@ -43,6 +46,7 @@
 #include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTest>
+#include <QThread>
 #include <QtQml>
 
 #include <algorithm>
@@ -340,6 +344,23 @@ void runEdge(Edge edge)
     }
 }
 
+/// Real input through KWin. A context menu that no real input has opened is
+/// dismissed at once.
+krema::test::FakePointer *g_pointer = nullptr;
+
+/// The popup of the app menu; it exists once the menu was opened.
+QQuickView *appMenuView()
+{
+    const auto windows = QGuiApplication::topLevelWindows();
+    for (auto *window : windows) {
+        auto *view = qobject_cast<QQuickView *>(window);
+        if (view && view->source().fileName() == QLatin1String("AppMenuPopup.qml")) {
+            return view;
+        }
+    }
+    return nullptr;
+}
+
 } // namespace
 
 TEST_CASE("Hovering and clicking selects the icon under the pointer on every edge", "[hit-test]")
@@ -430,19 +451,9 @@ TEST_CASE("The app menu stays open when it is toggled right after it was mapped 
         app().settings->setAppMenuEnabled(false);
     });
     auto *shell = manager->primaryShell();
-    const auto findMenu = []() -> QQuickView * {
-        const auto windows = QGuiApplication::topLevelWindows();
-        for (auto *window : windows) {
-            auto *view = qobject_cast<QQuickView *>(window);
-            if (view && view->source().fileName() == QLatin1String("AppMenuPopup.qml")) {
-                return view;
-            }
-        }
-        return nullptr;
-    };
     QTest::qWait(500); // the button moves in
     shell->toggleAppMenu();
-    auto *menu = findMenu();
+    auto *menu = appMenuView();
     REQUIRE(menu);
 
     // Open it again as soon as it is hidden, while the focus events of its last
@@ -480,12 +491,97 @@ TEST_CASE("The app menu stays open when it is toggled right after it was mapped 
     }
 }
 
+TEST_CASE("The app menu stays open after its context menu was used", "[app-menu]")
+{
+    pinLaunchers();
+    const auto manager = settledDock();
+    app().settings->setAppMenuEnabled(true);
+    const auto restore = qScopeGuard([] {
+        app().settings->setAppMenuEnabled(false);
+    });
+    auto *shell = manager->primaryShell();
+    QTest::qWait(500); // the button moves in
+    shell->toggleAppMenu();
+    auto *menu = appMenuView();
+    REQUIRE(menu);
+
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            return menu->isActive() && menu->activeFocusItem();
+        },
+        kTimeoutMs));
+    QTest::qWait(300); // the opening animation
+    // Click into the search field. The menu is anchored to the bottom left.
+    const QMargins margins = LayerShellQt::Window::get(menu)->margins();
+    const QRect screen = menu->screen()->geometry();
+    const QPoint origin(screen.left() + margins.left(), screen.bottom() + 1 - margins.bottom() - menu->height());
+    const auto *field = menu->activeFocusItem();
+    REQUIRE(g_pointer->isValid());
+    g_pointer->moveTo(origin + field->mapToScene(field->boundingRect().center()).toPoint());
+    g_pointer->click();
+    QTest::qWait(100);
+    REQUIRE(menu->isVisible());
+
+    // The chosen action runs before the focus can come back. On a slow machine
+    // it takes long.
+    QObject::connect(shell->contextMenu(), &krema::DockContextMenu::openChanged, menu, [shell]() {
+        if (!shell->contextMenu()->isOpen()) {
+            QThread::msleep(300);
+        }
+    });
+    const auto isSearching = [menu] {
+        return menu->rootObject()->property("searching").toBool();
+    };
+    for (int i = 0; i < 4; ++i) {
+        INFO("round " << i);
+        REQUIRE(QTest::qWaitFor(
+            [&] {
+                return menu->isActive();
+            },
+            kTimeoutMs));
+        for (const char key : {'k', 'r', 'e', 'm', 'a'}) {
+            QTest::keyClick(menu, key);
+        }
+        REQUIRE(QTest::qWaitFor(isSearching, kTimeoutMs));
+        QTest::keyClick(menu, Qt::Key_Menu);
+        // Once it has the focus, the app menu can only get it back from KWin.
+        REQUIRE(QTest::qWaitFor(
+            [] {
+                const auto *popup = QApplication::activePopupWidget();
+                return popup && popup->windowHandle() == QGuiApplication::focusWindow();
+            },
+            kTimeoutMs));
+        // The last entry pins or unpins the application.
+        QTest::keyClick(QApplication::activePopupWidget(), Qt::Key_Up);
+        QTest::keyClick(QApplication::activePopupWidget(), Qt::Key_Return);
+        CHECK_FALSE(shell->contextMenu()->isOpen());
+        QTest::qWait(500);
+        REQUIRE(menu->isVisible());
+        REQUIRE(menu->isActive());
+
+        // The menu still takes keys: one Escape clears the search, no more.
+        QTest::keyClick(menu, Qt::Key_Escape);
+        CHECK(QTest::qWaitFor(
+            [&] {
+                return !isSearching();
+            },
+            2000));
+        QTest::qWait(300);
+        REQUIRE(menu->isVisible());
+    }
+}
+
 int main(int argc, char *argv[])
 {
-    // Opt into the layer-shell platform plugin, like the real dock.
-    qputenv("QT_WAYLAND_SHELL_INTEGRATION", "layer-shell");
+    // Before the application, which looks for a pointer when it connects.
+    krema::test::FakePointer pointer("krema tests", "real clicks");
+    g_pointer = &pointer;
 
     QApplication application(argc, argv);
+    // Opt into the layer-shell platform plugin, like Application::run(). Set any
+    // earlier, it makes context menus layer surfaces as well. KWin activates
+    // those, and nothing gets the focus back when they close.
+    qputenv("QT_WAYLAND_SHELL_INTEGRATION", "layer-shell");
     if (QQuickStyle::name().isEmpty()) {
         QQuickStyle::setStyle(QStringLiteral("org.kde.desktop"));
     }

@@ -50,9 +50,6 @@ AppMenuController::AppMenuController(DockView *dockView, DockActions *actions, D
     connect(m_dockView, &DockView::edgeChanged, this, &AppMenuController::close);
     connect(m_contextMenu, &DockContextMenu::desktopActionLaunched, this, &AppMenuController::close);
 
-    m_focusReturnTimer.setSingleShot(true);
-    m_focusReturnTimer.setInterval(200);
-    connect(&m_focusReturnTimer, &QTimer::timeout, this, &AppMenuController::closeIfFocusLost);
     m_hideTimer.setSingleShot(true);
     connect(&m_hideTimer, &QTimer::timeout, this, &AppMenuController::hideView);
     connect(m_contextMenu, &DockContextMenu::openChanged, this, [this]() {
@@ -64,7 +61,7 @@ AppMenuController::AppMenuController(DockView *dockView, DockActions *actions, D
             return;
         }
         if (m_open) {
-            m_focusReturnTimer.start();
+            awaitFocusReturn();
         }
         if (m_hideAfterContextMenu) {
             m_hideAfterContextMenu = false;
@@ -272,7 +269,6 @@ void AppMenuController::close()
         return;
     }
     m_open = false;
-    m_focusReturnTimer.stop();
     m_model->setActive(false);
     // From here on nothing may depend on the popup's animation: a closed menu
     // that kept its input would lock the user out of the desktop.
@@ -334,6 +330,22 @@ void AppMenuController::setInputRegion(const QRegion &region)
     }
 }
 
+void AppMenuController::awaitFocusReturn()
+{
+    ++m_focusReturns;
+    // Queued: the context menu is still on the screen, and its action runs
+    // before this returns to the event loop. KWin hands the focus back after.
+    QMetaObject::invokeMethod(
+        this,
+        [this]() {
+            afterCompositorCaughtUp(this, [this]() {
+                --m_focusReturns;
+                closeIfFocusLost();
+            });
+        },
+        Qt::QueuedConnection);
+}
+
 void AppMenuController::closeIfFocusLost()
 {
     if (!m_open || m_settling) {
@@ -345,7 +357,7 @@ void AppMenuController::closeIfFocusLost()
     }
     // A click elsewhere activates another window. The menu's own context menu
     // takes the focus too, but only borrows it.
-    if (m_hadFocus && !m_contextMenu->isOpen() && !m_focusReturnTimer.isActive()) {
+    if (m_hadFocus && !m_contextMenu->isOpen() && m_focusReturns == 0) {
         close();
     }
 }

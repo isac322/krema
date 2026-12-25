@@ -89,6 +89,8 @@ private:
     void setInputRegion(const QRegion &region);
     void setKeyboardInteractive(bool interactive);
     void showView();
+    /// The context menu closes: its focus goes back to the menu or elsewhere.
+    void awaitFocusReturn();
     void closeIfFocusLost();
 
     DockView *m_dockView;
@@ -100,11 +102,10 @@ private:
     WindowHider *m_hider = nullptr;
     QRect m_popupRect;
     QElapsedTimer m_openTimer;
-    // Lets KWin hand the focus back after the menu's context menu closed.
-    QTimer m_focusReturnTimer;
     // Unmaps the surface after the closing animation, whether or not it ran.
     QTimer m_hideTimer;
     bool m_open = false;
+    int m_focusReturns = 0; // closed context menus whose focus is still on its way
     bool m_settling = false; // unmapped, but late focus events may be on their way
     bool m_revealed = false;
     bool m_hadFocus = false;

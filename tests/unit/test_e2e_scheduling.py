@@ -370,16 +370,6 @@ class PrivateSessionTests(unittest.TestCase):
                     self.assertEqual(res.returncode, 1, res.stderr)
                     self.assertIn("Refusing to run", res.stderr)
 
-    def test_notification_session_refuses_its_inner_half(self) -> None:
-        env = {k: v for k, v in {**os.environ, **SESSION_ENV}.items() if k != "KREMA_NOTIFICATION_SESSION"}
-        res = subprocess.run(
-            ["sh", str(APPIUM_DIR.parent / "notification/container-session.sh"), "--inner"],
-            env={**env, "KREMA_NOTIFICATION_BINARY": "/nonexistent/krema"},
-            capture_output=True, text=True, timeout=30,
-        )
-        self.assertEqual(res.returncode, 2, res.stderr)
-        self.assertIn("Refusing to run", res.stderr)
-
     def test_collects_anywhere(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

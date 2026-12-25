@@ -15,10 +15,12 @@
 // tell which window's live content a preview thumbnail shows.
 
 #include <QApplication>
-#include <QCommandLineParser>
 #include <QColor>
+#include <QCommandLineParser>
 #include <QDBusConnection>
 #include <QDBusMessage>
+#include <QDBusReply>
+#include <QDBusUnixFileDescriptor>
 #include <QDrag>
 #include <QFile>
 #include <QFileInfo>
@@ -41,6 +43,7 @@
 
 #include <csignal>
 #include <cstdio>
+#include <fcntl.h>
 #include <optional>
 #include <sys/socket.h>
 #include <unistd.h>
@@ -92,12 +95,40 @@ protected:
 private:
     QString m_title;
 };
+/// Register @p paths with the file transfer portal for one retrieval. Qt adds
+/// such a key to a drag by itself only since 6.10.
+QByteArray portalKey(const QStringList &paths)
+{
+    const auto call = [](const QString &method, const QVariantList &arguments) {
+        auto message = QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.portal.Documents"),
+                                                      QStringLiteral("/org/freedesktop/portal/documents"),
+                                                      QStringLiteral("org.freedesktop.portal.FileTransfer"),
+                                                      method);
+        message.setArguments(arguments);
+        return QDBusConnection::sessionBus().call(message);
+    };
+    const QDBusReply<QString> key = call(QStringLiteral("StartTransfer"), {QVariantMap{{QStringLiteral("autostop"), true}}});
+    QList<QDBusUnixFileDescriptor> files;
+    for (const QString &path : paths) {
+        QDBusUnixFileDescriptor file;
+        file.giveFileDescriptor(::open(QFile::encodeName(path).constData(), O_PATH | O_CLOEXEC));
+        files.append(file);
+    }
+    const QDBusMessage added = call(QStringLiteral("AddFiles"), {key.value(), QVariant::fromValue(files), QVariantMap()});
+    if (!key.isValid() || added.type() == QDBusMessage::ErrorMessage) {
+        qFatal("The file transfer portal refused the files: %s; %s", qPrintable(key.error().message()), qPrintable(added.errorMessage()));
+    }
+    return key.value().toUtf8();
+}
+
 class DragSourceWindow : public QWidget
 {
 public:
-    DragSourceWindow(QStringList paths, QString eventsPath)
+    DragSourceWindow(QStringList paths, QString eventsPath, Qt::DropActions actions, QString payload)
         : m_paths(std::move(paths))
         , m_eventsPath(std::move(eventsPath))
+        , m_actions(actions)
+        , m_payload(std::move(payload))
     {
         setWindowTitle(QStringLiteral("PR137 external MIME source"));
         resize(240, 120);
@@ -163,9 +194,24 @@ protected:
         }
         mime->setText(uriLines.join(QLatin1Char('\n')));
 
+        const QString transfer = QStringLiteral("application/vnd.portal.filetransfer");
+        if (m_payload == QLatin1String("text")) {
+            const QString text = mime->text();
+            mime->clear();
+            mime->setText(text);
+        } else if (m_payload == QLatin1String("stale-key")) {
+            mime->setData(transfer, QByteArrayLiteral("expired_key"));
+        } else if (m_payload == QLatin1String("portal")) {
+            mime->setData(transfer, portalKey(m_paths));
+        }
         QDrag drag(this);
         drag.setMimeData(mime);
-        const Qt::DropAction action = drag.exec(Qt::CopyAction);
+        // The action the target under the pointer accepts, 0 for none. The
+        // compositor cancels a drag that is released before one is accepted.
+        connect(&drag, &QDrag::actionChanged, this, [this](Qt::DropAction accepted) {
+            record(QJsonObject{{QStringLiteral("event"), QStringLiteral("drag-action")}, {QStringLiteral("action"), int(accepted)}});
+        });
+        const Qt::DropAction action = drag.exec(m_actions, Qt::CopyAction);
         record(QJsonObject{{QStringLiteral("event"), QStringLiteral("drag-finished")},
                            {QStringLiteral("action"), int(action)}});
     }
@@ -181,6 +227,8 @@ protected:
 private:
     QStringList m_paths;
     QString m_eventsPath;
+    Qt::DropActions m_actions;
+    QString m_payload;
     std::optional<QPoint> m_pressPosition;
 };
 
@@ -212,6 +260,12 @@ int main(int argc, char **argv)
     parser.addOption({QStringLiteral("color"), QStringLiteral("Solid background color of the window content (e.g. red, #00ff00)"), QStringLiteral("color")});
     parser.addOption({QStringLiteral("icon-path"), QStringLiteral("Explicit local test icon path"), QStringLiteral("path")});
     parser.addOption({QStringLiteral("drag-source"), QStringLiteral("Run as an external MIME drag source")});
+    parser.addOption(
+        {QStringLiteral("actions"), QStringLiteral("Actions offered by --drag-source: copy, move or both"), QStringLiteral("actions"), QStringLiteral("copy")});
+    parser.addOption({QStringLiteral("payload"),
+                      QStringLiteral("What --drag-source sends: files, portal (with a transfer key), stale-key or text"),
+                      QStringLiteral("payload"),
+                      QStringLiteral("files")});
     parser.addOption({QStringLiteral("events"), QStringLiteral("JSONL event log path"), QStringLiteral("path")});
     parser.addPositionalArgument(QStringLiteral("paths"), QStringLiteral("Local files to include in the drag"));
     parser.setOptionsAfterPositionalArgumentsMode(QCommandLineParser::ParseAsOptions);
@@ -234,7 +288,14 @@ int main(int argc, char **argv)
             fprintf(stderr, "--drag-source requires --events and at least one path\n");
             return 2;
         }
-        DragSourceWindow window(paths, eventsPath);
+        DragSourceWindow window(
+            paths,
+            eventsPath,
+            [&parser]() -> Qt::DropActions {
+                const QString actions = parser.value(QStringLiteral("actions"));
+                return actions == QLatin1String("move") ? Qt::MoveAction : actions == QLatin1String("both") ? Qt::CopyAction | Qt::MoveAction : Qt::CopyAction;
+            }(),
+            parser.value(QStringLiteral("payload")));
         QObject::connect(&app, &QCoreApplication::aboutToQuit, &window, [&window] {
             window.close();
         });

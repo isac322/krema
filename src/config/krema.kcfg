@@ -164,6 +164,18 @@
       <max>1</max>
     </entry>
 
+    <entry name="RevealOnAttention" type="Bool">
+      <label>Show the hidden dock when an app demands attention</label>
+      <default>false</default>
+    </entry>
+
+    <entry name="AttentionRevealDuration" type="Int">
+      <label>Time the dock stays shown for attention in seconds (0 = until the attention is cleared)</label>
+      <default>5</default>
+      <min>0</min>
+      <max>60</max>
+    </entry>
+
     <entry name="BackgroundOpacity" type="Double">
       <label>Background opacity</label>
       <default>0.6</default>
@@ -386,6 +398,17 @@
     <entry name="PinnedLaunchers" type="StringList">
       <label>Pinned launcher URLs</label>
       <default>applications:org.kde.dolphin.desktop,applications:org.kde.konsole.desktop,applications:org.kde.kate.desktop,applications:systemsettings.desktop</default>
+    </entry>
+
+    <entry name="ShowTrash" type="Bool">
+      <label>Show a Trash item in the dock</label>
+      <default>false</default>
+    </entry>
+
+    <entry name="TrashSlot" type="Int">
+      <label>Number of pinned launchers in front of the Trash item (-1 = end of the dock)</label>
+      <default>-1</default>
+      <min>-1</min>
     </entry>
 
     <entry name="SeparateLaunchers" type="Bool">

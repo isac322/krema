@@ -58,3 +58,34 @@ function normalizedUrls(drop) {
     }
     return urls
 }
+
+// Whether the user and the source agree to "copied", the only answer the dock
+// gives (see DockView::keepDragCopyOnly()). Shift asks for a move by the source.
+function hearsCopy(offer) {
+    return offer.copy && !(offer.move && (offer.modifiers & Qt.ShiftModifier))
+}
+
+// What a drop would do: "reject", "trash", "open" (files with an app) or "pin".
+// The one place that decides, while hovering and on release.
+//
+// offer: copy, move  - actions the source offers
+//        files       - carries files, judged by its formats
+//        modifiers   - keys held
+//        urls        - number of URLs     (1 until they are read)
+//        launcher    - a .desktop file    (true until they are read)
+// dock:  settled     - fully shown; nothing lands on icons still sliding in
+//        target      - under the pointer now: "trash", "app", "panel" or "" (outside)
+//        highlighted - on release: that target is the one the user was shown
+function decide(offer, dock) {
+    if (!hearsCopy(offer) || offer.urls === 0 || !dock.settled || dock.target === "" || !dock.highlighted)
+        return "reject"
+    if (dock.target === "trash") {
+        // Ctrl asks for a copy, Alt for a link, and without Move the source
+        // does not give its files away.
+        const keeps = offer.modifiers & (Qt.ControlModifier | Qt.AltModifier)
+        return offer.files && offer.move && !keeps ? "trash" : "reject"
+    }
+    if (offer.launcher)
+        return "pin"
+    return dock.target === "app" ? "open" : "reject"
+}

@@ -2337,3 +2337,52 @@ def test_set029_panel_border_applies_live_and_persists(krema: Krema, apps: TestW
     close_color_popover(krema, popover)
     assert custom_color_selected(krema, "Border color")
     close_settings(krema)
+
+
+# ------------------------------------------------------------------- SET-030
+ATTENTION_SWITCH = f"{SETTINGS}//check_box[@name='Show the dock when an app calls']"
+ATTENTION_DURATION = f"{SETTINGS}//slider[@name='Reveal duration']"
+
+
+@pytest.mark.kremarc({"PinnedLaunchers": [], "VisibilityMode": kcfg.ALWAYS_VISIBLE})
+def test_set030_attention_reveal_applies_to_hiding_modes_autosaves_and_persists(krema: Krema, apps: TestWindows) -> None:
+    """The attention reveal is disabled in Always visible and off by default.
+    Its timeline follows the switch, saves live, ends at "Once I answer"
+    (stored as 0) and survives a restart."""
+
+    def enabled(xpath: str) -> bool:
+        return has_state(krema.wait_for(xpath), "enabled")
+
+    apps.open("Alpha")
+    krema.wait_for_item("Alpha")
+    open_settings(krema)
+    open_page(krema, "Behavior")
+    assert not enabled(ATTENTION_SWITCH), "Always visible has no hidden dock to reveal"
+    assert not enabled(ATTENTION_DURATION)
+
+    pick(krema, "Visibility mode", "Auto hide")
+    switch = scroll_into_view(krema, ATTENTION_SWITCH)
+    assert enabled(ATTENTION_SWITCH)
+    assert not has_state(switch, "checked"), "the attention reveal is off by default"
+    assert not enabled(ATTENTION_DURATION), "the timeline waits for the switch"
+    click_el(krema, switch)
+    wait_until(lambda: config_value(krema, "RevealOnAttention") == "true", message="attention reveal autosaved")
+    wait_until(lambda: enabled(ATTENTION_DURATION), message="timeline enabled")
+
+    # The infinite stop takes the last 14 % of the line.
+    slider = focus_slider(krema, ATTENTION_DURATION, lambda v, r: round(r.x + 40 + 0.86 * math.sqrt(v / 60) * (r.width - 54)))
+    before = slider_value(slider)
+    inp.key("right")
+    wait_until(lambda: config_value(krema, "AttentionRevealDuration") == str(int(before) + 1), message="duration autosaved")
+    inp.key("end")
+    wait_until(lambda: config_value(krema, "AttentionRevealDuration") == "0", message="until answered autosaved as 0")
+    krema.wait_for(f"{ATTENTION_DURATION}[contains(@description, 'Once I answer')]")
+
+    close_settings(krema)
+    krema.restart()
+    krema.wait_for_item("Alpha")
+    open_settings(krema)
+    open_page(krema, "Behavior")
+    assert has_state(scroll_into_view(krema, ATTENTION_SWITCH), "checked"), "the switch survives a restart"
+    assert slider_value(krema.wait_for(ATTENTION_DURATION)) == 0, "the infinite stop survives a restart"
+    close_settings(krema)

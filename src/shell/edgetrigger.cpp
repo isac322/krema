@@ -6,6 +6,8 @@
 #include "platform/dockplatformfactory.h"
 #include "utils/inputregion.h"
 
+#include <QDragEnterEvent>
+#include <QMimeData>
 #include <QPainter>
 #include <QScreen>
 #include <QSurfaceFormat>
@@ -49,6 +51,11 @@ void EdgeTrigger::setEdge(DockPlatform::Edge edge)
     applySize();
 }
 
+void EdgeTrigger::setFollowsDrags(bool follows)
+{
+    m_followsDrags = follows;
+}
+
 bool EdgeTrigger::isHovered() const
 {
     return m_hovered;
@@ -87,9 +94,18 @@ void EdgeTrigger::setHovered(bool hovered)
 bool EdgeTrigger::event(QEvent *event)
 {
     switch (event->type()) {
+    case QEvent::DragEnter:
+        // A drag sends no pointer events. The strip itself takes no drops: the
+        // event stays unaccepted, and the revealed dock gets the drag.
+        if (m_followsDrags && static_cast<QDragEnterEvent *>(event)->mimeData()->hasUrls()) {
+            setHovered(true);
+        }
+        break;
     case QEvent::Enter:
         setHovered(true);
         break;
+    case QEvent::DragLeave:
+    case QEvent::Drop:
     case QEvent::Leave:
         setHovered(false);
         break;

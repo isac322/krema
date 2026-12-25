@@ -7,6 +7,7 @@
 
 #include <QModelIndex>
 #include <QObject>
+#include <QPersistentModelIndex>
 #include <QRegion>
 #include <QTimer>
 
@@ -138,6 +139,8 @@ Q_SIGNALS:
     void focusedThumbnailIndexChanged();
 
 private:
+    /// Follow the previewed item to its new row, or hide without it.
+    void syncParentIndex();
     void updateInputRegion();
     void applyEdgeLayout();
     void refreshPopupGeometry();
@@ -158,7 +161,10 @@ private:
     bool m_visible = false;
     bool m_previewHovered = false;
     bool m_held = false;
-    int m_parentIndex = -1;
+    /// The previewed item. Persistent: rows shift while the popup is open, and
+    /// its buttons must never act on a neighbour.
+    QPersistentModelIndex m_parent;
+    int m_parentIndex = -1; ///< Last announced row of m_parent.
 
     qreal m_contentX = 0;
     qreal m_contentY = 0;

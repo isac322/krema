@@ -14,6 +14,8 @@ class KremaSettings;
 namespace krema
 {
 
+class AttentionReveal;
+class AttentionTracker;
 class DockModel;
 class LauncherEntryTracker;
 class MultiDockManager;
@@ -48,11 +50,15 @@ public:
 
 private:
     void registerGlobalShortcuts();
+    /// Creates the attention reveal and keeps it in sync with the settings.
+    void setupAttentionReveal();
 
     std::unique_ptr<KremaSettings> m_settings;
     std::unique_ptr<DockModel> m_dockModel;
     std::unique_ptr<NotificationTracker> m_notificationTracker;
     std::unique_ptr<LauncherEntryTracker> m_launcherEntryTracker;
+    std::unique_ptr<AttentionTracker> m_attentionTracker;
+    std::unique_ptr<AttentionReveal> m_attentionReveal;
     std::unique_ptr<MultiDockManager> m_dockManager;
     KActionCollection *m_actionCollection = nullptr;
 };

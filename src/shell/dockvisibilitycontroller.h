@@ -12,7 +12,9 @@
 
 #include <QModelIndex>
 #include <QObject>
+#include <QStringList>
 #include <QTimer>
+#include <QUrl>
 #include <QVariantList>
 
 class QWindow;
@@ -38,6 +40,8 @@ class DockVisibilityController : public QObject
 
     Q_PROPERTY(bool dockVisible READ isDockVisible NOTIFY dockVisibleChanged)
     Q_PROPERTY(int mode READ mode WRITE setMode NOTIFY modeChanged)
+    /// Apps the dock is shown for; see isAttentionPending().
+    Q_PROPERTY(QStringList attentionApps READ attentionApps NOTIFY attentionAppsChanged)
 public:
     explicit DockVisibilityController(DockPlatform *platform,
                                       QAbstractItemModel *tasksModel,
@@ -60,12 +64,23 @@ public:
     /// In AlwaysVisible mode this is a no-op.
     Q_INVOKABLE void toggleVisibility();
 
+    /// Hold the dock shown for the attention of @p apps, or return to the
+    /// mode's behavior. Never changes focus or keyboard interactivity.
+    void setAttentionReveal(bool revealed, const QStringList &apps);
+
+    [[nodiscard]] QStringList attentionApps() const;
+
+    /// Whether the dock is shown for this app's attention.
+    Q_INVOKABLE bool isAttentionPending(const QUrl &launcherUrl, const QString &appId) const;
+
     /// Called when the mouse enters/leaves the dock area.
     Q_INVOKABLE void setHovered(bool hovered);
 
     /// Called from QML when the panel geometry changes.
     /// Used to restrict the input region to the visible panel area.
-    Q_INVOKABLE void setPanelRect(qreal x, qreal y, qreal width, qreal height);
+    /// @p restX and @p restY are where the panel is while the dock is shown and
+    /// not sliding.
+    Q_INVOKABLE void setPanelRect(qreal x, qreal y, qreal width, qreal height, qreal restX, qreal restY);
 
     /// Set the delay before the dock appears when the mouse enters the trigger area.
     void setShowDelay(int ms);
@@ -124,6 +139,9 @@ public:
 
 Q_SIGNALS:
     void dockVisibleChanged();
+    void attentionAppsChanged();
+    /// The user hid the dock while it was shown for attention.
+    void attentionDismissed();
     void modeChanged();
     void panelRectChanged();
     /// The pointer moved (anywhere on screen) during keyboard navigation.
@@ -192,9 +210,10 @@ private:
     int m_panelWidth = 0;
     int m_panelHeight = 0;
 
-    // Panel Y coordinate when the dock is visible (for overlap detection).
-    // This value persists even while m_panelY moves off-screen during hide animation.
-    int m_panelRefY = 0;
+    // Panel position when the dock is shown (for overlap detection), unaffected
+    // by the hide and show slides.
+    int m_panelRestX = 0;
+    int m_panelRestY = 0;
 
     // Animated outward extent (pixels beyond the panel that transformed icons
     // occupy). Used to restrict hovered input to the interactive area.
@@ -215,6 +234,10 @@ private:
     // Shared KWin script when watching the outer screen edge past panels
     std::shared_ptr<KWinPanelWatcher> m_edgeWatcher;
     bool m_watchingEdge = false;
+
+    // Held shown because an app wants attention (see AttentionReveal)
+    bool m_attentionRevealed = false;
+    QStringList m_attentionApps;
 
     // Interaction lock: dock stays visible while context menu / settings window is open
     int m_interactingCount = 0;

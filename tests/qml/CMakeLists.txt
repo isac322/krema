@@ -39,6 +39,7 @@ set(KREMA_QML_TEST_FILES
     tst_panel_background
     tst_preview_popup
     tst_shadow_geometry
+    tst_settings_behavior
 )
 
 foreach(test_name IN LISTS KREMA_QML_TEST_FILES)

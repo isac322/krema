@@ -42,6 +42,8 @@ public:
     /// settings hide badges for it.
     [[nodiscard]] Q_INVOKABLE int count(const QUrl &launcherUrl) const;
     [[nodiscard]] Q_INVOKABLE bool countVisible(const QUrl &launcherUrl) const;
+    /// Whether Plasma's badge settings show counts for the app at all.
+    [[nodiscard]] bool countAllowedFor(const QUrl &launcherUrl) const;
     /// Task progress in percent (0..100).
     [[nodiscard]] Q_INVOKABLE int progress(const QUrl &launcherUrl) const;
     [[nodiscard]] Q_INVOKABLE bool progressVisible(const QUrl &launcherUrl) const;

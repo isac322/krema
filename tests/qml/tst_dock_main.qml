@@ -122,6 +122,75 @@ Item {
             compare(urls.map(String), ["file:///tmp/a.txt", "file:///tmp/b.txt"])
         }
 
+        function test_dropDecision_data() {
+const files = { copy: true, move: true, files: true, modifiers: 0, urls: 1, launcher: false }
+            const dock = { settled: true, target: "trash", highlighted: true }
+            const row = (tag, offer, state, expected) => ({
+                tag: tag, offer: Object.assign({}, files, offer), dock: Object.assign({}, dock, state), expected: expected })
+            return [
+                row("files on Trash", {}, {}, "trash"),
+                row("a .desktop file on Trash", { launcher: true }, {}, "trash"),
+row("Move only, Trash", { copy: false }, {}, "reject"),
+                row("Move only, app", { copy: false }, { target: "app" }, "reject"),
+                row("Move only, launcher", { copy: false, launcher: true }, { target: "panel" }, "reject"),
+                row("Shift asks for Move, Trash", { modifiers: Qt.ShiftModifier }, {}, "reject"),
+                row("Shift asks for Move, app", { modifiers: Qt.ShiftModifier }, { target: "app" }, "reject"),
+                row("Shift without Move, app", { modifiers: Qt.ShiftModifier, move: false }, { target: "app" }, "open"),
+                row("Copy only, Trash", { move: false }, {}, "reject"),
+                row("Copy only, app", { move: false }, { target: "app" }, "open"),
+                row("no files, Trash", { files: false }, {}, "reject"),
+                row("no files, app", { files: false }, { target: "app" }, "open"),
+                row("Ctrl, Trash", { modifiers: Qt.ControlModifier }, {}, "reject"),
+                row("Alt, Trash", { modifiers: Qt.AltModifier }, {}, "reject"),
+                row("Ctrl, app", { modifiers: Qt.ControlModifier }, { target: "app" }, "open"),
+                row("no data", { urls: 0 }, {}, "reject"),
+                row("dock sliding in, Trash", {}, { settled: false }, "reject"),
+                row("dock sliding in, app", {}, { settled: false, target: "app" }, "reject"),
+                row("Trash slid under the pointer", {}, { highlighted: false }, "reject"),
+                row("app slid under the pointer", {}, { target: "app", highlighted: false }, "reject"),
+                row("files on an app", {}, { target: "app" }, "open"),
+                row("files on the background", {}, { target: "panel" }, "reject"),
+                row("launcher on the background", { launcher: true }, { target: "panel" }, "pin"),
+                row("launcher on an app", { launcher: true }, { target: "app" }, "pin"),
+                row("launcher outside the panel", { launcher: true }, { target: "" }, "reject"),
+                row("files outside the panel", {}, { target: "" }, "reject"),
+            ]
+        }
+        function test_dropDecision(data) {
+            compare(ExternalDrop.decide(data.offer, data.dock), data.expected)
+        }
+
+        Component {
+            id: dragFilesMock
+            QtObject {
+                property bool redeemable: true
+                signal released(var urls)
+                function release() { return redeemable }
+                function discard() {}
+            }
+        }
+
+        function test_dropOnTrashIsTakenOnlyIfItsFilesCanBeTold() {
+            addTasks(["A"])
+            DockModel.showTrash(1)
+            let dock = makeDock(2)
+            let area = findChild(dock, "externalDropArea")
+            let trash = items(dock)[1]
+            let at = trash.mapToItem(area, trash.width / 2, trash.height / 2)
+            for (const redeemable of [true, false]) {
+                DockModel.trash.trashed = []
+                area._offer = { copy: true, move: true, files: true }
+                let files = dragFilesMock.createObject(area, { redeemable: redeemable })
+                area._files = files
+                tryVerify(() => area._aim(at.x, at.y) && area.dropTarget === trash)
+                compare(area._dropWithTrash({ x: at.x, y: at.y }), redeemable)
+                compare(DockModel.trash.trashed.length, 0, "nothing before the check")
+                files.released(redeemable ? ["file:///tmp/a.txt"] : [])
+                compare(DockModel.trash.trashed.map(String), redeemable ? ["file:///tmp/a.txt"] : [])
+                area._finish()
+            }
+        }
+
         function addGroupTask(name = "Grouped") {
             let row = DockModel.tasksModel.addTask({
                 display: name,
@@ -549,7 +618,7 @@ Item {
             let its = items(dock)
             let panel = its[0].parent.parent
             // Isolate insertion-marker geometry from the hold-to-drag gesture.
-            dock._dragSourceIndex = 0
+            dock._dragItem = its[0]
             dock._dragTargetIndex = 2
             dock._dragActive = true
             let indicator = T.findFirst(dock, o => o.z === 150 && o.radius === 1
@@ -702,7 +771,7 @@ Item {
 
             // The nearest-drop midpoint and trailing hit edge both move with
             // the running zone. Raw Flow coordinates select the wrong task.
-            dock._dragSourceIndex = 2
+            dock._dragItem = its[2]
             let a = drawnBounds(its[2], dock)
             let b = drawnBounds(its[3], dock)
             let midpoint = (primaryNear(a) + primaryExtent(a) / 2
@@ -1098,6 +1167,16 @@ Item {
             hoverItem(items(dock)[1])
             tryCompare(PreviewController, "visible", true)
             compare(PreviewController.parentIndex, 1)
+        }
+
+        function test_tooltipShowsMarkupAsText() {
+            const title = "<img src='x'><b>Bold</b>"
+            DockSettings.previewEnabled = false
+            addTasks([title])
+            let dock = makeDock(1)
+            hoverItem(items(dock)[0])
+            tryVerify(() => T.findFirst(dock, o => o.text === title && o.visible) !== null)
+            compare(T.findFirst(dock, o => o.text === title && o.visible).textFormat, Text.PlainText)
         }
 
         function test_previewDisabledFallsBackToTooltip() {
@@ -2117,6 +2196,64 @@ Item {
             compare(dock.computeDropIndex(-1000), 0)
             compare(dock.computeDropIndex(100000), 3)
         }
+        // Trash is an item between the tasks: zones, drag targets and previews
+        // must not take it for a task.
+        function test_trashItem() {
+            DockSettings.separateLaunchers = true
+            DockSettings.previewEnabled = true
+            addTasks(["A", "B"], { IsLauncher: true, IsWindow: false })
+            addTasks(["C", "D"])
+            DockModel.pinnedTaskCount = 2
+            DockModel.showTrash(1)
+            let dock = makeDock(5)
+            let its = items(dock)
+            compare(its.map(it => it.displayName), ["A", "Trash", "B", "C", "D"])
+            compare(dock.taskZoneBoundary, 3)
+            verify(its[1].isTrash)
+            compare(its[1].accessibleDescription, "Empty")
+            DockModel.trash.empty = false
+            compare(its[1].accessibleDescription, "Contains items")
+
+            const at = i => its[i].mapToItem(dock, its[i].width / 2, 0).x
+            // A pinned task may cross Trash in its zone, a running one may not.
+            dock._dragItem = its[0]
+            compare(dock.computeDropIndex(at(1)), 1)
+            compare(dock.computeDropIndex(at(4)), 2)
+            dock._dragItem = its[4]
+            compare(dock.computeDropIndex(at(1)), 3)
+            // Trash itself goes anywhere.
+            dock._dragItem = its[1]
+            compare(dock.computeDropIndex(at(4)), 4)
+            dock._dragItem = null
+
+            hoverItem(its[1])
+            tryCompare(dock, "hoveredName", "Trash")
+            tryVerify(() => dockTooltip(dock).visible)
+            compare(PreviewController.callsTo("showPreview").length, 0)
+        }
+
+        function test_tooltipHidesWhenRowsDisappearUnderIt() {
+            addTasks(["A", "B"], { IsWindow: false })
+            let dock = makeDock(2)
+            hoverItem(items(dock)[1])
+            tryVerify(() => dockTooltip(dock).visible)
+            DockModel.tasksModel.removeTask(0)
+            verify(!dockTooltip(dock).visible)
+        }
+
+        function test_trashBoundaryAtTheEnd() {
+            DockSettings.separateLaunchers = true
+            addTasks(["A", "B"], { IsLauncher: true, IsWindow: false })
+            DockModel.pinnedTaskCount = 2
+            DockModel.showTrash(2)
+            let dock = makeDock(3)
+            // No running app: nothing to separate from Trash.
+            compare(dock.taskZoneBoundary, -1)
+            addTasks(["C"])
+            DockModel.showTrash(3)
+            tryCompare(dock, "taskZoneBoundary", 2)
+        }
+
         function test_separatedDragIndicatorUsesRunningRestSlots_data() {
             return dockEdges()
         }
@@ -2177,6 +2314,69 @@ Item {
             }
         }
 
+
+        // Drags @p item onto @p onto without letting go. Returns the pointer.
+        function startDrag(dock, item, onto) {
+            let from = centerOf(item)
+            let to = centerOf(onto)
+            mouseMove(stage, from.x, from.y)
+            tryCompare(dock, "hoveredIndex", item.index)
+            mousePress(stage, from.x, from.y, Qt.LeftButton)
+            tryCompare(dock, "_dragPending", true, 2000)
+            mouseMove(stage, from.x + 12, from.y, -1, Qt.LeftButton)
+            tryCompare(item, "isDragSource", true)
+            mouseMove(stage, to.x, to.y, -1, Qt.LeftButton)
+            return to
+        }
+
+        function setUpDrag() {
+            DockSettings.previewEnabled = false
+            DockSettings.maxZoomFactor = 1
+            addTasks(["A", "B", "C", "D"], { IsLauncher: true, IsWindow: false })
+            return makeDock(4)
+        }
+
+        function test_dragFollowsItsItem() {
+            let dock = setUpDrag()
+            let its = items(dock)
+            startDrag(dock, its[1], its[3])
+            compare(DockModel.rowHolds, 1)
+            DockModel.tasksModel.removeTask(0)
+            verify(its[1].isDragSource)
+            // The layout moved with the row that went away.
+            tryVerify(() => items(dock).length === 3)
+            let to = centerOf(its[3])
+            mouseMove(stage, to.x, to.y, -1, Qt.LeftButton)
+            mouseRelease(stage, to.x, to.y, Qt.LeftButton)
+            compare(DockActions.callsTo("moveTask").map(c => c.args), [[0, 2]])
+            compare(DockModel.rowHolds, 0)
+        }
+
+        function test_dragEndsWithItsItem_data() {
+            return [{ tag: "released", out: false }, { tag: "dragged out", out: true }]
+        }
+        function test_dragEndsWithItsItem(data) {
+            let dock = setUpDrag()
+            let its = items(dock)
+            let to = startDrag(dock, its[1], its[3])
+            DockModel.tasksModel.removeTask(1)
+            compare(dock._dragActive, false)
+            compare(DockModel.rowHolds, 0)
+            compare(DockVisibility.dragActive, false)
+            if (data.out) dock._pointerLeft()
+            mouseRelease(stage, to.x, to.y, Qt.LeftButton)
+            compare(DockActions.calls, [], "the release acted on another app")
+        }
+
+        // A repair that waited for the drop moves rows before the drop counts.
+        function test_dropCountsAfterWaitingRepair() {
+            let dock = setUpDrag()
+            let its = items(dock)
+            let to = startDrag(dock, its[1], its[3])
+            DockModel.onSettle = () => DockModel.tasksModel.removeTask(0)
+            mouseRelease(stage, to.x, to.y, Qt.LeftButton)
+            compare(DockActions.callsTo("moveTask").map(c => c.args), [[0, 2]])
+        }
 
         function test_isDesktopFileUrl_data() {
             return [

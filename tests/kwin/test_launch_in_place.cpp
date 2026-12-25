@@ -21,6 +21,8 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <QApplication>
+#include <QDBusInterface>
+#include <QDBusMessage>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
@@ -1218,6 +1220,396 @@ TEST_CASE("Real startup replacement preserves mixed-mode unpinned anchors", "[la
     }
     REQUIRE(awaitLayout({QStringLiteral("L0"), QStringLiteral("L1")}));
     CHECK(windowRows() == 0);
+}
+
+namespace
+{
+
+// layout() with Trash as "T".
+QStringList itemLayout()
+{
+    const QStringList tasks = layout();
+    QStringList items;
+    for (int index = 0; index < model().items()->rowCount(); ++index) {
+        const int row = model().taskRow(index);
+        items.append(row < 0 ? QStringLiteral("T") : tasks.value(row));
+    }
+    return items;
+}
+
+bool awaitItems(const QString &expected)
+{
+    const auto reached = [&expected] {
+        return itemLayout().join(QLatin1Char(' ')) == expected;
+    };
+    const bool settled = QTest::qWaitFor(reached, kTimeoutMs) && settleEvents() && reached();
+    UNSCOPED_INFO("expected " << expected.toStdString() << ", have " << itemLayout().join(QLatin1Char(' ')).toStdString());
+    return settled;
+}
+
+/// reaches() with Trash: the row of a new window can be replaced once more.
+bool reachesItems(const QString &expected)
+{
+    const auto reached = [&expected] {
+        return itemLayout().join(QLatin1Char(' ')) == expected;
+    };
+    if (QTest::qWaitFor(reached, kTimeoutMs)) {
+        QTest::qWait(500);
+    }
+    UNSCOPED_INFO("expected " << expected.toStdString() << ", have " << itemLayout().join(QLatin1Char(' ')).toStdString());
+    return reached();
+}
+
+/// awaitItems() with @p windows windows. Needed after a start: the row of the
+/// startup notification goes away before that of the window comes.
+bool awaitWindows(const QString &expected, int windows)
+{
+    const auto reached = [&] {
+        return windowRows() == windows && itemLayout().join(QLatin1Char(' ')) == expected;
+    };
+    const bool settled = QTest::qWaitFor(reached, kTimeoutMs) && settleEvents() && reached();
+    UNSCOPED_INFO("expected " << expected.toStdString() << " with " << windows << " windows, have " << itemLayout().join(QLatin1Char(' ')).toStdString()
+                              << " with " << windowRows());
+    return settled;
+}
+
+} // namespace
+
+TEST_CASE("Trash keeps its place among launchers, windows and restarts", "[launch-in-place][trash]")
+{
+    const auto cleanup = qScopeGuard([] {
+        model().setTrashVisible(false);
+        model().setTrashSlot(-1);
+        configure(false);
+        CHECK(awaitLayout({QStringLiteral("L0"), QStringLiteral("L1"), QStringLiteral("L2")}));
+    });
+    REQUIRE(installDesktopEntries());
+    configure(false);
+    REQUIRE(awaitItems(QStringLiteral("L0 L1 L2")));
+
+    // Default place: the end, also for windows opened later.
+    model().setTrashVisible(true);
+    REQUIRE(awaitItems(QStringLiteral("L0 L1 L2 T")));
+    CHECK(model().itemIndex(2) == 2);
+    {
+        Children children;
+        REQUIRE(children.start(QStringLiteral("krema-inplace-unpinned-u")));
+        CHECK(awaitWindows(QStringLiteral("L0 L1 L2 W-1 T"), 1));
+
+        // Settings picks "behind the last launcher", which is also in front of
+        // the running apps, and the end again.
+        model().setTrashSlot(3);
+        CHECK(awaitItems(QStringLiteral("L0 L1 L2 T W-1")));
+        model().setTrashSlot(-1);
+        CHECK(awaitItems(QStringLiteral("L0 L1 L2 W-1 T")));
+
+        // Between pinned launchers. Task rows, and so Meta+number, are unchanged.
+        REQUIRE(model().moveTask(4, 1));
+        CHECK(awaitItems(QStringLiteral("L0 T L1 L2 W-1")));
+        CHECK(model().trashSlot() == 1);
+        CHECK(layout() == QStringList{QStringLiteral("L0"), QStringLiteral("L1"), QStringLiteral("L2"), QStringLiteral("W-1")});
+        CHECK(model().itemIndex(1) == 2);
+
+        // A launcher in front of Trash is replaced by its window in place.
+        REQUIRE(children.start(kAppIds[0]));
+        CHECK(awaitWindows(QStringLiteral("W0 T L1 L2 W-1"), 2));
+
+        // Behind the launchers, in front of running apps.
+        REQUIRE(model().moveTask(1, 3));
+        CHECK(awaitItems(QStringLiteral("W0 L1 L2 T W-1")));
+        CHECK(model().trashSlot() == 3);
+    }
+    REQUIRE(awaitItems(QStringLiteral("L0 L1 L2 T")));
+    {
+        // The saved slot, not "currently last", decides where new windows go.
+        Children children;
+        REQUIRE(children.start(QStringLiteral("krema-inplace-unpinned-u")));
+        CHECK(awaitWindows(QStringLiteral("L0 L1 L2 T W-1"), 1));
+
+        // With zones Trash may sit in either one, but a task stays in its own.
+        model().setSeparateLaunchers(true);
+        REQUIRE(settleEvents());
+        CHECK_FALSE(model().moveTask(4, 1));
+        REQUIRE(model().moveTask(3, 4));
+        CHECK(awaitItems(QStringLiteral("L0 L1 L2 W-1 T")));
+        CHECK(model().trashSlot() == -1);
+        CHECK_FALSE(model().moveTask(2, 4));
+        model().setSeparateLaunchers(false);
+    }
+    REQUIRE(awaitItems(QStringLiteral("L0 L1 L2 T")));
+
+    // Dragging a launcher across Trash changes what is in front of it.
+    REQUIRE(model().moveTask(3, 1));
+    REQUIRE(model().moveTask(3, 0));
+    CHECK(awaitItems(QStringLiteral("L0 L1 T L2")));
+    CHECK(model().trashSlot() == 2);
+    CHECK(model().pinnedLaunchers() == QStringList{launcher(kAppIds[2]), launcher(kAppIds[0]), launcher(kAppIds[1])});
+    // Dropping it on Trash only swaps the two.
+    REQUIRE(model().moveTask(1, 2));
+    CHECK(awaitItems(QStringLiteral("L0 T L1 L2")));
+    CHECK(model().trashSlot() == 1);
+
+    // Unpinning a launcher in front of Trash moves the slot with it.
+    REQUIRE(model().tasks().requestRemoveLauncher(QUrl(launcher(kAppIds[2]))));
+    CHECK(awaitItems(QStringLiteral("T L0 L1")));
+    CHECK(model().trashSlot() == 0);
+
+    // Pinning a running app between launchers and Trash: A U T B stays put, and
+    // the stored launcher order matches it for the next start.
+    configure(false);
+    model().setPinnedLaunchers({launcher(kAppIds[0]), launcher(kAppIds[1])});
+    model().setTrashSlot(1);
+    {
+        const QString unpinned = QStringLiteral("krema-inplace-unpinned-u");
+        Children children;
+        REQUIRE(children.start(unpinned));
+        // Dropped as soon as it shows up, which can be before its window does.
+        REQUIRE(QTest::qWaitFor(
+            [] {
+                return itemLayout().join(QLatin1Char(' ')) == QLatin1String("L0 T L1 W-1");
+            },
+            kTimeoutMs));
+        REQUIRE(model().moveTask(3, 1));
+        REQUIRE(awaitWindows(QStringLiteral("L0 W-1 T L1"), 1));
+        // Settings moves it away and back (Escape or undo): behind the same app.
+        for (const int away : {0, -1}) {
+            model().setTrashSlot(away);
+            CHECK(awaitItems(away == 0 ? QStringLiteral("T L0 W-1 L1") : QStringLiteral("L0 W-1 L1 T")));
+            model().setTrashSlot(1);
+            CHECK(awaitItems(QStringLiteral("L0 W-1 T L1")));
+        }
+        // Restore Defaults and its undo.
+        model().setTrashVisible(false);
+        model().setTrashSlot(-1);
+        model().setTrashVisible(true);
+        model().setTrashSlot(1);
+        CHECK(awaitItems(QStringLiteral("L0 W-1 T L1")));
+        REQUIRE(model().addLauncher(QUrl(launcher(unpinned))));
+        CHECK(awaitItems(QStringLiteral("L0 W1 T L2")));
+        CHECK(model().trashSlot() == 2);
+        CHECK(model().pinnedLaunchers() == QStringList{launcher(kAppIds[0]), launcher(unpinned), launcher(kAppIds[1])});
+    }
+    CHECK(awaitItems(QStringLiteral("L0 L1 T L2")));
+
+    // A saved slot is restored when the item is shown again (as on startup).
+    model().setTrashVisible(false);
+    configure(false);
+    model().setTrashSlot(2);
+    model().setTrashVisible(true);
+    CHECK(awaitItems(QStringLiteral("L0 L1 T L2")));
+}
+
+TEST_CASE("A running app keeps its side of Trash while another desktop is shown", "[launch-in-place][trash]")
+{
+    QDBusInterface desktops(QStringLiteral("org.kde.KWin"), QStringLiteral("/VirtualDesktopManager"), QStringLiteral("org.kde.KWin.VirtualDesktopManager"));
+    QDBusInterface kwin(QStringLiteral("org.kde.KWin"), QStringLiteral("/KWin"), QStringLiteral("org.kde.KWin"));
+    REQUIRE(desktops.call(QStringLiteral("createDesktop"), 1U, QStringLiteral("Second")).type() == QDBusMessage::ReplyMessage);
+    const auto show = [&kwin](int desktop) {
+        return kwin.call(QStringLiteral("setCurrentDesktop"), desktop).arguments().value(0).toBool();
+    };
+    const auto cleanup = qScopeGuard([&] {
+        show(1);
+        model().setVirtualDesktopMode(0);
+        model().setTrashVisible(false);
+        model().setTrashSlot(-1);
+        configure(false);
+        CHECK(awaitLayout({QStringLiteral("L0"), QStringLiteral("L1"), QStringLiteral("L2")}));
+    });
+    REQUIRE(installDesktopEntries());
+    configure(false);
+    model().setPinnedLaunchers({launcher(kAppIds[0]), launcher(kAppIds[1])});
+    model().setVirtualDesktopMode(2);
+    model().setTrashVisible(true);
+    model().setTrashSlot(1);
+
+    Children children;
+    REQUIRE(children.start(QStringLiteral("krema-inplace-unpinned-u")));
+    REQUIRE(awaitWindows(QStringLiteral("L0 T L1 W-1"), 1));
+    REQUIRE(model().moveTask(3, 1));
+    REQUIRE(awaitItems(QStringLiteral("L0 W-1 T L1")));
+    REQUIRE(show(2));
+    REQUIRE(awaitItems(QStringLiteral("L0 T L1")));
+    REQUIRE(show(1));
+    CHECK(awaitWindows(QStringLiteral("L0 W-1 T L1"), 1));
+
+    // Settings moves Trash away and back meanwhile (Escape or undo).
+    REQUIRE(show(2));
+    REQUIRE(awaitItems(QStringLiteral("L0 T L1")));
+    model().setTrashSlot(0);
+    model().setTrashSlot(1);
+    REQUIRE(show(1));
+    CHECK(awaitWindows(QStringLiteral("L0 W-1 T L1"), 1));
+    model().setTrashSlot(0);
+    REQUIRE(show(2));
+    REQUIRE(awaitItems(QStringLiteral("T L0 L1")));
+    model().setTrashSlot(1);
+    REQUIRE(show(1));
+    CHECK(awaitWindows(QStringLiteral("L0 W-1 T L1"), 1));
+
+    // Behind Trash it comes back behind Trash.
+    REQUIRE(model().moveTask(1, 2));
+    REQUIRE(awaitItems(QStringLiteral("L0 T W-1 L1")));
+    REQUIRE(show(2));
+    REQUIRE(awaitItems(QStringLiteral("L0 T L1")));
+    REQUIRE(show(1));
+    CHECK(awaitWindows(QStringLiteral("L0 T W-1 L1"), 1));
+
+    // Moving Trash decides anew where hidden windows come back. Both windows
+    // are in front of Trash when the first desktop is left.
+    model().setPinnedLaunchers({});
+    model().setTrashSlot(-1);
+    REQUIRE(children.start(QStringLiteral("krema-inplace-unpinned-v")));
+    REQUIRE(reachesItems(QStringLiteral("W-1 W-1 T")));
+    REQUIRE(show(2));
+    REQUIRE(awaitItems(QStringLiteral("T")));
+    REQUIRE(children.start(QStringLiteral("krema-inplace-unpinned")));
+    REQUIRE(reachesItems(QStringLiteral("W-1 T")));
+    REQUIRE(model().moveTask(1, 0));
+    REQUIRE(awaitItems(QStringLiteral("T W-1")));
+    REQUIRE(show(1));
+    CHECK(reachesItems(QStringLiteral("T W-1 W-1")));
+}
+
+TEST_CASE("A starting app stays where it was dropped when its window arrives", "[launch-in-place][trash]")
+{
+    const auto cleanup = qScopeGuard([] {
+        model().setTrashVisible(false);
+        model().setTrashSlot(-1);
+        configure(false);
+        CHECK(awaitLayout({QStringLiteral("L0"), QStringLiteral("L1"), QStringLiteral("L2")}));
+    });
+    // A slow app shows its window only after the notification timed out.
+    for (const bool slow : {false, true}) {
+        INFO("slow: " << slow);
+        StartupChildren started;
+        REQUIRE(started.install());
+        model().setTrashVisible(false);
+        configure(false);
+        REQUIRE(awaitLayout({QStringLiteral("L0"), QStringLiteral("L1"), QStringLiteral("L2")}));
+        TransitionTrace trace;
+        requireStartupChild(started, 2, trace);
+        REQUIRE(awaitLayout({QStringLiteral("L0"), QStringLiteral("L1"), QStringLiteral("W2")}));
+        started.noteStartupObserved();
+        // Unpinned, only the notification is left of the app.
+        REQUIRE(model().tasks().requestRemoveLauncher(QUrl(launcher(kAppIds[2]))));
+        model().setTrashSlot(1);
+        model().setTrashVisible(true);
+        REQUIRE(awaitWindows(QStringLiteral("L0 T L1 W-1"), 0));
+        REQUIRE(model().moveTask(3, 1));
+        REQUIRE(awaitWindows(QStringLiteral("L0 W-1 T L1"), 0));
+        if (!slow) {
+            REQUIRE(started.release(true));
+            CHECK(awaitWindows(QStringLiteral("L0 W-1 T L1"), 1));
+            continue;
+        }
+        REQUIRE(awaitItems(QStringLiteral("L0 T L1")));
+        // Settings moves Trash away, and back once the window is there.
+        model().setTrashSlot(0);
+        REQUIRE(started.release());
+        CHECK(awaitWindows(QStringLiteral("T L0 W-1 L1"), 1));
+        model().setTrashSlot(1);
+        CHECK(awaitWindows(QStringLiteral("L0 W-1 T L1"), 1));
+    }
+}
+
+namespace
+{
+/// Leaves "W-1 L0 L1": an unpinned app that is starting, dragged to the front.
+void requireStartupInFront(StartupChildren &started)
+{
+    REQUIRE(started.install());
+    configure(false);
+    REQUIRE(awaitLayout({QStringLiteral("L0"), QStringLiteral("L1"), QStringLiteral("L2")}));
+    TransitionTrace trace;
+    requireStartupChild(started, 2, trace);
+    REQUIRE(awaitLayout({QStringLiteral("L0"), QStringLiteral("L1"), QStringLiteral("W2")}));
+    started.noteStartupObserved();
+    REQUIRE(model().tasks().requestRemoveLauncher(QUrl(launcher(kAppIds[2]))));
+    REQUIRE(awaitLayout({QStringLiteral("L0"), QStringLiteral("L1"), QStringLiteral("W-1")}));
+    REQUIRE(model().moveTask(2, 0));
+    REQUIRE(awaitLayout({QStringLiteral("W-1"), QStringLiteral("L0"), QStringLiteral("L1")}));
+}
+} // namespace
+
+TEST_CASE("Rows stay put during a drag and are repaired after it", "[launch-in-place][trash]")
+{
+    const auto cleanup = qScopeGuard([] {
+        configure(false);
+        CHECK(awaitLayout({QStringLiteral("L0"), QStringLiteral("L1"), QStringLiteral("L2")}));
+    });
+    const QStringList appended{QStringLiteral("L0"), QStringLiteral("L1"), QStringLiteral("W-1")};
+    const QStringList repaired{QStringLiteral("W-1"), QStringLiteral("L0"), QStringLiteral("L1")};
+    StartupChildren started;
+    requireStartupInFront(started);
+    // Two docks: the rows are free when the last one lets go.
+    model().holdRows(true);
+    model().holdRows(true);
+    REQUIRE(started.release(true));
+    CHECK(reaches(appended));
+    model().holdRows(false);
+    REQUIRE(settleEvents());
+    CHECK(layout() == appended);
+    model().holdRows(false);
+    model().settleRows();
+    CHECK(layout() == repaired);
+    CHECK(reaches(repaired));
+}
+
+TEST_CASE("A failed start leaves no place for a later one", "[launch-in-place][trash]")
+{
+    const auto cleanup = qScopeGuard([] {
+        configure(false);
+        CHECK(awaitLayout({QStringLiteral("L0"), QStringLiteral("L1"), QStringLiteral("L2")}));
+    });
+    {
+        StartupChildren started;
+        requireStartupInFront(started);
+        // The app quits without a window.
+    }
+    REQUIRE(awaitLayout({QStringLiteral("L0"), QStringLiteral("L1")}));
+    QTest::qWait(11000); // DockModel gives a late window 10 s
+    Children children;
+    REQUIRE(children.start(kAppIds[2]));
+    CHECK(reaches({QStringLiteral("L0"), QStringLiteral("L1"), QStringLiteral("W-1")}));
+}
+
+TEST_CASE("Trash shown again ignores a start that failed long ago", "[launch-in-place][trash]")
+{
+    const auto cleanup = qScopeGuard([] {
+        model().setTrashVisible(false);
+        model().setTrashSlot(-1);
+        configure(false);
+        CHECK(awaitLayout({QStringLiteral("L0"), QStringLiteral("L1"), QStringLiteral("L2")}));
+    });
+    Children children;
+    {
+        StartupChildren started;
+        REQUIRE(started.install());
+        configure(false);
+        // Another window would end the notification, so it opens first.
+        REQUIRE(children.start(QStringLiteral("krema-inplace-unpinned-u")));
+        REQUIRE(awaitWindows(QStringLiteral("L0 L1 L2 W-1"), 1));
+        TransitionTrace trace;
+        requireStartupChild(started, 2, trace);
+        REQUIRE(awaitItems(QStringLiteral("L0 L1 W2 W-1")));
+        REQUIRE(model().tasks().requestRemoveLauncher(QUrl(launcher(kAppIds[2]))));
+        REQUIRE(awaitWindows(QStringLiteral("L0 L1 W-1 W-1"), 1));
+        model().setTrashSlot(2);
+        model().setTrashVisible(true);
+        REQUIRE(awaitWindows(QStringLiteral("L0 L1 T W-1 W-1"), 1));
+        // Behind the starting app, then hidden.
+        REQUIRE(model().moveTask(2, 3));
+        REQUIRE(awaitWindows(QStringLiteral("L0 L1 W-1 T W-1"), 1));
+        REQUIRE(model().trashSlot() == 2);
+        model().setTrashVisible(false);
+        // The app quits without a window.
+    }
+    REQUIRE(awaitItems(QStringLiteral("L0 L1 W-1")));
+    QTest::qWait(11000); // DockModel gives a late window 10 s
+    REQUIRE(children.start(kAppIds[2]));
+    REQUIRE(reachesItems(QStringLiteral("L0 L1 W-1 W-1")));
+    model().setTrashVisible(true);
+    CHECK(reachesItems(QStringLiteral("L0 L1 T W-1 W-1")));
 }
 
 int main(int argc, char *argv[])

@@ -272,6 +272,64 @@ TEST_CASE(
     }
 }
 
+TEST_CASE("An open preview follows its app when Trash appears in front of it", "[preview][trash]")
+{
+    app().model->setTrashSlot(0);
+    const auto restore = qScopeGuard([] {
+        app().model->setTrashVisible(false);
+        app().model->setTrashSlot(-1);
+    });
+    REQUIRE(QTest::qWaitFor(
+        [] {
+            return windowRow(kHoveredTitle) < 0 && windowRow(kOtherTitle) < 0;
+        },
+        kTimeoutMs));
+    auto *outputOrder = krema::OutputOrderMonitor::instance();
+    REQUIRE(QTest::qWaitFor(
+        [outputOrder] {
+            return outputOrder->orderReady();
+        },
+        kTimeoutMs));
+    krema::MultiDockManager manager(app().settings.get(), app().model.get(), app().tracker.get());
+    manager.initialize();
+    QProcess first;
+    const auto stopFirst = startChild(first, QStringLiteral("--child"));
+    QProcess second;
+    const auto stopSecond = startChild(second, QStringLiteral("--other"));
+    REQUIRE(QTest::qWaitFor(
+        [] {
+            return windowRow(kHoveredTitle) >= 0 && windowRow(kOtherTitle) >= 0;
+        },
+        kTimeoutMs));
+    QTest::qWait(500);
+
+    krema::PreviewController *preview = manager.primaryShell()->previewController();
+    const auto previewed = [preview] {
+        return preview->rootModelIndex().data(Qt::DisplayRole).toString();
+    };
+    preview->showPreview(app().model->itemIndex(windowRow(kOtherTitle)), 0, 48);
+    REQUIRE(preview->isVisible());
+    REQUIRE(previewed() == kOtherTitle);
+    const int before = preview->parentIndex();
+
+    app().model->setTrashVisible(true);
+    CHECK(preview->parentIndex() == before + 1);
+    CHECK(previewed() == kOtherTitle);
+    app().model->setTrashVisible(false);
+    CHECK(preview->parentIndex() == before);
+    CHECK(previewed() == kOtherTitle);
+
+    // Without its app the preview has nothing to act on.
+    second.kill();
+    REQUIRE(QTest::qWaitFor(
+        [] {
+            return windowRow(kOtherTitle) < 0;
+        },
+        kTimeoutMs));
+    CHECK_FALSE(preview->isVisible());
+    CHECK(preview->parentIndex() == -1);
+}
+
 TEST_CASE("Preview margins follow the visible panel gap and animation reserve on every edge", "[preview][shadow]")
 {
     const int edge = GENERATE(0, 1, 2, 3);

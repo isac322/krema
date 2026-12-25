@@ -20,12 +20,15 @@ Item {
     required property int index
     required property var model
 
+    readonly property bool isTrash: model.IsTrash ?? false
+
     // Display name for tooltip (readable by parent)
     readonly property string displayName: model.display || ""
 
     // Accessible description for screen readers (state summary)
     readonly property string accessibleDescription: {
         let parts = []
+        if (isTrash) parts.push(DockModel.trash.empty ? i18nc("@info trash state", "Empty") : i18nc("@info trash state", "Contains items"))
         if (DockModel.isPinned(index)) parts.push(i18n("Pinned"))
         if (model.IsActive) parts.push(i18n("Active"))
         if (model.IsMinimized) parts.push(i18n("Minimized"))
@@ -241,6 +244,14 @@ Item {
         id: attentionTimer
         onTriggered: dockItem._animationActive = false
     }
+
+    // The dock is shown for this app. Usually its animation is playing already;
+    // after Do Not Disturb this is what starts it.
+    readonly property bool _revealedForThis: {
+        let _apps = DockVisibility.attentionApps // reactive dependency
+        return DockVisibility.isAttentionPending(_launcherUrl, _appId)
+    }
+    on_RevealedForThisChanged: if (_revealedForThis) _triggerAttention()
 
     // Attention waits for the final launch bounce cycle as well as launching.
     readonly property bool _showAttentionAnim:
@@ -507,7 +518,12 @@ Item {
     // Rendered zoom state: a direct function of the zoom layout. Both zoom
     // styles ease in/out through main.qml's global zoomAmount, so nothing here
     // animates or retargets per mouse move.
-    readonly property real currentScale: zoomScale
+    readonly property real currentScale: zoomScale * dropScale
+    // Trash rises towards files about to be dropped on it.
+    property real dropScale: isTrash && isExternalDropTarget ? 1.25 : 1.0
+    Behavior on dropScale {
+        NumberAnimation { duration: Kirigami.Units.shortDuration; easing.type: Easing.OutCubic }
+    }
     readonly property real currentOffset: zoomOffset
     readonly property real primaryTranslate: currentOffset + restOffset
 
@@ -881,8 +897,10 @@ Item {
         anchors.fill: iconImage
         anchors.margins: -Kirigami.Units.smallSpacing
         radius: Kirigami.Units.largeSpacing + Kirigami.Units.smallSpacing / 2
-        color: "transparent"
-        border.color: Kirigami.Theme.highlightColor
+        // Behind the icon. focusColor keeps its strength in the never-focused dock.
+        z: -1
+        color: dockItem.isTrash ? Qt.alpha(Kirigami.Theme.focusColor, 0.35) : "transparent"
+        border.color: Kirigami.Theme.focusColor
         border.width: 2
         visible: dockItem.isExternalDropTarget
         opacity: 0.9

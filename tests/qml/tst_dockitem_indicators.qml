@@ -1699,6 +1699,52 @@ Item {
             compare(badge.isDot, true)
         }
 
+        // Do Not Disturb ends and the dock is revealed for `apps`.
+        function endDnd(apps) {
+            NotificationTracker.dndActive = false
+            DockVisibility.attentionApps = apps
+        }
+
+        function test_attentionPendingAfterDndPlays_data() {
+            return [{ tag: "demand" }, { tag: "notification" }]
+        }
+
+        // Attention held back by Do Not Disturb plays once the dock is
+        // revealed for it.
+        function test_attentionPendingAfterDndPlays(data) {
+            DockSettings.attentionAnimation = 1
+            NotificationTracker.dndActive = true
+            let item = makeItem({ IsWindow: true })
+            if (data.tag === "demand") {
+                NotificationTracker.setSniAttention("org.kde.dolphin", true)
+                tryCompare(item, "_isDemandingAttention", true)
+            } else {
+                NotificationTracker.setUnread("org.kde.dolphin", 1)
+                tryCompare(item, "_badgeCount", 1)
+            }
+            verify(!item._showAttentionAnim)
+            endDnd(["org.kde.dolphin"])
+            tryCompare(item, "_showAttentionAnim", true)
+        }
+
+        function test_attentionNotPendingAfterDndStaysQuiet_data() {
+            return [{ tag: "other-app-reveals", apps: ["org.kde.konsole"] }, { tag: "nothing-reveals", apps: [] }]
+        }
+
+        // The badge appeared during Do Not Disturb but is not news, e.g.
+        // unread messages read from an app that started meanwhile.
+        function test_attentionNotPendingAfterDndStaysQuiet(data) {
+            DockSettings.attentionAnimation = 1
+            NotificationTracker.dndActive = true
+            let item = makeItem({ IsWindow: true })
+            NotificationTracker.setUnread("org.kde.dolphin", 3)
+            tryCompare(item, "_badgeCount", 3)
+            endDnd(data.apps)
+            DockVisibility.attentionApps = ["org.kde.konsole"]
+            wait(50)
+            verify(!item._showAttentionAnim, data.tag)
+        }
+
         function test_urgentAndWindowAttentionShowPersistentDot() {
             let item = makeItem({ IsWindow: true })
             let badge = T.badge(item)

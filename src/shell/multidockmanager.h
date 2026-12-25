@@ -17,6 +17,7 @@ class QScreen;
 namespace krema
 {
 
+class AttentionReveal;
 class DockModel;
 class DockShell;
 class EdgeTrigger;
@@ -48,6 +49,9 @@ public:
 
     explicit MultiDockManager(KremaSettings *settings, DockModel *model, NotificationTracker *tracker, QObject *parent = nullptr);
     ~MultiDockManager() override;
+
+    /// Show hidden docks while @p reveal asks for it. Call before initialize().
+    void setAttentionReveal(AttentionReveal *reveal);
 
     /// Initialize all dock shells based on the current monitor mode.
     void initialize();
@@ -116,6 +120,7 @@ private:
     KremaSettings *m_settings;
     DockModel *m_model;
     NotificationTracker *m_tracker;
+    AttentionReveal *m_attentionReveal = nullptr;
 
     MonitorMode m_mode = PrimaryOnly;
     // One settings dialog for all docks. Declared before m_shells so it outlives

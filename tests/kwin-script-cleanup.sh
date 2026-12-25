@@ -7,6 +7,7 @@
 # Runs on the private KWin/session-bus session provided by run-with-kwin.sh.
 #
 # Usage: kwin-script-cleanup.sh <krema-binary>
+. "$(dirname "$0")/isolated-session.sh"
 set -eu
 
 bin=$1

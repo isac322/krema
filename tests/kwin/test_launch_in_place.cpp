@@ -9,6 +9,8 @@
 //
 // Must run under run-with-kwin.sh.
 
+#include "../isolatedsession.h"
+
 #include "fakepointer.h"
 #include "models/dockmodel.h"
 
@@ -1614,6 +1616,8 @@ TEST_CASE("Trash shown again ignores a start that failed long ago", "[launch-in-
 
 int main(int argc, char *argv[])
 {
+    krema::test::requireIsolatedSession();
+
     if (argc > 1 && qstrcmp(argv[1], "--child") == 0) {
         if (argc != 4) {
             return 2;

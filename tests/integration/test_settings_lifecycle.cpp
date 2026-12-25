@@ -8,6 +8,8 @@
 // compositor. Must run under run-with-kwin.sh, which provides WAYLAND_DISPLAY,
 // a private session bus and throwaway XDG directories.
 
+#include "../isolatedsession.h"
+
 #include "krema.h"
 #include "models/dockcontextmenu.h"
 #include "models/dockmodel.h"
@@ -1941,14 +1943,7 @@ TEST_CASE("Settings choice cards support keyboard navigation, Escape clears the 
 
 int main(int argc, char *argv[])
 {
-    // Tests change kremarc and kdeglobals. Never the user's, also when the
-    // binary is started without run-with-kwin.sh.
-    const QTemporaryDir configHome;
-    if (!configHome.isValid()) {
-        qCritical("No temporary configuration directory");
-        return 1;
-    }
-    qputenv("XDG_CONFIG_HOME", configHome.path().toLocal8Bit());
+    krema::test::requireIsolatedSession();
 
     QApplication application(argc, argv);
     if (QQuickStyle::name().isEmpty()) {

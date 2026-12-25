@@ -69,6 +69,8 @@ What it does:
 3. Starts PipeWire, then `selenium-webdriver-at-spi-run`, which creates a
    private D-Bus session, `kwin_wayland --virtual`, the AT-SPI bus, and the
    WebDriver server on `:4723`, and finally runs pytest inside that session.
+   Started any other way, pytest refuses to run a test, so that the suite
+   never acts on your desktop; `--collect-only` works anywhere.
 
 With CMake: `-DBUILD_TESTING=ON -DKREMA_E2E_TESTS=ON` registers the whole
 suite as the CTest test `krema_e2e` (label `e2e`), which calls
@@ -266,7 +268,8 @@ the built binaries at `/build/bin/krema` and
 `krema_notification_config_writer` test target. It writes a typed KConfig
 `QDateTime` with `KConfig::Notify`, syncs, then makes a blocking session-bus
 `org.freedesktop.DBus.GetId` call before exit so the framework notification
-cannot be lost with a short-lived CLI sender. The recorder uses the isolated
+cannot be lost with a short-lived CLI sender. It refuses to run without
+the E2E session and the config directory of the recorded Krema. The recorder uses the isolated
 Krema environment and fails if this helper is missing; it does not synthesize
 KConfig signals or fall back to another writer:
 

@@ -169,6 +169,8 @@ def _set_dnd_until(krema: Krema, until: datetime | None) -> None:
     else:
         args.extend(["--until", until.astimezone(timezone.utc).isoformat(timespec="milliseconds")])
     environment = krema.environment()
+    # The writer refuses any other config directory (tests/isolatedsession.h).
+    environment["KREMA_E2E_CONFIG_HOME"] = environment["XDG_CONFIG_HOME"]
     config_path = Path(environment["XDG_CONFIG_HOME"]) / "plasmanotifyrc"
     trace = env.artifact_path("visual-evidence/notifications/dnd-config.jsonl")
     bus = dbus.SessionBus()

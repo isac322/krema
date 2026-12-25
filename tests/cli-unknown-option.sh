@@ -9,6 +9,7 @@
 #
 # Usage: cli-unknown-option.sh <krema-binary>
 
+. "$(dirname "$0")/isolated-session.sh"
 set -eu
 
 out=$(timeout 30 "$1" --not-a-real-option 2>&1) && {

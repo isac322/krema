@@ -11,6 +11,8 @@
 //
 // Must run under run-with-kwin.sh with KREMA_TEST_OUTPUT_COUNT=3.
 
+#include "../isolatedsession.h"
+
 #include "app/application.h"
 #include "krema.h"
 #include "models/dockmodel.h"
@@ -758,6 +760,8 @@ TEST_CASE(
 
 int main(int argc, char *argv[])
 {
+    krema::test::requireIsolatedSession();
+
     qputenv("QT_WAYLAND_SHELL_INTEGRATION", "layer-shell");
 
     QApplication application(argc, argv);

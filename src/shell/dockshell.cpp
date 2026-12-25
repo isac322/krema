@@ -177,6 +177,7 @@ void DockShell::connectSettingsSignals()
     connect(s, &KremaSettings::ShadowLightZChanged, m_view.get(), &DockView::updateSize);
     connect(s, &KremaSettings::ShadowLightRadiusChanged, m_view.get(), &DockView::updateSize);
     connect(s, &KremaSettings::ShadowElevationChanged, m_view.get(), &DockView::updateSize);
+    connect(s, &KremaSettings::IconShadowEnabledChanged, m_view.get(), &DockView::updateSize);
 
     // Background style changes — per-screen overrideable: backgroundOpacity, backgroundStyle, cornerRadius
     connect(ss, &ScreenSettings::backgroundOpacityChanged, m_view.get(), &DockView::applyBackgroundStyle);

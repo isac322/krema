@@ -86,6 +86,8 @@ public:
     [[nodiscard]] qreal displayedEdgeDistance() const;
     void setDisplayedEdgeDistance(qreal distance);
     [[nodiscard]] int shadowOverflow() const;
+    /// Room past the icons for their own shadows; 0 without them.
+    [[nodiscard]] int iconShadowOverflow() const;
     [[nodiscard]] int iconCacheVersion() const;
     [[nodiscard]] int iconSize() const;
     [[nodiscard]] qreal maxZoomFactor() const;

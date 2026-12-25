@@ -56,6 +56,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Stopped Krema from quitting when a file operation finished while no dock was on screen, for example during startup.
 - Fixed a cause of freezes after many monitor changes in "Follow active display" mode with the gap measured from the screen edge.
 - Kept the dock of the other monitors hidden after unlocking the screen in "Follow active display" mode.
+- Centered window previews on their icon when they opened while the icon was still moving, for example right after moving there with the keyboard.
 - Stopped the dock from taking clicks meant for the window above it after a preview or right-click menu closed with the pointer away from the dock.
 - Stopped Krema from crashing when the monitor with the dock was unplugged or turned off while "Follow active" was moving the dock to another monitor.
 - Stopped a Dodge windows dock from hiding again while it slid in next to a window that only touched its place, with slow animations.

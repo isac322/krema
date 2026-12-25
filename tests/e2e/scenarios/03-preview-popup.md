@@ -455,12 +455,14 @@ another running application sits in front of it in the dock.
 - At most four windows are captured. The first three keep moving; the others show their last frame.
 - The hovered window's preview moves.
 - The preview keeps its windows and controls when its dock item shifts, and closes with its application.
+- The preview ends centered on its icon, also when it opens while the icon is still moving.
 - M mutes the selected application, not the one now at its old place. When the selected application itself quits, nothing is selected.
 
 **Verification:** `pw-dump`, two screenshots taken a moment apart
 
 **Automated:** `tests/qml/tst_preview_popup.qml::test_streamsAreCappedAndEveryVisibleWindowGetsAFrame`,
 `test_streamsNeverOverlapWhileHandedOn`, `tests/qml/tst_dock_main.qml::test_keyboardSelectionFollowsItsTask`,
+`test_previewOpenedDuringTheZoomIsOnItsIcon`, `test_previewOfANewItemEndsOnItsIcon`,
 `test_thumbnailsOutsideTheScreenAreNotCaptured`, `test_rowShiftKeepsTheSameThumbnails`;
 `tests/kwin/test_preview_setting.cpp` (`An open preview stays with its task when dock items move`)
 

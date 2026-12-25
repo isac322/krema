@@ -911,13 +911,11 @@ Item {
     }
 
     // Show the preview popup centred on the item's VISUAL (zoomed, pushed)
-    // centre; mapToGlobal includes the item's transforms. The extent passed is
-    // the base icon extent so the popup anchors symmetrically around the icon.
+    // centre. The extent passed is the base icon extent so the popup anchors
+    // symmetrically around the icon.
     function showPreviewForItem(index, item) {
-        let centre = item.mapToGlobal(item.width / 2, item.height / 2)
-        let ext = DockView.isVertical ? item.height : item.width
-        let pos = (DockView.isVertical ? centre.y : centre.x) - ext / 2
-        PreviewController.showPreview(index, pos, ext)
+        const ext = DockView.isVertical ? item.height : item.width
+        PreviewController.showPreview(index, _settledCentre(item) - ext / 2, ext)
         _previewRestCentre = _restCentre(item)
     }
 
@@ -927,12 +925,20 @@ Item {
     function _restCentre(item) {
         return (DockView.isVertical ? dockPanel.restY : dockPanel.restX) + item.itemCenterX
     }
+    // Global visual centre of the item once the zoom has eased in and the
+    // keyboard cursor has arrived. The popup stays where it is put, so it must
+    // not go by where a running animation shows the icon.
+    function _settledCentre(item) {
+        const cursor = keyboardNavigating ? item.itemCenterX : dockPanel.zoomCursor
+        const layout = dockPanel.zoomLayoutAt(cursor, dockPanel.mouseInside ? 1 : 0)
+        const centre = _restCentre(item) + (layout.offsets?.[item.index + _leadingSlots] ?? 0)
+        return DockView.isVertical ? root.mapToGlobal(0, centre).y : root.mapToGlobal(centre, 0).x
+    }
     function _followPreviewedItem() {
         const item = PreviewController.visible ? dockRepeater.itemAt(PreviewController.parentIndex) : null
         if (!item || Math.abs(_restCentre(item) - _previewRestCentre) < 0.5) return
-        const centre = item.mapToGlobal(item.width / 2, item.height / 2)
         const ext = DockView.isVertical ? item.height : item.width
-        if (PreviewController.movePreview((DockView.isVertical ? centre.y : centre.x) - ext / 2, ext))
+        if (PreviewController.movePreview(_settledCentre(item) - ext / 2, ext))
             _previewRestCentre = _restCentre(item)
     }
 
@@ -1698,15 +1704,18 @@ Item {
         readonly property real _maxZoomEdge: DockView.isVertical
             ? root.height - y
             : root.width - x
-        readonly property var zoomLayout: DockView.zoomLayout(
-            dockRepeater.count + (root.appMenuButton ? 1 : 0), _restStart,
-            DockSettings.iconSize, DockSettings.iconSpacing,
-            root.taskZoneBoundary < 0 ? -1 : root.taskZoneBoundary + root._leadingSlots, root.taskZoneGap,
-            0, DockView.isVertical ? height : width,
-            1.0 + (DockSettings.maxZoomFactor - 1.0) * zoomAmount,
-            zoomStyle,
-            zoomAmount > 0,
-            zoomCursor, _minZoomEdge, _maxZoomEdge)
+        readonly property var zoomLayout: zoomLayoutAt(zoomCursor, zoomAmount)
+        function zoomLayoutAt(cursor, amount) {
+            return DockView.zoomLayout(
+                dockRepeater.count + (root.appMenuButton ? 1 : 0), _restStart,
+                DockSettings.iconSize, DockSettings.iconSpacing,
+                root.taskZoneBoundary < 0 ? -1 : root.taskZoneBoundary + root._leadingSlots, root.taskZoneGap,
+                0, DockView.isVertical ? height : width,
+                1.0 + (DockSettings.maxZoomFactor - 1.0) * amount,
+                zoomStyle,
+                amount > 0,
+                cursor, _minZoomEdge, _maxZoomEdge)
+        }
         // Icons keep changing under a still pointer while zoom is engaged
         // (zoom-in/out via zoomAmount; Parabolic also moves them and clamps
         // at the edges), so the icon under it can change without a mouse

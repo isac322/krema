@@ -1671,6 +1671,62 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             verify(Math.abs(expected() - before) > 10)
         }
 
+        // The popup stays where it is put: it must go by where the icon will
+        // be, not by where a running zoom or cursor animation shows it.
+        function previewOffset(dock, index, call) {
+            const item = items(dock)[index]
+            const vertical = DockView.isVertical
+            const centre = item.mapToGlobal(item.width / 2, item.height / 2)
+            const args = call.args.slice(-2)
+            return args[0] + args[1] / 2 - (vertical ? centre.y : centre.x)
+        }
+        function settle(dock, index) {
+            tryCompare(items(dock)[index], "currentScale", DockSettings.maxZoomFactor)
+            let last = NaN
+            tryVerify(() => {
+                const offset = items(dock)[index].currentOffset
+                const still = offset === last
+                last = offset
+                wait(60)
+                return still
+            })
+        }
+
+        function test_previewOpenedDuringTheZoomIsOnItsIcon_data() { return dockEdges() }
+        function test_previewOpenedDuringTheZoomIsOnItsIcon(data) {
+            DockView.edge = data.edge
+            root.height = 800
+            addTasks(["A", "B", "C", "D"])
+            const dock = makeDock(4)
+            const next = data.edge > 1 ? Qt.Key_Down : Qt.Key_Right
+            dock.startKeyboardNavigation()
+            settle(dock, 0) // full zoom; only the cursor travels now
+            keyClick(next)
+            keyClick(next)
+            keyClick(next)
+            keyClick([Qt.Key_Down, Qt.Key_Up, Qt.Key_Right, Qt.Key_Left][data.edge])
+            verify(PreviewController.visible)
+            settle(dock, 3)
+            fuzzyCompare(previewOffset(dock, 3, PreviewController.callsTo("showPreview")[0]), 0, 0.5)
+        }
+
+        // An item that has just arrived is not in its slot yet: the popup
+        // follows it there while the keyboard cursor is still travelling.
+        function test_previewOfANewItemEndsOnItsIcon_data() { return dockEdges() }
+        function test_previewOfANewItemEndsOnItsIcon(data) {
+            DockView.edge = data.edge
+            root.height = 800
+            const dock = makeDock(0)
+            addTasks(["A"])
+            tryVerify(() => items(dock).length === 1)
+            dock.startKeyboardNavigation()
+            keyClick([Qt.Key_Down, Qt.Key_Up, Qt.Key_Right, Qt.Key_Left][data.edge])
+            verify(PreviewController.visible)
+            settle(dock, 0)
+            const calls = PreviewController.callsTo("showPreview").concat(PreviewController.callsTo("movePreview"))
+            fuzzyCompare(previewOffset(dock, 0, calls[calls.length - 1]), 0, 0.5)
+        }
+
         function test_zoomDoesNotMoveThePreview() {
             addTasks(["A", "B"])
             const dock = makeDock(2)

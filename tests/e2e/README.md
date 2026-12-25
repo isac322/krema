@@ -175,6 +175,7 @@ Quick reference: which scenarios to re-run when a source file changes.
 | `src/qml/AppMenuButton.qml`, `AppMenuPopup.qml` | 08 |
 | `src/shell/appmenucontroller.*`, `src/models/appmenumodel.*`, `src/utils/popupplacement.h` | 08 |
 | `src/qml/PreviewPopup.qml` | 01, 03 |
+| `src/qml/MediaControls.qml`, `src/qml/SpeakerBadge.qml` | 03 (PREV-012, PREV-013), 06 (SET-032) |
 | `src/qml/PreviewThumbnail.qml` (including the fallback icon) | 01, 03 |
 | `src/shell/previewcontroller.*` | 01, 03, 04, 06 (SET-021), 07 (VIS-004, VIS-009, VIS-010) |
 | `src/shell/dockshell.*` | 01, 04, 06 (SET-021), 07 (VIS-004, VIS-009, VIS-010), 08 |
@@ -185,6 +186,8 @@ Quick reference: which scenarios to re-run when a source file changes.
 | `src/models/trashmanager.*` | 04, 05, 06 |
 | `src/models/desktopactions.*` | 04, 08 |
 | `src/models/notificationtracker.*` | 01, 04, 06 |
+| `src/models/appmedia.*`, `src/models/mediasession.*`, `src/models/mprisplayers.*`, `src/utils/mediaowner.*`, `src/utils/processinfo.*` | 03 (PREV-012, PREV-013, PREV-015, PREV-016) |
+| `src/models/backgroundapps.*` | 01, 02, 03 (PREV-015), 05 |
 | `src/models/launcherentrytracker.*` | 01 |
 | `src/qml/settings/SettingsPage.qml`, `SettingsGroup.qml`, `SettingRow.qml`, `SwitchRow.qml`, `ChoiceRow.qml`, `ChoiceCard.qml` | 06, 07 |
 | `src/qml/settings/StageHandle.qml`, `ValueControl.qml`, `VisualTrack.qml`, `Timeline.qml`, `SwatchRow.qml`, `ExactValuesPanel.qml` | 06, 07 |
@@ -207,7 +210,7 @@ Quick reference: which scenarios to re-run when a source file changes.
 | `src/qml/SettingsDialog.qml` | 04, 06 |
 | `src/shell/settingshistory.*` | 06 |
 | `src/shell/settingswindow.*` | 04, 06, 07 |
-| `src/qml/PanelBackground.qml`, `src/style/backgroundstyle.*`, `src/style/systemcolors.*` | 06 (SET-004, SET-007, SET-029) |
+| `src/qml/PanelBackground.qml` (also the Acrylic preview popup), `src/style/backgroundstyle.*`, `src/style/systemcolors.*` | 06 (SET-004, SET-007, SET-029) |
 | `src/shell/dockview.*` | 02, 05, 06 (SET-021), 07 (VIS-004, VIS-009, VIS-010) |
 | `src/shell/draglayer.*` | 05 |
 | `src/models/dockmodel.*` | 01, 02, 03, 04, 05, 06 |

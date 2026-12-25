@@ -5,6 +5,7 @@
         <file>shadowgeometry.js</file>
         <file>DockItem.qml</file>
         <file>DockIcon.qml</file>
+        <file>IconShadow.qml</file>
         <file>DragGhost.qml</file>
         <file>PanelBackground.qml</file>
         <file>ZoomAnimationProfile.qml</file>

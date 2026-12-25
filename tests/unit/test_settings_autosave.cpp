@@ -129,6 +129,13 @@ TEST_CASE("The panel border is off by default and its values are bounded", "[set
     CHECK(settings.borderColorSource() == 2);
 }
 
+TEST_CASE("The icon shadow is off by default", "[settings]")
+{
+    const ScopedConfigHome home;
+    KremaSettings settings;
+    CHECK_FALSE(settings.iconShadowEnabled());
+}
+
 TEST_CASE("Changing any single setting persists it across a restart", "[settings]")
 {
     // Item names come from the schema, so entries added to krema.kcfg later

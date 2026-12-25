@@ -18,6 +18,7 @@
 - settings-tint-color: Custom tint color selection through the Tint color swatch row
 - settings-background-style: Style cards (Match Plasma, Transparent, Tinted, Acrylic) with live previews
 - settings-border: Optional panel border: None and Outline tiles, width handle on the stage, color swatches with opacity
+- settings-icon-shadow: Optional soft shadow under every icon: None and Soft shadow tiles
 - settings-shadow: 3D light-source scene (drag lamp, wheel height, Shift+wheel softness, drag dock elevation), real shadow on the live dock, Exact Values for every number, shadow color
 
 ## Affected Files
@@ -1344,3 +1345,22 @@ is covered by VIS-012.
 
 **Verification:** AT-SPI (check box state and description, handle position and value), `kremarc`, screenshots of the stage
 **Automated:** `tests/appium/test_06_settings.py::test_set032_media_cards_apply_persist_and_undo`, `::test_set032_thumbnail_handle_follows_the_pointer`
+
+---
+
+## TC SET-033: Icon shadow
+
+**Precondition:** A fresh configuration (no `IconShadowEnabled` key). Open Settings -> Look.
+
+**Steps:**
+1. Verify the "Icon shadow" group has the tiles "None" (checked) and "Soft shadow".
+2. Choose the "Transparent" material, then "Soft shadow". Verify `IconShadowEnabled=true` is saved and that the dock, the stage and the "Soft shadow" tile show the shadow at once.
+3. Move the pointer along the dock, press an icon, and drag it. Verify the shadow follows the zoom, the press and the dragged icon.
+4. Close Settings and restart Krema. Verify the shadow is restored.
+5. Choose "None". Verify the shadow is gone from every icon.
+
+**Expected:**
+- The shadow is off by default, and icons are then drawn exactly as before.
+- Faded icons fade together with their shadow.
+
+**Verification:** AT-SPI (controls), `kremarc` (`IconShadowEnabled`), dock surface screenshot.

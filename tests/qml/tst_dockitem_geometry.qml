@@ -180,6 +180,15 @@ Item {
             tryCompare(icon, "opacity", data.opacity)
         }
 
+        function test_iconShadowFollowsSetting() {
+            let icon = T.iconImage(makeRow([{ display: "App", IsWindow: true }]).itemAt(0))
+            verify(!icon.layer.enabled)
+            DockSettings.iconShadowEnabled = true
+            tryVerify(() => icon.layer.enabled)
+            DockSettings.iconShadowEnabled = false
+            tryVerify(() => !icon.layer.enabled)
+        }
+
         function test_dragSourceLeavesItsSlotEmpty() {
             let item = makeRow([{ display: "App", IsWindow: true, IsActive: true }]).itemAt(0)
             compare(item.opacity, 1.0)

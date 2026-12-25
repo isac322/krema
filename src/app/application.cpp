@@ -82,6 +82,7 @@ void Application::connectSettingsAutoSave(KremaSettings *settings, QObject *cont
     connect(settings, &KremaSettings::IconOpacityActiveChanged, context, saveSettings);
     connect(settings, &KremaSettings::IconOpacityInactiveChanged, context, saveSettings);
     connect(settings, &KremaSettings::IconOpacityMinimizedChanged, context, saveSettings);
+    connect(settings, &KremaSettings::IconShadowEnabledChanged, context, saveSettings);
     connect(settings, &KremaSettings::MaxZoomFactorChanged, context, saveSettings);
     connect(settings, &KremaSettings::ZoomStyleChanged, context, saveSettings);
     connect(settings, &KremaSettings::ZoomAnimationPresetChanged, context, saveSettings);

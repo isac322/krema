@@ -61,6 +61,7 @@ Item {
     property real opacityActive: DockSettings.iconOpacityActive
     property real opacityInactive: DockSettings.iconOpacityInactive
     property real opacityMinimized: DockSettings.iconOpacityMinimized
+    property bool iconShadowEnabled: DockSettings.iconShadowEnabled
     /// 0 Number, 1 Dot, 2 Off.
     property int badgeDisplayMode: DockSettings.badgeDisplayMode
     /// 0 Top-Right, 1 Top-Left, 2 Auto (edge-aware).
@@ -547,6 +548,9 @@ Item {
                             : slot.windowState === "minimized" ? dock.opacityMinimized
                             : dock.opacityInactive
                         opacity: stateOpacity + (1 - stateOpacity) * slot.emphasis
+                        layer.enabled: dock.iconShadowEnabled
+                        layer.smooth: true
+                        layer.effect: IconShadow { iconSize: appIcon.width }
                     }
 
                     Loader {

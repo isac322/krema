@@ -731,6 +731,9 @@ DockCell {
         ]
     }
 
+    shadowedIcon: iconImage
+    iconTransforms: [bounceTranslate, attentionBounceT, attentionRotateT, attentionScaleT]
+
     // Attention glow effect (type 4) — MultiEffect shadow pulse on iconImage
     MultiEffect {
         id: attentionGlow

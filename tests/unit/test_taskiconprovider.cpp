@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Krema Contributors
 
+#include "models/iconshadowprovider.h"
 #include "models/taskiconprovider.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -21,6 +22,7 @@
 #include <QTemporaryDir>
 
 #include <algorithm>
+#include <memory>
 
 namespace
 {
@@ -351,4 +353,61 @@ TEST_CASE("TaskIconProvider normalizes PNG-only theme icons limited to 32x32", "
     REQUIRE(rendered.size() == targetSize);
     REQUIRE(bounds.width() >= 95);
     REQUIRE(bounds.height() >= 95);
+}
+
+TEST_CASE("IconShadowProvider renders a small soft shadow", "[iconshadowprovider]")
+{
+    Q_UNUSED(guiApplication());
+    krema::TaskIconProvider icons(false);
+    krema::IconShadowProvider provider(&icons);
+    // The left half of the icon is empty.
+    krema::TaskIconProvider::registerRawIcon(QStringLiteral("raw:shadow"), coloredIcon(QColor(220, 35, 55), QRect(16, 0, 16, 32)));
+
+    // 48 px of icon and 12 px around it, however large the icon is shown.
+    const QSize extent(72, 72);
+    QSize size;
+    const std::unique_ptr<QQuickTextureFactory> texture(provider.requestTexture(QStringLiteral("raw:shadow?v=1"), &size, QSize(1536, 1536)));
+    const QImage image = texture->image();
+    REQUIRE(size == extent);
+    REQUIRE(image.size() == extent);
+
+    const auto alpha = [&image](int x, int y) {
+        return qAlpha(image.pixel(x, y));
+    };
+    // The artwork covers x 36..59, y 12..59, and its shadow falls 3 px lower.
+    CHECK(alpha(48, 39) > 200);
+    CHECK((image.pixel(48, 39) & 0xffffff) == 0);
+    CHECK(alpha(20, 39) == 0);
+    CHECK(alpha(48, 65) > alpha(48, 9));
+    CHECK(alpha(48, 65) < alpha(48, 54));
+    // It ends within the picture, so nothing is cut off.
+    for (int i = 0; i < 72; ++i) {
+        CAPTURE(i);
+        CHECK(alpha(i, 0) + alpha(i, 71) + alpha(0, i) + alpha(71, i) <= 1);
+    }
+}
+
+TEST_CASE("TaskIconProvider falls back to the named icon", "[taskiconprovider][fallback]")
+{
+    Q_UNUSED(guiApplication());
+    QTemporaryDir themes;
+    REQUIRE(themes.isValid());
+    REQUIRE(QDir().mkpath(themes.path() + QStringLiteral("/fallback-fixture/32x32")));
+    QFile index(themes.path() + QStringLiteral("/fallback-fixture/index.theme"));
+    REQUIRE(index.open(QIODevice::WriteOnly));
+    index.write("[Icon Theme]\nName=Fixture\nDirectories=32x32\n\n[32x32]\nSize=32\nType=Fixed\n");
+    index.close();
+    QImage artwork(32, 32, QImage::Format_ARGB32_Premultiplied);
+    artwork.fill(QColor(10, 200, 30));
+    REQUIRE(artwork.save(themes.path() + QStringLiteral("/fallback-fixture/32x32/krema-present.png")));
+
+    const auto restoreTheme = qScopeGuard([paths = QIcon::themeSearchPaths(), name = QIcon::themeName()] {
+        QIcon::setThemeSearchPaths(paths);
+        QIcon::setThemeName(name);
+    });
+    QIcon::setThemeSearchPaths({themes.path()});
+    QIcon::setThemeName(QStringLiteral("fallback-fixture"));
+
+    krema::TaskIconProvider provider(false);
+    requireColorAtCenter(provider.requestPixmap(QStringLiteral("krema-absent?fallback=krema-present"), nullptr, QSize(32, 32)), QColor(10, 200, 30));
 }

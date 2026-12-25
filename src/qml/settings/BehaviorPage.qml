@@ -2155,7 +2155,7 @@ SettingsPage {
                     width: items.iconSize
                     height: items.iconSize
 
-                    Kirigami.Icon {
+                    DockIconSample {
                         anchors.fill: parent
                         source: slot.modelData.icon
                         fallback: slot.modelData.fallback
@@ -2191,7 +2191,7 @@ SettingsPage {
                 visible: items.opening > 0
             }
 
-            Kirigami.Icon {
+            DockIconSample {
                 id: trash
 
                 /// Start of the icon, under the pointer during a drag.

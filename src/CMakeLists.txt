@@ -31,6 +31,8 @@ add_library(krema_lib STATIC
     shell/multidockmanager.cpp
     shell/dockview.h
     shell/dockview.cpp
+    shell/iconshadowitem.h
+    shell/iconshadowitem.cpp
     shell/draglayer.h
     shell/draglayer.cpp
     shell/dockvisibilitycontroller.h
@@ -88,6 +90,8 @@ add_library(krema_lib STATIC
     models/desktopactions.cpp
     models/taskiconprovider.h
     models/taskiconprovider.cpp
+    models/iconshadowprovider.h
+    models/iconshadowprovider.cpp
     models/notificationtracker.h
     models/notificationtracker.cpp
     models/launcherentrytracker.h
@@ -125,6 +129,7 @@ qt6_add_shaders(krema_lib "acrylic_shaders"
     PREFIX "/"
     FILES qml/shaders/acrylic_overlay.frag
           qml/shaders/outer_shadow.frag
+          qml/shaders/icon_shadow.frag
 )
 
 target_link_libraries(krema_lib PUBLIC

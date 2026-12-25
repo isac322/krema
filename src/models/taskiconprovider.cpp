@@ -6,6 +6,7 @@
 #include <QImage>
 #include <QMutexLocker>
 #include <QPainter>
+#include <QUrlQuery>
 
 #include <algorithm>
 #include <cmath>
@@ -45,6 +46,7 @@ QPixmap TaskIconProvider::requestPixmap(const QString &id, QSize *size, const QS
     // Parse "org.kde.dolphin?v=0" → iconName = "org.kde.dolphin"
     const int queryIdx = id.indexOf(QLatin1Char('?'));
     const QString iconName = (queryIdx >= 0) ? id.left(queryIdx) : id;
+    const QUrlQuery query(queryIdx >= 0 ? id.mid(queryIdx + 1) : QString());
 
     const int width = requestedSize.width() > 0 ? requestedSize.width() : 48;
     const int height = requestedSize.height() > 0 ? requestedSize.height() : 48;
@@ -61,6 +63,9 @@ QPixmap TaskIconProvider::requestPixmap(const QString &id, QSize *size, const QS
     }
     if (icon.isNull()) {
         icon = QIcon::fromTheme(iconName);
+    }
+    if (icon.isNull() && query.hasQueryItem(QStringLiteral("fallback"))) {
+        icon = QIcon::fromTheme(query.queryItemValue(QStringLiteral("fallback")));
     }
     if (icon.isNull()) {
         icon = QIcon(iconName);

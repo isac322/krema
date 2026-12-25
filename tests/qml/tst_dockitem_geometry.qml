@@ -181,13 +181,36 @@ Item {
             tryCompare(icon, "opacity", data.opacity)
         }
 
-        function test_iconShadowFollowsSetting() {
-            let icon = T.iconImage(makeRow([{ display: "App", IsWindow: true }]).itemAt(0))
-            verify(!icon.layer.enabled)
-            DockSettings.iconShadowEnabled = true
-            tryVerify(() => icon.layer.enabled)
-            DockSettings.iconShadowEnabled = false
-            tryVerify(() => !icon.layer.enabled)
+        function test_iconShadowFollowsTheIcon_data() {
+            return [
+                { tag: "top", edge: 0 },
+                { tag: "bottom", edge: 1 },
+                { tag: "left", edge: 2 },
+                { tag: "right", edge: 3 },
+            ]
+        }
+        function test_iconShadowFollowsTheIcon(data) {
+            DockView.edge = data.edge
+            let item = makeRow([{ display: "A", IsWindow: true }, { display: "B", IsWindow: true, IconName: "b" }]).itemAt(1)
+            let icon = T.iconImage(item)
+            let layer = createTemporaryQmlObject("import com.bhyoo.krema 1.0; IconShadowLayer {}", stage)
+
+            item.shadowLayer = layer
+            compare(layer.children.length, 1)
+            let shadow = layer.children[0].item.shadow
+            verify(shadow)
+            verify(!icon.layer.enabled, "the shadow does not redraw the icon")
+
+            item.zoomScale = 3
+            item.dragShift = 17
+            compare(shadow.mapToItem(stage, 0, 0, shadow.width, shadow.height),
+                    icon.mapToItem(stage, 0, 0, icon.width, icon.height))
+            compare(shadow.opacity, icon.opacity)
+            item.isDragSource = true
+            compare(layer.children[0].opacity, 0)
+
+            item.shadowLayer = null
+            compare(layer.children.length, 0)
         }
 
         function test_dragSourceLeavesItsSlotEmpty() {

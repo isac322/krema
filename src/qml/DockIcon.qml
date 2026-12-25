@@ -3,9 +3,9 @@
 
 import QtQuick
 import QtQuick.Controls as QQC2
+import QtQuick.Effects
 import QtQuick.Window
 import org.kde.kirigami as Kirigami
-import com.bhyoo.krema 1.0
 
 /**
  * An app's icon picture: in its dock slot, or following the pointer in a drag.
@@ -21,6 +21,8 @@ Image {
 
     /// Press feedback: 0 = as is, 1 = black.
     property real darkness: 0
+    /// Source of the icon's IconShadow.
+    readonly property string shadowSource: status === Image.Ready ? source.toString().replace("icon", "iconshadow") : ""
 
     sourceSize: Qt.size(pixels, pixels)
     smooth: true
@@ -28,14 +30,12 @@ Image {
     // skips pixels and leaves jagged edges.
     mipmap: pixels > 2 * width
 
-    layer.enabled: darkness > 0 || DockSettings.iconShadowEnabled
+    layer.enabled: darkness > 0
     layer.smooth: true
     layer.mipmap: mipmap
     // Full zoom resolution: the layer is drawn at the icon's rest size.
     layer.textureSize: Qt.size(pixels * Screen.devicePixelRatio, pixels * Screen.devicePixelRatio)
-    layer.effect: IconShadow {
-        shadowEnabled: DockSettings.iconShadowEnabled
-        iconSize: icon.width
+    layer.effect: MultiEffect {
         colorization: icon.darkness
         colorizationColor: "black"
     }

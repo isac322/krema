@@ -712,7 +712,7 @@ SettingsPage {
                 radius: Kirigami.Units.cornerRadius * 2
                 closeness: 1.5
             }
-            Kirigami.Icon {
+            DockIconSample {
                 anchors.centerIn: well
                 width: Math.min(Kirigami.Units.gridUnit * 5, well.width * 0.8)
                 height: width
@@ -943,7 +943,7 @@ SettingsPage {
                     { icon: "utilities-terminal", fill: 1.0 }
                 ]
 
-                Kirigami.Icon {
+                DockIconSample {
                     id: sampleIcon
                     required property var modelData
                     required property int index
@@ -1007,7 +1007,7 @@ SettingsPage {
 
                     // Scaled rather than resized: icons snap to whole sizes,
                     // which would make the drag stutter.
-                    Kirigami.Icon {
+                    DockIconSample {
                         readonly property var app: page.previewApp("inactive", { icon: "system-file-manager" })
 
                         anchors.centerIn: parent

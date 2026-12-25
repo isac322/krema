@@ -4,7 +4,10 @@
 #include "settingswindow.h"
 
 #include "config/screensettings.h"
+#include "iconshadowitem.h"
 #include "krema.h"
+#include "models/iconshadowprovider.h"
+#include "models/taskiconprovider.h"
 #include "models/trashmanager.h"
 #include "multidockmanager.h"
 #include "outputordermonitor.h"
@@ -779,6 +782,12 @@ QQuickWindow *SettingsWindow::createWindow(const QString &defaultModule)
         // SettingsWindow.isStyleAvailable() without process-global singleton
         // registration or a per-dock object.
         m_engine->rootContext()->setContextProperty(QStringLiteral("SettingsWindow"), this);
+
+        // Shadows of the previews' icons, which are drawn as the theme has them.
+        IconShadowLayer::registerTypes();
+        auto *icons = new TaskIconProvider(false);
+        m_engine->addImageProvider(QStringLiteral("icon"), icons);
+        m_engine->addImageProvider(QStringLiteral("iconshadow"), new IconShadowProvider(icons));
 
         m_component = new QQmlComponent(m_engine, QUrl(QStringLiteral("qrc:/qml/SettingsDialog.qml")), QQmlComponent::PreferSynchronous, m_engine);
     }

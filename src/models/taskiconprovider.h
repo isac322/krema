@@ -33,6 +33,8 @@ struct IconNormalizationInfo {
  * at the requested size. Optionally normalizes icon sizes by detecting
  * transparent padding and cropping/rescaling to fill the canvas.
  *
+ * The query item `fallback` names an icon to show if there is none of that name.
+ *
  * Used in QML as:
  *   Image { source: "image://icon/" + iconName + "?v=" + cacheVersion }
  */

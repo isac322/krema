@@ -6,7 +6,9 @@
 #include "config/screensettings.h"
 #include "dockvisibilitycontroller.h"
 #include "draglayer.h"
+#include "iconshadowitem.h"
 #include "krema.h"
+#include "models/iconshadowprovider.h"
 #include "models/taskiconprovider.h"
 #include "platform/dragfiles.h"
 #include "platform/kwinpanelwatcher.h"
@@ -93,10 +95,13 @@ void DockView::initialize(QAbstractItemModel *tasksModel,
     m_pointerFocusTracker = std::make_unique<PointerFocusTracker>(this);
     connect(m_pointerFocusTracker.get(), &PointerFocusTracker::pointerInsideChanged, this, &DockView::pointerInsideChanged);
 
+    IconShadowLayer::registerTypes();
+
     // Register the icon image provider for QML
     m_iconProvider = new TaskIconProvider(m_settings->iconNormalization());
     m_iconProvider->setIconScale(m_settings->iconScale());
     engine()->addImageProvider(QStringLiteral("icon"), m_iconProvider);
+    engine()->addImageProvider(QStringLiteral("iconshadow"), new IconShadowProvider(m_iconProvider));
 
     // Invalidate icon normalization cache when icon theme changes
     connect(KIconLoader::global(), &KIconLoader::iconChanged, this, [this]() {

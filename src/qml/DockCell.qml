@@ -71,15 +71,51 @@ Item {
     width: DockView.isVertical ? iconSize + _indicatorSpace : iconSize
     height: DockView.isVertical ? iconSize : iconSize + _indicatorSpace
 
+    /// Holds the shadows of all icons of the dock. Null without shadows.
+    property IconShadowLayer shadowLayer: null
+    /// The icon and what moves it within the cell.
+    property Item shadowedIcon: null
+    property var iconTransforms: []
+
+    Loader {
+        parent: cell.shadowLayer
+        active: cell.shadowLayer !== null
+        // Moves with the cell.
+        x: cell.x
+        y: cell.y
+        width: cell.width
+        height: cell.height
+        opacity: cell.opacity
+        transform: [magnification, shift]
+        sourceComponent: Item {
+            readonly property alias shadow: iconShadow
+
+            IconShadow {
+                id: iconShadow
+                x: cell.shadowedIcon.x
+                y: cell.shadowedIcon.y
+                width: cell.shadowedIcon.width
+                height: cell.shadowedIcon.height
+                opacity: cell.shadowedIcon.opacity
+                transform: cell.iconTransforms
+                source: cell.shadowedIcon.shadowSource
+                icon: cell.shadowedIcon
+                shadowLayer: cell.shadowLayer
+            }
+        }
+    }
+
     // Transforms apply in list order: the shift is not itself scaled.
     transform: [
         Scale {
+            id: magnification
             origin.x: cell._originX
             origin.y: cell._originY
             xScale: cell.currentScale
             yScale: cell.currentScale
         },
         Translate {
+            id: shift
             x: DockView.isVertical ? 0 : cell.primaryTranslate
             y: DockView.isVertical ? cell.primaryTranslate : 0
         }

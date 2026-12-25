@@ -458,6 +458,13 @@ Item {
 
     // --- Icons ---
 
+    // Shadows of all icons, so that none falls on a neighbour.
+    IconShadowLayer {
+        id: iconShadows
+        x: row.x
+        y: row.y
+    }
+
     // Static rest-position container (rest frame: its primary-axis origin is
     // the leading edge of the first icon). Zoom moves each slot explicitly.
     Item {
@@ -512,7 +519,8 @@ Item {
                 y: dock.vertical ? primaryCenter - slotLength / 2 : 0
                 width: dock.vertical ? dock.iconPx : slotLength
                 height: dock.vertical ? slotLength : dock.iconPx
-                z: zoomScale
+                // A calling icon brings its own shadow: under its neighbours.
+                z: calling && dock.iconShadowEnabled ? zoomScale - 0.001 : zoomScale
 
                 // Zoomed icon bounds (no transform), centered on the slot
                 // and growing away from the screen edge.
@@ -527,6 +535,7 @@ Item {
                 // Cell rendered at the maximum zoom size and scaled down to
                 // the current zoom, so magnified icons stay crisp.
                 Item {
+                    id: iconCell
                     readonly property real cellSize: dock.iconPx * Math.max(1.0, dock.maxZoomFactor)
                     x: box.x + (box.width - width) / 2
                     y: box.y + (box.height - height) / 2
@@ -549,9 +558,6 @@ Item {
                             : slot.windowState === "minimized" ? dock.opacityMinimized
                             : dock.opacityInactive
                         opacity: stateOpacity + (1 - stateOpacity) * slot.emphasis
-                        layer.enabled: dock.iconShadowEnabled
-                        layer.smooth: true
-                        layer.effect: IconShadow { iconSize: appIcon.width }
                     }
 
                     Loader {
@@ -559,6 +565,7 @@ Item {
                         anchors.centerIn: parent
                         active: slot.calling
                         sourceComponent: AttentionIconSample {
+                            shadowed: dock.iconShadowEnabled
                             width: appIcon.width
                             iconSource: appIcon.source
                             iconFallback: appIcon.fallback
@@ -566,6 +573,25 @@ Item {
                             edge: dock.edge
                             animationType: DockSettings.attentionAnimation
                             playing: dock.callPlaying
+                        }
+                    }
+                }
+
+                Loader {
+                    parent: iconShadows
+                    active: dock.iconShadowEnabled
+                    x: slot.x + iconCell.x
+                    y: slot.y + iconCell.y
+                    width: iconCell.width
+                    height: iconCell.height
+                    scale: iconCell.scale
+                    sourceComponent: Item {
+                        SampleShadow {
+                            anchors.centerIn: parent
+                            sampleIcon: appIcon
+                            shadowLayer: iconShadows
+                            opacity: appIcon.opacity
+                            visible: appIcon.visible
                         }
                     }
                 }

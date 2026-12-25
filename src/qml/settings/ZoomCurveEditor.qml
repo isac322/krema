@@ -284,7 +284,7 @@ Item {
         property bool running: false
 
         // Rendered at the largest size and scaled down, so it stays crisp.
-        Kirigami.Icon {
+        DockIconSample {
             anchors.bottom: parent.bottom
             anchors.horizontalCenter: parent.horizontalCenter
             width: zoomed.height

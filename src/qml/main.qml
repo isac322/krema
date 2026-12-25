@@ -1951,6 +1951,16 @@ Item {
             root.scheduleDelegateGeometryRefresh()
         }
 
+        // Shadows of all icons, between the background and the separator.
+        Loader {
+            id: iconShadows
+            active: DockSettings.iconShadowEnabled
+            z: -0.75
+            x: dockRow.x
+            y: dockRow.y
+            sourceComponent: IconShadowLayer {}
+        }
+
         // Main icon layout (Flow switches between horizontal/vertical)
         Flow {
             id: dockRow
@@ -2061,6 +2071,7 @@ Item {
                     z: root._stackingOrder(taskDelegate, root.hoveredIndex === index || dropScale > 1)
                     isKeyboardFocused: root.keyboardNavigating && root.hoveredIndex === index
                     iconSize: root._iconSize
+                    shadowLayer: iconShadows.item
                     maxZoomFactor: root._maxZoomFactor
                     spacing: DockSettings.iconSpacing
                     restOffset: taskZoneBoundary >= 0 && index >= taskZoneBoundary
@@ -2114,6 +2125,7 @@ Item {
                 z: root._stackingOrder(menuButton, root.appMenuHovered)
                 isKeyboardFocused: root.keyboardNavigating && root.appMenuHovered
                 iconSize: root._iconSize
+                shadowLayer: iconShadows.item
                 maxZoomFactor: root._maxZoomFactor
                 restOffset: root._appMenuLeads ? 0 : root.taskZoneGap
                 currentScale: dockPanel.zoomLayout.scales?.[zoomSlot] ?? 1.0

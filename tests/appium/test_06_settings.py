@@ -2521,6 +2521,29 @@ def test_set035_minimize_reveal_applies_to_hiding_modes_autosaves_and_persists(k
     wait_until(lambda: not state("checked"), message="undone in one step")
     inp.key("ctrl", "shift", "z")
     wait_until(lambda: state("checked"), message="redone")
+
+    click_el(krema, krema.wait_for(f"{SETTINGS}//button[@name='Restore Defaults']"))
+    wait_until(lambda: not state("checked"), message="off by Restore Defaults")
+    wait_until(lambda: config_value(krema, "RevealOnMinimize") in ("false", None), message="default autosaved")
+    inp.key("ctrl", "z")
+    wait_until(lambda: state("checked"), message="Restore Defaults undone")
+    wait_until(lambda: config_value(krema, "VisibilityMode") == str(kcfg.AUTO_HIDE), message="mode restored with it")
+
+    # The search leads from another page to the switch.
+    open_page(krema, "Look")
+    click_el(krema, krema.wait_for(f"{SETTINGS}//text[@name='Search settings']"))
+    inp.type_text("magic lamp")
+    wait_until(lambda: [e.get_attribute("name") for e in krema.find_all(SIDEBAR)] == ["Behavior"], message="only Behavior found")
+    inp.key("Return")
+    wait_until(lambda: current_page(krema) == "Behavior", message="Behavior opened by the search")
+    view = page_viewport(krema)
+
+    def in_view() -> bool:
+        r = Rect.of(krema.wait_for(MINIMIZE_SWITCH))
+        return bool(r.width) and r.y >= pinned_bottom(krema, view) and r.y + r.height <= view.y + view.height
+
+    wait_until(in_view, message="switch scrolled into view by the search")
+    inp.key("Escape")
     close_settings(krema)
 
     def showing() -> bool:

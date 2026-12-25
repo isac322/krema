@@ -1390,7 +1390,7 @@ mode `Always visible`, one app window. Open Settings → Behavior.
 2. Select "Auto hide", then switch on "Show the dock when a window is minimized"
    and watch the stage. Repeat in "Dodge windows", also with "Only dodge active
    window", and with the dock on each edge.
-3. Switch it off while the stage still acts, or resize the window.
+3. Switch it off or press Ctrl+Z while the stage still acts, or resize the window.
 4. Press Ctrl+Z and Ctrl+Shift+Z, then use Restore Defaults.
 5. Search for "magic lamp".
 6. Switch it on, close Settings and minimize the app window.
@@ -1411,7 +1411,7 @@ mode `Always visible`, one app window. Open Settings → Behavior.
 **Verification:** AT-SPI (switch state), `kremarc` (`RevealOnMinimize`),
 screenshots of the stage.
 **Automated:** `tests/appium/test_06_settings.py::test_set035_minimize_reveal_applies_to_hiding_modes_autosaves_and_persists`
-covers steps 1, 4 (undo and redo), 6 and 7 in `Auto hide`.
+covers steps 1 and 4 to 7 in `Auto hide`.
 `tests/qml/tst_settings_behavior.qml` covers the scene of step 2 and switching
-off in step 3. The other edges, Restore Defaults and the search are manual checks.
+off in step 3, also by undo. The other edges are manual checks.
 The real dock is covered by VIS-013.

@@ -6,7 +6,8 @@ import QtTest
 import com.bhyoo.krema 1.0
 import "TestUtils.js" as T
 
-// The Behavior page's stage acting out an app that calls.
+// The Behavior page's stage acting out an app that calls or a window that is
+// minimized.
 Item {
     id: root
     width: 900
@@ -74,6 +75,55 @@ Item {
             compare(scenes.ghosting, false)
             compare(scenes.callingIndex, -1)
             compare(timeline.playing, false)
+        }
+
+        function minimizeSwitch() {
+            const row = T.findFirst(page, o => o.text === "Show the dock when a window is minimized" && o.toggled !== undefined)
+            verify(row)
+            return row
+        }
+
+        function test_minimizeRevealIsActedOut_data() {
+            return [
+                { tag: "auto hide", mode: 1, activeOnly: false },
+                { tag: "dodge", mode: 2, activeOnly: false },
+                { tag: "dodge active", mode: 2, activeOnly: true },
+            ]
+        }
+        function test_minimizeRevealIsActedOut(data) {
+            DockSettings.visibilityMode = data.mode
+            DockSettings.dodgeActiveOnly = data.activeOnly
+            const row = minimizeSwitch()
+            row.toggled(true)
+            compare(DockSettings.revealOnMinimize, true)
+            compare(scenes.acting, "minimizeReveal")
+            compare(scenes.dockShown, false)
+            const win = T.findFirst(scenes, o => o.away !== undefined && o.awayPoint !== undefined && o.z === 1)
+            verify(win, "main window not found")
+            // The pointer clicks the window's own minimize button.
+            tryVerify(() => scenes.ghostPress > 0, 5000)
+            const x = win.x + win.width - win.minimizeInset
+            const y = win.y + win.titleHeight / 2
+            verify(Math.abs(scenes.ghostX - x) <= 2 && Math.abs(scenes.ghostY - y) <= 2,
+                   `pointer at ${scenes.ghostX},${scenes.ghostY}, button at ${x},${y}`)
+            tryCompare(scenes, "dockShown", true, 1000)
+            tryCompare(win, "away", 1, 2000)
+            compare(scenes.dockShown, true)
+            // The dock hides before the scene ends, not with it.
+            tryCompare(scenes, "dockShown", false, 3000)
+            compare(scenes.acting, "minimizeReveal")
+            tryCompare(scenes, "acting", "", 3000)
+            tryCompare(win, "away", 0, 2000)
+        }
+
+        function test_switchingOffEndsTheMinimizeScene() {
+            const row = minimizeSwitch()
+            row.toggled(true)
+            compare(scenes.acting, "minimizeReveal")
+            row.toggled(false)
+            compare(DockSettings.revealOnMinimize, false)
+            compare(scenes.acting, "")
+            compare(scenes.ghosting, false)
         }
     }
 }

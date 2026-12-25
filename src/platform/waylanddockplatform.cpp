@@ -18,6 +18,7 @@
 #include <QThread>
 #include <QTimer>
 #include <qpa/qplatformnativeinterface.h>
+#include <qpa/qwindowsysteminterface.h>
 
 #include <wayland-client.h>
 
@@ -291,8 +292,12 @@ void afterCompositorCaughtUp(QObject *context, std::function<void()> done)
                     return;
                 }
                 if (request->context) {
-                    // Qt queues the change of the active window as well.
-                    QTimer::singleShot(0, request->context, std::move(request->done));
+                    // Qt has the change of the active window in its own queue by
+                    // now. A timer alone can fire before that is processed.
+                    QTimer::singleShot(0, request->context, [done = std::move(request->done)]() {
+                        QWindowSystemInterface::flushWindowSystemEvents();
+                        done();
+                    });
                 }
                 delete request;
             },

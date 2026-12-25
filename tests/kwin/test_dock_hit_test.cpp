@@ -38,6 +38,7 @@
 #include <QProcess>
 #include <QQuickItem>
 #include <QQuickStyle>
+#include <QQuickView>
 #include <QScopeGuard>
 #include <QSignalSpy>
 #include <QStandardPaths>
@@ -418,6 +419,65 @@ TEST_CASE("A dock that is about to hide does not react to clicks", "[hit-test]")
             return launching.size() == 1;
         },
         2000));
+}
+
+TEST_CASE("The app menu stays open when it is toggled right after it was mapped again", "[app-menu]")
+{
+    pinLaunchers();
+    const auto manager = settledDock();
+    app().settings->setAppMenuEnabled(true);
+    const auto restore = qScopeGuard([] {
+        app().settings->setAppMenuEnabled(false);
+    });
+    auto *shell = manager->primaryShell();
+    const auto findMenu = []() -> QQuickView * {
+        const auto windows = QGuiApplication::topLevelWindows();
+        for (auto *window : windows) {
+            auto *view = qobject_cast<QQuickView *>(window);
+            if (view && view->source().fileName() == QLatin1String("AppMenuPopup.qml")) {
+                return view;
+            }
+        }
+        return nullptr;
+    };
+    QTest::qWait(500); // the button moves in
+    shell->toggleAppMenu();
+    auto *menu = findMenu();
+    REQUIRE(menu);
+
+    // Open it again as soon as it is hidden, while the focus events of its last
+    // surface are still on their way. Close and open it once more at the moment
+    // it is mapped: nothing Qt has yet to report may count as a focus loss.
+    bool armed = false;
+    QObject::connect(menu, &QWindow::visibleChanged, shell, [&](bool visible) {
+        if (!armed) {
+            return;
+        }
+        if (visible) {
+            armed = false;
+            shell->toggleAppMenu();
+            shell->toggleAppMenu();
+        } else {
+            QMetaObject::invokeMethod(shell, &krema::DockShell::toggleAppMenu, Qt::QueuedConnection);
+        }
+    });
+    for (int i = 0; i < 20; ++i) {
+        INFO("cycle " << i);
+        REQUIRE(QTest::qWaitFor(
+            [&] {
+                return menu->isActive();
+            },
+            kTimeoutMs));
+        armed = true;
+        shell->toggleAppMenu();
+        REQUIRE(QTest::qWaitFor(
+            [&] {
+                return !armed;
+            },
+            kTimeoutMs));
+        QTest::qWait(300); // longer than the closing animation
+        REQUIRE(menu->isVisible());
+    }
 }
 
 int main(int argc, char *argv[])

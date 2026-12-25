@@ -9,7 +9,7 @@
 FROM fedora:44 AS base
 RUN dnf -y --setopt=install_weak_deps=False install \
       kwin-wayland kglobalacceld plasma-workspace plasma-workspace-wallpapers kactivitymanagerd \
-      kf6-kirigami kf6-kirigami-addons kpipewire layer-shell-qt hicolor-icon-theme \
+      kf6-kirigami kf6-kirigami-addons kpipewire 'libKF6PulseAudioQt.so.5()(64bit)' layer-shell-qt hicolor-icon-theme \
       plasma-breeze breeze-icon-theme kf6-qqc2-desktop-style google-noto-sans-fonts \
       dolphin konsole kate systemsettings okular gwenview kcalc elisa-player plasma-systemmonitor firefox \
       mesa-dri-drivers mesa-libEGL mesa-libgbm dbus-daemon dbus-tools \

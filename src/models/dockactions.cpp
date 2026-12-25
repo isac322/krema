@@ -3,6 +3,7 @@
 
 #include "dockactions.h"
 
+#include "backgroundapps.h"
 #include "dockmodel.h"
 
 #include <KApplicationTrader>
@@ -31,6 +32,12 @@ void DockActions::activate(int index)
         return;
     }
 
+    if (const int row = m_model->backgroundRow(index); row >= 0) {
+        if (m_model->backgroundApps()->open(row)) {
+            Q_EMIT taskLaunching(index);
+        }
+        return;
+    }
     const auto tasksModel = m_model->tasks();
     const QModelIndex idx = m_model->taskModelIndex(index);
     if (!idx.isValid()) {
@@ -61,6 +68,11 @@ void DockActions::activate(int index)
 
 void DockActions::newInstance(int index)
 {
+    if (const int row = m_model->backgroundRow(index); row >= 0) {
+        m_model->backgroundApps()->launch(row);
+        Q_EMIT taskLaunching(index);
+        return;
+    }
     const auto tasksModel = m_model->tasks();
     const QModelIndex idx = m_model->taskModelIndex(index);
     if (idx.isValid()) {
@@ -80,6 +92,10 @@ void DockActions::closeTask(int index)
 
 void DockActions::togglePinned(int index)
 {
+    if (m_model->backgroundRow(index) >= 0) {
+        addLauncher(m_model->launcherUrl(index));
+        return;
+    }
     const auto tasksModel = m_model->tasks();
     const QModelIndex idx = m_model->taskModelIndex(index);
     if (!idx.isValid()) {

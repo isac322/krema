@@ -43,7 +43,7 @@ family_build() {
     arch_install \
         extra-cmake-modules cmake ninja gcc git pkgconf \
         qt6-base qt6-wayland kwindowsystem kcoreaddons \
-        kwayland kpipewire wayland plasma-wayland-protocols libxkbcommon
+        kwayland kpipewire pulseaudio-qt wayland plasma-wayland-protocols libxkbcommon
 }
 
 # makepkg refuses to run as root: tests/distro/pkg/arch-build.sh builds as

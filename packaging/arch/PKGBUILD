@@ -32,6 +32,7 @@ depends=(
     'plasma-workspace'
     'kpipewire'
     'pipewire'
+    'pulseaudio-qt'
     'wayland>=1.22'
 )
 makedepends=(

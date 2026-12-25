@@ -3,6 +3,7 @@
 
 #include "dockcontextmenu.h"
 
+#include "backgroundapps.h"
 #include "desktopactions.h"
 #include "dockactions.h"
 #include "dockmodel.h"
@@ -56,7 +57,8 @@ void DockContextMenu::showForTask(int index)
         return;
     }
 
-    const QModelIndex idx = m_model->taskModelIndex(index);
+    const bool background = m_model->backgroundRow(index) >= 0;
+    const QModelIndex idx = background ? m_model->items()->index(index, 0) : m_model->taskModelIndex(index);
     if (!idx.isValid()) {
         return;
     }
@@ -65,14 +67,25 @@ void DockContextMenu::showForTask(int index)
 
     QMenu *menu = createMenu(idx.data(Qt::DisplayRole).toString());
     // Group parents report their first window's launcher URL.
-    addDesktopActions(menu, idx.data(tasks::roles().LauncherUrlWithoutIcon).toUrl());
-    addPinAction(menu, m_model->isPinned(index), [this, index]() {
-        m_actions->togglePinned(index);
+    const QUrl launcherUrl = idx.data(tasks::roles().LauncherUrlWithoutIcon).toUrl();
+    addDesktopActions(menu, launcherUrl);
+    // A background player goes by its application: the item can leave while
+    // the menu is open.
+    addPinAction(menu, m_model->isPinned(index), [this, index, background, launcherUrl]() {
+        if (background) {
+            m_actions->addLauncher(launcherUrl);
+        } else {
+            m_actions->togglePinned(index);
+        }
     });
 
     // New Instance
-    menu->addAction(QIcon::fromTheme(QStringLiteral("list-add")), i18nc("@action:inmenu", "New Instance"), this, [this, index]() {
-        m_actions->newInstance(index);
+    menu->addAction(QIcon::fromTheme(QStringLiteral("list-add")), i18nc("@action:inmenu", "New Instance"), this, [this, index, background, launcherUrl]() {
+        if (background) {
+            launchApplication(launcherUrl);
+        } else {
+            m_actions->newInstance(index);
+        }
     });
 
     // Clear Notifications (only when badges are present)
@@ -94,6 +107,13 @@ void DockContextMenu::showForTask(int index)
     }
 
     addSettingsAction(menu);
+    if (background) {
+        // Before popup(), which closes the preview: its hold may be the only one.
+        m_model->backgroundApps()->hold(menu, launcherUrl);
+        connect(menu, &QMenu::aboutToHide, m_model->backgroundApps(), [menu, apps = m_model->backgroundApps()] {
+            apps->hold(menu, {});
+        });
+    }
     popup(menu, QCursor::pos());
 }
 

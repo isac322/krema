@@ -95,4 +95,11 @@ void launchApplication(const KService::Ptr &service)
     startLauncherJob(new KIO::ApplicationLauncherJob(service));
 }
 
+void launchApplication(const QUrl &launcherUrl)
+{
+    if (const KService::Ptr service = serviceForLauncherUrl(launcherUrl)) {
+        launchApplication(service);
+    }
+}
+
 } // namespace krema

@@ -16,6 +16,7 @@
 ## Affected Files
 - src/qml/main.qml
 - src/qml/DockItem.qml
+- src/qml/DockCell.qml
 - src/qml/PreviewPopup.qml
 - src/qml/PreviewThumbnail.qml
 - src/shell/previewcontroller.h

@@ -4,6 +4,7 @@
         <file>externaldrop.js</file>
         <file>shadowgeometry.js</file>
         <file>DockItem.qml</file>
+        <file>DockCell.qml</file>
         <file>DockIcon.qml</file>
         <file>DragGhost.qml</file>
         <file>PanelBackground.qml</file>

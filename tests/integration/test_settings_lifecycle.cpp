@@ -41,6 +41,7 @@
 #include <QScopeGuard>
 #include <QScreen>
 #include <QSet>
+#include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTest>
@@ -1410,6 +1411,36 @@ TEST_CASE("Panel colors follow the accent color once it is saved", "[settings][b
     CHECK(g_qmlErrors.isEmpty());
 }
 
+// The panel keeps its place when only its border changes, but the blur behind
+// it must not reach under the border.
+TEST_CASE("A border change at rest renews the blur region", "[settings][border]")
+{
+    resetTo(MultiDockManager::PrimaryOnly);
+    auto *settings = app().settings.get();
+    const auto restore = qScopeGuard([settings, width = settings->borderWidth()] {
+        settings->setBorderWidth(width);
+        settings->setBorderEnabled(false);
+    });
+    settings->setBorderEnabled(true);
+    settings->setBorderWidth(1);
+    QTest::qWait(500);
+    QSignalSpy applied(app().manager->primaryShell()->view(), &krema::DockView::backgroundStyleTypeChanged);
+    settings->setBorderWidth(6);
+    CHECK(QTest::qWaitFor(
+        [&] {
+            return !applied.isEmpty();
+        },
+        kTimeoutMs));
+    QTest::qWait(200);
+    applied.clear();
+    settings->setBorderEnabled(false);
+    CHECK(QTest::qWaitFor(
+        [&] {
+            return !applied.isEmpty();
+        },
+        kTimeoutMs));
+}
+
 TEST_CASE("The preview falls back like the dock for an invalid border color", "[settings][border]")
 {
     resetTo(MultiDockManager::PrimaryOnly);
@@ -1432,6 +1463,220 @@ TEST_CASE("The preview falls back like the dock for an invalid border color", "[
     app().settings->setBorderEnabled(false);
     closeSettings();
     CHECK(g_qmlErrors.isEmpty());
+}
+
+// The narrowest and widest spread at the smallest and highest zoom: the
+// pictures fit their tiles, the hero dock and its handles fit the stage, the
+// handles touch the dock as it is drawn and none covers another.
+TEST_CASE("Size & Zoom pictures stay whole and their handles apart at the extremes", "[settings][preview-zoom]")
+{
+    auto *settings = app().settings.get();
+    const auto restore = qScopeGuard([settings,
+                                      size = settings->iconSize(),
+                                      spacing = settings->iconSpacing(),
+                                      zoom = settings->maxZoomFactor(),
+                                      style = settings->zoomStyle(),
+                                      spread = settings->zoomSpreadFactor(),
+                                      edge = settings->edge()] {
+        settings->setIconSize(size);
+        settings->setIconSpacing(spacing);
+        settings->setMaxZoomFactor(zoom);
+        settings->setZoomStyle(style);
+        settings->setZoomSpreadFactor(spread);
+        settings->setEdge(edge);
+    });
+
+    resetTo(MultiDockManager::PrimaryOnly);
+    openSettingsFrom(app().manager->primaryShell());
+    QPointer<QQuickWindow> dialog = settingsWindow();
+    REQUIRE(dialog);
+    auto *loader = dialog->findChild<QQuickItem *>(QStringLiteral("settingsPageLoader"));
+    REQUIRE(loader);
+    QMetaObject::invokeMethod(dialog, "openModule", Q_ARG(QVariant, QStringLiteral("icons")));
+    REQUIRE(QTest::qWaitFor(
+        [loader] {
+            return loader->property("status").toInt() == 1 /* Loader.Ready */ && loader->property("item").value<QQuickItem *>();
+        },
+        kTimeoutMs));
+    settings->setZoomStyle(0);
+
+    const auto sceneRect = [](const QQuickItem *item) {
+        return item->mapRectToScene(QRectF(0, 0, item->width(), item->height()));
+    };
+    for (int edge : {0, 1, 2, 3}) {
+        for (const auto &[zoom, spread] : {std::pair{1.05, 0.6}, std::pair{8.0, 0.6}, std::pair{8.0, 2.4}}) {
+            for (const auto &[iconSize, spacing] : {std::pair{24, 0}, std::pair{24, 64}, std::pair{96, 0}, std::pair{96, 64}}) {
+                settings->setEdge(edge);
+                settings->setMaxZoomFactor(zoom);
+                settings->setZoomSpreadFactor(spread);
+                settings->setIconSize(iconSize);
+                settings->setIconSpacing(spacing);
+                QTest::qWait(500);
+                CAPTURE(edge, zoom, spread, iconSize, spacing);
+
+                auto *page = loader->property("item").value<QQuickItem *>();
+                auto *stage = page->property("stageItem").value<QQuickItem *>();
+                REQUIRE(stage);
+                int tiles = 0;
+                QQuickItem *hero = nullptr;
+                QHash<QString, QQuickItem *> handles;
+                QList<QQuickItem *> items{page};
+                for (qsizetype i = 0; i < items.size(); ++i) {
+                    auto *item = items.at(i);
+                    items.append(item->childItems());
+                    if (item->metaObject()->indexOfProperty("centerX") >= 0) {
+                        handles.insert(item->property("settingName").toString(), item);
+                    }
+                    if (item->metaObject()->indexOfProperty("zoomSpreadFactor") < 0 || item->metaObject()->indexOfProperty("panelItem") < 0) {
+                        continue;
+                    }
+                    // The stage, or the card tile that clips the miniature.
+                    const bool onStage = stage->isAncestorOf(item);
+                    auto *frame = onStage ? stage : item->parentItem();
+                    while (frame && !onStage && frame->metaObject()->indexOfProperty("measureTarget") < 0) {
+                        frame = frame->parentItem();
+                    }
+                    REQUIRE(frame);
+                    if (onStage) {
+                        hero = item;
+                    } else {
+                        ++tiles;
+                    }
+                    for (const char *part : {"panelItem", "focusIcon"}) {
+                        CAPTURE(onStage, part);
+                        auto *drawn = item->property(part).value<QQuickItem *>();
+                        REQUIRE(drawn);
+                        CHECK(sceneRect(frame).adjusted(-0.5, -0.5, 0.5, 0.5).contains(sceneRect(drawn)));
+                    }
+                }
+                CHECK(tiles == 2);
+                REQUIRE(hero);
+
+                const auto centreOf = [&](const char *name) {
+                    auto *handle = handles.value(QString::fromLatin1(name));
+                    REQUIRE(handle);
+                    return handle->parentItem()->mapToScene(QPointF(handle->property("centerX").toReal(), handle->property("centerY").toReal()));
+                };
+                const auto panel = sceneRect(hero->property("panelItem").value<QQuickItem *>());
+                const auto icon = sceneRect(hero->property("focusIcon").value<QQuickItem *>());
+                const auto corner = centreOf("Icon size");
+                const auto crown = centreOf("Zoom factor");
+                const QPointF centres[] = {corner, crown, centreOf("Icon spacing"), centreOf("Zoom spread")};
+                for (std::size_t i = 0; i < std::size(centres); ++i) {
+                    CHECK(sceneRect(stage).contains(centres[i]));
+                    for (std::size_t j = 0; j < i; ++j) {
+                        CAPTURE(i, j);
+                        const QPointF apart = centres[i] - centres[j];
+                        CHECK(std::max(std::abs(apart.x()), std::abs(apart.y())) > 32);
+                    }
+                }
+                if (edge < 2) {
+                    CHECK(std::abs(corner.x() - panel.right()) < 0.5);
+                    CHECK(std::abs(crown.x() - icon.center().x()) < 0.5);
+                } else {
+                    CHECK(std::abs(corner.y() - panel.top()) < 0.5);
+                    CHECK(std::abs(crown.y() - icon.center().y()) < 0.5);
+                }
+            }
+        }
+    }
+    closeSettings();
+}
+
+// A screen may have an icon size and zoom of its own: its dock is drawn,
+// reserved and hovered by them, and Settings offers the spread while only that
+// screen zooms.
+TEST_CASE("Per-screen icon size and zoom apply to the whole dock and to Settings", "[settings][per-screen]")
+{
+    auto *settings = app().settings.get();
+    const auto zoom = settings->maxZoomFactor();
+    settings->setMaxZoomFactor(1.0);
+    resetTo(MultiDockManager::PrimaryOnly);
+    QPointer<DockShell> shell = app().manager->primaryShell();
+    REQUIRE(shell);
+    QPointer<krema::ScreenSettings> screen = shell->findChild<krema::ScreenSettings *>();
+    REQUIRE(screen);
+    const auto restore = qScopeGuard([&] {
+        if (screen) {
+            screen->clearOverrides();
+        }
+        settings->setMaxZoomFactor(zoom);
+    });
+
+    auto *view = shell->view();
+    const int globalDepth = view->height();
+    screen->setIconSize(96);
+    screen->setMaxZoomFactor(4.0);
+    CHECK(view->iconSize() == 96);
+    CHECK(view->maxZoomFactor() == 4.0);
+    CHECK(view->height() > globalDepth + 288);
+
+    openSettingsFrom(shell);
+    QPointer<QQuickWindow> dialog = settingsWindow();
+    REQUIRE(dialog);
+    auto *loader = dialog->findChild<QQuickItem *>(QStringLiteral("settingsPageLoader"));
+    REQUIRE(loader);
+    QMetaObject::invokeMethod(dialog, "openModule", Q_ARG(QVariant, QStringLiteral("icons")));
+    REQUIRE(QTest::qWaitFor(
+        [loader, name = view->screen()->name()] {
+            auto *page = loader->property("item").value<QQuickItem *>();
+            return page && page->property("zoomEnabled").toBool() && page->property("zoomNote").toString().contains(name);
+        },
+        kTimeoutMs));
+
+    // The Settings window itself is an item of the dock by now.
+    const auto drawnSizes = [view] {
+        QList<int> sizes;
+        QList<QQuickItem *> items{view->rootObject()};
+        for (qsizetype i = 0; i < items.size(); ++i) {
+            items.append(items.at(i)->childItems());
+            if (items.at(i)->metaObject()->indexOfProperty("zoomScale") >= 0) {
+                sizes.append(items.at(i)->property("iconSize").toInt());
+            }
+        }
+        return sizes;
+    };
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            return !drawnSizes().isEmpty();
+        },
+        kTimeoutMs));
+    CHECK(drawnSizes().count(96) == drawnSizes().size());
+
+    // The curve of that screen shares the stage with the handles of a dock that
+    // does not zoom, also in the smallest window.
+    const auto edge = settings->edge();
+    const auto spread = settings->zoomSpreadFactor();
+    const auto restoreShape = qScopeGuard([settings, edge, spread] {
+        settings->setEdge(edge);
+        settings->setZoomSpreadFactor(spread);
+    });
+    dialog->resize(dialog->minimumSize());
+    for (int side : {0, 1, 2, 3}) {
+        for (double width : {0.6, 2.4}) {
+            settings->setEdge(side);
+            settings->setZoomSpreadFactor(width);
+            QTest::qWait(500);
+            QList<QPointF> centres;
+            QList<QQuickItem *> parts{loader->property("item").value<QQuickItem *>()};
+            for (qsizetype i = 0; i < parts.size(); ++i) {
+                parts.append(parts.at(i)->childItems());
+                if (parts.at(i)->isVisible() && parts.at(i)->metaObject()->indexOfProperty("centerX") >= 0) {
+                    centres.append(
+                        parts.at(i)->parentItem()->mapToScene(QPointF(parts.at(i)->property("centerX").toReal(), parts.at(i)->property("centerY").toReal())));
+                }
+            }
+            REQUIRE(centres.size() == 4);
+            for (qsizetype i = 0; i < centres.size(); ++i) {
+                for (qsizetype j = 0; j < i; ++j) {
+                    CAPTURE(side, width, i, j);
+                    const QPointF apart = centres.at(i) - centres.at(j);
+                    CHECK(std::max(std::abs(apart.x()), std::abs(apart.y())) > 32);
+                }
+            }
+        }
+    }
+    closeSettings();
 }
 
 TEST_CASE("Shutting down with the settings dialog open", "[settings][shutdown]")

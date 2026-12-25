@@ -144,7 +144,10 @@ void DockShell::connectSettingsSignals()
 
     // Per-screen overrideable: iconSize, maxZoomFactor, floating → use ScreenSettings signals
     connect(ss, &ScreenSettings::iconSizeChanged, m_view.get(), &DockView::updateSize);
+    connect(ss, &ScreenSettings::iconSizeChanged, m_view.get(), &DockView::iconSizeChanged);
     connect(ss, &ScreenSettings::maxZoomFactorChanged, m_view.get(), &DockView::updateSize);
+    connect(ss, &ScreenSettings::iconSizeChanged, m_previewController.get(), &PreviewController::updateEdge);
+    connect(m_view.get(), &DockView::maxZoomFactorChanged, m_previewController.get(), &PreviewController::updateEdge);
     // The preview shares the displayed dock depth, not only its target inset.
     connect(m_view.get(), &DockView::displayedEdgeDistanceChanged, m_previewController.get(), [this]() {
         if (m_previewController->isVisible()) {
@@ -184,7 +187,9 @@ void DockShell::connectSettingsSignals()
     connect(s, &KremaSettings::UseAccentColorChanged, m_view.get(), &DockView::applyBackgroundStyle);
     connect(s, &KremaSettings::UseSystemColorChanged, m_view.get(), &DockView::applyBackgroundStyle);
 
-    // Border width and visibility reach the blur region through panelRectChanged
+    // The blur region is the panel, or with a border the fill inside it, which
+    // DockView::setFillRect() follows
+    connect(s, &KremaSettings::BorderEnabledChanged, m_view.get(), &DockView::applyBackgroundStyle);
     connect(s, &KremaSettings::BorderColorSourceChanged, m_view.get(), &DockView::borderColorChanged);
     connect(s, &KremaSettings::BorderColorChanged, m_view.get(), &DockView::borderColorChanged);
 
@@ -254,7 +259,6 @@ void DockShell::connectMenuSignals()
         holdPreview();
     });
     connect(m_appMenu.get(), &AppMenuController::openChanged, this, [this, holdPreview]() {
-        m_view->visibilityController()->setZoomOverflowSuppressed(m_appMenu->isOpen());
         m_view->visibilityController()->setInteracting(m_appMenu->isOpen());
         holdPreview();
     });

@@ -25,7 +25,7 @@ the lamp and the shadow answers. You understand a setting by doing it, not by re
 
 | Id | Title | Stage (primary) | Below the stage |
 |---|---|---|---|
-| `icons` | Size & Zoom | Drag the dock's corner: `IconSize`. Drag the gap between two icons: `IconSpacing`. Drag the crown of the magnified icon: `MaxZoomFactor` | `ZoomStyle` tiles; `ZoomAnimationPreset` tiles, "Custom" opens a curve editor (`ZoomIn/OutDuration`, `ZoomIn/OutEasing`) |
+| `icons` | Size & Zoom | Drag the dock's corner: `IconSize`. Drag the gap between two icons: `IconSpacing`. Drag the crown of the magnified icon: `MaxZoomFactor`. Pull the zoom curve over the icons wider or narrower, by the handle on its flank or anywhere on the curve: `ZoomSpreadFactor` | `ZoomStyle` tiles; `ZoomAnimationPreset` tiles, "Custom" opens a curve editor (`ZoomIn/OutDuration`, `ZoomIn/OutEasing`) |
 | `layout` | Position | Whole screen: carry the dock to an edge (`Edge`). Close-up: lift the dock off the edge (`Floating`, `FloatingMargin`) | `FloatingMarginReference` tiles, `AppMenuEnabled`/`AppMenuPosition` tiles (one picker) |
 | `panelstyle` | Look | Close-up dock; drag the panel corner (`CornerRadius`); while the border is on, pull the panel edge (`BorderWidth`) | `BackgroundStyle` tiles, `BackgroundOpacity` material track, colour row (`UseSystemColor`, `UseAccentColor`, `TintColor`), None and Outline tiles (`BorderEnabled`), border color swatches (`BorderColorSource`, `BorderColor`), icon presence (`IconOpacityActive/Inactive/Minimized`), icon fit (`IconScale`, `IconNormalization`) |
 | `shadow` | Light & Shadow | 3D scene drawn with the dock's own shadow shader (no shadow maps): lamp position (`ShadowLightX/Y`), stem = height (`ShadowLightZ`), halo = softness (`ShadowLightRadius`), lift the dock (`ShadowElevation`), wheel = strength (`ShadowIntensity`) | `ShadowEnabled` in the header, light mood presets, `ShadowColor` swatches |
@@ -86,6 +86,9 @@ StageHandle {
 ```
 x/y is the handle's centre anchor (`centerX`, `centerY` properties). At least 32 px hit area, hover and pressed scale, focus ring, arrow keys (Shift = 10 steps),
 Home/End, wheel only while focused. A handle whose path bends gives it as `path: value => point`; a drag then takes the step closest to the pointer. `pressed`, `hovered`, `active` (either or focused) are readable. The pointer offset at press is kept: the value never jumps.
+An owner with a larger grab area (the zoom curve) calls `grab()` and `release()` and sets the value while `pressed`; focus, Escape and the bubble work as on the handle.
+Handles on one stage keep their centres 34 px apart on one axis at every value, so that none covers another.
+A screen's own `MaxZoomFactor` is named on the zoom stage. While the page's zoom is off, the stage draws that screen's curve, so the spread stays editable.
 
 ### `ChoiceCard`
 

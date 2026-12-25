@@ -16,6 +16,7 @@
 ## Affected Files
 - src/qml/main.qml
 - src/qml/DockItem.qml
+- src/qml/DockCell.qml
 - src/qml/ZoomAnimationProfile.qml
 - src/qml/settings/IconsPage.qml
 - src/utils/zoomcalculator.h
@@ -474,3 +475,27 @@ or Squash rendering; visual verification remains manual.
 
 **Verification:** AT-SPI button geometry and names before/during hover, KWin active window after each click, and ordered membership after toggling the option.
 **Automated (native Tier 2; rerunnable 8-case coverage):** `tests/appium/test_10_task_zone_input.py::test_mouse018_separation_modes_and_magnified_boundary_hits` covers all four edges with separation ON/OFF at `MaxZoomFactor=1.6`, including outward-neighbor reflow, magnified bounds, and enlarged-only hit targeting of the exact native PIDs. Pixel/AA, overlap screenshots, and DRM claims are not made.
+
+---
+
+## TC MOUSE-019: Magnified icons take exactly the pointer that is on them
+
+**Precondition:** Window previews off, `IconSize=96`, `MaxZoomFactor=8`, at least eight dock items, a window that counts its clicks filling the screen below the dock.
+
+**Steps:**
+1. Hover the first dock item. Move along it onto the part that reaches past the start of the dock ("Icons overlap"), or onto the grown background there ("Neighbors move aside"), and click. Repeat with the last item and the end of the dock.
+2. Hover the last dock item again, move the pointer straight to a point beside the enlarged icon, and click.
+3. Repeat with a point above the enlarged icon and a point above the icons at the other end.
+4. Repeat for both zoom styles and all four edges.
+5. Let an app demand attention with the Bounce animation, and hover the icon at the top of its bounce.
+
+**Expected:**
+- In step 1 the dock stays magnified and gets the click
+- The most magnified icon is the one the click goes to, and it is in front of its neighbors, also in a row that fills the screen
+- Every magnified icon and its name are whole on the screen; on a screen too small for `MaxZoomFactor` the icons grow less
+- In steps 2 and 3 the window below gets every click
+- In step 5 the icon keeps a pointer it rises from. A click or the wheel on the place it left goes to a neighbour drawn there, on the panel to the icon itself, and above the panel to the window below; between two bounces a click above the icon goes to that window too. Its badges move with it. A pointer that leaves from there ends the zoom within one bounce
+
+**Verification:** Click count of the window below, screenshots
+
+**Automated:** `tests/qml/tst_dock_main.qml::test_highestZoomKeepsTheIconInReachAndTheNameClear` (input rects of the icons as drawn, all edges), `test_magnifiedEndsKeepThePointerPastThePanel` (step 1), `test_bouncingIconTakesInputWhereItIsDrawn` (step 5, and no region updates in a dock at rest), `test_targetIsTheFrontIconAsDrawn` (the target along the whole dock, all edges, both styles, crowded and roomy); `tests/unit/test_input_region.cpp` ("Extra rects take input as they are, the space around them does not"); `tests/unit/test_zoom_calculator.cpp` ("At the highest zoom the most magnified icon is under the cursor"); `tests/unit/test_surface_geometry.cpp` ("A magnified icon and its label fit on the screen")

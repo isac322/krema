@@ -9,6 +9,8 @@ import krema.test
 QtObject {
     // 0=Top, 1=Bottom, 2=Left, 3=Right
     property int edge: 1
+    readonly property int iconSize: DockSettings.iconSize
+    readonly property real maxZoomFactor: DockSettings.maxZoomFactor
     readonly property bool isVertical: edge === 2 || edge === 3
     property int backgroundStyleType: 0
     property color backgroundColor: "#99000000"
@@ -38,11 +40,11 @@ QtObject {
 
     // Production DockView::zoomLayout (krema::computeDockZoom), not a copy.
     function zoomLayout(count, restStart, iconSize, spacing, boundary, boundaryGap,
-                        restBackgroundStart, restBackgroundEnd, maxZoomFactor, style,
+                        restBackgroundStart, restBackgroundEnd, maxZoomFactor, style, spread,
                         active, cursor, minEdge, maxEdge) {
         return ZoomLayoutEngine.zoomLayout(count, restStart, iconSize, spacing, boundary,
                                            boundaryGap, restBackgroundStart, restBackgroundEnd,
-                                           maxZoomFactor, style, active, cursor,
+                                           maxZoomFactor, style, spread, active, cursor,
                                            minEdge, maxEdge)
     }
 

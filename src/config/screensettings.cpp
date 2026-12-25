@@ -7,6 +7,8 @@
 
 #include <QLoggingCategory>
 
+#include <algorithm>
+
 Q_LOGGING_CATEGORY(lcScreenSettings, "krema.config.screen", QtInfoMsg)
 
 namespace krema
@@ -71,7 +73,7 @@ bool ScreenSettings::hasOverrides() const
 
 int ScreenSettings::iconSize() const
 {
-    return readWithFallback(QStringLiteral("IconSize"), m_fallback->iconSize());
+    return readInRange(QStringLiteral("IconSize"), m_fallback->iconSize());
 }
 
 int ScreenSettings::edge() const
@@ -96,7 +98,7 @@ double ScreenSettings::backgroundOpacity() const
 
 double ScreenSettings::maxZoomFactor() const
 {
-    return readWithFallback(QStringLiteral("MaxZoomFactor"), m_fallback->maxZoomFactor());
+    return readInRange(QStringLiteral("MaxZoomFactor"), m_fallback->maxZoomFactor());
 }
 
 bool ScreenSettings::floating() const
@@ -209,6 +211,13 @@ T ScreenSettings::readWithFallback(const QString &key, T fallbackValue) const
         return m_group.readEntry(key, fallbackValue);
     }
     return fallbackValue;
+}
+
+template<typename T>
+T ScreenSettings::readInRange(const QString &key, T fallbackValue) const
+{
+    const KConfigSkeletonItem *item = m_fallback->findItem(key);
+    return std::clamp(readWithFallback(key, fallbackValue), item->minValue().value<T>(), item->maxValue().value<T>());
 }
 
 template<typename T>

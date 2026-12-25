@@ -668,6 +668,403 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             verify(b.y + b.height <= dock.height + 0.01, "badge bottom edge " + (b.y + b.height) + " > " + dock.height)
         }
 
+        function test_overfullRowHoversTheVisibleEdgeIcon_data() {
+            let rows = []
+            for (const spread of [0.6, 1.2, 2.4]) {
+                for (const style of [0, 1])
+                    rows.push({ tag: "spread" + spread + "-style" + style, spread: spread, style: style })
+            }
+            return rows
+        }
+
+        // Icon 0 rests entirely off screen; hovering the visible icon next to
+        // the edge must not bring it in and hand it the hover (and the click).
+        function test_overfullRowHoversTheVisibleEdgeIcon(data) {
+            root.width = 1280
+            root.height = 316
+            DockSettings.iconSize = 64
+            DockSettings.iconSpacing = 0
+            DockSettings.maxZoomFactor = 2.0
+            DockSettings.zoomSpreadFactor = data.spread
+            DockSettings.zoomStyle = data.style
+            DockSettings.zoomAnimationPreset = 3
+            DockSettings.previewEnabled = false
+            let names = []
+            for (let i = 0; i < 22; ++i)
+                names.push("App" + i)
+            addTasks(names)
+            let dock = makeDock(22)
+            let its = items(dock)
+            verify(drawnBounds(its[0]).x + 64 <= 0.01, "fixture: icon 0 rests off screen")
+            mouseMove(stage, 10, centerOf(its[1]).y)
+            tryCompare(dock, "hoveredIndex", 1)
+            settleDeferredCallbacks()
+            compare(dock.hoveredIndex, 1)
+        }
+
+        // The end icon of a nearly full row is kept on screen and overlaps its
+        // taller neighbour, which must stay hovered where only it is drawn.
+        function test_crowdedRowHoversTheExposedEndOfATallerIcon_data() {
+            return dockEdges()
+        }
+
+        function test_crowdedRowHoversTheExposedEndOfATallerIcon(data) {
+            const vertical = data.edge >= 2
+            root.width = vertical ? 316 : 1280
+            root.height = vertical ? 1280 : 316
+            DockView.edge = data.edge
+            DockSettings.iconSize = 64
+            DockSettings.iconSpacing = 0
+            DockSettings.maxZoomFactor = 2.0
+            DockSettings.zoomSpreadFactor = 0.8
+            DockSettings.zoomAnimationPreset = 3
+            DockSettings.previewEnabled = false
+            let names = []
+            for (let i = 0; i < 20; ++i)
+                names.push("App" + i)
+            addTasks(names)
+            let dock = makeDock(20)
+            let its = items(dock)
+
+            const move = (along, across) => vertical ? mouseMove(stage, across, along) : mouseMove(stage, along, across)
+            const rest = centerOf(its[1])
+            move(71, vertical ? rest.x : rest.y)
+            tryVerify(() => its[1].currentScale > 1.5, 2000)
+            settleDeferredCallbacks()
+
+            const first = drawnBounds(its[0])
+            const second = drawnBounds(its[1])
+            // Just inside the second icon's end away from the screen edge.
+            const across = data.edge === 0 ? second.y + second.height - 3
+                         : data.edge === 1 ? second.y + 3
+                         : data.edge === 2 ? second.x + second.width - 3
+                         : second.x + 3
+            const centre = rect => primaryNear(rect) + primaryExtent(rect) / 2
+            verify(Math.abs(centre(first) - 71) < Math.abs(centre(second) - 71), "fixture: the first icon is closer")
+            verify(primaryNear(second) < 71, "fixture: the second icon is under the pointer")
+            verify(vertical ? across < first.x || across > first.x + first.width
+                            : across < first.y || across > first.y + first.height, "fixture: the first icon is shorter")
+
+            move(71, across)
+            tryCompare(dock, "hoveredIndex", 1)
+        }
+
+        // The whole magnified icon takes the pointer, out to its far end, and
+        // a name past double size stands clear of it.
+        function test_highestZoomKeepsTheIconInReachAndTheNameClear_data() {
+            return dockEdges()
+        }
+
+        function test_highestZoomKeepsTheIconInReachAndTheNameClear(data) {
+            const vertical = data.edge >= 2
+            const depth = DockView.surfaceHeight(48, 8, 8.0, vertical ? 278 : 36, 8)
+            root.width = vertical ? depth : 1280
+            root.height = vertical ? 1280 : depth
+            DockView.edge = data.edge
+            DockSettings.iconSize = 48
+            DockSettings.maxZoomFactor = 8.0
+            DockSettings.zoomAnimationPreset = 3
+            DockSettings.previewEnabled = false
+            addTasks(["App0", "App1", "App2", "App3", "App4"], { IsWindow: false, IsLauncher: true })
+            let dock = makeDock(5)
+            let middle = items(dock)[2]
+
+            const rest = centerOf(middle)
+            mouseMove(stage, rest.x, rest.y)
+            tryVerify(() => middle.currentScale > 7.9, 2000)
+            const icon = drawnBounds(T.iconImage(middle))
+            const farEnd = data.edge === 0 ? Qt.point(rest.x, icon.y + icon.height - 2)
+                         : data.edge === 1 ? Qt.point(rest.x, icon.y + 2)
+                         : data.edge === 2 ? Qt.point(icon.x + icon.width - 2, rest.y)
+                         : Qt.point(icon.x + 2, rest.y)
+            mouseMove(stage, farEnd.x, farEnd.y)
+            settleDeferredCallbacks()
+            compare(dock.hoveredIndex, 2)
+
+            // Input follows the icons as they are drawn, not the zoom's reserve.
+            for (const it of items(dock)) {
+                const drawn = drawnBounds(T.iconImage(it))
+                verify(takesInput(drawn.x + drawn.width / 2, drawn.y + drawn.height / 2), "icon " + it.index)
+            }
+            const end = drawnBounds(items(dock)[4])
+            const beside = vertical ? Qt.point(farEnd.x, end.y + end.height + 3) : Qt.point(end.x + end.width + 3, farEnd.y)
+            verify(!takesInput(beside.x, beside.y), "blank space beside the icons takes input")
+            verify(middle.currentScale > 7.9)
+
+            let tooltip = dockTooltip(dock)
+            tryVerify(() => tooltip.visible, 2000)
+            const label = drawnBounds(tooltip)
+            verify(data.edge === 0 ? label.y >= icon.y + icon.height
+                 : data.edge === 1 ? label.y + label.height <= icon.y
+                 : data.edge === 2 ? label.x >= icon.x + icon.width
+                 : label.x + label.width <= icon.x, "the name covers the icon")
+            verify(label.x >= 0 && label.y >= 0 && label.x + label.width <= root.width && label.y + label.height <= root.height,
+                   "the name leaves the surface")
+        }
+
+        function takesInput(x, y) {
+            return DockVisibility.extraInputRects.some(r => x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height)
+        }
+
+        // What a magnified end icon (or the background around it) reaches past
+        // the panel belongs to the dock, before the panel's start as well.
+        function test_magnifiedEndsKeepThePointerPastThePanel_data() {
+            const rows = []
+            for (const e of dockEdges().filter(e => e.edge === 1 || e.edge === 2))
+                for (const style of [0, 1])
+                    for (const last of [false, true])
+                        rows.push({ tag: e.tag + "-style" + style + (last ? "-last" : "-first"), edge: e.edge, style: style, last: last })
+            return rows
+        }
+        function test_magnifiedEndsKeepThePointerPastThePanel(data) {
+            const vertical = data.edge >= 2
+            const depth = DockView.surfaceHeight(48, 8, 4.0, vertical ? 278 : 36, 8)
+            root.width = vertical ? depth : 1280
+            root.height = vertical ? 1280 : depth
+            DockView.edge = data.edge
+            DockSettings.iconSize = 48
+            DockSettings.maxZoomFactor = 4.0
+            DockSettings.zoomStyle = data.style
+            DockSettings.zoomAnimationPreset = 3
+            DockSettings.previewEnabled = false
+            addTasks(["App0", "App1", "App2", "App3", "App4"], { IsWindow: false, IsLauncher: true })
+            const dock = makeDock(5)
+            const index = data.last ? 4 : 0
+            const end = items(dock)[index]
+            const panel = end.parent.parent
+            const rest = centerOf(end)
+            mouseMove(stage, rest.x, rest.y)
+            tryVerify(() => end.currentScale > 3.9, 2000)
+            const out = (data.last ? 1 : -1) * 38
+            mouseMove(stage, rest.x + (vertical ? 0 : out), rest.y + (vertical ? out : 0))
+            settleDeferredCallbacks()
+            verify(data.last ? panel.mouseX > (vertical ? panel.height : panel.width) : panel.mouseX < 0, "fixture: past the panel")
+            verify(dock._zoomActive, "the zoom collapsed")
+            wait(50)
+            verify(end.currentScale > 2.5, "scale " + end.currentScale)
+            if (data.style === 1)
+                compare(dock.hoveredIndex, index)
+            mouseMove(stage, -1, -1)
+            tryCompare(end, "currentScale", 1.0)
+        }
+
+        // A bouncing icon takes input where it is drawn. A pointer it rises
+        // from stays on it, but clicks and the wheel there go to a neighbour
+        // drawn behind it, on the panel to the icon, else to the window below.
+        // In a dock at rest the region does not follow the icon.
+        function test_bouncingIconTakesInputWhereItIsDrawn_data() {
+            return dockEdges().map(e => {
+                const alone = e.edge === 0 || e.edge === 3
+                return { tag: e.tag + (alone ? "-alone" : "-over-neighbour"), edge: e.edge, style: alone ? 0 : 1 }
+            })
+        }
+        function test_bouncingIconTakesInputWhereItIsDrawn(data) {
+            const vertical = data.edge >= 2
+            const zoom = 8
+            const reach = 14
+            const depth = DockView.surfaceHeight(48, 8, zoom, vertical ? 278 : 36, 8)
+            root.width = vertical ? depth : 1600
+            root.height = vertical ? 1600 : depth
+            DockView.edge = data.edge
+            DockSettings.iconSize = 48
+            DockSettings.maxZoomFactor = zoom
+            DockSettings.zoomStyle = data.style
+            DockSettings.zoomAnimationPreset = 3
+            DockSettings.previewEnabled = false
+            DockSettings.attentionAnimation = 1
+            DockSettings.attentionAnimationDuration = 5
+            addTasks(["A", "B", "C"])
+            const dock = makeDock(3)
+            const item = items(dock)[1]
+            const badge = T.findFirst(item, o => o.objectName === "audioBadge")
+            DockModel.media.setIndicator(1, 1)
+            const panel = item.parent.parent
+            // Outside the item by @p out, on the side away from the screen edge.
+            const past = out => {
+                const icon = drawnBounds(item)
+                return data.edge === 0 ? Qt.point(icon.x + icon.width / 2, icon.y + icon.height + out)
+                    : data.edge === 1 ? Qt.point(icon.x + icon.width / 2, icon.y - out)
+                    : data.edge === 2 ? Qt.point(icon.x + icon.width + out, icon.y + icon.height / 2)
+                    : Qt.point(icon.x - out, icon.y + icon.height / 2)
+            }
+            // From the end of the item at the screen edge.
+            const above = out => past(out - item.secondaryExtent(item.currentScale))
+            settleDeferredCallbacks()
+
+            const before = DockVisibility.panelReports
+            NotificationTracker.setUnread("b", 1)
+            tryVerify(() => item.drawnReach > reach * 0.8, 1000)
+            settleDeferredCallbacks()
+            compare(DockVisibility.extraInputRects.length, 0)
+            compare(DockVisibility.panelReports, before, "region updates for a dock at rest")
+
+            // On the end at the screen edge, which the icon rises from.
+            const inside = past(3 - item.secondaryExtent(1))
+            mouseMove(stage, inside.x, inside.y)
+            tryVerify(() => item.currentScale > zoom - 0.1, 1000)
+            let lowest = Infinity
+            let highest = 0
+            for (let i = 0; i < 90 && (lowest >= 5 || highest < reach * zoom * 0.8); ++i) {
+                wait(16)
+                compare(dock.hoveredIndex, 1)
+                const lift = item.drawnReach * item.currentScale
+                lowest = Math.min(lowest, lift)
+                highest = Math.max(highest, lift)
+                if (lift < 1)
+                    verify(!takesInput(past(10).x, past(10).y), "empty space above a resting icon takes input")
+                else if (lift > 40)
+                    verify(takesInput(past(20).x, past(20).y), "the risen icon takes no input")
+            }
+            verify(highest >= reach * zoom * 0.8 && lowest < 5, "fixture: whole bounce seen, " + lowest + " to " + highest)
+
+            // Where the icon was, 30 px past the panel.
+            const depthOf = p => vertical ? p.x - panel.x : p.y - panel.y
+            const thickness = vertical ? panel.width : panel.height
+            let out = 0
+            const beyond = p => data.edge === 1 || data.edge === 3 ? -depthOf(p) : depthOf(p) - thickness
+            while (beyond(above(out)) < 30) ++out
+            tryVerify(() => item.drawnReach > 13, 2000)
+            settleDeferredCallbacks()
+            // The speaker badge rises along, so it stays clickable.
+            const speaker = badge.mapToItem(stage, badge.width / 2, badge.height / 2)
+            verify(item.badgeAt(stage, speaker.x, speaker.y) && takesInput(speaker.x, speaker.y), "the badge was left behind")
+
+            const left = above(out)
+            dock.trackPointer(left.x, left.y)
+            compare(dock.hoveredIndex, 1, "a pointer the icon rises from loses it")
+            compare(takesInput(left.x, left.y), data.style === 1)
+            mouseClick(stage, left.x, left.y)
+            mouseWheel(stage, left.x, left.y, 0, 120)
+            const neighbour = dock._pointerTarget()?.index ?? -1
+            verify(data.style === 0 ? neighbour === -1 : neighbour === 0 || neighbour === 2, "target " + neighbour)
+            compare(DockActions.callsTo("activate").map(c => c.args[0]), data.style === 0 ? [] : [neighbour])
+            compare(DockActions.callsTo("cycleWindows").map(c => c.args[0]), data.style === 0 ? [] : [neighbour])
+
+            // On the panel, a click on the resting place is one on the icon.
+            if (data.style === 0) {
+                mouseClick(stage, inside.x, inside.y)
+                compare(DockActions.callsTo("activate").map(c => c.args[0]), [1])
+            }
+
+            // A click above the resting icon is not one on it either.
+            tryVerify(() => item.drawnReach < 0.1, 2000)
+            dock.trackPointer(past(30).x, past(30).y)
+            compare(dock.hoveredIndex, -1)
+        }
+
+        // A launch bounce passes the pointer's place every few frames. That
+        // must not keep the zoom of a pointer that has left.
+        function test_leavingBelowABouncingIconEndsTheZoom() {
+            root.width = 800
+            root.height = DockView.surfaceHeight(24, 8, 8, 36, 8)
+            DockSettings.iconSize = 24
+            DockSettings.maxZoomFactor = 8
+            DockSettings.zoomAnimationPreset = 3
+            DockSettings.previewEnabled = false
+            addTasks(["A", "B", "C"])
+            const dock = makeDock(3)
+            const item = items(dock)[1]
+            const panel = item.parent.parent
+            const x = centerOf(item).x
+            const y = panel.mapToItem(stage, 0, panel.height - 46).y
+            mouseMove(stage, x, centerOf(item).y)
+            tryVerify(() => item.currentScale > 7.9, 1000)
+            mouseMove(stage, x, y)
+            // Driven here: the real duration depends on the desktop's settings.
+            const lift = up => { item.drawnReach = up ? 8 : 0; wait(50) }
+            item.animationReach = 8
+            lift(true)
+            verify(dock._belowLiftedIcon(), "fixture: the icon is off the pointer")
+            mouseMove(stage, -1, -1)
+            verify(dock._zoomActive, "the zoom does not wait for the icon")
+            for (let i = 0; i < 6; ++i) lift(i % 2 === 1)
+            verify(!dock._zoomActive, "the bounce holds the zoom")
+        }
+
+        // The pointer's target is the icon seen under it, in front of the
+        // others; the spacing counts only where no icon is drawn.
+        function test_targetIsTheFrontIconAsDrawn_data() {
+            // The sweep runs along the dock: a vertical one differs in its axes only.
+            const rows = []
+            for (const e of dockEdges().filter(e => e.edge === 1 || e.edge === 2))
+                for (const style of [0, 1])
+                    for (const count of e.edge === 1 ? [6, 20] : [20])
+                        for (const zoom of e.edge === 1 ? [1.8, 8] : [8])
+                            rows.push({ tag: e.tag + "-style" + style + "-" + count + "icons-" + zoom + "x", edge: e.edge, style: style, count: count, zoom: zoom })
+            return rows
+        }
+        function test_targetIsTheFrontIconAsDrawn(data) {
+            const vertical = data.edge >= 2
+            const depth = DockView.surfaceHeight(48, 8, data.zoom, vertical ? 278 : 36, 8)
+            root.width = vertical ? depth : 1108
+            root.height = vertical ? 1108 : depth
+            DockView.edge = data.edge
+            DockSettings.iconSize = 48
+            DockSettings.iconSpacing = 4
+            DockSettings.maxZoomFactor = data.zoom
+            DockSettings.zoomStyle = data.style
+            DockSettings.zoomAnimationPreset = 3
+            DockSettings.previewEnabled = false
+            const names = []
+            for (let i = 0; i < data.count; ++i) names.push("App" + i)
+            addTasks(names, { IsWindow: false, IsLauncher: true })
+            const dock = makeDock(data.count)
+            const its = items(dock)
+            const panel = its[0].parent.parent
+            const start = primaryNear(drawnBounds(its[0]))
+            const length = data.count * 52 - 4
+            const across = vertical ? centerOf(its[0]).x : centerOf(its[0]).y
+            // Every 7 px, and halfway between any two icons.
+            const cursors = []
+            for (let x = start - 6; x <= start + length + 6; x += 7) cursors.push(x)
+            for (let i = 1; i < data.count; ++i) cursors.push(start + i * 52 - 2)
+
+            let onIcon = 0
+            for (const cursor of cursors) {
+                const x = vertical ? across : cursor
+                const y = vertical ? cursor : across
+                const last = dock.hoveredIndex
+                mouseMove(stage, x, y)
+                // Hover engages the zoom, which then moves the icons.
+                dock.updateHoveredItem()
+                dock.updateHoveredItem()
+                const slots = its.map(it => {
+                    const r = drawnBounds(it)
+                    return { near: primaryNear(r), far: primaryNear(r) + primaryExtent(r), z: it.z }
+                })
+                let front = -1
+                slots.forEach((slot, i) => {
+                    if (cursor >= slot.near && cursor <= slot.far && (front < 0 || slot.z >= slots[front].z)) front = i
+                })
+                if (front < 0) continue
+                ++onIcon
+                compare(dock.hoveredIndex, front, "cursor " + cursor + " of " + start + " to " + (start + length))
+                if (data.zoom > 2) continue
+
+                // The choice of v0.14: closest slot, the spacing included.
+                let old = -1
+                let best = Infinity
+                let second = Infinity
+                slots.forEach((slot, i) => {
+                    const half = (slot.far - slot.near) / 2
+                    let dist = Math.abs(cursor - (slot.near + slot.far) / 2)
+                    if (data.style === 0) {
+                        if (dist > half + 2) return
+                    } else {
+                        dist /= half
+                        if (dist >= (i === last ? 1.25 : 1)) return
+                        if (i === last) dist *= 0.75
+                    }
+                    if (dist < best) { second = best; best = dist; old = i }
+                    else second = Math.min(second, dist)
+                })
+                // Rounding decides between two icons that are equally close.
+                if (old >= 0 && second - best > 1e-3 && cursor >= slots[old].near && cursor <= slots[old].far)
+                    compare(dock.hoveredIndex, old, "differs from v0.14 at " + cursor)
+            }
+            verify(onIcon > cursors.length * 0.7, "fixture: " + onIcon + " of " + cursors.length + " on an icon")
+        }
+
         function test_offscreenIconBadgeDoesNotIntrudeIntoVisibleNeighbor() {
             root.width = 1280
             root.height = 316
@@ -908,8 +1305,7 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             tryCompare(its[2], "currentScale", DockSettings.maxZoomFactor)
             fuzzyCompare(its[1].zoomScale, its[3].zoomScale, 1e-6)
             verify(its[1].zoomScale > its[0].zoomScale && its[0].zoomScale > 1.0)
-            compare(its[2].z, 1)
-            compare(its[1].z, 0)
+            verify(its[2].z > its[1].z, "the hovered icon is in front")
         }
 
         function panelEdges() {
@@ -1290,6 +1686,7 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             DockView.edge = data.edge
             DockSettings.maxZoomFactor = 1.6
             let depth = DockView.surfaceHeight(DockSettings.iconSize, 8, 1.6, 36, 8)
+            PreviewController.popupDistance = depth
             root.width = DockView.isVertical ? depth : 800
             root.height = DockView.isVertical ? 800 : depth
             addTasks(["Window"])
@@ -1671,6 +2068,62 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             verify(Math.abs(expected() - before) > 10)
         }
 
+        // The popup stays where it is put: it must go by where the icon will
+        // be, not by where a running zoom or cursor animation shows it.
+        function previewOffset(dock, index, call) {
+            const item = items(dock)[index]
+            const vertical = DockView.isVertical
+            const centre = item.mapToGlobal(item.width / 2, item.height / 2)
+            const args = call.args.slice(-2)
+            return args[0] + args[1] / 2 - (vertical ? centre.y : centre.x)
+        }
+        function settle(dock, index) {
+            tryCompare(items(dock)[index], "currentScale", DockSettings.maxZoomFactor)
+            let last = NaN
+            tryVerify(() => {
+                const offset = items(dock)[index].currentOffset
+                const still = offset === last
+                last = offset
+                wait(60)
+                return still
+            })
+        }
+
+        function test_previewOpenedDuringTheZoomIsOnItsIcon_data() { return dockEdges() }
+        function test_previewOpenedDuringTheZoomIsOnItsIcon(data) {
+            DockView.edge = data.edge
+            root.height = 800
+            addTasks(["A", "B", "C", "D"])
+            const dock = makeDock(4)
+            const next = data.edge > 1 ? Qt.Key_Down : Qt.Key_Right
+            dock.startKeyboardNavigation()
+            settle(dock, 0) // full zoom; only the cursor travels now
+            keyClick(next)
+            keyClick(next)
+            keyClick(next)
+            keyClick([Qt.Key_Down, Qt.Key_Up, Qt.Key_Right, Qt.Key_Left][data.edge])
+            verify(PreviewController.visible)
+            settle(dock, 3)
+            fuzzyCompare(previewOffset(dock, 3, PreviewController.callsTo("showPreview")[0]), 0, 0.5)
+        }
+
+        // An item that has just arrived is not in its slot yet: the popup
+        // follows it there while the keyboard cursor is still travelling.
+        function test_previewOfANewItemEndsOnItsIcon_data() { return dockEdges() }
+        function test_previewOfANewItemEndsOnItsIcon(data) {
+            DockView.edge = data.edge
+            root.height = 800
+            const dock = makeDock(0)
+            addTasks(["A"])
+            tryVerify(() => items(dock).length === 1)
+            dock.startKeyboardNavigation()
+            keyClick([Qt.Key_Down, Qt.Key_Up, Qt.Key_Right, Qt.Key_Left][data.edge])
+            verify(PreviewController.visible)
+            settle(dock, 0)
+            const calls = PreviewController.callsTo("showPreview").concat(PreviewController.callsTo("movePreview"))
+            fuzzyCompare(previewOffset(dock, 0, calls[calls.length - 1]), 0, 0.5)
+        }
+
         function test_zoomDoesNotMoveThePreview() {
             addTasks(["A", "B"])
             const dock = makeDock(2)
@@ -1848,7 +2301,7 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             DockContextMenu.open = false
             tryCompare(s.dock, "hoveredIndex", -1)
             verify(!s.dock._zoomActive)
-            compare(s.panel.mouseX, -1)
+            verify(!s.panel.pointerInZone)
             for (let it of s.its) tryCompare(it, "currentScale", 1.0)
             compare(DockVisibility.hovered, false)
         }

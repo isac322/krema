@@ -78,8 +78,10 @@ public:
     Q_INVOKABLE void setHovered(bool hovered);
 
     /// Called from QML when the panel geometry changes.
-    /// Used to restrict the input region to the visible panel area.
-    Q_INVOKABLE void setPanelRect(qreal x, qreal y, qreal width, qreal height);
+    /// Used to restrict the input region to the visible panel area and
+    /// @p extraInputRects, a list of surface-local rects: magnified icons as
+    /// drawn and the way to an open preview.
+    Q_INVOKABLE void setPanelRect(qreal x, qreal y, qreal width, qreal height, const QVariantList &extraInputRects);
 
     /// Called from QML with the shown and settled panel's extent in whole
     /// pixels, free of any animation: @p start and @p length along the edge,
@@ -91,10 +93,6 @@ public:
 
     /// Set the delay before the dock hides when the mouse leaves the dock area.
     void setHideDelay(int ms);
-
-    /// Set the animated outward extent so the hovered input region follows
-    /// zoomed and bouncing icons without including unrelated surface space.
-    void setZoomOverflowHeight(int height);
 
     /// Depth of the band of other panels along the screen edge that the dock
     /// is drawn past (see InputRegionParams::edgeInset).
@@ -116,11 +114,6 @@ public:
     /// Increment/decrement interaction lock (context menu, settings window open).
     /// While interacting, the dock will never hide.
     Q_INVOKABLE void setInteracting(bool interacting);
-
-    /// Keep the zoom overflow out of the input region, also while hovered.
-    /// For the app menu: icons rest while it is open, and the space above the
-    /// panel belongs to the windows there.
-    void setZoomOverflowSuppressed(bool suppressed);
 
     /// Set keyboard navigation active state. Prevents dock from hiding.
     /// Entering remembers the active window; leaving with @p restoreFocus
@@ -241,10 +234,8 @@ private:
     int m_restLength = 0;
     int m_restThickness = 0;
 
-    // Animated outward extent (pixels beyond the panel that transformed icons
-    // occupy). Used to restrict hovered input to the interactive area.
-    int m_zoomOverflowHeight = 0;
-    bool m_zoomOverflowSuppressed = false;
+    // See setPanelRect().
+    QList<QRect> m_extraInputRects;
 
     // Band of other panels next to the screen edge (kept click-through).
     int m_edgeInset = 0;

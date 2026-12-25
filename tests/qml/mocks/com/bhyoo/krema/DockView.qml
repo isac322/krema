@@ -27,6 +27,8 @@ QtObject {
     function beginFloatingPaddingTransition() {}
     function releaseFloatingPaddingEnvelope() {}
 
+    function readDrag() { return null }
+
     // Production DockView::zoomLayout (krema::computeDockZoom), not a copy.
     function zoomLayout(count, restStart, iconSize, spacing, boundary, boundaryGap,
                         restBackgroundStart, restBackgroundEnd, maxZoomFactor, style,

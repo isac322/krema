@@ -16,7 +16,7 @@ QtObject {
     function newInstance(i) { _record("newInstance", arguments) }
     function cycleWindows(i, forward) { _record("cycleWindows", arguments) }
     function moveTask(from, to) { _record("moveTask", arguments) }
-    function addLauncher(url) { _record("addLauncher", arguments) }
+    function addLauncher(url) { _record("addLauncher", arguments); return true }
     function removeLauncher(i) { _record("removeLauncher", arguments) }
     function openUrlsWithTask(i, urls) { _record("openUrlsWithTask", arguments) }
 

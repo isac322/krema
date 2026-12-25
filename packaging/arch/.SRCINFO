@@ -23,6 +23,7 @@ pkgbase = krema
 	depends = ki18n>=6.0
 	depends = kglobalaccel>=6.0
 	depends = kcolorscheme>=6.0
+	depends = kguiaddons>=6.0
 	depends = kiconthemes>=6.0
 	depends = kcrash>=6.0
 	depends = kxmlgui>=6.0

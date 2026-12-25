@@ -1266,3 +1266,31 @@ Settings → Behavior.
 covers step 1, the switch and the timeline of steps 2 and 4, and step 8.
 `tests/qml/tst_settings_behavior.qml` covers the resize. The other stage scenes, Exact Values, undo, and search are manual checks. The real dock
 is covered by VIS-012.
+
+---
+
+## TC SET-TRASH: Trash Is Shown and Placed from the Picture of the Dock
+
+**Precondition:** Two pinned launchers, `ShowTrash=false`, Settings open on Behavior, scrolled to "Items in the dock".
+
+**Steps:**
+1. Turn on **Show Trash in the dock**.
+2. In the picture above it, drag the Trash in front of the first app. Press Ctrl+Z, then Ctrl+Shift+Z.
+3. With the "Trash position" handle focused, press Right.
+4. Drag the Trash in the dock itself to another place.
+5. Click "Restore Defaults".
+
+**Expected:**
+- Step 1: the Trash appears at the end of the dock, in the picture and on the stage at once; `ShowTrash=true` is saved
+- Step 2: the dock follows during the drag and `TrashSlot=0` is saved; the drag is one undo step
+- Step 3: the Trash moves behind the first app, and the handle says "After" and the app's name
+- Step 4: the picture follows; "Undo" does not take the move back, as it was not made in Settings
+- Step 5: the Trash disappears and `TrashSlot` is back to the end
+- Escape during a drag in the picture puts the Trash back and keeps the window open
+- With `A U1 Trash U2` on the dock (only A pinned), Escape and Ctrl+Z bring back exactly this order
+- After a move on the dock, Ctrl+Z skips the earlier Trash moves made in Settings
+- The Window Previews stage opens no preview for the Trash
+
+**Verification:** AT-SPI (switch, handle value and description, dock item order), `kremarc` (`ShowTrash`, `TrashSlot`)
+
+**Automated:** `tests/appium/test_13_trash.py::test_show_trash_switch`, `::test_trash_is_placed_in_settings`; `tests/unit/test_settings_history.cpp` (changes made on the dock)

@@ -4,13 +4,18 @@
 #pragma once
 
 #include <QAbstractItemModel>
+#include <QDeadlineTimer>
+#include <QList>
 #include <QObject>
 #include <QUrl>
 
 #include "taskbackend.h"
+#include "trashmanager.h"
 
 namespace krema
 {
+
+class DockItemsModel;
 
 /**
  * Central model for the dock's task manager section.
@@ -23,6 +28,13 @@ class DockModel : public QObject
 {
     Q_OBJECT
     Q_PROPERTY(QAbstractItemModel *tasksModel READ tasksModel CONSTANT)
+    /// What the dock shows: the top-level tasks plus Trash. Every @p index of
+    /// this class, DockActions, DockContextMenu and PreviewController is a row
+    /// of this model.
+    Q_PROPERTY(QAbstractItemModel *items READ items CONSTANT)
+    Q_PROPERTY(krema::TrashManager *trash READ trash CONSTANT)
+    /// Index of Trash, or -1 while it is hidden.
+    Q_PROPERTY(int trashIndex READ trashIndex NOTIFY trashIndexChanged)
     Q_PROPERTY(QStringList pinnedLaunchers READ pinnedLaunchers WRITE setPinnedLaunchers NOTIFY pinnedLaunchersChanged)
     Q_PROPERTY(int pinnedTaskCount READ pinnedTaskCount NOTIFY pinnedTaskCountChanged)
     Q_PROPERTY(int chatStateRevision READ chatStateRevision NOTIFY chatStateRevisionChanged)
@@ -35,6 +47,8 @@ public:
 
     [[nodiscard]] QAbstractItemModel *tasksModel() const;
     [[nodiscard]] krema::tasks::TasksModel tasks() const;
+    [[nodiscard]] QAbstractItemModel *items() const;
+    [[nodiscard]] TrashManager *trash() const;
     [[nodiscard]] QObject *virtualDesktopInfo() const;
     [[nodiscard]] QObject *activityInfo() const;
 
@@ -47,9 +61,31 @@ public:
     [[nodiscard]] int pinnedTaskCount() const;
     [[nodiscard]] int chatStateRevision() const;
 
-    /// Move the task at @p fromIndex to @p toIndex as an explicit user
-    /// reorder and save the new launcher order. Returns true on success.
-    bool moveTask(int fromIndex, int toIndex);
+    /// Pin the application @p url (a menu id the caller has validated). Launchers
+    /// follow the visual order when that decides where Trash goes.
+    bool addLauncher(const QUrl &url);
+    /// Move the item at @p from to @p to as an explicit user reorder and save
+    /// the new launcher order and Trash position. Returns true on success.
+    bool moveTask(int from, int to);
+
+    /// Keep the rows where they are while something is dragged over the dock:
+    /// repairs of the order wait for the last hold to end. Calls nest.
+    Q_INVOKABLE void holdRows(bool hold);
+    /// Do a waiting repair now, before the drop that ended the drag is applied.
+    Q_INVOKABLE void settleRows();
+    [[nodiscard]] int trashIndex() const;
+    void setTrashVisible(bool visible);
+    /// Persistent Trash position: the number of pinned launchers in front of
+    /// it, or -1 for the end of the dock.
+    [[nodiscard]] int trashSlot() const;
+    /// Puts Trash back among the running apps it left in this slot, else right
+    /// behind the launchers.
+    void setTrashSlot(int slot);
+
+    /// Row in tasksModel of the item at @p index, or -1 for Trash.
+    Q_INVOKABLE int taskRow(int index) const;
+    /// Index of the item for row @p taskRow of tasksModel.
+    [[nodiscard]] int itemIndex(int taskRow) const;
 
     /// Virtual desktop display mode: 0=ShowAll, 1=DimOtherDesktops, 2=CurrentOnly
     [[nodiscard]] int virtualDesktopMode() const;
@@ -100,6 +136,10 @@ public:
 Q_SIGNALS:
     void pinnedLaunchersChanged();
     void pinnedTaskCountChanged();
+    void trashIndexChanged();
+    /// Trash was moved on the dock, or its slot counts other launchers now.
+    /// Not emitted by setTrashSlot().
+    void trashMoved();
     void chatStateRevisionChanged();
     void virtualDesktopModeChanged();
     void currentDesktopChanged();
@@ -112,6 +152,15 @@ private:
         QUrl launcherUrl;
         QStringList windowIds;
         QString appId;
+        /// Application of an unpinned row. Without window IDs the row is a
+        /// startup notification, which the application's window replaces.
+        QUrl appUrl;
+        bool beforeTrash = false;
+        /// Not shown now, but expected back at this place. Counts up, so that
+        /// the lowest number has been gone the longest; 0 for shown rows.
+        int gone = 0;
+        /// When the window for an ended startup notification is too late.
+        QDeadlineTimer startupEnd{QDeadlineTimer::Forever};
     };
 
     /// A current row, resolved once per launcher-slot pass.
@@ -120,22 +169,64 @@ private:
         bool isLauncher = false;
         QStringList windowIds;
         QString appId;
+        QUrl url;
     };
 
+    /// Put Trash where its slot says: as close to @p row as the slot allows.
+    void placeTrash(int row);
+    /// Put Trash where its slot says, moving it only when it has to.
+    void placeTrash();
+    /// The slot does not say between which running apps Trash is. Remember that
+    /// for the slot it leaves, so that a canceled or undone move returns there.
+    void rememberTrashPlace();
+    /// Put Trash back where it was when it left the slot, if it is that one.
+    void returnTrash();
+    void forgetTrashPlace();
+    /// Derive the slot from where the user put Trash.
+    void storeTrashPosition();
+    /// Keep the slot next to the same launchers when some are (un)pinned.
+    void followLauncherChanges();
+    [[nodiscard]] int launcherPositionAt(int taskRow) const;
     void scheduleTaskPartition();
     void reconcileTaskPartition();
     bool placeStartedTasksInLauncherSlots();
     [[nodiscard]] static int findRow(const QList<CurrentRow> &rows, const SettledRow &settled, int settledLauncherPosition, int excludedRow);
+    [[nodiscard]] QList<CurrentRow> currentRows() const;
+    [[nodiscard]] static SettledRow settledRow(const CurrentRow &row);
+    /// Row of the window that came for a startup notification, or -1.
+    [[nodiscard]] int startedRow(const QList<CurrentRow> &rows, const SettledRow &startup) const;
+    /// First row behind all tasks that came back and were in front of Trash.
+    [[nodiscard]] int rowBehindReturnedTasks() const;
+    /// Row of the startup notification itself, or -1.
+    [[nodiscard]] static int startupRow(const QList<CurrentRow> &rows, const SettledRow &startup);
+    /// Apply the rules for startup notifications to the remembered place of
+    /// Trash: the window that comes in time takes over, a later one does not.
+    void followStartupsBeforeTrash();
+    void noteTrashSides();
+    /// Trash was put somewhere: rows that are not shown now come back behind
+    /// it, unless it is behind a row that follows them.
+    void settleHiddenSides();
     void snapshotSettledRows();
     [[nodiscard]] QStringList windowTitlesForRow(int row) const;
 
     bool m_separateLaunchers = false;
     bool m_partitionPending = false;
+    int m_rowHolds = 0;
+    bool m_partitionHeld = false;
     bool m_reconcilingPartition = false;
     int m_pinnedTaskCount = 0;
     int m_chatStateRevision = 0;
     int m_virtualDesktopMode = 0;
     QList<SettledRow> m_settledRows;
+    int m_lastGone = 0;
+    QStringList m_knownLaunchers;
+    bool m_movingItem = false;
+    bool m_trashVisible = false;
+    int m_trashSlot = -1;
+    int m_rememberedSlot = -1;
+    QList<SettledRow> m_tasksBeforeTrash;
+    TrashManager *m_trash;
+    DockItemsModel *m_items;
     QAbstractItemModel *m_tasksModel = nullptr;
     QObject *m_virtualDesktopInfo = nullptr;
     QObject *m_activityInfo = nullptr;

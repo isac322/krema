@@ -135,6 +135,8 @@ void Application::connectSettingsAutoSave(KremaSettings *settings, QObject *cont
     connect(settings, &KremaSettings::RevealOnAttentionChanged, context, saveSettings);
     connect(settings, &KremaSettings::AttentionRevealDurationChanged, context, saveSettings);
     connect(settings, &KremaSettings::ReserveScreenSpaceChanged, context, saveSettings);
+    connect(settings, &KremaSettings::ShowTrashChanged, context, saveSettings);
+    connect(settings, &KremaSettings::TrashSlotChanged, context, saveSettings);
     connect(settings, &KremaSettings::SeparateLaunchersChanged, context, saveSettings);
 }
 
@@ -176,6 +178,9 @@ int Application::run(const KAboutData &aboutData)
     // While a dock moves off an unplugged monitor no dock window exists:
     // closing Settings then must not count as closing the last window.
     setQuitOnLastWindowClosed(false);
+    // Nor may a finished KIO job (a folder listing, a launch) quit Krema while
+    // there is no window yet: it releases the last QEventLoopLocker.
+    setQuitLockEnabled(false);
 
     // Initialize KDE crash handler (must be called early)
     KCrash::initialize();
@@ -210,6 +215,8 @@ int Application::run(const KAboutData &aboutData)
     m_dockModel = std::make_unique<DockModel>();
     m_dockModel->setPinnedLaunchers(m_settings->pinnedLaunchers());
     m_dockModel->setSeparateLaunchers(m_settings->separateLaunchers());
+    m_dockModel->setTrashSlot(m_settings->trashSlot());
+    m_dockModel->setTrashVisible(m_settings->showTrash());
 
     // Create notification trackers (before QML loading)
     m_notificationTracker = std::make_unique<NotificationTracker>();
@@ -278,6 +285,10 @@ int Application::run(const KAboutData &aboutData)
     // Keep task partitioning in sync with the live settings page.
     connect(s, &KremaSettings::SeparateLaunchersChanged, this, [this]() {
         m_dockModel->setSeparateLaunchers(m_settings->separateLaunchers());
+    });
+
+    connect(s, &KremaSettings::ShowTrashChanged, this, [this]() {
+        m_dockModel->setTrashVisible(m_settings->showTrash());
     });
 
     // Monitor mode change
@@ -364,7 +375,7 @@ void Application::registerGlobalShortcuts()
         }
     });
 
-    // Meta+1..9: Activate N-th app (targets primary dock)
+    // Meta+1..9: Activate N-th app, not counting Trash (targets primary dock)
     for (int i = 1; i <= 9; ++i) {
         auto *activateAction = m_actionCollection->addAction(QStringLiteral("activate-entry-%1").arg(i));
         activateAction->setText(i18nc("@action global shortcut", "Activate Entry %1", i));
@@ -373,7 +384,7 @@ void Application::registerGlobalShortcuts()
         kga->setShortcut(activateAction, {seq});
         connect(activateAction, &QAction::triggered, this, [this, i]() {
             if (auto *shell = m_dockManager->activeShell()) {
-                shell->actions()->activate(i - 1);
+                shell->actions()->activate(m_dockModel->itemIndex(i - 1));
             }
         });
     }
@@ -387,7 +398,7 @@ void Application::registerGlobalShortcuts()
         kga->setShortcut(newInstanceAction, {seq});
         connect(newInstanceAction, &QAction::triggered, this, [this, i]() {
             if (auto *shell = m_dockManager->activeShell()) {
-                shell->actions()->newInstance(i - 1);
+                shell->actions()->newInstance(m_dockModel->itemIndex(i - 1));
             }
         });
     }

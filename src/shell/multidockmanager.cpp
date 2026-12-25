@@ -64,6 +64,14 @@ MultiDockManager::MultiDockManager(KremaSettings *settings, DockModel *model, No
             reconcileSelectedScreens();
         }
     });
+
+    // The Trash is moved on the dock and in Settings.
+    connect(m_model, &DockModel::trashMoved, this, [this] {
+        m_settingsWindow->adoptFromDock(QStringLiteral("TrashSlot"), m_model->trashSlot());
+    });
+    connect(m_settings, &KremaSettings::TrashSlotChanged, this, [this] {
+        m_model->setTrashSlot(m_settings->trashSlot());
+    });
 }
 
 MultiDockManager::~MultiDockManager() = default;
@@ -385,6 +393,11 @@ void MultiDockManager::setupFollowActive()
             });
             connect(edgeTriggerPtr, &EdgeTrigger::hoveredChanged, this, [this, screen = screen](bool hovered) {
                 onEdgeTriggerHovered(screen, hovered);
+            });
+            // Only Trash is a reason to bring up a dock with a dragged file.
+            edgeTriggerPtr->setFollowsDrags(m_settings->showTrash() && TrashManager::isAvailable());
+            connect(m_settings, &KremaSettings::ShowTrashChanged, edgeTriggerPtr, [this, edgeTriggerPtr]() {
+                edgeTriggerPtr->setFollowsDrags(m_settings->showTrash() && TrashManager::isAvailable());
             });
             m_edgeTriggers.emplace(screen, std::move(edgeTrigger));
         }

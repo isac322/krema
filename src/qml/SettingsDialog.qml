@@ -190,6 +190,10 @@ Kirigami.AbstractApplicationWindow {
                 { name: i18n("Grouped window click action"), keys: ["GroupedWindowClickAction"],
                     words: [i18n("Clicking an app"), i18n("Cycle through windows"), i18n("Show window previews"), i18n("Minimize active window"),
                         i18nc("search keywords", "mouse, several windows, group")] },
+                { name: i18n("Show Trash in the dock"), keys: ["ShowTrash"],
+                    words: [i18n("Items in the dock"), i18nc("search keywords", "recycle bin, wastebasket, rubbish, delete files, drop")] },
+                { name: i18n("Trash position"), keys: ["TrashSlot"],
+                    words: [i18n("Items in the dock"), i18nc("search keywords", "recycle bin, wastebasket, move, order, place")] },
                 { name: i18n("Separate pinned and running apps"), keys: ["SeparateLaunchers"],
                     words: [i18n("Apps that are only running follow after a divider"), i18nc("search keywords", "launchers, favorites, separator, line")] }
             ]

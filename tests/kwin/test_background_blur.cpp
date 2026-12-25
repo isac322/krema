@@ -11,6 +11,8 @@
 //
 // Must run under run-with-kwin.sh.
 
+#include "../isolatedsession.h"
+
 #include "style/backgroundstyle.h"
 
 #include <KWindowEffects>
@@ -97,6 +99,8 @@ TEST_CASE("Blur that KWin announces late still reaches the dock", "[kwin][blur]"
 
 int main(int argc, char *argv[])
 {
+    krema::test::requireIsolatedSession();
+
     // libwayland logs to stderr, and decides so when it connects.
     QTemporaryFile log;
     if (!log.open()) {

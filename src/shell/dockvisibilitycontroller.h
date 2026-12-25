@@ -7,6 +7,7 @@
 #include "platform/dockplatform.h"
 #include "platform/kwinpanelwatcher.h"
 #include "platform/kwinpointermotionwatcher.h"
+#include "platform/kwinshowdesktopwatcher.h"
 #include <QRect>
 #include <memory>
 #include <optional>
@@ -153,12 +154,6 @@ Q_SIGNALS:
     /// The pointer moved (anywhere on screen) during keyboard navigation.
     void pointerMovedDuringKeyboardNavigation();
 
-private Q_SLOTS:
-    /// KWin's Show Desktop (Meta+D) hides windows without minimizing them, so
-    /// the overlap model still lists them; track it to keep the dock shown
-    /// over the shown desktop in DodgeWindows mode.
-    void setShowingDesktop(bool showing);
-
 private:
     void evaluateVisibility();
     void setVisible(bool visible);
@@ -219,7 +214,6 @@ private:
     bool m_hovered = false; // m_surfaceHovered || m_edgeHovered
     bool m_surfaceHovered = false; // pointer on the dock surface (from QML)
     bool m_edgeHovered = false; // pointer on the outer screen edge (from KWin)
-    bool m_showingDesktop = false; // KWin showingDesktop property (Meta+D)
 
     // Panel geometry (reported from QML) for input region calculation
     int m_panelX = 0;
@@ -247,6 +241,8 @@ private:
     // Configured hide delay; the hide timer may run longer while the pointer
     // crosses the panels' band from the screen edge.
     int m_hideDelay = 400;
+
+    std::shared_ptr<KWinShowDesktopWatcher> m_showDesktop = KWinShowDesktopWatcher::acquire();
 
     // Shared KWin script when watching the outer screen edge past panels
     std::shared_ptr<KWinPanelWatcher> m_edgeWatcher;

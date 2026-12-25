@@ -55,7 +55,7 @@ script file.
 | `/Scripting`, `org.kde.kwin.Scripting` | `void start()` | Re-reads kwinrc and (re)loads every *installed* script before running all — avoid for ad-hoc scripts. |
 | `/Scripting/Script<id>`, `org.kde.kwin.Script` | `run()`, `stop()` | `run()` reads the file in a worker thread (keep it until then). |
 | `/KWin`, `org.kde.KWin` | `void showDesktop(bool showing)` | Toggles Show Desktop (Meta+D). KWin ends Show Desktop when the requesting connection closes. |
-| `/KWin`, `org.kde.KWin` | property `bool showingDesktop`, signal `showingDesktopChanged(bool showing)` | True while Show Desktop is active. Windows are hidden, not minimized (`Window::hiddenByShowDesktop`), so Plasma's task model still reports them and `DockVisibilityController` must treat the desktop as uncovered in Dodge windows mode. Verified on KWin 6.8.4. |
+| `/KWin`, `org.kde.KWin` | property `bool showingDesktop`, signal `showingDesktopChanged(bool showing)` | True while Show Desktop is active. Windows are hidden, not minimized (`Window::hiddenByShowDesktop`), so Plasma's task model still reports them; `KWinShowDesktopWatcher` lets Dodge windows treat the desktop as uncovered. `KWindowSystem::showingDesktop()` cannot replace it: its Wayland backend only caches changes, and KWin does not send the current state to a new client. Verified on KWin 6.8.4. |
 
 Caveat: the id is `scripts.size()` at load time, so after an unload a new
 script can get the id (and object path) of a script that is still loaded;

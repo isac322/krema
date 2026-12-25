@@ -8,7 +8,7 @@
 # (tests/integration, tests/kwin; each on a private `kwin_wayland --virtual`
 # via tests/run-with-kwin.sh), the Qt Quick QML tests and the desktop-entry
 # check. ctest runs with -j$(nproc); every test is parallel-safe by
-# construction (private kwin session, private dbus-run-session bus,
+# construction (private kwin session, private session bus,
 # per-test mktemp XDG dirs).
 #
 # The AT-SPI E2E suite (tests/appium) runs in distro-e2e.yml, against the

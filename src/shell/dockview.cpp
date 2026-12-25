@@ -5,6 +5,7 @@
 
 #include "config/screensettings.h"
 #include "dockvisibilitycontroller.h"
+#include "draglayer.h"
 #include "krema.h"
 #include "models/taskiconprovider.h"
 #include "platform/dragfiles.h"
@@ -158,6 +159,32 @@ QColor DockView::backgroundColor() const
     qreal opacity = m_settings->backgroundOpacity();
 
     return computeBackgroundColor(type, m_settings->tintColor(), opacity, m_settings->useAccentColor(), m_settings->useSystemColor());
+}
+
+QQuickItem *DockView::dragLayer() const
+{
+    return m_dragLayer && m_dragLayer->isVisible() ? m_dragLayer->contentItem() : nullptr;
+}
+
+void DockView::showDragLayer()
+{
+    if (!m_dragLayer) {
+        m_dragLayer = std::make_unique<DragLayer>();
+        connect(m_dragLayer.get(), &DragLayer::painted, this, &DockView::dragLayerPainted);
+    }
+    if (m_dragLayer->isVisible()) {
+        return;
+    }
+    m_dragLayer->showOver(this, m_edge);
+    Q_EMIT dragLayerChanged();
+}
+
+void DockView::hideDragLayer()
+{
+    if (dragLayer()) {
+        m_dragLayer->hide();
+        Q_EMIT dragLayerChanged();
+    }
 }
 
 bool DockView::isPointerInside() const

@@ -474,74 +474,239 @@ Item {
     property bool _pointerOnDock: false
 
     // --- Internal drag state ---
-    property bool _dragActive: false
-    // The pressed item, not its index: rows can come and go meanwhile.
-    property DockItem _dragItem: null
+    // As in the macOS Dock: moving a pressed icon picks it up at once, its slot
+    // becomes a gap that follows it while the other icons slide aside, and it
+    // flies into the gap when let go. Off the dock the gap closes; an app stays
+    // in the dock unless the icon was held there until "Remove" showed.
+    property Item _pressedItem: null  // held down, not picked up yet
+    property point _pressPoint: Qt.point(0, 0)
+    property point _pressGrab: Qt.point(0, 0)  // _pressPoint from the icon's centre
+    property Item _dragItem: null  // picked up; null as soon as its app goes away
+    readonly property bool _dragActive: _dragItem !== null
     readonly property int _dragSourceIndex: _dragItem ? _dragItem.index : -1
-    property bool _dragHeld: false  // from the press to the end of the drag
-    on_DragSourceIndexChanged: {
-        // The item is gone, and what slides into its place was not meant.
-        if (_dragHeld && _dragSourceIndex < 0) {
-            _pressConsumed = true
-            cancelDrag()
+    property int _dragTargetIndex: -1  // slot the gap is at
+    property bool _dragOutside: false
+    property bool _pressConsumed: false  // the press was a drag, the menu's or the app menu button's: not a click
+    // The item is gone, and what slides into its place was not meant.
+    Connections {
+        target: root._pressedItem ?? root._dragItem
+        function onIndexChanged() {
+            if (target.index >= 0) return
+            root._pressConsumed = true
+            root._releasePress()
+            root._dragItem = null
         }
     }
-
     // Nothing may move by itself under a dragged icon or file.
-    readonly property bool _holdsRows: _dragActive || externalDropArea.containsDrag
+    readonly property bool _holdsRows: (_dragActive && !_dropping) || externalDropArea.containsDrag
     on_HoldsRowsChanged: DockModel.holdRows(_holdsRows)
     Component.onDestruction: if (_holdsRows) DockModel.holdRows(false)
+    // A drop moves icons to new slots under the shifts that already show them
+    // there: nothing may animate while the two are swapped.
+    property bool _dropping: false
+    readonly property real _slotPitch: DockSettings.iconSize + DockSettings.iconSpacing
 
-    property int _dragTargetIndex: -1
-    property real _dragCurrentX: 0
-    property real _dragCurrentY: 0
-    property real _dragStartX: 0
-    property real _dragStartY: 0
-    property bool _dragPending: false      // press-hold started but not yet moved enough
-    property bool _pressConsumed: false     // this press cycle was a drag or the app menu button's: its release is no click
-    readonly property real _dragThreshold: 10
+    // Holds the dock open and grabs the keyboard for Escape.
+    on_DragActiveChanged: {
+        DockVisibility.setDragActive(_dragActive)
+        if (_dragActive) return
+        _dragOutside = false
+        _dragTargetIndex = -1
+        // The app went away while its icon was held.
+        if (dragGhost.shown && !dragGhost.hiddenItem && !_dropping) dragGhost.vanish()
+    }
+    on_DragOutsideChanged: if (!_dragOutside) dragGhost.removing = false
 
     Timer {
-        id: dragHoldTimer
-        interval: 300
+        id: holdMenuTimer
+        // In steps: after a stall only one is due, and the motion that queued
+        // up meanwhile starts the drag before the next.
+        property int stepsLeft: 0
+        interval: Application.styleHints.mousePressAndHoldInterval / 4
+        repeat: true
         onTriggered: {
-            root._dragPending = true
+            if (--stepsLeft > 0) return
+            stop()
+            if (!root._pressedItem) return
+            let index = root._pressedItem.index
+            root._pressedItem = null
+            root._pressConsumed = true
+            DockContextMenu.showForTask(index)
+            // The menu gets the button's release. Without one the area would
+            // miss the next press, so make it give up this one: hiding it ends
+            // the grab (its own `enabled` does not).
+            dockMouseArea.visible = false
+            dockMouseArea.visible = true
         }
     }
+
+    // Letting go too early puts the icon back instead of removing the app.
+    Timer {
+        id: removeTimer
+        interval: 400
+        running: root._dragOutside && DockModel.isPinned(root._dragSourceIndex)
+        onTriggered: dragGhost.removing = true
+    }
+
+    function _pressItem(item, x, y) {
+        _pressedItem = item
+        _pressPoint = Qt.point(x, y)
+        let centre = item.mapToItem(root, item.iconCentre.x, item.iconCentre.y)
+        _pressGrab = Qt.point(x - centre.x, y - centre.y)
+        holdMenuTimer.stepsLeft = 4
+        holdMenuTimer.restart()
+    }
+
+    function _releasePress() {
+        holdMenuTimer.stop()
+        _pressedItem = null
+    }
+
+    function _startDrag(x, y) {
+        let item = _pressedItem
+        _releasePress()
+        _pressConsumed = true
+        dragGhost.pointer = Qt.point(x, y)
+        dragGhost.lift(item, _pressGrab)
+        _dragTargetIndex = item.index
+        _dragItem = item
+        tooltipItem.show = false
+        tooltipTimer.stop()
+        PreviewController.hidePreview()
+        DockView.showDragLayer()
+    }
+
+    function _moveDrag(x, y) {
+        dragGhost.pointer = Qt.point(x, y)
+        let centre = dragGhost.restCentre
+        let vertical = DockView.isVertical
+        let primary = vertical ? centre.y : centre.x
+
+        // How far the icon's centre is off the panel, to the sides or away
+        // from the screen edge. Coming back takes less, so that it cannot flicker.
+        let start = vertical ? dockPanel.y : dockPanel.x
+        let extent = vertical ? dockPanel.height : dockPanel.width
+        let distance = Math.max(start - primary, primary - (start + extent))
+        switch (DockView.edge) {
+        case 0: distance = Math.max(distance, centre.y - (dockPanel.y + dockPanel.height)); break
+        case 1: distance = Math.max(distance, dockPanel.y - centre.y); break
+        case 2: distance = Math.max(distance, centre.x - (dockPanel.x + dockPanel.width)); break
+        case 3: distance = Math.max(distance, dockPanel.x - centre.x); break
+        }
+        _dragOutside = distance > DockSettings.iconSize * (_dragOutside ? 0.7 : 1.0)
+        _dragTargetIndex = computeDropIndex(primary)
+    }
+
+    // The button was let go.
+    function _endDrag() {
+        let item = _dragItem
+        let target = dockRepeater.itemAt(_dragTargetIndex)
+        if (_dragOutside && dragGhost.removing) {
+            let launcher = DockModel.launcherUrl(item.index)
+            if (item.model.IsWindow || item.model.IsStartup) {
+                // A running app stays, unpinned (see onLanded).
+                dragGhost.land(item)
+                _unpinUrl = launcher
+                _dragItem = null
+            } else {
+                let count = dockRepeater.count
+                let source = -1
+                _rearrange(function() {
+                    source = item.index
+                    DockActions.removeLauncher(launcher)
+                    return dockRepeater.count < count
+                }, order => order.splice(source, 1))
+                let kept = dockRepeater.count === count ? dockRepeater.itemAt(source) : null
+                if (kept) dragGhost.land(kept)
+                else dragGhost.vanish()
+            }
+        } else if (_dragOutside || !target || target === item) {
+            cancelDrag()
+        } else {
+            let name = item.displayName
+            let behind = target.index > item.index
+            let from = -1
+            let to = -1
+            let moved = _rearrange(function() {
+                from = item.index
+                to = target.index
+                if (dockRepeater.itemAt(from) !== item || dockRepeater.itemAt(to) !== target) return false
+                if (behind && from > to) ++to
+                else if (!behind && from < to) --to
+                return from !== to && DockActions.moveTask(from, to)
+            }, order => order.splice(to, 0, order.splice(from, 1)[0]))
+            if (moved) {
+                Accessible.announce(i18n("Moved %1 to position %2", name, to + 1), Accessible.Polite)
+            }
+            let landing = dockRepeater.itemAt(moved ? to : from)
+            if (landing) dragGhost.land(landing)
+            else dragGhost.vanish()
+        }
+    }
+
+    // Change the model rows with @p change and end the drag, without a visible
+    // step: every icon starts from where it was drawn. @p reorder applies the
+    // same change to the list of those places. Returns whether rows changed.
+    function _rearrange(change, reorder) {
+        let items = []
+        let drawn = []
+        for (let i = 0; i < dockRepeater.count; i++) {
+            let item = dockRepeater.itemAt(i)
+            // The dragged icon is not in its slot; the ghost brings it there.
+            items.push(item)
+            drawn.push(item && item !== _dragItem ? _drawnSlotStart(item) : null)
+        }
+        _dropping = true
+        // Rows that waited for the end of the drag move first.
+        DockModel.settleRows()
+        let places = []
+        for (let i = 0; i < dockRepeater.count; i++)
+            places.push(drawn[items.indexOf(dockRepeater.itemAt(i))] ?? null)
+        let changed = change()
+        if (changed) reorder(places)
+        _dragItem = null
+        dockRow.forceLayout()
+        for (let i = 0; i < dockRepeater.count; i++) {
+            let item = dockRepeater.itemAt(i)
+            if (item && (places[i] ?? null) !== null)
+                item.settleFrom(places[i] - (_drawnSlotStart(item) - item.settleShift))
+        }
+        _dropping = false
+        return changed
+    }
+
+    // Slot start of an item as shown during a drag, in root coordinates.
+    function _drawnSlotStart(item) {
+        return (DockView.isVertical ? dockPanel.y : dockPanel.x)
+            + _primaryRestSlotStart(item) + item.dragShift + item.settleShift
+    }
+
+    // How far slot @p index gives way to the gap of the dragged icon.
+    function _gapShift(index) {
+        let source = _dragSourceIndex
+        if (source < 0 || index === source) return 0
+        // Closed gap: the shorter row stays centered.
+        if (_dragOutside) return index < source ? _slotPitch / 2 : -_slotPitch / 2
+        if (index > source && index <= _dragTargetIndex) return -_slotPitch
+        if (index < source && index >= _dragTargetIndex) return _slotPitch
+        return 0
+    }
+
+    // Launcher of a running app, to remove once its icon is back in the dock.
+    // Not the item: the app may quit meanwhile.
+    property url _unpinUrl
 
     // Cancel an active internal drag without reordering (Escape). The button is
     // still held: _pressConsumed stays set so the eventual release is not a click.
     function cancelDrag() {
-        dragHoldTimer.stop()
-        root._dragHeld = false
-        root._dragActive = false
-        root._dragPending = false
-        root._dragItem = null
-        root._dragTargetIndex = -1
-        DockVisibility.setDragActive(false)
+        _releasePress()
+        if (!_dragActive) return
+        dragGhost.land(_dragItem)
+        _dragItem = null
+        // Hover did not follow the drag; zoom where the pointer is now.
+        if (_pointerOnDock) trackPointer(_pointerRootX, _pointerRootY)
     }
 
-    // The button was let go: move the item next to the one it was dropped on.
-    function _dropDrag() {
-        const source = root._dragItem
-        const target = dockRepeater.itemAt(computeDropIndex(DockView.isVertical ? root._dragCurrentY : root._dragCurrentX))
-        if (!source || !target || target === source) {
-            cancelDrag()
-            return
-        }
-        const name = source.displayName
-        const behind = target.index > source.index
-        cancelDrag()
-        // Rows that waited for the end of the drag move first.
-        DockModel.settleRows()
-        const from = source.index
-        let to = target.index
-        if (dockRepeater.itemAt(from) !== source || dockRepeater.itemAt(to) !== target) return
-        if (behind && from > to) ++to
-        else if (!behind && from < to) --to
-        if (from !== to && DockActions.moveTask(from, to))
-            Accessible.announce(i18n("Moved %1 to position %2", name, to + 1), Accessible.Polite)
-    }
     // Return an item's unscaled rest-slot start in dockPanel coordinates.
     // The primary axis includes the allocated separator slot; the secondary
     // axis intentionally remains the Flow coordinate.
@@ -653,7 +818,7 @@ Item {
     // Keep the existing preview alive while crossing the transparent reserve.
     // This is separate from item hover: blank space must never activate a task.
     function _inPreviewTransfer(x, y) {
-        if (!PreviewController.visible || keyboardNavigating || _dragPending || _dragActive
+        if (!PreviewController.visible || keyboardNavigating || _pressedItem || _dragActive
                 || x < 0 || x >= width || y < 0 || y >= height)
             return false
         let owner = dockRepeater.itemAt(PreviewController.parentIndex)
@@ -861,7 +1026,8 @@ Item {
     }
 
     // Pointer left the dock: release zoom and hover unless the preview keeps
-    // them (dock→preview transition), and end a drag as a drag-out.
+    // them (dock→preview transition). A drag goes on: the held button keeps
+    // the pointer on the dock surface wherever it is.
     function _pointerLeft() {
         _previewTransferActive = false
         _pointerOnDock = false
@@ -875,11 +1041,6 @@ Item {
         _clearHoveredEntry()
         // Hide preview with delay (allows mouse to move to preview surface)
         PreviewController.hidePreviewDelayed()
-        // Drag-out: if an active drag leaves the dock, unpin the launcher
-        if (_dragActive && DockModel.isPinned(_dragSourceIndex)) {
-            DockActions.removeLauncher(_dragSourceIndex)
-        }
-        cancelDrag()
         // preview visible이면 dock hover 상태 유지 (입력 영역 축소 방지)
         if (!PreviewController.visible) {
             DockVisibility.setHovered(false)
@@ -956,7 +1117,7 @@ Item {
             root._pointerLeft()
         }
 
-        // Start drag hold timer on left-button press.
+        // Left-button press: the start of a click, a drag, or a hold for the menu.
         // The item under a resting pointer can change without any motion
         // event (an item appears, the centred dock re-lays out), leaving
         // hoveredIndex stale: resolve it from the press position first so the
@@ -966,6 +1127,9 @@ Item {
             // Preserve click suppression while any other button remains held.
             if (mouse.buttons === mouse.button)
                 root._pressConsumed = false
+            // Another button leaves a drag alone, but ends a pending press.
+            if (root._dragActive) return
+            root._releasePress()
             // MouseArea fills root: mouse.x/y are root coordinates.
             if (!root._menuHeld) {
                 root._pointerRootX = mouse.x
@@ -984,28 +1148,34 @@ Item {
             }
             AppMenu.closeAny() // no dock takes the focus from a menu
             if (mouse.button === Qt.LeftButton && root.hoveredIndex >= 0) {
-                // The pressed item, not the one under the pointer when the hold
-                // timer fires: on a busy machine that is a neighbor.
-                root._dragItem = dockRepeater.itemAt(root.hoveredIndex)
-                root._dragHeld = root._dragItem !== null
-                root._dragStartX = mouse.x
-                root._dragStartY = mouse.y
-                dragHoldTimer.restart()
+                // The pressed item, not the one under the pointer once it has
+                // moved: on a busy machine that is a neighbor.
+                let item = dockRepeater.itemAt(root.hoveredIndex)
+                if (item) root._pressItem(item, mouse.x, mouse.y)
             }
         }
 
         onReleased: function(mouse) {
-            if (root._dragActive) root._dropDrag()
-            else root.cancelDrag()
+            if (mouse.button !== Qt.LeftButton) return
+            root._releasePress()
+            if (!root._dragActive) return
+            root._moveDrag(mouse.x, mouse.y)  // rows may have gone since the last motion
+            root._endDrag()
+            // Zoom resumes under the pointer, but the drop opens no preview.
+            if (containsMouse) {
+                root._pointerOnDock = true
+                root.trackPointer(mouse.x, mouse.y)
+                tooltipTimer.stop()
+            }
         }
-        // A popup or the compositor took the pointer away.
+        // The compositor or a popup took the pointer away.
         onCanceled: root.cancelDrag()
 
         // Click handling: uses hoveredIndex from scaled hit testing
         // so clicks work correctly on zoomed icons
         onClicked: function(mouse) {
-            // Suppress clicks for the entire held-button cycle after a drag or a
-            // press of the app menu button.
+            // Suppress clicks for the entire held-button cycle after a drag, a
+            // held menu or a press of the app menu button.
             if (root._pressConsumed) return
             if (mouse.button === Qt.RightButton) {
                 if (root.hoveredIndex >= 0)
@@ -1052,34 +1222,23 @@ Item {
         // Track mouse position for parabolic zoom + drag handling
         onPositionChanged: function(mouse) {
             if (root._menuHeld) return
-            root._pointerOnDock = true
             root._pointerRootX = mouse.x
             root._pointerRootY = mouse.y
+
+            if (root._pressedItem
+                    && Math.hypot(mouse.x - root._pressPoint.x, mouse.y - root._pressPoint.y)
+                        >= Application.styleHints.startDragDistance)
+                root._startDrag(mouse.x, mouse.y)
+            if (root._dragActive) {
+                root._moveDrag(mouse.x, mouse.y)
+                return // No hover or zoom during a drag
+            }
+            root._pointerOnDock = true
 
             // Mouse movement cancels keyboard navigation mode
             if (root.keyboardNavigating) {
                 root.keyboardNavigating = false
                 DockVisibility.setKeyboardActive(false)
-            }
-
-            // --- Drag handling ---
-            if (root._dragPending && !root._dragActive) {
-                let dx = mouse.x - root._dragStartX
-                let dy = mouse.y - root._dragStartY
-                if (Math.sqrt(dx * dx + dy * dy) > root._dragThreshold) {
-                    root._dragActive = true
-                    root._pressConsumed = true
-                    DockVisibility.setDragActive(true)  // Prevent dock hide + grab keyboard for Escape
-                    tooltipItem.show = false
-                    tooltipTimer.stop()
-                }
-            }
-
-            if (root._dragActive) {
-                root._dragCurrentX = mouse.x
-                root._dragCurrentY = mouse.y
-                root._dragTargetIndex = computeDropIndex(DockView.isVertical ? mouse.y : mouse.x)
-                return  // Skip normal zoom handling during drag
             }
 
             if (root._hoverReconciling)
@@ -1210,9 +1369,10 @@ Item {
         PanelBackground {
             id: dockBackground
             z: -1
-
-            readonly property real leadingGrowth: dockPanel.zoomLayout.leadingGrowth ?? 0
-            readonly property real trailingGrowth: dockPanel.zoomLayout.trailingGrowth ?? 0
+            readonly property real leadingGrowth: (dockPanel.zoomLayout.leadingGrowth ?? 0)
+                - dockPanel.closedGap / 2
+            readonly property real trailingGrowth: (dockPanel.zoomLayout.trailingGrowth ?? 0)
+                - dockPanel.closedGap / 2
 
             // Device pixels per logical pixel on each axis. The buffer has a
             // whole number of pixels and the scene is stretched over it, so on
@@ -1264,7 +1424,7 @@ Item {
         }
 
         Behavior on width {
-            enabled: dockPanel.animationsReady
+            enabled: dockPanel.animationsReady && !root._dropping
             NumberAnimation {
                 duration: Kirigami.Units.longDuration
                 easing.type: Easing.InOutQuad
@@ -1272,7 +1432,7 @@ Item {
         }
 
         Behavior on height {
-            enabled: dockPanel.animationsReady && DockView.isVertical
+            enabled: dockPanel.animationsReady && !root._dropping && DockView.isVertical
             NumberAnimation {
                 duration: Kirigami.Units.longDuration
                 easing.type: Easing.InOutQuad
@@ -1293,7 +1453,7 @@ Item {
         // Zoom activates when mouse hits an icon (_zoomActive=true) and stays
         // active until mouse leaves the panel zone (mouseX=-1). This hysteresis
         // prevents zoom flickering when crossing tiny gaps between icons.
-        // Zoom is disabled during drag so all icons return to base scale.
+        // Zoom eases out during a drag: the gap and its neighbours are rest-sized.
         property bool mouseInside: mouseX >= 0 && root._zoomActive && !root._dragActive
             && !AppMenu.open
 
@@ -1337,9 +1497,17 @@ Item {
                     : zoomProfile.zoomOutEasingType
             }
         }
-        // A drag snaps icons back to rest at once (drop targeting and the drop
-        // indicator use rest coordinates), whatever the animation is doing.
-        readonly property real _layoutZoomAmount: root._dragActive ? 0.0 : zoomAmount
+        // How much shorter the panel is while the dragged icon is off the dock.
+        readonly property real _extent: DockView.isVertical ? height : width
+        property real closedGap: root._dragOutside
+            ? _extent - Math.max(_extent - root._slotPitch, Kirigami.Units.gridUnit * 6) : 0
+        Behavior on closedGap {
+            enabled: dockPanel.animationsReady && !root._dropping
+            NumberAnimation {
+                duration: Kirigami.Units.longDuration
+                easing.type: Easing.OutCubic
+            }
+        }
 
         // Scales/offsets/growth computed from REST geometry only (dockRow
         // position and settings), so zoom never feeds back into layout.
@@ -1356,9 +1524,9 @@ Item {
             DockSettings.iconSize, DockSettings.iconSpacing,
             root.taskZoneBoundary < 0 ? -1 : root.taskZoneBoundary + root._leadingSlots, root.taskZoneGap,
             0, DockView.isVertical ? height : width,
-            1.0 + (DockSettings.maxZoomFactor - 1.0) * _layoutZoomAmount,
+            1.0 + (DockSettings.maxZoomFactor - 1.0) * zoomAmount,
             zoomStyle,
-            _layoutZoomAmount > 0,
+            zoomAmount > 0,
             zoomCursor, _minZoomEdge, _maxZoomEdge)
         // Icons keep changing under a still pointer while zoom is engaged
         // (zoom-in/out via zoomAmount; Parabolic also moves them and clamps
@@ -1441,14 +1609,14 @@ Item {
             property real animatedContentWidth: implicitWidth + (DockView.isVertical ? 0 : root.taskZoneGap)
             property real animatedContentHeight: implicitHeight + (DockView.isVertical ? root.taskZoneGap : 0)
             Behavior on animatedContentWidth {
-                enabled: dockPanel.animationsReady && !DockView.isVertical
+                enabled: dockPanel.animationsReady && !root._dropping && !DockView.isVertical
                 NumberAnimation {
                     duration: Kirigami.Units.longDuration
                     easing.type: Easing.InOutQuad
                 }
             }
             Behavior on animatedContentHeight {
-                enabled: dockPanel.animationsReady && DockView.isVertical
+                enabled: dockPanel.animationsReady && !root._dropping && DockView.isVertical
                 NumberAnimation {
                     duration: Kirigami.Units.longDuration
                     easing.type: Easing.InOutQuad
@@ -1477,7 +1645,7 @@ Item {
             // Disabled during hover zoom (mouseInside) to avoid lagging sibling
             // repositioning — zoom needs immediate response.
             move: Transition {
-                enabled: dockPanel.animationsReady && !dockPanel.mouseInside
+                enabled: dockPanel.animationsReady && !root._dropping && !dockPanel.mouseInside
                 NumberAnimation {
                     properties: "x,y"
                     duration: Kirigami.Units.longDuration
@@ -1538,7 +1706,7 @@ Item {
                     restOffset: taskZoneBoundary >= 0 && index >= taskZoneBoundary
                         ? taskZoneGap : 0
                     restOffsetAnimationEnabled: dockPanel.animationsReady
-                        && !dockPanel.mouseInside
+                        && !dockPanel.mouseInside && !root._dropping
                     zoomScale: dockPanel.zoomLayout.scales?.[index + root._leadingSlots] ?? 1.0
                     zoomOffset: dockPanel.zoomLayout.offsets?.[index + root._leadingSlots] ?? 0.0
                     itemCenterX: DockView.isVertical
@@ -1550,7 +1718,11 @@ Item {
 
 
                     // Drag and drop visual feedback
-                    isDragSource: root._dragActive && root._dragSourceIndex === index
+                    isPressed: root._pressedItem === taskDelegate
+                    isDragSource: root._dragItem === taskDelegate
+                                  || dragGhost.hiddenItem === taskDelegate
+                    dragShift: root._gapShift(index)
+                    dragShiftAnimationEnabled: !root._dropping
                     isExternalDropTarget: externalDropArea.highlights(taskDelegate)
                 }
             }
@@ -1578,7 +1750,9 @@ Item {
                 maxZoomFactor: DockSettings.maxZoomFactor
                 restOffset: root._appMenuLeads ? 0 : root.taskZoneGap
                 currentScale: dockPanel.zoomLayout.scales?.[zoomSlot] ?? 1.0
-                currentOffset: dockPanel.zoomLayout.offsets?.[zoomSlot] ?? 0.0
+                // Follows the panel's end while an icon is off the dock.
+                currentOffset: (dockPanel.zoomLayout.offsets?.[zoomSlot] ?? 0.0)
+                    + (root._appMenuLeads ? 1 : -1) * dockPanel.closedGap / 2
                 itemCenterX: root._primaryRestSlotStart(menuButton) + DockSettings.iconSize / 2
                 onCurrentOffsetChanged: dockPanel.scheduleHoverUpdate()
                 onCurrentScaleChanged: dockPanel.scheduleHoverUpdate()
@@ -1625,7 +1799,25 @@ Item {
                     + pinnedExtent * pinnedItem.currentScale / 2
                 let runningEdge = runningItem.itemCenterX + runningItem.currentOffset
                     - runningExtent * runningItem.currentScale / 2
-                return (pinnedEdge + runningEdge) / 2
+                return (pinnedEdge + runningEdge) / 2 + gapShift
+            }
+            // Moves with the icons that make room for the dragged one, or that
+            // close its gap toward the middle once it is off the dock.
+            property real gapShift: {
+                let source = root._dragSourceIndex
+                if (root._dragOutside) return source < boundary ? -root._slotPitch / 2 : root._slotPitch / 2
+                // Only Trash changes sides. Dropped right at the boundary, it
+                // joins the pinned apps.
+                if (source < 0 || source !== DockModel.trashIndex) return 0
+                if (source < boundary) return root._dragTargetIndex >= boundary ? -root._slotPitch : 0
+                return root._dragTargetIndex <= boundary ? root._slotPitch : 0
+            }
+            Behavior on gapShift {
+                enabled: !root._dropping
+                NumberAnimation {
+                    duration: Kirigami.Units.longDuration
+                    easing.type: Easing.OutCubic
+                }
             }
             readonly property real secondaryCenter: {
                 if (!pinnedItem || !runningItem) return 0
@@ -1860,61 +2052,47 @@ Item {
         onExited: _finish()
     }
 
-    // Floating drag ghost icon (follows cursor during internal reorder drag)
-    Image {
+    // The dragged icon
+    DragGhost {
         id: dragGhost
-        Accessible.ignored: true
-        visible: root._dragActive && root._dragSourceIndex >= 0
-        width: DockSettings.iconSize
-        height: DockSettings.iconSize
-        source: {
-            if (!visible) return ""
-            let iconCacheVersion = DockView.iconCacheVersion
-            let name = DockModel.iconName(root._dragSourceIndex)
-            return (name && name.length > 0) ? "image://icon/" + name + "?v=" + iconCacheVersion : ""
-        }
-        sourceSize: Qt.size(DockSettings.iconSize, DockSettings.iconSize)
-        x: root._dragCurrentX - width / 2
-        y: root._dragCurrentY - height / 2
-        opacity: 0.8
         z: 200
+        iconSize: DockSettings.iconSize
+        overlay: DockView.dragLayer
+        // The layer shares the dock's screen edge, not its origin.
+        overlayOffset: overlay
+            ? Qt.point(DockView.edge === 3 ? overlay.width - root.width : 0,
+                       DockView.edge === 1 ? overlay.height - root.height : 0)
+            : Qt.point(0, 0)
+        onOverlayChanged: {
+            overlayShown = false
+            overlayPainted = false
+        }
+        onShownChanged: if (!shown) DockView.hideDragLayer()
+        onLanded: {
+            let launcher = root._unpinUrl
+            if (launcher.toString() === "") return
+            root._unpinUrl = ""
+            DockActions.removeLauncher(launcher)
+        }
     }
 
-    // Drop position indicator line (shown during internal reorder drag)
-    Rectangle {
-        id: dropIndicator
-        Accessible.ignored: true
-        visible: root._dragActive && root._dragTargetIndex >= 0
-                 && root._dragTargetIndex !== root._dragSourceIndex
-        width: DockView.isVertical ? DockSettings.iconSize : 2
-        height: DockView.isVertical ? 2 : DockSettings.iconSize
-        color: Kirigami.Theme.highlightColor
-        radius: 1
-        z: 150
-
-        x: {
-            if (!visible || root._dragTargetIndex < 0) return 0
-            if (DockView.isVertical) return dockPanel.x + (dockPanel.width - width) / 2
-            let targetItem = dockRepeater.itemAt(root._dragTargetIndex)
-            if (!targetItem) return 0
-            let itemX = dockPanel.x + root._primaryRestSlotStart(targetItem)
-            if (root._dragTargetIndex > root._dragSourceIndex) {
-                return itemX + targetItem.width + DockSettings.iconSpacing / 2 - 1
-            } else {
-                return itemX - DockSettings.iconSpacing / 2 - 1
-            }
+    // KWin fades the layer in (150 ms); hand over once it is opaque. A layer
+    // that does not line up with the dock (another panel took space from only
+    // one of them) stays unused.
+    Timer {
+        id: dragLayerFadeTimer
+        interval: Kirigami.Units.shortDuration * 2
+        onTriggered: {
+            let layer = DockView.dragLayer
+            dragGhost.overlayShown = layer !== null
+                && (DockView.isVertical ? layer.height === root.height : layer.width === root.width)
         }
-        y: {
-            if (!visible || root._dragTargetIndex < 0) return 0
-            if (!DockView.isVertical) return dockPanel.y + (dockPanel.height - height) / 2
-            let targetItem = dockRepeater.itemAt(root._dragTargetIndex)
-            if (!targetItem) return 0
-            let itemY = dockPanel.y + root._primaryRestSlotStart(targetItem)
-            if (root._dragTargetIndex > root._dragSourceIndex) {
-                return itemY + targetItem.height + DockSettings.iconSpacing / 2 - 1
-            } else {
-                return itemY - DockSettings.iconSpacing / 2 - 1
-            }
+    }
+    Connections {
+        target: DockView
+        function onDragLayerPainted() {
+            if (dragGhost.overlayShown) dragGhost.overlayPainted = true
+            else if (!dragLayerFadeTimer.running) dragLayerFadeTimer.start()
         }
     }
 

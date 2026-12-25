@@ -324,22 +324,9 @@ bool DockActions::addLauncher(const QUrl &url)
     return ok;
 }
 
-bool DockActions::removeLauncher(int index)
+bool DockActions::removeLauncher(const QUrl &url)
 {
-    const QModelIndex idx = m_model->taskModelIndex(index);
-    if (!idx.isValid()) {
-        return false;
-    }
-
-    return removeLauncherUrl(idx.data(tasks::roles().LauncherUrlWithoutIcon).toUrl());
-}
-
-bool DockActions::removeLauncherUrl(const QUrl &url)
-{
-    if (!url.isValid()) {
-        return false;
-    }
-    const bool ok = m_model->tasks().requestRemoveLauncher(url);
+    const bool ok = url.isValid() && m_model->tasks().requestRemoveLauncher(url);
     if (ok) {
         Q_EMIT pinnedLaunchersChanged();
     }

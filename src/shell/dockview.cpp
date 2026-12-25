@@ -16,6 +16,7 @@
 
 #include <QDBusConnection>
 #include <QEvent>
+#include <QGuiApplication>
 #include <QLoggingCategory>
 
 #include <KIconLoader>
@@ -39,6 +40,11 @@ DockView::DockView(std::unique_ptr<DockPlatform> platform, KremaSettings *settin
     connect(SystemColors::instance(), &SystemColors::changed, this, &DockView::backgroundColorChanged);
     connect(SystemColors::instance(), &SystemColors::changed, this, &DockView::borderColorChanged);
     setResizeMode(QQuickView::SizeRootObjectToView);
+
+    // Qt Quick ends the mouse grabs of every window when the application loses
+    // the keyboard focus. The dock is clicked without ever having it, so a
+    // popup or the settings window closing must not cancel a click here.
+    disconnect(qGuiApp, &QGuiApplication::applicationStateChanged, this, nullptr);
 }
 
 DockView::~DockView()

@@ -2480,5 +2480,337 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             compare(PreviewController.visible, false)
             compare(PreviewController.previewKeyboardActive, false)
         }
+
+        // --- App menu button ---
+
+        function menuButton(dock) {
+            return dock.appMenuButton
+        }
+
+        function menuPositions() {
+            let rows = []
+            for (let edge of dockEdges()) {
+                rows.push({ tag: edge.tag + "-start", edge: edge.edge, position: 0 })
+                rows.push({ tag: edge.tag + "-end", edge: edge.edge, position: 1 })
+            }
+            return rows
+        }
+
+        function test_appMenuButtonIsOffByDefault() {
+            addTasks(["A"])
+            compare(menuButton(makeDock(1)), null)
+        }
+
+        function test_appMenuButtonTakesOneSlot_data() { return menuPositions() }
+        function test_appMenuButtonTakesOneSlot(data) {
+            DockView.edge = data.edge
+            DockSettings.appMenuEnabled = true
+            DockSettings.appMenuPosition = data.position
+            addTasks(["A", "B"])
+            let dock = makeDock(2)
+            let its = items(dock)
+            let pitch = DockSettings.iconSize + DockSettings.iconSpacing
+            let near = primaryNear(drawnBounds(menuButton(dock)))
+            let first = primaryNear(drawnBounds(its[0]))
+            fuzzyCompare(near - first, data.position === 0 ? -pitch : 2 * pitch, 1e-6)
+            compare(primaryNear(drawnBounds(its[1])) - first, pitch)
+            // Task indices do not count the button.
+            compare(its.map(i => i.index), [0, 1])
+        }
+
+        function test_appMenuButtonZoomsWithItsNeighbours_data() { return menuPositions() }
+        function test_appMenuButtonZoomsWithItsNeighbours(data) {
+            DockView.edge = data.edge
+            DockSettings.appMenuEnabled = true
+            DockSettings.appMenuPosition = data.position
+            DockSettings.zoomAnimationPreset = 3 // Instant
+            root.height = 800 // room to grow on vertical docks
+            addSeparatedTasks()
+            DockSettings.separateLaunchers = true
+            let dock = makeDock(4)
+            let its = items(dock)
+            let button = menuButton(dock)
+            let entries = data.position === 0 ? [button].concat(its) : its.concat([button])
+            hoverItem(button)
+            tryCompare(dock, "appMenuHovered", true)
+            compare(dock.hoveredIndex, -1)
+            tryVerify(() => button.currentScale > 1.5)
+            // The magnified entries still touch at the normal spacing, except
+            // around the pinned/running separator.
+            for (let i = 0; i + 1 < entries.length; ++i) {
+                let a = drawnBounds(entries[i]), b = drawnBounds(entries[i + 1])
+                let gap = primaryNear(b) - primaryNear(a) - primaryExtent(a)
+                let separated = entries[i] === its[1]
+                fuzzyCompare(gap, DockSettings.iconSpacing + (separated ? dock.taskZoneGap : 0), 0.01)
+            }
+            // The far tasks keep their own scales.
+            verify(its[data.position === 0 ? 3 : 0].currentScale < its[data.position === 0 ? 0 : 3].currentScale)
+        }
+
+        function test_appMenuButtonClickTogglesMenuOnly() {
+            DockSettings.appMenuEnabled = true
+            addTasks(["A", "B"])
+            let dock = makeDock(2)
+            let c = hoverItem(menuButton(dock))
+            mouseClick(stage, c.x, c.y)
+            compare(AppMenu.callsTo("toggle").length, 1)
+            // The menu opens at the button's rest centre, whatever the zoom.
+            fuzzyCompare(AppMenu.callsTo("toggle")[0].args[0], c.x, 1e-6)
+            compare(DockActions.calls.length, 0)
+            for (let it of items(dock)) tryCompare(it, "currentScale", 1.0)
+
+            mouseClick(stage, c.x, c.y)
+            compare(AppMenu.open, false)
+            mouseClick(stage, c.x, c.y, Qt.MiddleButton)
+            compare(DockActions.calls.length, 0)
+            mouseClick(stage, c.x, c.y, Qt.RightButton)
+            compare(DockContextMenu.callsTo("showForDock").length, 1)
+            compare(DockContextMenu.callsTo("showForTask").length, 0)
+        }
+
+        function test_appMenuClosesWhenTheDockIsPressed_data() {
+            return [
+                { tag: "task", button: Qt.LeftButton, onTask: true },
+                { tag: "button-right", button: Qt.RightButton, onTask: false },
+            ]
+        }
+        function test_appMenuClosesWhenTheDockIsPressed(data) {
+            DockSettings.appMenuEnabled = true
+            addTasks(["A", "B"])
+            let dock = makeDock(2)
+            AppMenu.open = true
+            let c = hoverItem(data.onTask ? items(dock)[1] : menuButton(dock))
+            mouseClick(stage, c.x, c.y, data.button)
+            compare(AppMenu.open, false)
+            compare(DockActions.callsTo("activate").map(call => call.args[0]), data.onTask ? [1] : [])
+        }
+
+        function test_appMenuButtonPressNeverReachesATask_data() {
+            return [
+                { tag: "opening-quick", open: false, hold: 0 },
+                { tag: "opening-held", open: false, hold: 400 },
+                { tag: "dismissing-quick", open: true, hold: 0 },
+                { tag: "dismissing-held", open: true, hold: 400 },
+            ]
+        }
+        // Slid onto a task before the release, the press still was the button's.
+        function test_appMenuButtonPressNeverReachesATask(data) {
+            DockSettings.appMenuEnabled = true
+            addTasks(["A", "B"])
+            let dock = makeDock(2)
+            let task = centerOf(items(dock)[0])
+            let c = hoverItem(menuButton(dock))
+            AppMenu.open = data.open
+            mousePress(stage, c.x, c.y)
+            compare(AppMenu.open, !data.open)
+            mouseMove(stage, task.x, task.y)
+            wait(data.hold) // the drag hold time is 300 ms
+            mouseMove(stage, task.x + 30, task.y)
+            mouseMove(stage, task.x, task.y)
+            mouseRelease(stage, task.x, task.y)
+            compare(DockActions.calls.length, 0)
+            compare(AppMenu.open, !data.open)
+
+            // Only that press: the next click is the task's again.
+            AppMenu.open = false
+            mouseMove(stage, task.x, task.y)
+            mouseClick(stage, task.x, task.y)
+            compare(DockActions.callsTo("activate").map(call => call.args[0]), [0])
+        }
+
+        // The open menu may belong to the dock of another output.
+        function test_dockPressClosesAnotherDocksMenu() {
+            addTasks(["A"])
+            let dock = makeDock(1)
+            let c = hoverItem(items(dock)[0])
+            mouseClick(stage, c.x, c.y)
+            compare(AppMenu.callsTo("closeAny").length, 1)
+        }
+
+        function test_appMenuButtonShowsTooltip() {
+            DockSettings.appMenuEnabled = true
+            addTasks(["A"])
+            let dock = makeDock(1)
+            hoverItem(menuButton(dock))
+            tryCompare(dockTooltip(dock), "visible", true)
+            compare(dock.hoveredName, menuButton(dock).displayName)
+            hoverItem(items(dock)[0])
+            tryCompare(dock, "hoveredIndex", 0)
+            compare(dock.appMenuHovered, false)
+        }
+
+        // The preview retry is for tasks: on the button it would poll forever.
+        function test_appMenuButtonTooltipDoesNotPoll() {
+            DockSettings.appMenuEnabled = true
+            addTasks(["A"])
+            let dock = makeDock(1)
+            let polling = () => Array.from(dock.resources).filter(o => o.repeat === true && o.running)
+            hoverItem(menuButton(dock))
+            tryCompare(dockTooltip(dock), "visible", true)
+            compare(polling().length, 0)
+        }
+
+        function test_appMenuButtonLeavesItsSlotToTheTaskSlidingAway() {
+            DockSettings.appMenuEnabled = true
+            DockSettings.appMenuPosition = 1
+            addTasks(["A", "B"])
+            let dock = makeDock(2)
+            wait(0) // animations are on from the next turn
+            let first = centerOf(items(dock)[0])
+            DockSettings.appMenuPosition = 0
+            verify(menuButton(dock).appearing)
+            mouseMove(stage, first.x, first.y)
+            mouseClick(stage, first.x, first.y)
+            compare(AppMenu.callsTo("toggle").length, 0)
+            compare(DockActions.callsTo("activate").map(call => call.args[0]), [0])
+
+            // Then the slot is the button's.
+            tryCompare(menuButton(dock), "appearing", false)
+            mouseMove(stage, first.x + 1, first.y)
+            tryCompare(dock, "appMenuHovered", true)
+            mouseClick(stage, first.x + 1, first.y)
+            compare(AppMenu.callsTo("toggle").length, 1)
+        }
+
+        function test_appMenuButtonIsNoDragSource() {
+            DockSettings.appMenuEnabled = true
+            addTasks(["A", "B"])
+            let dock = makeDock(2)
+            let c = hoverItem(menuButton(dock))
+            mousePress(stage, c.x, c.y)
+            wait(400) // past the drag hold delay
+            mouseMove(stage, c.x + 60, c.y)
+            compare(dock._dragActive, false)
+            mouseRelease(stage, c.x + 60, c.y)
+            compare(DockActions.callsTo("moveTask").length, 0)
+        }
+
+        function test_appMenuButtonByKeyboard_data() {
+            return [
+                { tag: "start", position: 0, towards: Qt.Key_Left, back: Qt.Key_Right, task: 0 },
+                { tag: "end", position: 1, towards: Qt.Key_Right, back: Qt.Key_Left, task: 1 },
+            ]
+        }
+        function test_appMenuButtonByKeyboard(data) {
+            DockSettings.appMenuEnabled = true
+            DockSettings.appMenuPosition = data.position
+            addTasks(["A", "B"])
+            let dock = makeDock(2)
+            dock.startKeyboardNavigation()
+            compare(dock.hoveredIndex, 0) // starts on the first task as ever
+            for (let i = 0; i < 3; ++i) keyClick(data.towards) // clamps
+            compare(dock.hoveredIndex, -1)
+            verify(menuButton(dock).isKeyboardFocused)
+            keyClick(data.back)
+            compare(dock.hoveredIndex, data.task)
+            keyClick(data.towards)
+            keyClick(Qt.Key_Return)
+            compare(AppMenu.open, true)
+            compare(dock.keyboardNavigating, false)
+            compare(DockActions.calls.length, 0)
+        }
+
+        // TasksModel replaces rows (startup task by window) at any time.
+        function test_keyboardSelectionSurvivesAReplacedRow() {
+            DockSettings.appMenuEnabled = true
+            addTasks(["A"])
+            let dock = makeDock(1)
+            dock.startKeyboardNavigation()
+            compare(dock.hoveredItem, items(dock)[0])
+            DockModel.tasksModel.removeTask(0)
+            addTasks(["B"])
+            tryVerify(() => items(dock).length === 1)
+            verify(items(dock)[0].isKeyboardFocused)
+            compare(dock.hoveredItem, items(dock)[0])
+            keyClick(Qt.Key_Left)
+            verify(menuButton(dock).isKeyboardFocused)
+        }
+
+        function test_appMenuButtonReachableOnEmptyDock() {
+            DockSettings.appMenuEnabled = true
+            let dock = makeDock(0)
+            dock.startKeyboardNavigation()
+            verify(menuButton(dock).isKeyboardFocused)
+            keyClick(Qt.Key_Return)
+            compare(AppMenu.open, true)
+        }
+
+        // Trash has an item index, the button has none: with both in the dock
+        // neither may shift the other's slot, zoom, selection or drag target.
+        function test_appMenuButtonBesideTrash_data() {
+            let rows = []
+            for (let row of menuPositions())
+                for (let trash of [0, 1, 4])
+                    rows.push(Object.assign({}, row, { tag: row.tag + "-trash" + trash, trash: trash }))
+            return rows
+        }
+        function test_appMenuButtonBesideTrash(data) {
+            DockView.edge = data.edge
+            DockSettings.appMenuEnabled = true
+            DockSettings.appMenuPosition = data.position
+            DockSettings.zoomAnimationPreset = 3 // Instant
+            root.height = 800
+            addTasks(["A", "B", "C", "D"], { IsWindow: false })
+            DockModel.showTrash(data.trash)
+            let dock = makeDock(5)
+            let its = items(dock)
+            let button = menuButton(dock)
+            let names = ["A", "B", "C", "D"]
+            names.splice(data.trash, 0, "Trash")
+            compare(its.map(i => i.displayName), names)
+            compare(its.map(i => i.index), [0, 1, 2, 3, 4])
+
+            // Drag targets are item indices; the button is none.
+            let centre = item => primaryNear(drawnBounds(item)) + primaryExtent(drawnBounds(item)) / 2
+            dock._dragItem = its[data.trash]
+            for (let i = 0; i < 5; ++i)
+                compare(dock.computeDropIndex(centre(its[i])), i)
+            compare(dock.computeDropIndex(centre(button)), data.position === 0 ? 0 : 4)
+            dock._dragItem = null
+
+            // Keyboard: every entry once, clamped at the ends.
+            let vertical = data.edge > 1
+            let back = vertical ? Qt.Key_Up : Qt.Key_Left, on = vertical ? Qt.Key_Down : Qt.Key_Right
+            let entries = data.position === 0 ? [button].concat(its) : its.concat([button])
+            dock.startKeyboardNavigation()
+            for (let i = 0; i < 7; ++i) keyClick(back)
+            for (let entry of entries) {
+                compare(dock.hoveredItem, entry)
+                verify(entry.isKeyboardFocused)
+                keyClick(on)
+            }
+            compare(dock.hoveredItem, entries[5])
+            dock.endKeyboardNavigation()
+
+            // Zoom peaks on the hovered entry and keeps the spacing.
+            for (let hovered of [its[data.trash], button]) {
+                // From outside: the entries stand at rest, where the pointer aims.
+                mouseMove(stage, -1, -1)
+                tryVerify(() => entries.every(e => e.currentScale === 1))
+                hoverItem(hovered)
+                tryCompare(dock, "hoveredItem", hovered)
+                tryVerify(() => hovered.currentScale > 1.5)
+                verify(entries.every(e => e === hovered || e.currentScale < hovered.currentScale))
+                for (let i = 0; i + 1 < entries.length; ++i) {
+                    let a = drawnBounds(entries[i]), b = drawnBounds(entries[i + 1])
+                    fuzzyCompare(primaryNear(b) - primaryNear(a) - primaryExtent(a), DockSettings.iconSpacing, 0.01)
+                }
+                tryVerify(() => dockTooltip(dock).visible)
+                let tip = drawnBounds(dockTooltip(dock))
+                fuzzyCompare(primaryNear(tip) + primaryExtent(tip) / 2, centre(hovered), 1)
+            }
+        }
+
+        function test_appMenuButtonMovesLive() {
+            addTasks(["A", "B"])
+            let dock = makeDock(2)
+            DockSettings.appMenuEnabled = true
+            tryVerify(() => menuButton(dock) !== null)
+            tryVerify(() => menuButton(dock).x < items(dock)[0].x)
+            DockSettings.appMenuPosition = 1
+            tryVerify(() => menuButton(dock).x > items(dock)[1].x)
+            DockSettings.appMenuEnabled = false
+            compare(menuButton(dock), null)
+        }
     }
 }

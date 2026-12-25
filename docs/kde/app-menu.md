@@ -1,0 +1,51 @@
+# Application List and Menu (KService)
+
+Verified against the KF 6 headers in `/usr/include/KF6/KService/` and a running
+KWin 6.8 session. Krema uses it in `src/models/appmenumodel.cpp` and
+`src/shell/appmenucontroller.cpp`.
+
+## Applications
+
+- `KApplicationTrader::query(filter)` returns every application whose
+  `OnlyShowIn`/`NotShowIn` matches the desktop. It includes `NoDisplay=true`
+  entries: filter with `KService::noDisplay()`.
+- `KServiceGroup::root()` is the XDG application menu
+  (`<XDG_MENU_PREFIX>applications.menu`). `groupEntries(options)` and
+  `serviceEntries(options)` list one level; nested groups need recursion.
+- An application no category claims is missing from the menu tree but not from
+  the trader. KMenuEdit "deletes" an entry by moving it to the `.hidden`
+  group, whose `noDisplay()` is true.
+- `KSycoca::databaseChanged()` is emitted after installs and removals. Services
+  read before stay valid objects (`KService::Ptr` is reference counted).
+
+## Layer-shell popup with a text field
+
+- The preview rule (one surface holds the keyboard, others are driven through
+  properties) does not work for a search field: input methods need the real
+  `wl_keyboard`/text-input focus. The app menu therefore is the only surface
+  with `KeyboardInteractivityExclusive`; the dock's own is off while it is open.
+- Mapping such a surface makes KWin activate it. Unmapping it makes KWin
+  activate the previously active window, unlike switching an existing surface to
+  `KeyboardInteractivityNone` (see `wayland-layer-shell.md`).
+- On a Top/Overlay surface `Exclusive` does not stop KWin from activating a
+  window the user clicks, so "click outside" is seen as `QWindow::activeChanged`.
+- When the last focused window of the process loses the keyboard focus, the
+  application state turns inactive and Qt Quick ends the mouse grabs of every
+  window (`QGuiApplication::applicationStateChanged` ->
+  `QQuickDeliveryAgentPrivate::handleWindowDeactivate`). Closing a popup so
+  cancelled clicks on the dock, which never has the focus. `DockView` detaches
+  itself from that signal.
+- A closing popup gives up its input region and keyboard interactivity in the
+  call that closes it. An animation may never run (a `Behavior` target changed
+  back before its first tick changes nothing), so it must not decide this.
+- Input methods: text being composed is not in `TextField.text`; add
+  `preeditText`. While composing, a consonant sits at the end of a syllable
+  before it moves on to the next one, so Hangul is compared letter by letter.
+- `KGlobalAccel`: deleting the `QAction` only makes the shortcut inactive. Its
+  key and its entry in `kglobalshortcutsrc` stay, `isGlobalShortcutAvailable()`
+  reports the key as taken, and kglobalacceld 6.3 to 6.6 refuse it to other
+  applications (`GlobalShortcut::setKeys()`). `removeAllShortcuts()` unregisters
+  the action, which frees the key and forgets it. Krema keeps the user's key in
+  `kremarc` (`[Shortcuts] toggle-app-menu`) while the button is off. Since 6.7
+  two actions can hold the same key, so a restored key must be checked first.
+- A `QMenu` over the surface takes the focus and returns it with a round-trip.

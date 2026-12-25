@@ -14,6 +14,7 @@ class KremaSettings;
 namespace krema
 {
 
+class AppMenuController;
 class DockActions;
 class DockContextMenu;
 class DockModel;
@@ -53,6 +54,9 @@ public:
     [[nodiscard]] DockContextMenu *contextMenu() const;
     [[nodiscard]] PreviewController *previewController() const;
 
+    /// Open or close the app menu (called from global shortcut).
+    void toggleAppMenu();
+
     /// Activate keyboard focus on the dock (called from global shortcut).
     void focusDock();
 
@@ -71,6 +75,7 @@ private:
     // Declared after m_view so it is destroyed first: the preview surface
     // shares the dock's QML engine and binds to its "DockView" context property.
     std::unique_ptr<PreviewController> m_previewController;
+    std::unique_ptr<AppMenuController> m_appMenu; // shares the engine as well
 };
 
 } // namespace krema

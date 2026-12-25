@@ -624,7 +624,26 @@ Item {
             }
         }
 
-        function test_miniDockBadgePreviewParity() {
+        function test_miniDockAppMenuButton() {
+        let comp = Qt.createComponent(Qt.resolvedUrl("../../src/qml/settings/MiniDock.qml"))
+        compare(comp.status, Component.Ready, comp.errorString())
+        let mini = createTemporaryObject(comp, stage, { apps: [{ icon: "a" }, { icon: "b" }] })
+        verify(mini)
+        let icons = () => {
+            let names = []
+            for (let i = 0; i < mini.count; ++i) names.push(mini.iconItemAt(i).parent.modelData.icon)
+            return names.join()
+        }
+        compare(icons(), "a,b")
+        let length = mini.restLengthReal
+        mini.appMenuPosition = 0
+        compare(icons(), "applications-all,a,b")
+        verify(mini.restLengthReal >= length)
+        mini.appMenuPosition = 1
+        compare(icons(), "a,b,applications-all")
+    }
+
+    function test_miniDockBadgePreviewParity() {
             let comp = Qt.createComponent(Qt.resolvedUrl("../../src/qml/settings/MiniDock.qml"))
             compare(comp.status, Component.Ready, comp.errorString())
             let mini = createTemporaryObject(comp, stage, {

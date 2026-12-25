@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Added **Show the dock when an app calls** to the Behavior settings for Auto hide and Dodge windows: the hidden dock slides in and plays the attention animation without taking focus, for a set time or until you answer the app, and stays hidden during Do Not Disturb. Off by default (#170).
 - Added an optional Trash item (Settings → Behavior → Items in the dock). It uses the full-color theme icon and shows whether the Trash is empty, opens it with a click, moves files dropped on it to the Trash, empties it from the context menu after a confirmation, and can be dragged to any place, in the dock or in its picture in Settings. It is not available in the Flatpak package (#93).
 - With the Trash item, dragging files to the screen edge brings up a hidden dock, so they can be dropped on it in the Auto hide and Dodge windows modes.
+- Added an optional app menu button to the dock: a searchable menu of all installed apps with categories, full keyboard use, and "Pin to Dock" from its right-click menu. Turn it on under Settings > Position; a global shortcut can be assigned in System Settings (#166).
 
 ### Changed
 
@@ -35,6 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Stopped file drops on the dock from telling the source app that the files were moved, for example with Shift held; that app could then delete them.
 - Showed window titles that contain HTML tags as plain text in dock tooltips.
 - Stopped Krema from quitting when a file operation finished while no dock was on screen, for example during startup.
+- Stopped the dock from taking clicks meant for the window above it after a preview or right-click menu closed with the pointer away from the dock.
 
 ## [0.14.0] - 2026-12-24
 

@@ -26,6 +26,45 @@ Item {
     property int childIndex: 0
     property bool isKeyboardFocused: false
 
+    /// Capture this window. PreviewPopup hands out a limited number of streams.
+    property bool live: false
+    /// The user looks at this window.
+    readonly property bool wanted: isKeyboardFocused || thumbnailHover.hovered
+    /// Was captured once, or gave no frame in time.
+    property bool visited: false
+    /// Window being captured, "" if none. Outlasts `live` until the last frame is kept.
+    readonly property string capturedId: capturing && winId ? String(winId) : ""
+    property bool capturing: false
+    /// The software renderer cannot copy the last frame.
+    property bool keepsFrame: GraphicsInfo.api !== GraphicsInfo.Software
+    /// Stop capturing at once and forget the window's image.
+    function release() {
+        live = false
+        capturing = false
+        visited = false
+        still.drop()
+    }
+
+    onLiveChanged: {
+        if (live)
+            capturing = true
+        else if (pipeWireItem.ready && keepsFrame)
+            still.keep()
+        else
+            capturing = false
+    }
+    onWinIdChanged: {
+        still.drop()
+        visited = false
+    }
+
+    // A window that cannot be captured must not hold the visiting stream.
+    Timer {
+        interval: 1000
+        running: root.live && !root.visited
+        onTriggered: root.visited = true
+    }
+
     Accessible.role: Accessible.Button
     Accessible.name: {
         let parts = [title]
@@ -41,13 +80,13 @@ Item {
     readonly property real thumbnailHeight: thumbnailWidth * 0.7
 
     implicitWidth: thumbnailWidth + 2 * Kirigami.Units.smallSpacing
-    implicitHeight: thumbnailHeight + titleLabel.implicitHeight + Kirigami.Units.smallSpacing * 3
+    implicitHeight: thumbnailHeight + titleLabel.height + Kirigami.Units.smallSpacing * 3
 
     // PipeWire screencasting: uuid → nodeId
     // Match Plasma's pattern: pass winId directly, let QML engine handle QVariant→QString
     TaskManager.ScreencastingRequest {
         id: screencastRequest
-        uuid: root.winId ?? ""
+        uuid: root.capturedId
         onNodeIdChanged: function() {
             console.log("[krema.preview] nodeId:", screencastRequest.nodeId,
                 "for uuid:", screencastRequest.uuid)
@@ -57,9 +96,9 @@ Item {
     // Retry screencast when nodeId is 0 (KWin hadn't registered the window yet).
     // Called from PreviewPopup.rebuildChildModel() on each KDE model event.
     function retryScreencast() {
-        if (screencastRequest.nodeId === 0 && root.winId) {
+        if (screencastRequest.nodeId === 0 && root.capturedId) {
             screencastRequest.uuid = ""
-            screencastRequest.uuid = root.winId ?? ""
+            screencastRequest.uuid = Qt.binding(() => root.capturedId)
         }
     }
 
@@ -104,16 +143,48 @@ Item {
             anchors.margins: parent.border.width > 0 ? 2 : 0
             nodeId: screencastRequest.nodeId
             allowDmaBuf: true
-            visible: !root.isMinimized
+            // KWin keeps rendering a minimized window while it is captured.
             Accessible.ignored: true
 
+            onReadyChanged: if (ready) root.visited = true
             onStateChanged: function() {
                 console.log("[krema.preview] PipeWire state:", pipeWireItem.state,
                     "ready:", pipeWireItem.ready, "nodeId:", pipeWireItem.nodeId)
             }
         }
 
-        // Fallback: icon (when PipeWire not ready or minimized)
+        // Last frame of a window that is not captured any more. Created on
+        // demand: most previews have few windows and never need it.
+        Loader {
+            id: still
+            property bool kept: false
+            property bool pending: false
+            function keep() {
+                active = true
+                pending = true
+                item.scheduleUpdate()
+            }
+            /// Frees the image.
+            function drop() {
+                active = false
+                pending = false
+                kept = false
+            }
+            anchors.fill: pipeWireItem
+            active: false
+            visible: pending || (kept && !pipeWireItem.ready)
+            sourceComponent: ShaderEffectSource {
+                sourceItem: pipeWireItem
+                live: false
+                onScheduledUpdateCompleted: {
+                    still.pending = false
+                    still.kept = true
+                    if (!root.live) root.capturing = false
+                }
+            }
+        }
+
+        // Fallback: icon until the first frame, or if the window cannot be captured
         Item {
             id: fallbackIcon
             anchors.centerIn: parent
@@ -125,7 +196,7 @@ Item {
                 return DockModel.iconName(root.parentIndex) || "application-x-executable"
             }
             readonly property bool isRawIcon: iconName.startsWith("raw:")
-            visible: !pipeWireItem.ready || root.isMinimized
+            visible: !pipeWireItem.ready && !still.visible
 
             Kirigami.Icon {
                 anchors.fill: parent
@@ -149,7 +220,7 @@ Item {
             anchors.fill: parent
             color: Kirigami.Theme.backgroundColor
             opacity: 0.5
-            visible: root.isMinimized
+            visible: root.isMinimized && fallbackIcon.visible
         }
 
         // Hover highlight
@@ -177,6 +248,15 @@ Item {
             icon.width: Kirigami.Units.iconSizes.small
             icon.height: Kirigami.Units.iconSizes.small
             z: 10
+            padding: (width - icon.width) / 2
+
+            // The desktop style paints a tool button's icon as part of the
+            // background, which is replaced below.
+            contentItem: Kirigami.Icon {
+                source: closeButton.icon.name
+                isMask: true
+                color: closeButton.hovered ? Kirigami.Theme.backgroundColor : Kirigami.Theme.textColor
+            }
 
             Accessible.name: i18n("Close %1", root.title)
 
@@ -225,10 +305,19 @@ Item {
     // Window title
     QQC2.Label {
         id: titleLabel
+        // From the font alone: titles may use taller fallback fonts, or be empty.
+        height: Math.ceil(titleMetrics.height)
+        verticalAlignment: Text.AlignVCenter
+        FontMetrics {
+            id: titleMetrics
+            font: titleLabel.font
+        }
         anchors.top: thumbnailContainer.bottom
         anchors.topMargin: Kirigami.Units.smallSpacing
         anchors.horizontalCenter: parent.horizontalCenter
         width: root.thumbnailWidth
+        // Window titles are chosen by the apps, and by web pages.
+        textFormat: Text.PlainText
         text: root.title
         horizontalAlignment: Text.AlignHCenter
         elide: Text.ElideRight

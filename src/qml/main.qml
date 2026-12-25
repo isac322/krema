@@ -53,7 +53,8 @@ Item {
     // A separator is a real primary-axis slot, not an overlay in the normal
     // inter-icon gap. The boundary remains a model-free index so task and
     // keyboard indices are unchanged.
-    // Trash is no task: it joins the zone it sits in or next to.
+    // Trash is no task: it joins the zone it sits in or next to. Background
+    // players join the running apps.
     readonly property int taskZoneBoundary: {
         const pinned = DockModel.pinnedTaskCount
         const trash = DockModel.trashIndex
@@ -103,6 +104,7 @@ Item {
         return item && item === appMenuButton && item.appearing ? null : item
     }
     function _setHoveredEntry(entry) {
+        _selectionLost = false
         let onButton = appMenuButton !== null && entry === _appMenuEntry
         hoveredIndex = onButton ? -1 : entry
         appMenuHovered = onButton
@@ -128,6 +130,49 @@ Item {
 
     // Keyboard navigation state
     property bool keyboardNavigating: false
+
+    // The item the left button went down on: { windows, launcher, badge,
+    // background }. Rows can shift, or show another item, before the release.
+    property var _pressed: null
+
+    // Identity of the task at hoveredIndex. Rows shift while the keyboard
+    // selection rests; the selection stays with its task.
+    property var _selectedWindows: []
+    property url _selectedLauncher: ""
+    property bool _selectedTrash: false
+    // The selected task is gone. Its identity is kept: when the last window of
+    // a pinned application closes, its launcher appears only afterwards.
+    property bool _selectionLost: false
+    onHoveredIndexChanged: {
+        if (hoveredIndex >= 0) _selectionLost = false
+        if (!_selectionLost) _rememberSelection()
+    }
+    function _rememberSelection() {
+        _selectedWindows = hoveredIndex >= 0 ? DockModel.windowIds(hoveredIndex) : []
+        _selectedLauncher = hoveredIndex >= 0 ? DockModel.launcherUrl(hoveredIndex) : ""
+        _selectedTrash = hoveredIndex >= 0 && hoveredIndex === DockModel.trashIndex
+    }
+    function _followSelection() {
+        if (!keyboardNavigating || (hoveredIndex < 0 && !_selectionLost)) return
+        // -1 when the task is gone: keys must not reach its neighbour.
+        const row = _selectedTrash ? DockModel.trashIndex
+                                   : DockModel.findItem(_selectedWindows, _selectedLauncher)
+        _selectionLost = row < 0
+        if (row !== hoveredIndex)
+            hoveredIndex = row
+        else if (row >= 0)
+            _rememberSelection() // windows of a group come and go
+        Qt.callLater(_anchorSelection)
+    }
+    // Zoom around the selected item, once delegates and layout are current.
+    function _anchorSelection() {
+        if (!keyboardNavigating) return
+        const item = hoveredItem
+        hoveredName = item?.displayName ?? ""
+        _zoomActive = item !== null
+        dockPanel.mouseX = item ? item.itemCenterX : -1
+        dockPanel.mouseY = item ? dockRow.y + item.height / 2 : -1
+    }
 
     focus: true
 
@@ -173,6 +218,7 @@ Item {
         if (hoveredIndex < 0 || hoveredIndex !== before) return
         // Same index, different row: the hit test only renames on a change.
         hoveredName = dockRepeater.itemAt(hoveredIndex)?.displayName ?? ""
+        _rememberSelection()
         // A changed index restarted the pipeline in onHoveredIndexChanged;
         // an unchanged one resumes it here, once.
         if (resuming && hoveredIndex < dockRepeater.count)
@@ -201,7 +247,9 @@ Item {
                 if (item)
                     item.publishDelegateGeometry()
             }
+            root._anchorSelection()
             root._runHoverRehit()
+            root._followPreviewedItem()
             externalDropArea.recheck()
         }
     }
@@ -231,6 +279,7 @@ Item {
         tooltipTimer.stop()
         tooltipItem.show = false
         if (dockRepeater.count > 0 || appMenuButton) {
+            _followSelection() // the pointer's row can have shifted
             if (!hoveredItem)
                 _setHoveredEntry(dockRepeater.count > 0 ? 0 : _appMenuEntry)
             // Set zoom position to the focused item's center
@@ -267,6 +316,7 @@ Item {
     // already moves focus, returning it would override the user's choice.
     function endKeyboardNavigation(restoreFocus = true) {
         keyboardNavigating = false
+        _selectionLost = false
         _clearHoveredEntry()
         _zoomActive = false
         dockPanel.mouseX = -1
@@ -332,6 +382,57 @@ Item {
         Accessible.announce(msg, Accessible.Polite)
     }
 
+    // What a key does to the media of the open preview popup, or null:
+    // { possible, run, message }. The message tells the state after the key.
+    function _mediaCommand(key) {
+        const media = PreviewController.media
+        const playback = (run, plays) => ({
+            possible: media.canPlayPause, run: run,
+            message: plays ? i18n("Playing") : i18n("Paused")
+        })
+        const skip = seconds => ({ possible: media.canSeek, run: () => media.seekBy(seconds) })
+        const louder = percent => ({
+            possible: media.volumeWritable, run: () => media.adjustVolume(percent),
+            message: () => i18nc("@info:status volume in percent", "Volume %1%", media.volume)
+        })
+        const commands = [
+            [[Qt.Key_Space, Qt.Key_MediaTogglePlayPause], () => playback(() => media.playPause(), !media.playing)],
+            [[Qt.Key_MediaPlay], () => media.playing ? { possible: true } : playback(() => media.play(), true)],
+            [[Qt.Key_MediaPause], () => media.playing ? playback(() => media.pause(), false) : { possible: media.hasPlayer }],
+            [[Qt.Key_J], () => skip(-10)],
+            [[Qt.Key_L], () => skip(10)],
+            [[Qt.Key_MediaPrevious], () => ({ possible: media.canGoPrevious, run: () => media.previous() })],
+            [[Qt.Key_MediaNext], () => ({ possible: media.canGoNext, run: () => media.next() })],
+            [[Qt.Key_Minus, Qt.Key_VolumeDown], () => louder(-5)],
+            [[Qt.Key_Plus, Qt.Key_Equal, Qt.Key_VolumeUp], () => louder(5)],
+            [[Qt.Key_M, Qt.Key_VolumeMute], () => ({
+                possible: media.hasAudio, run: () => media.toggleMute(),
+                message: media.muted ? i18n("Audio unmuted") : i18n("Audio muted")
+            })],
+        ]
+        const found = commands.find(([keys]) => keys.includes(key))
+        return found ? found[1]() : null
+    }
+
+    // Returns whether the key was one for the media that the application supports.
+    function _runMediaKey(key) {
+        const command = DockSettings.previewMediaControls ? _mediaCommand(key) : null
+        if (!command?.possible) return false
+        command.run?.()
+        const message = typeof command.message === "function" ? command.message() : command.message
+        if (message) Accessible.announce(message, Accessible.Polite)
+        return true
+    }
+
+    // Whether the item has something to show in the popup: windows, or media
+    // of an application without one.
+    function _canPreview(index) {
+        if (DockModel.windowIds(index).length > 0)
+            return true
+        return DockSettings.previewMediaControls
+            && DockModel.media.hasMedia(DockModel.windowIds(index), DockModel.launcherUrl(index))
+    }
+
     Keys.onPressed: function(event) {
         // Escape cancels an internal reorder drag (the dock grabs keyboard
         // interactivity while dragging, see DockVisibility.setDragActive)
@@ -348,6 +449,11 @@ Item {
             // Thumbnail navigation follows dock axis (Left/Right for horizontal, Up/Down for vertical)
             let thumbPrev = DockView.isVertical ? Qt.Key_Up : Qt.Key_Left
             let thumbNext = DockView.isVertical ? Qt.Key_Down : Qt.Key_Right
+            if (_runMediaKey(event.key)) {
+                event.accepted = true
+                return
+            }
+
             // Return to dock: key toward the dock edge
             let backKey = DockView.isVertical
                 ? (DockView.edge === 2 ? Qt.Key_Left : Qt.Key_Right)
@@ -366,7 +472,10 @@ Item {
                 break
             case Qt.Key_Return:
             case Qt.Key_Enter:
-                PreviewController.activatePreviewThumbnail()
+                if (PreviewController.previewThumbnailCount() > 0)
+                    PreviewController.activatePreviewThumbnail()
+                else // only media controls
+                    DockActions.activate(PreviewController.parentIndex)
                 endKeyboardNavigation(false)
                 event.accepted = true
                 break
@@ -422,22 +531,22 @@ Item {
             event.accepted = true
             break
         case previewKey:
-            // Open preview for the focused item (if it has windows); not for
-            // a held hover that still awaits its post-menu reconcile.
-            if (hoveredIndex >= 0 && !_hoverHeld) {
-                let idx = DockModel.taskModelIndex(hoveredIndex)
-                let isWindow = DockModel.tasksModel.data(
-                    idx, TaskManager.AbstractTasksModel.IsWindow)
-                if (isWindow) {
-                    let item = dockRepeater.itemAt(hoveredIndex)
-                    if (item) {
-                        showPreviewForItem(hoveredIndex, item)
-                        PreviewController.startPreviewKeyboardNav()
-                        announcePreviewThumbnail()
-                    }
+            // Open preview for the focused item (if it has windows or media);
+            // not for a held hover that still awaits its post-menu reconcile.
+            if (hoveredIndex >= 0 && !_hoverHeld && _canPreview(hoveredIndex)) {
+                let item = dockRepeater.itemAt(hoveredIndex)
+                if (item) {
+                    showPreviewForItem(hoveredIndex, item)
+                    PreviewController.startPreviewKeyboardNav()
+                    announcePreviewThumbnail()
                 }
             }
             event.accepted = true
+            break
+        case Qt.Key_VolumeMute:
+        case Qt.Key_M:
+            if (dockRepeater.itemAt(hoveredIndex)?.toggleMute())
+                event.accepted = true
             break
         case Qt.Key_Menu:
             if (hoveredIndex >= 0 && !(event.modifiers & Qt.ShiftModifier)) {
@@ -627,7 +736,7 @@ Item {
             let behind = target.index > item.index
             let from = -1
             let to = -1
-            let moved = _rearrange(function() {
+            let slot = _rearrange(function() {
                 from = item.index
                 to = target.index
                 if (dockRepeater.itemAt(from) !== item || dockRepeater.itemAt(to) !== target) return false
@@ -635,10 +744,10 @@ Item {
                 else if (!behind && from < to) --to
                 return from !== to && DockActions.moveTask(from, to)
             }, order => order.splice(to, 0, order.splice(from, 1)[0]))
-            if (moved) {
-                Accessible.announce(i18n("Moved %1 to position %2", name, to + 1), Accessible.Polite)
+            if (slot >= 0) {
+                Accessible.announce(i18n("Moved %1 to position %2", name, slot + 1), Accessible.Polite)
             }
-            let landing = dockRepeater.itemAt(moved ? to : from)
+            let landing = dockRepeater.itemAt(slot >= 0 ? slot : from)
             if (landing) dragGhost.land(landing)
             else dragGhost.vanish()
         }
@@ -646,7 +755,8 @@ Item {
 
     // Change the model rows with @p change and end the drag, without a visible
     // step: every icon starts from where it was drawn. @p reorder applies the
-    // same change to the list of those places. Returns whether rows changed.
+    // same change to the list of those places. Returns the new row of the
+    // dragged icon, or -1 when no row changed or the icon is gone.
     function _rearrange(change, reorder) {
         let items = []
         let drawn = []
@@ -659,20 +769,33 @@ Item {
         _dropping = true
         // Rows that waited for the end of the drag move first.
         DockModel.settleRows()
+        const kind = item => item?.isTrash ? 2 : item?.isBackground ? 1 : 0
         let places = []
-        for (let i = 0; i < dockRepeater.count; i++)
-            places.push(drawn[items.indexOf(dockRepeater.itemAt(i))] ?? null)
-        let changed = change()
-        if (changed) reorder(places)
+        for (let i = 0; i < dockRepeater.count; i++) {
+            const item = dockRepeater.itemAt(i)
+            places.push({ start: drawn[items.indexOf(item)] ?? null, kind: kind(item), dragged: item === _dragItem })
+        }
+        let slot = -1
+        if (change()) {
+            reorder(places)
+            // Background players are in front of Trash while it is last, else
+            // behind it: a drop can make the two change places.
+            const ofKind = [0, 1, 2].map(k => places.filter(place => place.kind === k))
+            places = []
+            for (let i = 0; i < dockRepeater.count; i++)
+                places.push(ofKind[kind(dockRepeater.itemAt(i))].shift())
+            slot = places.findIndex(place => place?.dragged)
+        }
         _dragItem = null
         dockRow.forceLayout()
         for (let i = 0; i < dockRepeater.count; i++) {
             let item = dockRepeater.itemAt(i)
-            if (item && (places[i] ?? null) !== null)
-                item.settleFrom(places[i] - (_drawnSlotStart(item) - item.settleShift))
+            const start = places[i]?.start ?? null
+            if (item && start !== null)
+                item.settleFrom(start - (_drawnSlotStart(item) - item.settleShift))
         }
         _dropping = false
-        return changed
+        return slot
     }
 
     // Slot start of an item as shown during a drag, in root coordinates.
@@ -732,18 +855,29 @@ Item {
     // Compute the target index where the dragged item would be inserted.
     // Compares the pointer with each icon's rest centre (including the source so
     // that dropping near the original position keeps the item in place).
+    // Background players stay behind the tasks: a task over them goes behind
+    // the last task, and Trash behind the players.
     function computeDropIndex(globalMousePos) {
         const vertical = DockView.isVertical
         const panelPos = globalMousePos - (vertical ? dockPanel.y : dockPanel.x)
         let best = -1
         let bestDist = Infinity
+        let lastTask = -1 // that accepts the dragged item
+        let tasks = 0
         for (let i = 0; i < dockRepeater.count; i++) {
             let item = dockRepeater.itemAt(i)
-            if (!item || !_acceptsReorder(i)) continue
+            if (!item) continue
+            if (!item.isBackground) {
+                if (!item.isTrash) ++tasks
+                if (!_acceptsReorder(i)) continue
+                if (!item.isTrash) lastTask = i
+            }
             let d = Math.abs(panelPos - _primaryRestSlotStart(item) - (vertical ? item.height : item.width) / 2)
             if (d < bestDist) { bestDist = d; best = i }
         }
-        return best
+        if (_dragItem?.isTrash)
+            return best >= tasks ? dockRepeater.count - 1 : best
+        return dockRepeater.itemAt(best)?.isBackground ? lastTask : best
     }
 
     // Icon under an external drag at @p pos on the primary axis, in dockPanel
@@ -751,7 +885,7 @@ Item {
     function computeExternalDropIndex(pos) {
         for (let i = 0; i < dockRepeater.count; i++) {
             let item = dockRepeater.itemAt(i)
-            if (!item) continue
+            if (!item || item.isBackground) continue
             let start = _primaryRestSlotStart(item)
             if (pos >= start && pos <= start + (DockView.isVertical ? item.height : item.width)) return i
         }
@@ -767,10 +901,7 @@ Item {
         if (_hoverHeld) return
         if (!DockSettings.previewEnabled) return
         if (hoveredIndex < 0 || PreviewController.visible) return
-        let idx = DockModel.taskModelIndex(hoveredIndex)
-        let isWindow = DockModel.tasksModel.data(
-            idx, TaskManager.AbstractTasksModel.IsWindow)
-        if (isWindow) {
+        if (_canPreview(hoveredIndex)) {
             tooltipItem.show = false
             tooltipTimer.stop()
             let item = dockRepeater.itemAt(hoveredIndex)
@@ -786,6 +917,22 @@ Item {
         let ext = DockView.isVertical ? item.height : item.width
         let pos = (DockView.isVertical ? centre.y : centre.x) - ext / 2
         PreviewController.showPreview(index, pos, ext)
+        _previewRestCentre = _restCentre(item)
+    }
+
+    // Where the previewed item rested when its popup was placed. Only a new
+    // layout moves the popup, never the zoom.
+    property real _previewRestCentre: 0
+    function _restCentre(item) {
+        return (DockView.isVertical ? dockPanel.restY : dockPanel.restX) + item.itemCenterX
+    }
+    function _followPreviewedItem() {
+        const item = PreviewController.visible ? dockRepeater.itemAt(PreviewController.parentIndex) : null
+        if (!item || Math.abs(_restCentre(item) - _previewRestCentre) < 0.5) return
+        const centre = item.mapToGlobal(item.width / 2, item.height / 2)
+        const ext = DockView.isVertical ? item.height : item.width
+        if (PreviewController.movePreview((DockView.isVertical ? centre.y : centre.x) - ext / 2, ext))
+            _previewRestCentre = _restCentre(item)
     }
 
     // Scaled extent of an item on the SECONDARY axis, in dockPanel coords.
@@ -1147,11 +1294,18 @@ Item {
                 return
             }
             AppMenu.closeAny() // no dock takes the focus from a menu
-            if (mouse.button === Qt.LeftButton && root.hoveredIndex >= 0) {
+            if (mouse.button === Qt.LeftButton) {
                 // The pressed item, not the one under the pointer once it has
                 // moved: on a busy machine that is a neighbor.
-                let item = dockRepeater.itemAt(root.hoveredIndex)
-                if (item) root._pressItem(item, mouse.x, mouse.y)
+                const item = dockRepeater.itemAt(root.hoveredIndex)
+                root._pressed = item ? {
+                    windows: DockModel.windowIds(root.hoveredIndex),
+                    launcher: DockModel.launcherUrl(root.hoveredIndex),
+                    badge: item.badgeAt(dockMouseArea, mouse.x, mouse.y),
+                    background: item.isBackground
+                } : null
+                // A press on a speaker badge mutes; it never drags the icon.
+                if (item && !root._pressed.badge) root._pressItem(item, mouse.x, mouse.y)
             }
         }
 
@@ -1184,12 +1338,29 @@ Item {
                     DockContextMenu.showForDock()
                 return
             }
+            if (mouse.button === Qt.LeftButton) {
+                const pressed = root._pressed
+                const item = dockRepeater.itemAt(root.hoveredIndex)
+                const onBadge = item?.badgeAt(dockMouseArea, mouse.x, mouse.y) ?? false
+                root._pressed = null
+                // On a badge or an item that comes and goes, a click counts
+                // only when pressed and released on the same one.
+                if (onBadge || pressed?.badge || item?.isBackground || pressed?.background) {
+                    if (!pressed || pressed.badge !== onBadge
+                            || DockModel.findItem(pressed.windows, pressed.launcher) !== root.hoveredIndex) return
+                    if (onBadge) {
+                        item.toggleMute()
+                        return
+                    }
+                }
+            }
             if (root.hoveredIndex < 0) return
             if (mouse.button === Qt.LeftButton) {
                 let idx = DockModel.taskModelIndex(root.hoveredIndex)
-                let isWindow = DockModel.tasksModel.data(
+                // A background player has no task; data() would answer for another one.
+                let isWindow = idx.valid && DockModel.tasksModel.data(
                     idx, TaskManager.AbstractTasksModel.IsWindow)
-                let isGroup = DockModel.tasksModel.data(
+                let isGroup = idx.valid && DockModel.tasksModel.data(
                     idx, TaskManager.AbstractTasksModel.IsGroupParent)
                 if (isWindow && isGroup && DockSettings.groupedWindowClickAction === 1) {
                     tooltipItem.show = false
@@ -1227,8 +1398,11 @@ Item {
 
             if (root._pressedItem
                     && Math.hypot(mouse.x - root._pressPoint.x, mouse.y - root._pressPoint.y)
-                        >= Application.styleHints.startDragDistance)
-                root._startDrag(mouse.x, mouse.y)
+                        >= Application.styleHints.startDragDistance) {
+                // A background player has no place of its own to keep.
+                if (root._pressedItem.isBackground) root._releasePress()
+                else root._startDrag(mouse.x, mouse.y)
+            }
             if (root._dragActive) {
                 root._moveDrag(mouse.x, mouse.y)
                 return // No hover or zoom during a drag
@@ -2158,8 +2332,8 @@ Item {
     }
 
     // Custom tooltip / preview trigger timer.
-    // For window tasks: shows the preview popup (separate layer-shell surface).
-    // For launcher-only tasks: shows the in-scene text tooltip.
+    // For items with windows or media: shows the preview popup (separate
+    // layer-shell surface). For the others: shows the in-scene text tooltip.
     Timer {
         id: tooltipTimer
         interval: DockSettings.previewHoverDelay
@@ -2173,11 +2347,8 @@ Item {
             // Row removed under the hover before the re-hit-test ran.
             if (root.hoveredIndex >= dockRepeater.count
                     || !dockRepeater.itemAt(root.hoveredIndex)) return
-            let idx = DockModel.taskModelIndex(root.hoveredIndex)
-            let isWindow = DockModel.tasksModel.data(
-                idx, TaskManager.AbstractTasksModel.IsWindow)
-            if (DockSettings.previewEnabled && isWindow) {
-                // Window task → show preview popup
+            if (DockSettings.previewEnabled && root._canPreview(root.hoveredIndex)) {
+                // Windows or media to show → preview popup
                 let item = dockRepeater.itemAt(root.hoveredIndex)
                 if (item) root.showPreviewForItem(root.hoveredIndex, item)
             } else if (!PreviewController.visible) {
@@ -2250,11 +2421,12 @@ Item {
             anchors.centerIn: parent
             width: DockView.isVertical
                 ? Math.min(implicitWidth, tooltipItem.maxSideWidth - Kirigami.Units.largeSpacing * 2)
-                : implicitWidth
+                : Math.min(implicitWidth, root.width - Kirigami.Units.largeSpacing * 2)
             elide: Text.ElideRight
             // Window titles are chosen by the apps.
             textFormat: Text.PlainText
             text: tooltipItem.dropHint ? i18nc("@info:tooltip while dragging files", "Move to Trash") : root.hoveredName
+            maximumLineCount: 1
             Accessible.ignored: true
         }
 
@@ -2284,23 +2456,32 @@ Item {
     // _tryAutoPreview() honours the hover-preview setting.
     Connections {
         target: DockModel.items
-        function onRowsInserted() {
-            root._tryAutoPreview()
+        function onDataChanged() { root._followSelection() }
+        function onRowsInserted(parent, first) {
+            root._followSelection()
             root.scheduleDelegateGeometryRefresh()
+            // Background players and Trash push items away under the pointer.
+            if (DockModel.taskRow(first) >= 0) root._tryAutoPreview()
+            else root.scheduleHoverRehit()
         }
         function onRowsRemoved() {
+            root._followSelection()
             root.scheduleDelegateGeometryRefresh()
             root.scheduleHoverRehit()
         }
         function onRowsMoved() {
+            root._followSelection()
             root.scheduleDelegateGeometryRefresh()
             root.scheduleHoverRehit()
         }
-        function onLayoutChanged() { root.scheduleDelegateGeometryRefresh() }
+        function onLayoutChanged() {
+            root._followSelection()
+            root.scheduleDelegateGeometryRefresh()
+        }
         function onModelReset() {
+            root._followSelection()
             root.scheduleDelegateGeometryRefresh()
             root.scheduleHoverRehit()
         }
     }
-
 }

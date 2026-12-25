@@ -119,6 +119,166 @@ Item {
             verify(header && header.visible, "app name header missing")
         }
 
+        // A web page chooses the title of its window.
+        function test_markupIsShownAsText() {
+            const title = "<img src='http://example.org/x.png'>\n<b>Bold</b>"
+            DockModel.tasksModel.setTaskData(0, "display", title)
+            const popup = makePopup()
+            show(0, title)
+            waitThumbs(popup, 1)
+            const labels = T.findAll(popup, o => o.text === title && o.textFormat !== undefined)
+            compare(labels.length, 2, "header and thumbnail title")
+            for (const label of labels) {
+                compare(label.textFormat, Text.PlainText)
+                compare(label.lineCount, 1)
+            }
+        }
+
+        function streams(popup) {
+            return T.findAll(popup, o => o.allowDmaBuf !== undefined)
+        }
+
+        function capturing(popup) {
+            return thumbs(popup).filter(t => t.capturedId.length > 0).map(t => t.childIndex)
+        }
+
+        function openMany(count) {
+            const ids = []
+            const row = DockModel.tasksModel.addTask({ display: "Many", IsWindow: true })
+            for (let i = 0; i < count; ++i) {
+                ids.push("m-" + i)
+                DockModel.tasksModel.addChildTask(row, { display: "Window " + i, IsMinimized: true })
+            }
+            DockModel.tasksModel.setTaskData(row, "WinIdList", ids)
+            const popup = makePopup()
+            show(row, "Many")
+            waitThumbs(popup, count)
+            return popup
+        }
+
+        function test_streamsAreCappedAndEveryVisibleWindowGetsAFrame() {
+            DockSettings.previewThumbnailSize = 120 // six fit the stage
+            const popup = openMany(6)
+            const shown = new Set()
+            for (let i = 0; i < 60 && shown.size < 6; ++i) {
+                const now = capturing(popup)
+                verify(now.length <= 4, "streams: " + now)
+                for (const child of now) {
+                    shown.add(child)
+                    streams(popup)[child].setReady(true)
+                }
+                wait(20)
+            }
+            compare(shown.size, 6)
+            compare(capturing(popup).length, 4)
+
+            // The window under the pointer is live.
+            const target = thumbs(popup)[4]
+            mouseMove(target, target.width / 2, target.height / 2)
+            tryVerify(() => capturing(popup).includes(4))
+            verify(capturing(popup).length <= 4)
+            mouseMove(stage, 1, 1)
+        }
+
+        function test_streamsNeverOverlapWhileHandedOn() {
+            DockSettings.previewThumbnailSize = 120
+            const popup = openMany(6)
+            const all = thumbs(popup)
+            let most = 0
+            for (const t of all) {
+                t.keepsFrame = true // hold the stream until the frame is copied
+                t.capturingChanged.connect(() => { most = Math.max(most, all.filter(o => o.capturing).length) })
+            }
+            const shown = new Set()
+            tryVerify(() => {
+                for (const child of capturing(popup)) {
+                    shown.add(child)
+                    streams(popup)[child].setReady(true)
+                }
+                return shown.size === 6
+            })
+            compare(most, 4)
+        }
+
+        // A closed popup captures nothing and keeps no image.
+        function test_closingFreesEveryImage() {
+            DockSettings.previewThumbnailSize = 120
+            const popup = openMany(6)
+            const all = thumbs(popup)
+            all.forEach(t => { t.keepsFrame = true })
+            const stills = () => T.findAll(popup, o => o.sourceItem !== undefined && o.scheduleUpdate !== undefined).length
+            const shown = new Set()
+            tryVerify(() => {
+                for (const child of capturing(popup)) {
+                    shown.add(child)
+                    streams(popup)[child].setReady(true)
+                }
+                return shown.size === 6 && stills() > 0
+            })
+            PreviewController.visible = false
+            tryVerify(() => stills() === 0)
+            wait(1200) // longer than a window may hold a stream in vain
+            compare(stills(), 0)
+            verify(all.every(t => !t.live && !t.capturing && !t.visited))
+        }
+
+        // The image of a window goes with the window.
+        function test_closedWindowFreesItsImage() {
+            const popup = makePopup()
+            show(0, "Kate")
+            const thumb = waitThumbs(popup, 1)[0]
+            thumb.keepsFrame = true
+            tryVerify(() => thumb.capturing)
+            streams(popup)[0].setReady(true)
+            thumb.live = false
+            const still = () => T.findFirst(thumb, o => o.sourceItem !== undefined && o.scheduleUpdate !== undefined)
+            tryVerify(() => still() !== null)
+            DockModel.tasksModel.setTaskData(0, "WinIdList", ["kate-2"])
+            tryVerify(() => still() === null)
+        }
+
+        function test_thumbnailsOutsideTheScreenAreNotCaptured() {
+            const popup = openMany(8) // 8 x 200 px on a 900 px stage
+            const seen = new Set()
+            for (let i = 0; i < 40; ++i) {
+                for (const child of capturing(popup)) {
+                    seen.add(child)
+                    streams(popup)[child].setReady(true)
+                }
+                wait(20)
+            }
+            for (const t of thumbs(popup)) {
+                const x = t.mapToItem(popup, 0, 0).x
+                if (x >= popup.width || x + t.width <= 0)
+                    verify(!seen.has(t.childIndex), "captured off screen: " + t.childIndex)
+            }
+            verify(seen.size > 0)
+        }
+
+        function test_rowShiftKeepsTheSameThumbnails() {
+            // The controller finds its task at row 0 after the removal.
+            const popup = makePopup()
+            show(1, "Konsole")
+            const before = waitThumbs(popup, 3)[0]
+            PreviewController.followedIndex = 0
+            // A task in front of the previewed one quits; the controller follows its task.
+            DockModel.tasksModel.removeTask(0)
+            const after = waitThumbs(popup, 3)
+            verify(after[0] === before, "delegate and its stream were recreated")
+            compare(after.map(t => t.winId), ["k-1", "k-2", "k-3"])
+        }
+
+        function test_rawIconStandsInUntilTheFirstFrame() {
+            DockModel.tasksModel.setTaskData(0, "IconName", "raw:0123")
+            let popup = makePopup()
+            show(0, "Kate")
+            let thumb = waitThumbs(popup, 1)[0]
+            // The mocked stream never gets ready.
+            let image = T.findFirst(thumb, o => o.status !== undefined && String(o.source).startsWith("image://icon/raw:0123"))
+            verify(image, "raw artwork missing")
+            verify(image.visible)
+        }
+
         function test_launcherWithoutWindowsHasNoThumbnails() {
             let popup = makePopup()
             show(1, "Konsole")

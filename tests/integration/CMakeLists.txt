@@ -50,6 +50,17 @@ target_link_libraries(krema_plain_text_errors_tests PRIVATE
     krema_lib
 )
 
+add_executable(krema_app_media_tests
+    test_app_media.cpp
+)
+kde_target_enable_exceptions(krema_app_media_tests PRIVATE)
+target_link_libraries(krema_app_media_tests PRIVATE
+    Catch2::Catch2
+    Qt6::Test
+    Qt6::DBus
+    krema_lib
+)
+
 add_executable(krema_notification_tracker_tests
     test_notification_tracker.cpp
     ../notification/fixtures/dbuspeers.cpp
@@ -103,13 +114,16 @@ if(KWIN_WAYLAND_EXECUTABLE AND DBUS_RUN_SESSION_EXECUTABLE)
     add_test(NAME krema_launcher_entry_tests
         COMMAND ${DBUS_RUN_SESSION_EXECUTABLE} -- ${CMAKE_SOURCE_DIR}/tests/run-with-kwin.sh $<TARGET_FILE:krema_launcher_entry_tests>
     )
+    add_test(NAME krema_app_media_tests
+        COMMAND ${DBUS_RUN_SESSION_EXECUTABLE} -- ${CMAKE_SOURCE_DIR}/tests/run-with-kwin.sh $<TARGET_FILE:krema_app_media_tests>
+    )
     add_test(NAME krema_notification_tracker_tests
         COMMAND ${DBUS_RUN_SESSION_EXECUTABLE} -- ${CMAKE_SOURCE_DIR}/tests/run-with-kwin.sh $<TARGET_FILE:krema_notification_tracker_tests>
     )
     add_test(NAME krema_plain_text_errors_tests
         COMMAND ${DBUS_RUN_SESSION_EXECUTABLE} -- ${CMAKE_SOURCE_DIR}/tests/run-with-kwin.sh $<TARGET_FILE:krema_plain_text_errors_tests>
     )
-    set_tests_properties(krema_integration_tests krema_launcher_entry_tests krema_notification_tracker_tests krema_plain_text_errors_tests PROPERTIES TIMEOUT 180)
+    set_tests_properties(krema_integration_tests krema_launcher_entry_tests krema_app_media_tests krema_notification_tracker_tests krema_plain_text_errors_tests PROPERTIES TIMEOUT 180)
     set_tests_properties(krema_integration_tests PROPERTIES ENVIRONMENT_MODIFICATION "MALLOC_PERTURB_=set:85")
 else()
     message(STATUS "kwin_wayland or dbus-run-session not found: krema_integration_tests is built but not registered with CTest")

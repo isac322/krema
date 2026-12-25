@@ -4,7 +4,9 @@
 #include "application.h"
 
 #include "krema.h"
+#include "models/appmedia.h"
 #include "models/attentiontracker.h"
+#include "models/backgroundapps.h"
 #include "models/dockactions.h"
 #include "models/dockmodel.h"
 #include "models/launcherentrytracker.h"
@@ -129,6 +131,9 @@ void Application::connectSettingsAutoSave(KremaSettings *settings, QObject *cont
     connect(settings, &KremaSettings::AttentionAnimationDurationChanged, context, saveSettings);
     connect(settings, &KremaSettings::BadgeDisplayModeChanged, context, saveSettings);
     connect(settings, &KremaSettings::BadgePositionChanged, context, saveSettings);
+    connect(settings, &KremaSettings::AudioIndicatorChanged, context, saveSettings);
+    connect(settings, &KremaSettings::PreviewMediaControlsChanged, context, saveSettings);
+    connect(settings, &KremaSettings::BackgroundPlayersChanged, context, saveSettings);
     connect(settings, &KremaSettings::BadgeUseAccentColorChanged, context, saveSettings);
     connect(settings, &KremaSettings::BadgeCustomColorChanged, context, saveSettings);
     connect(settings, &KremaSettings::UseSystemColorChanged, context, saveSettings);
@@ -294,6 +299,18 @@ int Application::run(const KAboutData &aboutData)
     connect(s, &KremaSettings::ShowTrashChanged, this, [this]() {
         m_dockModel->setTrashVisible(m_settings->showTrash());
     });
+
+    // Connect to media players and the audio server only for what is shown.
+    const auto applyMediaSettings = [this]() {
+        auto *media = m_dockModel->media();
+        media->setPlayersEnabled(m_settings->previewMediaControls() || m_settings->backgroundPlayers());
+        media->setAudioEnabled(m_settings->audioIndicator() || m_settings->previewMediaControls());
+        m_dockModel->backgroundApps()->setEnabled(m_settings->backgroundPlayers());
+    };
+    applyMediaSettings();
+    connect(s, &KremaSettings::BackgroundPlayersChanged, this, applyMediaSettings);
+    connect(s, &KremaSettings::AudioIndicatorChanged, this, applyMediaSettings);
+    connect(s, &KremaSettings::PreviewMediaControlsChanged, this, applyMediaSettings);
 
     // Monitor mode change
     connect(s, &KremaSettings::MonitorModeChanged, this, [this]() {

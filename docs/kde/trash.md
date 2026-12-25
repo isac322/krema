@@ -4,7 +4,7 @@ Verified against the KF6 KIO headers (`KIOCore/KDirNotify`, `KIOCore/KIO/ListJob
 `KIOWidgets/KIO/DeleteOrTrashJob`, `KIOGui/KIO/OpenUrlJob`), KCoreAddons
 (`KDirWatch`) and KJobWidgets (`KNotificationJobUiDelegate`). The implementation
 is `src/models/trashmanager.{h,cpp}`; `src/models/dockitemsmodel.{h,cpp}` puts the
-item between the task rows.
+item between the task rows, or last, behind the background players.
 
 ## Is the trash empty?
 

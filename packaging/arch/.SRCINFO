@@ -36,6 +36,7 @@ pkgbase = krema
 	depends = plasma-workspace
 	depends = kpipewire
 	depends = pipewire
+	depends = pulseaudio-qt
 	depends = wayland>=1.22
 	source = krema-0.10.0.tar.gz::https://github.com/isac322/krema/archive/v0.10.0.tar.gz
 	sha256sums = 89612ed09921fa2990bc49f222352590e428a4fb38cd04b1cbefa87162bad7f0

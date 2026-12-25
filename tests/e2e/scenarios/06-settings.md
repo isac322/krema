@@ -12,7 +12,7 @@
 - settings-monitors: Monitor mode cards, selected display switches and temporary fallback, follow trigger, screen transition, virtual desktop display mode (Displays & Desktops page)
 - settings-reserve-screen-space: Independent Always Visible reservation switch applies to maximized windows live and persists
 - settings-separate-launchers: Optional pinned/running sections apply live and persist without duplicating running pinned apps
-- settings-preview: Preview enable/disable, thumbnail size
+- settings-preview: Preview enable/disable, thumbnail size, media controls in previews, speaker badge, background players
 - settings-persist: Settings saved to KConfig and restored on restart
 - settings-live-preview: Changes apply in real-time without restart
 - settings-tint-color: Custom tint color selection through the Tint color swatch row
@@ -48,6 +48,7 @@
 - src/qml/settings/MonitorsPage.qml
 - src/qml/settings/BehaviorPage.qml
 - src/qml/settings/PreviewPage.qml
+- src/qml/MediaControls.qml
 - src/qml/SettingsDialog.qml
 - src/qml/main.qml
 - src/qml/PanelBackground.qml
@@ -1322,3 +1323,24 @@ is covered by VIS-012.
 **Verification:** AT-SPI (ordered dock items, checked card), `kremarc`
 
 **Automated:** `tests/appium/test_06_settings.py::test_set031_app_menu_cards_apply_live_as_one_step_and_persist`, `::test_set031_app_menu_shortcut_survives_turning_the_button_off`
+
+---
+
+## TC SET-032: Media controls, speaker badge and background players on the Window Previews page
+
+**Precondition:** Fresh configuration, a running app in the dock, Settings open on Window Previews.
+
+**Steps:**
+1. Look at the stage and at the "Media controls", "Speaker badge" and "Background players" cards.
+2. Click each card, then press Ctrl+Z three times.
+3. Turn off "Show window previews on hover" and click the cards.
+4. With previews on, drag the preview's corner from its default to the largest size, on each screen edge.
+
+**Expected:**
+- All cards are checked. The preview on the stage has media controls, and its app carries a speaker badge in the top corner that the notification badge does not use
+- A click takes the controls or the badge off the stage and off the card's picture, and saves `PreviewMediaControls=false` or `AudioIndicator=false`. "Background players" takes the playing app off the end of the dock in its picture and saves `BackgroundPlayers=false`. Each click is one undo step
+- The cards work without hover previews, too: a click or the keyboard still opens previews
+- The corner handle stays under the pointer for the whole drag, and the drag is one undo step
+
+**Verification:** AT-SPI (check box state and description, handle position and value), `kremarc`, screenshots of the stage
+**Automated:** `tests/appium/test_06_settings.py::test_set032_media_cards_apply_persist_and_undo`, `::test_set032_thumbnail_handle_follows_the_pointer`

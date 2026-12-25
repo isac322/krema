@@ -12,7 +12,9 @@
         <file>PreviewPopup.qml</file>
         <file>AppMenuButton.qml</file>
         <file>AppMenuPopup.qml</file>
+        <file>SpeakerBadge.qml</file>
         <file>PreviewThumbnail.qml</file>
+        <file>MediaControls.qml</file>
         <file>settings/ChoiceCard.qml</file>
         <file>settings/ChoiceRow.qml</file>
         <file>settings/StageHandle.qml</file>

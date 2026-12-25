@@ -62,10 +62,18 @@ add_library(krema_lib STATIC
     models/attentiontracker.cpp
     models/dockmodel.h
     models/dockmodel.cpp
-    models/taskbackend.h
-    models/taskbackend.cpp
     models/dockitemsmodel.h
     models/dockitemsmodel.cpp
+    models/backgroundapps.h
+    models/backgroundapps.cpp
+    models/appmedia.h
+    models/appmedia.cpp
+    models/mediasession.h
+    models/mediasession.cpp
+    models/mprisplayers.h
+    models/mprisplayers.cpp
+    models/taskbackend.h
+    models/taskbackend.cpp
     models/trashmanager.h
     models/trashmanager.cpp
     models/appmenumodel.h
@@ -88,6 +96,10 @@ add_library(krema_lib STATIC
     utils/offthread.h
     utils/plaintexterrors.h
     utils/qmlenginesingleton.h
+    utils/processinfo.h
+    utils/processinfo.cpp
+    utils/mediaowner.h
+    utils/mediaowner.cpp
     utils/surfacegeometry.h
     utils/panelinset.h
     utils/popupplacement.h
@@ -138,6 +150,7 @@ target_link_libraries(krema_lib PUBLIC
     KF6::KIOWidgets
     KF6::GuiAddons
     KF6::JobWidgets
+    KF6::PulseAudioQt
     LayerShellQt::Interface
     Wayland::Client
 )

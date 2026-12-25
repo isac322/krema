@@ -32,7 +32,7 @@ the lamp and the shadow answers. You understand a setting by doing it, not by re
 | `animations` | Attention & Badges | Dock with an app calling for attention; drag its badge to the other corner (`BadgePosition`) | `AttentionAnimation` tiles, `AttentionAnimationDuration` timeline, `BadgeDisplayMode` tiles, `BadgeUseAccentColor`, `BadgeCustomColor` |
 | `behavior` | Behavior | Playground: a miniature desktop with a window you can drag over the dock and a dock that really hides (`VisibilityMode`) | mode tiles, `ReserveScreenSpace`, `DodgeActiveOnly`, `ShowDelay`/`HideDelay` timeline, `RevealTriggerLocation` tiles, `RevealOnAttention` with the `AttentionRevealDuration` timeline (acted out on the stage), `SeparateLaunchersSingleWindowClickAction`, `GroupedWindowClickAction` tiles, picture of the whole dock: `SeparateLaunchers`, `ShowTrash`; drag the Trash in it to its place (`TrashSlot`) |
 | `monitors` | Displays & Desktops | The user's monitors; click one to put the dock there (`SelectedOutputs`) | `MonitorMode` tiles, `FollowActiveTrigger`, `ScreenTransition`, `VirtualDesktopMode` tiles, `OtherDesktopOpacity` material track |
-| `preview` | Window Previews | Preview popup over the dock; drag its corner (`PreviewThumbnailSize`) | `PreviewEnabled` in the header, `PreviewHoverDelay`/`PreviewHideDelay` timeline with a live try-it area |
+| `preview` | Window Previews | Preview popup over the dock, with the real media controls and a speaker badge on the app that plays; drag its corner (`PreviewThumbnailSize`) | `PreviewEnabled` in the header, `PreviewMediaControls`, `AudioIndicator` and `BackgroundPlayers` toggle cards, `PreviewHoverDelay`/`PreviewHideDelay` timeline with a live try-it area |
 | `about` | About | | Krema and KDE |
 
 `PinnedLaunchers` is edited on the dock itself (context menu, drag and drop). `TrashSlot` is changed in both places; a move on the dock is not an undo step in Settings. It is a place among the apps, not a measure, so it has no Exact Values row.
@@ -85,12 +85,13 @@ StageHandle {
 }
 ```
 x/y is the handle's centre anchor (`centerX`, `centerY` properties). At least 32 px hit area, hover and pressed scale, focus ring, arrow keys (Shift = 10 steps),
-Home/End, wheel only while focused. `pressed`, `hovered`, `active` (either or focused) are readable. The pointer offset at press is kept: the value never jumps.
+Home/End, wheel only while focused. A handle whose path bends gives it as `path: value => point`; a drag then takes the step closest to the pointer. `pressed`, `hovered`, `active` (either or focused) are readable. The pointer offset at press is kept: the value never jumps.
 
 ### `ChoiceCard`
 
 Existing API (`text`, `description`, `available`, `unavailableReason`, `previewHeight`, `checked`, `chosen()`), restyled. `ChoiceRow { name; columns; ChoiceCard {} ... }`
 lays cards out in equal columns on one line where they fit and is the accessible group called `name`.
+With `toggle: true` a card is a setting of its own: a click turns it on or off, its picture shows the current state, and its accessible role is check box.
 
 ### `VisualTrack` (a sweep whose track shows the result)
 
@@ -117,7 +118,7 @@ Leading options without a colour value (system, accent) go in `options: [{ id, t
 
 ### `MiniDock`, `DesktopStage`
 
-Kept. `MiniDock.apps` defaults to `SettingsWindow.previewApps` (the user's pinned apps, padded with common ones) and exposes `iconItemAt(index)`. `MiniDock.appMenuPosition` adds the app menu button: -1 none (default), 0 at the start, 1 at the end.
+Kept. `MiniDock.playingIndex` is the app with the speaker badge. `MiniDock.apps` defaults to `SettingsWindow.previewApps` (the user's pinned apps, padded with common ones) and exposes `iconItemAt(index)`. `MiniDock.appMenuPosition` adds the app menu button: -1 none (default), 0 at the start, 1 at the end.
 `callingIndex` and `callPlaying` make one app call: badge plus one and the configured attention animation (`AttentionIconSample`).
 
 ### `SettingsWindow` (C++ context object) additions

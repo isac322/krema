@@ -1277,14 +1277,14 @@ TEST_CASE("Parabolic zoom in a settings preview keeps the panel still under a mo
     QTest::qWait(300);
 
     // The stage's miniature: the largest visible MiniDock in the page's
-    // visual tree.
+    // visual tree that zooms. The one on the "Background players" card does not.
     QQuickItem *dock = nullptr;
     QList<QQuickItem *> items{loader->property("item").value<QQuickItem *>()};
     for (qsizetype i = 0; i < items.size(); ++i) {
         auto *item = items.at(i);
         items.append(item->childItems());
         if (item->metaObject()->indexOfProperty("panelItem") >= 0 && item->metaObject()->indexOfProperty("restStart") >= 0 && item->isVisible()
-            && (!dock || item->width() * item->height() > dock->width() * dock->height())) {
+            && item->property("maxZoomFactor").toReal() > 1.0 && (!dock || item->width() * item->height() > dock->width() * dock->height())) {
             dock = item;
         }
     }

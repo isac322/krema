@@ -731,6 +731,7 @@ SettingsPage {
                                 text: slot.info.primary && scene.count > 1
                                     ? i18nc("@label output name, marked as the primary display", "%1 · Primary", slot.info.label)
                                     : slot.info.label
+                                textFormat: Text.PlainText // the monitor names itself
                                 elide: Text.ElideRight
                                 color: slot.chosen ? Kirigami.Theme.textColor : page.secondaryTextColor
                                 Accessible.ignored: true
@@ -934,6 +935,7 @@ SettingsPage {
                             QQC2.Label {
                                 Layout.maximumWidth: Kirigami.Units.gridUnit * 9
                                 text: chip.modelData
+                                textFormat: Text.PlainText
                                 elide: Text.ElideMiddle
                                 color: Kirigami.Theme.textColor
                                 Accessible.ignored: true

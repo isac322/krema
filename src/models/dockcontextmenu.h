@@ -6,7 +6,6 @@
 #include <KService>
 #include <QObject>
 
-#include <functional>
 
 class QMenu;
 class QWindow;
@@ -62,7 +61,7 @@ private:
 
     void setOpen(bool open);
     void addDesktopActions(QMenu *menu, const QUrl &launcherUrl);
-    void addPinAction(QMenu *menu, bool pinned, const std::function<void()> &toggle);
+    void addPinAction(QMenu *menu, bool pinned, const QUrl &launcherUrl);
     void showForTrash();
     void addSettingsAction(QMenu *menu);
     void popup(QMenu *menu, const QPoint &pos);

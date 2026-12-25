@@ -116,6 +116,17 @@ def wire_end(events: Path) -> tuple[str, int]:
     raise AssertionError(f"no end of the drag in {wire_log(events)}")
 
 
+def left_and_refused(events: Path) -> bool:
+    """The drag is off the source's own window, and the compositor has handled
+    every refusal of that window. It confirms each one, and each enter, with an
+    empty target."""
+    text = wire_log(events).read_text(errors="replace")
+    crossings = re.findall(r"\bwl_data_device[#@]\d+\.(enter|leave)\(", text)
+    refusals = re.findall(r"-> wl_data_offer[#@]\d+\.accept\(\d+, nil\)", text)
+    empty = re.findall(r'\bwl_data_source[#@]\d+\.target\((?:""|nil)\)', text)
+    return crossings[-1:] == ["leave"] and len(empty) >= crossings.count("enter") + len(refusals)
+
+
 def drag_from_source(krema, path, aim, *, actions="both", key=None, payload="portal", jump=False, before_release=None, after=lambda: None, accepted=False) -> int:
     """Drag ``path`` (one or a list) out of a real Qt window onto ``aim(krema)`` and return the
     Qt::DropAction the source ends with (0 ignored, 1 copy, 2 move). With
@@ -160,8 +171,11 @@ def drag_from_source(krema, path, aim, *, actions="both", key=None, payload="por
         if jump:
             # One event on the dock, then none. No app window may lie under the
             # first point: KWin before 6.4 applies the late refusal of a window
-            # just left to the dock too, which gets no event about it.
-            inp.move_path([(end[0], end[1] - 200), end], step_ms=30)
+            # just left to the dock too, which gets no event about it. So wait
+            # there for the refusal of the source's own window.
+            inp.move_path([(end[0], end[1] - 200)])
+            wait_until(lambda: left_and_refused(events), message="the window just left has refused the drag")
+            inp.move_path([end])
             time.sleep(0.5)
         else:
             inp.move_path([*way[8:], *[(end[0] + i % 2, end[1]) for i in range(16)]], step_ms=30)

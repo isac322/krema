@@ -17,12 +17,14 @@
 #        entrypoint.sh --inner ...    (internal: pytest inside the session)
 
 set -eu
+. "$(dirname "$0")/private-session.sh"
 
 # Inner mode: runs inside the kwin session started below. kwin sends its
 # children's stdout to its own log, so pytest writes to a file that the outer
 # half streams to the console.
 if [ "${1:-}" = "--inner" ]; then
     shift
+    private_session_require
     # Proof that the session got as far as pytest: a KWin crash before this
     # point cannot have affected any test (see the startup retry below).
     : >"$KREMA_E2E_STATE/inner-started"
@@ -235,10 +237,9 @@ kwin_core_backtraces() {
 # config/data/cache/state homes itself. Sets rc.
 run_session() {
     export KREMA_E2E_STATE="/tmp/krema-e2e-state-$1"
-    export XDG_RUNTIME_DIR="/tmp/runtime-root-$1"
+    private_session_prepare
     shift
-    mkdir -p "$KREMA_E2E_STATE" "$XDG_RUNTIME_DIR"
-    chmod 700 "$XDG_RUNTIME_DIR"
+    mkdir -p "$KREMA_E2E_STATE"
     : >"$KREMA_E2E_STATE/started"
     start_pipewire
     : >/artifacts/pytest.log
@@ -278,7 +279,7 @@ if [ "$rc" -ne 0 ] && [ -s "$KREMA_E2E_STATE/kwin-signal" ] && [ ! -e "$KREMA_E2
     run_session 2 "$@"
 fi
 if [ "$rc" -ne 0 ]; then
-    grep '^\[e2e\] kwin_wayland ' /artifacts/session.log || true
+    grep -E '^\[e2e\] kwin_wayland |^Refusing to run ' /artifacts/session.log || true
     [ ! -s "$KREMA_E2E_STATE/kwin-signal" ] || kwin_core_backtraces ""
 fi
 echo "[e2e] tests: $(elapsed "$t0")s (exit $rc)"

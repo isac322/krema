@@ -15,6 +15,7 @@
 
 #include <KIconLoader>
 #include <LayerShellQt/Window>
+#include <QContextMenuEvent>
 #include <QGuiApplication>
 #include <QIcon>
 #include <QLoggingCategory>
@@ -183,6 +184,7 @@ bool AppMenuController::createView()
         return false;
     }
     connect(view.get(), &QWindow::activeChanged, this, &AppMenuController::closeIfFocusLost);
+    view->installEventFilter(this);
     m_view = std::move(view);
     m_hider = new WindowHider(m_view.get());
     qCDebug(lcAppMenu) << "Created after" << m_openTimer.elapsed() << "ms";
@@ -364,6 +366,16 @@ void AppMenuController::closeIfFocusLost()
     if (m_hadFocus && !m_contextMenu->isOpen() && m_focusReturns == 0) {
         close();
     }
+}
+
+bool AppMenuController::eventFilter(QObject *watched, QEvent *event)
+{
+    // QtWayland sends this along with the Menu key, which is a shortcut of the
+    // popup. The search field would open its own menu as well.
+    if (event->type() == QEvent::ContextMenu && static_cast<QContextMenuEvent *>(event)->reason() == QContextMenuEvent::Keyboard) {
+        return true;
+    }
+    return QObject::eventFilter(watched, event);
 }
 
 bool AppMenuController::mayMissSearch() const

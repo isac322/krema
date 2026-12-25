@@ -859,6 +859,58 @@ TEST_CASE("A context menu is not shown for a dock or an item that went away", "[
     }
 }
 
+TEST_CASE("The Menu key in the app menu opens the application's menu, not the search field's", "[app-menu]")
+{
+    pinLaunchers();
+    const auto manager = settledDock();
+    app().settings->setAppMenuEnabled(true);
+    const auto restore = qScopeGuard([] {
+        app().settings->setAppMenuEnabled(false);
+    });
+    auto *shell = manager->primaryShell();
+    QTest::qWait(500); // the button moves in
+    shell->toggleAppMenu();
+    auto *menu = appMenuView();
+    REQUIRE(menu);
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            return menu->isActive() && menu->activeFocusItem();
+        },
+        kTimeoutMs));
+    QTest::qWait(300); // the opening animation
+    REQUIRE(g_pointer->isValid());
+    // Qt takes the Menu key for a request at the pointer.
+    const QMargins margins = LayerShellQt::Window::get(menu)->margins();
+    const QRect screen = menu->screen()->geometry();
+    const QPoint origin(screen.left() + margins.left(), screen.bottom() + 1 - margins.bottom() - menu->height());
+    const auto *field = menu->activeFocusItem();
+    g_pointer->moveTo(origin + field->mapToScene(field->boundingRect().center()).toPoint());
+    const auto leave = qScopeGuard([&] {
+        g_pointer->moveTo(screen.topLeft());
+    });
+    for (const uint32_t key : {KEY_H, KEY_I, KEY_T, KEY_SPACE, KEY_C}) {
+        g_pointer->type(key);
+    }
+    QTest::qWait(200);
+    for (int i = 0; i < 5; ++i) {
+        INFO("round " << i);
+        g_pointer->type(KEY_COMPOSE);
+        REQUIRE(QTest::qWaitFor(
+            [] {
+                return QApplication::activePopupWidget() != nullptr;
+            },
+            2000));
+        const auto *popup = qobject_cast<QMenu *>(QApplication::activePopupWidget());
+        REQUIRE(popup);
+        CHECK(popup->actions().constFirst()->text() == launcherName(2));
+        QApplication::activePopupWidget()->close();
+        QTest::qWait(300);
+        CHECK(menu->activeFocusItem() == field); // the field's own menu would take it
+    }
+    shell->toggleAppMenu();
+    QTest::qWait(300);
+}
+
 TEST_CASE("The app menu takes the keys typed as soon as KWin has activated it", "[app-menu]")
 {
     pinLaunchers();

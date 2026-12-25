@@ -78,6 +78,8 @@ public:
     /// @p x, @p y in the popup surface.
     Q_INVOKABLE void showContextMenu(int row, qreal x, qreal y);
 
+    bool eventFilter(QObject *watched, QEvent *event) override;
+
 Q_SIGNALS:
     void openChanged();
     /// The popup is off the screen: it can prepare for the next open.

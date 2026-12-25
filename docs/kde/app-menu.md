@@ -64,6 +64,9 @@ KWin 6.8 session. Krema uses it in `src/models/appmenumodel.cpp` and
 - Keys pressed before KWin activates the menu go to the window that had the
   focus. The dock ignores them: it cannot know what an input method would have
   made of them.
+- QtWayland sends a `QContextMenuEvent` with every Menu key press, at the pointer.
+  A text field under it opens its own menu (Qt 6.9 and later), which then blocks a
+  `Shortcut` for that key.
 - Hide a Qt Quick window that is shown again with `WindowHider`, not `hide()`
   ([lesson 30](lessons-learned.md)).
 - Input methods: text being composed is not in `TextField.text`; add

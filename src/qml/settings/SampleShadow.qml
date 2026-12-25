@@ -3,6 +3,7 @@
 
 import QtQuick
 import org.kde.kirigami as Kirigami
+import com.bhyoo.krema 1.0
 import ".."
 
 /// The dock's icon shadow for a Kirigami.Icon of a preview. Goes under the
@@ -15,9 +16,7 @@ IconShadow {
     // The icon may be painted smaller than its item.
     width: sampleIcon.paintedWidth
     height: sampleIcon.paintedHeight
-    source: "image://iconshadow/" + sampleIcon.source + "?fallback=" + sampleIcon.fallback
-    // The URL stays the same when the icon theme changes.
-    cache: false
+    source: "image://iconshadow/" + sampleIcon.source + "?v=" + SettingsWindow.iconCacheVersion + "&fallback=" + sampleIcon.fallback
     icon: cutout
 
     ShaderEffectSource {

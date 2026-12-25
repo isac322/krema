@@ -18,6 +18,7 @@
 
 #include <KApplicationTrader>
 #include <KConfigGroup>
+#include <KIconLoader>
 #include <KLazyLocalizedString>
 #include <KLocalizedQmlContext>
 #include <KService>
@@ -296,6 +297,10 @@ SettingsWindow::SettingsWindow(KremaSettings *settings, QObject *parent)
     connect(m_settings, &KremaSettings::MonitorModeChanged, this, &SettingsWindow::updateAvailableScreens);
 
     connect(SystemColors::instance(), &SystemColors::changed, this, &SettingsWindow::updatePanelColors);
+    connect(KIconLoader::global(), &KIconLoader::iconChanged, this, [this] {
+        ++m_iconCacheVersion;
+        Q_EMIT iconCacheVersionChanged();
+    });
     connect(m_settings, &KremaSettings::BorderColorChanged, this, &SettingsWindow::panelColorsChanged);
 
     if (qGuiApp) {
@@ -509,6 +514,11 @@ void SettingsWindow::updatePreviewApps()
         m_dockApps = std::move(dock);
         Q_EMIT previewAppsChanged();
     }
+}
+
+int SettingsWindow::iconCacheVersion() const
+{
+    return m_iconCacheVersion;
 }
 
 QColor SettingsWindow::systemPanelColor() const

@@ -35,6 +35,8 @@ add_library(krema_lib STATIC
     shell/dockvisibilitycontroller.cpp
     shell/edgetrigger.h
     shell/edgetrigger.cpp
+    shell/appmenucontroller.h
+    shell/appmenucontroller.cpp
     shell/previewcontroller.h
     shell/previewcontroller.cpp
     shell/dockwidget.h
@@ -64,6 +66,8 @@ add_library(krema_lib STATIC
     models/dockitemsmodel.cpp
     models/trashmanager.h
     models/trashmanager.cpp
+    models/appmenumodel.h
+    models/appmenumodel.cpp
     models/dockactions.h
     models/dockactions.cpp
     models/dockcontextmenu.h
@@ -83,6 +87,7 @@ add_library(krema_lib STATIC
     utils/plaintexterrors.h
     utils/surfacegeometry.h
     utils/panelinset.h
+    utils/popupplacement.h
     utils/inputregion.h
     utils/inputregion.cpp
 

@@ -50,6 +50,8 @@ public:
 
 private:
     void registerGlobalShortcuts();
+    /// Register or withdraw the app menu's global shortcut with its button.
+    void updateAppMenuShortcut();
     /// Creates the attention reveal and keeps it in sync with the settings.
     void setupAttentionReveal();
 

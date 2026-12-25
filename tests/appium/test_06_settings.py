@@ -50,7 +50,7 @@ import pyatspi
 import pytest
 
 from krema_e2e import config as kcfg
-from krema_e2e import env, kwin
+from krema_e2e import env, kwin, shortcuts
 from krema_e2e import input as inp
 from krema_e2e import preview as pv
 from krema_e2e.krema import (
@@ -2386,3 +2386,144 @@ def test_set030_attention_reveal_applies_to_hiding_modes_autosaves_and_persists(
     assert has_state(scroll_into_view(krema, ATTENTION_SWITCH), "checked"), "the switch survives a restart"
     assert slider_value(krema.wait_for(ATTENTION_DURATION)) == 0, "the infinite stop survives a restart"
     close_settings(krema)
+APP_MENU = "App menu button"
+
+
+@pytest.mark.kremarc({"PinnedLaunchers": []})
+def test_set031_app_menu_cards_apply_live_as_one_step_and_persist(krema: Krema, apps: TestWindows) -> None:
+    def shows(*names: str) -> None:  # the Settings window's own item aside
+        wait_until(
+            lambda: tuple(n for n in krema.item_names() if n in ("App Menu", "Alpha")) == names,
+            message=f"dock items {names}",
+        )
+
+    def saved(enabled: bool, position: int) -> None:
+        # KConfig may drop a key that is back at its default.
+        wait_until(
+            lambda: ((config_value(krema, "AppMenuEnabled") or "false") == str(enabled).lower()
+                     and int(config_value(krema, "AppMenuPosition") or 0) == position),
+            message=f"kremarc AppMenuEnabled={enabled}, AppMenuPosition={position}",
+        )
+
+    apps.open("Alpha")
+    krema.wait_for_item("Alpha")
+    shows("Alpha")
+    open_settings(krema)
+    open_page(krema, "Position")
+    assert card_names(krema, APP_MENU) == ["Off", "At the start", "At the end"]
+    assert current_card(krema, APP_MENU) == "Off"
+
+    pick(krema, APP_MENU, "At the end")
+    shows("Alpha", "App Menu")
+    saved(True, 1)
+    inp.key("ctrl", "z")
+    wait_until(lambda: current_card(krema, APP_MENU) == "Off", message="undo to select Off")
+    shows("Alpha")
+    saved(False, 0)
+    wait_until(lambda: not button_enabled(krema, "Undo"), message="one undo step for both keys")
+    inp.key("ctrl", "shift", "z")
+    wait_until(lambda: current_card(krema, APP_MENU) == "At the end", message="redo to select At the end")
+    shows("Alpha", "App Menu")
+
+    pick(krema, APP_MENU, "At the start")
+    shows("App Menu", "Alpha")
+    saved(True, 0)
+    pick(krema, APP_MENU, "At the end")
+    shows("Alpha", "App Menu")
+    pick(krema, APP_MENU, "Off")
+    shows("Alpha")
+    saved(False, 0)
+    pick(krema, APP_MENU, "At the end")
+    shows("Alpha", "App Menu")
+    saved(True, 1)
+    close_settings(krema)
+
+    krema.restart()
+    krema.wait_for_item("Alpha")
+    shows("Alpha", "App Menu")
+    open_settings(krema)
+    open_page(krema, "Position")
+    assert current_card(krema, APP_MENU) == "At the end"
+    click_el(krema, scroll_into_view(krema, f"{SETTINGS}//button[@name='Restore Defaults']"))
+    wait_until(lambda: current_card(krema, APP_MENU) == "Off", message="Restore Defaults to select Off")
+    shows("Alpha")
+    saved(False, 0)
+
+
+def test_set031_app_menu_shortcut_survives_turning_the_button_off(krema: Krema, apps: TestWindows) -> None:
+    apps.open("Alpha")
+    action = "toggle-app-menu"
+    key = 0x10000000 | 0x04000000 | 0x4A  # Meta+Ctrl+J
+
+    def saved_key() -> str | None:
+        return krema.read_config().get("Shortcuts", {}).get(action)
+
+    def choose(option: str) -> None:
+        open_settings(krema)
+        open_page(krema, "Position")
+        pick(krema, APP_MENU, option)
+        wait_until(lambda: (action in shortcuts.shortcut_names()) == (option != "Off"), message=f"shortcut to follow {option!r}")
+        close_settings(krema)
+
+    def key_toggles_menu() -> None:
+        def menu() -> bool:
+            return any(w.active and not w.dock for w in krema.windows())
+
+        inp.key("meta", "ctrl", "j")
+        wait_until(menu, message="the key to open the menu")
+        inp.key("meta", "ctrl", "j")
+        wait_until(lambda: not menu(), message="the key to close the menu")
+
+    choose("At the start")
+    assert shortcuts.shortcut_keys(action) == []
+    shortcuts.set_shortcut_keys(action, [key])
+    key_toggles_menu()
+
+    # Off: the key does nothing and is free for others.
+    choose("Off")
+    assert shortcuts.key_available(key)
+    before = {w.internal_id for w in krema.windows()}
+    inp.key("meta", "ctrl", "j")
+    holds(lambda: {w.internal_id for w in krema.windows()} <= before, 0.5, "the key opened something while the button is off")
+
+    choose("At the start")
+    key_toggles_menu()
+    assert saved_key() is None
+
+    # The same across a restart while off.
+    choose("Off")
+    krema.restart()
+    assert action not in shortcuts.shortcut_names()
+    assert shortcuts.key_available(key)
+    choose("At the end")
+    key_toggles_menu()
+
+    # Another application takes the key meanwhile: it keeps it.
+    choose("Off")
+    with shortcuts.other_application_holding(key):
+        choose("At the start")
+        assert shortcuts.shortcut_keys(action) == []
+        choose("Off")
+        choose("At the start")
+        assert shortcuts.shortcut_keys(action) == []
+    krema.restart()
+    wait_until(lambda: shortcuts.shortcut_keys(action) == [key], message="the key to come back once it is free")
+    key_toggles_menu()
+
+    # A key the user removed does not come back.
+    shortcuts.set_shortcut_keys(action, [])
+    choose("Off")
+    choose("At the start")
+    assert shortcuts.shortcut_keys(action) == []
+
+    # Turned off while Krema was not running: no entry is left to hold the key.
+    shortcuts.set_shortcut_keys(action, [key])
+    krema.stop()
+    text = krema.config_path.read_text()
+    assert "AppMenuEnabled=true" in text
+    krema.config_path.write_text(text.replace("AppMenuEnabled=true", "AppMenuEnabled=false"))
+    krema.start()
+    wait_until(lambda: action not in shortcuts.shortcut_names(), message="the left-over shortcut to go")
+    assert shortcuts.key_available(key)
+    choose("At the start")
+    key_toggles_menu()

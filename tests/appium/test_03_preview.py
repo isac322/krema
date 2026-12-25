@@ -515,11 +515,14 @@ def test_prev009_explicit_group_pending_hide_retargets_after_reenter(
 
 
 @pytest.mark.kremarc({"PinnedLaunchers": []})
-def test_icon008_minimized_preview_fallback_preserves_raw_artwork(
-    krema: Krema, apps: TestWindows
+def test_icon008_preview_without_frames_preserves_raw_artwork(
+    krema: Krema, apps: TestWindows, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """ICON-008: absolute-path desktop artwork survives the preview fallback."""
+    """ICON-008: absolute-path desktop artwork stands in while no frame arrives."""
     _require_capture()
+    # Krema cannot reach PipeWire, so no preview ever gets a frame.
+    monkeypatch.setenv("PIPEWIRE_REMOTE", "krema-e2e-no-pipewire")
+    krema.restart()
 
     # The desktop entry and its absolute Icon path are installed before KWin
     # starts, so TaskManager resolves the fixture through desktop metadata.
@@ -608,6 +611,29 @@ def test_icon008_minimized_preview_fallback_preserves_raw_artwork(
             "icon008-preview-fallback.png and icon008-preview-fallback-crop.png"
         ),
     )
+
+
+# ---------------------------------------------------------------- PREV-013
+
+
+@pytest.mark.kremarc({"PinnedLaunchers": []})
+def test_prev013_window_minimized_before_the_preview_shows_its_content(krema: Krema, apps: TestWindows) -> None:
+    """PREV-013: KWin renders a minimized window for the preview, which leaves it minimized."""
+    _require_capture()
+    window = apps.open("Blue", color="blue")
+    krema.wait_for_item("Blue")
+    krema.move_away()
+    # Minimize before the first preview, so the frame cannot be an older one.
+    kwin.set_minimized(window.internal_id, True)
+    wait_until(
+        lambda: (state := window.refresh()) is not None and state.minimized,
+        message="window minimized before its preview opens",
+    )
+    pv.open_by_hover(krema, "Blue")
+
+    _wait_thumbnail_color(krema, "Blue", pv.is_blue, "prev013-minimized")
+    state = window.refresh()
+    assert state is not None and state.minimized, "the preview must not restore the window"
 
 
 # ---------------------------------------------------------------- QA-PREV-02

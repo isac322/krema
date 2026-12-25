@@ -1819,5 +1819,51 @@ Item {
             tryCompare(item, "accessibleDescription", data.expect)
             compare(item.displayName, "Dolphin")
         }
+
+        function test_speakerBadgeTakesTheFreeCorner_data() {
+            return [{ tag: "badge-right", position: 0 }, { tag: "badge-left", position: 1 }]
+        }
+
+        function test_speakerBadgeTakesTheFreeCorner(data) {
+            DockSettings.badgePosition = data.position
+            const item = makeItem({ IsWindow: true })
+            const speaker = T.directChildren(item, c => c.objectName === "audioBadge")[0]
+            const badge = T.badge(item)
+            DockModel.media.setIndicator(0, 2)
+            tryCompare(speaker, "opacity", 1)
+            verify(speaker.x + speaker.width <= badge.x || badge.x + badge.width <= speaker.x)
+            verify(item.accessibleDescription.includes("Audio muted"))
+
+            // Lingers across a track change, then goes.
+            DockModel.media.setIndicator(0, 0)
+            wait(100)
+            compare(speaker.opacity, 1)
+            DockModel.media.setIndicator(0, 1)
+            compare(speaker.opacity, 1)
+            DockSettings.audioIndicator = false
+            tryCompare(speaker, "visible", false, 3000)
+        }
+
+        function test_speakerBadgeAccessiblePressMutesItsWindows() {
+            const item = makeItem({ IsWindow: true, WinIdList: ["w-1"] })
+            const speaker = T.directChildren(item, c => c.objectName === "audioBadge")[0]
+            DockModel.media.setIndicator(0, 1)
+            tryCompare(speaker, "opacity", 1)
+            speaker.item.Accessible.pressAction()
+            compare(DockModel.media.muteToggles, ["w-1"])
+        }
+
+        function test_speakerBadgeOwnsItsAreaWhileItLingers() {
+            const item = makeItem({ IsWindow: true })
+            const speaker = T.directChildren(item, c => c.objectName === "audioBadge")[0]
+            DockModel.media.setIndicator(0, 2)
+            tryCompare(speaker, "opacity", 1)
+            DockModel.media.setIndicator(0, 0)
+            wait(100)
+            verify(speaker.visible)
+            verify(item.badgeAt(speaker, speaker.width / 2, speaker.height / 2))
+            tryCompare(speaker, "visible", false, 3000)
+            verify(!item.badgeAt(speaker, speaker.width / 2, speaker.height / 2))
+        }
     }
 }

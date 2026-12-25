@@ -605,44 +605,6 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             verifySeparatorIconCenter(separator, pinnedIcon, runningIcon, panel)
         }
 
-        function test_dropIndicatorSecondaryCenter_data() {
-            return dockEdges()
-        }
-
-        function test_dropIndicatorSecondaryCenter(data) {
-            DockView.edge = data.edge
-            DockSettings.maxZoomFactor = 1
-            DockSettings.previewEnabled = false
-            addTasks(["A", "B", "C"])
-            let dock = makeDock(3)
-            let its = items(dock)
-            let panel = its[0].parent.parent
-            // Isolate insertion-marker geometry from the hold-to-drag gesture.
-            dock._dragItem = its[0]
-            dock._dragTargetIndex = 2
-            dock._dragActive = true
-            let indicator = T.findFirst(dock, o => o.z === 150 && o.radius === 1
-                && o.color !== undefined && primaryExtent(o) === 2)
-            verify(indicator, "drop indicator not found")
-            tryCompare(indicator, "visible", true)
-            let icon = T.iconImage(its[2])
-            verify(icon)
-            let marker = drawnBounds(indicator, panel)
-            let bounds = drawnBounds(icon, panel)
-            let markerNear = DockView.isVertical ? marker.x : marker.y
-            let markerExtent = DockView.isVertical ? marker.width : marker.height
-            let iconNear = DockView.isVertical ? bounds.x : bounds.y
-            let iconExtent = DockView.isVertical ? bounds.width : bounds.height
-            fuzzyCompare(markerNear, Kirigami.Units.largeSpacing, 1e-6)
-            fuzzyCompare(markerNear, iconNear, 1e-6)
-            fuzzyCompare(markerExtent, DockSettings.iconSize, 1e-6)
-            fuzzyCompare(markerExtent, iconExtent, 1e-6)
-            fuzzyCompare(secondaryCenter(marker),
-                         (DockView.isVertical ? panel.width : panel.height) / 2, 1e-6)
-            dock.cancelDrag()
-            tryCompare(indicator, "visible", false)
-        }
-
         function test_hoveredIndexHitTestWithSymmetricPadding_data() {
             return dockEdges()
         }
@@ -778,6 +740,7 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
                 + primaryNear(b) + primaryExtent(b) / 2) / 2
             compare(dock.computeDropIndex(midpoint - 1), 2)
             compare(dock.computeDropIndex(midpoint + 1), 3)
+            dock._dragItem = null
             if (!DockView.isVertical) {
                 let panelBounds = drawnBounds(its[2], its[2].parent.parent)
                 compare(dock.computeExternalDropIndex(panelBounds.x + panelBounds.width - 1), 2)
@@ -1994,16 +1957,16 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             verify(outside.x >= 0 && outside.x < stage.width
                 && outside.y >= 0 && outside.y < stage.height)
             mouseMove(stage, outside.x, outside.y, -1, Qt.LeftButton)
-            tryCompare(item, "isDragSource", false, 2000)
+            compare(dock._dragActive, true, "leaving the dock ended the drag")
             verify(!PreviewController.visible)
             verify(!dockTooltip(dock).visible)
 
             // The same held-button sequence returns to the icon and releases.
-            // It is still a cancelled drag, not a fresh explicit-preview click.
+            // It is still a drag, not a fresh explicit-preview click.
             let reentry = centerOf(item)
             mouseMove(stage, reentry.x, reentry.y, -1, Qt.LeftButton)
             mouseRelease(stage, reentry.x, reentry.y, Qt.LeftButton)
-            verify(!item.isDragSource)
+            tryCompare(item, "isDragSource", false, 2000)
             compare(PreviewController.visible, false)
             verify(!dockTooltip(dock).visible)
 
@@ -2214,7 +2177,8 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             DockModel.trash.empty = false
             compare(its[1].accessibleDescription, "Contains items")
 
-            const at = i => its[i].mapToItem(dock, its[i].width / 2, 0).x
+            const rest = its.map(it => it.mapToItem(dock, it.width / 2, 0).x)
+            const at = i => rest[i]
             // A pinned task may cross Trash in its zone, a running one may not.
             dock._dragItem = its[0]
             compare(dock.computeDropIndex(at(1)), 1)
@@ -2254,11 +2218,26 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             tryCompare(dock, "taskZoneBoundary", 2)
         }
 
-        function test_separatedDragIndicatorUsesRunningRestSlots_data() {
-            return dockEdges()
+        function ghostOf(dock) {
+            return T.findFirst(dock, o => o.objectName === "dragGhostInDock")
         }
 
-        function test_separatedDragIndicatorUsesRunningRestSlots(data) {
+        // Press an item and move just past the drag distance, without holding.
+        function pickUp(dock, item) {
+            let c = centerOf(item)
+            let from = Qt.point(Math.round(c.x), Math.round(c.y))
+            mouseMove(stage, from.x, from.y)
+            tryCompare(dock, "hoveredIndex", item.index)
+            mousePress(stage, from.x, from.y, Qt.LeftButton)
+            let distance = Application.styleHints.startDragDistance
+            mouseMove(stage, from.x + (DockView.isVertical ? 0 : distance),
+                      from.y + (DockView.isVertical ? distance : 0), -1, Qt.LeftButton)
+            compare(item.isDragSource, true, "moving the pressed icon did not pick it up")
+            return from
+        }
+
+        function test_dragOpensGapInOwnSection_data() { return dockEdges() }
+        function test_dragOpensGapInOwnSection(data) {
             DockView.edge = data.edge
             DockSettings.iconSize = 32
             DockSettings.iconSpacing = 7
@@ -2268,65 +2247,143 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             addSeparatedTasks()
             let dock = makeDock(4)
             let its = items(dock)
-            for (let direction of [{ from: 2, to: 3 }, { from: 3, to: 2 }]) {
-                // The last drag ended at the next source without updating
-                // hover. Leave the dock first so re-entry delivers a genuine
-                // motion event instead of repeating an identical cursor point.
+            tryCompare(its[2], "restOffset", dock.taskZoneGap)
+            let rest = its.map(it => primaryNear(drawnBounds(it)))
+            // Over the last pinned app, the gap stays in the running section.
+            for (let c of [{ from: 2, over: 3, gap: 3 }, { from: 3, over: 1, gap: 2 }]) {
                 mouseMove(stage, stage.width / 2, stage.height / 2)
                 tryCompare(dock, "hoveredIndex", -1)
-                let source = its[direction.from]
-                tryCompare(source, "currentScale", 1)
-                tryCompare(source, "currentOffset", 0)
-                let sourceCenter = centerOf(source)
-                let targetCenter = centerOf(its[direction.to])
-                let from = Qt.point(Math.round(sourceCenter.x), Math.round(sourceCenter.y))
-                let to = Qt.point(Math.round(targetCenter.x), Math.round(targetCenter.y))
-                mouseMove(stage, from.x, from.y)
-                tryCompare(dock, "hoveredIndex", direction.from)
-                mousePress(stage, from.x, from.y, Qt.LeftButton)
-                // Wait until the real press-hold gesture is armed before
-                // moving beyond its 10 px threshold; a fixed delay is not
-                // guaranteed to include the timer completion.
-                tryCompare(dock, "_dragPending", true, 2000,
-                           "hold gesture did not arm before pointer move")
-                mouseMove(stage, from.x + (DockView.isVertical ? 0 : 12),
-                          from.y + (DockView.isVertical ? 12 : 0), -1, Qt.LeftButton)
-                tryCompare(source, "isDragSource", true)
+                let to = centerOf(its[c.over])
+                pickUp(dock, its[c.from])
                 mouseMove(stage, to.x, to.y, -1, Qt.LeftButton)
-                let indicator = null
+
+                let neighbour = its[c.gap]
+                tryVerify(() => Math.abs(primaryNear(drawnBounds(neighbour)) - rest[c.from]) < 1e-6, 2000,
+                          "the neighbour did not make room")
+                for (let i of [0, 1])
+                    fuzzyCompare(primaryNear(drawnBounds(its[i])), rest[i], 1e-6)
+
+                // The icon follows the pointer where it was grabbed.
+                let ghost = ghostOf(dock)
+                compare(ghost.visible, true)
                 tryVerify(() => {
-                    indicator = T.findFirst(dock, o => o.visible && o.color !== undefined
-                        && primaryExtent(o) === 2
-                        && (DockView.isVertical ? o.width : o.height) === DockSettings.iconSize)
-                    return indicator !== null
-                }, 2000, "real running-zone drag did not draw an insertion indicator")
-                let targetBounds = drawnBounds(its[direction.to], dock)
-                let marker = drawnBounds(indicator, dock)
-                let expected = direction.to > direction.from
-                    ? primaryNear(targetBounds) + primaryExtent(targetBounds) + DockSettings.iconSpacing / 2
-                    : primaryNear(targetBounds) - DockSettings.iconSpacing / 2
-                fuzzyCompare(primaryNear(marker) + primaryExtent(marker) / 2, expected, 1e-6)
+                    let g = drawnBounds(ghost)
+                    let along = DockView.isVertical ? to.y : to.x
+                    return Math.abs(primaryNear(g) + primaryExtent(g) / 2 - along) <= 1
+                }, 2000, "the icon does not follow the pointer")
+
                 dock.forceActiveFocus()
                 keyClick(Qt.Key_Escape)
-                tryCompare(source, "isDragSource", false)
+                tryVerify(() => its.every((it, i) => Math.abs(primaryNear(drawnBounds(it)) - rest[i]) < 1e-6),
+                          2000, "the gap did not close after Escape")
+                tryCompare(its[c.from], "isDragSource", false)
+                tryCompare(ghost, "visible", false)
                 mouseRelease(stage, to.x, to.y, Qt.LeftButton)
-                verify(!indicator.visible)
+                compare(DockActions.callsTo("moveTask").length, 0)
             }
         }
 
+        function test_dropMovesTaskToGap() {
+            DockSettings.previewEnabled = false
+            addTasks(["A", "B", "C", "D"])
+            let dock = makeDock(4)
+            let its = items(dock)
+            let to = centerOf(its[2])
+            pickUp(dock, its[0])
+            mouseMove(stage, to.x, to.y, -1, Qt.LeftButton)
+            mouseRelease(stage, to.x, to.y, Qt.LeftButton)
+            compare(DockActions.callsTo("moveTask").map(c => c.args), [[0, 2]])
+            compare(DockActions.callsTo("activate").length, 0)
+            compare(DockVisibility.dragActive, false)
+        }
+
+        function test_dragOutRemovesOnlyAfterPause_data() {
+            return [
+                { tag: "let go at once", pause: false, running: false, removed: 0 },
+                { tag: "pinned", pause: true, running: false, removed: 1 },
+                { tag: "pinned and running", pause: true, running: true, removed: 1 },
+                { tag: "quits while flying back", pause: true, running: true, quits: true, removed: 1 },
+            ]
+        }
+        function test_dragOutRemovesOnlyAfterPause(data) {
+            DockSettings.iconSize = 32
+            DockSettings.previewEnabled = false
+            for (let name of ["A", "B", "C"])
+                addTasks([name], { IsLauncher: true, IsWindow: data.running, LauncherUrl: "applications:" + name })
+            let dock = makeDock(3)
+            let its = items(dock)
+            let from = pickUp(dock, its[1])
+            mouseMove(stage, from.x, 20, -1, Qt.LeftButton)
+            compare(DockActions.callsTo("removeLauncher").length, 0)
+            if (data.pause) {
+                let label = T.findFirst(ghostOf(dock), o => o.objectName === "dragRemoveLabel")
+                tryCompare(label, "visible", true, 2000)
+                compare(DockActions.callsTo("removeLauncher").length, 0)
+            }
+            mouseRelease(stage, from.x, 20, Qt.LeftButton)
+            if (data.quits) {
+                compare(DockActions.callsTo("removeLauncher").length, 0)
+                DockModel.tasksModel.removeTask(1)
+            }
+            tryVerify(() => !ghostOf(dock).visible, 2000)
+            compare(DockActions.callsTo("removeLauncher").map(c => String(c.args[0])),
+                    data.removed ? ["applications:B"] : [])
+            if (!data.quits) tryCompare(its[1], "isDragSource", false)
+        }
+
+        function test_heldPressOpensMenu() {
+            DockSettings.previewEnabled = false
+            addTasks(["A", "B"])
+            let dock = makeDock(2)
+            let c = hoverItem(items(dock)[1])
+            tryCompare(dock, "hoveredIndex", 1)
+            mousePress(stage, c.x, c.y, Qt.LeftButton)
+            tryVerify(() => DockContextMenu.callsTo("showForTask").length === 1,
+                      Application.styleHints.mousePressAndHoldInterval + 2000)
+            compare(DockContextMenu.callsTo("showForTask")[0].args, [1])
+            mouseRelease(stage, c.x, c.y, Qt.LeftButton)
+            compare(DockActions.callsTo("activate").length, 0)
+            // The next press is a fresh click.
+            mouseClick(stage, c.x, c.y, Qt.LeftButton)
+            compare(DockActions.callsTo("activate").length, 1)
+        }
 
         // Drags @p item onto @p onto without letting go. Returns the pointer.
         function startDrag(dock, item, onto) {
-            let from = centerOf(item)
             let to = centerOf(onto)
-            mouseMove(stage, from.x, from.y)
-            tryCompare(dock, "hoveredIndex", item.index)
-            mousePress(stage, from.x, from.y, Qt.LeftButton)
-            tryCompare(dock, "_dragPending", true, 2000)
-            mouseMove(stage, from.x + 12, from.y, -1, Qt.LeftButton)
-            tryCompare(item, "isDragSource", true)
+            pickUp(dock, item)
             mouseMove(stage, to.x, to.y, -1, Qt.LeftButton)
             return to
+        }
+
+        // Trash can change sides: the separator makes way like the icons do.
+        function test_trashDragMovesSeparator_data() {
+            return [
+                { tag: "to the running apps", trash: 1, over: 3, before: "B", after: "C", gapBefore: false },
+                { tag: "to the pinned apps", trash: 4, over: 2, before: "B", after: "C", gapBefore: true },
+            ]
+        }
+        function test_trashDragMovesSeparator(data) {
+            DockSettings.separateLaunchers = true
+            DockSettings.previewEnabled = false
+            DockSettings.maxZoomFactor = 1
+            addTasks(["A", "B"], { IsLauncher: true, IsWindow: false })
+            addTasks(["C", "D"])
+            DockModel.pinnedTaskCount = 2
+            DockModel.showTrash(data.trash)
+            let dock = makeDock(5)
+            let its = items(dock)
+            let to = startDrag(dock, its[data.trash], its[data.over])
+            let separator = T.findFirst(dock, o => o.objectName === "taskZonesSeparator")
+            let bounds = name => drawnBounds(its.find(it => it.displayName === name), dock)
+            tryVerify(() => {
+                let line = drawnBounds(separator, dock)
+                let left = bounds(data.before).x + DockSettings.iconSize
+                    + (data.gapBefore ? DockSettings.iconSize : 0)
+                return line.x >= left && line.x + line.width <= bounds(data.after).x
+            }, 2000, "the separator is not between the sections")
+            mouseRelease(stage, to.x, to.y, Qt.LeftButton)
+            compare(DockActions.callsTo("moveTask").map(c => c.args), [[data.trash, data.over]])
         }
 
         function setUpDrag() {

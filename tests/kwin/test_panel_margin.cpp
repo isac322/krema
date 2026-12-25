@@ -89,11 +89,13 @@
 #include <QScreen>
 #include <QSet>
 #include <QSignalSpy>
+#include <QTemporaryDir>
 #include <QTemporaryFile>
 #include <QTest>
 #include <QtQml>
 
 #include <cmath>
+#include <csignal>
 #include <memory>
 #include <optional>
 #include <vector>
@@ -111,6 +113,7 @@ constexpr int kTimeoutMs = 15000;
 constexpr int kQueryTimeoutMs = 5000;
 constexpr auto kPanelArg = "--stand-in-panel";
 constexpr auto kMaximizedArg = "--maximized-window";
+constexpr auto kWatcherArg = "--panel-watcher";
 constexpr auto kMaximizedTitle = "krema-panel-margin-maximized";
 
 // DockView::s_padding (src/shell/dockview.h), private there.
@@ -2148,8 +2151,56 @@ TEST_CASE("Toggling the dock during its slide keeps it hidden under a window", "
     }
 }
 
+// Crashes with its panel script running in KWin, before it shows any surface.
+int runPanelWatcher(int argc, char *argv[])
+{
+    QGuiApplication application(argc, argv);
+    const auto watcher = krema::KWinPanelWatcher::acquire();
+    QObject::connect(watcher.get(), &krema::KWinPanelWatcher::panelsChanged, [] {
+        std::raise(SIGKILL);
+    });
+    return application.exec();
+}
+
+TEST_CASE("The panel script leaves KWin after a crash before the dock appeared", "[panel-margin][crash]")
+{
+    QTemporaryDir tmp;
+    REQUIRE(tmp.isValid());
+    auto environment = QProcessEnvironment::systemEnvironment();
+    environment.insert(QStringLiteral("TMPDIR"), tmp.path());
+    QProcess watcher;
+    watcher.setProcessChannelMode(QProcess::ForwardedChannels);
+    watcher.setProcessEnvironment(environment);
+    watcher.start(QCoreApplication::applicationFilePath(), {QLatin1String(kWatcherArg)});
+    REQUIRE(watcher.waitForFinished(kTimeoutMs));
+    REQUIRE(watcher.exitStatus() == QProcess::CrashExit);
+
+    // The plugin is named after its file, which the crash left behind.
+    const QStringList scripts = QDir(tmp.path()).entryList({QStringLiteral("krema-panels-*.js")});
+    REQUIRE(scripts.size() == 1);
+    const QString plugin = QFileInfo(scripts.first()).completeBaseName();
+    const auto loaded = [&plugin] {
+        auto message = QDBusMessage::createMethodCall(QStringLiteral("org.kde.KWin"),
+                                                      QStringLiteral("/Scripting"),
+                                                      QStringLiteral("org.kde.kwin.Scripting"),
+                                                      QStringLiteral("isScriptLoaded"));
+        message << plugin;
+        const QDBusReply<bool> reply = QDBusConnection::sessionBus().call(message);
+        REQUIRE(reply.isValid());
+        return reply.value();
+    };
+    CHECK(QTest::qWaitFor(
+        [&loaded] {
+            return !loaded();
+        },
+        kTimeoutMs));
+}
+
 int main(int argc, char *argv[])
 {
+    if (argc > 1 && qstrcmp(argv[1], kWatcherArg) == 0) {
+        return runPanelWatcher(argc, argv);
+    }
     if (argc > 1 && qstrcmp(argv[1], kPanelArg) == 0) {
         return runStandInPanel(argc, argv);
     }

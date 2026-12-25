@@ -37,7 +37,11 @@
 #include <array>
 #include <utility>
 
-Q_LOGGING_CATEGORY(lcSettingsWindow, "krema.settings.window")
+#ifdef __GLIBC__
+#include <malloc.h>
+#endif
+
+Q_LOGGING_CATEGORY(lcSettingsWindow, "krema.settings.window", QtInfoMsg)
 
 namespace
 {
@@ -522,6 +526,22 @@ bool SettingsWindow::eventFilter(QObject *watched, QEvent *event)
     return QObject::eventFilter(watched, event);
 }
 
+QStringList SettingsWindow::recentColors() const
+{
+    return m_recentColors;
+}
+
+void SettingsWindow::rememberColor(const QString &color)
+{
+    constexpr qsizetype maximumCount = 6;
+    m_recentColors.removeAll(color);
+    m_recentColors.prepend(color);
+    if (m_recentColors.size() > maximumCount) {
+        m_recentColors.resize(maximumCount);
+    }
+    Q_EMIT recentColorsChanged();
+}
+
 bool SettingsWindow::canUndo() const
 {
     return !m_history->undoKeys().isEmpty();
@@ -771,6 +791,8 @@ void SettingsWindow::onWindowHidden(QQuickWindow *win)
         return closed.isNull();
     });
     m_closedWindows.append(win);
+    // Queued: destroyed() fires before the window's QML children are gone.
+    connect(win, &QObject::destroyed, this, &SettingsWindow::releaseEngine, Qt::QueuedConnection);
     win->deleteLater();
     qGuiApp->removeEventFilter(this);
     m_history->stop();
@@ -779,6 +801,25 @@ void SettingsWindow::onWindowHidden(QQuickWindow *win)
         m_visible = false;
         Q_EMIT visibleChanged(false);
     }
+}
+
+void SettingsWindow::releaseEngine()
+{
+    const bool closing = std::ranges::any_of(m_closedWindows, [](const QPointer<QQuickWindow> &win) {
+        return !win.isNull();
+    });
+    if (m_configWindow || closing) {
+        return; // reopened meanwhile, or another window still uses the engine
+    }
+    delete m_component;
+    m_component = nullptr;
+    delete m_engine;
+    m_engine = nullptr;
+#ifdef __GLIBC__
+    // The window leaves its freed memory scattered over the arenas of several
+    // threads. glibc keeps those pages, and the dock may run for weeks.
+    malloc_trim(0);
+#endif
 }
 
 } // namespace krema

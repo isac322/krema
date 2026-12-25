@@ -50,11 +50,8 @@ public:
     /// Add a pinned launcher from a URL (.desktop file or applications: URL).
     Q_INVOKABLE bool addLauncher(const QUrl &url);
 
-    /// Remove the pinned launcher at @p index. Returns true on success.
-    Q_INVOKABLE bool removeLauncher(int index);
-
     /// Remove the pinned launcher @p url. Returns true on success.
-    bool removeLauncherUrl(const QUrl &url);
+    Q_INVOKABLE bool removeLauncher(const QUrl &url);
 
     /// Open the given URLs with the application at @p index.
     Q_INVOKABLE void openUrlsWithTask(int index, const QList<QUrl> &urls);

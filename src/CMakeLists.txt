@@ -31,6 +31,8 @@ add_library(krema_lib STATIC
     shell/multidockmanager.cpp
     shell/dockview.h
     shell/dockview.cpp
+    shell/draglayer.h
+    shell/draglayer.cpp
     shell/dockvisibilitycontroller.h
     shell/dockvisibilitycontroller.cpp
     shell/edgetrigger.h
@@ -85,6 +87,7 @@ add_library(krema_lib STATIC
     utils/zoomlayoutvariant.h
     utils/offthread.h
     utils/plaintexterrors.h
+    utils/qmlenginesingleton.h
     utils/surfacegeometry.h
     utils/panelinset.h
     utils/popupplacement.h

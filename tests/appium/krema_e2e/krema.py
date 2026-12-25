@@ -142,6 +142,7 @@ class Krema:
             QT_ACCESSIBILITY="1",
             QT_LINUX_ACCESSIBILITY_ALWAYS_ON="1",
             QT_QPA_PLATFORM="wayland",
+            QT_LOGGING_RULES="krema.*=true",
         )
         return e
 

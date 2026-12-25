@@ -13,7 +13,7 @@
 
 #include <memory>
 
-Q_LOGGING_CATEGORY(lcTaskBackend, "krema.tasks")
+Q_LOGGING_CATEGORY(lcTaskBackend, "krema.tasks", QtInfoMsg)
 
 namespace krema::tasks
 {

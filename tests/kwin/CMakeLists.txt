@@ -92,6 +92,18 @@ target_link_libraries(krema_showdesktop_tests PRIVATE
     krema_lib
 )
 
+add_executable(krema_background_blur_tests
+    test_background_blur.cpp
+)
+
+kde_target_enable_exceptions(krema_background_blur_tests PRIVATE)
+
+target_link_libraries(krema_background_blur_tests PRIVATE
+    Catch2::Catch2
+    Qt6::Test
+    krema_lib
+)
+
 add_executable(krema_tooltip_tests
     test_tooltip_geometry.cpp
 )
@@ -190,6 +202,11 @@ if(KWIN_WAYLAND_EXECUTABLE AND DBUS_RUN_SESSION_EXECUTABLE)
         ENVIRONMENT "KREMA_TEST_KWIN_EFFECTS=${CMAKE_CURRENT_SOURCE_DIR}/effects"
     )
 
+    add_test(NAME krema_background_blur_tests
+        COMMAND ${DBUS_RUN_SESSION_EXECUTABLE} -- ${CMAKE_SOURCE_DIR}/tests/run-with-kwin.sh $<TARGET_FILE:krema_background_blur_tests>
+    )
+    # Catch2 exits with 4 when every test case was skipped: this KWin cannot blur.
+    set_tests_properties(krema_background_blur_tests PROPERTIES TIMEOUT 120 SKIP_RETURN_CODE 4)
     add_test(NAME krema_tooltip_tests
         COMMAND ${DBUS_RUN_SESSION_EXECUTABLE} -- ${CMAKE_SOURCE_DIR}/tests/run-with-kwin.sh $<TARGET_FILE:krema_tooltip_tests>
     )
@@ -218,5 +235,5 @@ if(KWIN_WAYLAND_EXECUTABLE AND DBUS_RUN_SESSION_EXECUTABLE)
     )
     set_tests_properties(krema_panel_margin_tests PROPERTIES TIMEOUT 300)
 else()
-    message(STATUS "kwin_wayland or dbus-run-session not found: krema_kwin_tests, krema_selected_output_tests, krema_grouped_activation_tests, krema_task_icons_tests, krema_launch_in_place_tests, krema_showdesktop_tests, krema_tooltip_tests, krema_hittest_tests, krema_preview_tests, krema_delegate_geometry_tests and krema_panel_margin_tests are built but not registered with CTest")
+    message(STATUS "kwin_wayland or dbus-run-session not found: krema_kwin_tests, krema_selected_output_tests, krema_grouped_activation_tests, krema_task_icons_tests, krema_launch_in_place_tests, krema_showdesktop_tests, krema_background_blur_tests, krema_tooltip_tests, krema_hittest_tests, krema_preview_tests, krema_delegate_geometry_tests and krema_panel_margin_tests are built but not registered with CTest")
 endif()

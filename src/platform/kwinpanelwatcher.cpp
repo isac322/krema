@@ -13,6 +13,7 @@
 #include <QDBusReply>
 #include <QDBusServiceWatcher>
 #include <QDir>
+#include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -23,7 +24,7 @@
 #include <cmath>
 #include <limits>
 
-Q_LOGGING_CATEGORY(lcPanelWatcher, "krema.platform.panelwatcher")
+Q_LOGGING_CATEGORY(lcPanelWatcher, "krema.platform.panelwatcher", QtInfoMsg)
 
 namespace krema
 {
@@ -144,6 +145,37 @@ function track(w) {
         w.hiddenChanged.connect(schedule);
     }
 }
+
+// A crashed or killed Krema cannot unload this script, and KWin would run it
+// until the end of the session. Krema's surfaces go away with it: ask the bus
+// a moment later, when it has noticed too. Rebuilt docks also end up here.
+// While Krema has no surface (it is starting, or no output is left) nothing
+// would announce its end, so keep asking.
+var farewell = new QTimer();
+farewell.singleShot = true;
+function hasSurface() {
+    return workspace.windowList().some(function (w) {
+        return w.pid === kremaPid && !w.deleted;
+    });
+}
+farewell.timeout.connect(function () {
+    callDBus("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameHasOwner", "%2", function (alive) {
+        if (!alive) {
+            callDBus("org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting", "unloadScript", "%6");
+        } else if (!hasSurface()) {
+            farewell.interval = 1000;
+            farewell.start();
+        }
+    });
+});
+farewell.interval = 1000;
+farewell.start();
+workspace.windowRemoved.connect(function (w) {
+    if (w.pid === kremaPid) {
+        farewell.interval = 200;
+        farewell.start();
+    }
+});
 
 debounce.timeout.connect(report);
 workspace.windowAdded.connect(function (w) {
@@ -346,7 +378,8 @@ bool KWinPanelWatcher::ensureScriptFile()
                                                             bus.baseService(),
                                                             m_objectPath,
                                                             kWatcherInterface,
-                                                            QString::number(kEdgeTriggerThickness));
+                                                            QString::number(kEdgeTriggerThickness),
+                                                            QFileInfo(file->fileName()).completeBaseName());
     file->write(script.toUtf8());
     file->flush();
     m_scriptFile = std::move(file);
@@ -363,10 +396,11 @@ void KWinPanelWatcher::load()
         return;
     }
 
-    // A fresh plugin name per load: KWin unloads scripts with deleteLater(),
-    // so a previous name may still be taken.
+    // Named after the file, so that the script knows its own name. The name is
+    // new for every watcher: KWin unloads scripts with deleteLater(), so a
+    // previous one may still be taken.
     const quint64 generation = ++m_generation;
-    m_pluginName = QStringLiteral("krema-panels-%1-%2").arg(QCoreApplication::applicationPid()).arg(generation);
+    m_pluginName = QFileInfo(m_scriptFile->fileName()).completeBaseName();
 
     auto loadCall = scriptingCall(m_kwinOwner, QStringLiteral("loadScript"));
     loadCall << m_scriptFile->fileName() << m_pluginName;

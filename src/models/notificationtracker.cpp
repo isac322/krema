@@ -29,7 +29,7 @@
 #include <QRegularExpression>
 #include <QTimer>
 
-Q_LOGGING_CATEGORY(lcNotif, "krema.notifications")
+Q_LOGGING_CATEGORY(lcNotif, "krema.notifications", QtInfoMsg)
 
 namespace krema
 {

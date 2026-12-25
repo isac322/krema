@@ -32,6 +32,14 @@ accept input on the whole surface). Without
 KWin scripting, panel-relative placement is unavailable; both reveal choices
 use the dock surface's screen-edge strip.
 
+A script stays in KWin until it is unloaded, even when the process that loaded
+it is gone. Krema unloads its panel script when it quits, including on SIGTERM
+and SIGINT. After a crash or SIGKILL the script unloads itself: when a surface
+of Krema is removed, and every second while Krema has none, it asks the bus
+whether Krema's unique name still has an owner (`NameHasOwner`) and otherwise
+calls `unloadScript` with its own plugin name, which is the base name of the
+script file.
+
 ## D-Bus API (service `org.kde.KWin`)
 
 | Object / interface | Method | Notes |

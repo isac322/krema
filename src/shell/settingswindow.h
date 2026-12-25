@@ -29,8 +29,8 @@ class SettingsHistory;
  * Settings dialog window.
  *
  * Creates the window from SettingsDialog.qml (a sidebar of pages next to the
- * selected page) on every open and destroys it once it is closed. The QML
- * engine and the compiled component are kept for faster reopening.
+ * selected page) on every open and destroys it, together with its QML engine,
+ * once it is closed: they take more memory than the rest of the dock.
  *
  * One instance serves every dock and must outlive dock shells: settings
  * handlers (e.g. Monitor mode) rebuild the shells while they are running.
@@ -65,6 +65,9 @@ class SettingsWindow : public QObject
     /// The custom border color as the dock draws it (Header color when the
     /// stored value is invalid).
     Q_PROPERTY(QColor customBorderColor READ customBorderColor NOTIFY panelColorsChanged)
+    /// Colours picked in any ColorPopover since Krema started, latest first,
+    /// as colour strings.
+    Q_PROPERTY(QStringList recentColors READ recentColors NOTIFY recentColorsChanged)
     /// Undo history of the open window. The keys are the kcfg names of the
     /// settings the next step changes.
     Q_PROPERTY(bool canUndo READ canUndo NOTIFY canUndoChanged)
@@ -103,15 +106,17 @@ public:
     [[nodiscard]] QColor systemPanelColor() const;
     [[nodiscard]] QColor accentPanelColor() const;
     [[nodiscard]] QColor customBorderColor() const;
+    [[nodiscard]] QStringList recentColors() const;
     [[nodiscard]] bool canUndo() const;
     [[nodiscard]] bool canRedo() const;
     [[nodiscard]] QStringList undoKeys() const;
     [[nodiscard]] QStringList redoKeys() const;
     [[nodiscard]] int revision() const;
 
+    /// Puts @p color in front of recentColors.
+    Q_INVOKABLE void rememberColor(const QString &color);
     /// Stores a setting changed on the dock itself (see SettingsHistory::adopt).
     void adoptFromDock(const QString &key, const QVariant &value);
-
     Q_INVOKABLE void undo();
     Q_INVOKABLE void redo();
     /// Reset settings (kcfg names) to their defaults as one undo step.
@@ -156,6 +161,7 @@ Q_SIGNALS:
     void screenGeometryChanged();
     void previewAppsChanged();
     void panelColorsChanged();
+    void recentColorsChanged();
     void canUndoChanged();
     void canRedoChanged();
     void undoKeysChanged();
@@ -170,6 +176,8 @@ private:
     void open(const QString &defaultModule);
     QQuickWindow *createWindow(const QString &defaultModule);
     void onWindowHidden(QQuickWindow *win);
+    /// Drops the QML engine once no settings window uses it.
+    void releaseEngine();
     void watchScreen(QScreen *screen);
     void updateAvailableScreens();
     void updateScreenGeometry();
@@ -187,6 +195,7 @@ private:
     // Closed windows whose deferred deletion has not run yet.
     QList<QPointer<QQuickWindow>> m_closedWindows;
     QVariantList m_availableScreens;
+    QStringList m_recentColors;
     bool m_hasSelectedMonitorFallback = false;
     bool m_visible = false;
     QUrl m_wallpaperUrl;

@@ -5,7 +5,6 @@ import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
-import "recentcolors.js" as RecentColors
 
 // Colour picker next to the item that opens it: a saturation and brightness
 // field, a hue strip, with `showAlphaChannel` a strip for the opacity, and
@@ -48,7 +47,7 @@ QQC2.Popup {
 
     function _loadRecentColors() {
         // An opacity from another setting may not apply here.
-        const keys = RecentColors.colors.map(color => _key(Qt.color(color)))
+        const keys = SettingsWindow.recentColors.map(color => _key(Qt.color(color)))
         _recentColors = keys.filter((key, index) => keys.indexOf(key) === index)
     }
 
@@ -56,7 +55,7 @@ QQC2.Popup {
     onAboutToHide: {
         // The colour settled on, not every one a drag passed through.
         if (_changed && _key(_color) !== _openedWith) {
-            RecentColors.remember(_key(_color))
+            SettingsWindow.rememberColor(_key(_color))
         }
     }
     onClosed: _loadRecentColors()

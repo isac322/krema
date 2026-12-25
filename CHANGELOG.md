@@ -14,13 +14,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Added an optional Trash item (Settings → Behavior → Items in the dock). It uses the full-color theme icon and shows whether the Trash is empty, opens it with a click, moves files dropped on it to the Trash, empties it from the context menu after a confirmation, and can be dragged to any place, in the dock or in its picture in Settings. It is not available in the Flatpak package (#93).
 - With the Trash item, dragging files to the screen edge brings up a hidden dock, so they can be dropped on it in the Auto hide and Dodge windows modes.
 - Added an optional app menu button to the dock: a searchable menu of all installed apps with categories, full keyboard use, and "Pin to Dock" from its right-click menu. Turn it on under Settings > Position; a global shortcut can be assigned in System Settings (#166).
+- Pressing and holding an icon opened its menu, as in the macOS Dock
 
 ### Changed
 
+- Dragging a dock icon worked as in the macOS Dock: it started as soon as the pointer moved, the icon followed the pointer anywhere on the screen, the other icons slid aside to show where it would land, and it flew into place when let go
+- Dragging an app off the dock removed it only after "Remove" showed; letting go earlier put the icon back
+- Pressing an icon darkened it smoothly
 - Renamed the "Pinned and running apps" group of the Behavior settings to "Items in the dock"; its picture showed all pinned apps instead of the first few.
+- Hovering the dock used about 40% less CPU time
+- Closing Settings gave most of its memory back, and opening it repeatedly no longer made Krema grow
+- Krema no longer filled the system journal with debug messages; start it with `QT_LOGGING_RULES="krema.*=true"` to see them
 
 ### Fixed
 
+- Blurred the desktop behind the dock right from the start on Plasma 6.7 and newer; it could stay sharp until the dock changed its size.
 - Made the dock background follow color scheme and accent color changes right away; it kept the old color until a restart.
 - Stopped a dock on the left or right edge from sliding in and out endlessly in Dodge windows while a window covered it.
 - Stopped a covered dock in Dodge windows from reopening after "Toggle Dock" was pressed again while it was still sliding in.
@@ -29,6 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Reduced Krema's CPU use by reporting pointer movement only when it entered or left a screen-edge strip.
 - Stopped other programs from posing as KWin to show or move the dock, and ignored impossible panel positions.
 - Moved the dock back to the screen edge while KWin restarts, instead of trusting old panel positions.
+- Krema no longer left a script running in KWin after it was stopped or crashed; each restart used to add another
 - Stopped Krema from crashing when a file dropped on an app icon started that app.
 - Dropped files on the icon under the pointer when the dock was on the left or right edge; another icon could receive them before.
 - Kept a starting app where it was dropped in the dock; it jumped to the end when its window opened.

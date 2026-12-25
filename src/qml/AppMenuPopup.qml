@@ -17,7 +17,7 @@ import com.bhyoo.krema 1.0
 Item {
     id: root
 
-    // C++ context properties: AppMenu, DockView
+    // C++ singletons of this dock: AppMenu, DockView
 
     // Read by AppMenuController to place the surface.
     readonly property int preferredWidth: Kirigami.Units.gridUnit * 40

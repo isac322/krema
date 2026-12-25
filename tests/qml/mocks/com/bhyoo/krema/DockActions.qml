@@ -17,7 +17,7 @@ QtObject {
     function cycleWindows(i, forward) { _record("cycleWindows", arguments) }
     function moveTask(from, to) { _record("moveTask", arguments) }
     function addLauncher(url) { _record("addLauncher", arguments); return true }
-    function removeLauncher(i) { _record("removeLauncher", arguments) }
+    function removeLauncher(url) { _record("removeLauncher", arguments) }
     function openUrlsWithTask(i, urls) { _record("openUrlsWithTask", arguments) }
 
     // Restores every property listed in _resettable to its declared value.

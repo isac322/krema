@@ -4,6 +4,8 @@
         <file>externaldrop.js</file>
         <file>shadowgeometry.js</file>
         <file>DockItem.qml</file>
+        <file>DockIcon.qml</file>
+        <file>DragGhost.qml</file>
         <file>PanelBackground.qml</file>
         <file>ZoomAnimationProfile.qml</file>
         <file>SettingsDialog.qml</file>
@@ -21,7 +23,6 @@
         <file>settings/SwatchRow.qml</file>
         <file>settings/ColorPopover.qml</file>
         <file>settings/dockapps.js</file>
-        <file>settings/recentcolors.js</file>
         <file>settings/SettingsGroup.qml</file>
         <file>settings/SettingRow.qml</file>
         <file>settings/SwitchRow.qml</file>

@@ -45,6 +45,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Stopped file drops on the dock from telling the source app that the files were moved, for example with Shift held; that app could then delete them.
 - Showed window titles that contain HTML tags as plain text in dock tooltips.
 - Stopped Krema from quitting when a file operation finished while no dock was on screen, for example during startup.
+- Fixed a cause of freezes after many monitor changes in "Follow active display" mode with the gap measured from the screen edge.
+- Kept the dock of the other monitors hidden after unlocking the screen in "Follow active display" mode.
 - Stopped the dock from taking clicks meant for the window above it after a preview or right-click menu closed with the pointer away from the dock.
 
 ## [0.14.0] - 2026-12-24

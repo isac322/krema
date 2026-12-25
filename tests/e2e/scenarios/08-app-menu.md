@@ -58,7 +58,8 @@ filtering, ranking and categories: `tests/unit/test_app_menu_model.cpp`.
 3. Open the menu, click another window.
 4. Open the menu, right-click its button and choose "Settings...".
 5. Open the menu, click a task in the dock, holding the button for a moment.
-6. Open and close the menu again within a few milliseconds, many times.
+6. Open and close the menu again within a few milliseconds, many times. Then close
+   it and toggle it an odd number of times just as it disappears.
 7. With a dock on each of two outputs, open one menu and press the other dock.
 8. Press the menu button, slide onto a task while holding, release. Do it with the
    menu closed and with the menu open.
@@ -72,7 +73,8 @@ filtering, ranking and categories: `tests/unit/test_app_menu_model.cpp`.
 - In 4 the dock's menu stays usable by mouse and keyboard and Settings opens.
 - In 5 the task is activated as well. The space above the panel that zoomed
   icons used belongs to the windows below again.
-- In 6 the previous window is active and no menu surface is left each time.
+- In 6 the previous window is active and no menu surface is left each time. After an
+  odd number of toggles the menu is open and stays open. The dock keeps responding.
 - In 7 the menu closes; pressing the other dock's button moves it there.
 - In 8 only the menu opens or closes; the task is neither activated nor dragged.
 - In 9 the menu closes and the window gets the click.
@@ -83,6 +85,7 @@ filtering, ranking and categories: `tests/unit/test_app_menu_model.cpp`.
 `test_menu002_a_held_click_on_a_task_still_activates_it`,
 `test_menu002_dock_releases_its_zoom_area_after_the_menu`,
 `test_menu002_quick_reopen_and_close_leaves_no_surface`,
+`test_menu002_quick_toggles_end_open`,
 `test_menu002_zoom_area_is_free_while_the_menu_is_open`,
 `test_menu002_reopened_while_closing_starts_over`,
 `test_menu002_button_press_slid_onto_a_task_does_not_activate_it`;

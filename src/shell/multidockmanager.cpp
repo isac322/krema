@@ -514,11 +514,7 @@ void MultiDockManager::setShellVisible(DockShell *shell, bool visible)
 
     // hide() unmaps the layer surface, which releases its exclusive zone;
     // show() recreates it with the zone of the current visibility mode.
-    if (visible) {
-        shell->view()->show();
-    } else {
-        shell->view()->hide();
-    }
+    shell->view()->setShown(visible);
 }
 
 void MultiDockManager::onScreenAdded(QScreen *screen)

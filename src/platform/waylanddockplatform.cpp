@@ -10,17 +10,20 @@
 #include <QLoggingCategory>
 #include <QPainter>
 #include <QPlatformSurfaceEvent>
+#include <QPointer>
 #include <QQuickWindow>
 #include <QRasterWindow>
 #include <QRunnable>
 #include <QSemaphore>
 #include <QThread>
+#include <QTimer>
 #include <qpa/qplatformnativeinterface.h>
 
 #include <wayland-client.h>
 
 #include <algorithm>
 #include <functional>
+#include <utility>
 
 Q_LOGGING_CATEGORY(lcWayland, "krema.platform.wayland", QtInfoMsg)
 
@@ -258,6 +261,43 @@ void commitSurfaceNow(QWindow *window)
 {
     const RenderPause pause(window);
     commitWithPause(window, pause);
+}
+
+void afterCompositorCaughtUp(QObject *context, std::function<void()> done)
+{
+    auto *waylandApp = qGuiApp->nativeInterface<QNativeInterface::QWaylandApplication>();
+    if (!waylandApp) {
+        QTimer::singleShot(0, context, std::move(done));
+        return;
+    }
+    // QtWayland answers a keyboard focus event with a sync of its own and
+    // changes the active window after that, so one round trip is not enough.
+    struct Request {
+        wl_display *display;
+        QPointer<QObject> context;
+        std::function<void()> done;
+        int roundTrips = 2;
+    };
+    static constexpr auto sync = [](Request *request, const wl_callback_listener *listener) {
+        wl_callback_add_listener(wl_display_sync(request->display), listener, request);
+    };
+    static const wl_callback_listener listener = {
+        .done =
+            [](void *data, wl_callback *callback, uint32_t) {
+                wl_callback_destroy(callback);
+                auto *request = static_cast<Request *>(data);
+                if (--request->roundTrips > 0) {
+                    sync(request, &listener);
+                    return;
+                }
+                if (request->context) {
+                    // Qt queues the change of the active window as well.
+                    QTimer::singleShot(0, request->context, std::move(request->done));
+                }
+                delete request;
+            },
+    };
+    sync(new Request{waylandApp->display(), context, std::move(done)}, &listener);
 }
 
 WaylandDockPlatform::WaylandDockPlatform() = default;

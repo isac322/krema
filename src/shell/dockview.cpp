@@ -15,6 +15,7 @@
 #include "utils/qmlenginesingleton.h"
 #include "utils/surfacegeometry.h"
 #include "utils/zoomlayoutvariant.h"
+#include "windowhider.h"
 
 #include <QDBusConnection>
 #include <QEvent>
@@ -36,6 +37,7 @@ namespace krema
 DockView::DockView(std::unique_ptr<DockPlatform> platform, KremaSettings *settings, QWindow *parent)
     : QQuickView(parent)
     , m_platform(std::move(platform))
+    , m_hider(new WindowHider(this))
     , m_settings(settings)
 {
     setColor(Qt::transparent);
@@ -163,7 +165,7 @@ QColor DockView::backgroundColor() const
 
 QQuickItem *DockView::dragLayer() const
 {
-    return m_dragLayer && m_dragLayer->isVisible() ? m_dragLayer->contentItem() : nullptr;
+    return m_dragLayer && m_dragLayer->isShown() ? m_dragLayer->contentItem() : nullptr;
 }
 
 void DockView::showDragLayer()
@@ -172,7 +174,7 @@ void DockView::showDragLayer()
         m_dragLayer = std::make_unique<DragLayer>();
         connect(m_dragLayer.get(), &DragLayer::painted, this, &DockView::dragLayerPainted);
     }
-    if (m_dragLayer->isVisible()) {
+    if (m_dragLayer->isShown()) {
         return;
     }
     m_dragLayer->showOver(this, m_edge);
@@ -182,7 +184,7 @@ void DockView::showDragLayer()
 void DockView::hideDragLayer()
 {
     if (dragLayer()) {
-        m_dragLayer->hide();
+        m_dragLayer->dismiss();
         Q_EMIT dragLayerChanged();
     }
 }
@@ -567,23 +569,47 @@ void DockView::handleScreenChanged(QScreen *newScreen)
 
     // Not created yet: this is the screen assignment made while the platform
     // window is being created, and the surface will be created on newScreen.
-    // hide()+show() here would re-enter QWindow::create() and leak a second
+    // Recreating it here would re-enter QWindow::create() and leak a second
     // platform window whose QWindow pointer dangles after this view is destroyed.
     if (!handle()) {
         return;
     }
 
-    // Force surface re-creation: the compositor destroys the layer-shell surface
-    // when the associated output is removed. hide()+show() creates a fresh surface.
-    hide();
-    updateSize();
-    refreshPanelInset();
-    applyBackgroundStyle();
-    show();
-    if (m_visibilityController) {
-        m_visibilityController->updateEdgeTriggerStrip();
-        m_visibilityController->requestEvaluate();
+    // The compositor destroys the layer-shell surface when the associated
+    // output is removed.
+    recreateSurface();
+}
+
+void DockView::setShown(bool shown)
+{
+    m_shown = shown;
+    if (!shown) {
+        if (!m_hider->isPending()) {
+            m_hider->hide();
+        }
+    } else if (!m_recreating) { // else shown once that is done
+        m_hider->cancel();
+        show();
     }
+}
+
+void DockView::recreateSurface()
+{
+    // hide()+show() creates a fresh surface.
+    m_recreating = true;
+    m_hider->hide([this]() {
+        m_recreating = false;
+        updateSize();
+        refreshPanelInset();
+        applyBackgroundStyle();
+        if (m_shown) {
+            show();
+        }
+        if (m_visibilityController) {
+            m_visibilityController->updateEdgeTriggerStrip();
+            m_visibilityController->requestEvaluate();
+        }
+    });
 }
 
 void DockView::handleScreenGeometryChanged()
@@ -616,14 +642,7 @@ void DockView::handleScreenLockChanged(bool active)
 
     qCDebug(lcDockView) << "Screen unlocked — recovering dock";
     // Surface may have been destroyed during DPMS-off while locked.
-    // hide()+show() ensures a fresh surface on the current screen.
-    hide();
-    updateSize();
-    applyBackgroundStyle();
-    show();
-    if (m_visibilityController) {
-        m_visibilityController->requestEvaluate();
-    }
+    recreateSurface();
 }
 
 void DockView::setFillRect(const QRectF &rect, qreal cornerRadius)

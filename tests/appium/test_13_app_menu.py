@@ -267,6 +267,30 @@ def test_menu002_quick_reopen_and_close_leaves_no_surface(krema: Krema, apps: Te
 
 
 @pytest.mark.kremarc(MENU_ON)
+@pytest.mark.parametrize("lead_ms", [90, 100, 110, 120, 140])
+def test_menu002_quick_toggles_end_open(krema: Krema, apps: TestWindows, lead_ms: int) -> None:
+    alpha = apps.open("Alpha")
+    wait_until(alpha.is_active, message="Alpha active")
+    open_with_mouse(krema)
+    invoke_shortcut("toggle-app-menu")
+    wait_until(alpha.is_active, message="Alpha active after the first close")
+    # Reopened around the moment its surface goes away, the menu once took the
+    # late leave event for a click elsewhere and closed, or froze the dock.
+    for step in range(24):
+        invoke_shortcut("toggle-app-menu")
+        wait_open(krema)
+        time.sleep(0.2)
+        invoke_shortcut("toggle-app-menu")
+        time.sleep(lead_ms / 1000)
+        for _ in range((3, 5, 9)[step % 3]):
+            invoke_shortcut("toggle-app-menu")
+        time.sleep(0.4)
+        assert menu_window(krema) is not None, f"menu closed by itself in step {step}"
+        invoke_shortcut("toggle-app-menu")
+        wait_until(alpha.is_active, timeout=3, message=f"Alpha active after step {step}")
+
+
+@pytest.mark.kremarc(MENU_ON)
 def test_menu003_keyboard_only_pin(krema: Krema, apps: TestWindows) -> None:
     window = apps.open("Alpha")
     krema.wait_for_item("Alpha")

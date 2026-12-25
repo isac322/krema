@@ -118,7 +118,13 @@ DockVisibilityController::DockVisibilityController(DockPlatform *platform,
 
     connectModelSignals();
 
-    connect(m_showDesktop.get(), &KWinShowDesktopWatcher::showingDesktopChanged, this, &DockVisibilityController::requestEvaluate);
+    // Other modes do not depend on it: re-evaluating Auto hide would hide a
+    // dock revealed with Toggle Dock.
+    connect(m_showDesktop.get(), &KWinShowDesktopWatcher::showingDesktopChanged, this, [this]() {
+        if (m_mode == DockPlatform::VisibilityMode::DodgeWindows) {
+            requestEvaluate();
+        }
+    });
 }
 
 DockVisibilityController::~DockVisibilityController() = default;

@@ -6,6 +6,8 @@
 //
 // Must run under run-with-kwin.sh.
 
+#include "../isolatedsession.h"
+
 #include "shell/windowhider.h"
 
 #include <catch2/catch_session.hpp>
@@ -248,6 +250,8 @@ TEST_CASE("An animating window is hidden between frames every time", "[window-hi
 
 int main(int argc, char *argv[])
 {
+    krema::test::requireIsolatedSession();
+
     qputenv("QSG_RENDER_LOOP", "threaded");
     QGuiApplication application(argc, argv);
     return Catch::Session().run(argc, argv);

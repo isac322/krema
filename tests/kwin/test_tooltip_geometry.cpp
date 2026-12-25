@@ -14,6 +14,8 @@
 //
 // Must run under run-with-kwin.sh.
 
+#include "../isolatedsession.h"
+
 #include "krema.h"
 #include "models/dockmodel.h"
 #include "models/launcherentrytracker.h"
@@ -191,6 +193,8 @@ TEST_CASE("Launcher tooltip lies inside the dock surface on every edge", "[toolt
 
 int main(int argc, char *argv[])
 {
+    krema::test::requireIsolatedSession();
+
     // Opt into the layer-shell platform plugin. Equivalent to the deprecated
     // LayerShellQt::Shell::useLayerShell(), which only sets this variable.
     qputenv("QT_WAYLAND_SHELL_INTEGRATION", "layer-shell");

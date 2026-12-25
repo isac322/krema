@@ -11,6 +11,7 @@
 #
 # Usage: version-while-running.sh <krema-binary> <expected-version-string>
 
+. "$(dirname "$0")/isolated-session.sh"
 set -eu
 
 bin=$1

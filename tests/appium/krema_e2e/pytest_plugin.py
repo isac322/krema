@@ -12,6 +12,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any, Iterator
 
+import e2e_session
 import pytest
 
 from . import env, kwin
@@ -146,14 +147,17 @@ def pytest_runtestloop(session: pytest.Session) -> bool | None:
             raise session.Interrupted(f"{session.testsfailed} error during collection")
         return True
 
+    if session.config.option.collectonly:
+        return None
+    # Before any fixture runs.
+    if not (e2e_session.in_session() and e2e_session.has_private_homes()):
+        raise pytest.UsageError(f"{e2e_session.REFUSAL} (--collect-only works anywhere.)")
+
     queue_env = os.environ.get("KREMA_E2E_WORKQUEUE")
     if not queue_env:
         return None
     if session.testsfailed and not session.config.option.continue_on_collection_errors:
         raise session.Interrupted(f"{session.testsfailed} error during collection")
-    if session.config.option.collectonly:
-        return True
-
     queue_dir = Path(queue_env)
     if not queue_dir.is_dir():
         raise pytest.UsageError(f"KREMA_E2E_WORKQUEUE directory does not exist: {queue_dir}")

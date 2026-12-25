@@ -17,7 +17,7 @@ Each `tst_*.qml` file is its own ctest entry (`qml_tst_*`, label `qml`). To
 run a single test function directly:
 
 ```sh
-QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_QUICK_CONTROLS_STYLE=Basic \
+QT_QUICK_BACKEND=software QT_QUICK_CONTROLS_STYLE=Basic \
   build/bin/krema_qml_tests -input tests/qml/tst_dockitem_zoom.qml test_peakAtHoveredItemEqualsMaxZoom
 ```
 

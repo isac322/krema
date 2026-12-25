@@ -54,9 +54,11 @@ foreach(test_name IN LISTS KREMA_QML_TEST_FILES)
     add_test(NAME qml_${test_name}
         COMMAND krema_qml_tests -input ${CMAKE_CURRENT_SOURCE_DIR}/${test_name}.qml
     )
+    # tst_dock_main takes about 110 s even on an idle machine: hundreds of
+    # cases wait for real animations.
     set_tests_properties(qml_${test_name} PROPERTIES
         LABELS "qml"
-        TIMEOUT 120
+        TIMEOUT 300
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;QT_QUICK_CONTROLS_STYLE=Basic;LANGUAGE=en_US;XDG_CONFIG_HOME=${CMAKE_CURRENT_BINARY_DIR}/xdg-config;XDG_CACHE_HOME=${CMAKE_CURRENT_BINARY_DIR}/xdg-cache"
     )
 endforeach()

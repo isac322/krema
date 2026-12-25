@@ -69,6 +69,8 @@ What it does:
 3. Starts PipeWire, then `selenium-webdriver-at-spi-run`, which creates a
    private D-Bus session, `kwin_wayland --virtual`, the AT-SPI bus, and the
    WebDriver server on `:4723`, and finally runs pytest inside that session.
+   Started any other way, pytest refuses to run a test, so that the suite
+   never acts on your desktop; `--collect-only` works anywhere.
 
 With CMake: `-DBUILD_TESTING=ON -DKREMA_E2E_TESTS=ON` registers the whole
 suite as the CTest test `krema_e2e` (label `e2e`), which calls

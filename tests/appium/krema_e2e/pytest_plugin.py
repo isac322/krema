@@ -139,6 +139,20 @@ class _SessionKeepAlive:
         return self._chain
 
 
+def _require_e2e_session() -> None:
+    """Stop before any fixture runs unless this is the private session that
+    entrypoint.sh started: the suite presses keys, restarts Krema and drives
+    KWin, which would act on the user's desktop."""
+    parts = [os.environ.get(name, "") for name in ("XDG_RUNTIME_DIR", "WAYLAND_DISPLAY", "DBUS_SESSION_BUS_ADDRESS")]
+    if all(parts) and os.environ.get("KREMA_E2E_SESSION") == " ".join(parts) and "WAYLAND_SOCKET" not in os.environ:
+        return
+    raise pytest.UsageError(
+        "Refusing to run outside the private E2E session: these tests would act on your desktop. "
+        "Run them with tests/appium/run-e2e.sh or tests/distro/run-distro-e2e.sh "
+        "(--collect-only works anywhere)."
+    )
+
+
 @pytest.hookimpl(tryfirst=True)
 def pytest_runtestloop(session: pytest.Session) -> bool | None:
     if session.config.getoption("--list-multi-outputs"):
@@ -146,14 +160,15 @@ def pytest_runtestloop(session: pytest.Session) -> bool | None:
             raise session.Interrupted(f"{session.testsfailed} error during collection")
         return True
 
+    if session.config.option.collectonly:
+        return None
+    _require_e2e_session()
+
     queue_env = os.environ.get("KREMA_E2E_WORKQUEUE")
     if not queue_env:
         return None
     if session.testsfailed and not session.config.option.continue_on_collection_errors:
         raise session.Interrupted(f"{session.testsfailed} error during collection")
-    if session.config.option.collectonly:
-        return True
-
     queue_dir = Path(queue_env)
     if not queue_dir.is_dir():
         raise pytest.UsageError(f"KREMA_E2E_WORKQUEUE directory does not exist: {queue_dir}")

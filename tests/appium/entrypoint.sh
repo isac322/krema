@@ -50,6 +50,8 @@ if [ "${1:-}" = "--inner" ]; then
         done
         break
     done
+    # krema_e2e/pytest_plugin.py runs tests only in exactly this session.
+    export KREMA_E2E_SESSION="$XDG_RUNTIME_DIR $WAYLAND_DISPLAY $DBUS_SESSION_BUS_ADDRESS"
     cd "$KREMA_E2E_TESTS_DIR"
     python3 -m pytest -p no:cacheprovider --junitxml=/artifacts/junit.xml "$@" >>/artifacts/pytest.log 2>&1
     exit $?

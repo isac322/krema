@@ -20,6 +20,8 @@ QtObject {
     property real displayScale: 1
     // Compositor pointer focus (DockView::pointerInside).
     property bool pointerInside: false
+    // False while the dock is about to hide (DockView::shown).
+    property bool shown: true
     // Never mapped here: the drag ghost stays on the dock surface.
     readonly property Item dragLayer: null
     signal dragLayerPainted()
@@ -54,7 +56,7 @@ QtObject {
     }
 
     // Restores every property listed in _resettable to its declared value.
-    readonly property var _resettable: ["edge", "backgroundStyleType", "backgroundColor", "borderColor", "floatingPadding", "displayedEdgeDistance", "shadowOverflow", "iconCacheVersion", "displayScale", "fillRect", "fillRadius", "pointerInside"]
+    readonly property var _resettable: ["edge", "backgroundStyleType", "backgroundColor", "borderColor", "floatingPadding", "displayedEdgeDistance", "shadowOverflow", "iconCacheVersion", "displayScale", "fillRect", "fillRadius", "pointerInside", "shown"]
     property var _defaults: ({})
     Component.onCompleted: {
         for (const k of _resettable) _defaults[k] = this[k]

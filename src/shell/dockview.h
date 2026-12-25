@@ -55,6 +55,9 @@ class DockView : public QQuickView
     /// Qt's hover state this ignores the leave QtWayland fakes for a popup
     /// grab (see PointerFocusTracker). False without a Wayland pointer.
     Q_PROPERTY(bool pointerInside READ isPointerInside NOTIFY pointerInsideChanged)
+    /// False from the request to hide the dock on. It stays on the screen until
+    /// its frame is out and must not react to input meanwhile.
+    Q_PROPERTY(bool shown READ isShown NOTIFY shownChanged)
     /// Where QML draws an icon dragged beyond the dock surface: the content item
     /// of a surface over the whole screen, null while no drag needs it.
     Q_PROPERTY(QQuickItem *dragLayer READ dragLayer NOTIFY dragLayerChanged)
@@ -131,6 +134,7 @@ public:
     /// Show or hide the dock on its output. While hidden it stays hidden
     /// through screen changes and unlocking.
     void setShown(bool shown);
+    [[nodiscard]] bool isShown() const;
 
     // --- Platform access ---
     [[nodiscard]] DockPlatform *platform() const;
@@ -189,6 +193,7 @@ Q_SIGNALS:
     void edgeChanged();
     void sideTooltipReserveChanged();
     void pointerInsideChanged();
+    void shownChanged();
     void dragLayerChanged();
     /// The drag layer has drawn a frame.
     void dragLayerPainted();

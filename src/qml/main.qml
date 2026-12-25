@@ -130,6 +130,7 @@ Item {
     property bool keyboardNavigating: false
 
     focus: true
+    Keys.enabled: DockView.shown
 
     // Dock movement and model relayout can emit several geometry changes.
     // Debounce them until the stable slots settle; hover zoom transforms do
@@ -535,8 +536,8 @@ Item {
             // The menu gets the button's release. Without one the area would
             // miss the next press, so make it give up this one: hiding it ends
             // the grab (its own `enabled` does not).
-            dockMouseArea.visible = false
-            dockMouseArea.visible = true
+            dockMouseArea.givingUpPress = true
+            dockMouseArea.givingUpPress = false
         }
     }
 
@@ -1098,6 +1099,9 @@ Item {
 
     MouseArea {
         id: dockMouseArea
+        property bool givingUpPress: false
+        // Hiding it also ends a press or drag, unlike `enabled`.
+        visible: DockView.shown && !givingUpPress
         Accessible.ignored: true
         anchors.fill: parent
         hoverEnabled: true
@@ -1877,6 +1881,7 @@ Item {
     DropArea {
         id: externalDropArea
         objectName: "externalDropArea"
+        enabled: DockView.shown
         // With Trash, the whole surface: a hidden dock only has its reveal
         // strip under the pointer.
         readonly property bool withTrash: DockModel.trashIndex >= 0
@@ -2036,6 +2041,11 @@ Item {
         }
 
         onDropped: function(drop) {
+            if (!DockView.shown) { // the drag was here before
+                drop.accepted = false
+                _finish()
+                return
+            }
             if (withTrash) {
                 if (_offer && _dropWithTrash(drop))
                     drop.accept(Qt.CopyAction)

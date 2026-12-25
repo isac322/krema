@@ -583,7 +583,10 @@ void DockView::handleScreenChanged(QScreen *newScreen)
 
 void DockView::setShown(bool shown)
 {
-    m_shown = shown;
+    if (m_shown != shown) {
+        m_shown = shown;
+        Q_EMIT shownChanged();
+    }
     if (!shown) {
         if (!m_hider->isPending()) {
             m_hider->hide();
@@ -592,6 +595,11 @@ void DockView::setShown(bool shown)
         m_hider->cancel();
         show();
     }
+}
+
+bool DockView::isShown() const
+{
+    return m_shown;
 }
 
 void DockView::recreateSurface()

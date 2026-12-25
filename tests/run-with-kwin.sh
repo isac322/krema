@@ -9,7 +9,8 @@
 # Usage: run-with-kwin.sh <test-binary> [args...]
 # Set KREMA_TEST_OUTPUT_COUNT=3 for selected-monitor subset coverage.
 #
-# Test binaries refuse to run without this script (tests/isolatedsession.h).
+# Test programs refuse to run without this script (tests/isolatedsession.h and
+# tests/isolated-session.sh).
 
 set -eu
 
@@ -36,7 +37,8 @@ export XDG_RUNTIME_DIR="$scratch/runtime"
 export XDG_CONFIG_HOME="$scratch/config"
 export XDG_DATA_HOME="$scratch/data"
 export XDG_CACHE_HOME="$scratch/cache"
-mkdir -p "$XDG_RUNTIME_DIR" "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" "$XDG_CACHE_HOME"
+export XDG_STATE_HOME="$scratch/state"
+mkdir -p "$XDG_RUNTIME_DIR" "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "$XDG_STATE_HOME"
 chmod 700 "$XDG_RUNTIME_DIR"
 # WAYLAND_SOCKET is an open connection and wins over WAYLAND_DISPLAY.
 unset WAYLAND_DISPLAY WAYLAND_SOCKET DISPLAY QT_QPA_PLATFORM QT_WAYLAND_SHELL_INTEGRATION

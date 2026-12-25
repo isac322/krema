@@ -36,6 +36,7 @@
 #include <QTransform>
 #include <QtQml>
 
+#include <algorithm>
 #include <cmath>
 #include <memory>
 
@@ -96,7 +97,7 @@ App &app()
     return *instance;
 }
 
-/// Pins two launchers with a plain square icon.
+/// Pins four launchers with a plain square icon.
 void pinLaunchers()
 {
     const QString dataHome = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);
@@ -107,7 +108,7 @@ void pinLaunchers()
     REQUIRE(artwork.save(iconPath));
 
     QStringList launchers;
-    for (const QString &name : {QStringLiteral("a"), QStringLiteral("b")}) {
+    for (const QString &name : {QStringLiteral("a"), QStringLiteral("b"), QStringLiteral("c"), QStringLiteral("d")}) {
         QFile desktop(dataHome + QStringLiteral("/applications/krema-icon-shadow-%1.desktop").arg(name));
         REQUIRE(desktop.open(QIODevice::WriteOnly));
         desktop.write(QStringLiteral("[Desktop Entry]\nType=Application\nName=Shadow %1\nExec=true\nIcon=%2\n").arg(name, iconPath).toUtf8());
@@ -131,7 +132,7 @@ QList<QQuickItem *> dockItems(QQuickItem *root)
     return found;
 }
 
-/// The dock with both launchers, on a transparent panel.
+/// The dock with the launchers, on a transparent panel.
 struct Dock {
     krema::MultiDockManager manager{app().settings.get(), app().model.get(), app().tracker.get()};
     krema::DockView *view = nullptr;
@@ -147,7 +148,7 @@ struct Dock {
             [this, &steady] {
                 auto *shell = manager.primaryShell();
                 krema::DockView *current = shell ? shell->view() : nullptr;
-                const bool ready = current && current->isExposed() && current->rootObject() && dockItems(current->rootObject()).size() == 2;
+                const bool ready = current && current->isExposed() && current->rootObject() && dockItems(current->rootObject()).size() == 4;
                 if (!ready || current != view) {
                     view = ready ? current : nullptr;
                     steady.start();
@@ -159,6 +160,15 @@ struct Dock {
         if (view->rendererInterface()->graphicsApi() == QSGRendererInterface::Software) {
             SKIP("Shaders need a GPU or a software OpenGL");
         }
+    }
+
+    static QQuickItem *icon(QQuickItem *item)
+    {
+        const auto children = item->childItems();
+        const auto found = std::ranges::find_if(children, [](QQuickItem *child) {
+            return child->property("shadowSource").isValid();
+        });
+        return found == children.end() ? nullptr : *found;
     }
 
     QImage grab(bool shadow)
@@ -230,27 +240,98 @@ TEST_CASE("The icon shadow is drawn around the icons and not on them", "[icon-sh
     CHECK(difference.changedArtwork == 0);
     CHECK(difference.shadow > 1000);
 
-    // A press darkens the icon through a layer, which takes the icon's texture
-    // with it when it goes.
-    dock.items.first()->setProperty("isPressed", true);
-    QTest::qWait(500);
-    dock.items.first()->setProperty("isPressed", false);
-    QTest::qWait(500);
-
-    // Translucent icons do not show their own shadow, nor that of a neighbour.
+    // Neither does a translucent icon show its own shadow, whatever moves it.
+    // Its neighbours are out of reach here: they may show it.
+    settings.setIconSpacing(64);
     settings.setIconOpacityInactive(0.8);
     QTest::qWait(500);
-    const QImage translucentOff = dock.grab(false);
+    QQuickItem *item = dock.items.first();
+    QQmlListReference transforms(dock.icon(item), "transform");
+    REQUIRE(transforms.count() == 4);
+    const auto checkOwnArtwork = [&dock](const char *what) {
+        INFO(what);
+        const Difference difference = compareShadow(dock.grab(false), dock.grab(true), 0.8);
+        CHECK(difference.artwork > 2000);
+        CHECK(difference.changedArtwork == 0);
+        CHECK(difference.shadow > 1000);
+    };
+    checkOwnArtwork("at rest");
+    REQUIRE(transforms.at(1)->setProperty("y", -14));
+    checkOwnArtwork("bouncing");
+    REQUIRE(transforms.at(2)->setProperty("angle", 5));
+    checkOwnArtwork("bouncing and wiggling");
+    // A press darkens the icon through a layer, which takes the icon's texture
+    // with it when it goes.
+    item->setProperty("isPressed", true);
+    QTest::qWait(500);
+    checkOwnArtwork("pressed");
     dock.grab(true);
-    dock.items.first()->setProperty("isPressed", true);
+    item->setProperty("isPressed", false);
     QTest::qWait(500);
-    dock.items.first()->setProperty("isPressed", false);
-    QTest::qWait(500);
-    difference = compareShadow(translucentOff, dock.grab(true), 0.8);
-    CHECK(difference.artwork > 2000);
-    CHECK(difference.changedArtwork == 0);
-    CHECK(difference.shadow > 1000);
-    CHECK(dock.grab(false) == translucentOff);
+    const QImage released = dock.view->grabWindow().convertToFormat(QImage::Format_ARGB32_Premultiplied);
+    const Difference afterPress = compareShadow(dock.grab(false), released, 0.8);
+    CHECK(afterPress.changedArtwork == 0);
+    CHECK(afterPress.shadow > 1000);
+}
+
+TEST_CASE("Shadows do not jump beside neighbours while the zoom moves", "[icon-shadow]")
+{
+    pinLaunchers();
+    KremaSettings &settings = *app().settings;
+    const auto restore = qScopeGuard([&settings] {
+        settings.setDefaults();
+    });
+    const int style = GENERATE(0, 1);
+    CAPTURE(style);
+    settings.setBackgroundStyle(1);
+    settings.setZoomStyle(style);
+    settings.setMaxZoomFactor(4.0);
+    settings.setZoomSpreadFactor(0.6);
+    settings.setZoomAnimationPreset(3);
+    // No tooltip comes up meanwhile.
+    settings.setPreviewHoverDelay(600000);
+    settings.setIconOpacityInactive(0.8);
+
+    Dock dock;
+    QQuickItem *root = dock.view->rootObject();
+    const auto centre = [root](QQuickItem *item) {
+        return item->mapToItem(root, QPointF(item->width() / 2, item->height() / 2));
+    };
+    const QPointF from = centre(dock.items[1]);
+    const QPointF to = centre(dock.items[2]);
+    const qreal bottom = root->height() - from.y();
+    constexpr int steps = 24;
+
+    // How dark the shadows make the picture at every step of the pointer.
+    const auto sweep = [&](bool shadow) {
+        dock.grab(shadow);
+        QList<qint64> sums;
+        for (int step = 0; step <= steps; ++step) {
+            const qreal x = from.x() + (to.x() - from.x()) * step / steps;
+            REQUIRE(QMetaObject::invokeMethod(root, "trackPointer", Q_ARG(QVariant, x), Q_ARG(QVariant, root->height() - bottom)));
+            QTest::qWait(20);
+            const QImage image = dock.view->grabWindow().convertToFormat(QImage::Format_ARGB32_Premultiplied);
+            qint64 sum = 0;
+            for (int y = 0; y < image.height(); ++y) {
+                for (int column = 0; column < image.width(); ++column) {
+                    sum += qAlpha(image.pixel(column, y));
+                }
+            }
+            sums << sum;
+        }
+        return sums;
+    };
+    const QList<qint64> without = sweep(false);
+    const QList<qint64> with = sweep(true);
+    REQUIRE(dock.items[2]->property("currentScale").toReal() > 3.9);
+
+    for (int step = 1; step <= steps; ++step) {
+        const qint64 before = with[step - 1] - without[step - 1];
+        const qint64 now = with[step] - without[step];
+        CAPTURE(step, before, now);
+        CHECK(now > 0);
+        CHECK(std::abs(now - before) < before / 10);
+    }
 }
 
 TEST_CASE("The surface holds the shadow of a bouncing icon at the highest zoom", "[icon-shadow]")
@@ -273,10 +354,7 @@ TEST_CASE("The surface holds the shadow of a bouncing icon at the highest zoom",
     REQUIRE(dock.view->maxZoomFactor() == 8.0);
     QQuickItem *item = dock.items.first();
     item->setProperty("currentScale", 8.0);
-    QQuickItem *icon = nullptr;
-    for (QQuickItem *child : item->childItems()) {
-        icon = child->property("shadowSource").isValid() ? child : icon;
-    }
+    QQuickItem *icon = Dock::icon(item);
     REQUIRE(icon);
     // The second transform of the icon is the attention bounce.
     QQmlListReference transforms(icon, "transform");

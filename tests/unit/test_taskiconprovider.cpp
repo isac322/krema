@@ -22,7 +22,6 @@
 #include <QTemporaryDir>
 
 #include <algorithm>
-#include <memory>
 
 namespace
 {
@@ -366,8 +365,7 @@ TEST_CASE("IconShadowProvider renders a small soft shadow", "[iconshadowprovider
     // 48 px of icon and 12 px around it, however large the icon is shown.
     const QSize extent(72, 72);
     QSize size;
-    const std::unique_ptr<QQuickTextureFactory> texture(provider.requestTexture(QStringLiteral("raw:shadow?v=1"), &size, QSize(1536, 1536)));
-    const QImage image = texture->image();
+    const QImage image = provider.requestImage(QStringLiteral("raw:shadow?v=1"), &size, QSize(1536, 1536));
     REQUIRE(size == extent);
     REQUIRE(image.size() == extent);
 

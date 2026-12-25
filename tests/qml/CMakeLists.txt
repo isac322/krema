@@ -11,8 +11,6 @@ add_executable(krema_qml_tests
     main.cpp
     qmltestmocks.cpp
     qmltestmocks.h
-    ${CMAKE_SOURCE_DIR}/src/shell/iconshadowitem.h
-    ${CMAKE_SOURCE_DIR}/src/shell/iconshadowitem.cpp
 )
 
 target_compile_definitions(krema_qml_tests PRIVATE

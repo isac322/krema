@@ -193,7 +193,7 @@ Item {
             DockView.edge = data.edge
             let item = makeRow([{ display: "A", IsWindow: true }, { display: "B", IsWindow: true, IconName: "b" }]).itemAt(1)
             let icon = T.iconImage(item)
-            let layer = createTemporaryQmlObject("import com.bhyoo.krema 1.0; IconShadowLayer {}", stage)
+            let layer = createTemporaryQmlObject("import QtQuick; Item {}", stage)
 
             item.shadowLayer = layer
             compare(layer.children.length, 1)

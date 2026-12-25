@@ -71,8 +71,9 @@ Item {
     width: DockView.isVertical ? iconSize + _indicatorSpace : iconSize
     height: DockView.isVertical ? iconSize : iconSize + _indicatorSpace
 
-    /// Holds the shadows of all icons of the dock. Null without shadows.
-    property IconShadowLayer shadowLayer: null
+    /// Item under all icons of the dock that holds their shadows, so that none
+    /// falls on a neighbour. Null without shadows.
+    property Item shadowLayer: null
     /// The icon and what moves it within the cell.
     property Item shadowedIcon: null
     property var iconTransforms: []
@@ -100,7 +101,6 @@ Item {
                 transform: cell.iconTransforms
                 source: cell.shadowedIcon.shadowSource
                 icon: cell.shadowedIcon
-                shadowLayer: cell.shadowLayer
             }
         }
     }

@@ -9,7 +9,6 @@
 #include <QImage>
 #include <QPainter>
 #include <QPixmap>
-#include <QQuickWindow>
 
 #include <algorithm>
 #include <array>
@@ -19,40 +18,6 @@ namespace krema
 
 namespace
 {
-
-/// Keeps the picture out of the texture atlas: a shader needs a texture of its
-/// own, and a dock of large icons would allocate the atlas for this alone.
-class ShadowTexture : public QQuickTextureFactory
-{
-public:
-    explicit ShadowTexture(const QImage &image)
-        : m_image(image)
-    {
-    }
-
-    QSGTexture *createTexture(QQuickWindow *window) const override
-    {
-        return window->createTextureFromImage(m_image);
-    }
-
-    QSize textureSize() const override
-    {
-        return m_image.size();
-    }
-
-    int textureByteCount() const override
-    {
-        return static_cast<int>(m_image.sizeInBytes());
-    }
-
-    QImage image() const override
-    {
-        return m_image;
-    }
-
-private:
-    QImage m_image;
-};
 
 QImage softShadow(const QPixmap &icon)
 {
@@ -118,19 +83,19 @@ QImage softShadow(const QPixmap &icon)
 } // namespace
 
 IconShadowProvider::IconShadowProvider(TaskIconProvider *icons)
-    : QQuickImageProvider(QQuickImageProvider::Texture)
+    : QQuickImageProvider(QQuickImageProvider::Image)
     , m_icons(icons)
 {
 }
 
-QQuickTextureFactory *IconShadowProvider::requestTexture(const QString &id, QSize *size, const QSize &)
+QImage IconShadowProvider::requestImage(const QString &id, QSize *size, const QSize &)
 {
     // Its default size is the one the shadow is made for.
     const QImage shadow = softShadow(m_icons->requestPixmap(id, nullptr, QSize()));
     if (size) {
         *size = shadow.size();
     }
-    return new ShadowTexture(shadow);
+    return shadow;
 }
 
 } // namespace krema

@@ -459,7 +459,7 @@ Item {
     // --- Icons ---
 
     // Shadows of all icons, so that none falls on a neighbour.
-    IconShadowLayer {
+    Item {
         id: iconShadows
         x: row.x
         y: row.y
@@ -589,7 +589,6 @@ Item {
                         SampleShadow {
                             anchors.centerIn: parent
                             sampleIcon: appIcon
-                            shadowLayer: iconShadows
                             opacity: appIcon.opacity
                             visible: appIcon.visible
                         }

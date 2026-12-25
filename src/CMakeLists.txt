@@ -31,8 +31,6 @@ add_library(krema_lib STATIC
     shell/multidockmanager.cpp
     shell/dockview.h
     shell/dockview.cpp
-    shell/iconshadowitem.h
-    shell/iconshadowitem.cpp
     shell/draglayer.h
     shell/draglayer.cpp
     shell/dockvisibilitycontroller.h

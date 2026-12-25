@@ -1958,7 +1958,7 @@ Item {
             z: -0.75
             x: dockRow.x
             y: dockRow.y
-            sourceComponent: IconShadowLayer {}
+            sourceComponent: Item {}
         }
 
         // Main icon layout (Flow switches between horizontal/vertical)

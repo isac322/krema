@@ -63,8 +63,6 @@
 - src/qml/DockCell.qml
 - src/qml/IconShadow.qml
 - src/qml/shaders/icon_shadow.frag
-- src/shell/iconshadowitem.h
-- src/shell/iconshadowitem.cpp
 - src/models/iconshadowprovider.cpp
 - src/utils/surfacegeometry.h
 - src/qml/DockCell.qml
@@ -1405,7 +1403,8 @@ is covered by VIS-012.
 
 **Expected:**
 - The shadow is off by default, and icons are then drawn exactly as before.
-- The shadow lies around the icons only: their artwork, also that of translucent icons and of neighbours, looks the same as without it.
+- The shadow lies under all icons and is cut out under its own: turning it on does not change the artwork, also not of a translucent icon that wiggles, bounces, or is pressed. A translucent neighbor may show it faintly.
+- While the zoom moves, the shadows grow and shrink with their icons and never jump or flicker, with both zoom styles.
 - The app menu button, the Trash, background players, the dragged icon and the previews on every Settings page have it too.
 - Icons keep their place and size, and the dock its gap and the area that takes clicks.
 - The shadow of a magnified, bouncing icon fades out before the dock's surface ends; only the screen edge cuts it off.

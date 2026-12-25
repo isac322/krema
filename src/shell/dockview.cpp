@@ -6,7 +6,6 @@
 #include "config/screensettings.h"
 #include "dockvisibilitycontroller.h"
 #include "draglayer.h"
-#include "iconshadowitem.h"
 #include "krema.h"
 #include "models/iconshadowprovider.h"
 #include "models/taskiconprovider.h"
@@ -94,8 +93,6 @@ void DockView::initialize(QAbstractItemModel *tasksModel,
     // focus when a context menu's popup grab fakes a leave.
     m_pointerFocusTracker = std::make_unique<PointerFocusTracker>(this);
     connect(m_pointerFocusTracker.get(), &PointerFocusTracker::pointerInsideChanged, this, &DockView::pointerInsideChanged);
-
-    IconShadowLayer::registerTypes();
 
     // Register the icon image provider for QML
     m_iconProvider = new TaskIconProvider(m_settings->iconNormalization());

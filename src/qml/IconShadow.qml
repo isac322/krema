@@ -2,19 +2,19 @@
 // SPDX-FileCopyrightText: 2026 Krema Contributors
 
 import QtQuick
-import com.bhyoo.krema 1.0
 
 /**
  * Soft shadow of an icon of this item's size, drawn separately so that the
  * icon itself is not touched. IconShadowProvider renders it once, small, at the
  * same size for every icon size, zoom and display scale.
  */
-IconShadowItem {
+Item {
     id: iconShadow
 
     /// The picture from IconShadowProvider, or "" for no shadow.
     property alias source: picture.source
-    property alias cache: picture.cache
+    /// The icon as drawn (a texture provider): the shadow is cut out under it.
+    required property Item icon
 
     Image {
         id: picture
@@ -27,11 +27,7 @@ IconShadowItem {
         // krema::iconShadowMargin
         readonly property real margin: 0.25
         readonly property Item shadow: picture
-        readonly property Item icon: iconShadow.mask
-        readonly property Item firstIcon: iconShadow.firstMask
-        readonly property Item secondIcon: iconShadow.secondMask
-        readonly property rect firstRect: iconShadow.firstRect
-        readonly property rect secondRect: iconShadow.secondRect
+        property Item icon: iconShadow.icon
 
         anchors.fill: parent
         anchors.margins: -iconShadow.width * margin
@@ -39,9 +35,10 @@ IconShadowItem {
         fragmentShader: "qrc:/qml/shaders/icon_shadow.frag.qsb"
     }
 
-    // A layer (press feedback) that comes or goes replaces the icon's texture.
+    // A layer (press feedback) that comes or goes replaces the icon's texture,
+    // which the effect looks up only when told to.
     Connections {
         target: iconShadow.icon.layer
-        function onEnabledChanged() { iconShadow.refreshMask() }
+        function onEnabledChanged() { effect.iconChanged() }
     }
 }

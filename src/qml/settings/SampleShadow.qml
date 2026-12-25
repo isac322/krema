@@ -21,7 +21,7 @@ IconShadow {
 
     ShaderEffectSource {
         id: cutout
-        opacity: 0 // invisible, but kept up to date
+        visible: false
         sourceItem: shadow.sampleIcon
         sourceRect: Qt.rect((shadow.sampleIcon.width - shadow.width) / 2, (shadow.sampleIcon.height - shadow.height) / 2,
                             shadow.width, shadow.height)

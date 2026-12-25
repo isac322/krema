@@ -24,7 +24,7 @@ public:
     /// @p icons must live in the same engine.
     explicit IconShadowProvider(TaskIconProvider *icons);
 
-    QQuickTextureFactory *requestTexture(const QString &id, QSize *size, const QSize &requestedSize) override;
+    QImage requestImage(const QString &id, QSize *size, const QSize &requestedSize) override;
 
 private:
     TaskIconProvider *m_icons;

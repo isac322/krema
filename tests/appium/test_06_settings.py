@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 Krema Contributors
-"""E2E automation of tests/e2e/scenarios/06-settings.md (SET-001..SET-027).
+"""E2E automation of tests/e2e/scenarios/06-settings.md (SET-001..SET-032).
 
 The real Kirigami settings window is driven with real pointer and
 keyboard input (KWin fake-input) and located through AT-SPI. Every test
@@ -25,6 +25,7 @@ AT-SPI facts this relies on (probed in this harness):
 * Handles, tracks and timelines are ``slider[@name=<setting>]`` whose
   ``value`` is the setting. They are driven like a user: a click on the knob
   focuses the slider without changing it, then keys step it.
+* Cards that are a setting of their own are ``check_box`` elements.
 * Exact Values (Ctrl+E) is a group of ``spin_button[@name=<setting>]``.
 * Rows below the fold have no ``showing`` state and a 0x0 rect until the page
   is wheel-scrolled.
@@ -2527,3 +2528,76 @@ def test_set031_app_menu_shortcut_survives_turning_the_button_off(krema: Krema, 
     assert shortcuts.key_available(key)
     choose("At the start")
     key_toggles_menu()
+
+
+# --------------------------------------------------------------------- SET-032
+
+
+def media_card(krema: Krema, name: str):
+    return krema.wait_for(f"{SETTINGS}//check_box[@name='{name}']")
+
+
+@pytest.mark.kremarc({"PinnedLaunchers": [], "GroupedWindowClickAction": 0})
+def test_set032_media_cards_apply_persist_and_undo(krema: Krema, apps: TestWindows) -> None:
+    apps.open("Alpha")
+    open_settings(krema)
+    open_page(krema, "Window Previews")
+    cards = {
+        "Media controls": "PreviewMediaControls",
+        "Speaker badge": "AudioIndicator",
+        "Background players": "BackgroundPlayers",
+    }
+    for name, key in cards.items():
+        assert has_state(media_card(krema, name), "checked"), f"{name} is on by default"
+        click_el(krema, scroll_into_view(krema, f"{SETTINGS}//check_box[@name='{name}']"))
+        wait_until(lambda n=name: not has_state(media_card(krema, n), "checked"), message=f"{name} switched off")
+        wait_until(lambda k=key: config_value(krema, k) == "false", message=f"{key} saved")
+        time.sleep(0.8)  # changes less than 600 ms apart are one undo step
+
+    for undone, name in enumerate(reversed(cards), start=1):
+        inp.key("ctrl", "z")
+        wait_until(lambda n=name: has_state(media_card(krema, n), "checked"), message=f"{name} is back")
+        others = list(cards)[: len(cards) - undone]
+        assert not any(has_state(media_card(krema, other), "checked") for other in others), "one step per click"
+
+    # A click or the keyboard opens previews all the same, so the cards stay usable.
+    click_el(krema, krema.wait_for(f"{SETTINGS}//check_box[@name='Show window previews on hover']"))
+    wait_until(lambda: config_value(krema, "PreviewEnabled") == "false", message="hover previews off")
+    for name, key in cards.items():
+        click_el(krema, scroll_into_view(krema, f"{SETTINGS}//check_box[@name='{name}']"))
+        wait_until(lambda k=key: config_value(krema, k) == "false", message=f"{name} works without hover previews")
+
+
+@pytest.mark.parametrize("edge", [pytest.param(e, marks=pytest.mark.kremarc({"PinnedLaunchers": [], "Edge": e}))
+                                  for e in range(4)])
+def test_set032_thumbnail_handle_follows_the_pointer(krema: Krema, apps: TestWindows, edge: int) -> None:
+    """The media controls keep a small preview's popup wide, so the handle's path bends."""
+    apps.open("Alpha")
+    launch_again(krema)
+    wait_until(lambda: focused_settings(krema), timeout=15, message="Settings")
+    open_page(krema, "Window Previews")
+    xpath = f"{SETTINGS}//slider[@name='Thumbnail width']"
+
+    def handle() -> tuple[int, int]:
+        return krema.screen_rect(krema.wait_for(xpath), "settings").center
+
+    start = wait_stable(handle)
+    assert slider_value(krema.wait_for(xpath)) == 200
+    focus_slider(krema, xpath)
+    inp.key("End")
+    wait_until(lambda: slider_value(krema.wait_for(xpath)) == 320, message="largest preview")
+    end = wait_stable(handle)
+    inp.key("ctrl", "z")
+    wait_until(lambda: slider_value(krema.wait_for(xpath)) == 200, message="back at the start")
+    wait_stable(handle)
+
+    inp.press("left", *start)
+    try:
+        inp.move_path(inp.line(start, end, 12), 40)
+        wait_until(lambda: slider_value(krema.wait_for(xpath)) == 320, message="the drag to reach the largest size")
+        x, y = wait_stable(handle)
+        assert math.hypot(x - end[0], y - end[1]) <= 3, "the handle is under the pointer"
+    finally:
+        inp.release("left")
+    inp.key("ctrl", "z")
+    wait_until(lambda: slider_value(krema.wait_for(xpath)) == 200, message="the drag is one undo step")

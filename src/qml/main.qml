@@ -968,16 +968,30 @@ Item {
         return { near: restNear, far: restNear + item.secondaryExtent(scale) }
     }
 
-    // Where an item takes the pointer: from its place at rest to as far as it
-    // is drawn right now, so a bouncing icon keeps a pointer it rises from and
-    // leaves the space above it to the windows there when it is down.
-    function _drawnSpan(item) {
+    // Span on the secondary axis that keeps the hover of an item: from its
+    // resting place to where a running animation has lifted it.
+    function _keptSpan(item) {
         const span = _secondarySpan(item, item.currentScale)
         const reach = item.drawnReach * item.currentScale
         if (DockView.edge === 1 || DockView.edge === 3)
             span.near -= reach
         else
             span.far += reach
+        return span
+    }
+
+    // The part of it that shows the icon right now. An icon at rest includes
+    // the strip of its indicator dots; a lifted one leaves that behind.
+    function _drawnSpan(item) {
+        const span = _keptSpan(item)
+        const lift = item.drawnReach - 2 * item.drawnSwell
+        if (lift <= 0) return span
+        const scale = item.currentScale
+        const behind = lift * scale + item.secondaryExtent(scale) - root._iconSize * scale
+        if (DockView.edge === 1 || DockView.edge === 3)
+            span.far -= behind
+        else
+            span.near += behind
         return span
     }
 
@@ -1184,50 +1198,8 @@ Item {
             return
         }
 
-        // The icon under the pointer as it is on screen, also while the zoom
-        // eases in or out. Slots may overlap: the closest icon wins and comes to
-        // the front (z). Past double size, neighbours are held at the screen
-        // edges far from their places, and the one closest at rest is the most
-        // magnified one.
-        // The space around an icon belongs to it only where no icon is drawn:
-        // half the spacing on each side, or in place, where nothing moves, a
-        // margin around the hovered icon that keeps small movements towards a
-        // neighbour from switching the selection (Schmitt trigger; Grossman &
-        // Balakrishnan, CHI 2005, Bubble Cursor).
-        const inPlace = dockPanel.zoomStyle === 1
-        const strong = _maxZoomFactor > 2
-        const current = hoveredItem
-        const cursor = dockPanel.mouseX
-        const depth = dockPanel.mouseY
-        const halfIcon = _iconSize / 2
-        const halfSpacing = DockSettings.iconSpacing / 2
-        const hysteresis = 0.25 // 0.15 (light) – 0.35 (strong)
-        let bestIndex = -1
-        let bestItem = null
-        let bestDist = Infinity
-        let bestDrawn = false
-        for (let i = _firstEntry; i <= _lastEntry; i++) {
-            const item = _hitEntryItem(i)
-            if (!item) continue
-            const centre = item.itemCenterX
-            const drawnDist = Math.abs(cursor - centre - item.currentOffset)
-            const half = (halfIcon + item.drawnSwell) * item.currentScale
-            const drawn = drawnDist <= half
-            const sticky = inPlace && item === current
-            if (!drawn && (bestDrawn || drawnDist > (!inPlace ? half + halfSpacing : sticky ? half * (1 + hysteresis) : half)))
-                continue
-            let dist = strong ? Math.abs(cursor - centre) : drawnDist
-            if (inPlace)
-                dist = dist / half * (sticky ? 1 - hysteresis : 1)
-            if (drawn === bestDrawn && dist >= bestDist) continue
-            const span = _drawnSpan(item)
-            if (depth < span.near || depth > span.far) continue
-            bestIndex = i
-            bestItem = item
-            bestDist = dist
-            bestDrawn = drawn
-        }
-
+        const bestIndex = _entryAt(false)
+        const bestItem = isNaN(bestIndex) ? null : _entryItem(bestIndex)
         if (bestItem) {
             _zoomActive = true  // Activate zoom; stays until mouse leaves panel
             if (hoveredItem !== bestItem) {
@@ -1243,10 +1215,105 @@ Item {
         }
     }
 
+    // The icon under the pointer as it is on screen, also while the zoom
+    // eases in or out. Slots may overlap: the closest icon wins and comes to
+    // the front (z). Past double size, neighbours are held at the screen
+    // edges far from their places, and the one closest at rest is the most
+    // magnified one.
+    // The space around an icon belongs to it only where no icon is drawn:
+    // half the spacing on each side, or in place, where nothing moves, a
+    // margin around the hovered icon that keeps small movements towards a
+    // neighbour from switching the selection (Schmitt trigger; Grossman &
+    // Balakrishnan, CHI 2005, Bubble Cursor).
+    // @p acting: what a press or the wheel acts on, not what stays hovered. A
+    // lifted icon then leaves its place to a neighbour drawn there, and keeps
+    // it only on the panel, where people click an icon at rest.
+    // Returns NaN without an entry; -1 can be the app menu button.
+    function _entryAt(acting) {
+        const inPlace = dockPanel.zoomStyle === 1
+        const strong = _maxZoomFactor > 2
+        const current = hoveredItem
+        const cursor = dockPanel.mouseX
+        const depth = dockPanel.mouseY
+        const onPanel = depth >= 0 && depth <= (DockView.isVertical ? dockPanel.width : dockPanel.height)
+        const halfIcon = _iconSize / 2
+        const halfSpacing = DockSettings.iconSpacing / 2
+        const hysteresis = 0.25 // 0.15 (light) – 0.35 (strong)
+        let bestEntry = NaN
+        let bestDist = Infinity
+        let bestRank = -1 // 2: on the icon, 1: on its place on the panel, 0: beside it
+        for (let i = _firstEntry; i <= _lastEntry; i++) {
+            const item = _hitEntryItem(i)
+            if (!item) continue
+            const centre = item.itemCenterX
+            const drawnDist = Math.abs(cursor - centre - item.currentOffset)
+            const half = (halfIcon + item.drawnSwell) * item.currentScale
+            const sticky = inPlace && item === current
+            let rank = drawnDist <= half ? 2 : 0
+            if (rank < bestRank
+                    || (rank === 0 && drawnDist > (!inPlace ? half + halfSpacing : sticky ? half * (1 + hysteresis) : half)))
+                continue
+            let dist = strong ? Math.abs(cursor - centre) : drawnDist
+            if (inPlace)
+                dist = dist / half * (sticky ? 1 - hysteresis : 1)
+            if (rank === bestRank && dist >= bestDist) continue
+            const within = span => depth >= span.near && depth <= span.far
+            if (!within(acting ? _drawnSpan(item) : _keptSpan(item))) {
+                if (!acting || rank === 0 || !onPanel || !within(_keptSpan(item))) continue
+                rank = 1
+                if (rank < bestRank || (rank === bestRank && dist >= bestDist)) continue
+            }
+            bestEntry = i
+            bestDist = dist
+            bestRank = rank
+        }
+        return bestEntry
+    }
+
+    // The item a press or the wheel acts on: the hovered one, unless an
+    // animation has lifted that away from the pointer.
+    function _pointerTarget() {
+        if (_animationReach <= 0 || keyboardNavigating || _hoverHeld) return hoveredItem
+        const entry = _entryAt(true)
+        return isNaN(entry) ? null : _entryItem(entry)
+    }
+    // { item } when a press went to another item than the hovered one.
+    property var _aimed: null
+
+    // The hovered icon is lifted, and the pointer above the panel is where it
+    // rests. That space belongs to the window below, so the pointer has left
+    // the dock; the zoom waits for the icon to come back down.
+    property bool _awaitingIcon: false
+    function _belowLiftedIcon() {
+        const item = hoveredItem
+        if (!item || item === appMenuButton || item.drawnReach <= 0) return false
+        const depth = dockPanel.mouseY
+        if (depth >= 0 && depth <= (DockView.isVertical ? dockPanel.width : dockPanel.height)) return false
+        if (Math.abs(dockPanel.mouseX - item.itemCenterX - item.currentOffset) > _iconSize / 2 * item.currentScale)
+            return false
+        const kept = _keptSpan(item)
+        const drawn = _drawnSpan(item)
+        return depth >= kept.near && depth <= kept.far && (depth < drawn.near || depth > drawn.far)
+    }
+    // Once the icon is back, a pointer that stayed gets an enter event at the
+    // next commit. Nothing tells that a pointer has moved on instead.
+    Timer {
+        interval: 100
+        running: root._awaitingIcon && !root._belowLiftedIcon()
+        onTriggered: root._pointerLeft()
+    }
+    function _pointerExited() {
+        if (_belowLiftedIcon())
+            _awaitingIcon = true
+        else
+            _pointerLeft()
+    }
+
     // Pointer left the dock: release zoom and hover unless the preview keeps
     // them (dock→preview transition). A drag goes on: the held button keeps
     // the pointer on the dock surface wherever it is.
     function _pointerLeft() {
+        _awaitingIcon = false
         _previewTransferActive = false
         _pointerOnDock = false
         _hoverReconciling = false
@@ -1309,7 +1376,7 @@ Item {
         function onPointerInsideChanged() {
             if (!DockView.pointerInside && !root._menuHeld && root._pointerOnDock
                     && !dockMouseArea.containsMouse)
-                root._pointerLeft()
+                root._pointerExited()
         }
     }
 
@@ -1326,6 +1393,7 @@ Item {
         // Track hover state for visibility controller. Ignored while the
         // context menu holds hover; real input ends a pending reconcile.
         onEntered: {
+            root._awaitingIcon = false
             if (root._menuHeld) return
             root._pointerOnDock = true
             DockVisibility.setHovered(true)
@@ -1334,7 +1402,7 @@ Item {
         }
         onExited: {
             if (root._menuHeld) return
-            root._pointerLeft()
+            root._pointerExited()
         }
 
         // Left-button press: the start of a click, a drag, or a hold for the menu.
@@ -1359,9 +1427,11 @@ Item {
                 root._reconcileAt(mouse.x, mouse.y)
             else if (!root.keyboardNavigating || mouse.button === Qt.RightButton)
                 root.trackPointer(mouse.x, mouse.y)
+            const target = root._pointerTarget()
+            root._aimed = target === root.hoveredItem ? null : { item: target }
             // Like any menu button, this one acts on the press.
             // Sliding onto a task before the release does not click that task.
-            if (root.appMenuHovered && mouse.button === Qt.LeftButton) {
+            if (target && target === root.appMenuButton && mouse.button === Qt.LeftButton) {
                 root._pressConsumed = true
                 root.toggleAppMenu()
                 return
@@ -1370,10 +1440,10 @@ Item {
             if (mouse.button === Qt.LeftButton) {
                 // The pressed item, not the one under the pointer once it has
                 // moved: on a busy machine that is a neighbor.
-                const item = dockRepeater.itemAt(root.hoveredIndex)
+                const item = target
                 root._pressed = item ? {
-                    windows: DockModel.windowIds(root.hoveredIndex),
-                    launcher: DockModel.launcherUrl(root.hoveredIndex),
+                    windows: DockModel.windowIds(item.index),
+                    launcher: DockModel.launcherUrl(item.index),
                     badge: item.badgeAt(dockMouseArea, mouse.x, mouse.y),
                     background: item.isBackground
                 } : null
@@ -1404,32 +1474,35 @@ Item {
             // Suppress clicks for the entire held-button cycle after a drag, a
             // held menu or a press of the app menu button.
             if (root._pressConsumed) return
+            // The place a lifted icon left empty belongs to the window below.
+            if (root._aimed && !root._aimed.item) return
+            const index = root._aimed ? root._aimed.item.index ?? -1 : root.hoveredIndex
             if (mouse.button === Qt.RightButton) {
-                if (root.hoveredIndex >= 0)
-                    DockContextMenu.showForTask(root.hoveredIndex)
+                if (index >= 0)
+                    DockContextMenu.showForTask(index)
                 else
                     DockContextMenu.showForDock()
                 return
             }
             if (mouse.button === Qt.LeftButton) {
                 const pressed = root._pressed
-                const item = dockRepeater.itemAt(root.hoveredIndex)
+                const item = dockRepeater.itemAt(index)
                 const onBadge = item?.badgeAt(dockMouseArea, mouse.x, mouse.y) ?? false
                 root._pressed = null
                 // On a badge or an item that comes and goes, a click counts
                 // only when pressed and released on the same one.
                 if (onBadge || pressed?.badge || item?.isBackground || pressed?.background) {
                     if (!pressed || pressed.badge !== onBadge
-                            || DockModel.findItem(pressed.windows, pressed.launcher) !== root.hoveredIndex) return
+                            || DockModel.findItem(pressed.windows, pressed.launcher) !== index) return
                     if (onBadge) {
                         item.toggleMute()
                         return
                     }
                 }
             }
-            if (root.hoveredIndex < 0) return
+            if (index < 0) return
             if (mouse.button === Qt.LeftButton) {
-                let idx = DockModel.taskModelIndex(root.hoveredIndex)
+                let idx = DockModel.taskModelIndex(index)
                 // A background player has no task; data() would answer for another one.
                 let isWindow = idx.valid && DockModel.tasksModel.data(
                     idx, TaskManager.AbstractTasksModel.IsWindow)
@@ -1438,28 +1511,29 @@ Item {
                 if (isWindow && isGroup && DockSettings.groupedWindowClickAction === 1) {
                     tooltipItem.show = false
                     tooltipTimer.stop()
-                    let item = dockRepeater.itemAt(root.hoveredIndex)
-                    if (item) root.showPreviewForItem(root.hoveredIndex, item)
+                    let item = dockRepeater.itemAt(index)
+                    if (item) root.showPreviewForItem(index, item)
                 } else if (isWindow && (isGroup
                            ? DockSettings.groupedWindowClickAction === 2
                            : DockSettings.singleWindowClickAction === 1)) {
-                    DockActions.activateOrMinimize(root.hoveredIndex)
+                    DockActions.activateOrMinimize(index)
                 } else {
-                    DockActions.activate(root.hoveredIndex)
+                    DockActions.activate(index)
                 }
             } else if (mouse.button === Qt.MiddleButton) {
-                DockActions.newInstance(root.hoveredIndex)
+                DockActions.newInstance(index)
             }
         }
 
         // Mouse wheel: cycle through child windows of the hovered app
         onWheel: function(wheel) {
             if (root._hoverHeld) return
-            if (root.hoveredIndex < 0) return
+            const index = root._pointerTarget()?.index ?? -1
+            if (index < 0) return
             if (wheel.angleDelta.y > 0) {
-                DockActions.cycleWindows(root.hoveredIndex, false)
+                DockActions.cycleWindows(index, false)
             } else if (wheel.angleDelta.y < 0) {
-                DockActions.cycleWindows(root.hoveredIndex, true)
+                DockActions.cycleWindows(index, true)
             }
         }
 

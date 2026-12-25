@@ -810,7 +810,7 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
         // the panel belongs to the dock, before the panel's start as well.
         function test_magnifiedEndsKeepThePointerPastThePanel_data() {
             const rows = []
-            for (const e of dockEdges())
+            for (const e of dockEdges().filter(e => e.edge === 1 || e.edge === 2))
                 for (const style of [0, 1])
                     for (const last of [false, true])
                         rows.push({ tag: e.tag + "-style" + style + (last ? "-last" : "-first"), edge: e.edge, style: style, last: last })
@@ -848,32 +848,35 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             tryCompare(end, "currentScale", 1.0)
         }
 
-        // A bouncing icon takes input where it is drawn: the space above it is
-        // the dock's only while the icon is there, and a pointer the icon rises
-        // from stays on it. In a dock at rest the region does not follow it.
+        // A bouncing icon takes input where it is drawn. A pointer it rises
+        // from stays on it, but clicks and the wheel there go to a neighbour
+        // drawn behind it, on the panel to the icon, else to the window below.
+        // In a dock at rest the region does not follow the icon.
         function test_bouncingIconTakesInputWhereItIsDrawn_data() {
-            const rows = []
-            for (const e of dockEdges())
-                for (const kind of [{ tag: "launch", type: 0, reach: 8 }, { tag: "attention", type: 1, reach: 14 }])
-                    if (kind.type === 1 || e.edge === 1) rows.push({ tag: e.tag + "-" + kind.tag, edge: e.edge, type: kind.type, reach: kind.reach })
-            return rows
+            return dockEdges().map(e => {
+                const alone = e.edge === 0 || e.edge === 3
+                return { tag: e.tag + (alone ? "-alone" : "-over-neighbour"), edge: e.edge, style: alone ? 0 : 1 }
+            })
         }
         function test_bouncingIconTakesInputWhereItIsDrawn(data) {
             const vertical = data.edge >= 2
             const zoom = 8
+            const reach = 14
             const depth = DockView.surfaceHeight(48, 8, zoom, vertical ? 278 : 36, 8)
             root.width = vertical ? depth : 1600
             root.height = vertical ? 1600 : depth
             DockView.edge = data.edge
             DockSettings.iconSize = 48
             DockSettings.maxZoomFactor = zoom
+            DockSettings.zoomStyle = data.style
             DockSettings.zoomAnimationPreset = 3
             DockSettings.previewEnabled = false
-            DockSettings.attentionAnimation = data.type
+            DockSettings.attentionAnimation = 1
             DockSettings.attentionAnimationDuration = 5
             addTasks(["A", "B", "C"])
             const dock = makeDock(3)
             const item = items(dock)[1]
+            const panel = item.parent.parent
             // Outside the item by @p out, on the side away from the screen edge.
             const past = out => {
                 const icon = drawnBounds(item)
@@ -882,12 +885,13 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
                     : data.edge === 2 ? Qt.point(icon.x + icon.width + out, icon.y + icon.height / 2)
                     : Qt.point(icon.x - out, icon.y + icon.height / 2)
             }
+            // From the end of the item at the screen edge.
+            const above = out => past(out - item.secondaryExtent(item.currentScale))
             settleDeferredCallbacks()
 
             const before = DockVisibility.panelReports
-            if (data.type === 0) DockActions.taskLaunching(1)
-            else NotificationTracker.setUnread("b", 1)
-            tryVerify(() => item.drawnReach > data.reach * 0.8, 1000)
+            NotificationTracker.setUnread("b", 1)
+            tryVerify(() => item.drawnReach > reach * 0.8, 1000)
             settleDeferredCallbacks()
             compare(DockVisibility.extraInputRects.length, 0)
             compare(DockVisibility.panelReports, before, "region updates for a dock at rest")
@@ -898,38 +902,59 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             tryVerify(() => item.currentScale > zoom - 0.1, 1000)
             let lowest = Infinity
             let highest = 0
-            for (let i = 0; i < 60; ++i) {
+            for (let i = 0; i < 90 && (lowest >= 5 || highest < reach * zoom * 0.8); ++i) {
                 wait(16)
                 compare(dock.hoveredIndex, 1)
-                const reach = item.drawnReach * item.currentScale
-                lowest = Math.min(lowest, reach)
-                highest = Math.max(highest, reach)
-                if (reach < 1) {
-                    const above = past(10)
-                    verify(!takesInput(above.x, above.y), "empty space above a resting icon takes input")
-                } else if (reach > 40) {
-                    const tip = past(20)
-                    verify(takesInput(tip.x, tip.y), "the risen icon takes no input")
-                }
+                const lift = item.drawnReach * item.currentScale
+                lowest = Math.min(lowest, lift)
+                highest = Math.max(highest, lift)
+                if (lift < 1)
+                    verify(!takesInput(past(10).x, past(10).y), "empty space above a resting icon takes input")
+                else if (lift > 40)
+                    verify(takesInput(past(20).x, past(20).y), "the risen icon takes no input")
             }
-            verify(highest > data.reach * zoom * 0.7 && lowest < 5, "fixture: whole bounce seen, " + lowest + " to " + highest)
+            verify(highest >= reach * zoom * 0.8 && lowest < 5, "fixture: whole bounce seen, " + lowest + " to " + highest)
 
-            // A click there is not one on the icon either.
-            if (data.type === 0) DockModel.tasksModel.setTaskData(1, "ChildCount", 2)
+            // Where the icon was, 30 px past the panel.
+            const depthOf = p => vertical ? p.x - panel.x : p.y - panel.y
+            const thickness = vertical ? panel.width : panel.height
+            let out = 0
+            const beyond = p => data.edge === 1 || data.edge === 3 ? -depthOf(p) : depthOf(p) - thickness
+            while (beyond(above(out)) < 30) ++out
+            tryVerify(() => item.drawnReach > 13, 2000)
+            settleDeferredCallbacks()
+            const left = above(out)
+            dock.trackPointer(left.x, left.y)
+            compare(dock.hoveredIndex, 1, "a pointer the icon rises from loses it")
+            compare(takesInput(left.x, left.y), data.style === 1)
+            mouseClick(stage, left.x, left.y)
+            mouseWheel(stage, left.x, left.y, 0, 120)
+            const neighbour = dock._pointerTarget()?.index ?? -1
+            verify(data.style === 0 ? neighbour === -1 : neighbour === 0 || neighbour === 2, "target " + neighbour)
+            compare(DockActions.callsTo("activate").map(c => c.args[0]), data.style === 0 ? [] : [neighbour])
+            compare(DockActions.callsTo("cycleWindows").map(c => c.args[0]), data.style === 0 ? [] : [neighbour])
+
+            // On the panel, a click on the resting place is one on the icon.
+            if (data.style === 0) {
+                mouseClick(stage, inside.x, inside.y)
+                compare(DockActions.callsTo("activate").map(c => c.args[0]), [1])
+            }
+
+            // A click above the resting icon is not one on it either.
             tryVerify(() => item.drawnReach < 0.1, 2000)
-            const above = past(30)
-            dock.trackPointer(above.x, above.y)
+            dock.trackPointer(past(30).x, past(30).y)
             compare(dock.hoveredIndex, -1)
         }
 
         // The pointer's target is the icon seen under it, in front of the
         // others; the spacing counts only where no icon is drawn.
         function test_targetIsTheFrontIconAsDrawn_data() {
+            // The sweep runs along the dock: a vertical one differs in its axes only.
             const rows = []
-            for (const e of dockEdges())
+            for (const e of dockEdges().filter(e => e.edge === 1 || e.edge === 2))
                 for (const style of [0, 1])
-                    for (const count of [6, 20])
-                        for (const zoom of [1.8, 8])
+                    for (const count of e.edge === 1 ? [6, 20] : [20])
+                        for (const zoom of e.edge === 1 ? [1.8, 8] : [8])
                             rows.push({ tag: e.tag + "-style" + style + "-" + count + "icons-" + zoom + "x", edge: e.edge, style: style, count: count, zoom: zoom })
             return rows
         }

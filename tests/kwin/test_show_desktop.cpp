@@ -24,6 +24,8 @@
 // Must run under run-with-kwin.sh with KREMA_TEST_KWIN_EFFECTS pointing at
 // tests/kwin/effects.
 
+#include "../isolatedsession.h"
+
 #include "krema.h"
 #include "models/dockmodel.h"
 #include "models/launcherentrytracker.h"
@@ -369,6 +371,8 @@ TEST_CASE("Show Desktop keeps the dock visible", "[show-desktop]")
 
 int main(int argc, char *argv[])
 {
+    krema::test::requireIsolatedSession();
+
     if (argc > 1 && qstrcmp(argv[1], kControlArg) == 0) {
         return runControlWindow(argc, argv);
     }

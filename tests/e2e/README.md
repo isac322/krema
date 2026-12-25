@@ -169,6 +169,7 @@ Quick reference: which scenarios to re-run when a source file changes.
 | `src/qml/DockItem.qml` | 01, 02, 05, 06 |
 | `src/qml/DockCell.qml` | 01, 02, 05, 06, 08 |
 | `src/qml/DockIcon.qml` | 01, 02, 05, 06, 08 |
+| `src/qml/IconShadow.qml`, `src/qml/shaders/icon_shadow.frag`, `src/shell/iconshadowitem.*`, `src/models/iconshadowprovider.*` | 06 (SET-034) |
 | `src/qml/DragGhost.qml` | 05 |
 | `src/qml/ZoomAnimationProfile.qml` | 02, 06 |
 | `src/qml/shadowgeometry.js` | 06 |
@@ -196,7 +197,7 @@ Quick reference: which scenarios to re-run when a source file changes.
 | `src/qml/settings/ZoomCurveEditor.qml` | 02, 06 |
 | `src/qml/settings/AboutPage.qml` | 04, 06 |
 | `src/qml/settings/ShadowScene3D.qml` | 06 |
-| `src/qml/settings/AttentionIconSample.qml` | 06 |
+| `src/qml/settings/AttentionIconSample.qml`, `DockIconSample.qml`, `SampleShadow.qml` | 06 |
 | `src/qml/settings/IconsPage.qml` | 02, 06, 07 |
 | `src/qml/settings/LayoutPage.qml` | 06, 07 |
 | `src/qml/settings/BehaviorPage.qml` | 06, 07 |

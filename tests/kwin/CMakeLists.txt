@@ -116,6 +116,18 @@ target_link_libraries(krema_tooltip_tests PRIVATE
     krema_lib
 )
 
+add_executable(krema_icon_shadow_tests
+    test_icon_shadow.cpp
+)
+
+kde_target_enable_exceptions(krema_icon_shadow_tests PRIVATE)
+
+target_link_libraries(krema_icon_shadow_tests PRIVATE
+    Catch2::Catch2
+    Qt6::Test
+    krema_lib
+)
+
 add_executable(krema_hittest_tests
     test_dock_hit_test.cpp
 )
@@ -225,6 +237,11 @@ if(KWIN_WAYLAND_EXECUTABLE AND DBUS_RUN_SESSION_EXECUTABLE)
     )
     set_tests_properties(krema_tooltip_tests PROPERTIES TIMEOUT 120)
 
+    add_test(NAME krema_icon_shadow_tests
+        COMMAND ${DBUS_RUN_SESSION_EXECUTABLE} -- ${CMAKE_SOURCE_DIR}/tests/run-with-kwin.sh $<TARGET_FILE:krema_icon_shadow_tests>
+    )
+    set_tests_properties(krema_icon_shadow_tests PROPERTIES TIMEOUT 180 SKIP_RETURN_CODE 4)
+
     add_test(NAME krema_hittest_tests
         COMMAND ${DBUS_RUN_SESSION_EXECUTABLE} -- ${CMAKE_SOURCE_DIR}/tests/run-with-kwin.sh $<TARGET_FILE:krema_hittest_tests>
     )
@@ -254,5 +271,5 @@ if(KWIN_WAYLAND_EXECUTABLE AND DBUS_RUN_SESSION_EXECUTABLE)
     # 4: every test case was skipped, without a render thread.
     set_tests_properties(krema_window_hider_tests PROPERTIES TIMEOUT 120 SKIP_RETURN_CODE 4)
 else()
-    message(STATUS "kwin_wayland or dbus-run-session not found: krema_kwin_tests, krema_selected_output_tests, krema_grouped_activation_tests, krema_task_icons_tests, krema_launch_in_place_tests, krema_showdesktop_tests, krema_background_blur_tests, krema_tooltip_tests, krema_hittest_tests, krema_preview_tests, krema_delegate_geometry_tests, krema_panel_margin_tests and krema_window_hider_tests are built but not registered with CTest")
+    message(STATUS "kwin_wayland or dbus-run-session not found: krema_kwin_tests, krema_selected_output_tests, krema_grouped_activation_tests, krema_task_icons_tests, krema_launch_in_place_tests, krema_showdesktop_tests, krema_background_blur_tests, krema_tooltip_tests, krema_icon_shadow_tests, krema_hittest_tests, krema_preview_tests, krema_delegate_geometry_tests, krema_panel_margin_tests and krema_window_hider_tests are built but not registered with CTest")
 endif()

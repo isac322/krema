@@ -26,6 +26,8 @@
 - src/qml/settings/DesktopStage.qml
 - src/qml/settings/MiniDock.qml
 - src/qml/settings/AttentionIconSample.qml
+- src/qml/settings/DockIconSample.qml
+- src/qml/settings/SampleShadow.qml
 - src/qml/settings/ShadowScene3D.qml
 - src/qml/settings/ChoiceCard.qml
 - src/qml/settings/SettingsGroup.qml
@@ -59,6 +61,13 @@
 - src/models/dockactions.cpp
 - src/qml/DockItem.qml
 - src/qml/DockCell.qml
+- src/qml/IconShadow.qml
+- src/qml/shaders/icon_shadow.frag
+- src/shell/iconshadowitem.h
+- src/shell/iconshadowitem.cpp
+- src/models/iconshadowprovider.cpp
+- src/utils/surfacegeometry.h
+- src/qml/DockCell.qml
 - src/models/dockmodel.h
 - src/models/dockmodel.cpp
 - src/shell/settingswindow.h
@@ -77,7 +86,7 @@
 - src/shell/outputordermonitor.h
 - src/shell/outputordermonitor.cpp
 - src/models/taskiconprovider.h
-- src/models/taskiconprovider.cpp
+- src/models/iconshadowprovider.cpp
 - src/config/krema.kcfg
 - src/config/krema.kcfgc
 
@@ -1383,17 +1392,24 @@ is covered by VIS-012.
 
 ## TC SET-034: Icon shadow
 
-**Precondition:** A fresh configuration (no `IconShadowEnabled` key). Open Settings -> Look.
+**Precondition:** A fresh configuration (no `IconShadowEnabled` key), a dock with a light panel. Open Settings -> Look.
 
 **Steps:**
 1. Verify the "Icon shadow" group has the tiles "None" (checked) and "Soft shadow".
-2. Choose the "Transparent" material, then "Soft shadow". Verify `IconShadowEnabled=true` is saved and that the dock, the stage and the "Soft shadow" tile show the shadow at once.
-3. Move the pointer along the dock, press an icon, and drag it. Verify the shadow follows the zoom, the press and the dragged icon.
-4. Close Settings and restart Krema. Verify the shadow is restored.
-5. Choose "None". Verify the shadow is gone from every icon.
+2. Choose "Soft shadow". Verify `IconShadowEnabled=true` is saved and that the dock, the stage and the "Soft shadow" tile show the shadow at once.
+3. Press Ctrl+Z, then Ctrl+Shift+Z.
+4. Move the pointer along the dock, press an icon, and drag it. Verify the shadow follows the zoom, the press and the dragged icon.
+5. Set the zoom factor to 8.0 and let an app call for attention with the Bounce animation.
+6. Close Settings and restart Krema. Verify the shadow is restored.
+7. Choose "None". Verify the shadow is gone from every icon.
 
 **Expected:**
 - The shadow is off by default, and icons are then drawn exactly as before.
-- Faded icons fade together with their shadow.
+- The shadow lies around the icons only: their artwork, also that of translucent icons and of neighbours, looks the same as without it.
+- The app menu button, the Trash, background players, the dragged icon and the previews on every Settings page have it too.
+- Icons keep their place and size, and the dock its gap and the area that takes clicks.
+- The shadow of a magnified, bouncing icon fades out before the dock's surface ends; only the screen edge cuts it off.
 
-**Verification:** AT-SPI (controls), `kremarc` (`IconShadowEnabled`), dock surface screenshot.
+**Verification:** AT-SPI (controls), `kremarc` (`IconShadowEnabled`), dock surface screenshot
+
+**Automated:** `tests/appium/test_06_settings.py::test_set034_icon_shadow_applies_live_undoes_and_persists`; `tests/kwin/test_icon_shadow.cpp` (rendered pixels, input region, clipping on the four edges); `tests/qml/tst_dockitem_geometry.qml::test_iconShadowFollowsTheIcon`; `tests/unit/test_taskiconprovider.cpp`; dragging and the look of the previews are checked by hand

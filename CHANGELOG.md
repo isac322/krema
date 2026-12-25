@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Added
 
 - Added an optional border around the dock panel in Settings -> Look, so the dock stands out from a busy wallpaper. Pull the edge of the dock preview to make it thicker, and choose the system header color, the accent color, or a color of your own with transparency. It is independent of the material and its opacity (#165).
-- Added an optional soft shadow under the dock icons in Settings -> Look, so they stand out from the wallpaper, most of all with the Transparent material.
+- Added an optional soft shadow under the dock icons in Settings -> Look, so they stand out from the wallpaper, most of all with the Transparent material (#202).
 - Added **Show the dock when an app calls** to the Behavior settings for Auto hide and Dodge windows: the hidden dock slides in and plays the attention animation without taking focus, for a set time or until you answer the app, and stays hidden during Do Not Disturb. Off by default (#170).
 - Added a way to choose how many icons around the pointer magnify: on the Size & Zoom page, pull the zoom curve over the dock wider or narrower (#122).
 - Added an optional Trash item (Settings → Behavior → Items in the dock). It uses the full-color theme icon and shows whether the Trash is empty, opens it with a click, moves files dropped on it to the Trash, empties it from the context menu after a confirmation, and can be dragged to any place, in the dock or in its picture in Settings. It is not available in the Flatpak package (#93).

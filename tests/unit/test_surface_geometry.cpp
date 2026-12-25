@@ -122,6 +122,21 @@ TEST_CASE("Surface geometry calculations", "[geometry]")
         REQUIRE(krema::shadowOverflowHeight(64, 300, 100, 50, 20.0) > 200);
     }
 
+    SECTION("The icons' shadow adds to the bounce, by the side it falls on")
+    {
+        // 48 px icons at 8x: 384 px, of which the shadow reaches 3/16 sideways
+        // and falls 1/16 down.
+        CHECK(krema::iconShadowOverflow(48, 8.0, 0, 1.0) == 72);
+        CHECK(krema::iconShadowOverflow(48, 8.0, -1, 1.0) == 48);
+        CHECK(krema::iconShadowOverflow(48, 8.0, 1, 1.0) == 96);
+        // Whole device pixels: 11 px at 125% would be 13.75 of them.
+        CHECK(krema::iconShadowOverflow(48, 1.8, -1, 1.0) == 11);
+        CHECK(krema::iconShadowOverflow(48, 1.8, -1, 1.25) == 12);
+        CHECK(krema::iconShadowOverflow(48, 1.8, -1, 1.5) == 12);
+        CHECK(krema::iconShadowOverflow(48, 1.8, -1, 1.1) == 20);
+        CHECK(krema::surfaceHeight(48, 8, 8.0, 36, 8, 0, 48) == krema::surfaceHeight(48, 8, 8.0, 36, 8) + 48);
+    }
+
     SECTION("Tooltip reserve wins when zoom overflow is small")
     {
         int h = krema::surfaceHeight(48, 8, 1.2, 36, 0);

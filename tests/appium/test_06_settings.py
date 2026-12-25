@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 Krema Contributors
-"""E2E automation of tests/e2e/scenarios/06-settings.md (SET-001..SET-033).
+"""E2E automation of tests/e2e/scenarios/06-settings.md (SET-001..SET-034).
 
 The real Kirigami settings window is driven with real pointer and
 keyboard input (KWin fake-input) and located through AT-SPI. Every test
@@ -2705,3 +2705,61 @@ def test_set032_thumbnail_handle_follows_the_pointer(krema: Krema, apps: TestWin
         inp.release("left")
     inp.key("ctrl", "z")
     wait_until(lambda: slider_value(krema.wait_for(xpath)) == 200, message="the drag is one undo step")
+
+
+# --------------------------------------------------------------------------- SET-034
+
+
+def darkest_beside_icon(krema: Krema, tag: str) -> int:
+    """Darkest channel value on the panel right beside Alpha's dock item."""
+    ir = krema.screen_rect(krema.item("Alpha"))
+    area = Rect(ir.x + ir.width + 1, ir.y + ir.height // 2 - 4, 4, 8)
+    img = krema.screenshot(tag, area)
+    return min(min(img.getpixel((x, y))) for x in range(area.x, area.x + area.width) for y in range(area.y, area.y + area.height))
+
+
+@pytest.mark.kremarc(
+    {"PinnedLaunchers": [], "BackgroundStyle": 2, "UseSystemColor": "false", "TintColor": "#ffffff", "BackgroundOpacity": 1.0}
+)
+def test_set034_icon_shadow_applies_live_undoes_and_persists(krema: Krema, apps: TestWindows) -> None:
+    requires_capture()
+
+    def shadowed() -> bool:
+        return darkest_beside_icon(krema, "icon-shadow") < 240
+
+    apps.open("Alpha")
+    krema.wait_for_item("Alpha")
+    krema.move_away()
+    wait_stable(lambda: krema.screen_rect(krema.item("Alpha")))
+    assert not shadowed(), "no shadow by default"
+
+    open_settings(krema)
+    open_page(krema, "Look")
+    assert card_names(krema, "Icon shadow") == ["None", "Soft shadow"]
+    assert current_card(krema, "Icon shadow") == "None"
+
+    # The Settings window has a dock item, too.
+    place = wait_stable(lambda: krema.screen_rect(krema.item("Alpha")))
+    pick(krema, "Icon shadow", "Soft shadow")
+    wait_until(lambda: config_value(krema, "IconShadowEnabled") == "true", message="icon shadow autosaved")
+    wait_until(shadowed, message="a shadow beside the icon")
+    assert krema.screen_rect(krema.item("Alpha")) == place, "the icon stays in place"
+
+    inp.key("ctrl", "z")
+    wait_until(lambda: current_card(krema, "Icon shadow") == "None", message="undo to select None")
+    wait_until(lambda: not shadowed(), message="the shadow to go")
+    inp.key("ctrl", "shift", "z")
+    wait_until(lambda: current_card(krema, "Icon shadow") == "Soft shadow", message="redo to select Soft shadow")
+    close_settings(krema)
+
+    krema.restart()
+    krema.wait_for_item("Alpha")
+    krema.move_away()
+    wait_until(shadowed, message="the shadow after a restart")
+
+    open_settings(krema)
+    open_page(krema, "Look")
+    pick(krema, "Icon shadow", "None")
+    wait_until(lambda: config_value(krema, "IconShadowEnabled") in (None, "false"), message="None autosaved")
+    wait_until(lambda: not shadowed(), message="the shadow to go")
+    close_settings(krema)

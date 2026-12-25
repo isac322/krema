@@ -13,6 +13,7 @@
 #include "dockvisibilitycontroller.h"
 #include "edgetrigger.h"
 #include "krema.h"
+#include "minimizewatcher.h"
 #include "models/dockactions.h"
 #include "models/dockmodel.h"
 #include "platform/dockplatform.h"
@@ -27,12 +28,34 @@
 #include <QScreen>
 
 #include <algorithm>
+#include <chrono>
+#include <limits>
 #include <utility>
 
 Q_LOGGING_CATEGORY(lcMultiDock, "krema.shell.multidock", QtInfoMsg)
 
 namespace krema
 {
+
+namespace
+{
+
+// Outlasts KWin's minimize animations at the default animation speed.
+constexpr std::chrono::milliseconds kMinimizeReveal{1500};
+
+/// Where KWin has the surface of a dock that can hide: along the whole edge.
+QRect surfaceGeometry(const DockView *view, const QRect &screen)
+{
+    QRect rect(screen.topLeft(), view->size());
+    if (view->edge() == static_cast<int>(DockPlatform::Edge::Bottom)) {
+        rect.moveBottom(screen.bottom());
+    } else if (view->edge() == static_cast<int>(DockPlatform::Edge::Right)) {
+        rect.moveRight(screen.right());
+    }
+    return rect;
+}
+
+} // namespace
 
 MultiDockManager::MultiDockManager(KremaSettings *settings, DockModel *model, NotificationTracker *tracker, QObject *parent)
     : QObject(parent)
@@ -65,6 +88,8 @@ MultiDockManager::MultiDockManager(KremaSettings *settings, DockModel *model, No
         }
     });
 
+    connect(m_settings, &KremaSettings::RevealOnMinimizeChanged, this, &MultiDockManager::updateMinimizeWatcher);
+
     // The Trash is moved on the dock and in Settings.
     connect(m_model, &DockModel::trashMoved, this, [this] {
         m_settingsWindow->adoptFromDock(QStringLiteral("TrashSlot"), m_model->trashSlot());
@@ -87,6 +112,46 @@ void MultiDockManager::setAttentionReveal(AttentionReveal *reveal)
     };
     connect(reveal, &AttentionReveal::revealingChanged, this, update);
     connect(reveal, &AttentionReveal::pendingAppsChanged, this, update);
+}
+
+void MultiDockManager::updateMinimizeWatcher()
+{
+    const bool needed = m_settings->revealOnMinimize() && std::ranges::any_of(m_shells, [](const auto &entry) {
+                            return entry.second->view()->visibilityController()->mode() != static_cast<int>(DockPlatform::VisibilityMode::AlwaysVisible);
+                        });
+    if (needed == (m_minimizeWatcher != nullptr)) {
+        return;
+    }
+    if (needed) {
+        m_minimizeWatcher = std::make_unique<MinimizeWatcher>(m_model);
+        connect(m_minimizeWatcher.get(), &MinimizeWatcher::windowMinimized, this, &MultiDockManager::revealForMinimize);
+        return;
+    }
+    m_minimizeWatcher.reset();
+    for (const auto &[screen, shell] : m_shells) {
+        shell->view()->visibilityController()->releaseReveal(DockVisibilityController::Reveal::Minimize);
+    }
+}
+
+void MultiDockManager::revealForMinimize(const QRect &window)
+{
+    // Every dock on screen has an icon for the window; KWin takes the nearest.
+    DockView *target = nullptr;
+    int targetDistance = std::numeric_limits<int>::max();
+    for (const auto &[screen, shell] : m_shells) {
+        auto *view = shell->view();
+        if (!view->isVisible()) {
+            continue;
+        }
+        const int distance = m_minimizeWatcher->targetDistance(window, surfaceGeometry(view, screen->geometry()));
+        if (distance < targetDistance) {
+            target = view;
+            targetDistance = distance;
+        }
+    }
+    if (target) {
+        target->visibilityController()->holdReveal(DockVisibilityController::Reveal::Minimize, kMinimizeReveal);
+    }
 }
 
 void MultiDockManager::initialize()
@@ -318,8 +383,11 @@ DockShell *MultiDockManager::createShellForScreen(QScreen *screen)
     // Forward pinned launcher changes from this shell to the manager-level signal
     connect(shell->actions(), &DockActions::pinnedLaunchersChanged, this, &MultiDockManager::pinnedLaunchersChanged);
 
+    connect(shell->view()->visibilityController(), &DockVisibilityController::modeChanged, this, &MultiDockManager::updateMinimizeWatcher);
+
     auto *shellPtr = shell.get();
     m_shells.emplace(screen, std::move(shell));
+    updateMinimizeWatcher();
     return shellPtr;
 }
 
@@ -338,6 +406,7 @@ void MultiDockManager::destroyShellForScreen(QScreen *screen)
     if (auto it = m_shells.find(screen); it != m_shells.end()) {
         qCInfo(lcMultiDock) << "Destroying dock shell for screen:" << screen->name();
         m_shells.erase(it);
+        updateMinimizeWatcher();
     }
 }
 

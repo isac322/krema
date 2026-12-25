@@ -74,7 +74,6 @@ void DockShell::initialize(DockPlatform::Edge edge, DockPlatform::VisibilityMode
     m_view->visibilityController()->setShowDelay(m_settings->showDelay());
     m_view->visibilityController()->setHideDelay(m_settings->hideDelay());
     m_view->visibilityController()->setDodgeActiveOnly(m_settings->dodgeActiveOnly());
-    m_view->visibilityController()->setRevealOnMinimize(m_settings->revealOnMinimize());
     m_view->visibilityController()->setRevealTriggerLocation(m_settings->revealTriggerLocation());
     m_view->visibilityController()->updateEdgeTriggerStrip();
 
@@ -212,9 +211,6 @@ void DockShell::connectSettingsSignals()
     });
     connect(s, &KremaSettings::DodgeActiveOnlyChanged, this, [this]() {
         m_view->visibilityController()->setDodgeActiveOnly(m_settings->dodgeActiveOnly());
-    });
-    connect(s, &KremaSettings::RevealOnMinimizeChanged, this, [this]() {
-        m_view->visibilityController()->setRevealOnMinimize(m_settings->revealOnMinimize());
     });
 
     // Icon normalization toggle

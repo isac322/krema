@@ -84,15 +84,13 @@ DockVisibilityController::DockVisibilityController(DockPlatform *platform,
         }
     });
 
-    // Outlasts KWin's minimize animations at the default animation speed.
-    m_minimizeRevealTimer.setSingleShot(true);
-    m_minimizeRevealTimer.setInterval(1500);
-    connect(&m_minimizeRevealTimer, &QTimer::timeout, this, [this]() {
-        // A pending hide (pointer just left the dock) evaluates on its own.
-        if (!m_hideTimer.isActive()) {
-            evaluateVisibility();
-        }
-    });
+    for (std::size_t i = 0; i < m_reveals.size(); ++i) {
+        auto &expiry = m_reveals[i].expiry;
+        expiry.setSingleShot(true);
+        connect(&expiry, &QTimer::timeout, this, [this, i]() {
+            releaseReveal(static_cast<Reveal>(i));
+        });
+    }
 
     // Re-evaluate when virtual desktop or activity changes.
     if (m_virtualDesktopInfo) {
@@ -164,7 +162,6 @@ void DockVisibilityController::setMode(DockPlatform::VisibilityMode mode)
     m_showTimer.stop();
     m_hideTimer.stop();
     m_evaluateTimer.stop();
-    m_minimizeRevealTimer.stop();
     qCDebug(lcVisibility) << "Visibility mode changed to:" << static_cast<int>(mode);
 
     updateEdgeTriggerWatcher();
@@ -183,7 +180,6 @@ void DockVisibilityController::toggleVisibility()
     // Cancel any pending show/hide
     m_showTimer.stop();
     m_hideTimer.stop();
-    m_minimizeRevealTimer.stop();
     if (m_crossingFrom) {
         // Off the screen edge, only the way to the shown dock counted as
         // hovered. Without it, touching the edge again reveals the dock.
@@ -193,21 +189,59 @@ void DockVisibilityController::toggleVisibility()
     }
 
     const bool show = !m_visible;
-    if (!show && m_attentionRevealed) {
-        // Hiding the dock acknowledges the attention that revealed it.
-        Q_EMIT attentionDismissed();
+    if (!show) {
+        cancelReveals();
     }
     setVisible(show);
 }
 
+void DockVisibilityController::holdReveal(Reveal reason, std::chrono::milliseconds duration)
+{
+    auto &reveal = m_reveals[static_cast<std::size_t>(reason)];
+    if (duration > duration.zero()) {
+        reveal.expiry.start(duration);
+    } else {
+        reveal.expiry.stop();
+    }
+    if (!reveal.held) {
+        reveal.held = true;
+        evaluateVisibility();
+    }
+}
+
+void DockVisibilityController::releaseReveal(Reveal reason)
+{
+    auto &reveal = m_reveals[static_cast<std::size_t>(reason)];
+    reveal.expiry.stop();
+    if (!reveal.held) {
+        return;
+    }
+    reveal.held = false;
+    // A pending hide (pointer just left the dock) evaluates on its own.
+    if (!m_hideTimer.isActive()) {
+        evaluateVisibility();
+    }
+}
+
+void DockVisibilityController::cancelReveals()
+{
+    const bool attention = m_reveals[static_cast<std::size_t>(Reveal::Attention)].held;
+    for (auto &reveal : m_reveals) {
+        reveal.held = false;
+        reveal.expiry.stop();
+    }
+    if (attention) {
+        // Hiding the dock acknowledges the attention that revealed it.
+        Q_EMIT attentionDismissed();
+    }
+}
+
 void DockVisibilityController::setAttentionReveal(bool revealed, const QStringList &apps)
 {
-    if (m_attentionRevealed != revealed) {
-        m_attentionRevealed = revealed;
-        // A pending hide (pointer just left the dock) evaluates on its own.
-        if (revealed || !m_hideTimer.isActive()) {
-            evaluateVisibility();
-        }
+    if (revealed) {
+        holdReveal(Reveal::Attention);
+    } else {
+        releaseReveal(Reveal::Attention);
     }
     if (m_attentionApps != apps) {
         m_attentionApps = apps;
@@ -303,14 +337,8 @@ void DockVisibilityController::evaluateVisibility()
         return;
     }
 
-    // An app wants attention: show the dock over other windows
-    if (m_attentionRevealed) {
-        setVisible(true);
-        return;
-    }
-
-    // A window is minimizing to its icon: stay until it has arrived
-    if (m_minimizeRevealTimer.isActive()) {
+    // Revealed for a while: show the dock over other windows
+    if (std::ranges::any_of(m_reveals, &RevealHold::held)) {
         setVisible(true);
         return;
     }
@@ -328,41 +356,6 @@ void DockVisibilityController::evaluateVisibility()
         setVisible(!hasOverlappingWindow(m_dodgeActiveOnly));
         break;
     }
-}
-
-void DockVisibilityController::setRevealOnMinimize(bool reveal)
-{
-    if (m_minimizeModel.isValid() == reveal) {
-        return;
-    }
-    if (!reveal) {
-        delete m_minimizeModel.model();
-        m_minimizeModel = {};
-        if (m_minimizeRevealTimer.isActive()) {
-            m_minimizeRevealTimer.stop();
-            evaluateVisibility();
-        }
-        return;
-    }
-
-    m_minimizeModel = tasks::TasksModel(tasks::Backend::instance().createTasksModel("groupMode: TasksModel.GroupDisabled", {}, this));
-    auto *model = m_minimizeModel.model();
-    if (!model) {
-        return;
-    }
-    connect(model, &QAbstractItemModel::dataChanged, this, [this](const QModelIndex &first, const QModelIndex &last, const QList<int> &roles) {
-        const int isMinimized = tasks::roles().IsMinimized;
-        if (m_mode == DockPlatform::VisibilityMode::AlwaysVisible || !roles.contains(isMinimized)) {
-            return;
-        }
-        for (int row = first.row(); row <= last.row(); ++row) {
-            if (first.siblingAtRow(row).data(isMinimized).toBool()) {
-                m_minimizeRevealTimer.start();
-                setVisible(true);
-                return;
-            }
-        }
-    });
 }
 
 void DockVisibilityController::setDodgeActiveOnly(bool activeOnly)

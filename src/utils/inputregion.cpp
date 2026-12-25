@@ -44,6 +44,12 @@ QRegion computeDockInputRegion(const InputRegionParams &p)
         return p.externalEdgeTrigger ? placeholder : triggerStrip;
     }
 
+    const QRect surface(0, 0, p.surfaceWidth, p.surfaceHeight);
+    QRegion extra;
+    for (const QRect &rect : p.extraRects) {
+        extra += rect.intersected(surface);
+    }
+
     if (p.edge <= 1) {
         // Horizontal (Top/Bottom)
         if (p.panelWidth <= 0) {
@@ -56,17 +62,17 @@ QRegion computeDockInputRegion(const InputRegionParams &p)
         int regionY;
         int regionH;
         if (p.edge == 0) {
-            // Top: panel at top, zoom extends downward
+            // Top: panel at top
             regionY = std::min(edgeInset, p.surfaceHeight);
-            int bottom = p.hovered ? (p.panelY + p.panelHeight + p.zoomOverflowHeight + p.margin) : (p.panelY + p.panelHeight + p.margin);
+            int bottom = p.panelY + p.panelHeight + p.margin;
             regionH = std::max(0, std::min(bottom, p.surfaceHeight) - regionY);
         } else {
-            // Bottom: panel at bottom, zoom extends upward
-            regionY = p.hovered ? std::max(0, p.panelY - p.zoomOverflowHeight - p.margin) : std::max(0, p.panelY - p.margin);
+            // Bottom: panel at bottom
+            regionY = std::max(0, p.panelY - p.margin);
             regionH = std::max(0, p.surfaceHeight - edgeInset - regionY);
         }
 
-        QRegion region(regionX, regionY, regionW, regionH);
+        QRegion region = QRegion(regionX, regionY, regionW, regionH).united(extra);
         if (p.externalEdgeTrigger) {
             return region.isEmpty() ? placeholder : region;
         }
@@ -83,17 +89,17 @@ QRegion computeDockInputRegion(const InputRegionParams &p)
         int regionX;
         int regionW;
         if (p.edge == 2) {
-            // Left: panel at left, zoom extends rightward
+            // Left: panel at left
             regionX = std::min(edgeInset, p.surfaceWidth);
-            int right = p.hovered ? (p.panelX + p.panelWidth + p.zoomOverflowHeight + p.margin) : (p.panelX + p.panelWidth + p.margin);
+            int right = p.panelX + p.panelWidth + p.margin;
             regionW = std::max(0, std::min(right, p.surfaceWidth) - regionX);
         } else {
-            // Right: panel at right, zoom extends leftward
-            regionX = p.hovered ? std::max(0, p.panelX - p.zoomOverflowHeight - p.margin) : std::max(0, p.panelX - p.margin);
+            // Right: panel at right
+            regionX = std::max(0, p.panelX - p.margin);
             regionW = std::max(0, p.surfaceWidth - edgeInset - regionX);
         }
 
-        QRegion region(regionX, regionY, regionW, regionH);
+        QRegion region = QRegion(regionX, regionY, regionW, regionH).united(extra);
         if (p.externalEdgeTrigger) {
             return region.isEmpty() ? placeholder : region;
         }
@@ -103,29 +109,25 @@ QRegion computeDockInputRegion(const InputRegionParams &p)
 
 QRect computeDockScreenRect(const DockScreenRectParams &p)
 {
-    int surfaceX = 0;
-    int surfaceY = 0;
+    int x = p.screenX + p.panelX;
+    int y = p.screenY + p.panelY;
 
     switch (p.edge) {
     case 0: // Top
-        surfaceX = p.screenX;
-        surfaceY = p.screenY;
+        y = p.screenY + p.edgeDistance;
         break;
     case 1: // Bottom
-        surfaceX = p.screenX;
-        surfaceY = p.screenY + p.screenHeight - p.surfaceHeight;
+        y = p.screenY + p.screenHeight - p.edgeDistance - p.panelHeight;
         break;
     case 2: // Left
-        surfaceX = p.screenX;
-        surfaceY = p.screenY;
+        x = p.screenX + p.edgeDistance;
         break;
     case 3: // Right
-        surfaceX = p.screenX + p.screenWidth - p.surfaceWidth;
-        surfaceY = p.screenY;
+        x = p.screenX + p.screenWidth - p.edgeDistance - p.panelWidth;
         break;
     }
 
-    return QRect(surfaceX + p.panelX, surfaceY + p.panelRefY, p.panelWidth, p.panelHeight);
+    return QRect(x, y, p.panelWidth, p.panelHeight);
 }
 
 QRegion computePreviewInputRegion(const PreviewInputRegionParams &p)

@@ -67,6 +67,11 @@ public:
     /// only within the same edge strips (kEdgeTriggerThickness along the edges
     /// of each reported output) or outside all of them.
     [[nodiscard]] std::optional<QPoint> cursorPos() const;
+
+    /// Called from a cursorMoved() handler with the pointer off the strips:
+    /// report again once it leaves @p rect.
+    void reportLeaving(const QRect &rect);
+
 public Q_SLOTS:
     /// Called by the KWin script over D-Bus with a JSON object keyed by output
     /// name: {"geometry": [x,y,w,h], "anchor": [x,y,w,h] | null, "panels":
@@ -76,8 +81,11 @@ public Q_SLOTS:
     /// The cursor position comes along because the pointer can be in another
     /// edge strip of the new geometry without having moved.
     Q_SCRIPTABLE void updatePanels(const QString &json, int cursorX, int cursorY);
-    /// Called by the KWin script when the pointer enters or leaves an edge strip.
-    Q_SCRIPTABLE void notifyCursorMoved(int x, int y);
+    /// Called by the KWin script when the pointer enters or leaves an edge strip,
+    /// after every panel report (which can move the rectangle below), or when it
+    /// leaves the rectangle this returned as "[x,y,w,h]" (see reportLeaving();
+    /// empty for none).
+    Q_SCRIPTABLE QString notifyCursorMoved(int x, int y);
 
 Q_SIGNALS:
     void panelsChanged();
@@ -107,6 +115,7 @@ private:
     quint64 m_generation = 0;
     bool m_available = true;
     std::optional<QPoint> m_cursorPos;
+    QRect m_leaveRect;
     QHash<QString, OutputPanels> m_outputs;
 };
 

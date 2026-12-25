@@ -15,6 +15,7 @@
 - src/qml/main.qml
 - src/config/krema.kcfg
 - src/qml/DockItem.qml
+- src/qml/DockCell.qml
 - src/qml/DockIcon.qml
 - src/qml/DragGhost.qml
 - src/shell/draglayer.h
@@ -122,13 +123,17 @@ external MIME delivery and the task context menu's pin action.
 3. Press Escape, or release outside the dock area
 4. Wait 300ms
 5. Screenshot — verify original order restored
+6. Drag an unpinned running app out of the dock and release it, 30 times
 
 **Expected:**
 - The icon flies back to its original position and the gap closes there
 - No reorder occurs
 - The window that was active before the drag is active again
+- After step 6 the dock still responds
 
 **Verification:** screenshot (order unchanged)
+
+**Automated:** tests/appium/test_05_drag.py::test_dnd_004_repeated_drags_out_of_the_dock_keep_it_responsive (step 6)
 
 **Automated:** tests/appium/test_05_drag.py::test_dnd_004_drag_released_outside_dock_keeps_order (drag outside the dock; an unpinned task never offers removal)
 

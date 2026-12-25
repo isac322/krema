@@ -9,6 +9,8 @@ import krema.test
 QtObject {
     // 0=Top, 1=Bottom, 2=Left, 3=Right
     property int edge: 1
+    readonly property int iconSize: DockSettings.iconSize
+    readonly property real maxZoomFactor: DockSettings.maxZoomFactor
     readonly property bool isVertical: edge === 2 || edge === 3
     property int backgroundStyleType: 0
     property color backgroundColor: "#99000000"
@@ -20,6 +22,8 @@ QtObject {
     property real displayScale: 1
     // Compositor pointer focus (DockView::pointerInside).
     property bool pointerInside: false
+    // False while the dock is about to hide (DockView::shown).
+    property bool shown: true
     // Never mapped here: the drag ghost stays on the dock surface.
     readonly property Item dragLayer: null
     signal dragLayerPainted()
@@ -36,11 +40,11 @@ QtObject {
 
     // Production DockView::zoomLayout (krema::computeDockZoom), not a copy.
     function zoomLayout(count, restStart, iconSize, spacing, boundary, boundaryGap,
-                        restBackgroundStart, restBackgroundEnd, maxZoomFactor, style,
+                        restBackgroundStart, restBackgroundEnd, maxZoomFactor, style, spread,
                         active, cursor, minEdge, maxEdge) {
         return ZoomLayoutEngine.zoomLayout(count, restStart, iconSize, spacing, boundary,
                                            boundaryGap, restBackgroundStart, restBackgroundEnd,
-                                           maxZoomFactor, style, active, cursor,
+                                           maxZoomFactor, style, spread, active, cursor,
                                            minEdge, maxEdge)
     }
 
@@ -54,7 +58,7 @@ QtObject {
     }
 
     // Restores every property listed in _resettable to its declared value.
-    readonly property var _resettable: ["edge", "backgroundStyleType", "backgroundColor", "borderColor", "floatingPadding", "displayedEdgeDistance", "shadowOverflow", "iconCacheVersion", "displayScale", "fillRect", "fillRadius", "pointerInside"]
+    readonly property var _resettable: ["edge", "backgroundStyleType", "backgroundColor", "borderColor", "floatingPadding", "displayedEdgeDistance", "shadowOverflow", "iconCacheVersion", "displayScale", "fillRect", "fillRadius", "pointerInside", "shown"]
     property var _defaults: ({})
     Component.onCompleted: {
         for (const k of _resettable) _defaults[k] = this[k]

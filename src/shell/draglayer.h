@@ -10,6 +10,8 @@
 namespace krema
 {
 
+class WindowHider;
+
 /**
  * Transparent surface over the dock's whole screen that takes no input.
  *
@@ -26,9 +28,18 @@ public:
     /// Map the layer so that it shares @p dock's screen edge @p edge.
     void showOver(QWindow *dock, DockPlatform::Edge edge);
 
+    /// Take the layer off the screen once its last frame is out.
+    void dismiss();
+
+    /// False from dismiss() on.
+    [[nodiscard]] bool isShown() const;
+
 Q_SIGNALS:
     /// A frame is on its way to the screen.
     void painted();
+
+private:
+    WindowHider *m_hider;
 };
 
 } // namespace krema

@@ -205,6 +205,21 @@ qreal PreviewController::contentHeight() const
     return m_contentHeight;
 }
 
+qreal PreviewController::maxContentLength() const
+{
+    return m_maxContentLength;
+}
+
+qreal PreviewController::maxContentDepth() const
+{
+    return m_maxContentDepth;
+}
+
+qreal PreviewController::popupDistance() const
+{
+    return m_popupDistance;
+}
+
 void PreviewController::showPreview(int index, qreal itemGlobalPos, qreal itemExtent)
 {
     if (m_held) {
@@ -223,6 +238,8 @@ void PreviewController::showPreview(int index, qreal itemGlobalPos, qreal itemEx
     m_media->setItem(m_windowIds, m_launcher);
     m_model->backgroundApps()->hold(this, m_launcher);
 
+    // The output may have changed its mode since the last preview.
+    applyEdgeLayout();
     recalcContentPosition();
 
     if (indexChanged) {
@@ -582,9 +599,9 @@ void PreviewController::applyEdgeLayout()
 
     const auto edge = m_dockView->platform()->edge();
     const bool vertical = (edge == DockPlatform::Edge::Left || edge == DockPlatform::Edge::Right);
-    // The margin puts the popup right past the dock's visible panel bar and
-    // animated input extent. Exclusive zones and existing panel insets still
-    // determine where the compositor places the surface.
+    // The margin puts the popup past the dock's visible panel bar and the
+    // whole extent of its animations. Exclusive zones and existing panel insets
+    // still determine where the compositor places the surface.
     const auto *visibility = m_dockView->visibilityController();
     const bool dockReservesPanelBar =
         visibility && visibility->mode() == static_cast<int>(DockPlatform::VisibilityMode::AlwaysVisible) && m_settings->reserveScreenSpace();
@@ -592,12 +609,23 @@ void PreviewController::applyEdgeLayout()
     const int otherPanels = m_dockView->reservedPanelInset();
     const int displayedPanelBar = m_dockView->displayedPanelBarHeight();
     const int nativeReservedBehind = dockReservesPanelBar ? m_dockView->panelBarHeight() : otherPanels;
-    // Meet the dock's displayed input extent. The native reservation moves
-    // immediately, so compensate for its target position to follow the
-    // displayed bar without adding an input dead-band.
-    const int dockMargin = displayedPanelBar - nativeReservedBehind + animationOverflow;
-
     const QRect screenGeo = m_dockView->screen() ? m_dockView->screen()->geometry() : QRect(0, 0, 1920, 1080);
+    const int screenDepth = vertical ? screenGeo.width() : screenGeo.height();
+    const int contentExtent = static_cast<int>(std::ceil(vertical ? m_contentWidth : m_contentHeight));
+
+    // Where a strong zoom leaves too little depth, the popup gives up the room
+    // for bouncing icons first and shrinks its thumbnails to what is left past
+    // the magnified icon. It covers the end of the icon only when not even a
+    // small thumbnail would fit.
+    constexpr int kScreenPadding = 8;
+    constexpr int kMinPopupDepth = 160;
+    const int pastIcon = displayedPanelBar + std::min(animationOverflow, m_dockView->zoomOverflowHeight() + kScreenPadding);
+    const QSizeF available(std::max(1, (vertical ? screenGeo.height() : screenGeo.width()) - 2 * kScreenPadding),
+                           std::max(screenDepth - pastIcon - kScreenPadding, std::min(kMinPopupDepth, screenDepth)));
+    const int distance = std::clamp(screenDepth - kScreenPadding - contentExtent, displayedPanelBar, displayedPanelBar + animationOverflow);
+    // The native reservation moves immediately, so compensate for its target
+    // position to follow the displayed bar.
+    const int dockMargin = distance - nativeReservedBehind;
 
     // Anchors: same edge as dock + stretch along that edge
     LayerShellQt::Window::Anchors anchors;
@@ -638,8 +666,7 @@ void PreviewController::applyEdgeLayout()
     // perpendicular extent from the popup's actual laid-out size. The
     // available extent excludes the dock-side margin imposed by the anchor.
     constexpr int previewDepth = 400;
-    const int contentExtent = static_cast<int>(std::ceil(vertical ? m_contentWidth : m_contentHeight));
-    const int availableExtent = (vertical ? screenGeo.width() : screenGeo.height()) - dockMargin - nativeReservedBehind;
+    const int availableExtent = screenDepth - distance;
     const int depth = qBound(1, qMax(previewDepth, contentExtent), qMax(1, availableExtent));
     QSize size;
     if (vertical) {
@@ -648,13 +675,33 @@ void PreviewController::applyEdgeLayout()
         size = QSize(screenGeo.width(), depth);
     }
 
-    m_previewView->setWidth(size.width());
-    m_previewView->setHeight(size.height());
 #ifdef KREMA_COMPAT_NO_LAYERSHELL_DESIRED_SIZE
     m_previewView->resize(size);
 #else
     layerWindow->setDesiredSize(size);
+    if (!m_previewView->isVisible()) {
+        m_previewView->resize(size);
+    } else {
+        // Commits the request, also one for the size the window still has: the
+        // compositor may be about to answer an earlier one. The window resizes
+        // when the configure arrives: resized ahead of it, a popup that keeps
+        // its place in the scene would draw no frame to acknowledge that
+        // configure, and the surface would keep its old size and cut the popup
+        // off.
+        m_previewView->update();
+    }
 #endif
+
+    if (m_popupDistance != distance) {
+        m_popupDistance = distance;
+        Q_EMIT popupDistanceChanged();
+    }
+    // Last: QML resizes the popup in response, which comes back here.
+    if (m_maxContentLength != available.width() || m_maxContentDepth != available.height()) {
+        m_maxContentLength = available.width();
+        m_maxContentDepth = available.height();
+        Q_EMIT availableSizeChanged();
+    }
 }
 
 void PreviewController::recalcContentPosition()

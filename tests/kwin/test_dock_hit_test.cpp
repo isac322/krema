@@ -34,9 +34,11 @@
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
+#include <QMouseEvent>
 #include <QProcess>
 #include <QQuickItem>
 #include <QQuickStyle>
+#include <QQuickView>
 #include <QScopeGuard>
 #include <QSignalSpy>
 #include <QStandardPaths>
@@ -196,15 +198,9 @@ const char *edgeName(Edge edge)
     return "?";
 }
 
-void runEdge(Edge edge)
+/// A dock with all launchers laid out and at rest.
+std::unique_ptr<krema::MultiDockManager> settledDock()
 {
-    INFO("edge " << edgeName(edge));
-    pinLaunchers();
-    app().settings->setEdge(static_cast<int>(edge));
-    const auto restore = qScopeGuard([] {
-        app().settings->setEdge(static_cast<int>(Edge::Bottom));
-    });
-
     // Like Application::run(): create shells only once the Plasma output
     // order is known, otherwise the shell is recreated underneath the test.
     REQUIRE(QTest::qWaitFor(
@@ -240,6 +236,21 @@ void runEdge(Edge edge)
             return unchanged.elapsed() >= 500;
         },
         kTimeoutMs));
+    return manager;
+}
+
+void runEdge(Edge edge)
+{
+    INFO("edge " << edgeName(edge));
+    pinLaunchers();
+    app().settings->setEdge(static_cast<int>(edge));
+    const auto restore = qScopeGuard([] {
+        app().settings->setEdge(static_cast<int>(Edge::Bottom));
+    });
+
+    const auto manager = settledDock();
+    auto *shell = manager->primaryShell();
+    auto *view = shell->view();
 
     const qreal maxZoom = app().settings->maxZoomFactor();
     REQUIRE(maxZoom > 1.2);
@@ -348,6 +359,124 @@ TEST_CASE("Hovering and clicking selects the icon under the pointer on every edg
     SECTION("right")
     {
         runEdge(Edge::Right);
+    }
+}
+
+TEST_CASE("A dock that is about to hide does not react to clicks", "[hit-test]")
+{
+    pinLaunchers();
+    const auto manager = settledDock();
+    auto *shell = manager->primaryShell();
+    auto *view = shell->view();
+    const QPointF position = baseRect(delegates(view).first()).center();
+    // A move to where the pointer already is sends no event, in the next test
+    // case either.
+    const auto movePointerAway = [view] {
+        QTest::mouseMove(view, QPoint(1, 1));
+    };
+    movePointerAway();
+    const auto leave = qScopeGuard(movePointerAway);
+    QTest::mouseMove(view, position.toPoint());
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            return view->rootObject()->property("hoveredIndex").toInt() == 0;
+        },
+        kTimeoutMs));
+
+    // Sent directly: QTest would run the event loop, and with it the hide.
+    const auto send = [&](QEvent::Type type) {
+        const auto buttons = type == QEvent::MouseButtonPress ? Qt::LeftButton : Qt::NoButton;
+        QMouseEvent event(type, position, view->mapToGlobal(position), Qt::LeftButton, buttons, Qt::NoModifier);
+        QCoreApplication::sendEvent(view, &event);
+    };
+    QSignalSpy launching(shell->actions(), &krema::DockActions::taskLaunching);
+
+    SECTION("a click after the request")
+    {
+        view->setShown(false);
+        REQUIRE(view->isVisible());
+        send(QEvent::MouseButtonPress);
+        send(QEvent::MouseButtonRelease);
+        CHECK(launching.isEmpty());
+    }
+    SECTION("a click that began before the request")
+    {
+        send(QEvent::MouseButtonPress);
+        view->setShown(false);
+        REQUIRE(view->isVisible());
+        send(QEvent::MouseButtonRelease);
+        CHECK(launching.isEmpty());
+    }
+
+    // Shown again before the hide came through, it works as before.
+    view->setShown(true);
+    QTest::qWait(100);
+    REQUIRE(view->isVisible());
+    CHECK(launching.isEmpty());
+    QTest::mouseClick(view, Qt::LeftButton, {}, position.toPoint());
+    CHECK(QTest::qWaitFor(
+        [&] {
+            return launching.size() == 1;
+        },
+        2000));
+}
+
+TEST_CASE("The app menu stays open when it is toggled right after it was mapped again", "[app-menu]")
+{
+    pinLaunchers();
+    const auto manager = settledDock();
+    app().settings->setAppMenuEnabled(true);
+    const auto restore = qScopeGuard([] {
+        app().settings->setAppMenuEnabled(false);
+    });
+    auto *shell = manager->primaryShell();
+    const auto findMenu = []() -> QQuickView * {
+        const auto windows = QGuiApplication::topLevelWindows();
+        for (auto *window : windows) {
+            auto *view = qobject_cast<QQuickView *>(window);
+            if (view && view->source().fileName() == QLatin1String("AppMenuPopup.qml")) {
+                return view;
+            }
+        }
+        return nullptr;
+    };
+    QTest::qWait(500); // the button moves in
+    shell->toggleAppMenu();
+    auto *menu = findMenu();
+    REQUIRE(menu);
+
+    // Open it again as soon as it is hidden, while the focus events of its last
+    // surface are still on their way. Close and open it once more at the moment
+    // it is mapped: nothing Qt has yet to report may count as a focus loss.
+    bool armed = false;
+    QObject::connect(menu, &QWindow::visibleChanged, shell, [&](bool visible) {
+        if (!armed) {
+            return;
+        }
+        if (visible) {
+            armed = false;
+            shell->toggleAppMenu();
+            shell->toggleAppMenu();
+        } else {
+            QMetaObject::invokeMethod(shell, &krema::DockShell::toggleAppMenu, Qt::QueuedConnection);
+        }
+    });
+    for (int i = 0; i < 20; ++i) {
+        INFO("cycle " << i);
+        REQUIRE(QTest::qWaitFor(
+            [&] {
+                return menu->isActive();
+            },
+            kTimeoutMs));
+        armed = true;
+        shell->toggleAppMenu();
+        REQUIRE(QTest::qWaitFor(
+            [&] {
+                return !armed;
+            },
+            kTimeoutMs));
+        QTest::qWait(300); // longer than the closing animation
+        REQUIRE(menu->isVisible());
     }
 }
 

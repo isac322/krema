@@ -58,6 +58,7 @@
 - src/models/dockactions.h
 - src/models/dockactions.cpp
 - src/qml/DockItem.qml
+- src/qml/DockCell.qml
 - src/models/dockmodel.h
 - src/models/dockmodel.cpp
 - src/shell/settingswindow.h
@@ -285,11 +286,12 @@ the migrated Settings and reservation entry paths are pending.
 - In "Follow active display" mode with the mouse trigger, opening Settings does not move the dock to another screen (an open dialog, context menu, preview, drag or keyboard navigation holds the dock on its screen)
 - In "Follow active display" mode with the mouse trigger (dialog closed), moving the pointer to the dock edge of another output moves the dock there
 - The Toggle Dock / Focus Dock / Meta+N shortcuts act on the currently shown dock, not the hidden primary-screen dock
+- In "Follow active display" mode, unlocking the screen brings back only the dock that was shown
 
 **Automated:** `tests/integration/test_settings_lifecycle.cpp` (ctest `krema_integration_tests`)
 
 **Verification:** window list (window counts), screenshot (dialog + docks)
-**Automated (E2E, run with `KREMA_E2E_OUTPUT_COUNT=2 tests/appium/run-e2e.sh test_06_settings.py`):** tests/appium/test_06_settings.py::test_set008_monitor_mode_all_monitors_from_open_settings, ::test_set008_follow_active_mouse_opening_settings_keeps_dock_on_its_screen, ::test_set008_follow_active_shortcuts_act_on_the_shown_dock (Toggle Dock and Focus Dock; the dock is moved with the Focus trigger), ::test_set008_follow_active_mouse_trigger_moves_dock_to_the_pointer_screen (pointer at the second output's bottom edge). Meta+N is not checked end to end: activating entry N has no per-dock observable result and remains covered by the integration test.
+**Automated (E2E, run with `KREMA_E2E_OUTPUT_COUNT=2 tests/appium/run-e2e.sh test_06_settings.py`):** tests/appium/test_06_settings.py::test_set008_monitor_mode_all_monitors_from_open_settings, ::test_set008_follow_active_mouse_opening_settings_keeps_dock_on_its_screen, ::test_set008_follow_active_shortcuts_act_on_the_shown_dock (Toggle Dock and Focus Dock; the dock is moved with the Focus trigger), ::test_set008_follow_active_mouse_trigger_moves_dock_to_the_pointer_screen (pointer at the second output's bottom edge), ::test_set008_follow_active_unlock_brings_back_only_the_shown_dock (the unlock signal is sent by the test). Meta+N is not checked end to end: activating entry N has no per-dock observable result and remains covered by the integration test.
 
 The second-output reopen uses a real padding right-click and requires the
 menu's x coordinate to be at least one output width (`x >= W`). SET-008's
@@ -303,10 +305,12 @@ initial and post-close Settings opens use the keyboard path described above.
 **Steps:**
 1. Right-click empty dock space → "Settings...", then immediately right-click empty dock space → "Quit Krema"
 2. Start Krema again, open "Settings...", wait until the window is drawn, then right-click empty dock space → "Quit Krema"
+3. With two outputs and "Primary monitor only", start Krema again and open Settings. Disable the output with the dock (`kscreen-doctor output.NAME.disable`) and close Settings at once, before the dock appears on the other output
 
 **Expected:**
-- Krema exits normally both times (exit status 0, no crash report)
+- Krema exits normally in steps 1 and 2 (exit status 0, no crash report)
 - No Settings window remains after exit
+- Step 3: Krema keeps running and the dock appears on the remaining output (manual check)
 
 **Verification:** process exit status, window list
 **Automated:** tests/appium/test_06_settings.py::test_set009_quit_while_settings_is_open_exits_cleanly (retains the pointer menu for both the Settings and Quit steps; CTX-011 covers keyboard dock menus; Fedora 43 image only; the Debian 13 / Ubuntu 25.04 run is out of this harness's scope; reruns remain pending)
@@ -832,7 +836,7 @@ fixture window's identity and frame geometry.
 - Panel-depth changes animate the displayed dock edge distance while the native allocation envelope remains sufficient for the transition; previews follow the displayed depth.
 - With "Panels" beside a panel, nothing of Krema takes input over the panel.
 - In Auto hide and Dodge the hidden dock is revealed from the outer screen edge by default, or from the panel's inner edge with Reveal trigger set to "Dock position" (SET-023).
-- "Screen edge" is the v0.12.0 placement: with reservation on, KWin's layer-shell order still decides, so next to a full-width panel that started first the dock rests on that panel's reserved space.
+- "Screen edge" is the v0.12.0 placement: in Always visible, with or without "Reserve screen space", KWin's layer-shell order still decides, so next to a full-width panel that started first the dock rests on that panel's reserved space and the tile says "Shares the edge with panels". In Auto hide and Dodge windows the dock overlaps the panel and the tile says "Ignores panels".
 - Without KWin scripting the dock uses the screen edge.
 
 **Verification:** AT-SPI (row name, current choice, enabled state),
@@ -1348,7 +1352,36 @@ is covered by VIS-012.
 
 ---
 
-## TC SET-033: Icon shadow
+## TC SET-033: Pulling the zoom curve wider and narrower
+
+**Precondition:** Settings open on Size & Zoom, at least five dock items, zoom factor > 1.0.
+
+**Steps:**
+1. Hover the middle dock item and record the size of its neighbor.
+2. Drag the "Zoom spread" handle on the curve's left flank outwards, then hover the dock again.
+3. Press Ctrl+Z, then Ctrl+Shift+Z.
+4. Drag the handle inwards past the limit and hover the dock again.
+5. Focus the handle and press End.
+6. Focus the "Zoom factor" handle, press Home, then End.
+7. Restart Krema, reopen the page, and hover the middle dock item.
+
+**Expected:**
+- The hovered icon reaches the full zoom factor with every spread; its neighbor is larger with a wide curve and smaller with a narrow one
+- The curve, the dock on the stage, and the real dock follow the drag; `ZoomSpreadFactor` is saved without a restart and stays between 0.6 and 2.4
+- The handle can also be moved by grabbing the curve itself on either flank, and a value close to the default 1.2 snaps to it
+- One drag is one undo step
+- At zoom factor 1.0 the curve and its handle are gone and the spread is kept; End sets the zoom factor to 8.0
+- After the restart both values are back and the hovered icon is eight times its size
+- A screen with its own `MaxZoomFactor` keeps the spread editable while the zoom factor of the page is 1.0: the stage draws that screen's curve and names the screen
+- The four handles of the stage never cover each other, at any size, spacing, zoom, and spread
+
+**Verification:** AT-SPI (handle values, button states, item bounding boxes), kremarc (`ZoomSpreadFactor`, `MaxZoomFactor`)
+
+**Automated:** `tests/appium/test_06_settings.py::test_set033_pulling_the_curve_changes_the_spread_live_and_persists`; `tests/integration/test_settings_lifecycle.cpp` ("Size & Zoom pictures stay whole and their handles apart at the extremes", "Per-screen icon size and zoom apply to the whole dock and to Settings")
+
+---
+
+## TC SET-034: Icon shadow
 
 **Precondition:** A fresh configuration (no `IconShadowEnabled` key). Open Settings -> Look.
 

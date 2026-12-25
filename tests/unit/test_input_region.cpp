@@ -7,32 +7,45 @@
 
 TEST_CASE("Dock input region computation", "[input-region]")
 {
-    SECTION("Visible hovered region includes animated bounce reserve")
+    SECTION("Extra rects take input as they are, the space around them does not")
     {
         krema::InputRegionParams p{};
         p.surfaceWidth = 1920;
-        p.surfaceHeight = 128;
+        p.surfaceHeight = 460;
         p.panelX = 800;
-        p.panelY = 80;
+        p.panelY = 340;
         p.panelWidth = 320;
-        p.panelHeight = 40;
-        p.zoomOverflowHeight = 48; // animationOverflowHeight(48, 8, 1.6)
+        p.panelHeight = 112;
         p.visible = true;
-        p.hovered = true;
-
         p.edge = 1;
-        QRegion bottom = krema::computeDockInputRegion(p);
-        REQUIRE(bottom.contains(QPoint(960, 29))); // 48 px reserve + margin
+        // A magnified end icon that reaches past the panel on both axes.
+        p.extraRects = {QRect(1000, 40, 384, 404)};
+        const QRegion region = krema::computeDockInputRegion(p);
+        REQUIRE(region.contains(QPoint(1383, 40)));
+        REQUIRE_FALSE(region.contains(QPoint(1384, 40)));
+        REQUIRE_FALSE(region.contains(QPoint(1200, 39)));
+        // Above the panel, beside the icon.
+        REQUIRE_FALSE(region.contains(QPoint(900, 200)));
 
-        p.surfaceWidth = 128;
+        p.visible = false;
+        REQUIRE_FALSE(krema::computeDockInputRegion(p).contains(QPoint(1200, 200)));
+    }
+
+    SECTION("Extra rects are cut off at the surface")
+    {
+        krema::InputRegionParams p{};
+        p.surfaceWidth = 400;
         p.surfaceHeight = 1080;
-        p.panelX = 80;
+        p.panelX = 0;
         p.panelY = 400;
-        p.panelWidth = 40;
+        p.panelWidth = 80;
         p.panelHeight = 320;
-        p.edge = 3;
-        QRegion right = krema::computeDockInputRegion(p);
-        REQUIRE(right.contains(QPoint(29, 500))); // 48 px reserve + margin
+        p.visible = true;
+        p.edge = 2;
+        p.extraRects = {QRect(-10, 300, 800, 50)};
+        const QRect bounds = krema::computeDockInputRegion(p).boundingRect();
+        REQUIRE(bounds.right() == 399);
+        REQUIRE(bounds.left() == 0);
     }
 
     SECTION("Hidden: only trigger strip")
@@ -44,9 +57,7 @@ TEST_CASE("Dock input region computation", "[input-region]")
         p.panelY = 80;
         p.panelWidth = 320;
         p.panelHeight = 40;
-        p.zoomOverflowHeight = 29;
         p.visible = false;
-        p.hovered = false;
 
         QRegion region = krema::computeDockInputRegion(p);
 
@@ -56,7 +67,7 @@ TEST_CASE("Dock input region computation", "[input-region]")
         REQUIRE_FALSE(region.contains(QPoint(960, 90))); // panel area excluded
     }
 
-    SECTION("Visible but not hovered: panel area + trigger strip")
+    SECTION("Visible: panel area + trigger strip")
     {
         krema::InputRegionParams p{};
         p.surfaceWidth = 1920;
@@ -65,9 +76,7 @@ TEST_CASE("Dock input region computation", "[input-region]")
         p.panelY = 80;
         p.panelWidth = 320;
         p.panelHeight = 40;
-        p.zoomOverflowHeight = 29;
         p.visible = true;
-        p.hovered = false;
 
         QRegion region = krema::computeDockInputRegion(p);
 
@@ -78,26 +87,6 @@ TEST_CASE("Dock input region computation", "[input-region]")
         REQUIRE_FALSE(region.contains(QPoint(100, 90)));
     }
 
-    SECTION("Visible and hovered: includes zoom overflow")
-    {
-        krema::InputRegionParams p{};
-        p.surfaceWidth = 1920;
-        p.surfaceHeight = 120;
-        p.panelX = 800;
-        p.panelY = 80;
-        p.panelWidth = 320;
-        p.panelHeight = 40;
-        p.zoomOverflowHeight = 29;
-        p.visible = true;
-        p.hovered = true;
-
-        QRegion region = krema::computeDockInputRegion(p);
-
-        // Zoom overflow area above panel should be included
-        REQUIRE(region.contains(QPoint(960, 55))); // above panel in zoom area
-        REQUIRE(region.contains(QPoint(960, 100))); // panel center
-    }
-
     SECTION("Panel width zero: fallback to empty (accept all input)")
     {
         krema::InputRegionParams p{};
@@ -105,7 +94,6 @@ TEST_CASE("Dock input region computation", "[input-region]")
         p.surfaceHeight = 120;
         p.panelWidth = 0;
         p.visible = true;
-        p.hovered = false;
 
         QRegion region = krema::computeDockInputRegion(p);
 
@@ -114,52 +102,39 @@ TEST_CASE("Dock input region computation", "[input-region]")
     }
 }
 
-TEST_CASE("Dock screen rect computation", "[screen-rect]")
+TEST_CASE("Dock screen rect is the resting place while the panel slides", "[screen-rect]")
 {
-    SECTION("Bottom edge")
+    // Second output at (1920, 100). The panel reports a slid-out position
+    // across its edge; only the position along the edge may count.
+    krema::DockScreenRectParams p{};
+    p.screenX = 1920;
+    p.screenY = 100;
+    p.screenWidth = 1600;
+    p.screenHeight = 900;
+    p.edgeDistance = 74;
+
+    SECTION("Horizontal edges")
     {
-        krema::DockScreenRectParams p{};
-        p.screenX = 0;
-        p.screenY = 0;
-        p.screenWidth = 1920;
-        p.screenHeight = 1080;
-        p.surfaceWidth = 1920;
-        p.surfaceHeight = 120;
-        p.panelX = 800;
-        p.panelRefY = 80;
+        p.panelX = 640;
+        p.panelY = -500;
         p.panelWidth = 320;
-        p.panelHeight = 40;
-        p.edge = 1; // Bottom
-
-        QRect rect = krema::computeDockScreenRect(p);
-
-        // Surface top-left: (0, 1080-120) = (0, 960)
-        // Panel: (0+800, 960+80, 320, 40) = (800, 1040, 320, 40)
-        REQUIRE(rect.x() == 800);
-        REQUIRE(rect.y() == 1040);
-        REQUIRE(rect.width() == 320);
-        REQUIRE(rect.height() == 40);
+        p.panelHeight = 80;
+        p.edge = 0;
+        CHECK(krema::computeDockScreenRect(p) == QRect(2560, 174, 320, 80));
+        p.edge = 1;
+        CHECK(krema::computeDockScreenRect(p) == QRect(2560, 846, 320, 80));
     }
 
-    SECTION("Top edge")
+    SECTION("Vertical edges")
     {
-        krema::DockScreenRectParams p{};
-        p.screenX = 0;
-        p.screenY = 0;
-        p.screenWidth = 1920;
-        p.screenHeight = 1080;
-        p.surfaceWidth = 1920;
-        p.surfaceHeight = 120;
-        p.panelX = 800;
-        p.panelRefY = 0;
-        p.panelWidth = 320;
-        p.panelHeight = 40;
-        p.edge = 0; // Top
-
-        QRect rect = krema::computeDockScreenRect(p);
-
-        REQUIRE(rect.x() == 800);
-        REQUIRE(rect.y() == 0);
+        p.panelX = -500;
+        p.panelY = 290;
+        p.panelWidth = 80;
+        p.panelHeight = 320;
+        p.edge = 2;
+        CHECK(krema::computeDockScreenRect(p) == QRect(1994, 390, 80, 320));
+        p.edge = 3;
+        CHECK(krema::computeDockScreenRect(p) == QRect(3366, 390, 80, 320));
     }
 }
 
@@ -258,9 +233,7 @@ TEST_CASE("Dock input region leaves other panels' band click-through", "[input-r
     p.panelY = 80;
     p.panelWidth = 320;
     p.panelHeight = 40;
-    p.zoomOverflowHeight = 29;
     p.visible = true;
-    p.hovered = true;
     p.edgeInset = 60;
 
     SECTION("Bottom: dock, gap and trigger strip stay past the band")
@@ -289,7 +262,6 @@ TEST_CASE("Dock input region leaves other panels' band click-through", "[input-r
         // panel back; an empty mask would accept input on the whole surface.
         p.edge = 1;
         p.panelY = 300;
-        p.hovered = false;
         const QRegion region = krema::computeDockInputRegion(p);
         REQUIRE_FALSE(region.isEmpty());
         REQUIRE_FALSE(region.intersects(QRect(0, 120, 1920, 60)));
@@ -324,7 +296,6 @@ TEST_CASE("Dock input region leaves other panels' band click-through", "[input-r
         p.edge = 1;
         p.externalEdgeTrigger = true;
         p.panelY = 300;
-        p.hovered = false;
         const QRegion region = krema::computeDockInputRegion(p);
         REQUIRE(region == QRegion(0, 0, 1, 1));
         REQUIRE_FALSE(region.isEmpty());

@@ -50,7 +50,7 @@
       <label>Maximum parabolic zoom factor</label>
       <default>1.6</default>
       <min>1.0</min>
-      <max>2.0</max>
+      <max>8.0</max>
     </entry>
 
     <entry name="ZoomStyle" type="Int">
@@ -58,6 +58,13 @@
       <default>0</default>
       <min>0</min>
       <max>1</max>
+    </entry>
+
+    <entry name="ZoomSpreadFactor" type="Double">
+      <label>How far the hover zoom reaches around the pointer, in icon sizes</label>
+      <default>1.2</default>
+      <min>0.6</min>
+      <max>2.4</max>
     </entry>
 
     <entry name="ZoomAnimationPreset" type="Int">

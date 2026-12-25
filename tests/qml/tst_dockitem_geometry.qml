@@ -118,6 +118,7 @@ Item {
                 { tag: "48x1.6", size: 48, zoom: 1.6 },
                 { tag: "40x1.3", size: 40, zoom: 1.3 },
                 { tag: "96x2.0", size: 96, zoom: 2.0 },
+                { tag: "96x8.0", size: 96, zoom: 8.0 },
             ]
         }
 

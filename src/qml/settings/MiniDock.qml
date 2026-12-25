@@ -42,6 +42,7 @@ Item {
     property real maxZoomFactor: DockSettings.maxZoomFactor
     /// 0 Parabolic, 1 In place.
     property int zoomStyle: DockSettings.zoomStyle
+    property real zoomSpreadFactor: DockSettings.zoomSpreadFactor
     property real iconScale: DockSettings.iconScale
     property bool iconNormalization: DockSettings.iconNormalization
     property real cornerRadius: DockSettings.cornerRadius
@@ -307,7 +308,7 @@ Item {
         _zoned ? zoneBoundary : -1, zoneGapPx,
         -restStart, restContentLength + restStart,
         1.0 + (maxZoomFactor - 1.0) * zoomAmount,
-        zoomStyle,
+        zoomStyle, zoomSpreadFactor,
         zoomAmount > 0,
         cursor, -Infinity, Infinity)
 

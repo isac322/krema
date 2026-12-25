@@ -70,18 +70,13 @@ public:
     /// Calls the watcher and waits until it has answered.
     QDBusError call(const QString &method, const QVariantList &arguments)
     {
-        auto message = QDBusMessage::createMethodCall(QDBusConnection::sessionBus().baseService(),
-                                                      QStringLiteral("/com/bhyoo/krema/PanelWatcher"),
-                                                      QStringLiteral("com.bhyoo.krema.PanelWatcher"),
-                                                      method);
-        message.setArguments(arguments);
-        const auto pending = m_bus.asyncCall(message);
-        REQUIRE(QTest::qWaitFor(
-            [&] {
-                return pending.isFinished();
-            },
-            kTimeoutMs));
-        return pending.error();
+        return finished(method, arguments).error();
+    }
+
+    /// What the watcher answered; the error text when it refused.
+    QVariantList reply(const QString &method, const QVariantList &arguments)
+    {
+        return finished(method, arguments).reply().arguments();
     }
 
     QDBusError moveCursor(int x, int y)
@@ -95,6 +90,22 @@ public:
     }
 
 private:
+    QDBusPendingCall finished(const QString &method, const QVariantList &arguments)
+    {
+        auto message = QDBusMessage::createMethodCall(QDBusConnection::sessionBus().baseService(),
+                                                      QStringLiteral("/com/bhyoo/krema/PanelWatcher"),
+                                                      QStringLiteral("com.bhyoo.krema.PanelWatcher"),
+                                                      method);
+        message.setArguments(arguments);
+        const auto pending = m_bus.asyncCall(message);
+        REQUIRE(QTest::qWaitFor(
+            [&] {
+                return pending.isFinished();
+            },
+            kTimeoutMs));
+        return pending;
+    }
+
     QString m_name;
     QDBusConnection m_bus;
 };
@@ -456,6 +467,40 @@ TEST_CASE("A malformed or out of range report changes nothing", "[panel-watcher]
         kwin.moveCursor(pos.x(), pos.y());
         REQUIRE(unchanged());
     }
+}
+
+TEST_CASE("Only KWin gets the rectangle to watch, and only as the answer to its latest report", "[panel-watcher]")
+{
+    const auto watcher = krema::KWinPanelWatcher::acquire();
+    FakeKWin kwin(QStringLiteral("kwin-5"));
+    Peer other(QStringLiteral("other-5"));
+    REQUIRE(kwin.waitForScript());
+    REQUIRE_FALSE(kwin.reportPanels(report(QStringLiteral("[0,0,800,600]"))).isValid());
+
+    // Without a dock that waits for the pointer.
+    CHECK(kwin.reply(QStringLiteral("notifyCursorMoved"), {1, 1}) == QVariantList{QString()});
+
+    QObject dock;
+    int asked = 0;
+    QObject::connect(watcher.get(), &krema::KWinPanelWatcher::cursorMoved, &dock, [&] {
+        ++asked;
+        if (watcher->cursorPos()->x() < 400) {
+            watcher->reportLeaving(QRect(100, 550, 300, 50));
+            watcher->reportLeaving(QRect(200, 540, 400, 60));
+        }
+    });
+    CHECK(kwin.reply(QStringLiteral("notifyCursorMoved"), {300, 590}) == QVariantList{QStringLiteral("[200,550,200,50]")});
+    CHECK(asked == 1);
+
+    // Refused and dropped reports neither ask the docks nor hand out the rectangle.
+    CHECK(other.moveCursor(300, 590).type() == QDBusError::AccessDenied);
+    CHECK(other.reply(QStringLiteral("notifyCursorMoved"), {300, 590}).value(0).toString() != QLatin1String("[200,550,200,50]"));
+    CHECK(kwin.reply(QStringLiteral("notifyCursorMoved"), {INT_MAX, 0}) == QVariantList{QString()});
+    CHECK(asked == 1);
+
+    // The rectangle of an earlier report is gone.
+    CHECK(kwin.reply(QStringLiteral("notifyCursorMoved"), {500, 300}) == QVariantList{QString()});
+    CHECK(asked == 2);
 }
 
 int main(int argc, char *argv[])

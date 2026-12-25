@@ -69,6 +69,8 @@ Kirigami.AbstractApplicationWindow {
                 { name: i18n("Zoom factor"), keys: ["MaxZoomFactor"], words: [i18nc("search keywords", "magnification, magnify, hover, enlarge")] },
                 { name: i18n("Zoom style"), keys: ["ZoomStyle"],
                     words: [i18n("Neighbors move aside"), i18n("Icons overlap"), i18nc("search keywords", "parabolic, in place, magnification")] },
+                { name: i18n("Zoom spread"), keys: ["ZoomSpreadFactor"],
+                    words: [i18nc("search keywords", "curve, wave, width, reach, range, neighbors, narrow, wide")] },
                 { name: i18n("Zoom animation"), keys: ["ZoomAnimationPreset", "ZoomInDuration", "ZoomOutDuration", "ZoomInEasing", "ZoomOutEasing"],
                     words: [i18n("Natural"), i18n("Quick"), i18n("Relaxed"), i18n("Instant"), i18n("Custom"), i18n("Zoom-in duration"),
                         i18n("Zoom-out duration"), i18nc("search keywords", "speed, fast, slow, easing, curve")] }
@@ -87,7 +89,8 @@ Kirigami.AbstractApplicationWindow {
                 { name: i18n("Floating"), keys: ["Floating"], words: [i18nc("search keywords", "attached, detached, lift, hover")] },
                 { name: i18n("Floating margin"), keys: ["FloatingMargin"], words: [i18nc("search keywords", "gap, distance, offset, lift")] },
                 { name: i18n("Measure gap from"), keys: ["FloatingMarginReference"],
-                    words: [i18n("Ignores panels"), i18n("Keeps clear of an always-visible panel"), i18nc("search keywords", "taskbar, margin")] },
+                    words: [i18n("Ignores panels"), i18n("Shares the edge with panels"), i18n("Keeps clear of an always-visible panel"),
+                        i18nc("search keywords", "taskbar, margin")] },
                 { name: i18n("App menu button"), keys: ["AppMenuEnabled", "AppMenuPosition"],
                     words: [i18n("Off"), i18n("At the start"), i18n("At the end"),
                         i18nc("search keywords", "launcher, start menu, application launcher, app drawer, search apps")] }

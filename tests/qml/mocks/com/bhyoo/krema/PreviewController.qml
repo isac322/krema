@@ -17,6 +17,9 @@ QtObject {
     property real contentY: 0
     property real contentWidth: 0
     property real contentHeight: 0
+    property real maxContentLength: 10000
+    property real maxContentDepth: 10000
+    property real popupDistance: 0
     property bool previewHovered: false
     property bool previewKeyboardActive: false
     property bool frosted: false
@@ -92,7 +95,7 @@ QtObject {
     function previewThumbnailCount() { return parentIndex >= 0 ? thumbnailCount : 0 }
 
     // Restores every property listed in _resettable to its declared value.
-    readonly property var _resettable: ["calls", "followedIndex", "visible", "parentIndex", "appName", "contentX", "contentY", "contentWidth", "contentHeight", "previewHovered", "previewKeyboardActive", "focusedThumbnailIndex",
+    readonly property var _resettable: ["calls", "followedIndex", "visible", "parentIndex", "appName", "contentX", "contentY", "contentWidth", "contentHeight", "maxContentLength", "maxContentDepth", "popupDistance", "previewHovered", "previewKeyboardActive", "focusedThumbnailIndex",
         "frosted", "cornerRadius", "thumbnailCount"]
     property var _defaults: ({})
     Component.onCompleted: {

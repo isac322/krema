@@ -87,6 +87,11 @@ private:
     template<typename T>
     T readWithFallback(const QString &key, T fallbackValue) const;
 
+    /// The same within the entry's range in krema.kcfg, which the per-screen
+    /// group bypasses.
+    template<typename T>
+    T readInRange(const QString &key, T fallbackValue) const;
+
     /// Write a value to the per-screen group (creates the group if needed).
     template<typename T>
     void writeOverride(const QString &key, T value);

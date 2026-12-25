@@ -185,6 +185,8 @@ Kirigami.AbstractApplicationWindow {
                 { name: i18n("Hide delay"), keys: ["HideDelay"], words: [i18n("Timing"), i18nc("search keywords", "time, speed, wait, autohide")] },
                 { name: i18n("Reveal trigger"), keys: ["RevealTriggerLocation"],
                     words: [i18n("Screen edge"), i18n("Dock position"), i18n("When a panel shares the dock's edge"), i18nc("search keywords", "autohide, show")] },
+                { name: i18n("Show the dock when a window is minimized"), keys: ["RevealOnMinimize"],
+                    words: [i18n("When a window is minimized"), i18nc("search keywords", "minimize, animation, magic lamp, squash, reveal, autohide")] },
                 { name: i18n("Show the dock when an app calls"), keys: ["RevealOnAttention"],
                     words: [i18n("When an app calls"), i18nc("search keywords", "attention, notification, urgent, demand, alert, reveal, autohide, do not disturb")] },
                 { name: i18n("Reveal duration"), keys: ["AttentionRevealDuration"],

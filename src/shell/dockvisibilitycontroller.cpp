@@ -84,6 +84,16 @@ DockVisibilityController::DockVisibilityController(DockPlatform *platform,
         }
     });
 
+    // Outlasts KWin's minimize animations at the default animation speed.
+    m_minimizeRevealTimer.setSingleShot(true);
+    m_minimizeRevealTimer.setInterval(1500);
+    connect(&m_minimizeRevealTimer, &QTimer::timeout, this, [this]() {
+        // A pending hide (pointer just left the dock) evaluates on its own.
+        if (!m_hideTimer.isActive()) {
+            evaluateVisibility();
+        }
+    });
+
     // Re-evaluate when virtual desktop or activity changes.
     if (m_virtualDesktopInfo) {
         tasks::connectNotify(m_virtualDesktopInfo, "currentDesktop", this, [this]() {
@@ -154,6 +164,7 @@ void DockVisibilityController::setMode(DockPlatform::VisibilityMode mode)
     m_showTimer.stop();
     m_hideTimer.stop();
     m_evaluateTimer.stop();
+    m_minimizeRevealTimer.stop();
     qCDebug(lcVisibility) << "Visibility mode changed to:" << static_cast<int>(mode);
 
     updateEdgeTriggerWatcher();
@@ -172,6 +183,7 @@ void DockVisibilityController::toggleVisibility()
     // Cancel any pending show/hide
     m_showTimer.stop();
     m_hideTimer.stop();
+    m_minimizeRevealTimer.stop();
     if (m_crossingFrom) {
         // Off the screen edge, only the way to the shown dock counted as
         // hovered. Without it, touching the edge again reveals the dock.
@@ -304,6 +316,12 @@ void DockVisibilityController::evaluateVisibility()
         return;
     }
 
+    // A window is minimizing to its icon: stay until it has arrived
+    if (m_minimizeRevealTimer.isActive()) {
+        setVisible(true);
+        return;
+    }
+
     switch (m_mode) {
     case DockPlatform::VisibilityMode::AlwaysVisible:
         setVisible(true);
@@ -317,6 +335,41 @@ void DockVisibilityController::evaluateVisibility()
         setVisible(!hasOverlappingWindow(m_dodgeActiveOnly));
         break;
     }
+}
+
+void DockVisibilityController::setRevealOnMinimize(bool reveal)
+{
+    if (m_minimizeModel.isValid() == reveal) {
+        return;
+    }
+    if (!reveal) {
+        delete m_minimizeModel.model();
+        m_minimizeModel = {};
+        if (m_minimizeRevealTimer.isActive()) {
+            m_minimizeRevealTimer.stop();
+            evaluateVisibility();
+        }
+        return;
+    }
+
+    m_minimizeModel = tasks::TasksModel(tasks::Backend::instance().createTasksModel("groupMode: TasksModel.GroupDisabled", {}, this));
+    auto *model = m_minimizeModel.model();
+    if (!model) {
+        return;
+    }
+    connect(model, &QAbstractItemModel::dataChanged, this, [this](const QModelIndex &first, const QModelIndex &last, const QList<int> &roles) {
+        const int isMinimized = tasks::roles().IsMinimized;
+        if (m_mode == DockPlatform::VisibilityMode::AlwaysVisible || !roles.contains(isMinimized)) {
+            return;
+        }
+        for (int row = first.row(); row <= last.row(); ++row) {
+            if (first.siblingAtRow(row).data(isMinimized).toBool()) {
+                m_minimizeRevealTimer.start();
+                setVisible(true);
+                return;
+            }
+        }
+    });
 }
 
 void DockVisibilityController::setDodgeActiveOnly(bool activeOnly)

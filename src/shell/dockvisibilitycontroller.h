@@ -147,6 +147,10 @@ public:
     /// Set whether DodgeWindows mode only dodges the active window.
     void setDodgeActiveOnly(bool activeOnly);
 
+    /// Whether a window being minimized briefly shows the hidden dock, so that
+    /// the minimize animation ends at a visible icon.
+    void setRevealOnMinimize(bool reveal);
+
     /// Whether the KWin screen-edge trigger is active for this dock.
     [[nodiscard]] bool isExternalEdgeTriggerActive() const;
 
@@ -188,6 +192,8 @@ private:
     DockPlatform *m_platform;
     tasks::TasksModel m_tasksModel;
     tasks::TasksModel m_overlapModel;
+    // Every window on its own row; exists only while revealing on minimize
+    tasks::TasksModel m_minimizeModel;
     QObject *m_virtualDesktopInfo = nullptr;
     QObject *m_activityInfo = nullptr;
     QWindow *m_dockWindow;
@@ -261,6 +267,9 @@ private:
     // Held shown because an app wants attention (see AttentionReveal)
     bool m_attentionRevealed = false;
     QStringList m_attentionApps;
+
+    // Holds the dock shown while a window minimizes to it
+    QTimer m_minimizeRevealTimer;
 
     // Interaction lock: dock stays visible while context menu / settings window is open
     int m_interactingCount = 0;

@@ -22,7 +22,7 @@ SettingsPage {
         i18n("Drag a window over the dock and it slips away")
     ][DockSettings.visibilityMode] ?? ""
     settingKeys: ["VisibilityMode", "ReserveScreenSpace", "DodgeActiveOnly", "ShowDelay", "HideDelay",
-                  "RevealTriggerLocation", "RevealOnAttention", "AttentionRevealDuration",
+                  "RevealTriggerLocation", "RevealOnMinimize", "RevealOnAttention", "AttentionRevealDuration",
                   "SeparateLaunchers", "ShowTrash", "TrashSlot",
                   "SingleWindowClickAction", "GroupedWindowClickAction"]
 
@@ -2456,6 +2456,19 @@ SettingsPage {
                 onChosen: DockSettings.revealTriggerLocation = 1
                 RevealTile { location: 1 }
             }
+        }
+    }
+
+    SettingsGroup {
+        enabled: page.canHide
+        title: i18n("When a window is minimized")
+        description: page.canHide ? "" : i18n("Applies to Auto hide and Dodge windows")
+
+        SwitchRow {
+            text: i18n("Show the dock when a window is minimized")
+            description: i18n("The hidden dock comes out while the window flies to its icon")
+            checked: DockSettings.revealOnMinimize
+            onToggled: (checked) => DockSettings.revealOnMinimize = checked
         }
     }
 

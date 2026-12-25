@@ -141,6 +141,7 @@ void Application::connectSettingsAutoSave(KremaSettings *settings, QObject *cont
     connect(settings, &KremaSettings::DodgeActiveOnlyChanged, context, saveSettings);
     connect(settings, &KremaSettings::RevealOnAttentionChanged, context, saveSettings);
     connect(settings, &KremaSettings::AttentionRevealDurationChanged, context, saveSettings);
+    connect(settings, &KremaSettings::RevealOnMinimizeChanged, context, saveSettings);
     connect(settings, &KremaSettings::ReserveScreenSpaceChanged, context, saveSettings);
     connect(settings, &KremaSettings::ShowTrashChanged, context, saveSettings);
     connect(settings, &KremaSettings::TrashSlotChanged, context, saveSettings);

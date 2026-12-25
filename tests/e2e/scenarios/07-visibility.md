@@ -513,3 +513,33 @@ started, and tray items that answer late or not at all, and
 edges, step 6, and step 8 are manual checks.
 
 ---
+
+## TC VIS-013: Minimizing a window shows the hidden dock for a moment
+
+**Precondition:** "Show the dock when a window is minimized" on
+(`RevealOnMinimize=true`), KWin's Magic Lamp effect on. Two windows, one of
+them covering the dock. Run in `Auto hide` and `Dodge windows`.
+
+**Steps:**
+1. Minimize the window that does not cover the dock.
+2. Wait two seconds.
+3. Restore the window from the dock.
+4. Minimize it again and press the "Toggle Dock" shortcut at once.
+5. Minimize it again and move the pointer onto the dock.
+6. Turn the setting off and repeat step 1.
+
+**Expected:**
+- Step 1: the dock slides in over the covering window at once, and the
+  minimized window flies to its icon.
+- Step 2: the dock hides again.
+- Step 3: restoring a window does not show the dock by itself.
+- Step 4: the dock hides and stays hidden.
+- Step 5: the dock stays while the pointer is on it.
+- Step 6: the dock stays hidden (the default).
+
+**Verification:** KWin window state, dock state, video.
+**Automated:** `tests/kwin/test_minimize_reveal.cpp` (ctest
+`krema_minimize_reveal_tests`) covers steps 1 to 4 and 6 in `Auto hide`,
+without the effect. Step 5 and the animation are manual checks.
+
+---

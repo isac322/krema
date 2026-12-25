@@ -134,6 +134,13 @@ Item {
         { icon: "org.kde.discover", fallback: "system-software-install", state: "launcher", badge: 3, padding: 1.0 }
     ]
 
+    /// App menu button beside the apps: -1 none, 0 at the start, 1 at the end.
+    /// Icon indices below count it as an icon.
+    property int appMenuPosition: -1
+    readonly property var _icons: {
+        const button = { icon: "applications-all", fallback: "start-here-kde", state: "launcher", badge: 0, padding: 1.0 }
+        return appMenuPosition < 0 ? apps : (appMenuPosition === 0 ? [button].concat(apps) : apps.concat([button]))
+    }
     /// Item drawn behind the dock (the stage wallpaper), blurred under the
     /// Panel Inherit and Acrylic styles. Must share the dock's parent
     /// coordinates with its origin at the parent's origin.
@@ -167,7 +174,7 @@ Item {
     property int zoomOutEasing: zoomProfile.zoomOutEasingType
 
     readonly property bool vertical: edge === 2 || edge === 3
-    readonly property int count: apps.length
+    readonly property int count: _icons.length
     readonly property int middleIndex: Math.floor(count / 2)
     /// Icon the measurement markers refer to.
     readonly property int focusIndex: hoveredIndex >= 0 ? Math.min(hoveredIndex, count - 1) : middleIndex
@@ -444,7 +451,7 @@ Item {
 
         Repeater {
             id: repeater
-            model: dock.apps
+            model: dock._icons
 
             Item {
                 id: slot

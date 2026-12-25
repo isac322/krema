@@ -1294,3 +1294,31 @@ is covered by VIS-012.
 **Verification:** AT-SPI (switch, handle value and description, dock item order), `kremarc` (`ShowTrash`, `TrashSlot`)
 
 **Automated:** `tests/appium/test_13_trash.py::test_show_trash_switch`, `::test_trash_is_placed_in_settings`; `tests/unit/test_settings_history.cpp` (changes made on the dock)
+
+---
+
+## TC SET-031: App menu button
+
+**Precondition:** Default configuration, one application window open, Settings open on Position.
+
+**Steps:**
+1. Verify "App menu button" shows "Off" as selected.
+2. Click "At the end", then press Ctrl+Z, then Ctrl+Shift+Z.
+3. Click "At the start".
+4. Click "At the end", "Off", then "At the end" again.
+5. Close Settings and restart Krema.
+6. Open Settings on Position and click "Restore Defaults".
+7. Turn the button on, assign a key to "Open App Menu" in System Settings, turn the button off and on. Repeat with a restart of Krema while it is off, and with another application taking the key while it is off.
+
+**Expected:**
+- The button is absent by default. It appears at the chosen end of the dock and
+  leaves it, live, on the dock and in both pictures of the stage
+- The choice is one undo step although it saves two keys
+- `AppMenuEnabled` and `AppMenuPosition` are saved and survive the restart
+- Restore Defaults removes the button and selects "Off"
+- While the button is off, "Open App Menu" is not registered and its key is free for other applications
+- Turning the button on brings the key back, also after a restart. If another application took it, that application keeps it; Krema takes it back at a later start or change once it is free
+
+**Verification:** AT-SPI (ordered dock items, checked card), `kremarc`
+
+**Automated:** `tests/appium/test_06_settings.py::test_set031_app_menu_cards_apply_live_as_one_step_and_persist`, `::test_set031_app_menu_shortcut_survives_turning_the_button_off`

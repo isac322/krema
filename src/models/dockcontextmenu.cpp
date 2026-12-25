@@ -14,6 +14,8 @@
 #include <QCursor>
 #include <QIcon>
 #include <QMenu>
+#include <QUrl>
+#include <QWindow>
 
 namespace krema
 {
@@ -60,42 +62,13 @@ void DockContextMenu::showForTask(int index)
     }
 
     const bool isWindow = idx.data(tasks::roles().IsWindow).toBool();
-    const bool pinned = m_model->isPinned(index);
 
     QMenu *menu = createMenu(idx.data(Qt::DisplayRole).toString());
-
-    // Desktop entry actions (e.g. "New Private Window"), placed like Plasma's
-    // task manager. Group parents report their first window's launcher URL.
-    // Each action is captured by value together with its KService, so it
-    // launches the right application even if task rows change while the menu
-    // is open.
-    const QList<KServiceAction> appActions = desktopActions(idx.data(tasks::roles().LauncherUrlWithoutIcon).toUrl());
-    if (!appActions.isEmpty()) {
-        for (const KServiceAction &action : appActions) {
-            if (action.isSeparator()) {
-                menu->addSeparator();
-                continue;
-            }
-            // Desktop files use plain text; '&' is not a mnemonic marker.
-            QString text = action.text();
-            text.replace(QLatin1Char('&'), QLatin1String("&&"));
-            menu->addAction(QIcon::fromTheme(action.icon()), text, this, [action]() {
-                launchDesktopAction(action);
-            });
-        }
-        menu->addSeparator();
-    }
-
-    // Pin / Unpin
-    if (pinned) {
-        menu->addAction(QIcon::fromTheme(QStringLiteral("window-unpin")), i18nc("@action:inmenu", "Unpin from Dock"), this, [this, index]() {
-            m_actions->togglePinned(index);
-        });
-    } else {
-        menu->addAction(QIcon::fromTheme(QStringLiteral("window-pin")), i18nc("@action:inmenu", "Pin to Dock"), this, [this, index]() {
-            m_actions->togglePinned(index);
-        });
-    }
+    // Group parents report their first window's launcher URL.
+    addDesktopActions(menu, idx.data(tasks::roles().LauncherUrlWithoutIcon).toUrl());
+    addPinAction(menu, m_model->isPinned(index), [this, index]() {
+        m_actions->togglePinned(index);
+    });
 
     // New Instance
     menu->addAction(QIcon::fromTheme(QStringLiteral("list-add")), i18nc("@action:inmenu", "New Instance"), this, [this, index]() {
@@ -121,7 +94,7 @@ void DockContextMenu::showForTask(int index)
     }
 
     addSettingsAction(menu);
-    popup(menu);
+    popup(menu, QCursor::pos());
 }
 
 void DockContextMenu::addSettingsAction(QMenu *menu)
@@ -145,7 +118,63 @@ void DockContextMenu::showForTrash()
     empty->setEnabled(!trash->isEmpty());
 
     addSettingsAction(menu);
-    popup(menu);
+    popup(menu, QCursor::pos());
+}
+
+void DockContextMenu::showForApplication(const KService::Ptr &service, QWindow *parentWindow, const QPoint &pos)
+{
+    const QUrl launcherUrl(QStringLiteral("applications:") + service->menuId());
+    const bool pinned = m_model->tasks().launcherPosition(launcherUrl) != -1;
+
+    QMenu *menu = createMenu(service->name());
+    addDesktopActions(menu, launcherUrl);
+    addPinAction(menu, pinned, [this, launcherUrl, pinned]() {
+        if (pinned) {
+            m_actions->removeLauncherUrl(launcherUrl);
+        } else {
+            m_actions->addLauncher(launcherUrl);
+        }
+    });
+
+    // The popup belongs to the window the application was picked in.
+    menu->winId();
+    menu->windowHandle()->setTransientParent(parentWindow);
+    popup(menu, pos);
+}
+
+void DockContextMenu::addDesktopActions(QMenu *menu, const QUrl &launcherUrl)
+{
+    // Desktop entry actions (e.g. "New Private Window"), placed like Plasma's
+    // task manager. Each action is captured by value together with its
+    // KService, so it launches the right application even if task rows change
+    // while the menu is open.
+    const QList<KServiceAction> appActions = desktopActions(launcherUrl);
+    if (appActions.isEmpty()) {
+        return;
+    }
+    for (const KServiceAction &action : appActions) {
+        if (action.isSeparator()) {
+            menu->addSeparator();
+            continue;
+        }
+        // Desktop files use plain text; '&' is not a mnemonic marker.
+        QString text = action.text();
+        text.replace(QLatin1Char('&'), QLatin1String("&&"));
+        menu->addAction(QIcon::fromTheme(action.icon()), text, this, [this, action]() {
+            launchDesktopAction(action);
+            Q_EMIT desktopActionLaunched();
+        });
+    }
+    menu->addSeparator();
+}
+
+void DockContextMenu::addPinAction(QMenu *menu, bool pinned, const std::function<void()> &toggle)
+{
+    if (pinned) {
+        menu->addAction(QIcon::fromTheme(QStringLiteral("window-unpin")), i18nc("@action:inmenu", "Unpin from Dock"), this, toggle);
+    } else {
+        menu->addAction(QIcon::fromTheme(QStringLiteral("window-pin")), i18nc("@action:inmenu", "Pin to Dock"), this, toggle);
+    }
 }
 
 void DockContextMenu::showForDock()
@@ -163,10 +192,10 @@ void DockContextMenu::showForDock()
     });
     menu->addSeparator();
     menu->addAction(QIcon::fromTheme(QStringLiteral("application-exit")), i18nc("@action:inmenu", "Quit Krema"), qApp, &QApplication::quit);
-    popup(menu);
+    popup(menu, QCursor::pos());
 }
 
-void DockContextMenu::popup(QMenu *menu)
+void DockContextMenu::popup(QMenu *menu, const QPoint &pos)
 {
     // Open before popup(): the popup grab makes QtWayland send the dock a
     // synthetic leave, which QML must already see as part of the menu hold.
@@ -176,7 +205,7 @@ void DockContextMenu::popup(QMenu *menu)
         setOpen(false);
     });
 
-    menu->popup(QCursor::pos());
+    menu->popup(pos);
 }
 
 bool DockContextMenu::isOpen() const

@@ -22,6 +22,8 @@ add_executable(krema_unit_tests
     test_drag_files.cpp
     test_offthread.cpp
     test_trash.cpp
+    test_popup_placement.cpp
+    test_app_menu_model.cpp
 )
 
 # Catch2's fatal assertions must unwind scoped fixtures.

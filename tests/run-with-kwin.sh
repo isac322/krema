@@ -51,15 +51,18 @@ export QT_FORCE_STDERR_LOGGING=1
 # without a registered desktop file.
 export KWIN_WAYLAND_NO_PERMISSION_CHECKS=1
 
-# The address is written once the bus accepts connections.
+# The address is written once the bus accepts connections. Services the bus
+# starts inherit its output and can outlive it (plasma_waitforname, 60 s):
+# with the output of this script, CTest would wait for them.
 export DBUS_SESSION_BUS_ADDRESS="unix:path=$scratch/bus"
-dbus-daemon --session --nofork --address="$DBUS_SESSION_BUS_ADDRESS" --print-address=3 3>"$scratch/bus-address" &
+dbus-daemon --session --nofork --address="$DBUS_SESSION_BUS_ADDRESS" --print-address=3 3>"$scratch/bus-address" >"$scratch/bus.log" 2>&1 &
 bus_pid=$!
 tries=0
 while [ ! -s "$scratch/bus-address" ]; do
     tries=$((tries + 1))
     if [ "$tries" -gt 200 ] || ! kill -0 "$bus_pid" 2>/dev/null; then
-        echo "dbus-daemon did not start" >&2
+        echo "dbus-daemon did not start:" >&2
+        cat "$scratch/bus.log" >&2
         exit 1
     fi
     sleep 0.05
@@ -98,6 +101,8 @@ if [ "$test_status" -ne 0 ]; then
     {
         printf 'Test failed (exit %s); last 200 lines of kwin_wayland log:\n' "$test_status"
         tail -n 200 "$KREMA_TEST_KWIN_LOG"
+        printf 'Last 50 lines of dbus-daemon and the services it started:\n'
+        tail -n 50 "$scratch/bus.log"
     } >&2 || true
 fi
 exit "$test_status"

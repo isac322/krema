@@ -205,7 +205,8 @@ if(KWIN_WAYLAND_EXECUTABLE AND DBUS_RUN_SESSION_EXECUTABLE)
     add_test(NAME krema_background_blur_tests
         COMMAND ${DBUS_RUN_SESSION_EXECUTABLE} -- ${CMAKE_SOURCE_DIR}/tests/run-with-kwin.sh $<TARGET_FILE:krema_background_blur_tests>
     )
-    set_tests_properties(krema_background_blur_tests PROPERTIES TIMEOUT 120)
+    # Catch2 exits with 4 when every test case was skipped: this KWin cannot blur.
+    set_tests_properties(krema_background_blur_tests PROPERTIES TIMEOUT 120 SKIP_RETURN_CODE 4)
     add_test(NAME krema_tooltip_tests
         COMMAND ${DBUS_RUN_SESSION_EXECUTABLE} -- ${CMAKE_SOURCE_DIR}/tests/run-with-kwin.sh $<TARGET_FILE:krema_tooltip_tests>
     )

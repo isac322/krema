@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Blurred the desktop behind the dock right from the start on Plasma 6.7 and newer; it could stay sharp until the dock changed its size.
 - Made the dock background follow color scheme and accent color changes right away; it kept the old color until a restart.
 - Stopped a dock on the left or right edge from sliding in and out endlessly in Dodge windows while a window covered it.
 - Stopped a covered dock in Dodge windows from reopening after "Toggle Dock" was pressed again while it was still sliding in.

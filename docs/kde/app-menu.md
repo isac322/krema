@@ -41,6 +41,11 @@ KWin 6.8 session. Krema uses it in `src/models/appmenumodel.cpp` and
 - Input methods: text being composed is not in `TextField.text`; add
   `preeditText`. While composing, a consonant sits at the end of a syllable
   before it moves on to the next one, so Hangul is compared letter by letter.
-- `KGlobalAccel`: deleting the `QAction` leaves its key taken;
-  `removeAllShortcuts()` frees it and forgets a key the user chose.
+- `KGlobalAccel`: deleting the `QAction` only makes the shortcut inactive. Its
+  key and its entry in `kglobalshortcutsrc` stay, `isGlobalShortcutAvailable()`
+  reports the key as taken, and kglobalacceld 6.3 to 6.6 refuse it to other
+  applications (`GlobalShortcut::setKeys()`). `removeAllShortcuts()` unregisters
+  the action, which frees the key and forgets it. Krema keeps the user's key in
+  `kremarc` (`[Shortcuts] toggle-app-menu`) while the button is off. Since 6.7
+  two actions can hold the same key, so a restored key must be checked first.
 - A `QMenu` over the surface takes the focus and returns it with a round-trip.

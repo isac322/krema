@@ -377,34 +377,8 @@ void Application::registerGlobalShortcuts()
         }
     });
 
-    // Open the app menu. No default key: Plasma's launcher owns Meta and
-    // Alt+F1. Offered in System Settings once the button is enabled.
-    const auto updateAppMenuShortcut = [this, kga]() {
-        const QString id = QStringLiteral("toggle-app-menu");
-        auto *registered = m_actionCollection->action(id);
-        if (!m_settings->appMenuEnabled()) {
-            if (registered) {
-                // Not just deleting the action: its key would stay taken.
-                kga->removeAllShortcuts(registered);
-                delete m_actionCollection->takeAction(registered);
-            }
-            return;
-        }
-        if (registered) {
-            return;
-        }
-        auto *appMenuAction = m_actionCollection->addAction(id);
-        appMenuAction->setText(i18nc("@action global shortcut", "Open App Menu"));
-        kga->setDefaultShortcut(appMenuAction, {});
-        kga->setShortcut(appMenuAction, {});
-        connect(appMenuAction, &QAction::triggered, this, [this]() {
-            if (auto *shell = m_dockManager->shellAtCursor()) {
-                shell->toggleAppMenu();
-            }
-        });
-    };
     updateAppMenuShortcut();
-    connect(m_settings.get(), &KremaSettings::AppMenuEnabledChanged, this, updateAppMenuShortcut);
+    connect(m_settings.get(), &KremaSettings::AppMenuEnabledChanged, this, &Application::updateAppMenuShortcut);
 
     // Meta+1..9: Activate N-th app, not counting Trash (targets primary dock)
     for (int i = 1; i <= 9; ++i) {
@@ -435,6 +409,68 @@ void Application::registerGlobalShortcuts()
     }
 
     qCDebug(lcApp) << "Global shortcuts registered";
+}
+
+void Application::updateAppMenuShortcut()
+{
+    // Offered in System Settings only while the button is enabled. An action
+    // that is merely inactive would keep its key from other applications
+    // (kglobalacceld before Plasma 6.7), so it is unregistered and Krema
+    // remembers the user's key.
+    const QString id = QStringLiteral("toggle-app-menu");
+    auto *kga = KGlobalAccel::self();
+    const bool enabled = m_settings->appMenuEnabled();
+    auto *action = m_actionCollection->action(id);
+    if (enabled && action) {
+        return;
+    }
+    // A key without an action: the button was disabled while Krema was not running.
+    if (!enabled && !action && kga->globalShortcut(m_actionCollection->componentName(), id).isEmpty()) {
+        return;
+    }
+
+    if (!action) {
+        action = m_actionCollection->addAction(id);
+        action->setText(i18nc("@action global shortcut", "Open App Menu"));
+        connect(action, &QAction::triggered, this, [this]() {
+            if (auto *shell = m_dockManager->shellAtCursor()) {
+                shell->toggleAppMenu();
+            }
+        });
+        // No default key: Plasma's launcher owns Meta and Alt+F1.
+        kga->setDefaultShortcut(action, {});
+        kga->setShortcut(action, {});
+    }
+
+    KConfigGroup saved = m_settings->config()->group(QStringLiteral("Shortcuts"));
+    QList<QKeySequence> keys = kga->shortcut(action);
+    if (!enabled) {
+        // Without a key now, a saved one is still waiting to become free.
+        if (!keys.isEmpty()) {
+            saved.writeEntry(id, QKeySequence::listToString(keys, QKeySequence::PortableText));
+            saved.sync();
+        }
+        kga->removeAllShortcuts(action);
+        delete m_actionCollection->takeAction(action);
+        return;
+    }
+
+    if (!saved.hasKey(id)) {
+        return;
+    }
+    if (keys.isEmpty()) {
+        keys = QKeySequence::listFromString(saved.readEntry(id, QString()), QKeySequence::PortableText);
+        // Newer kglobalacceld lets two applications share a key.
+        keys.removeIf([](const QKeySequence &key) {
+            return key.isEmpty() || !KGlobalAccel::isGlobalShortcutAvailable(key);
+        });
+        if (keys.isEmpty()) {
+            return; // taken meanwhile: try again next time
+        }
+        kga->setShortcut(action, keys, KGlobalAccel::NoAutoloading);
+    }
+    saved.deleteEntry(id);
+    saved.sync();
 }
 
 } // namespace krema

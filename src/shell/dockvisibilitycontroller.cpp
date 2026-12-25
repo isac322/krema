@@ -62,7 +62,6 @@ DockVisibilityController::DockVisibilityController(DockPlatform *platform,
     m_hideTimer.setInterval(m_hideDelay);
     connect(&m_hideTimer, &QTimer::timeout, this, [this]() {
         // Drop the longer interval used while crossing the panels' band.
-        m_crossingBand = false;
         m_hideTimer.setInterval(m_hideDelay);
         evaluateVisibility();
     });
@@ -70,7 +69,20 @@ DockVisibilityController::DockVisibilityController(DockPlatform *platform,
     // Debounce timer for window state changes (fixed 300ms)
     m_evaluateTimer.setSingleShot(true);
     m_evaluateTimer.setInterval(300);
-    connect(&m_evaluateTimer, &QTimer::timeout, this, &DockVisibilityController::evaluateVisibility);
+    connect(&m_evaluateTimer, &QTimer::timeout, this, [this]() {
+        // A running show or hide delay decides when it ends; evaluating now
+        // would show or hide the dock before that delay.
+        if (m_showTimer.isActive()) {
+            // The delay is for revealing a dock that dodges a window. With no
+            // window left to dodge the dock shows whatever the pointer does.
+            if (m_mode == DockPlatform::VisibilityMode::DodgeWindows && !hasOverlappingWindow(m_dodgeActiveOnly)) {
+                m_showTimer.stop();
+                setVisible(true);
+            }
+        } else if (!m_hideTimer.isActive()) {
+            evaluateVisibility();
+        }
+    });
 
     // Re-evaluate when virtual desktop or activity changes.
     if (m_virtualDesktopInfo) {
@@ -142,7 +154,6 @@ void DockVisibilityController::setMode(DockPlatform::VisibilityMode mode)
     m_showTimer.stop();
     m_hideTimer.stop();
     m_evaluateTimer.stop();
-    m_crossingBand = false;
     qCDebug(lcVisibility) << "Visibility mode changed to:" << static_cast<int>(mode);
 
     updateEdgeTriggerWatcher();
@@ -161,7 +172,6 @@ void DockVisibilityController::toggleVisibility()
     // Cancel any pending show/hide
     m_showTimer.stop();
     m_hideTimer.stop();
-    m_crossingBand = false;
 
     const bool show = !m_visible;
     if (!show && m_attentionRevealed) {
@@ -205,7 +215,6 @@ void DockVisibilityController::setHovered(bool hovered)
     m_surfaceHovered = hovered;
     if (hovered) {
         // Reached the dock: drop the longer interval used while crossing the panels' band.
-        m_crossingBand = false;
         m_hideTimer.setInterval(m_hideDelay);
     }
 
@@ -230,7 +239,6 @@ void DockVisibilityController::updateHoveredState(bool transitFromEdge)
 
     if (hovered) {
         // Mouse entered dock/trigger area
-        m_crossingBand = false;
         m_hideTimer.stop(); // Cancel any pending hide
         if (!m_visible) {
             // Dock is hidden — start show timer (dwell-based)
@@ -250,10 +258,10 @@ void DockVisibilityController::updateHoveredState(bool transitFromEdge)
             return;
         }
 
-        // Revealed from the screen edge: the pointer is crossing the panels'
-        // band toward the dock, so give it time even with a zero hide delay.
+        // Revealed from the screen edge: the pointer may just be passing from
+        // the panels' band onto the dock, so give it time even with a zero
+        // hide delay.
         const bool crossingBand = transitFromEdge && m_visible && !m_surfaceHovered;
-        m_crossingBand = crossingBand;
         m_hideTimer.setInterval(crossingBand ? std::max(m_hideDelay, 250) : m_hideDelay);
 
         // Start hide timer
@@ -286,12 +294,6 @@ void DockVisibilityController::evaluateVisibility()
     // An app wants attention: show the dock over other windows
     if (m_attentionRevealed) {
         setVisible(true);
-        return;
-    }
-
-    // While the pointer crosses the panels' band from the screen edge toward
-    // the dock, wait for the hide timer's crossing floor before hiding.
-    if (m_crossingBand && m_hideTimer.isActive()) {
         return;
     }
 
@@ -387,8 +389,10 @@ void DockVisibilityController::setRestEdgeDistance(int distance)
     }
     m_restEdgeDistance = distance;
     // Panels can appear or change while the dock is hidden: re-check Dodge
-    // against the dock's new resting place.
-    requestEvaluate();
+    // against the dock's new resting place. Other modes do not depend on it.
+    if (m_mode == DockPlatform::VisibilityMode::DodgeWindows) {
+        requestEvaluate();
+    }
 }
 
 void DockVisibilityController::setRevealTriggerLocation(int location)

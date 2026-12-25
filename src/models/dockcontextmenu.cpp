@@ -69,22 +69,16 @@ void DockContextMenu::showForTask(int index)
     // Group parents report their first window's launcher URL.
     const QUrl launcherUrl = idx.data(tasks::roles().LauncherUrlWithoutIcon).toUrl();
     addDesktopActions(menu, launcherUrl);
-    // A background player goes by its application: the item can leave while
-    // the menu is open.
-    addPinAction(menu, m_model->isPinned(index), [this, index, background, launcherUrl]() {
-        if (background) {
-            m_actions->addLauncher(launcherUrl);
-        } else {
-            m_actions->togglePinned(index);
-        }
-    });
+    // Rows change while the menu is open, so no action keeps the index.
+    addPinAction(menu, m_model->isPinned(index), launcherUrl);
 
     // New Instance
-    menu->addAction(QIcon::fromTheme(QStringLiteral("list-add")), i18nc("@action:inmenu", "New Instance"), this, [this, index, background, launcherUrl]() {
+    const QVariantList windows = m_model->windowIds(index);
+    menu->addAction(QIcon::fromTheme(QStringLiteral("list-add")), i18nc("@action:inmenu", "New Instance"), this, [this, windows, background, launcherUrl]() {
         if (background) {
             launchApplication(launcherUrl);
         } else {
-            m_actions->newInstance(index);
+            m_actions->newInstance(m_model->findItem(windows, launcherUrl));
         }
     });
 
@@ -101,8 +95,8 @@ void DockContextMenu::showForTask(int index)
     // Close (only for running windows)
     if (isWindow) {
         menu->addSeparator();
-        menu->addAction(QIcon::fromTheme(QStringLiteral("window-close")), i18nc("@action:inmenu", "Close"), this, [this, index]() {
-            m_actions->closeTask(index);
+        menu->addAction(QIcon::fromTheme(QStringLiteral("window-close")), i18nc("@action:inmenu", "Close"), this, [this, windows]() {
+            m_actions->closeTask(m_model->findItem(windows, {}));
         });
     }
 
@@ -148,13 +142,7 @@ void DockContextMenu::showForApplication(const KService::Ptr &service, QWindow *
 
     QMenu *menu = createMenu(service->name());
     addDesktopActions(menu, launcherUrl);
-    addPinAction(menu, pinned, [this, launcherUrl, pinned]() {
-        if (pinned) {
-            m_actions->removeLauncher(launcherUrl);
-        } else {
-            m_actions->addLauncher(launcherUrl);
-        }
-    });
+    addPinAction(menu, pinned, launcherUrl);
 
     // The popup belongs to the window the application was picked in.
     menu->winId();
@@ -188,12 +176,16 @@ void DockContextMenu::addDesktopActions(QMenu *menu, const QUrl &launcherUrl)
     menu->addSeparator();
 }
 
-void DockContextMenu::addPinAction(QMenu *menu, bool pinned, const std::function<void()> &toggle)
+void DockContextMenu::addPinAction(QMenu *menu, bool pinned, const QUrl &launcherUrl)
 {
     if (pinned) {
-        menu->addAction(QIcon::fromTheme(QStringLiteral("window-unpin")), i18nc("@action:inmenu", "Unpin from Dock"), this, toggle);
+        menu->addAction(QIcon::fromTheme(QStringLiteral("window-unpin")), i18nc("@action:inmenu", "Unpin from Dock"), this, [this, launcherUrl]() {
+            m_actions->removeLauncher(launcherUrl);
+        });
     } else {
-        menu->addAction(QIcon::fromTheme(QStringLiteral("window-pin")), i18nc("@action:inmenu", "Pin to Dock"), this, toggle);
+        menu->addAction(QIcon::fromTheme(QStringLiteral("window-pin")), i18nc("@action:inmenu", "Pin to Dock"), this, [this, launcherUrl]() {
+            m_actions->addLauncher(launcherUrl);
+        });
     }
 }
 

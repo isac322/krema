@@ -90,6 +90,10 @@ public:
     /// Reconfigure preview surface anchors/margins after edge change.
     void updateEdge();
 
+    /// The dock laid out its items anew: follow the previewed one (arguments as
+    /// for showPreview()). Returns false and stays under a pointer on the popup.
+    Q_INVOKABLE bool movePreview(qreal itemGlobalPos, qreal itemExtent);
+
     /// Keep parentIndex on the previewed item when dock items shift; close the
     /// popup when the item is gone.
     Q_INVOKABLE void followItem();
@@ -156,6 +160,7 @@ Q_SIGNALS:
     void frostedChanged();
 
 private:
+    void setItemGeometry(qreal globalPos, qreal extent);
     void updateInputRegion();
     /// Blur behind the popup while it is open and the dock style is Acrylic.
     void updateFrost();

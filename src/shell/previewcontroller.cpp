@@ -217,14 +217,7 @@ void PreviewController::showPreview(int index, qreal itemGlobalPos, qreal itemEx
 
     const bool indexChanged = (m_parentIndex != index);
     m_parentIndex = index;
-    // itemGlobalPos comes from QML mapToGlobal(); on outputs whose origin is
-    // not (0,0) it includes the dock window's position on the virtual desktop.
-    // recalcContentPosition() works in surface-local coordinates (clamped to
-    // the preview surface size), so undo the window offset here.
-    const auto dockEdge = m_dockView->platform()->edge();
-    const bool dockVertical = (dockEdge == DockPlatform::Edge::Left || dockEdge == DockPlatform::Edge::Right);
-    m_itemPos = itemGlobalPos - (dockVertical ? m_dockView->y() : m_dockView->x());
-    m_itemExtent = itemExtent;
+    setItemGeometry(itemGlobalPos, itemExtent);
     m_windowIds = m_model->windowIds(index);
     m_launcher = m_model->launcherUrl(index);
     m_media->setItem(m_windowIds, m_launcher);
@@ -238,6 +231,28 @@ void PreviewController::showPreview(int index, qreal itemGlobalPos, qreal itemEx
     Q_EMIT positionChanged();
 
     doShow();
+}
+
+void PreviewController::setItemGeometry(qreal globalPos, qreal extent)
+{
+    // globalPos comes from QML mapToGlobal(); on outputs whose origin is
+    // not (0,0) it includes the dock window's position on the virtual desktop.
+    // recalcContentPosition() works in surface-local coordinates (clamped to
+    // the preview surface size), so undo the window offset here.
+    const auto dockEdge = m_dockView->platform()->edge();
+    const bool dockVertical = (dockEdge == DockPlatform::Edge::Left || dockEdge == DockPlatform::Edge::Right);
+    m_itemPos = globalPos - (dockVertical ? m_dockView->y() : m_dockView->x());
+    m_itemExtent = extent;
+}
+
+bool PreviewController::movePreview(qreal itemGlobalPos, qreal itemExtent)
+{
+    if (!m_visible || m_previewHovered) {
+        return false;
+    }
+    setItemGeometry(itemGlobalPos, itemExtent);
+    refreshPopupGeometry();
+    return true;
 }
 
 void PreviewController::followItem()

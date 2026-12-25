@@ -480,7 +480,9 @@ another running application sits in front of it in the dock.
 7. Start a command line player in a terminal, detach it and close the terminal.
 8. Restart Krema while the player plays without a window.
 9. Turn on Trash. Drag it from the end in front of the player's icon, behind it and among the tasks; drag a task to every place.
-10. Turn on the app menu button, at the start and at the end. Press Meta+1 to Meta+9 and walk over all items with the keyboard.
+10. Open the preview of a task with the keyboard while a player's icon comes and goes.
+11. Open the menu of the last task, quit the task, then choose **New Instance** or **Pin to Dock**.
+12. Turn on the app menu button, at the start and at the end. Press Meta+1 to Meta+9 and walk over all items with the keyboard.
 
 **Expected:**
 - The icon stays in place behind the tasks with name and icon of the application, a speaker badge while it is audible, and no indicator dot. Its preview has only the controls. It does not flicker on track changes and short pauses.
@@ -492,10 +494,12 @@ another running application sits in front of it in the dock.
 - In step 7 nothing appears.
 - After the restart the icon is there again.
 - In step 9 Trash is either last, behind the player, or among the tasks; it never stands between two players. No task lands behind a player.
-- In step 10 Meta+N counts the tasks, then the players, never Trash or the button. The keyboard reaches every item once.
+- In step 10 the popup stays above its icon.
+- In step 11 nothing happens to the player.
+- In step 12 Meta+N counts the tasks, then the players, never Trash or the button. The keyboard reaches every item once.
 
 **Verification:** AT-SPI (dock items and badges), `kremarc` (`PinnedLaunchers`), screenshots
-**Automated:** `tests/integration/test_app_media.cpp` (`[background]`), `tests/unit/test_media_owner.cpp`, `tests/unit/test_trash.cpp` (`[background]`: order with Trash), `tests/kwin/test_preview_setting.cpp` (`A player without a window gets an item behind the real tasks`: real task model, separator, pins, Trash, two outputs), `tests/qml/tst_dock_main.qml` (`test_hoverShowsMediaWithoutAWindow`, `test_backgroundPlayerIsNotDragged`, `test_heldBackgroundPlayerOpensItsMenu`, `test_trashDragPassesBackgroundPlayers`, `test_clickOnBackgroundPlayerCountsForThePressedOne`, `test_keyboardReachesBackgroundPlayer`), `tests/qml/tst_media_controls.qml::test_popupOfAnApplicationWithoutWindows`
+**Automated:** `tests/integration/test_app_media.cpp` (`[background]`), `tests/unit/test_media_owner.cpp`, `tests/unit/test_trash.cpp` (`[background]`: order with Trash), `tests/kwin/test_preview_setting.cpp` (`A player without a window gets an item behind the real tasks`: real task model, separator, pins, Trash, two outputs; `Two players that leave together close the preview of one of them`; `The menu of a task that quit does not act on the item in its place`), `tests/qml/tst_dock_main.qml` (`test_hoverShowsMediaWithoutAWindow`, `test_backgroundPlayerIsNotDragged`, `test_heldBackgroundPlayerOpensItsMenu`, `test_trashDragPassesBackgroundPlayers`, `test_previewFollowsItsItemAfterALayoutChange`, `test_clickOnBackgroundPlayerCountsForThePressedOne`, `test_keyboardReachesBackgroundPlayer`), `tests/qml/tst_media_controls.qml::test_popupOfAnApplicationWithoutWindows`
 
 ---
 

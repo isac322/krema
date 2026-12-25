@@ -1594,6 +1594,44 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             compare(DockActions.callsTo("activate").length, 1)
         }
 
+        // Items come and go and the dock recentres: an open popup follows.
+        function test_previewFollowsItsItemAfterALayoutChange_data() { return dockEdges() }
+        function test_previewFollowsItsItemAfterALayoutChange(data) {
+            DockView.edge = data.edge
+            root.height = 800
+            addTasks(["A", "B"])
+            const dock = makeDock(2)
+            const vertical = data.edge > 1
+            dock.startKeyboardNavigation()
+            keyClick([Qt.Key_Down, Qt.Key_Up, Qt.Key_Right, Qt.Key_Left][data.edge])
+            verify(PreviewController.visible)
+            const before = PreviewController.callsTo("showPreview")[0].args[1]
+            addBackgroundPlayer("music")
+            const expected = () => {
+                const item = items(dock)[0]
+                const centre = item.mapToGlobal(item.width / 2, item.height / 2)
+                return vertical ? centre.y - item.height / 2 : centre.x - item.width / 2
+            }
+            tryVerify(() => {
+                const moves = PreviewController.callsTo("movePreview")
+                return moves.length > 0 && Math.abs(moves[moves.length - 1].args[0] - expected()) < 1
+            }, 2000)
+            verify(Math.abs(expected() - before) > 10)
+        }
+
+        function test_zoomDoesNotMoveThePreview() {
+            addTasks(["A", "B"])
+            const dock = makeDock(2)
+            const p = hoverItem(items(dock)[0])
+            tryCompare(PreviewController, "visible", true)
+            for (let i = 1; i <= 8; ++i) {
+                mouseMove(stage, p.x + i, p.y)
+                wait(20)
+            }
+            wait(200)
+            compare(PreviewController.callsTo("movePreview").length, 0)
+        }
+
         function test_keyboardReachesBackgroundPlayer() {
             addTasks(["A"])
             addBackgroundPlayer("music")

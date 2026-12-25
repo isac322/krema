@@ -38,9 +38,6 @@ public:
     /// Close all windows for the task at @p index.
     Q_INVOKABLE void closeTask(int index);
 
-    /// Toggle pinned state for the task at @p index.
-    Q_INVOKABLE void togglePinned(int index);
-
     /// Cycle through child windows of the grouped task at @p index.
     Q_INVOKABLE void cycleWindows(int index, bool forward);
 

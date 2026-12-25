@@ -249,6 +249,7 @@ Item {
             }
             root._anchorSelection()
             root._runHoverRehit()
+            root._followPreviewedItem()
             externalDropArea.recheck()
         }
     }
@@ -916,6 +917,22 @@ Item {
         let ext = DockView.isVertical ? item.height : item.width
         let pos = (DockView.isVertical ? centre.y : centre.x) - ext / 2
         PreviewController.showPreview(index, pos, ext)
+        _previewRestCentre = _restCentre(item)
+    }
+
+    // Where the previewed item rested when its popup was placed. Only a new
+    // layout moves the popup, never the zoom.
+    property real _previewRestCentre: 0
+    function _restCentre(item) {
+        return (DockView.isVertical ? dockPanel.restY : dockPanel.restX) + item.itemCenterX
+    }
+    function _followPreviewedItem() {
+        const item = PreviewController.visible ? dockRepeater.itemAt(PreviewController.parentIndex) : null
+        if (!item || Math.abs(_restCentre(item) - _previewRestCentre) < 0.5) return
+        const centre = item.mapToGlobal(item.width / 2, item.height / 2)
+        const ext = DockView.isVertical ? item.height : item.width
+        if (PreviewController.movePreview((DockView.isVertical ? centre.y : centre.x) - ext / 2, ext))
+            _previewRestCentre = _restCentre(item)
     }
 
     // Scaled extent of an item on the SECONDARY axis, in dockPanel coords.

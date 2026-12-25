@@ -90,29 +90,6 @@ void DockActions::closeTask(int index)
     }
 }
 
-void DockActions::togglePinned(int index)
-{
-    if (m_model->backgroundRow(index) >= 0) {
-        addLauncher(m_model->launcherUrl(index));
-        return;
-    }
-    const auto tasksModel = m_model->tasks();
-    const QModelIndex idx = m_model->taskModelIndex(index);
-    if (!idx.isValid()) {
-        return;
-    }
-
-    const QUrl launcherUrl = idx.data(tasks::roles().LauncherUrlWithoutIcon).toUrl();
-    if (launcherUrl.isValid()) {
-        if (tasksModel.launcherPosition(launcherUrl) != -1) {
-            tasksModel.requestRemoveLauncher(launcherUrl);
-            Q_EMIT pinnedLaunchersChanged();
-        } else {
-            addLauncher(launcherUrl);
-        }
-    }
-}
-
 namespace
 {
 

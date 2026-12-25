@@ -41,20 +41,21 @@ void BackgroundApps::hold(QObject *holder, const QUrl &launcher)
     if (m_held.value(holder) == launcher) {
         return;
     }
-    if (launcher.isEmpty()) {
-        m_held.remove(holder);
-        disconnect(holder, &QObject::destroyed, this, nullptr);
-    } else {
-        if (!m_held.contains(holder)) {
+    const bool released = m_held.remove(holder);
+    if (!launcher.isEmpty()) {
+        if (!released) {
             connect(holder, &QObject::destroyed, this, [this, holder] {
-                m_held.remove(holder);
-                // Not now: the holder still listens to the models while it dies.
-                m_timer.start(0);
+                hold(holder, {});
             });
         }
         m_held.insert(holder, launcher);
+    } else {
+        disconnect(holder, &QObject::destroyed, this, nullptr);
     }
-    update();
+    if (released) {
+        // Not now: a holder lets go while it hears of a removed row, or dies.
+        QMetaObject::invokeMethod(this, &BackgroundApps::update, Qt::QueuedConnection);
+    }
 }
 
 void BackgroundApps::update()

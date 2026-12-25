@@ -16,6 +16,7 @@
 #include "krema.h"
 #include "models/appmedia.h"
 #include "models/backgroundapps.h"
+#include "models/dockactions.h"
 #include "models/dockcontextmenu.h"
 #include "models/dockmodel.h"
 #include "models/launcherentrytracker.h"
@@ -34,6 +35,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
+#include <QAction>
 #include <QApplication>
 #include <QDBusConnection>
 #include <QDBusMessage>
@@ -52,6 +54,7 @@
 #include <QWidget>
 #include <QtQml>
 
+#include <algorithm>
 #include <cmath>
 #include <iostream>
 #include <memory>
@@ -130,6 +133,7 @@ int windowMain(int argc, char *argv[], const QString &desktopFileName, const QSt
 }
 
 const QString kPlayerApp = QStringLiteral("krema-testplayer");
+const QString kSecondPlayerApp = QStringLiteral("krema-testplayer2");
 const QString kPinnedApp = QStringLiteral("krema-testpin");
 const QString kPlayerTitle = QStringLiteral("krema-preview-player");
 
@@ -164,17 +168,17 @@ public:
 };
 
 /// A media player with a window. Lines on standard input: "hide", "pause".
-int playerMain(int argc, char *argv[])
+int playerMain(int argc, char *argv[], const QString &desktopFileName)
 {
-    QApplication::setDesktopFileName(kPlayerApp);
+    QApplication::setDesktopFileName(desktopFileName);
     QApplication application(argc, argv);
     QApplication::setQuitOnLastWindowClosed(false);
     Player player;
     auto bus = QDBusConnection::sessionBus();
     bus.registerVirtualObject(QStringLiteral("/org/mpris/MediaPlayer2"), &player);
-    bus.registerService(QStringLiteral("org.mpris.MediaPlayer2.krematest"));
+    bus.registerService(QStringLiteral("org.mpris.MediaPlayer2.") + QString(desktopFileName).remove(QLatin1Char('-')));
     QWidget window;
-    window.setWindowTitle(kPlayerTitle);
+    window.setWindowTitle(desktopFileName == kPlayerApp ? kPlayerTitle : desktopFileName);
     window.show();
     QSocketNotifier input(0, QSocketNotifier::Read);
     QObject::connect(&input, &QSocketNotifier::activated, &application, [&] {
@@ -586,6 +590,145 @@ TEST_CASE("A player without a window gets an item behind the real tasks", "[prev
     CHECK(model->pinnedLaunchers() == QStringList{pin});
 }
 
+TEST_CASE("Two players that leave together close the preview of one of them", "[preview][background]")
+{
+    REQUIRE(QTest::qWaitFor(
+        [] {
+            return app().model->tasksModel()->rowCount() == 0;
+        },
+        kTimeoutMs));
+    auto *outputOrder = krema::OutputOrderMonitor::instance();
+    REQUIRE(QTest::qWaitFor(
+        [outputOrder] {
+            return outputOrder->orderReady();
+        },
+        kTimeoutMs));
+    auto *model = app().model.get();
+    auto *apps = model->backgroundApps();
+    model->media()->setPlayersEnabled(true);
+    apps->setEnabled(true);
+    const auto restore = qScopeGuard([model, apps] {
+        apps->setEnabled(false);
+        model->media()->setPlayersEnabled(false);
+        model->setPinnedLaunchers({});
+    });
+    krema::MultiDockManager manager(app().settings.get(), model, app().tracker.get());
+    manager.initialize();
+
+    QProcess first;
+    const auto stopFirst = startChild(first, QStringLiteral("--player"));
+    QProcess second;
+    const auto stopSecond = startChild(second, QStringLiteral("--player2"));
+    REQUIRE(QTest::qWaitFor(
+        [model] {
+            const int one = windowRow(kPlayerTitle);
+            const int two = windowRow(kSecondPlayerApp);
+            return one >= 0 && two >= 0 && !model->media()->players(model->windowIds(one), {}).isEmpty()
+                && !model->media()->players(model->windowIds(two), {}).isEmpty();
+        },
+        kTimeoutMs));
+    first.write("hide\n");
+    second.write("hide\n");
+    REQUIRE(QTest::qWaitFor(
+        [apps] {
+            return apps->rowCount() == 2;
+        },
+        kTimeoutMs));
+
+    auto *preview = manager.primaryShell()->previewController();
+    preview->showPreview(0, 100, 48);
+    REQUIRE(preview->isVisible());
+    // The popup closes during the first removal; the second one has to wait.
+    int removing = 0;
+    int deepest = 0;
+    QObject::connect(apps, &QAbstractItemModel::rowsAboutToBeRemoved, preview, [&] {
+        deepest = std::max(deepest, ++removing);
+    });
+    QObject::connect(apps, &QAbstractItemModel::rowsRemoved, preview, [&] {
+        --removing;
+    });
+    apps->setEnabled(false);
+    CHECK(apps->rowCount() == 0);
+    CHECK_FALSE(preview->isVisible());
+    CHECK(deepest == 1);
+}
+
+TEST_CASE("The menu of a task that quit does not act on the item in its place", "[background][menu]")
+{
+    REQUIRE(QTest::qWaitFor(
+        [] {
+            return app().model->tasksModel()->rowCount() == 0;
+        },
+        kTimeoutMs));
+    auto *outputOrder = krema::OutputOrderMonitor::instance();
+    REQUIRE(QTest::qWaitFor(
+        [outputOrder] {
+            return outputOrder->orderReady();
+        },
+        kTimeoutMs));
+    auto *model = app().model.get();
+    auto *apps = model->backgroundApps();
+    model->media()->setPlayersEnabled(true);
+    apps->setEnabled(true);
+    const auto restore = qScopeGuard([model, apps] {
+        apps->setEnabled(false);
+        model->media()->setPlayersEnabled(false);
+        model->setPinnedLaunchers({});
+    });
+    krema::MultiDockManager manager(app().settings.get(), model, app().tracker.get());
+    manager.initialize();
+
+    QProcess player;
+    const auto stopPlayer = startChild(player, QStringLiteral("--player"));
+    REQUIRE(QTest::qWaitFor(
+        [model] {
+            const int row = windowRow(kPlayerTitle);
+            return row >= 0 && !model->media()->players(model->windowIds(row), {}).isEmpty();
+        },
+        kTimeoutMs));
+    player.write("hide\n");
+    QProcess task;
+    const auto stopTask = startChild(task, QStringLiteral("--other"));
+    REQUIRE(QTest::qWaitFor(
+        [apps] {
+            return apps->rowCount() == 1 && windowRow(kOtherTitle) == 0;
+        },
+        kTimeoutMs));
+
+    auto *shell = manager.primaryShell();
+    shell->contextMenu()->showForTask(0);
+    REQUIRE(QTest::qWaitFor(
+        [] {
+            return QApplication::activePopupWidget() != nullptr;
+        },
+        kTimeoutMs));
+    auto *menu = QApplication::activePopupWidget();
+    const auto closeMenu = qScopeGuard([menu] {
+        menu->close();
+    });
+    task.kill();
+    REQUIRE(QTest::qWaitFor(
+        [model] {
+            return model->items()->rowCount() == 1;
+        },
+        kTimeoutMs));
+    REQUIRE(model->appId(0) == kPlayerApp);
+
+    QSignalSpy launching(shell->actions(), &krema::DockActions::taskLaunching);
+    int triggered = 0;
+    const auto actions = menu->actions();
+    for (QAction *action : actions) {
+        if (action->text() == QLatin1String("New Instance") || action->text() == QLatin1String("Pin to Dock") || action->text() == QLatin1String("Close")) {
+            action->trigger();
+            ++triggered;
+        }
+    }
+    CHECK(triggered == 3);
+    CHECK(launching.isEmpty());
+    CHECK(model->pinnedLaunchers().isEmpty());
+    CHECK(apps->rowCount() == 1);
+}
+
 TEST_CASE("Preview margins follow the visible panel gap and animation reserve on every edge", "[preview][shadow]")
 {
     const int edge = GENERATE(0, 1, 2, 3);
@@ -891,7 +1034,10 @@ int main(int argc, char *argv[])
         return windowMain(argc, argv, QStringLiteral("krema-previewtest"), kHoveredTitle);
     }
     if (argc > 1 && qstrcmp(argv[1], "--player") == 0) {
-        return playerMain(argc, argv);
+        return playerMain(argc, argv, kPlayerApp);
+    }
+    if (argc > 1 && qstrcmp(argv[1], "--player2") == 0) {
+        return playerMain(argc, argv, kSecondPlayerApp);
     }
     if (argc > 1 && qstrcmp(argv[1], "--other") == 0) {
         return windowMain(argc, argv, QStringLiteral("krema-previewother"), kOtherTitle);
@@ -900,7 +1046,7 @@ int main(int argc, char *argv[])
     // Installed applications, in the private data directory of run-with-kwin.sh.
     const QString applications = QStandardPaths::writableLocation(QStandardPaths::ApplicationsLocation);
     QDir().mkpath(applications);
-    for (const QString &id : {kPlayerApp, kPinnedApp}) {
+    for (const QString &id : {kPlayerApp, kSecondPlayerApp, kPinnedApp}) {
         QFile entry(QStringLiteral("%1/%2.desktop").arg(applications, id));
         if (!entry.open(QIODevice::WriteOnly) || entry.write("[Desktop Entry]\nType=Application\nName=Test\nIcon=multimedia-player\nExec=true\n") < 0) {
             return 1;

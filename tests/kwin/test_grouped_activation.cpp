@@ -442,7 +442,7 @@ TEST_CASE("Wheel over a non-running pinned launcher does not launch it", "[group
         kTimeoutMs));
 }
 
-TEST_CASE("A launcher pinned by file URL counts as pinned and toggles off", "[grouped-activation]")
+TEST_CASE("A launcher pinned by file URL counts as pinned and is unpinned by its row", "[grouped-activation]")
 {
     REQUIRE(noStaleTestWindows());
     REQUIRE(QFile::exists(pinDesktopPath()));
@@ -467,7 +467,7 @@ TEST_CASE("A launcher pinned by file URL counts as pinned and toggles off", "[gr
     CHECK(model().isPinned(launcherRow(url)));
 
     krema::DockActions actions(&model());
-    actions.togglePinned(launcherRow(url));
+    CHECK(actions.removeLauncher(model().launcherUrl(launcherRow(url))));
     CHECK(model().tasks().launcherPosition(url) == -1);
     CHECK(QTest::qWaitFor(
         [&] {
@@ -520,7 +520,7 @@ TEST_CASE("Rejecting unresolved desktop drops preserves launcher state",
   });
 
   // This harness cannot create a real unpinned task whose upstream metadata
-  // exposes an unknown local .desktop URL. Manual QA must cover togglePinned()
+  // exposes an unknown local .desktop URL. Manual QA must cover pinning
   // for that path; this test covers the shared addLauncher() validator.
   const QList<QUrl> rejectedUrls{
       QUrl::fromLocalFile(sameBasenameCopyPath),

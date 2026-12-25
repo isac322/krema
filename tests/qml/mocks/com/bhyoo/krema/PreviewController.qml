@@ -71,6 +71,7 @@ QtObject {
     })
     property int focusedThumbnailIndex: -1
     function showPreview(i, pos, ext) { _record("showPreview", arguments); parentIndex = i; visible = true }
+    function movePreview(pos, ext) { _record("movePreview", arguments); return !previewHovered }
     function hidePreview() { _record("hidePreview", arguments); visible = false }
     function hidePreviewDelayed() { _record("hidePreviewDelayed", arguments) }
     // Row the item is found at when followItem() runs (-1: unchanged).

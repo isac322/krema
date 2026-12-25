@@ -127,7 +127,7 @@ geometry in all states; screenshot when capture is available.
 8. Interrupt one hide/reveal transition by moving the window back across the dock area; verify the final state follows the current overlap, not the stale transition target
 
 **Expected:**
-- Dock hides when ANY window overlaps its area, with the normal movement animation rather than only a visibility-state change
+- Dock hides when ANY window overlaps its area and stays hidden on every screen edge, with the normal movement animation rather than only a visibility-state change
 - Dock shows when no windows overlap, animating back to its displayed resting edge distance
 - The native surface remains large enough during the transition; the dock and any open preview remain drawable and input-stable
 - An interrupted transition settles at the current overlap state without a stale offset
@@ -137,7 +137,8 @@ frame/displayed-edge samples, and input/preview behavior during movement
 
 **Automated:** tests/appium/test_07_visibility.py::test_vis004_dodge_windows_hides_while_a_window_overlaps_the_dock, tests/appium/test_07_visibility.py::test_vis004_dodge_windows_hides_for_an_inactive_overlapping_window
 and `test_vis004_dodge_windows_keeps_a_vertical_dock_hidden` (left and right edges)
-and `tests/kwin/test_panel_margin.cpp` `[dodge]` (interrupted slide, four edges)
+and `tests/kwin/test_panel_margin.cpp` `[dodge]` (interrupted slide
+and a window that only touches the dock on any side, four edges)
 cover the virtual-session window-overlap hide/show checks; they do not cover
 the genuine Plasma panel visibility, resize, or interrupted-transition cases
 listed in SET-021 and VIS-010.
@@ -371,8 +372,16 @@ hidden past the panel.
   on it, then hides after the hide delay once the pointer leaves.
 - Step 4: with "Dock position" the outer screen edge leaves the dock hidden;
   the strip at the panel's inner edge reveals it.
-- Step 5: leaving the screen edge toward the dock grants at least 250 ms to
-  cross the panel, so a 0 ms hide delay does not hide the dock mid-way.
+- Step 5: on the path from the screen edge across the panel to the dock the dock
+  stays shown however slowly the pointer moves; leaving the path starts the hide
+  delay (at least 250 ms, so a 0 ms hide delay does not hide the dock mid-way).
+- This also holds along the perpendicular screen edge (reveal in a corner) and
+  when a panel resizes under the crossing pointer: once the pointer is off the
+  current path, the dock hides. It also hides when the dock gets shorter and the
+  path with it, unless the pointer reaches the dock.
+- A panel resizing while the show or hide delay runs does not cut it short. In
+  Dodge windows the dock still shows at once when the last overlapping window
+  goes away during either delay.
 - Visible panel-depth changes animate the displayed dock edge distance while
   the native allocation envelope remains sufficient; an open preview follows
   the displayed depth.
@@ -401,6 +410,16 @@ intermediate 8 px → 48 px motion, reversal to 8 px, surface containment
 while the native allocation envelope grows, envelope release after reversal,
 and final convergence on all four edges. It exercises the native dock bar,
 not a genuine Plasma panel, and does not cover preview movement.
+"KWin reports the pointer only when it enters or leaves an edge strip" counts
+the reports of the real script on two outputs and all four edges. "A new output
+geometry re-evaluates the resting pointer for the reveal" hands the watcher
+reports of a resized output; it does not resize one in KWin.
+`tests/integration/test_panel_watcher.cpp` (ctest `krema_panel_watcher_tests`)
+plays KWin on a private bus: reports from other processes and malformed ones
+change nothing, a restarted KWin is followed, and only KWin gets the rectangle
+across the panels. `[panel-margin][crossing]` leaves that path on all four edges.
+`[panel-margin][delays]` moves the dock and closes the last overlapping window
+during the delays.
 These automated stand-in cases do not cover genuine Plasma panel hide/reveal,
 48 px → 72 px → 48 px resizing, interrupted transitions, or preview
 movement. Dodge windows, step 5, and the fallback without KWin scripting

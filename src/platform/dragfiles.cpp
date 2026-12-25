@@ -30,7 +30,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-Q_LOGGING_CATEGORY(lcDragFiles, "krema.platform.dragfiles")
+Q_LOGGING_CATEGORY(lcDragFiles, "krema.platform.dragfiles", QtInfoMsg)
 
 namespace krema
 {

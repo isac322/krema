@@ -11,8 +11,20 @@
 #include <QCoreApplication>
 #include <QStringList>
 
+#ifdef __GLIBC__
+#include <malloc.h>
+#endif
+
 int main(int argc, char *argv[])
 {
+#ifdef __GLIBC__
+    // Keep large buffers (decoded images, textures) in mappings of their own,
+    // which go back to the system when freed. By default glibc raises this
+    // threshold after the first such free and then carves them out of the heap,
+    // which fragments and grows with every use of the Settings window.
+    // Setting it, even to its initial value, turns that adjustment off.
+    mallopt(M_MMAP_THRESHOLD, 128 * 1024);
+#endif
     KLocalizedString::setApplicationDomain(QByteArrayLiteral("krema"));
 
     KAboutData aboutData = krema::Application::makeAboutData();

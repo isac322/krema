@@ -25,14 +25,14 @@ the lamp and the shadow answers. You understand a setting by doing it, not by re
 
 | Id | Title | Stage (primary) | Below the stage |
 |---|---|---|---|
-| `icons` | Size & Zoom | Drag the dock's corner: `IconSize`. Drag the gap between two icons: `IconSpacing`. Drag the crown of the magnified icon: `MaxZoomFactor` | `ZoomStyle` tiles; `ZoomAnimationPreset` tiles, "Custom" opens a curve editor (`ZoomIn/OutDuration`, `ZoomIn/OutEasing`) |
+| `icons` | Size & Zoom | Drag the dock's corner: `IconSize`. Drag the gap between two icons: `IconSpacing`. Drag the crown of the magnified icon: `MaxZoomFactor`. Pull the zoom curve over the icons wider or narrower, by the handle on its flank or anywhere on the curve: `ZoomSpreadFactor` | `ZoomStyle` tiles; `ZoomAnimationPreset` tiles, "Custom" opens a curve editor (`ZoomIn/OutDuration`, `ZoomIn/OutEasing`) |
 | `layout` | Position | Whole screen: carry the dock to an edge (`Edge`). Close-up: lift the dock off the edge (`Floating`, `FloatingMargin`) | `FloatingMarginReference` tiles, `AppMenuEnabled`/`AppMenuPosition` tiles (one picker) |
 | `panelstyle` | Look | Close-up dock; drag the panel corner (`CornerRadius`); while the border is on, pull the panel edge (`BorderWidth`) | `BackgroundStyle` tiles, `BackgroundOpacity` material track, colour row (`UseSystemColor`, `UseAccentColor`, `TintColor`), None and Outline tiles (`BorderEnabled`), border color swatches (`BorderColorSource`, `BorderColor`), icon presence (`IconOpacityActive/Inactive/Minimized`), icon fit (`IconScale`, `IconNormalization`) |
 | `shadow` | Light & Shadow | 3D scene drawn with the dock's own shadow shader (no shadow maps): lamp position (`ShadowLightX/Y`), stem = height (`ShadowLightZ`), halo = softness (`ShadowLightRadius`), lift the dock (`ShadowElevation`), wheel = strength (`ShadowIntensity`) | `ShadowEnabled` in the header, light mood presets, `ShadowColor` swatches |
 | `animations` | Attention & Badges | Dock with an app calling for attention; drag its badge to the other corner (`BadgePosition`) | `AttentionAnimation` tiles, `AttentionAnimationDuration` timeline, `BadgeDisplayMode` tiles, `BadgeUseAccentColor`, `BadgeCustomColor` |
 | `behavior` | Behavior | Playground: a miniature desktop with a window you can drag over the dock and a dock that really hides (`VisibilityMode`) | mode tiles, `ReserveScreenSpace`, `DodgeActiveOnly`, `ShowDelay`/`HideDelay` timeline, `RevealTriggerLocation` tiles, `RevealOnAttention` with the `AttentionRevealDuration` timeline (acted out on the stage), `SeparateLaunchersSingleWindowClickAction`, `GroupedWindowClickAction` tiles, picture of the whole dock: `SeparateLaunchers`, `ShowTrash`; drag the Trash in it to its place (`TrashSlot`) |
 | `monitors` | Displays & Desktops | The user's monitors; click one to put the dock there (`SelectedOutputs`) | `MonitorMode` tiles, `FollowActiveTrigger`, `ScreenTransition`, `VirtualDesktopMode` tiles, `OtherDesktopOpacity` material track |
-| `preview` | Window Previews | Preview popup over the dock; drag its corner (`PreviewThumbnailSize`) | `PreviewEnabled` in the header, `PreviewHoverDelay`/`PreviewHideDelay` timeline with a live try-it area |
+| `preview` | Window Previews | Preview popup over the dock, with the real media controls and a speaker badge on the app that plays; drag its corner (`PreviewThumbnailSize`) | `PreviewEnabled` in the header, `PreviewMediaControls`, `AudioIndicator` and `BackgroundPlayers` toggle cards, `PreviewHoverDelay`/`PreviewHideDelay` timeline with a live try-it area |
 | `about` | About | | Krema and KDE |
 
 `PinnedLaunchers` is edited on the dock itself (context menu, drag and drop). `TrashSlot` is changed in both places; a move on the dock is not an undo step in Settings. It is a place among the apps, not a measure, so it has no Exact Values row.
@@ -85,12 +85,16 @@ StageHandle {
 }
 ```
 x/y is the handle's centre anchor (`centerX`, `centerY` properties). At least 32 px hit area, hover and pressed scale, focus ring, arrow keys (Shift = 10 steps),
-Home/End, wheel only while focused. `pressed`, `hovered`, `active` (either or focused) are readable. The pointer offset at press is kept: the value never jumps.
+Home/End, wheel only while focused. A handle whose path bends gives it as `path: value => point`; a drag then takes the step closest to the pointer. `pressed`, `hovered`, `active` (either or focused) are readable. The pointer offset at press is kept: the value never jumps.
+An owner with a larger grab area (the zoom curve) calls `grab()` and `release()` and sets the value while `pressed`; focus, Escape and the bubble work as on the handle.
+Handles on one stage keep their centres 34 px apart on one axis at every value, so that none covers another.
+A screen's own `MaxZoomFactor` is named on the zoom stage. While the page's zoom is off, the stage draws that screen's curve, so the spread stays editable.
 
 ### `ChoiceCard`
 
 Existing API (`text`, `description`, `available`, `unavailableReason`, `previewHeight`, `checked`, `chosen()`), restyled. `ChoiceRow { name; columns; ChoiceCard {} ... }`
 lays cards out in equal columns on one line where they fit and is the accessible group called `name`.
+With `toggle: true` a card is a setting of its own: a click turns it on or off, its picture shows the current state, and its accessible role is check box.
 
 ### `VisualTrack` (a sweep whose track shows the result)
 
@@ -117,7 +121,7 @@ Leading options without a colour value (system, accent) go in `options: [{ id, t
 
 ### `MiniDock`, `DesktopStage`
 
-Kept. `MiniDock.apps` defaults to `SettingsWindow.previewApps` (the user's pinned apps, padded with common ones) and exposes `iconItemAt(index)`. `MiniDock.appMenuPosition` adds the app menu button: -1 none (default), 0 at the start, 1 at the end.
+Kept. `MiniDock.playingIndex` is the app with the speaker badge. `MiniDock.apps` defaults to `SettingsWindow.previewApps` (the user's pinned apps, padded with common ones) and exposes `iconItemAt(index)`. `MiniDock.appMenuPosition` adds the app menu button: -1 none (default), 0 at the start, 1 at the end.
 `callingIndex` and `callPlaying` make one app call: badge plus one and the configured attention animation (`AttentionIconSample`).
 
 ### `SettingsWindow` (C++ context object) additions

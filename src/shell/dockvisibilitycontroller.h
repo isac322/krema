@@ -9,6 +9,7 @@
 #include "platform/kwinpointermotionwatcher.h"
 #include <QRect>
 #include <memory>
+#include <optional>
 
 #include <QModelIndex>
 #include <QObject>
@@ -77,10 +78,15 @@ public:
     Q_INVOKABLE void setHovered(bool hovered);
 
     /// Called from QML when the panel geometry changes.
-    /// Used to restrict the input region to the visible panel area.
-    /// @p restX and @p restY are where the panel is while the dock is shown and
-    /// not sliding.
-    Q_INVOKABLE void setPanelRect(qreal x, qreal y, qreal width, qreal height, qreal restX, qreal restY);
+    /// Used to restrict the input region to the visible panel area and
+    /// @p extraInputRects, a list of surface-local rects: magnified icons as
+    /// drawn and the way to an open preview.
+    Q_INVOKABLE void setPanelRect(qreal x, qreal y, qreal width, qreal height, const QVariantList &extraInputRects);
+
+    /// Called from QML with the shown and settled panel's extent in whole
+    /// pixels, free of any animation: @p start and @p length along the edge,
+    /// @p thickness across it. See setRestEdgeDistance().
+    Q_INVOKABLE void setRestExtent(qreal start, qreal length, qreal thickness);
 
     /// Set the delay before the dock appears when the mouse enters the trigger area.
     void setShowDelay(int ms);
@@ -88,31 +94,26 @@ public:
     /// Set the delay before the dock hides when the mouse leaves the dock area.
     void setHideDelay(int ms);
 
-    /// Set the animated outward extent so the hovered input region follows
-    /// zoomed and bouncing icons without including unrelated surface space.
-    void setZoomOverflowHeight(int height);
-
     /// Depth of the band of other panels along the screen edge that the dock
     /// is drawn past (see InputRegionParams::edgeInset).
     void setEdgeInset(int inset);
+
+    /// Set the distance from the screen edge to the dock at rest (panels plus
+    /// gap). Dodge tests window overlap there, whatever the dock's animated position.
+    void setRestEdgeDistance(int distance);
 
     /// Where a hidden dock is revealed from when other panels occupy the
     /// screen edge: 0 = the outer screen edge (watched through KWin),
     /// 1 = the dock's resting edge, past the panels' band.
     void setRevealTriggerLocation(int location);
 
-    /// Recompute the outer screen-edge strip watched for revealing the dock
-    /// (after a screen, screen geometry or edge change).
+    /// Re-check the pointer against the outer screen-edge strip that reveals
+    /// the dock (after a screen, screen geometry or edge change).
     void updateEdgeTriggerStrip();
 
     /// Increment/decrement interaction lock (context menu, settings window open).
     /// While interacting, the dock will never hide.
     Q_INVOKABLE void setInteracting(bool interacting);
-
-    /// Keep the zoom overflow out of the input region, also while hovered.
-    /// For the app menu: icons rest while it is open, and the space above the
-    /// panel belongs to the windows there.
-    void setZoomOverflowSuppressed(bool suppressed);
 
     /// Set keyboard navigation active state. Prevents dock from hiding.
     /// Entering remembers the active window; leaving with @p restoreFocus
@@ -198,7 +199,13 @@ private:
     /// Arm the screen-edge watcher when the reveal trigger must sit on the
     /// outer screen edge, and refresh the input region accordingly.
     void updateEdgeTriggerWatcher();
-    void checkCursorAtEdge(const QPoint &pos);
+    void checkCursorAtEdge();
+    /// The dock's output in KWin's coordinates, as last reported.
+    [[nodiscard]] QRect reportedOutputGeometry() const;
+    /// The strip along the outer edge of that output.
+    [[nodiscard]] QRect edgeTriggerStrip() const;
+    /// Path from @p from, just off the screen edge, across the panels' band to the dock.
+    [[nodiscard]] QRect crossingRect(const QPoint &from) const;
     void applyInputRegion();
     void updateRegionGeometry();
 
@@ -220,15 +227,16 @@ private:
     int m_panelWidth = 0;
     int m_panelHeight = 0;
 
-    // Panel position when the dock is shown (for overlap detection), unaffected
-    // by the hide and show slides.
-    int m_panelRestX = 0;
-    int m_panelRestY = 0;
+    // Distance from the screen edge to the shown dock (for overlap detection).
+    // The reported panel position moves with the slide and gap animations.
+    int m_restEdgeDistance = 0;
+    // Shown and settled panel, along and across the edge.
+    int m_restStart = 0;
+    int m_restLength = 0;
+    int m_restThickness = 0;
 
-    // Animated outward extent (pixels beyond the panel that transformed icons
-    // occupy). Used to restrict hovered input to the interactive area.
-    int m_zoomOverflowHeight = 0;
-    bool m_zoomOverflowSuppressed = false;
+    // See setPanelRect().
+    QList<QRect> m_extraInputRects;
 
     // Band of other panels next to the screen edge (kept click-through).
     int m_edgeInset = 0;
@@ -239,12 +247,13 @@ private:
     // Configured hide delay; the hide timer may run longer while the pointer
     // crosses the panels' band from the screen edge.
     int m_hideDelay = 400;
-    // Hold while the pointer crosses the panels' band from the screen edge
-    bool m_crossingBand = false;
 
     // Shared KWin script when watching the outer screen edge past panels
     std::shared_ptr<KWinPanelWatcher> m_edgeWatcher;
-    QRect m_edgeStripRect;
+    // Where the pointer left the edge strip while it crosses the panels' band
+    // toward the revealed dock (see crossingRect()).
+    std::optional<QPoint> m_crossingFrom;
+    QRect m_crossingPath; // as KWin watches it
     bool m_watchingEdge = false;
 
     // Held shown because an app wants attention (see AttentionReveal)

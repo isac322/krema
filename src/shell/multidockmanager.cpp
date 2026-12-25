@@ -29,7 +29,7 @@
 #include <algorithm>
 #include <utility>
 
-Q_LOGGING_CATEGORY(lcMultiDock, "krema.shell.multidock")
+Q_LOGGING_CATEGORY(lcMultiDock, "krema.shell.multidock", QtInfoMsg)
 
 namespace krema
 {
@@ -330,6 +330,11 @@ void MultiDockManager::destroyShellForScreen(QScreen *screen)
         m_followActiveDebounce.stop();
         m_pendingScreen = nullptr;
     }
+    // A debounced follow-active switch can still run before the topology update
+    // picks a new active screen; the removed QScreen is gone by then.
+    if (m_activeScreen == screen) {
+        m_activeScreen = nullptr;
+    }
     if (auto it = m_shells.find(screen); it != m_shells.end()) {
         qCInfo(lcMultiDock) << "Destroying dock shell for screen:" << screen->name();
         m_shells.erase(it);
@@ -514,11 +519,7 @@ void MultiDockManager::setShellVisible(DockShell *shell, bool visible)
 
     // hide() unmaps the layer surface, which releases its exclusive zone;
     // show() recreates it with the zone of the current visibility mode.
-    if (visible) {
-        shell->view()->show();
-    } else {
-        shell->view()->hide();
-    }
+    shell->view()->setShown(visible);
 }
 
 void MultiDockManager::onScreenAdded(QScreen *screen)

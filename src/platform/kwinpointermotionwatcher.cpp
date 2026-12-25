@@ -12,7 +12,7 @@
 #include <QLoggingCategory>
 #include <QTemporaryFile>
 
-Q_LOGGING_CATEGORY(lcPointerMotion, "krema.platform.pointermotion")
+Q_LOGGING_CATEGORY(lcPointerMotion, "krema.platform.pointermotion", QtInfoMsg)
 
 namespace krema
 {

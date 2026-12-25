@@ -1,0 +1,87 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 Krema Contributors
+
+import QtQuick
+import org.kde.kirigami as Kirigami
+import com.bhyoo.krema 1.0
+
+/**
+ * A slot of the dock: an icon and, at the screen edge, the strip of its
+ * indicator dots. Zoom magnifies it away from that edge.
+ */
+Item {
+    id: cell
+
+    property int iconSize: 48
+    property real maxZoomFactor: 1.6
+    /// Magnification as drawn.
+    property real currentScale: 1.0
+    /// Shift along the dock as drawn.
+    property real primaryTranslate: 0
+
+    /// How far a running animation lifts the icon away from the screen edge at
+    /// most, at rest scale. Constant while the animation runs.
+    property real animationReach: 0
+    /// The same as drawn right now, and how far each side of the icon is out.
+    property real drawnReach: 0
+    property real drawnSwell: 0
+
+    /// Size to load icons at: sharp at the highest zoom. Past double size in
+    /// half steps, so that pulling the zoom does not reload every icon at every
+    /// step.
+    readonly property int iconPixels: Math.ceil(iconSize
+        * (maxZoomFactor <= 2 ? maxZoomFactor : Math.ceil(maxZoomFactor * 2) / 2))
+
+    // Always reserved (max dot size + spacing), so the icon stays in place when
+    // dots appear or disappear.
+    readonly property int _indicatorSpace: 4 + Kirigami.Units.smallSpacing
+
+    // The indicator space under a magnified icon grows to double its size at
+    // most, so that the icons of a stronger zoom stay close to the panel.
+    readonly property real maxIndicatorScale: 2
+
+    /// Extent of the cell magnified by @p scale, away from the screen edge.
+    function secondaryExtent(scale) {
+        return iconSize * scale + _indicatorSpace * Math.min(scale, maxIndicatorScale)
+    }
+
+    // The bindings on _pastDouble and on what follows from it run in every
+    // frame of the zoom, so only for a dock that zooms that far.
+    readonly property real _pastDouble: maxZoomFactor <= 2 ? 0 : Math.max(0, currentScale - 2)
+    /// Keeps indicator dots within the indicator space.
+    readonly property real indicatorScale: _pastDouble > 0 ? maxIndicatorScale / currentScale : 1
+
+    /// Icon opacity at the current zoom. Past double size neighbours overlap
+    /// widely and would show through a translucent icon.
+    function opaqueWhenLarge(opacity) {
+        return opacity + (1 - opacity) * Math.min(1, _pastDouble)
+    }
+
+    // The fixed point of the zoom: the side at the screen edge, or as far
+    // inside as limits the indicator space.
+    readonly property real _originInset: _pastDouble <= 0 ? 0
+        : _indicatorSpace * (1 - (maxIndicatorScale - 1) / (currentScale - 1))
+    readonly property real _originX: DockView.edge === 2 ? _originInset      // Left: grow right
+        : DockView.edge === 3 ? width - _originInset                         // Right: grow left
+        : width / 2
+    readonly property real _originY: DockView.edge === 0 ? _originInset      // Top: grow down
+        : DockView.edge === 1 ? height - _originInset                        // Bottom: grow up
+        : height / 2
+
+    width: DockView.isVertical ? iconSize + _indicatorSpace : iconSize
+    height: DockView.isVertical ? iconSize : iconSize + _indicatorSpace
+
+    // Transforms apply in list order: the shift is not itself scaled.
+    transform: [
+        Scale {
+            origin.x: cell._originX
+            origin.y: cell._originY
+            xScale: cell.currentScale
+            yScale: cell.currentScale
+        },
+        Translate {
+            x: DockView.isVertical ? 0 : cell.primaryTranslate
+            y: DockView.isVertical ? cell.primaryTranslate : 0
+        }
+    ]
+}

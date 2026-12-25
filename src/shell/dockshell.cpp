@@ -14,6 +14,7 @@
 #include "models/taskiconprovider.h"
 #include "previewcontroller.h"
 #include "settingswindow.h"
+#include "utils/qmlenginesingleton.h"
 
 #include <QQuickItem>
 #include <QtQml>
@@ -53,15 +54,14 @@ void DockShell::initialize(DockPlatform::Edge edge, DockPlatform::VisibilityMode
     // Pass per-screen settings to DockView for correct surface sizing
     m_view->setScreenSettings(m_screenSettings);
 
-    // Set context properties for shell-owned objects (must be before QML loading).
-    // Context properties are per-engine, unlike qmlRegisterSingletonType which is
-    // process-global. This supports multiple DockShell instances (M8: multi-monitor).
-    auto *ctx = m_view->engine()->rootContext();
-    ctx->setContextProperty(QStringLiteral("DockView"), m_view.get());
-    ctx->setContextProperty(QStringLiteral("DockActions"), m_actions.get());
-    ctx->setContextProperty(QStringLiteral("DockContextMenu"), m_contextMenu.get());
-    ctx->setContextProperty(QStringLiteral("PreviewController"), m_previewController.get());
-    ctx->setContextProperty(QStringLiteral("AppMenu"), m_appMenu.get());
+    // Expose the shell-owned objects (must be before QML loading). They are
+    // per engine, so every DockShell (one per monitor) has its own.
+    auto *engine = m_view->engine();
+    setEngineSingleton(engine, "DockView", m_view.get());
+    setEngineSingleton(engine, "DockActions", m_actions.get());
+    setEngineSingleton(engine, "DockContextMenu", m_contextMenu.get());
+    setEngineSingleton(engine, "PreviewController", m_previewController.get());
+    setEngineSingleton(engine, "AppMenu", m_appMenu.get());
 
     // Initialize dock view (creates DockVisibility, registers it, loads QML, shows window)
     m_view->initialize(m_model->tasksModel(), m_model->virtualDesktopInfo(), m_model->activityInfo(), edge, visibilityMode);
@@ -143,7 +143,10 @@ void DockShell::connectSettingsSignals()
 
     // Per-screen overrideable: iconSize, maxZoomFactor, floating → use ScreenSettings signals
     connect(ss, &ScreenSettings::iconSizeChanged, m_view.get(), &DockView::updateSize);
+    connect(ss, &ScreenSettings::iconSizeChanged, m_view.get(), &DockView::iconSizeChanged);
     connect(ss, &ScreenSettings::maxZoomFactorChanged, m_view.get(), &DockView::updateSize);
+    connect(ss, &ScreenSettings::iconSizeChanged, m_previewController.get(), &PreviewController::updateEdge);
+    connect(m_view.get(), &DockView::maxZoomFactorChanged, m_previewController.get(), &PreviewController::updateEdge);
     // The preview shares the displayed dock depth, not only its target inset.
     connect(m_view.get(), &DockView::displayedEdgeDistanceChanged, m_previewController.get(), [this]() {
         if (m_previewController->isVisible()) {
@@ -183,12 +186,14 @@ void DockShell::connectSettingsSignals()
     connect(s, &KremaSettings::UseAccentColorChanged, m_view.get(), &DockView::applyBackgroundStyle);
     connect(s, &KremaSettings::UseSystemColorChanged, m_view.get(), &DockView::applyBackgroundStyle);
 
-    // Border width and visibility reach the blur region through panelRectChanged
+    // The blur region is the panel, or with a border the fill inside it, which
+    // DockView::setFillRect() follows
+    connect(s, &KremaSettings::BorderEnabledChanged, m_view.get(), &DockView::applyBackgroundStyle);
     connect(s, &KremaSettings::BorderColorSourceChanged, m_view.get(), &DockView::borderColorChanged);
     connect(s, &KremaSettings::BorderColorChanged, m_view.get(), &DockView::borderColorChanged);
 
     // Re-apply blur region when panel geometry or corner radius changes
-    connect(m_view->visibilityController(), &DockVisibilityController::panelRectChanged, m_view.get(), &DockView::applyBackgroundStyle);
+    connect(m_view->visibilityController(), &DockVisibilityController::panelRectChanged, m_view.get(), &DockView::updateBackgroundRegion);
     connect(ss, &ScreenSettings::cornerRadiusChanged, m_view.get(), &DockView::applyBackgroundStyle);
 
     // Platform-level changes — per-screen overrideable: edge, visibilityMode
@@ -250,7 +255,6 @@ void DockShell::connectMenuSignals()
         holdPreview();
     });
     connect(m_appMenu.get(), &AppMenuController::openChanged, this, [this, holdPreview]() {
-        m_view->visibilityController()->setZoomOverflowSuppressed(m_appMenu->isOpen());
         m_view->visibilityController()->setInteracting(m_appMenu->isOpen());
         holdPreview();
     });

@@ -3,6 +3,7 @@
 
 #include "dockmodel.h"
 
+#include "backgroundapps.h"
 #include "dockitemsmodel.h"
 #include "shell/outputordermonitor.h"
 #include "taskiconprovider.h"
@@ -26,7 +27,7 @@
 
 #include <utility>
 
-Q_LOGGING_CATEGORY(lcModel, "krema.model")
+Q_LOGGING_CATEGORY(lcModel, "krema.model", QtInfoMsg)
 
 namespace krema
 {
@@ -214,22 +215,19 @@ ChatTitleState chatTitleState(const QStringList &titles, ChatTitleAdapter adapte
 
 } // namespace
 
-DockModel::DockModel(QObject *parent)
-    : QObject(parent)
-    , m_trash(new TrashManager(this))
-    , m_items(new DockItemsModel(nullptr, m_trash, this))
+QAbstractItemModel *DockModel::createTasksModel()
 {
     auto &backend = tasks::Backend::instance();
     if (!backend.ensureLoaded()) {
         qCWarning(lcModel) << "Could not load the Plasma task backend:" << backend.errorString();
-        return;
+        return nullptr;
     }
 
     m_virtualDesktopInfo = backend.createVirtualDesktopInfo(this);
     m_activityInfo = backend.createActivityInfo(this);
     if (!m_virtualDesktopInfo || !m_activityInfo) {
         qCWarning(lcModel) << "Could not create Plasma virtual desktop/activity information";
-        return;
+        return nullptr;
     }
 
     QVariantMap initialProperties{
@@ -249,18 +247,29 @@ DockModel::DockModel(QObject *parent)
         initialProperties.insert(QStringLiteral("screenGeometry"), screen->geometry());
     }
 
-    m_tasksModel = backend.createTasksModel(
+    auto *model = backend.createTasksModel(
         "groupMode: TasksModel.GroupApplications\n"
         "sortMode: TasksModel.SortManual\n",
         initialProperties,
         this);
-    if (!m_tasksModel) {
+    if (!model) {
         qCWarning(lcModel) << "Could not create the Plasma task model";
+    }
+    return model;
+}
+
+DockModel::DockModel(QObject *parent)
+    : QObject(parent)
+    , m_trash(new TrashManager(this))
+    , m_tasksModel(createTasksModel())
+    , m_media(new AppMedia(m_tasksModel, this))
+    , m_background(new BackgroundApps(m_media, this))
+    , m_items(new DockItemsModel(m_tasksModel, m_background, m_trash, this))
+{
+    if (!m_tasksModel) {
         return;
     }
-
-    delete std::exchange(m_items, new DockItemsModel(m_tasksModel, m_trash, this));
-    connect(m_items, &DockItemsModel::trashRowChanged, this, &DockModel::trashIndexChanged);
+    connect(m_items, &DockItemsModel::trashIndexChanged, this, &DockModel::trashIndexChanged);
 
     // Plasma's primary output can change independently of Qt's primary screen.
     connect(krema::OutputOrderMonitor::instance(), &krema::OutputOrderMonitor::primaryOutputChanged, this, [this] {
@@ -286,6 +295,9 @@ DockModel::DockModel(QObject *parent)
     connect(m_tasksModel, &QAbstractItemModel::rowsInserted, this, bumpChatStateRevision);
     connect(m_tasksModel, &QAbstractItemModel::rowsRemoved, this, bumpChatStateRevision);
     connect(m_tasksModel, &QAbstractItemModel::modelReset, this, bumpChatStateRevision);
+
+    // A window or launcher takes over from the background item at once.
+    connect(m_tasksModel, &QAbstractItemModel::rowsInserted, m_background, &BackgroundApps::update, Qt::QueuedConnection);
 
     // Launch in place: a task started for a visible pinned launcher replaces
     // that launcher at its position. libtaskmanager stopped doing this for
@@ -339,6 +351,21 @@ DockModel::~DockModel() = default;
 QAbstractItemModel *DockModel::tasksModel() const
 {
     return m_tasksModel;
+}
+
+AppMedia *DockModel::media() const
+{
+    return m_media;
+}
+
+BackgroundApps *DockModel::backgroundApps() const
+{
+    return m_background;
+}
+
+int DockModel::backgroundRow(int index) const
+{
+    return m_items->backgroundRow(index);
 }
 
 tasks::TasksModel DockModel::tasks() const
@@ -428,7 +455,7 @@ int DockModel::pinnedTaskCount() const
 
 int DockModel::trashIndex() const
 {
-    return m_items->trashRow();
+    return m_items->trashIndex();
 }
 
 int DockModel::taskRow(int index) const
@@ -436,9 +463,9 @@ int DockModel::taskRow(int index) const
     return m_items->taskRow(index);
 }
 
-int DockModel::itemIndex(int taskRow) const
+int DockModel::itemIndex(int app) const
 {
-    return m_items->itemRow(taskRow);
+    return m_items->itemRow(app);
 }
 
 void DockModel::setTrashVisible(bool visible)
@@ -641,16 +668,26 @@ bool DockModel::addLauncher(const QUrl &url)
 
 bool DockModel::moveTask(int from, int to)
 {
-    const int count = m_items->rowCount();
-    if (from < 0 || from >= count || to < 0 || to >= count || from == to) {
+    const int items = m_items->rowCount();
+    if (from < 0 || from >= items || to < 0 || to >= items || from == to) {
         return false;
     }
-    const int trash = trashIndex();
-    if (from == trash) {
-        m_items->setTrashRow(to, false);
+    const int taskCount = tasks().rowCount();
+    if (from == trashIndex()) {
+        // Behind the last task is the end of the dock.
+        m_items->setTrashRow(std::min(to, taskCount), to >= taskCount);
         storeTrashPosition();
         settleHiddenSides();
         return true;
+    }
+    // Background players stay behind the tasks. Below, rows do not count them.
+    if (backgroundRow(from) >= 0 || backgroundRow(to) >= 0) {
+        return false;
+    }
+    const int trash = m_items->trashRow();
+    const int count = taskCount + (trash >= 0 ? 1 : 0);
+    if (to == trashIndex()) {
+        to = trash;
     }
 
     if (m_separateLaunchers) {
@@ -1080,6 +1117,9 @@ QString DockModel::iconName(int index) const
     if (index >= 0 && index == trashIndex()) {
         return m_trash->iconName();
     }
+    if (const int row = backgroundRow(index); row >= 0) {
+        return m_background->iconName(row);
+    }
     const auto taskModel = tasks();
     const QModelIndex idx = taskModelIndex(index);
     if (!idx.isValid()) {
@@ -1124,6 +1164,9 @@ QString DockModel::iconName(int index) const
 
 QUrl DockModel::launcherUrl(int index) const
 {
+    if (const int row = backgroundRow(index); row >= 0) {
+        return m_background->launcherUrl(row);
+    }
     const QModelIndex idx = taskModelIndex(index);
     if (!idx.isValid()) {
         return {};
@@ -1156,6 +1199,28 @@ QVariantList DockModel::windowIds(int index) const
     return idx.data(tasks::roles().WinIdList).toList();
 }
 
+int DockModel::findItem(const QVariantList &windows, const QUrl &launcherUrl) const
+{
+    const int count = m_items->rowCount();
+    int launcher = -1;
+    int window = -1;
+    for (int row = 0; row < count; ++row) {
+        const QVariantList ids = windowIds(row);
+        const bool shared = std::ranges::any_of(ids, [&windows](const QVariant &id) {
+            return windows.contains(id);
+        });
+        if (shared) {
+            return row;
+        }
+        int &candidate = ids.isEmpty() ? launcher : window;
+        if (candidate < 0 && launcherUrl.isValid() && this->launcherUrl(row) == launcherUrl) {
+            candidate = row;
+        }
+    }
+    // An item without windows may have got one since.
+    return launcher < 0 && windows.isEmpty() ? window : launcher;
+}
+
 int DockModel::childCount(int index) const
 {
     const auto taskModel = tasks();
@@ -1186,8 +1251,16 @@ void DockModel::publishDelegateGeometry(int index, QObject *delegate)
     taskModel.requestPublishDelegateGeometry(idx, QRect{}, delegate);
 }
 
+QString DockModel::appName(int index) const
+{
+    return m_items->index(index, 0).data(tasks::roles().AppName).toString();
+}
+
 QString DockModel::appId(int index) const
 {
+    if (const int row = backgroundRow(index); row >= 0) {
+        return m_background->appId(row);
+    }
     const QModelIndex idx = taskModelIndex(index);
     if (!idx.isValid()) {
         return {};
@@ -1269,7 +1342,24 @@ void DockModel::setVirtualDesktopMode(int mode)
     }
     m_virtualDesktopMode = mode;
     // Mode 2 (CurrentOnly): use TasksModel built-in filter
-    tasks().setProperty("filterByVirtualDesktop", mode == 2);
+    const bool filtered = mode == 2;
+    if (filtered && m_tasksModel && !m_allTasksModel) {
+        m_allTasksModel = tasks::Backend::instance().createTasksModel("groupMode: TasksModel.GroupApplications\n",
+                                                                      {
+                                                                          {QStringLiteral("groupInline"), false},
+                                                                          {QStringLiteral("filterByVirtualDesktop"), false},
+                                                                          {QStringLiteral("filterByScreen"), false},
+                                                                          {QStringLiteral("filterByActivity"), false},
+                                                                          {QStringLiteral("filterHidden"), false},
+                                                                      },
+                                                                      this);
+        m_media->setAllTasks(m_allTasksModel);
+    }
+    tasks().setProperty("filterByVirtualDesktop", filtered);
+    if (!filtered && m_allTasksModel) {
+        m_media->setAllTasks(nullptr);
+        delete std::exchange(m_allTasksModel, nullptr);
+    }
     Q_EMIT virtualDesktopModeChanged();
 }
 

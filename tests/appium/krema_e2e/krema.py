@@ -81,20 +81,23 @@ def painted_rect(rect: Rect, rest: Rect) -> Rect:
     ``rest``, the same item's rect while unzoomed (both in the same
     coordinates, surface-local or screen).
 
-    DockItem.qml scales the item about the centre of its bottom side, then
+    DockCell.qml scales the item about the centre of its bottom side, then
     translates it along the dock by its zoom offset (the Parabolic style
     pushes neighbours aside). With Qt >= 6.9 ``rect`` already is the
     transformed rect and is returned as is. With older Qt
     (:data:`EXTENTS_IGNORE_SCALE`) ``rect`` is the transformed top-left corner
-    with the unscaled size: scale s moves the corner up by height * (s - 1),
-    so the zoom factor comes from how far it rose above the resting one (the
-    horizontal shift mixes scale and offset and is not used).
+    with the unscaled size, so the zoom factor s comes from how far the corner
+    rose above the resting one (the horizontal shift mixes scale and offset and
+    is not used). Up to double size that is height * (s - 1). Past it only the
+    icon, as wide as the item, adds to it: the strip for the indicator dots
+    below keeps its double size (DockCell.maxIndicatorScale).
     """
     if not EXTENTS_IGNORE_SCALE:
         return rect
     assert (rect.width, rect.height) == (rest.width, rest.height), f"{rect} and rest rect {rest} differ in size"
-    grow = (rest.y - rect.y) / rest.height  # s - 1
-    return Rect(rect.x, rect.y, round(rest.width * (1 + grow)), round(rest.height * (1 + grow)))
+    rise = rest.y - rect.y
+    scale = 1 + rise / rest.height if rise <= rest.height else 2 + (rise - rest.height) / rest.width
+    return Rect(rect.x, rect.y, round(rest.width * scale), round(rest.height * scale))
 
 
 
@@ -142,6 +145,7 @@ class Krema:
             QT_ACCESSIBILITY="1",
             QT_LINUX_ACCESSIBILITY_ALWAYS_ON="1",
             QT_QPA_PLATFORM="wayland",
+            QT_LOGGING_RULES="krema.*=true",
         )
         return e
 

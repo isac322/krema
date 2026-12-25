@@ -3,6 +3,7 @@
 
 #include "settingswindow.h"
 
+#include "config/screensettings.h"
 #include "krema.h"
 #include "models/trashmanager.h"
 #include "multidockmanager.h"
@@ -37,7 +38,11 @@
 #include <array>
 #include <utility>
 
-Q_LOGGING_CATEGORY(lcSettingsWindow, "krema.settings.window")
+#ifdef __GLIBC__
+#include <malloc.h>
+#endif
+
+Q_LOGGING_CATEGORY(lcSettingsWindow, "krema.settings.window", QtInfoMsg)
 
 namespace
 {
@@ -340,6 +345,16 @@ QVariantList SettingsWindow::availableScreens() const
     return m_availableScreens;
 }
 
+QVariantList SettingsWindow::zoomOverrides() const
+{
+    return m_zoomOverrides;
+}
+
+qreal SettingsWindow::highestZoomFactor() const
+{
+    return m_settings->findItem(QStringLiteral("MaxZoomFactor"))->maxValue().toReal();
+}
+
 bool SettingsWindow::hasSelectedMonitorFallback() const
 {
     return m_hasSelectedMonitorFallback;
@@ -522,6 +537,22 @@ bool SettingsWindow::eventFilter(QObject *watched, QEvent *event)
     return QObject::eventFilter(watched, event);
 }
 
+QStringList SettingsWindow::recentColors() const
+{
+    return m_recentColors;
+}
+
+void SettingsWindow::rememberColor(const QString &color)
+{
+    constexpr qsizetype maximumCount = 6;
+    m_recentColors.removeAll(color);
+    m_recentColors.prepend(color);
+    if (m_recentColors.size() > maximumCount) {
+        m_recentColors.resize(maximumCount);
+    }
+    Q_EMIT recentColorsChanged();
+}
+
 bool SettingsWindow::canUndo() const
 {
     return !m_history->undoKeys().isEmpty();
@@ -623,12 +654,38 @@ void SettingsWindow::updateAvailableScreens()
     if (fallbackChanged) {
         Q_EMIT hasSelectedMonitorFallbackChanged();
     }
+    updateZoomOverrides();
     updateScreenGeometry();
 }
 
 QColor SettingsWindow::customBorderColor() const
 {
     return computeBorderColor(BorderColorSource::Custom, m_settings->borderColor());
+}
+
+void SettingsWindow::updateZoomOverrides()
+{
+    const int mode = m_settings->monitorMode();
+    const bool primaryOnly = mode == MultiDockManager::PrimaryOnly || m_hasSelectedMonitorFallback;
+    const auto selectedOutputs = m_settings->selectedOutputs();
+    const auto *primary = OutputOrderMonitor::instance()->primaryScreen();
+    const auto config = KSharedConfig::openConfig(QStringLiteral("kremarc"));
+    QVariantList overrides;
+    const auto screens = QGuiApplication::screens();
+    for (const auto *screen : screens) {
+        const QString name = screen->name();
+        const bool hasDock = primaryOnly ? screen == primary : mode != MultiDockManager::SelectedScreens || selectedOutputs.contains(name);
+        if (hasDock && config->group(QStringLiteral("Screen-%1").arg(name)).hasKey(QStringLiteral("MaxZoomFactor"))) {
+            overrides.append(QVariantMap{
+                {QStringLiteral("name"), name},
+                {QStringLiteral("factor"), ScreenSettings(name, m_settings).maxZoomFactor()},
+            });
+        }
+    }
+    if (m_zoomOverrides != overrides) {
+        m_zoomOverrides = std::move(overrides);
+        Q_EMIT zoomOverridesChanged();
+    }
 }
 
 bool SettingsWindow::isStyleAvailable(int styleType) const
@@ -646,6 +703,7 @@ QVariantMap SettingsWindow::zoomLayout(int count,
                                        qreal restBackgroundEnd,
                                        qreal maxZoomFactor,
                                        int style,
+                                       qreal spread,
                                        bool active,
                                        qreal cursor,
                                        qreal minEdge,
@@ -661,6 +719,7 @@ QVariantMap SettingsWindow::zoomLayout(int count,
                              restBackgroundEnd,
                              maxZoomFactor,
                              style,
+                             spread,
                              active,
                              cursor,
                              minEdge,
@@ -679,6 +738,7 @@ void SettingsWindow::show(const QString &defaultModule)
 
 void SettingsWindow::open(const QString &defaultModule)
 {
+    updateZoomOverrides();
     if (m_configWindow) {
         // Already open: switch to the requested page and raise it.
         if (!defaultModule.isEmpty()) {
@@ -771,6 +831,8 @@ void SettingsWindow::onWindowHidden(QQuickWindow *win)
         return closed.isNull();
     });
     m_closedWindows.append(win);
+    // Queued: destroyed() fires before the window's QML children are gone.
+    connect(win, &QObject::destroyed, this, &SettingsWindow::releaseEngine, Qt::QueuedConnection);
     win->deleteLater();
     qGuiApp->removeEventFilter(this);
     m_history->stop();
@@ -779,6 +841,25 @@ void SettingsWindow::onWindowHidden(QQuickWindow *win)
         m_visible = false;
         Q_EMIT visibleChanged(false);
     }
+}
+
+void SettingsWindow::releaseEngine()
+{
+    const bool closing = std::ranges::any_of(m_closedWindows, [](const QPointer<QQuickWindow> &win) {
+        return !win.isNull();
+    });
+    if (m_configWindow || closing) {
+        return; // reopened meanwhile, or another window still uses the engine
+    }
+    delete m_component;
+    m_component = nullptr;
+    delete m_engine;
+    m_engine = nullptr;
+#ifdef __GLIBC__
+    // The window leaves its freed memory scattered over the arenas of several
+    // threads. glibc keeps those pages, and the dock may run for weeks.
+    malloc_trim(0);
+#endif
 }
 
 } // namespace krema

@@ -21,6 +21,7 @@ class AttentionReveal;
 class DockModel;
 class DockShell;
 class EdgeTrigger;
+class MultiDockManagerTestAccess;
 class NotificationTracker;
 class SettingsWindow;
 
@@ -83,6 +84,8 @@ Q_SIGNALS:
     void pinnedLaunchersChanged();
 
 private:
+    friend class MultiDockManagerTestAccess;
+
     enum FollowActiveTrigger {
         TriggerMouse = 0,
         TriggerFocus = 1,

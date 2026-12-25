@@ -1300,7 +1300,10 @@ SettingsPage {
                 id: screenEdgeCard
 
                 text: i18n("Screen edge")
-                description: i18n("Ignores panels")
+                // KWin places an always-visible dock past the space panels
+                // reserve, whether or not the dock reserves space itself.
+                description: DockSettings.visibilityMode === 0
+                    ? i18n("Shares the edge with panels") : i18n("Ignores panels")
                 previewHeight: page.tileHeight
                 badgeCorner: page.tileBadgeCorner
                 onChosen: DockSettings.floatingMarginReference = 0

@@ -16,6 +16,7 @@ MockTasksModel::MockTasksModel(QObject *parent)
     : QStandardItemModel(parent)
 {
     m_roleNames.insert(Qt::DisplayRole, QByteArrayLiteral("display"));
+    m_roleNames.insert(Qt::UserRole + 0x1100, QByteArrayLiteral("IsBackground"));
     const QMetaEnum roles = QMetaEnum::fromType<MockAbstractTasksModel::AdditionalRoles>();
     for (int i = 0; i < roles.keyCount(); ++i) {
         m_roleNames.insert(roles.value(i), QByteArray(roles.key(i)));
@@ -27,6 +28,11 @@ MockTasksModel::MockTasksModel(QObject *parent)
 QHash<int, QByteArray> MockTasksModel::roleNames() const
 {
     return m_roleNames;
+}
+
+QVariant MockTasksModel::data(const QModelIndex &index, int role) const
+{
+    return QStandardItemModel::data(index.isValid() ? index : this->index(0, 0), role);
 }
 
 int MockTasksModel::count() const
@@ -133,7 +139,8 @@ void MockTasksModel::reset()
 QVariant MockTasksModel::get(int row, const QString &roleName, int childRow) const
 {
     const int role = roleForName(roleName);
-    return role >= 0 ? data(makeModelIndex(row, childRow), role) : QVariant();
+    const QModelIndex index = makeModelIndex(row, childRow);
+    return role >= 0 && index.isValid() ? data(index, role) : QVariant();
 }
 
 QModelIndex MockTasksModel::makeModelIndex(int row, int childRow) const
@@ -185,6 +192,7 @@ QVariantMap ZoomLayoutEngine::zoomLayout(int count,
                                          qreal restBackgroundEnd,
                                          qreal maxZoomFactor,
                                          int style,
+                                         qreal spread,
                                          bool active,
                                          qreal cursor,
                                          qreal minEdge,
@@ -201,6 +209,7 @@ QVariantMap ZoomLayoutEngine::zoomLayout(int count,
                                     restBackgroundEnd,
                                     maxZoomFactor,
                                     style,
+                                    spread,
                                     active,
                                     cursor,
                                     minEdge,

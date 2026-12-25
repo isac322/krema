@@ -302,8 +302,10 @@ def test_kbd006_left_right_move_between_thumbnails(krema: Krema, apps: TestWindo
 
     if kwin.can_capture():
         thumbs = {thumbnail_title(e.get_attribute("name")): e for e in krema.thumbnails()}
-        ring_rect = krema.screen_rect(thumbs[second], surface="preview")
-        plain_rect = krema.screen_rect(thumbs[first], surface="preview")
+        # The popup follows its icon while a new item settles into its slot.
+        ring_rect, plain_rect = wait_stable(
+            lambda: [krema.screen_rect(thumbs[title], surface="preview") for title in (second, first)]
+        )
         area = kwin.bounds(ring_rect, plain_rect)
         counts: list[tuple[int, int]] = []
 

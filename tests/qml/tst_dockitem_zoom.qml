@@ -95,11 +95,6 @@ Item {
             row.mouseX = row.itemAt(2).itemCenterX
             compare(row.zoomAmount, 0.0)
             compare(row.itemAt(2).zoomScale, 1.0)
-            // ...nor does "inside" with the -1 sentinel position.
-            row.mouseX = -1
-            row.mouseInside = true
-            compare(row.zoomAmount, 0.0)
-            compare(row.itemAt(2).zoomScale, 1.0)
         }
 
         function test_peakAtHoveredItemEqualsMaxZoom() {
@@ -160,7 +155,30 @@ Item {
             fuzzyCompare(item.zoomScale - 1.0, (DockSettings.maxZoomFactor - 1.0) / Math.E, 1e-9)
         }
 
-        function test_noEffectBeyondRange() {
+        function test_zoomSpreadChangesReachLive_data() {
+        return [
+            { tag: "parabolic", style: 0 },
+            { tag: "in place", style: 1 },
+        ]
+    }
+
+    // Changing the spread under a resting pointer widens the curve at once and
+    // keeps the hovered icon at full zoom.
+    function test_zoomSpreadChangesReachLive(data) {
+        DockSettings.zoomStyle = data.style
+        let row = makeRow(7)
+        hover(row, row.itemAt(3).itemCenterX)
+        let pitch = DockSettings.iconSize + DockSettings.iconSpacing
+        for (const factor of [0.6, 1.2, 2.4]) {
+            DockSettings.zoomSpreadFactor = factor
+            let d = pitch / (DockSettings.iconSize * factor)
+            tryCompare(row.itemAt(3), "currentScale", DockSettings.maxZoomFactor)
+            tryVerify(() => Math.abs(row.itemAt(4).currentScale
+                                     - (1 + (DockSettings.maxZoomFactor - 1) * Math.exp(-d * d))) < 1e-9)
+        }
+    }
+
+    function test_noEffectBeyondRange() {
             let row = makeRow(8)
             hover(row, row.itemAt(0).itemCenterX)
             let far = row.itemAt(7)
@@ -239,7 +257,6 @@ Item {
             // Pointer leaves the panel: every item returns to exactly 1.0 and rest position.
             spy.clear()
             row.mouseInside = false
-            row.mouseX = -1
             for (let i = 0; i < row.count; i++) {
                 tryCompare(row.itemAt(i), "zoomScale", 1.0)
                 tryCompare(row.itemAt(i), "currentScale", 1.0)
@@ -276,7 +293,6 @@ Item {
 
             spy.clear()
             row.mouseInside = false
-            row.mouseX = -1
             compare(row.zoomAmount, 0.0)
             for (let i = 0; i < row.count; i++) {
                 compare(row.itemAt(i).zoomScale, 1.0)
@@ -317,7 +333,6 @@ Item {
 
             let outMs = row.profile.effectiveZoomOutDuration
             row.mouseInside = false
-            row.mouseX = -1
             if (outMs === 0)
                 compare(item.currentScale, 1.0, "Plasma Instant must return to rest synchronously")
             probe.start(outMs)
@@ -430,7 +445,6 @@ Item {
                 fuzzyCompare(s.amount, ease(2, s.progress), 1e-6, "Quick zoomAmount at progress " + s.progress)
 
             row.mouseInside = false
-            row.mouseX = -1
             tryVerify(() => row.zoomAmount === 0.0)
             DockSettings.zoomAnimationPreset = 0
             compare(row.profile.zoomInEasingType, Easing.InOutCubic)
@@ -471,7 +485,6 @@ Item {
             spy.clear()
             let outMs = row.profile.effectiveZoomOutDuration
             row.mouseInside = false
-            row.mouseX = -1
             if (outMs > 0) {
                 verify(row.zoomAmount > 0.0, "zoom-out snapped instead of animating")
                 // Exact rest, not tryCompare: its 1e-5 tolerance passes on the

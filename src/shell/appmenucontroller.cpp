@@ -10,6 +10,7 @@
 #include "models/dockcontextmenu.h"
 #include "platform/waylanddockplatform.h"
 #include "utils/popupplacement.h"
+#include "windowhider.h"
 
 #include <KIconLoader>
 #include <LayerShellQt/Window>
@@ -22,7 +23,7 @@
 #include <QQuickView>
 #include <QScreen>
 
-Q_LOGGING_CATEGORY(lcAppMenu, "krema.shell.appmenu")
+Q_LOGGING_CATEGORY(lcAppMenu, "krema.shell.appmenu", QtInfoMsg)
 
 namespace krema
 {
@@ -56,6 +57,10 @@ AppMenuController::AppMenuController(DockView *dockView, DockActions *actions, D
     connect(&m_hideTimer, &QTimer::timeout, this, &AppMenuController::hideView);
     connect(m_contextMenu, &DockContextMenu::openChanged, this, [this]() {
         if (m_contextMenu->isOpen()) {
+            if (m_hider && m_hider->isPending()) {
+                m_hider->cancel();
+                m_hideAfterContextMenu = true;
+            }
             return;
         }
         if (m_open) {
@@ -121,6 +126,7 @@ void AppMenuController::openMenu(qreal buttonCenter)
     s_openMenu = this;
     m_model->setActive(true);
     m_hideTimer.stop();
+    m_hider->cancel();
     m_hideAfterContextMenu = false;
     m_open = true;
     const bool reopened = m_view->isVisible(); // still closing
@@ -136,6 +142,13 @@ void AppMenuController::openMenu(qreal buttonCenter)
         reveal();
         return;
     }
+    if (!m_settling) {
+        showView();
+    }
+}
+
+void AppMenuController::showView()
+{
     // Animate from the first frame on screen, so that mapping the surface does
     // not eat into the animation.
     connect(m_view.get(),
@@ -171,6 +184,7 @@ bool AppMenuController::createView()
     }
     connect(view.get(), &QWindow::activeChanged, this, &AppMenuController::closeIfFocusLost);
     m_view = std::move(view);
+    m_hider = new WindowHider(m_view.get());
     qCDebug(lcAppMenu) << "Created after" << m_openTimer.elapsed() << "ms";
     return true;
 }
@@ -290,8 +304,21 @@ void AppMenuController::hideView()
         m_hideAfterContextMenu = true;
         return;
     }
-    m_view->hide();
-    Q_EMIT hidden();
+    m_hider->hide([this]() {
+        Q_EMIT hidden();
+        if (m_settling) {
+            return; // closed again before it was mapped
+        }
+        // Focus events of this surface may still arrive. A menu opened again
+        // meanwhile would take them for a click elsewhere.
+        m_settling = true;
+        afterCompositorCaughtUp(this, [this]() {
+            m_settling = false;
+            if (m_open) {
+                showView();
+            }
+        });
+    });
 }
 
 void AppMenuController::setKeyboardInteractive(bool interactive)
@@ -309,7 +336,7 @@ void AppMenuController::setInputRegion(const QRegion &region)
 
 void AppMenuController::closeIfFocusLost()
 {
-    if (!m_open) {
+    if (!m_open || m_settling) {
         return;
     }
     if (m_view->isActive()) {

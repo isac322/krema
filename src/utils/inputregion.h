@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <QList>
 #include <QRect>
 #include <QRegion>
 
@@ -20,9 +21,7 @@ struct InputRegionParams {
     int panelY;
     int panelWidth;
     int panelHeight;
-    int zoomOverflowHeight;
     bool visible;
-    bool hovered;
     int triggerStripHeight = kEdgeTriggerThickness;
     int margin = 4;
     int edge = 1; // 0=Top, 1=Bottom, 2=Left, 3=Right
@@ -33,9 +32,14 @@ struct InputRegionParams {
     /// An external watcher (KWin script) reveals the dock from the outer
     /// screen edge, so the surface places no trigger strip of its own.
     bool externalEdgeTrigger = false;
+    /// What takes input besides the panel, in surface coordinates: magnified
+    /// icons as drawn and, while a preview is open, the way to its popup.
+    QList<QRect> extraRects = {};
 };
 
-/// Compute the input region mask for the dock surface.
+/// Compute the input region mask for the dock surface: the panel (with
+/// @c margin) and @c extraRects. The transparent rest passes input through to
+/// the windows below.
 QRegion computeDockInputRegion(const InputRegionParams &p);
 
 struct DockScreenRectParams {
@@ -43,16 +47,16 @@ struct DockScreenRectParams {
     int screenY;
     int screenWidth;
     int screenHeight;
-    int surfaceWidth;
-    int surfaceHeight;
-    int panelX;
-    int panelRefY;
+    int panelX; // surface-local; used along a horizontal edge
+    int panelY; // surface-local; used along a vertical edge
     int panelWidth;
     int panelHeight;
+    int edgeDistance; // from the screen edge to the dock at rest
     int edge; // 0=Top, 1=Bottom, 2=Left, 3=Right
 };
 
-/// Compute the dock panel rectangle in screen coordinates.
+/// Compute the screen rectangle of the dock panel at rest. The dock surface
+/// spans its whole edge, so surface and screen coordinates agree along it.
 QRect computeDockScreenRect(const DockScreenRectParams &p);
 
 struct PreviewInputRegionParams {

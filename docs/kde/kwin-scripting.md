@@ -15,17 +15,35 @@ surfaces' geometry or the work area: `QScreen::availableGeometry()` equals
 `org_kde_plasma_window_management` skips layer-shell surfaces.
 
 And the same script (`src/platform/kwinpanelwatcher.cpp`, Reveal trigger
-"Screen edge") reports pointer motion (`workspace.cursorPosChanged` ->
+"Screen edge") watches the pointer (`workspace.cursorPosChanged` ->
 `notifyCursorMoved(x, y)` on `com.bhyoo.krema.PanelWatcher`) so a hidden dock
 that rests past such panels can still be revealed from the outer screen edge.
 The dock surface cannot put its own reveal strip on the screen edge there:
 that strip would sit over the panels and take their clicks. `DockVisibilityController`
 compares the reported position against the 4 px strip along the outer edge of
-the dock's output. The script never takes input, so clicks there still reach
-the panel. Meanwhile the hidden dock surface keeps a 1x1 input region instead
-of a strip (an empty region would accept input on the whole surface). Without
+the dock's output. The script calls Krema only when the pointer enters or
+leaves such a strip of any output, so ordinary pointer motion costs no D-Bus
+traffic. Both sides use the output geometries of the last `updatePanels`
+report, which carries the pointer position too: an output can be resized or
+moved under a resting pointer, without a `cursorPosChanged`.
+When the pointer leaves the strip of a revealed dock, the `callDBus` reply names
+the rectangle across the panels toward the dock; the script reports once more
+when the pointer leaves that, and the dock stays shown until then. The script
+repeats the call after every panel report to get the new rectangle.
+The script never
+takes input, so clicks there still reach the panel. Meanwhile the hidden dock
+surface keeps a 1x1 input region instead of a strip (an empty region would
+accept input on the whole surface). Without
 KWin scripting, panel-relative placement is unavailable; both reveal choices
 use the dock surface's screen-edge strip.
+
+A script stays in KWin until it is unloaded, even when the process that loaded
+it is gone. Krema unloads its panel script when it quits, including on SIGTERM
+and SIGINT. After a crash or SIGKILL the script unloads itself: when a surface
+of Krema is removed, and every second while Krema has none, it asks the bus
+whether Krema's unique name still has an owner (`NameHasOwner`) and otherwise
+calls `unloadScript` with its own plugin name, which is the base name of the
+script file.
 
 ## D-Bus API (service `org.kde.KWin`)
 
@@ -88,6 +106,40 @@ API sources:
 [kglobalacceld component.cpp](https://raw.githubusercontent.com/KDE/kglobalacceld/master/src/component.cpp)
 (`invokeShortcut` emits the action even without a key binding).
 
+## Who sends a `callDBus` message
+
+`callDBus` goes out through `QDBusConnection::sessionBus()`, the connection that
+also registers `org.kde.KWin` (`scripting.cpp` and `dbusinterface.cpp`, the same
+in 6.0, 6.3, 6.4 and 6.8). In a KWin 6.8.4 session `dbus-monitor` showed both
+`updatePanels` and `notifyCursorMoved` coming from the unique name that
+`GetNameOwner("org.kde.KWin")` returned, KWin's only connection to the bus.
+
+An object exported for a script is open to every process on the session bus.
+`KWinPanelWatcher` therefore compares the sender with that owner
+(`QDBusContext::message().service()`) and answers anyone else with
+`AccessDenied`:
+
+- The owner is asked for before loading, with a call that blocks for 100 ms at
+  most and that the bus daemon answers. If the bus stalls longer, an asynchronous
+  query takes over. Always asking asynchronously let other scripts load first, which ran
+  into the script id collision above. `loadScript`, `run` and `unloadScript` go
+  to that unique name, so a script id is never used on another KWin.
+  `QDBusServiceWatcher::serviceOwnerChanged` keeps it current. Notifications
+  queued before the blocking answer are older than it, so each one only triggers
+  a new query, and the same owner is never loaded twice. A notification that
+  names the bound owner as the old one also blocks its reports until the answer. That signal also
+  covers a direct handover, for which `serviceRegistered` is not emitted.
+- `QDBusPendingCall::reply().service()` cannot replace the question: Qt leaves
+  it empty for replies (seen with Qt 6.12).
+- This does not stop a process that may itself load KWin scripts: its
+  `callDBus` messages come from KWin too. Reports are therefore also checked:
+  four numbers per rectangle, no negative size, nothing beyond 2^20. One bad
+  value drops the whole report.
+
+When the owner goes away, the script and everything it reported are void: the
+watcher drops both and becomes unavailable, so docks use the screen edge until
+the first report of the new script.
+
 ## JavaScript API used
 
 - `workspace.cursorPos` (`QPoint`), signal `workspace.cursorPosChanged()`
@@ -95,6 +147,12 @@ API sources:
   fake-input moves).
 - `callDBus(service, path, interface, method, args..., callback?)` — async;
   target the client's unique name (`QDBusConnection::baseService()`).
+  A whole number arrives as D-Bus type `i` (a `QPoint` member or a
+  `Math.round()` result), a fraction as `d`.
+- `workspace.cursorPos` can be in another place relative to an output without a
+  `cursorPosChanged`: the output was resized, moved or removed. A script that
+  reports only changes must re-read it on `screensChanged` and
+  `virtualScreenGeometryChanged`.
 - Signals support `.connect(fn)` / `.disconnect(fn)`.
 
 Panel watcher (verified in the KWin 6.0, 6.3, 6.4 and 6.7 sources, and

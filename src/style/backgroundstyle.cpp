@@ -26,22 +26,18 @@ void applyBackgroundToWindow(QWindow *window, BackgroundStyleType type, const QR
     // Always remove previous effects first
     removeBackgroundFromWindow(window);
 
-    // PanelInherit: compositor handles blur + contrast. QML provides Header color with opacity.
-    // All other styles: no compositor effects — QML handles the background directly.
+    // Do not ask isEffectAvailable() here: KWin tells that blur is available only
+    // after Krema started to create its windows. KWindowEffects remembers the
+    // region and applies it as soon as the effect is there.
     switch (type) {
     case BackgroundStyleType::PanelInherit:
-        if (KWindowEffects::isEffectAvailable(KWindowEffects::BlurBehind)) {
-            KWindowEffects::enableBlurBehind(window, true, region);
-            KWindowEffects::enableBackgroundContrast(window, true, 1.0, 1.0, 1.0, region);
-        }
+        // QML provides the header color with opacity.
+        KWindowEffects::enableBlurBehind(window, true, region);
+        KWindowEffects::enableBackgroundContrast(window, true, 1.0, 1.0, 1.0, region);
         break;
-
     case BackgroundStyleType::Acrylic:
-        if (KWindowEffects::isEffectAvailable(KWindowEffects::BlurBehind)) {
-            KWindowEffects::enableBlurBehind(window, true, region);
-        }
+        KWindowEffects::enableBlurBehind(window, true, region);
         break;
-
     case BackgroundStyleType::Tinted:
     case BackgroundStyleType::Transparent:
         // No compositor effects — QML handles the background directly.

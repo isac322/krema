@@ -59,6 +59,9 @@ void slideWindow(QWindow *window, SlideFromLocation location, int offset = -1);
 - Region excludes shadow/halo areas
 - Empty region = effect on entire window
 - Effects are compositor-dependent (KWin supports all)
+- Do not call `isEffectAvailable()` to decide whether to enable an effect. Since Plasma 6.7 and KDE Frameworks 6.24, KWin
+  reports blur with an event (`ext_background_effect_manager_v1.capabilities`) that arrives only when the event loop runs, so
+  at startup the answer is "no". `enableBlurBehind()` remembers the region and applies it when the effect becomes available.
 
 ---
 

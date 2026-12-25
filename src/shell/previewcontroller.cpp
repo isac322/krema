@@ -6,11 +6,14 @@
 #include "dockview.h"
 #include "dockvisibilitycontroller.h"
 #include "krema.h"
+#include "models/backgroundapps.h"
 #include "models/dockmodel.h"
 #include "models/taskbackend.h"
 #include "platform/waylanddockplatform.h"
+#include "style/backgroundstyle.h"
 #include "utils/inputregion.h"
 
+#include <KWindowEffects>
 #include <LayerShellQt/Window>
 
 #include <cmath>
@@ -18,11 +21,12 @@
 #include <QAbstractItemModel>
 #include <QGuiApplication>
 #include <QLoggingCategory>
+#include <QPainterPath>
 #include <QQmlEngine>
 #include <QQuickView>
 #include <QScreen>
 
-Q_LOGGING_CATEGORY(lcPreview, "krema.shell.preview")
+Q_LOGGING_CATEGORY(lcPreview, "krema.shell.preview", QtInfoMsg)
 
 namespace krema
 {
@@ -32,6 +36,7 @@ PreviewController::PreviewController(DockModel *model, DockView *dockView, Krema
     , m_model(model)
     , m_dockView(dockView)
     , m_settings(settings)
+    , m_media(new MediaSession(model->media(), this))
 {
     m_hideTimer.setSingleShot(true);
     m_hideTimer.setInterval(200);
@@ -41,27 +46,6 @@ PreviewController::PreviewController(DockModel *model, DockView *dockView, Krema
             doHide();
         }
     });
-    // Connected after the items model updated its persistent indexes.
-    const QAbstractItemModel *items = m_model->items();
-    connect(items, &QAbstractItemModel::rowsInserted, this, &PreviewController::syncParentIndex);
-    connect(items, &QAbstractItemModel::rowsRemoved, this, &PreviewController::syncParentIndex);
-    connect(items, &QAbstractItemModel::rowsMoved, this, &PreviewController::syncParentIndex);
-    connect(items, &QAbstractItemModel::layoutChanged, this, &PreviewController::syncParentIndex);
-    connect(items, &QAbstractItemModel::modelReset, this, &PreviewController::syncParentIndex);
-}
-
-void PreviewController::syncParentIndex()
-{
-    const int row = m_parent.isValid() ? m_parent.row() : -1;
-    if (m_parentIndex < 0 || row == m_parentIndex) {
-        return;
-    }
-    if (row < 0) {
-        hidePreview();
-        return;
-    }
-    m_parentIndex = row;
-    Q_EMIT parentIndexChanged();
 }
 
 PreviewController::~PreviewController() = default;
@@ -120,6 +104,14 @@ void PreviewController::initialize()
     // Configure anchors/margins/size for the current edge
     applyEdgeLayout();
 
+    // The popup also calls followItem() from its own handlers, which run first.
+    auto *items = m_model->items();
+    connect(items, &QAbstractItemModel::rowsInserted, this, &PreviewController::followItem);
+    connect(items, &QAbstractItemModel::rowsRemoved, this, &PreviewController::followItem);
+    connect(items, &QAbstractItemModel::rowsMoved, this, &PreviewController::followItem);
+    connect(items, &QAbstractItemModel::layoutChanged, this, &PreviewController::followItem);
+    connect(items, &QAbstractItemModel::modelReset, this, &PreviewController::followItem);
+
     // Load the preview QML
     m_previewView->setSource(QUrl(QStringLiteral("qrc:/qml/PreviewPopup.qml")));
 
@@ -141,6 +133,8 @@ void PreviewController::initialize()
     // dimensions stay fixed.
     connect(m_previewView.get(), &QWindow::widthChanged, this, &PreviewController::refreshPopupGeometry);
     connect(m_previewView.get(), &QWindow::heightChanged, this, &PreviewController::refreshPopupGeometry);
+
+    connect(m_dockView, &DockView::backgroundStyleTypeChanged, this, &PreviewController::updateFrost);
 
     // Pre-show the surface so compositor has it mapped and ready for input routing.
     // The 1x1 mask above prevents it from intercepting any meaningful input.
@@ -188,8 +182,7 @@ QString PreviewController::appName() const
     if (m_parentIndex < 0) {
         return {};
     }
-    const QModelIndex idx = m_model->taskModelIndex(m_parentIndex);
-    return idx.data(tasks::roles().AppName).toString();
+    return m_model->appName(m_parentIndex);
 }
 
 qreal PreviewController::contentX() const
@@ -212,6 +205,21 @@ qreal PreviewController::contentHeight() const
     return m_contentHeight;
 }
 
+qreal PreviewController::maxContentLength() const
+{
+    return m_maxContentLength;
+}
+
+qreal PreviewController::maxContentDepth() const
+{
+    return m_maxContentDepth;
+}
+
+qreal PreviewController::popupDistance() const
+{
+    return m_popupDistance;
+}
+
 void PreviewController::showPreview(int index, qreal itemGlobalPos, qreal itemExtent)
 {
     if (m_held) {
@@ -223,17 +231,15 @@ void PreviewController::showPreview(int index, qreal itemGlobalPos, qreal itemEx
     m_hideTimer.stop();
 
     const bool indexChanged = (m_parentIndex != index);
-    m_parent = m_model->items()->index(index, 0);
-    m_parentIndex = m_parent.isValid() ? index : -1;
-    // itemGlobalPos comes from QML mapToGlobal(); on outputs whose origin is
-    // not (0,0) it includes the dock window's position on the virtual desktop.
-    // recalcContentPosition() works in surface-local coordinates (clamped to
-    // the preview surface size), so undo the window offset here.
-    const auto dockEdge = m_dockView->platform()->edge();
-    const bool dockVertical = (dockEdge == DockPlatform::Edge::Left || dockEdge == DockPlatform::Edge::Right);
-    m_itemPos = itemGlobalPos - (dockVertical ? m_dockView->y() : m_dockView->x());
-    m_itemExtent = itemExtent;
+    m_parentIndex = index;
+    setItemGeometry(itemGlobalPos, itemExtent);
+    m_windowIds = m_model->windowIds(index);
+    m_launcher = m_model->launcherUrl(index);
+    m_media->setItem(m_windowIds, m_launcher);
+    m_model->backgroundApps()->hold(this, m_launcher);
 
+    // The output may have changed its mode since the last preview.
+    applyEdgeLayout();
     recalcContentPosition();
 
     if (indexChanged) {
@@ -242,6 +248,46 @@ void PreviewController::showPreview(int index, qreal itemGlobalPos, qreal itemEx
     Q_EMIT positionChanged();
 
     doShow();
+}
+
+void PreviewController::setItemGeometry(qreal globalPos, qreal extent)
+{
+    // globalPos comes from QML mapToGlobal(); on outputs whose origin is
+    // not (0,0) it includes the dock window's position on the virtual desktop.
+    // recalcContentPosition() works in surface-local coordinates (clamped to
+    // the preview surface size), so undo the window offset here.
+    const auto dockEdge = m_dockView->platform()->edge();
+    const bool dockVertical = (dockEdge == DockPlatform::Edge::Left || dockEdge == DockPlatform::Edge::Right);
+    m_itemPos = globalPos - (dockVertical ? m_dockView->y() : m_dockView->x());
+    m_itemExtent = extent;
+}
+
+bool PreviewController::movePreview(qreal itemGlobalPos, qreal itemExtent)
+{
+    if (!m_visible || m_previewHovered) {
+        return false;
+    }
+    setItemGeometry(itemGlobalPos, itemExtent);
+    refreshPopupGeometry();
+    return true;
+}
+
+void PreviewController::followItem()
+{
+    if (!m_visible) {
+        return;
+    }
+    const int row = m_model->findItem(m_windowIds, m_windowIds.isEmpty() ? m_launcher : QUrl());
+    if (row < 0) {
+        hidePreview();
+        return;
+    }
+    m_windowIds = m_model->windowIds(row);
+    m_media->updateItem(m_windowIds, m_launcher);
+    if (row != m_parentIndex) {
+        m_parentIndex = row;
+        Q_EMIT parentIndexChanged();
+    }
 }
 
 void PreviewController::hidePreview()
@@ -352,7 +398,6 @@ void PreviewController::doHide()
 
     m_visible = false;
     m_previewHovered = false;
-    m_parent = QPersistentModelIndex();
     m_parentIndex = -1;
 
     // End preview keyboard nav if active
@@ -373,6 +418,10 @@ void PreviewController::doHide()
 
     Q_EMIT visibleChanged(false);
     Q_EMIT parentIndexChanged();
+    m_windowIds.clear();
+    m_launcher.clear();
+    m_media->setItem({}, {});
+    m_model->backgroundApps()->hold(this, {});
 }
 
 // --- Preview keyboard navigation (driven from dock surface) ---
@@ -550,9 +599,9 @@ void PreviewController::applyEdgeLayout()
 
     const auto edge = m_dockView->platform()->edge();
     const bool vertical = (edge == DockPlatform::Edge::Left || edge == DockPlatform::Edge::Right);
-    // The margin puts the popup right past the dock's visible panel bar and
-    // animated input extent. Exclusive zones and existing panel insets still
-    // determine where the compositor places the surface.
+    // The margin puts the popup past the dock's visible panel bar and the
+    // whole extent of its animations. Exclusive zones and existing panel insets
+    // still determine where the compositor places the surface.
     const auto *visibility = m_dockView->visibilityController();
     const bool dockReservesPanelBar =
         visibility && visibility->mode() == static_cast<int>(DockPlatform::VisibilityMode::AlwaysVisible) && m_settings->reserveScreenSpace();
@@ -560,12 +609,23 @@ void PreviewController::applyEdgeLayout()
     const int otherPanels = m_dockView->reservedPanelInset();
     const int displayedPanelBar = m_dockView->displayedPanelBarHeight();
     const int nativeReservedBehind = dockReservesPanelBar ? m_dockView->panelBarHeight() : otherPanels;
-    // Meet the dock's displayed input extent. The native reservation moves
-    // immediately, so compensate for its target position to follow the
-    // displayed bar without adding an input dead-band.
-    const int dockMargin = displayedPanelBar - nativeReservedBehind + animationOverflow;
-
     const QRect screenGeo = m_dockView->screen() ? m_dockView->screen()->geometry() : QRect(0, 0, 1920, 1080);
+    const int screenDepth = vertical ? screenGeo.width() : screenGeo.height();
+    const int contentExtent = static_cast<int>(std::ceil(vertical ? m_contentWidth : m_contentHeight));
+
+    // Where a strong zoom leaves too little depth, the popup gives up the room
+    // for bouncing icons first and shrinks its thumbnails to what is left past
+    // the magnified icon. It covers the end of the icon only when not even a
+    // small thumbnail would fit.
+    constexpr int kScreenPadding = 8;
+    constexpr int kMinPopupDepth = 160;
+    const int pastIcon = displayedPanelBar + std::min(animationOverflow, m_dockView->zoomOverflowHeight() + kScreenPadding);
+    const QSizeF available(std::max(1, (vertical ? screenGeo.height() : screenGeo.width()) - 2 * kScreenPadding),
+                           std::max(screenDepth - pastIcon - kScreenPadding, std::min(kMinPopupDepth, screenDepth)));
+    const int distance = std::clamp(screenDepth - kScreenPadding - contentExtent, displayedPanelBar, displayedPanelBar + animationOverflow);
+    // The native reservation moves immediately, so compensate for its target
+    // position to follow the displayed bar.
+    const int dockMargin = distance - nativeReservedBehind;
 
     // Anchors: same edge as dock + stretch along that edge
     LayerShellQt::Window::Anchors anchors;
@@ -606,8 +666,7 @@ void PreviewController::applyEdgeLayout()
     // perpendicular extent from the popup's actual laid-out size. The
     // available extent excludes the dock-side margin imposed by the anchor.
     constexpr int previewDepth = 400;
-    const int contentExtent = static_cast<int>(std::ceil(vertical ? m_contentWidth : m_contentHeight));
-    const int availableExtent = (vertical ? screenGeo.width() : screenGeo.height()) - dockMargin - nativeReservedBehind;
+    const int availableExtent = screenDepth - distance;
     const int depth = qBound(1, qMax(previewDepth, contentExtent), qMax(1, availableExtent));
     QSize size;
     if (vertical) {
@@ -616,13 +675,33 @@ void PreviewController::applyEdgeLayout()
         size = QSize(screenGeo.width(), depth);
     }
 
-    m_previewView->setWidth(size.width());
-    m_previewView->setHeight(size.height());
 #ifdef KREMA_COMPAT_NO_LAYERSHELL_DESIRED_SIZE
     m_previewView->resize(size);
 #else
     layerWindow->setDesiredSize(size);
+    if (!m_previewView->isVisible()) {
+        m_previewView->resize(size);
+    } else {
+        // Commits the request, also one for the size the window still has: the
+        // compositor may be about to answer an earlier one. The window resizes
+        // when the configure arrives: resized ahead of it, a popup that keeps
+        // its place in the scene would draw no frame to acknowledge that
+        // configure, and the surface would keep its old size and cut the popup
+        // off.
+        m_previewView->update();
+    }
 #endif
+
+    if (m_popupDistance != distance) {
+        m_popupDistance = distance;
+        Q_EMIT popupDistanceChanged();
+    }
+    // Last: QML resizes the popup in response, which comes back here.
+    if (m_maxContentLength != available.width() || m_maxContentDepth != available.height()) {
+        m_maxContentLength = available.width();
+        m_maxContentDepth = available.height();
+        Q_EMIT availableSizeChanged();
+    }
 }
 
 void PreviewController::recalcContentPosition()
@@ -696,6 +775,7 @@ void PreviewController::updateInputRegion()
     }
 
     if (inputRegion == m_inputRegion) {
+        updateFrost();
         return;
     }
 
@@ -705,6 +785,51 @@ void PreviewController::updateInputRegion()
     m_previewView->setMask(inputRegion);
     m_inputRegion = inputRegion;
     commitSurfaceNow(m_previewView.get());
+    updateFrost();
+}
+
+void PreviewController::updateFrost()
+{
+    if (!m_previewView) {
+        return;
+    }
+    // Without KWin's blur a translucent popup would be unreadable, so it stays opaque.
+    const bool frosted = m_visible && m_dockView->backgroundStyleType() == static_cast<int>(BackgroundStyleType::Acrylic)
+        && m_dockView->backgroundColor().alpha() > 0 && KWindowEffects::isEffectAvailable(KWindowEffects::BlurBehind);
+    QRegion region;
+    if (frosted) {
+        // Only the popup: the surface spans the whole dock axis.
+        QPainterPath path;
+        path.addRoundedRect(m_inputRegion.boundingRect(), m_cornerRadius, m_cornerRadius);
+        region = QRegion(path.toFillPolygon().toPolygon());
+    }
+    if (region != m_blurRegion) {
+        m_blurRegion = region;
+        KWindowEffects::enableBlurBehind(m_previewView.get(), frosted, region);
+        m_previewView->update();
+    }
+    if (frosted != m_frosted) {
+        m_frosted = frosted;
+        Q_EMIT frostedChanged();
+    }
+}
+
+void PreviewController::setCornerRadius(qreal radius)
+{
+    if (!qFuzzyCompare(m_cornerRadius, radius)) {
+        m_cornerRadius = radius;
+        updateFrost();
+    }
+}
+
+MediaSession *PreviewController::media() const
+{
+    return m_media;
+}
+
+bool PreviewController::isFrosted() const
+{
+    return m_frosted;
 }
 
 } // namespace krema

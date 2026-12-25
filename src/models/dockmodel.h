@@ -9,12 +9,14 @@
 #include <QObject>
 #include <QUrl>
 
+#include "appmedia.h"
 #include "taskbackend.h"
 #include "trashmanager.h"
 
 namespace krema
 {
 
+class BackgroundApps;
 class DockItemsModel;
 
 /**
@@ -28,13 +30,14 @@ class DockModel : public QObject
 {
     Q_OBJECT
     Q_PROPERTY(QAbstractItemModel *tasksModel READ tasksModel CONSTANT)
-    /// What the dock shows: the top-level tasks plus Trash. Every @p index of
-    /// this class, DockActions, DockContextMenu and PreviewController is a row
-    /// of this model.
+    /// What the dock shows: the top-level tasks, then the applications that
+    /// play in the background, and Trash. Every @p index of this class,
+    /// DockActions, DockContextMenu and PreviewController is a row of this model.
     Q_PROPERTY(QAbstractItemModel *items READ items CONSTANT)
     Q_PROPERTY(krema::TrashManager *trash READ trash CONSTANT)
     /// Index of Trash, or -1 while it is hidden.
     Q_PROPERTY(int trashIndex READ trashIndex NOTIFY trashIndexChanged)
+    Q_PROPERTY(krema::AppMedia *media READ media CONSTANT)
     Q_PROPERTY(QStringList pinnedLaunchers READ pinnedLaunchers WRITE setPinnedLaunchers NOTIFY pinnedLaunchersChanged)
     Q_PROPERTY(int pinnedTaskCount READ pinnedTaskCount NOTIFY pinnedTaskCountChanged)
     Q_PROPERTY(int chatStateRevision READ chatStateRevision NOTIFY chatStateRevisionChanged)
@@ -46,6 +49,11 @@ public:
     ~DockModel() override;
 
     [[nodiscard]] QAbstractItemModel *tasksModel() const;
+    /// Media of the applications; off until enabled.
+    [[nodiscard]] AppMedia *media() const;
+    [[nodiscard]] BackgroundApps *backgroundApps() const;
+    /// Row in backgroundApps() of the item at @p index, -1 for a task.
+    [[nodiscard]] int backgroundRow(int index) const;
     [[nodiscard]] krema::tasks::TasksModel tasks() const;
     [[nodiscard]] QAbstractItemModel *items() const;
     [[nodiscard]] TrashManager *trash() const;
@@ -82,10 +90,12 @@ public:
     /// behind the launchers.
     void setTrashSlot(int slot);
 
-    /// Row in tasksModel of the item at @p index, or -1 for Trash.
+    /// Row in tasksModel of the item at @p index, or -1 for Trash and
+    /// background players.
     Q_INVOKABLE int taskRow(int index) const;
-    /// Index of the item for row @p taskRow of tasksModel.
-    [[nodiscard]] int itemIndex(int taskRow) const;
+    /// Index of the item for row @p app of tasksModel. The rows after its last
+    /// one stand for the background players.
+    [[nodiscard]] int itemIndex(int app) const;
 
     /// Virtual desktop display mode: 0=ShowAll, 1=DimOtherDesktops, 2=CurrentOnly
     [[nodiscard]] int virtualDesktopMode() const;
@@ -111,6 +121,15 @@ public:
 
     /// Return window IDs (UUIDs on Wayland) for the task at @p index.
     Q_INVOKABLE QVariantList windowIds(int index) const;
+
+    /// Name of the application of the item at @p index.
+    [[nodiscard]] QString appName(int index) const;
+
+    /// Finds an item again after rows changed: the row with one of these
+    /// windows, else the windowless one with this launcher, else -1. An item
+    /// without windows may have got one since; one that had windows only turns
+    /// into a launcher, never into other windows.
+    Q_INVOKABLE int findItem(const QVariantList &windows, const QUrl &launcherUrl) const;
 
     /// Return the number of child windows for the task at @p index.
     Q_INVOKABLE int childCount(int index) const;
@@ -145,6 +164,9 @@ Q_SIGNALS:
     void currentDesktopChanged();
 
 private:
+    /// Create the desktop and activity information and the model filtered by it.
+    [[nodiscard]] QAbstractItemModel *createTasksModel();
+
     /// Identity of a row in the last settled dock order. A pinned row is
     /// matched by launcher (its launcher or task row), any other row by a
     /// shared window ID, or by AppId when it has no window.
@@ -226,10 +248,14 @@ private:
     int m_rememberedSlot = -1;
     QList<SettledRow> m_tasksBeforeTrash;
     TrashManager *m_trash;
-    DockItemsModel *m_items;
-    QAbstractItemModel *m_tasksModel = nullptr;
     QObject *m_virtualDesktopInfo = nullptr;
     QObject *m_activityInfo = nullptr;
+    QAbstractItemModel *m_tasksModel; ///< null without a usable Plasma task model
+    AppMedia *m_media;
+    BackgroundApps *m_background;
+    DockItemsModel *m_items;
+    /// Tasks of every desktop, for m_media; exists while the dock filters.
+    QAbstractItemModel *m_allTasksModel = nullptr;
 };
 
 } // namespace krema

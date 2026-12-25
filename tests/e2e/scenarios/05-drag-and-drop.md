@@ -4,7 +4,9 @@
 - dnd-reorder: Drag dock items to reorder position
 - dnd-click-policy-isolation: Drag release preserves window state for all six click-policy pairs
 - dnd-pin-membership: Reordering preserves pinned membership; enabled separation clamps drops to the source zone
-- dnd-visual-feedback: Visual feedback during drag (placeholder, opacity change)
+- dnd-visual-feedback: The icon follows the pointer and the others make room for it
+- dnd-remove: Drag an app off the dock and pause to remove it
+- dnd-hold-menu: Press and hold an icon to open its menu
 - dnd-file-drop: Drop file onto app icon to open with that app
 - dnd-task-zones: Separation constrains drags to the source zone and preserves free reorder when disabled
 - dnd-trash: Files dropped on the Trash item are trashed; the item itself can be dragged anywhere
@@ -13,6 +15,13 @@
 - src/qml/main.qml
 - src/config/krema.kcfg
 - src/qml/DockItem.qml
+- src/qml/DockCell.qml
+- src/qml/DockIcon.qml
+- src/qml/DragGhost.qml
+- src/shell/draglayer.h
+- src/shell/draglayer.cpp
+- src/shell/dockview.h
+- src/shell/dockview.cpp
 - src/models/dockactions.h
 - src/models/dockactions.cpp
 - src/models/dockmodel.h
@@ -36,23 +45,24 @@ external MIME delivery and the task context menu's pin action.
 ## TC DND-001: Drag Reorder Dock Items
 
 **Precondition:** Dock visible with 3+ items.
-**Important:** Krema drag requires press-hold (300ms) then move (10px+). Press,
-hold, move and release as separate pointer events; an instant drag without the
-hold delay does not start a Krema drag.
+**Important:** The drag starts once the pointer moves the system drag distance
+(10px) with the button down; no hold is needed. Without that motion, holding for
+800ms opens the menu instead (DND-011).
 **Steps:**
 1. Show dock and note item order in the AT-SPI tree
 2. Move the pointer to the first item center
 3. Wait 300ms
 4. Press the left button on the first item
-5. Wait 400ms (hold timer 300ms + buffer)
-6. Move the pointer 80px right, to the third item position (>10px threshold)
-7. Screenshot — verify drag ghost and drop indicator visible
+5. Move the pointer right at once, to the third item position (>10px)
+6. Check that the two items in between slid one slot to the left
+7. Screenshot — verify that the icon is at the pointer, over an empty slot
 8. Release the button
 9. Wait 300ms
 10. Check the AT-SPI tree — item order changed
 
 **Expected:**
-- During drag: ghost icon follows cursor (opacity 0.8), drop indicator line appears
+- During drag: the icon follows the pointer at the point where it was grabbed; the other icons slide aside and leave a gap at the drop position
+- On release: the icon flies into the gap
 - After drop: item moved to new position, order persists
 - AT-SPI button order reflects new arrangement
 - The window that was active before the drag is active again (the dock holds keyboard interactivity only while dragging)
@@ -87,20 +97,19 @@ hold delay does not start a Krema drag.
 **Precondition:** Dock with multiple items, visible.
 **Steps:**
 1. Press the left button on a dock item
-2. Wait 400ms (hold timer)
+2. Wait 400ms (less than the 800ms for the menu)
 3. Move the pointer slowly to the right (>10px, step by step)
 4. Screenshot — capture mid-drag state
 5. Release the button at the new position
 
 **Expected:**
-- Dragged item: opacity reduced at original position
-- Ghost icon: follows cursor at 80% opacity (Image with source icon)
-- Drop indicator: 2px wide highlight-colored line at insertion point
-- Other items: base scale (zoom disabled during drag)
+- Pressed item: darkens smoothly
+- Dragged item: its slot is empty; the icon follows the pointer, opaque and in rest size
+- Other items: slide to leave the gap at the drop position; base scale (zoom eases out for the drag)
 
-**Verification:** screenshot (ghost icon + opacity change + drop indicator line)
+**Verification:** AT-SPI (positions of the other items), screenshot (icon at the pointer, empty gap)
 
-**Automated:** tests/appium/test_05_drag.py::test_dnd_003_drag_shows_ghost_dimmed_source_and_drop_indicator
+**Automated:** tests/appium/test_05_drag.py::test_dnd_003_drag_shows_ghost_and_gap
 **Automated (ICON-009 raw drag ghost):** `tests/appium/test_05_drag.py::test_icon009_drag_ghost_uses_raw_client_artwork` (requires a DRM-capable KWin capture session)
 
 ---
@@ -114,15 +123,19 @@ hold delay does not start a Krema drag.
 3. Press Escape, or release outside the dock area
 4. Wait 300ms
 5. Screenshot — verify original order restored
+6. Drag an unpinned running app out of the dock and release it, 30 times
 
 **Expected:**
-- Item returns to original position
+- The icon flies back to its original position and the gap closes there
 - No reorder occurs
 - The window that was active before the drag is active again
+- After step 6 the dock still responds
 
 **Verification:** screenshot (order unchanged)
 
-**Automated:** tests/appium/test_05_drag.py::test_dnd_004_drag_released_outside_dock_keeps_order (drag outside the dock; unpinned task, since dragging a pinned launcher out of the dock unpins it by design)
+**Automated:** tests/appium/test_05_drag.py::test_dnd_004_repeated_drags_out_of_the_dock_keep_it_responsive (step 6)
+
+**Automated:** tests/appium/test_05_drag.py::test_dnd_004_drag_released_outside_dock_keeps_order (drag outside the dock; an unpinned task never offers removal)
 
 **Automated:** tests/appium/test_05_drag.py::test_dnd_004_escape_cancels_drag (Escape while dragging; the dock grabs layer-shell keyboard interactivity for the drag)
 
@@ -168,17 +181,17 @@ held-left/right release-order controls).
 1. With separation enabled, drag a pinned task to another position within the pinned zone and release.
 2. Drag that pinned task toward the unpinned zone and release beyond the divider.
 3. Drag an unpinned running task within its own zone, then drag it toward the pinned zone and release beyond the divider.
-4. After each release, inspect the drop indicator, ordered dock buttons, and each app's pin membership.
+4. After each release, inspect the gap, ordered dock buttons, and each app's pin membership.
 5. Disable separation and repeat one pinned-to-unpinned and one unpinned-to-pinned drag.
 
 **Expected:**
 - With separation enabled, within-zone drags reorder only tasks in the source zone.
-- A cross-boundary release clamps to the nearest valid position in the source zone; the drop indicator and any accessible drag announcement identify that clamped position.
+- A cross-boundary release clamps to the nearest valid position in the source zone; the gap and any accessible drag announcement identify that clamped position.
 - Cross-boundary dragging with separation enabled does not auto-pin or unpin the task, and no duplicate item appears.
 - With separation disabled, the existing free reorder behavior permits the cross-zone moves without an artificial boundary.
 
 **Verification:** AT-SPI item order and drag feedback, persisted pin membership, and the post-release task order for both option states.
-**Automated (native Tier 2 coverage):** `tests/appium/test_09_task_zones.py::test_tzone005_on_reorders_inside_both_zones_and_clamps_cross_boundary`, `tests/appium/test_09_task_zones.py::test_tzone006_off_allows_real_cross_zone_reorder_without_auto_pin` (both pinned-to-running and running-to-pinned directions; exact nearest-valid source-zone positions and membership asserted; visual drop-indicator/drag ghost/paint remain unverified)
+**Automated (native Tier 2 coverage):** `tests/appium/test_09_task_zones.py::test_tzone005_on_reorders_inside_both_zones_and_clamps_cross_boundary`, `tests/appium/test_09_task_zones.py::test_tzone006_off_allows_real_cross_zone_reorder_without_auto_pin` (both pinned-to-running and running-to-pinned directions; exact nearest-valid source-zone positions and membership asserted; gap/drag ghost/paint remain unverified)
 
 ---
 
@@ -268,7 +281,7 @@ and video capture were not verified.
 **Steps:**
 1. Drag the file onto the Trash item and hold it there.
 2. Release it.
-3. Press and hold the Trash item, drag it between the two launchers and release.
+3. Drag the Trash item between the two launchers and release.
 4. Restart Krema.
 
 **Expected:**
@@ -302,3 +315,43 @@ and video capture were not verified.
 - tests/appium/test_13_trash.py::test_trash_is_moved_by_drag_and_stays
 - tests/appium/test_13_trash.py::test_trash_pressed_on_a_busy_machine_is_what_moves
 - tests/kwin/test_launch_in_place.cpp ("Trash keeps its place among launchers, windows and restarts", "A running app keeps its side of Trash while another desktop is shown", "A starting app stays where it was dropped when its window arrives", "Rows stay put during a drag and are repaired after it", "A failed start leaves no place for a later one"); tests/qml/tst_dock_main.qml (`test_dragFollowsItsItem`, `test_dragEndsWithItsItem`, `test_dropCountsAfterWaitingRepair`)
+
+---
+
+## TC DND-010: Drag an App off the Dock
+
+**Precondition:** One pinned app that is not running, one that is, and one running app that is not pinned.
+**Steps:**
+1. Drag the pinned app's icon more than an icon size away from the dock and release at once
+2. Drag it off again, wait until "Remove" shows above it, and move back over the dock
+3. Drag it off again, wait for "Remove", and release
+4. Repeat step 3 with the running pinned app
+5. Drag the unpinned running app off the dock and wait
+
+**Expected:**
+- Off the dock, the icon stays visible at the pointer anywhere on the screen, and the gap closes while the dock shrinks
+- Step 1: the icon flies back to its slot; pins are unchanged
+- Step 2: "Remove" goes away and a gap opens at the pointer
+- Step 3: the icon disappears and the app is no longer pinned
+- Step 4: the icon flies back; the app is unpinned and leaves the dock when it closes
+- Step 5: "Remove" never shows
+
+**Verification:** screenshot, `PinnedLaunchers` in kremarc
+**Automated (Tier 1):** `tests/qml/tst_dock_main.qml::test_dragOutRemovesOnlyAfterPause`
+
+---
+
+## TC DND-011: Press and Hold Opens the Menu
+
+**Steps:**
+1. Press the left button on an icon and hold it still for 800ms
+2. Release the button and press Escape
+3. Drag the same icon to another slot
+
+**Expected:**
+- The icon's context menu opens while the button is held and stays open after the release
+- The app is not activated
+- The drag in step 3 works on the first press
+
+**Verification:** screenshot, AT-SPI (order after step 3)
+**Automated (Tier 1):** `tests/qml/tst_dock_main.qml::test_heldPressOpensMenu` (steps 1-2; the menu's pointer grab needs a real session)

@@ -9,8 +9,10 @@ import QtQuick
 import krema.test
 
 QtObject {
+    id: root
     readonly property MockTasksModel tasksModel: MockTasksModel {}
     // Item rows equal task rows unless a test shows Trash with showTrash().
+    // A background player is a task row with the role IsBackground here.
     readonly property QtObject items: trashIndex >= 0 ? _itemsWithTrash : tasksModel
     property int trashIndex: -1
     readonly property QtObject trash: QtObject {
@@ -26,9 +28,10 @@ QtObject {
         const count = tasksModel.rowCount()
         for (let i = 0; i <= count; ++i) {
             if (i === index)
-                _itemsWithTrash.append({ display: "Trash", IsTrash: true })
+                _itemsWithTrash.append({ display: "Trash", IsTrash: true, IsBackground: false })
             if (i < count)
-                _itemsWithTrash.append({ display: String(tasksModel.get(i, "display")), IsTrash: false })
+                _itemsWithTrash.append({ display: String(tasksModel.get(i, "display")), IsTrash: false,
+                                         IsBackground: !!tasksModel.get(i, "IsBackground") })
         }
         trashIndex = index
     }
@@ -50,12 +53,38 @@ QtObject {
     property int pinnedTaskCount: 0
     property var delegateGeometryRequests: []
 
+    // Mock of AppMedia. Items are named by their first window, else by launcher.
+    readonly property QtObject media: QtObject {
+        property int revision: 0
+        property var indicators: ({}) // 0=none, 1=playing, 2=muted
+        property var withMedia: []
+        property var muteToggles: []
+        function _key(windows, launcher) { return String(windows.length > 0 ? windows[0] : launcher) }
+        function audioIndicator(windows, launcher) { return indicators[_key(windows, launcher)] ?? 0 }
+        function hasMedia(windows, launcher) { return withMedia.includes(_key(windows, launcher)) }
+        function toggleMute(windows, launcher) { muteToggles = muteToggles.concat([_key(windows, launcher)]) }
+        function setIndicator(row, value) {
+            indicators[_key(root.windowIds(row), root.launcherUrl(row))] = value
+            revision++
+        }
+    }
+
     function _role(i, name) { return tasksModel.get(taskRow(i), name) }
     function isPinned(i) { return !!_role(i, "IsLauncher") }
     function appId(i) { return _role(i, "AppId") || "" }
     function iconName(i) { return _role(i, "IconName") || "" }
     function launcherUrl(i) { return _role(i, "LauncherUrl") || "" }
     function isOnCurrentDesktop(i) { let v = _role(i, "IsOnCurrentDesktop"); return v === undefined ? true : !!v }
+    function windowIds(i) { return _role(i, "WinIdList") || [] }
+    function findItem(windows, launcher) {
+        const known = windows.map(String)
+        const rows = Array.from({ length: items.rowCount() }, (_, i) => i)
+        const same = rows.find(i => windowIds(i).some(id => known.includes(String(id))))
+        if (same !== undefined) return same
+        const url = String(launcher ?? "")
+        const ofApp = url === "" ? [] : rows.filter(i => String(launcherUrl(i)) === url)
+        return ofApp.find(i => windowIds(i).length === 0) ?? (known.length === 0 ? ofApp[0] : undefined) ?? -1
+    }
     function childCount(i) { return tasksModel.rowCount(taskModelIndex(i)) }
     function isDesktopFile(url) { return url.toString().endsWith(".desktop") }
     // Presentation fixtures provide title-classifier output as roles, including
@@ -112,6 +141,10 @@ QtObject {
         currentDesktop = 1
         virtualDesktopMode = 0
         chatStateRevision = 0
+        media.indicators = ({})
+        media.withMedia = []
+        media.muteToggles = []
+        media.revision++
         pinnedTaskCount = 0
         resetDelegateGeometryRequests()
     }

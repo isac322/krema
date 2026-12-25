@@ -41,6 +41,10 @@ FocusScope {
     /// Drag distance per value unit; read once at the press, so a stage that
     /// rescales during the drag does not disturb it.
     property real pixelsPerUnit: 1
+    /// For a handle whose path bends: where it is at a value, as a function
+    /// value => point in parent coordinates (any origin). A drag then takes
+    /// the step closest to the pointer, and `axis` only shapes the handle.
+    property var path: null
     /// The value in words.
     property string valueText
     /// Unit of the exact value, or the whole text for scaled values.
@@ -76,6 +80,16 @@ FocusScope {
 
     /// The user moved the handle; clamped and snapped to stepSize.
     signal moved(real value)
+
+    /// Start and end a drag from a larger grab area of the owner, as if the
+    /// handle itself was pressed: with focus and Escape. The owner sets the
+    /// value while `pressed`.
+    function grab() {
+        control.beginDrag()
+    }
+    function release() {
+        control.endDrag()
+    }
 
     // Last pointer position of a drag, in parent coordinates. At a limit the
     // pointer leaves the handle behind and may run into the bubble.
@@ -153,6 +167,21 @@ FocusScope {
                 return root.axis.x * root.axis.y > 0 ? Qt.SizeFDiagCursor : Qt.SizeBDiagCursor
             }
 
+            function closestStep(dx, dy) {
+                const start = root.path(control.pressValue)
+                let best = control.pressValue
+                let bestDistance = Math.hypot(dx, dy)
+                for (let v = root.minimumValue; v <= root.maximumValue; v += root.stepSize) {
+                    const at = root.path(v)
+                    const distance = Math.hypot(at.x - start.x - dx, at.y - start.y - dy)
+                    if (distance < bestDistance) {
+                        best = v
+                        bestDistance = distance
+                    }
+                }
+                return best
+            }
+
             onPressed: mouse => {
                 pressScene = mapToItem(null, mouse.x, mouse.y)
                 control.scenePointer = pressScene
@@ -174,7 +203,8 @@ FocusScope {
                 const to = root.parent.mapFromItem(null, now.x, now.y)
                 root._pointer = to
                 const distance = (to.x - from.x) * pressAxis.x + (to.y - from.y) * pressAxis.y
-                const next = control.pressValue + distance / pressScale
+                const next = root.path ? closestStep(to.x - from.x, to.y - from.y)
+                    : control.pressValue + distance / pressScale
                 if (changed || !control.same(control.snapped(next), control.snapped(control.pressValue))) {
                     changed = true
                     control.commit(next)

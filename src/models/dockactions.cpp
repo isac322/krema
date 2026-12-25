@@ -3,6 +3,7 @@
 
 #include "dockactions.h"
 
+#include "backgroundapps.h"
 #include "dockmodel.h"
 
 #include <KApplicationTrader>
@@ -31,6 +32,12 @@ void DockActions::activate(int index)
         return;
     }
 
+    if (const int row = m_model->backgroundRow(index); row >= 0) {
+        if (m_model->backgroundApps()->open(row)) {
+            Q_EMIT taskLaunching(index);
+        }
+        return;
+    }
     const auto tasksModel = m_model->tasks();
     const QModelIndex idx = m_model->taskModelIndex(index);
     if (!idx.isValid()) {
@@ -61,6 +68,11 @@ void DockActions::activate(int index)
 
 void DockActions::newInstance(int index)
 {
+    if (const int row = m_model->backgroundRow(index); row >= 0) {
+        m_model->backgroundApps()->launch(row);
+        Q_EMIT taskLaunching(index);
+        return;
+    }
     const auto tasksModel = m_model->tasks();
     const QModelIndex idx = m_model->taskModelIndex(index);
     if (idx.isValid()) {
@@ -75,25 +87,6 @@ void DockActions::closeTask(int index)
     const QModelIndex idx = m_model->taskModelIndex(index);
     if (idx.isValid()) {
         tasksModel.requestClose(idx);
-    }
-}
-
-void DockActions::togglePinned(int index)
-{
-    const auto tasksModel = m_model->tasks();
-    const QModelIndex idx = m_model->taskModelIndex(index);
-    if (!idx.isValid()) {
-        return;
-    }
-
-    const QUrl launcherUrl = idx.data(tasks::roles().LauncherUrlWithoutIcon).toUrl();
-    if (launcherUrl.isValid()) {
-        if (tasksModel.launcherPosition(launcherUrl) != -1) {
-            tasksModel.requestRemoveLauncher(launcherUrl);
-            Q_EMIT pinnedLaunchersChanged();
-        } else {
-            addLauncher(launcherUrl);
-        }
     }
 }
 
@@ -324,22 +317,9 @@ bool DockActions::addLauncher(const QUrl &url)
     return ok;
 }
 
-bool DockActions::removeLauncher(int index)
+bool DockActions::removeLauncher(const QUrl &url)
 {
-    const QModelIndex idx = m_model->taskModelIndex(index);
-    if (!idx.isValid()) {
-        return false;
-    }
-
-    return removeLauncherUrl(idx.data(tasks::roles().LauncherUrlWithoutIcon).toUrl());
-}
-
-bool DockActions::removeLauncherUrl(const QUrl &url)
-{
-    if (!url.isValid()) {
-        return false;
-    }
-    const bool ok = m_model->tasks().requestRemoveLauncher(url);
+    const bool ok = url.isValid() && m_model->tasks().requestRemoveLauncher(url);
     if (ok) {
         Q_EMIT pinnedLaunchersChanged();
     }

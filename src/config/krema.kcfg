@@ -45,7 +45,7 @@
       <label>Maximum parabolic zoom factor</label>
       <default>1.6</default>
       <min>1.0</min>
-      <max>2.0</max>
+      <max>8.0</max>
     </entry>
 
     <entry name="ZoomStyle" type="Int">
@@ -53,6 +53,13 @@
       <default>0</default>
       <min>0</min>
       <max>1</max>
+    </entry>
+
+    <entry name="ZoomSpreadFactor" type="Double">
+      <label>How far the hover zoom reaches around the pointer, in icon sizes</label>
+      <default>1.2</default>
+      <min>0.6</min>
+      <max>2.4</max>
     </entry>
 
     <entry name="ZoomAnimationPreset" type="Int">
@@ -293,6 +300,10 @@
       <max>320</max>
     </entry>
 
+    <entry name="PreviewMediaControls" type="Bool">
+      <label>Show media and volume controls in window previews</label>
+      <default>true</default>
+    </entry>
     <entry name="PreviewHoverDelay" type="Int">
       <label>Delay before showing preview (ms)</label>
       <default>500</default>
@@ -338,6 +349,15 @@
       <max>2</max>
     </entry>
 
+    <entry name="BackgroundPlayers" type="Bool">
+      <label>Show an icon for applications that play without a window</label>
+      <default>true</default>
+    </entry>
+
+    <entry name="AudioIndicator" type="Bool">
+      <label>Show a speaker badge on applications that play audio</label>
+      <default>true</default>
+    </entry>
     <entry name="BadgePosition" type="Int">
       <label>Notification badge position (0=Top-Right, 1=Top-Left, 2=Auto)</label>
       <default>0</default>

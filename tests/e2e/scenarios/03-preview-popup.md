@@ -22,6 +22,15 @@
 - src/models/dockactions.cpp
 - src/qml/PreviewPopup.qml
 - src/qml/PreviewThumbnail.qml
+- src/qml/MediaControls.qml
+- src/qml/SpeakerBadge.qml
+- src/models/appmedia.cpp
+- src/models/mediasession.cpp
+- src/models/mprisplayers.cpp
+- src/models/backgroundapps.cpp
+- src/models/dockitemsmodel.cpp
+- src/utils/mediaowner.cpp
+- src/utils/processinfo.cpp
 - src/shell/previewcontroller.h
 - src/shell/previewcontroller.cpp
 - src/models/dockmodel.h
@@ -100,7 +109,7 @@ the configured hide delay and dismisses the preview.
 **Verification:** AT-SPI (PopupMenu present with correct name), screenshot (popup with thumbnails)
 
 **Automated:** tests/appium/test_03_preview.py::test_prev001_hover_opens_preview_above_dock_with_live_thumbnails
-**Automated (ICON-008 raw fallback):** `tests/appium/test_03_preview.py::test_icon008_minimized_preview_fallback_preserves_raw_artwork` (requires a DRM-capable KWin capture session)
+**Automated (ICON-008 raw icon until the first frame):** `tests/appium/test_03_preview.py::test_icon008_preview_without_frames_preserves_raw_artwork` (pixels; requires a DRM-capable KWin capture session), `tests/qml/tst_preview_popup.qml::test_rawIconStandsInUntilTheFirstFrame`
 **Automated (reservation regression, native Tier 2 coverage):** `tests/appium/test_08_reservation.py::test_prev_reservation_hover_popup_stays_inward_of_resting_dock_item` (geometry-only; no DRM thumbnail-pixel assertion)
 
 ---
@@ -376,3 +385,161 @@ state. PipeWire/Screenshot2 checks require DRM/vgem.
 
 **Verification:** Independent fixture/KWin identity sets and counts, AT-SPI thumbnail names and measured left-to-right order, unchanged full baseline identities on every grouped reopen or return, real pointer coordinates, KWin active identities after every slot selection, and popup closure.
 **Automated (strict feature coverage):** `tests/appium/test_10_task_zone_input.py::test_prev010_last_thumbnail_and_other_app_pin_transitions` exercises all three horizontal slots and both vertical slots before and after other-app unpin/repin transitions. It retains strict single-action vertical hover and physical last-center input reachability. The native preview surface follows the laid-out popup extent within available output space. PREV-010 checks partition order and exact native activation with center-point input reachability; PREV-011 separately verifies whole-popup and whole-thumbnail containment. Image/RHI/DRM and default timing remain unverified.
+
+---
+
+## TC PREV-012: Media controls act on the previewed application
+
+**Precondition:** Two media players run, each with a window, an MPRIS service and an audio stream.
+
+**Steps:**
+1. Hover the first player's dock item.
+2. Click play/pause twice, the 10-second buttons, and next; drag the position slider. Rest on the speaker button, drag the slider that opens above it, scroll over the button, click it.
+3. Hover the second player's dock item.
+4. Quit the second player while its preview is open.
+5. With "Current desktop only", play media in a browser that shares its process with a web app on another desktop, then hover the browser.
+6. Open eight large thumbnails of one player's application, more than the screen is wide.
+7. In the preview's keyboard navigation, press the dedicated Play and Pause media keys while the player plays and while it is paused.
+
+**Expected:**
+- In step 5 the browser gets controls and a speaker badge only when its own window title names the track.
+- In step 6 every control lies on the screen and works.
+- In step 7 Play never pauses and Pause never starts playback.
+- The preview shows the hovered player's track, position and volume. Only that player reacts.
+- The volume slider opens and closes without moving another control and without changing the popup's size, for narrow and wide previews. The speaker icon and the bar below it show mute state and level while it is closed.
+- An application that plays sound without a player has the speaker button and a slider in one row.
+- A slider held outside the popup keeps the popup open. The player gets one seek, on release.
+- Buttons for actions the player does not support are disabled or absent; a live stream has an empty, inactive position bar.
+- The popup keeps its size while track, length and position arrive or change.
+- When a player closes its stream on pause, the buttons keep their place.
+- A player that stops answering on D-Bus does not stall the dock.
+- The controls and the popup go away with the player.
+
+**Verification:** MPRIS properties and `pactl list sink-inputs` after each action.
+**Automated:** `tests/integration/test_app_media.cpp` (ctest `krema_app_media_tests`) drives real MPRIS services on a private bus, `tests/unit/test_media_owner.cpp` covers ownership, `tests/qml/tst_media_controls.qml` the controls. Audio streams need an audio server and are a manual check.
+
+---
+
+## TC PREV-013: Speaker badge and minimized window previews
+
+**Precondition:** An application plays audio and video in a window.
+
+**Steps:**
+1. Look at its dock icon, then click the speaker badge twice.
+2. Minimize the window and hover the dock icon.
+3. Stop playback.
+
+**Expected:**
+- The badge appears while audio plays, in the top corner that the notification badge does not use. A click toggles mute and neither activates nor minimizes the window.
+- The preview of the minimized window keeps moving, and the window stays minimized.
+- The badge fades out after playback stops.
+
+**Verification:** Screenshots and `pactl list sink-inputs`.
+**Automated:** `tests/qml/tst_dock_main.qml::test_speakerBadgeClickMutesInsteadOfActivating` and `tests/qml/tst_dockitem_indicators.qml::test_speakerBadgeTakesTheFreeCorner`; `tests/appium/test_03_preview.py::test_prev013_window_minimized_before_the_preview_shows_its_content` covers step 2.
+
+---
+
+## TC PREV-014: Many windows and moving dock items
+
+**Precondition:** One application has eight minimized windows with moving content;
+another running application sits in front of it in the dock.
+
+**Steps:**
+1. Hover the application with eight windows and count the PipeWire video streams (`pw-dump`).
+2. Hover the last thumbnail.
+3. Quit the application in front while the preview is open.
+4. Quit the previewed application.
+5. Select an application with the keyboard, open its preview, quit an application in front of it, then press Escape and M.
+
+**Expected:**
+- At most four windows are captured. The first three keep moving; the others show their last frame.
+- The hovered window's preview moves.
+- The preview keeps its windows and controls when its dock item shifts, and closes with its application.
+- The preview ends centered on its icon, also when it opens while the icon is still moving.
+- M mutes the selected application, not the one now at its old place. When the selected application itself quits, nothing is selected.
+
+**Verification:** `pw-dump`, two screenshots taken a moment apart
+
+**Automated:** `tests/qml/tst_preview_popup.qml::test_streamsAreCappedAndEveryVisibleWindowGetsAFrame`,
+`test_streamsNeverOverlapWhileHandedOn`, `tests/qml/tst_dock_main.qml::test_keyboardSelectionFollowsItsTask`,
+`test_previewOpenedDuringTheZoomIsOnItsIcon`, `test_previewOfANewItemEndsOnItsIcon`,
+`test_thumbnailsOutsideTheScreenAreNotCaptured`, `test_rowShiftKeepsTheSameThumbnails`;
+`tests/kwin/test_preview_setting.cpp` (`An open preview stays with its task when dock items move`)
+
+---
+
+## TC PREV-015: Players without a window
+
+**Precondition:** A player that keeps playing when its window is closed (closes to the system tray), started by the desktop.
+
+**Steps:**
+1. Not pinned: close its window while it plays. Hover the icon that stays, use the controls, change tracks, pause for a few seconds.
+2. Click the icon.
+3. Close the window again, then pause for more than ten seconds; play again; quit the player.
+4. Drag the icon; drag a pinned icon past it; walk over it with the keyboard; open its context menu and pin it.
+5. Pinned: close its window while it plays and hover the launcher.
+6. With "Current desktop only", play in a window on another desktop.
+7. Start a command line player in a terminal, detach it and close the terminal.
+8. Restart Krema while the player plays without a window.
+9. Turn on Trash. Drag it from the end in front of the player's icon, behind it and among the tasks; drag a task to every place.
+10. Open the preview of a task with the keyboard while a player's icon comes and goes.
+11. Open the menu of the last task, quit the task, then choose **New Instance** or **Pin to Dock**.
+12. Turn on the app menu button, at the start and at the end. Press Meta+1 to Meta+9 and walk over all items with the keyboard.
+
+**Expected:**
+- The icon stays in place behind the tasks with name and icon of the application, a speaker badge while it is audible, and no indicator dot. Its preview has only the controls. It does not flicker on track changes and short pauses.
+- A click brings the window back, and the icon becomes the window's item.
+- After a long pause or after quitting, the icon leaves; not while its preview or menu is open.
+- It cannot be dragged, does not change the order of the others, and is never saved as a launcher unless it is pinned.
+- The launcher carries the badge and its preview has only the controls.
+- In step 6 no icon appears; a pinned launcher that is visible carries the badge.
+- In step 7 nothing appears.
+- After the restart the icon is there again.
+- In step 9 Trash is either last, behind the player, or among the tasks; it never stands between two players. No task lands behind a player.
+- In step 10 the popup stays above its icon.
+- In step 11 nothing happens to the player.
+- In step 12 Meta+N counts the tasks, then the players, never Trash or the button. The keyboard reaches every item once.
+
+**Verification:** AT-SPI (dock items and badges), `kremarc` (`PinnedLaunchers`), screenshots
+**Automated:** `tests/integration/test_app_media.cpp` (`[background]`), `tests/unit/test_media_owner.cpp`, `tests/unit/test_trash.cpp` (`[background]`: order with Trash), `tests/kwin/test_preview_setting.cpp` (`A player without a window gets an item behind the real tasks`: real task model, separator, pins, Trash, two outputs; `Two players that leave together close the preview of one of them`; `The menu of a task that quit does not act on the item in its place`), `tests/qml/tst_dock_main.qml` (`test_hoverShowsMediaWithoutAWindow`, `test_backgroundPlayerIsNotDragged`, `test_heldBackgroundPlayerOpensItsMenu`, `test_trashDragPassesBackgroundPlayers`, `test_previewFollowsItsItemAfterALayoutChange`, `test_clickOnBackgroundPlayerCountsForThePressedOne`, `test_keyboardReachesBackgroundPlayer`), `tests/qml/tst_media_controls.qml::test_popupOfAnApplicationWithoutWindows`
+
+---
+
+## TC PREV-016: Hostile players and streams
+
+**Precondition:** A genuine player with a window plays.
+
+**Steps:**
+1. Start a player whose `DesktopEntry`, `Identity`, title and `kde:pid` name another application.
+2. From a sandbox (`bwrap` with a `/.flatpak-info`), start streams whose properties claim the process, the audio process or the sandbox of another application, then mute the genuine application. Repeat with pipewire-pulse older than 1.6.12.
+3. Send titles with HTML and line breaks, texts of several megabytes, huge dictionaries, and thousands of signals (also of other interfaces) without answering any question.
+4. Hold a transport button while the player's bus name changes its owner, then release.
+
+**Expected:**
+- No sandboxed player or stream appears on another application's item, and no click or mute reaches it.
+- Texts appear literally and cut; nothing is loaded.
+- The dock keeps responding, asks one question at a time, and stops listening to the flood.
+- The released button does nothing.
+
+**Verification:** AT-SPI, `pactl list sink-inputs`, D-Bus calls received by the players
+**Automated:** `tests/integration/test_app_media.cpp` and `tests/unit/test_media_owner.cpp` (`[security]`), `tests/qml/tst_media_controls.qml` (`test_markupIsShownAsText`, `test_clickBelongsToThePressedPlayer`). Streams need an audio server and are a manual check.
+
+---
+
+## TC PREV-017: Previews fit beside a strongly zoomed dock on a small screen
+
+**Precondition:** Output of 1024x600 or 1366x768, `IconSize=96`, `MaxZoomFactor=4` and `8`, one app with a single window and one with at least four.
+
+**Steps:**
+1. Hover the app with one window, then the one with four, and wait for each preview.
+2. Move the pointer from the icon onto the preview.
+3. Repeat with the dock on all four edges.
+
+**Expected:**
+- The whole popup, with the app name and every thumbnail and title, is on screen
+- Thumbnails are smaller, or in several rows, only where the size from the settings does not fit
+- The preview stays open while the pointer crosses over to it
+
+**Verification:** AT-SPI (popup extents), KWin window list (preview surface), screenshots
+
+**Automated:** `tests/qml/tst_preview_popup.qml::test_popupFitsTheRoomBesideTheDock`

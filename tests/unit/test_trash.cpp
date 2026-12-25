@@ -36,11 +36,12 @@ QGuiApplication &guiApplication()
     return *application;
 }
 
-// Task rows A, B, C... shown through DockItemsModel; Trash reads as "*".
+// Task rows A, B, C... and background players x, y, z... shown through
+// DockItemsModel; Trash reads as "*".
 struct Fixture {
     explicit Fixture(const QStringList &names)
         : tasks(names)
-        , items(&tasks, &trash)
+        , items(&tasks, &background, &trash)
         , tester(&items, QAbstractItemModelTester::FailureReportingMode::Fatal)
     {
     }
@@ -56,6 +57,7 @@ struct Fixture {
 
     TrashManager trash;
     QStringListModel tasks;
+    QStringListModel background;
     DockItemsModel items;
     QAbstractItemModelTester tester;
 };
@@ -182,6 +184,79 @@ TEST_CASE("Layout and data changes reach the shifted rows", "[trash]")
     CHECK(changes.at(0).at(1).toModelIndex().row() == 0);
     CHECK(changes.at(1).at(0).toModelIndex().row() == 2);
     CHECK(changes.at(1).at(1).toModelIndex().row() == 3);
+}
+
+TEST_CASE("Background players stand behind the tasks and in front of a last Trash", "[trash][background]")
+{
+    guiApplication();
+    Fixture f({QStringLiteral("A"), QStringLiteral("B")});
+    QSignalSpy resets(&f.items, &QAbstractItemModel::modelReset);
+    QSignalSpy trashShifts(&f.items, &DockItemsModel::trashIndexChanged);
+    const auto rowsAgree = [&f] {
+        const int tasks = f.tasks.rowCount();
+        for (int app = 0; app < tasks + f.background.rowCount(); ++app) {
+            const int row = f.items.itemRow(app);
+            CHECK(f.items.taskRow(row) == (app < tasks ? app : -1));
+            CHECK(f.items.backgroundRow(row) == (app < tasks ? -1 : app - tasks));
+        }
+        const int trash = f.items.trashIndex();
+        CHECK(f.items.taskRow(trash) == -1);
+        CHECK(f.items.backgroundRow(trash) == -1);
+        // One past the last application is no item, and not Trash.
+        CHECK(f.items.itemRow(tasks + f.background.rowCount()) == f.items.rowCount());
+    };
+
+    insertTask(f.background, 0, QStringLiteral("x"));
+    CHECK(f.order() == QStringLiteral("ABx"));
+    rowsAgree();
+
+    SECTION("a last Trash stays last")
+    {
+        f.items.setTrashRow(2, true);
+        const QPersistentModelIndex trash = f.items.index(3);
+        trashShifts.clear();
+        insertTask(f.background, 1, QStringLiteral("y"));
+        CHECK(f.order() == QStringLiteral("ABxy*"));
+        CHECK(trashShifts.size() == 1);
+        insertTask(f.tasks, 2, QStringLiteral("C"));
+        CHECK(f.order() == QStringLiteral("ABCxy*"));
+        CHECK(trash.row() == 5);
+        CHECK(f.items.trashIndex() == 5);
+        CHECK(f.items.trashRow() == 3);
+        rowsAgree();
+        REQUIRE(f.background.removeRow(0));
+        REQUIRE(f.tasks.removeRow(0));
+        CHECK(f.order() == QStringLiteral("BCy*"));
+        rowsAgree();
+    }
+    SECTION("Trash among the tasks leaves them at the end")
+    {
+        f.items.setTrashRow(1, false);
+        const QPersistentModelIndex player = f.items.index(3);
+        trashShifts.clear();
+        CHECK(f.order() == QStringLiteral("A*Bx"));
+        insertTask(f.background, 1, QStringLiteral("y"));
+        CHECK(trashShifts.isEmpty());
+        rowsAgree();
+        REQUIRE(f.tasks.moveRow({}, 0, {}, 2));
+        CHECK(f.order() == QStringLiteral("*BAxy"));
+        f.tasks.sort(0);
+        CHECK(f.order() == QStringLiteral("*ABxy"));
+        CHECK(player.data().toString() == QStringLiteral("x"));
+    }
+    SECTION("Trash dragged to the end passes them, and back")
+    {
+        f.items.setTrashRow(1, false);
+        f.items.setTrashRow(2, false);
+        CHECK(f.order() == QStringLiteral("AB*x"));
+        f.items.setTrashRow(2, true);
+        CHECK(f.order() == QStringLiteral("ABx*"));
+        f.items.setTrashRow(0, false);
+        CHECK(f.order() == QStringLiteral("*ABx"));
+        f.items.setTrashRow(-1, false);
+        CHECK(f.order() == QStringLiteral("ABx"));
+    }
+    CHECK(resets.isEmpty());
 }
 
 TEST_CASE("Trash state follows files written by other programs", "[trash]")

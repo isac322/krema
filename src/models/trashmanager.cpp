@@ -27,7 +27,7 @@
 #include <algorithm>
 #include <memory>
 
-Q_LOGGING_CATEGORY(lcTrash, "krema.trash")
+Q_LOGGING_CATEGORY(lcTrash, "krema.trash", QtInfoMsg)
 
 namespace krema
 {

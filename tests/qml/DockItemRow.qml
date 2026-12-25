@@ -21,7 +21,7 @@ Item {
     width: 800
     height: 200
 
-    property real mouseX: -1
+    property real mouseX: 0
     property bool mouseInside: false
     readonly property alias count: repeater.count
 
@@ -29,10 +29,9 @@ Item {
         return repeater.itemAt(i)
     }
 
-    readonly property bool _inside: mouseInside && mouseX >= 0
     readonly property int zoomStyle: DockSettings.zoomStyle
     property real zoomCursor: 0
-    onMouseXChanged: if (mouseX >= 0) zoomCursor = mouseX
+    onMouseXChanged: zoomCursor = mouseX
 
     // Resolved zoom timing/easing, exposed so tests can read effective durations.
     readonly property alias profile: zoomProfile
@@ -40,7 +39,7 @@ Item {
         id: zoomProfile
     }
 
-    property real zoomAmount: _inside ? 1.0 : 0.0
+    property real zoomAmount: mouseInside ? 1.0 : 0.0
     Behavior on zoomAmount {
         id: zoomAmountBehavior
         enabled: zoomProfile.animated
@@ -59,7 +58,7 @@ Item {
         -1, 0,
         0, row.width,
         1.0 + (DockSettings.maxZoomFactor - 1.0) * zoomAmount,
-        zoomStyle,
+        zoomStyle, DockSettings.zoomSpreadFactor,
         zoomAmount > 0,
         zoomCursor, -Infinity, Infinity)
 

@@ -72,6 +72,9 @@ Krema brings back the beloved dock experience for KDE Plasma users who miss Latt
 - **Multi-Window List** — All windows of grouped apps shown together; the optional grouped click action opens this list even with hover previews off
 - **Click-to-Activate** — Click a preview to switch to that window
 - **Preview Close Button** — Close windows directly from the preview popup
+- **Media Controls** *(planned)* — Play, pause, seek, skip and set the volume of the app from its preview
+- **Background Players** *(planned)* — An app that keeps playing from the system tray stays within reach: badge and controls on its pinned icon, or an icon of its own while it plays
+- **Minimized Windows** *(planned)* — Previews of minimized windows stay live
 
 ### Notifications & Attention
 - **Notification Badges** — Badge count on dock icons via D-Bus and SmartLauncher Unity API
@@ -80,6 +83,7 @@ Krema brings back the beloved dock experience for KDE Plasma users who miss Latt
 - **Telegram Desktop badges** — Supports `org.telegram.desktop`, `telegram`, `telegram-desktop`, and `telegramdesktop`; reads theme icon names or composited tray badges, with window-title counts as a fallback
 - **Element Desktop badges** — Recognizes `io.element.element`, `im.riot.riot`, `element`, and `element-desktop`; `Element [N]` titles report a Mention count, while `Element *` / `Element •` titles, optionally with `[offline]`, report Unread. Grouped windows keep the highest mention count.
 - **Ferdium Desktop badges** — Uses direct-message D-Bus counts for numeric Mention badges and indirect-message counts for state-only Unread badges. When both counts are zero, top-right tray-icon markers provide a red Mention or teal Unread fallback; owner changes invalidate stale state.
+- **Speaker Badge** *(planned)* — Marks apps that play audio; click it to mute the app. Badge and volume need PipeWire: they are not available with a plain PulseAudio server, and Flatpak and Snap apps that use the PulseAudio protocol need PipeWire 1.6.12 or newer
 - **Badge Display Modes** — Choose between Number, Dot, or Off
 - **6 Attention Animations** — Bounce, Wiggle, Pulse, Glow, Dot Color, and Blink
 - **Task Progress Bar** — Progress indicator on dock icons (e.g. file copy in Dolphin)
@@ -217,7 +221,7 @@ sudo pacman -S --needed \
     qt6-base qt6-declarative qt6-wayland qt6-shadertools \
     kwindowsystem kconfig kcoreaddons ki18n \
     kglobalaccel kcolorscheme kguiaddons kiconthemes kcrash kxmlgui kservice kio kjobwidgets \
-    kirigami layer-shell-qt wayland kpipewire plasma-workspace \
+    kirigami layer-shell-qt wayland kpipewire pulseaudio-qt plasma-workspace \
     catch2
 ```
 

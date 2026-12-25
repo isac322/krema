@@ -11,30 +11,70 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - Added an optional border around the dock panel in Settings -> Look, so the dock stands out from a busy wallpaper. Pull the edge of the dock preview to make it thicker, and choose the system header color, the accent color, or a color of your own with transparency. It is independent of the material and its opacity (#165).
 - Added **Show the dock when an app calls** to the Behavior settings for Auto hide and Dodge windows: the hidden dock slides in and plays the attention animation without taking focus, for a set time or until you answer the app, and stays hidden during Do Not Disturb. Off by default (#170).
+- Added a way to choose how many icons around the pointer magnify: on the Size & Zoom page, pull the zoom curve over the dock wider or narrower (#122).
 - Added an optional Trash item (Settings → Behavior → Items in the dock). It uses the full-color theme icon and shows whether the Trash is empty, opens it with a click, moves files dropped on it to the Trash, empties it from the context menu after a confirmation, and can be dragged to any place, in the dock or in its picture in Settings. It is not available in the Flatpak package (#93).
 - With the Trash item, dragging files to the screen edge brings up a hidden dock, so they can be dropped on it in the Auto hide and Dodge windows modes.
 - Added an optional app menu button to the dock: a searchable menu of all installed apps with categories, full keyboard use, and "Pin to Dock" from its right-click menu. Turn it on under Settings > Position; a global shortcut can be assigned in System Settings (#166).
+- Pressing and holding an icon opened its menu, as in the macOS Dock
+- Added media controls to window previews: track, position with seeking, play/pause, previous/next and 10 seconds back/forward. The speaker button mutes the app; rest on it for a volume slider, or scroll over it. Apps with several players got a switcher.
+- Added a speaker badge to dock icons of apps that play audio. A click on the badge mutes or unmutes the app. The badge and the volume need PipeWire: they are not available with a plain PulseAudio server, and for Flatpak and Snap apps that use the PulseAudio protocol they need PipeWire 1.6.12 or newer.
+- Added controls for apps that play without a window, for example after closing them to the system tray. A pinned app shows the badge and the controls on its icon; an app that is not pinned gets an icon while it plays, and a click brings its window back.
+- Added three cards under Settings → Window Previews → Sound and media to turn media controls, the speaker badge and the icons of background players off.
+- Added keys for media while the dock has the keyboard: `M` mutes the selected app; in the preview, `Space` plays or pauses, `J` and `L` skip 10 seconds, and `+` and `-` change the volume. The matching media keys work too.
 
 ### Changed
 
+- Dragging a dock icon worked as in the macOS Dock: it started as soon as the pointer moved, the icon followed the pointer anywhere on the screen, the other icons slid aside to show where it would land, and it flew into place when let go
+- Dragging an app off the dock removed it only after "Remove" showed; letting go earlier put the icon back
+- Pressing an icon darkened it smoothly
 - Renamed the "Pinned and running apps" group of the Behavior settings to "Items in the dock"; its picture showed all pinned apps instead of the first few.
+- Hovering the dock used about 40% less CPU time
+- Closing Settings gave most of its memory back, and opening it repeatedly no longer made Krema grow
+- Raised the highest zoom factor from 2 to 8. An icon grows at most as far as it and its name fit on the screen.
+- Krema no longer filled the system journal with debug messages; start it with `QT_LOGGING_RULES="krema.*=true"` to see them
+- Window previews used the dock's blur and tint when the dock style is Acrylic.
+- Previews of minimized windows stayed live instead of showing only the app icon.
+- At most four windows of a preview were captured at once; further ones showed their last frame until hovered.
+- An open preview stayed with its app when dock items moved, and closed when the app quit.
+- The keyboard selection stayed with its app when dock items moved.
 
 ### Fixed
 
 - Kept the dock visible over the shown desktop while Show Desktop (Meta+D) is active in Dodge windows mode; the dock no longer treats the hidden windows as covering it.
+- Blurred the desktop behind the dock right from the start on Plasma 6.7 and newer; it could stay sharp until the dock changed its size.
 - Made the dock background follow color scheme and accent color changes right away; it kept the old color until a restart.
 - Stopped a dock on the left or right edge from sliding in and out endlessly in Dodge windows while a window covered it.
 - Stopped a covered dock in Dodge windows from reopening after "Toggle Dock" was pressed again while it was still sliding in.
 - Stopped Krema from quitting when Settings was closed right after the monitor with the dock was unplugged or turned off.
 - Stopped Settings -> Position from trying to load the wallpaper at an enormous size while the page opened, which could take up huge amounts of memory.
+- Reduced Krema's CPU use by reporting pointer movement only when it entered or left a screen-edge strip.
+- Stopped other programs from posing as KWin to show or move the dock, and ignored impossible panel positions.
+- Moved the dock back to the screen edge while KWin restarts, instead of trusting old panel positions.
+- Krema no longer left a script running in KWin after it was stopped or crashed; each restart used to add another
 - Stopped Krema from crashing when a file dropped on an app icon started that app.
 - Dropped files on the icon under the pointer when the dock was on the left or right edge; another icon could receive them before.
 - Kept a starting app where it was dropped in the dock; it jumped to the end when its window opened.
 - Stopped a drag in the dock from moving or unpinning another app when an app closed or opened meanwhile.
 - Stopped file drops on the dock from telling the source app that the files were moved, for example with Shift held; that app could then delete them.
-- Showed window titles that contain HTML tags as plain text in dock tooltips.
 - Stopped Krema from quitting when a file operation finished while no dock was on screen, for example during startup.
+- Fixed a cause of freezes after many monitor changes in "Follow active display" mode with the gap measured from the screen edge.
+- Kept the dock of the other monitors hidden after unlocking the screen in "Follow active display" mode.
+- Centered window previews on their icon when they opened while the icon was still moving, for example right after moving there with the keyboard.
 - Stopped the dock from taking clicks meant for the window above it after a preview or right-click menu closed with the pointer away from the dock.
+- Stopped Krema from crashing when the monitor with the dock was unplugged or turned off while "Follow active" was moving the dock to another monitor.
+- Stopped a Dodge windows dock from hiding again while it slid in next to a window that only touched its place, with slow animations.
+- Kept a dock revealed from the screen edge shown while the pointer crossed the panel toward it, however slowly.
+- Let the screen edge reveal the dock again right after it was toggled off while the pointer crossed the panel.
+- Stopped panel changes from showing or hiding the dock before its show or hide delay had passed.
+- Showed the missing icon on the close button of window previews.
+- Showed window titles, app names and monitor names that contain HTML tags or line breaks as one plain line in window previews, dock tooltips and Settings. A web page could make Krema load an image through its title before.
+- Kept magnified icons at the ends of a nearly full dock on screen instead of cutting them off.
+- Made a per-screen `IconSize` or `MaxZoomFactor` in the configuration file apply to the whole dock of that screen, not only to the space reserved for it.
+- Let clicks beside and above magnified icons reach the windows below, and kept the pointer on an enlarged icon that reaches past either end of the dock.
+- Fixed a crash when icons zoomed in a dock almost as long as the screen, on distributions that build with extra library checks, such as Fedora and Arch Linux.
+- Made the badges of a bouncing icon move with it instead of staying behind.
+- Fitted window previews into the space a strongly zoomed dock leaves on small screens instead of cutting them off.
+- Kept the tooltip of an icon near the screen edge fully visible instead of cutting off long names.
 
 ## [0.14.0] - 2026-12-24
 

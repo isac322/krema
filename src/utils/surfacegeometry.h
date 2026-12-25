@@ -25,19 +25,50 @@ inline int shadowOverflowHeight(int panelExtent, int lightOffset, int lightZ, in
     return static_cast<int>(std::ceil(panelOverhang + softness + 10.0));
 }
 
+/// How far a magnified DockItem reaches past its rest cell, away from the
+/// screen edge: the icon and the fixed indicator cell under it, which mirrors
+/// DockItem's `4 + Kirigami.Units.smallSpacing` (8 px on supported themes) and
+/// grows to double its size at most (DockItem.maxIndicatorScale).
+inline double zoomedCellGrowth(int iconSize, double maxZoomFactor)
+{
+    constexpr double indicatorSpace = 8.0;
+    constexpr double maxIndicatorScale = 2.0;
+    const double scale = std::max(1.0, maxZoomFactor);
+    return iconSize * (scale - 1.0) + indicatorSpace * (std::min(scale, maxIndicatorScale) - 1.0);
+}
+
+/// Room the tooltip needs past the panel besides its own reserve. Up to double
+/// size it lies over the end of the magnified icon; past that it stands clear
+/// of the icon (tooltipItem.gap in main.qml).
+inline int tooltipClearance(int iconSize, int padding, double maxZoomFactor)
+{
+    return maxZoomFactor > 2.0 ? std::max(0, static_cast<int>(std::ceil(zoomedCellGrowth(iconSize, maxZoomFactor))) - padding) : 0;
+}
+
+/// The zoom, up to @p maxZoomFactor, at which a magnified icon and the label
+/// past it still fit on the screen: @p screenDepth is measured from the dock's
+/// edge, @p screenLength along it. Zooms up to double size are kept as set.
+inline double fittingZoomFactor(double maxZoomFactor, int iconSize, int padding, int tooltipReserve, int floatingPadding, int screenDepth, int screenLength)
+{
+    if (maxZoomFactor <= 2.0 || iconSize <= 0) {
+        return maxZoomFactor;
+    }
+    const double indicatorGrowth = zoomedCellGrowth(iconSize, 2.0) - iconSize;
+    const double depth = screenDepth - floatingPadding - padding - indicatorGrowth - tooltipReserve;
+    return std::clamp(std::min<double>(depth, screenLength) / iconSize, 2.0, maxZoomFactor);
+}
+
 /// Extra reserve needed while a zoomed icon performs its largest bounce.
 ///
 /// DockItem scales its complete icon cell (the icon plus the fixed indicator
 /// cell) around the screen-edge side, then applies the child bounce translate.
 /// Both the transformed cell extent and the largest attention bounce therefore
-/// have to be included in the outward reserve.  The indicator cell mirrors
-/// DockItem's `4 + Kirigami.Units.smallSpacing` (8 px on supported themes).
+/// have to be included in the outward reserve.
 inline int animationOverflowHeight(int iconSize, int padding, double maxZoomFactor)
 {
-    constexpr double indicatorSpace = 8.0;
     constexpr double maxBounceDistance = 14.0;
     const double scale = std::max(1.0, maxZoomFactor);
-    const double transformedCellGrowth = (iconSize + indicatorSpace) * (scale - 1.0);
+    const double transformedCellGrowth = zoomedCellGrowth(iconSize, maxZoomFactor);
     const double transformedBounce = maxBounceDistance * scale;
     const double reserve = transformedCellGrowth + transformedBounce - padding;
     // Avoid promoting an exactly integral geometric result because of the
@@ -52,7 +83,7 @@ inline int surfaceHeight(int iconSize, int padding, double maxZoomFactor, int to
     const int dockHeight = iconSize + padding * 2;
     const int overflow = animationOverflowHeight(iconSize, padding, maxZoomFactor);
 
-    const int topOverflow = std::max({overflow, tooltipReserve, shadowOverflow});
+    const int topOverflow = std::max({overflow, tooltipReserve + tooltipClearance(iconSize, padding, maxZoomFactor), shadowOverflow});
     // The anchored boundary is also the layer-surface boundary: KWin can clip
     // pixels outside it even when it lies inside the output (for example, when
     // ReserveScreenSpace is false and a same-edge panel establishes a zone-0

@@ -5,14 +5,17 @@
 
 #include "config/screensettings.h"
 #include "dockvisibilitycontroller.h"
+#include "draglayer.h"
 #include "krema.h"
 #include "models/taskiconprovider.h"
 #include "platform/dragfiles.h"
 #include "platform/kwinpanelwatcher.h"
 #include "platform/pointerfocustracker.h"
 #include "style/systemcolors.h"
+#include "utils/qmlenginesingleton.h"
 #include "utils/surfacegeometry.h"
 #include "utils/zoomlayoutvariant.h"
+#include "windowhider.h"
 
 #include <QDBusConnection>
 #include <QEvent>
@@ -26,7 +29,7 @@
 #include <QScreen>
 #include <QtQml>
 
-Q_LOGGING_CATEGORY(lcDockView, "krema.shell.dockview")
+Q_LOGGING_CATEGORY(lcDockView, "krema.shell.dockview", QtInfoMsg)
 
 namespace krema
 {
@@ -34,6 +37,7 @@ namespace krema
 DockView::DockView(std::unique_ptr<DockPlatform> platform, KremaSettings *settings, QWindow *parent)
     : QQuickView(parent)
     , m_platform(std::move(platform))
+    , m_hider(new WindowHider(this))
     , m_settings(settings)
 {
     setColor(Qt::transparent);
@@ -110,8 +114,7 @@ void DockView::initialize(QAbstractItemModel *tasksModel,
     // Enable i18n() in QML (required for Accessible.name/description strings)
     KLocalization::setupLocalizedContext(engine());
 
-    // Per-engine context property (supports multiple DockView instances for M8 multi-monitor)
-    engine()->rootContext()->setContextProperty(QStringLiteral("DockVisibility"), m_visibilityController);
+    setEngineSingleton(engine(), "DockVisibility", m_visibilityController);
 
     // Apply background effects (blur, contrast)
     applyBackgroundStyle();
@@ -160,6 +163,32 @@ QColor DockView::backgroundColor() const
     return computeBackgroundColor(type, m_settings->tintColor(), opacity, m_settings->useAccentColor(), m_settings->useSystemColor());
 }
 
+QQuickItem *DockView::dragLayer() const
+{
+    return m_dragLayer && m_dragLayer->isShown() ? m_dragLayer->contentItem() : nullptr;
+}
+
+void DockView::showDragLayer()
+{
+    if (!m_dragLayer) {
+        m_dragLayer = std::make_unique<DragLayer>();
+        connect(m_dragLayer.get(), &DragLayer::painted, this, &DockView::dragLayerPainted);
+    }
+    if (m_dragLayer->isShown()) {
+        return;
+    }
+    m_dragLayer->showOver(this, m_edge);
+    Q_EMIT dragLayerChanged();
+}
+
+void DockView::hideDragLayer()
+{
+    if (dragLayer()) {
+        m_dragLayer->dismiss();
+        Q_EMIT dragLayerChanged();
+    }
+}
+
 bool DockView::isPointerInside() const
 {
     return m_pointerFocusTracker && m_pointerFocusTracker->isPointerInside();
@@ -205,8 +234,7 @@ int DockView::shadowOverflow() const
         return 0;
     }
 
-    const int iconSize = m_screenSettings ? m_screenSettings->iconSize() : m_settings->iconSize();
-    return krema::shadowOverflowHeight(iconSize + s_padding * 2,
+    return krema::shadowOverflowHeight(iconSize() + s_padding * 2,
                                        isVertical() ? m_settings->shadowLightX() : m_settings->shadowLightY(),
                                        m_settings->shadowLightZ(),
                                        m_settings->shadowElevation(),
@@ -287,6 +315,7 @@ void DockView::refreshFloatingPadding()
     if (m_visibilityController) {
         // Keep the panels' band click-through (the dock surface covers it).
         m_visibilityController->setEdgeInset(m_panelInset.total);
+        m_visibilityController->setRestEdgeDistance(floatingPadding());
     }
     // Exclusive-zone state is double-buffered; publish it with a frame.
     update();
@@ -303,6 +332,32 @@ QObject *DockView::readDrag()
 int DockView::iconCacheVersion() const
 {
     return m_iconCacheVersion;
+}
+
+qreal DockView::maxZoomFactor() const
+{
+    const qreal wanted = m_screenSettings ? m_screenSettings->maxZoomFactor() : m_settings->maxZoomFactor();
+    if (!screen()) {
+        return wanted;
+    }
+    const QSize size = screen()->geometry().size();
+    return krema::fittingZoomFactor(wanted,
+                                    iconSize(),
+                                    s_padding,
+                                    tooltipReserve(),
+                                    floatingPadding(),
+                                    isVertical() ? size.width() : size.height(),
+                                    isVertical() ? size.height() : size.width());
+}
+
+int DockView::tooltipReserve() const
+{
+    return isVertical() ? std::max(s_tooltipReserve, m_sideTooltipReserve) : s_tooltipReserve;
+}
+
+int DockView::iconSize() const
+{
+    return m_screenSettings ? m_screenSettings->iconSize() : m_settings->iconSize();
 }
 
 int DockView::edge() const
@@ -417,14 +472,12 @@ void DockView::setScreenSettings(ScreenSettings *screenSettings)
 
 int DockView::panelBarHeight() const
 {
-    const int iconSize = m_screenSettings ? m_screenSettings->iconSize() : m_settings->iconSize();
-    return krema::panelBarHeight(iconSize, s_padding, floatingPadding());
+    return krema::panelBarHeight(iconSize(), s_padding, floatingPadding());
 }
 
 int DockView::displayedPanelBarHeight() const
 {
-    const int iconSize = m_screenSettings ? m_screenSettings->iconSize() : m_settings->iconSize();
-    return krema::panelBarHeight(iconSize, s_padding, qRound(m_displayedEdgeDistance));
+    return krema::panelBarHeight(iconSize(), s_padding, qRound(m_displayedEdgeDistance));
 }
 
 DockPlatform *DockView::platform() const
@@ -447,6 +500,7 @@ QVariantMap DockView::zoomLayout(int count,
                                  qreal restBackgroundEnd,
                                  qreal maxZoomFactor,
                                  int style,
+                                 qreal spread,
                                  bool active,
                                  qreal cursor,
                                  qreal minEdge,
@@ -462,6 +516,7 @@ QVariantMap DockView::zoomLayout(int count,
                              restBackgroundEnd,
                              maxZoomFactor,
                              style,
+                             spread,
                              active,
                              cursor,
                              minEdge,
@@ -470,18 +525,21 @@ QVariantMap DockView::zoomLayout(int count,
 
 void DockView::updateSize()
 {
-    const int iconSize = m_screenSettings ? m_screenSettings->iconSize() : m_settings->iconSize();
-    const double maxZoom = m_screenSettings ? m_screenSettings->maxZoomFactor() : m_settings->maxZoomFactor();
+    const int iconSize = this->iconSize();
+    const double maxZoom = maxZoomFactor();
     // Allocate the largest edge distance seen during a displayed transition;
     // the QML panel itself follows displayedEdgeDistance independently.
     const int targetPadding = floatingPadding();
     if (m_surfaceFloatingPadding < 0) {
         m_surfaceFloatingPadding = targetPadding;
     }
-    const int tooltipReserve = isVertical() ? std::max(s_tooltipReserve, m_sideTooltipReserve) : s_tooltipReserve;
-    const int shadowOverflow = this->shadowOverflow();
-    const int h = krema::surfaceHeight(iconSize, s_padding, maxZoom, tooltipReserve, m_surfaceFloatingPadding, shadowOverflow);
     const QRect screenGeo = screen() ? screen()->geometry() : QRect();
+    int h = krema::surfaceHeight(iconSize, s_padding, maxZoom, tooltipReserve(), m_surfaceFloatingPadding, shadowOverflow());
+    // What the reserve for bouncing icons and the shadow adds past the screen
+    // is never seen, but would cost graphics memory.
+    if (const int screenDepth = isVertical() ? screenGeo.width() : screenGeo.height(); screenDepth > 0) {
+        h = std::min(h, screenDepth);
+    }
 
     if (isVertical()) {
         // Vertical dock: h becomes width, screen height becomes height
@@ -501,20 +559,22 @@ void DockView::updateSize()
     // when the dock is measured past existing panels.
     const int exclusiveZone = krema::screenReserveDepth(iconSize, s_padding, floatingPadding(), m_panelInset.reserved);
     m_platform->setExclusiveZone(m_settings->reserveScreenSpace() ? exclusiveZone : 0);
-
-    if (m_visibilityController) {
-        // The input mask must cover the same animated extent as the surface;
-        // launch and attention bounces can extend beyond zoom-only growth.
-        m_visibilityController->setZoomOverflowHeight(animationOverflowHeight());
-    }
     Q_EMIT shadowOverflowChanged();
+
+    if (m_appliedZoomFactor != maxZoom) {
+        m_appliedZoomFactor = maxZoom;
+        Q_EMIT maxZoomFactorChanged();
+    }
 }
 
 int DockView::animationOverflowHeight() const
 {
-    const int iconSize = m_screenSettings ? m_screenSettings->iconSize() : m_settings->iconSize();
-    const double maxZoom = m_screenSettings ? m_screenSettings->maxZoomFactor() : m_settings->maxZoomFactor();
-    return krema::animationOverflowHeight(iconSize, s_padding, maxZoom);
+    return krema::animationOverflowHeight(iconSize(), s_padding, maxZoomFactor());
+}
+
+int DockView::zoomOverflowHeight() const
+{
+    return std::max(0, static_cast<int>(std::ceil(krema::zoomedCellGrowth(iconSize(), maxZoomFactor()))) - s_padding);
 }
 
 void DockView::handleScreenChanged(QScreen *newScreen)
@@ -540,23 +600,55 @@ void DockView::handleScreenChanged(QScreen *newScreen)
 
     // Not created yet: this is the screen assignment made while the platform
     // window is being created, and the surface will be created on newScreen.
-    // hide()+show() here would re-enter QWindow::create() and leak a second
+    // Recreating it here would re-enter QWindow::create() and leak a second
     // platform window whose QWindow pointer dangles after this view is destroyed.
     if (!handle()) {
         return;
     }
 
-    // Force surface re-creation: the compositor destroys the layer-shell surface
-    // when the associated output is removed. hide()+show() creates a fresh surface.
-    hide();
-    updateSize();
-    refreshPanelInset();
-    applyBackgroundStyle();
-    show();
-    if (m_visibilityController) {
-        m_visibilityController->updateEdgeTriggerStrip();
-        m_visibilityController->requestEvaluate();
+    // The compositor destroys the layer-shell surface when the associated
+    // output is removed.
+    recreateSurface();
+}
+
+void DockView::setShown(bool shown)
+{
+    if (m_shown != shown) {
+        m_shown = shown;
+        Q_EMIT shownChanged();
     }
+    if (!shown) {
+        if (!m_hider->isPending()) {
+            m_hider->hide();
+        }
+    } else if (!m_recreating) { // else shown once that is done
+        m_hider->cancel();
+        show();
+    }
+}
+
+bool DockView::isShown() const
+{
+    return m_shown;
+}
+
+void DockView::recreateSurface()
+{
+    // hide()+show() creates a fresh surface.
+    m_recreating = true;
+    m_hider->hide([this]() {
+        m_recreating = false;
+        updateSize();
+        refreshPanelInset();
+        applyBackgroundStyle();
+        if (m_shown) {
+            show();
+        }
+        if (m_visibilityController) {
+            m_visibilityController->updateEdgeTriggerStrip();
+            m_visibilityController->requestEvaluate();
+        }
+    });
 }
 
 void DockView::handleScreenGeometryChanged()
@@ -589,23 +681,38 @@ void DockView::handleScreenLockChanged(bool active)
 
     qCDebug(lcDockView) << "Screen unlocked — recovering dock";
     // Surface may have been destroyed during DPMS-off while locked.
-    // hide()+show() ensures a fresh surface on the current screen.
-    hide();
-    updateSize();
-    applyBackgroundStyle();
-    show();
-    if (m_visibilityController) {
-        m_visibilityController->requestEvaluate();
-    }
+    recreateSurface();
 }
 
 void DockView::setFillRect(const QRectF &rect, qreal cornerRadius)
 {
+    if (m_fillRect == rect && m_fillRadius == cornerRadius) {
+        return;
+    }
     m_fillRect = rect;
     m_fillRadius = cornerRadius;
+    if (m_settings->borderEnabled()) {
+        applyBackgroundStyle();
+    }
 }
 
 void DockView::applyBackgroundStyle()
+{
+    updateCompositorEffects();
+    Q_EMIT backgroundColorChanged();
+    Q_EMIT backgroundStyleTypeChanged();
+}
+
+void DockView::updateBackgroundRegion()
+{
+    // Runs on every frame of the zoom animation. The other styles have no
+    // compositor effect that follows the panel.
+    if (styleUsesBlur(static_cast<BackgroundStyleType>(m_settings->backgroundStyle()))) {
+        updateCompositorEffects();
+    }
+}
+
+void DockView::updateCompositorEffects()
 {
     auto type = static_cast<BackgroundStyleType>(m_settings->backgroundStyle());
     qreal opacity = m_settings->backgroundOpacity();
@@ -614,8 +721,6 @@ void DockView::applyBackgroundStyle()
     // Otherwise KWindowEffects creates a visible frosted layer even with transparent QML color.
     if (styleUsesBlur(type) && qFuzzyIsNull(opacity)) {
         removeBackgroundFromWindow(this);
-        Q_EMIT backgroundColorChanged();
-        Q_EMIT backgroundStyleTypeChanged();
         return;
     }
 
@@ -638,8 +743,6 @@ void DockView::applyBackgroundStyle()
     } else {
         applyBackgroundToWindow(this, type, region);
     }
-    Q_EMIT backgroundColorChanged();
-    Q_EMIT backgroundStyleTypeChanged();
 }
 
 } // namespace krema

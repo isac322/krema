@@ -14,7 +14,8 @@ namespace krema
 /// QML-facing form of computeDockZoom(): same arguments, result as a
 /// QVariantMap (see DockView::zoomLayout and SettingsWindow::zoomLayout).
 /// @p style is a krema::ZoomStyle int (0=Parabolic, 1=InPlace);
-/// unknown values fall back to Parabolic. @p boundary is the first item
+/// unknown values fall back to Parabolic. @p spread is the Gaussian width
+/// of the zoom curve in icon sizes. @p boundary is the first item
 /// in the second zone, or -1 when no separator is present. @p boundaryGap
 /// is the fixed extra primary-axis gap inserted before it.
 /// minEdge/maxEdge bound the grown background (pass -Infinity/Infinity for
@@ -31,6 +32,7 @@ namespace krema
                                                    qreal restBackgroundEnd,
                                                    qreal maxZoomFactor,
                                                    int style,
+                                                   qreal spread,
                                                    bool active,
                                                    qreal cursor,
                                                    qreal minEdge,
@@ -51,7 +53,8 @@ namespace krema
                                                   active,
                                                   cursor,
                                                   minEdge,
-                                                  maxEdge);
+                                                  maxEdge,
+                                                  spread);
 
     QVariantList scales;
     scales.reserve(static_cast<qsizetype>(layout.scales.size()));

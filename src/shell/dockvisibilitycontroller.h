@@ -158,7 +158,8 @@ private:
     void evaluateVisibility();
     void setVisible(bool visible);
 
-    /// Check if any window overlaps the dock geometry.
+    /// Check if any window overlaps the dock geometry. None does while KWin
+    /// shows the desktop.
     /// @param activeOnly If true, only checks if an active window overlaps.
     [[nodiscard]] bool hasOverlappingWindow(bool activeOnly = false) const;
 

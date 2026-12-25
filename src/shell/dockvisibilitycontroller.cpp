@@ -309,8 +309,7 @@ void DockVisibilityController::evaluateVisibility()
         break;
 
     case DockPlatform::VisibilityMode::DodgeWindows:
-        // Keep the dock visible while KWin shows the desktop (Meta+D).
-        setVisible(m_showDesktop->isShowingDesktop() || !hasOverlappingWindow(m_dodgeActiveOnly));
+        setVisible(!hasOverlappingWindow(m_dodgeActiveOnly));
         break;
     }
 }
@@ -769,6 +768,12 @@ bool DockVisibilityController::hasOverlappingWindow(bool activeOnly) const
     const int count = m_overlapModel.rowCount();
     qCDebug(lcVisibility) << "hasOverlappingWindow: overlapModel rows=" << count << "activeOnly=" << activeOnly
                           << "regionGeometry=" << m_overlapModel.property("regionGeometry").toRect();
+
+    // Show Desktop hides windows without minimizing them, so the model still
+    // lists them.
+    if (m_showDesktop->isShowingDesktop()) {
+        return false;
+    }
 
     if (!activeOnly) {
         return count > 0;

@@ -120,6 +120,11 @@ SESSION_ENV = {
     "WAYLAND_DISPLAY": "wayland-e2e",
     "DBUS_SESSION_BUS_ADDRESS": "unix:path=/nonexistent/bus",
     "KREMA_E2E_SESSION": "/nonexistent wayland-e2e unix:path=/nonexistent/bus",
+    "XDG_CONFIG_HOME": "/nonexistent/config",
+    "XDG_DATA_HOME": "/nonexistent/data",
+    "XDG_CACHE_HOME": "/nonexistent/cache",
+    "XDG_STATE_HOME": "/nonexistent/state",
+    "KREMA_E2E_HOMES": "/nonexistent/config /nonexistent/data /nonexistent/cache /nonexistent/state",
 }
 
 
@@ -333,6 +338,8 @@ class PrivateSessionTests(unittest.TestCase):
             "another compositor": {"WAYLAND_DISPLAY": "wayland-0"},
             "another runtime directory": {"XDG_RUNTIME_DIR": "/nonexistent/host"},
             "an inherited Wayland connection": {"WAYLAND_SOCKET": "99"},
+            "no config home": {"XDG_CONFIG_HOME": ""},
+            "another config home": {"XDG_CONFIG_HOME": "/nonexistent/host"},
         }
         for workqueue in (False, True):
             for what, env in cases.items():
@@ -346,6 +353,32 @@ class PrivateSessionTests(unittest.TestCase):
                     self.assertEqual(res.returncode, 4, res.stderr + res.stdout)
                     self.assertIn("run-e2e.sh", res.stderr + res.stdout)
                     self.assertEqual(list(root.glob("*.jsonl")), [], "a fixture ran")
+
+    def test_helpers_refuse_another_session(self) -> None:
+        tests = APPIUM_DIR.parent
+        for script in ("appium/tools/file_transfer_portal.py", "notification/notify.py"):
+            for what, change in {
+                "no harness": {"KREMA_E2E_SESSION": ""},
+                "another bus": {"DBUS_SESSION_BUS_ADDRESS": "unix:path=/nonexistent/host-bus"},
+            }.items():
+                with self.subTest(script, what=what):
+                    res = subprocess.run(
+                        [sys.executable, str(tests / script), "notify"],
+                        env={**os.environ, **SESSION_ENV, **change},
+                        capture_output=True, text=True, timeout=30,
+                    )
+                    self.assertEqual(res.returncode, 1, res.stderr)
+                    self.assertIn("Refusing to run", res.stderr)
+
+    def test_notification_session_refuses_its_inner_half(self) -> None:
+        env = {k: v for k, v in {**os.environ, **SESSION_ENV}.items() if k != "KREMA_NOTIFICATION_SESSION"}
+        res = subprocess.run(
+            ["sh", str(APPIUM_DIR.parent / "notification/container-session.sh"), "--inner"],
+            env={**env, "KREMA_NOTIFICATION_BINARY": "/nonexistent/krema"},
+            capture_output=True, text=True, timeout=30,
+        )
+        self.assertEqual(res.returncode, 2, res.stderr)
+        self.assertIn("Refusing to run", res.stderr)
 
     def test_collects_anywhere(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

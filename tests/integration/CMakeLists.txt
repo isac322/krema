@@ -122,6 +122,11 @@ if(KWIN_WAYLAND_EXECUTABLE AND DBUS_DAEMON_EXECUTABLE)
     add_test(NAME krema_plain_text_errors_tests
         COMMAND ${CMAKE_SOURCE_DIR}/tests/run-with-kwin.sh $<TARGET_FILE:krema_plain_text_errors_tests>
     )
+    add_test(NAME krema_notification_config_writer
+        COMMAND ${CMAKE_SOURCE_DIR}/tests/run-with-kwin.sh ${CMAKE_SOURCE_DIR}/tests/notification/test-config-writer.sh
+                $<TARGET_FILE:krema_notification_config_writer>
+    )
+    set_tests_properties(krema_notification_config_writer PROPERTIES TIMEOUT 120)
     add_test(NAME krema_integration_test_isolation
         COMMAND ${CMAKE_SOURCE_DIR}/tests/run-with-kwin.sh ${CMAKE_SOURCE_DIR}/tests/test-isolation.sh
                 $<TARGET_FILE:krema_integration_tests> $<TARGET_FILE:krema_launcher_entry_tests> $<TARGET_FILE:krema_app_media_tests>

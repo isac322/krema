@@ -114,52 +114,39 @@ TEST_CASE("Dock input region computation", "[input-region]")
     }
 }
 
-TEST_CASE("Dock screen rect computation", "[screen-rect]")
+TEST_CASE("Dock screen rect is the resting place while the panel slides", "[screen-rect]")
 {
-    SECTION("Bottom edge")
+    // Second output at (1920, 100). The panel reports a slid-out position
+    // across its edge; only the position along the edge may count.
+    krema::DockScreenRectParams p{};
+    p.screenX = 1920;
+    p.screenY = 100;
+    p.screenWidth = 1600;
+    p.screenHeight = 900;
+    p.edgeDistance = 74;
+
+    SECTION("Horizontal edges")
     {
-        krema::DockScreenRectParams p{};
-        p.screenX = 0;
-        p.screenY = 0;
-        p.screenWidth = 1920;
-        p.screenHeight = 1080;
-        p.surfaceWidth = 1920;
-        p.surfaceHeight = 120;
-        p.panelX = 800;
-        p.panelRefY = 80;
+        p.panelX = 640;
+        p.panelY = -500;
         p.panelWidth = 320;
-        p.panelHeight = 40;
-        p.edge = 1; // Bottom
-
-        QRect rect = krema::computeDockScreenRect(p);
-
-        // Surface top-left: (0, 1080-120) = (0, 960)
-        // Panel: (0+800, 960+80, 320, 40) = (800, 1040, 320, 40)
-        REQUIRE(rect.x() == 800);
-        REQUIRE(rect.y() == 1040);
-        REQUIRE(rect.width() == 320);
-        REQUIRE(rect.height() == 40);
+        p.panelHeight = 80;
+        p.edge = 0;
+        CHECK(krema::computeDockScreenRect(p) == QRect(2560, 174, 320, 80));
+        p.edge = 1;
+        CHECK(krema::computeDockScreenRect(p) == QRect(2560, 846, 320, 80));
     }
 
-    SECTION("Top edge")
+    SECTION("Vertical edges")
     {
-        krema::DockScreenRectParams p{};
-        p.screenX = 0;
-        p.screenY = 0;
-        p.screenWidth = 1920;
-        p.screenHeight = 1080;
-        p.surfaceWidth = 1920;
-        p.surfaceHeight = 120;
-        p.panelX = 800;
-        p.panelRefY = 0;
-        p.panelWidth = 320;
-        p.panelHeight = 40;
-        p.edge = 0; // Top
-
-        QRect rect = krema::computeDockScreenRect(p);
-
-        REQUIRE(rect.x() == 800);
-        REQUIRE(rect.y() == 0);
+        p.panelX = -500;
+        p.panelY = 290;
+        p.panelWidth = 80;
+        p.panelHeight = 320;
+        p.edge = 2;
+        CHECK(krema::computeDockScreenRect(p) == QRect(1994, 390, 80, 320));
+        p.edge = 3;
+        CHECK(krema::computeDockScreenRect(p) == QRect(3366, 390, 80, 320));
     }
 }
 

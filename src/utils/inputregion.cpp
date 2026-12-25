@@ -103,29 +103,25 @@ QRegion computeDockInputRegion(const InputRegionParams &p)
 
 QRect computeDockScreenRect(const DockScreenRectParams &p)
 {
-    int surfaceX = 0;
-    int surfaceY = 0;
+    int x = p.screenX + p.panelX;
+    int y = p.screenY + p.panelY;
 
     switch (p.edge) {
     case 0: // Top
-        surfaceX = p.screenX;
-        surfaceY = p.screenY;
+        y = p.screenY + p.edgeDistance;
         break;
     case 1: // Bottom
-        surfaceX = p.screenX;
-        surfaceY = p.screenY + p.screenHeight - p.surfaceHeight;
+        y = p.screenY + p.screenHeight - p.edgeDistance - p.panelHeight;
         break;
     case 2: // Left
-        surfaceX = p.screenX;
-        surfaceY = p.screenY;
+        x = p.screenX + p.edgeDistance;
         break;
     case 3: // Right
-        surfaceX = p.screenX + p.screenWidth - p.surfaceWidth;
-        surfaceY = p.screenY;
+        x = p.screenX + p.screenWidth - p.edgeDistance - p.panelWidth;
         break;
     }
 
-    return QRect(surfaceX + p.panelX, surfaceY + p.panelRefY, p.panelWidth, p.panelHeight);
+    return QRect(x, y, p.panelWidth, p.panelHeight);
 }
 
 QRegion computePreviewInputRegion(const PreviewInputRegionParams &p)

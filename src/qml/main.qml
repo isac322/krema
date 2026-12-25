@@ -1296,12 +1296,12 @@ Item {
         id: dockPanel
 
         // Panel size: primary axis stretches to content, secondary axis = icon + padding
-        width: DockView.isVertical
-            ? (DockSettings.iconSize + Kirigami.Units.largeSpacing * 2)
-            : Math.max(dockRow.implicitWidth + root.taskZoneGap + Kirigami.Units.largeSpacing * 2, Kirigami.Units.gridUnit * 6)
-        height: DockView.isVertical
-            ? Math.max(dockRow.implicitHeight + root.taskZoneGap + Kirigami.Units.largeSpacing * 2, Kirigami.Units.gridUnit * 6)
-            : (DockSettings.iconSize + Kirigami.Units.largeSpacing * 2)
+        // Without the animations of width and height and the zoom growth.
+        readonly property real restLength: Math.max((DockView.isVertical ? dockRow.implicitHeight : dockRow.implicitWidth)
+            + root.taskZoneGap + Kirigami.Units.largeSpacing * 2, Kirigami.Units.gridUnit * 6)
+        readonly property real restThickness: DockSettings.iconSize + Kirigami.Units.largeSpacing * 2
+        width: DockView.isVertical ? restThickness : restLength
+        height: DockView.isVertical ? restLength : restThickness
         color: "transparent"
 
         // Rest slot coordinates stay at the visible panel position even
@@ -1420,6 +1420,7 @@ Item {
         Component.onCompleted: {
             // Guaranteed initial panel-rect report; coalesces with any already-queued call.
             reportPanelRect()
+            _reportRestExtentNow()
             Qt.callLater(function() { animationsReady = true })
         }
 
@@ -1569,13 +1570,24 @@ Item {
             DockView.setFillRect(Qt.rect(x + dockBackground.x + stroke, y + dockBackground.y + stroke,
                                          dockBackground.width - 2 * stroke, dockBackground.height - 2 * stroke),
                                  Math.max(0, dockBackground.radius - stroke))
-            // Same rect with the dock shown: only the slide axis differs.
-            let restLeft = DockView.isVertical ? Math.floor(restX + dockBackground.x) : left
-            let restTop = DockView.isVertical ? top : Math.floor(restY + dockBackground.y)
-            DockVisibility.setPanelRect(left, top, right - left, bottom - top, restLeft, restTop)
+            DockVisibility.setPanelRect(left, top, right - left, bottom - top)
         }
-        // Moves without x/y while the dock is hidden.
-        onRestEdgePosChanged: reportPanelRect()
+        // Where Dodge looks for overlapping windows. Never from the animated
+        // coordinates: rounded outwards they grow by a pixel during the slide,
+        // and a window that only touches the dock would hide it again.
+        // The controller adds the distance from the screen edge.
+        onRestLengthChanged: reportRestExtent()
+        onRestThicknessChanged: reportRestExtent()
+        readonly property real _surfaceLength: DockView.isVertical ? root.height : root.width
+        on_SurfaceLengthChanged: reportRestExtent()
+        function reportRestExtent() {
+            Qt.callLater(dockPanel._reportRestExtentNow)
+        }
+        function _reportRestExtentNow() {
+            const start = Math.max(0, Math.floor((_surfaceLength - restLength) / 2))
+            const end = Math.min(_surfaceLength, Math.ceil((_surfaceLength + restLength) / 2))
+            DockVisibility.setRestExtent(start, end - start, restThickness)
+        }
         onXChanged: {
             reportPanelRect()
             root.scheduleDelegateGeometryRefresh()

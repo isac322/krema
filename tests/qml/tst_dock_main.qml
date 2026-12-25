@@ -799,6 +799,42 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             tryVerify(() => Math.abs(primaryExtent(DockVisibility.panelRect) - expected) <= 1)
         }
 
+        function test_restingPlaceIgnoresSlideAndZoom_data() {
+            return dockEdges()
+        }
+
+        function test_restingPlaceIgnoresSlideAndZoom(data) {
+            // Dodge looks for overlapping windows at the reported resting place.
+            const resting = () => { let r = DockVisibility.restExtent; return [r.start, r.length, r.thickness].join() }
+            DockView.edge = data.edge
+            DockSettings.iconSize = 47
+            DockSettings.zoomStyle = 0
+            DockSettings.previewEnabled = false
+            addTasks(["Task 0", "Task 1", "Task 2", "Task 3"])
+            let dock = makeDock(4)
+            wait(Kirigami.Units.longDuration + 50)
+            const rect = DockVisibility.panelRect
+            const extent = primaryExtent(rect)
+            const rest = DockVisibility.restExtent
+            verify(rest !== null, "no resting place reported")
+            verify(rest.length > 0 && rest.thickness > 0, "empty resting place")
+            // The drawn panel is reported rounded outwards.
+            fuzzyCompare(rest.start, DockView.isVertical ? rect.y : rect.x, 1)
+            fuzzyCompare(rest.length, extent, 1)
+            fuzzyCompare(rest.thickness, DockView.isVertical ? rect.width : rect.height, 1)
+            const place = resting()
+
+            let drawn = drawnBounds(items(dock)[1])
+            mouseMove(stage, drawn.x + drawn.width / 2, drawn.y + drawn.height / 2)
+            tryVerify(() => primaryExtent(DockVisibility.panelRect) > extent + 5, 3000, "panel did not grow")
+            compare(resting(), place)
+            mouseMove(stage, -1, -1)
+
+            DockVisibility.dockVisible = false
+            wait(Kirigami.Units.longDuration / 2)
+            compare(resting(), place)
+        }
+
         function test_separatedParabolicHoverPreservesGapAndRestProxy_data() {
             return dockEdges()
         }

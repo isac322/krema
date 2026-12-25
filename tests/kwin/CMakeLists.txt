@@ -162,6 +162,7 @@ kde_target_enable_exceptions(krema_panel_margin_tests PRIVATE)
 
 target_link_libraries(krema_panel_margin_tests PRIVATE
     Catch2::Catch2
+    KF6::KirigamiPlatform
     Qt6::Test
     krema_lib
 )

@@ -38,6 +38,7 @@
 #include <QPointer>
 #include <QRegion>
 #include <QScreen>
+#include <QSignalSpy>
 #include <QSize>
 #include <QWindow>
 #include <memory>
@@ -61,6 +62,7 @@
 #include "utils/surfacegeometry.h"
 
 #include <KAboutData>
+#include <Kirigami/Platform/Units>
 #include <LayerShellQt/Window>
 #include <catch2/catch_session.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -1744,6 +1746,136 @@ krema::test::FakePointer &fakePointer()
 {
     static krema::test::FakePointer pointer("krema_panel_margin_tests", "reveal trigger test");
     return pointer;
+}
+
+/// Tests run in any order: takes the pointer off the dock and every screen edge.
+void parkPointer()
+{
+    auto &pointer = fakePointer();
+    REQUIRE(pointer.isValid());
+    const QRect screen = QGuiApplication::primaryScreen()->geometry();
+    pointer.moveTo(QPoint(screen.center().x(), screen.y() + screen.height() / 4));
+}
+
+// Moves the ordinary window of @p pid to @p frame and waits until KWin has it.
+bool placeWindow(krema::MultiDockManager &manager, qint64 pid, const QRect &frame)
+{
+    const QString action = QStringLiteral(R"JS(
+    var ws = workspace.windowList();
+    for (var k = 0; k < ws.length; ++k) {
+        if (ws[k].pid === %1 && ws[k].normalWindow && !ws[k].deleted) {
+            ws[k].setMaximize(false, false);
+            ws[k].frameGeometry = { x: %2, y: %3, width: %4, height: %5 };
+        }
+    }
+)JS")
+                               .arg(pid)
+                               .arg(frame.x())
+                               .arg(frame.y())
+                               .arg(frame.width())
+                               .arg(frame.height());
+    return QTest::qWaitFor(
+        [&] {
+            const auto last = measure(manager, {}, action);
+            const auto w = last ? windowOf(*last, pid) : std::nullopt;
+            return w && w->frame == frame;
+        },
+        kTimeoutMs);
+}
+
+// A window centred on the bar along @p edge whose edge side reaches @p depth
+// past the bar's inner side (negative: stays clear of the bar).
+QRect windowBeside(const QRect &bar, int edge, int depth)
+{
+    constexpr QSize size(320, 240);
+    QRect r(QPoint(bar.x() + (bar.width() - size.width()) / 2, bar.y() + (bar.height() - size.height()) / 2), size);
+    switch (edge) {
+    case 0:
+        r.moveTop(bar.y() + bar.height() - depth);
+        break;
+    case 1:
+        r.moveTop(bar.y() + depth - size.height());
+        break;
+    case 2:
+        r.moveLeft(bar.x() + bar.width() - depth);
+        break;
+    default:
+        r.moveLeft(bar.x() + depth - size.width());
+        break;
+    }
+    return r;
+}
+
+// The dock bar at rest along @p edge, 8 px from the output edge.
+QRect restingBar(krema::MultiDockManager &manager, int edge)
+{
+    QRect bar;
+    requireSettles(manager, {}, "resting", [&](const Placement &p) {
+        bar = p.dockBar;
+        return edgeGap(p.output, bar, edge) == 8;
+    });
+    return bar;
+}
+
+// A window that only touches the dock does not overlap it, also while the dock
+// slides in: a slide longer than the evaluation delay must not be reversed.
+TEST_CASE("Dodge dock reveals once beside a flush window with slow animations on every edge", "[panel-margin][dodge][flush]")
+{
+    parkPointer();
+    auto *s = app().settings.get();
+    const int iconSize = s->iconSize();
+    const auto restore = qScopeGuard([&] {
+        s->setIconSize(iconSize);
+        configure(1, 8);
+    });
+    s->setIconSize(47);
+    for (const int edge : {0, 1, 2, 3}) {
+        DYNAMIC_SECTION("edge " << edge)
+        {
+            configure(0, 8, edge);
+            OrdinaryWindow window;
+            REQUIRE(window.waitForStarted());
+            auto manager = startDock();
+            const QRect bar = restingBar(*manager, edge);
+            auto *view = manager->primaryShell()->view();
+            auto *units = view->engine()->singletonInstance<Kirigami::Platform::Units *>("org.kde.kirigami.platform", "Units");
+            REQUIRE(units);
+            const int longDuration = units->longDuration();
+            const auto restoreUnits = qScopeGuard([units, longDuration] {
+                units->setLongDuration(longDuration);
+            });
+            units->setLongDuration(1000);
+            auto *visibility = view->visibilityController();
+            REQUIRE(placeWindow(*manager, window.pid(), windowBeside(bar, edge, 6)));
+            s->setVisibilityMode(static_cast<int>(krema::DockPlatform::VisibilityMode::DodgeWindows));
+            REQUIRE(QTest::qWaitFor(
+                [&] {
+                    return !visibility->isDockVisible();
+                },
+                kTimeoutMs));
+            QTest::qWait(1500);
+
+            QSignalSpy changes(visibility, &krema::DockVisibilityController::dockVisibleChanged);
+            REQUIRE(placeWindow(*manager, window.pid(), windowBeside(bar, edge, 0)));
+            REQUIRE(QTest::qWaitFor(
+                [&] {
+                    return visibility->isDockVisible();
+                },
+                kTimeoutMs));
+            QElapsedTimer slide;
+            slide.start();
+            qint64 lastFrame = 0;
+            const QObject context;
+            QObject::connect(visibility, &krema::DockVisibilityController::panelRectChanged, &context, [&] {
+                lastFrame = slide.elapsed();
+            });
+            QTest::qWait(3000);
+            CHECK(changes.count() == 1);
+            CHECK(visibility->isDockVisible());
+            // The animations were slow enough to outlast the evaluation delay.
+            CHECK(lastFrame > 400);
+        }
+    }
 }
 
 TEST_CASE("Auto-hide dock beside a panel reveals from the screen edge without stealing panel clicks, or from the dock position", "[panel-margin][reveal]")

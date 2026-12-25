@@ -127,7 +127,7 @@ geometry in all states; screenshot when capture is available.
 8. Interrupt one hide/reveal transition by moving the window back across the dock area; verify the final state follows the current overlap, not the stale transition target
 
 **Expected:**
-- Dock hides when ANY window overlaps its area, with the normal movement animation rather than only a visibility-state change
+- Dock hides when ANY window overlaps its area and stays hidden on every screen edge, with the normal movement animation rather than only a visibility-state change
 - Dock shows when no windows overlap, animating back to its displayed resting edge distance
 - The native surface remains large enough during the transition; the dock and any open preview remain drawable and input-stable
 - An interrupted transition settles at the current overlap state without a stale offset
@@ -137,7 +137,8 @@ frame/displayed-edge samples, and input/preview behavior during movement
 
 **Automated:** tests/appium/test_07_visibility.py::test_vis004_dodge_windows_hides_while_a_window_overlaps_the_dock, tests/appium/test_07_visibility.py::test_vis004_dodge_windows_hides_for_an_inactive_overlapping_window
 and `test_vis004_dodge_windows_keeps_a_vertical_dock_hidden` (left and right edges)
-and `tests/kwin/test_panel_margin.cpp` `[dodge]` (interrupted slide, four edges)
+and `tests/kwin/test_panel_margin.cpp` `[dodge]` (interrupted slide
+and a window that only touches the dock, four edges)
 cover the virtual-session window-overlap hide/show checks; they do not cover
 the genuine Plasma panel visibility, resize, or interrupted-transition cases
 listed in SET-021 and VIS-010.

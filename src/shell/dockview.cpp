@@ -316,6 +316,7 @@ void DockView::refreshFloatingPadding()
     if (m_visibilityController) {
         // Keep the panels' band click-through (the dock surface covers it).
         m_visibilityController->setEdgeInset(m_panelInset.total);
+        m_visibilityController->setRestEdgeDistance(floatingPadding());
     }
     // Exclusive-zone state is double-buffered; publish it with a frame.
     update();

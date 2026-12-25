@@ -321,19 +321,14 @@ void DockVisibilityController::setDodgeActiveOnly(bool activeOnly)
     }
 }
 
-void DockVisibilityController::setPanelRect(qreal x, qreal y, qreal width, qreal height, qreal restX, qreal restY)
+void DockVisibilityController::setPanelRect(qreal x, qreal y, qreal width, qreal height)
 {
     m_panelX = static_cast<int>(x);
     m_panelY = static_cast<int>(y);
     m_panelWidth = static_cast<int>(width);
     m_panelHeight = static_cast<int>(height);
 
-    // hasOverlappingWindow() answers "would there be overlap if the dock were
-    // visible?", so it needs the resting place, not the sliding panel.
-    m_panelRestX = static_cast<int>(restX);
-    m_panelRestY = static_cast<int>(restY);
-
-    qCDebug(lcVisibility) << "setPanelRect: pos=" << QPoint(m_panelX, m_panelY) << "rest=" << QPoint(m_panelRestX, m_panelRestY) << "visible=" << m_visible;
+    qCDebug(lcVisibility) << "setPanelRect: y=" << m_panelY << "visible=" << m_visible;
 
     // Reapply input region with the updated panel geometry
     applyInputRegion();
@@ -342,6 +337,14 @@ void DockVisibilityController::setPanelRect(qreal x, qreal y, qreal width, qreal
     updateRegionGeometry();
 
     Q_EMIT panelRectChanged();
+}
+
+void DockVisibilityController::setRestExtent(qreal start, qreal length, qreal thickness)
+{
+    m_restStart = static_cast<int>(start);
+    m_restLength = static_cast<int>(length);
+    m_restThickness = static_cast<int>(thickness);
+    updateRegionGeometry();
 }
 
 void DockVisibilityController::setShowDelay(int ms)
@@ -375,6 +378,14 @@ void DockVisibilityController::setEdgeInset(int inset)
     // Arms or disarms the screen-edge watcher and reapplies the input region.
     updateEdgeTriggerWatcher();
     applyInputRegion();
+}
+
+void DockVisibilityController::setRestEdgeDistance(int distance)
+{
+    if (m_restEdgeDistance == distance) {
+        return;
+    }
+    m_restEdgeDistance = distance;
     // Panels can appear or change while the dock is hidden: re-check Dodge
     // against the dock's new resting place.
     requestEvaluate();
@@ -675,7 +686,7 @@ void DockVisibilityController::applyInputRegion()
 
 QRect DockVisibilityController::dockScreenRect() const
 {
-    if (!m_dockWindow || !m_dockWindow->screen() || m_panelWidth <= 0) {
+    if (!m_dockWindow || !m_dockWindow->screen() || m_restLength <= 0) {
         return {};
     }
 
@@ -686,13 +697,14 @@ QRect DockVisibilityController::dockScreenRect() const
     params.screenY = screenGeo.y();
     params.screenWidth = screenGeo.width();
     params.screenHeight = screenGeo.height();
-    params.surfaceWidth = m_dockWindow->width();
-    params.surfaceHeight = m_dockWindow->height();
-    params.panelX = m_panelRestX;
-    params.panelRefY = m_panelRestY;
-    params.panelWidth = m_panelWidth;
-    params.panelHeight = m_panelHeight;
-    params.edge = static_cast<int>(m_platform->edge());
+    const auto edge = m_platform->edge();
+    const bool vertical = edge == DockPlatform::Edge::Left || edge == DockPlatform::Edge::Right;
+    params.panelX = m_restStart;
+    params.panelY = m_restStart;
+    params.edgeDistance = m_restEdgeDistance;
+    params.panelWidth = vertical ? m_restThickness : m_restLength;
+    params.panelHeight = vertical ? m_restLength : m_restThickness;
+    params.edge = static_cast<int>(edge);
 
     return computeDockScreenRect(params);
 }

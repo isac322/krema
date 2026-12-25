@@ -19,8 +19,9 @@ QtObject {
     property bool keyboardActive: false
     property bool dragActive: false
     property rect panelRect
-    property point panelRest
-    function setPanelRect(x, y, w, h, restX, restY) { panelRect = Qt.rect(x, y, w, h); panelRest = Qt.point(restX, restY) }
+    function setPanelRect(x, y, w, h) { panelRect = Qt.rect(x, y, w, h) }
+    property var restExtent: null
+    function setRestExtent(start, length, thickness) { restExtent = { start: start, length: length, thickness: thickness } }
     function setHovered(v) { _record("setHovered", arguments); hovered = v }
     function setInteracting(v) { _record("setInteracting", arguments); interacting = v }
     function setKeyboardActive(v) { _record("setKeyboardActive", arguments); keyboardActive = v }
@@ -30,7 +31,7 @@ QtObject {
     function setDragActive(v) { _record("setDragActive", arguments); dragActive = v; interacting = v }
 
     // Restores every property listed in _resettable to its declared value.
-    readonly property var _resettable: ["calls", "dockVisible", "attentionApps", "hovered", "interacting", "keyboardActive", "dragActive", "panelRect"]
+    readonly property var _resettable: ["calls", "dockVisible", "attentionApps", "hovered", "interacting", "keyboardActive", "dragActive", "panelRect", "restExtent"]
     property var _defaults: ({})
     Component.onCompleted: {
         for (const k of _resettable) _defaults[k] = this[k]

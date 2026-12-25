@@ -10,6 +10,7 @@
 #
 # Usage: desktop-file-name.sh <krema-binary> <expected-desktop-file-name> [krema args...]
 
+. "$(dirname "$0")/isolated-session.sh"
 set -eu
 
 bin=$1

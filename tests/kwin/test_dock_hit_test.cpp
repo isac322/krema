@@ -59,6 +59,8 @@
 #include <memory>
 #include <utility>
 
+#include <linux/input-event-codes.h>
+
 static void initResources()
 {
     Q_INIT_RESOURCE(qml);
@@ -854,6 +856,139 @@ TEST_CASE("A context menu is not shown for a dock or an item that went away", "[
         CHECK_FALSE(hasWindow());
         CHECK(app().model->items()->rowCount() == kLauncherCount);
         menu.checkCancelled();
+    }
+}
+
+TEST_CASE("The app menu takes the keys typed as soon as KWin has activated it", "[app-menu]")
+{
+    pinLaunchers();
+    const auto manager = settledDock();
+    app().settings->setAppMenuEnabled(true);
+    const auto restore = qScopeGuard([] {
+        if (auto *popup = QApplication::activePopupWidget()) {
+            popup->close();
+        }
+        app().settings->setAppMenuEnabled(false);
+    });
+    auto *shell = manager->primaryShell();
+    QTest::qWait(500); // the button moves in
+    REQUIRE(g_pointer->isValid());
+    const auto type = [](std::initializer_list<uint32_t> keys) {
+        for (const uint32_t key : keys) {
+            g_pointer->type(key);
+        }
+    };
+    const auto focusDock = [shell] {
+        shell->focusDock();
+        REQUIRE(QTest::qWaitFor(
+            [&] {
+                return QGuiApplication::focusWindow() == shell->view();
+            },
+            kTimeoutMs));
+    };
+    // Krema is busy with the first frame while KWin activates the menu. The
+    // focus and the keys are all there when it goes on.
+    const auto openAndTypeWhileBusy = [&](bool fromDock, std::initializer_list<uint32_t> keys) {
+        // Now and then the focus is there before the frame is reported.
+        for (int attempt = 0; attempt < 10; ++attempt) {
+            if (fromDock) {
+                focusDock();
+            }
+            shell->toggleAppMenu();
+            auto *menu = appMenuView();
+            REQUIRE(menu);
+            QObject context;
+            bool swapped = false;
+            bool typed = false;
+            QObject::connect(menu, &QQuickWindow::frameSwapped, &context, [&] {
+                if (std::exchange(swapped, true) || QGuiApplication::focusWindow() == menu) {
+                    return;
+                }
+                QThread::msleep(300);
+                type(keys);
+                typed = true;
+            });
+            REQUIRE(QTest::qWaitFor(
+                [&] {
+                    return swapped && menu->isActive() && menu->activeFocusItem();
+                },
+                kTimeoutMs));
+            QTest::qWait(500);
+            if (typed) {
+                return menu;
+            }
+            shell->toggleAppMenu();
+            QTest::qWait(500);
+        }
+        FAIL("the menu always had the focus with its first frame");
+        return appMenuView();
+    };
+    const auto search = [] {
+        return appMenuView()->activeFocusItem()->property("text").toString();
+    };
+
+    SECTION("after the dock's keyboard navigation")
+    {
+        openAndTypeWhileBusy(true, {KEY_K, KEY_R, KEY_E, KEY_M, KEY_A});
+        CHECK(search() == QLatin1String("krema"));
+        type({KEY_S});
+        CHECK(QTest::qWaitFor(
+            [&] {
+                return search() == QLatin1String("kremas");
+            },
+            2000));
+    }
+    SECTION("after another application")
+    {
+        openAndTypeWhileBusy(false, {KEY_K, KEY_R, KEY_E, KEY_M, KEY_A});
+        CHECK(search() == QLatin1String("krema"));
+    }
+    SECTION("a shortcut acts on what was typed before it")
+    {
+        openAndTypeWhileBusy(true, {KEY_H, KEY_I, KEY_T, KEY_SPACE, KEY_C, KEY_COMPOSE});
+        const auto *popup = qobject_cast<QMenu *>(QApplication::activePopupWidget());
+        REQUIRE(popup);
+        CHECK(popup->actions().constFirst()->text() == launcherName(2));
+    }
+    // An input method may have sent text that Qt discarded.
+    SECTION("the context menu does not open without a search yet")
+    {
+        openAndTypeWhileBusy(true, {KEY_COMPOSE});
+        CHECK_FALSE(QApplication::activePopupWidget());
+        type({KEY_COMPOSE});
+        CHECK(QTest::qWaitFor(
+            [] {
+                return QApplication::activePopupWidget() != nullptr;
+            },
+            2000));
+    }
+    SECTION("Escape does not close the menu yet")
+    {
+        const auto *menu = openAndTypeWhileBusy(true, {KEY_ESC});
+        CHECK(menu->isVisible());
+        type({KEY_ESC});
+        CHECK(QTest::qWaitFor(
+            [&] {
+                return !menu->isVisible();
+            },
+            2000));
+    }
+    SECTION("closed before it got the focus")
+    {
+        focusDock();
+        shell->toggleAppMenu();
+        shell->toggleAppMenu();
+        auto *menu = appMenuView();
+        REQUIRE(menu);
+        QTest::qWait(1000);
+        CHECK_FALSE(menu->isVisible());
+        CHECK(QGuiApplication::focusWindow() != menu);
+        openAndTypeWhileBusy(false, {KEY_K});
+        CHECK(search() == QLatin1String("k"));
+    }
+    if (appMenuView()->isVisible()) {
+        shell->toggleAppMenu();
+        QTest::qWait(300);
     }
 }
 

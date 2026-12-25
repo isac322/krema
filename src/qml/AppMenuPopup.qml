@@ -65,7 +65,7 @@ Item {
     }
 
     function launch(index) {
-        if (index < 0 || !AppMenu.open) return
+        if (index < 0 || !AppMenu.open || AppMenu.mayMissSearch()) return
         const item = grid.itemAtIndex(index)
         if (item)
             Accessible.announce(i18n("Starting %1", item.display), Accessible.Assertive)
@@ -73,7 +73,7 @@ Item {
     }
 
     function showContextMenu(index, x, y) {
-        if (index >= 0)
+        if (index >= 0 && !AppMenu.mayMissSearch())
             AppMenu.showContextMenu(index, x, y)
     }
 
@@ -88,7 +88,7 @@ Item {
             // As in Plasma's launcher: a search is cleared first
             if (searching)
                 searchField.clear()
-            else
+            else if (!AppMenu.mayMissSearch())
                 AppMenu.close()
         } else {
             return false

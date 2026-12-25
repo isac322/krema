@@ -19,6 +19,7 @@ class AppMenuModel;
 class DockActions;
 class DockContextMenu;
 class DockView;
+class KeyboardHandoff;
 class WindowHider;
 
 /**
@@ -66,6 +67,11 @@ public:
     /// Close the menu of whichever dock has one open.
     Q_INVOKABLE void closeAny();
 
+    /// True while the menu takes the keyboard over and its search is still
+    /// empty. Text from an input method may just have been lost then: a key
+    /// typed after it would act on the wrong application, or close the menu.
+    [[nodiscard]] Q_INVOKABLE bool mayMissSearch() const;
+
     /// Launch the application at model row @p row and close the menu.
     Q_INVOKABLE void launch(int row);
     /// Context menu (desktop actions, pin) of the application at @p row, at
@@ -99,6 +105,7 @@ private:
     // Declared before m_view: the popup binds to the model.
     std::unique_ptr<AppMenuModel> m_model;
     std::unique_ptr<QQuickView> m_view;
+    std::unique_ptr<KeyboardHandoff> m_handoff; // since the surface was mapped
     WindowHider *m_hider = nullptr;
     QRect m_popupRect;
     QElapsedTimer m_openTimer;

@@ -8,6 +8,7 @@
 #include "models/desktopactions.h"
 #include "models/dockactions.h"
 #include "models/dockcontextmenu.h"
+#include "platform/keyboardhandoff.h"
 #include "platform/waylanddockplatform.h"
 #include "utils/popupplacement.h"
 #include "windowhider.h"
@@ -155,6 +156,7 @@ void AppMenuController::showView()
             &AppMenuController::reveal,
             static_cast<Qt::ConnectionType>(Qt::QueuedConnection | Qt::SingleShotConnection));
     m_view->show();
+    m_handoff = std::make_unique<KeyboardHandoff>(m_view.get());
 }
 
 bool AppMenuController::createView()
@@ -270,6 +272,7 @@ void AppMenuController::close()
         return;
     }
     m_open = false;
+    m_handoff.reset();
     m_model->setActive(false);
     // From here on nothing may depend on the popup's animation: a closed menu
     // that kept its input would lock the user out of the desktop.
@@ -361,6 +364,11 @@ void AppMenuController::closeIfFocusLost()
     if (m_hadFocus && !m_contextMenu->isOpen() && m_focusReturns == 0) {
         close();
     }
+}
+
+bool AppMenuController::mayMissSearch() const
+{
+    return m_handoff && m_handoff->isSettling() && m_model->searchText().isEmpty();
 }
 
 void AppMenuController::launch(int row)

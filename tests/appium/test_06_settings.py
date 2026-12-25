@@ -2491,6 +2491,55 @@ def test_set030_attention_reveal_applies_to_hiding_modes_autosaves_and_persists(
     assert has_state(scroll_into_view(krema, ATTENTION_SWITCH), "checked"), "the switch survives a restart"
     assert slider_value(krema.wait_for(ATTENTION_DURATION)) == 0, "the infinite stop survives a restart"
     close_settings(krema)
+
+
+# ------------------------------------------------------------------- SET-035
+MINIMIZE_SWITCH = f"{SETTINGS}//check_box[@name='Show the dock when a window is minimized']"
+
+
+@pytest.mark.kremarc({"PinnedLaunchers": [], "VisibilityMode": kcfg.ALWAYS_VISIBLE})
+def test_set035_minimize_reveal_applies_to_hiding_modes_autosaves_and_persists(krema: Krema, apps: TestWindows) -> None:
+    """The minimize reveal is disabled in Always visible and off by default. It
+    is one undo step, reaches the real dock at once and survives a restart."""
+
+    def state(name: str) -> bool:
+        return has_state(krema.wait_for(MINIMIZE_SWITCH), name)
+
+    alpha = apps.open("Alpha")
+    krema.wait_for_item("Alpha")
+    open_settings(krema)
+    open_page(krema, "Behavior")
+    assert not state("enabled"), "Always visible has no hidden dock to reveal"
+
+    pick(krema, "Visibility mode", "Auto hide")
+    switch = scroll_into_view(krema, MINIMIZE_SWITCH)
+    assert state("enabled")
+    assert not state("checked"), "the minimize reveal is off by default"
+    click_el(krema, switch)
+    wait_until(lambda: config_value(krema, "RevealOnMinimize") == "true", message="minimize reveal autosaved")
+    inp.key("ctrl", "z")
+    wait_until(lambda: not state("checked"), message="undone in one step")
+    inp.key("ctrl", "shift", "z")
+    wait_until(lambda: state("checked"), message="redone")
+    close_settings(krema)
+
+    def showing() -> bool:
+        return has_state(krema.wait_for_item("Alpha"), "showing")
+
+    wait_until(lambda: not showing(), message="dock hidden without Settings")
+    kwin.set_minimized(alpha.internal_id, True)
+    wait_until(showing, timeout=1.4, message="dock out for the minimized window")
+    wait_until(lambda: not showing(), message="dock hidden again")
+
+    krema.restart()
+    krema.wait_for_item("Alpha")
+    open_settings(krema)
+    open_page(krema, "Behavior")
+    scroll_into_view(krema, MINIMIZE_SWITCH)
+    assert state("checked"), "the switch survives a restart"
+    close_settings(krema)
+
+
 APP_MENU = "App menu button"
 
 

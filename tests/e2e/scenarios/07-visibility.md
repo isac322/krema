@@ -11,12 +11,16 @@
 - vis-screen-edge-trigger: Mouse at screen edge triggers dock show, also past an always-visible panel on the same edge (Reveal trigger: Screen edge or Dock position)
 - vis-show-desktop: Show Desktop (Meta+D) hides app windows but not the dock
 - vis-attention-reveal: An app demanding attention reveals the hidden dock without taking focus
+- vis-minimize-reveal: Minimizing a window reveals the hidden dock it minimizes to
 
 ## Affected Files
 - src/shell/dockvisibilitycontroller.h
 - src/shell/dockvisibilitycontroller.cpp
 - src/shell/attentionreveal.h
 - src/shell/attentionreveal.cpp
+- src/shell/minimizewatcher.h
+- src/shell/minimizewatcher.cpp
+- src/shell/multidockmanager.cpp
 - src/models/attentiontracker.h
 - src/models/attentiontracker.cpp
 - src/platform/waylanddockplatform.h
@@ -526,7 +530,12 @@ them covering the dock. Run in `Auto hide` and `Dodge windows`.
 3. Restore the window from the dock.
 4. Minimize it again and press the "Toggle Dock" shortcut at once.
 5. Minimize it again and move the pointer onto the dock.
-6. Turn the setting off and repeat step 1.
+6. With a dock on each of two monitors, minimize a window on each of them.
+7. Choose "Current desktop only" under Displays & Desktops, switch to another
+   desktop, and minimize the window from there with a script.
+8. Restart Krema while the window is minimized.
+9. Minimize the window while an app calls (VIS-012), with both settings on.
+10. Turn the setting off and repeat step 1.
 
 **Expected:**
 - Step 1: the dock slides in over the covering window at once, and the
@@ -535,11 +544,18 @@ them covering the dock. Run in `Auto hide` and `Dodge windows`.
 - Step 3: restoring a window does not show the dock by itself.
 - Step 4: the dock hides and stays hidden.
 - Step 5: the dock stays while the pointer is on it.
-- Step 6: the dock stays hidden (the default).
+- Step 6: only the dock the window flies to comes out.
+- Step 7: the dock stays hidden, since it has no icon for the window.
+- Step 8: the dock stays hidden.
+- Step 9: the dock stays until both the animation and the attention are over.
+  "Toggle Dock" ends both.
+- Step 10: the dock stays hidden (the default).
 
 **Verification:** KWin window state, dock state, video.
 **Automated:** `tests/kwin/test_minimize_reveal.cpp` (ctest
-`krema_minimize_reveal_tests`) covers steps 1 to 4 and 6 in `Auto hide`,
-without the effect. Step 5 and the animation are manual checks.
+`krema_minimize_reveal_tests`) covers steps 1 to 4 and 6 to 10 without the
+effect; it compares step 6 with the icon KWin animates into.
+`tests/appium/test_07_visibility.py::test_vis013_minimizing_a_window_shows_the_hidden_dock_for_a_moment`
+covers steps 1 and 2 in both modes. Step 5 and the animation are manual checks.
 
 ---

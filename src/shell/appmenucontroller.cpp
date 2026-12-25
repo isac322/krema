@@ -120,6 +120,7 @@ void AppMenuController::openMenu(qreal buttonCenter)
     }
     // A press on this dock takes no focus from another dock's menu.
     closeAny();
+    DockContextMenu::cancelAnyPending(); // the global shortcut is no press
     s_openMenu = this;
     m_model->setActive(true);
     m_hideTimer.stop();

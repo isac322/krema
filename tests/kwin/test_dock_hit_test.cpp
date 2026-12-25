@@ -25,6 +25,7 @@
 #include "models/notificationtracker.h"
 #include "shell/dockshell.h"
 #include "shell/dockview.h"
+#include "shell/dockvisibilitycontroller.h"
 #include "shell/multidockmanager.h"
 #include "shell/outputordermonitor.h"
 
@@ -37,11 +38,13 @@
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
+#include <QMenu>
 #include <QMouseEvent>
 #include <QProcess>
 #include <QQuickItem>
 #include <QQuickStyle>
 #include <QQuickView>
+#include <QRasterWindow>
 #include <QScopeGuard>
 #include <QSignalSpy>
 #include <QStandardPaths>
@@ -50,6 +53,7 @@
 #include <QtQml>
 
 #include <algorithm>
+#include <functional>
 #include <memory>
 #include <utility>
 
@@ -572,70 +576,295 @@ TEST_CASE("The app menu stays open after its context menu was used", "[app-menu]
     }
 }
 
-TEST_CASE("A right click on the app menu button replaces the app menu by the dock's menu", "[app-menu]")
+namespace
 {
-    pinLaunchers();
-    const auto manager = settledDock();
-    app().settings->setAppMenuEnabled(true);
-    const auto restore = qScopeGuard([] {
-        app().settings->setAppMenuEnabled(false);
-    });
-    auto *shell = manager->primaryShell();
-    auto *view = shell->view();
-    QTest::qWait(500); // the button moves in
-    const auto *button = view->rootObject()->property("appMenuButton").value<QQuickItem *>();
-    REQUIRE(button);
-    // The dock surface spans the bottom edge of the screen.
-    const QRect screen = view->screen()->geometry();
-    const QPoint origin(screen.left(), screen.bottom() + 1 - view->height());
-    REQUIRE(g_pointer->isValid());
-    g_pointer->moveTo(origin + button->mapToScene(button->boundingRect().center()).toPoint());
-    const auto leave = qScopeGuard([&] {
-        g_pointer->moveTo(screen.topLeft());
-    });
 
-    // The press closes the app menu, the release opens the dock's menu. Release
-    // at the moment the app menu goes off the screen and its focus with it.
-    bool pressed = false;
-    QQuickView *menu = nullptr;
-    for (int i = 0; i < 5; ++i) {
-        INFO("round " << i);
-        shell->toggleAppMenu();
-        if (!menu) {
-            menu = appMenuView();
-            REQUIRE(menu);
-            QObject::connect(menu, &QWindow::visibleChanged, shell, [&pressed](bool visible) {
-                if (!visible && std::exchange(pressed, false)) {
+// A dock whose context menu is requested at the moment the app menu goes off
+// the screen and its focus with it: the press closes the app menu, and the
+// release asks for the menu. It has to wait then for the focus loss to arrive.
+class MenuDuringFocusLoss : public QObject
+{
+public:
+    explicit MenuDuringFocusLoss(krema::DockShell *shell)
+        : m_shell(shell)
+    {
+        qApp->installEventFilter(this);
+        app().settings->setAppMenuEnabled(true);
+        QTest::qWait(500); // the button moves in
+        REQUIRE(g_pointer->isValid());
+        auto *contextMenu = m_shell->contextMenu();
+        QObject::connect(contextMenu, &krema::DockContextMenu::openChanged, this, [this, contextMenu] {
+            states.append(contextMenu->isOpen());
+            const auto *focus = QGuiApplication::focusWindow();
+            if (!contextMenu->isOpen() || !m_armed || !focus || focus->isVisible()) {
+                return;
+            }
+            m_armed = false;
+            QMetaObject::invokeMethod(
+                this,
+                [this, contextMenu] {
+                    waited = contextMenu->isOpen() && !QApplication::activePopupWidget();
+                    if (waited && m_whileWaiting) {
+                        m_whileWaiting();
+                    }
+                },
+                Qt::QueuedConnection);
+        });
+    }
+
+    ~MenuDuringFocusLoss() override
+    {
+        if (auto *popup = QApplication::activePopupWidget()) {
+            popup->close();
+        }
+        g_pointer->moveTo(m_shell->view()->screen()->geometry().topLeft());
+        app().settings->setAppMenuEnabled(false);
+    }
+
+    // Right-clicks @p position of the dock and runs @p whileWaiting before the
+    // menu is shown.
+    void request(const QPoint &position, const std::function<void()> &whileWaiting = {})
+    {
+        m_shell->toggleAppMenu();
+        if (!m_appMenu) {
+            m_appMenu = appMenuView();
+            REQUIRE(m_appMenu);
+            QObject::connect(m_appMenu, &QWindow::visibleChanged, this, [this](bool visible) {
+                if (!visible && std::exchange(m_pressed, false)) {
                     g_pointer->release(krema::test::kBtnRight);
                 }
             });
         }
         REQUIRE(QTest::qWaitFor(
             [&] {
-                return menu->isActive();
+                return m_appMenu->isActive();
             },
             kTimeoutMs));
         QTest::qWait(300); // the opening animation
-        pressed = true;
+        states.clear();
+        shownMenus.clear();
+        waited = false;
+        m_whileWaiting = whileWaiting;
+        m_armed = true;
+        g_pointer->moveTo(onScreen(m_shell, position));
+        QTest::qWait(100);
+        m_pressed = true;
         g_pointer->press(krema::test::kBtnRight);
         REQUIRE(QTest::qWaitFor(
             [&] {
-                return !pressed;
+                return !m_pressed;
             },
             kTimeoutMs));
         QTest::qWait(500);
+        m_armed = false;
+        REQUIRE(waited); // else the focus loss came first, and nothing was tested
+    }
+
+    // The dock surface spans the bottom edge of its screen.
+    static QPoint onScreen(krema::DockShell *shell, const QPoint &position)
+    {
+        const QRect screen = shell->view()->screen()->geometry();
+        return QPoint(screen.left(), screen.bottom() + 1 - shell->view()->height()) + position;
+    }
+
+    static QPoint icon(krema::DockShell *shell, int index)
+    {
+        const auto items = delegates(shell->view()); // the app menu button is one, too
+        const auto item = std::ranges::find_if(items, [index](const QQuickItem *candidate) {
+            return candidate->property("index").isValid() && candidate->property("index").toInt() == index;
+        });
+        REQUIRE(item != items.end());
+        return baseRect(*item).center().toPoint();
+    }
+
+    QPoint button() const
+    {
+        const auto *item = m_shell->view()->rootObject()->property("appMenuButton").value<QQuickItem *>();
+        REQUIRE(item);
+        return item->mapToScene(item->boundingRect().center()).toPoint();
+    }
+
+    // The request was dropped: nothing shows, and nothing is held any more.
+    void checkCancelled() const
+    {
+        CHECK(shownMenus.isEmpty());
+        CHECK(states == QList<bool>{true, false});
+        CHECK_FALSE(m_shell->contextMenu()->isOpen());
+    }
+
+    // Also sees a menu that closes again at once.
+    bool eventFilter(QObject *watched, QEvent *event) override
+    {
+        if (const auto *menu = qobject_cast<QMenu *>(watched); menu && event->type() == QEvent::Show) {
+            shownMenus.append(menu->actions().constFirst()->text());
+        }
+        return false;
+    }
+
+    QList<bool> states; // what openChanged() told since the request
+    QStringList shownMenus; // their first entries
+    bool waited = false;
+
+private:
+    krema::DockShell *m_shell;
+    QQuickView *m_appMenu = nullptr;
+    std::function<void()> m_whileWaiting;
+    bool m_armed = false;
+    bool m_pressed = false;
+};
+
+} // namespace
+
+TEST_CASE("A right click on the app menu button replaces the app menu by the dock's menu", "[app-menu]")
+{
+    pinLaunchers();
+    const auto manager = settledDock();
+    auto *shell = manager->primaryShell();
+    MenuDuringFocusLoss menu(shell);
+    for (int i = 0; i < 5; ++i) {
+        INFO("round " << i);
+        menu.request(menu.button());
         auto *popup = QApplication::activePopupWidget();
         REQUIRE(popup);
         CHECK(popup->isVisible());
         CHECK(shell->contextMenu()->isOpen());
         popup->close();
-        CHECK_FALSE(shell->contextMenu()->isOpen());
+        CHECK(menu.states == QList<bool>{true, false});
         QTest::qWait(200);
+    }
+}
+
+TEST_CASE("A press cancels a context menu that is not shown yet", "[app-menu]")
+{
+    pinLaunchers();
+    const auto manager = settledDock();
+    auto *shell = manager->primaryShell();
+    MenuDuringFocusLoss menu(shell);
+    constexpr int kOther = kLauncherCount - 1;
+
+    SECTION("a left click activates the item under the pointer")
+    {
+        QSignalSpy launching(shell->actions(), &krema::DockActions::taskLaunching);
+        const QPoint other = menu.onScreen(shell, menu.icon(shell, kOther));
+        menu.request(menu.icon(shell, 0), [other] {
+            g_pointer->moveTo(other);
+            g_pointer->click();
+        });
+        menu.checkCancelled();
+        CHECK_FALSE(shell->view()->visibilityController()->isInteracting());
+        REQUIRE(launching.size() == 1);
+        CHECK(launching.first().first().toInt() == kOther);
+    }
+    SECTION("a right click opens only the menu of the item under the pointer")
+    {
+        const QPoint other = menu.onScreen(shell, menu.icon(shell, kOther));
+        menu.request(menu.icon(shell, 0), [other] {
+            g_pointer->moveTo(other);
+            g_pointer->press(krema::test::kBtnRight);
+            g_pointer->release(krema::test::kBtnRight);
+        });
+        CHECK(menu.shownMenus == QStringList{launcherName(kOther)});
+        CHECK(menu.states == QList<bool>{true, false, true});
+        CHECK(QApplication::activePopupWidget());
+    }
+    SECTION("the global shortcut of the app menu")
+    {
+        menu.request(menu.icon(shell, 0), [shell] {
+            shell->toggleAppMenu();
+        });
+        menu.checkCancelled();
+        CHECK(appMenuView()->isVisible());
+        shell->toggleAppMenu();
+    }
+}
+
+TEST_CASE("A press on the dock of another screen cancels a context menu that is not shown yet", "[app-menu]")
+{
+    pinLaunchers();
+    const auto manager = settledDock();
+    manager->setMonitorMode(krema::MultiDockManager::AllScreens);
+    REQUIRE(manager->shells().size() == 2);
+    auto *shell = manager->primaryShell();
+    auto *second = manager->shells().constFirst() == shell ? manager->shells().constLast() : manager->shells().constFirst();
+    REQUIRE(QTest::qWaitForWindowExposed(second->view(), kTimeoutMs));
+    QTest::qWait(1000); // the icons move in
+    MenuDuringFocusLoss menu(shell);
+    constexpr int kOther = kLauncherCount - 1;
+    QSignalSpy launching(second->actions(), &krema::DockActions::taskLaunching);
+    const QPoint other = menu.onScreen(second, menu.icon(second, kOther));
+    menu.request(menu.icon(shell, 0), [other] {
+        g_pointer->moveTo(other);
+        g_pointer->click();
+    });
+    menu.checkCancelled();
+    CHECK_FALSE(shell->view()->visibilityController()->isInteracting());
+    REQUIRE(launching.size() == 1);
+    CHECK(launching.first().first().toInt() == kOther);
+}
+
+TEST_CASE("A context menu is not shown for a dock or an item that went away", "[app-menu]")
+{
+    pinLaunchers();
+    const auto manager = settledDock();
+    auto *shell = manager->primaryShell();
+    MenuDuringFocusLoss menu(shell);
+
+    SECTION("the dock is hidden")
+    {
+        menu.request(menu.button(), [shell] {
+            shell->view()->setShown(false);
+        });
+        menu.checkCancelled();
+    }
+    SECTION("the item is gone")
+    {
+        menu.request(menu.icon(shell, 0), [] {
+            app().model->setPinnedLaunchers(app().model->pinnedLaunchers().mid(1));
+        });
+        menu.checkCancelled();
+        CHECK_FALSE(shell->view()->visibilityController()->isInteracting());
+    }
+    SECTION("the window of a pinned app is closed")
+    {
+        auto env = QProcessEnvironment::systemEnvironment();
+        env.remove(QStringLiteral("QT_WAYLAND_SHELL_INTEGRATION"));
+        QProcess process;
+        process.setProcessEnvironment(env);
+        process.start(QCoreApplication::applicationFilePath(), {QStringLiteral("--window")});
+        const auto kill = qScopeGuard([&] {
+            process.kill();
+            process.waitForFinished();
+        });
+        const auto hasWindow = [] {
+            return !app().model->windowIds(0).isEmpty();
+        };
+        REQUIRE(QTest::qWaitFor(hasWindow, kTimeoutMs));
+        QTest::qWait(500);
+        menu.request(menu.icon(shell, 0), [&] {
+            process.kill();
+            process.waitForFinished();
+            // KWin reports the closed window before it answers the dock again.
+            for (int i = 0; i < 5; ++i) {
+                QThread::msleep(50);
+                g_pointer->moveTo(menu.onScreen(shell, menu.icon(shell, 0)));
+            }
+        });
+        CHECK_FALSE(hasWindow());
+        CHECK(app().model->items()->rowCount() == kLauncherCount);
+        menu.checkCancelled();
     }
 }
 
 int main(int argc, char *argv[])
 {
+    if (argc > 1 && qstrcmp(argv[1], "--window") == 0) {
+        QGuiApplication application(argc, argv);
+        QGuiApplication::setDesktopFileName(QStringLiteral("krema-hit-0"));
+        QRasterWindow window;
+        window.resize(200, 100);
+        window.show();
+        return application.exec();
+    }
     // Before the application, which looks for a pointer when it connects.
     krema::test::FakePointer pointer("krema tests", "real clicks");
     g_pointer = &pointer;

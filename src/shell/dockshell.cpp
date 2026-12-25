@@ -263,6 +263,12 @@ void DockShell::connectMenuSignals()
             m_appMenu->close();
         }
     });
+    // Follow Active moved the dock to another screen.
+    connect(m_view.get(), &DockView::shownChanged, m_contextMenu.get(), [this]() {
+        if (!m_view->isShown()) {
+            m_contextMenu->cancelPending();
+        }
+    });
     connect(m_settings, &KremaSettings::AppMenuEnabledChanged, m_appMenu.get(), &AppMenuController::close);
 
     // Keyboard navigation may still be on: its end must not raise the previous

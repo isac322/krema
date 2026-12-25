@@ -16,6 +16,7 @@
 #include <QCursor>
 #include <QGuiApplication>
 #include <QIcon>
+#include <QKeyEvent>
 #include <QMenu>
 #include <QUrl>
 #include <QWindow>
@@ -23,12 +24,19 @@
 namespace krema
 {
 
+DockContextMenu *DockContextMenu::s_pending = nullptr;
+
 DockContextMenu::DockContextMenu(DockModel *model, DockActions *actions, NotificationTracker *tracker, QObject *parent)
     : QObject(parent)
     , m_model(model)
     , m_actions(actions)
     , m_tracker(tracker)
 {
+}
+
+DockContextMenu::~DockContextMenu()
+{
+    dropPending();
 }
 
 namespace
@@ -110,7 +118,12 @@ void DockContextMenu::showForTask(int index)
             apps->hold(menu, {});
         });
     }
-    popup(menu, QCursor::pos());
+    popup(menu, QCursor::pos(), [this, windows, launcherUrl]() {
+        const int item = m_model->findItem(windows, launcherUrl);
+        // A pinned app keeps its item when its last window closes, but the menu
+        // is about the window.
+        return item >= 0 && (windows.isEmpty() || !m_model->windowIds(item).isEmpty());
+    });
 }
 
 void DockContextMenu::addSettingsAction(QMenu *menu)
@@ -134,7 +147,9 @@ void DockContextMenu::showForTrash()
     empty->setEnabled(!trash->isEmpty());
 
     addSettingsAction(menu);
-    popup(menu, QCursor::pos());
+    popup(menu, QCursor::pos(), [this]() {
+        return m_model->trashIndex() >= 0;
+    });
 }
 
 void DockContextMenu::showForApplication(const KService::Ptr &service, QWindow *parentWindow, const QPoint &pos)
@@ -209,7 +224,7 @@ void DockContextMenu::showForDock()
     popup(menu, QCursor::pos());
 }
 
-void DockContextMenu::popup(QMenu *menu, const QPoint &pos)
+void DockContextMenu::popup(QMenu *menu, const QPoint &pos, const std::function<bool()> &isCurrent)
 {
     // Open before popup(): the popup grab makes QtWayland send the dock a
     // synthetic leave, which QML must already see as part of the menu hold.
@@ -219,7 +234,11 @@ void DockContextMenu::popup(QMenu *menu, const QPoint &pos)
         setOpen(false);
     });
 
-    delete m_pendingMenu; // requested before, but not shown yet
+    if (s_pending == this) {
+        dropPending(); // replaced: stays open
+    } else {
+        cancelAnyPending();
+    }
     const QWindow *focus = QGuiApplication::focusWindow();
     if (!focus || focus->isVisible()) {
         menu->popup(pos);
@@ -229,14 +248,68 @@ void DockContextMenu::popup(QMenu *menu, const QPoint &pos)
     // closed by the press of this very click. Qt is about to hear that the
     // application is inactive, and then closes every popup. Let that pass.
     m_pendingMenu = menu;
-    afterCompositorCaughtUp(menu, [self = QPointer(this), menu, pos]() {
-        if (!self) { // the dock is gone
-            menu->deleteLater();
+    s_pending = this;
+    qApp->installEventFilter(this);
+    // Not called once the menu is deleted, which dropPending() does.
+    afterCompositorCaughtUp(menu, [this, menu, pos, isCurrent]() {
+        if (isCurrent && !isCurrent()) {
+            cancelPending();
             return;
         }
-        self->m_pendingMenu = nullptr;
+        m_pendingMenu = nullptr;
+        dropPending();
         menu->popup(pos);
     });
+}
+
+void DockContextMenu::dropPending()
+{
+    if (s_pending != this) {
+        return;
+    }
+    s_pending = nullptr;
+    qApp->removeEventFilter(this);
+    delete m_pendingMenu;
+}
+
+void DockContextMenu::cancelPending()
+{
+    if (s_pending == this) {
+        dropPending();
+        setOpen(false);
+    }
+}
+
+void DockContextMenu::cancelAnyPending()
+{
+    if (s_pending) {
+        s_pending->cancelPending();
+    }
+}
+
+bool DockContextMenu::eventFilter(QObject *watched, QEvent *event)
+{
+    // Installed while a menu is pending. The user has moved on: a menu would
+    // cover the result, and while it counts as open the dock does not follow
+    // the pointer. Seen here before any window, of whichever dock, gets it.
+    switch (event->type()) {
+    case QEvent::KeyPress:
+        if (static_cast<QKeyEvent *>(event)->isAutoRepeat()) {
+            break; // the key that asked for the menu is still down
+        }
+        [[fallthrough]];
+    case QEvent::MouseButtonPress:
+    case QEvent::MouseButtonDblClick:
+    case QEvent::TouchBegin:
+    case QEvent::TabletPress:
+        if (watched->isWindowType()) { // not passed on by a window to its items
+            cancelPending();
+        }
+        break;
+    default:
+        break;
+    }
+    return false;
 }
 
 bool DockContextMenu::isOpen() const

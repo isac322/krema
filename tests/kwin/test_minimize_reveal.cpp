@@ -6,9 +6,9 @@
 // hidden. Restoring the window never shows the dock.
 //
 // Drives the real MultiDockManager against a KWin virtual compositor with
-// ordinary windows from child processes. Refuses to run outside
-// run-with-kwin.sh: it would minimize windows and load scripts in the live KWin.
+// ordinary windows from child processes. Must run under run-with-kwin.sh.
 
+#include "../isolatedsession.h"
 #include "krema.h"
 #include "models/dockmodel.h"
 #include "models/launcherentrytracker.h"
@@ -43,11 +43,7 @@
 #include <QtQml>
 
 #include <algorithm>
-#include <cstdio>
-#include <cstdlib>
-#include <filesystem>
 #include <memory>
-#include <string_view>
 
 static void initResources()
 {
@@ -62,23 +58,6 @@ constexpr auto kControlArg = "--control-window";
 // The dock is out for 1.5 s.
 constexpr int kStaysMs = 700;
 constexpr int kHidesMs = 3000;
-
-/// Whether run-with-kwin.sh started this process: it alone sets the log path,
-/// and the runtime and config directories lie next to that log.
-bool isIsolated()
-{
-    const char *log = std::getenv("KREMA_TEST_KWIN_LOG");
-    const char *runtime = std::getenv("XDG_RUNTIME_DIR");
-    const char *config = std::getenv("XDG_CONFIG_HOME");
-    const char *display = std::getenv("WAYLAND_DISPLAY");
-    if (!log || !runtime || !config || !display) {
-        return false;
-    }
-    const auto scratch = std::filesystem::path(log).parent_path();
-    std::error_code error;
-    return runtime == scratch / "runtime" && config == scratch / "config" && std::string_view(display) == "krema-test"
-        && std::filesystem::is_socket(scratch / "runtime" / display, error);
-}
 
 struct App {
     std::unique_ptr<KremaSettings> settings;
@@ -575,10 +554,7 @@ TEST_CASE("Windows that are minimized from the start do not show the dock", "[mi
 
 int main(int argc, char *argv[])
 {
-    if (!isIsolated()) {
-        std::fputs("Refusing to run in this session. Use: dbus-run-session -- tests/run-with-kwin.sh <this test>\n", stderr);
-        return 1;
-    }
+    krema::test::requireIsolatedSession();
     if (argc > 2 && qstrcmp(argv[1], kControlArg) == 0) {
         return runControlWindow(argc, argv);
     }

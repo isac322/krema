@@ -5,6 +5,8 @@
 
 #include "utils/surfacegeometry.h"
 
+#include <algorithm>
+
 TEST_CASE("Surface geometry calculations", "[geometry]")
 {
     SECTION("Zoom overflow height")
@@ -31,6 +33,20 @@ TEST_CASE("Surface geometry calculations", "[geometry]")
         REQUIRE(krema::tooltipClearance(48, 8, 4.0) == 144);
         // 64 px of panel, 144 px of icon past it and the label's 90 px.
         REQUIRE(krema::surfaceHeight(48, 8, 4.0, 90, 0) == 298);
+    }
+
+    SECTION("The fitting zoom stays within the setting, down to no room at all")
+    {
+        for (double wanted : {1.0, 1.8, 2.0, 2.0000001, 8.0}) {
+            for (int depth : {0, 48, 1080}) {
+                for (int length : {0, 40, 1920}) {
+                    CAPTURE(wanted, depth, length);
+                    const double zoom = krema::fittingZoomFactor(wanted, 96, 8, 36, 8, depth, length);
+                    CHECK(zoom <= wanted);
+                    CHECK(zoom >= std::min(wanted, 2.0));
+                }
+            }
+        }
     }
 
     SECTION("A magnified icon and its label fit on the screen")

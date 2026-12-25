@@ -30,6 +30,10 @@ add_executable(krema_unit_tests
 # Catch2's fatal assertions must unwind scoped fixtures.
 kde_target_enable_exceptions(krema_unit_tests PRIVATE)
 
+# Some distributions build with these: undefined calls such as std::clamp() with
+# crossed bounds must fail here first.
+target_compile_definitions(krema_unit_tests PRIVATE _GLIBCXX_ASSERTIONS)
+
 target_link_libraries(krema_unit_tests PRIVATE
     Catch2::Catch2WithMain
     Qt6::Test

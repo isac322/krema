@@ -231,7 +231,9 @@ struct DockZoomLayout {
     const double roomL = std::max(0.0, restBackgroundStart - minEdge);
     const double roomR = std::max(0.0, maxEdge - restBackgroundEnd);
     double fitted = std::min(growth, roomL + roomR);
-    double leading = std::clamp(fitted * leadingShare, fitted - roomR, roomL);
+    // Not std::clamp(): when both rooms are full, fitted - roomR can round to
+    // just above roomL, and clamp is undefined for crossed bounds.
+    double leading = std::min(std::max(fitted * leadingShare, fitted - roomR), roomL);
     if (smoothing > 0.0 && fitted > 0.0) {
         // Growth that one end has no room for and the other end takes over
         // pushes the magnified icon off the cursor. Give it up instead.

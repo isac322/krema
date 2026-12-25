@@ -524,6 +524,58 @@ TEST_CASE("Parabolic zoom growth is capped by the surface bounds", "[zoom][layou
     }
 }
 
+// Rooms whose sum rounds up used to give std::clamp() crossed bounds, which
+// aborts on distributions that build with libstdc++ assertions.
+TEST_CASE("The dock zoom layout is defined at the limits of its input", "[zoom][layout]")
+{
+    constexpr double icon = 48.0;
+    constexpr double spacing = 4.0;
+    constexpr double padding = 8.0;
+    constexpr double start = 100.3;
+    for (int count : {1, 2, 11}) {
+        const double end = start + count * (icon + spacing) - spacing;
+        for (double zoom : {1.0, 1.8, 2.0, 8.0}) {
+            for (double spread : {0.6, 1.2, 2.4}) {
+                for (auto style : {krema::ZoomStyle::Parabolic, krema::ZoomStyle::InPlace}) {
+                    for (double left : {0.0, 0.1, 0.7, 10.3, 400.0}) { // 0 to 10.3: less than the icon grows
+                        for (double right : {0.0, 0.2, 0.6, 33.1, 400.0}) {
+                            CAPTURE(count, zoom, spread, static_cast<int>(style), left, right);
+                            const double backgroundStart = start - padding;
+                            const double backgroundEnd = end + padding;
+                            bool finite = true;
+                            bool bounded = true;
+                            for (double cursor = start - 10.0; cursor <= end + 10.0; cursor += 6.7) {
+                                const auto layout = krema::computeDockZoom(count,
+                                                                           start,
+                                                                           icon,
+                                                                           spacing,
+                                                                           -1,
+                                                                           0.0,
+                                                                           backgroundStart,
+                                                                           backgroundEnd,
+                                                                           zoom,
+                                                                           style,
+                                                                           true,
+                                                                           cursor,
+                                                                           backgroundStart - left,
+                                                                           backgroundEnd + right,
+                                                                           spread);
+                                for (std::size_t i = 0; i < layout.offsets.size(); ++i) {
+                                    finite = finite && std::isfinite(layout.offsets[i]) && std::isfinite(layout.scales[i]);
+                                }
+                                bounded = bounded && layout.leadingGrowth >= 0.0 && layout.leadingGrowth <= left + 1e-9 && layout.trailingGrowth >= -1e-9
+                                    && layout.trailingGrowth <= right + 1e-9;
+                            }
+                            CHECK(finite);
+                            CHECK(bounded);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 TEST_CASE("In-place dock zoom scales without moving anything", "[zoom][layout]")
 {
     for (double maxZoom : kZoomLevels) {

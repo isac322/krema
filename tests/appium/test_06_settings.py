@@ -2536,11 +2536,14 @@ def test_set035_minimize_reveal_applies_to_hiding_modes_autosaves_and_persists(k
     wait_until(lambda: [e.get_attribute("name") for e in krema.find_all(SIDEBAR)] == ["Behavior"], message="only Behavior found")
     inp.key("Return")
     wait_until(lambda: current_page(krema) == "Behavior", message="Behavior opened by the search")
-    view = page_viewport(krema)
+
+    # Within the page, below its stage. The page cannot know where KWin placed
+    # the window, so unlike page_viewport() this ignores a dock in front of it.
+    page = Rect.of(krema.wait_for(f"{SETTINGS}//{PAGE_ROLE}[@name='Behavior']"))
 
     def in_view() -> bool:
         r = Rect.of(krema.wait_for(MINIMIZE_SWITCH))
-        return bool(r.width) and r.y >= pinned_bottom(krema, view) and r.y + r.height <= view.y + view.height
+        return bool(r.width) and r.y >= pinned_bottom(krema, page) and r.y + r.height <= page.y + page.height
 
     wait_until(in_view, message="switch scrolled into view by the search")
     inp.key("Escape")

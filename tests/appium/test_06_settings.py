@@ -1225,6 +1225,7 @@ def test_set011_zoom_animation_presets_and_custom_apply_and_persist(krema: Krema
     wait_until(lambda: config_value(krema, "ZoomAnimationPreset") == "4", message="kremarc ZoomAnimationPreset=4")
     duration = focus_slider(krema, ZOOM_IN_DURATION)
     assert slider_value(duration) == 180.0
+    assert slider_value(krema.wait_for(FOLLOW_DELAY)) == 70.0
     assert current_card(krema, ZOOM_OUT_EASING) == "Ease in and out"
     for _ in range(2):
         inp.key("up")
@@ -1275,6 +1276,49 @@ def test_set011_zoom_animation_presets_and_custom_apply_and_persist(krema: Krema
 
     pick(krema, ZOOM_ANIMATION, "Natural")
     wait_until(lambda: config_value(krema, "ZoomAnimationPreset") in ("0", None), message="Natural preset saved")
+    close_settings(krema)
+
+
+FOLLOW_DELAY = f"{SETTINGS}//slider[@name='Follow delay']"
+
+
+@pytest.mark.kremarc({"PinnedLaunchers": [], "PreviewEnabled": False, "ZoomAnimationPreset": 4})
+def test_set011_follow_delay_drag_undo_and_restart(krema: Krema, apps: TestWindows) -> None:
+    """A Custom animation from before the setting existed stays on the pointer;
+    the handle on the curve changes that, live and for good."""
+    apps.open("Alpha")
+    open_settings(krema)
+    handle = focus_slider(krema, FOLLOW_DELAY)
+    assert slider_value(handle) == 0.0
+    inp.key("up")
+    wait_until(lambda: config_value(krema, "ZoomFollowDelay") == "10", message="kremarc ZoomFollowDelay=10")
+    inp.key("end")
+    wait_until(lambda: config_value(krema, "ZoomFollowDelay") == "1000", message="kremarc ZoomFollowDelay=1000")
+    wait_until(lambda: not button_enabled(krema, "Redo") and button_enabled(krema, "Undo"), message="an undo step")
+    time.sleep(0.8)  # the drag must not join the keyboard's undo step
+
+    hover_ready(krema, "Alpha")
+    krema.move_away()
+
+    x, y = krema.screen_rect(scroll_into_view(krema, FOLLOW_DELAY), "settings").center
+    inp.drag((x, y), (x - 200, y))
+    wait_until(lambda: slider_value(krema.wait_for(FOLLOW_DELAY)) == 0.0, message="dragged back onto the pointer")
+    wait_until(lambda: config_value(krema, "ZoomFollowDelay") == "0", message="kremarc ZoomFollowDelay=0")
+    inp.key("ctrl", "z")
+    wait_until(lambda: slider_value(krema.wait_for(FOLLOW_DELAY)) == 1000.0, message="the drag is one undo step")
+
+    # The default is not written to kremarc; it must not be taken for an old
+    # Custom animation on the next start.
+    focus_slider(krema, FOLLOW_DELAY)
+    inp.key("home")
+    for _ in range(7):
+        inp.key("up")
+    wait_until(lambda: slider_value(krema.wait_for(FOLLOW_DELAY)) == 70.0, message="follow delay 70 ms")
+    wait_until(lambda: config_value(krema, "ZoomFollowDelay") in ("70", None), message="kremarc ZoomFollowDelay=70")
+    close_settings(krema)
+    krema.restart()
+    open_settings(krema)
+    assert slider_value(scroll_into_view(krema, FOLLOW_DELAY)) == 70.0
     close_settings(krema)
 
 

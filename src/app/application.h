@@ -44,8 +44,10 @@ public:
     /// Migrates settings written by older Krema releases. A legacy
     /// ZoomAnimationDuration key becomes the Custom zoom animation preset with
     /// that duration and an ease-out curve in both directions (unless a preset
-    /// is already stored); the legacy key is always removed and @p settings
-    /// saved. Call right after load().
+    /// is already stored); the legacy key is always removed. A Custom
+    /// animation from before ZoomFollowDelay existed gets a delay of 0, once
+    /// per configuration. @p settings are saved if anything changed. Call
+    /// right after load().
     static void migrateLegacySettings(KremaSettings *settings);
 
 private:

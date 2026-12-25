@@ -7,6 +7,7 @@ add_executable(krema_unit_tests
     smoke_test.cpp
     test_catch2_cleanup.cpp
     test_zoom_calculator.cpp
+    test_pointer_glide.cpp
     test_surface_geometry.cpp
     test_input_region.cpp
     test_panel_inset.cpp

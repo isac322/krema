@@ -425,6 +425,36 @@ Item {
             mouseMove(stage, -1, -1)
         }
 
+        // Whatever room a strongly zoomed dock leaves, the popup fits into it.
+        function test_popupFitsTheRoomBesideTheDock_data() {
+            return [
+                { tag: "bottom, plenty", edge: 1, length: 1008, depth: 500, index: 1, windows: 3, full: true },
+                { tag: "bottom, single", edge: 1, length: 1008, depth: 170, index: 0, windows: 1 },
+                { tag: "bottom, group", edge: 1, length: 1008, depth: 170, index: 1, windows: 3 },
+                { tag: "top, narrow", edge: 0, length: 500, depth: 400, index: 1, windows: 3 },
+                { tag: "left, group", edge: 2, length: 584, depth: 300, index: 1, windows: 3 },
+                { tag: "right, tight", edge: 3, length: 584, depth: 160, index: 1, windows: 3 },
+            ]
+        }
+
+        function test_popupFitsTheRoomBesideTheDock(data) {
+            const vertical = data.edge >= 2
+            DockView.edge = data.edge
+            PreviewController.maxContentLength = data.length
+            PreviewController.maxContentDepth = data.depth
+            let popup = makePopup()
+            show(data.index, "App")
+            tryVerify(() => thumbs(popup).length === data.windows)
+            verify(waitForPolish(stage.Window.window))
+            const box = container(popup)
+            verify(box.width <= (vertical ? data.depth : data.length), "width " + box.width)
+            verify(box.height <= (vertical ? data.length : data.depth), "height " + box.height)
+            for (const t of thumbs(popup)) {
+                verify(t.thumbnailWidth >= 40, "thumbnail " + t.thumbnailWidth)
+                if (data.full) compare(t.thumbnailWidth, DockSettings.previewThumbnailSize)
+            }
+        }
+
         function test_pinnedLastWindowCloseHidesPopupAndEndsKeyboardNav() {
             let popup = makePopup()
             show(0, "Dolphin")

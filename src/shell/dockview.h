@@ -45,6 +45,11 @@ class DockView : public QQuickView
     Q_PROPERTY(qreal displayedEdgeDistance READ displayedEdgeDistance WRITE setDisplayedEdgeDistance NOTIFY displayedEdgeDistanceChanged)
     Q_PROPERTY(int shadowOverflow READ shadowOverflow NOTIFY shadowOverflowChanged)
     Q_PROPERTY(int iconCacheVersion READ iconCacheVersion NOTIFY iconCacheVersionChanged)
+    /// The icon size of this dock's screen (per-screen override or global).
+    Q_PROPERTY(int iconSize READ iconSize NOTIFY iconSizeChanged)
+    /// The zoom factor of this dock's screen (per-screen override or global),
+    /// or as much of it as fits on the screen (krema::fittingZoomFactor()).
+    Q_PROPERTY(qreal maxZoomFactor READ maxZoomFactor NOTIFY maxZoomFactorChanged)
     Q_PROPERTY(int edge READ edge NOTIFY edgeChanged)
     Q_PROPERTY(bool isVertical READ isVertical NOTIFY edgeChanged)
     Q_PROPERTY(int sideTooltipReserve READ sideTooltipReserve WRITE setSideTooltipReserve NOTIFY sideTooltipReserveChanged)
@@ -82,6 +87,8 @@ public:
     void setDisplayedEdgeDistance(qreal distance);
     [[nodiscard]] int shadowOverflow() const;
     [[nodiscard]] int iconCacheVersion() const;
+    [[nodiscard]] int iconSize() const;
+    [[nodiscard]] qreal maxZoomFactor() const;
     [[nodiscard]] int edge() const;
     [[nodiscard]] bool isVertical() const;
     [[nodiscard]] int sideTooltipReserve() const;
@@ -102,7 +109,9 @@ public:
     /// Same depth as panelBarHeight(), following the displayed motion target.
     [[nodiscard]] int displayedPanelBarHeight() const;
     /// Outward visual extent needed by zoomed and bouncing icons.
-    Q_INVOKABLE int animationOverflowHeight() const;
+    [[nodiscard]] int animationOverflowHeight() const;
+    /// How far a fully magnified icon reaches past the panel, without bouncing.
+    [[nodiscard]] int zoomOverflowHeight() const;
 
     /// Depth of the space other always-visible panels reserve on the dock's
     /// edge while the gap is measured from panels; 0 otherwise.
@@ -143,7 +152,8 @@ public:
 
     /// Dock zoom layout for QML (see krema::computeDockZoom).
     /// @p style is a krema::ZoomStyle int (0=Parabolic, 1=InPlace);
-    /// unknown values fall back to Parabolic. @p boundary is the first item
+    /// unknown values fall back to Parabolic. @p spread is the Gaussian width
+    /// of the zoom curve in icon sizes. @p boundary is the first item
     /// in the second zone, or -1 when no separator is present. @p boundaryGap
     /// is the fixed extra primary-axis gap inserted before it.
     /// minEdge/maxEdge bound the grown background (pass -Infinity/Infinity for
@@ -160,13 +170,14 @@ public:
                                        qreal restBackgroundEnd,
                                        qreal maxZoomFactor,
                                        int style,
+                                       qreal spread,
                                        bool active,
                                        qreal cursor,
                                        qreal minEdge,
                                        qreal maxEdge) const;
 
     /// Report the panel fill inside the border as drawn (surface frame,
-    /// logical pixels). Takes effect with the setPanelRect() that follows it.
+    /// logical pixels). With a border it is the blur region.
     Q_INVOKABLE void setFillRect(const QRectF &rect, qreal cornerRadius);
 
     /// See the pointerInside property.
@@ -190,6 +201,8 @@ Q_SIGNALS:
     void floatingPaddingChanged();
     void shadowOverflowChanged();
     void iconCacheVersionChanged();
+    void iconSizeChanged();
+    void maxZoomFactorChanged();
     void edgeChanged();
     void sideTooltipReserveChanged();
     void pointerInsideChanged();
@@ -205,6 +218,8 @@ protected:
 
 private:
     void updateCompositorEffects();
+    /// Depth the in-scene tooltip needs past the panel.
+    [[nodiscard]] int tooltipReserve() const;
     /// Never let a drag end as Move: its source may then delete the files.
     void keepDragCopyOnly(QEvent *event);
 
@@ -235,6 +250,7 @@ private:
     TaskIconProvider *m_iconProvider = nullptr;
     int m_iconCacheVersion = 0;
     int m_sideTooltipReserve = 0;
+    qreal m_appliedZoomFactor = 0; // maxZoomFactor() at the last updateSize()
     DockPlatform::Edge m_edge = DockPlatform::Edge::Bottom;
     std::shared_ptr<KWinPanelWatcher> m_panelWatcher;
     QMetaObject::Connection m_screenGeometryConnection;

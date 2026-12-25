@@ -25,6 +25,8 @@ QtObject {
     readonly property size screenSize: Qt.size(1920, 1080)
     readonly property real screenAspect: screenSize.width / screenSize.height
 
+    readonly property var zoomOverrides: []
+    readonly property real highestZoomFactor: 8.0
     readonly property bool canUndo: false
     readonly property bool canRedo: false
     readonly property var undoKeys: []
@@ -37,11 +39,11 @@ QtObject {
 
     // Production SettingsWindow::zoomLayout (krema::computeDockZoom), not a copy.
     function zoomLayout(count, restStart, iconSize, spacing, boundary, boundaryGap,
-                        restBackgroundStart, restBackgroundEnd, maxZoomFactor, style,
+                        restBackgroundStart, restBackgroundEnd, maxZoomFactor, style, spread,
                         active, cursor, minEdge, maxEdge) {
         return ZoomLayoutEngine.zoomLayout(count, restStart, iconSize, spacing, boundary,
                                            boundaryGap, restBackgroundStart, restBackgroundEnd,
-                                           maxZoomFactor, style, active, cursor,
+                                           maxZoomFactor, style, spread, active, cursor,
                                            minEdge, maxEdge)
     }
 }

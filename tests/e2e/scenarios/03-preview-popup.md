@@ -523,3 +523,23 @@ another running application sits in front of it in the dock.
 
 **Verification:** AT-SPI, `pactl list sink-inputs`, D-Bus calls received by the players
 **Automated:** `tests/integration/test_app_media.cpp` and `tests/unit/test_media_owner.cpp` (`[security]`), `tests/qml/tst_media_controls.qml` (`test_markupIsShownAsText`, `test_clickBelongsToThePressedPlayer`). Streams need an audio server and are a manual check.
+
+---
+
+## TC PREV-017: Previews fit beside a strongly zoomed dock on a small screen
+
+**Precondition:** Output of 1024x600 or 1366x768, `IconSize=96`, `MaxZoomFactor=4` and `8`, one app with a single window and one with at least four.
+
+**Steps:**
+1. Hover the app with one window, then the one with four, and wait for each preview.
+2. Move the pointer from the icon onto the preview.
+3. Repeat with the dock on all four edges.
+
+**Expected:**
+- The whole popup, with the app name and every thumbnail and title, is on screen
+- Thumbnails are smaller, or in several rows, only where the size from the settings does not fit
+- The preview stays open while the pointer crosses over to it
+
+**Verification:** AT-SPI (popup extents), KWin window list (preview surface), screenshots
+
+**Automated:** `tests/qml/tst_preview_popup.qml::test_popupFitsTheRoomBesideTheDock`

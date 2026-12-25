@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - Added an optional border around the dock panel in Settings -> Look, so the dock stands out from a busy wallpaper. Pull the edge of the dock preview to make it thicker, and choose the system header color, the accent color, or a color of your own with transparency. It is independent of the material and its opacity (#165).
 - Added **Show the dock when an app calls** to the Behavior settings for Auto hide and Dodge windows: the hidden dock slides in and plays the attention animation without taking focus, for a set time or until you answer the app, and stays hidden during Do Not Disturb. Off by default (#170).
+- Added a way to choose how many icons around the pointer magnify: on the Size & Zoom page, pull the zoom curve over the dock wider or narrower (#122).
 - Added an optional Trash item (Settings → Behavior → Items in the dock). It uses the full-color theme icon and shows whether the Trash is empty, opens it with a click, moves files dropped on it to the Trash, empties it from the context menu after a confirmation, and can be dragged to any place, in the dock or in its picture in Settings. It is not available in the Flatpak package (#93).
 - With the Trash item, dragging files to the screen edge brings up a hidden dock, so they can be dropped on it in the Auto hide and Dodge windows modes.
 - Added an optional app menu button to the dock: a searchable menu of all installed apps with categories, full keyboard use, and "Pin to Dock" from its right-click menu. Turn it on under Settings > Position; a global shortcut can be assigned in System Settings (#166).
@@ -29,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Renamed the "Pinned and running apps" group of the Behavior settings to "Items in the dock"; its picture showed all pinned apps instead of the first few.
 - Hovering the dock used about 40% less CPU time
 - Closing Settings gave most of its memory back, and opening it repeatedly no longer made Krema grow
+- Raised the highest zoom factor from 2 to 8. An icon grows at most as far as it and its name fit on the screen.
 - Krema no longer filled the system journal with debug messages; start it with `QT_LOGGING_RULES="krema.*=true"` to see them
 - Window previews used the dock's blur and tint when the dock style is Acrylic.
 - Previews of minimized windows stayed live instead of showing only the app icon.
@@ -65,6 +67,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Stopped panel changes from showing or hiding the dock before its show or hide delay had passed.
 - Showed the missing icon on the close button of window previews.
 - Showed window titles, app names and monitor names that contain HTML tags or line breaks as one plain line in window previews, dock tooltips and Settings. A web page could make Krema load an image through its title before.
+- Kept magnified icons at the ends of a nearly full dock on screen instead of cutting them off.
+- Made a per-screen `IconSize` or `MaxZoomFactor` in the configuration file apply to the whole dock of that screen, not only to the space reserved for it.
+- Let clicks beside and above magnified icons reach the windows below, and kept the pointer on an enlarged icon that reaches past either end of the dock.
+- Fixed a crash when icons zoomed in a dock almost as long as the screen, on distributions that build with extra library checks, such as Fedora and Arch Linux.
+- Made the badges of a bouncing icon move with it instead of staying behind.
+- Fitted window previews into the space a strongly zoomed dock leaves on small screens instead of cutting them off.
+- Kept the tooltip of an icon near the screen edge fully visible instead of cutting off long names.
 
 ## [0.14.0] - 2026-12-24
 

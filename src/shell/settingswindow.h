@@ -40,6 +40,11 @@ class SettingsWindow : public QObject
     Q_OBJECT
 
     Q_PROPERTY(QVariantList availableScreens READ availableScreens NOTIFY availableScreensChanged)
+    /// Screens with a dock whose MaxZoomFactor is overridden: maps with their
+    /// name and factor.
+    Q_PROPERTY(QVariantList zoomOverrides READ zoomOverrides NOTIFY zoomOverridesChanged)
+    /// Highest MaxZoomFactor that krema.kcfg allows.
+    Q_PROPERTY(qreal highestZoomFactor READ highestZoomFactor CONSTANT)
     Q_PROPERTY(bool hasSelectedMonitorFallback READ hasSelectedMonitorFallback NOTIFY hasSelectedMonitorFallbackChanged)
     /// Current Plasma wallpaper image of the primary screen (empty if unknown).
     Q_PROPERTY(QUrl wallpaperUrl READ wallpaperUrl NOTIFY wallpaperUrlChanged)
@@ -95,6 +100,8 @@ public:
     /// Value-only output rows: name, label, available and primary. Saved
     /// disconnected selections remain present until the user removes them.
     [[nodiscard]] QVariantList availableScreens() const;
+    [[nodiscard]] QVariantList zoomOverrides() const;
+    [[nodiscard]] qreal highestZoomFactor() const;
     [[nodiscard]] bool hasSelectedMonitorFallback() const;
     [[nodiscard]] QUrl wallpaperUrl() const;
     [[nodiscard]] QSize wallpaperThumbnailSize() const;
@@ -131,7 +138,8 @@ public:
     /// Zoom layout for settings previews (MiniDock), identical to
     /// DockView::zoomLayout (see krema::computeDockZoom).
     /// @p style is a krema::ZoomStyle int (0=Parabolic, 1=InPlace);
-    /// unknown values fall back to Parabolic. @p boundary is the first item
+    /// unknown values fall back to Parabolic. @p spread is the Gaussian width
+    /// of the zoom curve in icon sizes. @p boundary is the first item
     /// in the second zone, or -1 when no separator is present. @p boundaryGap
     /// is the fixed extra primary-axis gap inserted before it.
     /// minEdge/maxEdge bound the grown background (pass -Infinity/Infinity for
@@ -148,6 +156,7 @@ public:
                                        qreal restBackgroundEnd,
                                        qreal maxZoomFactor,
                                        int style,
+                                       qreal spread,
                                        bool active,
                                        qreal cursor,
                                        qreal minEdge,
@@ -156,6 +165,7 @@ public:
 Q_SIGNALS:
     void visibleChanged(bool visible);
     void availableScreensChanged();
+    void zoomOverridesChanged();
     void hasSelectedMonitorFallbackChanged();
     void wallpaperUrlChanged();
     void screenGeometryChanged();
@@ -180,6 +190,7 @@ private:
     void releaseEngine();
     void watchScreen(QScreen *screen);
     void updateAvailableScreens();
+    void updateZoomOverrides();
     void updateScreenGeometry();
     void updateWallpaper();
     void keepWallpaperWarm(QQuickWindow *win);
@@ -196,6 +207,7 @@ private:
     QList<QPointer<QQuickWindow>> m_closedWindows;
     QVariantList m_availableScreens;
     QStringList m_recentColors;
+    QVariantList m_zoomOverrides;
     bool m_hasSelectedMonitorFallback = false;
     bool m_visible = false;
     QUrl m_wallpaperUrl;

@@ -81,6 +81,16 @@ FocusScope {
     /// The user moved the handle; clamped and snapped to stepSize.
     signal moved(real value)
 
+    /// Start and end a drag from a larger grab area of the owner, as if the
+    /// handle itself was pressed: with focus and Escape. The owner sets the
+    /// value while `pressed`.
+    function grab() {
+        control.beginDrag()
+    }
+    function release() {
+        control.endDrag()
+    }
+
     // Last pointer position of a drag, in parent coordinates. At a limit the
     // pointer leaves the handle behind and may run into the bubble.
     property point _pointer: Qt.point(NaN, NaN)

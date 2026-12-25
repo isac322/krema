@@ -225,13 +225,6 @@ void DockVisibilityController::setHovered(bool hovered)
         m_hideTimer.setInterval(m_hideDelay);
     }
 
-    // Update input region: hovered → include zoom overflow, unhovered → panel only.
-    // When interacting (e.g. preview open) and mouse leaves dock, skip input region
-    // shrink to prevent compositor pointer-focus oscillation between surfaces.
-    if (m_interactingCount == 0 || hovered) {
-        applyInputRegion();
-    }
-
     updateHoveredState(false);
 }
 
@@ -330,8 +323,9 @@ void DockVisibilityController::setDodgeActiveOnly(bool activeOnly)
     }
 }
 
-void DockVisibilityController::setPanelRect(qreal x, qreal y, qreal width, qreal height)
+void DockVisibilityController::setPanelRect(qreal x, qreal y, qreal width, qreal height, const QVariantList &extraInputRects)
 {
+    const QRect before(m_panelX, m_panelY, m_panelWidth, m_panelHeight);
     m_panelX = static_cast<int>(x);
     m_panelY = static_cast<int>(y);
     m_panelWidth = static_cast<int>(width);
@@ -339,13 +333,20 @@ void DockVisibilityController::setPanelRect(qreal x, qreal y, qreal width, qreal
 
     qCDebug(lcVisibility) << "setPanelRect: y=" << m_panelY << "visible=" << m_visible;
 
-    // Reapply input region with the updated panel geometry
+    m_extraInputRects.clear();
+    for (const QVariant &rect : extraInputRects) {
+        m_extraInputRects.append(rect.toRectF().toAlignedRect());
+    }
+
+    // Reapply input region with the updated geometry
     applyInputRegion();
 
     // Update overlap model's region geometry for SmartHide/DodgeWindows
     updateRegionGeometry();
 
-    Q_EMIT panelRectChanged();
+    if (QRect(m_panelX, m_panelY, m_panelWidth, m_panelHeight) != before) {
+        Q_EMIT panelRectChanged();
+    }
 }
 
 void DockVisibilityController::setRestExtent(qreal start, qreal length, qreal thickness)
@@ -376,15 +377,6 @@ void DockVisibilityController::setHideDelay(int ms)
     m_hideDelay = ms;
     m_hideTimer.setInterval(ms);
     qCDebug(lcVisibility) << "Hide delay set to:" << ms << "ms";
-}
-
-void DockVisibilityController::setZoomOverflowHeight(int height)
-{
-    if (m_zoomOverflowHeight == height) {
-        return;
-    }
-    m_zoomOverflowHeight = height;
-    applyInputRegion();
 }
 
 void DockVisibilityController::setEdgeInset(int inset)
@@ -674,15 +666,6 @@ void DockVisibilityController::applyKeyboardInteractivity()
     }
 }
 
-void DockVisibilityController::setZoomOverflowSuppressed(bool suppressed)
-{
-    if (m_zoomOverflowSuppressed == suppressed) {
-        return;
-    }
-    m_zoomOverflowSuppressed = suppressed;
-    applyInputRegion();
-}
-
 void DockVisibilityController::setInteracting(bool interacting)
 {
     if (interacting) {
@@ -696,12 +679,6 @@ void DockVisibilityController::setInteracting(bool interacting)
     } else {
         m_interactingCount = qMax(0, m_interactingCount - 1);
         qCDebug(lcVisibility) << "Interaction lock released, count:" << m_interactingCount;
-
-        // setHovered(false) kept the zoom area in the input region while
-        // interacting: give it back now that the pointer is elsewhere.
-        if (m_interactingCount == 0 && !m_surfaceHovered) {
-            applyInputRegion();
-        }
 
         // When all interactions are done and mouse is not hovering, start hide timer
         if (m_interactingCount == 0 && !m_hovered) {
@@ -750,10 +727,8 @@ void DockVisibilityController::applyInputRegion()
     params.panelY = m_panelY;
     params.panelWidth = m_panelWidth;
     params.panelHeight = m_panelHeight;
-    params.zoomOverflowHeight = m_zoomOverflowHeight;
     params.visible = m_visible;
-    // Zoom overflow is only needed while the pointer is on the dock surface.
-    params.hovered = m_surfaceHovered && !m_zoomOverflowSuppressed;
+    params.extraRects = m_extraInputRects;
     params.edge = static_cast<int>(m_platform->edge());
     params.edgeInset = m_edgeInset;
     params.externalEdgeTrigger = isExternalEdgeTriggerActive();

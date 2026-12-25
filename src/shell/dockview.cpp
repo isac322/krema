@@ -234,8 +234,7 @@ int DockView::shadowOverflow() const
         return 0;
     }
 
-    const int iconSize = m_screenSettings ? m_screenSettings->iconSize() : m_settings->iconSize();
-    return krema::shadowOverflowHeight(iconSize + s_padding * 2,
+    return krema::shadowOverflowHeight(iconSize() + s_padding * 2,
                                        isVertical() ? m_settings->shadowLightX() : m_settings->shadowLightY(),
                                        m_settings->shadowLightZ(),
                                        m_settings->shadowElevation(),
@@ -333,6 +332,32 @@ QObject *DockView::readDrag()
 int DockView::iconCacheVersion() const
 {
     return m_iconCacheVersion;
+}
+
+qreal DockView::maxZoomFactor() const
+{
+    const qreal wanted = m_screenSettings ? m_screenSettings->maxZoomFactor() : m_settings->maxZoomFactor();
+    if (!screen()) {
+        return wanted;
+    }
+    const QSize size = screen()->geometry().size();
+    return krema::fittingZoomFactor(wanted,
+                                    iconSize(),
+                                    s_padding,
+                                    tooltipReserve(),
+                                    floatingPadding(),
+                                    isVertical() ? size.width() : size.height(),
+                                    isVertical() ? size.height() : size.width());
+}
+
+int DockView::tooltipReserve() const
+{
+    return isVertical() ? std::max(s_tooltipReserve, m_sideTooltipReserve) : s_tooltipReserve;
+}
+
+int DockView::iconSize() const
+{
+    return m_screenSettings ? m_screenSettings->iconSize() : m_settings->iconSize();
 }
 
 int DockView::edge() const
@@ -447,14 +472,12 @@ void DockView::setScreenSettings(ScreenSettings *screenSettings)
 
 int DockView::panelBarHeight() const
 {
-    const int iconSize = m_screenSettings ? m_screenSettings->iconSize() : m_settings->iconSize();
-    return krema::panelBarHeight(iconSize, s_padding, floatingPadding());
+    return krema::panelBarHeight(iconSize(), s_padding, floatingPadding());
 }
 
 int DockView::displayedPanelBarHeight() const
 {
-    const int iconSize = m_screenSettings ? m_screenSettings->iconSize() : m_settings->iconSize();
-    return krema::panelBarHeight(iconSize, s_padding, qRound(m_displayedEdgeDistance));
+    return krema::panelBarHeight(iconSize(), s_padding, qRound(m_displayedEdgeDistance));
 }
 
 DockPlatform *DockView::platform() const
@@ -477,6 +500,7 @@ QVariantMap DockView::zoomLayout(int count,
                                  qreal restBackgroundEnd,
                                  qreal maxZoomFactor,
                                  int style,
+                                 qreal spread,
                                  bool active,
                                  qreal cursor,
                                  qreal minEdge,
@@ -492,6 +516,7 @@ QVariantMap DockView::zoomLayout(int count,
                              restBackgroundEnd,
                              maxZoomFactor,
                              style,
+                             spread,
                              active,
                              cursor,
                              minEdge,
@@ -500,18 +525,21 @@ QVariantMap DockView::zoomLayout(int count,
 
 void DockView::updateSize()
 {
-    const int iconSize = m_screenSettings ? m_screenSettings->iconSize() : m_settings->iconSize();
-    const double maxZoom = m_screenSettings ? m_screenSettings->maxZoomFactor() : m_settings->maxZoomFactor();
+    const int iconSize = this->iconSize();
+    const double maxZoom = maxZoomFactor();
     // Allocate the largest edge distance seen during a displayed transition;
     // the QML panel itself follows displayedEdgeDistance independently.
     const int targetPadding = floatingPadding();
     if (m_surfaceFloatingPadding < 0) {
         m_surfaceFloatingPadding = targetPadding;
     }
-    const int tooltipReserve = isVertical() ? std::max(s_tooltipReserve, m_sideTooltipReserve) : s_tooltipReserve;
-    const int shadowOverflow = this->shadowOverflow();
-    const int h = krema::surfaceHeight(iconSize, s_padding, maxZoom, tooltipReserve, m_surfaceFloatingPadding, shadowOverflow);
     const QRect screenGeo = screen() ? screen()->geometry() : QRect();
+    int h = krema::surfaceHeight(iconSize, s_padding, maxZoom, tooltipReserve(), m_surfaceFloatingPadding, shadowOverflow());
+    // What the reserve for bouncing icons and the shadow adds past the screen
+    // is never seen, but would cost graphics memory.
+    if (const int screenDepth = isVertical() ? screenGeo.width() : screenGeo.height(); screenDepth > 0) {
+        h = std::min(h, screenDepth);
+    }
 
     if (isVertical()) {
         // Vertical dock: h becomes width, screen height becomes height
@@ -531,20 +559,22 @@ void DockView::updateSize()
     // when the dock is measured past existing panels.
     const int exclusiveZone = krema::screenReserveDepth(iconSize, s_padding, floatingPadding(), m_panelInset.reserved);
     m_platform->setExclusiveZone(m_settings->reserveScreenSpace() ? exclusiveZone : 0);
-
-    if (m_visibilityController) {
-        // The input mask must cover the same animated extent as the surface;
-        // launch and attention bounces can extend beyond zoom-only growth.
-        m_visibilityController->setZoomOverflowHeight(animationOverflowHeight());
-    }
     Q_EMIT shadowOverflowChanged();
+
+    if (m_appliedZoomFactor != maxZoom) {
+        m_appliedZoomFactor = maxZoom;
+        Q_EMIT maxZoomFactorChanged();
+    }
 }
 
 int DockView::animationOverflowHeight() const
 {
-    const int iconSize = m_screenSettings ? m_screenSettings->iconSize() : m_settings->iconSize();
-    const double maxZoom = m_screenSettings ? m_screenSettings->maxZoomFactor() : m_settings->maxZoomFactor();
-    return krema::animationOverflowHeight(iconSize, s_padding, maxZoom);
+    return krema::animationOverflowHeight(iconSize(), s_padding, maxZoomFactor());
+}
+
+int DockView::zoomOverflowHeight() const
+{
+    return std::max(0, static_cast<int>(std::ceil(krema::zoomedCellGrowth(iconSize(), maxZoomFactor()))) - s_padding);
 }
 
 void DockView::handleScreenChanged(QScreen *newScreen)
@@ -656,8 +686,14 @@ void DockView::handleScreenLockChanged(bool active)
 
 void DockView::setFillRect(const QRectF &rect, qreal cornerRadius)
 {
+    if (m_fillRect == rect && m_fillRadius == cornerRadius) {
+        return;
+    }
     m_fillRect = rect;
     m_fillRadius = cornerRadius;
+    if (m_settings->borderEnabled()) {
+        applyBackgroundStyle();
+    }
 }
 
 void DockView::applyBackgroundStyle()

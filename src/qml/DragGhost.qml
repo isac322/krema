@@ -45,7 +45,7 @@ Item {
     function lift(item, grab) {
         finish()
         _source = item.iconSource
-        _sourceSize = item.iconSourceSize
+        _pixels = item.iconPixels
         _name = item.displayName
         _fromScale = item.currentScale
         _fromOpacity = item.iconOpacity
@@ -92,7 +92,7 @@ Item {
     // Lift: 0 = in its slot, 1 = at the pointer in rest size
     property real _lift: 0
     property url _source
-    property size _sourceSize
+    property int _pixels: 0
     property string _name: ""
     property real _fromScale: 1
     property real _fromOpacity: 1
@@ -203,7 +203,7 @@ Item {
         DockIcon {
             anchors.fill: parent
             source: picture.drag._source
-            sourceSize: picture.drag._sourceSize
+            pixels: picture.drag._pixels
             name: picture.drag._name
             darkness: picture.drag._fromDarkness * (1 - picture.drag._lift)
             opacity: picture.drag.iconOpacity

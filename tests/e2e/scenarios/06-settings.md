@@ -57,6 +57,7 @@
 - src/models/dockactions.h
 - src/models/dockactions.cpp
 - src/qml/DockItem.qml
+- src/qml/DockCell.qml
 - src/models/dockmodel.h
 - src/models/dockmodel.cpp
 - src/shell/settingswindow.h
@@ -1347,3 +1348,32 @@ is covered by VIS-012.
 
 **Verification:** AT-SPI (check box state and description, handle position and value), `kremarc`, screenshots of the stage
 **Automated:** `tests/appium/test_06_settings.py::test_set032_media_cards_apply_persist_and_undo`, `::test_set032_thumbnail_handle_follows_the_pointer`
+
+---
+
+## TC SET-033: Pulling the zoom curve wider and narrower
+
+**Precondition:** Settings open on Size & Zoom, at least five dock items, zoom factor > 1.0.
+
+**Steps:**
+1. Hover the middle dock item and record the size of its neighbor.
+2. Drag the "Zoom spread" handle on the curve's left flank outwards, then hover the dock again.
+3. Press Ctrl+Z, then Ctrl+Shift+Z.
+4. Drag the handle inwards past the limit and hover the dock again.
+5. Focus the handle and press End.
+6. Focus the "Zoom factor" handle, press Home, then End.
+7. Restart Krema, reopen the page, and hover the middle dock item.
+
+**Expected:**
+- The hovered icon reaches the full zoom factor with every spread; its neighbor is larger with a wide curve and smaller with a narrow one
+- The curve, the dock on the stage, and the real dock follow the drag; `ZoomSpreadFactor` is saved without a restart and stays between 0.6 and 2.4
+- The handle can also be moved by grabbing the curve itself on either flank, and a value close to the default 1.2 snaps to it
+- One drag is one undo step
+- At zoom factor 1.0 the curve and its handle are gone and the spread is kept; End sets the zoom factor to 8.0
+- After the restart both values are back and the hovered icon is eight times its size
+- A screen with its own `MaxZoomFactor` keeps the spread editable while the zoom factor of the page is 1.0: the stage draws that screen's curve and names the screen
+- The four handles of the stage never cover each other, at any size, spacing, zoom, and spread
+
+**Verification:** AT-SPI (handle values, button states, item bounding boxes), kremarc (`ZoomSpreadFactor`, `MaxZoomFactor`)
+
+**Automated:** `tests/appium/test_06_settings.py::test_set033_pulling_the_curve_changes_the_spread_live_and_persists`; `tests/integration/test_settings_lifecycle.cpp` ("Size & Zoom pictures stay whole and their handles apart at the extremes", "Per-screen icon size and zoom apply to the whole dock and to Settings")

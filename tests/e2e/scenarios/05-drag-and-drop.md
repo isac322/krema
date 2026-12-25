@@ -15,6 +15,7 @@
 - src/qml/main.qml
 - src/config/krema.kcfg
 - src/qml/DockItem.qml
+- src/qml/DockCell.qml
 - src/qml/DockIcon.qml
 - src/qml/DragGhost.qml
 - src/shell/draglayer.h

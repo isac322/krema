@@ -2522,8 +2522,13 @@ SettingsPage {
                     hideDelayTimeline.stop()
                     attentionTimeline.stop()
                     page.actOut("minimizeReveal")
-                } else {
-                    page.stageItem?.scenes.delayStopped("minimizeReveal")
+                }
+            }
+            // Undo and Restore Defaults switch it off as well.
+            onCheckedChanged: {
+                const scenes = page.stageItem?.scenes
+                if (!checked && scenes?.acting === "minimizeReveal") {
+                    scenes.interrupt()
                 }
             }
         }

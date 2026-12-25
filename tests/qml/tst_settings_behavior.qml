@@ -116,11 +116,19 @@ Item {
             tryCompare(win, "away", 0, 2000)
         }
 
-        function test_switchingOffEndsTheMinimizeScene() {
+        function test_switchingOffEndsTheMinimizeScene_data() {
+            return [
+                { tag: "switch", off: row => row.toggled(false) },
+                // Undo and Restore Defaults change the setting, not the switch.
+                { tag: "setting", off: () => DockSettings.revealOnMinimize = false },
+            ]
+        }
+        function test_switchingOffEndsTheMinimizeScene(data) {
             const row = minimizeSwitch()
             row.toggled(true)
             compare(scenes.acting, "minimizeReveal")
-            row.toggled(false)
+            tryCompare(scenes, "dockShown", true, 5000)
+            data.off(row)
             compare(DockSettings.revealOnMinimize, false)
             compare(scenes.acting, "")
             compare(scenes.ghosting, false)

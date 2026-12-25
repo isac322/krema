@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 Krema Contributors
 """TC DND-001..DND-004, DND-008 (tests/e2e/scenarios/05-drag-and-drop.md): reordering
-dock items with a real press-hold-move-release pointer drag.
+dock items with a real press-move-release pointer drag.
 
-main.qml starts an internal drag when the left button stays pressed on an
-item for 300 ms (dragHoldTimer) and the pointer then moves more than 10 px.
+main.qml picks an item up once the pointer moves the system drag distance
+(10 px) with the left button down. Holding still for 800 ms opens the menu.
 Every drag here is ONE action chain for the session's persistent
 ``inputsynth --stdin`` process: a button held across separate chains lasts
 only as long as that process (a crash or a timeout restarts it and drops the
@@ -13,9 +13,9 @@ interruptible in-chain pause and inspects the screen and the AT-SPI tree
 during that pause; the pause ends (and the chain goes on to the drop) as
 soon as the check is done.
 
-The drag ghost, the drop indicator and the dimmed source are
-``Accessible.ignored`` QML items, so those checks are pixel checks on KWin
-screenshots (needs the OpenGL compositor, i.e. a DRM render node).
+The gap for the dragged icon shows in the other items' AT-SPI rects. The icon
+at the pointer is an ``Accessible.ignored`` QML item, so those checks are pixel
+checks on KWin screenshots (needs the OpenGL compositor, i.e. a DRM render node).
 """
 
 from __future__ import annotations
@@ -38,8 +38,9 @@ from krema_e2e.krema import Krema, Rect, painted_rect
 from krema_e2e.waits import wait_stable, wait_until
 from krema_e2e.windows import TestWindow, TestWindows
 
-ICON = 48  # krema.kcfg IconSize default; IconSpacing default is 4
-HOLD_MS = 450  # > main.qml dragHoldTimer (300 ms)
+ICON = 48  # krema.kcfg IconSize default
+PITCH = ICON + 4  # IconSpacing default
+HOLD_MS = 450  # < the 800 ms after which a still press opens the menu
 STEP_MS = 40
 PAUSE_MS = 8000  # upper bound of the mid-drag pause; the body's end cuts it short
 
@@ -166,15 +167,6 @@ def _lum(rgb: np.ndarray) -> np.ndarray:
     return rgb[..., :3] @ np.array([0.299, 0.587, 0.114])
 
 
-def _blue_columns(rgb: np.ndarray, top: int, x0: int, x1: int) -> set[int]:
-    """Columns in [x0, x1) with a (nearly) full icon-height run of
-    highlight-blue pixels (Breeze highlightColor #3daee9) starting at ``top``."""
-    band = rgb[top : top + ICON, x0:x1].astype(np.int32)
-    r, g, b = band[..., 0], band[..., 1], band[..., 2]
-    blue = (b >= 170) & (b - r >= 90) & (g >= 100)
-    return {x0 + int(i) for i in np.nonzero(blue.sum(axis=0) >= ICON - 8)[0]}
-
-
 @dataclass
 class Scene:
     """The dock at rest (pointer away, nothing zoomed) before a drag."""
@@ -222,61 +214,64 @@ class Scene:
     def item_rects(self) -> dict[str, Rect]:
         return {n: self.krema.screen_rect(self.krema.item(n)) for n in self.names}
 
-    # -- drop indicator (main.qml dropIndicator: 2 px wide, icon high)
-    def indicator_columns(self, shot: np.ndarray, ghost_x: int | None = None) -> set[int]:
-        """New highlight-blue full-height columns in the item row compared to
-        the resting dock, outside the ghost icon's span."""
-        x0 = min(r.x for r in self.rects.values()) - 16
-        x1 = max(r.x + r.width for r in self.rects.values()) + 16
-        new = _blue_columns(shot, self.row_top, x0, x1) - _blue_columns(self.base, self.row_top, x0, x1)
-        if ghost_x is not None:
-            new -= set(range(ghost_x - ICON // 2, ghost_x + ICON // 2))
-        return new
+    # -- gap for the dragged icon: the items between its slot and the pointer's
+    # slide over by one slot
 
-    def indicator_expected(self, target: str, after: bool) -> set[int]:
-        """Columns of the insertion line: right after ``target`` when moving
-        forward, right before it when moving backward (±1 px tolerance)."""
-        r = self.rects[target]
-        x = r.x + ICON + 1 if after else r.x - 3  # itemX + width + spacing/2 - 1 | itemX - spacing/2 - 1
-        return set(range(x - 1, x + 3))
+    def gap_open(self, source: str, target: str) -> bool:
+        """The other items make room for ``source`` at ``target``'s slot."""
+        i, j = self.names.index(source), self.names.index(target)
+        for k, name in enumerate(self.names):
+            if name == source:
+                continue
+            shift = -PITCH if i < k <= j else PITCH if j <= k < i else 0
+            if abs(self.krema.screen_rect(self.krema.item(name)).x - self.rects[name].x - shift) > 1:
+                return False
+        return True
 
-    # -- opacity of the dimmed source and of the ghost
+    # -- the empty slot and the ghost
     def _panel_lum(self, name: str) -> float:
         r = self.rects[name]
         return float(np.median(_lum(self.base)[r.y + 4 : r.y + ICON - 4, r.x - 2]))
 
-    def _icon(self, name: str, rows: int) -> tuple[np.ndarray, float]:
-        """Unblended luminance of ``name``'s icon (first ``rows`` rows),
-        recovered from the resting dock where the icon is drawn at opacity
-        0.8 over the panel (DockItem.qml iconImage: inactive launcher)."""
-        r, panel = self.rects[name], self._panel_lum(name)
-        drawn = _lum(self.base)[r.y : r.y + rows, r.x : r.x + ICON]
-        return (drawn - 0.2 * panel) / 0.8, panel
-
-    def source_opacity(self, shot: np.ndarray, name: str) -> float:
-        """Opacity of ``name``'s icon in its own slot, measured where the icon
-        contrasts with the panel: alpha = (bg - observed) / (bg - icon)."""
+    def _icon(self, name: str) -> np.ndarray:
+        """Unblended luminance of ``name``'s icon, recovered from the resting
+        dock where the icon is drawn at opacity 0.8 over the panel
+        (DockItem.qml iconImage: inactive launcher)."""
         r = self.rects[name]
-        icon, panel = self._icon(name, ICON)
+        drawn = _lum(self.base[r.y : r.y + ICON, r.x : r.x + ICON])
+        return (drawn - 0.2 * self._panel_lum(name)) / 0.8
+
+    def slot_is_empty(self, shot: np.ndarray, name: str) -> bool:
+        """Only the panel shows in ``name``'s resting slot."""
+        r = self.rects[name]
         seen = _lum(shot)[r.y : r.y + ICON, r.x : r.x + ICON]
-        body = np.abs(panel - icon) > 100
-        assert body.sum() > 100, f"{name!r} icon has too little contrast to measure opacity"
-        return float(np.median((panel - seen[body]) / (panel - icon[body])))
+        return bool(np.percentile(np.abs(seen - self._panel_lum(name)), 95) < 12)
 
     def ghost(self, shot: np.ndarray, name: str, cursor: tuple[int, int]) -> tuple[float, float]:
-        """(opacity, correlation with ``name``'s icon) of the drag ghost
-        centred on ``cursor``, over its rows with no dock icon underneath."""
-        gx, gy = cursor[0] - ICON // 2, cursor[1] - ICON // 2
-        rows = min(ICON, self.row_top - gy)
-        assert rows >= 24, f"ghost at {cursor} overlaps the item row"
-        icon, _ = self._icon(name, rows)
-        bg = _lum(self.base)[gy : gy + rows, gx : gx + ICON]
-        seen = _lum(shot)[gy : gy + rows, gx : gx + ICON]
-        body = np.abs(bg - icon) > 100
-        assert body.sum() > 100, f"{name!r} icon has too little contrast to measure opacity"
-        opacity = float(np.median((bg[body] - seen[body]) / (bg[body] - icon[body])))
-        corr = float(np.corrcoef(seen.ravel(), icon.ravel())[0, 1])
-        return opacity, corr
+        """(opacity, correlation with ``name``'s icon) of the drag ghost, over
+        its rows with no dock icon underneath. The ghost hangs from the pointer
+        where the zoomed icon was grabbed, so look for it a bit around and above
+        ``cursor``."""
+        best = (0.0, -1.0)
+        whole_icon = self._icon(name)
+        # Screenshots are screen-sized: convert only the searched part, once.
+        left, top = cursor[0] - ICON // 2 - 10, cursor[1] - ICON // 2 - 20
+        area = np.s_[top : self.row_top, left : left + ICON + 20]
+        area_bg, area_seen = _lum(self.base[area]), _lum(shot[area])
+        for y in range(21):
+            rows = min(ICON, self.row_top - top - y)
+            icon = whole_icon[:rows]
+            for x in range(21):
+                bg = area_bg[y : y + rows, x : x + ICON]
+                seen = area_seen[y : y + rows, x : x + ICON]
+                body = np.abs(bg - icon) > 100
+                if seen.std() < 1 or body.sum() <= 100:
+                    continue
+                corr = float(np.corrcoef(seen.ravel(), icon.ravel())[0, 1])
+                if corr > best[1]:
+                    opacity = float(np.median((bg[body] - seen[body]) / (bg[body] - icon[body])))
+                    best = (opacity, corr)
+        return best
 
 
 # -------------------------------------------------------------------- tests
@@ -291,12 +286,7 @@ def test_dnd_001_drag_reorders_dock_items(krema: Krema, apps: TestWindows) -> No
 
     with dragging(start, [over, PAUSE_MS]):
         wait_cursor(over)
-        expected = scene.indicator_expected(FOCUS, after=True)
-        wait_until(
-            lambda: (cols := scene.indicator_columns(scene.shot("mid-drag"), ghost_x=over[0])) and cols <= expected and cols,
-            timeout=5,
-            message=f"drop indicator right after {FOCUS!r} (columns {sorted(expected)})",
-        )
+        wait_until(lambda: scene.gap_open(KWRITE, FOCUS), timeout=5, message=f"a gap at {FOCUS!r}'s slot")
         krema.wait_keyboard_focus()  # the drag took KWin's activation
 
     order = [KFIND, FOCUS, KWRITE, TW2]
@@ -324,46 +314,46 @@ def test_dnd_002_reorder_persists_after_restart(krema: Krema) -> None:
 
 
 @pytest.mark.kremarc(kremarc(KWRITE, KFIND, TW, TW2))
-def test_dnd_003_drag_shows_ghost_dimmed_source_and_drop_indicator(krema: Krema) -> None:
+def test_dnd_003_drag_shows_ghost_and_gap(krema: Krema) -> None:
     if not kwin.can_capture():
         pytest.fail("KWin cannot capture (QPainter compositing, no /dev/dri render node); DND-003 is a visual check")
     scene = Scene.capture(krema, [KWRITE, KFIND, TW, TW2])
     # Light text-editor icon, dragged backwards onto the first slot: it
-    # contrasts both with the black desktop (ghost) and the grey panel (source).
+    # contrasts with the black desktop.
     source, target = TW2, KWRITE
     start = scene.center(source)
-    # Above the icon row but inside the dock's hover input region, so the
-    # ghost (centred on the pointer) has desktop, not other icons, beneath it.
+    # Above the icon row but not off the dock yet, so the ghost has desktop,
+    # not other icons, beneath it.
     over = (scene.center(target)[0], scene.row_top - 16)
     drop = (over[0], start[1])
 
     with dragging(start, [over, PAUSE_MS, drop]):
         wait_cursor(over)
-        expected = scene.indicator_expected(target, after=False)
         seen: dict = {}
 
         def feedback() -> dict | None:
             shot = scene.shot("mid-drag")
             opacity, corr = scene.ghost(shot, source, over)
             seen.update(
-                indicator=sorted(scene.indicator_columns(shot, ghost_x=over[0])),
-                source_opacity=round(scene.source_opacity(shot, source), 3),
+                gap=scene.gap_open(source, target),
+                empty=scene.slot_is_empty(shot, target),
                 ghost_opacity=round(opacity, 3),
                 ghost_corr=round(corr, 3),
             )
             ok = (
-                seen["indicator"]
-                and set(seen["indicator"]) <= expected
-                and 0.18 <= seen["source_opacity"] <= 0.42  # DockItem.qml: isDragSource -> 0.3
-                and 0.65 <= seen["ghost_opacity"] <= 0.95  # main.qml dragGhost opacity 0.8
+                seen["gap"]
+                and seen["empty"]
+                and seen["ghost_opacity"] >= 0.85  # DragGhost.qml: opaque once lifted
                 and seen["ghost_corr"] >= 0.85  # the ghost shows the source's icon
             )
             return dict(seen) if ok else None
 
-        wait_until(feedback, timeout=5, message=lambda: f"drag feedback (indicator {sorted(expected)}): {seen}")
+        wait_until(feedback, timeout=5, message=lambda: f"drag feedback: {seen}")
         # Zoom is off during the drag: the pointer is in the zoom zone right
         # above an item, yet every item keeps its base size.
-        rects = {n: painted_rect(r, scene.rects[n]) for n, r in scene.item_rects().items()}
+        rects = {
+            n: painted_rect(krema.screen_rect(krema.item(n)), scene.rects[n]) for n in scene.names if n != source
+        }
         assert all(r.width == ICON for r in rects.values()), f"items zoomed during drag: {rects}"
 
     order = [TW2, KWRITE, KFIND, TW]
@@ -372,7 +362,7 @@ def test_dnd_003_drag_shows_ghost_dimmed_source_and_drop_indicator(krema: Krema)
 
 
 # ICON-009: an absolute-path window icon keeps its raw artwork in the drag ghost.
-# DND-003 covers source dimming and ghost opacity; this oracle independently
+# DND-003 covers the gap and ghost opacity; this oracle independently
 # identifies the four raw-artwork colors after normalization and alpha blending.
 @pytest.mark.kremarc(kremarc(KWRITE))
 def test_icon009_drag_ghost_uses_raw_client_artwork(
@@ -395,15 +385,17 @@ def test_icon009_drag_ghost_uses_raw_client_artwork(
     start = scene.center(source)
     over = (scene.center(target)[0], scene.row_top - 16)
     drop = (over[0], start[1])
-    gx, gy = over[0] - ICON // 2, over[1] - ICON // 2
-    rows = min(ICON, scene.row_top - gy)
+    # The ghost hangs from where the zoomed icon was grabbed: up to 20 px above
+    # the pointer's centre and a few to its side.
+    gx, gy = over[0] - ICON // 2 - 10, over[1] - ICON // 2 - 20
+    cols, rows = ICON + 20, scene.row_top - gy
     expected_colors = {
         "magenta": np.array((240, 24, 240), dtype=np.float32),
         "cyan": np.array((24, 240, 240), dtype=np.float32),
         "yellow": np.array((240, 240, 24), dtype=np.float32),
         "green": np.array((24, 240, 24), dtype=np.float32),
     }
-    background = scene.base[gy : gy + rows, gx : gx + ICON, :3].astype(np.float32)
+    background = scene.base[gy : gy + rows, gx : gx + cols, :3].astype(np.float32)
     crop_path = tmp_path / "icon009-ghost-crop.png"
 
     with dragging(start, [over, PAUSE_MS, drop]):
@@ -412,7 +404,7 @@ def test_icon009_drag_ghost_uses_raw_client_artwork(
 
         def feedback() -> dict | None:
             shot = scene.shot("icon009-mid-drag")
-            artwork = shot[gy : gy + rows, gx : gx + ICON, :3]
+            artwork = shot[gy : gy + rows, gx : gx + cols, :3]
             Image.fromarray(artwork).save(crop_path)
             pixels = artwork.astype(np.float32)
             signal = np.max(np.abs(pixels - background), axis=-1) >= 30
@@ -466,7 +458,7 @@ def test_icon009_drag_ghost_uses_raw_client_artwork(
                         "matching_fraction": float(np.mean(signature & new_signal)),
                     }
             seen.update(
-                crop=(gx, gy, ICON, rows),
+                crop=(gx, gy, cols, rows),
                 crop_path=str(crop_path),
                 crop_rgb=np.median(pixels, axis=(0, 1)).round(1).tolist(),
                 matching_pixels={
@@ -504,20 +496,11 @@ def test_dnd_004_drag_released_outside_dock_keeps_order(krema: Krema, apps: Test
 
     with dragging(start, [over, PAUSE_MS, outside]):
         wait_cursor(over)
-        expected = scene.indicator_expected(KWRITE, after=False)
-        wait_until(
-            lambda: (cols := scene.indicator_columns(scene.shot("mid-drag"), ghost_x=over[0])) and cols <= expected and cols,
-            timeout=5,
-            message="drag in progress with a pending reorder before the first item",
-        )
+        wait_until(lambda: scene.gap_open("Alpha", KWRITE), timeout=5, message="a gap before the first item")
         krema.wait_keyboard_focus()  # the drag took KWin's activation
 
-    # The drag ended: no indicator, the dock looks as before the drag.
-    def at_rest() -> bool:
-        shot = scene.shot("after-drop")
-        return not scene.indicator_columns(shot) and scene.item_rects() == scene.rects
-
-    wait_until(at_rest, timeout=5, message=lambda: f"dock back at rest (rects {scene.item_rects()} vs {scene.rects})")
+    # The drag ended: the dock looks as before the drag.
+    wait_until(lambda: scene.item_rects() == scene.rects, timeout=5, message=lambda: f"dock back at rest (rects {scene.item_rects()} vs {scene.rects})")
     assert krema.item_names() == [KWRITE, KFIND, "Alpha"]
     assert krema.config_path.read_text() == rc_before
     wait_focus_returned(alpha)
@@ -533,18 +516,13 @@ def test_dnd_004_escape_cancels_drag(krema: Krema, apps: TestWindows) -> None:
 
     with dragging(start, [over, PAUSE_MS]):
         wait_cursor(over)
-        expected = scene.indicator_expected(FOCUS, after=True)
-        wait_until(
-            lambda: (cols := scene.indicator_columns(scene.shot("mid-drag"), ghost_x=over[0])) and cols <= expected and cols,
-            timeout=5,
-            message="drag in progress with a pending reorder",
-        )
+        wait_until(lambda: scene.gap_open(KWRITE, FOCUS), timeout=5, message=f"a gap at {FOCUS!r}'s slot")
         krema.wait_keyboard_focus()  # Escape goes to the dock, not to the focus window
         inp.key("Escape")
         wait_until(
-            lambda: not scene.indicator_columns(scene.shot("after-escape"), ghost_x=over[0]),
+            lambda: not scene.gap_open(KWRITE, FOCUS),
             timeout=3,
-            message="Escape to cancel the drag (drop indicator gone)",
+            message="Escape to cancel the drag (gap closed)",
         )
 
     assert krema.item_names() == [KWRITE, KFIND, FOCUS, TW2]
@@ -606,6 +584,10 @@ def test_dnd005_release_inside_outside_and_exit_reenter_preserves_window_state(
             {w.internal_id for w in krema.windows() if not w.normal_window},
         )
 
+    def wait_landed() -> None:
+        # The icon flies back on a surface of its own, gone once it is in place.
+        wait_until(lambda: observation()[2] == before[2], timeout=5, message="the dragged icon to land")
+
     # Active sources catch accidental minimize/cycle. Background sources catch
     # accidental activation by requiring the unrelated Focus window to survive.
     for source, active in ((TW, alpha), (TW, focus), ("Solo", solo), ("Solo", focus)):
@@ -637,6 +619,7 @@ def test_dnd005_release_inside_outside_and_exit_reenter_preserves_window_state(
             # This helper only waits for KWin's active state; it does not issue
             # activation or otherwise repair a ghost click.
             wait_focus_returned(active)
+            wait_landed()
             assert_stays(
                 observation,
                 before,
@@ -718,6 +701,7 @@ def test_dnd005_release_inside_outside_and_exit_reenter_preserves_window_state(
                     inp.release(button)
 
             wait_focus_returned(active)
+            wait_landed()
             assert_stays(
                 observation,
                 before,
@@ -728,7 +712,8 @@ def test_dnd005_release_inside_outside_and_exit_reenter_preserves_window_state(
 
 @pytest.mark.kremarc(kremarc(TW, TW2, KWRITE, KFIND))
 def test_dnd008_drag_on_a_busy_machine_moves_the_pressed_item(krema: Krema) -> None:
-    """The pointer is over a neighbor before krema handles the hold timer."""
+    """The pointer is over a neighbor, and the time to open the menu is over,
+    before krema handles any motion."""
     scene = Scene.capture(krema, [TW, TW2, KWRITE, KFIND])
     start, end = scene.rects[KFIND].center, scene.rects[TW].center
     path = inp.line(start, end, 10)
@@ -738,7 +723,7 @@ def test_dnd008_drag_on_a_busy_machine_moves_the_pressed_item(krema: Krema) -> N
         time.sleep(0.1)  # krema handles the press, not yet the hold
         os.kill(krema.pid, signal.SIGSTOP)
         try:
-            time.sleep(HOLD_MS / 1000)
+            time.sleep(1)  # > 800 ms
             inp.move_path(path[:4], step_ms=STEP_MS)
             wait_cursor(path[3])
         finally:

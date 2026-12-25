@@ -130,7 +130,7 @@ void DockContextMenu::showForApplication(const KService::Ptr &service, QWindow *
     addDesktopActions(menu, launcherUrl);
     addPinAction(menu, pinned, [this, launcherUrl, pinned]() {
         if (pinned) {
-            m_actions->removeLauncherUrl(launcherUrl);
+            m_actions->removeLauncher(launcherUrl);
         } else {
             m_actions->addLauncher(launcherUrl);
         }

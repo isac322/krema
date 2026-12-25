@@ -180,12 +180,11 @@ Item {
             tryCompare(icon, "opacity", data.opacity)
         }
 
-        function test_dragSourceIsDimmed() {
+        function test_dragSourceLeavesItsSlotEmpty() {
             let item = makeRow([{ display: "App", IsWindow: true, IsActive: true }]).itemAt(0)
-            let icon = T.iconImage(item)
-            tryCompare(icon, "opacity", 1.0)
+            compare(item.opacity, 1.0)
             item.isDragSource = true
-            tryCompare(icon, "opacity", 0.3)
+            compare(item.opacity, 0.0)
         }
 
         function test_otherDesktopDimming_data() {

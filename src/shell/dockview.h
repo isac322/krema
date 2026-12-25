@@ -7,6 +7,7 @@
 #include "style/backgroundstyle.h"
 #include "utils/panelinset.h"
 
+#include <QQuickItem>
 #include <QQuickView>
 #include <QVariant>
 
@@ -20,6 +21,7 @@ namespace krema
 {
 class DockVisibilityController;
 class KWinPanelWatcher;
+class DragLayer;
 class PointerFocusTracker;
 class ScreenSettings;
 class TaskIconProvider;
@@ -52,6 +54,9 @@ class DockView : public QQuickView
     /// Qt's hover state this ignores the leave QtWayland fakes for a popup
     /// grab (see PointerFocusTracker). False without a Wayland pointer.
     Q_PROPERTY(bool pointerInside READ isPointerInside NOTIFY pointerInsideChanged)
+    /// Where QML draws an icon dragged beyond the dock surface: the content item
+    /// of a surface over the whole screen, null while no drag needs it.
+    Q_PROPERTY(QQuickItem *dragLayer READ dragLayer NOTIFY dragLayerChanged)
 
 public:
     explicit DockView(std::unique_ptr<DockPlatform> platform, KremaSettings *settings, QWindow *parent = nullptr);
@@ -158,6 +163,11 @@ public:
     /// See the pointerInside property.
     [[nodiscard]] bool isPointerInside() const;
 
+    /// See the dragLayer property.
+    [[nodiscard]] QQuickItem *dragLayer() const;
+    Q_INVOKABLE void showDragLayer();
+    Q_INVOKABLE void hideDragLayer();
+
 public Q_SLOTS:
     void applyBackgroundStyle();
     void bumpIconCacheVersion();
@@ -172,6 +182,9 @@ Q_SIGNALS:
     void edgeChanged();
     void sideTooltipReserveChanged();
     void pointerInsideChanged();
+    void dragLayerChanged();
+    /// The drag layer has drawn a frame.
+    void dragLayerPainted();
     void displayScaleChanged();
     void displayedEdgeDistanceChanged();
 
@@ -210,6 +223,7 @@ private:
     PanelInset m_panelInset;
     int m_surfaceFloatingPadding = -1;
     qreal m_displayedEdgeDistance = 0;
+    std::unique_ptr<DragLayer> m_dragLayer;
     QRectF m_fillRect;
     qreal m_fillRadius = 0;
 

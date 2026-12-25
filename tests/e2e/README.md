@@ -167,6 +167,8 @@ Quick reference: which scenarios to re-run when a source file changes.
 |---|---|
 | `src/qml/main.qml` (including the drag ghost) | 01, 02, 03, 04, 05, 06 (SET-021), 07 (VIS-004, VIS-009, VIS-010), 08 |
 | `src/qml/DockItem.qml` | 01, 02, 05, 06 |
+| `src/qml/DockIcon.qml` | 01, 02, 05, 06 |
+| `src/qml/DragGhost.qml` | 05 |
 | `src/qml/ZoomAnimationProfile.qml` | 02, 06 |
 | `src/qml/shadowgeometry.js` | 06 |
 | `src/utils/zoomcalculator.h` | 01, 02, 05, 06, 07 |
@@ -206,7 +208,8 @@ Quick reference: which scenarios to re-run when a source file changes.
 | `src/shell/settingshistory.*` | 06 |
 | `src/shell/settingswindow.*` | 04, 06, 07 |
 | `src/qml/PanelBackground.qml`, `src/style/backgroundstyle.*`, `src/style/systemcolors.*` | 06 (SET-004, SET-007, SET-029) |
-| `src/shell/dockview.*` | 02, 06 (SET-021), 07 (VIS-004, VIS-009, VIS-010) |
+| `src/shell/dockview.*` | 02, 05, 06 (SET-021), 07 (VIS-004, VIS-009, VIS-010) |
+| `src/shell/draglayer.*` | 05 |
 | `src/models/dockmodel.*` | 01, 02, 03, 04, 05, 06 |
 | `src/models/dockitemsmodel.*` | 01, 02, 03, 04, 05, 06 |
 | `src/models/taskiconprovider.*` | 01, 03, 05 |

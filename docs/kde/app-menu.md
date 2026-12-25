@@ -38,6 +38,13 @@ KWin 6.8 session. Krema uses it in `src/models/appmenumodel.cpp` and
 - A closing popup gives up its input region and keyboard interactivity in the
   call that closes it. An animation may never run (a `Behavior` target changed
   back before its first tick changes nothing), so it must not decide this.
+- `QWindow::isActive()` runs behind the compositor: after `hide()`, the enter and
+  leave events of the old surface are still on their way, and QtWayland applies
+  them only after a sync of its own. A popup mapped again before that takes them
+  for focus changes of the new surface. Neither a delay nor the first frame
+  tells them apart; `afterCompositorCaughtUp()` does.
+- Hide a Qt Quick window that is shown again with `WindowHider`, not `hide()`
+  ([lesson 30](lessons-learned.md)).
 - Input methods: text being composed is not in `TextField.text`; add
   `preeditText`. While composing, a consonant sits at the end of a syllable
   before it moves on to the next one, so Hangul is compared letter by letter.

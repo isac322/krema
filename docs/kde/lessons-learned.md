@@ -692,3 +692,30 @@ the calling thread and has no worker to race with.
 - Mesa 26.3 still has the race. AROS carries a
   [fix](https://github.com/aros-development-team/AROS/commit/9c9444a6cfd79135bbadf0d63723d82b1a63f28f):
   lock and unlock the fence's mutex before destroying it.
+
+## 30. Hiding a Qt Quick window can lose a buffer (2026-12, app menu)
+
+**Symptom:** After the app menu was opened and closed many times, the dock
+stopped drawing and answered no D-Bus call. The menu's render thread waited in
+Mesa for a free buffer, and the GUI thread waited for the render thread.
+
+**Cause:** `QWindow::hide()` attaches no buffer and commits on the GUI thread
+without waiting for the render thread. Between that thread's `attach` and
+`commit`, the frame's buffer is replaced before the compositor has seen it, so
+it is never released. The `wl_surface` outlives `hide()`, so the losses add up;
+Mesa has four buffers per surface. An ordinary close lost one about once in 50
+times, because it hides the menu while its closing animation ends. The dock in
+"Follow active display" lost them too, with the gap measured from the screen
+edge, and so did the drag layer, which froze the dock within 6 to 13 drags out
+of it. Measured from panels, the reservation probe's `RenderPause` in
+`visibleChanged` happens to wait for the frame.
+
+**Fix:** `WindowHider` (`src/shell/windowhider.h`) hides the window when a
+render job reports that no frame is in flight.
+
+**Key lessons:**
+- Do not wait for the render thread on the GUI thread: it can itself wait for
+  the compositor. Hold back `UpdateRequest` events meanwhile, or a window that
+  animates with slow frames is never hidden.
+- Count buffers that are attached but not committed (`WAYLAND_DEBUG=client`).
+  The losses are far easier to catch than the freeze they lead to.

@@ -43,16 +43,16 @@ struct DockScreenRectParams {
     int screenY;
     int screenWidth;
     int screenHeight;
-    int surfaceWidth;
-    int surfaceHeight;
-    int panelX;
-    int panelRefY;
+    int panelX; // surface-local; used along a horizontal edge
+    int panelY; // surface-local; used along a vertical edge
     int panelWidth;
     int panelHeight;
+    int edgeDistance; // from the screen edge to the dock at rest
     int edge; // 0=Top, 1=Bottom, 2=Left, 3=Right
 };
 
-/// Compute the dock panel rectangle in screen coordinates.
+/// Compute the screen rectangle of the dock panel at rest. The dock surface
+/// spans its whole edge, so surface and screen coordinates agree along it.
 QRect computeDockScreenRect(const DockScreenRectParams &p);
 
 struct PreviewInputRegionParams {

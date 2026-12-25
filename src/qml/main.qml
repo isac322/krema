@@ -175,6 +175,7 @@ Item {
     }
 
     focus: true
+    Keys.enabled: DockView.shown
 
     // Dock movement and model relayout can emit several geometry changes.
     // Debounce them until the stable slots settle; hover zoom transforms do
@@ -644,8 +645,8 @@ Item {
             // The menu gets the button's release. Without one the area would
             // miss the next press, so make it give up this one: hiding it ends
             // the grab (its own `enabled` does not).
-            dockMouseArea.visible = false
-            dockMouseArea.visible = true
+            dockMouseArea.givingUpPress = true
+            dockMouseArea.givingUpPress = false
         }
     }
 
@@ -1245,6 +1246,9 @@ Item {
 
     MouseArea {
         id: dockMouseArea
+        property bool givingUpPress: false
+        // Hiding it also ends a press or drag, unlike `enabled`.
+        visible: DockView.shown && !givingUpPress
         Accessible.ignored: true
         anchors.fill: parent
         hoverEnabled: true
@@ -1470,12 +1474,12 @@ Item {
         id: dockPanel
 
         // Panel size: primary axis stretches to content, secondary axis = icon + padding
-        width: DockView.isVertical
-            ? (DockSettings.iconSize + Kirigami.Units.largeSpacing * 2)
-            : Math.max(dockRow.implicitWidth + root.taskZoneGap + Kirigami.Units.largeSpacing * 2, Kirigami.Units.gridUnit * 6)
-        height: DockView.isVertical
-            ? Math.max(dockRow.implicitHeight + root.taskZoneGap + Kirigami.Units.largeSpacing * 2, Kirigami.Units.gridUnit * 6)
-            : (DockSettings.iconSize + Kirigami.Units.largeSpacing * 2)
+        // Without the animations of width and height and the zoom growth.
+        readonly property real restLength: Math.max((DockView.isVertical ? dockRow.implicitHeight : dockRow.implicitWidth)
+            + root.taskZoneGap + Kirigami.Units.largeSpacing * 2, Kirigami.Units.gridUnit * 6)
+        readonly property real restThickness: DockSettings.iconSize + Kirigami.Units.largeSpacing * 2
+        width: DockView.isVertical ? restThickness : restLength
+        height: DockView.isVertical ? restLength : restThickness
         color: "transparent"
 
         // Rest slot coordinates stay at the visible panel position even
@@ -1594,6 +1598,7 @@ Item {
         Component.onCompleted: {
             // Guaranteed initial panel-rect report; coalesces with any already-queued call.
             reportPanelRect()
+            _reportRestExtentNow()
             Qt.callLater(function() { animationsReady = true })
         }
 
@@ -1743,13 +1748,32 @@ Item {
             DockView.setFillRect(Qt.rect(x + dockBackground.x + stroke, y + dockBackground.y + stroke,
                                          dockBackground.width - 2 * stroke, dockBackground.height - 2 * stroke),
                                  Math.max(0, dockBackground.radius - stroke))
-            // Same rect with the dock shown: only the slide axis differs.
-            let restLeft = DockView.isVertical ? Math.floor(restX + dockBackground.x) : left
-            let restTop = DockView.isVertical ? top : Math.floor(restY + dockBackground.y)
-            DockVisibility.setPanelRect(left, top, right - left, bottom - top, restLeft, restTop)
+            DockVisibility.setPanelRect(left, top, right - left, bottom - top)
         }
-        // Moves without x/y while the dock is hidden.
-        onRestEdgePosChanged: reportPanelRect()
+        // Where Dodge looks for overlapping windows: the shown and settled
+        // background as painted, in whole pixels. Never from the animated
+        // coordinates: rounded outwards they grow by a pixel during the slide,
+        // and a window that only touches the dock would hide it again.
+        // The controller adds the distance from the screen edge.
+        readonly property var _restExtent: {
+            const vertical = DockView.isVertical
+            const along = vertical ? root.height : root.width
+            const across = vertical ? root.width : root.height
+            const alongScale = vertical ? dockBackground._scaleY : dockBackground._scaleX
+            const acrossScale = vertical ? dockBackground._scaleX : dockBackground._scaleY
+            const start = Math.max(0, Math.floor(dockBackground._aligned((along - restLength) / 2, alongScale)))
+            const end = Math.min(along, Math.ceil(dockBackground._aligned((along + restLength) / 2, alongScale)))
+            // The side away from the screen edge.
+            const inner = DockView.floatingPadding + restThickness
+            const thickness = (DockView.edge === 0 || DockView.edge === 2
+                ? Math.ceil(dockBackground._aligned(inner, acrossScale))
+                : across - Math.floor(dockBackground._aligned(across - inner, acrossScale))) - DockView.floatingPadding
+            return { start: start, length: end - start, thickness: thickness }
+        }
+        on_RestExtentChanged: Qt.callLater(dockPanel._reportRestExtentNow)
+        function _reportRestExtentNow() {
+            DockVisibility.setRestExtent(_restExtent.start, _restExtent.length, _restExtent.thickness)
+        }
         onXChanged: {
             reportPanelRect()
             root.scheduleDelegateGeometryRefresh()
@@ -2031,6 +2055,7 @@ Item {
     DropArea {
         id: externalDropArea
         objectName: "externalDropArea"
+        enabled: DockView.shown
         // With Trash, the whole surface: a hidden dock only has its reveal
         // strip under the pointer.
         readonly property bool withTrash: DockModel.trashIndex >= 0
@@ -2190,6 +2215,11 @@ Item {
         }
 
         onDropped: function(drop) {
+            if (!DockView.shown) { // the drag was here before
+                drop.accepted = false
+                _finish()
+                return
+            }
             if (withTrash) {
                 if (_offer && _dropWithTrash(drop))
                     drop.accept(Qt.CopyAction)

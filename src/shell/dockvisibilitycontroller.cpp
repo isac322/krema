@@ -62,7 +62,6 @@ DockVisibilityController::DockVisibilityController(DockPlatform *platform,
     m_hideTimer.setInterval(m_hideDelay);
     connect(&m_hideTimer, &QTimer::timeout, this, [this]() {
         // Drop the longer interval used while crossing the panels' band.
-        m_crossingBand = false;
         m_hideTimer.setInterval(m_hideDelay);
         evaluateVisibility();
     });
@@ -70,7 +69,20 @@ DockVisibilityController::DockVisibilityController(DockPlatform *platform,
     // Debounce timer for window state changes (fixed 300ms)
     m_evaluateTimer.setSingleShot(true);
     m_evaluateTimer.setInterval(300);
-    connect(&m_evaluateTimer, &QTimer::timeout, this, &DockVisibilityController::evaluateVisibility);
+    connect(&m_evaluateTimer, &QTimer::timeout, this, [this]() {
+        if (!m_showTimer.isActive() && !m_hideTimer.isActive()) {
+            evaluateVisibility();
+            return;
+        }
+        // A running show or hide delay decides when it ends; evaluating now
+        // would show or hide the dock before that delay. But both are for a
+        // dock that dodges a window: with no window left to dodge the dock
+        // shows whatever the pointer does.
+        if (m_mode == DockPlatform::VisibilityMode::DodgeWindows && !hasOverlappingWindow(m_dodgeActiveOnly)) {
+            m_showTimer.stop();
+            setVisible(true);
+        }
+    });
 
     // Re-evaluate when virtual desktop or activity changes.
     if (m_virtualDesktopInfo) {
@@ -142,7 +154,6 @@ void DockVisibilityController::setMode(DockPlatform::VisibilityMode mode)
     m_showTimer.stop();
     m_hideTimer.stop();
     m_evaluateTimer.stop();
-    m_crossingBand = false;
     qCDebug(lcVisibility) << "Visibility mode changed to:" << static_cast<int>(mode);
 
     updateEdgeTriggerWatcher();
@@ -161,7 +172,13 @@ void DockVisibilityController::toggleVisibility()
     // Cancel any pending show/hide
     m_showTimer.stop();
     m_hideTimer.stop();
-    m_crossingBand = false;
+    if (m_crossingFrom) {
+        // Off the screen edge, only the way to the shown dock counted as
+        // hovered. Without it, touching the edge again reveals the dock.
+        m_crossingFrom.reset();
+        m_edgeHovered = false;
+        m_hovered = m_surfaceHovered;
+    }
 
     const bool show = !m_visible;
     if (!show && m_attentionRevealed) {
@@ -205,7 +222,6 @@ void DockVisibilityController::setHovered(bool hovered)
     m_surfaceHovered = hovered;
     if (hovered) {
         // Reached the dock: drop the longer interval used while crossing the panels' band.
-        m_crossingBand = false;
         m_hideTimer.setInterval(m_hideDelay);
     }
 
@@ -230,7 +246,6 @@ void DockVisibilityController::updateHoveredState(bool transitFromEdge)
 
     if (hovered) {
         // Mouse entered dock/trigger area
-        m_crossingBand = false;
         m_hideTimer.stop(); // Cancel any pending hide
         if (!m_visible) {
             // Dock is hidden — start show timer (dwell-based)
@@ -250,10 +265,10 @@ void DockVisibilityController::updateHoveredState(bool transitFromEdge)
             return;
         }
 
-        // Revealed from the screen edge: the pointer is crossing the panels'
-        // band toward the dock, so give it time even with a zero hide delay.
+        // Revealed from the screen edge: the pointer may just be passing from
+        // the panels' band onto the dock, so give it time even with a zero
+        // hide delay.
         const bool crossingBand = transitFromEdge && m_visible && !m_surfaceHovered;
-        m_crossingBand = crossingBand;
         m_hideTimer.setInterval(crossingBand ? std::max(m_hideDelay, 250) : m_hideDelay);
 
         // Start hide timer
@@ -289,12 +304,6 @@ void DockVisibilityController::evaluateVisibility()
         return;
     }
 
-    // While the pointer crosses the panels' band from the screen edge toward
-    // the dock, wait for the hide timer's crossing floor before hiding.
-    if (m_crossingBand && m_hideTimer.isActive()) {
-        return;
-    }
-
     switch (m_mode) {
     case DockPlatform::VisibilityMode::AlwaysVisible:
         setVisible(true);
@@ -321,19 +330,14 @@ void DockVisibilityController::setDodgeActiveOnly(bool activeOnly)
     }
 }
 
-void DockVisibilityController::setPanelRect(qreal x, qreal y, qreal width, qreal height, qreal restX, qreal restY)
+void DockVisibilityController::setPanelRect(qreal x, qreal y, qreal width, qreal height)
 {
     m_panelX = static_cast<int>(x);
     m_panelY = static_cast<int>(y);
     m_panelWidth = static_cast<int>(width);
     m_panelHeight = static_cast<int>(height);
 
-    // hasOverlappingWindow() answers "would there be overlap if the dock were
-    // visible?", so it needs the resting place, not the sliding panel.
-    m_panelRestX = static_cast<int>(restX);
-    m_panelRestY = static_cast<int>(restY);
-
-    qCDebug(lcVisibility) << "setPanelRect: pos=" << QPoint(m_panelX, m_panelY) << "rest=" << QPoint(m_panelRestX, m_panelRestY) << "visible=" << m_visible;
+    qCDebug(lcVisibility) << "setPanelRect: y=" << m_panelY << "visible=" << m_visible;
 
     // Reapply input region with the updated panel geometry
     applyInputRegion();
@@ -342,6 +346,23 @@ void DockVisibilityController::setPanelRect(qreal x, qreal y, qreal width, qreal
     updateRegionGeometry();
 
     Q_EMIT panelRectChanged();
+}
+
+void DockVisibilityController::setRestExtent(qreal start, qreal length, qreal thickness)
+{
+    const bool moved = m_restStart != static_cast<int>(start) || m_restLength != static_cast<int>(length);
+    m_restStart = static_cast<int>(start);
+    m_restLength = static_cast<int>(length);
+    m_restThickness = static_cast<int>(thickness);
+    updateRegionGeometry();
+    if (moved && m_crossingFrom && !crossingRect(*m_crossingFrom).contains(m_crossingPath)) {
+        // The dock got shorter and the path with it. KWin still watches the
+        // old one, so a pointer resting beside the new one is not reported:
+        // stop waiting for it.
+        m_crossingFrom.reset();
+        m_edgeHovered = false;
+        updateHoveredState(true);
+    }
 }
 
 void DockVisibilityController::setShowDelay(int ms)
@@ -375,9 +396,19 @@ void DockVisibilityController::setEdgeInset(int inset)
     // Arms or disarms the screen-edge watcher and reapplies the input region.
     updateEdgeTriggerWatcher();
     applyInputRegion();
+}
+
+void DockVisibilityController::setRestEdgeDistance(int distance)
+{
+    if (m_restEdgeDistance == distance) {
+        return;
+    }
+    m_restEdgeDistance = distance;
     // Panels can appear or change while the dock is hidden: re-check Dodge
-    // against the dock's new resting place.
-    requestEvaluate();
+    // against the dock's new resting place. Other modes do not depend on it.
+    if (m_mode == DockPlatform::VisibilityMode::DodgeWindows) {
+        requestEvaluate();
+    }
 }
 
 void DockVisibilityController::setRevealTriggerLocation(int location)
@@ -390,14 +421,19 @@ void DockVisibilityController::setRevealTriggerLocation(int location)
     updateEdgeTriggerWatcher();
 }
 
-QRect DockVisibilityController::edgeTriggerStrip() const
+QRect DockVisibilityController::reportedOutputGeometry() const
 {
     if (!m_edgeWatcher || !m_dockWindow || !m_dockWindow->screen()) {
         return {};
     }
+    return m_edgeWatcher->output(m_dockWindow->screen()->name()).geometry;
+}
+
+QRect DockVisibilityController::edgeTriggerStrip() const
+{
     // KWin's own geometry, as the script last reported it: the script tests the
     // pointer against the same rectangle, so the strips cannot differ.
-    const QRect geo = m_edgeWatcher->output(m_dockWindow->screen()->name()).geometry;
+    const QRect geo = reportedOutputGeometry();
     if (geo.isEmpty()) {
         return {};
     }
@@ -416,6 +452,12 @@ QRect DockVisibilityController::edgeTriggerStrip() const
 
 void DockVisibilityController::updateEdgeTriggerStrip()
 {
+    if (m_crossingFrom) {
+        // KWin holds the path of the old edge or output: let the dock hide.
+        m_crossingFrom.reset();
+        m_edgeHovered = false;
+        updateHoveredState(false);
+    }
     checkCursorAtEdge();
     updateEdgeTriggerWatcher();
 }
@@ -428,12 +470,57 @@ bool DockVisibilityController::isExternalEdgeTriggerActive() const
 void DockVisibilityController::checkCursorAtEdge()
 {
     const auto pos = m_watchingEdge ? m_edgeWatcher->cursorPos() : std::nullopt;
-    const bool hovered = pos && edgeTriggerStrip().contains(*pos);
+    const bool onEdge = pos && edgeTriggerStrip().contains(*pos);
+    if (!pos || onEdge || !m_visible || !m_edgeHovered) {
+        m_crossingFrom.reset();
+    } else if (!m_crossingFrom) {
+        m_crossingFrom = pos;
+    }
+    // The dock waits for a crossing pointer only while KWin holds the matching
+    // rectangle, so leaving it is always reported. When the panels change, KWin
+    // reports the pointer again right after them and gets the new rectangle.
+    const QRect path = m_crossingFrom ? crossingRect(*m_crossingFrom) : QRect();
+    const bool crossing = m_crossingFrom && path.contains(*pos);
+    if (crossing) {
+        m_crossingPath = path;
+        m_edgeWatcher->reportLeaving(path);
+    } else {
+        m_crossingFrom.reset();
+    }
+    const bool hovered = onEdge || crossing;
     if (m_edgeHovered == hovered) {
         return;
     }
     m_edgeHovered = hovered;
     updateHoveredState(!hovered);
+}
+
+QRect DockVisibilityController::crossingRect(const QPoint &from) const
+{
+    const QRect dock = dockScreenRect();
+    if (dock.isEmpty()) {
+        return {};
+    }
+    // The dock's own input region starts right past the panels' band.
+    const QRect screen = reportedOutputGeometry();
+    if (!screen.contains(from)) {
+        return {}; // the output moved away
+    }
+    const int left = std::min(dock.left(), from.x());
+    const int right = std::max(dock.right(), from.x());
+    const int top = std::min(dock.top(), from.y());
+    const int bottom = std::max(dock.bottom(), from.y());
+    switch (m_platform->edge()) {
+    case DockPlatform::Edge::Top:
+        return QRect(QPoint(left, screen.top()), QPoint(right, screen.top() + m_edgeInset - 1));
+    case DockPlatform::Edge::Left:
+        return QRect(QPoint(screen.left(), top), QPoint(screen.left() + m_edgeInset - 1, bottom));
+    case DockPlatform::Edge::Right:
+        return QRect(QPoint(screen.right() - m_edgeInset + 1, top), QPoint(screen.right(), bottom));
+    case DockPlatform::Edge::Bottom:
+        break;
+    }
+    return QRect(QPoint(left, screen.bottom() - m_edgeInset + 1), QPoint(right, screen.bottom()));
 }
 
 void DockVisibilityController::updateEdgeTriggerWatcher()
@@ -452,6 +539,7 @@ void DockVisibilityController::updateEdgeTriggerWatcher()
         checkCursorAtEdge();
     } else if (!want && m_watchingEdge) {
         m_watchingEdge = false;
+        m_crossingFrom.reset();
         if (m_edgeHovered) {
             m_edgeHovered = false;
             updateHoveredState(false);
@@ -675,7 +763,7 @@ void DockVisibilityController::applyInputRegion()
 
 QRect DockVisibilityController::dockScreenRect() const
 {
-    if (!m_dockWindow || !m_dockWindow->screen() || m_panelWidth <= 0) {
+    if (!m_dockWindow || !m_dockWindow->screen() || m_restLength <= 0) {
         return {};
     }
 
@@ -686,13 +774,14 @@ QRect DockVisibilityController::dockScreenRect() const
     params.screenY = screenGeo.y();
     params.screenWidth = screenGeo.width();
     params.screenHeight = screenGeo.height();
-    params.surfaceWidth = m_dockWindow->width();
-    params.surfaceHeight = m_dockWindow->height();
-    params.panelX = m_panelRestX;
-    params.panelRefY = m_panelRestY;
-    params.panelWidth = m_panelWidth;
-    params.panelHeight = m_panelHeight;
-    params.edge = static_cast<int>(m_platform->edge());
+    const auto edge = m_platform->edge();
+    const bool vertical = edge == DockPlatform::Edge::Left || edge == DockPlatform::Edge::Right;
+    params.panelX = m_restStart;
+    params.panelY = m_restStart;
+    params.edgeDistance = m_restEdgeDistance;
+    params.panelWidth = vertical ? m_restThickness : m_restLength;
+    params.panelHeight = vertical ? m_restLength : m_restThickness;
+    params.edge = static_cast<int>(edge);
 
     return computeDockScreenRect(params);
 }

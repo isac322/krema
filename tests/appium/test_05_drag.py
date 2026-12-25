@@ -506,6 +506,19 @@ def test_dnd_004_drag_released_outside_dock_keeps_order(krema: Krema, apps: Test
     wait_focus_returned(alpha)
 
 
+@pytest.mark.kremarc(kremarc(KWRITE, KFIND))
+def test_dnd_004_repeated_drags_out_of_the_dock_keep_it_responsive(krema: Krema, apps: TestWindows) -> None:
+    alpha = open_active_window(apps, "Alpha")
+    start = Scene.capture(krema, [KWRITE, KFIND, "Alpha"]).center("Alpha")
+    # Each drag maps the drag layer once. Hiding it in the middle of a frame
+    # lost one of its four buffers; without any left the dock froze.
+    for i in range(30):
+        drag(start, [(start[0] - 60, start[1]), (start[0], 384 + i % 7 * 10)])
+        wait_focus_returned(alpha)
+        time.sleep(0.4 + i % 9 / 60)
+    assert krema.item_names() == [KWRITE, KFIND, "Alpha"]
+
+
 @pytest.mark.kremarc(kremarc(KWRITE, KFIND, TW, TW2))
 def test_dnd_004_escape_cancels_drag(krema: Krema, apps: TestWindows) -> None:
     focus = open_active_window(apps, FOCUS)

@@ -19,6 +19,7 @@ class AppMenuModel;
 class DockActions;
 class DockContextMenu;
 class DockView;
+class WindowHider;
 
 /**
  * The app menu popup of one dock.
@@ -87,6 +88,7 @@ private:
     void hideView();
     void setInputRegion(const QRegion &region);
     void setKeyboardInteractive(bool interactive);
+    void showView();
     void closeIfFocusLost();
 
     DockView *m_dockView;
@@ -95,6 +97,7 @@ private:
     // Declared before m_view: the popup binds to the model.
     std::unique_ptr<AppMenuModel> m_model;
     std::unique_ptr<QQuickView> m_view;
+    WindowHider *m_hider = nullptr;
     QRect m_popupRect;
     QElapsedTimer m_openTimer;
     // Lets KWin hand the focus back after the menu's context menu closed.
@@ -102,6 +105,7 @@ private:
     // Unmaps the surface after the closing animation, whether or not it ran.
     QTimer m_hideTimer;
     bool m_open = false;
+    bool m_settling = false; // unmapped, but late focus events may be on their way
     bool m_revealed = false;
     bool m_hadFocus = false;
     bool m_hideAfterContextMenu = false;

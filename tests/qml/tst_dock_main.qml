@@ -800,6 +800,58 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             tryVerify(() => Math.abs(primaryExtent(DockVisibility.panelRect) - expected) <= 1)
         }
 
+        function test_restingPlaceIgnoresSlideAndZoom_data() {
+            let rows = []
+            for (const e of dockEdges()) {
+                for (const border of [false, true]) {
+                    for (const scale of [1, 1.25, 1.5])
+                        rows.push({ tag: e.tag + (border ? " border " : " plain ") + scale, edge: e.edge, border: border, scale: scale })
+                }
+            }
+            return rows
+        }
+
+        function test_restingPlaceIgnoresSlideAndZoom(data) {
+            // Dodge looks for overlapping windows at the reported resting place.
+            const resting = () => { let r = DockVisibility.restExtent; return [r.start, r.length, r.thickness].join() }
+            // An odd dock on an even surface starts at half a pixel.
+            root.width = 800
+            root.height = 600
+            DockView.edge = data.edge
+            DockView.displayScale = data.scale
+            DockSettings.borderEnabled = data.border
+            DockSettings.iconSize = 47
+            DockSettings.iconSpacing = 5
+            DockSettings.zoomStyle = 0
+            DockSettings.previewEnabled = false
+            addTasks(["Task 0", "Task 1", "Task 2", "Task 3"])
+            let dock = makeDock(4)
+            const panel = panelBackground(dock).parent
+            tryCompare(panel, "restLength", 4 * 47 + 3 * 5 + 2 * Kirigami.Units.largeSpacing)
+            verify(panel.restLength % 2 === 1)
+            wait(Kirigami.Units.longDuration + 50)
+            const rect = DockVisibility.panelRect
+            const extent = primaryExtent(rect)
+            const rest = DockVisibility.restExtent
+            verify(rest !== null, "no resting place reported")
+            // Exactly the painted background on the sides a window can touch.
+            compare(rest.start, DockView.isVertical ? rect.y : rect.x)
+            compare(rest.length, extent)
+            const near = DockView.floatingPadding
+            compare(near + rest.thickness, [rect.y + rect.height, dock.height - rect.y, rect.x + rect.width, dock.width - rect.x][data.edge])
+            const place = resting()
+
+            let drawn = drawnBounds(items(dock)[1])
+            mouseMove(stage, drawn.x + drawn.width / 2, drawn.y + drawn.height / 2)
+            tryVerify(() => primaryExtent(DockVisibility.panelRect) > extent + 5, 3000, "panel did not grow")
+            compare(resting(), place)
+            mouseMove(stage, -1, -1)
+
+            DockVisibility.dockVisible = false
+            wait(Kirigami.Units.longDuration / 2)
+            compare(resting(), place)
+        }
+
         function test_separatedParabolicHoverPreservesGapAndRestProxy_data() {
             return dockEdges()
         }

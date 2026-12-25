@@ -3,6 +3,8 @@
 
 #include "draglayer.h"
 
+#include "windowhider.h"
+
 #include <LayerShellQt/Window>
 
 #include <QScreen>
@@ -13,6 +15,7 @@ namespace krema
 {
 
 DragLayer::DragLayer()
+    : m_hider(new WindowHider(this))
 {
     setColor(Qt::transparent);
     // QtWayland sends an empty input region for WindowTransparentForInput.
@@ -73,8 +76,19 @@ void DragLayer::showOver(QWindow *dock, DockPlatform::Edge edge)
         break;
     }
     layer->setMargins(margins);
+    m_hider->cancel();
 
     show();
+}
+
+void DragLayer::dismiss()
+{
+    m_hider->hide();
+}
+
+bool DragLayer::isShown() const
+{
+    return isVisible() && !m_hider->isPending();
 }
 
 } // namespace krema

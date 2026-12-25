@@ -49,9 +49,10 @@ from typing import Callable
 
 import pyatspi
 import pytest
+from gi.repository import GLib
 
 from krema_e2e import config as kcfg
-from krema_e2e import env, kwin, shortcuts
+from krema_e2e import dbus, env, kwin, shortcuts
 from krema_e2e import input as inp
 from krema_e2e import preview as pv
 from krema_e2e.krema import (
@@ -908,6 +909,27 @@ def test_set008_follow_active_mouse_trigger_moves_dock_to_the_pointer_screen(kre
     wait_until(lambda: mapped_dock_xs(krema) == [0], message="dock on the primary output")
     inp.move_path(inp.line((W // 2, H // 3), (W + 60, H - 1), 10))
     wait_until(lambda: mapped_dock_xs(krema) == [W], timeout=5, message="dock follows the pointer to the second output")
+
+
+@pytest.mark.outputs(2)
+@pytest.mark.kremarc({**FOLLOW_ACTIVE, "VisibilityMode": kcfg.ALWAYS_VISIBLE})
+def test_set008_follow_active_unlock_brings_back_only_the_shown_dock(krema: Krema, apps: TestWindows) -> None:
+    apps.open("Alpha")
+    wait_until(lambda: mapped_dock_xs(krema) == [0], message="dock on the primary output")
+    before = [d.internal_id for d in dock_surfaces(krema)]
+    dbus.call("org.freedesktop.DBus", "/", "org.freedesktop.DBus", "RequestName", "su", "org.freedesktop.ScreenSaver", 4)
+    try:
+        for locked in (True, False):
+            dbus.session_bus().emit_signal(
+                None, "/ScreenSaver", "org.freedesktop.ScreenSaver", "ActiveChanged", GLib.Variant("(b)", (locked,))
+            )
+        wait_until(
+            lambda: (now := [d.internal_id for d in dock_surfaces(krema)]) and now != before,
+            message="new dock surface after unlocking",
+        )
+        holds(lambda: mapped_dock_xs(krema) == [0], 1.0, "unlocking showed the dock of the other output")
+    finally:
+        dbus.call("org.freedesktop.DBus", "/", "org.freedesktop.DBus", "ReleaseName", "s", "org.freedesktop.ScreenSaver")
 
 
 @pytest.mark.outputs(2)

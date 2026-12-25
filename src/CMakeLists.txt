@@ -41,6 +41,8 @@ add_library(krema_lib STATIC
     shell/appmenucontroller.cpp
     shell/previewcontroller.h
     shell/previewcontroller.cpp
+    shell/windowhider.h
+    shell/windowhider.cpp
     shell/dockwidget.h
     shell/dockwidget.cpp
     shell/settingswindow.h

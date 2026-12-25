@@ -8,6 +8,7 @@
 #include <QPointer>
 #include <QScreen>
 
+#include <functional>
 #include <memory>
 
 namespace LayerShellQt
@@ -48,6 +49,13 @@ void publishSurfaceState(QWindow *window);
  * commit outside the swap is outside the driver's frame pacing.
  */
 void commitSurfaceNow(QWindow *window);
+
+/**
+ * Call @p done on the GUI thread once every event the compositor sent for the
+ * requests made so far has arrived, and Qt has updated QWindow::isActive().
+ * Never blocks. Not called if @p context is destroyed first.
+ */
+void afterCompositorCaughtUp(QObject *context, std::function<void()> done);
 
 /**
  * Wayland implementation of DockPlatform using LayerShellQt.

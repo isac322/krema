@@ -34,5 +34,7 @@ void launchDesktopAction(const KServiceAction &action);
 
 /// Launch @p service the same way.
 void launchApplication(const KService::Ptr &service);
+/// Launch the application behind @p launcherUrl the same way.
+void launchApplication(const QUrl &launcherUrl);
 
 } // namespace krema

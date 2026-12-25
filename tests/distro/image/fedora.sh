@@ -38,7 +38,7 @@ family_build() {
         extra-cmake-modules cmake ninja-build gcc-c++ git pkgconf-pkg-config \
         qt6-qtbase-devel qt6-qtbase-private-devel qt6-qtwayland-devel \
         kf6-kwindowsystem-devel kf6-kcoreaddons-devel \
-        kwayland-devel kpipewire-devel wayland-devel \
+        kwayland-devel kpipewire-devel 'cmake(KF6PulseAudioQt)' wayland-devel \
         plasma-wayland-protocols-devel libxkbcommon-devel
 }
 

@@ -36,7 +36,7 @@ Item {
                 parentModelIdx, TaskManager.AbstractTasksModel.IsWindow))
             || DockModel.childCount(parentIdx) > 0
         )
-        if (!isWindowOrGroup && !root.hasWindowContent) {
+        if (!isWindowOrGroup && !root.hasWindowContent && !mediaLoader.wanted) {
             if (PreviewController.previewKeyboardActive)
                 PreviewController.endPreviewKeyboardNav()
             PreviewController.hidePreview()
@@ -45,10 +45,65 @@ Item {
 
     function announcePreviewOpen(appName, count) {
         Accessible.announce(
-            i18n("Preview for %1, %2 windows", appName, count),
+            count > 0 ? i18n("Preview for %1, %2 windows", appName, count) : i18n("Media controls for %1", appName),
             Accessible.Polite)
     }
 
+
+    // A held slider keeps the popup open while the pointer strays off it.
+    function updateHovered() {
+        PreviewController.setPreviewHovered(surfaceHover.hovered || mediaLoader.dragging)
+    }
+
+    // At most four windows are captured at a time, and only windows whose
+    // thumbnail is on the screen. With more, the first three stay live and the
+    // fourth stream visits the others once, which keep that frame. After that
+    // it stays with the window under the pointer or the keyboard focus.
+    readonly property int maxStreams: 4
+    property int _visiting: -1
+
+    function scheduleStreams() { Qt.callLater(_assignStreams) }
+
+    function _assignStreams() {
+        if (!PreviewController.visible) {
+            // Nothing is captured or kept for a closed popup.
+            for (let i = 0; i < thumbnailRepeater.count; ++i)
+                thumbnailRepeater.itemAt(i)?.release()
+            return
+        }
+        const shown = []
+        for (let i = 0; i < thumbnailRepeater.count; ++i) {
+            const item = thumbnailRepeater.itemAt(i)
+            if (!item) continue
+            const x = item.mapToItem(root, 0, 0).x
+            if (x < root.width && x + item.width > 0) shown.push(i)
+        }
+        let live = shown
+        if (shown.length > maxStreams) {
+            const others = shown.slice(maxStreams - 1)
+            _visiting = others.find(i => thumbnailRepeater.itemAt(i).wanted)
+                ?? others.find(i => !thumbnailRepeater.itemAt(i).visited)
+                ?? (others.includes(_visiting) ? _visiting : others[0])
+            live = shown.slice(0, maxStreams - 1).concat(_visiting)
+        }
+        // A window giving up its stream holds it until its last frame is kept,
+        // and calls back here then: only free streams are handed on.
+        let used = 0
+        for (let i = 0; i < thumbnailRepeater.count; ++i) {
+            const item = thumbnailRepeater.itemAt(i)
+            if (!item) continue
+            if (!live.includes(i)) item.live = false
+            if (item.capturing) ++used
+        }
+        for (const i of live) {
+            const item = thumbnailRepeater.itemAt(i)
+            if (!item.capturing) {
+                if (used >= maxStreams) continue
+                ++used
+            }
+            item.live = true
+        }
+    }
 
     // Surface-level hover detection: keep preview visible when mouse is anywhere
     // on this surface. The C++ input region (updateInputRegion) already constrains
@@ -59,7 +114,7 @@ Item {
     HoverHandler {
         id: surfaceHover
         onHoveredChanged: {
-            PreviewController.setPreviewHovered(hovered)
+            root.updateHovered()
             // Mouse movement cancels keyboard navigation in preview
             if (hovered && PreviewController.previewKeyboardActive) {
                 PreviewController.endPreviewKeyboardNav()
@@ -91,8 +146,9 @@ Item {
 
         // Get ALL window IDs from the parent task (like Plasma does).
         let parentModelIdx = DockModel.taskModelIndex(parentIdx)
-        let allWinIds = DockModel.tasksModel.data(
-            parentModelIdx, TaskManager.AbstractTasksModel.WinIdList) || []
+        // Not tasksModel.data(): for an item without a task it answers with
+        // some other window.
+        let allWinIds = DockModel.windowIds(parentIdx)
         parentWinIds = allWinIds
 
         let childCount = DockModel.childCount(parentIdx)
@@ -173,12 +229,17 @@ Item {
         target: PreviewController
         function onParentIndexChanged() {
             if (PreviewController.parentIndex >= 0) {
-                // Different app = different PipeWire streams, must recreate delegates
-                childWindowModel.clear()
+                // Different app = different PipeWire streams, must recreate delegates.
+                // The same app at another row keeps them.
+                const known = root.parentWinIds
+                const ids = DockModel.windowIds(PreviewController.parentIndex)
+                if (!ids.some(id => known.some(other => String(other) === String(id))))
+                    childWindowModel.clear()
             }
             root.rebuildChildModel()
         }
         function onVisibleChanged() {
+            root.scheduleStreams()
             if (PreviewController.visible && PreviewController.parentIndex >= 0) {
                 let count = childWindowModel.count
                 root.announcePreviewOpen(PreviewController.appName, count)
@@ -190,30 +251,26 @@ Item {
     // Also rebuild when the underlying model data changes (window close, title change)
     Connections {
         target: DockModel.tasksModel
+        // QML handlers run before C++ slots, so parentIndex can still be the row
+        // from before the change: let the controller find its item first.
         function onDataChanged() {
+            PreviewController.followItem()
             if (PreviewController.visible && PreviewController.parentIndex >= 0) {
                 root.rebuildChildModel()
                 root.checkPopupStillHasContent()
             }
         }
         function onRowsInserted() {
+            PreviewController.followItem()
             if (PreviewController.visible && PreviewController.parentIndex >= 0) {
                 root.rebuildChildModel()
             }
         }
         function onRowsRemoved() {
+            PreviewController.followItem()
             if (PreviewController.visible && PreviewController.parentIndex >= 0) {
-                // Child removed: check if parent still valid
-                let parentIdx = PreviewController.parentIndex
-                let parentModelIdx = DockModel.taskModelIndex(parentIdx)
-                if (!parentModelIdx.valid) {
-                    if (PreviewController.previewKeyboardActive)
-                        PreviewController.endPreviewKeyboardNav()
-                    PreviewController.hidePreview()
-                } else {
-                    root.rebuildChildModel()
-                    root.checkPopupStillHasContent()
-                }
+                root.rebuildChildModel()
+                root.checkPopupStillHasContent()
             }
         }
     }
@@ -223,7 +280,7 @@ Item {
         id: popup
         visible: PreviewController.visible
             && PreviewController.parentIndex >= 0
-            && root.hasWindowContent
+            && (root.hasWindowContent || mediaLoader.wanted)
 
         Accessible.role: Accessible.PopupMenu
         Accessible.name: PreviewController.appName
@@ -242,17 +299,31 @@ Item {
             return PreviewController.contentY                            // Left/Right → centered
         }
         radius: Kirigami.Units.cornerRadius
-        color: Kirigami.Theme.backgroundColor
+        color: PreviewController.frosted ? "transparent" : Kirigami.Theme.backgroundColor
+        onRadiusChanged: PreviewController.setCornerRadius(radius)
+        Component.onCompleted: PreviewController.setCornerRadius(radius)
 
         Kirigami.Theme.colorSet: Kirigami.Theme.Window
         Kirigami.Theme.inherit: false
 
-        // Shadow-like border (guard against undefined during theme init)
-        border.color: Kirigami.Theme.separatorColor ?? "transparent"
+        border.color: Kirigami.ColorUtils.linearInterpolation(
+            Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, Kirigami.Theme.frameContrast)
         border.width: 1
+
+        // The dock's own Acrylic tint and grain over KWin's blur. Text needs
+        // more backing than icons do, hence the floor under the dock's opacity.
+        PanelBackground {
+            anchors { fill: parent; margins: popup.border.width }
+            visible: PreviewController.frosted
+            acrylic: true
+            borderEnabled: false
+            fillColor: Qt.alpha(DockView.backgroundColor, Math.max(0.8, DockView.backgroundColor.a))
+            cornerRadius: popup.radius - popup.border.width
+        }
 
         // Report size to controller for input region + positioning
         onWidthChanged: PreviewController.setContentSize(width, height)
+        onXChanged: root.scheduleStreams()
         onHeightChanged: PreviewController.setContentSize(width, height)
 
         ColumnLayout {
@@ -264,8 +335,10 @@ Item {
             // App name header (width capped to thumbnail row)
             QQC2.Label {
                 Layout.fillWidth: true
-                Layout.maximumWidth: groupedRow.implicitWidth
+                Layout.maximumWidth: mediaArea.visible ? Math.max(groupedRow.implicitWidth, mediaArea.Layout.preferredWidth) : groupedRow.implicitWidth
+                textFormat: Text.PlainText
                 text: PreviewController.appName
+                maximumLineCount: 1
                 font.weight: Font.Bold
                 elide: Text.ElideRight
                 horizontalAlignment: Text.AlignHCenter
@@ -281,11 +354,16 @@ Item {
                 id: groupedRow
                 Layout.alignment: Qt.AlignHCenter
                 spacing: Kirigami.Units.smallSpacing
-                visible: PreviewController.visible && PreviewController.parentIndex >= 0
+                visible: PreviewController.visible && root.hasWindowContent
 
                 Repeater {
                     id: thumbnailRepeater
                     model: childWindowModel
+                    onItemAdded: root.scheduleStreams()
+                    onItemRemoved: (index, item) => {
+                        item.release()
+                        root.scheduleStreams()
+                    }
 
                     PreviewThumbnail {
                         // Get winId from QVariantList to preserve QVariant type
@@ -299,11 +377,60 @@ Item {
                         // Focus ring driven by C++ PreviewController state
                         isKeyboardFocused: PreviewController.previewKeyboardActive
                             && PreviewController.focusedThumbnailIndex === index
+                        onWantedChanged: root.scheduleStreams()
+                        onVisitedChanged: root.scheduleStreams()
+                        onCapturingChanged: root.scheduleStreams()
+                        onXChanged: root.scheduleStreams()
                     }
                 }
             }
 
+            Kirigami.Separator {
+                Layout.fillWidth: true
+                visible: mediaArea.visible && root.hasWindowContent
+            }
 
+            // The row of thumbnails can be longer than the screen; the
+            // controls stay in the part of the popup that is on it.
+            Item {
+                id: mediaArea
+
+                readonly property real visibleStart: Math.max(0, -popup.x)
+                readonly property real visibleEnd: Math.min(width, root.width - popup.x - 2 * popupContent.anchors.margins)
+
+                Layout.fillWidth: true
+                Layout.preferredWidth: Kirigami.Units.gridUnit * 15
+                Layout.preferredHeight: mediaLoader.implicitHeight
+                visible: mediaLoader.wanted
+
+                // Created with the first media to control, then kept.
+                Loader {
+                    id: mediaLoader
+                    readonly property bool wanted: DockSettings.previewMediaControls
+                        && PreviewController.media.hasMedia
+                    readonly property bool dragging: item?.dragging ?? false
+
+                    x: mediaArea.visibleStart
+                    width: Math.max(0, mediaArea.visibleEnd - mediaArea.visibleStart)
+                    active: false
+                    onWantedChanged: {
+                        if (wanted)
+                            active = true
+                        else // the last thing a popup without windows showed
+                            Qt.callLater(root.checkPopupStillHasContent)
+                    }
+                    Component.onCompleted: if (wanted) active = true
+                    onDraggingChanged: root.updateHovered()
+
+                    sourceComponent: MediaControls {
+                        media: PreviewController.media
+                        active: PreviewController.visible
+                        keyboard: PreviewController.previewKeyboardActive
+                        headroom: mediaArea.y + popupContent.anchors.margins
+                        pointer: surfaceHover
+                    }
+                }
+            }
         }
     }
 }

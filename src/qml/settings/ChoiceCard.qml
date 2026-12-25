@@ -34,6 +34,12 @@ QQC2.AbstractButton {
     property string description
     /// False dims the card, blocks selection and shows `unavailableReason`.
     property bool available: true
+    /// The card is a setting of its own, switched on and off by a click and
+    /// exposed as a check box, instead of one of several options. `checked`
+    /// is the requested state in onChosen.
+    property bool toggle: false
+    /// Name of the setting for SettingsPage.highlightSetting().
+    readonly property string settingName: toggle ? text : ""
     property string unavailableReason
     /// Height of the thumbnail tile; children of the card fill it.
     property real previewHeight: Kirigami.Units.gridUnit * 4
@@ -71,7 +77,7 @@ QQC2.AbstractButton {
     // An auto-exclusive card cannot be unchecked by clicking it again, which
     // keeps the owner's Binding on `checked` intact.
     checkable: available
-    autoExclusive: true
+    autoExclusive: !toggle
     activeFocusOnTab: true
     focusPolicy: Qt.StrongFocus
     hoverEnabled: true
@@ -84,7 +90,7 @@ QQC2.AbstractButton {
     Layout.fillWidth: true
     Layout.fillHeight: true
 
-    Accessible.role: Accessible.RadioButton
+    Accessible.role: toggle ? Accessible.CheckBox : Accessible.RadioButton
     Accessible.name: text
     Accessible.description: available ? description : unavailableReason
     Accessible.checkable: true
@@ -94,7 +100,7 @@ QQC2.AbstractButton {
 
     function activate() {
         if (card.available) {
-            card.checked = true
+            card.checked = !toggle || !card.checked
             card.chosen()
         }
     }
@@ -192,7 +198,8 @@ QQC2.AbstractButton {
                 border.color: Qt.alpha(Kirigami.Theme.textColor, 0.12)
             }
 
-            // Checkmark of the selected card.
+            // Checkmark of the selected card; an empty ring says that a toggle
+            // card can be checked.
             Rectangle {
                 readonly property real inset: 6
                 readonly property bool atRight: card.badgeCorner === Qt.TopRightCorner || card.badgeCorner === Qt.BottomRightCorner
@@ -200,16 +207,17 @@ QQC2.AbstractButton {
 
                 x: previewArea.x + (atRight ? previewArea.width - width - inset : inset)
                 y: previewArea.y + (atBottom ? previewArea.height - height - inset : inset)
-                visible: card.checked
+                visible: card.checked || card.toggle
                 width: 18
                 height: 18
                 radius: 9
-                color: card.accentColor
+                color: card.checked ? card.accentColor : Kirigami.Theme.backgroundColor
                 border.width: 1
-                border.color: Kirigami.Theme.backgroundColor
+                border.color: card.checked ? Kirigami.Theme.backgroundColor : card.secondaryTextColor
 
                 Shape {
                     anchors.fill: parent
+                    visible: card.checked
                     preferredRendererType: Shape.CurveRenderer
                     ShapePath {
                         strokeColor: card._usable ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.backgroundColor

@@ -43,7 +43,8 @@ Item {
 
         function addTasks(names, extra) {
             for (let n of names)
-                DockModel.tasksModel.addTask(Object.assign({ display: n, AppId: n.toLowerCase(), IsWindow: true }, extra || {}))
+                DockModel.tasksModel.addTask(Object.assign({ display: n, AppId: n.toLowerCase(), IsWindow: true,
+                                                   WinIdList: extra?.IsWindow === false ? [] : ["w-" + n] }, extra))
         }
 
         function test_externalDrop_prefers_local_text_uri_over_portal_transfer_url() {
@@ -1194,6 +1195,21 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             compare(T.findFirst(dock, o => o.text === title && o.visible).textFormat, Text.PlainText)
         }
 
+        function test_tooltipIsOneLineWithinTheScreen_data() {
+            return [{ tag: "line-breaks", title: "One\nTwo\u2028Three\r\nFour" }, { tag: "long", title: "Long ".repeat(500) }]
+        }
+
+        function test_tooltipIsOneLineWithinTheScreen(data) {
+            DockSettings.previewEnabled = false
+            addTasks([data.title])
+            const dock = makeDock(1)
+            hoverItem(items(dock)[0])
+            tryVerify(() => T.findFirst(dock, o => o.text === data.title && o.visible) !== null)
+            const label = T.findFirst(dock, o => o.text === data.title && o.visible)
+            compare(label.lineCount, 1)
+            verify(label.width <= dock.width, label.width + " in " + dock.width)
+        }
+
         function test_previewDisabledFallsBackToTooltip() {
             DockSettings.previewEnabled = false
             addTasks(["Konsole"])
@@ -1337,6 +1353,388 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             // resume the ordinary launcher/text tooltip path.
             PreviewController.hidePreview()
             tryCompare(tooltip, "visible", true, 2000)
+        }
+
+        // --- Speaker badge and media keys ---
+
+        function test_speakerBadgeClickMutesInsteadOfActivating_data() {
+            return dockEdges()
+        }
+
+        function test_speakerBadgeClickMutesInsteadOfActivating(data) {
+            DockView.edge = data.edge
+            addTasks(["A", "B"])
+            let dock = makeDock(2)
+            let item = items(dock)[1]
+            let badge = T.findFirst(item, o => o.objectName === "audioBadge")
+            verify(!badge.visible)
+            DockModel.media.setIndicator(1, 1)
+            tryCompare(badge, "opacity", 1)
+
+            // Zoomed: the badge moves with the icon.
+            hoverItem(item)
+            tryVerify(() => item.currentScale > 1.5)
+            for (let i = 0; i < 3; ++i) {
+                let p = badge.mapToItem(stage, badge.width / 2, badge.height / 2)
+                mouseMove(stage, p.x, p.y)
+                wait(20)
+            }
+            compare(dock.hoveredIndex, 1)
+            let p = badge.mapToItem(stage, badge.width / 2, badge.height / 2)
+            mouseClick(stage, p.x, p.y, Qt.LeftButton)
+            compare(DockModel.media.muteToggles, ["w-B"])
+            compare(DockActions.callsTo("activate").length, 0)
+
+            // The rest of the icon still activates.
+            let c = item.mapToItem(stage, item.width / 2, item.height / 2)
+            mouseClick(stage, c.x, c.y, Qt.LeftButton)
+            compare(DockActions.callsTo("activate").length, 1)
+            compare(DockModel.media.muteToggles, ["w-B"])
+        }
+
+        // The selected task's neighbour quits or moves: keys and zoom stay with it.
+        function test_keyboardSelectionFollowsItsTask() {
+            addTasks(["A", "B", "C"])
+            const dock = makeDock(3)
+            for (let i = 0; i < 3; ++i) DockModel.media.setIndicator(i, 1)
+            dock.startKeyboardNavigation()
+            keyClick(Qt.Key_Right)
+            compare(dock.hoveredIndex, 1)
+            keyClick(Qt.Key_Up)
+            verify(PreviewController.previewKeyboardActive)
+            PreviewController.followedIndex = 0
+            DockModel.tasksModel.removeTask(0)
+            compare(dock.hoveredIndex, 0)
+            keyClick(Qt.Key_Escape)
+            keyClick(Qt.Key_M)
+            compare(DockModel.media.muteToggles, ["w-B"])
+            const item = items(dock)[0]
+            tryCompare(dock, "hoveredName", "B")
+            tryCompare(item, "currentScale", DockSettings.maxZoomFactor)
+        }
+
+        function test_keyboardSelectionEndsWithItsTask() {
+            addTasks(["A", "B", "C"])
+            const dock = makeDock(3)
+            for (let i = 0; i < 3; ++i) DockModel.media.setIndicator(i, 1)
+            dock.startKeyboardNavigation()
+            keyClick(Qt.Key_Right)
+            DockModel.tasksModel.removeTask(1)
+            compare(dock.hoveredIndex, -1)
+            keyClick(Qt.Key_M)
+            keyClick(Qt.Key_Return)
+            compare(DockModel.media.muteToggles, [])
+            compare(DockActions.callsTo("activate").length, 0)
+        }
+
+        // Closing the last window of a pinned application: its row goes, then
+        // the launcher appears.
+        function test_keyboardSelectionReturnsToTheLauncher() {
+            const url = "applications:b.desktop"
+            addTasks(["A"])
+            addTasks(["B"], { LauncherUrl: url })
+            addTasks(["C"])
+            const dock = makeDock(3)
+            dock.startKeyboardNavigation()
+            keyClick(Qt.Key_Right)
+            DockModel.tasksModel.removeTask(1)
+            compare(dock.hoveredIndex, -1)
+            // Another window of the application is not the selected one.
+            DockModel.tasksModel.addTask({ display: "B 2", IsWindow: true, WinIdList: ["w-B2"], LauncherUrl: url })
+            compare(dock.hoveredIndex, -1)
+            DockModel.tasksModel.addTask({ display: "B", IsWindow: false, LauncherUrl: url })
+            compare(dock.hoveredIndex, 3)
+            tryCompare(dock, "hoveredName", "B")
+        }
+
+        function test_volumeKeysLeaveAReadOnlyVolume() {
+            addTasks(["A"])
+            const dock = makeDock(1)
+            Object.assign(PreviewController.media, { hasPlayer: true, hasAudio: true, volumeWritable: false })
+            dock.startKeyboardNavigation()
+            keyClick(Qt.Key_Up)
+            keyClick(Qt.Key_Minus)
+            compare(PreviewController.callsTo("media.adjustVolume").length, 0)
+        }
+
+        // The item under a held button can become another one before the release.
+        function test_speakerBadgeClickBelongsToThePressedItem_data() {
+            return [
+                { tag: "same-item", press: "badge", replaced: false, toggles: ["w-B"] },
+                { tag: "item-replaced", press: "badge", replaced: true, toggles: [] },
+                { tag: "pressed-off-the-badge", press: "icon", replaced: false, toggles: [] },
+            ]
+        }
+
+        function test_speakerBadgeClickBelongsToThePressedItem(data) {
+            addTasks(["A", "B"])
+            const dock = makeDock(2)
+            const item = items(dock)[1]
+            const badge = T.findFirst(item, o => o.objectName === "audioBadge")
+            DockModel.media.setIndicator(1, 1)
+            tryCompare(badge, "opacity", 1)
+            hoverItem(item)
+            tryCompare(item, "currentScale", DockSettings.maxZoomFactor)
+            const onBadge = () => badge.mapToItem(stage, badge.width / 2, badge.height / 2)
+            for (let i = 0; i < 3; ++i) {
+                mouseMove(stage, onBadge().x, onBadge().y)
+                wait(20)
+            }
+            const from = data.press === "badge" ? onBadge() : item.mapToItem(stage, item.width / 2, item.height / 2)
+            mousePress(stage, from.x, from.y, Qt.LeftButton)
+            if (data.replaced)
+                DockModel.tasksModel.setTaskData(1, "WinIdList", ["w-other"])
+            mouseRelease(stage, onBadge().x, onBadge().y, Qt.LeftButton)
+            compare(DockModel.media.muteToggles, data.toggles)
+            compare(DockActions.callsTo("activate").length, 0)
+        }
+
+        function test_heldSpeakerBadgeDragsNothing() {
+            addTasks(["A", "B", "C"])
+            const dock = makeDock(3)
+            const item = items(dock)[1]
+            const badge = T.findFirst(item, o => o.objectName === "audioBadge")
+            DockModel.media.setIndicator(1, 1)
+            tryCompare(badge, "opacity", 1)
+            hoverItem(item)
+            tryCompare(item, "currentScale", DockSettings.maxZoomFactor)
+            const onBadge = () => badge.mapToItem(stage, badge.width / 2, badge.height / 2)
+            for (let i = 0; i < 3; ++i) {
+                mouseMove(stage, onBadge().x, onBadge().y)
+                wait(20)
+            }
+            const p = onBadge()
+            mousePress(stage, p.x, p.y, Qt.LeftButton)
+            wait(400)
+            for (let i = 1; i <= 8; ++i) {
+                mouseMove(stage, p.x + i * 10, p.y)
+                wait(20)
+            }
+            verify(items(dock).every(it => !it.isDragSource))
+            mouseRelease(stage, p.x + 80, p.y, Qt.LeftButton)
+            compare(DockActions.callsTo("moveTask").length, 0)
+        }
+
+        // --- Background players (rows behind the tasks) ---
+
+        function addBackgroundPlayer(name) {
+            const launcher = "applications:" + name + ".desktop"
+            const row = DockModel.tasksModel.addTask({ display: name, IsWindow: false, IsBackground: true, LauncherUrl: launcher })
+            DockModel.media.withMedia = DockModel.media.withMedia.concat([launcher])
+            return row
+        }
+
+        function test_hoverShowsMediaWithoutAWindow_data() {
+            return [
+                { tag: "background", background: true, controls: true, preview: true },
+                { tag: "pinned", background: false, controls: true, preview: true },
+                { tag: "controls-off", background: true, controls: false, preview: false },
+            ]
+        }
+
+        function test_hoverShowsMediaWithoutAWindow(data) {
+            DockSettings.previewMediaControls = data.controls
+            addTasks(["A"])
+            const row = addBackgroundPlayer("music")
+            DockModel.tasksModel.setTaskData(row, "IsBackground", data.background)
+            const dock = makeDock(2)
+            hoverItem(items(dock)[1])
+            if (data.preview) {
+                tryCompare(PreviewController, "visible", true, 2000)
+                compare(PreviewController.parentIndex, 1)
+            } else {
+                tryCompare(dockTooltip(dock), "visible", true, 2000)
+                verify(!PreviewController.visible)
+            }
+        }
+
+        function test_backgroundPlayerIsNotDragged() {
+            addTasks(["A", "B"])
+            addBackgroundPlayer("music")
+            const dock = makeDock(3)
+            const p = hoverItem(items(dock)[2])
+            mousePress(stage, p.x, p.y, Qt.LeftButton)
+            wait(400)
+            for (let i = 1; i <= 8; ++i) {
+                mouseMove(stage, p.x - i * 12, p.y)
+                wait(20)
+            }
+            verify(items(dock).every(it => !it.isDragSource))
+            mouseRelease(stage, p.x - 96, p.y, Qt.LeftButton)
+            compare(DockActions.callsTo("moveTask").length, 0)
+            compare(DockActions.callsTo("activate").length, 0) // released on another item
+
+            // Nor is it a place to drop a task or a file.
+            dock._dragItem = items(dock)[0]
+            compare(dock.computeDropIndex(stage.width), 1)
+            dock._dragItem = null
+        }
+
+        function test_heldBackgroundPlayerOpensItsMenu() {
+            addTasks(["A"])
+            addBackgroundPlayer("music")
+            const dock = makeDock(2)
+            const p = hoverItem(items(dock)[1])
+            mousePress(stage, p.x, p.y, Qt.LeftButton)
+            tryVerify(() => DockContextMenu.callsTo("showForTask").length === 1, 3000)
+            compare(DockContextMenu.callsTo("showForTask")[0].args, [1])
+            mouseRelease(stage, p.x, p.y, Qt.LeftButton)
+            compare(DockActions.callsTo("activate").length, 0)
+        }
+
+        // Trash is last behind the players, or among the tasks in front of them.
+        function test_trashDragPassesBackgroundPlayers_data() {
+            return [
+                { tag: "last", trash: 3, targets: [0, 1, 3, 3], task: [0, 1, 1, 3] },
+                { tag: "among the tasks", trash: 1, targets: [0, 1, 3, 3], task: [0, 1, 2, 2] },
+            ]
+        }
+        function test_trashDragPassesBackgroundPlayers(data) {
+            addTasks(["A", "B"])
+            addBackgroundPlayer("music")
+            DockModel.showTrash(data.trash)
+            const dock = makeDock(4)
+            const its = items(dock)
+            compare(its.map(it => it.displayName), data.trash === 3 ? ["A", "B", "music", "Trash"] : ["A", "Trash", "B", "music"])
+            const rest = its.map(it => it.mapToItem(dock, it.width / 2, 0).x)
+            dock._dragItem = its[data.trash]
+            compare(rest.map(x => dock.computeDropIndex(x)), data.targets)
+            // A task goes to either side of Trash, never among the players.
+            dock._dragItem = its[0]
+            compare(rest.map(x => dock.computeDropIndex(x)), data.task)
+            dock._dragItem = null
+        }
+
+        // Rows shift while Trash or the app menu button is selected.
+        function test_keyboardSelectionStaysOnTrashAndMenuButton() {
+            DockSettings.appMenuEnabled = true
+            DockSettings.appMenuPosition = 0
+            addTasks(["A"])
+            DockModel.showTrash(1)
+            const dock = makeDock(2)
+            dock.startKeyboardNavigation()
+            keyClick(Qt.Key_Right)
+            compare(dock.hoveredName, "Trash")
+            DockModel.items.setProperty(0, "display", "A changed")
+            wait(100)
+            compare(dock.hoveredIndex, 1)
+            compare(dock.hoveredName, "Trash")
+            verify(dock._zoomActive)
+
+            keyClick(Qt.Key_Left)
+            keyClick(Qt.Key_Left)
+            verify(dock.appMenuHovered)
+            DockModel.items.setProperty(0, "display", "A again")
+            wait(100)
+            verify(dock.appMenuHovered)
+            verify(dock._zoomActive)
+            compare(dock.hoveredName, "App Menu")
+        }
+
+        function test_clickOnBackgroundPlayerCountsForThePressedOne() {
+            addTasks(["A"])
+            addBackgroundPlayer("music")
+            const dock = makeDock(2)
+            let p = hoverItem(items(dock)[1])
+            mouseClick(stage, p.x, p.y, Qt.LeftButton)
+            compare(DockActions.callsTo("activate").length, 1)
+            compare(DockActions.callsTo("activate")[0].args, [1])
+
+            mousePress(stage, p.x, p.y, Qt.LeftButton)
+            DockModel.tasksModel.setTaskData(1, "LauncherUrl", "applications:evil.desktop")
+            mouseRelease(stage, p.x, p.y, Qt.LeftButton)
+            compare(DockActions.callsTo("activate").length, 1)
+        }
+
+        // Items come and go and the dock recentres: an open popup follows.
+        function test_previewFollowsItsItemAfterALayoutChange_data() { return dockEdges() }
+        function test_previewFollowsItsItemAfterALayoutChange(data) {
+            DockView.edge = data.edge
+            root.height = 800
+            addTasks(["A", "B"])
+            const dock = makeDock(2)
+            const vertical = data.edge > 1
+            dock.startKeyboardNavigation()
+            keyClick([Qt.Key_Down, Qt.Key_Up, Qt.Key_Right, Qt.Key_Left][data.edge])
+            verify(PreviewController.visible)
+            const before = PreviewController.callsTo("showPreview")[0].args[1]
+            addBackgroundPlayer("music")
+            const expected = () => {
+                const item = items(dock)[0]
+                const centre = item.mapToGlobal(item.width / 2, item.height / 2)
+                return vertical ? centre.y - item.height / 2 : centre.x - item.width / 2
+            }
+            tryVerify(() => {
+                const moves = PreviewController.callsTo("movePreview")
+                return moves.length > 0 && Math.abs(moves[moves.length - 1].args[0] - expected()) < 1
+            }, 2000)
+            verify(Math.abs(expected() - before) > 10)
+        }
+
+        function test_zoomDoesNotMoveThePreview() {
+            addTasks(["A", "B"])
+            const dock = makeDock(2)
+            const p = hoverItem(items(dock)[0])
+            tryCompare(PreviewController, "visible", true)
+            for (let i = 1; i <= 8; ++i) {
+                mouseMove(stage, p.x + i, p.y)
+                wait(20)
+            }
+            wait(200)
+            compare(PreviewController.callsTo("movePreview").length, 0)
+        }
+
+        function test_keyboardReachesBackgroundPlayer() {
+            addTasks(["A"])
+            addBackgroundPlayer("music")
+            const dock = makeDock(2)
+            dock.startKeyboardNavigation()
+            keyClick(Qt.Key_Right)
+            compare(dock.hoveredIndex, 1)
+            PreviewController.thumbnailCount = 0
+            keyClick(Qt.Key_Up)
+            verify(PreviewController.previewKeyboardActive)
+            keyClick(Qt.Key_Return)
+            compare(PreviewController.callsTo("activatePreviewThumbnail").length, 0)
+            compare(DockActions.callsTo("activate")[0].args, [1])
+        }
+
+        function test_mediaKeysInThePreview() {
+            addTasks(["A"])
+            let dock = makeDock(1)
+            dock.startKeyboardNavigation()
+            keyClick(Qt.Key_Up)
+            verify(PreviewController.previewKeyboardActive)
+            Object.assign(PreviewController.media, { hasPlayer: true, hasAudio: true, volume: 98 })
+            keyClick(Qt.Key_Space)
+            keyClick(Qt.Key_L)
+            keyClick(Qt.Key_Plus)
+            keyClick(Qt.Key_M)
+            const calls = PreviewController.calls.filter(c => c.name.startsWith("media."))
+            compare(calls.map(c => c.name), ["media.playPause", "media.seekBy", "media.adjustVolume", "media.toggleMute"])
+            compare(calls[1].args, [10])
+            compare(calls[2].args, [5])
+        }
+
+        function test_playAndPauseKeysAskForTheirState_data() {
+            return [
+                { tag: "play while paused", key: Qt.Key_MediaPlay, playing: false, calls: ["media.play"] },
+                { tag: "play while playing", key: Qt.Key_MediaPlay, playing: true, calls: [] },
+                { tag: "pause while playing", key: Qt.Key_MediaPause, playing: true, calls: ["media.pause"] },
+                { tag: "pause while paused", key: Qt.Key_MediaPause, playing: false, calls: [] },
+                { tag: "toggle", key: Qt.Key_MediaTogglePlayPause, playing: true, calls: ["media.playPause"] },
+            ]
+        }
+
+        function test_playAndPauseKeysAskForTheirState(data) {
+            addTasks(["A"])
+            let dock = makeDock(1)
+            dock.startKeyboardNavigation()
+            keyClick(Qt.Key_Up)
+            verify(PreviewController.previewKeyboardActive)
+            Object.assign(PreviewController.media, { hasPlayer: true, playing: data.playing })
+            keyClick(data.key)
+            compare(PreviewController.calls.filter(c => c.name.startsWith("media.")).map(c => c.name), data.calls)
         }
 
         // --- Context menu hover hold ---
@@ -2822,12 +3220,13 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
         // TasksModel replaces rows (startup task by window) at any time.
         function test_keyboardSelectionSurvivesAReplacedRow() {
             DockSettings.appMenuEnabled = true
-            addTasks(["A"])
+            const url = "applications:a.desktop"
+            addTasks(["A"], { IsWindow: false, IsStartup: true, LauncherUrl: url })
             let dock = makeDock(1)
             dock.startKeyboardNavigation()
             compare(dock.hoveredItem, items(dock)[0])
             DockModel.tasksModel.removeTask(0)
-            addTasks(["B"])
+            addTasks(["A"], { LauncherUrl: url })
             tryVerify(() => items(dock).length === 1)
             verify(items(dock)[0].isKeyboardFocused)
             compare(dock.hoveredItem, items(dock)[0])

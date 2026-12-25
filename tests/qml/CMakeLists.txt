@@ -36,6 +36,7 @@ set(KREMA_QML_TEST_FILES
     tst_dockitem_geometry
     tst_dockitem_indicators
     tst_dock_main
+    tst_media_controls
     tst_panel_background
     tst_preview_popup
     tst_shadow_geometry

@@ -67,6 +67,18 @@ Item {
     property int badgePosition: DockSettings.badgePosition
     property bool badgeUseAccentColor: DockSettings.badgeUseAccentColor
     property string badgeCustomColor: DockSettings.badgeCustomColor
+    property bool audioIndicator: DockSettings.audioIndicator
+
+    /// The dock's speaker badge, coming and going with a setting.
+    component FadingBadge: SpeakerBadge {
+        property bool shown: true
+        objectName: "miniDockSpeakerBadge"
+        opacity: shown ? 1 : 0
+        visible: opacity > 0
+        Behavior on opacity {
+            NumberAnimation { duration: Kirigami.Units.shortDuration }
+        }
+    }
 
     readonly property bool _badgeOnLeft: badgePosition === 1
         || (badgePosition === 2 && edge === 2)
@@ -162,6 +174,8 @@ Item {
     /// while `callPlaying`, its icon plays the attention animation.
     property int callingIndex: -1
     property bool callPlaying: false
+    /// App that plays audio (-1: none). It carries the speaker badge.
+    property int playingIndex: -1
     /// First app after the divider between pinned and running apps (-1:
     /// none), and how far the divider's gap is open, 0..1.
     property int zoneBoundary: -1
@@ -584,6 +598,15 @@ Item {
                         color: parent.lift > 0 ? dock._solidPanelColor
                             : dock._luminance(parent.color) > 0.179 ? "#59000000" : "#40ffffff"
                     }
+                }
+
+                // In the corner the notification badge leaves free.
+                FadingBadge {
+                    z: 2
+                    shown: dock.audioIndicator && slot.index === dock.playingIndex
+                    iconWidth: box.width
+                    x: dock._badgeOnLeft ? box.x + box.width - width : box.x
+                    y: box.y
                 }
 
                 // Badge (DockItem.qml): number or dot at the icon's corner.

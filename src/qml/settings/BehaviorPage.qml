@@ -174,6 +174,7 @@ SettingsPage {
                         anchors.centerIn: parent
                         width: parent.width - 2 * (buttons.width + win.s * 2)
                         text: win.windowTitle
+                        textFormat: Text.PlainText
                         font.pixelSize: Math.max(1, win.titleHeight * 0.5)
                         horizontalAlignment: Text.AlignHCenter
                         elide: Text.ElideRight

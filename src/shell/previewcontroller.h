@@ -7,9 +7,12 @@
 
 #include <QModelIndex>
 #include <QObject>
-#include <QPersistentModelIndex>
 #include <QRegion>
 #include <QTimer>
+#include <QUrl>
+#include <QVariant>
+
+#include "models/mediasession.h"
 
 class KremaSettings;
 class QQuickView;
@@ -48,6 +51,10 @@ class PreviewController : public QObject
 
     // Preview keyboard navigation state (driven from dock)
     Q_PROPERTY(bool previewKeyboardActive READ isPreviewKeyboardActive NOTIFY previewKeyboardActiveChanged)
+    /// Media controls of the previewed application.
+    Q_PROPERTY(krema::MediaSession *media READ media CONSTANT)
+    /// Whether KWin blurs what is behind the popup (Acrylic dock style).
+    Q_PROPERTY(bool frosted READ isFrosted NOTIFY frostedChanged)
     Q_PROPERTY(int focusedThumbnailIndex READ focusedThumbnailIndex NOTIFY focusedThumbnailIndexChanged)
 
 public:
@@ -70,6 +77,8 @@ public:
 
     [[nodiscard]] bool isPreviewKeyboardActive() const;
     [[nodiscard]] int focusedThumbnailIndex() const;
+    [[nodiscard]] MediaSession *media() const;
+    [[nodiscard]] bool isFrosted() const;
 
     /// Show preview for the task at @p index, positioned near the icon.
     /// @p itemGlobalPos is the icon's global X (horizontal) or Y (vertical),
@@ -80,6 +89,14 @@ public:
 
     /// Reconfigure preview surface anchors/margins after edge change.
     void updateEdge();
+
+    /// The dock laid out its items anew: follow the previewed one (arguments as
+    /// for showPreview()). Returns false and stays under a pointer on the popup.
+    Q_INVOKABLE bool movePreview(qreal itemGlobalPos, qreal itemExtent);
+
+    /// Keep parentIndex on the previewed item when dock items shift; close the
+    /// popup when the item is gone.
+    Q_INVOKABLE void followItem();
 
     /// Hide the preview immediately.
     Q_INVOKABLE void hidePreview();
@@ -99,6 +116,9 @@ public:
 
     /// Update the content size from QML (after layout).
     Q_INVOKABLE void setContentSize(qreal width, qreal height);
+
+    /// Corner radius of the popup, for the blurred region.
+    Q_INVOKABLE void setCornerRadius(qreal radius);
 
     // --- Preview keyboard navigation (called from dock key handler) ---
 
@@ -137,11 +157,13 @@ Q_SIGNALS:
     void contentSizeChanged();
     void previewKeyboardActiveChanged();
     void focusedThumbnailIndexChanged();
+    void frostedChanged();
 
 private:
-    /// Follow the previewed item to its new row, or hide without it.
-    void syncParentIndex();
+    void setItemGeometry(qreal globalPos, qreal extent);
     void updateInputRegion();
+    /// Blur behind the popup while it is open and the dock style is Acrylic.
+    void updateFrost();
     void applyEdgeLayout();
     void refreshPopupGeometry();
 
@@ -157,14 +179,17 @@ private:
     KremaSettings *m_settings;
     std::unique_ptr<QQuickView> m_previewView;
     QRegion m_inputRegion;
+    QRegion m_blurRegion;
+    qreal m_cornerRadius = 0;
+    bool m_frosted = false;
+    MediaSession *m_media;
 
     bool m_visible = false;
     bool m_previewHovered = false;
     bool m_held = false;
-    /// The previewed item. Persistent: rows shift while the popup is open, and
-    /// its buttons must never act on a neighbour.
-    QPersistentModelIndex m_parent;
-    int m_parentIndex = -1; ///< Last announced row of m_parent.
+    int m_parentIndex = -1; ///< current row of the previewed item
+    QVariantList m_windowIds; ///< its windows, which identify it
+    QUrl m_launcher; ///< identifies it while it has no window
 
     qreal m_contentX = 0;
     qreal m_contentY = 0;

@@ -6,13 +6,14 @@ import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import com.bhyoo.krema 1.0
+import ".."
 
 SettingsPage {
     id: page
 
     title: i18n("Window Previews")
     subtitle: i18n("Rest on an app to see its windows")
-    settingKeys: ["PreviewEnabled", "PreviewThumbnailSize", "PreviewHoverDelay", "PreviewHideDelay"]
+    settingKeys: ["PreviewEnabled", "PreviewThumbnailSize", "PreviewMediaControls", "AudioIndicator", "BackgroundPlayers", "PreviewHoverDelay", "PreviewHideDelay"]
     hint: popupInUse ? i18n("Drag the preview's corner to resize it") : i18n("Previews are off")
 
     mainSwitch: Component {
@@ -50,10 +51,38 @@ SettingsPage {
     /// Time the ghost pointer takes to its place before a delay starts.
     readonly property int ghostTravel: windowActive && Kirigami.Units.longDuration > 0 ? 800 : 0
 
+    readonly property var playingApp: {
+        const stage = stageItem
+        return stage?.apps[stage.restingApp] ?? {}
+    }
+
+    // The song in the pictures: a MediaSession (mediasession.h) at rest.
+    readonly property QtObject sampleMedia: QtObject {
+        readonly property bool hasPlayer: true
+        readonly property bool hasAudio: true
+        readonly property bool playing: true
+        readonly property string title: i18nc("@label sample song in a picture of the media controls", "Song title")
+        readonly property string artist: i18nc("@label sample artist in a picture of the media controls", "Artist")
+        readonly property real player: 1
+        readonly property real track: 1
+        readonly property int playerCount: 1
+        readonly property int playerIndex: 0
+        readonly property real length: 214
+        readonly property real position: 83
+        readonly property bool positionKnown: true
+        readonly property bool canSeek: true
+        readonly property bool canPlayPause: true
+        readonly property bool canGoPrevious: true
+        readonly property bool canGoNext: true
+        readonly property int volume: 70
+        readonly property bool muted: false
+        readonly property bool volumeWritable: true
+    }
+
     // The preview popup drawn on the stage: a miniature of PreviewPopup.qml /
     // PreviewThumbnail.qml — a rounded popup in theme colors with a header
-    // (app icon, window title, close button) and a thumbnail showing a
-    // miniature app window. Every length is `unit` preview pixels per real
+    // (app icon, window title, close button), a thumbnail showing a miniature
+    // app window and the real media controls below it. Every length is `unit` preview pixels per real
     // pixel, so the thumbnail is as wide as the configured size at the stage's
     // scale.
     component MiniPreviewPopup: Item {
@@ -74,6 +103,20 @@ SettingsPage {
         property string windowTitle
         /// Where the popup may be, in its parent's coordinates.
         property rect bounds: Qt.rect(0, 0, 0, 0)
+        /// The app plays something, so the popup has media controls.
+        property bool media: false
+        /// How much of the media controls is there, 0..1.
+        property real mediaShare: media ? 1 : 0
+        Behavior on mediaShare {
+            enabled: popup.active
+            NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.InOutCubic }
+        }
+        // The controls keep a small preview this wide (PreviewPopup.qml).
+        readonly property real mediaWidthReal: Kirigami.Units.gridUnit * 15
+        /// Height the media controls add to the popup, in real pixels.
+        readonly property real mediaHeightReal: controls.implicitHeight + 1 + 2 * Kirigami.Units.smallSpacing
+        /// Bounds of the thumbnail in the popup.
+        readonly property alias thumbnail: thumbnailWindow
 
         /// Configured thumbnail width, eased between the setting's steps.
         property real thumbnailSize: DockSettings.previewThumbnailSize
@@ -124,9 +167,14 @@ SettingsPage {
         readonly property real _iconHalf: popup._iconOk
             ? (verticalEdge ? popup.anchorIcon.height : popup.anchorIcon.width) / 2 : 0
         readonly property real _firstAlong: verticalEdge ? bounds.y : bounds.x
-        readonly property real _lastAlong: verticalEdge ? bounds.y + bounds.height - height : bounds.x + bounds.width - width
+        readonly property real _boundsEnd: verticalEdge ? bounds.y + bounds.height : bounds.x + bounds.width
+        /// Where a popup of this length along the edge starts.
+        function alongFor(length) {
+            return Math.max(_firstAlong, Math.min(_boundsEnd - length, (verticalEdge ? _iconCY : _iconCX) - length / 2))
+        }
+        readonly property real _lastAlong: _boundsEnd - (verticalEdge ? height : width)
         readonly property real _wantedAlong: verticalEdge ? _iconCY - height / 2 : _iconCX - width / 2
-        readonly property real _along: Math.max(_firstAlong, Math.min(_lastAlong, _wantedAlong))
+        readonly property real _along: alongFor(verticalEdge ? height : width)
         /// Share of a growth along the edge that goes to the far end (right,
         /// bottom): half, unless the popup rests against one end of `bounds`.
         readonly property real farShare: _wantedAlong >= _lastAlong ? 0 : _wantedAlong <= _firstAlong ? 1 : 0.5
@@ -173,6 +221,7 @@ SettingsPage {
                         // The thumbnail alone sets the popup's width.
                         Layout.preferredWidth: 0
                         text: popup.windowTitle
+                        textFormat: Text.PlainText
                         font.pixelSize: Math.max(4, Kirigami.Theme.defaultFont.pixelSize * popup.unit)
                         font.weight: Font.Bold
                         elide: Text.ElideRight
@@ -200,6 +249,7 @@ SettingsPage {
                 }
 
                 BehaviorPage.SceneWindow {
+                    id: thumbnailWindow
                     Layout.preferredWidth: popup.thumbWidth
                     Layout.preferredHeight: popup.thumbHeight
                     Layout.alignment: Qt.AlignHCenter
@@ -209,6 +259,32 @@ SettingsPage {
                     appIcon: popup.appIcon
                     // No title: the popup's header has it.
                     appFallback: popup.appFallback
+                }
+
+                Item {
+                    Layout.preferredWidth: popup.thumbWidth
+                        + Math.max(0, popup.mediaWidthReal * popup.unit - popup.thumbWidth) * popup.mediaShare
+                    Layout.preferredHeight: (popup.mediaHeightReal - Kirigami.Units.smallSpacing) * popup.unit * popup.mediaShare
+                    // The layout's spacing comes and goes with the controls.
+                    Layout.topMargin: -popup.spacing * (1 - popup.mediaShare)
+                    clip: popup.mediaShare < 1
+                    opacity: popup.mediaShare
+                    visible: popup.mediaShare > 0
+
+                    Kirigami.Separator {
+                        width: parent.width
+                    }
+                    MediaControls {
+                        id: controls
+                        y: 1 + popup.spacing
+                        width: parent.width / popup.unit
+                        height: implicitHeight
+                        scale: popup.unit
+                        transformOrigin: Item.TopLeft
+                        media: page.sampleMedia
+                        picture: true
+                        active: false
+                    }
                 }
             }
         }
@@ -225,12 +301,27 @@ SettingsPage {
             id: stage
 
             readonly property bool sideways: edge === 2 || edge === 3
+            readonly property var apps: stageDock.apps
 
             // The scale fits the largest popup, so nothing refits while the
             // popup is resized and its corner stays under the pointer.
             readonly property real _largestWidthReal: 320 + 2 * Kirigami.Units.largeSpacing
             readonly property real _largestHeightReal: 320 * 0.7 + 2 * Kirigami.Units.largeSpacing
                 + Kirigami.Units.iconSizes.small + 2 * Kirigami.Units.smallSpacing + 1
+                + popup.mediaHeightReal * _mediaRoom
+            // Room for the media controls, whether or not the app shown plays.
+            readonly property bool mediaOn: DockSettings.previewMediaControls
+            property real _mediaRoom: mediaOn && page.popupInUse ? 1 : 0
+            Behavior on _mediaRoom {
+                enabled: stage.active
+                NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.InOutCubic }
+            }
+            // The controls came or went: show them on the app that plays.
+            onMediaOnChanged: {
+                if (acting.length === 0 && !engaged) {
+                    currentApp = restingApp
+                }
+            }
             // From the screen edge to the popup: margin, padding, zoomed icon, gap.
             readonly property real _iconSpanReal: (stageDock.floating ? stageDock.floatingMargin : 0) + Kirigami.Units.largeSpacing
                 + stageDock.iconSize * Math.max(1, stageDock.maxZoomFactor) + Kirigami.Units.smallSpacing
@@ -328,7 +419,8 @@ SettingsPage {
                 onTriggered: stage.endScene()
             }
 
-            // The running app closest to the middle of the dock.
+            // The running app closest to the middle of the dock. It is the one
+            // that plays: speaker badge and media controls are on it.
             readonly property int restingApp: {
                 const apps = stageDock.apps
                 const middle = (apps.length - 1) / 2
@@ -338,7 +430,11 @@ SettingsPage {
                         best = i
                     }
                 }
-                return best < 0 ? Math.floor(apps.length / 2) : best
+                if (best >= 0) {
+                    return best
+                }
+                const center = Math.floor(apps.length / 2)
+                return apps[center]?.isTrash ? center - 1 : center
             }
             property int currentApp: restingApp
             readonly property var currentEntry: stageDock.apps[currentApp] ?? {}
@@ -489,6 +585,7 @@ SettingsPage {
                 hoveredIndex: popup.shown || stage.ghostOnIcon ? stage.currentApp : -1
                 // Pinning an app or moving the Trash shifts the indexes.
                 onAppsChanged: stage.currentApp = Qt.binding(() => stage.restingApp)
+                playingIndex: stage.restingApp
                 inset: Math.max(0, stage._lift - floatPx)
             }
 
@@ -510,6 +607,7 @@ SettingsPage {
                 appIcon: stage.currentEntry.icon ?? "org.kde.dolphin"
                 appFallback: stage.currentEntry.fallback ?? "system-file-manager"
                 windowTitle: stage.currentEntry.name ?? ""
+                media: stage.mediaOn && stage.currentApp === stage.restingApp
             }
 
             // The visible part of the screen. A handle keeps its bubble inside
@@ -523,13 +621,37 @@ SettingsPage {
                 StageHandle {
                     id: sizeHandle
 
+                    // The media controls make a small preview's popup wider
+                    // than its thumbnail: the handle then takes the corner of
+                    // the thumbnail, which moves with every step.
+                    readonly property real reach: popup.mediaWidthReal * popup.mediaShare
+                    readonly property bool narrow: popup.thumbnailSize < reach
                     // How far the corner travels per thumbnail pixel.
-                    readonly property real travelX: stage.sideways ? (stage.edge === 2 ? 1 : -1) : popup.farShare
+                    readonly property real travelX: narrow ? (stage.edge === 3 ? -0.5 : 0.5)
+                        : stage.sideways ? (stage.edge === 2 ? 1 : -1) : popup.farShare
                     readonly property real travelY: stage.sideways ? -0.7 * (1 - popup.farShare) : (stage.edge === 0 ? 0.7 : -0.7)
                     readonly property real travel: Math.hypot(travelX, travelY)
 
-                    centerX: popup.x + stage.desktop.x + (travelX >= 0 ? popup.width : 0)
-                    centerY: popup.y + stage.desktop.y + (travelY > 0 ? popup.height : 0)
+                    readonly property real cornerX: travelX >= 0 ? popup.width : 0
+                    readonly property real cornerY: travelY > 0 ? popup.height : 0
+                    readonly property real thumbnailX: popup.pad + popup.thumbnail.x + (travelX >= 0 ? popup.thumbnail.width : 0)
+                    readonly property real thumbnailY: popup.pad + popup.thumbnail.y + (travelY > 0 ? popup.thumbnail.height : 0)
+
+                    centerX: popup.x + stage.desktop.x + cornerX + (thumbnailX - cornerX) * popup.mediaShare
+                    centerY: popup.y + stage.desktop.y + cornerY + (thumbnailY - cornerY) * popup.mediaShare
+                    // The popup may come to rest against the stage's margin on
+                    // the way, so its place is worked out for each value.
+                    path: value => {
+                        const unit = stage.popupUnit
+                        const inner = Math.max(value, reach)
+                        const outwards = stage.edge === 3 ? -1 : 1
+                        // From the popup's near side to the thumbnail's far one.
+                        const side = outwards * (inner + value) / 2 * unit
+                        const growth = 0.7 * (value - popup.thumbnailSize) * unit
+                        return stage.sideways
+                            ? Qt.point(side, popup.alongFor(popup.height + growth))
+                            : Qt.point(popup.alongFor(inner * unit + 2 * popup.pad) + side, stage.edge === 0 ? growth : -growth)
+                    }
                     axis: Qt.vector2d(travelX / travel, travelY / travel)
                     pixelsPerUnit: stage.popupUnit * travel
                     kind: StageHandle.Corner
@@ -606,6 +728,127 @@ SettingsPage {
         SettingRow {
             text: i18n("Previews still open on click")
             description: i18n("Clicking an app with several windows shows its previews")
+        }
+    }
+
+    SettingsGroup {
+        title: i18n("Sound and media")
+
+        ChoiceRow {
+            Layout.fillWidth: true
+            name: i18n("Sound and media")
+
+            ChoiceCard {
+                id: mediaCard
+                toggle: true
+                text: i18n("Media controls")
+                description: i18n("Play, skip and set the volume below the preview")
+                previewHeight: Kirigami.Units.gridUnit * 6
+                onChosen: DockSettings.previewMediaControls = checked
+
+                Binding {
+                    target: mediaCard
+                    property: "checked"
+                    value: DockSettings.previewMediaControls
+                }
+
+                // The lower end of the popup.
+                Item {
+                    id: mediaPicture
+                    anchors.fill: parent
+
+                    MiniPreviewPopup {
+                        readonly property real margin: Kirigami.Units.largeSpacing
+
+                        x: Math.round((mediaPicture.width - width) / 2)
+                        y: mediaPicture.height - margin - height
+                        unit: (mediaPicture.height - 2 * margin) / (mediaHeightReal + Kirigami.Units.largeSpacing)
+                        active: page.windowActive
+                        thumbnailSize: mediaWidthReal
+                        media: DockSettings.previewMediaControls
+                        appIcon: page.playingApp.icon ?? "org.kde.dolphin"
+                        appFallback: page.playingApp.fallback ?? "system-file-manager"
+                    }
+                }
+            }
+
+            ChoiceCard {
+                id: speakerCard
+                toggle: true
+                text: i18n("Speaker badge")
+                description: i18n("Marks apps that play sound; click to mute")
+                previewHeight: mediaCard.previewHeight
+                onChosen: DockSettings.audioIndicator = checked
+
+                Binding {
+                    target: speakerCard
+                    property: "checked"
+                    value: DockSettings.audioIndicator
+                }
+
+                Item {
+                    anchors.fill: parent
+
+                    Kirigami.Icon {
+                        id: closeUp
+                        anchors.centerIn: parent
+                        width: Math.round(parent.height * 0.72)
+                        height: width
+                        roundToIconSize: false
+                        source: page.playingApp.icon ?? "org.kde.dolphin"
+                        fallback: page.playingApp.fallback ?? "system-file-manager"
+                    }
+                    MiniDock.FadingBadge {
+                        // The corner the notification badge leaves free.
+                        readonly property bool onRight: DockSettings.badgePosition === 1
+                            || (DockSettings.badgePosition === 2 && DockSettings.edge === 2)
+
+                        shown: DockSettings.audioIndicator
+                        iconWidth: closeUp.width
+                        x: onRight ? closeUp.x + closeUp.width - width : closeUp.x
+                        y: closeUp.y
+                    }
+                }
+            }
+
+            ChoiceCard {
+                id: backgroundCard
+                toggle: true
+                text: i18n("Background players")
+                description: i18n("Shows apps that play without a window")
+                previewHeight: mediaCard.previewHeight
+                onChosen: DockSettings.backgroundPlayers = checked
+
+                Binding {
+                    target: backgroundCard
+                    property: "checked"
+                    value: DockSettings.backgroundPlayers
+                }
+
+                // The end of the dock: a pinned app, and the player behind it.
+                Item {
+                    id: backgroundPicture
+                    readonly property var player: ({
+                        icon: "applications-multimedia", fallback: "multimedia-player",
+                        state: "launcher", badge: 0, padding: 1.0
+                    })
+                    readonly property var pinned: (page.stageItem?.apps ?? []).slice(0, 2)
+                        .map(app => Object.assign({}, app, { state: "launcher", badge: 0 }))
+                    anchors.fill: parent
+
+                    MiniDock {
+                        edge: 1
+                        floating: true
+                        floatingMargin: (backgroundPicture.height / unit - iconSize - 2 * Kirigami.Units.largeSpacing) / 2
+                        unit: Math.min(backgroundPicture.height * 0.5 / iconSize,
+                            0.85 * backgroundPicture.width / (3 * iconSize + 2 * iconSpacing + 2 * Kirigami.Units.largeSpacing))
+                        maxZoomFactor: 1
+                        active: page.windowActive
+                        apps: DockSettings.backgroundPlayers ? backgroundPicture.pinned.concat([backgroundPicture.player]) : backgroundPicture.pinned
+                        playingIndex: 2
+                    }
+                }
+            }
         }
     }
 

@@ -19,6 +19,8 @@ Item {
     // Properties set by the Repeater delegate
     required property int index
     required property var model
+    /// Shows a background player (BackgroundApps), not a task.
+    readonly property bool isBackground: model.IsBackground ?? false
 
     readonly property bool isTrash: model.IsTrash ?? false
 
@@ -47,6 +49,8 @@ Item {
             parts.push(_sniToolTipTitle)
         if (_sniToolTipSubTitle.length > 0)
             parts.push(_sniToolTipSubTitle)
+        if (_audioState !== 0)
+            parts.push(_audioState === 2 ? i18n("Audio muted") : i18n("Playing audio"))
         return parts.join(", ")
     }
 
@@ -146,6 +150,32 @@ Item {
             return NotificationTracker.sniChatMentionCount(_appId)
         return Math.max(DockModel.taskChatMentionCount(index),
                         NotificationTracker.sniChatMentionCount(_appId))
+    }
+
+    // Speaker badge (AppMedia.AudioIndicator): 0=none, 1=playing, 2=muted
+    readonly property int _audioState: {
+        const revision = DockModel.media.revision // re-evaluates the calls below
+        return DockSettings.audioIndicator
+            ? DockModel.media.audioIndicator(DockModel.windowIds(index), DockModel.launcherUrl(index)) : 0
+    }
+    // The badge keeps its last look while it fades out.
+    property int _lastAudioState: 0
+    on_AudioStateChanged: if (_audioState !== 0) _lastAudioState = _audioState
+
+    /// Whether the point (in @p item coordinates) is on the speaker badge, also
+    /// while it fades out: a click must not reach the application then. main.qml
+    /// routes clicks; the badge itself takes no input.
+    function badgeAt(item, x, y) {
+        return audioBadge.visible && audioBadge.contains(audioBadge.mapFromItem(item, x, y))
+    }
+
+    /// Mute or unmute the application. False when there is nothing to mute.
+    function toggleMute() {
+        if (_audioState === 0) return false
+        const message = _audioState === 2 ? i18n("Audio unmuted") : i18n("Audio muted")
+        DockModel.media.toggleMute(DockModel.windowIds(index), DockModel.launcherUrl(index))
+        Accessible.announce(message, Accessible.Polite)
+        return true
     }
 
     // === Persistent notification and chat badge ===
@@ -558,6 +588,7 @@ Item {
     readonly property real primaryTranslate: currentOffset + restOffset + dragShift + settleShift
 
     Component.onCompleted: {
+        _lastAudioState = _audioState
         _prevChildCount = _childCount
         _delegateGeometryReady = true
         scheduleDelegateGeometryPublication()
@@ -864,6 +895,51 @@ Item {
         x: iconImage.x + iconImage.width - width * 0.8
         y: iconImage.y + iconImage.height - height * 0.8
         Accessible.ignored: true
+    }
+
+    // Speaker badge of an application that plays audio, in the top corner the
+    // notification badge leaves free. A click on it mutes the application.
+    // Exists only while it is shown.
+    Loader {
+        id: audioBadge
+        objectName: "audioBadge"
+        z: 2
+        x: dockItem._badgeOnLeft ? iconImage.x + iconImage.width - width : iconImage.x
+        y: iconImage.y
+        active: dockItem._audioState !== 0 || opacity > 0
+
+        opacity: 0
+        visible: opacity > 0
+        states: State {
+            name: "shown"
+            when: dockItem._audioState !== 0
+            PropertyChanges { audioBadge.opacity: 1 }
+        }
+        transitions: [
+            Transition {
+                to: "shown"
+                NumberAnimation { property: "opacity"; duration: Kirigami.Units.shortDuration }
+            },
+            Transition {
+                from: "shown"
+                SequentialAnimation {
+                    // Players drop their stream between tracks: do not blink.
+                    PauseAnimation { duration: 800 }
+                    NumberAnimation { property: "opacity"; duration: Kirigami.Units.shortDuration }
+                }
+            }
+        ]
+
+        sourceComponent: SpeakerBadge {
+            iconWidth: dockItem.iconSize
+            maxScale: dockItem.maxZoomFactor
+            muted: dockItem._lastAudioState === 2
+
+            Accessible.role: Accessible.Button
+            Accessible.name: dockItem._audioState === 2
+                ? i18n("Unmute %1", dockItem.displayName) : i18n("Mute %1", dockItem.displayName)
+            Accessible.onPressAction: dockItem.toggleMute()
+        }
     }
 
     // Progress bar (LauncherEntry task progress)

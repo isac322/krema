@@ -15,6 +15,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - With the Trash item, dragging files to the screen edge brings up a hidden dock, so they can be dropped on it in the Auto hide and Dodge windows modes.
 - Added an optional app menu button to the dock: a searchable menu of all installed apps with categories, full keyboard use, and "Pin to Dock" from its right-click menu. Turn it on under Settings > Position; a global shortcut can be assigned in System Settings (#166).
 - Pressing and holding an icon opened its menu, as in the macOS Dock
+- Added media controls to window previews: track, position with seeking, play/pause, previous/next and 10 seconds back/forward. The speaker button mutes the app; rest on it for a volume slider, or scroll over it. Apps with several players got a switcher.
+- Added a speaker badge to dock icons of apps that play audio. A click on the badge mutes or unmutes the app. The badge and the volume need PipeWire: they are not available with a plain PulseAudio server, and for Flatpak and Snap apps that use the PulseAudio protocol they need PipeWire 1.6.12 or newer.
+- Added controls for apps that play without a window, for example after closing them to the system tray. A pinned app shows the badge and the controls on its icon; an app that is not pinned gets an icon while it plays, and a click brings its window back.
+- Added three cards under Settings → Window Previews → Sound and media to turn media controls, the speaker badge and the icons of background players off.
+- Added keys for media while the dock has the keyboard: `M` mutes the selected app; in the preview, `Space` plays or pauses, `J` and `L` skip 10 seconds, and `+` and `-` change the volume. The matching media keys work too.
 
 ### Changed
 
@@ -25,6 +30,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Hovering the dock used about 40% less CPU time
 - Closing Settings gave most of its memory back, and opening it repeatedly no longer made Krema grow
 - Krema no longer filled the system journal with debug messages; start it with `QT_LOGGING_RULES="krema.*=true"` to see them
+- Window previews used the dock's blur and tint when the dock style is Acrylic.
+- Previews of minimized windows stayed live instead of showing only the app icon.
+- At most four windows of a preview were captured at once; further ones showed their last frame until hovered.
+- An open preview stayed with its app when dock items moved, and closed when the app quit.
+- The keyboard selection stayed with its app when dock items moved.
 
 ### Fixed
 
@@ -43,7 +53,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Kept a starting app where it was dropped in the dock; it jumped to the end when its window opened.
 - Stopped a drag in the dock from moving or unpinning another app when an app closed or opened meanwhile.
 - Stopped file drops on the dock from telling the source app that the files were moved, for example with Shift held; that app could then delete them.
-- Showed window titles that contain HTML tags as plain text in dock tooltips.
 - Stopped Krema from quitting when a file operation finished while no dock was on screen, for example during startup.
 - Fixed a cause of freezes after many monitor changes in "Follow active display" mode with the gap measured from the screen edge.
 - Kept the dock of the other monitors hidden after unlocking the screen in "Follow active display" mode.
@@ -53,6 +62,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Kept a dock revealed from the screen edge shown while the pointer crossed the panel toward it, however slowly.
 - Let the screen edge reveal the dock again right after it was toggled off while the pointer crossed the panel.
 - Stopped panel changes from showing or hiding the dock before its show or hide delay had passed.
+- Showed the missing icon on the close button of window previews.
+- Showed window titles, app names and monitor names that contain HTML tags or line breaks as one plain line in window previews, dock tooltips and Settings. A web page could make Krema load an image through its title before.
 
 ## [0.14.0] - 2026-12-24
 

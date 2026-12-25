@@ -232,6 +232,12 @@ Kirigami.AbstractApplicationWindow {
                 { name: i18n("Show window previews on hover"), keys: ["PreviewEnabled"],
                     words: [i18nc("search keywords", "thumbnails, popup, tooltip, turn on, turn off")] },
                 { name: i18n("Thumbnail width"), keys: ["PreviewThumbnailSize"], words: [i18nc("search keywords", "preview size, bigger, smaller, large")] },
+                { name: i18n("Media controls"), keys: ["PreviewMediaControls"],
+                    words: [i18nc("search keywords", "sound, audio, music, video, player, play, pause, skip, seek, volume")] },
+                { name: i18n("Speaker badge"), keys: ["AudioIndicator"],
+                    words: [i18nc("search keywords", "sound, audio, music, playing, volume, mute, indicator")] },
+                { name: i18n("Background players"), keys: ["BackgroundPlayers"],
+                    words: [i18nc("search keywords", "sound, audio, music, tray, closed, minimized, window, playing, temporary icon")] },
                 { name: i18n("Hover delay"), keys: ["PreviewHoverDelay"], words: [i18n("Timing"), i18nc("search keywords", "time, speed, wait, open")] },
                 { name: i18n("Hide delay"), keys: ["PreviewHideDelay"], words: [i18n("Timing"), i18nc("search keywords", "time, speed, wait, close")] }
             ]

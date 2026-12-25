@@ -544,7 +544,8 @@ def test_file_drag_brings_the_dock_to_the_other_output(krema: Krema) -> None:
 def test_trash_is_moved_by_drag_and_stays(krema: Krema) -> None:
     assert wait_stable(krema.item_names) == [*APPS, TRASH]
     pins = general(krema)["PinnedLaunchers"]
-    inp.drag(krema.settled_item_center(TRASH), krema.settled_item_center(APPS[1]), steps=12, step_ms=30, hold_ms=450)
+    # No hold: a press that rests for 800 ms, also because KWin stalls, opens the menu.
+    inp.drag(krema.settled_item_center(TRASH), krema.settled_item_center(APPS[1]), steps=12, step_ms=30, hold_ms=0)
     moved = [APPS[0], TRASH, APPS[1]]
     wait_until(lambda: krema.item_names() == moved, message="Trash between the launchers")
     wait_until(lambda: general(krema).get("TrashSlot") == "1", message="TrashSlot saved")
@@ -633,7 +634,7 @@ def test_trash_is_placed_in_settings(krema: Krema) -> None:
     wait_until(lambda: krema.find_all(f"{PLACE}[@description='After {APPS[0]}']"), message="place in words")
 
     # Moving it on the dock moves the picture and is no step to undo in Settings.
-    inp.drag(krema.settled_item_center(TRASH), krema.settled_item_center(APPS[0]), steps=12, step_ms=30, hold_ms=450)
+    inp.drag(krema.settled_item_center(TRASH), krema.settled_item_center(APPS[0]), steps=12, step_ms=30, hold_ms=0)
     placed(front, "0")
     wait_until(lambda: krema.find_all(f"{PLACE}[@description='At the start']"), message="picture follows the dock")
     krema.move_away()

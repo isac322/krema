@@ -216,15 +216,15 @@ sudo pacman -S --needed \
     cmake extra-cmake-modules ninja ccache just gcc \
     qt6-base qt6-declarative qt6-wayland qt6-shadertools \
     kwindowsystem kconfig kcoreaddons ki18n \
-    kglobalaccel kcolorscheme kiconthemes kcrash kxmlgui kservice kio kjobwidgets \
+    kglobalaccel kcolorscheme kguiaddons kiconthemes kcrash kxmlgui kservice kio kjobwidgets \
     kirigami layer-shell-qt wayland kpipewire plasma-workspace \
     catch2
 ```
 
-The build also uses Qt GUI private headers (`Qt6::GuiPrivate`). Arch's
+The build also uses private Qt GUI and Wayland client headers (`Qt6::GuiPrivate`, `Qt6::WaylandClientPrivate`). Arch's
 `qt6-base` includes them. On distributions that package them separately,
-install `qt6-base-private-dev` (Debian/Ubuntu), `qt6-qtbase-private-devel`
-(Fedora), or `qt6-gui-private-devel` (openSUSE).
+install `qt6-base-private-dev` and `qt6-wayland-private-dev` (Debian/Ubuntu), `qt6-qtbase-private-devel`
+(Fedora), or `qt6-gui-private-devel` and `qt6-waylandclient-private-devel` (openSUSE).
 
 ### Minimum Versions
 

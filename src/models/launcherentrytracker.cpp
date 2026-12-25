@@ -188,6 +188,12 @@ QString LauncherEntryTracker::storageIdFor(const QUrl &launcherUrl) const
     return storageId;
 }
 
+bool LauncherEntryTracker::countAllowedFor(const QUrl &launcherUrl) const
+{
+    const QString storageId = storageIdFor(launcherUrl);
+    return !storageId.isEmpty() && countAllowed(storageId);
+}
+
 int LauncherEntryTracker::count(const QUrl &launcherUrl) const
 {
     const QString storageId = storageIdFor(launcherUrl);

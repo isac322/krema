@@ -4,10 +4,12 @@
 #include "settingswindow.h"
 
 #include "krema.h"
+#include "models/trashmanager.h"
 #include "multidockmanager.h"
 #include "outputordermonitor.h"
 #include "settingshistory.h"
 #include "style/backgroundstyle.h"
+#include "style/systemcolors.h"
 #include "utils/zoomlayoutvariant.h"
 
 #include <KApplicationTrader>
@@ -157,6 +159,8 @@ QString plasmaWallpaperEntry()
 
 constexpr qsizetype kMinPreviewApps = 5;
 constexpr qsizetype kMaxPreviewApps = 6;
+// Apps of dockApps that are not pinned.
+constexpr int kRunningDockApps = 2;
 
 // Apps that fill up the previews when few are pinned. The icon name is also
 // (part of) the app's desktop entry name.
@@ -166,13 +170,18 @@ struct CommonApp {
     KLazyLocalizedString name;
 };
 
-constexpr std::array<CommonApp, 6> kCommonApps{{
+constexpr std::array<CommonApp, 10> kCommonApps{{
     {QLatin1StringView("org.kde.dolphin"), QLatin1StringView("system-file-manager"), kli18nc("@label application name", "Dolphin")},
     {QLatin1StringView("org.kde.konsole"), QLatin1StringView("utilities-terminal"), kli18nc("@label application name", "Konsole")},
     {QLatin1StringView("org.kde.kate"), QLatin1StringView("accessories-text-editor"), kli18nc("@label application name", "Kate")},
     {QLatin1StringView("firefox"), QLatin1StringView("org.kde.falkon"), kli18nc("@label application name", "Firefox")},
     {QLatin1StringView("systemsettings"), QLatin1StringView("preferences-system"), kli18nc("@label application name", "System Settings")},
     {QLatin1StringView("org.kde.discover"), QLatin1StringView("system-software-install"), kli18nc("@label application name", "Discover")},
+    {QLatin1StringView("okular"), QLatin1StringView("x-office-document"), kli18nc("@label application name", "Okular")},
+    {QLatin1StringView("gwenview"), QLatin1StringView("image-x-generic"), kli18nc("@label application name", "Gwenview")},
+    // No real apps: never pinned, so that dockApps always has running ones.
+    {QLatin1StringView("applications-multimedia"), QLatin1StringView("applications-other"), kli18nc("@label application name", "Media Player")},
+    {QLatin1StringView("applications-graphics"), QLatin1StringView("applications-other"), kli18nc("@label application name", "Image Editor")},
 }};
 
 // The user's default app for one of the task manager's preferred:// launchers.
@@ -212,7 +221,7 @@ KService::Ptr serviceForLauncher(const QString &launcher)
 }
 
 // Its position decides the entry's window state, so previews show all of them.
-void appendPreviewApp(QVariantList &apps, const QString &icon, const QString &fallback, const QString &name)
+void appendPreviewApp(QVariantList &apps, const QString &icon, const QString &fallback, const QString &name, int launcher)
 {
     QString state;
     qreal padding = 1.0;
@@ -240,7 +249,15 @@ void appendPreviewApp(QVariantList &apps, const QString &icon, const QString &fa
         {QStringLiteral("state"), state},
         {QStringLiteral("badge"), 0},
         {QStringLiteral("padding"), padding},
+        {QStringLiteral("launcher"), launcher},
     });
+}
+
+void setLast(QVariantList &apps, const QString &key, const QVariant &value)
+{
+    QVariantMap last = apps.constLast().toMap();
+    last.insert(key, value);
+    apps.last() = last;
 }
 
 } // namespace
@@ -269,6 +286,9 @@ SettingsWindow::SettingsWindow(KremaSettings *settings, QObject *parent)
     connect(outputOrder, &OutputOrderMonitor::primaryOutputChanged, this, &SettingsWindow::updateAvailableScreens);
     connect(m_settings, &KremaSettings::SelectedOutputsChanged, this, &SettingsWindow::updateAvailableScreens);
     connect(m_settings, &KremaSettings::MonitorModeChanged, this, &SettingsWindow::updateAvailableScreens);
+
+    connect(SystemColors::instance(), &SystemColors::changed, this, &SettingsWindow::updatePanelColors);
+    connect(m_settings, &KremaSettings::BorderColorChanged, this, &SettingsWindow::panelColorsChanged);
 
     if (qGuiApp) {
         connect(qGuiApp, &QGuiApplication::screenAdded, this, [this](QScreen *screen) {
@@ -405,19 +425,31 @@ QVariantList SettingsWindow::previewApps() const
     return m_previewApps;
 }
 
+QVariantList SettingsWindow::dockApps() const
+{
+    return m_dockApps;
+}
+
+bool SettingsWindow::trashAvailable() const
+{
+    return TrashManager::isAvailable();
+}
+
 void SettingsWindow::updatePreviewApps()
 {
     std::array<bool, kCommonApps.size()> present{};
 
+    const QStringList launchers = m_settings->pinnedLaunchers();
     QVariantList apps;
     apps.reserve(kMaxPreviewApps);
-    const QStringList launchers = m_settings->pinnedLaunchers();
-    for (const QString &launcher : launchers) {
-        if (apps.size() == kMaxPreviewApps) {
-            break;
-        }
-        const KService::Ptr service = serviceForLauncher(launcher);
+    QVariantList dock;
+    dock.reserve(launchers.size() + kRunningDockApps);
+    for (int i = 0; i < launchers.size(); ++i) {
+        const KService::Ptr service = serviceForLauncher(launchers.at(i));
         if (!service) {
+            // The dock keeps the place of an app that is not installed.
+            const QString name = QUrl(launchers.at(i)).fileName();
+            appendPreviewApp(dock, QStringLiteral("unknown"), QStringLiteral("application-x-executable"), name, i);
             continue;
         }
         QString fallback = QStringLiteral("application-x-executable");
@@ -428,20 +460,35 @@ void SettingsWindow::updatePreviewApps()
             present[match - kCommonApps.begin()] = true;
             fallback = match->fallback;
         }
-        appendPreviewApp(apps, service->icon(), fallback, service->name());
+        appendPreviewApp(dock, service->icon(), fallback, service->name(), i);
+        if (apps.size() < kMaxPreviewApps) {
+            appendPreviewApp(apps, service->icon(), fallback, service->name(), i);
+        }
     }
     for (std::size_t i = 0; i < kCommonApps.size() && apps.size() < kMinPreviewApps; ++i) {
         if (!present[i]) {
             const CommonApp &app = kCommonApps[i];
-            appendPreviewApp(apps, app.icon, app.fallback, app.name.toString());
+            appendPreviewApp(apps, app.icon, app.fallback, app.name.toString(), -1);
         }
     }
-    QVariantMap last = apps.constLast().toMap();
-    last.insert(QStringLiteral("badge"), 3);
-    apps.last() = last;
+    setLast(apps, QStringLiteral("badge"), 3);
 
-    if (apps != m_previewApps) {
+    int running = 0;
+    for (std::size_t i = 0; i < kCommonApps.size() && running < kRunningDockApps; ++i) {
+        if (!present[i]) {
+            const CommonApp &app = kCommonApps[i];
+            appendPreviewApp(dock, app.icon, app.fallback, app.name.toString(), -1);
+            if (dock.constLast().toMap().value(QStringLiteral("state")) == QLatin1String("launcher")) {
+                setLast(dock, QStringLiteral("state"), QStringLiteral("inactive"));
+            }
+            ++running;
+        }
+    }
+    setLast(dock, QStringLiteral("badge"), 3);
+
+    if (apps != m_previewApps || dock != m_dockApps) {
         m_previewApps = std::move(apps);
+        m_dockApps = std::move(dock);
         Q_EMIT previewAppsChanged();
     }
 }
@@ -498,6 +545,11 @@ QStringList SettingsWindow::redoKeys() const
 int SettingsWindow::revision() const
 {
     return m_history->revision();
+}
+
+void SettingsWindow::adoptFromDock(const QString &key, const QVariant &value)
+{
+    m_history->adopt(key, value);
 }
 
 void SettingsWindow::undo()
@@ -572,6 +624,11 @@ void SettingsWindow::updateAvailableScreens()
         Q_EMIT hasSelectedMonitorFallbackChanged();
     }
     updateScreenGeometry();
+}
+
+QColor SettingsWindow::customBorderColor() const
+{
+    return computeBorderColor(BorderColorSource::Custom, m_settings->borderColor());
 }
 
 bool SettingsWindow::isStyleAvailable(int styleType) const

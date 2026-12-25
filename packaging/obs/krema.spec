@@ -36,6 +36,7 @@ BuildRequires:  cmake(Qt6Core) >= 6.8.0
 BuildRequires:  cmake(Qt6Gui) >= 6.8.0
 %if 0%{?suse_version}
 BuildRequires:  qt6-gui-private-devel >= 6.8.0
+BuildRequires:  qt6-waylandclient-private-devel >= 6.8.0
 %else
 BuildRequires:  qt6-qtbase-private-devel >= 6.8.0
 %endif
@@ -58,6 +59,7 @@ BuildRequires:  cmake(KF6DBusAddons) >= 6.0.0
 BuildRequires:  cmake(KF6I18n) >= 6.0.0
 BuildRequires:  cmake(KF6GlobalAccel) >= 6.0.0
 BuildRequires:  cmake(KF6ColorScheme) >= 6.0.0
+BuildRequires:  cmake(KF6GuiAddons) >= 6.0.0
 BuildRequires:  cmake(KF6IconThemes) >= 6.0.0
 BuildRequires:  cmake(KF6Crash) >= 6.0.0
 BuildRequires:  cmake(KF6XmlGui) >= 6.0.0

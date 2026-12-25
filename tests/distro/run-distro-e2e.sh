@@ -284,14 +284,6 @@ if [[ "$multi_outputs" == 1 ]]; then
     fi
 fi
 
-# Split host CPUs across active concurrent KWin sessions so their llvmpipe
-# renderers do not oversubscribe the runner.
-active_workers=$shards
-(( ${#discovered_outputs[@]} == 0 )) || active_workers=$(( active_workers + 1 ))
-threads=$(( cpus / active_workers ))
-(( threads >= 1 )) || threads=1
-export LP_NUM_THREADS="${LP_NUM_THREADS:-$threads}"
-
 if (( shards == 1 )); then
     (
         rc_main=0

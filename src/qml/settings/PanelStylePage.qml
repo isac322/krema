@@ -12,20 +12,32 @@ SettingsPage {
     id: page
     title: i18n("Look")
     subtitle: i18n("Shape the panel and choose what it is made of")
-    hint: i18n("Pull the corner to round it")
+    hint: DockSettings.borderEnabled ? i18n("Pull the corner to round it, the edge to thicken its border")
+        : i18n("Pull the corner to round it")
     settingKeys: [
         "CornerRadius", "BackgroundStyle", "BackgroundOpacity", "UseAccentColor", "UseSystemColor", "TintColor",
+        "BorderEnabled", "BorderWidth", "BorderColorSource", "BorderColor",
         "IconOpacityActive", "IconOpacityInactive", "IconOpacityMinimized", "IconScale", "IconNormalization"
     ]
     exactValues: [
         { key: "cornerRadius", label: i18n("Corner radius"), from: 0, to: 24, step: 1, decimals: 0, scale: 1, suffix: i18n("px") },
         { key: "backgroundOpacity", label: i18n("Opacity"), from: 0, to: 1, step: 0.01, decimals: 0, scale: 100, suffix: i18n("%"),
           enabled: !page.transparentStyle, disabledReason: i18n("Transparent has no background") },
+        { key: "borderWidth", label: i18n("Border width"), from: 1, to: 6, step: 1, decimals: 0, scale: 1, suffix: i18n("px"),
+          enabled: DockSettings.borderEnabled, disabledReason: i18n("The border is off") },
         { key: "iconOpacityActive", label: i18n("Active window icon opacity"), from: 0.1, to: 1, step: 0.01, decimals: 0, scale: 100, suffix: i18n("%") },
         { key: "iconOpacityInactive", label: i18n("Inactive window and launcher icon opacity"), from: 0.1, to: 1, step: 0.01, decimals: 0, scale: 100, suffix: i18n("%") },
         { key: "iconOpacityMinimized", label: i18n("Minimized window icon opacity"), from: 0.1, to: 1, step: 0.01, decimals: 0, scale: 100, suffix: i18n("%") },
         { key: "iconScale", label: i18n("Icon scale"), from: 0.5, to: 1, step: 0.01, decimals: 0, scale: 100, suffix: i18n("%") }
     ]
+
+    hiddenSettingHints: {
+        const whenOn = i18n("Applies to Outline")
+        return {
+            [i18n("Border width")]: { group: i18n("Panel border"), text: whenOn },
+            [i18n("Border color")]: { group: i18n("Panel border"), text: whenOn }
+        }
+    }
 
     // BackgroundStyleType: 0 Panel Inherit, 1 Transparent, 2 Tinted, 3 Acrylic.
     readonly property bool transparentStyle: DockSettings.backgroundStyle === 1
@@ -68,6 +80,13 @@ SettingsPage {
             : radius < 9 ? i18nc("@label corner shape", "Slightly rounded")
             : radius < 17 ? i18nc("@label corner shape", "Rounded")
             : i18nc("@label corner shape", "Very round")
+    }
+
+    function widthWords(width) {
+        return width < 2 ? i18nc("@label border width", "Hairline")
+            : width < 3 ? i18nc("@label border width", "Fine")
+            : width < 5 ? i18nc("@label border width", "Medium")
+            : i18nc("@label border width", "Bold")
     }
 
     function scaleWords(scale) {
@@ -169,7 +188,7 @@ SettingsPage {
                     y: corner.panelY
                     width: dock.panelItem.width
                     height: dock.panelItem.height
-                    visible: page.transparentStyle
+                    visible: page.transparentStyle && !DockSettings.borderEnabled
                     radius: corner.arc
                     color: "transparent"
                     border.width: 1
@@ -242,6 +261,59 @@ SettingsPage {
                     pixelsPerUnit: corner.insetPerUnit * Math.SQRT2
                     bubbleBelow: DockSettings.edge === 0
                     onMoved: (value) => DockSettings.cornerRadius = Math.round(value)
+                }
+            }
+            // The border on the panel's inner edge: pull it into the panel.
+            Item {
+                id: edge
+
+                // Inward direction across that edge.
+                readonly property vector2d inward: dock.edge === 0 ? Qt.vector2d(0, -1)
+                    : dock.edge === 1 ? Qt.vector2d(0, 1)
+                    : dock.edge === 2 ? Qt.vector2d(-1, 0) : Qt.vector2d(1, 0)
+                // Between two icons: in the middle of a horizontal dock, at
+                // the visible end of a vertical one, past the farthest place
+                // of the corner handle.
+                readonly property int gapIndex: dock.vertical ? 1 : Math.floor(dock.count / 2)
+                readonly property real gapCenter: dock.restStart + gapIndex * dock.pitch - dock.gapPx / 2
+                readonly property real along: dock.vertical
+                    ? Math.max(gapCenter, 24 * dock.unit + cornerHandle.height) : gapCenter
+                readonly property real edgeX: corner.panelX + (!dock.vertical ? along : dock.edge === 2 ? dock.thickness : 0)
+                readonly property real edgeY: corner.panelY + (dock.vertical ? along : dock.edge === 0 ? dock.thickness : 0)
+                // A long dock is drawn small; its border would move by less
+                // than a pixel per step.
+                readonly property real travelPerUnit: Math.max(dock.unit, Kirigami.Units.gridUnit / 3)
+                readonly property real handleInset: DockSettings.borderWidth * travelPerUnit
+
+                anchors.fill: parent
+                visible: DockSettings.borderEnabled
+
+                // From the edge to the handle.
+                Rectangle {
+                    x: Math.min(edge.edgeX, widthHandle.centerX) - (dock.vertical ? 0 : width / 2)
+                    y: Math.min(edge.edgeY, widthHandle.centerY) - (dock.vertical ? height / 2 : 0)
+                    width: dock.vertical ? edge.handleInset : 1.5
+                    height: dock.vertical ? 1.5 : edge.handleInset
+                    color: Kirigami.Theme.highlightColor
+                }
+
+                StageHandle {
+                    id: widthHandle
+                    settingName: i18n("Border width")
+                    exactKey: "borderWidth"
+                    kind: dock.vertical ? StageHandle.HorizontalGrip : StageHandle.VerticalGrip
+                    value: DockSettings.borderWidth
+                    minimumValue: 1
+                    maximumValue: 6
+                    stepSize: 1
+                    valueText: page.widthWords(value)
+                    suffix: i18n("px")
+                    centerX: edge.edgeX + edge.inward.x * edge.handleInset
+                    centerY: edge.edgeY + edge.inward.y * edge.handleInset
+                    axis: edge.inward
+                    pixelsPerUnit: edge.travelPerUnit
+                    bubbleBelow: DockSettings.edge === 0
+                    onMoved: (value) => DockSettings.borderWidth = Math.round(value)
                 }
             }
         }
@@ -370,7 +442,7 @@ SettingsPage {
             StyleCard {
                 styleIndex: 1
                 text: i18n("Transparent")
-                description: i18n("Only the icons")
+                description: DockSettings.borderEnabled ? i18n("Icons and border") : i18n("Only the icons")
             }
             StyleCard {
                 styleIndex: 2
@@ -493,6 +565,113 @@ SettingsPage {
                     page.systemColorChosen = false
                     DockSettings.tintColor = color.toString()
                     DockSettings.useSystemColor = false
+                }
+            }
+        }
+    }
+
+    // --- Border ---
+
+    // The panel's corner up close, without and with its border.
+    component BorderCard: ChoiceCard {
+        id: borderCard
+
+        required property bool bordered
+
+        previewHeight: Kirigami.Units.gridUnit * 5.5
+        badgeCorner: Qt.TopRightCorner
+        onChosen: DockSettings.borderEnabled = bordered
+
+        Binding {
+            target: borderCard
+            property: "checked"
+            value: DockSettings.borderEnabled === borderCard.bordered
+        }
+
+        Item {
+            id: closeUp
+            anchors.fill: parent
+
+            WallpaperCrop {
+                id: closeUpGround
+                anchors.fill: parent
+                closeness: 1.5
+            }
+            MiniDock {
+                // The rest of the dock runs out of the tile.
+                x: vertical ? (closeUp.width - width) / 2 : Kirigami.Units.gridUnit * 2
+                y: edge === 0 ? closeUp.height - height - Kirigami.Units.gridUnit * 1.5 : Kirigami.Units.gridUnit * 1.5
+                unit: 1.6
+                iconSize: 48
+                iconSpacing: 8
+                maxZoomFactor: 1.0
+                floating: false
+                badgeDisplayMode: 2
+                opacityActive: 1.0
+                opacityInactive: 1.0
+                opacityMinimized: 1.0
+                backdrop: closeUpGround
+                active: page.windowActive
+                borderEnabled: borderCard.bordered
+            }
+        }
+    }
+
+    SettingsGroup {
+        title: i18n("Border")
+
+        ChoiceRow {
+            Layout.fillWidth: true
+            name: i18n("Panel border")
+            columns: 2
+
+            BorderCard {
+                bordered: false
+                text: i18nc("@option:radio panel border", "None")
+                description: i18n("No line at the edge")
+            }
+            BorderCard {
+                bordered: true
+                text: i18nc("@option:radio panel border", "Outline")
+                description: i18n("Stands out on any wallpaper")
+            }
+        }
+
+        ColumnLayout {
+            Layout.fillWidth: true
+            visible: DockSettings.borderEnabled
+            spacing: Kirigami.Units.smallSpacing
+
+            QQC2.Label {
+                Layout.fillWidth: true
+                text: i18n("Border color")
+                color: Kirigami.Theme.textColor
+                elide: Text.ElideRight
+                Accessible.ignored: true
+            }
+            SwatchRow {
+                settingName: i18n("Border color")
+                dialogTitle: i18n("Choose border color")
+                showAlphaChannel: true
+                colors: [
+                    { color: "#80ffffff", name: i18nc("@item color", "Frosted white") },
+                    { color: "#80000000", name: i18nc("@item color", "Smoke") },
+                    { color: "#ffffff", name: i18nc("@item color", "White") },
+                    { color: "#d9a441", name: i18nc("@item color", "Gold") },
+                    { color: "#e0604c", name: i18nc("@item color", "Coral") },
+                    { color: "#2f9e8f", name: i18nc("@item color", "Teal") }
+                ]
+                current: SettingsWindow.customBorderColor
+                options: [
+                    { id: "system", text: i18nc("@option:radio border color", "System"), color: SettingsWindow.systemPanelColor },
+                    { id: "accent", text: i18nc("@option:radio border color", "Accent"), color: SettingsWindow.accentPanelColor }
+                ]
+                currentOption: ["system", "accent"][DockSettings.borderColorSource] ?? ""
+                onOptionPicked: (id) => DockSettings.borderColorSource = id === "accent" ? 1 : 0
+                onPicked: (color) => {
+                    // Colour first, so the dock never flashes the old one.
+                    DockSettings.borderColor = color.toString()
+                    DockSettings.borderColorSource = 2
                 }
             }
         }

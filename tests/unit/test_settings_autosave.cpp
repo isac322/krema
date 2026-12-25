@@ -113,6 +113,22 @@ TEST_CASE("KremaSettings badge defaults and bounds", "[settings]")
     CHECK(settings.badgePosition() == 2);
 }
 
+TEST_CASE("The panel border is off by default and its values are bounded", "[settings]")
+{
+    const ScopedConfigHome home;
+    KremaSettings settings;
+    CHECK_FALSE(settings.borderEnabled());
+
+    settings.setBorderWidth(0);
+    CHECK(settings.borderWidth() == 1);
+    settings.setBorderWidth(100);
+    CHECK(settings.borderWidth() == 6);
+    settings.setBorderColorSource(-1);
+    CHECK(settings.borderColorSource() == 0);
+    settings.setBorderColorSource(9);
+    CHECK(settings.borderColorSource() == 2);
+}
+
 TEST_CASE("Changing any single setting persists it across a restart", "[settings]")
 {
     // Item names come from the schema, so entries added to krema.kcfg later

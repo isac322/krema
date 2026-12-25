@@ -15,6 +15,7 @@
 
 #include <cmath>
 
+#include <QAbstractItemModel>
 #include <QGuiApplication>
 #include <QLoggingCategory>
 #include <QQmlEngine>
@@ -40,6 +41,27 @@ PreviewController::PreviewController(DockModel *model, DockView *dockView, Krema
             doHide();
         }
     });
+    // Connected after the items model updated its persistent indexes.
+    const QAbstractItemModel *items = m_model->items();
+    connect(items, &QAbstractItemModel::rowsInserted, this, &PreviewController::syncParentIndex);
+    connect(items, &QAbstractItemModel::rowsRemoved, this, &PreviewController::syncParentIndex);
+    connect(items, &QAbstractItemModel::rowsMoved, this, &PreviewController::syncParentIndex);
+    connect(items, &QAbstractItemModel::layoutChanged, this, &PreviewController::syncParentIndex);
+    connect(items, &QAbstractItemModel::modelReset, this, &PreviewController::syncParentIndex);
+}
+
+void PreviewController::syncParentIndex()
+{
+    const int row = m_parent.isValid() ? m_parent.row() : -1;
+    if (m_parentIndex < 0 || row == m_parentIndex) {
+        return;
+    }
+    if (row < 0) {
+        hidePreview();
+        return;
+    }
+    m_parentIndex = row;
+    Q_EMIT parentIndexChanged();
 }
 
 PreviewController::~PreviewController() = default;
@@ -166,7 +188,7 @@ QString PreviewController::appName() const
     if (m_parentIndex < 0) {
         return {};
     }
-    const QModelIndex idx = m_model->tasksModel()->index(m_parentIndex, 0);
+    const QModelIndex idx = m_model->taskModelIndex(m_parentIndex);
     return idx.data(tasks::roles().AppName).toString();
 }
 
@@ -201,7 +223,8 @@ void PreviewController::showPreview(int index, qreal itemGlobalPos, qreal itemEx
     m_hideTimer.stop();
 
     const bool indexChanged = (m_parentIndex != index);
-    m_parentIndex = index;
+    m_parent = m_model->items()->index(index, 0);
+    m_parentIndex = m_parent.isValid() ? index : -1;
     // itemGlobalPos comes from QML mapToGlobal(); on outputs whose origin is
     // not (0,0) it includes the dock window's position on the virtual desktop.
     // recalcContentPosition() works in surface-local coordinates (clamped to
@@ -329,6 +352,7 @@ void PreviewController::doHide()
 
     m_visible = false;
     m_previewHovered = false;
+    m_parent = QPersistentModelIndex();
     m_parentIndex = -1;
 
     // End preview keyboard nav if active
@@ -437,7 +461,7 @@ int PreviewController::previewThumbnailCount() const
     int childCount = m_model->childCount(m_parentIndex);
     if (childCount == 0) {
         // Check if it's a window (not just a launcher)
-        const QModelIndex parentIdx = m_model->tasksModel()->index(m_parentIndex, 0);
+        const QModelIndex parentIdx = m_model->taskModelIndex(m_parentIndex);
         bool isWindow = parentIdx.data(tasks::roles().IsWindow).toBool();
         return isWindow ? 1 : 0;
     }
@@ -479,12 +503,12 @@ QModelIndex PreviewController::focusedThumbnailModelIndex() const
     int childCount = m_model->childCount(m_parentIndex);
     if (childCount == 0) {
         // Single window: use parent row directly
-        return m_model->tasksModel()->index(m_parentIndex, 0);
+        return m_model->taskModelIndex(m_parentIndex);
     }
     if (m_focusedThumbnailIndex >= childCount) {
         return {};
     }
-    return m_model->tasks().makeModelIndex(m_parentIndex, m_focusedThumbnailIndex);
+    return m_model->tasks().makeModelIndex(m_model->taskRow(m_parentIndex), m_focusedThumbnailIndex);
 }
 
 void PreviewController::setHideDelay(int ms)

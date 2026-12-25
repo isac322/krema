@@ -367,7 +367,8 @@ SettingsPage {
                         bestDistance = distance
                     }
                 }
-                return best
+                // The Trash has no windows to preview.
+                return stageDock.apps[best]?.isTrash ? -1 : best
             }
             readonly property bool overPopup: {
                 if (sizeHandle.pressed || sizeHandle.hovered) {
@@ -486,6 +487,8 @@ SettingsPage {
                 backdrop: stage.backdrop
                 active: stage.active
                 hoveredIndex: popup.shown || stage.ghostOnIcon ? stage.currentApp : -1
+                // Pinning an app or moving the Trash shifts the indexes.
+                onAppsChanged: stage.currentApp = Qt.binding(() => stage.restingApp)
                 inset: Math.max(0, stage._lift - floatPx)
             }
 

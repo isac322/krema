@@ -26,9 +26,12 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <KAboutData>
+#include <KConfig>
+#include <KConfigGroup>
 
 #include <QAccessible>
 #include <QApplication>
+#include <QDir>
 #include <QFile>
 #include <QMenu>
 #include <QPointer>
@@ -38,6 +41,7 @@
 #include <QScopeGuard>
 #include <QScreen>
 #include <QSet>
+#include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTest>
 #include <QtQml>
@@ -1287,6 +1291,113 @@ TEST_CASE("Parabolic zoom in a settings preview keeps the panel still under a mo
     closeSettings();
 }
 
+// The largest visible MiniDock of the open settings page (its hero preview).
+static QQuickItem *findPreviewDock()
+{
+    QQuickItem *dock = nullptr;
+    auto *dialog = settingsWindow();
+    QList<QQuickItem *> items{dialog ? dialog->contentItem() : nullptr};
+    for (qsizetype i = 0; i < items.size(); ++i) {
+        auto *item = items.at(i);
+        if (!item) {
+            continue;
+        }
+        items.append(item->childItems());
+        if (item->metaObject()->indexOfProperty("panelItem") >= 0 && item->metaObject()->indexOfProperty("restStart") >= 0 && item->isVisible()
+            && (!dock || item->width() * item->height() > dock->width() * dock->height())) {
+            dock = item;
+        }
+    }
+    return dock;
+}
+
+// The border color the hero preview draws.
+static QColor previewBorderColor()
+{
+    auto *panel = findItem(findPreviewDock(), [](QQuickItem *item) {
+        return item->metaObject()->indexOfProperty("fillColor") >= 0;
+    });
+    return panel ? panel->property("borderColor").value<QColor>() : QColor();
+}
+
+TEST_CASE("Panel colors follow the accent color once it is saved", "[settings][border]")
+{
+    resetTo(MultiDockManager::PrimaryOnly);
+    app().settings->setBorderEnabled(true);
+    app().settings->setBorderColorSource(1);
+    app().settings->setUseAccentColor(true);
+    openSettingsFrom(app().manager->primaryShell());
+    showPage(QStringLiteral("Look"), QStringLiteral("Match Plasma"));
+    const auto *view = app().manager->primaryShell()->view();
+
+    KConfig globals(QStringLiteral("kdeglobals"));
+    KConfigGroup selection = globals.group(QStringLiteral("Colors:Selection"));
+    // Set up by main(); the user's color scheme must stay untouched.
+    REQUIRE(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation).startsWith(QDir::tempPath()));
+    const bool hadEntry = selection.hasKey("BackgroundNormal");
+    const QString previousEntry = selection.readEntry("BackgroundNormal", QString());
+    const auto restore = qScopeGuard([&] {
+        if (hadEntry) {
+            selection.writeEntry("BackgroundNormal", previousEntry, KConfig::Notify);
+        } else {
+            selection.deleteEntry("BackgroundNormal", KConfig::Notify);
+        }
+        globals.sync();
+        app().settings->setUseAccentColor(false);
+        app().settings->setBorderEnabled(false);
+    });
+
+    // Only the config changes: no palette event, as when that event arrived
+    // before kdeglobals was written.
+    for (const QColor accent : {QColor(162, 29, 29), QColor(28, 141, 29)}) {
+        INFO("accent " << accent.name().toStdString());
+        selection.writeEntry("BackgroundNormal", accent, KConfig::Notify);
+        REQUIRE(globals.sync());
+
+        const auto dockFollows = [&] {
+            const auto background = view->property("backgroundColor").value<QColor>();
+            return view->rootObject() && view->borderColor() == accent && background.rgb() == accent.rgb();
+        };
+        CHECK(QTest::qWaitFor(dockFollows, kTimeoutMs));
+        auto *dockPanel = findItem(view->rootObject(), [](QQuickItem *item) {
+            return item->metaObject()->indexOfProperty("fillColor") >= 0;
+        });
+        REQUIRE(dockPanel);
+        CHECK(QTest::qWaitFor(
+            [&] {
+                return dockPanel->property("borderColor").value<QColor>() == accent && previewBorderColor() == accent;
+            },
+            kTimeoutMs));
+    }
+
+    closeSettings();
+    CHECK(g_qmlErrors.isEmpty());
+}
+
+TEST_CASE("The preview falls back like the dock for an invalid border color", "[settings][border]")
+{
+    resetTo(MultiDockManager::PrimaryOnly);
+    const QString defaultColor = app().settings->borderColor();
+    app().settings->setBorderEnabled(true);
+    app().settings->setBorderColorSource(2);
+    openSettingsFrom(app().manager->primaryShell());
+    showPage(QStringLiteral("Look"), QStringLiteral("Match Plasma"));
+    const auto *view = app().manager->primaryShell()->view();
+
+    for (const auto &value : {QStringLiteral("#40ff8000"), QStringLiteral("not a color"), QString()}) {
+        INFO("BorderColor=" << value.toStdString());
+        app().settings->setBorderColor(value);
+        CHECK(view->borderColor().isValid());
+        CHECK(previewBorderColor() == view->borderColor());
+    }
+
+    app().settings->setBorderColor(defaultColor);
+    app().settings->setBorderColorSource(1);
+    app().settings->setBorderEnabled(false);
+    closeSettings();
+    CHECK(g_qmlErrors.isEmpty());
+}
+
 TEST_CASE("Shutting down with the settings dialog open", "[settings][shutdown]")
 {
     resetTo(MultiDockManager::PrimaryOnly);
@@ -1549,6 +1660,15 @@ TEST_CASE("Settings choice cards support keyboard navigation, Escape clears the 
 
 int main(int argc, char *argv[])
 {
+    // Tests change kremarc and kdeglobals. Never the user's, also when the
+    // binary is started without run-with-kwin.sh.
+    const QTemporaryDir configHome;
+    if (!configHome.isValid()) {
+        qCritical("No temporary configuration directory");
+        return 1;
+    }
+    qputenv("XDG_CONFIG_HOME", configHome.path().toLocal8Bit());
+
     QApplication application(argc, argv);
     if (QQuickStyle::name().isEmpty()) {
         QQuickStyle::setStyle(QStringLiteral("org.kde.desktop"));

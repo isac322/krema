@@ -87,7 +87,10 @@ Kirigami.AbstractApplicationWindow {
                 { name: i18n("Floating"), keys: ["Floating"], words: [i18nc("search keywords", "attached, detached, lift, hover")] },
                 { name: i18n("Floating margin"), keys: ["FloatingMargin"], words: [i18nc("search keywords", "gap, distance, offset, lift")] },
                 { name: i18n("Measure gap from"), keys: ["FloatingMarginReference"],
-                    words: [i18n("Ignores panels"), i18n("Keeps clear of an always-visible panel"), i18nc("search keywords", "taskbar, margin")] }
+                    words: [i18n("Ignores panels"), i18n("Keeps clear of an always-visible panel"), i18nc("search keywords", "taskbar, margin")] },
+                { name: i18n("App menu button"), keys: ["AppMenuEnabled", "AppMenuPosition"],
+                    words: [i18n("Off"), i18n("At the start"), i18n("At the end"),
+                        i18nc("search keywords", "launcher, start menu, application launcher, app drawer, search apps")] }
             ]
         },
         {
@@ -106,6 +109,11 @@ Kirigami.AbstractApplicationWindow {
                     words: [i18nc("search keywords", "transparent, transparency, translucent, see-through, alpha, solid, clear")] },
                 { name: i18n("Panel color"), keys: ["UseSystemColor", "UseAccentColor", "TintColor"],
                     words: [i18n("Tint color"), i18n("Use system color"), i18n("Use accent color"), i18nc("search keywords", "system, accent, colour, background, dark, light")] },
+                { name: i18n("Border"), control: i18n("Panel border"), keys: ["BorderEnabled"],
+                    words: [i18nc("@option:radio panel border", "Outline"), i18nc("search keywords", "frame, line, stroke, edge, contour")] },
+                { name: i18n("Border width"), keys: ["BorderWidth"], words: [i18nc("search keywords", "outline, stroke, thickness, thick, thin, frame")] },
+                { name: i18n("Border color"), keys: ["BorderColorSource", "BorderColor"],
+                    words: [i18nc("search keywords", "outline, stroke, colour, accent, system, header, custom, transparent, alpha, frame")] },
                 { name: i18n("Active window icon opacity"), keys: ["IconOpacityActive"],
                     words: [i18n("Icon presence"), i18nc("search keywords", "transparent, transparency, fade, dim")] },
                 { name: i18n("Inactive window and launcher icon opacity"), keys: ["IconOpacityInactive"],
@@ -176,11 +184,19 @@ Kirigami.AbstractApplicationWindow {
                 { name: i18n("Hide delay"), keys: ["HideDelay"], words: [i18n("Timing"), i18nc("search keywords", "time, speed, wait, autohide")] },
                 { name: i18n("Reveal trigger"), keys: ["RevealTriggerLocation"],
                     words: [i18n("Screen edge"), i18n("Dock position"), i18n("When a panel shares the dock's edge"), i18nc("search keywords", "autohide, show")] },
+                { name: i18n("Show the dock when an app calls"), keys: ["RevealOnAttention"],
+                    words: [i18n("When an app calls"), i18nc("search keywords", "attention, notification, urgent, demand, alert, reveal, autohide, do not disturb")] },
+                { name: i18n("Reveal duration"), keys: ["AttentionRevealDuration"],
+                    words: [i18n("When an app calls"), i18n("Dock hides again"), i18n("Once I answer"), i18nc("search keywords", "attention, notification, time, how long, seconds")] },
                 { name: i18n("Single window click action"), keys: ["SingleWindowClickAction"],
                     words: [i18n("Clicking an app"), i18n("Activate window"), i18n("Minimize active window"), i18nc("search keywords", "mouse, focus")] },
                 { name: i18n("Grouped window click action"), keys: ["GroupedWindowClickAction"],
                     words: [i18n("Clicking an app"), i18n("Cycle through windows"), i18n("Show window previews"), i18n("Minimize active window"),
                         i18nc("search keywords", "mouse, several windows, group")] },
+                { name: i18n("Show Trash in the dock"), keys: ["ShowTrash"],
+                    words: [i18n("Items in the dock"), i18nc("search keywords", "recycle bin, wastebasket, rubbish, delete files, drop")] },
+                { name: i18n("Trash position"), keys: ["TrashSlot"],
+                    words: [i18n("Items in the dock"), i18nc("search keywords", "recycle bin, wastebasket, move, order, place")] },
                 { name: i18n("Separate pinned and running apps"), keys: ["SeparateLaunchers"],
                     words: [i18n("Apps that are only running follow after a divider"), i18nc("search keywords", "launchers, favorites, separator, line")] }
             ]

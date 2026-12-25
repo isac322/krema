@@ -7,6 +7,7 @@ import QtQuick.Layouts
 import QtQuick.Shapes
 import org.kde.kirigami as Kirigami
 import com.bhyoo.krema 1.0
+import "dockapps.js" as DockApps
 
 SettingsPage {
     id: page
@@ -21,9 +22,11 @@ SettingsPage {
         i18n("Drag a window over the dock and it slips away")
     ][DockSettings.visibilityMode] ?? ""
     settingKeys: ["VisibilityMode", "ReserveScreenSpace", "DodgeActiveOnly", "ShowDelay", "HideDelay",
-                  "RevealTriggerLocation", "SeparateLaunchers", "SingleWindowClickAction", "GroupedWindowClickAction"]
+                  "RevealTriggerLocation", "RevealOnAttention", "AttentionRevealDuration",
+                  "SeparateLaunchers", "ShowTrash", "TrashSlot",
+                  "SingleWindowClickAction", "GroupedWindowClickAction"]
 
-    // Settings shown only in some visibility modes: where a search for them
+    // Settings shown only with some values of others: where a search for them
     // leads meanwhile, and why.
     hiddenSettingHints: {
         const group = i18n("Visibility")
@@ -33,9 +36,13 @@ SettingsPage {
             [i18n("Hide delay")]: { group: group, text: whenHiding },
             [i18n("Reveal trigger")]: { group: group, text: whenHiding },
             [i18n("Only dodge active window")]: { group: group, text: i18n("Applies to Dodge windows") },
-            [i18n("Reserve screen space")]: { group: group, text: i18n("Applies to Always visible") }
+            [i18n("Reserve screen space")]: { group: group, text: i18n("Applies to Always visible") },
+            [i18n("Trash position")]: { group: i18n("Show Trash in the dock"), text: i18n("Applies while the dock shows the Trash") }
         }
     }
+
+    /// Never inside a Flatpak, whatever the setting says.
+    readonly property bool trashShown: DockSettings.showTrash && SettingsWindow.trashAvailable
 
     readonly property bool canHide: DockSettings.visibilityMode !== 0
     /// Tiles picturing the dock on its edge: a side dock needs their height.
@@ -76,7 +83,12 @@ SettingsPage {
         { key: "showDelay", label: i18n("Show delay"), from: 0, to: 2000, step: 50, decimals: 0, scale: 1,
           suffix: i18n("ms"), enabled: page.canHide, disabledReason: i18n("Applies to Auto hide and Dodge windows") },
         { key: "hideDelay", label: i18n("Hide delay"), from: 0, to: 2000, step: 50, decimals: 0, scale: 1,
-          suffix: i18n("ms"), enabled: page.canHide, disabledReason: i18n("Applies to Auto hide and Dodge windows") }
+          suffix: i18n("ms"), enabled: page.canHide, disabledReason: i18n("Applies to Auto hide and Dodge windows") },
+        { key: "attentionRevealDuration", label: i18n("Reveal duration"), description: i18n("0 = until the app is answered"),
+          from: 0, to: 60, step: 1, decimals: 0, scale: 1, suffix: i18nc("@label unit, seconds", "s"),
+          enabled: page.canHide && DockSettings.revealOnAttention,
+          disabledReason: page.canHide ? i18n("Turn on Show the dock when an app calls")
+              : i18n("Applies to Auto hide and Dodge windows") }
     ]
 
     // --- Drawing ---
@@ -733,6 +745,8 @@ SettingsPage {
         property bool activeOnly: false
         /// Pinned and running apps are apart.
         property bool separated: false
+        /// Changes when the Trash comes, goes or moves.
+        property int trashPlace: -1
         /// Self-running demonstrations may play.
         property bool live: false
         property bool pointerInside: false
@@ -754,9 +768,10 @@ SettingsPage {
         property int travelTime: 800
 
         /// The scene played for an option or a delay below the stage: "show",
-        /// "hide", "activate", "minimize", "cycle", "previews",
-        /// "minimizeGrouped", "zones" (the divider opens) or "zonesSet" (the
-        /// divider as set). The dock does not follow the pointer meanwhile.
+        /// "hide", "call", "activate", "minimize", "cycle", "previews",
+        /// "minimizeGrouped", "zones" (the divider opens) or "itemsSet" (the
+        /// divider and the Trash as set). The dock does not follow the pointer
+        /// meanwhile.
         property string acting: ""
         /// Scene that starts over when it ends.
         property string repeated: ""
@@ -769,11 +784,35 @@ SettingsPage {
         readonly property int ghostIcon: !ghosting || !dockShown || dock === null || !_onDock(ghostX, ghostY) ? -1
             : acting.length > 0 && !_delayScene ? _appIndex : dock.middleIndex
 
-        // The clicked app: the one of the main window.
-        readonly property int _appIndex: Math.max(0, (dock?.apps ?? []).findIndex(app => app.state === "active"))
+        // The clicked app: the one of the main window, or the one that calls.
+        readonly property int _appIndex: acting === "call" ? _callIndex
+            : Math.max(0, (dock?.apps ?? []).findIndex(app => app.state === "active"))
         readonly property real _appAlong: dock ? (along - dock.length) / 2 + dock.restStart + _appIndex * dock.pitch + dock.iconPx / 2
             + (_appIndex >= dock.zoneBoundary ? dock.zoneGapPx : 0) : 0
         readonly property point _appPoint: pointAt(dock ? dock.floatPx + dock.thickness / 2 : 0, _appAlong)
+        /// In the "call" scene the dock stays until the ghost pointer answers
+        /// the app, not until delayReached().
+        property bool callUntilAnswered: false
+        /// The app that calls: the one of the second window.
+        readonly property int _callIndex: {
+            const apps = dock?.apps ?? []
+            const others = []
+            let active = false
+            apps.forEach((app, index) => {
+                if (app.state === "active") {
+                    active = true
+                } else if (app.state !== "launcher") {
+                    others.push(index)
+                }
+            })
+            return others[active ? 0 : 1] ?? dock?.middleIndex ?? 0
+        }
+        property bool _calling: false
+        property bool _answered: false
+        readonly property int callingIndex: _calling ? _callIndex : -1
+        /// The calling app's animation, as long as the dock plays it.
+        property bool callPlaying: false
+
         // Windows of the app brought to the front by cycling.
         property int _turn: 0
         property bool _previewsOpen: false
@@ -795,6 +834,8 @@ SettingsPage {
         /// The hide delay started running, or was abandoned.
         signal hideStarted()
         signal hideCanceled()
+        /// The "call" scene ended other than by delayReached().
+        signal callEnded()
 
         property PlayWindow activeWindow: mainWindow
         readonly property bool _dragging: mainWindow.dragging || secondWindow.dragging
@@ -820,9 +861,9 @@ SettingsPage {
 
         // Dodge windows brings a second window onto the desktop, and so does
         // activating a window that is behind another one.
-        property real company: acting === "activate" || (mode === 2 && !_groupScene) ? 1 : 0
+        property real company: acting === "activate" || _answered || (mode === 2 && !_groupScene) ? 1 : 0
         // It waits over the dock when only the active window matters.
-        property real companyOverDock: activeOnly && acting !== "activate" ? 1 : 0
+        property real companyOverDock: mode === 2 && activeOnly && acting !== "activate" ? 1 : 0
         property real companyOverlap: acting === "activate" ? 1 : 0
         // Other windows of the main window's app.
         property real mates: _groupScene ? 1 : 0
@@ -858,13 +899,20 @@ SettingsPage {
             if (!ghosting && acting.length === 0) {
                 return
             }
+            const callCut = acting === "call" && !epilogue.running
             alwaysDemo.stop()
             autoHideDemo.stop()
             dodgeDemo.stop()
             approach.stop()
             clickScene.stop()
             zonesScene.stop()
+            callScene.stop()
+            answerScene.stop()
+            callAnimationTimer.stop()
             epilogue.stop()
+            _calling = false
+            callPlaying = false
+            _answered = false
             ghostDragging = false
             // Before `acting`, or the ghost would touch the dock once more.
             ghosting = false
@@ -876,6 +924,9 @@ SettingsPage {
             mainWindow.away = 0
             _parkWindows()
             judgeTimer.restart()
+            if (callCut) {
+                callEnded()
+            }
         }
 
         /// Plays a scene (see `acting`). "show" and "hide" set the opposite
@@ -890,7 +941,7 @@ SettingsPage {
                 zonesScene.restart()
                 return
             }
-            if (scene === "zonesSet") {
+            if (scene === "itemsSet") {
                 dockShown = true
                 epilogue.restart()
                 return
@@ -901,6 +952,14 @@ SettingsPage {
             _ghostDrop = scene === "show" ? pointAt(1, along / 2) : scene === "hide" ? start : _appPoint
             ghostX = _ghostStart.x
             ghostY = _ghostStart.y
+            if (scene === "call") {
+                dockShown = false
+                if (mode === 2) {
+                    _coverDock()
+                }
+                callScene.restart()
+                return
+            }
             ghostOpacity = 1
             ghosting = true
             if (_delayScene) {
@@ -915,7 +974,7 @@ SettingsPage {
                 clickScene.restart()
             }
         }
-        /// The delay of the "show" or "hide" scene is over.
+        /// The delay of the "show", "hide" or "call" scene is over.
         function delayReached(scene) {
             if (acting === scene) {
                 dockShown = scene === "show"
@@ -924,15 +983,30 @@ SettingsPage {
         }
         /// The delay was stopped early.
         function delayStopped(scene) {
-            if (acting === scene) {
+            if (acting === scene && !epilogue.running) {
                 interrupt()
             }
         }
         /// The pointer left the option whose scene is playing.
         function leaveOption() {
-            if (acting.length > 0 && !_delayScene && acting !== "zonesSet") {
+            if (acting.length > 0 && !_delayScene && acting !== "call" && acting !== "itemsSet") {
                 interrupt()
             }
+        }
+        function _call() {
+            _calling = true
+            callPlaying = true
+            if (callAnimationTimer.interval > 0) {
+                callAnimationTimer.restart()
+            }
+            dockShown = true
+        }
+        function _answer() {
+            callAnimationTimer.stop()
+            _calling = false
+            callPlaying = false
+            _answered = true
+            activeWindow = secondWindow
         }
         // Brings the main window where the dock dodges it.
         function _coverDock() {
@@ -1005,8 +1079,17 @@ SettingsPage {
                 interrupt()
             }
         }
+        // The scene's window and ghost pointer go where its start placed them.
+        function _callGeometryChanged() {
+            if (acting === "call") {
+                interrupt()
+            }
+        }
+        onDepthChanged: _callGeometryChanged()
+        onAlongChanged: _callGeometryChanged()
+        onDockZoneChanged: _callGeometryChanged()
         onLiveChanged: {
-            if (!live && ghosting) {
+            if (!live && (ghosting || acting === "call")) {
                 interrupt()
             }
         }
@@ -1040,9 +1123,11 @@ SettingsPage {
                 _parkWindows()
             }
         }
-        onSeparatedChanged: {
+        onSeparatedChanged: _showItems()
+        onTrashPlaceChanged: _showItems()
+        function _showItems() {
             if (_ready) {
-                actOut("zonesSet")
+                actOut("itemsSet")
             }
         }
         onCoveredChanged: judgeTimer.restart()
@@ -1105,6 +1190,11 @@ SettingsPage {
             onTriggered: ground.dockShown = ground._restsVisible
         }
         Timer {
+            id: callAnimationTimer
+            interval: DockSettings.attentionAnimationDuration * 1000
+            onTriggered: ground.callPlaying = false
+        }
+        Timer {
             id: judgeTimer
             interval: 300
             onTriggered: {
@@ -1142,6 +1232,37 @@ SettingsPage {
                 } else {
                     ground.interrupt()
                 }
+            }
+        }
+        // The app calls and the dock comes out.
+        SequentialAnimation {
+            id: callScene
+            PauseAnimation { duration: ground.travelTime }
+            ScriptAction { script: ground._call() }
+            onFinished: {
+                if (ground.callUntilAnswered) {
+                    answerScene.restart()
+                }
+            }
+        }
+        // Clicks the calling app; the dock leaves once the pointer has.
+        SequentialAnimation {
+            id: answerScene
+            PauseAnimation { duration: 2400 }
+            PropertyAction { target: ground; property: "ghosting"; value: true }
+            NumberAnimation { target: ground; property: "ghostOpacity"; to: 1; duration: 250 }
+            GhostMove { ghost: ground; destination: ground._ghostDrop }
+            PauseAnimation { duration: 200 }
+            NumberAnimation { target: ground; property: "ghostPress"; to: 1; duration: Kirigami.Units.shortDuration }
+            ScriptAction { script: ground._answer() }
+            NumberAnimation { target: ground; property: "ghostPress"; to: 0; duration: Kirigami.Units.shortDuration }
+            PauseAnimation { duration: 500 }
+            GhostMove { ghost: ground; destination: ground._ghostStart }
+            PauseAnimation { duration: 500 }
+            onFinished: {
+                ground.dockShown = false
+                epilogue.restart()
+                ground.callEnded()
             }
         }
         SequentialAnimation {
@@ -1380,6 +1501,7 @@ SettingsPage {
                 reserve: DockSettings.reserveScreenSpace
                 activeOnly: DockSettings.dodgeActiveOnly
                 separated: DockSettings.separateLaunchers
+                trashPlace: stageDock.trashIndex
                 repeated: page.stageAction
                 travelTime: page.ghostTravel
                 live: page.animate
@@ -1390,6 +1512,8 @@ SettingsPage {
                 onRevealCanceled: showDelayTimeline.stop()
                 onHideStarted: hideDelayTimeline.follow()
                 onHideCanceled: hideDelayTimeline.stop()
+                callUntilAnswered: attentionTimeline.infinite
+                onCallEnded: attentionTimeline.stop()
             }
 
             // The edge that brings a hidden dock back.
@@ -1450,14 +1574,23 @@ SettingsPage {
                 active: stage.active
                 hidden: playground.dockHidden
                 hoveredIndex: playground.ghostIcon
-                zoneBoundary: Math.min(3, count - 1)
-                zoneOpening: playground.zoneOpening
-                // Apps after the divider are there because they run.
-                apps: {
-                    const own = SettingsWindow.previewApps
-                    return Array.from(own && own.length > 0 ? own : fallbackApps).map((app, index) =>
-                        index >= 3 && app.state === "launcher" ? Object.assign({}, app, { state: "inactive" }) : app)
+                callingIndex: playground.callingIndex
+                callPlaying: playground.callPlaying && page.animate
+                // The Trash joins the zone it sits in or next to.
+                zoneBoundary: {
+                    const pinned = DockApps.pinnedCount(ownApps)
+                    return pinned === 0 || pinned === ownApps.length ? -1
+                        : trashIndex >= 0 && trashIndex <= pinned ? pinned + 1 : pinned
                 }
+                zoneOpening: playground.zoneOpening
+                /// The dock's apps, without the last pinned ones where the
+                /// icons would get too small.
+                readonly property var ownApps:
+                    SettingsWindow.dockApps.filter(app => app.launcher < (stage.sideways ? 4 : 10))
+                /// Apps in front of the Trash; -1 without it.
+                readonly property int trashIndex: page.trashShown
+                    ? DockApps.trashIndex(ownApps, DockSettings.trashSlot) : -1
+                apps: page.trashShown ? DockApps.withTrash(ownApps, DockSettings.trashSlot) : ownApps
             }
 
             // Belongs to stage.desktop, the parent of windows and dock. On an
@@ -1932,34 +2065,67 @@ SettingsPage {
         }
     }
 
-    // Pinned apps and the other running ones on one dock; the divider opens
-    // between them.
-    component DividerDock: Item {
-        id: divided
+    // The whole dock at rest: pinned apps, the other running ones and the
+    // Trash, which is dragged to its place. The divider opens between pinned
+    // and running apps.
+    component DockItems: Item {
+        id: items
 
         property bool separated: false
+        property bool trashShown: false
 
-        readonly property var apps: SettingsWindow.previewApps ?? []
-        readonly property int pinnedCount: Math.min(3, apps.length)
-        readonly property real iconSize: Kirigami.Units.iconSizes.medium
-        readonly property real gap: Kirigami.Units.largeSpacing
-        property real opening: separated ? 1 : 0
+        readonly property var apps: SettingsWindow.dockApps ?? []
+        readonly property int pinnedCount: DockApps.pinnedCount(apps)
+        /// Apps in front of the Trash.
+        readonly property int trashIndex: DockApps.trashIndex(apps, DockSettings.trashSlot)
+        // Shrinks to fit a long dock. The Trash always has its room, so showing
+        // it moves the icons but does not resize them.
+        readonly property real iconSize: Math.floor(Math.min(Kirigami.Units.iconSizes.medium,
+            (width - Kirigami.Units.gridUnit) / ((apps.length + 1) * 1.25 + 0.75)))
+        readonly property real gap: Math.min(Kirigami.Units.largeSpacing, iconSize / 4)
+        readonly property real pitch: iconSize + gap
+        readonly property bool divided: pinnedCount > 0 && pinnedCount < apps.length
+        property real opening: separated && divided ? 1 : 0
+        property real trashOpening: trashShown ? 1 : 0
 
-        implicitHeight: panel.height + Kirigami.Units.gridUnit * 1.5
+        // Places the Trash can take: before each pinned app, after the last one
+        // and, with running apps there, at the end of the dock.
+        readonly property int lastPlace: Math.max(1, pinnedCount + (pinnedCount < apps.length ? 1 : 0))
+        readonly property int place: trashIndex >= apps.length ? lastPlace : Math.min(trashIndex, lastPlace)
+
+        function indexOfPlace(place) {
+            return place >= lastPlace ? apps.length : place
+        }
+        function putTrash(place) {
+            DockSettings.trashSlot = place >= lastPlace ? -1 : place === 0 ? 0 : apps[place - 1].launcher + 1
+        }
+        function placeName(place) {
+            return place >= lastPlace ? i18nc("@info position in the dock", "At the end")
+                : place === 0 ? i18nc("@info position in the dock", "At the start")
+                : i18nc("@info position in the dock, %1 is an app", "After %1", apps[place - 1].name)
+        }
+        /// Start of the Trash with `index` apps in front of it.
+        function trashStart(index) {
+            return gap + index * pitch + (index > pinnedCount ? opening * gap * 2 : 0)
+        }
+
+        implicitHeight: panel.y + panel.height + Kirigami.Units.gridUnit * 0.75
 
         Behavior on opening {
+            NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic }
+        }
+        Behavior on trashOpening {
             NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic }
         }
 
         Rectangle {
             id: panel
 
-            readonly property int count: Math.min(5, divided.apps.length)
-
-            anchors.centerIn: parent
-            width: count * divided.iconSize + Math.max(0, count - 1) * divided.gap
-                + divided.opening * divided.gap * 2 + divided.gap * 2
-            height: divided.iconSize + divided.gap * 2
+            anchors.horizontalCenter: parent.horizontalCenter
+            // Room for the handle and its bubble.
+            y: Kirigami.Units.gridUnit * 1.75
+            width: items.gap + (items.apps.length + items.trashOpening) * items.pitch + items.opening * items.gap * 2
+            height: items.iconSize + items.gap * 2
             radius: Kirigami.Units.cornerRadius * 2
             color: Kirigami.Theme.backgroundColor
             border.width: 1
@@ -1969,32 +2135,37 @@ SettingsPage {
             Kirigami.Theme.inherit: false
 
             Repeater {
-                model: panel.count
+                model: items.apps
                 delegate: Item {
                     id: slot
 
                     required property int index
-                    readonly property var app: divided.apps[index] ?? {}
-                    // Some of the pinned apps run too; the rest only runs.
-                    readonly property bool running: index === 1 || index >= divided.pinnedCount
+                    required property var modelData
+                    // 1 behind the Trash.
+                    property real behindTrash: index >= items.trashIndex ? 1 : 0
 
-                    x: divided.gap + index * (divided.iconSize + divided.gap)
-                        + (index >= divided.pinnedCount ? divided.opening * divided.gap * 2 : 0)
-                    y: divided.gap
-                    width: divided.iconSize
-                    height: divided.iconSize
+                    Behavior on behindTrash {
+                        NumberAnimation { duration: Kirigami.Units.shortDuration; easing.type: Easing.OutCubic }
+                    }
+
+                    x: items.gap + (index + behindTrash * items.trashOpening) * items.pitch
+                        + (index >= items.pinnedCount ? items.opening * items.gap * 2 : 0)
+                    y: items.gap
+                    width: items.iconSize
+                    height: items.iconSize
 
                     Kirigami.Icon {
                         anchors.fill: parent
-                        source: slot.app.icon ?? ""
-                        fallback: slot.app.fallback ?? "application-x-executable"
+                        source: slot.modelData.icon
+                        fallback: slot.modelData.fallback
                     }
                     Rectangle {
-                        visible: slot.running
+                        // Some of the pinned apps run too; the others only run.
+                        visible: slot.index === 1 || slot.index >= items.pinnedCount
                         anchors.horizontalCenter: parent.horizontalCenter
                         anchors.top: parent.bottom
-                        anchors.topMargin: (divided.gap - height) / 2
-                        width: Kirigami.Units.smallSpacing
+                        anchors.topMargin: (items.gap - height) / 2
+                        width: Math.min(Kirigami.Units.smallSpacing, items.gap / 2)
                         height: width
                         radius: width / 2
                         color: Kirigami.Theme.highlightColor
@@ -2003,13 +2174,126 @@ SettingsPage {
             }
 
             Rectangle {
-                x: divided.gap + divided.pinnedCount * (divided.iconSize + divided.gap) - divided.gap / 2
-                    + divided.opening * divided.gap - width / 2
+                // 1 with the Trash in front of the divider.
+                property real trashBefore: items.trashIndex <= items.pinnedCount ? 1 : 0
+
+                Behavior on trashBefore {
+                    NumberAnimation { duration: Kirigami.Units.shortDuration; easing.type: Easing.OutCubic }
+                }
+
+                x: (items.pinnedCount + trashBefore * items.trashOpening) * items.pitch + items.gap / 2
+                    + items.opening * items.gap - width / 2
                 anchors.verticalCenter: parent.verticalCenter
                 width: 1
-                height: divided.iconSize * divided.opening
+                height: items.iconSize * items.opening
                 color: Qt.alpha(Kirigami.Theme.textColor, 0.35)
-                visible: divided.opening > 0
+                visible: items.opening > 0
+            }
+
+            Kirigami.Icon {
+                id: trash
+
+                /// Start of the icon, under the pointer during a drag.
+                property real start: trashGrab.dragging ? trashGrab.start : items.trashStart(items.trashIndex)
+
+                Behavior on start {
+                    enabled: !trashGrab.dragging
+                    NumberAnimation { duration: Kirigami.Units.shortDuration; easing.type: Easing.OutCubic }
+                }
+
+                x: start
+                y: items.gap
+                z: 1
+                width: items.iconSize
+                height: items.iconSize
+                scale: items.trashOpening
+                visible: scale > 0
+                source: "user-trash"
+            }
+
+            StageHandle {
+                id: trashHandle
+
+                settingName: i18n("Trash position")
+                visible: items.trashShown
+                held: trashGrab.dragging
+                heldPoint: trashGrab.pointer
+                value: items.place
+                minimumValue: 0
+                maximumValue: items.lastPlace
+                stepSize: 1
+                valueText: items.placeName(items.place)
+                exactText: valueText
+                kind: StageHandle.HorizontalGrip
+                centerX: trash.start + items.iconSize / 2
+                centerY: -items.gap / 2
+                onMoved: value => items.putTrash(value)
+
+                // Escape during a drag; otherwise it closes the window.
+                Keys.onShortcutOverride: event => {
+                    event.accepted = trashGrab.dragging && event.key === Qt.Key_Escape
+                }
+                Keys.onEscapePressed: event => {
+                    event.accepted = trashGrab.dragging
+                    trashGrab.cancel()
+                }
+            }
+
+            // The Trash and its handle are one thing to grab. Its places are
+            // not evenly spaced, so the handle's own drag does not fit.
+            MouseArea {
+                id: trashGrab
+
+                property bool dragging: false
+                property point pointer
+                property real start: 0
+                property real _grabOffset: 0
+                property int _pressSlot: -1
+
+                function cancel() {
+                    if (dragging) {
+                        dragging = false
+                        DockSettings.trashSlot = _pressSlot
+                    }
+                }
+
+                x: Math.min(trash.x, trashHandle.x)
+                y: trashHandle.y
+                // StageHandle raises itself up to 2.
+                z: 3
+                width: Math.max(trash.width, trashHandle.width)
+                height: items.gap + items.iconSize - y
+                visible: items.trashShown
+                preventStealing: true
+                cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+
+                onPressed: mouse => {
+                    pointer = mapToItem(panel, mouse.x, mouse.y)
+                    start = trash.start
+                    _grabOffset = pointer.x - start
+                    _pressSlot = DockSettings.trashSlot
+                    trashHandle.forceActiveFocus(Qt.MouseFocusReason)
+                    dragging = true
+                }
+                onPositionChanged: mouse => {
+                    if (!dragging) {
+                        return
+                    }
+                    pointer = mapToItem(panel, mouse.x, mouse.y)
+                    start = Math.max(items.gap, Math.min(items.trashStart(items.apps.length), pointer.x - _grabOffset))
+                    let nearest = items.place
+                    for (let place = 0; place <= items.lastPlace; ++place) {
+                        if (Math.abs(items.trashStart(items.indexOfPlace(place)) - start)
+                                < Math.abs(items.trashStart(items.indexOfPlace(nearest)) - start)) {
+                            nearest = place
+                        }
+                    }
+                    if (nearest !== items.place) {
+                        items.putTrash(nearest)
+                    }
+                }
+                onReleased: dragging = false
+                onCanceled: cancel()
             }
         }
     }
@@ -2114,6 +2398,7 @@ SettingsPage {
             onMoved: (value) => DockSettings.showDelay = value
             onPlayStarted: {
                 hideDelayTimeline.stop()
+                attentionTimeline.stop()
                 page.stageItem?.scenes.actOut("show")
             }
             onReached: page.stageItem?.scenes.delayReached("show")
@@ -2135,6 +2420,7 @@ SettingsPage {
             onMoved: (value) => DockSettings.hideDelay = value
             onPlayStarted: {
                 showDelayTimeline.stop()
+                attentionTimeline.stop()
                 page.stageItem?.scenes.actOut("hide")
             }
             onReached: page.stageItem?.scenes.delayReached("hide")
@@ -2169,6 +2455,51 @@ SettingsPage {
                 onChosen: DockSettings.revealTriggerLocation = 1
                 RevealTile { location: 1 }
             }
+        }
+    }
+
+    SettingsGroup {
+        enabled: page.canHide
+        title: i18n("When an app calls")
+        description: page.canHide ? "" : i18n("Applies to Auto hide and Dodge windows")
+
+        SwitchRow {
+            text: i18n("Show the dock when an app calls")
+            description: i18n("The hidden dock comes out, except during Do Not Disturb")
+            checked: DockSettings.revealOnAttention
+            onToggled: (checked) => {
+                DockSettings.revealOnAttention = checked
+                if (checked) {
+                    attentionTimeline.play()
+                }
+            }
+        }
+        Timeline {
+            id: attentionTimeline
+            enabled: DockSettings.revealOnAttention
+            startLabel: i18n("App calls")
+            startIcon: "notifications-symbolic"
+            endLabel: i18n("Dock hides again")
+            settingName: i18n("Reveal duration")
+            exactKey: "attentionRevealDuration"
+            from: 0
+            to: 60
+            stepSize: 1
+            infiniteAtZero: true
+            infiniteText: i18n("Once I answer")
+            millisecondsPerUnit: 1000
+            suffix: i18nc("@label unit, seconds", "s")
+            words: value => lastingWords(value)
+            value: DockSettings.attentionRevealDuration
+            leadIn: page.ghostTravel
+            onMoved: (value) => DockSettings.attentionRevealDuration = value
+            onPlayStarted: {
+                showDelayTimeline.stop()
+                hideDelayTimeline.stop()
+                page.stageItem?.scenes.actOut("call")
+            }
+            onReached: page.stageItem?.scenes.delayReached("call")
+            onPlayStopped: page.stageItem?.scenes.delayStopped("call")
         }
     }
 
@@ -2264,22 +2595,36 @@ SettingsPage {
     }
 
     SettingsGroup {
-        title: i18n("Pinned and running apps")
+        title: i18n("Items in the dock")
 
+        // The picture is for the Trash to be dragged in.
         HoverHandler {
             id: zonesHover
+            parent: zonesRow
         }
 
-        DividerDock {
+        DockItems {
             Layout.fillWidth: true
             separated: DockSettings.separateLaunchers
+            trashShown: page.trashShown
         }
 
         SwitchRow {
+            id: zonesRow
             text: i18n("Separate pinned and running apps")
             description: i18n("Apps that are only running follow after a divider")
             checked: DockSettings.separateLaunchers
             onToggled: (checked) => DockSettings.separateLaunchers = checked
+        }
+
+        SwitchRow {
+            text: i18n("Show Trash in the dock")
+            description: SettingsWindow.trashAvailable
+                    ? i18n("Moves files dropped on it to the Trash. Drag it here or in the dock to place it.")
+                    : i18n("Not available in the Flatpak package, which has no access to your files.")
+            checked: page.trashShown
+                enabled: SettingsWindow.trashAvailable
+            onToggled: (checked) => DockSettings.showTrash = checked
         }
     }
 }

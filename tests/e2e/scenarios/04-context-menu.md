@@ -13,6 +13,7 @@
 - ctx-task-zones: Pin and unpin live tasks between zones without duplicate dock items
 - ctx-desktop-actions: The app's .desktop file actions (e.g. "New Private Window") launch from the menu
 - ctx-hover-hold: Hovered item keeps its zoom and its window preview stays closed while the menu is open
+- ctx-trash: Open and Empty Trash from the menu of the Trash item
 - ctx-keyboard-dock: Shift+F10 or Shift+Menu opens dock actions during keyboard navigation
 
 ## Affected Files
@@ -29,6 +30,8 @@
 - src/qml/SettingsDialog.qml
 - src/config/krema.kcfg
 - src/models/dockmodel.h
+- src/models/trashmanager.h
+- src/models/trashmanager.cpp
 - src/models/dockmodel.cpp
 - src/shell/previewcontroller.h
 - src/shell/previewcontroller.cpp
@@ -360,3 +363,26 @@ window, so it is a task with a window preview.
 widths through `painted_rect`), screenshot (menu entry highlight), krema's
 `WAYLAND_DEBUG` log (`wl_seat.capabilities` without pointer at start)
 **Automated:** tests/appium/test_04_context_menu.py::test_ctx009_zoom_and_hover_hold_while_menu_is_open, tests/appium/test_04_context_menu.py::test_ctx009_zoom_releases_when_menu_closes_away_from_the_dock (skip without ScreenShot2 capture; the tooltip is not asserted), tests/appium/test_04_context_menu.py::test_ctx009_zoom_holds_on_the_first_menu_after_starting_without_a_mouse (variant)
+
+---
+
+## TC CTX-TRASH: Trash Menu Empties the Trash After a Confirmation
+
+**Precondition:** `ShowTrash=true`; one file in the Trash; `kiorc` has `[Confirmations] ConfirmEmptyTrash=false`.
+
+**Steps:**
+1. Right-click the Trash item.
+2. Choose **Empty Trash** and cancel KDE's confirmation dialog.
+3. Choose **Empty Trash** again and confirm.
+4. Right-click the Trash item and choose **Krema Settings...**, the last entry.
+
+**Expected:**
+- The menu has the header "Trash", the entries Open and Empty Trash and, after a separator
+  like in app menus, Krema Settings....
+- Canceling keeps the file and the "Contains items" state.
+- Confirming removes the file; the item turns to "Empty" and Empty Trash is disabled.
+- Krema Settings... opens the settings window with keyboard focus.
+
+**Verification:** Home trash directory, KWin (menu and dialog windows), AT-SPI description of the item
+
+**Automated:** tests/appium/test_13_trash.py::test_trash_receives_a_file_and_is_emptied, ::test_trash_menu_opens_settings

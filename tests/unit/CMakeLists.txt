@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 Krema Contributors
 
+find_package(Qt6 REQUIRED COMPONENTS Test)
+
 add_executable(krema_unit_tests
     smoke_test.cpp
     test_catch2_cleanup.cpp
@@ -9,12 +11,19 @@ add_executable(krema_unit_tests
     test_input_region.cpp
     test_panel_inset.cpp
     test_output_order.cpp
+    test_attention_reveal.cpp
     test_background_opacity.cpp
+    test_border_color.cpp
     test_settings_autosave.cpp
     test_settings_history.cpp
     test_settings_migration.cpp
     test_taskiconprovider.cpp
     test_desktop_actions.cpp
+    test_drag_files.cpp
+    test_offthread.cpp
+    test_trash.cpp
+    test_popup_placement.cpp
+    test_app_menu_model.cpp
 )
 
 # Catch2's fatal assertions must unwind scoped fixtures.
@@ -22,6 +31,7 @@ kde_target_enable_exceptions(krema_unit_tests PRIVATE)
 
 target_link_libraries(krema_unit_tests PRIVATE
     Catch2::Catch2WithMain
+    Qt6::Test
     krema_lib
 )
 

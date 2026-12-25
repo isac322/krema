@@ -51,12 +51,20 @@ class SettingsWindow : public QObject
     /// Logical size of the primary screen (1920x1080 when unknown).
     Q_PROPERTY(QSizeF screenSize READ screenSize NOTIFY screenGeometryChanged)
     /// The user's pinned apps padded with common ones, for settings previews:
-    /// {icon, fallback, name, state, badge, padding}.
+    /// {icon, fallback, name, state, badge, padding, launcher}. `launcher` is
+    /// the position among the pinned launchers, -1 for the padding.
     Q_PROPERTY(QVariantList previewApps READ previewApps NOTIFY previewAppsChanged)
+    /// The same for a picture of the whole dock: every pinned app, then a few
+    /// others that are only running.
+    Q_PROPERTY(bool trashAvailable READ trashAvailable CONSTANT)
+    Q_PROPERTY(QVariantList dockApps READ dockApps NOTIFY previewAppsChanged)
     /// Opaque base colours of the live dock's panel: the system panel colour
     /// and the accent colour. Current while the window is open.
     Q_PROPERTY(QColor systemPanelColor READ systemPanelColor NOTIFY panelColorsChanged)
     Q_PROPERTY(QColor accentPanelColor READ accentPanelColor NOTIFY panelColorsChanged)
+    /// The custom border color as the dock draws it (Header color when the
+    /// stored value is invalid).
+    Q_PROPERTY(QColor customBorderColor READ customBorderColor NOTIFY panelColorsChanged)
     /// Undo history of the open window. The keys are the kcfg names of the
     /// settings the next step changes.
     Q_PROPERTY(bool canUndo READ canUndo NOTIFY canUndoChanged)
@@ -90,13 +98,19 @@ public:
     [[nodiscard]] qreal screenAspect() const;
     [[nodiscard]] QSizeF screenSize() const;
     [[nodiscard]] QVariantList previewApps() const;
+    [[nodiscard]] QVariantList dockApps() const;
+    [[nodiscard]] bool trashAvailable() const;
     [[nodiscard]] QColor systemPanelColor() const;
     [[nodiscard]] QColor accentPanelColor() const;
+    [[nodiscard]] QColor customBorderColor() const;
     [[nodiscard]] bool canUndo() const;
     [[nodiscard]] bool canRedo() const;
     [[nodiscard]] QStringList undoKeys() const;
     [[nodiscard]] QStringList redoKeys() const;
     [[nodiscard]] int revision() const;
+
+    /// Stores a setting changed on the dock itself (see SettingsHistory::adopt).
+    void adoptFromDock(const QString &key, const QVariant &value);
 
     Q_INVOKABLE void undo();
     Q_INVOKABLE void redo();
@@ -177,6 +191,7 @@ private:
     bool m_visible = false;
     QUrl m_wallpaperUrl;
     QVariantList m_previewApps;
+    QVariantList m_dockApps;
     QColor m_systemPanelColor;
     QColor m_accentPanelColor;
     QSizeF m_screenSize;

@@ -7,6 +7,7 @@ import QtQuick.Effects
 import org.kde.kirigami as Kirigami
 import com.bhyoo.krema 1.0
 import ".."
+import "dockapps.js" as DockApps
 
 // Lifelike miniature of the dock: real theme icons on the panel background,
 // drawn at `unit` preview pixels per real pixel. Every look property defaults
@@ -52,6 +53,11 @@ Item {
     property bool useAccentColor: DockSettings.useAccentColor
     property bool useSystemColor: DockSettings.useSystemColor
     property color tintColor: DockSettings.tintColor
+    property bool borderEnabled: DockSettings.borderEnabled
+    property real borderWidth: DockSettings.borderWidth
+    /// 0 System header, 1 Accent, 2 Custom.
+    property int borderColorSource: DockSettings.borderColorSource
+    property color borderColor: SettingsWindow.customBorderColor
     property real opacityActive: DockSettings.iconOpacityActive
     property real opacityInactive: DockSettings.iconOpacityInactive
     property real opacityMinimized: DockSettings.iconOpacityMinimized
@@ -112,10 +118,12 @@ Item {
     /// Dock entries: icon name, fallback icon, window state ("active",
     /// "inactive", "minimized" or "launcher"), badge count and the simulated
     /// internal padding (icon fill ratio) that icon size normalization removes.
-    /// Defaults to the user's pinned apps.
+    /// Defaults to the user's pinned apps and the Trash (`isTrash`), which is
+    /// no app: it has no windows, attention or previews.
     property var apps: {
         const own = SettingsWindow.previewApps
-        return own && own.length > 0 ? own : fallbackApps
+        const shown = own && own.length > 0 ? own : fallbackApps
+        return DockSettings.showTrash && SettingsWindow.trashAvailable ? DockApps.withTrash(shown, DockSettings.trashSlot) : shown
     }
     readonly property var fallbackApps: [
         { icon: "org.kde.dolphin", fallback: "system-file-manager", state: "inactive", badge: 0, padding: 1.0 },
@@ -126,6 +134,13 @@ Item {
         { icon: "org.kde.discover", fallback: "system-software-install", state: "launcher", badge: 3, padding: 1.0 }
     ]
 
+    /// App menu button beside the apps: -1 none, 0 at the start, 1 at the end.
+    /// Icon indices below count it as an icon.
+    property int appMenuPosition: -1
+    readonly property var _icons: {
+        const button = { icon: "applications-all", fallback: "start-here-kde", state: "launcher", badge: 0, padding: 1.0 }
+        return appMenuPosition < 0 ? apps : (appMenuPosition === 0 ? [button].concat(apps) : apps.concat([button]))
+    }
     /// Item drawn behind the dock (the stage wallpaper), blurred under the
     /// Panel Inherit and Acrylic styles. Must share the dock's parent
     /// coordinates with its origin at the parent's origin.
@@ -143,6 +158,10 @@ Item {
     /// Icon not drawn, for a page that draws its own animated copy in its
     /// place (-1: none). Its cell, indicator and badge stay.
     property int hiddenIconIndex: -1
+    /// App that calls for attention (-1: none): its badge counts one more and,
+    /// while `callPlaying`, its icon plays the attention animation.
+    property int callingIndex: -1
+    property bool callPlaying: false
     /// First app after the divider between pinned and running apps (-1:
     /// none), and how far the divider's gap is open, 0..1.
     property int zoneBoundary: -1
@@ -155,7 +174,7 @@ Item {
     property int zoomOutEasing: zoomProfile.zoomOutEasingType
 
     readonly property bool vertical: edge === 2 || edge === 3
-    readonly property int count: apps.length
+    readonly property int count: _icons.length
     readonly property int middleIndex: Math.floor(count / 2)
     /// Icon the measurement markers refer to.
     readonly property int focusIndex: hoveredIndex >= 0 ? Math.min(hoveredIndex, count - 1) : middleIndex
@@ -339,6 +358,12 @@ Item {
         return result
     }
 
+    /// How far the border pushes a dot of `width` in from its place between
+    /// icon and panel edge (DockItem.qml).
+    function indicatorLift(width) {
+        return borderEnabled ? Math.max(0, background.strokeWidth + unit - (padPx - width) / 2) : 0
+    }
+
     // --- Panel background (mirrors computeBackgroundColor()) ---
 
     Item {
@@ -350,6 +375,8 @@ Item {
             : (dock.useAccentColor ? SettingsWindow.accentPanelColor : SettingsWindow.systemPanelColor)
         readonly property color panelColor: Qt.alpha(baseColor, dock.backgroundStyle === 1 ? 0.0 : dock.backgroundOpacity)
         readonly property real radius: Math.min(dock.thickness / 2, dock.cornerRadius * dock.unit)
+        // At least one pixel, so the border stays visible in small previews.
+        readonly property real strokeWidth: Math.max(1, dock.borderWidth * dock.unit)
 
         // Rests on the panel extent and grows by the zoom layout's growth
         // on each side (Parabolic only; In place never grows it).
@@ -360,7 +387,6 @@ Item {
         y: dock.vertical ? -leadingGrowth : 0
         width: dock.vertical ? dock.thickness : dock.length + leadingGrowth + trailingGrowth
         height: dock.vertical ? dock.length + leadingGrowth + trailingGrowth : dock.thickness
-        visible: dock.backgroundStyle !== 1
 
         ShaderEffectSource {
             id: backdropSource
@@ -369,13 +395,20 @@ Item {
             sourceRect: Qt.rect(dock.x + background.x, dock.y + background.y, background.width, background.height)
         }
 
-        Rectangle {
+        // Blur only the fill, not what shows through a translucent border
+        // (computeBlurRegion() in the dock).
+        Item {
             id: backgroundMask
             anchors.fill: parent
             visible: false
-            radius: background.radius
-            color: Kirigami.Theme.textColor
             layer.enabled: background.blurred
+
+            Rectangle {
+                anchors.fill: parent
+                anchors.margins: dock.borderEnabled ? background.strokeWidth : 0
+                radius: Math.max(0, background.radius - anchors.margins)
+                color: Kirigami.Theme.textColor
+            }
         }
 
         MultiEffect {
@@ -392,26 +425,18 @@ Item {
             maskSpreadAtMin: 1.0
         }
 
-        Rectangle {
+        // The dock's own surface.
+        PanelBackground {
             anchors.fill: parent
-            visible: dock.backgroundStyle !== 3
-            radius: background.radius
-            color: background.panelColor
-        }
-
-        // Acrylic: the dock's own tint + noise overlay (see main.qml).
-        ShaderEffect {
-            anchors.fill: parent
-            visible: dock.backgroundStyle === 3
-            property real tintR: background.panelColor.r
-            property real tintG: background.panelColor.g
-            property real tintB: background.panelColor.b
-            property real tintOpacity: background.panelColor.a
-            property real noiseStrength: 0.02
-            property real resX: width
-            property real resY: height
-            property real cornerRadius: background.radius
-            fragmentShader: "qrc:/qml/shaders/acrylic_overlay.frag.qsb"
+            fillColor: background.panelColor
+            acrylic: dock.backgroundStyle === 3
+            cornerRadius: background.radius
+            borderEnabled: dock.borderEnabled
+            borderWidth: background.strokeWidth
+            // Mirrors computeBorderColor().
+            borderColor: dock.borderColorSource === 2 ? dock.borderColor
+                : dock.borderColorSource === 1 ? SettingsWindow.accentPanelColor
+                                               : SettingsWindow.systemPanelColor
         }
     }
 
@@ -426,7 +451,7 @@ Item {
 
         Repeater {
             id: repeater
-            model: dock.apps
+            model: dock._icons
 
             Item {
                 id: slot
@@ -456,7 +481,8 @@ Item {
                     NumberAnimation { duration: Kirigami.Units.shortDuration; easing.type: Easing.OutCubic }
                 }
                 readonly property int chatState: dock._chatStateFor(modelData)
-                readonly property int badgeCount: dock._badgeCountFor(modelData)
+                readonly property bool calling: index === dock.callingIndex
+                readonly property int badgeCount: dock._badgeCountFor(modelData) + (calling ? 1 : 0)
                 readonly property bool numericBadge:
                     badgeCount > 0 && dock.badgeDisplayMode !== 2
                 readonly property bool chatStateDot:
@@ -493,6 +519,7 @@ Item {
                     scale: slot.zoomScale / Math.max(1.0, dock.maxZoomFactor)
 
                     Kirigami.Icon {
+                        id: appIcon
                         anchors.centerIn: parent
                         // Simulated internal padding of padded icons, which
                         // icon size normalization removes in the dock.
@@ -501,36 +528,61 @@ Item {
                         height: width
                         source: slot.modelData.icon
                         fallback: slot.modelData.fallback ?? "application-x-executable"
-                        visible: slot.index !== dock.hiddenIconIndex
+                        visible: slot.index !== dock.hiddenIconIndex && !slot.calling
                         readonly property real stateOpacity: slot.windowState === "active" ? dock.opacityActive
                             : slot.windowState === "minimized" ? dock.opacityMinimized
                             : dock.opacityInactive
                         opacity: stateOpacity + (1 - stateOpacity) * slot.emphasis
+                    }
+
+                    Loader {
+                        id: callingIcon
+                        anchors.centerIn: parent
+                        active: slot.calling
+                        sourceComponent: AttentionIconSample {
+                            width: appIcon.width
+                            iconSource: appIcon.source
+                            iconFallback: appIcon.fallback
+                            baseOpacity: appIcon.opacity
+                            edge: dock.edge
+                            animationType: DockSettings.attentionAnimation
+                            playing: dock.callPlaying
+                        }
                     }
                 }
 
                 // Running indicator between the icon and the screen edge
                 // (launchers have none).
                 Rectangle {
+                    objectName: "miniDockDot"
+                    // "Dot color" calls with a red dot that swells as it blinks.
+                    readonly property bool calls: slot.calling && dock.callPlaying && DockSettings.attentionAnimation === 5
+                    readonly property real blinkOpacity: calls ? callingIcon.item?.dotBlinkOpacity ?? 1 : 1
                     readonly property real gap: (dock.padPx - width) / 2
+                    readonly property real lift: dock.indicatorLift(width)
+                    scale: calls ? 1 + 0.8 * (blinkOpacity - 0.3) / 0.7 : 1
+                    opacity: blinkOpacity
                     visible: slot.windowState !== "launcher"
                     width: Math.max(2, Math.round((slot.windowState === "active" ? 4 : 3) * dock.unit))
                     height: width
                     radius: width / 2
-                    x: dock.vertical ? (dock.edge === 2 ? -dock.padPx + gap : slot.width + gap) : (slot.width - width) / 2
-                    y: dock.vertical ? (slot.height - height) / 2 : (dock.edge === 0 ? -dock.padPx + gap : slot.height + gap)
-                    color: slot.windowState === "minimized" ? dock._minimizedDotColor : dock._dotColor
+                    x: dock.vertical ? (dock.edge === 2 ? -dock.padPx + gap + lift : slot.width + gap - lift) : (slot.width - width) / 2
+                    y: dock.vertical ? (slot.height - height) / 2 : (dock.edge === 0 ? -dock.padPx + gap + lift : slot.height + gap - lift)
+                    color: calls ? Kirigami.Theme.negativeTextColor
+                        : slot.windowState === "minimized" ? dock._minimizedDotColor : dock._dotColor
 
                     // On a mostly clear panel the wallpaper decides the
                     // contrast: a faint halo in the opposite tone, thin
-                    // enough for the dot itself to stay dominant.
+                    // enough for the dot itself to stay dominant. A dot the
+                    // border pushed over the icon gets a ring instead.
                     Rectangle {
                         anchors.fill: parent
-                        anchors.margins: -Math.max(0.5, parent.width * 0.15)
+                        anchors.margins: -(parent.lift > 0 ? Math.max(1, dock.unit) : Math.max(0.5, parent.width * 0.15))
                         z: -1
-                        visible: background.panelColor.a < 0.5
+                        visible: parent.lift > 0 || background.panelColor.a < 0.5
                         radius: width / 2
-                        color: dock._luminance(parent.color) > 0.179 ? "#59000000" : "#40ffffff"
+                        color: parent.lift > 0 ? dock._solidPanelColor
+                            : dock._luminance(parent.color) > 0.179 ? "#59000000" : "#40ffffff"
                     }
                 }
 

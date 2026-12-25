@@ -98,6 +98,31 @@ void SettingsHistory::redo()
     updateKeys();
 }
 
+void SettingsHistory::adopt(const QString &key, const QVariant &value)
+{
+    const auto entry = std::ranges::find_if(m_entries, [&key](const Entry &candidate) {
+        return candidate.item->name() == key;
+    });
+    Q_ASSERT(entry != m_entries.end());
+    // Steps would bring back a value from before this one.
+    const qsizetype index = std::distance(m_entries.begin(), entry);
+    for (QList<Step> *steps : {&m_undo, &m_redo}) {
+        for (Step &step : *steps) {
+            step.removeIf([index](const Change &change) {
+                return change.entry == index;
+            });
+        }
+        steps->removeIf([](const Step &step) {
+            return step.isEmpty();
+        });
+    }
+    m_applying = true;
+    entry->property.write(m_settings, value);
+    m_applying = false;
+    entry->committed = entry->item->property();
+    updateKeys();
+}
+
 QStringList SettingsHistory::undoKeys() const
 {
     return m_undoKeys;

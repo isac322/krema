@@ -9,6 +9,7 @@
 - dnd-hold-menu: Press and hold an icon to open its menu
 - dnd-file-drop: Drop file onto app icon to open with that app
 - dnd-task-zones: Separation constrains drags to the source zone and preserves free reorder when disabled
+- dnd-trash: Files dropped on the Trash item are trashed; the item itself can be dragged anywhere
 
 ## Affected Files
 - src/qml/main.qml
@@ -23,6 +24,10 @@
 - src/models/dockactions.h
 - src/models/dockactions.cpp
 - src/models/dockmodel.h
+- src/models/dockitemsmodel.h
+- src/models/dockitemsmodel.cpp
+- src/models/trashmanager.h
+- src/models/trashmanager.cpp
 - src/models/dockmodel.cpp
 - src/shell/dockvisibilitycontroller.h
 - src/shell/dockvisibilitycontroller.cpp
@@ -41,7 +46,7 @@ external MIME delivery and the task context menu's pin action.
 **Precondition:** Dock visible with 3+ items.
 **Important:** The drag starts once the pointer moves the system drag distance
 (10px) with the button down; no hold is needed. Without that motion, holding for
-800ms opens the menu instead (DND-010).
+800ms opens the menu instead (DND-011).
 **Steps:**
 1. Show dock and note item order in the AT-SPI tree
 2. Move the pointer to the first item center
@@ -264,7 +269,51 @@ and video capture were not verified.
 
 ---
 
-## TC DND-009: Drag an App off the Dock
+## TC DND-009: Drop Files on Trash and Move the Trash Item
+
+**Precondition:** `ShowTrash=true`; two pinned launchers; a disposable file outside the Trash.
+
+**Steps:**
+1. Drag the file onto the Trash item and hold it there.
+2. Release it.
+3. Drag the Trash item between the two launchers and release.
+4. Restart Krema.
+
+**Expected:**
+- While the file is over Trash the item is highlighted and labeled "Move to Trash".
+- The file moves to the Trash and the item changes from "Empty" to "Contains items".
+  A `.desktop` file is trashed too, not pinned.
+- With Ctrl or Shift held, or for a symbolic link, nothing is trashed.
+- Dragged text is refused and does not bring up a hidden dock.
+- The Trash item starts at the end of the dock and stays where it was dragged, also
+  after the restart (`TrashSlot`). The launcher order does not change.
+
+**Verification:** Home trash directory, AT-SPI item order and description, kremarc
+
+**Automated:**
+- tests/appium/test_13_trash.py::test_trash_receives_a_file_and_is_emptied
+- tests/appium/test_13_trash.py::test_trash_refuses_drags_that_do_not_give_the_file_away
+- tests/appium/test_13_trash.py::test_trash_judges_the_drop_when_it_happens
+- tests/appium/test_13_trash.py::test_trash_takes_a_file_after_a_key_was_pressed_and_released
+- tests/appium/test_13_trash.py::test_no_key_over_a_resting_pointer_ends_a_drag_as_move
+- tests/appium/test_13_trash.py::test_dock_without_trash_refuses_move_only_drags
+- tests/appium/test_13_trash.py::test_flatpak_does_not_offer_the_trash
+- tests/appium/test_13_trash.py::test_dock_refuses_dragged_text
+- tests/appium/test_13_trash.py::test_dragged_text_does_not_bring_up_the_dock
+- tests/appium/test_13_trash.py::test_trash_needs_the_portal_to_know_the_files
+- tests/appium/test_13_trash.py::test_trash_leaves_dragged_links_and_their_targets_alone
+- tests/appium/test_13_trash.py::test_trash_takes_a_file_from_a_resting_pointer
+- tests/appium/test_13_trash.py::test_app_and_trash_take_a_file_after_one_jump
+- tests/appium/test_13_trash.py::test_trash_slipping_away_before_the_release_takes_nothing
+- tests/appium/test_13_trash.py::test_drops_beside_trash_never_report_move
+- tests/appium/test_13_trash.py::test_file_drag_brings_the_dock_to_the_other_output (two outputs)
+- tests/appium/test_13_trash.py::test_trash_is_moved_by_drag_and_stays
+- tests/appium/test_13_trash.py::test_trash_pressed_on_a_busy_machine_is_what_moves
+- tests/kwin/test_launch_in_place.cpp ("Trash keeps its place among launchers, windows and restarts", "A running app keeps its side of Trash while another desktop is shown", "A starting app stays where it was dropped when its window arrives", "Rows stay put during a drag and are repaired after it", "A failed start leaves no place for a later one"); tests/qml/tst_dock_main.qml (`test_dragFollowsItsItem`, `test_dragEndsWithItsItem`, `test_dropCountsAfterWaitingRepair`)
+
+---
+
+## TC DND-010: Drag an App off the Dock
 
 **Precondition:** One pinned app that is not running, one that is, and one running app that is not pinned.
 **Steps:**
@@ -287,7 +336,7 @@ and video capture were not verified.
 
 ---
 
-## TC DND-010: Press and Hold Opens the Menu
+## TC DND-011: Press and Hold Opens the Menu
 
 **Steps:**
 1. Press the left button on an icon and hold it still for 800ms

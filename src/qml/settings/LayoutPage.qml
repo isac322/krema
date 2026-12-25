@@ -14,7 +14,7 @@ SettingsPage {
     title: i18n("Position")
     subtitle: i18n("Where the dock lives on your screen")
     hint: i18n("Carry the dock to another edge, or lift it off the edge")
-    settingKeys: ["Edge", "Floating", "FloatingMargin", "FloatingMarginReference"]
+    settingKeys: ["Edge", "Floating", "FloatingMargin", "FloatingMarginReference", "AppMenuEnabled", "AppMenuPosition"]
     stageHeight: Kirigami.Units.gridUnit * 21
 
     // Edge indices follow the kcfg Edge enum: 0 Top, 1 Bottom, 2 Left, 3 Right.
@@ -29,6 +29,19 @@ SettingsPage {
     readonly property real tileHeight: Kirigami.Units.gridUnit * (DockSettings.edge > 1 ? 9 : 6)
     // Checkmark on the side of the tile across from the dock's edge.
     readonly property int tileBadgeCorner: [Qt.BottomRightCorner, Qt.TopRightCorner, Qt.TopRightCorner, Qt.TopLeftCorner][DockSettings.edge]
+
+    // Where the dock shows the app menu button (MiniDock.appMenuPosition).
+    readonly property int appMenuPosition: DockSettings.appMenuEnabled ? DockSettings.appMenuPosition : -1
+
+    function setAppMenuPosition(position) {
+        // Never moves a button that is about to go or yet to come. Off takes the
+        // default position along, as no control shows it.
+        if (position < 0) {
+            DockSettings.appMenuEnabled = false
+        }
+        DockSettings.appMenuPosition = Math.max(0, position)
+        DockSettings.appMenuEnabled = position >= 0
+    }
 
     function gapWords(value) {
         if (value <= 4) {
@@ -276,8 +289,9 @@ SettingsPage {
 
                         // Drawn larger than the miniature screen's scale: at
                         // true scale the dock is too small to take hold of.
-                        readonly property real dockUnit: Math.min(screen.unit * 2.4,
-                            0.62 * Math.min(width, height) / Math.max(1, dock.restLengthReal))
+                        readonly property real enlargement: Math.min(2.4,
+                            0.62 * Math.min(screen.screenSize.width, screen.screenSize.height) / Math.max(1, dock.restLengthReal))
+                        readonly property real dockUnit: screen.unit * enlargement
                         readonly property real gap: DockSettings.floating
                             ? Math.min(DockSettings.floatingMargin * dockUnit, Math.min(width, height) * 0.25) : 0
                         readonly property real restInset: gap + dock.thickness / 2
@@ -430,6 +444,7 @@ SettingsPage {
                             unit: carrier.dockUnit
                             backdrop: screen.backdrop
                             active: screen.active
+                            appMenuPosition: page.appMenuPosition
                             // The dock is an object to carry here; its icons stay calm.
                             maxZoomFactor: 1
                             x: carrier.centerX - width / 2
@@ -784,8 +799,11 @@ SettingsPage {
                         height: lift.height + (lift.vertical ? 0 : lift.pan)
                         active: page.windowActive
                         // The wallpaper is magnified as much as the dock, so
-                        // this is the framed part of the screen picture.
-                        unit: screen.unit * lift.unit / carrier.dockUnit
+                        // this is the framed part of the screen picture. Not
+                        // from screen.unit / dockUnit: while the page is laid
+                        // out one of them can be stale, and the wallpaper
+                        // would be decoded at hundreds of times its size.
+                        unit: lift.unit / carrier.enlargement
 
                         MiniDock {
                             id: slice
@@ -793,6 +811,7 @@ SettingsPage {
                             unit: lift.unit
                             backdrop: loupe.backdrop
                             active: loupe.active
+                            appMenuPosition: page.appMenuPosition
                             maxZoomFactor: 1
                             // The page positions the slice: the gap follows the
                             // pointer between whole pixels.
@@ -1174,6 +1193,99 @@ SettingsPage {
         }
     }
 
+    // One option of "App menu button": the dock and, beside its button, the
+    // open menu.
+    component AppMenuTile: DesktopStage {
+        id: menuTile
+
+        /// As MiniDock.appMenuPosition.
+        property int position: -1
+
+        readonly property bool vertical: edge > 1
+        // Every tile keeps room for the button, so all docks have one scale.
+        readonly property real dockUnit: Math.max(0.01, Math.min(
+            ((vertical ? height : width) - Kirigami.Units.gridUnit * 2) / (menuDock.restLengthReal
+                + (position < 0 ? DockSettings.iconSize + DockSettings.iconSpacing : 0)),
+            (vertical ? width : height) * 0.36 / (DockSettings.iconSize + 2 * Kirigami.Units.largeSpacing)))
+
+        framed: false
+        // The wallpaper always covers the tile.
+        unit: Math.max(framingUnit, dockUnit)
+        active: false
+
+        MiniDock {
+            id: menuDock
+
+            // A few icons are enough here and stay readable.
+            apps: {
+                const own = SettingsWindow.previewApps
+                return (own && own.length > 0 ? own : fallbackApps).slice(0, 4)
+            }
+            appMenuPosition: menuTile.position
+            unit: menuTile.dockUnit
+            backdrop: menuTile.backdrop
+            active: false
+            maxZoomFactor: 1
+            floating: false
+        }
+
+        Rectangle {
+            id: menu
+
+            readonly property real gap: Kirigami.Units.smallSpacing
+            readonly property real cell: Math.max(4, Math.round(height / 6))
+            readonly property real along: menuTile.position === 0 ? menuDock.restStart + menuDock.iconPx / 2
+                                                                  : menuDock.length - menuDock.restStart - menuDock.iconPx / 2
+
+            /// Keeps the menu in the tile, a window onto the desktop from -origin.
+            function inside(start, size, extent, origin) {
+                return Math.max(gap - origin, Math.min(extent - origin - size - gap, start))
+            }
+
+            visible: menuTile.position >= 0
+            height: Math.min(Kirigami.Units.gridUnit * 3,
+                             menuTile.vertical ? Kirigami.Units.gridUnit * 3
+                                               : menuTile.height - menuDock.thickness - 3 * gap)
+            width: Math.round(height * 1.25)
+            x: Math.round(menuTile.vertical ? (menuTile.edge === 2 ? menuDock.width + gap : menuDock.x - width - gap)
+                                            : inside(menuDock.x + along - width / 2, width, menuTile.width, menuTile.desktop.x))
+            y: Math.round(menuTile.vertical ? inside(menuDock.y + along - height / 2, height, menuTile.height, menuTile.desktop.y)
+                                            : (menuTile.edge === 0 ? menuDock.height + gap : menuDock.y - height - gap))
+            radius: 4
+            color: Kirigami.Theme.backgroundColor
+            border.width: 1
+            border.color: Qt.alpha(Kirigami.Theme.textColor, 0.25)
+
+            // Search field
+            Rectangle {
+                x: menu.cell / 2
+                y: menu.cell / 2
+                width: parent.width - menu.cell
+                height: menu.cell
+                radius: 2
+                color: "transparent"
+                border.width: 1
+                border.color: Kirigami.Theme.highlightColor
+            }
+            // Apps
+            Grid {
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: menu.cell * 2
+                columns: 4
+                spacing: menu.cell / 2
+                Repeater {
+                    model: 8
+                    Rectangle {
+                        width: menu.cell
+                        height: width
+                        radius: width / 4
+                        color: Qt.alpha(Kirigami.Theme.textColor, 0.35)
+                    }
+                }
+            }
+        }
+    }
+
     SettingsGroup {
         title: i18n("Measure gap from")
 
@@ -1220,6 +1332,81 @@ SettingsPage {
                 GapTile {
                     anchors.fill: parent
                     showPanel: true
+                }
+            }
+        }
+    }
+
+    SettingsGroup {
+        title: i18n("App menu button")
+        description: i18n("Opens a searchable menu of all your apps")
+
+        // One control for AppMenuEnabled and AppMenuPosition (kcfg: 0 Start,
+        // 1 End).
+        ChoiceRow {
+            Layout.fillWidth: true
+            name: i18n("App menu button")
+
+            ChoiceCard {
+                id: noMenuCard
+
+                text: i18n("Off")
+                description: i18n("Only your apps")
+                previewHeight: page.tileHeight
+                badgeCorner: page.tileBadgeCorner
+                onChosen: page.setAppMenuPosition(-1)
+
+                Binding {
+                    target: noMenuCard
+                    property: "checked"
+                    value: page.appMenuPosition < 0
+                }
+
+                AppMenuTile {
+                    anchors.fill: parent
+                }
+            }
+
+            ChoiceCard {
+                id: startMenuCard
+
+                text: i18n("At the start")
+                description: DockSettings.edge > 1 ? i18n("Above your apps") : i18n("Left of your apps")
+                previewHeight: page.tileHeight
+                badgeCorner: page.tileBadgeCorner
+                onChosen: page.setAppMenuPosition(0)
+
+                Binding {
+                    target: startMenuCard
+                    property: "checked"
+                    value: page.appMenuPosition === 0
+                }
+
+                AppMenuTile {
+                    anchors.fill: parent
+                    position: 0
+                }
+            }
+
+            ChoiceCard {
+                id: endMenuCard
+
+                text: i18n("At the end")
+                description: DockSettings.edge > 1 ? i18n("Below your apps") : i18n("Right of your apps")
+                previewHeight: page.tileHeight
+                // Across from the menu, which takes the usual corner here.
+                badgeCorner: [Qt.BottomLeftCorner, Qt.TopLeftCorner, Qt.TopRightCorner, Qt.TopLeftCorner][DockSettings.edge]
+                onChosen: page.setAppMenuPosition(1)
+
+                Binding {
+                    target: endMenuCard
+                    property: "checked"
+                    value: page.appMenuPosition === 1
+                }
+
+                AppMenuTile {
+                    anchors.fill: parent
+                    position: 1
                 }
             }
         }

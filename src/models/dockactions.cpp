@@ -11,6 +11,7 @@
 #include <QDateTime>
 #include <QFileInfo>
 #include <QLoggingCategory>
+#include <QPersistentModelIndex>
 
 Q_DECLARE_LOGGING_CATEGORY(lcModel)
 
@@ -25,8 +26,13 @@ DockActions::DockActions(DockModel *model, QObject *parent)
 
 void DockActions::activate(int index)
 {
+    if (index >= 0 && index == m_model->trashIndex()) {
+        m_model->trash()->openTrash();
+        return;
+    }
+
     const auto tasksModel = m_model->tasks();
-    const QModelIndex idx = tasksModel.index(index, 0);
+    const QModelIndex idx = m_model->taskModelIndex(index);
     if (!idx.isValid()) {
         return;
     }
@@ -56,7 +62,7 @@ void DockActions::activate(int index)
 void DockActions::newInstance(int index)
 {
     const auto tasksModel = m_model->tasks();
-    const QModelIndex idx = tasksModel.index(index, 0);
+    const QModelIndex idx = m_model->taskModelIndex(index);
     if (idx.isValid()) {
         tasksModel.requestNewInstance(idx);
         Q_EMIT taskLaunching(index);
@@ -66,7 +72,7 @@ void DockActions::newInstance(int index)
 void DockActions::closeTask(int index)
 {
     const auto tasksModel = m_model->tasks();
-    const QModelIndex idx = tasksModel.index(index, 0);
+    const QModelIndex idx = m_model->taskModelIndex(index);
     if (idx.isValid()) {
         tasksModel.requestClose(idx);
     }
@@ -75,7 +81,7 @@ void DockActions::closeTask(int index)
 void DockActions::togglePinned(int index)
 {
     const auto tasksModel = m_model->tasks();
-    const QModelIndex idx = tasksModel.index(index, 0);
+    const QModelIndex idx = m_model->taskModelIndex(index);
     if (!idx.isValid()) {
         return;
     }
@@ -129,7 +135,7 @@ int entryChild(const tasks::TasksModel &tasksModel, int index, int childCount)
 void DockActions::activateOrMinimize(int index)
 {
     const auto tasksModel = m_model->tasks();
-    const QModelIndex idx = tasksModel.index(index, 0);
+    const QModelIndex idx = m_model->taskModelIndex(index);
     if (!idx.isValid()) {
         return;
     }
@@ -159,7 +165,7 @@ void DockActions::activateOrMinimize(int index)
 
     int activeChild = -1;
     for (int i = 0; i < childCount; ++i) {
-        const QModelIndex child = tasksModel.makeModelIndex(index, i);
+        const QModelIndex child = tasksModel.makeModelIndex(idx.row(), i);
         if (child.isValid() && child.data(tasks::roles().IsWindow).toBool() && !child.data(tasks::roles().IsGroupParent).toBool()
             && child.data(tasks::roles().IsActive).toBool()) {
             activeChild = i;
@@ -168,18 +174,18 @@ void DockActions::activateOrMinimize(int index)
     }
 
     if (activeChild < 0) {
-        const int target = entryChild(tasksModel, index, childCount);
+        const int target = entryChild(tasksModel, idx.row(), childCount);
         if (target < 0 || target >= childCount) {
             return;
         }
-        const QModelIndex targetIdx = tasksModel.makeModelIndex(index, target);
+        const QModelIndex targetIdx = tasksModel.makeModelIndex(idx.row(), target);
         if (targetIdx.isValid() && targetIdx.data(tasks::roles().IsWindow).toBool() && !targetIdx.data(tasks::roles().IsGroupParent).toBool()) {
             tasksModel.requestActivate(targetIdx);
         }
         return;
     }
 
-    const QModelIndex activeIdx = tasksModel.makeModelIndex(index, activeChild);
+    const QModelIndex activeIdx = tasksModel.makeModelIndex(idx.row(), activeChild);
     if (!activeIdx.isValid() || !activeIdx.data(tasks::roles().IsWindow).toBool() || activeIdx.data(tasks::roles().IsGroupParent).toBool()) {
         return;
     }
@@ -196,7 +202,7 @@ void DockActions::activateOrMinimize(int index)
 void DockActions::cycleWindows(int index, bool forward)
 {
     const auto tasksModel = m_model->tasks();
-    const QModelIndex idx = tasksModel.index(index, 0);
+    const QModelIndex idx = m_model->taskModelIndex(index);
     if (!idx.isValid()) {
         return;
     }
@@ -216,7 +222,7 @@ void DockActions::cycleWindows(int index, bool forward)
     // Find the currently active child window
     int activeChild = -1;
     for (int i = 0; i < childCount; ++i) {
-        const QModelIndex child = tasksModel.makeModelIndex(index, i);
+        const QModelIndex child = tasksModel.makeModelIndex(idx.row(), i);
         if (child.data(tasks::roles().IsActive).toBool()) {
             activeChild = i;
             break;
@@ -228,12 +234,12 @@ void DockActions::cycleWindows(int index, bool forward)
     // only moves within the group follow the direction.
     int target;
     if (activeChild < 0) {
-        target = entryChild(tasksModel, index, childCount);
+        target = entryChild(tasksModel, idx.row(), childCount);
     } else {
         target = forward ? (activeChild + 1) % childCount : (activeChild - 1 + childCount) % childCount;
     }
 
-    const QModelIndex targetIdx = tasksModel.makeModelIndex(index, target);
+    const QModelIndex targetIdx = tasksModel.makeModelIndex(idx.row(), target);
     if (targetIdx.isValid()) {
         tasksModel.requestActivate(targetIdx);
     }
@@ -241,31 +247,6 @@ void DockActions::cycleWindows(int index, bool forward)
 
 bool DockActions::moveTask(int fromIndex, int toIndex)
 {
-    const auto tasksModel = m_model->tasks();
-    if (fromIndex == toIndex) {
-        return false;
-    }
-    if (fromIndex < 0 || fromIndex >= tasksModel.rowCount()) {
-        return false;
-    }
-    if (toIndex < 0 || toIndex >= tasksModel.rowCount()) {
-        return false;
-    }
-
-    if (m_model->separateLaunchers()) {
-        // Clamp a cross-zone drop to the nearest task in the source zone.
-        // Query membership rather than a cached boundary so a pending
-        // pin/unpin reconciliation cannot accidentally cross the boundary.
-        const bool pinned = m_model->isPinned(fromIndex);
-        const int step = toIndex > fromIndex ? -1 : 1;
-        while (toIndex != fromIndex && m_model->isPinned(toIndex) != pinned) {
-            toIndex += step;
-        }
-        if (fromIndex == toIndex) {
-            return false;
-        }
-    }
-
     const bool ok = m_model->moveTask(fromIndex, toIndex);
     if (ok) {
         Q_EMIT pinnedLaunchersChanged();
@@ -336,7 +317,7 @@ bool DockActions::addLauncher(const QUrl &url)
     }
     const QUrl resolvedUrl = QUrl(QStringLiteral("applications:") + menuId);
 
-    const bool ok = m_model->tasks().requestAddLauncher(resolvedUrl);
+    const bool ok = m_model->addLauncher(resolvedUrl);
     if (ok) {
         Q_EMIT pinnedLaunchersChanged();
     }
@@ -354,12 +335,21 @@ bool DockActions::removeLauncher(const QUrl &url)
 
 void DockActions::openUrlsWithTask(int index, const QList<QUrl> &urls)
 {
-    const auto tasksModel = m_model->tasks();
-    const QModelIndex idx = tasksModel.index(index, 0);
-    if (!idx.isValid() || urls.isEmpty()) {
+    // Called from a drop handler. Starting an application can run a nested
+    // event loop, where the end of the drag would free what Qt Quick still uses
+    // to deliver the drop. Start after the delivery.
+    const QPersistentModelIndex task = m_model->taskModelIndex(index);
+    if (!task.isValid() || urls.isEmpty()) {
         return;
     }
-    tasksModel.requestOpenUrls(idx, urls);
+    QMetaObject::invokeMethod(
+        this,
+        [this, task, urls] {
+            if (task.isValid()) {
+                m_model->tasks().requestOpenUrls(task, urls);
+            }
+        },
+        Qt::QueuedConnection);
 }
 
 } // namespace krema

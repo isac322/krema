@@ -50,7 +50,7 @@ import pyatspi
 import pytest
 
 from krema_e2e import config as kcfg
-from krema_e2e import env, kwin
+from krema_e2e import env, kwin, shortcuts
 from krema_e2e import input as inp
 from krema_e2e import preview as pv
 from krema_e2e.krema import (
@@ -2266,3 +2266,264 @@ def test_set028_launching_krema_again_raises_open_settings(krema: Krema, apps: T
     launch_again(krema)
     wait_until(lambda: focused_settings(krema), timeout=15, message="Settings to be restored")
     assert [w.internal_id for w in settings_windows(krema)] == [first.internal_id]
+
+
+# ------------------------------------------------------------------- SET-029
+def border_run(krema: Krema, tag: str, color: tuple[int, int, int]) -> int:
+    """Height in pixels of the ``color`` line at the top of the dock panel,
+    in the padding above the middle of the first item."""
+    img = krema.screenshot(tag, krema.surface_rect("dock"))
+    ir = min((krema.screen_rect(e) for e in krema.items()), key=lambda r: r.x)
+    x = ir.x + ir.width // 2
+    return sum(
+        max(abs(a - b) for a, b in zip(img.getpixel((x, y)), color)) <= 6 for y in range(ir.y - 12, ir.y + 2)
+    )
+
+
+@pytest.mark.kremarc({"PinnedLaunchers": []})
+def test_set029_panel_border_applies_live_and_persists(krema: Krema, apps: TestWindows) -> None:
+    """The panel border is off by default, applies live with every control, is
+    independent of the background style and survives a restart."""
+    requires_capture()
+    apps.open("Alpha")
+    width = f"{SETTINGS}//slider[@name='Border width']"
+    gold = (0xD9, 0xA4, 0x41)
+    open_settings(krema)
+    open_page(krema, "Look")
+    pid = krema.pid
+
+    assert current_card(krema, "Panel border") == "None"
+    assert not any(has_state(el, "showing") for el in krema.find_all(width))
+    pick(krema, "Panel border", "Outline")
+    wait_until(lambda: config_value(krema, "BorderEnabled") == "true", message="border autosaved")
+    assert current_card(krema, "Border color") == "Accent"
+
+    pick(krema, "Border color", "Gold")
+    wait_until(lambda: config_value(krema, "BorderColorSource") == "2", message="custom source autosaved")
+    wait_until(lambda: config_value(krema, "BorderColor") == "#d9a441", message="colour autosaved")
+    inp.move(W - 20, H // 3)
+    wait_until(lambda: border_run(krema, "border-1px", gold) == 1, message="1 px border on the dock")
+
+    # Into the panel of the bottom dock: thicker, and one undo step.
+    x, y = krema.screen_rect(krema.wait_for(width), "settings").center
+    inp.drag((x, y), (x, y + 90))
+    wait_until(lambda: config_value(krema, "BorderWidth") == "6", message="border width autosaved")
+    inp.key("ctrl", "z")
+    wait_until(lambda: slider_value(krema.wait_for(width)) == 1, message="the drag undone in one step")
+    inp.key("ctrl", "shift", "z")
+    wait_until(lambda: slider_value(krema.wait_for(width)) == 6, message="the drag redone")
+    inp.move(W - 20, H // 3)
+    wait_until(lambda: border_run(krema, "border-6px", gold) == 6, message="6 px border on the dock")
+
+    pick(krema, "Style", "Transparent")
+    wait_until(lambda: config_value(krema, "BackgroundStyle") == "1", message="Transparent autosaved")
+    inp.move(W - 20, H // 3)
+    wait_until(lambda: border_run(krema, "border-transparent", gold) == 6, message="border without a background")
+
+    assert krema.pid == pid
+    close_settings(krema)
+    krema.restart()
+    krema.wait_for_item("Alpha")
+    krema.move_away()
+    wait_until(lambda: border_run(krema, "border-restart", gold) == 6, message="border restored after restart")
+
+    # The popover's opacity makes the border translucent.
+    open_settings(krema)
+    open_page(krema, "Look")
+    popover = open_color_popover(krema, "Border color", "Choose border color")
+    tab_to(krema, f"{popover}//slider[@name='Opacity']")
+    inp.key("home")
+    wait_until(lambda: config_value(krema, "BorderColor") == "#00d9a441", message="opacity saved with the colour")
+    close_color_popover(krema, popover)
+    assert custom_color_selected(krema, "Border color")
+    close_settings(krema)
+
+
+# ------------------------------------------------------------------- SET-030
+ATTENTION_SWITCH = f"{SETTINGS}//check_box[@name='Show the dock when an app calls']"
+ATTENTION_DURATION = f"{SETTINGS}//slider[@name='Reveal duration']"
+
+
+@pytest.mark.kremarc({"PinnedLaunchers": [], "VisibilityMode": kcfg.ALWAYS_VISIBLE})
+def test_set030_attention_reveal_applies_to_hiding_modes_autosaves_and_persists(krema: Krema, apps: TestWindows) -> None:
+    """The attention reveal is disabled in Always visible and off by default.
+    Its timeline follows the switch, saves live, ends at "Once I answer"
+    (stored as 0) and survives a restart."""
+
+    def enabled(xpath: str) -> bool:
+        return has_state(krema.wait_for(xpath), "enabled")
+
+    apps.open("Alpha")
+    krema.wait_for_item("Alpha")
+    open_settings(krema)
+    open_page(krema, "Behavior")
+    assert not enabled(ATTENTION_SWITCH), "Always visible has no hidden dock to reveal"
+    assert not enabled(ATTENTION_DURATION)
+
+    pick(krema, "Visibility mode", "Auto hide")
+    switch = scroll_into_view(krema, ATTENTION_SWITCH)
+    assert enabled(ATTENTION_SWITCH)
+    assert not has_state(switch, "checked"), "the attention reveal is off by default"
+    assert not enabled(ATTENTION_DURATION), "the timeline waits for the switch"
+    click_el(krema, switch)
+    wait_until(lambda: config_value(krema, "RevealOnAttention") == "true", message="attention reveal autosaved")
+    wait_until(lambda: enabled(ATTENTION_DURATION), message="timeline enabled")
+
+    # The infinite stop takes the last 14 % of the line.
+    slider = focus_slider(krema, ATTENTION_DURATION, lambda v, r: round(r.x + 40 + 0.86 * math.sqrt(v / 60) * (r.width - 54)))
+    before = slider_value(slider)
+    inp.key("right")
+    wait_until(lambda: config_value(krema, "AttentionRevealDuration") == str(int(before) + 1), message="duration autosaved")
+    inp.key("end")
+    wait_until(lambda: config_value(krema, "AttentionRevealDuration") == "0", message="until answered autosaved as 0")
+    krema.wait_for(f"{ATTENTION_DURATION}[contains(@description, 'Once I answer')]")
+
+    close_settings(krema)
+    krema.restart()
+    krema.wait_for_item("Alpha")
+    open_settings(krema)
+    open_page(krema, "Behavior")
+    assert has_state(scroll_into_view(krema, ATTENTION_SWITCH), "checked"), "the switch survives a restart"
+    assert slider_value(krema.wait_for(ATTENTION_DURATION)) == 0, "the infinite stop survives a restart"
+    close_settings(krema)
+APP_MENU = "App menu button"
+
+
+@pytest.mark.kremarc({"PinnedLaunchers": []})
+def test_set031_app_menu_cards_apply_live_as_one_step_and_persist(krema: Krema, apps: TestWindows) -> None:
+    def shows(*names: str) -> None:  # the Settings window's own item aside
+        wait_until(
+            lambda: tuple(n for n in krema.item_names() if n in ("App Menu", "Alpha")) == names,
+            message=f"dock items {names}",
+        )
+
+    def saved(enabled: bool, position: int) -> None:
+        # KConfig may drop a key that is back at its default.
+        wait_until(
+            lambda: ((config_value(krema, "AppMenuEnabled") or "false") == str(enabled).lower()
+                     and int(config_value(krema, "AppMenuPosition") or 0) == position),
+            message=f"kremarc AppMenuEnabled={enabled}, AppMenuPosition={position}",
+        )
+
+    apps.open("Alpha")
+    krema.wait_for_item("Alpha")
+    shows("Alpha")
+    open_settings(krema)
+    open_page(krema, "Position")
+    assert card_names(krema, APP_MENU) == ["Off", "At the start", "At the end"]
+    assert current_card(krema, APP_MENU) == "Off"
+
+    pick(krema, APP_MENU, "At the end")
+    shows("Alpha", "App Menu")
+    saved(True, 1)
+    inp.key("ctrl", "z")
+    wait_until(lambda: current_card(krema, APP_MENU) == "Off", message="undo to select Off")
+    shows("Alpha")
+    saved(False, 0)
+    wait_until(lambda: not button_enabled(krema, "Undo"), message="one undo step for both keys")
+    inp.key("ctrl", "shift", "z")
+    wait_until(lambda: current_card(krema, APP_MENU) == "At the end", message="redo to select At the end")
+    shows("Alpha", "App Menu")
+
+    pick(krema, APP_MENU, "At the start")
+    shows("App Menu", "Alpha")
+    saved(True, 0)
+    pick(krema, APP_MENU, "At the end")
+    shows("Alpha", "App Menu")
+    pick(krema, APP_MENU, "Off")
+    shows("Alpha")
+    saved(False, 0)
+    pick(krema, APP_MENU, "At the end")
+    shows("Alpha", "App Menu")
+    saved(True, 1)
+    close_settings(krema)
+
+    krema.restart()
+    krema.wait_for_item("Alpha")
+    shows("Alpha", "App Menu")
+    open_settings(krema)
+    open_page(krema, "Position")
+    assert current_card(krema, APP_MENU) == "At the end"
+    click_el(krema, scroll_into_view(krema, f"{SETTINGS}//button[@name='Restore Defaults']"))
+    wait_until(lambda: current_card(krema, APP_MENU) == "Off", message="Restore Defaults to select Off")
+    shows("Alpha")
+    saved(False, 0)
+
+
+def test_set031_app_menu_shortcut_survives_turning_the_button_off(krema: Krema, apps: TestWindows) -> None:
+    apps.open("Alpha")
+    action = "toggle-app-menu"
+    key = 0x10000000 | 0x04000000 | 0x4A  # Meta+Ctrl+J
+
+    def saved_key() -> str | None:
+        return krema.read_config().get("Shortcuts", {}).get(action)
+
+    def choose(option: str) -> None:
+        open_settings(krema)
+        open_page(krema, "Position")
+        pick(krema, APP_MENU, option)
+        wait_until(lambda: (action in shortcuts.shortcut_names()) == (option != "Off"), message=f"shortcut to follow {option!r}")
+        close_settings(krema)
+
+    def key_toggles_menu() -> None:
+        def menu() -> bool:
+            return any(w.active and not w.dock for w in krema.windows())
+
+        inp.key("meta", "ctrl", "j")
+        wait_until(menu, message="the key to open the menu")
+        inp.key("meta", "ctrl", "j")
+        wait_until(lambda: not menu(), message="the key to close the menu")
+
+    choose("At the start")
+    assert shortcuts.shortcut_keys(action) == []
+    shortcuts.set_shortcut_keys(action, [key])
+    key_toggles_menu()
+
+    # Off: the key does nothing and is free for others.
+    choose("Off")
+    assert shortcuts.key_available(key)
+    before = {w.internal_id for w in krema.windows()}
+    inp.key("meta", "ctrl", "j")
+    holds(lambda: {w.internal_id for w in krema.windows()} <= before, 0.5, "the key opened something while the button is off")
+
+    choose("At the start")
+    key_toggles_menu()
+    assert saved_key() is None
+
+    # The same across a restart while off.
+    choose("Off")
+    krema.restart()
+    assert action not in shortcuts.shortcut_names()
+    assert shortcuts.key_available(key)
+    choose("At the end")
+    key_toggles_menu()
+
+    # Another application takes the key meanwhile: it keeps it.
+    choose("Off")
+    with shortcuts.other_application_holding(key):
+        choose("At the start")
+        assert shortcuts.shortcut_keys(action) == []
+        choose("Off")
+        choose("At the start")
+        assert shortcuts.shortcut_keys(action) == []
+    krema.restart()
+    wait_until(lambda: shortcuts.shortcut_keys(action) == [key], message="the key to come back once it is free")
+    key_toggles_menu()
+
+    # A key the user removed does not come back.
+    shortcuts.set_shortcut_keys(action, [])
+    choose("Off")
+    choose("At the start")
+    assert shortcuts.shortcut_keys(action) == []
+
+    # Turned off while Krema was not running: no entry is left to hold the key.
+    shortcuts.set_shortcut_keys(action, [key])
+    krema.stop()
+    text = krema.config_path.read_text()
+    assert "AppMenuEnabled=true" in text
+    krema.config_path.write_text(text.replace("AppMenuEnabled=true", "AppMenuEnabled=false"))
+    krema.start()
+    wait_until(lambda: action not in shortcuts.shortcut_names(), message="the left-over shortcut to go")
+    assert shortcuts.key_available(key)
+    choose("At the start")
+    key_toggles_menu()

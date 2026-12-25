@@ -20,12 +20,15 @@ Item {
     required property int index
     required property var model
 
+    readonly property bool isTrash: model.IsTrash ?? false
+
     // Display name for tooltip (readable by parent)
     readonly property string displayName: model.display || ""
 
     // Accessible description for screen readers (state summary)
     readonly property string accessibleDescription: {
         let parts = []
+        if (isTrash) parts.push(DockModel.trash.empty ? i18nc("@info trash state", "Empty") : i18nc("@info trash state", "Contains items"))
         if (DockModel.isPinned(index)) parts.push(i18n("Pinned"))
         if (model.IsActive) parts.push(i18n("Active"))
         if (model.IsMinimized) parts.push(i18n("Minimized"))
@@ -241,6 +244,14 @@ Item {
         id: attentionTimer
         onTriggered: dockItem._animationActive = false
     }
+
+    // The dock is shown for this app. Usually its animation is playing already;
+    // after Do Not Disturb this is what starts it.
+    readonly property bool _revealedForThis: {
+        let _apps = DockVisibility.attentionApps // reactive dependency
+        return DockVisibility.isAttentionPending(_launcherUrl, _appId)
+    }
+    on_RevealedForThisChanged: if (_revealedForThis) _triggerAttention()
 
     // Attention waits for the final launch bounce cycle as well as launching.
     readonly property bool _showAttentionAnim:
@@ -543,7 +554,12 @@ Item {
     // Rendered zoom state: a direct function of the zoom layout. Both zoom
     // styles ease in/out through main.qml's global zoomAmount, so nothing here
     // animates or retargets per mouse move.
-    readonly property real currentScale: zoomScale
+    readonly property real currentScale: zoomScale * dropScale
+    // Trash rises towards files about to be dropped on it.
+    property real dropScale: isTrash && isExternalDropTarget ? 1.25 : 1.0
+    Behavior on dropScale {
+        NumberAnimation { duration: Kirigami.Units.shortDuration; easing.type: Easing.OutCubic }
+    }
     readonly property real currentOffset: zoomOffset
     readonly property real primaryTranslate: currentOffset + restOffset + dragShift + settleShift
 
@@ -896,8 +912,10 @@ Item {
         anchors.fill: iconImage
         anchors.margins: -Kirigami.Units.smallSpacing
         radius: Kirigami.Units.largeSpacing + Kirigami.Units.smallSpacing / 2
-        color: "transparent"
-        border.color: Kirigami.Theme.highlightColor
+        // Behind the icon. focusColor keeps its strength in the never-focused dock.
+        z: -1
+        color: dockItem.isTrash ? Qt.alpha(Kirigami.Theme.focusColor, 0.35) : "transparent"
+        border.color: Kirigami.Theme.focusColor
         border.width: 2
         visible: dockItem.isExternalDropTarget
         opacity: 0.9
@@ -1082,12 +1100,69 @@ Item {
     Flow {
         id: indicatorRow
         flow: DockView.isVertical ? Flow.TopToBottom : Flow.LeftToRight
-        spacing: Kirigami.Units.smallSpacing
+        spacing: _placement.spacing
+        anchors.horizontalCenterOffset: DockView.isVertical ? 0 : _placement.offset
+        anchors.verticalCenterOffset: DockView.isVertical ? _placement.offset : 0
         Accessible.ignored: true
 
         // Margin compensation for icon padding from iconScale
         property real _iconPaddingCompensation: iconImage.height * (1.0 - DockSettings.iconScale) / 2.0
-        readonly property real _dotSecondaryMargin: Math.round((dockItem._indicatorSpace - (dockItem.model.IsActive ? 4 : 3)) / 2)
+        readonly property int _dotSize: dockItem.model.IsActive ? 4 : 3
+        readonly property real _restMargin: Math.round((dockItem._indicatorSpace - _dotSize) / 2)
+        // A panel border thicker than the gap to the panel's edge pushes the
+        // dots inwards, over the icon's edge, and keeps 1 px clear of them.
+        readonly property real _borderLift: DockSettings.borderEnabled
+            ? Math.max(0, DockSettings.borderWidth + 1 - (Kirigami.Units.largeSpacing - _restMargin - _dotSize + _iconPaddingCompensation)) : 0
+        readonly property real _dotSecondaryMargin: _restMargin - _borderLift
+
+        // One dot per window (max 3).
+        readonly property int _dotCount: dockItem.model.IsWindow ? Math.min(dockItem.model.ChildCount || 1, 3) : 0
+        // Dots lifted over the icon make way for the badges on its corners:
+        // they move along the icon, closer together if they have to.
+        readonly property var _placement: {
+            const rest = { spacing: Kirigami.Units.smallSpacing, offset: 0 }
+            if (_borderLift <= 0 || _dotCount === 0) {
+                return rest
+            }
+            const icon = dockItem.iconSize
+            const dots = _dotCount * _dotSize
+            const margin = _dotSecondaryMargin - _iconPaddingCompensation
+            const across = DockView.edge === 0 || DockView.edge === 2 ? -margin - _dotSize : icon + margin
+            let from = 0
+            let to = icon
+            for (const overlay of [badge, sniBadgeIcon]) {
+                const x = overlay.x - iconImage.x
+                const y = overlay.y - iconImage.y
+                const overlayAcross = DockView.isVertical ? x : y
+                // With the 1 px ring around the dots.
+                if (!overlay.visible || overlayAcross >= across + _dotSize + 1 || overlayAcross + overlay.width <= across - 1) {
+                    continue
+                }
+                const along = DockView.isVertical ? y : x
+                // The neighbor's badge, one step along the dock, reaches over
+                // the other end of this icon while the spacing is small.
+                const pitch = icon + dockItem.spacing
+                if (along + overlay.width / 2 < icon / 2) {
+                    from = Math.max(from, Math.ceil(along + overlay.width))
+                    to = Math.min(to, Math.floor(along + pitch))
+                } else {
+                    from = Math.max(from, Math.ceil(along + overlay.width - pitch))
+                    to = Math.min(to, Math.floor(along))
+                }
+            }
+            const restLength = dots + (_dotCount - 1) * rest.spacing
+            if ((icon - restLength) / 2 >= from && (icon + restLength) / 2 <= to) {
+                return rest
+            }
+            const spacing = _dotCount > 1
+                ? Math.max(1, Math.min(rest.spacing, Math.floor((to - from - dots) / (_dotCount - 1)))) : rest.spacing
+            const length = dots + (_dotCount - 1) * spacing
+            // Between badges on both corners there may be too little room:
+            // the dots then stay in the middle of it.
+            const start = Math.round(length > to - from ? (from + to - length) / 2
+                : Math.max(from, Math.min(to - length, (icon - length) / 2)))
+            return { spacing: spacing, offset: start + (length - icon) / 2 }
+        }
 
         states: [
             State {
@@ -1161,12 +1236,7 @@ Item {
         ]
 
         Repeater {
-            // Show dots based on window count (max 3)
-            model: {
-                if (!dockItem.model.IsWindow) return 0
-                let count = dockItem.model.ChildCount || 1
-                return Math.min(count, 3)
-            }
+            model: indicatorRow._dotCount
 
             Rectangle {
                 width: dockItem.model.IsActive ? 4 : 3
@@ -1185,6 +1255,16 @@ Item {
                 Behavior on opacity {
                     enabled: !(dockItem._showAttentionAnim && dockItem._attentionType === 5)
                     NumberAnimation { duration: Kirigami.Units.shortDuration }
+                }
+
+                // Sets a lifted dot off from the icon under it.
+                Rectangle {
+                    anchors.fill: parent
+                    anchors.margins: -1
+                    z: -1
+                    visible: indicatorRow._borderLift > 0
+                    radius: width / 2
+                    color: Kirigami.Theme.backgroundColor
                 }
             }
         }

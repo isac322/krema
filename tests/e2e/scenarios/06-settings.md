@@ -8,7 +8,7 @@
 - settings-visual-pickers: Card pickers (ChoiceCard) and screen edge radios that work by mouse, keyboard, and AT-SPI
 - settings-click-actions: Independent single and grouped left-click choices
 - settings-click-persistence: Six policy pairs apply live, save, and restore
-- settings-behavior: Visibility mode cards, reservation, dodge and delay controls, reveal trigger (screen edge or dock position)
+- settings-behavior: Visibility mode cards, reservation, dodge and delay controls, reveal trigger (screen edge or dock position), showing the hidden dock when an app calls
 - settings-monitors: Monitor mode cards, selected display switches and temporary fallback, follow trigger, screen transition, virtual desktop display mode (Displays & Desktops page)
 - settings-reserve-screen-space: Independent Always Visible reservation switch applies to maximized windows live and persists
 - settings-separate-launchers: Optional pinned/running sections apply live and persist without duplicating running pinned apps
@@ -17,12 +17,14 @@
 - settings-live-preview: Changes apply in real-time without restart
 - settings-tint-color: Custom tint color selection through the Tint color swatch row
 - settings-background-style: Style cards (Match Plasma, Transparent, Tinted, Acrylic) with live previews
+- settings-border: Optional panel border: None and Outline tiles, width handle on the stage, color swatches with opacity
 - settings-shadow: 3D light-source scene (drag lamp, wheel height, Shift+wheel softness, drag dock elevation), real shadow on the live dock, Exact Values for every number, shadow color
 
 ## Affected Files
 - src/qml/settings/SettingsPage.qml
 - src/qml/settings/DesktopStage.qml
 - src/qml/settings/MiniDock.qml
+- src/qml/settings/AttentionIconSample.qml
 - src/qml/settings/ShadowScene3D.qml
 - src/qml/settings/ChoiceCard.qml
 - src/qml/settings/SettingsGroup.qml
@@ -48,6 +50,7 @@
 - src/qml/settings/PreviewPage.qml
 - src/qml/SettingsDialog.qml
 - src/qml/main.qml
+- src/qml/PanelBackground.qml
 - src/qml/ZoomAnimationProfile.qml
 - src/app/application.cpp
 - src/models/dockactions.h
@@ -1191,3 +1194,131 @@ rendering, and accessible tooltip descriptions.
 
 **Verification:** KWin window list (active window, window id), process id
 **Automated:** `tests/appium/test_06_settings.py::test_set028_launching_krema_again_opens_settings` (step 1), `::test_set028_launching_krema_again_raises_open_settings` (steps 2 and 3, Qt 6.9 or newer)
+
+---
+
+## TC SET-029: Panel border
+
+**Precondition:** A fresh configuration (no `Border*` keys), one output. Record Krema's process. Open Settings -> Look.
+
+**Steps:**
+1. Verify the "Border" group has the tiles "None" (checked) and "Outline", and that there is no "Border width" handle on the stage and no "Border color" row.
+2. Choose "Outline". Verify `BorderEnabled=true` is saved, a 1 px line in the accent color appears around the dock at once, and the stage, the material tiles, and the "Outline" tile show it too.
+3. Drag the "Border width" handle on the panel's edge into the panel. Verify the line grows with the pointer and `BorderWidth=6` is saved at the end. Undo and redo: the drag is one step.
+4. Choose "Gold" under "Border color". Verify the dock's border turns that color. Open "More…" and lower the opacity: the border becomes translucent.
+5. Choose the "Transparent" material. Verify the border stays at full strength around an otherwise invisible panel.
+6. Close Settings and restart Krema. Verify the border and all values are restored.
+7. Search for "border width" with "None" chosen. Verify the result points at the tiles and says that it applies to "Outline".
+8. Repeat steps 2 and 3 with the dock on each screen edge, and with the largest corner radius. Verify the "Border width" and "Corner radius" handles never cover each other.
+9. Open Light & Shadow. Verify the dock in the 3D scene and the light mood tiles show the border in its own color, also while the pointer rests on the dock; only dragging the dock turns its rim to the accent color.
+10. Repeat with each material at 100%, 125%, 150% and 200% display scale. Zoom into a screenshot of the corners.
+11. Set the width to its maximum and the color to that of the running indicators, with an open window. Verify the indicators stay visible inside the border on each screen edge, also with three windows and a numeric badge at 24 px icons.
+12. With "Accent" selected, change the accent color and the color scheme in System Settings.
+
+**Expected:**
+- The border is off by default, and turning it on does not change the fill.
+- The line has the same whole number of device pixels on all four sides, follows the corner radius, and has neither a second edge nor a halo from the fill, blur or shadow.
+- Background opacity does not affect the border.
+- Theme and accent color changes apply without a restart.
+
+**Verification:** AT-SPI (controls), `kremarc` (`BorderEnabled`, `BorderWidth`, `BorderColorSource`, `BorderColor`), dock surface screenshot, process identity.
+
+**Automated:** `tests/appium/test_06_settings.py::test_set029_panel_border_applies_live_and_persists` covers steps 1-6 except the stage and tile previews. `tests/qml/tst_dock_main.qml` checks the device-pixel alignment for every edge and five scales, `tests/qml/tst_panel_background.qml` how the border is blended over the fill, and `tests/unit/test_border_color.cpp` the color sources. `tests/qml/tst_dockitem_indicators.qml` checks that the indicators keep clear of the border and of the badge for every edge and width. Steps 7 to 12 are manual.
+
+---
+
+## TC SET-030: An app that calls can show the hidden dock
+
+**Precondition:** A fresh configuration (no `RevealOnAttention` or
+`AttentionRevealDuration` key), visibility mode `Always visible`. Open
+Settings → Behavior.
+
+**Steps:**
+1. In "Always visible", look at the group "When an app calls".
+2. Select "Auto hide", then switch on "Show the dock when an app calls".
+3. Press the play button of the "Reveal duration" timeline and keep the
+   pointer on it.
+4. Drag the marker to another time, then onto the infinity stop at the end.
+   Press play again.
+5. Open Exact Values and enter `7` for "Reveal duration", then `0`.
+6. Undo each change, then use Restore Defaults.
+7. Search for "attention" and "do not disturb".
+8. Set the time to the infinity stop again, restart Krema, and reopen the page.
+
+**Expected:**
+- Step 1: the group is disabled and says it applies to Auto hide and Dodge
+  windows. In both of these it is enabled; the timeline follows its switch.
+- Steps 2 and 3: the stage acts the call out. The hidden miniature dock slides
+  in, the calling app plays the configured attention animation with its badge
+  counting one more, and the dock hides when the playhead arrives after the
+  real time. Leaving the play button or resizing the window ends the scene.
+- Step 4: at the infinity stop the timeline reads "Once I answer". The scene
+  then ends by the pointer clicking the calling app: its window comes to the
+  front and the dock hides after the pointer left it.
+- `RevealOnAttention` and `AttentionRevealDuration` (seconds, 0 = until the
+  attention is cleared) are saved at once; a drag is one undo step.
+- Step 7: the search leads to the switch on the Behavior page.
+- Step 8: the switch and the infinity stop are restored.
+
+**Verification:** AT-SPI (switch and slider state, value and description),
+`kremarc`, screenshots of the stage.
+**Automated:** `tests/appium/test_06_settings.py::test_set030_attention_reveal_applies_to_hiding_modes_autosaves_and_persists`
+covers step 1, the switch and the timeline of steps 2 and 4, and step 8.
+`tests/qml/tst_settings_behavior.qml` covers the resize. The other stage scenes, Exact Values, undo, and search are manual checks. The real dock
+is covered by VIS-012.
+
+---
+
+## TC SET-TRASH: Trash Is Shown and Placed from the Picture of the Dock
+
+**Precondition:** Two pinned launchers, `ShowTrash=false`, Settings open on Behavior, scrolled to "Items in the dock".
+
+**Steps:**
+1. Turn on **Show Trash in the dock**.
+2. In the picture above it, drag the Trash in front of the first app. Press Ctrl+Z, then Ctrl+Shift+Z.
+3. With the "Trash position" handle focused, press Right.
+4. Drag the Trash in the dock itself to another place.
+5. Click "Restore Defaults".
+
+**Expected:**
+- Step 1: the Trash appears at the end of the dock, in the picture and on the stage at once; `ShowTrash=true` is saved
+- Step 2: the dock follows during the drag and `TrashSlot=0` is saved; the drag is one undo step
+- Step 3: the Trash moves behind the first app, and the handle says "After" and the app's name
+- Step 4: the picture follows; "Undo" does not take the move back, as it was not made in Settings
+- Step 5: the Trash disappears and `TrashSlot` is back to the end
+- Escape during a drag in the picture puts the Trash back and keeps the window open
+- With `A U1 Trash U2` on the dock (only A pinned), Escape and Ctrl+Z bring back exactly this order
+- After a move on the dock, Ctrl+Z skips the earlier Trash moves made in Settings
+- The Window Previews stage opens no preview for the Trash
+
+**Verification:** AT-SPI (switch, handle value and description, dock item order), `kremarc` (`ShowTrash`, `TrashSlot`)
+
+**Automated:** `tests/appium/test_13_trash.py::test_show_trash_switch`, `::test_trash_is_placed_in_settings`; `tests/unit/test_settings_history.cpp` (changes made on the dock)
+
+---
+
+## TC SET-031: App menu button
+
+**Precondition:** Default configuration, one application window open, Settings open on Position.
+
+**Steps:**
+1. Verify "App menu button" shows "Off" as selected.
+2. Click "At the end", then press Ctrl+Z, then Ctrl+Shift+Z.
+3. Click "At the start".
+4. Click "At the end", "Off", then "At the end" again.
+5. Close Settings and restart Krema.
+6. Open Settings on Position and click "Restore Defaults".
+7. Turn the button on, assign a key to "Open App Menu" in System Settings, turn the button off and on. Repeat with a restart of Krema while it is off, and with another application taking the key while it is off.
+
+**Expected:**
+- The button is absent by default. It appears at the chosen end of the dock and
+  leaves it, live, on the dock and in both pictures of the stage
+- The choice is one undo step although it saves two keys
+- `AppMenuEnabled` and `AppMenuPosition` are saved and survive the restart
+- Restore Defaults removes the button and selects "Off"
+- While the button is off, "Open App Menu" is not registered and its key is free for other applications
+- Turning the button on brings the key back, also after a restart. If another application took it, that application keeps it; Krema takes it back at a later start or change once it is free
+
+**Verification:** AT-SPI (ordered dock items, checked card), `kremarc`
+
+**Automated:** `tests/appium/test_06_settings.py::test_set031_app_menu_cards_apply_live_as_one_step_and_persist`, `::test_set031_app_menu_shortcut_survives_turning_the_button_off`

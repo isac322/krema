@@ -3,6 +3,7 @@
 
 #include "dockshell.h"
 
+#include "appmenucontroller.h"
 #include "config/screensettings.h"
 #include "dockview.h"
 #include "dockvisibilitycontroller.h"
@@ -36,6 +37,7 @@ DockShell::DockShell(KremaSettings *globalSettings,
     , m_actions(std::make_unique<DockActions>(model, this))
     , m_contextMenu(std::make_unique<DockContextMenu>(model, m_actions.get(), tracker, this))
     , m_previewController(std::make_unique<PreviewController>(model, m_view.get(), globalSettings))
+    , m_appMenu(std::make_unique<AppMenuController>(m_view.get(), m_actions.get(), m_contextMenu.get()))
 {
 }
 
@@ -59,6 +61,7 @@ void DockShell::initialize(DockPlatform::Edge edge, DockPlatform::VisibilityMode
     ctx->setContextProperty(QStringLiteral("DockActions"), m_actions.get());
     ctx->setContextProperty(QStringLiteral("DockContextMenu"), m_contextMenu.get());
     ctx->setContextProperty(QStringLiteral("PreviewController"), m_previewController.get());
+    ctx->setContextProperty(QStringLiteral("AppMenu"), m_appMenu.get());
 
     // Initialize dock view (creates DockVisibility, registers it, loads QML, shows window)
     m_view->initialize(m_model->tasksModel(), m_model->virtualDesktopInfo(), m_model->activityInfo(), edge, visibilityMode);
@@ -103,8 +106,19 @@ PreviewController *DockShell::previewController() const
     return m_previewController.get();
 }
 
+void DockShell::toggleAppMenu()
+{
+    // QML knows where the button is.
+    if (auto *rootObj = m_view->rootObject()) {
+        QMetaObject::invokeMethod(rootObj, "toggleAppMenu");
+    }
+}
+
 void DockShell::focusDock()
 {
+    // One surface asks for the keyboard at a time.
+    m_appMenu->close();
+
     // Enable layer-shell keyboard interactivity so key events reach the surface
     m_view->platform()->setKeyboardInteractivity(true);
 
@@ -169,6 +183,10 @@ void DockShell::connectSettingsSignals()
     connect(s, &KremaSettings::UseAccentColorChanged, m_view.get(), &DockView::applyBackgroundStyle);
     connect(s, &KremaSettings::UseSystemColorChanged, m_view.get(), &DockView::applyBackgroundStyle);
 
+    // Border width and visibility reach the blur region through panelRectChanged
+    connect(s, &KremaSettings::BorderColorSourceChanged, m_view.get(), &DockView::borderColorChanged);
+    connect(s, &KremaSettings::BorderColorChanged, m_view.get(), &DockView::borderColorChanged);
+
     // Re-apply blur region when panel geometry or corner radius changes
     connect(m_view->visibilityController(), &DockVisibilityController::panelRectChanged, m_view.get(), &DockView::applyBackgroundStyle);
     connect(ss, &ScreenSettings::cornerRadiusChanged, m_view.get(), &DockView::applyBackgroundStyle);
@@ -221,13 +239,27 @@ void DockShell::connectSettingsSignals()
 
 void DockShell::connectMenuSignals()
 {
-    // Context menu interaction lock: dock stays visible while menu is open,
-    // and the preview (an Overlay surface above popups) stays hidden.
-    connect(m_contextMenu.get(), &DockContextMenu::openChanged, this, [this]() {
-        const bool open = m_contextMenu->isOpen();
-        m_view->visibilityController()->setInteracting(open);
-        m_previewController->setHeld(open);
+    // Menu interaction lock: dock stays visible while the context menu or the
+    // app menu is open, and the preview (an Overlay surface above popups)
+    // stays hidden.
+    const auto holdPreview = [this]() {
+        m_previewController->setHeld(m_contextMenu->isOpen() || m_appMenu->isOpen());
+    };
+    connect(m_contextMenu.get(), &DockContextMenu::openChanged, this, [this, holdPreview]() {
+        m_view->visibilityController()->setInteracting(m_contextMenu->isOpen());
+        holdPreview();
     });
+    connect(m_appMenu.get(), &AppMenuController::openChanged, this, [this, holdPreview]() {
+        m_view->visibilityController()->setZoomOverflowSuppressed(m_appMenu->isOpen());
+        m_view->visibilityController()->setInteracting(m_appMenu->isOpen());
+        holdPreview();
+    });
+    connect(m_view->visibilityController(), &DockVisibilityController::dockVisibleChanged, this, [this]() {
+        if (!m_view->visibilityController()->isDockVisible()) {
+            m_appMenu->close();
+        }
+    });
+    connect(m_settings, &KremaSettings::AppMenuEnabledChanged, m_appMenu.get(), &AppMenuController::close);
 
     // Keyboard navigation may still be on: its end must not raise the previous
     // window over Settings before the task model reports Settings as active.

@@ -8,14 +8,17 @@
 #include "draglayer.h"
 #include "krema.h"
 #include "models/taskiconprovider.h"
+#include "platform/dragfiles.h"
 #include "platform/kwinpanelwatcher.h"
 #include "platform/pointerfocustracker.h"
+#include "style/systemcolors.h"
 #include "utils/surfacegeometry.h"
 #include "utils/zoomlayoutvariant.h"
 
 #include <QDBusConnection>
+#include <QEvent>
+#include <QGuiApplication>
 #include <QLoggingCategory>
-#include <QPainterPath>
 
 #include <KIconLoader>
 #include <KLocalizedQmlContext>
@@ -35,7 +38,14 @@ DockView::DockView(std::unique_ptr<DockPlatform> platform, KremaSettings *settin
     , m_settings(settings)
 {
     setColor(Qt::transparent);
+    connect(SystemColors::instance(), &SystemColors::changed, this, &DockView::backgroundColorChanged);
+    connect(SystemColors::instance(), &SystemColors::changed, this, &DockView::borderColorChanged);
     setResizeMode(QQuickView::SizeRootObjectToView);
+
+    // Qt Quick ends the mouse grabs of every window when the application loses
+    // the keyboard focus. The dock is clicked without ever having it, so a
+    // popup or the settings window closing must not cancel a click here.
+    disconnect(qGuiApp, &QGuiApplication::applicationStateChanged, this, nullptr);
 }
 
 DockView::~DockView()
@@ -182,6 +192,11 @@ bool DockView::isPointerInside() const
     return m_pointerFocusTracker && m_pointerFocusTracker->isPointerInside();
 }
 
+QColor DockView::borderColor() const
+{
+    return computeBorderColor(static_cast<BorderColorSource>(m_settings->borderColorSource()), m_settings->borderColor());
+}
+
 int DockView::backgroundStyleType() const
 {
     return m_settings->backgroundStyle();
@@ -305,6 +320,13 @@ void DockView::refreshFloatingPadding()
     Q_EMIT floatingPaddingChanged();
 }
 
+QObject *DockView::readDrag()
+{
+    auto *files = new DragFiles(this, this);
+    QQmlEngine::setObjectOwnership(files, QQmlEngine::CppOwnership);
+    return files;
+}
+
 int DockView::iconCacheVersion() const
 {
     return m_iconCacheVersion;
@@ -323,6 +345,61 @@ bool DockView::isVertical() const
 int DockView::sideTooltipReserve() const
 {
     return m_sideTooltipReserve;
+}
+
+qreal DockView::displayScale() const
+{
+    return devicePixelRatio();
+}
+
+bool DockView::event(QEvent *event)
+{
+    const bool handled = QQuickView::event(event);
+    switch (event->type()) {
+    case QEvent::DragEnter:
+    case QEvent::DragMove:
+    case QEvent::DragLeave:
+    case QEvent::Drop:
+        keepDragCopyOnly(event);
+        break;
+    case QEvent::DevicePixelRatioChange:
+        Q_EMIT displayScaleChanged();
+        break;
+    case QEvent::ApplicationPaletteChange:
+        Q_EMIT SystemColors::instance()->changed();
+        break;
+    default:
+        break;
+    }
+    return handled;
+}
+
+void DockView::keepDragCopyOnly(QEvent *event)
+{
+    const int current = ++m_dragEvent;
+    // QGuiApplication sends a DragMove after each DragEnter and answers with that.
+    if (event->type() != QEvent::DragMove) {
+        return;
+    }
+    auto *drag = static_cast<QDragMoveEvent *>(event);
+    if (!drag->isAccepted() || !drag->possibleActions().testFlag(Qt::MoveAction)) {
+        return;
+    }
+    // Qt would accept with the source's actions, Move included. Refuse, which
+    // names none, and accept again as Copy: a resting pointer sends no event.
+    drag->ignore();
+    if (!drag->possibleActions().testFlag(Qt::CopyAction)) {
+        return;
+    }
+    DragFiles::withholdMove(this);
+    QMetaObject::invokeMethod(
+        this,
+        [this, current] {
+            if (current == m_dragEvent) {
+                DragFiles::acceptCopy(this);
+            }
+        },
+        Qt::QueuedConnection);
 }
 
 void DockView::setSideTooltipReserve(int reserve)
@@ -549,6 +626,12 @@ void DockView::handleScreenLockChanged(bool active)
     }
 }
 
+void DockView::setFillRect(const QRectF &rect, qreal cornerRadius)
+{
+    m_fillRect = rect;
+    m_fillRadius = cornerRadius;
+}
+
 void DockView::applyBackgroundStyle()
 {
     auto type = static_cast<BackgroundStyleType>(m_settings->backgroundStyle());
@@ -566,20 +649,12 @@ void DockView::applyBackgroundStyle()
     // Restrict blur/contrast to the panel rectangle only.
     // Without a region, KWindowEffects applies effects to the entire layer-shell surface,
     // which covers the full screen width and causes a colored bar across the bottom.
-    // Use a rounded rectangle to match the panel's corner radius.
+    // The region is rounded like the panel and leaves out its border.
     QRegion region;
-    if (m_visibilityController) {
-        const QRect panel = m_visibilityController->panelRect();
-        if (panel.width() > 0) {
-            const int radius = m_settings->cornerRadius();
-            if (radius > 0) {
-                QPainterPath path;
-                path.addRoundedRect(QRectF(panel), radius, radius);
-                region = QRegion(path.toFillPolygon().toPolygon());
-            } else {
-                region = QRegion(panel);
-            }
-        }
+    if (m_settings->borderEnabled()) {
+        region = computeInnerRegion(m_fillRect, m_fillRadius);
+    } else if (m_visibilityController) {
+        region = computePanelRegion(m_visibilityController->panelRect(), m_settings->cornerRadius());
     }
 
     // An empty region means "whole surface" to KWin, which would blur the entire

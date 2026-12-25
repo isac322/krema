@@ -3,6 +3,8 @@
 
 #include "multidockmanager.h"
 
+#include "attentionreveal.h"
+
 #include "outputordermonitor.h"
 
 #include "config/screensettings.h"
@@ -62,9 +64,30 @@ MultiDockManager::MultiDockManager(KremaSettings *settings, DockModel *model, No
             reconcileSelectedScreens();
         }
     });
+
+    // The Trash is moved on the dock and in Settings.
+    connect(m_model, &DockModel::trashMoved, this, [this] {
+        m_settingsWindow->adoptFromDock(QStringLiteral("TrashSlot"), m_model->trashSlot());
+    });
+    connect(m_settings, &KremaSettings::TrashSlotChanged, this, [this] {
+        m_model->setTrashSlot(m_settings->trashSlot());
+    });
 }
 
 MultiDockManager::~MultiDockManager() = default;
+
+void MultiDockManager::setAttentionReveal(AttentionReveal *reveal)
+{
+    m_attentionReveal = reveal;
+    // Every dock shows the same tasks, so all of them reveal the one that asks.
+    const auto update = [this]() {
+        for (const auto &[screen, shell] : m_shells) {
+            shell->view()->visibilityController()->setAttentionReveal(m_attentionReveal->isRevealing(), m_attentionReveal->pendingApps());
+        }
+    };
+    connect(reveal, &AttentionReveal::revealingChanged, this, update);
+    connect(reveal, &AttentionReveal::pendingAppsChanged, this, update);
+}
 
 void MultiDockManager::initialize()
 {
@@ -286,6 +309,12 @@ DockShell *MultiDockManager::createShellForScreen(QScreen *screen)
     auto visibilityMode = static_cast<DockPlatform::VisibilityMode>(screenSettings->visibilityMode());
     shell->initialize(edge, visibilityMode);
 
+    if (m_attentionReveal) {
+        auto *visibility = shell->view()->visibilityController();
+        visibility->setAttentionReveal(m_attentionReveal->isRevealing(), m_attentionReveal->pendingApps());
+        connect(visibility, &DockVisibilityController::attentionDismissed, m_attentionReveal, &AttentionReveal::dismiss);
+    }
+
     // Forward pinned launcher changes from this shell to the manager-level signal
     connect(shell->actions(), &DockActions::pinnedLaunchersChanged, this, &MultiDockManager::pinnedLaunchersChanged);
 
@@ -364,6 +393,11 @@ void MultiDockManager::setupFollowActive()
             });
             connect(edgeTriggerPtr, &EdgeTrigger::hoveredChanged, this, [this, screen = screen](bool hovered) {
                 onEdgeTriggerHovered(screen, hovered);
+            });
+            // Only Trash is a reason to bring up a dock with a dragged file.
+            edgeTriggerPtr->setFollowsDrags(m_settings->showTrash() && TrashManager::isAvailable());
+            connect(m_settings, &KremaSettings::ShowTrashChanged, edgeTriggerPtr, [this, edgeTriggerPtr]() {
+                edgeTriggerPtr->setFollowsDrags(m_settings->showTrash() && TrashManager::isAvailable());
             });
             m_edgeTriggers.emplace(screen, std::move(edgeTrigger));
         }

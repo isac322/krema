@@ -3,6 +3,7 @@
 
 #include "dockvisibilitycontroller.h"
 
+#include "models/attentiontracker.h"
 #include "models/taskbackend.h"
 #include "utils/inputregion.h"
 
@@ -161,7 +162,38 @@ void DockVisibilityController::toggleVisibility()
     m_showTimer.stop();
     m_hideTimer.stop();
     m_crossingBand = false;
-    setVisible(!m_visible);
+
+    const bool show = !m_visible;
+    if (!show && m_attentionRevealed) {
+        // Hiding the dock acknowledges the attention that revealed it.
+        Q_EMIT attentionDismissed();
+    }
+    setVisible(show);
+}
+
+void DockVisibilityController::setAttentionReveal(bool revealed, const QStringList &apps)
+{
+    if (m_attentionRevealed != revealed) {
+        m_attentionRevealed = revealed;
+        // A pending hide (pointer just left the dock) evaluates on its own.
+        if (revealed || !m_hideTimer.isActive()) {
+            evaluateVisibility();
+        }
+    }
+    if (m_attentionApps != apps) {
+        m_attentionApps = apps;
+        Q_EMIT attentionAppsChanged();
+    }
+}
+
+QStringList DockVisibilityController::attentionApps() const
+{
+    return m_attentionApps;
+}
+
+bool DockVisibilityController::isAttentionPending(const QUrl &launcherUrl, const QString &appId) const
+{
+    return m_attentionApps.contains(TaskAttention::keyFor(launcherUrl, appId));
 }
 
 void DockVisibilityController::setHovered(bool hovered)
@@ -251,6 +283,12 @@ void DockVisibilityController::evaluateVisibility()
         return;
     }
 
+    // An app wants attention: show the dock over other windows
+    if (m_attentionRevealed) {
+        setVisible(true);
+        return;
+    }
+
     // While the pointer crosses the panels' band from the screen edge toward
     // the dock, wait for the hide timer's crossing floor before hiding.
     if (m_crossingBand && m_hideTimer.isActive()) {
@@ -283,22 +321,19 @@ void DockVisibilityController::setDodgeActiveOnly(bool activeOnly)
     }
 }
 
-void DockVisibilityController::setPanelRect(qreal x, qreal y, qreal width, qreal height)
+void DockVisibilityController::setPanelRect(qreal x, qreal y, qreal width, qreal height, qreal restX, qreal restY)
 {
     m_panelX = static_cast<int>(x);
     m_panelY = static_cast<int>(y);
     m_panelWidth = static_cast<int>(width);
     m_panelHeight = static_cast<int>(height);
 
-    // Record the Y coordinate only while the dock is visible (for overlap detection).
-    // During hide animation m_panelY moves off-screen, but hasOverlappingWindow()
-    // needs to answer "would there be overlap if the dock were visible?",
-    // so we must use the last visible-state Y.
-    if (m_visible) {
-        m_panelRefY = m_panelY;
-    }
+    // hasOverlappingWindow() answers "would there be overlap if the dock were
+    // visible?", so it needs the resting place, not the sliding panel.
+    m_panelRestX = static_cast<int>(restX);
+    m_panelRestY = static_cast<int>(restY);
 
-    qCDebug(lcVisibility) << "setPanelRect: y=" << m_panelY << "refY=" << m_panelRefY << "visible=" << m_visible;
+    qCDebug(lcVisibility) << "setPanelRect: pos=" << QPoint(m_panelX, m_panelY) << "rest=" << QPoint(m_panelRestX, m_panelRestY) << "visible=" << m_visible;
 
     // Reapply input region with the updated panel geometry
     applyInputRegion();
@@ -336,15 +371,7 @@ void DockVisibilityController::setEdgeInset(int inset)
     if (m_edgeInset == inset) {
         return;
     }
-    const int delta = inset - m_edgeInset;
     m_edgeInset = inset;
-    // While hidden, QML reports the slid-out position, so m_panelRefY keeps
-    // the last rest position. On the top edge that position is measured from
-    // the screen edge and moves with the inset; on the bottom edge it is
-    // relative to the surface, which grows with the inset.
-    if (!m_visible && m_platform->edge() == DockPlatform::Edge::Top) {
-        m_panelRefY += delta;
-    }
     // Arms or disarms the screen-edge watcher and reapplies the input region.
     updateEdgeTriggerWatcher();
     applyInputRegion();
@@ -556,6 +583,15 @@ void DockVisibilityController::applyKeyboardInteractivity()
     }
 }
 
+void DockVisibilityController::setZoomOverflowSuppressed(bool suppressed)
+{
+    if (m_zoomOverflowSuppressed == suppressed) {
+        return;
+    }
+    m_zoomOverflowSuppressed = suppressed;
+    applyInputRegion();
+}
+
 void DockVisibilityController::setInteracting(bool interacting)
 {
     if (interacting) {
@@ -569,6 +605,12 @@ void DockVisibilityController::setInteracting(bool interacting)
     } else {
         m_interactingCount = qMax(0, m_interactingCount - 1);
         qCDebug(lcVisibility) << "Interaction lock released, count:" << m_interactingCount;
+
+        // setHovered(false) kept the zoom area in the input region while
+        // interacting: give it back now that the pointer is elsewhere.
+        if (m_interactingCount == 0 && !m_surfaceHovered) {
+            applyInputRegion();
+        }
 
         // When all interactions are done and mouse is not hovering, start hide timer
         if (m_interactingCount == 0 && !m_hovered) {
@@ -620,7 +662,7 @@ void DockVisibilityController::applyInputRegion()
     params.zoomOverflowHeight = m_zoomOverflowHeight;
     params.visible = m_visible;
     // Zoom overflow is only needed while the pointer is on the dock surface.
-    params.hovered = m_surfaceHovered;
+    params.hovered = m_surfaceHovered && !m_zoomOverflowSuppressed;
     params.edge = static_cast<int>(m_platform->edge());
     params.edgeInset = m_edgeInset;
     params.externalEdgeTrigger = isExternalEdgeTriggerActive();
@@ -643,8 +685,8 @@ QRect DockVisibilityController::dockScreenRect() const
     params.screenHeight = screenGeo.height();
     params.surfaceWidth = m_dockWindow->width();
     params.surfaceHeight = m_dockWindow->height();
-    params.panelX = m_panelX;
-    params.panelRefY = m_panelRefY;
+    params.panelX = m_panelRestX;
+    params.panelRefY = m_panelRestY;
     params.panelWidth = m_panelWidth;
     params.panelHeight = m_panelHeight;
     params.edge = static_cast<int>(m_platform->edge());

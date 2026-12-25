@@ -13,6 +13,8 @@
 #include <QTimer>
 #include <QVariantMap>
 
+#include <optional>
+
 namespace krema
 {
 
@@ -47,6 +49,11 @@ public:
 
     /// Return the SNI chat state: 0 = none, 1 = unread, 2 = mention.
     [[nodiscard]] Q_INVOKABLE int sniChatUnreadState(const QString &appId) const;
+    /// The unread counts known for @p appId, by source: krema's own count of
+    /// notifications, each of the app's tray items and Ferdium's counters. A
+    /// source is absent until its count was read; its first count may
+    /// be old. An app or item that comes back is a new source.
+    [[nodiscard]] QHash<QString, int> unreadSources(const QString &appId) const;
     /// Return Slack's positive mention count reported by its tray tooltip.
     [[nodiscard]] Q_INVOKABLE int sniChatMentionCount(const QString &appId) const;
 
@@ -125,7 +132,7 @@ private:
     void queryRegisteredSniItems();
     void trackSniItem(const QString &service, const QString &objectPath);
     void queryFerdiumCounts(quint64 generation);
-    void setFerdiumCounts(quint32 directCount, quint32 indirectCount);
+    void setFerdiumCounts(quint32 directCount, quint32 indirectCount, bool directRead);
     void queryAllSniProperties(const QString &key, quint64 generation, const QString &service, const QString &objectPath);
     void querySniProperty(const QString &key,
                           quint64 generation,
@@ -140,6 +147,7 @@ private:
     void updateSniChatState(SniEntry &entry);
     void ensureSniMetadataQueried(const QString &key, SniEntry &entry);
     void clearSniItems();
+    [[nodiscard]] static bool sniEntryMatches(const SniEntry &entry, const QString &appId);
     [[nodiscard]] const SniEntry *sniEntryForApp(const QString &appId) const;
     enum class ChatRetention : quint8 {
         None,
@@ -182,6 +190,10 @@ private:
         int iconQueryPreviousChatState = 0;
         int iconQueryPreviousMentionCount = 0;
         bool initialQueryFailed = false;
+        /// The property that carries the mention count was read.
+        bool toolTipRead = false;
+        /// The count of the last tooltip that was read, while a refresh failed.
+        std::optional<int> keptMentionCount;
         quint64 generation = 0;
         quint64 ferdiumOwnerGeneration = 0;
     };
@@ -203,6 +215,8 @@ private:
     quint32 m_ferdiumDirectCount = 0;
     quint32 m_ferdiumIndirectCount = 0;
     bool m_ferdiumServiceOwned = false;
+    /// The running Ferdium has reported its direct message count.
+    bool m_ferdiumCountsRead = false;
     bool m_ferdiumFallbackSuppressed = false;
     bool m_ferdiumPropertiesMatchConnected = false;
     bool m_ferdiumQueryInFlight = false;

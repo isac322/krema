@@ -12,10 +12,12 @@ QtObject {
     readonly property bool isVertical: edge === 2 || edge === 3
     property int backgroundStyleType: 0
     property color backgroundColor: "#99000000"
+    property color borderColor: "#80ffffff"
     property int floatingPadding: 8
     property real displayedEdgeDistance: 0
     property int shadowOverflow: 0
     property int iconCacheVersion: 0
+    property real displayScale: 1
     // Compositor pointer focus (DockView::pointerInside).
     property bool pointerInside: false
     // Never mapped here: the drag ghost stays on the dock surface.
@@ -24,8 +26,13 @@ QtObject {
     function showDragLayer() {}
     function hideDragLayer() {}
 
+    property rect fillRect
+    property real fillRadius: 0
+    function setFillRect(rect, radius) { fillRect = rect; fillRadius = radius }
     function beginFloatingPaddingTransition() {}
     function releaseFloatingPaddingEnvelope() {}
+
+    function readDrag() { return null }
 
     // Production DockView::zoomLayout (krema::computeDockZoom), not a copy.
     function zoomLayout(count, restStart, iconSize, spacing, boundary, boundaryGap,
@@ -47,7 +54,7 @@ QtObject {
     }
 
     // Restores every property listed in _resettable to its declared value.
-    readonly property var _resettable: ["edge", "backgroundStyleType", "backgroundColor", "floatingPadding", "displayedEdgeDistance", "shadowOverflow", "iconCacheVersion", "pointerInside"]
+    readonly property var _resettable: ["edge", "backgroundStyleType", "backgroundColor", "borderColor", "floatingPadding", "displayedEdgeDistance", "shadowOverflow", "iconCacheVersion", "displayScale", "fillRect", "fillRadius", "pointerInside"]
     property var _defaults: ({})
     Component.onCompleted: {
         for (const k of _resettable) _defaults[k] = this[k]

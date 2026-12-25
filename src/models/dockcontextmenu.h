@@ -3,9 +3,13 @@
 
 #pragma once
 
+#include <KService>
 #include <QObject>
 
+#include <functional>
+
 class QMenu;
+class QWindow;
 
 namespace krema
 {
@@ -32,11 +36,15 @@ class DockContextMenu : public QObject
 public:
     explicit DockContextMenu(DockModel *model, DockActions *actions, NotificationTracker *tracker, QObject *parent = nullptr);
 
-    /// Show the native context menu for the task at @p index.
+    /// Show the native context menu for the item (task or Trash) at @p index.
     Q_INVOKABLE void showForTask(int index);
 
     /// Show dock-wide actions from empty dock space, including Quit Krema.
     Q_INVOKABLE void showForDock();
+
+    /// Desktop actions and pin state of an installed application, at the global
+    /// position @p pos over @p parentWindow (the app menu).
+    void showForApplication(const KService::Ptr &service, QWindow *parentWindow, const QPoint &pos);
 
     [[nodiscard]] bool isOpen() const;
 
@@ -44,6 +52,7 @@ Q_SIGNALS:
     void settingsRequested();
     void aboutRequested();
     void openChanged();
+    void desktopActionLaunched();
 
 private:
     DockModel *m_model;
@@ -52,7 +61,11 @@ private:
     bool m_open = false;
 
     void setOpen(bool open);
-    void popup(QMenu *menu);
+    void addDesktopActions(QMenu *menu, const QUrl &launcherUrl);
+    void addPinAction(QMenu *menu, bool pinned, const std::function<void()> &toggle);
+    void showForTrash();
+    void addSettingsAction(QMenu *menu);
+    void popup(QMenu *menu, const QPoint &pos);
 };
 
 } // namespace krema

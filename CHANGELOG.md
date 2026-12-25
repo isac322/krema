@@ -48,6 +48,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Fixed a cause of freezes after many monitor changes in "Follow active display" mode with the gap measured from the screen edge.
 - Kept the dock of the other monitors hidden after unlocking the screen in "Follow active display" mode.
 - Stopped the dock from taking clicks meant for the window above it after a preview or right-click menu closed with the pointer away from the dock.
+- Stopped Krema from crashing when the monitor with the dock was unplugged or turned off while "Follow active" was moving the dock to another monitor.
+- Stopped a Dodge windows dock from hiding again while it slid in next to a window that only touched its place, with slow animations.
+- Kept a dock revealed from the screen edge shown while the pointer crossed the panel toward it, however slowly.
+- Let the screen edge reveal the dock again right after it was toggled off while the pointer crossed the panel.
+- Stopped panel changes from showing or hiding the dock before its show or hide delay had passed.
 
 ## [0.14.0] - 2026-12-24
 

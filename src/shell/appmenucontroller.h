@@ -9,9 +9,7 @@
 #include <QTimer>
 
 #include <memory>
-#include <vector>
 
-class QKeyEvent;
 class QQuickView;
 
 namespace krema
@@ -74,8 +72,6 @@ public:
     /// @p x, @p y in the popup surface.
     Q_INVOKABLE void showContextMenu(int row, qreal x, qreal y);
 
-    bool eventFilter(QObject *watched, QEvent *event) override;
-
 Q_SIGNALS:
     void openChanged();
     /// The popup is off the screen: it can prepare for the next open.
@@ -96,7 +92,6 @@ private:
     /// The context menu closes: its focus goes back to the menu or elsewhere.
     void awaitFocusReturn();
     void closeIfFocusLost();
-    void replayKeys();
 
     DockView *m_dockView;
     DockActions *m_actions;
@@ -113,8 +108,6 @@ private:
     int m_focusReturns = 0; // closed context menus whose focus is still on its way
     bool m_settling = false; // unmapped, but late focus events may be on their way
     bool m_revealed = false;
-    // Typed after the menu was requested, before it could take keys.
-    std::vector<std::unique_ptr<QKeyEvent>> m_earlyKeys;
     bool m_hadFocus = false;
     bool m_hideAfterContextMenu = false;
 };

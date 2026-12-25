@@ -40,6 +40,7 @@ set(KREMA_QML_TEST_FILES
     tst_dockitem_indicators
     tst_dock_main
     tst_dock_glide
+    tst_dock_glide_anchors
     tst_dock_glide_targets
     tst_media_controls
     tst_panel_background

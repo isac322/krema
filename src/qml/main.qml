@@ -1203,8 +1203,8 @@ Item {
         }
 
         const target = _targetAt(false)
-        _hoverTarget = target
         if (target) {
+            _hoverTarget = target // kept for the way from the icon to its preview
             _zoomActive = true  // Activate zoom; stays until mouse leaves panel
             if (hoveredItem !== target.item) {
                 _setHoveredEntry(target.entry)
@@ -1221,13 +1221,25 @@ Item {
 
     // --- What the pointer is on ---
     // A target is an entry together with the geometry it was chosen by:
-    // { entry, item, scale, offset }. Whatever asks where the pointer is on the
-    // icon must use this geometry, not where the icon is drawn meanwhile.
+    // { entry, item, scale, offset, drawn }. Whatever asks where the pointer is
+    // on the icon must use this geometry. `drawn` tells that it is the one on
+    // screen, not the one of a glide that is about to end.
+
+    // The last target the pointer hovered.
+    property var _hoverTarget: null
 
     // The geometry the pointer meets an item in. A glide that is about to end
     // counts as over: people press where they expect the icon, and before it
-    // has arrived there. Until then, it is what is on screen.
-    function _geometryOf(item, layout = dockPanel.settledLayout) {
+    // has arrived there. Until then, it is what is on screen; so it is for an
+    // icon that was hovered because it is still drawn there. Read from the
+    // layout every time: the zoom moves on under a resting pointer.
+    function _geometryOf(item) {
+        const drawn = _hoverTarget?.item === item && _hoverTarget.drawn
+        return _geometryIn(drawn ? null : dockPanel.settledLayout, item)
+    }
+
+    // The geometry of an item in a zoom layout, or without one on screen.
+    function _geometryIn(layout, item) {
         if (!layout) return { scale: item.currentScale, offset: item.currentOffset }
         const slot = item === appMenuButton ? item.zoomSlot : item.index + _leadingSlots
         return { scale: layout.scales[slot] ?? 1, offset: layout.offsets[slot] ?? 0 }
@@ -1246,10 +1258,10 @@ Item {
     }
 
     // The icon under the pointer in a zoom layout, or without one as it is on
-    // screen, also while the zoom eases in or out. Slots may overlap: the closest icon wins and comes to
-    // the front (z). Past double size, neighbours are held at the screen
-    // edges far from their places, and the one closest at rest is the most
-    // magnified one.
+    // screen, also while the zoom eases in or out. Slots may overlap: the
+    // closest icon wins and comes to the front (z). Past double size,
+    // neighbours are held at the screen edges far from their places, and the
+    // one closest at rest is the most magnified one.
     // The space around an icon belongs to it only where no icon is drawn:
     // half the spacing on each side, or in place, where nothing moves, a
     // margin around the hovered icon that keeps small movements towards a
@@ -1275,7 +1287,7 @@ Item {
             const item = _hitEntryItem(i)
             if (!item) continue
             const centre = item.itemCenterX
-            const { scale, offset } = _geometryOf(item, layout)
+            const { scale, offset } = _geometryIn(layout, item)
             const drawnDist = Math.abs(cursor - centre - offset)
             const half = (halfIcon + item.drawnSwell) * scale
             const sticky = inPlace && item === current
@@ -1293,7 +1305,7 @@ Item {
                 rank = 1
                 if (rank < bestRank || (rank === bestRank && dist >= bestDist)) continue
             }
-            best = { entry: i, item: item, scale: scale, offset: offset }
+            best = { entry: i, item: item, scale: scale, offset: offset, drawn: layout === null }
             bestDist = dist
             bestRank = rank
         }
@@ -1302,12 +1314,11 @@ Item {
 
     // What a press or the wheel acts on: the hovered item, unless an animation
     // has lifted that away from the pointer.
-    property var _hoverTarget: null
     function _pointerTarget() {
         if (_animationReach > 0 && !keyboardNavigating && !_hoverHeld) return _targetAt(true)
         if (!hoveredItem) return null
         return _hoverTarget?.item === hoveredItem ? _hoverTarget
-            : Object.assign({ item: hoveredItem }, _geometryOf(hoveredItem, null))
+            : Object.assign({ item: hoveredItem }, _geometryIn(null, hoveredItem))
     }
     // { item, lifted } when a press fixed what the click acts on: it went to
     // another item than the hovered one (lifted), or the zoom was still

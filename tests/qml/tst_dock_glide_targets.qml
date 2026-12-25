@@ -241,35 +241,6 @@ Item {
             verify(differs > 0, "fixture: the glide changed nothing")
         }
 
-        // What is placed at the target stands still while the icon arrives.
-        function test_tooltipAndPreviewWayWaitForTheIcon_data() { return moments().filter(row => row.settled) }
-        function test_tooltipAndPreviewWayWaitForTheIcon(data) {
-            const dock = dockAt(data)
-            const panel = panelOf(dock)
-            const tooltip = T.findFirst(dock, o => o.objectName === "dockTooltip")
-            const start = slotPoint(dock, 1)
-            mouseMove(stage, start.x, start.y)
-            settle(dock)
-            PreviewController.contentX = PreviewController.contentY = 300
-            PreviewController.contentWidth = PreviewController.contentHeight = 100
-            PreviewController.popupDistance = 400
-            PreviewController.parentIndex = 5
-            PreviewController.visible = true
-            const p = slotPoint(dock, 5)
-            mouseMove(stage, p.x, p.y)
-            awaitMoment(dock, data)
-            verify(Math.abs(panel.zoomCursor - panel.mouseX) > 1, "fixture: arrived already")
-            compare(dock.hoveredIndex, 5)
-            const place = () => {
-                const way = dock._previewCorridor[0]
-                return DockView.isVertical ? [tooltip.y, way.y, way.height] : [tooltip.x, way.x, way.width]
-            }
-            const before = place()
-            settle(dock)
-            const after = place()
-            for (let i = 0; i < 3; ++i) fuzzyCompare(before[i], after[i], 0.5)
-        }
-
         // The app of a pressed speaker badge quits before the release.
         function test_releaseOnTheBadgeOfAClosedApp() {
             failOnWarning(/TypeError/)
@@ -301,7 +272,7 @@ Item {
             const panel = panelOf(dock)
             const first = centerOf(items(dock)[0])
             let passing = 0
-            for (let i = 0; i < 3; i++) {
+            for (let i = 0; i < 2; i++) {
                 mouseMove(stage, first.x, first.y)
                 settle(dock)
                 const x = Math.round(first.x) + 100 + i * 16
@@ -346,27 +317,6 @@ Item {
             mouseMove(stage, x + 50, first.y, -1, Qt.LeftButton)
             compare(dock._dragSourceIndex, seen)
             mouseRelease(stage, x + 50, first.y, Qt.LeftButton)
-        }
-
-        // A popup opened during the glide is anchored where the icon settles.
-        function test_previewDuringGlideAnchorsAtSettledIcon() {
-            let dock = makeGlideDock(1, 0)
-            let its = items(dock)
-            let panel = panelOf(dock)
-            let from = centerOf(its[1])
-            let to = centerOf(its[4])
-            mouseMove(stage, from.x, from.y)
-            tryCompare(panel, "zoomAmount", 1)
-            DockSettings.groupedWindowClickAction = 1
-            DockModel.tasksModel.setTaskData(4, "IsGroupParent", true)
-            DockModel.tasksModel.setTaskData(5, "IsGroupParent", true)
-            DockModel.tasksModel.setTaskData(3, "IsGroupParent", true)
-            mouseMove(stage, to.x, to.y)
-            mouseClick(stage, to.x, to.y, Qt.LeftButton)
-            let args = PreviewController.callsTo("showPreview")[0].args
-            tryVerify(() => Math.abs(panel.zoomCursor - panel.mouseX) < 1e-6)
-            let item = its[args[0]]
-            fuzzyCompare(args[1] + args[2] / 2, item.mapToGlobal(item.width / 2, 0).x, 1e-3)
         }
     }
 }

@@ -2,13 +2,12 @@
 // SPDX-FileCopyrightText: 2026 Krema Contributors
 
 // The pointer glide of the Natural preset and of a Custom follow delay in the
-// real dock root (src/qml/main.qml)
-// and in the settings miniature: motion, and that the pointer acts on the
-// icons as drawn.
+// real dock root (src/qml/main.qml) and in the settings miniature: how it moves.
 import QtQuick
 import QtTest
 import org.kde.kirigami as Kirigami
 import com.bhyoo.krema 1.0
+import krema.test
 import "TestUtils.js" as T
 
 Item {
@@ -21,103 +20,12 @@ Item {
         anchors.fill: parent
     }
 
-    TestCase {
+    DockGlideCase {
         id: tc
         name: "DockGlide"
         when: windowShown
-
-        property int settledTurns: 0
-
-        function init() {
-            KremaMocks.resetAll()
-            // Keep hover timers short so condition waits finish quickly.
-            DockSettings.previewHoverDelay = 50
-        }
-
-        function cleanup() {
-            // Park the pointer outside the stage so the next test starts un-hovered.
-            root.width = 800
-            root.height = 480
-            mouseMove(stage, -1, -1)
-        }
-
-        function addTasks(names, extra) {
-            for (let n of names)
-                DockModel.tasksModel.addTask(Object.assign({ display: n, AppId: n.toLowerCase(), IsWindow: true }, extra || {}))
-        }
-
-        function items(dock) {
-            return T.findAll(dock, T.isDockItem).sort((a, b) => a.index - b.index)
-        }
-
-        function settleDeferredCallbacks() {
-            let next = settledTurns + 1
-            Qt.callLater(function() {
-                Qt.callLater(function() { tc.settledTurns = next })
-            })
-            tryCompare(tc, "settledTurns", next)
-        }
-
-        function makeDock(count) {
-            let comp = Qt.createComponent(Qt.resolvedUrl("../../src/qml/main.qml"))
-            compare(comp.status, Component.Ready, comp.errorString())
-            let dock = createTemporaryObject(comp, stage)
-            verify(dock)
-            tryVerify(() => items(dock).length === count, 2000, "expected " + count + " dock items")
-            for (let it of items(dock))
-                tryVerify(() => it._delegateGeometryReady, 2000)
-            settleDeferredCallbacks()
-            tryVerify(() => DockVisibility.panelRect.width > 0)
-            return dock
-        }
-
-        function centerOf(item) {
-            return item.mapToItem(stage, item.width / 2, item.height / 2)
-        }
-
-        function drawnBounds(item, target = stage) {
-            let near = item.mapToItem(target, 0, 0)
-            let far = item.mapToItem(target, item.width, item.height)
-            return { x: near.x, y: near.y, width: far.x - near.x, height: far.y - near.y }
-        }
-
-        function primaryNear(rect) {
-            return DockView.isVertical ? rect.y : rect.x
-        }
-
-        function primaryExtent(rect) {
-            return DockView.isVertical ? rect.height : rect.width
-        }
-
-        // --- The zoom glides after the pointer ---
-
-        function panelOf(dock) {
-            return items(dock)[0].parent.parent
-        }
-
-        // Stage point on the row's secondary centre at primary position `pos`.
-        function rowPoint(dock, pos) {
-            let r = drawnBounds(items(dock)[0])
-            return DockView.isVertical
-                ? Qt.point(Math.round(r.x + r.width / 2), Math.round(pos))
-                : Qt.point(Math.round(pos), Math.round(r.y + r.height / 2))
-        }
-
-        function makeGlideDock(edge, style, look = {}) {
-            DockView.edge = edge
-            DockSettings.iconSize = look.size ?? 32
-            DockSettings.iconSpacing = look.spacing ?? (DockView.isVertical ? 2 : 6)
-            DockSettings.maxZoomFactor = look.zoom ?? 1.8
-            DockSettings.zoomStyle = style
-            DockSettings.previewEnabled = false
-            DockSettings.previewHoverDelay = 1000
-            let names = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O"]
-                .slice(0, look.count ?? 8)
-            addTasks(names)
-            let dock = makeDock(names.length)
-            wait(Kirigami.Units.longDuration + 50)
-            return dock
-        }
+        window: root
+        stage: stage
 
         function test_glideOnlyWhileZoomed_data() {
             return [
@@ -366,231 +274,27 @@ Item {
             verify(Math.abs(drawn.x + drawn.width / 2 - to.x) <= (drawn.width + DockSettings.iconSpacing) / 2 + 1)
         }
 
-        // Index of the icon seen at primary position `pos`, -1 between icons.
-        function frontDrawnIndex(dock, pos) {
-            let front = null
-            for (const it of items(dock)) {
-                const r = drawnBounds(it)
-                if (pos < primaryNear(r) || pos > primaryNear(r) + primaryExtent(r)) continue
-                if (!front || it.z >= front.z) front = it
-            }
-            return front ? front.index : -1
-        }
-
-        function test_actsOnTheIconSeenDuringTheGlide_data() {
-            let rows = []
-            for (let edge of [0, 1, 2, 3])
-                for (let style of [0, 1])
-                    for (let zoom of [1.8, 8])
-                        rows.push({ tag: "edge" + edge + (style === 0 ? "-parabolic-" : "-inplace-") + zoom + "x",
-                                    edge: edge, style: style, look: { zoom: zoom } })
-            for (let style of [0, 1]) {
-                let tag = style === 0 ? "parabolic" : "inplace"
-                // No room to grow: the magnified icons overlap.
-                rows.push({ tag: "crowded-" + tag, edge: 1, style: style,
-                            look: { size: 48, spacing: 2, zoom: 2.0, count: 15 } })
-            }
-            return rows
-        }
-        // Clicks of every button and the wheel, while the pointer moves and
-        // right after it stops, act on the icon drawn under the pointer.
-        function test_actsOnTheIconSeenDuringTheGlide(data) {
-            if (Kirigami.Units.shortDuration === 0) skip("Plasma Instant animation speed: nothing glides")
-            DockSettings.zoomAnimationPreset = 4
-            DockSettings.zoomFollowDelay = 1000
-            let dock = makeGlideDock(data.edge, data.style, data.look)
-            let panel = panelOf(dock)
-            let its = items(dock)
-            let start = primaryNear(drawnBounds(its[0])) + 4
-            let last = drawnBounds(its[its.length - 1])
-            let end = primaryNear(last) + primaryExtent(last) - 4
-            // Depth from the row at rest, not from an item that is zoomed.
-            let depth = rowPoint(dock, start)
-            let at = pos => DockView.isVertical ? Qt.point(depth.x, Math.round(pos)) : Qt.point(Math.round(pos), depth.y)
-            let trailing = 0
-            let act = (p, kind) => {
-                DockActions.calls = []
-                DockContextMenu.calls = []
-                dock.trackPointer(p.x, p.y)
-                const seen = frontDrawnIndex(dock, DockView.isVertical ? p.y : p.x)
-                if (Math.abs(panel.zoomCursor - panel.mouseX) > 1) trailing++
-                if (kind === 3) mouseWheel(stage, p.x, p.y, 0, -120)
-                else mouseClick(stage, p.x, p.y, [Qt.LeftButton, Qt.RightButton, Qt.MiddleButton][kind])
-                if (seen < 0) return
-                const calls = kind === 1 ? DockContextMenu.calls : DockActions.calls
-                compare(calls.length, 1, "at " + p)
-                compare(calls[0].args[0], seen, calls[0].name + " at " + p + ", zoom at " + panel.zoomCursor + " of " + panel.mouseX)
-            }
-            let entry = at(start)
-            mouseMove(stage, entry.x, entry.y)
-            tryCompare(panel, "zoomAmount", 1)
-            let pos = start
-            for (let n = 0; n < 16; n++) {
-                let target = start + (end - start) * ((n * 7) % 16 + 0.5) / 16
-                let step = [12, 40, 90][n % 3] * (target > pos ? 1 : -1)
-                for (let k = 1; Math.abs(target - pos) > Math.abs(step); k++) {
-                    pos += step
-                    let p = at(pos)
-                    mouseMove(stage, p.x, p.y)
-                    if (k % 3 === 0) act(p, (n + k) % 4)
-                    wait(4)
-                }
-                pos = target
-                let point = at(pos)
-                mouseMove(stage, point.x, point.y)
-                wait([0, 0, 15, 40][n % 4])
-                act(point, n % 4)
-            }
-            verify(trailing > 12, "only " + trailing + " actions while the zoom was trailing")
-        }
-
-        // With the short glide of Natural, and in the last moments of a long one,
-        // a click opens the icon that comes to rest under the pointer, as with
-        // Quick, whichever icon passes there meanwhile.
-        function test_actsOnTheIconThatComesToRest_data() {
+        // Turning the glide off, by preset or by Plasma's animation speed, ends
+        // one under way at the pointer.
+        function test_turningTheGlideOffEndsIt_data() {
             const rows = []
-            for (const edge of [0, 1, 2, 3])
-                for (const style of [0, 1])
-                    rows.push({ tag: "natural-edge" + edge + "-style" + style, edge: edge, style: style, preset: 0, wait: 0 })
-            rows.push({ tag: "end of the longest delay", edge: 1, style: 0, preset: 4, wait: 850 })
+            for (const edge of [1, 2])
+                for (const zoom of [1.8, 8])
+                    for (const off of ["preset", "speed"])
+                        rows.push({ tag: off + "-edge" + edge + "-" + zoom + "x", edge: edge, zoom: zoom, preset: 4, off: off })
             return rows
         }
-        function test_actsOnTheIconThatComesToRest(data) {
-            if (Kirigami.Units.shortDuration === 0) skip("Plasma Instant animation speed: nothing glides")
-            DockSettings.zoomAnimationPreset = data.preset
-            DockSettings.zoomFollowDelay = 1000
-            const dock = makeGlideDock(data.edge, data.style)
+        function test_turningTheGlideOffEndsIt(data) {
+            const dock = dockAt(data)
             const panel = panelOf(dock)
-            const its = items(dock)
-            const depth = rowPoint(dock, 0)
-            const start = primaryNear(drawnBounds(its[0]))
-            const pitch = DockSettings.iconSize + DockSettings.iconSpacing
-            const at = i => DockView.isVertical ? Qt.point(depth.x, Math.round(start + i * pitch + 16))
-                : Qt.point(Math.round(start + i * pitch + 16), depth.y)
-            mouseMove(stage, at(0).x, at(0).y)
-            tryCompare(panel, "zoomAmount", 1)
-            let trailing = 0
-            for (const i of [4, 0, 2, 6, 1, 7, 5, 3]) {
-                mouseMove(stage, at(i).x, at(i).y)
-                wait(data.wait)
-                if (Math.abs(panel.zoomCursor - panel.mouseX) > 1) trailing++
-                DockActions.calls = []
-                mousePress(stage, at(i).x, at(i).y, Qt.LeftButton)
-                dock._pressedItem = null // no menu
-                tryVerify(() => Math.abs(panel.zoomCursor - panel.mouseX) < 1e-6, 3000)
-                mouseRelease(stage, at(i).x, at(i).y, Qt.LeftButton)
-                compare(DockActions.calls.map(c => c.args[0]), [i])
-            }
-            verify(trailing > 5, "only " + trailing + " clicks while the zoom was trailing")
-        }
-
-        // The app of a pressed speaker badge quits before the release.
-        function test_releaseOnTheBadgeOfAClosedApp() {
-            failOnWarning(/TypeError/)
-            const dock = glidingDock(1)
-            const item = items(dock)[3]
-            const badge = T.findFirst(item, o => o.objectName === "audioBadge")
-            DockModel.media.setIndicator(3, 1)
-            tryCompare(badge, "opacity", 1)
-            const p = badge.mapToItem(stage, badge.width / 2, badge.height / 2)
-            mouseMove(stage, p.x, p.y)
-            mousePress(stage, p.x, p.y, Qt.LeftButton)
-            verify(dock._pressed?.badge && dock._aimed, "fixture: pressed the badge during the glide")
-            DockModel.tasksModel.removeTask(3)
-            mouseRelease(stage, p.x, p.y, Qt.LeftButton)
-            compare(DockModel.media.muteToggles.length, 0)
-            compare(DockActions.calls.length, 0)
-        }
-
-        function glidingDock(style) {
-            DockSettings.zoomAnimationPreset = 4
-            DockSettings.zoomFollowDelay = 1000
-            const dock = makeGlideDock(1, style)
-            const from = centerOf(items(dock)[0])
-            mouseMove(stage, from.x, from.y)
-            tryCompare(panelOf(dock), "zoomAmount", 1)
-            return dock
-        }
-
-        // The zoom arrives between the press and the release, and brings
-        // another icon under the pointer: the click is one on the pressed icon.
-        function test_clickActsOnThePressedIcon_data() {
-            return [{ tag: "left", button: Qt.LeftButton }, { tag: "right", button: Qt.RightButton },
-                    { tag: "middle", button: Qt.MiddleButton }]
-        }
-        function test_clickActsOnThePressedIcon(data) {
-            if (Kirigami.Units.shortDuration === 0) skip("Plasma Instant animation speed: nothing glides")
-            DockSettings.zoomInDuration = 0
-            const dock = glidingDock(0)
-            const panel = panelOf(dock)
-            const first = centerOf(items(dock)[0])
-            let passing = 0
-            for (let i = 0; i < 6; i++) {
-                mouseMove(stage, first.x, first.y)
-                tryVerify(() => Math.abs(panel.zoomCursor - panel.mouseX) < 1e-6, 3000)
-                const x = Math.round(first.x) + 100 + i * 8
-                DockActions.calls = []
-                DockContextMenu.calls = []
-                mouseMove(stage, x, first.y)
-                const seen = frontDrawnIndex(dock, x)
-                if (seen < 0) continue
-                mousePress(stage, x, first.y, data.button)
-                // The hold for the menu would end a left press.
-                dock._pressedItem = null
-                tryVerify(() => Math.abs(panel.zoomCursor - panel.mouseX) < 1e-6, 3000)
-                if (frontDrawnIndex(dock, x) !== seen) passing++
-                mouseRelease(stage, x, first.y, data.button)
-                const calls = data.button === Qt.RightButton ? DockContextMenu.calls : DockActions.calls
-                compare(calls.map(c => c.args[0]), [seen], "x " + x)
-            }
-            verify(passing > 0, "no other icon arrived under the pointer")
-        }
-
-        // Between two icons a right-click opens the dock's own menu.
-        function test_rightClickBetweenIconsDuringTheGlide() {
-            const dock = glidingDock(1)
-            DockSettings.iconSpacing = 64
-            wait(Kirigami.Units.longDuration + 100)
-            const last = centerOf(items(dock)[6])
-            mouseMove(stage, last.x + 48, last.y)
-            mouseClick(stage, last.x + 48, last.y, Qt.RightButton)
-            compare(DockContextMenu.callsTo("showForDock").length, 1)
-        }
-
-        // Pressed during the glide and pulled: the pressed icon is dragged.
-        function test_dragDuringGlideTakesThePressedIcon() {
-            const dock = glidingDock(0)
-            const first = centerOf(items(dock)[0])
-            let x = Math.round(first.x) + 120
-            mouseMove(stage, x, first.y)
-            while (frontDrawnIndex(dock, x) < 0) mouseMove(stage, ++x, first.y)
-            const seen = frontDrawnIndex(dock, x)
-            mousePress(stage, x, first.y, Qt.LeftButton)
-            wait(100)
-            mouseMove(stage, x + 50, first.y, -1, Qt.LeftButton)
-            compare(dock._dragSourceIndex, seen)
-            mouseRelease(stage, x + 50, first.y, Qt.LeftButton)
-        }
-
-        // A popup opened during the glide is anchored where the icon settles.
-        function test_previewDuringGlideAnchorsAtSettledIcon() {
-            let dock = makeGlideDock(1, 0)
-            let its = items(dock)
-            let panel = panelOf(dock)
-            let from = centerOf(its[1])
-            let to = centerOf(its[4])
-            mouseMove(stage, from.x, from.y)
-            tryCompare(panel, "zoomAmount", 1)
-            DockSettings.groupedWindowClickAction = 1
-            DockModel.tasksModel.setTaskData(4, "IsGroupParent", true)
-            DockModel.tasksModel.setTaskData(5, "IsGroupParent", true)
-            DockModel.tasksModel.setTaskData(3, "IsGroupParent", true)
-            mouseMove(stage, to.x, to.y)
-            mouseClick(stage, to.x, to.y, Qt.LeftButton)
-            let args = PreviewController.callsTo("showPreview")[0].args
-            tryVerify(() => Math.abs(panel.zoomCursor - panel.mouseX) < 1e-6)
-            let item = its[args[0]]
-            fuzzyCompare(args[1] + args[2] / 2, item.mapToGlobal(item.width / 2, 0).x, 1e-3)
+            mouseMove(stage, slotPoint(dock, 0).x, slotPoint(dock, 0).y)
+            settle(dock)
+            mouseMove(stage, slotPoint(dock, 5).x, slotPoint(dock, 5).y)
+            wait(50)
+            verify(panel.zoomCursor < panel.mouseX - 20, "fixture: no glide under way")
+            if (data.off === "preset") DockSettings.zoomAnimationPreset = 3
+            else AnimationSpeed.set(0, 0)
+            compare(panel.zoomCursor, panel.mouseX)
         }
 
         // The settings miniature moves like the dock.

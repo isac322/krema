@@ -18,7 +18,8 @@ class PointerGlide : public QAbstractAnimation
     Q_OBJECT
     /// Writing it places the position at once and ends a glide.
     Q_PROPERTY(qreal position READ position WRITE setPosition NOTIFY positionChanged)
-    Q_PROPERTY(int delay MEMBER m_delay NOTIFY delayChanged)
+    /// Setting it to 0 ends a glide at the target.
+    Q_PROPERTY(int delay READ delay WRITE setDelay NOTIFY delayChanged)
     /// Under way, and at the target within kArrivingTime.
     Q_PROPERTY(bool arriving READ isArriving NOTIFY arrivingChanged)
 
@@ -33,6 +34,8 @@ public:
 
     [[nodiscard]] qreal position() const;
     void setPosition(qreal position);
+    [[nodiscard]] int delay() const;
+    void setDelay(int delay);
     [[nodiscard]] bool isArriving() const;
     Q_INVOKABLE void moveTo(qreal target);
 

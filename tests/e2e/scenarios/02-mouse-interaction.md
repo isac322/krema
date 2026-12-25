@@ -514,11 +514,12 @@ or Squash rendering; visual verification remains manual.
 3. Sweep again and click the moment the pointer stops, while icons are still moving, and also while the pointer moves; repeat with the right and middle button and the wheel, at many positions and speeds, on all four edges and with both zoom styles
 4. Press during the catch-up and release only after the zoom has arrived
 5. Press during the catch-up, pull the icon out and drop it on another item
-6. Sweep and turn back during the catch-up, to just before the magnified icon, onto it, and past it
-7. Leave the dock during the catch-up; come back at another item, and also at the place the pointer left from
-8. Select Quick, Relaxed, or Instant and repeat step 2
-9. Select Custom and repeat steps 1-7 with a follow delay of 0, 70, 200, and 1000 ms, also with `MaxZoomFactor=8`
-10. Drag a file from another application onto an item of a left or right dock
+6. Click the speaker badge of an app that plays audio during the catch-up
+7. Sweep and turn back during the catch-up, to just before the magnified icon, onto it, and past it
+8. Leave the dock during the catch-up; come back at another item, and also at the place the pointer left from
+9. Select Quick, Relaxed, or Instant and repeat step 2
+10. Select Custom and repeat steps 1-8 with a follow delay of 0, 70, 200, and 1000 ms, also with `MaxZoomFactor=8`
+11. Drag a file from another application onto an item of a left or right dock
 
 **Expected:**
 - On entry the zoom starts at the pointer, also while the previous zoom is still collapsing; it does not travel in from the previous position
@@ -528,6 +529,9 @@ or Squash rendering; visual verification remains manual.
 - When the pointer turns back during the catch-up, the zoom never jumps, moves away from the pointer, or passes it
 - In step 4 the click acts on the pressed icon, even if another one has arrived under the pointer
 - A preview opened during the catch-up is centred where the icon settles
+- The dragged icon stays under the pointer and lands in the slot it is over
+- A click mutes only where the icon it acts on has its speaker badge
+- Selecting Instant, or Plasma's animation speed Instant, during the catch-up puts the zoom on the pointer at once
 - After a drop the zoom returns at the drop point
 - When the pointer leaves, the zoom collapses without a jump, and all icons return to rest
 - Quick, Relaxed, Instant, and Custom with a delay of 0 keep the zoom on the pointer
@@ -536,4 +540,4 @@ or Squash rendering; visual verification remains manual.
 - Once settled, the dock schedules no further frames
 
 **Verification:** screen recording (icon under the pointer against the activated app), CPU wakeups at rest
-**Automated:** tests/unit/test_pointer_glide.cpp (motion at 60 and 144 Hz), tests/qml/tst_dock_glide.qml (motion; turning back; actions against the icon drawn under the pointer with the longest delay on four edges, both zoom styles, 1.8x and 8x; actions against the icon that comes to rest with Natural and at the end of the longest delay; press and release around the arrival, drags, leaving and re-entry, panel resize, preview anchor, settings miniature); vertical file drops: tests/appium/test_05_external_drop.py::test_dnd007_document_drop_targets_item_on_vertical_dock (left, right)
+**Automated:** tests/unit/test_pointer_glide.cpp (motion at 60 and 144 Hz), tests/qml/tst_dock_glide.qml (motion, turning back, leaving and re-entry, panel resize, turning the glide off, settings miniature), tests/qml/tst_dock_glide_targets.qml (actions against the icon drawn under the pointer with the longest delay on four edges, both zoom styles, 1.8x and 8x; actions against the icon that comes to rest with Natural and at the end of the longest delay; press and release around the arrival, drags, speaker badges, tooltip, preview anchor); vertical file drops: tests/appium/test_05_external_drop.py::test_dnd007_document_drop_targets_item_on_vertical_dock (left, right)

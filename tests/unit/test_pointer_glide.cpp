@@ -4,7 +4,6 @@
 #include "utils/pointerglide.h"
 
 #include <QCoreApplication>
-#include <QVariant>
 
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
@@ -34,7 +33,7 @@ public:
             static char *argv[] = {name, nullptr};
             m_app = std::make_unique<QCoreApplication>(argc, argv);
         }
-        glide.setProperty("delay", QVariant(delay));
+        glide.setDelay(delay);
     }
 
     struct Frame {
@@ -101,6 +100,20 @@ TEST_CASE("A glide arrives when the delay is over and then rests", "[glide]")
     const auto arrival = std::ranges::find(frames, 400.0, &Player::Frame::position) - frames.begin();
     CHECK(std::abs(arrival * 1000.0 / hz - delay) < 2000.0 / hz);
     CHECK(player.glide.state() == QAbstractAnimation::Stopped);
+}
+
+TEST_CASE("A glide ends at the target when the delay is turned off", "[glide]")
+{
+    const int delay = GENERATE(70, 1000);
+    Player player(delay, 60);
+    player.play(delay / 2, 1, [](int) {
+        return 400.0;
+    });
+    REQUIRE(player.glide.position() < 390);
+    player.glide.setDelay(0);
+    CHECK(player.glide.position() == 400.0);
+    CHECK(player.glide.state() == QAbstractAnimation::Stopped);
+    CHECK_FALSE(player.glide.isArriving());
 }
 
 TEST_CASE("A glide after a steady pointer has a steady speed", "[glide]")

@@ -33,6 +33,23 @@ void PointerGlide::setPosition(qreal position)
     }
 }
 
+int PointerGlide::delay() const
+{
+    return m_delay;
+}
+
+void PointerGlide::setDelay(int delay)
+{
+    if (m_delay == delay) {
+        return;
+    }
+    m_delay = delay;
+    Q_EMIT delayChanged();
+    if (m_delay <= 0 && state() == Running) {
+        setPosition(m_target);
+    }
+}
+
 bool PointerGlide::isArriving() const
 {
     return m_arriving;

@@ -1861,9 +1861,9 @@ Item {
             DockModel.media.setIndicator(0, 0)
             wait(100)
             verify(speaker.visible)
-            verify(item.badgeAt(speaker, speaker.width / 2, speaker.height / 2))
+            verify(item.badgeAt(speaker.mapToItem(item, speaker.width / 2, speaker.height / 2)))
             tryCompare(speaker, "visible", false, 3000)
-            verify(!item.badgeAt(speaker, speaker.width / 2, speaker.height / 2))
+            verify(!item.badgeAt(speaker.mapToItem(item, speaker.width / 2, speaker.height / 2)))
         }
     }
 }

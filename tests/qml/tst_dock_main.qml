@@ -927,7 +927,7 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             settleDeferredCallbacks()
             // The speaker badge rises along, so it stays clickable.
             const speaker = badge.mapToItem(stage, badge.width / 2, badge.height / 2)
-            verify(item.badgeAt(stage, speaker.x, speaker.y) && takesInput(speaker.x, speaker.y), "the badge was left behind")
+            verify(item.badgeAt(item.mapFromItem(stage, speaker.x, speaker.y)) && takesInput(speaker.x, speaker.y), "the badge was left behind")
 
             const left = above(out)
             dock.trackPointer(left.x, left.y)
@@ -935,7 +935,7 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             compare(takesInput(left.x, left.y), data.style === 1)
             mouseClick(stage, left.x, left.y)
             mouseWheel(stage, left.x, left.y, 0, 120)
-            const neighbour = dock._pointerTarget()?.index ?? -1
+            const neighbour = dock._pointerTarget()?.item.index ?? -1
             verify(data.style === 0 ? neighbour === -1 : neighbour === 0 || neighbour === 2, "target " + neighbour)
             compare(DockActions.callsTo("activate").map(c => c.args[0]), data.style === 0 ? [] : [neighbour])
             compare(DockActions.callsTo("cycleWindows").map(c => c.args[0]), data.style === 0 ? [] : [neighbour])

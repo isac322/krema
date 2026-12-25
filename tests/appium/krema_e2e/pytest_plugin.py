@@ -12,6 +12,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any, Iterator
 
+import e2e_session
 import pytest
 
 from . import env, kwin
@@ -139,20 +140,6 @@ class _SessionKeepAlive:
         return self._chain
 
 
-def _require_e2e_session() -> None:
-    """Stop before any fixture runs unless this is the private session that
-    entrypoint.sh started: the suite presses keys, restarts Krema and drives
-    KWin, which would act on the user's desktop."""
-    parts = [os.environ.get(name, "") for name in ("XDG_RUNTIME_DIR", "WAYLAND_DISPLAY", "DBUS_SESSION_BUS_ADDRESS")]
-    if all(parts) and os.environ.get("KREMA_E2E_SESSION") == " ".join(parts) and "WAYLAND_SOCKET" not in os.environ:
-        return
-    raise pytest.UsageError(
-        "Refusing to run outside the private E2E session: these tests would act on your desktop. "
-        "Run them with tests/appium/run-e2e.sh or tests/distro/run-distro-e2e.sh "
-        "(--collect-only works anywhere)."
-    )
-
-
 @pytest.hookimpl(tryfirst=True)
 def pytest_runtestloop(session: pytest.Session) -> bool | None:
     if session.config.getoption("--list-multi-outputs"):
@@ -162,7 +149,9 @@ def pytest_runtestloop(session: pytest.Session) -> bool | None:
 
     if session.config.option.collectonly:
         return None
-    _require_e2e_session()
+    # Before any fixture runs.
+    if not (e2e_session.in_session() and e2e_session.has_private_homes()):
+        raise pytest.UsageError(f"{e2e_session.REFUSAL} (--collect-only works anywhere.)")
 
     queue_env = os.environ.get("KREMA_E2E_WORKQUEUE")
     if not queue_env:

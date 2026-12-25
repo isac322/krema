@@ -101,9 +101,18 @@ if [ "${1:-}" != "--inner" ]; then
     export XDG_SESSION_TYPE=wayland
     export KDE_FULL_SESSION=true
 
+    # Proof for the inner half that this half started its session.
+    export KREMA_NOTIFICATION_SESSION="$XDG_RUNTIME_DIR"
+
     exec selenium-webdriver-at-spi-run sh "$script" --inner "$@"
 fi
 shift
+
+if [ -z "${KREMA_NOTIFICATION_SESSION:-}" ] || [ "$KREMA_NOTIFICATION_SESSION" != "${XDG_RUNTIME_DIR:-}" ]; then
+    echo "Refusing to run outside the private session: this would start plasmashell and Krema on your desktop." >&2
+    echo "Run $0 without --inner in the appium container." >&2
+    exit 2
+fi
 
 jsonl="$artifacts/notification-qa.jsonl"
 scenario=manual

@@ -268,7 +268,8 @@ the built binaries at `/build/bin/krema` and
 `krema_notification_config_writer` test target. It writes a typed KConfig
 `QDateTime` with `KConfig::Notify`, syncs, then makes a blocking session-bus
 `org.freedesktop.DBus.GetId` call before exit so the framework notification
-cannot be lost with a short-lived CLI sender. The recorder uses the isolated
+cannot be lost with a short-lived CLI sender. It refuses to run without
+the E2E session and the config directory of the recorded Krema. The recorder uses the isolated
 Krema environment and fails if this helper is missing; it does not synthesize
 KConfig signals or fall back to another writer:
 

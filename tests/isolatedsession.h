@@ -56,4 +56,28 @@ inline void requireIsolatedSession()
     std::_Exit(2);
 }
 
+/// The same for helpers of the E2E suite that write settings: ends the process
+/// unless it runs in the session tests/appium/entrypoint.sh started, with the
+/// config directory its caller prepared for it.
+inline void requireE2eSession()
+{
+    const auto env = [](const char *name) -> std::string {
+        const char *value = std::getenv(name);
+        return value ? value : "";
+    };
+    const std::string runtime = env("XDG_RUNTIME_DIR");
+    const std::string display = env("WAYLAND_DISPLAY");
+    const std::string bus = env("DBUS_SESSION_BUS_ADDRESS");
+    const std::string config = env("XDG_CONFIG_HOME");
+    if (!runtime.empty() && !display.empty() && !bus.empty() && !config.empty() && env("KREMA_E2E_SESSION") == runtime + ' ' + display + ' ' + bus
+        && env("KREMA_E2E_CONFIG_HOME") == config && env("WAYLAND_SOCKET").empty()) {
+        return;
+    }
+    std::fprintf(stderr,
+                 "Refusing to run outside the private E2E session: %s would change your settings.\n"
+                 "tests/notification/record-visual-evidence.sh runs it.\n",
+                 program_invocation_short_name);
+    std::_Exit(2);
+}
+
 } // namespace krema::test

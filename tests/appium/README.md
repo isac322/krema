@@ -818,7 +818,7 @@ Component, the original error propagates.
 | Member | Description |
 |---|---|
 | `Rect(x, y, width, height)`, `.center`, `.contains(x, y)`, `Rect.of(element)` | |
-| `painted_rect(rect, rest) -> Rect` (module function), `EXTENTS_IGNORE_SCALE` | Where a zoomed bottom-edge dock item is drawn, given its unzoomed rect `rest`. Qt < 6.9 (`EXTENTS_IGNORE_SCALE`) reports a scaled item's transformed top-left corner with its untransformed size, so a zoomed item keeps its base width there; the zoom factor is recovered from how far the corner rose above `rest`. From 6.9 on it returns `rect` unchanged. Compare zoomed widths through it, never through `Rect.of(item).width`. |
+| `painted_rect(rect, rest) -> Rect` (module function), `EXTENTS_IGNORE_SCALE` | Where a zoomed bottom-edge dock item is drawn, given its unzoomed rect `rest`. Qt < 6.9 (`EXTENTS_IGNORE_SCALE`) reports a scaled item's transformed top-left corner with its untransformed size, so a zoomed item keeps its base width there; the zoom factor is recovered from how far the corner rose above `rest`, where the strip for the indicator dots stops growing at double size. From 6.9 on it returns `rect` unchanged. Compare zoomed widths through it, never through `Rect.of(item).width`. |
 | `windows() -> list[kwin.Window]` | KWin windows of this krema (dock, preview, menus, settings). |
 | `surface_rect(surface="dock") -> Rect \| None` | Screen rect of `"dock"`, `"preview"` or `"settings"`; None while unmapped. |
 | `to_screen(rect, surface="dock") -> Rect`, `screen_rect(element, surface="dock") -> Rect` | Surface-local to screen coordinates. |

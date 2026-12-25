@@ -11,6 +11,7 @@ set -eu
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 script="$here/container-session.sh"
 repo=$(CDPATH= cd -- "$here/../.." && pwd)
+. "$repo/tests/appium/private-session.sh"
 app="$repo/tools/notification-debugger.py"
 recorder="$here/screenshot-recorder.py"
 artifacts=${KREMA_NOTIFICATION_ARTIFACTS:-/artifacts}
@@ -78,9 +79,7 @@ if [ "${1:-}" != "--inner" ]; then
 
     export KREMA_NOTIFICATION_BINARY=$binary
     export KREMA_NOTIFICATION_ARTIFACTS=$artifacts
-    export XDG_RUNTIME_DIR=/tmp/runtime-notification-qa
-    mkdir -p "$XDG_RUNTIME_DIR"
-    chmod 700 "$XDG_RUNTIME_DIR"
+    private_session_prepare
     export APPIUM_ARTIFACT_OUTPUT_PATH=$artifacts
     export USE_CUSTOM_BUS=1
     export LIBGL_ALWAYS_SOFTWARE=1
@@ -104,6 +103,8 @@ if [ "${1:-}" != "--inner" ]; then
     exec selenium-webdriver-at-spi-run sh "$script" --inner "$@"
 fi
 shift
+
+private_session_require
 
 jsonl="$artifacts/notification-qa.jsonl"
 scenario=manual

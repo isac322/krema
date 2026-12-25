@@ -16,6 +16,8 @@
 // Must run under run-with-kwin.sh, which provides WAYLAND_DISPLAY, a private
 // session bus and throwaway XDG directories.
 
+#include "../isolatedsession.h"
+
 #include "fakepointer.h"
 #include "krema.h"
 #include "models/dockactions.h"
@@ -857,6 +859,8 @@ TEST_CASE("A context menu is not shown for a dock or an item that went away", "[
 
 int main(int argc, char *argv[])
 {
+    krema::test::requireIsolatedSession();
+
     if (argc > 1 && qstrcmp(argv[1], "--window") == 0) {
         QGuiApplication application(argc, argv);
         QGuiApplication::setDesktopFileName(QStringLiteral("krema-hit-0"));

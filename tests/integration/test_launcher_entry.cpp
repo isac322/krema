@@ -10,6 +10,8 @@
 // Must run under run-with-kwin.sh, which provides WAYLAND_DISPLAY, a private
 // session bus and throwaway XDG directories.
 
+#include "../isolatedsession.h"
+
 #include "krema.h"
 #include "models/dockcontextmenu.h"
 #include "models/dockmodel.h"
@@ -738,6 +740,8 @@ TEST_CASE("A second listener works while another one owns com.canonical.Unity", 
 
 int main(int argc, char *argv[])
 {
+    krema::test::requireIsolatedSession();
+
     QApplication application(argc, argv);
     if (QQuickStyle::name().isEmpty()) {
         QQuickStyle::setStyle(QStringLiteral("org.kde.desktop"));

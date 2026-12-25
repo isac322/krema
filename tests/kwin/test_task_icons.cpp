@@ -8,6 +8,8 @@
 //
 // Must run under run-with-kwin.sh.
 
+#include "../isolatedsession.h"
+
 #include "models/dockmodel.h"
 #include "models/taskiconprovider.h"
 
@@ -362,6 +364,8 @@ TEST_CASE("TaskManager keeps an unresolved app identity on the placeholder path"
 
 int main(int argc, char *argv[])
 {
+    krema::test::requireIsolatedSession();
+
     if (argc > 1 && qstrcmp(argv[1], "--child") == 0) {
         if ((argc != 4 && argc != 6) || (argc == 6 && qstrcmp(argv[4], "--icon-path") != 0)) {
             return 2;

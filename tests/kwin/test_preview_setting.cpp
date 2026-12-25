@@ -13,6 +13,8 @@
 //
 // Must run under run-with-kwin.sh.
 
+#include "../isolatedsession.h"
+
 #include "krema.h"
 #include "models/appmedia.h"
 #include "models/backgroundapps.h"
@@ -1030,6 +1032,8 @@ TEST_CASE("Visible preview input follows shadow and native surface resizes", "[p
 
 int main(int argc, char *argv[])
 {
+    krema::test::requireIsolatedSession();
+
     if (argc > 1 && qstrcmp(argv[1], "--child") == 0) {
         return windowMain(argc, argv, QStringLiteral("krema-previewtest"), kHoveredTitle);
     }

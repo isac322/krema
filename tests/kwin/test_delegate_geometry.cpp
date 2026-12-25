@@ -5,6 +5,8 @@
 // reads EffectWindow.iconGeometry inside KWin, independently of libtaskmanager.
 // Run under run-with-kwin.sh with KREMA_TEST_KWIN_EFFECTS=tests/kwin/effects.
 
+#include "../isolatedsession.h"
+
 #include "krema.h"
 #include "models/dockmodel.h"
 #include "models/launcherentrytracker.h"
@@ -500,6 +502,8 @@ TEST_CASE("KWin uses dock delegate geometry for managed windows", "[delegate-geo
 
 int main(int argc, char *argv[])
 {
+    krema::test::requireIsolatedSession();
+
     if (argc > 2 && qstrcmp(argv[1], kWindowArg) == 0) {
         return runWindow(argc, argv);
     }

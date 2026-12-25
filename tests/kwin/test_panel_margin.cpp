@@ -31,6 +31,8 @@
 // Must run under run-with-kwin.sh, which provides WAYLAND_DISPLAY, a private
 // session bus and throwaway XDG directories.
 
+#include "../isolatedsession.h"
+
 // Test-only access to the platform's private handoff state. Include all
 // headers pulled by the platform header before redefining private.
 #include "fakepointer.h"
@@ -2750,6 +2752,8 @@ TEST_CASE("The panel script leaves KWin after a crash before the dock appeared",
 
 int main(int argc, char *argv[])
 {
+    krema::test::requireIsolatedSession();
+
     if (argc > 1 && qstrcmp(argv[1], kWatcherArg) == 0) {
         return runPanelWatcher(argc, argv);
     }

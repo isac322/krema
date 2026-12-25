@@ -7,7 +7,7 @@
 
 #include <QLoggingCategory>
 
-Q_LOGGING_CATEGORY(lcScreenSettings, "krema.config.screen")
+Q_LOGGING_CATEGORY(lcScreenSettings, "krema.config.screen", QtInfoMsg)
 
 namespace krema
 {

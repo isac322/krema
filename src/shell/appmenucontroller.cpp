@@ -22,7 +22,7 @@
 #include <QQuickView>
 #include <QScreen>
 
-Q_LOGGING_CATEGORY(lcAppMenu, "krema.shell.appmenu")
+Q_LOGGING_CATEGORY(lcAppMenu, "krema.shell.appmenu", QtInfoMsg)
 
 namespace krema
 {

@@ -22,7 +22,7 @@
 #include <algorithm>
 #include <functional>
 
-Q_LOGGING_CATEGORY(lcWayland, "krema.platform.wayland")
+Q_LOGGING_CATEGORY(lcWayland, "krema.platform.wayland", QtInfoMsg)
 
 namespace krema
 {

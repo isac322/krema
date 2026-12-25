@@ -22,6 +22,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Dragging an app off the dock removed it only after "Remove" showed; letting go earlier put the icon back
 - Pressing an icon darkened it smoothly
 - Renamed the "Pinned and running apps" group of the Behavior settings to "Items in the dock"; its picture showed all pinned apps instead of the first few.
+- Hovering the dock used about 40% less CPU time
+- Closing Settings gave most of its memory back, and opening it repeatedly no longer made Krema grow
+- Krema no longer filled the system journal with debug messages; start it with `QT_LOGGING_RULES="krema.*=true"` to see them
 
 ### Fixed
 
@@ -31,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Stopped a covered dock in Dodge windows from reopening after "Toggle Dock" was pressed again while it was still sliding in.
 - Stopped Krema from quitting when Settings was closed right after the monitor with the dock was unplugged or turned off.
 - Stopped Settings -> Position from trying to load the wallpaper at an enormous size while the page opened, which could take up huge amounts of memory.
+- Krema no longer left a script running in KWin after it was stopped or crashed; each restart used to add another
 - Stopped Krema from crashing when a file dropped on an app icon started that app.
 - Dropped files on the icon under the pointer when the dock was on the left or right edge; another icon could receive them before.
 - Kept a starting app where it was dropped in the dock; it jumped to the end when its window opened.

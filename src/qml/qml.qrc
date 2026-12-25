@@ -23,7 +23,6 @@
         <file>settings/SwatchRow.qml</file>
         <file>settings/ColorPopover.qml</file>
         <file>settings/dockapps.js</file>
-        <file>settings/recentcolors.js</file>
         <file>settings/SettingsGroup.qml</file>
         <file>settings/SettingRow.qml</file>
         <file>settings/SwitchRow.qml</file>

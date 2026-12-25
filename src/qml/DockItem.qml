@@ -283,12 +283,6 @@ Item {
 
     // Blink opacity multiplier (animated by type 6)
     property real _blinkOpacity: 1.0
-    on_BlinkOpacityChanged: {
-        if (_blinkOpacity !== 1.0)
-            console.log("[ANIM-TRACE] _blinkOpacity=" + _blinkOpacity.toFixed(3)
-                + " → iconOpacity=" + iconImage.opacity.toFixed(3)
-                + " for '" + displayName + "'")
-    }
 
     // Dot blink opacity (animated by type 5)
     property real _dotBlinkOpacity: 1.0
@@ -567,12 +561,6 @@ Item {
         _prevChildCount = _childCount
         _delegateGeometryReady = true
         scheduleDelegateGeometryPublication()
-
-        // Debug: log appId for notification matching verification
-        Qt.callLater(function() {
-            if (dockItem._appId.length > 0)
-                console.log("[NOTIF-TRACE] DockItem created: '" + dockItem.displayName + "' appId=" + dockItem._appId)
-        })
     }
 
     // Fixed space reserved for indicator dots (max dot size + spacing).

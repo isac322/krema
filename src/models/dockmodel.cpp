@@ -26,7 +26,7 @@
 
 #include <utility>
 
-Q_LOGGING_CATEGORY(lcModel, "krema.model")
+Q_LOGGING_CATEGORY(lcModel, "krema.model", QtInfoMsg)
 
 namespace krema
 {

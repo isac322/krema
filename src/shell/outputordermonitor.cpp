@@ -13,7 +13,7 @@
 #include <QTimer>
 #include <QtWaylandClient/QWaylandClientExtension>
 
-Q_LOGGING_CATEGORY(lcOutputOrder, "krema.shell.outputorder")
+Q_LOGGING_CATEGORY(lcOutputOrder, "krema.shell.outputorder", QtInfoMsg)
 
 // Client for kde_output_order_v1. Binds the global and reassembles the
 // ordered output list; 'output' events start a new list after each 'done'

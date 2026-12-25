@@ -145,8 +145,10 @@ def krema():
     if alive():
         _krema.terminate()
         _krema.wait(10)
+    # Debug messages are off by default; settings() reads the dock geometry from them.
+    env = {**os.environ, "QT_LOGGING_RULES": "krema.*=true"}
     with (OUT / "krema.log").open("w") as out:
-        _krema = subprocess.Popen([os.environ["QA_KREMA"]], stdout=out, stderr=subprocess.STDOUT)
+        _krema = subprocess.Popen([os.environ["QA_KREMA"]], env=env, stdout=out, stderr=subprocess.STDOUT)
     for _ in range(60):
         time.sleep(0.5)
         if "updateRegionGeometry" in log(0):

@@ -217,7 +217,7 @@ fi
 xdg-desktop-portal >"$artifacts/xdg-desktop-portal.log" 2>&1 &
 portal_pid=$!
 
-setsid "$KREMA_NOTIFICATION_BINARY" >"$artifacts/krema.log" 2>&1 &
+QT_LOGGING_RULES="krema.*=true" setsid "$KREMA_NOTIFICATION_BINARY" >"$artifacts/krema.log" 2>&1 &
 krema_pid=$!
 sleep 1
 kill -0 "$krema_pid" 2>/dev/null || {

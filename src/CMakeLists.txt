@@ -87,6 +87,7 @@ add_library(krema_lib STATIC
     utils/zoomlayoutvariant.h
     utils/offthread.h
     utils/plaintexterrors.h
+    utils/qmlenginesingleton.h
     utils/surfacegeometry.h
     utils/panelinset.h
     utils/popupplacement.h

@@ -49,6 +49,12 @@ class PreviewController : public QObject
     Q_PROPERTY(qreal contentWidth READ contentWidth NOTIFY contentSizeChanged)
     Q_PROPERTY(qreal contentHeight READ contentHeight NOTIFY contentSizeChanged)
 
+    /// The largest popup, along and away from the dock, that fits on screen.
+    Q_PROPERTY(qreal maxContentLength READ maxContentLength NOTIFY availableSizeChanged)
+    Q_PROPERTY(qreal maxContentDepth READ maxContentDepth NOTIFY availableSizeChanged)
+    /// Distance of the popup's near side from the dock's screen edge.
+    Q_PROPERTY(qreal popupDistance READ popupDistance NOTIFY popupDistanceChanged)
+
     // Preview keyboard navigation state (driven from dock)
     Q_PROPERTY(bool previewKeyboardActive READ isPreviewKeyboardActive NOTIFY previewKeyboardActiveChanged)
     /// Media controls of the previewed application.
@@ -74,6 +80,9 @@ public:
     [[nodiscard]] qreal contentY() const;
     [[nodiscard]] qreal contentWidth() const;
     [[nodiscard]] qreal contentHeight() const;
+    [[nodiscard]] qreal maxContentLength() const;
+    [[nodiscard]] qreal maxContentDepth() const;
+    [[nodiscard]] qreal popupDistance() const;
 
     [[nodiscard]] bool isPreviewKeyboardActive() const;
     [[nodiscard]] int focusedThumbnailIndex() const;
@@ -154,6 +163,8 @@ Q_SIGNALS:
     void visibleChanged(bool visible);
     void parentIndexChanged();
     void positionChanged();
+    void availableSizeChanged();
+    void popupDistanceChanged();
     void contentSizeChanged();
     void previewKeyboardActiveChanged();
     void focusedThumbnailIndexChanged();
@@ -195,6 +206,9 @@ private:
     qreal m_contentY = 0;
     qreal m_contentWidth = 280;
     qreal m_contentHeight = 200;
+    qreal m_maxContentLength = 0;
+    qreal m_maxContentDepth = 0;
+    qreal m_popupDistance = 0;
     qreal m_itemPos = 0; // icon position in dock-surface-local coordinates
     qreal m_itemExtent = 0;
 

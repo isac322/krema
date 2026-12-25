@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Krema Contributors
 
 import QtQuick
+import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import QtQuick.Shapes
 import org.kde.kirigami as Kirigami
@@ -16,17 +17,30 @@ SettingsPage {
     // The zoom handle sits on the side of the icon that faces away from the
     // screen edge. Beside a side dock, which fills the stage's height, there
     // is only room for a short line.
-    hint: sideDock ? i18n("Drag the corner, gap or icon edge")
-        : DockSettings.edge === 0 ? i18n("Drag the corner, the gap or the bottom of the big icon")
-        : i18n("Drag the corner, the gap or the top of the big icon")
-    settingKeys: ["IconSize", "IconSpacing", "MaxZoomFactor", "ZoomStyle", "ZoomAnimationPreset",
+    hint: sideDock ? i18n("Drag the corner, gap, curve or icon edge")
+        : DockSettings.edge === 0 ? i18n("Drag the corner, the gap, the curve or the bottom of the big icon")
+        : i18n("Drag the corner, the gap, the curve or the top of the big icon")
+    settingKeys: ["IconSize", "IconSpacing", "MaxZoomFactor", "ZoomStyle", "ZoomSpreadFactor", "ZoomAnimationPreset",
         "ZoomInDuration", "ZoomOutDuration", "ZoomInEasing", "ZoomOutEasing"]
 
+    hiddenSettingHints: ({ [i18n("Zoom spread")]: { group: i18n("Zoom factor"), text: i18n("Turn on zoom to edit") } })
+
     readonly property ZoomAnimationProfile zoomProfile: ZoomAnimationProfile {}
-    readonly property bool zoomEnabled: DockSettings.maxZoomFactor > 1.0
+    /// The screens that zoom by a factor of their own, the strongest first.
+    readonly property var zoomingScreens: SettingsWindow.zoomOverrides.filter(screen => screen.factor > 1)
+        .sort((a, b) => b.factor - a.factor)
+    /// Some dock magnifies its icons: the style, spread and animation matter.
+    readonly property bool zoomEnabled: DockSettings.maxZoomFactor > 1.0 || zoomingScreens.length > 0
+    /// Which zoom the stage shows, while a screen has its own.
+    readonly property string zoomNote: DockSettings.maxZoomFactor <= 1.0 && zoomingScreens.length > 0
+        ? i18nc("@info on the zoom curve, %1 is a screen", "Curve as on %1 · zoom is off in these settings", zoomingScreens[0].name)
+        : SettingsWindow.zoomOverrides.length > 0
+        ? i18nc("@info %1 is a list of screens", "Not shown: the own zoom of %1", SettingsWindow.zoomOverrides.map(screen => screen.name).join(", "))
+        : ""
     readonly property bool zoomCustom: DockSettings.zoomAnimationPreset === zoomProfile.customPreset
-    /// Zoom played by the tiles: at least clearly visible.
-    readonly property real sampleZoom: Math.max(DockSettings.maxZoomFactor, 1.5)
+    /// Zoom played by the animation tiles: at least clearly visible, and at
+    /// most as strong as leaves something to see of the resting icon.
+    readonly property real sampleZoom: Math.max(1.5, Math.min(DockSettings.maxZoomFactor, 3))
     readonly property bool sideDock: DockSettings.edge === 2 || DockSettings.edge === 3
     /// A dock on a side edge needs taller tiles.
     readonly property real styleTileHeight: Kirigami.Units.gridUnit * (sideDock ? 13 : 6)
@@ -41,7 +55,8 @@ SettingsPage {
     exactValues: [
         { key: "iconSize", label: i18n("Icon size"), from: 24, to: 96, step: 1, decimals: 0, scale: 1, suffix: i18n("px") },
         { key: "iconSpacing", label: i18n("Icon spacing"), from: 0, to: 64, step: 1, decimals: 0, scale: 1, suffix: i18n("px") },
-        { key: "maxZoomFactor", label: i18n("Zoom factor"), from: 1.0, to: 2.0, step: 0.05, decimals: 2, scale: 1, suffix: i18nc("@label multiplication sign after a factor", "×") },
+        { key: "maxZoomFactor", label: i18n("Zoom factor"), from: 1.0, to: SettingsWindow.highestZoomFactor, step: 0.05, decimals: 2, scale: 1, suffix: i18nc("@label multiplication sign after a factor", "×") },
+        { key: "zoomSpreadFactor", label: i18n("Zoom spread"), from: 0.6, to: 2.4, step: 0.05, decimals: 2, scale: 1, suffix: i18nc("@label unit, a width measured in icons", "icons"), enabled: zoomEnabled, disabledReason: i18n("Turn on zoom to edit") },
         { key: "zoomInDuration", label: i18n("Zoom-in duration"), from: 0, to: 1000, step: 10, decimals: 0, scale: 1, suffix: i18n("ms"), enabled: zoomEnabled && zoomCustom, disabledReason: durationHint },
         { key: "zoomOutDuration", label: i18n("Zoom-out duration"), from: 0, to: 1000, step: 10, decimals: 0, scale: 1, suffix: i18n("ms"), enabled: zoomEnabled && zoomCustom, disabledReason: durationHint }
     ]
@@ -75,7 +90,20 @@ SettingsPage {
             : factor < 1.3 ? i18n("Subtle")
             : factor < 1.7 ? i18n("Clear")
             : factor < 2.0 ? i18n("Strong")
-            : i18n("Double size")
+            : factor < 2.5 ? i18n("Double size")
+            : factor < 3.5 ? i18n("Triple size")
+            : factor < 4.5 ? i18n("Four times the size")
+            : factor < 5.5 ? i18n("Five times the size")
+            : factor < 6.5 ? i18n("Six times the size")
+            : factor < 7.5 ? i18n("Seven times the size")
+            : i18n("Eight times the size")
+    }
+
+    function spreadWords(spread) {
+        return spread < 0.9 ? i18n("Narrow")
+            : spread < 1.5 ? i18n("Medium")
+            : spread < 2.0 ? i18n("Wide")
+            : i18n("Very wide")
     }
 
     // The first `count` preview apps; the magnified one, `front`, is running.
@@ -133,22 +161,41 @@ SettingsPage {
             // side it is one at which about 290 real pixels fill the stage, so
             // the default dock has room to grow before the scale gives way.
             readonly property real freeUnit: vertical ? cornerRoom / 146
-                : 1.6 * Math.min(...limitsFor(layoutFor(96, 4, 1.6), 96, 1.6))
+                : 1.6 * Math.min(...limitsFor(layoutFor(96, 4, 1.6, 1.2), 96, 1.6))
 
             // Scales that keep the dock inside the stage along and across the
             // edge. They fall more slowly than the dock grows, so a handle
-            // always moves outwards with its value; the constants make the
-            // largest dock end at the margins, a side dock slightly inside
-            // them. A side dock has width to spare.
+            // moves outwards with its value, and the largest dock at the
+            // highest zoom ends at the margins. A side dock has width to
+            // spare, but a wide curve is longer than its three icons.
             function limitsFor(layout, icon, zoom) {
+                const eased = (room, extent, largest, ease) => room * (1 + ease / largest) / (extent + ease)
                 if (vertical) {
-                    return [Math.max(0.05, 1.24 * cornerRoom / (layout.corner + 0.4 * (icon + 2 * pad)))]
+                    return [eased(cornerRoom, layout.corner, largestLayout.corner, 60),
+                        eased(cornerRoom, layout.flank, largestLayout.flank, 60)]
                 }
-                const along = 1.29 * cornerRoom / (layout.corner + icon + 2 * pad)
-                const tallest = pad + 96 * 2
-                const across = Math.min(crownRoom / (tallest + floatReal), (crownRoom - lift) / tallest)
-                const ease = 90
-                return [Math.max(0.05, along), Math.max(0.05, across * (ease + 96 * 2) / (ease + icon * zoom))]
+                const largest = cornerHandle.maximumValue * crownHandle.maximumValue
+                const room = Math.min(crownRoom * largest / (pad + largest + floatReal), (crownRoom - lift) * largest / (pad + largest))
+                return [eased(cornerRoom, layout.corner, largestLayout.corner, 110), eased(room, icon * zoom, largest, 110)]
+                    .map(limit => Math.max(0.02, limit))
+            }
+            // The longest dock and the widest curve, with the icons touching
+            // or, in the style that does not grow, far apart.
+            readonly property var largestLayout: {
+                const layouts = [gapHandle.minimumValue, gapHandle.maximumValue].map(gap =>
+                    layoutFor(cornerHandle.maximumValue, gap, crownHandle.maximumValue, flankHandle.maximumValue))
+                return { corner: Math.max(...layouts.map(layout => layout.corner)),
+                    flank: Math.max(...layouts.map(layout => layout.flank)) }
+            }
+
+            // The zoom of the curve: without a zoom in these settings, that of
+            // the screen with the strongest one. The icons keep theirs.
+            readonly property real curveZoom: dock.maxZoomFactor > 1 ? dock.maxZoomFactor : page.zoomingScreens[0]?.factor ?? 1
+
+            // Scale at which the dock and the curve of any screen fit.
+            function fittingUnit(layout, icon, gap, zoom, spread) {
+                const strongest = Math.max(zoom, page.zoomingScreens[0]?.factor ?? 1)
+                return unitFor(strongest > zoom ? layoutFor(icon, gap, strongest, spread) : layout, icon, strongest)
             }
 
             // Smooth minimum of the free scale and the limits.
@@ -161,31 +208,84 @@ SettingsPage {
 
             // --- Geometry with the front icon magnified ---
 
+            // Half the width of the zoom curve at `depth` Gaussian widths from
+            // its middle, in real pixels. Neighbours that move aside stretch
+            // the curve by the integral of the zoom.
+            function reachAt(depth, icon, gap, zoom, spread) {
+                const growth = dock.zoomStyle === 1 ? 0 : (zoom - 1) * icon / (icon + gap)
+                return icon * spread * (depth + growth * Math.sqrt(Math.PI) / 2 * erf(depth))
+            }
+
+            // Inverse of reachAt().
+            function depthAt(reach, icon, gap, zoom, spread) {
+                let low = 0
+                let high = 8
+                for (let i = 0; i < 24; ++i) {
+                    const middle = (low + high) / 2
+                    if (reachAt(middle, icon, gap, zoom, spread) < reach) {
+                        low = middle
+                    } else {
+                        high = middle
+                    }
+                }
+                return low
+            }
+
+            // Abramowitz and Stegun 7.1.25, for x >= 0; off by 2.5e-5 at most.
+            function erf(x) {
+                const t = 1 / (1 + 0.47047 * x)
+                return 1 - t * (0.3480242 + t * (-0.0958798 + t * 0.7478556)) * Math.exp(-x * x)
+            }
+
             // In real pixels: the zoom layout, the padding at the panel's
             // ends, the distance of the front icon from the leading end (left
-            // or top) and that of the corner from the origin.
-            function layoutFor(icon, gap, zoom) {
+            // or top), that of the corner from the origin and that of the
+            // curve's flank from the front icon.
+            function layoutFor(icon, gap, zoom, spread) {
                 const content = dock.count * icon + (dock.count - 1) * gap
                 const cursor = front * (icon + gap) + icon / 2
-                const zoomed = SettingsWindow.zoomLayout(dock.count, 0, icon, gap, -1, 0, -pad, content + pad, zoom, dock.zoomStyle,
-                    zoom > 1.0, cursor, -Infinity, Infinity)
+                const zoomed = SettingsWindow.zoomLayout(dock.count, 0, icon, gap, -1, 0, -pad, content + pad, zoom,
+                    dock.zoomStyle, spread, zoom > 1.0, cursor, -Infinity, Infinity)
                 // A short dock keeps the minimum length of MiniDock.restLengthReal.
                 const end = Math.max(pad, (Kirigami.Units.gridUnit * 6 - content) / 2)
                 return {
                     zoomed: zoomed,
                     end: end,
                     crown: end + cursor + (zoomed.offsets[front] ?? 0) + zoomed.leadingGrowth,
-                    corner: (content + zoomed.leadingGrowth + zoomed.trailingGrowth) / 2 + end
+                    corner: (content + zoomed.leadingGrowth + zoomed.trailingGrowth) / 2 + end,
+                    flank: reachAt(flankDepth, icon, gap, zoom, spread)
                 }
+            }
+
+            // Where on the curve its handle sits: at 40% of its height.
+            readonly property real flankDepth: 0.957
+            // Handles whose centres are this far apart on one axis do not
+            // cover each other's grab areas.
+            readonly property real handleRoom: 34
+
+            // 1 while handles `apart` on one axis have to be kept apart on
+            // the other one, 0 when they are clear of each other.
+            function crowding(apart) {
+                return Math.max(0, Math.min(1, (handleRoom + 10 - apart) / 10))
+            }
+
+            // How far the flank's handle moves down the curve, where a small
+            // zoom would bring the narrowest curve too close to the zoom
+            // handle. Independent of the spread, so that a drag is not affected.
+            function flankPush(icon, gap, zoom) {
+                const narrowest = layoutFor(icon, gap, zoom, flankHandle.minimumValue)
+                const unit = fittingUnit(narrowest, icon, gap, zoom, flankHandle.minimumValue)
+                const below = Kirigami.Units.gridUnit / 2 + icon * (zoom - 1) * (1 - Math.exp(-flankDepth * flankDepth)) * unit
+                return Math.max(0, handleRoom - narrowest.flank * unit) * crowding(below)
             }
 
             // In stage pixels. Distances along the edge count from the origin
             // towards the corner, distances across it from the dock's side of
             // the stage.
-            function shapeFor(icon, gap, zoom) {
-                const layout = layoutFor(icon, gap, zoom)
+            function shapeFor(icon, gap, zoom, spread) {
+                const layout = layoutFor(icon, gap, zoom, spread)
                 const zoomed = layout.zoomed
-                const unit = unitFor(layout, icon, zoom)
+                const unit = fittingUnit(layout, icon, gap, zoom, spread)
                 const inset = vertical ? page.sideDockCentre(width) - (icon / 2 + pad) * unit
                     : Math.max(floatReal * unit, lift)
                 const along = distance => (vertical ? layout.corner - distance : distance - layout.corner) * unit
@@ -194,36 +294,68 @@ SettingsPage {
                 const outer = vertical ? 0 : dock.count - 1
                 const inner = vertical ? 1 : dock.count - 2
                 const inwards = vertical ? 1 : -1
-                const scale = zoomed.scales[outer] ?? 1
-                const slot = dock.zoomStyle === 1 ? icon : icon * scale
-                const gapEdge = layout.end + outer * (icon + gap) + icon / 2 + (zoomed.offsets[outer] ?? 0) + zoomed.leadingGrowth
-                    + inwards * slot / 2
-                const tallest = Math.max(scale, zoomed.scales[inner] ?? 1)
+                // Side of an icon as drawn, `side` -1 leading or 1 trailing.
+                const edgeOf = (index, side) => layout.end + index * (icon + gap) + icon / 2 + (zoomed.offsets[index] ?? 0)
+                    + zoomed.leadingGrowth + side * icon * (dock.zoomStyle === 1 ? 1 : zoomed.scales[index] ?? 1) / 2
+                const gapEdge = edgeOf(outer, inwards)
+                // The gap may be drawn a little off its set size.
+                const drawnGap = Math.max(0, (edgeOf(inner, -inwards) - gapEdge) * inwards)
+                const tallest = Math.max(zoomed.scales[outer] ?? 1, zoomed.scales[inner] ?? 1)
                 const crownInset = inset + (pad + icon * zoom) * unit
+                const corner = layout.corner * unit
+                const thickness = (icon + 2 * pad) * unit
                 // The grip stands beside the icons at the gap, and farther out
-                // where a small dock brings it close to the zoom handle.
+                // where a small dock brings it close to the zoom handle or the
+                // corner.
                 const grid = Kirigami.Units.gridUnit
                 const beside = inset + Math.max(icon + 2 * pad, pad + icon * tallest) * unit + grid
-                const apart = Math.abs(gapEdge - layout.crown) * unit
-                const clear = crownInset + grid / 2 + Math.sqrt(Math.max(0, 4 * grid * grid - apart * apart))
-                const crowding = Math.max(0, Math.min(1, (2 * grid - apart) * 2 / grid))
+                // The zoom handle stands just clear of the icon, or farther out
+                // where a short dock brings the corner close.
+                const crownHandleInset = crownInset + grid / 2
+                    + Math.max(0, inset + thickness + handleRoom - crownInset - grid / 2) * crowding(corner)
+                const overCrown = crownHandleInset + handleRoom - beside
+                const overCorner = inset + thickness + handleRoom - beside
+                const gripInset = beside + Math.max(0,
+                    overCrown * crowding(Math.abs(gapEdge - layout.crown) * unit),
+                    overCorner * crowding(corner - along(gapEdge)))
                 return {
                     unit: unit,
                     inset: inset,
-                    corner: layout.corner * unit,
-                    thickness: (icon + 2 * pad) * unit,
-                    gap: along(gapEdge + inwards * gap / 2),
+                    corner: corner,
+                    thickness: thickness,
+                    gap: along(gapEdge + inwards * drawnGap / 2),
+                    gapBreadth: drawnGap * unit,
                     // Its outer side, the inner edge of the outermost icon.
                     gapEdge: along(gapEdge),
-                    gripInset: beside + Math.max(0, clear - beside) * crowding,
+                    gripInset: gripInset,
                     crown: along(layout.crown),
                     crownInset: crownInset,
+                    crownHandleInset: crownHandleInset,
                     // Leading end of the resting panel, from the origin.
                     restStart: (zoomed.leadingGrowth - layout.corner) * unit
                 }
             }
 
-            readonly property var shape: shapeFor(dock.iconSize, dock.iconSpacing, dock.maxZoomFactor)
+            readonly property var shape: shapeFor(dock.iconSize, dock.iconSpacing, dock.maxZoomFactor, dock.zoomSpreadFactor)
+
+            // How far out from the front icon the flank's handle is, in stage
+            // pixels.
+            readonly property real flankReach: reachAt(flankDepth, dock.iconSize, dock.iconSpacing, curveZoom,
+                dock.zoomSpreadFactor) * shape.unit + flankPush(dock.iconSize, dock.iconSpacing, curveZoom)
+
+            // How far from the dock's side the curve is `depth` widths from
+            // its middle, and its point there on `side` 1, towards the corner,
+            // or -1.
+            function curveInset(depth) {
+                return shape.inset + (pad + dock.iconSize * (1 + (curveZoom - 1) * Math.exp(-depth * depth))) * shape.unit
+            }
+            function curvePoint(depth, side) {
+                const reach = reachAt(depth, dock.iconSize, dock.iconSpacing, curveZoom, dock.zoomSpreadFactor)
+                return pointAt(shape.crown + side * reach * shape.unit, curveInset(depth))
+            }
+            function curveDepthAt(reach) {
+                return depthAt(reach / shape.unit, dock.iconSize, dock.iconSpacing, curveZoom, dock.zoomSpreadFactor)
+            }
 
             // Stage point `along` from the origin, `inset` from the dock's side.
             function pointAt(along, inset) {
@@ -242,16 +374,50 @@ SettingsPage {
             // The scale changes with the value, so a drag looks up the value
             // that puts the handle under the pointer. `measure` is how far the
             // handle is out along `axis` for a value; it grows with the value.
+            // At the highest zooms the scale gives way almost as fast as the
+            // dock grows, and a pixel would be worth many steps: `slack` adds
+            // that many pixels per unit, by which the handle leaves its place
+            // until it is released (see `strain`). A value close to `detent`
+            // snaps to it.
             property var drag: null
+            /// How far the held handle is pulled off its place along its axis.
+            property real strain: 0
+            readonly property real zoomSlack: 0.25 * Math.max(0, dock.maxZoomFactor - 2)
 
-            function beginDrag(handle, axis, measure, write) {
+            function beginDrag(handle, axis, measure, write, slack = 0, detent = NaN) {
+                const slackened = value => measure(value) + slack * (value - handle.minimumValue)
+                relax.stop()
+                strain = 0
                 drag = {
-                    handle: handle, axis: axis, measure: measure, write: write,
-                    start: measure(handle.value), pressed: -1
+                    handle: handle, axis: axis, measure: slackened, write: write, slack: slack,
+                    detent: detent, detentAt: isNaN(detent) ? NaN : slackened(detent),
+                    value: handle.value, start: slackened(handle.value), pressed: -1
                 }
                 drag.pressed = stepAt(drag.start)
-                drag.lowest = measure(handle.minimumValue)
-                drag.highest = measure(handle.maximumValue)
+                drag.lowest = slackened(handle.minimumValue)
+                drag.highest = slackened(handle.maximumValue)
+            }
+
+            function strainOf(handle) {
+                return drag?.handle === handle ? strain : 0
+            }
+
+            NumberAnimation {
+                id: relax
+
+                target: hero
+                property: "strain"
+                to: 0
+                duration: Kirigami.Units.longDuration
+                easing.type: Easing.OutCubic
+            }
+            Connections {
+                target: hero.drag?.handle ?? null
+                function onPressedChanged() {
+                    if (!hero.drag.handle.pressed) {
+                        relax.restart()
+                    }
+                }
             }
 
             // Nearest step of the dragged handle for a distance.
@@ -277,17 +443,18 @@ SettingsPage {
                 const from = mapFromItem(null, pointer.point.scenePressPosition)
                 const to = mapFromItem(null, pointer.point.scenePosition)
                 const distance = drag.start + (to.x - from.x) * drag.axis.x + (to.y - from.y) * drag.axis.y
-                if (drag.handle === gapHandle) {
-                    const beyond = distance - Math.max(drag.lowest, Math.min(drag.highest, distance))
-                    gapHandle.strain = Kirigami.Units.gridUnit * beyond / (Math.abs(beyond) + Kirigami.Units.gridUnit * 3)
-                }
-                const step = stepAt(distance)
+                const atDetent = Math.abs(distance - drag.detentAt) < Kirigami.Units.gridUnit / 3
+                const step = atDetent ? Math.round((drag.detent - drag.handle.minimumValue) / drag.handle.stepSize) : stepAt(distance)
+                const value = step === drag.pressed ? drag.value : drag.handle.minimumValue + step * drag.handle.stepSize
+                const beyond = distance - Math.max(drag.lowest, Math.min(drag.highest, distance))
+                strain = drag.slack * (value - drag.value)
+                    + (drag.handle === gapHandle ? Kirigami.Units.gridUnit * beyond / (Math.abs(beyond) + Kirigami.Units.gridUnit * 3) : 0)
                 // A plain click never rounds a value between two steps.
                 if (step === drag.pressed) {
                     return
                 }
                 drag.pressed = -1
-                drag.write(drag.handle.minimumValue + step * drag.handle.stepSize)
+                drag.write(value)
             }
 
             DesktopStage {
@@ -322,60 +489,12 @@ SettingsPage {
                 }
             }
 
-            // Reach of the zoom.
-            Shape {
-                id: dome
-
-                anchors.fill: parent
-                preferredRendererType: Shape.CurveRenderer
-                opacity: crownHandle.pressed || crownHandle.hovered || (crownHandle.activeFocus && hero.keyboardFocus) ? 1 : 0
-                visible: opacity > 0
-                Behavior on opacity {
-                    NumberAnimation { duration: Kirigami.Units.shortDuration; easing.type: Easing.OutCubic }
-                }
-
-                ShapePath {
-                    strokeColor: Qt.alpha(Kirigami.Theme.highlightColor, 0.75)
-                    strokeWidth: 2
-                    fillColor: Qt.alpha(Kirigami.Theme.highlightColor, 0.1)
-                    capStyle: ShapePath.RoundCap
-                    joinStyle: ShapePath.RoundJoin
-
-                    PathPolyline {
-                        path: {
-                            if (!dome.visible) {
-                                return []
-                            }
-                            const shape = hero.shape
-                            const iconPx = dock.iconSize * shape.unit
-                            const zoom = dock.maxZoomFactor
-                            // Spread of krema::parabolicZoomFactor().
-                            const sigma = iconPx * 1.2
-                            // Neighbours that move aside stretch the curve by the
-                            // integral of the zoom; tanh stands in for erf.
-                            const stretch = dock.zoomStyle === 1 ? 0
-                                : (zoom - 1) * dock.iconSize / (dock.iconSize + dock.iconSpacing) * sigma * Math.sqrt(Math.PI) / 2
-                            const samples = 48
-                            const result = []
-                            for (let i = 0; i <= samples; ++i) {
-                                const reach = (i / samples - 0.5) * 5
-                                const rise = iconPx * (1 + (zoom - 1) * Math.exp(-reach * reach))
-                                result.push(hero.pointAt(
-                                    shape.crown + reach * sigma + stretch * Math.tanh(1.2025 * reach),
-                                    shape.inset + hero.pad * shape.unit + rise))
-                            }
-                            return result
-                        }
-                    }
-                }
-            }
-
             // The gap between two guides that lead to its grip beside the
             // icons. Faint until the grip is in use.
             Rectangle {
                 id: gapLight
 
-                readonly property real breadth: Math.max(1, dock.iconSpacing * hero.shape.unit)
+                readonly property real breadth: Math.max(1, hero.shape.gapBreadth)
                 readonly property real reach: hero.shape.gripInset - hero.shape.inset
                     - Kirigami.Units.gridUnit + Kirigami.Units.smallSpacing
                 readonly property real across: hero.acrossAt(hero.shape.inset, reach)
@@ -406,6 +525,137 @@ SettingsPage {
                 }
             }
 
+            // The bell curve that magnifies the icons, over their tops. Quiet
+            // until the zoom or its spread is in use.
+            Shape {
+                id: curve
+
+                readonly property bool lit: flankHandle.active || curveGrab.near || crownHandle.pressed || crownHandle.hovered
+                    || (crownHandle.activeFocus && hero.keyboardFocus)
+                readonly property var points: {
+                    if (!visible) {
+                        return []
+                    }
+                    // 2.2 Gaussian widths: down to 1% of its height.
+                    const result = []
+                    for (let i = -44; i <= 44; ++i) {
+                        result.push(hero.curvePoint(Math.abs(i) / 20, i < 0 ? -1 : 1))
+                    }
+                    return result
+                }
+
+                anchors.fill: parent
+                visible: opacity > 0
+                opacity: !page.zoomEnabled ? 0 : lit ? 1 : 0.6
+                Behavior on opacity {
+                    NumberAnimation { duration: Kirigami.Units.shortDuration; easing.type: Easing.OutCubic }
+                }
+                preferredRendererType: Shape.CurveRenderer
+
+                // Sets the curve off from any wallpaper.
+                ShapePath {
+                    strokeColor: Qt.alpha(Kirigami.Theme.backgroundColor, 0.6)
+                    strokeWidth: 4
+                    fillColor: "transparent"
+                    capStyle: ShapePath.RoundCap
+                    joinStyle: ShapePath.RoundJoin
+                    PathPolyline { path: curve.points }
+                }
+                ShapePath {
+                    strokeColor: Kirigami.Theme.highlightColor
+                    strokeWidth: 2
+                    fillColor: Qt.alpha(Kirigami.Theme.highlightColor, curve.lit ? 0.12 : 0)
+                    capStyle: ShapePath.RoundCap
+                    joinStyle: ShapePath.RoundJoin
+                    PathPolyline { path: curve.points }
+                }
+            }
+
+            // Takes hold of the curve anywhere on its flanks.
+            MouseArea {
+                id: curveGrab
+
+                /// The pointer is on a flank.
+                property bool near: false
+
+                // The depth of the curve under a point, or NaN beside it and
+                // at its ends, which hardly move with the spread.
+                function depthAt(x, y) {
+                    const along = (hero.vertical ? hero.originAlong - y : x - hero.originAlong) - hero.shape.crown
+                    const inset = dock.edge === 1 || dock.edge === 3
+                        ? hero.acrossSize - (hero.vertical ? x : y) : (hero.vertical ? x : y)
+                    const depth = hero.curveDepthAt(Math.abs(along))
+                    if (depth < 0.4 || depth > 1.7) {
+                        return NaN
+                    }
+                    // Distance from the tangent.
+                    const a = hero.curvePoint(depth - 0.05, 1)
+                    const b = hero.curvePoint(depth + 0.05, 1)
+                    const slope = hero.vertical ? (b.x - a.x) / (b.y - a.y) : (b.y - a.y) / (b.x - a.x)
+                    const distance = Math.abs(inset - hero.curveInset(depth)) / Math.sqrt(1 + slope * slope)
+                    return distance <= Kirigami.Units.gridUnit / 2 ? depth : NaN
+                }
+
+                anchors.fill: parent
+                enabled: page.zoomEnabled
+                hoverEnabled: true
+                preventStealing: true
+                cursorShape: !near ? Qt.ArrowCursor : hero.vertical ? Qt.SizeVerCursor : Qt.SizeHorCursor
+                onPositionChanged: mouse => {
+                    if (!pressed) {
+                        near = !isNaN(depthAt(mouse.x, mouse.y))
+                    }
+                }
+                onExited: near = false
+                onPressed: mouse => {
+                    const depth = depthAt(mouse.x, mouse.y)
+                    if (isNaN(depth)) {
+                        mouse.accepted = false
+                        return
+                    }
+                    near = true
+                    flankHandle.grabDepth = depth
+                    flankHandle.grabSide = (hero.vertical ? hero.originAlong - mouse.y : mouse.x - hero.originAlong) > hero.shape.crown ? 1 : -1
+                    flankHandle.grab()
+                }
+                onReleased: letGo()
+                onCanceled: letGo()
+
+                function letGo() {
+                    flankHandle.release()
+                    flankHandle.grabDepth = hero.flankDepth
+                    flankHandle.grabSide = -1
+                }
+            }
+
+            // Says which zoom this is while a screen has its own.
+            Rectangle {
+                id: zoomNotePill
+
+                readonly property real margin: Kirigami.Units.largeSpacing
+
+                // Clear of the dock, the curve's crown and the hint.
+                x: dock.edge === 2 ? parent.width - width - margin : margin
+                y: dock.edge === 0 ? parent.height - height - Math.max(margin, page.hintInset) : margin
+                width: zoomNoteLabel.width + Kirigami.Units.largeSpacing * 2
+                height: zoomNoteLabel.implicitHeight + Kirigami.Units.smallSpacing * 2
+                radius: height / 2
+                visible: page.zoomNote.length > 0
+                color: Qt.alpha(Kirigami.Theme.backgroundColor, 0.82)
+                border.width: 1
+                border.color: Qt.alpha(Kirigami.Theme.textColor, 0.1)
+
+                QQC2.Label {
+                    id: zoomNoteLabel
+                    anchors.centerIn: parent
+                    width: Math.min(implicitWidth, hero.width - 2 * (zoomNotePill.margin + Kirigami.Units.largeSpacing))
+                    text: page.zoomNote
+                    elide: Text.ElideRight
+                    font: Kirigami.Theme.smallFont
+                    color: Kirigami.Theme.textColor
+                }
+            }
+
             // --- Handles ---
             // While one is pressed followPointer() sets the value; onMoved
             // serves the keyboard, the wheel, assistive technology and Escape.
@@ -413,7 +663,9 @@ SettingsPage {
             StageHandle {
                 id: cornerHandle
 
-                readonly property point spot: hero.pointAt(hero.shape.corner, hero.shape.inset + hero.shape.thickness)
+                readonly property real strain: hero.strainOf(cornerHandle) / 2
+                readonly property point spot: hero.pointAt(hero.shape.corner + strain,
+                    hero.shape.inset + hero.shape.thickness + strain)
 
                 function write(value) {
                     DockSettings.iconSize = Math.round(value)
@@ -435,9 +687,9 @@ SettingsPage {
                 onPressedChanged: {
                     if (pressed) {
                         hero.beginDrag(cornerHandle, axis, value => {
-                            const shape = hero.shapeFor(value, dock.iconSpacing, dock.maxZoomFactor)
+                            const shape = hero.shapeFor(value, dock.iconSpacing, dock.maxZoomFactor, dock.zoomSpreadFactor)
                             return shape.corner + shape.inset + shape.thickness
-                        }, write)
+                        }, write, hero.zoomSlack + (hero.vertical ? 0.25 : 0))
                     }
                 }
                 onMoved: value => {
@@ -452,9 +704,8 @@ SettingsPage {
 
                 // On the edge of the outermost icon, which the drag pulls away
                 // from the others.
-                readonly property point spot: hero.pointAt(hero.shape.gapEdge + strain, hero.shape.gripInset)
-                /// How far the pointer has stretched the grip past a limit.
-                property real strain: 0
+                readonly property point spot: hero.pointAt(hero.shape.gapEdge + hero.strainOf(gapHandle),
+                    hero.shape.gripInset)
 
                 function write(value) {
                     DockSettings.iconSpacing = Math.round(value)
@@ -477,21 +728,10 @@ SettingsPage {
                 valueText: page.spacingWords(DockSettings.iconSpacing)
                 onPressedChanged: {
                     if (pressed) {
-                        relax.stop()
-                        strain = 0
                         hero.beginDrag(gapHandle, axis,
-                            value => hero.shapeFor(dock.iconSize, value, dock.maxZoomFactor).gapEdge, write)
-                    } else {
-                        relax.start()
+                            value => hero.shapeFor(dock.iconSize, value, dock.maxZoomFactor, dock.zoomSpreadFactor).gapEdge,
+                            write, hero.zoomSlack)
                     }
-                }
-                NumberAnimation {
-                    id: relax
-                    target: gapHandle
-                    property: "strain"
-                    to: 0
-                    duration: Kirigami.Units.longDuration
-                    easing.type: Easing.OutCubic
                 }
                 onMoved: value => {
                     if (!pressed) {
@@ -503,8 +743,7 @@ SettingsPage {
             StageHandle {
                 id: crownHandle
 
-                // Just clear of the icon.
-                readonly property point spot: hero.pointAt(hero.shape.crown, hero.shape.crownInset + Kirigami.Units.gridUnit / 2)
+                readonly property point spot: hero.pointAt(hero.shape.crown, hero.shape.crownHandleInset)
 
                 function write(value) {
                     // Free of the binary noise of the steps.
@@ -519,14 +758,57 @@ SettingsPage {
                 kind: StageHandle.Dot
                 value: DockSettings.maxZoomFactor
                 minimumValue: 1.0
-                maximumValue: 2.0
+                maximumValue: SettingsWindow.highestZoomFactor
                 stepSize: 0.05
                 axis: hero.acrossAxis
                 valueText: page.zoomWords(DockSettings.maxZoomFactor)
                 onPressedChanged: {
                     if (pressed) {
                         hero.beginDrag(crownHandle, axis,
-                            value => hero.shapeFor(dock.iconSize, dock.iconSpacing, value).crownInset, write)
+                            value => hero.shapeFor(dock.iconSize, dock.iconSpacing, value, dock.zoomSpreadFactor).crownInset, write)
+                    }
+                }
+                onMoved: value => {
+                    if (!pressed) {
+                        write(value)
+                    }
+                }
+            }
+
+            // On the flank of the curve that faces away from the corner and the
+            // gap grip. The rest of the curve is its grab area as well.
+            StageHandle {
+                id: flankHandle
+
+                readonly property point spot: hero.pointAt(hero.shape.crown - hero.flankReach,
+                    hero.curveInset(hero.curveDepthAt(hero.flankReach)))
+                // Where the curve is held, see hero.reachAt(), and on which
+                // side: 1 towards the corner, else -1.
+                property real grabDepth: hero.flankDepth
+                property int grabSide: -1
+
+                function write(value) {
+                    DockSettings.zoomSpreadFactor = Math.round(value * 100) / 100
+                }
+
+                centerX: spot.x
+                centerY: spot.y
+                visible: page.zoomEnabled
+                settingName: i18n("Zoom spread")
+                exactKey: "zoomSpreadFactor"
+                suffix: i18nc("@label unit, a width measured in icons", "icons")
+                kind: hero.vertical ? StageHandle.VerticalGrip : StageHandle.HorizontalGrip
+                value: DockSettings.zoomSpreadFactor
+                minimumValue: 0.6
+                maximumValue: 2.4
+                stepSize: 0.05
+                axis: hero.alongAxis.times(grabSide)
+                bubbleBelow: DockSettings.edge === 0
+                valueText: page.spreadWords(DockSettings.zoomSpreadFactor)
+                onPressedChanged: {
+                    if (pressed) {
+                        hero.beginDrag(flankHandle, axis, value => hero.shapeFor(dock.iconSize, dock.iconSpacing, dock.maxZoomFactor, value).unit
+                            * hero.reachAt(grabDepth, dock.iconSize, dock.iconSpacing, hero.curveZoom, value), write, 0, 1.2)
                     }
                 }
                 onMoved: value => {
@@ -551,11 +833,12 @@ SettingsPage {
     }
 
     // A whole dock with its middle icon magnified, on the dock's own edge and
-    // framed alike in both styles: five icons, or three on a side edge.
+    // framed alike in every tile of a row: five icons, or three on a side edge.
     component StyleTile: DesktopStage {
         id: styleTile
 
         property alias zoomStyle: tileDock.zoomStyle
+        readonly property int count: page.sideDock ? 3 : 5
 
         anchors.fill: parent
         framed: false
@@ -565,20 +848,26 @@ SettingsPage {
         MiniDock {
             id: tileDock
 
-            // Strong enough to tell pushed from overlapped neighbours.
-            readonly property real zoom: Math.max(DockSettings.maxZoomFactor, 1.8)
+            // Strong enough to tell pushed from overlapped neighbours, and not
+            // so strong that the magnified icon hides them.
+            readonly property real zoom: Math.max(1.8, Math.min(DockSettings.maxZoomFactor, 3))
+            /// Room for the neighbours that move aside, in real pixels.
+            readonly property real grownReal: {
+                const grown = SettingsWindow.zoomLayout(count, 0, iconSize, iconSpacing, -1, 0, 0, restLengthReal, zoom,
+                    0, zoomSpreadFactor, true, middleIndex * (iconSize + iconSpacing) + iconSize / 2, -Infinity, Infinity)
+                return grown.leadingGrowth + grown.trailingGrowth
+            }
             readonly property real sideCentre: page.sideDockCentre(styleTile.width)
 
-            apps: page.sampleApps(page.sideDock ? 3 : 5, page.sideDock ? 1 : 2)
+            apps: page.sampleApps(styleTile.count, Math.floor(styleTile.count / 2))
             floating: false
             iconSize: 48
             iconSpacing: 4
             maxZoomFactor: zoom
             badgeDisplayMode: 2
             hoveredIndex: tileDock.middleIndex
-            // Neighbours that move aside add about two icons' growth.
             unit: Math.min((tileDock.vertical ? 0.95 * styleTile.height : 0.9 * styleTile.width)
-                    / (tileDock.restLengthReal + 2 * tileDock.iconSize * (zoom - 1)),
+                    / (tileDock.restLengthReal + grownReal),
                 0.85 * (tileDock.vertical ? styleTile.width : styleTile.height)
                     / (tileDock.iconSize * zoom + 2 * Kirigami.Units.largeSpacing))
             x: (tileDock.vertical

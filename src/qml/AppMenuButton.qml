@@ -8,14 +8,11 @@ import com.bhyoo.krema 1.0
 // The dock's app menu button: looks and zooms like a DockItem, but is no task.
 // It stays out of the task model, so task indices, shortcuts, reordering and
 // drops never see it. main.qml does its hover and click handling.
-Item {
+DockCell {
     id: button
 
     property bool isKeyboardFocused: false
-    property int iconSize: 48
-    property real maxZoomFactor: 1.6
-    /// Zoom and shift along the dock from the shared zoom layout.
-    property real currentScale: 1.0
+    /// Shift along the dock from the shared zoom layout.
     property real currentOffset: 0.0
     /// Fixed shift past the pinned/running separator slot.
     property real restOffset: 0
@@ -23,15 +20,12 @@ Item {
     property real itemCenterX: 0
 
     readonly property string displayName: i18n("App Menu")
-    // Same cell as DockItem: the icon plus the indicator strip at the screen edge.
-    readonly property int _indicatorSpace: 4 + Kirigami.Units.smallSpacing
     readonly property int _dotSize: 4
     readonly property real _dotInset: Math.round((_indicatorSpace - _dotSize) / 2)
 
     signal activated()
 
-    width: DockView.isVertical ? iconSize + _indicatorSpace : iconSize
-    height: DockView.isVertical ? iconSize : iconSize + _indicatorSpace
+    primaryTranslate: currentOffset + restOffset
 
     Accessible.role: Accessible.Button
     Accessible.name: displayName
@@ -39,19 +33,6 @@ Item {
     Accessible.focusable: true
     Accessible.focused: isKeyboardFocused
     Accessible.onPressAction: button.activated()
-
-    transform: [
-        Scale {
-            origin.x: DockView.edge === 2 ? 0 : DockView.edge === 3 ? button.width : button.width / 2
-            origin.y: DockView.edge === 0 ? 0 : DockView.edge === 1 ? button.height : button.height / 2
-            xScale: button.currentScale
-            yScale: button.currentScale
-        },
-        Translate {
-            x: DockView.isVertical ? 0 : button.currentOffset + button.restOffset
-            y: DockView.isVertical ? button.currentOffset + button.restOffset : 0
-        }
-    ]
 
     Rectangle {
         anchors.centerIn: icon
@@ -65,18 +46,18 @@ Item {
         Accessible.ignored: true
     }
 
-    Image {
+    DockIcon {
         id: icon
+        name: button.displayName
         x: DockView.edge === 2 ? button._indicatorSpace : 0
         y: DockView.edge === 0 ? button._indicatorSpace : 0
         width: button.iconSize
         height: button.iconSize
         source: "image://icon/" + AppMenu.iconName + "?v=" + DockView.iconCacheVersion
-        sourceSize: Qt.size(Math.ceil(button.iconSize * button.maxZoomFactor),
-                            Math.ceil(button.iconSize * button.maxZoomFactor))
-        smooth: true
-        opacity: AppMenu.open ? DockSettings.iconOpacityActive : DockSettings.iconOpacityInactive
-        Behavior on opacity {
+        pixels: button.iconPixels
+        opacity: button.opaqueWhenLarge(stateOpacity)
+        property real stateOpacity: AppMenu.open ? DockSettings.iconOpacityActive : DockSettings.iconOpacityInactive
+        Behavior on stateOpacity {
             NumberAnimation { duration: Kirigami.Units.shortDuration }
         }
         Accessible.ignored: true
@@ -84,6 +65,16 @@ Item {
 
     // Marks the open menu like the active window's dot.
     Rectangle {
+        id: dot
+        // Fills no more than the indicator space, measured from the icon.
+        transform: Scale {
+            origin.x: DockView.edge === 2 ? icon.x - dot.x
+                : DockView.edge === 3 ? icon.width - dot.x : dot.width / 2
+            origin.y: DockView.edge === 0 ? icon.y - dot.y
+                : DockView.edge === 1 ? icon.height - dot.y : dot.height / 2
+            xScale: button.indicatorScale
+            yScale: xScale
+        }
         width: button._dotSize
         height: width
         radius: width / 2

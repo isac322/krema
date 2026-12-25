@@ -183,6 +183,7 @@ public:
                                        qreal restBackgroundEnd,
                                        qreal maxZoomFactor,
                                        int style,
+                                       qreal spread,
                                        bool active,
                                        qreal cursor,
                                        qreal minEdge,

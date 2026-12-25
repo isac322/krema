@@ -20,6 +20,39 @@ TEST_CASE("Surface geometry calculations", "[geometry]")
         REQUIRE(krema::animationOverflowHeight(48, 8, 1.0) == 6);
         REQUIRE(krema::animationOverflowHeight(48, 8, 1.6) == 48);
         REQUIRE(krema::animationOverflowHeight(48, 8, 2.0) == 76);
+        // Past double size the indicator cell stops growing: 48 * 3 + 8 + 14 * 4 - 8.
+        REQUIRE(krema::animationOverflowHeight(48, 8, 4.0) == 200);
+    }
+
+    SECTION("The tooltip clears an icon magnified past double size")
+    {
+        REQUIRE(krema::tooltipClearance(48, 8, 1.6) == 0);
+        REQUIRE(krema::tooltipClearance(48, 8, 2.0) == 0);
+        REQUIRE(krema::tooltipClearance(48, 8, 4.0) == 144);
+        // 64 px of panel, 144 px of icon past it and the label's 90 px.
+        REQUIRE(krema::surfaceHeight(48, 8, 4.0, 90, 0) == 298);
+    }
+
+    SECTION("A magnified icon and its label fit on the screen")
+    {
+        const auto fits = [](int icon, double wanted, int tooltip, int depth, int length) {
+            return krema::fittingZoomFactor(wanted, icon, 8, tooltip, 8, depth, length);
+        };
+        // Room for all of it.
+        CHECK(fits(96, 8.0, 36, 1080, 1920) == 8.0);
+        CHECK(fits(96, 8.0, 278, 1920, 1080) == 8.0);
+        // Too shallow: the label ends exactly at the far screen edge.
+        for (int icon : {64, 96}) {
+            CAPTURE(icon);
+            const double zoom = fits(icon, 8.0, 36, 480, 1366);
+            CHECK(zoom < 8.0);
+            CHECK(icon + 2 * 8 + 8 + krema::tooltipClearance(icon, 8, zoom) + 36 == 480);
+        }
+        // Too short along the dock.
+        CHECK(fits(96, 8.0, 278, 1280, 480) == 5.0);
+        // Up to double size nothing changes, whatever the screen.
+        CHECK(fits(96, 2.0, 36, 100, 100) == 2.0);
+        CHECK(fits(96, 8.0, 36, 100, 100) == 2.0);
     }
 
     SECTION("Surface height includes all components")

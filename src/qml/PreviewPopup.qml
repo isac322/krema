@@ -275,6 +275,37 @@ Item {
         }
     }
 
+    // Columns and thumbnail width with which the windows fit the space beside
+    // the dock: one row at the size from the settings where there is room, else
+    // the arrangement with the largest thumbnails.
+    readonly property var thumbnailLayout: {
+        const small = Kirigami.Units.smallSpacing
+        const frame = 2 * Kirigami.Units.largeSpacing
+        const width = (DockView.isVertical ? PreviewController.maxContentDepth : PreviewController.maxContentLength) - frame
+        // Below the app name and the separator, above the media controls. Where
+        // those would leave no room for windows, the popup grows over the icon.
+        const available = DockView.isVertical ? PreviewController.maxContentLength : PreviewController.maxContentDepth
+        const media = mediaLoader.wanted ? mediaLoader.implicitHeight + 1 + 2 * small : 0
+        const height = Math.max(available - media, Math.min(available, 160))
+            - frame - Math.ceil(titleMetrics.height) - 1 - 2 * small
+        const count = Math.max(1, childWindowModel.count)
+        let best = { columns: count, thumbnailWidth: 0 }
+        for (let columns = count; columns > 0; --columns) {
+            const rows = Math.ceil(count / columns)
+            const cellWidth = (width - (columns - 1) * small) / columns
+            const cellHeight = (height - (rows - 1) * small) / rows
+            // A thumbnail's margins and the title below it.
+            const size = Math.floor(Math.min(DockSettings.previewThumbnailSize, cellWidth - 2 * small,
+                (cellHeight - Math.ceil(smallMetrics.height) - 3 * small) / 0.7))
+            if (size > best.thumbnailWidth) {
+                best = { columns: columns, thumbnailWidth: size }
+            }
+        }
+        return best
+    }
+    FontMetrics { id: titleMetrics; font.family: Kirigami.Theme.defaultFont.family; font.pointSize: Kirigami.Theme.defaultFont.pointSize; font.weight: Font.Bold }
+    FontMetrics { id: smallMetrics; font: Kirigami.Theme.smallFont }
+
     // The visible popup container
     Rectangle {
         id: popup
@@ -349,12 +380,18 @@ Item {
                 Layout.fillWidth: true
             }
 
-            // Grouped windows: horizontal row of thumbnails
-            Row {
+            // Grouped windows: a row of thumbnails, or several where it is
+            // too long
+            Grid {
                 id: groupedRow
                 Layout.alignment: Qt.AlignHCenter
+                columns: root.thumbnailLayout.columns
                 spacing: Kirigami.Units.smallSpacing
-                visible: PreviewController.visible && root.hasWindowContent
+                // Not tied to the popup's visibility: collapsed while hidden, it
+                // would shrink and grow back whenever it moves on to another
+                // app, and KWin leaves a surface that asks for that quickly at
+                // the small size.
+                visible: root.hasWindowContent
 
                 Repeater {
                     id: thumbnailRepeater
@@ -366,6 +403,7 @@ Item {
                     }
 
                     PreviewThumbnail {
+                        thumbnailWidth: root.thumbnailLayout.thumbnailWidth
                         // Get winId from QVariantList to preserve QVariant type
                         winId: (index >= 0 && index < root.parentWinIds.length)
                             ? root.parentWinIds[index] : undefined

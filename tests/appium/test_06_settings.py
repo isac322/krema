@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 Krema Contributors
-"""E2E automation of tests/e2e/scenarios/06-settings.md (SET-001..SET-032).
+"""E2E automation of tests/e2e/scenarios/06-settings.md (SET-001..SET-033).
 
 The real Kirigami settings window is driven with real pointer and
 keyboard input (KWin fake-input) and located through AT-SPI. Every test
@@ -1121,6 +1121,88 @@ def test_set010_zoom_style_cards_switch_zoom_live_and_persists(krema: Krema, app
     wait_until(lambda: has_state(krema.wait_for(instant_xpath), "enabled"), message="zoom animation presets enabled again")
     assert has_state(krema.wait_for(instant_xpath), "checked"), "disabling zoom must preserve the zoom animation preset"
     assert config_value(krema, "ZoomAnimationPreset") == "3"
+
+
+# ------------------------------------------------------------------- SET-033
+
+ZOOM_FACTOR_SLIDER = f"{SETTINGS}//slider[@name='Zoom factor']"
+ZOOM_SPREAD_SLIDER = f"{SETTINGS}//slider[@name='Zoom spread']"
+
+
+def drag_slider(krema: Krema, xpath: str, dx: int, dy: int) -> float:
+    """Drag the stage handle at ``xpath``; returns its value at rest."""
+    r = wait_stable(lambda: krema.screen_rect(scroll_into_view(krema, xpath), "settings"), duration=0.5)
+    x, y = r.center
+    inp.drag((x, y), (x + dx, y + dy))
+    return wait_stable(lambda: slider_value(krema.wait_for(xpath)))
+
+
+@pytest.mark.kremarc(
+    {
+        "PinnedLaunchers": [kcfg.launcher(i) for i in (env.TEST_APP2_ID, "org.kde.kwrite", "org.kde.kfind", "qt6-designer")],
+        "MaxZoomFactor": 1.6,
+        "PreviewEnabled": False,
+        "ZoomAnimationPreset": 3,
+    }
+)
+def test_set033_pulling_the_curve_changes_the_spread_live_and_persists(krema: Krema, apps: TestWindows) -> None:
+    apps.open("Alpha")
+    krema.wait_for_item("Alpha")
+    open_settings(krema)
+    open_page(krema, "Size & Zoom")
+    pid = krema.pid
+
+    def spread() -> float:
+        # KConfig may drop a key that is back at its default.
+        return float(config_value(krema, "ZoomSpreadFactor") or 1.2)
+
+    def neighbour() -> int:
+        mid, base, _rest, drawn = hovered_middle_layout(krema)
+        assert drawn[mid].width >= base * 1.5, f"middle item not zoomed: {drawn[mid]}"
+        return drawn[mid - 1].width
+
+    assert slider_value(krema.wait_for(ZOOM_SPREAD_SLIDER)) == pytest.approx(1.2)
+    normal = neighbour()
+
+    # The left flank of the curve, pulled outwards and past the limit.
+    wide = drag_slider(krema, ZOOM_SPREAD_SLIDER, -60, 0)
+    assert wide > 1.5
+    wait_until(lambda: spread() == pytest.approx(wide), message="kremarc follows the drag")
+    assert neighbour() > normal + 3, "a wider curve magnifies the neighbour more"
+    krema.move_away()
+
+    # One undo step for the whole drag.
+    inp.key("ctrl", "z")
+    wait_until(lambda: spread() == pytest.approx(1.2), message="undo returns to the default")
+    wait_until(lambda: not button_enabled(krema, "Undo"), message="one undo step for the whole drag")
+    inp.key("ctrl", "shift", "z")
+    wait_until(lambda: spread() == pytest.approx(wide), message="redo")
+
+    assert drag_slider(krema, ZOOM_SPREAD_SLIDER, 300, 0) == pytest.approx(0.6)
+    assert neighbour() < normal - 3, "a narrower curve magnifies the neighbour less"
+    krema.move_away()
+
+    # Keyboard.
+    focus_slider(krema, ZOOM_SPREAD_SLIDER)
+    inp.key("end")
+    wait_until(lambda: spread() == pytest.approx(2.4), message="End widens to the maximum")
+    assert krema.pid == pid and krema.is_running(), "zoom spread change must not restart krema"
+
+    # Without zoom there is no curve; its width is kept, also over a restart.
+    focus_slider(krema, ZOOM_FACTOR_SLIDER)
+    inp.key("home")
+    wait_until(
+        lambda: not any(has_state(el, "showing") for el in krema.find_all(ZOOM_SPREAD_SLIDER)), message="no curve at zoom 1.0"
+    )
+    inp.key("end")
+    wait_until(lambda: float(config_value(krema, "MaxZoomFactor") or 0) == 8.0, message="End zooms to eight times the size")
+    krema.restart()
+    open_settings(krema)
+    open_page(krema, "Size & Zoom")
+    wait_until(lambda: slider_value(krema.wait_for(ZOOM_SPREAD_SLIDER)) == pytest.approx(2.4), message="spread restored")
+    assert slider_value(krema.wait_for(ZOOM_FACTOR_SLIDER)) == pytest.approx(8.0)
+    mid, base, _rest, drawn = hovered_middle_layout(krema)
+    assert drawn[mid].width >= base * 7.6, f"eight times the size: {drawn[mid]} (rest {base})"
 
 
 # ------------------------------------------------------------------- SET-011

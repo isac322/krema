@@ -167,7 +167,8 @@ Quick reference: which scenarios to re-run when a source file changes.
 |---|---|
 | `src/qml/main.qml` (including the drag ghost) | 01, 02, 03, 04, 05, 06 (SET-021), 07 (VIS-004, VIS-009, VIS-010), 08 |
 | `src/qml/DockItem.qml` | 01, 02, 05, 06 |
-| `src/qml/DockIcon.qml` | 01, 02, 05, 06 |
+| `src/qml/DockCell.qml` | 01, 02, 05, 06, 08 |
+| `src/qml/DockIcon.qml` | 01, 02, 05, 06, 08 |
 | `src/qml/DragGhost.qml` | 05 |
 | `src/qml/ZoomAnimationProfile.qml` | 02, 06 |
 | `src/qml/shadowgeometry.js` | 06 |

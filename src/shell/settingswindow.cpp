@@ -3,6 +3,7 @@
 
 #include "settingswindow.h"
 
+#include "config/screensettings.h"
 #include "krema.h"
 #include "models/trashmanager.h"
 #include "multidockmanager.h"
@@ -344,6 +345,16 @@ QVariantList SettingsWindow::availableScreens() const
     return m_availableScreens;
 }
 
+QVariantList SettingsWindow::zoomOverrides() const
+{
+    return m_zoomOverrides;
+}
+
+qreal SettingsWindow::highestZoomFactor() const
+{
+    return m_settings->findItem(QStringLiteral("MaxZoomFactor"))->maxValue().toReal();
+}
+
 bool SettingsWindow::hasSelectedMonitorFallback() const
 {
     return m_hasSelectedMonitorFallback;
@@ -643,12 +654,38 @@ void SettingsWindow::updateAvailableScreens()
     if (fallbackChanged) {
         Q_EMIT hasSelectedMonitorFallbackChanged();
     }
+    updateZoomOverrides();
     updateScreenGeometry();
 }
 
 QColor SettingsWindow::customBorderColor() const
 {
     return computeBorderColor(BorderColorSource::Custom, m_settings->borderColor());
+}
+
+void SettingsWindow::updateZoomOverrides()
+{
+    const int mode = m_settings->monitorMode();
+    const bool primaryOnly = mode == MultiDockManager::PrimaryOnly || m_hasSelectedMonitorFallback;
+    const auto selectedOutputs = m_settings->selectedOutputs();
+    const auto *primary = OutputOrderMonitor::instance()->primaryScreen();
+    const auto config = KSharedConfig::openConfig(QStringLiteral("kremarc"));
+    QVariantList overrides;
+    const auto screens = QGuiApplication::screens();
+    for (const auto *screen : screens) {
+        const QString name = screen->name();
+        const bool hasDock = primaryOnly ? screen == primary : mode != MultiDockManager::SelectedScreens || selectedOutputs.contains(name);
+        if (hasDock && config->group(QStringLiteral("Screen-%1").arg(name)).hasKey(QStringLiteral("MaxZoomFactor"))) {
+            overrides.append(QVariantMap{
+                {QStringLiteral("name"), name},
+                {QStringLiteral("factor"), ScreenSettings(name, m_settings).maxZoomFactor()},
+            });
+        }
+    }
+    if (m_zoomOverrides != overrides) {
+        m_zoomOverrides = std::move(overrides);
+        Q_EMIT zoomOverridesChanged();
+    }
 }
 
 bool SettingsWindow::isStyleAvailable(int styleType) const
@@ -666,6 +703,7 @@ QVariantMap SettingsWindow::zoomLayout(int count,
                                        qreal restBackgroundEnd,
                                        qreal maxZoomFactor,
                                        int style,
+                                       qreal spread,
                                        bool active,
                                        qreal cursor,
                                        qreal minEdge,
@@ -681,6 +719,7 @@ QVariantMap SettingsWindow::zoomLayout(int count,
                              restBackgroundEnd,
                              maxZoomFactor,
                              style,
+                             spread,
                              active,
                              cursor,
                              minEdge,
@@ -699,6 +738,7 @@ void SettingsWindow::show(const QString &defaultModule)
 
 void SettingsWindow::open(const QString &defaultModule)
 {
+    updateZoomOverrides();
     if (m_configWindow) {
         // Already open: switch to the requested page and raise it.
         if (!defaultModule.isEmpty()) {

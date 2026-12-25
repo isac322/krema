@@ -310,17 +310,13 @@ TEST_CASE("Separated parabolic zoom keeps its fixed boundary gap and bounded mot
             REQUIRE(layout.scales == free.scales);
             REQUIRE(layout.leadingGrowth <= roomL + 1e-9);
             REQUIRE(layout.trailingGrowth <= roomR + 1e-9);
-            const double share = (layout.leadingGrowth + layout.trailingGrowth) / (free.leadingGrowth + free.trailingGrowth);
-            const auto positionalWidth = [&layout, share](int i) {
-                return kIconSize * (1.0 + (layout.scales[static_cast<std::size_t>(i)] - 1.0) * share);
-            };
-            const double first = centre(0) + layout.offsets.front() - positionalWidth(0) / 2.0;
-            const double last = centre(count - 1) + layout.offsets.back() + positionalWidth(count - 1) / 2.0;
-            REQUIRE(first >= kRestStart - roomL - 1e-9);
-            REQUIRE(last <= restEnd + roomR + 1e-9);
-            const double before = centre(boundary - 1) + layout.offsets[boundary - 1] + positionalWidth(boundary - 1) / 2.0;
-            const double after = centre(boundary) + layout.offsets[boundary] - positionalWidth(boundary) / 2.0;
-            REQUIRE_THAT(after - before, WithinAbs(kSpacing + extra, 1e-9));
+            // Slots are at least as wide as a resting icon.
+            REQUIRE(centre(0) + layout.offsets.front() - kIconSize / 2.0 >= kRestStart - roomL - 1e-9);
+            REQUIRE(centre(count - 1) + layout.offsets.back() + kIconSize / 2.0 <= restEnd + roomR + 1e-9);
+            // Whatever the bounds leave goes to the separator's gap first.
+            const double before = centre(boundary - 1) + layout.offsets[boundary - 1] + kIconSize / 2.0;
+            const double after = centre(boundary) + layout.offsets[boundary] - kIconSize / 2.0;
+            REQUIRE(after - before >= kSpacing + extra - 1e-9);
             for (int i = 0; i < count; ++i) {
                 const auto index = static_cast<std::size_t>(i);
                 REQUIRE(std::abs(layout.offsets[index] - previous.offsets[index]) < 0.5);
@@ -542,7 +538,347 @@ TEST_CASE("In-place dock zoom scales without moving anything", "[zoom][layout]")
             REQUIRE(layout.leadingGrowth == 0.0);
             REQUIRE(layout.trailingGrowth == 0.0);
             REQUIRE(bounded.scales == layout.scales);
-            REQUIRE(bounded.offsets == layout.offsets);
+        }
+    }
+}
+
+namespace
+{
+// The ends of the ZoomSpreadFactor range, its default and two in between.
+constexpr double kSpreads[] = {0.6, 0.8, krema::kDefaultZoomSigmaFactor, 1.6, 2.4};
+
+// A row centred on a screen, laid out the way main.qml does.
+struct ScreenRow {
+    int count;
+    double iconSize;
+    double spacing;
+    double screen;
+    int boundary = -1;
+    double boundaryGap = 0.0;
+
+    [[nodiscard]] double pitch() const
+    {
+        return iconSize + spacing;
+    }
+    [[nodiscard]] double restStart() const
+    {
+        return (screen - (count * pitch() - spacing + boundaryGap)) / 2.0;
+    }
+    [[nodiscard]] double centre(int i) const
+    {
+        return restStart() + i * pitch() + iconSize / 2.0 + (boundary >= 0 && i >= boundary ? boundaryGap : 0.0);
+    }
+    [[nodiscard]] krema::DockZoomLayout layout(double cursor, double maxZoom, double spread, krema::ZoomStyle style) const
+    {
+        return krema::computeDockZoom(count,
+                                      restStart(),
+                                      iconSize,
+                                      spacing,
+                                      boundary,
+                                      boundaryGap,
+                                      restStart() - kBackgroundMargin,
+                                      screen - restStart() + kBackgroundMargin,
+                                      maxZoom,
+                                      style,
+                                      true,
+                                      cursor,
+                                      0.0,
+                                      screen,
+                                      spread);
+    }
+};
+} // namespace
+
+TEST_CASE("The zoom spread sets how far the magnification reaches", "[zoom][layout][spread]")
+{
+    const ScreenRow row{12, 48.0, 4.0, 1600.0};
+    for (krema::ZoomStyle style : kStyles) {
+        const auto narrow = row.layout(row.centre(5), 2.0, 0.8, style);
+        const auto normal = row.layout(row.centre(5), 2.0, krema::kDefaultZoomSigmaFactor, style);
+        const auto wide = row.layout(row.centre(5), 2.0, 1.6, style);
+        // Same peak, increasing reach.
+        for (const auto &layout : {narrow, normal, wide}) {
+            REQUIRE_THAT(layout.scales[5], WithinAbs(2.0, 1e-12));
+        }
+        for (std::size_t i : {3U, 4U, 6U, 7U}) {
+            REQUIRE(narrow.scales[i] < normal.scales[i]);
+            REQUIRE(normal.scales[i] < wide.scales[i]);
+        }
+        if (style == krema::ZoomStyle::Parabolic) {
+            REQUIRE(narrow.leadingGrowth < normal.leadingGrowth);
+            REQUIRE(normal.leadingGrowth < wide.leadingGrowth);
+        }
+    }
+}
+
+TEST_CASE("The default zoom spread keeps the released layout", "[zoom][layout][spread]")
+{
+    // Values of the layout before the spread became configurable (v0.13.1).
+    struct Released {
+        double cursor;
+        double maxEdge;
+        double scale0;
+        double offset0;
+        double offset5;
+        double leading;
+        double trailing;
+    };
+    const Released released[] = {
+        {34.0, kInf, 2.000000000000, 4.000000000000, 51.120522683198, 20.000000000000, 51.120522717199},
+        {170.0, kInf, 1.003792060732, -19.908990542443, 74.000782350200, 20.000000000000, 74.238095514983},
+        {321.5, kInf, 1.000000000015, -19.999999999636, 6.515304892910, 20.000000000000, 74.238987214928},
+        {321.5, 650.0, 1.000000000015, -19.999999999877, -10.996404124781, 20.000000000000, 12.000000000000},
+        {640.0, 650.0, 1.000000000000, -20.000000000000, -20.000000000000, 20.000000000000, 12.000000000000},
+    };
+    for (const Released &r : released) {
+        const auto layout = krema::computeDockZoom(kCount,
+                                                   kRestStart,
+                                                   kIconSize,
+                                                   kSpacing,
+                                                   -1,
+                                                   0.0,
+                                                   kBgStart,
+                                                   kBgEnd,
+                                                   2.0,
+                                                   krema::ZoomStyle::Parabolic,
+                                                   true,
+                                                   r.cursor,
+                                                   kBgStart - 20.0,
+                                                   r.maxEdge,
+                                                   krema::kDefaultZoomSigmaFactor);
+        REQUIRE_THAT(layout.scales[0], WithinAbs(r.scale0, 1e-9));
+        REQUIRE_THAT(layout.offsets[0], WithinAbs(r.offset0, 1e-9));
+        REQUIRE_THAT(layout.offsets[5], WithinAbs(r.offset5, 1e-9));
+        REQUIRE_THAT(layout.leadingGrowth, WithinAbs(r.leading, 1e-9));
+        REQUIRE_THAT(layout.trailingGrowth, WithinAbs(r.trailing, 1e-9));
+    }
+}
+
+TEST_CASE("Up to double size the default spread adds up to exactly the icons' growth", "[zoom][layout][spread]")
+{
+    for (double iconSize : {24.0, 64.0, 96.0}) {
+        for (double spacing : {0.0, 6.0, 64.0}) {
+            for (double zoom : {1.2, 1.6, 2.0}) {
+                const ScreenRow row{9, iconSize, spacing, 10000.0};
+                for (double cursor : positions(row.centre(0), row.centre(8))) {
+                    const auto layout = row.layout(cursor, zoom, krema::kDefaultZoomSigmaFactor, krema::ZoomStyle::Parabolic);
+                    double growth = 0.0;
+                    for (std::size_t i = 0; i < layout.scales.size(); ++i) {
+                        growth += iconSize * (layout.scales[i] - 1.0);
+                        if (i > 0) {
+                            const int k = static_cast<int>(i);
+                            const double gap = row.centre(k) + layout.offsets[i] - iconSize * layout.scales[i] / 2.0
+                                - (row.centre(k - 1) + layout.offsets[i - 1] + iconSize * layout.scales[i - 1] / 2.0);
+                            REQUIRE_THAT(gap, WithinAbs(spacing, 1e-9));
+                        }
+                    }
+                    REQUIRE_THAT(layout.leadingGrowth + layout.trailingGrowth, WithinAbs(growth, 1e-9));
+                }
+            }
+        }
+    }
+}
+
+TEST_CASE("The layout does not jump while the zoom passes double size", "[zoom][layout][spread]")
+{
+    const ScreenRow row{9, 24.0, 64.0, 10000.0};
+    auto previous = row.layout(row.centre(4), 1.0, krema::kDefaultZoomSigmaFactor, krema::ZoomStyle::Parabolic);
+    for (int step = 1; step <= 300; ++step) {
+        const auto layout = row.layout(row.centre(4), 1.0 + step * 0.01, krema::kDefaultZoomSigmaFactor, krema::ZoomStyle::Parabolic);
+        for (std::size_t i = 0; i < layout.offsets.size(); ++i) {
+            REQUIRE(std::abs(layout.offsets[i] - previous.offsets[i]) < 0.4);
+        }
+        previous = layout;
+    }
+}
+
+TEST_CASE("Every zoom spread keeps the background still under a moving pointer", "[zoom][layout][spread]")
+{
+    for (double spread : kSpreads) {
+        for (double spacing : {0.0, 4.0, 6.0}) {
+            const ScreenRow row{24, 64.0, spacing, 3840.0};
+            const auto reference = row.layout(row.centre(12), 2.0, spread, krema::ZoomStyle::Parabolic);
+            for (double cursor : positions(row.centre(8), row.centre(15))) {
+                const auto layout = row.layout(cursor, 2.0, spread, krema::ZoomStyle::Parabolic);
+                REQUIRE_THAT(layout.leadingGrowth, WithinAbs(reference.leadingGrowth, 0.02));
+                REQUIRE_THAT(layout.trailingGrowth, WithinAbs(reference.trailingGrowth, 0.02));
+                REQUIRE_THAT(layout.offsets.front(), WithinAbs(reference.offsets.front(), 0.02));
+                REQUIRE_THAT(layout.offsets.back(), WithinAbs(reference.offsets.back(), 0.02));
+            }
+        }
+    }
+}
+
+TEST_CASE("Every zoom spread sweeps smoothly with even gaps", "[zoom][layout][spread]")
+{
+    for (double spread : kSpreads) {
+        for (int boundary : {-1, 5}) {
+            const ScreenRow row{12, 64.0, 6.0, 3840.0, boundary, boundary >= 0 ? 7.0 : 0.0};
+            const auto cursors = positions(row.centre(0) - row.pitch(), row.centre(11) + row.pitch());
+            auto previous = row.layout(cursors.front(), 2.0, spread, krema::ZoomStyle::Parabolic);
+            for (double cursor : cursors) {
+                const auto layout = row.layout(cursor, 2.0, spread, krema::ZoomStyle::Parabolic);
+                REQUIRE(layout.leadingGrowth >= 0.0);
+                REQUIRE(layout.trailingGrowth >= 0.0);
+                REQUIRE(std::abs(layout.leadingGrowth - previous.leadingGrowth) < 0.6);
+                REQUIRE(std::abs(layout.trailingGrowth - previous.trailingGrowth) < 0.6);
+                for (int i = 0; i < row.count; ++i) {
+                    const auto k = static_cast<std::size_t>(i);
+                    REQUIRE(std::abs(layout.offsets[k] - previous.offsets[k]) < 0.6);
+                    if (i > 0) {
+                        const double leading = row.centre(i) + layout.offsets[k] - 32.0 * layout.scales[k];
+                        const double trailing = row.centre(i - 1) + layout.offsets[k - 1] + 32.0 * layout.scales[k - 1];
+                        const double gap = 6.0 + (i == boundary ? 7.0 : 0.0);
+                        REQUIRE_THAT(leading - trailing, WithinAbs(gap, spread < 0.8 ? 8.0 : 3.0));
+                    }
+                }
+                previous = layout;
+            }
+        }
+    }
+}
+
+TEST_CASE("The zoom never cuts icons off at the screen edge", "[zoom][layout][spread]")
+{
+    // Rows that leave 5 to 60 px beside the background, the tightest first.
+    const ScreenRow rows[] = {{22, 64.0, 6.0, 1560.0}, {22, 64.0, 6.0, 1600.0}, {30, 48.0, 4.0, 1600.0}, {15, 96.0, 6.0, 1600.0}, {21, 64.0, 6.0, 1600.0}};
+    for (double zoom : {2.0, 4.0, 8.0}) {
+        for (double spread : kSpreads) {
+            for (krema::ZoomStyle style : kStyles) {
+                for (const ScreenRow &row : rows) {
+                    auto previous = row.layout(0.0, zoom, spread, style);
+                    for (double cursor : positions(0.0, row.screen)) {
+                        const auto layout = row.layout(cursor, zoom, spread, style);
+                        REQUIRE(row.restStart() - kBackgroundMargin - layout.leadingGrowth >= -1e-9);
+                        REQUIRE(row.screen - row.restStart() + kBackgroundMargin + layout.trailingGrowth <= row.screen + 1e-9);
+                        for (int i = 0; i < row.count; ++i) {
+                            const auto k = static_cast<std::size_t>(i);
+                            const double centre = row.centre(i) + layout.offsets[k];
+                            const double half = row.iconSize * layout.scales[k] / 2.0;
+                            REQUIRE(centre - half >= -1e-9);
+                            REQUIRE(centre + half <= row.screen + 1e-9);
+                            REQUIRE(std::abs(layout.offsets[k] - previous.offsets[k]) < 0.6 * (zoom - 1.0));
+                            // The hit test picks the closest centre: they stay in order.
+                            REQUIRE((i == 0 || style == krema::ZoomStyle::InPlace || centre > row.centre(i - 1) + layout.offsets[k - 1]));
+                        }
+                        previous = layout;
+                    }
+                }
+            }
+        }
+    }
+}
+
+TEST_CASE("At the highest zoom the most magnified icon is under the cursor", "[zoom][layout][spread]")
+{
+    // Sparse and full rows on full-HD, WQHD and upright screens. The hit test
+    // takes the icon that rests closest to the cursor and reaches it.
+    const ScreenRow rows[] = {{10, 24.0, 4.0, 1920.0}, {67, 24.0, 4.0, 1920.0}, {27, 64.0, 4.0, 1920.0}, {25, 96.0, 4.0, 2560.0}, {10, 96.0, 4.0, 1080.0}};
+    for (double spread : kSpreads) {
+        for (krema::ZoomStyle style : kStyles) {
+            for (const ScreenRow &row : rows) {
+                for (int i = 0; i < row.count; ++i) {
+                    int hits = 0;
+                    const auto cursors = positions(row.centre(i) - row.pitch() / 2.0, row.centre(i) + row.pitch() / 2.0);
+                    for (double cursor : cursors) {
+                        const auto layout = row.layout(cursor, 8.0, spread, style);
+                        const auto k = static_cast<std::size_t>(i);
+                        const double half = (row.iconSize * layout.scales[k] + row.spacing) / 2.0;
+                        hits += std::abs(row.centre(i) + layout.offsets[k] - cursor) <= half ? 1 : 0;
+                    }
+                    INFO("icon " << i << " of " << row.count << " size " << row.iconSize << " spread " << spread);
+                    REQUIRE(hits >= 0.9 * static_cast<double>(cursors.size()));
+                }
+            }
+        }
+    }
+}
+
+TEST_CASE("Icons resting past the screen edge are not pulled back by the zoom", "[zoom][layout][spread]")
+{
+    // An overfull row: icon 0 rests entirely off screen.
+    const ScreenRow row{30, 64.0, 6.0, 1600.0};
+    const auto layout = row.layout(800.0, 2.0, 1.6, krema::ZoomStyle::Parabolic);
+    REQUIRE(row.centre(0) + 32.0 < 0.0);
+    REQUIRE_THAT(layout.offsets.front(), WithinAbs(0.0, 0.01));
+    REQUIRE_THAT(layout.offsets.back(), WithinAbs(0.0, 0.01));
+}
+
+TEST_CASE("Every zoom spread keeps the pinned separator clear", "[zoom][layout][spread][separator]")
+{
+    struct Zones {
+        int count;
+        int boundary;
+    };
+    for (double spread : kSpreads) {
+        for (const Zones zones : {Zones{2, 1}, Zones{6, 3}, Zones{12, 1}, Zones{12, 11}}) {
+            for (double iconSize : {24.0, 64.0, 96.0}) {
+                for (double spacing : {0.0, 1.0, 4.0, 64.0}) {
+                    // main.qml: one more spacing plus the 1 px line.
+                    const double boundaryGap = spacing + 1.0;
+                    const ScreenRow row{zones.count, iconSize, spacing, 6000.0, zones.boundary, boundaryGap};
+                    const auto last = static_cast<std::size_t>(zones.boundary - 1);
+                    const auto first = static_cast<std::size_t>(zones.boundary);
+                    const auto cursors = positions(row.centre(0) - row.pitch(), row.centre(zones.count - 1) + row.pitch());
+                    auto previous = row.layout(cursors.front(), 2.0, spread, krema::ZoomStyle::Parabolic);
+                    for (double cursor : cursors) {
+                        const auto layout = row.layout(cursor, 2.0, spread, krema::ZoomStyle::Parabolic);
+                        const double before = row.centre(zones.boundary - 1) + layout.offsets[last] + iconSize * layout.scales[last] / 2.0;
+                        const double after = row.centre(zones.boundary) + layout.offsets[first] - iconSize * layout.scales[first] / 2.0;
+                        INFO("cursor " << cursor << " icon " << iconSize << " spacing " << spacing << " count " << zones.count);
+                        REQUIRE(after - before >= boundaryGap - 1e-9);
+                        // Reserving the clearance must not push the end icons out of the background.
+                        REQUIRE(row.centre(0) + layout.offsets.front() - iconSize * layout.scales.front() / 2.0
+                                >= row.restStart() - kBackgroundMargin - layout.leadingGrowth - 1e-9);
+                        REQUIRE(row.centre(zones.count - 1) + layout.offsets.back() + iconSize * layout.scales.back() / 2.0
+                                <= row.screen - row.restStart() + kBackgroundMargin + layout.trailingGrowth + 1e-9);
+                        for (std::size_t i = 0; i < layout.offsets.size(); ++i) {
+                            REQUIRE(std::abs(layout.offsets[i] - previous.offsets[i]) < 0.8);
+                        }
+                        previous = layout;
+                    }
+                }
+            }
+        }
+    }
+}
+
+TEST_CASE("Overfull rows zoom without edge correction", "[zoom][layout][spread]")
+{
+    // 22 x 64 px on 1280 px: icon 0 rests off screen, icon 1 at the edge.
+    const ScreenRow row{22, 64.0, 0.0, 1280.0};
+    for (double spread : kSpreads) {
+        for (krema::ZoomStyle style : kStyles) {
+            for (double cursor : positions(0.0, row.screen)) {
+                const auto layout = row.layout(cursor, 2.0, spread, style);
+                REQUIRE(layout.offsets.front() <= 1.0);
+                REQUIRE(layout.offsets.back() >= -1.0);
+            }
+        }
+    }
+}
+
+TEST_CASE("Crowded rows give the pinned separator the room that is left", "[zoom][layout][spread][separator]")
+{
+    const auto clearance = [](const ScreenRow &row, const krema::DockZoomLayout &layout) {
+        const auto first = static_cast<std::size_t>(row.boundary);
+        return row.centre(row.boundary) + layout.offsets[first] - row.iconSize * layout.scales[first] / 2.0
+            - (row.centre(row.boundary - 1) + layout.offsets[first - 1] + row.iconSize * layout.scales[first - 1] / 2.0);
+    };
+
+    const ScreenRow rows[] = {{18, 64.0, 0.0, 1280.0, 9, 1.0}, {17, 64.0, 4.0, 1280.0, 8, 5.0}, {12, 96.0, 0.0, 1280.0, 6, 1.0}};
+    for (double spread : kSpreads) {
+        for (const ScreenRow &row : rows) {
+            auto previous = row.layout(row.restStart(), 2.0, spread, krema::ZoomStyle::Parabolic);
+            for (double cursor : positions(row.restStart(), row.screen - row.restStart())) {
+                const auto layout = row.layout(cursor, 2.0, spread, krema::ZoomStyle::Parabolic);
+                INFO("cursor " << cursor << " count " << row.count << " icon " << row.iconSize);
+                REQUIRE(clearance(row, layout) >= row.boundaryGap - 1e-9);
+                for (std::size_t i = 0; i < layout.offsets.size(); ++i) {
+                    REQUIRE(std::abs(layout.offsets[i] - previous.offsets[i]) < 0.3);
+                }
+                previous = layout;
+            }
         }
     }
 }

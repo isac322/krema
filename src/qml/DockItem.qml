@@ -13,7 +13,7 @@ import com.bhyoo.krema 1.0
  * Handles parabolic zoom calculation and displays the application icon
  * with status indicators beneath.
  */
-Item {
+DockCell {
     id: dockItem
 
     // Properties set by the Repeater delegate
@@ -356,7 +356,6 @@ Item {
 
     // What DragGhost needs to take over the icon without a visible step
     readonly property alias iconSource: iconImage.source
-    readonly property alias iconSourceSize: iconImage.sourceSize
     readonly property alias iconDarkness: iconImage.darkness
     readonly property real iconOpacity: _desktopOpacity * iconImage.opacity
     readonly property point iconCentre: Qt.point(iconImage.x + iconImage.width / 2,
@@ -364,8 +363,6 @@ Item {
     property bool isExternalDropTarget: false
 
     // Configuration from DockView
-    property int iconSize: 48
-    property real maxZoomFactor: 1.6
     property int spacing: 4
     // Fixed separator-slot displacement for items in the second zone.
     property real restOffset: 0
@@ -578,14 +575,14 @@ Item {
     // Rendered zoom state: a direct function of the zoom layout. Both zoom
     // styles ease in/out through main.qml's global zoomAmount, so nothing here
     // animates or retargets per mouse move.
-    readonly property real currentScale: zoomScale * dropScale
+    currentScale: zoomScale * dropScale
     // Trash rises towards files about to be dropped on it.
     property real dropScale: isTrash && isExternalDropTarget ? 1.25 : 1.0
     Behavior on dropScale {
         NumberAnimation { duration: Kirigami.Units.shortDuration; easing.type: Easing.OutCubic }
     }
     readonly property real currentOffset: zoomOffset
-    readonly property real primaryTranslate: currentOffset + restOffset + dragShift + settleShift
+    primaryTranslate: currentOffset + restOffset + dragShift + settleShift
 
     Component.onCompleted: {
         _lastAudioState = _audioState
@@ -594,45 +591,18 @@ Item {
         scheduleDelegateGeometryPublication()
     }
 
-    // Fixed space reserved for indicator dots (max dot size + spacing).
-    // Always reserve this space so icon position stays stable when dots appear/disappear.
-    readonly property int _indicatorSpace: 4 + Kirigami.Units.smallSpacing
-
-    // Size: base icon size + fixed indicator space (toward screen edge)
-    width: DockView.isVertical
-        ? (iconSize + _indicatorSpace)
-        : iconSize
-    height: DockView.isVertical
-        ? iconSize
-        : (iconSize + _indicatorSpace)
-
-    // Scaled transform: grow away from the dock edge, then shift along the
-    // primary axis to the zoomed centre. Transforms apply in list order, so the
-    // translation happens after scaling and is not itself scaled.
-    transform: [
-        Scale {
-            origin.x: {
-                switch (DockView.edge) {
-                case 2: return 0           // Left: grow right
-                case 3: return width       // Right: grow left
-                default: return width / 2
-                }
-            }
-            origin.y: {
-                switch (DockView.edge) {
-                case 0: return 0           // Top: grow down
-                case 1: return height      // Bottom: grow up
-                default: return height / 2
-                }
-            }
-            xScale: currentScale
-            yScale: currentScale
-        },
-        Translate {
-            x: DockView.isVertical ? 0 : dockItem.primaryTranslate
-            y: DockView.isVertical ? dockItem.primaryTranslate : 0
-        }
-    ]
+    readonly property bool _bouncing: launching || bounceAnim.running
+    readonly property bool _pulsing: _showAttentionAnim && _attentionType === 3
+    readonly property real _pulseScale: 1.15
+    animationReach: _bouncing ? Math.abs(_bounceTarget)
+        : _showAttentionAnim && _attentionType === 1 ? Math.abs(_attentionBounceTarget)
+        : _pulsing ? iconSize * (_pulseScale - 1) / 2
+        : 0
+    // These run with every frame of the animation.
+    drawnSwell: _pulsing ? iconSize * (attentionScaleT.xScale - 1) / 2 : 0
+    drawnReach: animationReach <= 0 ? 0
+        : drawnSwell + Math.abs(DockView.isVertical ? bounceTranslate.x + attentionBounceT.x
+                                                    : bounceTranslate.y + attentionBounceT.y)
 
     // Keyboard focus ring
     Rectangle {
@@ -678,7 +648,7 @@ Item {
             }
             return ""
         }
-        sourceSize: Qt.size(Math.ceil(iconSize * maxZoomFactor), Math.ceil(iconSize * maxZoomFactor))
+        pixels: dockItem.iconPixels
 
         // Transforms: launch bounce + attention animations
         transform: [
@@ -697,18 +667,11 @@ Item {
         ]
 
         // Highlight for active window (× blink for type 6)
-        opacity: {
-            let base
-            if (dockItem.model.IsActive) base = DockSettings.iconOpacityActive
-            else if (dockItem.model.IsMinimized) base = DockSettings.iconOpacityMinimized
-            else base = DockSettings.iconOpacityInactive
-            return base * dockItem._blinkOpacity
-        }
-
-        Behavior on opacity {
-            // Disable during blink animation — rapid _blinkOpacity changes cause
-            // the Behavior to restart every frame, preventing opacity from changing.
-            enabled: !blinkAnim.running
+        opacity: dockItem.opaqueWhenLarge(stateOpacity) * dockItem._blinkOpacity
+        property real stateOpacity: dockItem.model.IsActive ? DockSettings.iconOpacityActive
+            : dockItem.model.IsMinimized ? DockSettings.iconOpacityMinimized
+            : DockSettings.iconOpacityInactive
+        Behavior on stateOpacity {
             NumberAnimation { duration: Kirigami.Units.shortDuration }
         }
 
@@ -809,7 +772,7 @@ Item {
                 return nom
             }
             let s = dockItem.currentScale
-            let ox = (DockView.edge === 2) ? 0 : ((DockView.edge === 3) ? dockItem.width : dockItem.width / 2)
+            let ox = dockItem._originX
             let tx = DockView.isVertical ? 0 : dockItem.primaryTranslate
             let base = panel.restX + row.x + dockItem.x + tx + ox
             let minX = ox - base / s
@@ -833,7 +796,7 @@ Item {
                 return nom
             }
             let s = dockItem.currentScale
-            let oy = (DockView.edge === 0) ? 0 : ((DockView.edge === 1) ? dockItem.height : dockItem.height / 2)
+            let oy = dockItem._originY
             let ty = DockView.isVertical ? dockItem.primaryTranslate : 0
             let base = panel.restY + row.y + dockItem.y + ty + oy
             let minY = oy - base / s
@@ -858,6 +821,10 @@ Item {
         readonly property bool isDot: dockItem._badgeIsDot
 
         layer.enabled: !badge.isDot
+        layer.textureSize: {
+            const pixels = Math.ceil(width * maxZoomFactor * Screen.devicePixelRatio)
+            return Qt.size(pixels, pixels)
+        }
         layer.effect: MultiEffect {
             shadowEnabled: true
             shadowColor: Qt.alpha("black", 0.4)
@@ -890,10 +857,14 @@ Item {
                  || (DockSettings.badgeDisplayMode !== 2 && dockItem._sniOverlayIconName.length > 0)
         source: (dockItem._sniAttentionActive && dockItem._sniAttentionIconName.length > 0)
                     ? dockItem._sniAttentionIconName : dockItem._sniOverlayIconName
-        width: Math.max(8, Math.round(iconSize * 0.28))
+        readonly property real size: Math.max(8, Math.round(iconSize * 0.28))
+        // Loaded at the size of the highest zoom, like the app icon.
+        width: size * maxZoomFactor
         height: width
-        x: iconImage.x + iconImage.width - width * 0.8
-        y: iconImage.y + iconImage.height - height * 0.8
+        scale: 1 / maxZoomFactor
+        transformOrigin: Item.TopLeft
+        x: iconImage.x + iconImage.width - size * 0.8
+        y: iconImage.y + iconImage.height - size * 0.8
         Accessible.ignored: true
     }
 
@@ -1096,7 +1067,7 @@ Item {
         loops: Animation.Infinite
         NumberAnimation {
             target: attentionScaleT; property: "xScale"
-            to: 1.15; duration: 600; easing.type: Easing.InOutSine
+            to: dockItem._pulseScale; duration: 600; easing.type: Easing.InOutSine
         }
         NumberAnimation {
             target: attentionScaleT; property: "xScale"
@@ -1226,6 +1197,18 @@ Item {
             const start = Math.round(length > to - from ? (from + to - length) / 2
                 : Math.max(from, Math.min(to - length, (icon - length) / 2)))
             return { spacing: spacing, offset: start + (length - icon) / 2 }
+        }
+
+        // Fills no more than the indicator space, measured from the icon.
+        transform: Scale {
+            origin.x: DockView.edge === 2 ? iconImage.x - indicatorRow.x
+                : DockView.edge === 3 ? iconImage.x + iconImage.width - indicatorRow.x
+                : indicatorRow.width / 2
+            origin.y: DockView.edge === 0 ? iconImage.y - indicatorRow.y
+                : DockView.edge === 1 ? iconImage.y + iconImage.height - indicatorRow.y
+                : indicatorRow.height / 2
+            xScale: dockItem.indicatorScale
+            yScale: xScale
         }
 
         states: [

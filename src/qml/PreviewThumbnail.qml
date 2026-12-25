@@ -76,7 +76,7 @@ Item {
     Accessible.focused: isKeyboardFocused
     Accessible.onPressAction: thumbnailMouseArea.clicked(null)
 
-    readonly property real thumbnailWidth: DockSettings.previewThumbnailSize
+    property real thumbnailWidth: DockSettings.previewThumbnailSize
     readonly property real thumbnailHeight: thumbnailWidth * 0.7
 
     implicitWidth: thumbnailWidth + 2 * Kirigami.Units.smallSpacing
@@ -188,8 +188,8 @@ Item {
         Item {
             id: fallbackIcon
             anchors.centerIn: parent
-            width: Kirigami.Units.iconSizes.large
-            height: Kirigami.Units.iconSizes.large
+            width: Math.min(Kirigami.Units.iconSizes.large, parent.height * 0.8)
+            height: width
             readonly property string iconName: {
                 // iconName() is invokable, so track the model's artwork revision.
                 let iconCacheVersion = DockView.iconCacheVersion

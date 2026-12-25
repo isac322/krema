@@ -570,7 +570,8 @@ QQC2.Page {
                 QQC2.Label {
                     id: reasonLabel
                     anchors.centerIn: parent
-                    width: Math.min(implicitWidth, highlight.width - Kirigami.Units.gridUnit * 3)
+                    // A stage handle's ring is narrower than a line of text.
+                    width: Math.min(implicitWidth, Math.max(highlight.width, Kirigami.Units.gridUnit * 16) - Kirigami.Units.gridUnit * 3)
                     text: page._highlightReason
                     wrapMode: Text.Wrap
                     horizontalAlignment: Text.AlignHCenter

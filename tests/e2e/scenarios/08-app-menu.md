@@ -9,6 +9,7 @@
 ## Affected Files
 - src/qml/main.qml
 - src/qml/AppMenuButton.qml
+- src/qml/DockCell.qml
 - src/qml/AppMenuPopup.qml
 - src/shell/appmenucontroller.h
 - src/shell/appmenucontroller.cpp

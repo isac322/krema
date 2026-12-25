@@ -288,6 +288,7 @@ Item {
             if (item) {
                 dockPanel.mouseX = item.itemCenterX
                 dockPanel.mouseY = dockRow.y + item.height / 2
+                dockPanel.pointerInZone = true
                 _zoomActive = true
             }
         }
@@ -320,8 +321,7 @@ Item {
         _selectionLost = false
         _clearHoveredEntry()
         _zoomActive = false
-        dockPanel.mouseX = -1
-        dockPanel.mouseY = -1
+        dockPanel.pointerInZone = false
         DockVisibility.setKeyboardActive(false, restoreFocus)
     }
 
@@ -356,6 +356,7 @@ Item {
         if (item) {
             dockPanel.mouseX = item.itemCenterX
             dockPanel.mouseY = dockRow.y + item.height / 2
+            dockPanel.pointerInZone = true
             _zoomActive = true
 
             // Announce to screen reader
@@ -614,7 +615,7 @@ Item {
     // A drop moves icons to new slots under the shifts that already show them
     // there: nothing may animate while the two are swapped.
     property bool _dropping: false
-    readonly property real _slotPitch: DockSettings.iconSize + DockSettings.iconSpacing
+    readonly property real _slotPitch: root._iconSize + DockSettings.iconSpacing
 
     // Holds the dock open and grabs the keyboard for Escape.
     on_DragActiveChanged: {
@@ -703,7 +704,7 @@ Item {
         case 2: distance = Math.max(distance, centre.x - (dockPanel.x + dockPanel.width)); break
         case 3: distance = Math.max(distance, dockPanel.x - centre.x); break
         }
-        _dragOutside = distance > DockSettings.iconSize * (_dragOutside ? 0.7 : 1.0)
+        _dragOutside = distance > root._iconSize * (_dragOutside ? 0.7 : 1.0)
         _dragTargetIndex = computeDropIndex(primary)
     }
 
@@ -962,53 +963,142 @@ Item {
         let farPinned = DockView.edge === 1 || DockView.edge === 3
         if (farPinned) {
             let far = restNear + extent
-            return { near: far - extent * scale, far: far }
+            return { near: far - item.secondaryExtent(scale), far: far }
         }
-        return { near: restNear, far: restNear + extent * scale }
+        return { near: restNear, far: restNear + item.secondaryExtent(scale) }
+    }
+
+    // Where an item takes the pointer: from its place at rest to as far as it
+    // is drawn right now, so a bouncing icon keeps a pointer it rises from and
+    // leaves the space above it to the windows there when it is down.
+    function _drawnSpan(item) {
+        const span = _secondarySpan(item, item.currentScale)
+        const reach = item.drawnReach * item.currentScale
+        if (DockView.edge === 1 || DockView.edge === 3)
+            span.near -= reach
+        else
+            span.far += reach
+        return span
+    }
+
+    // The longest reach of the running icon animations at rest scale. Kept
+    // here, so that pointer motion does not ask every icon.
+    property real _animationReach: 0
+    function _updateAnimationReach() {
+        let reach = 0
+        for (let i = 0; i < dockRepeater.count; ++i)
+            reach = Math.max(reach, dockRepeater.itemAt(i)?.animationReach ?? 0)
+        _animationReach = reach
     }
 
     property bool _previewTransferActive: false
 
-    // Keep the existing preview alive while crossing the transparent reserve.
-    // This is separate from item hover: blank space must never activate a task.
-    function _inPreviewTransfer(x, y) {
+    // The way from the item of an open preview to its popup, as rects in root
+    // coordinates: every straight line from the item into the popup, in steps
+    // of 8 px. It keeps the pointer's focus and the preview, and nothing else;
+    // blank space must never activate a task.
+    readonly property var _previewCorridor: {
         if (!PreviewController.visible || keyboardNavigating || _pressedItem || _dragActive
-                || x < 0 || x >= width || y < 0 || y >= height)
-            return false
-        let owner = dockRepeater.itemAt(PreviewController.parentIndex)
-        if (!owner) return false
-        let primary = DockView.isVertical ? y : x
-        let center = (DockView.isVertical ? dockPanel.y : dockPanel.x)
-            + owner.itemCenterX + owner.currentOffset
-        let half = DockSettings.iconSize * owner.currentScale / 2 + DockSettings.iconSpacing / 2
-        let popupStart = DockView.isVertical ? PreviewController.contentY : PreviewController.contentX
-        let popupExtent = DockView.isVertical ? PreviewController.contentHeight : PreviewController.contentWidth
-        if (primary < Math.min(center - half, popupStart)
-                || primary > Math.max(center + half, popupStart + popupExtent))
-            return false
-        let secondary = DockView.isVertical ? x - dockPanel.x : y - dockPanel.y
-        let restSpan = _secondarySpan(owner, 1)
-        let panelExtent = DockView.isVertical ? dockPanel.width : dockPanel.height
-        let overflow = DockView.animationOverflowHeight()
-        // A diagonal approach can leave the shrinking primary slot before
-        // the rough depth gate. Beyond the resting cell, retain the preview
-        // on a real hit-test miss while leaving every actual item clickable.
-        return DockView.edge === 1 || DockView.edge === 3
-            ? secondary < restSpan.near && secondary >= -overflow
-            : secondary > restSpan.far && secondary <= panelExtent + overflow
+                || dockRepeater.layoutRevision < 0)
+            return []
+        const owner = dockRepeater.itemAt(PreviewController.parentIndex)
+        if (!owner) return []
+        const vertical = DockView.isVertical
+        const farPinned = DockView.edge === 1 || DockView.edge === 3
+        const surfaceDepth = vertical ? width : height
+        const centre = (vertical ? dockPanel.y : dockPanel.x) + owner.itemCenterX + owner.currentOffset
+        const half = (root._iconSize * owner.currentScale + DockSettings.iconSpacing) / 2
+        const popupStart = vertical ? PreviewController.contentY : PreviewController.contentX
+        const popupEnd = popupStart + (vertical ? PreviewController.contentHeight : PreviewController.contentWidth)
+        // Distances from the screen edge: the resting item's end, the popup.
+        const span = _secondarySpan(owner, 1)
+        const panel = vertical ? dockPanel.x : dockPanel.y
+        const from = farPinned ? surfaceDepth - panel - span.near : panel + span.far
+        const to = Math.min(surfaceDepth, PreviewController.popupDistance)
+        const rects = []
+        for (let near = from; near < to; near += 8) {
+            const far = Math.min(to, near + 8)
+            const share = (far - from) / (to - from)
+            const start = centre - half + Math.min(0, popupStart - centre + half) * share
+            const end = centre + half + Math.max(0, popupEnd - centre - half) * share
+            const across = farPinned ? surfaceDepth - far : near
+            rects.push(vertical ? Qt.rect(across, start, far - near, end - start)
+                                : Qt.rect(start, across, end - start, far - near))
+        }
+        return rects
+    }
+    on_PreviewCorridorChanged: dockPanel.reportPanelRect()
+
+    function _inPreviewTransfer(x, y) {
+        return _previewCorridor.some(r => x >= r.x && x <= r.x + r.width && y >= r.y && y <= r.y + r.height)
     }
 
+    // The magnified icons that reach past the panel, as drawn, and narrow gaps
+    // between them, in root coordinates. The rest of the zoom's reserve stays
+    // click-through. In a dock at rest even a bouncing icon hardly leaves the
+    // panel, so its animation does not touch the region.
+    function _magnifiedRects() {
+        if (dockPanel.zoomAmount <= 0) return []
+        const vertical = DockView.isVertical
+        const along = vertical ? dockPanel.y : dockPanel.x
+        const across = vertical ? dockPanel.x : dockPanel.y
+        const panelScale = 1 + Kirigami.Units.largeSpacing / (root._iconSize + 4 + Kirigami.Units.smallSpacing)
+        const rects = []
+        const add = (start, end, span) => rects.push(vertical
+            ? Qt.rect(across + span.near, along + start, span.far - span.near, end - start)
+            : Qt.rect(along + start, across + span.near, end - start, span.far - span.near))
+        let previousEnd = NaN
+        let previousSpan = null
+        for (let i = _firstEntry; i <= _lastEntry; ++i) {
+            const item = _entryItem(i)
+            if (!item) continue
+            const scale = item.currentScale
+            if (scale <= panelScale && item.drawnReach <= 0) {
+                previousSpan = null
+                continue
+            }
+            const half = (root._iconSize / 2 + item.drawnSwell) * scale
+            const centre = item.itemCenterX + item.currentOffset
+            const span = _drawnSpan(item)
+            add(centre - half, centre + half, span)
+            // The pointer keeps the zoom while it crosses from icon to icon.
+            const gap = previousSpan ? centre - half - previousEnd : 0
+            if (gap > 0 && gap <= 8)
+                add(previousEnd, centre - half, previousSpan.far - previousSpan.near < span.far - span.near ? previousSpan : span)
+            previousEnd = centre + half
+            previousSpan = span
+        }
+        return rects
+    }
+
+    // Read for every icon at every step of the zoom; DockView looks them up in
+    // the configuration of the screen each time.
+    readonly property int _iconSize: DockView.iconSize
+    readonly property real _maxZoomFactor: DockView.maxZoomFactor
+
+    // Past double size neighbours overlap widely: the larger one is in front.
+    function _stackingOrder(item, foremost) {
+        return foremost ? 100 : _maxZoomFactor > 2 ? item.currentScale : 0
+    }
+
+    // How far a fully magnified item reaches past its rest cell (icon and
+    // indicator space, see DockItem.secondaryExtent()), away from the screen
+    // edge.
+    readonly property real _zoomExtension: root._iconSize * (root._maxZoomFactor - 1.0)
+        + (4 + Kirigami.Units.smallSpacing) * (Math.min(root._maxZoomFactor, 2) - 1.0)
+
     // Map root coordinates onto primary (along dock) and secondary (depth)
-    // coordinates for the shared hover/zoom hit test; -1 is outside its zone.
+    // coordinates for the shared hover/zoom hit test.
     function trackPointer(x, y) {
         // The context menu holds the zoom anchor (see _hoverHeld).
         if (_hoverHeld) return
         let anchorX = dockPanel.mouseX
         let anchorY = dockPanel.mouseY
+        let anchorInZone = dockPanel.pointerInZone
         let zoomActive = _zoomActive
         let wasTransfer = _previewTransferActive
         _previewTransferActive = false
-        let zoomExtension = DockSettings.iconSize * (DockSettings.maxZoomFactor - 1.0)
+        let zoomExtension = _zoomExtension + _animationReach * root._maxZoomFactor
 
         if (DockView.isVertical) {
             // Vertical: primary = Y screen axis, secondary = X screen axis
@@ -1019,10 +1109,10 @@ Item {
                 : (x >= panelNear - zoomExtension && x <= panelFar)    // Right
             if (inZone) {
                 dockPanel.mouseX = y - dockPanel.y   // primary = Y
+                dockPanel.pointerInZone = true
                 dockPanel.mouseY = x - dockPanel.x   // secondary = X
             } else {
-                dockPanel.mouseX = -1
-                dockPanel.mouseY = -1
+                dockPanel.pointerInZone = false
             }
         } else {
             // Horizontal: primary = X screen axis, secondary = Y screen axis
@@ -1033,10 +1123,10 @@ Item {
                 : (y >= panelTop - zoomExtension && y <= panelBottom)   // Bottom
             if (inZone) {
                 dockPanel.mouseX = x - dockPanel.x
+                dockPanel.pointerInZone = true
                 dockPanel.mouseY = y - dockPanel.y
             } else {
-                dockPanel.mouseX = -1
-                dockPanel.mouseY = -1
+                dockPanel.pointerInZone = false
             }
         }
         updateHoveredItem()
@@ -1044,6 +1134,7 @@ Item {
             _previewTransferActive = true
             dockPanel.mouseX = anchorX
             dockPanel.mouseY = anchorY
+            dockPanel.pointerInZone = anchorInZone
             _zoomActive = zoomActive
             PreviewController.cancelHide()
             return
@@ -1057,7 +1148,7 @@ Item {
     function updateHoveredItem() {
         // Geometry/scale callbacks must not move the held hover.
         if (_hoverHeld || _previewTransferActive) return
-        if (dockPanel.mouseX < 0) {
+        if (!dockPanel.pointerInZone) {
             _clearHoveredEntry()
             _zoomActive = false
             return
@@ -1071,7 +1162,7 @@ Item {
 
         // Rough secondary-axis check: outside the dockRow + zoom extension on
         // the side icons grow toward (away from the screen edge) → reset zoom.
-        let maxExt = DockSettings.iconSize * (DockSettings.maxZoomFactor - 1.0)
+        let maxExt = _zoomExtension + _animationReach * root._maxZoomFactor
         let rowNear, rowFar
         if (DockView.isVertical) {
             rowNear = dockRow.x
@@ -1093,75 +1184,48 @@ Item {
             return
         }
 
-        if (dockPanel.zoomStyle !== 1) {
-            // Parabolic: the item whose VISIBLE slot contains the cursor on the
-            // primary axis — rest centre + current offset, current scale — so
-            // tooltip and click follow what is on screen, including while
-            // zoomAmount eases in or out.
-            let slot = -1
-            let slotItem = null
-            let bestDist = Infinity
-            for (let i = _firstEntry; i <= _lastEntry; i++) {
-                let it = _hitEntryItem(i)
-                if (!it) continue
-                let dist = Math.abs(dockPanel.mouseX - (it.itemCenterX + it.currentOffset))
-                let half = DockSettings.iconSize * it.currentScale / 2 + DockSettings.iconSpacing / 2
-                if (dist <= half && dist < bestDist) { slot = i; slotItem = it; bestDist = dist }
-            }
-            let hit = false
-            if (slotItem) {
-                // Secondary axis: scaled extent honours the edge-pinned Scale origin
-                let span = _secondarySpan(slotItem, slotItem.currentScale)
-                hit = dockPanel.mouseY >= span.near && dockPanel.mouseY <= span.far
-            }
-            if (hit) {
-                _zoomActive = true  // Activate zoom; stays until mouse leaves panel
-                if (hoveredItem !== slotItem) {
-                    _setHoveredEntry(slot)
-                    tooltipTimer.restart()
-                }
-            } else {
-                // _zoomActive kept, same hysteresis as in-place mode below.
-                _clearHoveredEntry()
-            }
-            return
-        }
-
-        // In-place mode: find the closest icon whose SCALED 2D bounds contain the mouse.
-        // Uses Schmitt-trigger hysteresis: the currently-hovered icon has a wider
-        // effective claim radius (exit threshold), so small mouse movements toward
-        // a neighbor don't immediately switch the selection. This prevents
-        // accidental clicks on the wrong icon when the hovered icon is largest.
-        // Ref: Grossman & Balakrishnan (CHI 2005, Bubble Cursor), Amazon mega-menu.
+        // The icon under the pointer as it is on screen, also while the zoom
+        // eases in or out. Slots may overlap: the closest icon wins and comes to
+        // the front (z). Past double size, neighbours are held at the screen
+        // edges far from their places, and the one closest at rest is the most
+        // magnified one.
+        // The space around an icon belongs to it only where no icon is drawn:
+        // half the spacing on each side, or in place, where nothing moves, a
+        // margin around the hovered icon that keeps small movements towards a
+        // neighbour from switching the selection (Schmitt trigger; Grossman &
+        // Balakrishnan, CHI 2005, Bubble Cursor).
+        const inPlace = dockPanel.zoomStyle === 1
+        const strong = _maxZoomFactor > 2
+        const current = hoveredItem
+        const cursor = dockPanel.mouseX
+        const depth = dockPanel.mouseY
+        const halfIcon = _iconSize / 2
+        const halfSpacing = DockSettings.iconSpacing / 2
+        const hysteresis = 0.25 // 0.15 (light) – 0.35 (strong)
         let bestIndex = -1
         let bestItem = null
-        let bestNormDist = Infinity
-        // Hysteresis factor: 0.15 (light) – 0.35 (strong). Default 0.25.
-        let hysteresisFactor = 0.25
+        let bestDist = Infinity
+        let bestDrawn = false
         for (let i = _firstEntry; i <= _lastEntry; i++) {
-            let item = _hitEntryItem(i)
+            const item = _hitEntryItem(i)
             if (!item) continue
-
-            // Primary axis: normalized distance (0 = center, 1 = edge of scaled
-            // icon). Primary extent is item.width (horizontal) / item.height
-            // (vertical); itemCenterX is already axis-aware.
-            let dist = Math.abs(dockPanel.mouseX - item.itemCenterX)
-            let scaledHalfWidth = ((DockView.isVertical ? item.height : item.width)
-                                   * item.currentScale) / 2
-            let normDist = dist / scaledHalfWidth
-
-            // Hysteresis: currently-hovered icon uses wider exit threshold
-            let maxNorm = (item === hoveredItem) ? (1.0 + hysteresisFactor) : 1.0
-            if (normDist >= maxNorm) continue
-
-            // Secondary-axis check: scaled extent honours the edge-pinned
-            // Scale origin (grows away from the screen edge)
-            let span = _secondarySpan(item, item.currentScale)
-            if (dockPanel.mouseY < span.near || dockPanel.mouseY > span.far) continue
-
-            // Comparison: currently-hovered icon gets distance bonus (sticky)
-            let effectiveDist = (item === hoveredItem) ? normDist * (1.0 - hysteresisFactor) : normDist
-            if (effectiveDist < bestNormDist) { bestIndex = i; bestItem = item; bestNormDist = effectiveDist }
+            const centre = item.itemCenterX
+            const drawnDist = Math.abs(cursor - centre - item.currentOffset)
+            const half = (halfIcon + item.drawnSwell) * item.currentScale
+            const drawn = drawnDist <= half
+            const sticky = inPlace && item === current
+            if (!drawn && (bestDrawn || drawnDist > (!inPlace ? half + halfSpacing : sticky ? half * (1 + hysteresis) : half)))
+                continue
+            let dist = strong ? Math.abs(cursor - centre) : drawnDist
+            if (inPlace)
+                dist = dist / half * (sticky ? 1 - hysteresis : 1)
+            if (drawn === bestDrawn && dist >= bestDist) continue
+            const span = _drawnSpan(item)
+            if (depth < span.near || depth > span.far) continue
+            bestIndex = i
+            bestItem = item
+            bestDist = dist
+            bestDrawn = drawn
         }
 
         if (bestItem) {
@@ -1175,7 +1239,7 @@ Item {
             // _zoomActive intentionally NOT reset here for primary-axis gap hysteresis.
             // When mouse crosses tiny gaps between icons, zoom stays active to prevent
             // flickering. Zoom deactivates only when mouse leaves the depth zone
-            // (rough check above) or the panel zone entirely (mouseX becomes -1).
+            // (rough check above) or the panel zone entirely (pointerInZone).
         }
     }
 
@@ -1188,8 +1252,7 @@ Item {
         _hoverReconciling = false
         // Keep zoom state when preview is visible (dock→preview mouse transition)
         if (!PreviewController.visible) {
-            dockPanel.mouseX = -1
-            dockPanel.mouseY = -1
+            dockPanel.pointerInZone = false
             _zoomActive = false
         }
         _clearHoveredEntry()
@@ -1483,7 +1546,7 @@ Item {
         // Without the animations of width and height and the zoom growth.
         readonly property real restLength: Math.max((DockView.isVertical ? dockRow.implicitHeight : dockRow.implicitWidth)
             + root.taskZoneGap + Kirigami.Units.largeSpacing * 2, Kirigami.Units.gridUnit * 6)
-        readonly property real restThickness: DockSettings.iconSize + Kirigami.Units.largeSpacing * 2
+        readonly property real restThickness: root._iconSize + Kirigami.Units.largeSpacing * 2
         width: DockView.isVertical ? restThickness : restLength
         height: DockView.isVertical ? restLength : restThickness
         color: "transparent"
@@ -1632,14 +1695,18 @@ Item {
             NumberAnimation { duration: Kirigami.Units.longDuration }
         }
 
-        // Mouse position relative to the panel, -1 when outside
-        property real mouseX: -1
-        property real mouseY: -1
+        // Last pointer position over the dock's depth, relative to the panel.
+        // Negative on what a magnified first icon or the grown background
+        // reaches before the panel's start.
+        property real mouseX: 0
+        property real mouseY: 0
+        // The pointer (or the keyboard focus) is within the dock's depth.
+        property bool pointerInZone: false
         // Zoom activates when mouse hits an icon (_zoomActive=true) and stays
-        // active until mouse leaves the panel zone (mouseX=-1). This hysteresis
+        // active until mouse leaves the panel zone (pointerInZone). This hysteresis
         // prevents zoom flickering when crossing tiny gaps between icons.
         // Zoom eases out during a drag: the gap and its neighbours are rest-sized.
-        property bool mouseInside: mouseX >= 0 && root._zoomActive && !root._dragActive
+        property bool mouseInside: pointerInZone && root._zoomActive && !root._dragActive
             && !AppMenu.open
 
         // --- Hover zoom ---
@@ -1648,10 +1715,10 @@ Item {
         // scale over their neighbours, nothing moves).
         readonly property int zoomStyle: DockSettings.zoomStyle
 
-        // Last valid primary-axis cursor. Kept when mouseX becomes -1 so the
+        // Last valid primary-axis cursor. Kept when the pointer leaves so the
         // zoom-out animation collapses around the point the cursor left from.
         property real zoomCursor: 0
-        onMouseXChanged: if (mouseX >= 0) zoomCursor = mouseX
+        onMouseXChanged: zoomCursor = mouseX
         Behavior on zoomCursor {
             enabled: root.keyboardNavigating
             NumberAnimation {
@@ -1708,11 +1775,11 @@ Item {
         function zoomLayoutAt(cursor, amount) {
             return DockView.zoomLayout(
                 dockRepeater.count + (root.appMenuButton ? 1 : 0), _restStart,
-                DockSettings.iconSize, DockSettings.iconSpacing,
+                root._iconSize, DockSettings.iconSpacing,
                 root.taskZoneBoundary < 0 ? -1 : root.taskZoneBoundary + root._leadingSlots, root.taskZoneGap,
                 0, DockView.isVertical ? height : width,
-                1.0 + (DockSettings.maxZoomFactor - 1.0) * amount,
-                zoomStyle,
+                1.0 + (root._maxZoomFactor - 1.0) * amount,
+                zoomStyle, DockSettings.zoomSpreadFactor,
                 amount > 0,
                 cursor, _minZoomEdge, _maxZoomEdge)
         }
@@ -1728,7 +1795,9 @@ Item {
                 Qt.callLater(root.updateHoveredItem)
         }
 
-        // Report the visible background rect (surface frame) for input region + blur.
+        // Report the visible background rect (surface frame) for input region + blur,
+        // and what takes input besides it: the magnified icons, which follow every
+        // step of the zoom, and the way to an open preview.
         // Deferred via Qt.callLater: multiple geometry signals fire per pointer
         // motion in push mode, and callLater coalesces them into a single call
         // per event-loop turn, avoiding Wayland input-region + KWin blur-region
@@ -1736,6 +1805,8 @@ Item {
         function reportPanelRect() {
             Qt.callLater(dockPanel._reportPanelRectNow)
         }
+        onZoomLayoutChanged: reportPanelRect()
+
         function _reportPanelRectNow() {
             // Outward-round to integers: the C++ side truncates each component,
             // so floor/ceil avoids losing up to ~2px off the trailing edge.
@@ -1757,7 +1828,8 @@ Item {
             DockView.setFillRect(Qt.rect(x + dockBackground.x + stroke, y + dockBackground.y + stroke,
                                          dockBackground.width - 2 * stroke, dockBackground.height - 2 * stroke),
                                  Math.max(0, dockBackground.radius - stroke))
-            DockVisibility.setPanelRect(left, top, right - left, bottom - top)
+            DockVisibility.setPanelRect(left, top, right - left, bottom - top,
+                    root._magnifiedRects().concat(root._previewCorridor))
         }
         // Where Dodge looks for overlapping windows: the shown and settled
         // background as painted, in whole pixels. Never from the animated
@@ -1872,10 +1944,12 @@ Item {
                 onCountChanged: root.scheduleDelegateGeometryRefresh()
                 onItemAdded: {
                     layoutRevision++
+                    Qt.callLater(root._updateAnimationReach)
                     root.scheduleDelegateGeometryRefresh()
                 }
                 onItemRemoved: {
                     layoutRevision++
+                    Qt.callLater(root._updateAnimationReach)
                     root.scheduleDelegateGeometryRefresh()
                 }
 
@@ -1905,10 +1979,10 @@ Item {
                     }
 
                     delegateGeometryTarget: delegateGeometryProxy
-                    z: root.hoveredIndex === index || dropScale > 1 ? 1 : 0
+                    z: root._stackingOrder(taskDelegate, root.hoveredIndex === index || dropScale > 1)
                     isKeyboardFocused: root.keyboardNavigating && root.hoveredIndex === index
-                    iconSize: DockSettings.iconSize
-                    maxZoomFactor: DockSettings.maxZoomFactor
+                    iconSize: root._iconSize
+                    maxZoomFactor: root._maxZoomFactor
                     spacing: DockSettings.iconSpacing
                     restOffset: taskZoneBoundary >= 0 && index >= taskZoneBoundary
                         ? taskZoneGap : 0
@@ -1921,6 +1995,13 @@ Item {
                         : root._primaryRestSlotStart(taskDelegate) + width / 2
                     onCurrentOffsetChanged: dockPanel.scheduleHoverUpdate()
                     onCurrentScaleChanged: dockPanel.scheduleHoverUpdate()
+                    onAnimationReachChanged: Qt.callLater(root._updateAnimationReach)
+                    onDrawnReachChanged: {
+                        if (dockPanel.zoomAmount > 0) {
+                            dockPanel.reportPanelRect()
+                            dockPanel.scheduleHoverUpdate()
+                        }
+                    }
                     onDelegateGeometryChanged: root.scheduleDelegateGeometryRefresh()
 
 
@@ -1951,16 +2032,16 @@ Item {
                     if (dockPanel.animationsReady) appear.start()
                 }
                 Component.onDestruction: if (root.appMenuButton === menuButton) root.appMenuButton = null
-                z: root.appMenuHovered ? 1 : 0
+                z: root._stackingOrder(menuButton, root.appMenuHovered)
                 isKeyboardFocused: root.keyboardNavigating && root.appMenuHovered
-                iconSize: DockSettings.iconSize
-                maxZoomFactor: DockSettings.maxZoomFactor
+                iconSize: root._iconSize
+                maxZoomFactor: root._maxZoomFactor
                 restOffset: root._appMenuLeads ? 0 : root.taskZoneGap
                 currentScale: dockPanel.zoomLayout.scales?.[zoomSlot] ?? 1.0
                 // Follows the panel's end while an icon is off the dock.
                 currentOffset: (dockPanel.zoomLayout.offsets?.[zoomSlot] ?? 0.0)
                     + (root._appMenuLeads ? 1 : -1) * dockPanel.closedGap / 2
-                itemCenterX: root._primaryRestSlotStart(menuButton) + DockSettings.iconSize / 2
+                itemCenterX: root._primaryRestSlotStart(menuButton) + root._iconSize / 2
                 onCurrentOffsetChanged: dockPanel.scheduleHoverUpdate()
                 onCurrentScaleChanged: dockPanel.scheduleHoverUpdate()
                 onActivated: root.toggleAppMenu()
@@ -2031,16 +2112,15 @@ Item {
                 let pinnedSpan = root._secondarySpan(pinnedItem, pinnedItem.currentScale)
                 let runningSpan = root._secondarySpan(runningItem, runningItem.currentScale)
                 let farPinned = DockView.edge === 1 || DockView.edge === 3
-                let pinnedIconCenter = farPinned
-                    ? (pinnedSpan.far - (pinnedItem._indicatorSpace + DockSettings.iconSize / 2) * pinnedItem.currentScale)
-                    : (pinnedSpan.near + (pinnedItem._indicatorSpace + DockSettings.iconSize / 2) * pinnedItem.currentScale)
-                let runningIconCenter = farPinned
-                    ? (runningSpan.far - (runningItem._indicatorSpace + DockSettings.iconSize / 2) * runningItem.currentScale)
-                    : (runningSpan.near + (runningItem._indicatorSpace + DockSettings.iconSize / 2) * runningItem.currentScale)
+                // Half an icon inside the end away from the screen edge.
+                let pinnedHalf = root._iconSize * pinnedItem.currentScale / 2
+                let runningHalf = root._iconSize * runningItem.currentScale / 2
+                let pinnedIconCenter = farPinned ? pinnedSpan.near + pinnedHalf : pinnedSpan.far - pinnedHalf
+                let runningIconCenter = farPinned ? runningSpan.near + runningHalf : runningSpan.far - runningHalf
                 return (pinnedIconCenter + runningIconCenter) / 2
             }
             readonly property real thickness: root.taskZoneSeparatorThickness
-            readonly property real length: Math.min(DockSettings.iconSize, Kirigami.Units.gridUnit * 2)
+            readonly property real length: Math.min(root._iconSize, Kirigami.Units.gridUnit * 2)
             visible: hasBoundary && pinnedItem !== null && runningItem !== null
             width: DockView.isVertical ? length : thickness
             height: DockView.isVertical ? thickness : length
@@ -2269,7 +2349,7 @@ Item {
     DragGhost {
         id: dragGhost
         z: 200
-        iconSize: DockSettings.iconSize
+        iconSize: root._iconSize
         overlay: DockView.dragLayer
         // The layer shares the dock's screen edge, not its origin.
         overlayOffset: overlay
@@ -2352,14 +2432,12 @@ Item {
             // The menu hold hides the preview; hover is reconciled on close.
             if (root._hoverHeld) return
             if (transferEnded && !root.keyboardNavigating) {
-                dockPanel.mouseX = -1
-                dockPanel.mouseY = -1
+                dockPanel.pointerInZone = false
                 root._zoomActive = false
             }
             if (!PreviewController.visible && !root._pointerOnDock) {
                 // Preview closed and mouse not on dock → release zoom smoothly
-                dockPanel.mouseX = -1
-                dockPanel.mouseY = -1
+                dockPanel.pointerInZone = false
                 root._zoomActive = false
                 DockVisibility.setHovered(false)
             } else if (!PreviewController.visible && root.hoveredIndex >= 0
@@ -2425,24 +2503,28 @@ Item {
         // Longer names elide on vertical docks instead of clipping at the surface edge
         readonly property real maxSideWidth: Kirigami.Units.gridUnit * 15
 
-        // Clears the item while it rises towards a dragged file.
+        // Distance from the panel. Up to double size the label lies over the
+        // end of the magnified icon; past that it would cover its middle, so
+        // it stands clear of the icon (krema::tooltipClearance() reserves it).
+        // While files are dragged the icons rest, and Trash rises below it.
         readonly property real gap: Kirigami.Units.largeSpacing
-            + (dropHint ? DockSettings.iconSize * ((dropAnchor?.dropScale ?? 1) - 1) : 0)
+            + (dropHint ? root._iconSize * ((dropAnchor?.dropScale ?? 1) - 1)
+               : root._maxZoomFactor > 2 ? Math.max(0, root._zoomExtension - Kirigami.Units.largeSpacing) : 0)
 
         // Position on the opposite side of the dock edge
         x: {
             if (!anchorItem) return 0
-            let sp = gap
-            if (DockView.edge === 2) return dockPanel.x + dockPanel.width + sp  // Left → right
-            if (DockView.edge === 3) return dockPanel.x - width - sp            // Right → left
+            if (DockView.edge === 2) return dockPanel.x + dockPanel.width + gap  // Left → right
+            if (DockView.edge === 3) return dockPanel.x - width - gap            // Right → left
             // Visual centre: rest centre plus the animated zoom offset (Scale keeps the centre)
-            return dockPanel.x + root._primaryRestSlotStart(anchorItem) + anchorItem.width / 2 + anchorItem.currentOffset - width / 2
+            let centred = dockPanel.x + root._primaryRestSlotStart(anchorItem) + anchorItem.width / 2 + anchorItem.currentOffset - width / 2
+            // Long names at the end of a crowded row stay on screen
+            return Math.max(0, Math.min(centred, root.width - width))
         }
         y: {
             if (!anchorItem) return 0
-            let sp = gap
-            if (DockView.edge === 0) return dockPanel.y + dockPanel.height + sp  // Top → below
-            if (DockView.edge === 1) return dockPanel.y - height - sp            // Bottom → above
+            if (DockView.edge === 0) return dockPanel.y + dockPanel.height + gap  // Top → below
+            if (DockView.edge === 1) return dockPanel.y - height - gap            // Bottom → above
             return dockPanel.y + root._primaryRestSlotStart(anchorItem) + anchorItem.height / 2 + anchorItem.currentOffset - height / 2
         }
 

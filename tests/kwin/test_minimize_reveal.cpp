@@ -282,15 +282,28 @@ public:
             m_manager.setAttentionReveal(attention);
         }
         m_manager.initialize();
+        const auto noteShown = [this] {
+            m_shownAtStart = m_shownAtStart || std::ranges::any_of(m_manager.shells(), [](auto *shell) {
+                                 return shell->view()->visibilityController()->isDockVisible();
+                             });
+        };
+        noteShown();
         const auto count = monitors == krema::MultiDockManager::AllScreens ? QGuiApplication::screens().size() : 1;
         REQUIRE(QTest::qWaitFor(
             [&] {
+                noteShown();
                 const auto shells = m_manager.shells();
                 return shells.size() == count && std::ranges::all_of(shells, [](auto *shell) {
                            return shell->view()->isExposed();
                        });
             },
             kTimeoutMs));
+    }
+
+    /// Whether a dock was out at any time until all of them were on screen.
+    [[nodiscard]] bool shownAtStart() const
+    {
+        return m_shownAtStart;
     }
 
     /// The dock on @p screen, or the primary one. Looked up every time: the
@@ -337,6 +350,7 @@ public:
 
 private:
     krema::MultiDockManager m_manager;
+    bool m_shownAtStart = false;
 };
 
 using Mode = krema::DockPlatform::VisibilityMode;
@@ -392,13 +406,21 @@ TEST_CASE("Only the dock KWin animates the window into comes out", "[minimize-re
     const ControlWindow control;
     app().settings->setRevealOnMinimize(true);
     const Docks docks(Mode::AutoHide, Monitors::AllScreens);
-    const auto screens = QGuiApplication::screens();
-    REQUIRE(screens.size() == 2);
-    for (auto *screen : screens) {
-        REQUIRE(docks.hides(kTimeoutMs, screen->name()));
+    // Copies: an output, and its QScreen, can go away in any wait below.
+    struct Output {
+        QString name;
+        QRect geometry;
+    };
+    QList<Output> outputs;
+    for (const auto *screen : QGuiApplication::screens()) {
+        outputs.append({screen->name(), screen->geometry()});
+    }
+    REQUIRE(outputs.size() == 2);
+    for (const auto &output : outputs) {
+        REQUIRE(docks.hides(kTimeoutMs, output.name));
     }
 
-    const QRect left = screens[0]->geometry().x() < screens[1]->geometry().x() ? screens[0]->geometry() : screens[1]->geometry();
+    const QRect left = outputs[0].geometry.x() < outputs[1].geometry.x() ? outputs[0].geometry : outputs[1].geometry;
     // In the middle of each output, and near the border between them, where the
     // window's corner is closer to the other output's.
     for (const int x : {left.x() + 300, left.x() + left.width() + 300, left.x() + 640}) {
@@ -413,16 +435,17 @@ TEST_CASE("Only the dock KWin animates the window into comes out", "[minimize-re
                 return icon.value(QStringLiteral("width")).toDouble() > 0 && icon.value(QStringLiteral("at")).toInt() == x;
             },
             kTimeoutMs));
-        const auto *target =
-            QGuiApplication::screenAt(QPointF(icon.value(QStringLiteral("x")).toDouble(), icon.value(QStringLiteral("y")).toDouble()).toPoint());
-        REQUIRE(target);
-        const auto *other = target == screens[0] ? screens[1] : screens[0];
+        const QPoint center = QPointF(icon.value(QStringLiteral("x")).toDouble(), icon.value(QStringLiteral("y")).toDouble()).toPoint();
+        REQUIRE((outputs[0].geometry.contains(center) || outputs[1].geometry.contains(center)));
+        const bool first = outputs[0].geometry.contains(center);
+        const QString target = outputs[first ? 0 : 1].name;
+        const QString other = outputs[first ? 1 : 0].name;
 
         control.setMinimized(true);
-        CHECK(docks.comesOut(250, target->name()));
-        CHECK_FALSE(docks.comesOut(kStaysMs, other->name()));
-        CHECK(docks.shown(target->name()));
-        CHECK(docks.hides(kHidesMs, target->name()));
+        CHECK(docks.comesOut(250, target));
+        CHECK_FALSE(docks.comesOut(kStaysMs, other));
+        CHECK(docks.shown(target));
+        CHECK(docks.hides(kHidesMs, target));
         control.setMinimized(false);
     }
 }
@@ -533,7 +556,7 @@ TEST_CASE("Windows that are minimized from the start do not show the dock", "[mi
     early.setMinimized(true);
     app().settings->setRevealOnMinimize(true);
     const Docks docks(Mode::AutoHide, Monitors::PrimaryOnly);
-    REQUIRE(docks.hides(kTimeoutMs));
+    CHECK_FALSE(docks.shownAtStart());
     CHECK_FALSE(docks.comesOut(kStaysMs));
 
     // While the dock is there.
@@ -571,6 +594,7 @@ int main(int argc, char *argv[])
     KAboutData aboutData(QStringLiteral("krema"), QStringLiteral("Krema"), QStringLiteral("test"));
     KAboutData::setApplicationData(aboutData);
     initResources();
+    app(); // loads the task roles every case reads
 
     return Catch::Session().run(argc, argv);
 }

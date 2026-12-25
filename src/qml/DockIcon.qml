@@ -53,6 +53,11 @@ Image {
             font.bold: true
             color: Kirigami.Theme.highlightedTextColor
             Accessible.ignored: true
+            // Native glyphs are bitmaps of the size at rest.
+            Binding on renderType {
+                when: icon.mipmap
+                value: Text.CurveRendering
+            }
         }
     }
 }

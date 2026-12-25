@@ -848,6 +848,13 @@ DockCell {
             verticalAlignment: Text.AlignVCenter
             width: parent.width - 2
             height: parent.height - 2
+            // Native glyphs are bitmaps of the size at rest. Up to double size
+            // they look as before; past it their pixels would show. Distance
+            // fields (QtRendering) get colored edges in the layer.
+            Binding on renderType {
+                when: maxZoomFactor > 2
+                value: Text.CurveRendering
+            }
         }
     }
     Kirigami.Icon {

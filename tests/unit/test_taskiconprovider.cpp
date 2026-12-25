@@ -385,6 +385,35 @@ TEST_CASE("IconShadowProvider renders a small soft shadow", "[iconshadowprovider
     }
 }
 
+TEST_CASE("IconShadowProvider blurs a symmetric icon symmetrically", "[iconshadowprovider]")
+{
+    Q_UNUSED(guiApplication());
+    krema::TaskIconProvider icons(false);
+    krema::IconShadowProvider provider(&icons);
+    krema::TaskIconProvider::registerRawIcon(QStringLiteral("raw:square"), coloredIcon(QColor(220, 35, 55), QRect(8, 8, 16, 16)));
+    const QImage image = provider.requestImage(QStringLiteral("raw:square?v=1"), nullptr, QSize());
+    REQUIRE(image.size() == QSize(72, 72));
+
+    // The shadow falls 3 px down; without that it is a square, too.
+    constexpr int drop = 3;
+    constexpr int last = 71;
+    const auto alpha = [&image](int x, int y) {
+        return qAlpha(image.pixel(x, y + drop));
+    };
+    REQUIRE(alpha(36, 36) > 200);
+    int mirrored = 0;
+    int transposed = 0;
+    for (int y = 0; y <= last - drop; ++y) {
+        for (int x = 0; x <= last - drop; ++x) {
+            mirrored = std::max(mirrored, std::abs(alpha(x, y) - alpha(last - x, y)));
+            transposed = std::max(transposed, std::abs(alpha(x, y) - alpha(y, x)));
+        }
+    }
+    // One level for rounding.
+    CHECK(mirrored <= 1);
+    CHECK(transposed <= 1);
+}
+
 TEST_CASE("TaskIconProvider falls back to the named icon", "[taskiconprovider][fallback]")
 {
     Q_UNUSED(guiApplication());

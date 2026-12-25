@@ -67,6 +67,8 @@ QImage softShadow(const QPixmap &icon)
     for (int pass = 0; pass < passes; ++pass) {
         for (int i = 0; i < extent; ++i) {
             blurLine(i * extent, 1);
+        }
+        for (int i = 0; i < extent; ++i) {
             blurLine(i, extent);
         }
     }

@@ -70,17 +70,17 @@ DockVisibilityController::DockVisibilityController(DockPlatform *platform,
     m_evaluateTimer.setSingleShot(true);
     m_evaluateTimer.setInterval(300);
     connect(&m_evaluateTimer, &QTimer::timeout, this, [this]() {
-        // A running show or hide delay decides when it ends; evaluating now
-        // would show or hide the dock before that delay.
-        if (m_showTimer.isActive()) {
-            // The delay is for revealing a dock that dodges a window. With no
-            // window left to dodge the dock shows whatever the pointer does.
-            if (m_mode == DockPlatform::VisibilityMode::DodgeWindows && !hasOverlappingWindow(m_dodgeActiveOnly)) {
-                m_showTimer.stop();
-                setVisible(true);
-            }
-        } else if (!m_hideTimer.isActive()) {
+        if (!m_showTimer.isActive() && !m_hideTimer.isActive()) {
             evaluateVisibility();
+            return;
+        }
+        // A running show or hide delay decides when it ends; evaluating now
+        // would show or hide the dock before that delay. But both are for a
+        // dock that dodges a window: with no window left to dodge the dock
+        // shows whatever the pointer does.
+        if (m_mode == DockPlatform::VisibilityMode::DodgeWindows && !hasOverlappingWindow(m_dodgeActiveOnly)) {
+            m_showTimer.stop();
+            setVisible(true);
         }
     });
 
@@ -350,10 +350,19 @@ void DockVisibilityController::setPanelRect(qreal x, qreal y, qreal width, qreal
 
 void DockVisibilityController::setRestExtent(qreal start, qreal length, qreal thickness)
 {
+    const bool moved = m_restStart != static_cast<int>(start) || m_restLength != static_cast<int>(length);
     m_restStart = static_cast<int>(start);
     m_restLength = static_cast<int>(length);
     m_restThickness = static_cast<int>(thickness);
     updateRegionGeometry();
+    if (moved && m_crossingFrom && !crossingRect(*m_crossingFrom).contains(m_crossingPath)) {
+        // The dock got shorter and the path with it. KWin still watches the
+        // old one, so a pointer resting beside the new one is not reported:
+        // stop waiting for it.
+        m_crossingFrom.reset();
+        m_edgeHovered = false;
+        updateHoveredState(true);
+    }
 }
 
 void DockVisibilityController::setShowDelay(int ms)
@@ -473,6 +482,7 @@ void DockVisibilityController::checkCursorAtEdge()
     const QRect path = m_crossingFrom ? crossingRect(*m_crossingFrom) : QRect();
     const bool crossing = m_crossingFrom && path.contains(*pos);
     if (crossing) {
+        m_crossingPath = path;
         m_edgeWatcher->reportLeaving(path);
     } else {
         m_crossingFrom.reset();

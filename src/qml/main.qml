@@ -1572,21 +1572,29 @@ Item {
                                  Math.max(0, dockBackground.radius - stroke))
             DockVisibility.setPanelRect(left, top, right - left, bottom - top)
         }
-        // Where Dodge looks for overlapping windows. Never from the animated
+        // Where Dodge looks for overlapping windows: the shown and settled
+        // background as painted, in whole pixels. Never from the animated
         // coordinates: rounded outwards they grow by a pixel during the slide,
         // and a window that only touches the dock would hide it again.
         // The controller adds the distance from the screen edge.
-        onRestLengthChanged: reportRestExtent()
-        onRestThicknessChanged: reportRestExtent()
-        readonly property real _surfaceLength: DockView.isVertical ? root.height : root.width
-        on_SurfaceLengthChanged: reportRestExtent()
-        function reportRestExtent() {
-            Qt.callLater(dockPanel._reportRestExtentNow)
+        readonly property var _restExtent: {
+            const vertical = DockView.isVertical
+            const along = vertical ? root.height : root.width
+            const across = vertical ? root.width : root.height
+            const alongScale = vertical ? dockBackground._scaleY : dockBackground._scaleX
+            const acrossScale = vertical ? dockBackground._scaleX : dockBackground._scaleY
+            const start = Math.max(0, Math.floor(dockBackground._aligned((along - restLength) / 2, alongScale)))
+            const end = Math.min(along, Math.ceil(dockBackground._aligned((along + restLength) / 2, alongScale)))
+            // The side away from the screen edge.
+            const inner = DockView.floatingPadding + restThickness
+            const thickness = (DockView.edge === 0 || DockView.edge === 2
+                ? Math.ceil(dockBackground._aligned(inner, acrossScale))
+                : across - Math.floor(dockBackground._aligned(across - inner, acrossScale))) - DockView.floatingPadding
+            return { start: start, length: end - start, thickness: thickness }
         }
+        on_RestExtentChanged: Qt.callLater(dockPanel._reportRestExtentNow)
         function _reportRestExtentNow() {
-            const start = Math.max(0, Math.floor((_surfaceLength - restLength) / 2))
-            const end = Math.min(_surfaceLength, Math.ceil((_surfaceLength + restLength) / 2))
-            DockVisibility.setRestExtent(start, end - start, restThickness)
+            DockVisibility.setRestExtent(_restExtent.start, _restExtent.length, _restExtent.thickness)
         }
         onXChanged: {
             reportPanelRect()

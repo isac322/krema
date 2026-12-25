@@ -255,6 +255,7 @@ private:
     // Where the pointer left the edge strip while it crosses the panels' band
     // toward the revealed dock (see crossingRect()).
     std::optional<QPoint> m_crossingFrom;
+    QRect m_crossingPath; // as KWin watches it
     bool m_watchingEdge = false;
 
     // Held shown because an app wants attention (see AttentionReveal)

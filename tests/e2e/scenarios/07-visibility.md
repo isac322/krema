@@ -138,7 +138,7 @@ frame/displayed-edge samples, and input/preview behavior during movement
 **Automated:** tests/appium/test_07_visibility.py::test_vis004_dodge_windows_hides_while_a_window_overlaps_the_dock, tests/appium/test_07_visibility.py::test_vis004_dodge_windows_hides_for_an_inactive_overlapping_window
 and `test_vis004_dodge_windows_keeps_a_vertical_dock_hidden` (left and right edges)
 and `tests/kwin/test_panel_margin.cpp` `[dodge]` (interrupted slide
-and a window that only touches the dock, four edges)
+and a window that only touches the dock on any side, four edges)
 cover the virtual-session window-overlap hide/show checks; they do not cover
 the genuine Plasma panel visibility, resize, or interrupted-transition cases
 listed in SET-021 and VIS-010.
@@ -377,10 +377,11 @@ hidden past the panel.
   delay (at least 250 ms, so a 0 ms hide delay does not hide the dock mid-way).
 - This also holds along the perpendicular screen edge (reveal in a corner) and
   when a panel resizes under the crossing pointer: once the pointer is off the
-  current path, the dock hides.
+  current path, the dock hides. It also hides when the dock gets shorter and the
+  path with it, unless the pointer reaches the dock.
 - A panel resizing while the show or hide delay runs does not cut it short. In
   Dodge windows the dock still shows at once when the last overlapping window
-  goes away during the show delay.
+  goes away during either delay.
 - Visible panel-depth changes animate the displayed dock edge distance while
   the native allocation envelope remains sufficient; an open preview follows
   the displayed depth.

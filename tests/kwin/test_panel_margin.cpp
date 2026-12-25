@@ -1878,6 +1878,68 @@ TEST_CASE("Dodge dock reveals once beside a flush window with slow animations on
     }
 }
 
+// An odd dock centred on an even output starts at half a pixel. With a border it
+// is painted from the next whole pixel, and a window may end right there.
+TEST_CASE("Dodge dock with a border shows beside a window that touches its ends", "[panel-margin][dodge][flush]")
+{
+    parkPointer();
+    auto *s = app().settings.get();
+    const int iconSize = s->iconSize();
+    const bool border = s->borderEnabled();
+    const auto restore = qScopeGuard([=] {
+        s->setIconSize(iconSize);
+        s->setBorderEnabled(border);
+        configure(1, 8);
+    });
+    s->setBorderEnabled(true);
+    s->setIconSize(95);
+    for (const int edge : {0, 1, 2, 3}) {
+        DYNAMIC_SECTION("edge " << edge)
+        {
+            configure(0, 8, edge);
+            OrdinaryWindow window;
+            REQUIRE(window.waitForStarted());
+            auto manager = startDock();
+            const bool vertical = edge >= 2;
+            // One app: 95 px and the padding.
+            QRect bar;
+            requireSettles(*manager, {}, "odd dock", [&](const Placement &p) {
+                bar = p.dockBar;
+                return edgeGap(p.output, bar, edge) == 8 && (vertical ? bar.height() : bar.width()) == 111;
+            });
+            const auto *visibility = manager->primaryShell()->view()->visibilityController();
+            s->setVisibilityMode(static_cast<int>(krema::DockPlatform::VisibilityMode::DodgeWindows));
+            const auto beside = [&](bool leading, int depth) {
+                QRect r = windowBeside(bar, edge, 20);
+                if (vertical) {
+                    r.moveTop(leading ? bar.y() + depth - r.height() : bar.y() + bar.height() - depth);
+                } else {
+                    r.moveLeft(leading ? bar.x() + depth - r.width() : bar.x() + bar.width() - depth);
+                }
+                return r;
+            };
+            for (const bool leading : {true, false}) {
+                INFO("leading end: " << leading);
+                REQUIRE(placeWindow(*manager, window.pid(), beside(leading, 1)));
+                REQUIRE(QTest::qWaitFor(
+                    [&] {
+                        return !visibility->isDockVisible();
+                    },
+                    kTimeoutMs));
+                REQUIRE(placeWindow(*manager, window.pid(), beside(leading, 0)));
+                CHECK(QTest::qWaitFor(
+                    [&] {
+                        return visibility->isDockVisible();
+                    },
+                    3000));
+                CHECK(holdsFor(800, [&] {
+                    return visibility->isDockVisible();
+                }));
+            }
+        }
+    }
+}
+
 // A panel that resizes re-places the dock; that must not overtake the show or
 // hide delay the pointer has started.
 TEST_CASE("Moving the resting place keeps the running show and hide delays", "[panel-margin][delays]")
@@ -1931,59 +1993,74 @@ TEST_CASE("Moving the resting place keeps the running show and hide delays", "[p
     REQUIRE(QTest::qWaitFor(isHidden, kTimeoutMs));
 }
 
-// The show delay is for revealing a dock that dodges a window. Once the last
+// The show and hide delays are for a dock that dodges a window. Once the last
 // overlapping window is gone the dock shows at once, pointer or not.
-TEST_CASE("Dodge dock shows at once when the last overlapping window goes away during the show delay", "[panel-margin][dodge][delays]")
+TEST_CASE("Dodge dock shows at once when the last overlapping window goes away during a delay", "[panel-margin][dodge][delays]")
 {
     auto &pointer = fakePointer();
     REQUIRE(pointer.isValid());
     auto *s = app().settings.get();
     const int showDelay = s->showDelay();
-    const auto restore = qScopeGuard([s, showDelay] {
+    const int hideDelay = s->hideDelay();
+    const auto restore = qScopeGuard([s, showDelay, hideDelay] {
         configure(1, 8);
         s->setShowDelay(showDelay);
+        s->setHideDelay(hideDelay);
     });
-    configure(1, 8);
-    s->setVisibilityMode(static_cast<int>(krema::DockPlatform::VisibilityMode::DodgeWindows));
-    s->setShowDelay(50);
+    // Leaving the edge before the show delay ends starts the hide delay,
+    // although the dock is still hidden.
+    for (const bool leavesEdge : {false, true}) {
+        DYNAMIC_SECTION((leavesEdge ? "hide delay" : "show delay"))
+        {
+            configure(1, 8);
+            s->setVisibilityMode(static_cast<int>(krema::DockPlatform::VisibilityMode::DodgeWindows));
+            s->setShowDelay(50);
+            s->setHideDelay(150);
 
-    auto manager = startDock();
-    const QRect bar = restingBar(*manager, 1);
-    const auto *visibility = manager->primaryShell()->view()->visibilityController();
-    const auto isVisible = [&] {
-        return visibility->isDockVisible();
-    };
-    const auto isHidden = [&] {
-        return !visibility->isDockVisible();
-    };
-    const QRect screen = manager->primaryShell()->view()->screen()->geometry();
-    const QPoint away(screen.center().x(), screen.y() + screen.height() / 4);
-    const QPoint edge(screen.center().x(), screen.y() + screen.height() - 1);
-    pointer.moveTo(away);
+            auto manager = startDock();
+            const QRect bar = restingBar(*manager, 1);
+            const auto *visibility = manager->primaryShell()->view()->visibilityController();
+            const auto isVisible = [&] {
+                return visibility->isDockVisible();
+            };
+            const auto isHidden = [&] {
+                return !visibility->isDockVisible();
+            };
+            const QRect screen = manager->primaryShell()->view()->screen()->geometry();
+            const QPoint away(screen.center().x(), screen.y() + screen.height() / 4);
+            const QPoint edge(screen.center().x(), screen.y() + screen.height() - 1);
+            pointer.moveTo(away);
 
-    auto window = std::make_unique<OrdinaryWindow>();
-    REQUIRE(window->waitForStarted());
-    REQUIRE(placeWindow(*manager, window->pid(), windowBeside(bar, 1, 20)));
-    REQUIRE(QTest::qWaitFor(isHidden, kTimeoutMs));
-    QTest::qWait(500);
-    // The pointer at the edge does start the delay.
-    pointer.moveTo(edge);
-    REQUIRE(QTest::qWaitFor(isVisible, kTimeoutMs));
-    pointer.moveTo(away);
-    REQUIRE(QTest::qWaitFor(isHidden, kTimeoutMs));
-    QTest::qWait(500);
+            auto window = std::make_unique<OrdinaryWindow>();
+            REQUIRE(window->waitForStarted());
+            REQUIRE(placeWindow(*manager, window->pid(), windowBeside(bar, 1, 20)));
+            REQUIRE(QTest::qWaitFor(isHidden, kTimeoutMs));
+            QTest::qWait(500);
+            // The pointer at the edge does start the delay.
+            pointer.moveTo(edge);
+            REQUIRE(QTest::qWaitFor(isVisible, kTimeoutMs));
+            pointer.moveTo(away);
+            REQUIRE(QTest::qWaitFor(isHidden, kTimeoutMs));
+            QTest::qWait(500);
 
-    constexpr int kLongDelayMs = 8000;
-    s->setShowDelay(kLongDelayMs);
-    pointer.moveTo(edge);
-    QElapsedTimer dwell;
-    dwell.start();
-    // The window still overlaps: the delay holds.
-    REQUIRE(holdsFor(1000, isHidden));
-    window.reset();
-    REQUIRE(QTest::qWaitFor(isVisible, kTimeoutMs));
-    CHECK(dwell.elapsed() < kLongDelayMs - 2000);
-    CHECK(holdsFor(1000, isVisible));
+            constexpr int kLongDelayMs = 8000;
+            s->setShowDelay(kLongDelayMs);
+            s->setHideDelay(kLongDelayMs);
+            pointer.moveTo(edge);
+            QElapsedTimer delay;
+            delay.start();
+            if (leavesEdge) {
+                QTest::qWait(300);
+                pointer.moveTo(away);
+            }
+            // The window still overlaps: the delay holds.
+            REQUIRE(holdsFor(1000, isHidden));
+            window.reset();
+            REQUIRE(QTest::qWaitFor(isVisible, 2 * kLongDelayMs));
+            CHECK(delay.elapsed() < kLongDelayMs - 2000);
+            CHECK(holdsFor(1000, isVisible));
+        }
+    }
 }
 
 // The dock waits for a pointer crossing the panels only while KWin holds the
@@ -2102,6 +2179,94 @@ TEST_CASE("Leaving the path across the panels always lets the dock hide", "[pane
             CHECK(QTest::qWaitFor(isHidden, 2000));
             pointer.moveTo(away);
             REQUIRE(QTest::qWaitFor(isHidden, kTimeoutMs));
+        }
+    }
+}
+
+// Closing an app shortens the dock, and with it the path to the dock's ends. A
+// pointer resting there sends no motion that would let the dock hide.
+TEST_CASE("Dock that shrinks away from the crossing pointer hides", "[panel-margin][crossing]")
+{
+    auto &pointer = fakePointer();
+    REQUIRE(pointer.isValid());
+    auto *s = app().settings.get();
+    const int showDelay = s->showDelay();
+    const int hideDelay = s->hideDelay();
+    const int iconSize = s->iconSize();
+    const auto restore = qScopeGuard([=] {
+        configure(1, 8);
+        s->setShowDelay(showDelay);
+        s->setHideDelay(hideDelay);
+        s->setIconSize(iconSize);
+    });
+    // The largest icon makes a dock with one app longer than an empty one.
+    s->setIconSize(96);
+    s->setShowDelay(50);
+    s->setHideDelay(150);
+    for (const int edge : {0, 1, 2, 3}) {
+        DYNAMIC_SECTION("edge " << edge)
+        {
+            configure(1, 8, edge);
+            parkPointer();
+            auto window = std::make_unique<OrdinaryWindow>();
+            REQUIRE(window->waitForStarted());
+            auto manager = startDock();
+            restingBar(*manager, edge);
+            auto *view = manager->primaryShell()->view();
+            const auto *visibility = view->visibilityController();
+            const QRect screen = view->screen()->geometry();
+            const bool vertical = edge >= 2;
+            StandInPanel panel(kPanelZone, view->screen()->name(), QString(), edge);
+            REQUIRE(panel.waitForStarted());
+            REQUIRE(QTest::qWaitFor(
+                [&] {
+                    return view->floatingPadding() == kPanelDepth + 8;
+                },
+                kTimeoutMs));
+            // The surface spans the whole edge.
+            const auto barEnd = [&] {
+                const QRect bar = visibility->panelRect();
+                return vertical ? bar.bottom() : bar.right();
+            };
+            const int end = barEnd();
+            const auto at = [&](int along, int depth) {
+                switch (edge) {
+                case 0:
+                    return QPoint(screen.left() + along, screen.top() + depth);
+                case 2:
+                    return QPoint(screen.left() + depth, screen.top() + along);
+                case 3:
+                    return QPoint(screen.right() - depth, screen.top() + along);
+                default:
+                    return QPoint(screen.left() + along, screen.bottom() - depth);
+                }
+            };
+            const auto isVisible = [&] {
+                return visibility->isDockVisible();
+            };
+            const auto isHidden = [&] {
+                return !visibility->isDockVisible();
+            };
+            s->setVisibilityMode(static_cast<int>(krema::DockPlatform::VisibilityMode::AutoHide));
+            REQUIRE(QTest::qWaitFor(isHidden, kTimeoutMs));
+
+            // From the middle of the edge to the last pixel of the dock's end.
+            const int middle = (vertical ? screen.height() : screen.width()) / 2;
+            pointer.moveTo(at(middle, 0));
+            REQUIRE(QTest::qWaitFor(isVisible, kTimeoutMs));
+            for (int step = 0; step <= 10; ++step) {
+                pointer.moveTo(at(middle + (end - middle) * step / 10, 3 * step));
+                QTest::qWait(15);
+            }
+            REQUIRE(holdsFor(800, isVisible));
+
+            window.reset();
+            REQUIRE(QTest::qWaitFor(
+                [&] {
+                    return barEnd() < end;
+                },
+                kTimeoutMs));
+            CHECK(QTest::qWaitFor(isHidden, 2000));
         }
     }
 }

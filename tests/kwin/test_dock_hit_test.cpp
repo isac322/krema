@@ -51,6 +51,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <utility>
 
 static void initResources()
 {
@@ -568,6 +569,68 @@ TEST_CASE("The app menu stays open after its context menu was used", "[app-menu]
             2000));
         QTest::qWait(300);
         REQUIRE(menu->isVisible());
+    }
+}
+
+TEST_CASE("A right click on the app menu button replaces the app menu by the dock's menu", "[app-menu]")
+{
+    pinLaunchers();
+    const auto manager = settledDock();
+    app().settings->setAppMenuEnabled(true);
+    const auto restore = qScopeGuard([] {
+        app().settings->setAppMenuEnabled(false);
+    });
+    auto *shell = manager->primaryShell();
+    auto *view = shell->view();
+    QTest::qWait(500); // the button moves in
+    const auto *button = view->rootObject()->property("appMenuButton").value<QQuickItem *>();
+    REQUIRE(button);
+    // The dock surface spans the bottom edge of the screen.
+    const QRect screen = view->screen()->geometry();
+    const QPoint origin(screen.left(), screen.bottom() + 1 - view->height());
+    REQUIRE(g_pointer->isValid());
+    g_pointer->moveTo(origin + button->mapToScene(button->boundingRect().center()).toPoint());
+    const auto leave = qScopeGuard([&] {
+        g_pointer->moveTo(screen.topLeft());
+    });
+
+    // The press closes the app menu, the release opens the dock's menu. Release
+    // at the moment the app menu goes off the screen and its focus with it.
+    bool pressed = false;
+    QQuickView *menu = nullptr;
+    for (int i = 0; i < 5; ++i) {
+        INFO("round " << i);
+        shell->toggleAppMenu();
+        if (!menu) {
+            menu = appMenuView();
+            REQUIRE(menu);
+            QObject::connect(menu, &QWindow::visibleChanged, shell, [&pressed](bool visible) {
+                if (!visible && std::exchange(pressed, false)) {
+                    g_pointer->release(krema::test::kBtnRight);
+                }
+            });
+        }
+        REQUIRE(QTest::qWaitFor(
+            [&] {
+                return menu->isActive();
+            },
+            kTimeoutMs));
+        QTest::qWait(300); // the opening animation
+        pressed = true;
+        g_pointer->press(krema::test::kBtnRight);
+        REQUIRE(QTest::qWaitFor(
+            [&] {
+                return !pressed;
+            },
+            kTimeoutMs));
+        QTest::qWait(500);
+        auto *popup = QApplication::activePopupWidget();
+        REQUIRE(popup);
+        CHECK(popup->isVisible());
+        CHECK(shell->contextMenu()->isOpen());
+        popup->close();
+        CHECK_FALSE(shell->contextMenu()->isOpen());
+        QTest::qWait(200);
     }
 }
 

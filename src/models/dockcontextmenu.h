@@ -4,10 +4,10 @@
 #pragma once
 
 #include <KService>
+#include <QMenu>
 #include <QObject>
+#include <QPointer>
 
-
-class QMenu;
 class QWindow;
 
 namespace krema
@@ -27,9 +27,10 @@ class DockContextMenu : public QObject
 {
     Q_OBJECT
 
-    /// True from just before the menu pops up until it starts hiding. QML
-    /// holds the dock's hover state while open, so it must already be true
-    /// when QtWayland synthesizes the popup-grab leave for the dock window.
+    /// True from the request to show the menu, just before it pops up, until
+    /// it starts hiding. QML holds the dock's hover state while open, so it must
+    /// already be true when QtWayland synthesizes the popup-grab leave for the
+    /// dock window.
     Q_PROPERTY(bool open READ isOpen NOTIFY openChanged)
 
 public:
@@ -58,6 +59,7 @@ private:
     DockActions *m_actions;
     NotificationTracker *m_tracker;
     bool m_open = false;
+    QPointer<QMenu> m_pendingMenu; // waits for a focus change before it is shown
 
     void setOpen(bool open);
     void addDesktopActions(QMenu *menu, const QUrl &launcherUrl);

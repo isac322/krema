@@ -8,11 +8,13 @@
 #include "dockactions.h"
 #include "dockmodel.h"
 #include "notificationtracker.h"
+#include "platform/waylanddockplatform.h"
 
 #include <KLocalizedString>
 
 #include <QApplication>
 #include <QCursor>
+#include <QGuiApplication>
 #include <QIcon>
 #include <QMenu>
 #include <QUrl>
@@ -217,7 +219,24 @@ void DockContextMenu::popup(QMenu *menu, const QPoint &pos)
         setOpen(false);
     });
 
-    menu->popup(pos);
+    delete m_pendingMenu; // requested before, but not shown yet
+    const QWindow *focus = QGuiApplication::focusWindow();
+    if (!focus || focus->isVisible()) {
+        menu->popup(pos);
+        return;
+    }
+    // A window that is off the screen still counts as focused: the app menu,
+    // closed by the press of this very click. Qt is about to hear that the
+    // application is inactive, and then closes every popup. Let that pass.
+    m_pendingMenu = menu;
+    afterCompositorCaughtUp(menu, [self = QPointer(this), menu, pos]() {
+        if (!self) { // the dock is gone
+            menu->deleteLater();
+            return;
+        }
+        self->m_pendingMenu = nullptr;
+        menu->popup(pos);
+    });
 }
 
 bool DockContextMenu::isOpen() const

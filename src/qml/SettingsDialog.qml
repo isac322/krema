@@ -87,7 +87,8 @@ Kirigami.AbstractApplicationWindow {
                 { name: i18n("Floating"), keys: ["Floating"], words: [i18nc("search keywords", "attached, detached, lift, hover")] },
                 { name: i18n("Floating margin"), keys: ["FloatingMargin"], words: [i18nc("search keywords", "gap, distance, offset, lift")] },
                 { name: i18n("Measure gap from"), keys: ["FloatingMarginReference"],
-                    words: [i18n("Ignores panels"), i18n("Keeps clear of an always-visible panel"), i18nc("search keywords", "taskbar, margin")] },
+                    words: [i18n("Ignores panels"), i18n("Shares the edge with panels"), i18n("Keeps clear of an always-visible panel"),
+                        i18nc("search keywords", "taskbar, margin")] },
                 { name: i18n("App menu button"), keys: ["AppMenuEnabled", "AppMenuPosition"],
                     words: [i18n("Off"), i18n("At the start"), i18n("At the end"),
                         i18nc("search keywords", "launcher, start menu, application launcher, app drawer, search apps")] }

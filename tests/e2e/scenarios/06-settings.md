@@ -831,7 +831,7 @@ fixture window's identity and frame geometry.
 - Panel-depth changes animate the displayed dock edge distance while the native allocation envelope remains sufficient for the transition; previews follow the displayed depth.
 - With "Panels" beside a panel, nothing of Krema takes input over the panel.
 - In Auto hide and Dodge the hidden dock is revealed from the outer screen edge by default, or from the panel's inner edge with Reveal trigger set to "Dock position" (SET-023).
-- "Screen edge" is the v0.12.0 placement: with reservation on, KWin's layer-shell order still decides, so next to a full-width panel that started first the dock rests on that panel's reserved space.
+- "Screen edge" is the v0.12.0 placement: in Always visible, with or without "Reserve screen space", KWin's layer-shell order still decides, so next to a full-width panel that started first the dock rests on that panel's reserved space and the tile says "Shares the edge with panels". In Auto hide and Dodge windows the dock overlaps the panel and the tile says "Ignores panels".
 - Without KWin scripting the dock uses the screen edge.
 
 **Verification:** AT-SPI (row name, current choice, enabled state),

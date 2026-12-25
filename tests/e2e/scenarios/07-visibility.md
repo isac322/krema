@@ -372,8 +372,12 @@ hidden past the panel.
   on it, then hides after the hide delay once the pointer leaves.
 - Step 4: with "Dock position" the outer screen edge leaves the dock hidden;
   the strip at the panel's inner edge reveals it.
-- Step 5: leaving the screen edge toward the dock grants at least 250 ms to
-  cross the panel, so a 0 ms hide delay does not hide the dock mid-way.
+- Step 5: on the path from the screen edge across the panel to the dock the dock
+  stays shown however slowly the pointer moves; leaving the path starts the hide
+  delay (at least 250 ms, so a 0 ms hide delay does not hide the dock mid-way).
+- This also holds along the perpendicular screen edge (reveal in a corner) and
+  when a panel resizes under the crossing pointer: once the pointer is off the
+  current path, the dock hides.
 - A panel resizing while the show or hide delay runs does not cut it short. In
   Dodge windows the dock still shows at once when the last overlapping window
   goes away during the show delay.
@@ -411,7 +415,8 @@ geometry re-evaluates the resting pointer for the reveal" hands the watcher
 reports of a resized output; it does not resize one in KWin.
 `tests/integration/test_panel_watcher.cpp` (ctest `krema_panel_watcher_tests`)
 plays KWin on a private bus: reports from other processes and malformed ones
-change nothing, and a restarted KWin is followed.
+change nothing, a restarted KWin is followed, and only KWin gets the rectangle
+across the panels. `[panel-margin][crossing]` leaves that path on all four edges.
 `[panel-margin][delays]` moves the dock and closes the last overlapping window
 during the delays.
 These automated stand-in cases do not cover genuine Plasma panel hide/reveal,

@@ -55,6 +55,9 @@ var stripDepth = %5;
 var outputRects = [];
 // Edge strips holding the pointer, as four bits per entry of outputRects.
 var lastStrips = [];
+// Where the pointer may be without another report (see notifyCursorMoved()).
+var crossing = null;
+var generation = 0;
 var debounce = new QTimer();
 debounce.singleShot = true;
 debounce.interval = 50;
@@ -99,9 +102,11 @@ function report() {
     }
     // The pointer can be in another strip now without having moved.
     var p = workspace.cursorPos;
-    lastStrips = [];
-    updateStrips(p.x, p.y);
     callDBus("%2", "%3", "%4", "updatePanels", json, p.x, p.y);
+    // The path across the panels changed with them. Only this call returns the
+    // new rectangle, once Krema has placed the dock for the new panels.
+    lastStrips = [];
+    reportCursor();
 }
 
 // Updates lastStrips for (x, y) in place and returns whether it changed.
@@ -126,12 +131,29 @@ function updateStrips(x, y) {
 
 // Every report is a D-Bus call and a wakeup of Krema, and the reveal trigger
 // only asks whether the pointer is in one of these strips: report it when it
-// enters or leaves one, not while it moves inside or outside them.
+// enters or leaves one, not while it moves inside or outside them. When the
+// pointer leaves a strip, Krema may answer with the rectangle it crosses toward
+// the revealed dock: leaving that is reported once, too.
 function reportCursor() {
     var p = workspace.cursorPos;
-    if (updateStrips(p.x, p.y)) {
-        callDBus("%2", "%3", "%4", "notifyCursorMoved", p.x, p.y);
+    var changed = updateStrips(p.x, p.y);
+    if (!changed && !(crossing && !contains(crossing, p.x, p.y))) {
+        return;
     }
+    crossing = null;
+    var request = ++generation;
+    callDBus("%2", "%3", "%4", "notifyCursorMoved", p.x, p.y, function (answer) {
+        // A newer report is on its way: its answer counts.
+        if (answer && request === generation) {
+            crossing = JSON.parse(answer);
+            // The pointer may have moved on meanwhile.
+            reportCursor();
+        }
+    });
+}
+
+function contains(r, x, y) {
+    return x >= r[0] && y >= r[1] && x < r[0] + r[2] && y < r[1] + r[3];
 }
 
 function schedule() {
@@ -486,13 +508,24 @@ void KWinPanelWatcher::updatePanels(const QString &json, int cursorX, int cursor
     Q_EMIT panelsChanged();
 }
 
-void KWinPanelWatcher::notifyCursorMoved(int x, int y)
+QString KWinPanelWatcher::notifyCursorMoved(int x, int y)
 {
     if (refuseForeignCall() || m_pluginName.isEmpty() || !isSaneCursor(x, y)) {
-        return;
+        return {};
     }
+    m_leaveRect = QRect();
     m_cursorPos = QPoint(x, y);
     Q_EMIT cursorMoved();
+    if (m_leaveRect.isEmpty()) {
+        return {};
+    }
+    return QStringLiteral("[%1,%2,%3,%4]").arg(m_leaveRect.x()).arg(m_leaveRect.y()).arg(m_leaveRect.width()).arg(m_leaveRect.height());
+}
+
+void KWinPanelWatcher::reportLeaving(const QRect &rect)
+{
+    // Docks on mirrored outputs share the pointer: report the first one it leaves.
+    m_leaveRect = m_leaveRect.isEmpty() ? rect : m_leaveRect.intersected(rect);
 }
 
 } // namespace krema

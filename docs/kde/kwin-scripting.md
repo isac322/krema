@@ -25,7 +25,12 @@ the dock's output. The script calls Krema only when the pointer enters or
 leaves such a strip of any output, so ordinary pointer motion costs no D-Bus
 traffic. Both sides use the output geometries of the last `updatePanels`
 report, which carries the pointer position too: an output can be resized or
-moved under a resting pointer, without a `cursorPosChanged`. The script never
+moved under a resting pointer, without a `cursorPosChanged`.
+When the pointer leaves the strip of a revealed dock, the `callDBus` reply names
+the rectangle across the panels toward the dock; the script reports once more
+when the pointer leaves that, and the dock stays shown until then. The script
+repeats the call after every panel report to get the new rectangle.
+The script never
 takes input, so clicks there still reach the panel. Meanwhile the hidden dock
 surface keeps a 1x1 input region instead of a strip (an empty region would
 accept input on the whole surface). Without

@@ -172,6 +172,13 @@ void DockVisibilityController::toggleVisibility()
     // Cancel any pending show/hide
     m_showTimer.stop();
     m_hideTimer.stop();
+    if (m_crossingFrom) {
+        // Off the screen edge, only the way to the shown dock counted as
+        // hovered. Without it, touching the edge again reveals the dock.
+        m_crossingFrom.reset();
+        m_edgeHovered = false;
+        m_hovered = m_surfaceHovered;
+    }
 
     const bool show = !m_visible;
     if (!show && m_attentionRevealed) {
@@ -405,14 +412,19 @@ void DockVisibilityController::setRevealTriggerLocation(int location)
     updateEdgeTriggerWatcher();
 }
 
-QRect DockVisibilityController::edgeTriggerStrip() const
+QRect DockVisibilityController::reportedOutputGeometry() const
 {
     if (!m_edgeWatcher || !m_dockWindow || !m_dockWindow->screen()) {
         return {};
     }
+    return m_edgeWatcher->output(m_dockWindow->screen()->name()).geometry;
+}
+
+QRect DockVisibilityController::edgeTriggerStrip() const
+{
     // KWin's own geometry, as the script last reported it: the script tests the
     // pointer against the same rectangle, so the strips cannot differ.
-    const QRect geo = m_edgeWatcher->output(m_dockWindow->screen()->name()).geometry;
+    const QRect geo = reportedOutputGeometry();
     if (geo.isEmpty()) {
         return {};
     }
@@ -431,6 +443,12 @@ QRect DockVisibilityController::edgeTriggerStrip() const
 
 void DockVisibilityController::updateEdgeTriggerStrip()
 {
+    if (m_crossingFrom) {
+        // KWin holds the path of the old edge or output: let the dock hide.
+        m_crossingFrom.reset();
+        m_edgeHovered = false;
+        updateHoveredState(false);
+    }
     checkCursorAtEdge();
     updateEdgeTriggerWatcher();
 }
@@ -443,12 +461,56 @@ bool DockVisibilityController::isExternalEdgeTriggerActive() const
 void DockVisibilityController::checkCursorAtEdge()
 {
     const auto pos = m_watchingEdge ? m_edgeWatcher->cursorPos() : std::nullopt;
-    const bool hovered = pos && edgeTriggerStrip().contains(*pos);
+    const bool onEdge = pos && edgeTriggerStrip().contains(*pos);
+    if (!pos || onEdge || !m_visible || !m_edgeHovered) {
+        m_crossingFrom.reset();
+    } else if (!m_crossingFrom) {
+        m_crossingFrom = pos;
+    }
+    // The dock waits for a crossing pointer only while KWin holds the matching
+    // rectangle, so leaving it is always reported. When the panels change, KWin
+    // reports the pointer again right after them and gets the new rectangle.
+    const QRect path = m_crossingFrom ? crossingRect(*m_crossingFrom) : QRect();
+    const bool crossing = m_crossingFrom && path.contains(*pos);
+    if (crossing) {
+        m_edgeWatcher->reportLeaving(path);
+    } else {
+        m_crossingFrom.reset();
+    }
+    const bool hovered = onEdge || crossing;
     if (m_edgeHovered == hovered) {
         return;
     }
     m_edgeHovered = hovered;
     updateHoveredState(!hovered);
+}
+
+QRect DockVisibilityController::crossingRect(const QPoint &from) const
+{
+    const QRect dock = dockScreenRect();
+    if (dock.isEmpty()) {
+        return {};
+    }
+    // The dock's own input region starts right past the panels' band.
+    const QRect screen = reportedOutputGeometry();
+    if (!screen.contains(from)) {
+        return {}; // the output moved away
+    }
+    const int left = std::min(dock.left(), from.x());
+    const int right = std::max(dock.right(), from.x());
+    const int top = std::min(dock.top(), from.y());
+    const int bottom = std::max(dock.bottom(), from.y());
+    switch (m_platform->edge()) {
+    case DockPlatform::Edge::Top:
+        return QRect(QPoint(left, screen.top()), QPoint(right, screen.top() + m_edgeInset - 1));
+    case DockPlatform::Edge::Left:
+        return QRect(QPoint(screen.left(), top), QPoint(screen.left() + m_edgeInset - 1, bottom));
+    case DockPlatform::Edge::Right:
+        return QRect(QPoint(screen.right() - m_edgeInset + 1, top), QPoint(screen.right(), bottom));
+    case DockPlatform::Edge::Bottom:
+        break;
+    }
+    return QRect(QPoint(left, screen.bottom() - m_edgeInset + 1), QPoint(right, screen.bottom()));
 }
 
 void DockVisibilityController::updateEdgeTriggerWatcher()
@@ -467,6 +529,7 @@ void DockVisibilityController::updateEdgeTriggerWatcher()
         checkCursorAtEdge();
     } else if (!want && m_watchingEdge) {
         m_watchingEdge = false;
+        m_crossingFrom.reset();
         if (m_edgeHovered) {
             m_edgeHovered = false;
             updateHoveredState(false);

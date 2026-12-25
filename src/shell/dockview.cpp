@@ -252,7 +252,7 @@ int DockView::iconShadowOverflow() const
         return 0;
     }
     const int inwardDown = isVertical() ? 0 : m_edge == DockPlatform::Edge::Top ? 1 : -1;
-    return krema::iconShadowOverflow(iconSize(), maxZoomFactor(), inwardDown, displayScale());
+    return krema::iconShadowOverflow(iconSize(), maxZoomFactor(), inwardDown);
 }
 
 int DockView::reservedPanelInset() const
@@ -551,7 +551,8 @@ void DockView::updateSize()
         m_surfaceFloatingPadding = targetPadding;
     }
     const QRect screenGeo = screen() ? screen()->geometry() : QRect();
-    int h = krema::surfaceHeight(iconSize, s_padding, maxZoom, tooltipReserve(), m_surfaceFloatingPadding, shadowOverflow(), iconShadowOverflow());
+    int h =
+        krema::surfaceHeight(iconSize, s_padding, maxZoom, tooltipReserve(), m_surfaceFloatingPadding, shadowOverflow(), iconShadowOverflow(), displayScale());
     // What the reserve for bouncing icons and the shadow adds past the screen
     // is never seen, but would cost graphics memory.
     if (const int screenDepth = isVertical() ? screenGeo.width() : screenGeo.height(); screenDepth > 0) {

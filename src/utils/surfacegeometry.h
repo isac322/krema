@@ -36,15 +36,18 @@ inline constexpr double iconShadowMargin = iconShadowSpread + iconShadowDrop;
 /// How far the shadow of a fully magnified icon reaches past the icon, away
 /// from the screen edge. @p inwardDown is 1 for a dock at the top, whose icons
 /// grow the way the shadow falls, -1 at the bottom and 0 at the sides.
-/// Rounded up to whole device pixels at @p displayScale: another fraction of
-/// one would shift and blur the icons.
-inline int iconShadowOverflow(int iconSize, double maxZoomFactor, int inwardDown, double displayScale)
+inline int iconShadowOverflow(int iconSize, double maxZoomFactor, int inwardDown)
 {
-    const double reach = iconSize * std::max(1.0, maxZoomFactor) * (iconShadowSpread + inwardDown * iconShadowDrop);
+    return static_cast<int>(std::ceil(iconSize * std::max(1.0, maxZoomFactor) * (iconShadowSpread + inwardDown * iconShadowDrop) - 1e-9));
+}
+
+/// @p extent, rounded up to whole device pixels at @p displayScale.
+inline int wholeDevicePixels(int extent, double displayScale)
+{
     // Wayland scales are multiples of 1/120.
     constexpr int unit = 120;
     const int step = unit / std::gcd(unit, static_cast<int>(std::lround(displayScale * unit)));
-    return static_cast<int>(std::ceil(reach / step - 1e-9)) * step;
+    return (extent + step - 1) / step * step;
 }
 
 /// How far a magnified DockItem reaches past its rest cell, away from the
@@ -100,14 +103,23 @@ inline int animationOverflowHeight(int iconSize, int padding, double maxZoomFact
 
 /// Total surface height including dock, inward animation / tooltip / shadow reserve,
 /// and the configured floating gap at the anchored screen-side boundary.
-/// @p iconShadowOverflow adds to the icon's own reach, a bounce included.
-inline int
-surfaceHeight(int iconSize, int padding, double maxZoomFactor, int tooltipReserve, int floatingPadding, int shadowOverflow = 0, int iconShadowOverflow = 0)
+/// @p iconShadowOverflow adds to the icon's own reach, a bounce included. What
+/// that makes the surface grow is whole device pixels at @p displayScale:
+/// another fraction of one would shift and blur the icons.
+inline int surfaceHeight(int iconSize,
+                         int padding,
+                         double maxZoomFactor,
+                         int tooltipReserve,
+                         int floatingPadding,
+                         int shadowOverflow = 0,
+                         int iconShadowOverflow = 0,
+                         double displayScale = 1.0)
 {
     const int dockHeight = iconSize + padding * 2;
-    const int overflow = animationOverflowHeight(iconSize, padding, maxZoomFactor) + iconShadowOverflow;
+    const int overflow = animationOverflowHeight(iconSize, padding, maxZoomFactor);
 
-    const int topOverflow = std::max({overflow, tooltipReserve + tooltipClearance(iconSize, padding, maxZoomFactor), shadowOverflow});
+    const int withoutIconShadow = std::max({overflow, tooltipReserve + tooltipClearance(iconSize, padding, maxZoomFactor), shadowOverflow});
+    const int topOverflow = withoutIconShadow + wholeDevicePixels(std::max(0, overflow + iconShadowOverflow - withoutIconShadow), displayScale);
     // The anchored boundary is also the layer-surface boundary: KWin can clip
     // pixels outside it even when it lies inside the output (for example, when
     // ReserveScreenSpace is false and a same-edge panel establishes a zone-0

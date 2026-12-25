@@ -294,9 +294,12 @@ void afterCompositorCaughtUp(QObject *context, std::function<void()> done)
                 if (request->context) {
                     // Qt has the change of the active window in its own queue by
                     // now. A timer alone can fire before that is processed.
-                    QTimer::singleShot(0, request->context, [done = std::move(request->done)]() {
+                    QTimer::singleShot(0, request->context, [context = request->context, done = std::move(request->done)]() {
                         QWindowSystemInterface::flushWindowSystemEvents();
-                        done();
+                        // A flushed click can change the settings and destroy the dock.
+                        if (context) {
+                            done();
+                        }
                     });
                 }
                 delete request;

@@ -12,6 +12,8 @@
 // Must run under run-with-kwin.sh, which provides WAYLAND_DISPLAY, a private
 // session bus and throwaway XDG directories.
 
+#include "../isolatedsession.h"
+
 #include "models/dockactions.h"
 #include "models/dockmodel.h"
 
@@ -1154,6 +1156,8 @@ TEST_CASE("Minimize-click targeting tracks single-group-single window membership
 
 int main(int argc, char *argv[])
 {
+    krema::test::requireIsolatedSession();
+
     if (argc > 1 && (qstrcmp(argv[1], "--child") == 0 || qstrcmp(argv[1], "--single") == 0 || qstrcmp(argv[1], "--single-b") == 0)) {
         return childMain(argc, argv);
     }

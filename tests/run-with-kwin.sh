@@ -8,17 +8,24 @@
 #
 # Usage: run-with-kwin.sh <test-binary> [args...]
 # Set KREMA_TEST_OUTPUT_COUNT=3 for selected-monitor subset coverage.
+#
+# Test binaries refuse to run without this script (tests/isolatedsession.h).
 
 set -eu
 
 scratch=$(mktemp -d)
 kwin_pid=
+bus_pid=
 # Must not fail: under set -e a failing kill/wait (KWin already gone) would
 # end the trap before the scratch directory is removed.
 cleanup() {
     if [ -n "$kwin_pid" ]; then
         kill "$kwin_pid" 2>/dev/null || true
         wait "$kwin_pid" 2>/dev/null || true
+    fi
+    if [ -n "$bus_pid" ]; then
+        kill "$bus_pid" 2>/dev/null || true
+        wait "$bus_pid" 2>/dev/null || true
     fi
     rm -rf "$scratch"
 }
@@ -31,7 +38,9 @@ export XDG_DATA_HOME="$scratch/data"
 export XDG_CACHE_HOME="$scratch/cache"
 mkdir -p "$XDG_RUNTIME_DIR" "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" "$XDG_CACHE_HOME"
 chmod 700 "$XDG_RUNTIME_DIR"
-unset WAYLAND_DISPLAY DISPLAY QT_QPA_PLATFORM QT_WAYLAND_SHELL_INTEGRATION
+# WAYLAND_SOCKET is an open connection and wins over WAYLAND_DISPLAY.
+unset WAYLAND_DISPLAY WAYLAND_SOCKET DISPLAY QT_QPA_PLATFORM QT_WAYLAND_SHELL_INTEGRATION
+unset AT_SPI_BUS_ADDRESS DBUS_STARTER_ADDRESS DBUS_STARTER_BUS_TYPE
 # Tests find controls by their English labels.
 export LANGUAGE=C LC_ALL=C.UTF-8
 # Keep Qt warnings in the test output instead of the journal.
@@ -39,6 +48,20 @@ export QT_FORCE_STDERR_LOGGING=1
 # Let the test bind KWin-restricted protocols (plasma-window-management etc.)
 # without a registered desktop file.
 export KWIN_WAYLAND_NO_PERMISSION_CHECKS=1
+
+# The address is written once the bus accepts connections.
+export DBUS_SESSION_BUS_ADDRESS="unix:path=$scratch/bus"
+dbus-daemon --session --nofork --address="$DBUS_SESSION_BUS_ADDRESS" --print-address=3 3>"$scratch/bus-address" &
+bus_pid=$!
+tries=0
+while [ ! -s "$scratch/bus-address" ]; do
+    tries=$((tries + 1))
+    if [ "$tries" -gt 200 ] || ! kill -0 "$bus_pid" 2>/dev/null; then
+        echo "dbus-daemon did not start" >&2
+        exit 1
+    fi
+    sleep 0.05
+done
 
 socket=krema-test
 # Optional test-only KWin effects (a directory of effect packages), installed
@@ -68,7 +91,7 @@ while [ ! -S "$XDG_RUNTIME_DIR/$socket" ]; do
 done
 
 test_status=0
-WAYLAND_DISPLAY="$socket" QT_QPA_PLATFORM=wayland "$@" || test_status=$?
+KREMA_TEST_SESSION="$scratch" WAYLAND_DISPLAY="$socket" QT_QPA_PLATFORM=wayland "$@" || test_status=$?
 if [ "$test_status" -ne 0 ]; then
     {
         printf 'Test failed (exit %s); last 200 lines of kwin_wayland log:\n' "$test_status"

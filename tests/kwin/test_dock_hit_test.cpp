@@ -16,6 +16,8 @@
 // Must run under run-with-kwin.sh, which provides WAYLAND_DISPLAY, a private
 // session bus and throwaway XDG directories.
 
+#include "../isolatedsession.h"
+
 #include "krema.h"
 #include "models/dockactions.h"
 #include "models/dockmodel.h"
@@ -482,6 +484,8 @@ TEST_CASE("The app menu stays open when it is toggled right after it was mapped 
 
 int main(int argc, char *argv[])
 {
+    krema::test::requireIsolatedSession();
+
     // Opt into the layer-shell platform plugin, like the real dock.
     qputenv("QT_WAYLAND_SHELL_INTEGRATION", "layer-shell");
 

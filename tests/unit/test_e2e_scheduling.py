@@ -114,6 +114,15 @@ SUITE_MOD_B = textwrap.dedent(
 )
 
 
+#: A stand-in for the session entrypoint.sh starts; nothing listens there.
+SESSION_ENV = {
+    "XDG_RUNTIME_DIR": "/nonexistent",
+    "WAYLAND_DISPLAY": "wayland-e2e",
+    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/nonexistent/bus",
+    "KREMA_E2E_SESSION": "/nonexistent wayland-e2e unix:path=/nonexistent/bus",
+}
+
+
 def _write_suite(root: Path) -> Path:
     suite = root / "suite"
     suite.mkdir()
@@ -128,6 +137,8 @@ def _run_pytest(suite: Path, args: list[str], extra_env: dict[str, str]) -> subp
     env = os.environ.copy()
     env.pop("KREMA_E2E_SHARD", None)
     env.pop("KREMA_E2E_WORKQUEUE", None)
+    env.pop("WAYLAND_SOCKET", None)
+    env.update(SESSION_ENV)
     env["KREMA_E2E_OUTPUT_COUNT"] = "1"
     env["PYTHONPATH"] = str(APPIUM_DIR) + (
         os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else ""
@@ -212,6 +223,8 @@ class DynamicWorkqueueTests(unittest.TestCase):
             log_dir.mkdir()
 
             base_env = os.environ.copy()
+            base_env.pop("WAYLAND_SOCKET", None)
+            base_env.update(SESSION_ENV)
             base_env["KREMA_E2E_OUTPUT_COUNT"] = "1"
             base_env["KREMA_E2E_WORKQUEUE"] = str(queue_dir)
             base_env["SCHED_TEST_LOG_DIR"] = str(log_dir)
@@ -310,6 +323,39 @@ class DynamicWorkqueueTests(unittest.TestCase):
             ]
             self.assertEqual(events[0], "session_setup")
             self.assertEqual(events[-1], "session_teardown")
+
+
+class PrivateSessionTests(unittest.TestCase):
+    def test_refuses_another_session_before_any_fixture(self) -> None:
+        cases = {
+            "no harness": {"KREMA_E2E_SESSION": ""},
+            "another bus": {"DBUS_SESSION_BUS_ADDRESS": "unix:path=/nonexistent/host-bus"},
+            "another compositor": {"WAYLAND_DISPLAY": "wayland-0"},
+            "another runtime directory": {"XDG_RUNTIME_DIR": "/nonexistent/host"},
+            "an inherited Wayland connection": {"WAYLAND_SOCKET": "99"},
+        }
+        for workqueue in (False, True):
+            for what, env in cases.items():
+                with self.subTest(what, workqueue=workqueue), tempfile.TemporaryDirectory() as tmp:
+                    root = Path(tmp)
+                    suite = _write_suite(root)
+                    if workqueue:
+                        (root / "queue").mkdir()
+                        env = {**env, "KREMA_E2E_WORKQUEUE": str(root / "queue")}
+                    res = _run_pytest(suite, [], {**env, "SCHED_TEST_LOG_DIR": str(root)})
+                    self.assertEqual(res.returncode, 4, res.stderr + res.stdout)
+                    self.assertIn("run-e2e.sh", res.stderr + res.stdout)
+                    self.assertEqual(list(root.glob("*.jsonl")), [], "a fixture ran")
+
+    def test_collects_anywhere(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            res = _run_pytest(
+                _write_suite(root), ["--collect-only", "-q"], {"KREMA_E2E_SESSION": "", "SCHED_TEST_LOG_DIR": tmp}
+            )
+            self.assertEqual(res.returncode, 0, res.stderr + res.stdout)
+            self.assertIn("test_a1", res.stdout)
+            self.assertEqual(list(root.glob("*.jsonl")), [])
 
 
 class EventDrivenOraclePumpTests(unittest.TestCase):

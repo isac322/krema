@@ -71,9 +71,9 @@ Kirigami.AbstractApplicationWindow {
                     words: [i18n("Neighbors move aside"), i18n("Icons overlap"), i18nc("search keywords", "parabolic, in place, magnification")] },
                 { name: i18n("Zoom spread"), keys: ["ZoomSpreadFactor"],
                     words: [i18nc("search keywords", "curve, wave, width, reach, range, neighbors, narrow, wide")] },
-                { name: i18n("Zoom animation"), keys: ["ZoomAnimationPreset", "ZoomInDuration", "ZoomOutDuration", "ZoomInEasing", "ZoomOutEasing"],
+                { name: i18n("Zoom animation"), keys: ["ZoomAnimationPreset", "ZoomInDuration", "ZoomOutDuration", "ZoomInEasing", "ZoomOutEasing", "ZoomFollowDelay"],
                     words: [i18n("Natural"), i18n("Quick"), i18n("Relaxed"), i18n("Instant"), i18n("Custom"), i18n("Zoom-in duration"),
-                        i18n("Zoom-out duration"), i18nc("search keywords", "speed, fast, slow, easing, curve")] }
+                        i18n("Zoom-out duration"), i18n("Follow delay"), i18nc("search keywords", "speed, fast, slow, easing, curve, glide, smooth, follow the pointer, lag, trail")] }
             ]
         },
         {

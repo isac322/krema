@@ -50,10 +50,24 @@ def unchanged_for(krema, expected, seconds=1.5):
         time.sleep(0.05)
 
 
-def recorded_drag(start, end, label):
+def drag_until_accepted(start, end, events):
+    """Drop only once the target has accepted the drag. KWin cancels a drag
+    released before that, and a loaded krema takes longer to answer than the
+    pointer rests on the item."""
+    inp.press("left", *start)
+    try:
+        time.sleep(0.4)
+        inp.move_path(inp.line(start, end, 24), step_ms=60)
+        wait_until(lambda: next((r["action"] for r in reversed(records(events)) if r.get("event") == "drag-action"), 0),
+                   message="the drop target to accept the drag")
+    finally:
+        inp.release()
+
+
+def recorded_drag(start, end, label, events):
     """Use the existing native ScreenShot2 path for opt-in drag evidence."""
     if os.environ.get("KREMA_CAPTURE_EXTERNAL_DROPS") != "1":
-        inp.drag(start, end, steps=24, step_ms=60, hold_ms=400)
+        drag_until_accepted(start, end, events)
         return
     assert kwin.can_capture(), "external-drop recording requires native capture"
     output = env.artifact_path(f"pr137/{label}-video")
@@ -95,7 +109,7 @@ def recorded_drag(start, end, label):
         # Presentation holds only; test readiness remains state-based.
         time.sleep(0.6)
         dragging.set()
-        inp.drag(start, end, steps=24, step_ms=60, hold_ms=400)
+        drag_until_accepted(start, end, events)
         dragging.clear()
         time.sleep(1.2)
     finally:
@@ -172,7 +186,7 @@ def external_drop(krema, path, target, label):
         start = (window.client_x + window.client_width // 2,
                  window.client_y + window.client_height // 2)
         end = krema.settled_item_center(target)
-        recorded_drag(start, end, label)
+        recorded_drag(start, end, label, events)
         events_seen = wait_until(lambda: records(events) if any(r.get("event") == "drag-finished" for r in records(events)) else None,
                                  message=f"real QDrag {label} finished")
         started = next(r for r in events_seen if r.get("event") == "drag-start")
@@ -255,3 +269,36 @@ def test_dnd007_external_launcher_and_document_drops(krema, tmp_path):
     assert pins(krema) == expected
     assert wait_stable(krema.item_names) == [env.TEST_APP_NAME, "PR137 installed A", "PR137 installed B"]
     assert krema.is_running()
+
+
+@pytest.mark.no_krema_autostart
+@pytest.mark.parametrize("edge", [
+    pytest.param(config.EDGE_LEFT, id="left"),
+    pytest.param(config.EDGE_RIGHT, id="right"),
+])
+def test_dnd007_document_drop_targets_item_on_vertical_dock(krema, tmp_path, edge):
+    """A document opens with the item under the pointer along the vertical axis,
+    however far the zoom trails the pointer."""
+    app_dir = krema.home / "data" / "applications"
+    app_dir.mkdir(parents=True, exist_ok=True)
+    receipt = tmp_path / "receipt.jsonl"
+    app_ids = [f"org.krema.vertical.{suffix}" for suffix in "abc"]
+    for app_id in app_ids:
+        command = f'{sys.executable} "{BOUNDARY}" receive --events "{receipt}" --app-id {app_id} %F'
+        (app_dir / f"{app_id}.desktop").write_text(
+            f"[Desktop Entry]\nType=Application\nName={app_id}\nExec={command}\nIcon=text-x-generic\nMimeType=text/plain;\n")
+    subprocess.run(["kbuildsycoca6"], env=krema.environment(), check=True, capture_output=True, text=True, timeout=30)
+    krema.write_config({**SETTINGS, "MaxZoomFactor": 1.6, "ZoomAnimationPreset": 4, "ZoomFollowDelay": 1000,
+                        "Edge": edge, "PinnedLaunchers": [config.launcher(f"{app_id}.desktop") for app_id in app_ids]})
+    document = tmp_path / "document.txt"
+    document.write_text("vertical dock drop\n")
+    krema.start()
+    centers = [krema.settled_item_center(app_id) for app_id in app_ids]
+    assert len({x for x, _ in centers}) == 1 and len({y for _, y in centers}) == 3, centers
+    for count, app_id in enumerate([app_ids[2], app_ids[0]], start=1):
+        krema.wait_for_item(app_id)
+        external_drop(krema, document, app_id, f"vertical-{edge}-{count}")
+        received = wait_until(lambda: len(records(receipt)) >= count and records(receipt), timeout=15,
+                              message=f"{app_id} receives the document")
+        assert [r["app_id"] for r in received][-1] == app_id
+        assert received[-1]["argv"] == [str(document)]

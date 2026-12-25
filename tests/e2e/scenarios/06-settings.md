@@ -3,7 +3,7 @@
 ## Features
 - settings-window: Sidebar of 9 pages (Size & Zoom, Position, Look, Light & Shadow, Attention & Badges, Behavior, Displays & Desktops, Window Previews, About), settings search, Exact Values inspector (Ctrl+E), undo/redo, one window per open
 - settings-launch-again: Launching Krema while it runs opens or raises Settings
-- settings-icons: Icon size, spacing, zoom factor as dock handles on a live stage (real wallpaper, miniature dock with real theme icons), zoom style cards, zoom animation tiles with a Custom curve editor for zoom-in/zoom-out timing
+- settings-icons: Icon size, spacing, zoom factor as dock handles on a live stage (real wallpaper, miniature dock with real theme icons), zoom style cards, zoom animation tiles with a Custom curve editor for zoom-in/zoom-out timing and the follow delay
 - settings-layout: Screen edge picked on the stage, floating, effective per-screen Floating state, floating margin handle, gap reference (screen edge or panels), corner radius
 - settings-visual-pickers: Card pickers (ChoiceCard) and screen edge radios that work by mouse, keyboard, and AT-SPI
 - settings-click-actions: Independent single and grouped left-click choices
@@ -347,31 +347,34 @@ initial and post-close Settings opens use the keyboard path described above.
 
 **Precondition:** Settings dialog open, Size & Zoom page. Dock visible with multiple items. Zoom factor > 1.0 and Zoom style set to Parabolic. Fresh configuration (no `ZoomAnimationPreset` key).
 **Steps:**
-1. Find the "Zoom animation" group and verify it is one row of tiles: "Natural", "Quick", "Relaxed", "Instant", and "Custom", with "Natural" checked. Each preset tile has a description, a looping zoom motion preview, and (except Instant) a "Zoom in … ms, zoom out … ms" summary
+1. Find the "Zoom animation" group and verify it is one row of tiles: "Natural", "Quick", "Relaxed", "Instant", and "Custom", with "Natural" checked. Hover each tile: a pointer flicks across three icons while they are zoomed; with Natural the zoom arrives 70 ms after it, with the others it stays on it.
 2. Move the pointer onto a middle dock item, wait 100ms, capture a screenshot; wait another 150ms and capture again; move the pointer away and repeat. Natural accelerates then decelerates into the peak (180 ms in, 240 ms out at normal animation speed)
 3. Select "Quick" and repeat the hover check: the zoom starts fast and decelerates (100 ms ease-out in both directions, the Krema 0.10 behaviour). Verify `ZoomAnimationPreset=1`
 4. Select "Relaxed" (300 ms in, 400 ms out, gentle ease in and out) and then "Instant" (hover zoom snaps), checking `ZoomAnimationPreset=2` and `3`
-5. Select "Custom". Verify `ZoomAnimationPreset=4` and the curve editor shows the easing curves, a motion preview, and a "Zoom in … ms, zoom out … ms" summary, then "Zoom-in duration", "Zoom-in easing", "Zoom-out duration", and "Zoom-out easing" with the Natural defaults (180 ms / 240 ms, "Ease in and out")
+5. Select "Custom". Verify `ZoomAnimationPreset=4` and the curve editor shows the easing curves, a motion preview, and a "Zoom in … ms, zoom out … ms" summary, then "Zoom-in duration", "Zoom-in easing", "Zoom-out duration", "Zoom-out easing", and "Follow delay" with the Natural defaults (180 ms / 240 ms, "Ease in and out", 70 ms)
 6. Raise "Zoom-in duration" by two steps (10 ms each) to 200 and choose "Linear" for "Zoom-out easing". Verify `ZoomInDuration=200` and `ZoomOutEasing=0`; the easing choices are exactly "Linear", "Ease in", "Ease out", "Ease in and out", "Gentle ease in and out"
 7. Hover a dock item: zoom-in and zoom-out follow the custom durations and curves without a restart
 8. Select "Quick": `ZoomAnimationPreset=1`, its tile is checked, and "Natural", "Relaxed", "Instant", and "Custom" are unchecked
 9. Select "Relaxed" (`ZoomAnimationPreset=2`), then "Quick" again (`ZoomAnimationPreset=1`): each time only the selected tile is checked. Select the already-checked "Quick" tile once more: it stays checked and `ZoomAnimationPreset` stays 1
 10. Select "Custom" again: the custom values are unchanged
-11. Click the "In place - icons overlap" zoom style card and repeat a hover check: moving the pointer along the dock tracks it directly without lag; only entering and leaving the dock animate
+11. Click the "In place - icons overlap" zoom style card and repeat a hover check: with Quick, Relaxed or Instant the zoom stays on the pointer; with Natural it glides after it and settles within 70 ms, with Custom within the follow delay.
 12. Set "Zoom factor" to 1.0 and verify the whole section is disabled; restore zoom factor > 1.0
-13. With "Custom" selected, close Settings, restart Krema, and reopen Settings. Verify "Custom" is still checked and its values are restored
+13. Drag the zoom's mark on the top of the curve: away from the pointer's mark the bubble names the lag and the icons beside the graph show the zoom that far behind; near the pointer's mark it snaps to "With the pointer" (`ZoomFollowDelay=0`). Release: the preview plays, and the zoom arrives when the playhead passes its mark. Ctrl+Z undoes the whole drag; Home, End and the arrow keys (10 ms) move the mark The marks reach 1000 ms, and 200 ms is past the middle of the way
+14. With "Custom" selected, close Settings, restart Krema, and reopen Settings. Verify "Custom" is still checked and its values are restored
 
 **Expected:**
 - Preset and custom changes apply to hover zoom immediately in both Parabolic and In place styles; durations are unscaled baselines, so Plasma animation scaling remains active and Plasma "Instant" animation speed still snaps
-- Only entering and leaving the dock animate; pointer movement along the dock never lags
+- Only entering and leaving the dock animate, plus the pointer glide (Natural 70 ms, Custom its follow delay)
+- At a slower Plasma animation speed the tiles play the whole flick slower: the zoom still arrives at both ends
 - Zoom-in and zoom-out use independent durations and easing; a 0 ms direction snaps
 - "Custom" stores `ZoomAnimationPreset=4`; each preset tile stores its own value
 - Tile checked state always mirrors the stored preset, including after a Custom → Quick round trip and after clicking the already-checked tile
 - The section is disabled while zoom factor is 1.0
-- Preset, custom durations, and custom easing persist across restart
+- Preset, custom durations, custom easing, and the follow delay persist across restart, also a delay at its default of 70 ms
+- A `kremarc` with a Custom animation but no `ZoomFollowDelay` from an older Krema starts with a delay of 0
 
-**Verification:** AT-SPI (tile checked/enabled state, handle and field values, easing choice), screenshot (hover transitions), `kremarc` (`ZoomAnimationPreset`, `ZoomInDuration`, `ZoomOutDuration`, `ZoomInEasing`, `ZoomOutEasing` keys)
-**Automated:** `tests/appium/test_06_settings.py::test_set011_zoom_animation_presets_and_custom_apply_and_persist` covers the Custom curve editor, preset restore with exactly one checked tile (steps 8–9, including re-clicking the checked tile), and restart; its hover check after the custom edits is only a smoke check (hover still zooms, no restart), not a timing check. `tests/qml/tst_dock_main.qml::test_customZoomTimingDrivesProductionDock` covers the custom zoom-in/zoom-out timing driving the production `main.qml` dock (step 7). `test_set001_settings_opens_once_with_labelled_controls_and_keeps_dock_shown`, `test_set005_changed_settings_persist_across_restart`, and `test_set010_zoom_style_cards_switch_zoom_live_and_persists` cover the Natural default, preset persistence, the Instant preset, and the disabled state. `tests/qml/tst_dockitem_zoom.qml::test_scaleEasesInAndSettlesBackOnExit`, `test_zeroDurationSnapsInAndOut`, `test_customInOutDurationsUseConfiguredTimelines`, `test_presetsResolveTimingAndEasing`, `test_naturalEasesInSlowerThanQuick`, `test_zeroZoomInDurationSnapsInButAnimatesOut`, and `test_inPlaceTracksPointerWithoutLag` cover timing, easing, and pointer tracking in both styles. `tests/unit/test_settings_migration.cpp` covers migrating a legacy duration to the Custom preset. The live-dock screenshot checks of the curve shape remain manual.
+**Verification:** AT-SPI (tile checked/enabled state, handle and field values, easing choice), screenshot (hover transitions), `kremarc` (`ZoomAnimationPreset`, `ZoomInDuration`, `ZoomOutDuration`, `ZoomInEasing`, `ZoomOutEasing`, `ZoomFollowDelay` keys)
+**Automated:** `tests/appium/test_06_settings.py::test_set011_zoom_animation_presets_and_custom_apply_and_persist` covers the Custom curve editor, preset restore with exactly one checked tile (steps 8–9, including re-clicking the checked tile), and restart; its hover check after the custom edits is only a smoke check (hover still zooms, no restart), not a timing check. `test_set011_follow_delay_drag_undo_and_restart` and `tests/qml/tst_zoom_curve_editor.qml` cover the follow delay (step 13), `tests/unit/test_settings_migration.cpp` the upgrade. `tests/qml/tst_dock_main.qml::test_customZoomTimingDrivesProductionDock` covers the custom zoom-in/zoom-out timing driving the production `main.qml` dock (step 7). `test_set001_settings_opens_once_with_labelled_controls_and_keeps_dock_shown`, `test_set005_changed_settings_persist_across_restart`, and `test_set010_zoom_style_cards_switch_zoom_live_and_persists` cover the Natural default, preset persistence, the Instant preset, and the disabled state. `tests/qml/tst_dockitem_zoom.qml::test_scaleEasesInAndSettlesBackOnExit`, `test_zeroDurationSnapsInAndOut`, `test_customInOutDurationsUseConfiguredTimelines`, `test_presetsResolveTimingAndEasing`, `test_naturalEasesInSlowerThanQuick`, `test_zeroZoomInDurationSnapsInButAnimatesOut`, and `test_inPlaceTracksPointerWithoutLag` cover timing, easing, and pointer tracking in both styles. `tests/unit/test_settings_migration.cpp` covers migrating a legacy duration to the Custom preset. The live-dock screenshot checks of the curve shape remain manual.
 
 ---
 

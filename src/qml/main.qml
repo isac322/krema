@@ -131,7 +131,7 @@ Item {
     // Keyboard navigation state
     property bool keyboardNavigating: false
 
-    // The item the left button went down on: { windows, launcher, badge,
+    // The item the left button went down on: { windows, launcher, badge, x, y,
     // background }. Rows can shift, or show another item, before the release.
     property var _pressed: null
 
@@ -829,7 +829,10 @@ Item {
         dragGhost.land(_dragItem)
         _dragItem = null
         // Hover did not follow the drag; zoom where the pointer is now.
-        if (_pointerOnDock) trackPointer(_pointerRootX, _pointerRootY)
+        if (_pointerOnDock) {
+            trackPointer(_pointerRootX, _pointerRootY)
+            dockPanel.placeZoom(dockPanel.mouseX)
+        }
     }
 
     // Return an item's unscaled rest-slot start in dockPanel coordinates.
@@ -926,11 +929,11 @@ Item {
     function _restCentre(item) {
         return (DockView.isVertical ? dockPanel.restY : dockPanel.restX) + item.itemCenterX
     }
-    // Global visual centre of the item once the zoom has eased in and the
-    // keyboard cursor has arrived. The popup stays where it is put, so it must
-    // not go by where a running animation shows the icon.
+    // Global visual centre of the item once the zoom has eased in and has
+    // caught up with the pointer or the keyboard. The popup stays where it is
+    // put, so it must not go by where a running animation shows the icon.
     function _settledCentre(item) {
-        const cursor = keyboardNavigating ? item.itemCenterX : dockPanel.zoomCursor
+        const cursor = keyboardNavigating ? item.itemCenterX : dockPanel.mouseX
         const layout = dockPanel.zoomLayoutAt(cursor, dockPanel.mouseInside ? 1 : 0)
         const centre = _restCentre(item) + (layout.offsets?.[item.index + _leadingSlots] ?? 0)
         return DockView.isVertical ? root.mapToGlobal(0, centre).y : root.mapToGlobal(centre, 0).x
@@ -1277,7 +1280,9 @@ Item {
         const entry = _entryAt(true)
         return isNaN(entry) ? null : _entryItem(entry)
     }
-    // { item } when a press went to another item than the hovered one.
+    // { item, lifted } when a press fixed what the click acts on: it went to
+    // another item than the hovered one (lifted), or the zoom was still
+    // following the pointer and may bring a neighbor there before the release.
     property var _aimed: null
 
     // The hovered icon is lifted, and the pointer above the panel is where it
@@ -1433,7 +1438,9 @@ Item {
             else if (!root.keyboardNavigating || mouse.button === Qt.RightButton)
                 root.trackPointer(mouse.x, mouse.y)
             const target = root._pointerTarget()
-            root._aimed = target === root.hoveredItem ? null : { item: target }
+            const lifted = target !== root.hoveredItem
+            root._aimed = lifted || dockPanel.zoomCursor !== dockPanel.mouseX
+                ? { item: target, lifted: lifted } : null
             // Like any menu button, this one acts on the press.
             // Sliding onto a task before the release does not click that task.
             if (target && target === root.appMenuButton && mouse.button === Qt.LeftButton) {
@@ -1450,6 +1457,8 @@ Item {
                     windows: DockModel.windowIds(item.index),
                     launcher: DockModel.launcherUrl(item.index),
                     badge: item.badgeAt(dockMouseArea, mouse.x, mouse.y),
+                    x: mouse.x,
+                    y: mouse.y,
                     background: item.isBackground
                 } : null
                 // A press on a speaker badge mutes; it never drags the icon.
@@ -1467,6 +1476,7 @@ Item {
             if (containsMouse) {
                 root._pointerOnDock = true
                 root.trackPointer(mouse.x, mouse.y)
+                dockPanel.placeZoom(dockPanel.mouseX) // not from where the drag began
                 tooltipTimer.stop()
             }
         }
@@ -1480,8 +1490,8 @@ Item {
             // held menu or a press of the app menu button.
             if (root._pressConsumed) return
             // The place a lifted icon left empty belongs to the window below.
-            if (root._aimed && !root._aimed.item) return
-            const index = root._aimed ? root._aimed.item.index ?? -1 : root.hoveredIndex
+            if (root._aimed?.lifted && !root._aimed.item) return
+            const index = root._aimed ? root._aimed.item?.index ?? -1 : root.hoveredIndex
             if (mouse.button === Qt.RightButton) {
                 if (index >= 0)
                     DockContextMenu.showForTask(index)
@@ -1492,7 +1502,9 @@ Item {
             if (mouse.button === Qt.LeftButton) {
                 const pressed = root._pressed
                 const item = dockRepeater.itemAt(index)
-                const onBadge = item?.badgeAt(dockMouseArea, mouse.x, mouse.y) ?? false
+                // Under a resting pointer only the zoom can have moved the badge.
+                const onBadge = pressed && mouse.x === pressed.x && mouse.y === pressed.y ? pressed.badge
+                    : item?.badgeAt(dockMouseArea, mouse.x, mouse.y) ?? false
                 root._pressed = null
                 // On a badge or an item that comes and goes, a click counts
                 // only when pressed and released on the same one.
@@ -1794,23 +1806,53 @@ Item {
         // scale over their neighbours, nothing moves).
         readonly property int zoomStyle: DockSettings.zoomStyle
 
-        // Last valid primary-axis cursor. Kept when the pointer leaves so the
-        // zoom-out animation collapses around the point the cursor left from.
+        // Where on the primary axis the zoom is drawn. With a follow delay it
+        // glides after a pointer that stays on the dock; one that enters, also
+        // while an earlier zoom still collapses, finds it at its own position.
+        // Kept when the pointer leaves, so the zoom collapses around the point
+        // the cursor left from. Input goes to the icons as drawn meanwhile.
         property real zoomCursor: 0
-        onMouseXChanged: zoomCursor = mouseX
-        Behavior on zoomCursor {
-            enabled: root.keyboardNavigating
-            NumberAnimation {
-                duration: Kirigami.Units.shortDuration
-                easing.type: Easing.OutCubic
+        property bool _placesZoom: false
+        function placeZoom(position) {
+            keyboardMove.stop()
+            _placesZoom = true // past the Behavior, which ends a glide
+            zoomCursor = position
+            _placesZoom = false
+        }
+        onMouseXChanged: {
+            if (root.keyboardNavigating) {
+                placeZoom(zoomCursor)
+                keyboardMove.to = mouseX
+                keyboardMove.start()
+            } else {
+                keyboardMove.stop()
+                zoomCursor = mouseX
             }
         }
+        onMouseInsideChanged: if (mouseInside && !root.keyboardNavigating) placeZoom(mouseX)
+        // Nothing is left to see: do not glide on.
+        onZoomAmountChanged: if (zoomAmount <= 0 && !root.keyboardNavigating) placeZoom(mouseX)
+        Behavior on zoomCursor {
+            enabled: !dockPanel._placesZoom && zoomProfile.effectiveGlideDuration > 0
+                && root._maxZoomFactor > 1 && dockPanel.mouseInside && dockPanel.zoomAmount > 0
+                && !root.keyboardNavigating
+            SmoothedAnimation {
+                velocity: -1 // by duration only
+                duration: zoomProfile.effectiveGlideDuration
+            }
+        }
+        NumberAnimation {
+            id: keyboardMove
+            target: dockPanel
+            property: "zoomCursor"
+            duration: Kirigami.Units.shortDuration
+            easing.type: Easing.OutCubic
+        }
 
-        // Global zoom amount (0 = rest, 1 = full zoom): the only animated zoom
-        // quantity, for both zoom styles. It eases in when the pointer enters
-        // and out when it leaves; per-icon scales/offsets and the background
-        // growth track the layout directly, so moving the pointer along the
-        // dock never lags.
+        // Global zoom amount (0 = rest, 1 = full zoom), for both zoom styles.
+        // It eases in when the pointer enters and out when it leaves. It and
+        // zoomCursor are the only animated zoom quantities: per-icon
+        // scales/offsets and the background growth track the layout directly.
         property real zoomAmount: mouseInside ? 1.0 : 0.0
         ZoomAnimationProfile { id: zoomProfile }
         // Direction comes from Behavior.targetValue (set before the animation

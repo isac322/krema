@@ -1139,11 +1139,9 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             compare(dock.computeDropIndex(midpoint - 1), 2)
             compare(dock.computeDropIndex(midpoint + 1), 3)
             dock._dragItem = null
-            if (!DockView.isVertical) {
-                let panelBounds = drawnBounds(its[2], its[2].parent.parent)
-                compare(dock.computeExternalDropIndex(panelBounds.x + panelBounds.width - 1), 2)
-                compare(dock.computeExternalDropIndex(panelBounds.x - 1), -1)
-            }
+            let panelBounds = drawnBounds(its[2], its[2].parent.parent)
+            compare(dock.computeExternalDropIndex(primaryNear(panelBounds) + primaryExtent(panelBounds) - 1), 2)
+            compare(dock.computeExternalDropIndex(primaryNear(panelBounds) - 1), -1)
             let drawn = drawnBounds(its[2])
             let point = DockView.isVertical
                 ? Qt.point(drawn.x + drawn.width / 2, drawn.y + drawn.height - 1)

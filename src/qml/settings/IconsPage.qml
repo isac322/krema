@@ -21,7 +21,7 @@ SettingsPage {
         : DockSettings.edge === 0 ? i18n("Drag the corner, the gap, the curve or the bottom of the big icon")
         : i18n("Drag the corner, the gap, the curve or the top of the big icon")
     settingKeys: ["IconSize", "IconSpacing", "MaxZoomFactor", "ZoomStyle", "ZoomSpreadFactor", "ZoomAnimationPreset",
-        "ZoomInDuration", "ZoomOutDuration", "ZoomInEasing", "ZoomOutEasing"]
+        "ZoomInDuration", "ZoomOutDuration", "ZoomInEasing", "ZoomOutEasing", "ZoomFollowDelay"]
 
     hiddenSettingHints: ({ [i18n("Zoom spread")]: { group: i18n("Zoom factor"), text: i18n("Turn on zoom to edit") } })
 
@@ -58,7 +58,9 @@ SettingsPage {
         { key: "maxZoomFactor", label: i18n("Zoom factor"), from: 1.0, to: SettingsWindow.highestZoomFactor, step: 0.05, decimals: 2, scale: 1, suffix: i18nc("@label multiplication sign after a factor", "×") },
         { key: "zoomSpreadFactor", label: i18n("Zoom spread"), from: 0.6, to: 2.4, step: 0.05, decimals: 2, scale: 1, suffix: i18nc("@label unit, a width measured in icons", "icons"), enabled: zoomEnabled, disabledReason: i18n("Turn on zoom to edit") },
         { key: "zoomInDuration", label: i18n("Zoom-in duration"), from: 0, to: 1000, step: 10, decimals: 0, scale: 1, suffix: i18n("ms"), enabled: zoomEnabled && zoomCustom, disabledReason: durationHint },
-        { key: "zoomOutDuration", label: i18n("Zoom-out duration"), from: 0, to: 1000, step: 10, decimals: 0, scale: 1, suffix: i18n("ms"), enabled: zoomEnabled && zoomCustom, disabledReason: durationHint }
+        { key: "zoomOutDuration", label: i18n("Zoom-out duration"), from: 0, to: 1000, step: 10, decimals: 0, scale: 1, suffix: i18n("ms"), enabled: zoomEnabled && zoomCustom, disabledReason: durationHint },
+        { key: "zoomFollowDelay", label: i18n("Follow delay"), from: 0, to: 1000, step: 10, decimals: 0, scale: 1, suffix: i18n("ms"),
+          enabled: zoomEnabled && zoomCustom, disabledReason: durationHint }
     ]
     /// Why the zoom durations cannot be edited. Without zoom the animation
     /// tiles are disabled too.
@@ -481,7 +483,7 @@ SettingsPage {
                     // Poses with its front icon magnified, also under the
                     // pointer: the handles belong to this pose.
                     hoveredIndex: hero.front
-                    _cursorSlot: hero.front
+                    followsPointer: false
                     x: dock.vertical ? hero.acrossAt(hero.shape.inset, dock.width) - stage.desktop.x
                         : hero.originAlong + hero.shape.restStart - stage.desktop.x
                     y: dock.vertical ? hero.originAlong + hero.shape.restStart - stage.desktop.y
@@ -879,17 +881,19 @@ SettingsPage {
     }
 
     // A zoom animation as its curve, all drawn on one time scale. Plays while
-    // the card is hovered or focused.
+    // the card is hovered or focused in the active window.
     component MotionCard: ChoiceCard {
         id: motionCard
+
+        readonly property bool inActiveWindow: Window.active
 
         required property int preset
         readonly property bool custom: preset === page.zoomProfile.customPreset
         readonly property var timing: custom
             ? { inDuration: DockSettings.zoomInDuration, outDuration: DockSettings.zoomOutDuration,
-                inEasing: DockSettings.zoomInEasing, outEasing: DockSettings.zoomOutEasing }
+                inEasing: DockSettings.zoomInEasing, outEasing: DockSettings.zoomOutEasing,
+                glideDuration: DockSettings.zoomFollowDelay }
             : page.zoomProfile.presets[preset]
-        readonly property var app: SettingsWindow.previewApps[0]
 
         previewHeight: Kirigami.Units.gridUnit * 6
         onChosen: DockSettings.zoomAnimationPreset = preset
@@ -901,19 +905,40 @@ SettingsPage {
         }
 
         Item {
+            id: motionPicture
+
             anchors.fill: parent
             anchors.margins: Kirigami.Units.largeSpacing
 
-            ZoomCurveEditor.ZoomedIcon {
-                anchors.top: parent.top
-                anchors.horizontalCenter: parent.horizontalCenter
-                width: height
+            // While the zoom is held, the pointer flicks across the row and
+            // back. The zoom stays on it or glides after it and arrives the
+            // follow delay later, as in the dock. Same scaling as
+            // ZoomAnimationProfile.effectiveGlideDuration, for all of it.
+            readonly property real speed: Kirigami.Units.shortDuration / 100
+            // Milliseconds into the hold at normal animation speed.
+            readonly property real heldTime: speed > 0 ? motionCurve.held / speed : 0
+            // The pointer sets off again once a late zoom has arrived, and the
+            // hold ends after it is back.
+            readonly property int glideDuration: motionCard.timing.glideDuration
+            readonly property int turnTime: Math.max(950, 750 + glideDuration)
+            readonly property int holdTime: Math.max(1500, turnTime + 350 + glideDuration)
+
+            function slotAt(duration) {
+                const crossed = start => motionCurve.ease(4, Math.max(0, Math.min(1, (heldTime - start) / duration)))
+                return (motionSample.count - 1) * (crossed(350) - crossed(turnTime))
+            }
+
+            ZoomCurveEditor.FollowSample {
+                id: motionSample
+
+                anchors.left: parent.left
+                anchors.right: parent.right
                 height: parent.height * 0.52
-                source: motionCard.app.icon
-                fallback: motionCard.app.fallback
                 zoomFactor: page.sampleZoom
                 amount: motionCurve.amount
                 running: motionCurve.running
+                pointerSlot: motionPicture.slotAt(120)
+                waveSlot: motionPicture.slotAt(120 + motionPicture.glideDuration)
             }
 
             ZoomCurveEditor.Curve {
@@ -924,12 +949,13 @@ SettingsPage {
                 anchors.bottom: parent.bottom
                 height: parent.height * 0.38
                 holdWidth: width * 0.2
+                holdDuration: Math.round(motionPicture.holdTime * motionPicture.speed)
                 span: Math.max(400, motionCard.timing.inDuration, motionCard.timing.outDuration)
                 inDuration: motionCard.timing.inDuration
                 outDuration: motionCard.timing.outDuration
                 inEasing: motionCard.timing.inEasing
                 outEasing: motionCard.timing.outEasing
-                playing: motionCard.previewActive && page.windowActive && page.zoomEnabled
+                playing: motionCard.previewActive && page.windowActive && motionCard.inActiveWindow && page.zoomEnabled
             }
         }
     }
@@ -987,6 +1013,7 @@ SettingsPage {
             MotionCard {
                 preset: 0
                 text: i18n("Natural")
+                Accessible.description: i18n("The zoom glides after the pointer")
             }
             MotionCard {
                 preset: 1
@@ -1024,8 +1051,6 @@ SettingsPage {
             ZoomCurveEditor {
                 id: curveEditor
 
-                readonly property var app: SettingsWindow.previewApps[0]
-
                 width: parent.width
                 height: implicitHeight
                 enabled: page.zoomCustom
@@ -1034,13 +1059,13 @@ SettingsPage {
                 outDuration: DockSettings.zoomOutDuration
                 inEasing: DockSettings.zoomInEasing
                 outEasing: DockSettings.zoomOutEasing
+                followDelay: DockSettings.zoomFollowDelay
                 zoomFactor: page.sampleZoom
-                iconSource: app.icon
-                iconFallback: app.fallback
                 onInDurationPicked: value => DockSettings.zoomInDuration = value
                 onOutDurationPicked: value => DockSettings.zoomOutDuration = value
                 onInEasingPicked: index => DockSettings.zoomInEasing = index
                 onOutEasingPicked: index => DockSettings.zoomOutEasing = index
+                onFollowDelayPicked: value => DockSettings.zoomFollowDelay = value
             }
         }
     }

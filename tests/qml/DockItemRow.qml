@@ -32,6 +32,13 @@ Item {
     readonly property int zoomStyle: DockSettings.zoomStyle
     property real zoomCursor: 0
     onMouseXChanged: zoomCursor = mouseX
+    Behavior on zoomCursor {
+        enabled: zoomProfile.effectiveGlideDuration > 0 && host.zoomAmount > 0
+        SmoothedAnimation {
+            velocity: -1
+            duration: zoomProfile.effectiveGlideDuration
+        }
+    }
 
     // Resolved zoom timing/easing, exposed so tests can read effective durations.
     readonly property alias profile: zoomProfile

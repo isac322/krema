@@ -190,6 +190,18 @@ public:
                                        qreal maxEdge) const;
 };
 
+// Plasma's animation speed: writes the durations of Kirigami.Units, which are
+// read-only in QML.
+class AnimationSpeed : public QObject
+{
+    Q_OBJECT
+
+public:
+    using QObject::QObject;
+
+    Q_INVOKABLE void set(int shortDuration, int longDuration);
+};
+
 void registerMockTypes();
 
 } // namespace KremaQmlTest

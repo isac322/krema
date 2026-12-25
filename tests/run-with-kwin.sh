@@ -6,10 +6,17 @@
 # two outputs by default, a private session bus and throwaway XDG directories,
 # so the test never touches the user's session, config or running dock.
 #
-# Usage: run-with-kwin.sh <test-binary> [args...]
+# Usage: dbus-run-session -- run-with-kwin.sh <test-binary> [args...]
 # Set KREMA_TEST_OUTPUT_COUNT=3 for selected-monitor subset coverage.
 
 set -eu
+
+# Without a bus of its own the test would drive the user's KWin.
+read -r parent <"/proc/$PPID/comm"
+if [ "$parent" != dbus-run-sessio ]; then # the kernel keeps 15 characters
+    echo "Refusing to run on this session bus. Use: dbus-run-session -- $0 <test-binary> [args...]" >&2
+    exit 1
+fi
 
 scratch=$(mktemp -d)
 kwin_pid=

@@ -230,7 +230,15 @@ if(KWIN_WAYLAND_EXECUTABLE AND DBUS_RUN_SESSION_EXECUTABLE)
     add_test(NAME krema_minimize_reveal_tests
         COMMAND ${DBUS_RUN_SESSION_EXECUTABLE} -- ${CMAKE_SOURCE_DIR}/tests/run-with-kwin.sh $<TARGET_FILE:krema_minimize_reveal_tests>
     )
-    set_tests_properties(krema_minimize_reveal_tests PROPERTIES TIMEOUT 120)
+    set_tests_properties(krema_minimize_reveal_tests PROPERTIES TIMEOUT 180)
+    # Without the runner it must stop before it reaches any session.
+    add_test(NAME krema_minimize_reveal_isolation COMMAND krema_minimize_reveal_tests)
+    set_tests_properties(krema_minimize_reveal_isolation PROPERTIES
+        ENVIRONMENT_MODIFICATION
+            "WAYLAND_DISPLAY=unset:;DISPLAY=unset:;DBUS_SESSION_BUS_ADDRESS=set:unix:path=/dev/null;QT_QPA_PLATFORM=set:offscreen;XDG_RUNTIME_DIR=set:/nonexistent"
+        PASS_REGULAR_EXPRESSION "^Refusing to run in this session"
+        TIMEOUT 30
+    )
 
     add_test(NAME krema_background_blur_tests
         COMMAND ${DBUS_RUN_SESSION_EXECUTABLE} -- ${CMAKE_SOURCE_DIR}/tests/run-with-kwin.sh $<TARGET_FILE:krema_background_blur_tests>

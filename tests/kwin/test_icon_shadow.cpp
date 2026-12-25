@@ -7,6 +7,8 @@
 //
 // Must run under run-with-kwin.sh.
 
+#include "../isolatedsession.h"
+
 #include "krema.h"
 #include "models/dockmodel.h"
 #include "models/launcherentrytracker.h"
@@ -300,15 +302,15 @@ TEST_CASE("Shadows do not jump beside neighbours while the zoom moves", "[icon-s
     const QPointF from = centre(dock.items[1]);
     const QPointF to = centre(dock.items[2]);
     const qreal bottom = root->height() - from.y();
-    constexpr int steps = 24;
+    const int steps = qRound(to.x() - from.x()); // a pixel each
 
     // How dark the shadows make the picture at every step of the pointer.
     const auto sweep = [&](bool shadow) {
         dock.grab(shadow);
         QList<qint64> sums;
         for (int step = 0; step <= steps; ++step) {
-            const qreal x = from.x() + (to.x() - from.x()) * step / steps;
-            REQUIRE(QMetaObject::invokeMethod(root, "trackPointer", Q_ARG(QVariant, x), Q_ARG(QVariant, root->height() - bottom)));
+            const qreal x = from.x() + step;
+            QTest::mouseMove(dock.view, QPointF(x, root->height() - bottom).toPoint());
             QTest::qWait(20);
             const QImage image = dock.view->grabWindow().convertToFormat(QImage::Format_ARGB32_Premultiplied);
             qint64 sum = 0;
@@ -386,6 +388,8 @@ TEST_CASE("The surface holds the shadow of a bouncing icon at the highest zoom",
 
 int main(int argc, char *argv[])
 {
+    krema::test::requireIsolatedSession();
+
     // Opt into the layer-shell platform plugin. Equivalent to the deprecated
     // LayerShellQt::Shell::useLayerShell(), which only sets this variable.
     qputenv("QT_WAYLAND_SHELL_INTEGRATION", "layer-shell");

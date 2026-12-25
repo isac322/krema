@@ -7,6 +7,10 @@
 #include "models/taskbackend.h"
 #include "utils/inputregion.h"
 
+#include <QDBusConnection>
+#include <QDBusMessage>
+#include <QDBusReply>
+#include <QDBusVariant>
 #include <QLoggingCategory>
 #include <QScreen>
 #include <QWindow>
@@ -105,9 +109,37 @@ DockVisibilityController::DockVisibilityController(DockPlatform *platform,
     }
 
     connectModelSignals();
+
+    // KWin's Show Desktop (Meta+D) hides windows without minimizing them, so
+    // the Plasma task model still reports them and DodgeWindows would hide
+    // the dock over an apparently empty desktop. Follow KWin's showingDesktop
+    // property and keep the dock shown while the desktop is being shown.
+    QDBusConnection bus = QDBusConnection::sessionBus();
+    if (bus.isConnected()) {
+        bus.connect(QStringLiteral("org.kde.KWin"), QStringLiteral("/KWin"), QStringLiteral("org.kde.KWin"),
+                    QStringLiteral("showingDesktopChanged"), this, SLOT(setShowingDesktop(bool)));
+        QDBusMessage msg = QDBusMessage::createMethodCall(QStringLiteral("org.kde.KWin"), QStringLiteral("/KWin"),
+                                                          QStringLiteral("org.freedesktop.DBus.Properties"),
+                                                          QStringLiteral("Get"));
+        msg << QStringLiteral("org.kde.KWin") << QStringLiteral("showingDesktop");
+        const QDBusReply<QDBusVariant> reply = bus.call(msg);
+        if (reply.isValid()) {
+            setShowingDesktop(reply.value().variant().toBool());
+        }
+    }
 }
 
 DockVisibilityController::~DockVisibilityController() = default;
+
+void DockVisibilityController::setShowingDesktop(bool showing)
+{
+    if (m_showingDesktop == showing) {
+        return;
+    }
+    m_showingDesktop = showing;
+    qCDebug(lcVisibility) << "showingDesktop:" << showing;
+    requestEvaluate();
+}
 
 bool DockVisibilityController::isDockVisible() const
 {
@@ -305,7 +337,8 @@ void DockVisibilityController::evaluateVisibility()
         break;
 
     case DockPlatform::VisibilityMode::DodgeWindows:
-        setVisible(!hasOverlappingWindow(m_dodgeActiveOnly));
+        // Keep the dock visible while KWin shows the desktop (Meta+D).
+        setVisible(m_showingDesktop || !hasOverlappingWindow(m_dodgeActiveOnly));
         break;
     }
 }

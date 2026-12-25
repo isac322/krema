@@ -3,6 +3,7 @@
 
 #include "qmltestmocks.h"
 
+#include "utils/pointerglide.h"
 #include "utils/surfacegeometry.h"
 #include "utils/zoomlayoutvariant.h"
 
@@ -238,6 +239,7 @@ void registerMockTypes()
     qmlRegisterUncreatableType<MockAbstractTasksModel>("org.kde.taskmanager", 0, 1, "AbstractTasksModel", QStringLiteral("Role enum holder"));
     qmlRegisterType<MockScreencastingRequest>("org.kde.taskmanager", 0, 1, "ScreencastingRequest");
     qmlRegisterType<MockPipeWireSourceItem>("org.kde.pipewire", 0, 1, "PipeWireSourceItem");
+    krema::PointerGlide::registerType();
     qmlRegisterType<MockTasksModel>("krema.test", 1, 0, "MockTasksModel");
     qmlRegisterSingletonType<AnimationSpeed>("krema.test", 1, 0, "AnimationSpeed", [](QQmlEngine *, QJSEngine *) -> QObject * {
         return new AnimationSpeed;

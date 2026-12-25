@@ -11,6 +11,8 @@ add_executable(krema_qml_tests
     main.cpp
     qmltestmocks.cpp
     qmltestmocks.h
+    ${CMAKE_SOURCE_DIR}/src/utils/pointerglide.h
+    ${CMAKE_SOURCE_DIR}/src/utils/pointerglide.cpp
 )
 
 target_compile_definitions(krema_qml_tests PRIVATE

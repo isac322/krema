@@ -278,16 +278,11 @@ Item {
     // Where the pointer has the zoom. As in the dock, it glides after a
     // pointer that stays on the panel and starts at one that enters. A zoomed
     // pose never collapses, so there the zoom keeps gliding.
-    property real _pointerSlot: 0
-    property bool _tracking: false
-    Behavior on _pointerSlot {
-        enabled: zoomProfile.effectiveGlideDuration > 0 && dock.zoomAmount > 0
-            && (dock._tracking || (dock._posed && dock._pointerShare > 0))
-        SmoothedAnimation {
-            velocity: -1 // time-based only
-            duration: zoomProfile.effectiveGlideDuration
-        }
+    PointerGlide {
+        id: pointerGlide
+        delay: zoomProfile.effectiveGlideDuration
     }
+    property bool _tracking: false
     onFollowsPointerChanged: hoverArea.track()
     // The forced icon, and the share of the pointer (1) against it (0) in the
     // zoom's centre. Bound only until completion: once nothing holds the zoom
@@ -331,7 +326,7 @@ Item {
     }
     /// Centre of the zoom, in icons.
     readonly property real cursorSlot: !isNaN(playedSlot) ? playedSlot
-        : _poseSlot + (_pointerSlot - _poseSlot) * _pointerShare
+        : _poseSlot + (pointerGlide.position - _poseSlot) * _pointerShare
     readonly property real cursor: _positionOf(cursorSlot)
     function _positionOf(slot) {
         return slot * pitch + iconPx / 2 + (_zoned ? zoneGapPx * Math.max(0, Math.min(1, slot - zoneBoundary + 1)) : 0)
@@ -776,7 +771,12 @@ Item {
             if (dock.followsPointer && containsMouse) {
                 const slot = dock._slotAt((dock.vertical ? mouseY + y : mouseX + x) - dock.restStart)
                 // Past the resting panel an end of the pose zooms its icon.
-                dock._pointerSlot = pose ? Math.max(0, Math.min(dock.count - 1, slot)) : slot
+                const target = pose ? Math.max(0, Math.min(dock.count - 1, slot)) : slot
+                if (dock.zoomAmount > 0 && (dock._tracking || (dock._posed && dock._pointerShare > 0))) {
+                    pointerGlide.moveTo(target)
+                } else {
+                    pointerGlide.position = target
+                }
                 dock._tracking = true
             }
         }

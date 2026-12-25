@@ -242,6 +242,44 @@ Item {
             verify(panel.zoomCursor > panel.mouseX + 1, "no glide after the re-entry")
         }
 
+        // A pointer that turns back during the catch-up, to just before the
+        // zoom, onto it or past it: the zoom never moves away from the pointer
+        // or past it.
+        function test_turningBackKeepsTheGlideOnItsWay_data() {
+            const rows = []
+            for (const delay of [70, 1000])
+                for (const ahead of [150, 20, 1, -1, -20, -150])
+                    rows.push({ tag: delay + " ms, " + ahead + " px ahead", delay: delay, ahead: ahead })
+            return rows
+        }
+        function test_turningBackKeepsTheGlideOnItsWay(data) {
+            if (Kirigami.Units.shortDuration === 0) skip("Plasma Instant animation speed: nothing glides")
+            root.width = 1100
+            DockSettings.zoomAnimationPreset = 4
+            DockSettings.zoomFollowDelay = data.delay
+            const dock = makeGlideDock(1, 0, { size: 48, count: 15 })
+            const panel = panelOf(dock)
+            const from = centerOf(items(dock)[3])
+            mouseMove(stage, from.x, from.y)
+            tryCompare(panel, "zoomAmount", 1)
+            let last = panel.zoomCursor
+            let worst = 0
+            const record = () => {
+                const step = panel.zoomCursor - last
+                const way = panel.mouseX - last
+                worst = Math.max(worst, way >= 0 ? -step : step, Math.abs(step) - Math.abs(way))
+                last = panel.zoomCursor
+            }
+            panel.zoomCursorChanged.connect(record)
+            mouseMove(stage, from.x + 400, from.y)
+            tryVerify(() => panel.zoomCursor > panel.mouseX - 220, 3000)
+            const before = panel.zoomCursor
+            mouseMove(stage, from.x + 400 - (panel.mouseX - before) + data.ahead, from.y)
+            tryVerify(() => Math.abs(panel.zoomCursor - panel.mouseX) < 1e-6, 3000)
+            panel.zoomCursorChanged.disconnect(record)
+            verify(worst < 1, "the zoom went " + worst.toFixed(1) + " px the wrong way or too far")
+        }
+
         // A pointer that leaves during the catch-up leaves no jump and no
         // running glide behind; one that comes back at the same place finds
         // the zoom there.
@@ -348,7 +386,6 @@ Item {
                                     edge: edge, style: style, look: { zoom: zoom } })
             for (let style of [0, 1]) {
                 let tag = style === 0 ? "parabolic" : "inplace"
-                rows.push({ tag: "natural-" + tag, edge: 1, style: style, preset: 0 })
                 // No room to grow: the magnified icons overlap.
                 rows.push({ tag: "crowded-" + tag, edge: 1, style: style,
                             look: { size: 48, spacing: 2, zoom: 2.0, count: 15 } })
@@ -359,7 +396,7 @@ Item {
         // right after it stops, act on the icon drawn under the pointer.
         function test_actsOnTheIconSeenDuringTheGlide(data) {
             if (Kirigami.Units.shortDuration === 0) skip("Plasma Instant animation speed: nothing glides")
-            DockSettings.zoomAnimationPreset = data.preset ?? 4
+            DockSettings.zoomAnimationPreset = 4
             DockSettings.zoomFollowDelay = 1000
             let dock = makeGlideDock(data.edge, data.style, data.look)
             let panel = panelOf(dock)
@@ -405,6 +442,64 @@ Item {
                 act(point, n % 4)
             }
             verify(trailing > 12, "only " + trailing + " actions while the zoom was trailing")
+        }
+
+        // With the short glide of Natural, and in the last moments of a long one,
+        // a click opens the icon that comes to rest under the pointer, as with
+        // Quick, whichever icon passes there meanwhile.
+        function test_actsOnTheIconThatComesToRest_data() {
+            const rows = []
+            for (const edge of [0, 1, 2, 3])
+                for (const style of [0, 1])
+                    rows.push({ tag: "natural-edge" + edge + "-style" + style, edge: edge, style: style, preset: 0, wait: 0 })
+            rows.push({ tag: "end of the longest delay", edge: 1, style: 0, preset: 4, wait: 850 })
+            return rows
+        }
+        function test_actsOnTheIconThatComesToRest(data) {
+            if (Kirigami.Units.shortDuration === 0) skip("Plasma Instant animation speed: nothing glides")
+            DockSettings.zoomAnimationPreset = data.preset
+            DockSettings.zoomFollowDelay = 1000
+            const dock = makeGlideDock(data.edge, data.style)
+            const panel = panelOf(dock)
+            const its = items(dock)
+            const depth = rowPoint(dock, 0)
+            const start = primaryNear(drawnBounds(its[0]))
+            const pitch = DockSettings.iconSize + DockSettings.iconSpacing
+            const at = i => DockView.isVertical ? Qt.point(depth.x, Math.round(start + i * pitch + 16))
+                : Qt.point(Math.round(start + i * pitch + 16), depth.y)
+            mouseMove(stage, at(0).x, at(0).y)
+            tryCompare(panel, "zoomAmount", 1)
+            let trailing = 0
+            for (const i of [4, 0, 2, 6, 1, 7, 5, 3]) {
+                mouseMove(stage, at(i).x, at(i).y)
+                wait(data.wait)
+                if (Math.abs(panel.zoomCursor - panel.mouseX) > 1) trailing++
+                DockActions.calls = []
+                mousePress(stage, at(i).x, at(i).y, Qt.LeftButton)
+                dock._pressedItem = null // no menu
+                tryVerify(() => Math.abs(panel.zoomCursor - panel.mouseX) < 1e-6, 3000)
+                mouseRelease(stage, at(i).x, at(i).y, Qt.LeftButton)
+                compare(DockActions.calls.map(c => c.args[0]), [i])
+            }
+            verify(trailing > 5, "only " + trailing + " clicks while the zoom was trailing")
+        }
+
+        // The app of a pressed speaker badge quits before the release.
+        function test_releaseOnTheBadgeOfAClosedApp() {
+            failOnWarning(/TypeError/)
+            const dock = glidingDock(1)
+            const item = items(dock)[3]
+            const badge = T.findFirst(item, o => o.objectName === "audioBadge")
+            DockModel.media.setIndicator(3, 1)
+            tryCompare(badge, "opacity", 1)
+            const p = badge.mapToItem(stage, badge.width / 2, badge.height / 2)
+            mouseMove(stage, p.x, p.y)
+            mousePress(stage, p.x, p.y, Qt.LeftButton)
+            verify(dock._pressed?.badge && dock._aimed, "fixture: pressed the badge during the glide")
+            DockModel.tasksModel.removeTask(3)
+            mouseRelease(stage, p.x, p.y, Qt.LeftButton)
+            compare(DockModel.media.muteToggles.length, 0)
+            compare(DockActions.calls.length, 0)
         }
 
         function glidingDock(style) {

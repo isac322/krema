@@ -71,6 +71,8 @@
 - src/platform/kwinpanelwatcher.cpp
 - src/platform/waylanddockplatform.cpp
 - src/utils/panelinset.h
+- src/utils/pointerglide.h
+- src/utils/pointerglide.cpp
 - src/shell/multidockmanager.h
 - src/shell/multidockmanager.cpp
 - src/shell/outputordermonitor.h

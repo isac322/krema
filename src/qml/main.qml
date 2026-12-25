@@ -973,9 +973,9 @@ Item {
 
     // Span on the secondary axis that keeps the hover of an item: from its
     // resting place to where a running animation has lifted it.
-    function _keptSpan(item) {
-        const span = _secondarySpan(item, item.currentScale)
-        const reach = item.drawnReach * item.currentScale
+    function _keptSpan(item, scale = item.currentScale) {
+        const span = _secondarySpan(item, scale)
+        const reach = item.drawnReach * scale
         if (DockView.edge === 1 || DockView.edge === 3)
             span.near -= reach
         else
@@ -985,11 +985,10 @@ Item {
 
     // The part of it that shows the icon right now. An icon at rest includes
     // the strip of its indicator dots; a lifted one leaves that behind.
-    function _drawnSpan(item) {
-        const span = _keptSpan(item)
+    function _drawnSpan(item, scale = item.currentScale) {
+        const span = _keptSpan(item, scale)
         const lift = item.drawnReach - 2 * item.drawnSwell
         if (lift <= 0) return span
-        const scale = item.currentScale
         const behind = lift * scale + item.secondaryExtent(scale) - root._iconSize * scale
         if (DockView.edge === 1 || DockView.edge === 3)
             span.far -= behind
@@ -1218,8 +1217,17 @@ Item {
         }
     }
 
-    // The icon under the pointer as it is on screen, also while the zoom
-    // eases in or out. Slots may overlap: the closest icon wins and comes to
+    // The entry under the pointer. A glide that is about to end brings the icon
+    // that comes to rest there: people press where they expect it, and before
+    // it has arrived. Longer before, and beside that icon, what is on screen
+    // counts.
+    function _entryAt(acting) {
+        const settled = dockPanel.settledLayout ? _entryIn(dockPanel.settledLayout, acting) : NaN
+        return isNaN(settled) ? _entryIn(null, acting) : settled
+    }
+
+    // The icon under the pointer in a zoom layout, or without one as it is on
+    // screen, also while the zoom eases in or out. Slots may overlap: the closest icon wins and comes to
     // the front (z). Past double size, neighbours are held at the screen
     // edges far from their places, and the one closest at rest is the most
     // magnified one.
@@ -1232,7 +1240,7 @@ Item {
     // lifted icon then leaves its place to a neighbour drawn there, and keeps
     // it only on the panel, where people click an icon at rest.
     // Returns NaN without an entry; -1 can be the app menu button.
-    function _entryAt(acting) {
+    function _entryIn(layout, acting) {
         const inPlace = dockPanel.zoomStyle === 1
         const strong = _maxZoomFactor > 2
         const current = hoveredItem
@@ -1249,8 +1257,10 @@ Item {
             const item = _hitEntryItem(i)
             if (!item) continue
             const centre = item.itemCenterX
-            const drawnDist = Math.abs(cursor - centre - item.currentOffset)
-            const half = (halfIcon + item.drawnSwell) * item.currentScale
+            const scale = layout ? layout.scales[i + _leadingSlots] : item.currentScale
+            const offset = layout ? layout.offsets[i + _leadingSlots] : item.currentOffset
+            const drawnDist = Math.abs(cursor - centre - offset)
+            const half = (halfIcon + item.drawnSwell) * scale
             const sticky = inPlace && item === current
             let rank = drawnDist <= half ? 2 : 0
             if (rank < bestRank
@@ -1261,8 +1271,8 @@ Item {
                 dist = dist / half * (sticky ? 1 - hysteresis : 1)
             if (rank === bestRank && dist >= bestDist) continue
             const within = span => depth >= span.near && depth <= span.far
-            if (!within(acting ? _drawnSpan(item) : _keptSpan(item))) {
-                if (!acting || rank === 0 || !onPanel || !within(_keptSpan(item))) continue
+            if (!within(acting ? _drawnSpan(item, scale) : _keptSpan(item, scale))) {
+                if (!acting || rank === 0 || !onPanel || !within(_keptSpan(item, scale))) continue
                 rank = 1
                 if (rank < bestRank || (rank === bestRank && dist >= bestDist)) continue
             }
@@ -1503,7 +1513,7 @@ Item {
                 const pressed = root._pressed
                 const item = dockRepeater.itemAt(index)
                 // Under a resting pointer only the zoom can have moved the badge.
-                const onBadge = pressed && mouse.x === pressed.x && mouse.y === pressed.y ? pressed.badge
+                const onBadge = item && pressed && mouse.x === pressed.x && mouse.y === pressed.y ? pressed.badge
                     : item?.badgeAt(dockMouseArea, mouse.x, mouse.y) ?? false
                 root._pressed = null
                 // On a badge or an item that comes and goes, a click counts
@@ -1810,41 +1820,39 @@ Item {
         // glides after a pointer that stays on the dock; one that enters, also
         // while an earlier zoom still collapses, finds it at its own position.
         // Kept when the pointer leaves, so the zoom collapses around the point
-        // the cursor left from. Input goes to the icons as drawn meanwhile.
-        property real zoomCursor: 0
-        property bool _placesZoom: false
+        // the cursor left from.
+        readonly property real zoomCursor: glide.position
+        PointerGlide {
+            id: glide
+            delay: zoomProfile.effectiveGlideDuration
+        }
         function placeZoom(position) {
             keyboardMove.stop()
-            _placesZoom = true // past the Behavior, which ends a glide
-            zoomCursor = position
-            _placesZoom = false
+            glide.position = position
         }
         onMouseXChanged: {
             if (root.keyboardNavigating) {
                 placeZoom(zoomCursor)
                 keyboardMove.to = mouseX
                 keyboardMove.start()
-            } else {
+            } else if (root._maxZoomFactor > 1 && mouseInside && zoomAmount > 0) {
                 keyboardMove.stop()
-                zoomCursor = mouseX
+                glide.moveTo(mouseX)
+            } else {
+                placeZoom(mouseX)
             }
         }
         onMouseInsideChanged: if (mouseInside && !root.keyboardNavigating) placeZoom(mouseX)
         // Nothing is left to see: do not glide on.
         onZoomAmountChanged: if (zoomAmount <= 0 && !root.keyboardNavigating) placeZoom(mouseX)
-        Behavior on zoomCursor {
-            enabled: !dockPanel._placesZoom && zoomProfile.effectiveGlideDuration > 0
-                && root._maxZoomFactor > 1 && dockPanel.mouseInside && dockPanel.zoomAmount > 0
-                && !root.keyboardNavigating
-            SmoothedAnimation {
-                velocity: -1 // by duration only
-                duration: zoomProfile.effectiveGlideDuration
-            }
-        }
+        // Where the icons come to rest, once the glide is about to end. The
+        // short glide of Natural is about to end all the time.
+        readonly property var settledLayout: glide.arriving && mouseInside ? zoomLayoutAt(mouseX, zoomAmount) : null
+        onSettledLayoutChanged: scheduleHoverUpdate()
         NumberAnimation {
             id: keyboardMove
-            target: dockPanel
-            property: "zoomCursor"
+            target: glide
+            property: "position"
             duration: Kirigami.Units.shortDuration
             easing.type: Easing.OutCubic
         }

@@ -110,6 +110,10 @@ public:
     Q_INVOKABLE void beginFloatingPaddingTransition();
     Q_INVOKABLE void releaseFloatingPaddingEnvelope();
 
+    /// Start reading the files of the drag that has entered the dock. The
+    /// krema::DragFiles deletes itself after release() or discard().
+    Q_INVOKABLE QObject *readDrag();
+
     /// Apply the FloatingMarginReference setting: measure the gap from the
     /// screen edge, or from the always-visible panels on the dock's edge
     /// (watched through KWin scripting; the screen edge when unavailable).
@@ -178,6 +182,11 @@ protected:
 
 private:
     void updateCompositorEffects();
+    /// Never let a drag end as Move: its source may then delete the files.
+    void keepDragCopyOnly(QEvent *event);
+
+    /// Changes with every event of a drag from outside.
+    int m_dragEvent = 0;
     void handleScreenChanged(QScreen *newScreen);
     void handleScreenGeometryChanged();
     /// Whether the gap is currently measured from panels (setting on and KWin scripting available).

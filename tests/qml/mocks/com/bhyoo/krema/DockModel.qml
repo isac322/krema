@@ -10,6 +10,36 @@ import krema.test
 
 QtObject {
     readonly property MockTasksModel tasksModel: MockTasksModel {}
+    // Item rows equal task rows unless a test shows Trash with showTrash().
+    readonly property QtObject items: trashIndex >= 0 ? _itemsWithTrash : tasksModel
+    property int trashIndex: -1
+    readonly property QtObject trash: QtObject {
+        property bool empty: true
+        property int heldModifiers: 0
+        property var trashed: []
+        function trashUrls(urls) { trashed = trashed.concat(urls) }
+    }
+    readonly property ListModel _itemsWithTrash: ListModel {}
+    // Rebuilds the item rows from the current tasks, with Trash at @p index.
+    function showTrash(index) {
+        _itemsWithTrash.clear()
+        const count = tasksModel.rowCount()
+        for (let i = 0; i <= count; ++i) {
+            if (i === index)
+                _itemsWithTrash.append({ display: "Trash", IsTrash: true })
+            if (i < count)
+                _itemsWithTrash.append({ display: String(tasksModel.get(i, "display")), IsTrash: false })
+        }
+        trashIndex = index
+    }
+    function taskRow(i) { return i === trashIndex ? -1 : trashIndex >= 0 && i > trashIndex ? i - 1 : i }
+    function taskModelIndex(i) { return tasksModel.index(taskRow(i), 0) }
+    // Balance of holdRows() calls; onSettle stands for a waiting repair.
+    property int rowHolds: 0
+    property var onSettle: null
+    function holdRows(hold) { rowHolds += hold ? 1 : -1 }
+    function settleRows() { if (rowHolds === 0 && onSettle) onSettle() }
+
     property int currentDesktop: 1
     // 0=ShowAll, 1=DimOtherDesktops, 2=CurrentOnly
     property int virtualDesktopMode: 0
@@ -20,20 +50,20 @@ QtObject {
     property int pinnedTaskCount: 0
     property var delegateGeometryRequests: []
 
-    function _role(i, name) { return tasksModel.get(i, name) }
+    function _role(i, name) { return tasksModel.get(taskRow(i), name) }
     function isPinned(i) { return !!_role(i, "IsLauncher") }
     function appId(i) { return _role(i, "AppId") || "" }
     function iconName(i) { return _role(i, "IconName") || "" }
     function launcherUrl(i) { return _role(i, "LauncherUrl") || "" }
     function isOnCurrentDesktop(i) { let v = _role(i, "IsOnCurrentDesktop"); return v === undefined ? true : !!v }
-    function childCount(i) { return tasksModel.rowCount(tasksModel.index(i, 0)) }
+    function childCount(i) { return tasksModel.rowCount(taskModelIndex(i)) }
     function isDesktopFile(url) { return url.toString().endsWith(".desktop") }
     // Presentation fixtures provide title-classifier output as roles, including
     // independent maxima across grouped children.
     function _taskChatMaximum(i, role) {
         let maximum = _role(i, "IsWindow") ? Number(_role(i, role) || 0) : 0
         for (let child = 0; child < childCount(i); ++child)
-            maximum = Math.max(maximum, Number(tasksModel.get(i, role, child) || 0))
+            maximum = Math.max(maximum, Number(tasksModel.get(taskRow(i), role, child) || 0))
         return maximum
     }
     function taskChatUnreadState(i) { return _taskChatMaximum(i, "ChatUnreadState") }
@@ -72,6 +102,12 @@ QtObject {
     }
 
     function reset() {
+        trashIndex = -1
+        rowHolds = 0
+        onSettle = null
+        trash.empty = true
+        trash.heldModifiers = 0
+        trash.trashed = []
         tasksModel.reset()
         currentDesktop = 1
         virtualDesktopMode = 0

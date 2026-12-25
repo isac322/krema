@@ -45,6 +45,14 @@ KService::Ptr serviceForLauncherUrl(const QUrl &launcherUrl)
     return service->isValid() ? service : KService::Ptr();
 }
 
+void startLauncherJob(KIO::ApplicationLauncherJob *job)
+{
+    // KIO requests the Wayland XDG activation token itself and the
+    // notification delegate reports launch errors.
+    job->setUiDelegate(new KNotificationJobUiDelegate(KJobUiDelegate::AutoErrorHandlingEnabled));
+    job->start();
+}
+
 } // namespace
 
 QList<KServiceAction> desktopActions(const QUrl &launcherUrl)
@@ -79,11 +87,12 @@ QList<KServiceAction> desktopActions(const QUrl &launcherUrl)
 
 void launchDesktopAction(const KServiceAction &action)
 {
-    // KIO requests the Wayland XDG activation token itself and the
-    // notification delegate reports launch errors.
-    auto *job = new KIO::ApplicationLauncherJob(action);
-    job->setUiDelegate(new KNotificationJobUiDelegate(KJobUiDelegate::AutoErrorHandlingEnabled));
-    job->start();
+    startLauncherJob(new KIO::ApplicationLauncherJob(action));
+}
+
+void launchApplication(const KService::Ptr &service)
+{
+    startLauncherJob(new KIO::ApplicationLauncherJob(service));
 }
 
 } // namespace krema

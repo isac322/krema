@@ -8,6 +8,8 @@
         <file>ZoomAnimationProfile.qml</file>
         <file>SettingsDialog.qml</file>
         <file>PreviewPopup.qml</file>
+        <file>AppMenuButton.qml</file>
+        <file>AppMenuPopup.qml</file>
         <file>PreviewThumbnail.qml</file>
         <file>settings/ChoiceCard.qml</file>
         <file>settings/ChoiceRow.qml</file>
@@ -18,6 +20,7 @@
         <file>settings/Timeline.qml</file>
         <file>settings/SwatchRow.qml</file>
         <file>settings/ColorPopover.qml</file>
+        <file>settings/dockapps.js</file>
         <file>settings/SettingsGroup.qml</file>
         <file>settings/SettingRow.qml</file>
         <file>settings/SwitchRow.qml</file>

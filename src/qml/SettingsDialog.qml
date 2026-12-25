@@ -87,7 +87,10 @@ Kirigami.AbstractApplicationWindow {
                 { name: i18n("Floating"), keys: ["Floating"], words: [i18nc("search keywords", "attached, detached, lift, hover")] },
                 { name: i18n("Floating margin"), keys: ["FloatingMargin"], words: [i18nc("search keywords", "gap, distance, offset, lift")] },
                 { name: i18n("Measure gap from"), keys: ["FloatingMarginReference"],
-                    words: [i18n("Ignores panels"), i18n("Keeps clear of an always-visible panel"), i18nc("search keywords", "taskbar, margin")] }
+                    words: [i18n("Ignores panels"), i18n("Keeps clear of an always-visible panel"), i18nc("search keywords", "taskbar, margin")] },
+                { name: i18n("App menu button"), keys: ["AppMenuEnabled", "AppMenuPosition"],
+                    words: [i18n("Off"), i18n("At the start"), i18n("At the end"),
+                        i18nc("search keywords", "launcher, start menu, application launcher, app drawer, search apps")] }
             ]
         },
         {
@@ -190,6 +193,10 @@ Kirigami.AbstractApplicationWindow {
                 { name: i18n("Grouped window click action"), keys: ["GroupedWindowClickAction"],
                     words: [i18n("Clicking an app"), i18n("Cycle through windows"), i18n("Show window previews"), i18n("Minimize active window"),
                         i18nc("search keywords", "mouse, several windows, group")] },
+                { name: i18n("Show Trash in the dock"), keys: ["ShowTrash"],
+                    words: [i18n("Items in the dock"), i18nc("search keywords", "recycle bin, wastebasket, rubbish, delete files, drop")] },
+                { name: i18n("Trash position"), keys: ["TrashSlot"],
+                    words: [i18n("Items in the dock"), i18nc("search keywords", "recycle bin, wastebasket, move, order, place")] },
                 { name: i18n("Separate pinned and running apps"), keys: ["SeparateLaunchers"],
                     words: [i18n("Apps that are only running follow after a divider"), i18nc("search keywords", "launchers, favorites, separator, line")] }
             ]

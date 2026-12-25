@@ -30,7 +30,7 @@ Item {
         if (!PreviewController.visible || PreviewController.parentIndex < 0)
             return
         let parentIdx = PreviewController.parentIndex
-        let parentModelIdx = DockModel.tasksModel.index(parentIdx, 0)
+        let parentModelIdx = DockModel.taskModelIndex(parentIdx)
         let isWindowOrGroup = parentModelIdx.valid && (
             Boolean(DockModel.tasksModel.data(
                 parentModelIdx, TaskManager.AbstractTasksModel.IsWindow))
@@ -90,7 +90,7 @@ Item {
         }
 
         // Get ALL window IDs from the parent task (like Plasma does).
-        let parentModelIdx = DockModel.tasksModel.index(parentIdx, 0)
+        let parentModelIdx = DockModel.taskModelIndex(parentIdx)
         let allWinIds = DockModel.tasksModel.data(
             parentModelIdx, TaskManager.AbstractTasksModel.WinIdList) || []
         parentWinIds = allWinIds
@@ -137,7 +137,7 @@ Item {
             // Incremental update: set() preserves existing delegates (and their
             // PipeWire streams), append() adds new ones, remove() trims excess.
             for (let i = 0; i < maxCount; i++) {
-                let childModelIndex = DockModel.tasksModel.makeModelIndex(parentIdx, i)
+                let childModelIndex = DockModel.tasksModel.makeModelIndex(DockModel.taskRow(parentIdx), i)
                 let entry = {
                     title: DockModel.tasksModel.data(childModelIndex, Qt.DisplayRole) || "",
                     isMinimized: DockModel.tasksModel.data(
@@ -205,7 +205,7 @@ Item {
             if (PreviewController.visible && PreviewController.parentIndex >= 0) {
                 // Child removed: check if parent still valid
                 let parentIdx = PreviewController.parentIndex
-                let parentModelIdx = DockModel.tasksModel.index(parentIdx, 0)
+                let parentModelIdx = DockModel.taskModelIndex(parentIdx)
                 if (!parentModelIdx.valid) {
                     if (PreviewController.previewKeyboardActive)
                         PreviewController.endPreviewKeyboardNav()

@@ -18,7 +18,8 @@ namespace krema
 
 /**
  * Undo history and defaults of all settings except PinnedLaunchers, which is
- * edited on the dock itself.
+ * edited on the dock itself. Of a setting that can be changed in both places
+ * it records only the changes made in Settings.
  *
  * Changes that follow each other quickly (a drag, a click that sets several
  * settings) form one undo step. Values are written through the KremaSettings
@@ -39,6 +40,10 @@ public:
 
     void undo();
     void redo();
+
+    /// Store a value set on the dock itself. It is part of no step, and the
+    /// steps no longer change this setting.
+    void adopt(const QString &key, const QVariant &value);
 
     /// Settings changed by the next undo/redo step (empty: nothing to do).
     [[nodiscard]] QStringList undoKeys() const;

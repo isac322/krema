@@ -7,6 +7,7 @@
 #include "dockvisibilitycontroller.h"
 #include "krema.h"
 #include "models/taskiconprovider.h"
+#include "platform/dragfiles.h"
 #include "platform/kwinpanelwatcher.h"
 #include "platform/pointerfocustracker.h"
 #include "style/systemcolors.h"
@@ -16,6 +17,7 @@
 
 #include <QDBusConnection>
 #include <QEvent>
+#include <QGuiApplication>
 #include <QLoggingCategory>
 
 #include <KIconLoader>
@@ -39,6 +41,11 @@ DockView::DockView(std::unique_ptr<DockPlatform> platform, KremaSettings *settin
     connect(SystemColors::instance(), &SystemColors::changed, this, &DockView::backgroundColorChanged);
     connect(SystemColors::instance(), &SystemColors::changed, this, &DockView::borderColorChanged);
     setResizeMode(QQuickView::SizeRootObjectToView);
+
+    // Qt Quick ends the mouse grabs of every window when the application loses
+    // the keyboard focus. The dock is clicked without ever having it, so a
+    // popup or the settings window closing must not cancel a click here.
+    disconnect(qGuiApp, &QGuiApplication::applicationStateChanged, this, nullptr);
 }
 
 DockView::~DockView()
@@ -286,6 +293,13 @@ void DockView::refreshFloatingPadding()
     Q_EMIT floatingPaddingChanged();
 }
 
+QObject *DockView::readDrag()
+{
+    auto *files = new DragFiles(this, this);
+    QQmlEngine::setObjectOwnership(files, QQmlEngine::CppOwnership);
+    return files;
+}
+
 int DockView::iconCacheVersion() const
 {
     return m_iconCacheVersion;
@@ -315,6 +329,12 @@ bool DockView::event(QEvent *event)
 {
     const bool handled = QQuickView::event(event);
     switch (event->type()) {
+    case QEvent::DragEnter:
+    case QEvent::DragMove:
+    case QEvent::DragLeave:
+    case QEvent::Drop:
+        keepDragCopyOnly(event);
+        break;
     case QEvent::DevicePixelRatioChange:
         Q_EMIT displayScaleChanged();
         break;
@@ -325,6 +345,34 @@ bool DockView::event(QEvent *event)
         break;
     }
     return handled;
+}
+
+void DockView::keepDragCopyOnly(QEvent *event)
+{
+    const int current = ++m_dragEvent;
+    // QGuiApplication sends a DragMove after each DragEnter and answers with that.
+    if (event->type() != QEvent::DragMove) {
+        return;
+    }
+    auto *drag = static_cast<QDragMoveEvent *>(event);
+    if (!drag->isAccepted() || !drag->possibleActions().testFlag(Qt::MoveAction)) {
+        return;
+    }
+    // Qt would accept with the source's actions, Move included. Refuse, which
+    // names none, and accept again as Copy: a resting pointer sends no event.
+    drag->ignore();
+    if (!drag->possibleActions().testFlag(Qt::CopyAction)) {
+        return;
+    }
+    DragFiles::withholdMove(this);
+    QMetaObject::invokeMethod(
+        this,
+        [this, current] {
+            if (current == m_dragEvent) {
+                DragFiles::acceptCopy(this);
+            }
+        },
+        Qt::QueuedConnection);
 }
 
 void DockView::setSideTooltipReserve(int reserve)

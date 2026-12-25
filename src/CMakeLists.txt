@@ -10,6 +10,8 @@ add_library(krema_lib STATIC
     app/application.h
 
     platform/dockplatform.h
+    platform/dragfiles.h
+    platform/dragfiles.cpp
     platform/dockplatformfactory.h
     platform/dockplatformfactory.cpp
     platform/kwinpanelwatcher.h
@@ -33,6 +35,8 @@ add_library(krema_lib STATIC
     shell/dockvisibilitycontroller.cpp
     shell/edgetrigger.h
     shell/edgetrigger.cpp
+    shell/appmenucontroller.h
+    shell/appmenucontroller.cpp
     shell/previewcontroller.h
     shell/previewcontroller.cpp
     shell/dockwidget.h
@@ -58,6 +62,12 @@ add_library(krema_lib STATIC
     models/dockmodel.cpp
     models/taskbackend.h
     models/taskbackend.cpp
+    models/dockitemsmodel.h
+    models/dockitemsmodel.cpp
+    models/trashmanager.h
+    models/trashmanager.cpp
+    models/appmenumodel.h
+    models/appmenumodel.cpp
     models/dockactions.h
     models/dockactions.cpp
     models/dockcontextmenu.h
@@ -73,9 +83,12 @@ add_library(krema_lib STATIC
 
     utils/zoomcalculator.h
     utils/zoomlayoutvariant.h
+    utils/offthread.h
+    utils/plaintexterrors.h
     utils/qmlenginesingleton.h
     utils/surfacegeometry.h
     utils/panelinset.h
+    utils/popupplacement.h
     utils/inputregion.h
     utils/inputregion.cpp
 
@@ -120,11 +133,22 @@ target_link_libraries(krema_lib PUBLIC
     KF6::XmlGui
     KF6::Service
     KF6::KIOGui
+    KF6::KIOWidgets
+    KF6::GuiAddons
     KF6::JobWidgets
     LayerShellQt::Interface
     Wayland::Client
 )
-target_link_libraries(krema_lib PRIVATE Qt6::GuiPrivate)
+target_link_libraries(krema_lib PRIVATE Qt6::GuiPrivate Qt6::WaylandClientPrivate)
+
+# qwaylanddatadevice_p.h includes a sibling header as <qtwaylandclientglobal_p.h>.
+get_target_property(_wayland_client_includes Qt6::WaylandClient INTERFACE_INCLUDE_DIRECTORIES)
+foreach(_dir IN LISTS _wayland_client_includes)
+    set(_private_dir "${_dir}/${Qt6WaylandClient_VERSION}/QtWaylandClient/private")
+    if(EXISTS "${_private_dir}/qtwaylandclientglobal_p.h")
+        set_property(SOURCE platform/dragfiles.cpp APPEND PROPERTY INCLUDE_DIRECTORIES "${_private_dir}")
+    endif()
+endforeach()
 
 target_include_directories(krema_lib PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}

@@ -109,6 +109,11 @@ public:
     /// While interacting, the dock will never hide.
     Q_INVOKABLE void setInteracting(bool interacting);
 
+    /// Keep the zoom overflow out of the input region, also while hovered.
+    /// For the app menu: icons rest while it is open, and the space above the
+    /// panel belongs to the windows there.
+    void setZoomOverflowSuppressed(bool suppressed);
+
     /// Set keyboard navigation active state. Prevents dock from hiding.
     /// Entering remembers the active window; leaving with @p restoreFocus
     /// re-activates it, because KWin keeps a layer surface active after its
@@ -216,6 +221,7 @@ private:
     // Animated outward extent (pixels beyond the panel that transformed icons
     // occupy). Used to restrict hovered input to the interactive area.
     int m_zoomOverflowHeight = 0;
+    bool m_zoomOverflowSuppressed = false;
 
     // Band of other panels next to the screen edge (kept click-through).
     int m_edgeInset = 0;

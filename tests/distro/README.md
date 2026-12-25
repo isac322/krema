@@ -131,8 +131,7 @@ What it does (each phase prints `[distro] <phase>: <seconds>s`):
    `artifacts-distro-<target>/shard-<i>/`, and is prefixed `[shard i]` in the
    log; the script fails if any worker fails, after all workers finish. Each
    worker runs its own container, KWin, D-Bus session, and WebDriver, so `N`
-   is bounded by host CPU/RAM and `LP_NUM_THREADS` splits host CPUs across
-   active sessions.
+   is bounded by host CPU/RAM.
 
 Without access to ghcr.io (offline, no login, fork) or on an arm64 host
 (only amd64 images are published) every image is built locally from the
@@ -148,7 +147,7 @@ Environment:
 | `KREMA_CI_REGISTRY` | image repository (default `ghcr.io/isac322/krema-ci`) |
 | `KREMA_E2E_ARTIFACTS` | artifacts directory (default `tests/appium/artifacts-distro-<target>`) |
 | `KREMA_E2E_PLATFORM` | container platform; defaults to `linux/amd64` for `arch` and `opensuse-slowroll` |
-| `KREMA_E2E_SHARDS` | number of concurrent dynamic-workqueue workers (default `1`; `auto` = `max(1, CPUs - 1)`); `LP_NUM_THREADS` defaults to `CPUs / active_workers` so llvmpipe renderers do not oversubscribe host CPUs |
+| `KREMA_E2E_SHARDS` | number of concurrent dynamic-workqueue workers (default `1`; `auto` = `max(1, CPUs - 1)`) |
 | `KREMA_E2E_MULTI_OUTPUTS` | when `1`, discovers every `@pytest.mark.outputs(n)` count (`n >= 2`) in the filtered collection and runs each matching session sequentially in one parallel lane alongside the 1-output suite, writing to `<artifacts>-<n>out/` |
 | other `KREMA_E2E_*` | as in `tests/appium/run-e2e.sh` (screen size, output count, docker args) |
 

@@ -664,3 +664,31 @@ the reservation handoff (lesson 21) on several.
 - A commit from the render thread between frames avoids the race but still
   breaks the driver's rule: any commit outside `eglSwapBuffers` can upset
   fifo/presentation throttling.
+
+## 29. llvmpipe with a worker thread can freeze or crash any Qt Quick window (2026-12, Mesa)
+
+**Symptom:** One Distro E2E test on Ubuntu 25.04 (Mesa 25.0.7) stopped at a
+Settings page that stayed empty. AT-SPI calls got no reply for 10 s and
+Krema's log ended without an error.
+
+**Cause:** A use-after-free in Mesa's software renderer, not in Krema.
+`lp_fence_signal()` increments the fence counter, then wakes the waiters.
+`lp_fence_signalled()` reads that counter without the fence's mutex, so a
+render thread can see the fence as done and free it while the llvmpipe worker
+is still inside `lp_fence_signal()`. The worker then waits on freed memory,
+the render thread waits in `lp_fence_wait()` for the worker, and the GUI
+thread waits for the render thread. Several windows share one worker, which
+makes it easier to hit. GPU drivers do not use this code.
+
+**Fix:** The E2E session sets `LP_NUM_THREADS=0`: llvmpipe then rasterizes on
+the calling thread and has no worker to race with.
+
+**Key lessons:**
+- Attaching gdb interrupts the futex wait and lets the process continue. Take
+  every thread's backtrace in the first attach; a second one shows an idle
+  process.
+- Plain repetition (over 600 runs) did not reproduce it. Random short sleeps
+  around the pthread calls (an `LD_PRELOAD` shim) did.
+- Mesa 26.3 still has the race. AROS carries a
+  [fix](https://github.com/aros-development-team/AROS/commit/9c9444a6cfd79135bbadf0d63723d82b1a63f28f):
+  lock and unlock the fence's mutex before destroying it.

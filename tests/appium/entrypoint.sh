@@ -148,6 +148,11 @@ export USE_CUSTOM_BUS=1
 # (vgem, tests/appium/setup-vgem.sh); otherwise it falls back to QPainter (no
 # screenshots, no screencast).
 export LIBGL_ALWAYS_SOFTWARE=1
+# Rasterize on the calling thread, in KWin and in every client. With a worker
+# thread, llvmpipe can free a fence the worker is still signalling (Mesa
+# 25.0.7 to 26.3 at least): the worker then waits on freed memory, the process
+# freezes or crashes (docs/kde/lessons-learned.md, lesson 29).
+export LP_NUM_THREADS="${LP_NUM_THREADS:-0}"
 # Opt-in multi-output session (tools/run-output-count.patch): outputs of
 # SCREEN_WIDTH x SCREEN_HEIGHT each, placed side by side left to right.
 export KREMA_E2E_OUTPUT_COUNT="${KREMA_E2E_OUTPUT_COUNT:-1}"

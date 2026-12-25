@@ -9,6 +9,9 @@ Krema registers component ``krema`` with actions ``toggle-dock``,
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
+
 from . import dbus
 from .waits import wait_until
 
@@ -55,3 +58,23 @@ def invoke_shortcut(name: str, component: str = "krema", timeout: float = 10.0) 
         message=f"kglobalaccel {component}/{name} to be registered",
     )
     dbus.call(_SERVICE, f"/component/{component}", _COMPONENT_IFACE, "invokeShortcut", "s", name)
+
+
+def key_available(key: int) -> bool:
+    """Whether no registered action holds ``key``, active or not. kglobalacceld
+    before Plasma 6.7 refuses a key held by an inactive action to others."""
+    return dbus.call(_SERVICE, "/kglobalaccel", "org.kde.KGlobalAccel", "globalShortcutAvailable", "(ai)s", ([key, 0, 0, 0],), "")
+
+
+@contextmanager
+def other_application_holding(key: int) -> Iterator[None]:
+    """Another application's action bound to ``key``."""
+    action_id = ["krema-e2e-other", "other-action", "Other", "Other Action"]
+    service = (_SERVICE, "/kglobalaccel", "org.kde.KGlobalAccel")
+    set_present, no_autoloading = 2, 4
+    dbus.call(*service, "doRegister", "as", action_id)
+    try:
+        assert dbus.call(*service, "setShortcut", "asaiu", action_id, [key], set_present | no_autoloading) == [key]
+        yield
+    finally:
+        dbus.call(*service, "unregister", "ss", action_id[0], action_id[1])

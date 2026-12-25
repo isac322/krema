@@ -12,6 +12,7 @@ QtObject {
         DockVisibility.reset()
         DockActions.reset()
         DockContextMenu.reset()
+        AppMenu.reset()
         PreviewController.reset()
         NotificationTracker.reset()
         LauncherEntryTracker.reset()

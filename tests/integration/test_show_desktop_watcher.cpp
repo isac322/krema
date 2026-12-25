@@ -1,0 +1,195 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 Krema Contributors
+
+// Krema's idea of Show Desktop across KWin restarts and late answers.
+//
+// Runs on the private bus that main() in test_panel_watcher.cpp starts and
+// plays KWin there. tests/appium/test_07_visibility.py covers a real KWin.
+
+#include "platform/kwinshowdesktopwatcher.h"
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <QDBusConnection>
+#include <QDBusConnectionInterface>
+#include <QDBusMessage>
+#include <QDBusReply>
+#include <QDBusVariant>
+#include <QDBusVirtualObject>
+#include <QSignalSpy>
+#include <QTest>
+#include <QThread>
+
+#include <memory>
+#include <optional>
+
+namespace
+{
+
+constexpr int kTimeoutMs = 10000;
+// Long enough for a message already sent to have been handled.
+constexpr int kSettleMs = 200;
+const QString kKWinService = QStringLiteral("org.kde.KWin");
+
+/// A KWin on a bus connection of its own that answers only when told to.
+class FakeKWin : public QDBusVirtualObject
+{
+public:
+    explicit FakeKWin(const QString &name)
+        : m_name(name)
+        , m_bus(QDBusConnection::connectToBus(QDBusConnection::SessionBus, name))
+    {
+        REQUIRE(m_bus.isConnected());
+        REQUIRE(m_bus.registerVirtualObject(QStringLiteral("/KWin"), this));
+    }
+    ~FakeKWin() override
+    {
+        QDBusConnection::disconnectFromBus(m_name);
+    }
+
+    /// Own the KWin name, or wait in line for it.
+    void takeName()
+    {
+        const auto reply = m_bus.interface()->registerService(kKWinService, QDBusConnectionInterface::QueueService);
+        REQUIRE(reply.isValid());
+        REQUIRE(reply.value() != QDBusConnectionInterface::ServiceNotRegistered);
+    }
+    void dropName()
+    {
+        REQUIRE(m_bus.unregisterService(kKWinService));
+    }
+
+    bool waitForQuery()
+    {
+        return QTest::qWaitFor(
+            [this] {
+                return m_query.has_value();
+            },
+            kTimeoutMs);
+    }
+    void answer(bool showing)
+    {
+        REQUIRE(m_query);
+        REQUIRE(m_bus.send(m_query->createReply(QVariant::fromValue(QDBusVariant(showing)))));
+        m_query.reset();
+    }
+    void announce(bool showing)
+    {
+        auto signal = QDBusMessage::createSignal(QStringLiteral("/KWin"), kKWinService, QStringLiteral("showingDesktopChanged"));
+        signal << showing;
+        REQUIRE(m_bus.send(signal));
+    }
+
+    QString introspect(const QString & /*path*/) const override
+    {
+        return {};
+    }
+    bool handleMessage(const QDBusMessage &message, const QDBusConnection & /*connection*/) override
+    {
+        if (message.member() != QLatin1String("Get") || message.arguments() != QVariantList{kKWinService, QStringLiteral("showingDesktop")}) {
+            return false;
+        }
+        m_query = message;
+        return true;
+    }
+
+private:
+    QString m_name;
+    QDBusConnection m_bus;
+    std::optional<QDBusMessage> m_query;
+};
+
+bool becomes(const krema::KWinShowDesktopWatcher &watcher, bool showing)
+{
+    return QTest::qWaitFor(
+        [&] {
+            return watcher.isShowingDesktop() == showing;
+        },
+        kTimeoutMs);
+}
+
+} // namespace
+
+TEST_CASE("Docks share one Show Desktop state and do not wait for KWin's answer", "[show-desktop-watcher]")
+{
+    FakeKWin kwin(QStringLiteral("show-desktop-1"));
+    kwin.takeName();
+
+    const auto watcher = krema::KWinShowDesktopWatcher::acquire();
+    CHECK(krema::KWinShowDesktopWatcher::acquire() == watcher);
+    CHECK_FALSE(watcher->isShowingDesktop());
+    REQUIRE(kwin.waitForQuery());
+    CHECK_FALSE(watcher->isShowingDesktop());
+
+    QSignalSpy changed(watcher.get(), &krema::KWinShowDesktopWatcher::showingDesktopChanged);
+    kwin.answer(true);
+    REQUIRE(becomes(*watcher, true));
+    kwin.announce(false);
+    REQUIRE(becomes(*watcher, false));
+    CHECK(changed.count() == 2);
+}
+
+TEST_CASE("A change that KWin announces outdates the pending query", "[show-desktop-watcher]")
+{
+    FakeKWin kwin(QStringLiteral("show-desktop-2"));
+    kwin.takeName();
+    const auto watcher = krema::KWinShowDesktopWatcher::acquire();
+    REQUIRE(kwin.waitForQuery());
+
+    kwin.announce(true);
+    REQUIRE(becomes(*watcher, true));
+    kwin.answer(false);
+    QTest::qWait(kSettleMs);
+    CHECK(watcher->isShowingDesktop());
+}
+
+TEST_CASE("Show Desktop ends with its KWin and is read again from the next one", "[show-desktop-watcher]")
+{
+    FakeKWin first(QStringLiteral("show-desktop-3"));
+    first.takeName();
+    const auto watcher = krema::KWinShowDesktopWatcher::acquire();
+    REQUIRE(first.waitForQuery());
+    first.answer(true);
+    REQUIRE(becomes(*watcher, true));
+
+    first.dropName();
+    REQUIRE(becomes(*watcher, false));
+
+    FakeKWin second(QStringLiteral("show-desktop-4"));
+    second.takeName();
+    REQUIRE(second.waitForQuery());
+    second.answer(true);
+    REQUIRE(becomes(*watcher, true));
+
+    // Handed over without a gap: the state of the old KWin does not stay.
+    FakeKWin third(QStringLiteral("show-desktop-5"));
+    third.takeName();
+    second.dropName();
+    REQUIRE(becomes(*watcher, false));
+    REQUIRE(third.waitForQuery());
+}
+
+TEST_CASE("A KWin that lost its name cannot change the Show Desktop state", "[show-desktop-watcher]")
+{
+    FakeKWin first(QStringLiteral("show-desktop-6"));
+    first.takeName();
+    const auto watcher = krema::KWinShowDesktopWatcher::acquire();
+    REQUIRE(first.waitForQuery());
+
+    FakeKWin second(QStringLiteral("show-desktop-7"));
+    second.takeName();
+    first.dropName();
+    // Received together with the owner change, while still subscribed.
+    first.announce(true);
+    QThread::msleep(kSettleMs);
+    REQUIRE(second.waitForQuery());
+
+    first.answer(true);
+    first.announce(true);
+    QTest::qWait(kSettleMs);
+    CHECK_FALSE(watcher->isShowingDesktop());
+
+    // The new one is still being asked.
+    second.answer(true);
+    CHECK(becomes(*watcher, true));
+}

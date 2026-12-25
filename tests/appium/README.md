@@ -468,7 +468,7 @@ Tier 3 runs the Tier 2 Appium scenarios against installed distro packages.
 | VIS-004 | `test_07_visibility.py::test_vis004_dodge_windows_hides_while_a_window_overlaps_the_dock`, `test_vis004_dodge_windows_hides_for_an_inactive_overlapping_window` | AT-SPI, KWin | pass |
 | VIS-005 | `test_07_visibility.py::test_vis005_smart_hide_hides_only_for_the_active_overlapping_window` | AT-SPI, KWin | pass |
 | VIS-006 | `test_07_visibility.py::test_vis006_keyboard_navigation_keeps_auto_hide_dock_visible`, `test_07_visibility.py::test_vis006_keyboard_menu_over_preview_lets_the_dock_hide_again` (AutoHide and DodgeWindows; Menu key from the preview-hovered state) | AT-SPI, KWin | pass |
-| VIS-007 | `tests/kwin` ctest `krema_showdesktop_tests` (added on master) | KWin | pass (C++ KWin test, not this suite) |
+| VIS-007 | `test_07_visibility.py::test_vis007_show_desktop_reveals_a_covered_dodge_dock` (dodge, smart-hide), `test_vis007_show_desktop_does_not_wait_for_a_pending_reveal`, `test_vis007_show_desktop_leaves_a_toggled_auto_hide_dock_alone`; ctests `krema_showdesktop_tests` and `krema_panel_watcher_tests` | AT-SPI, KWin, private bus | pass |
 | MOUSE-010 | `test_02_mouse.py::test_mouse010_click_policies_observe_single_and_group_window_state` (six policy cases) | KWin, AT-SPI | pending |
 | MOUSE-011 | `test_02_mouse.py::test_mouse011_membership_change_reselects_single_and_group_actions` | KWin, AT-SPI | pending |
 | MOUSE-012 | `test_02_mouse.py::test_mouse012_group2_restores_one_mru_child_when_all_children_are_minimized` | KWin, AT-SPI | pending |

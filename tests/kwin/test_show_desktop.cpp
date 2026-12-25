@@ -21,6 +21,9 @@
 // A plain xdg toplevel from a child process is the control: it must be hidden,
 // which proves Show Desktop actually took effect.
 //
+// The same window, fullscreen on one of two outputs, covers only the Dodge
+// windows dock there: Show Desktop reveals that dock and leaves the other alone.
+//
 // Must run under run-with-kwin.sh with KREMA_TEST_KWIN_EFFECTS pointing at
 // tests/kwin/effects.
 
@@ -30,7 +33,9 @@
 #include "models/notificationtracker.h"
 #include "shell/dockshell.h"
 #include "shell/dockview.h"
+#include "shell/dockvisibilitycontroller.h"
 #include "shell/multidockmanager.h"
+#include "shell/outputordermonitor.h"
 
 #include <KAboutData>
 #include <catch2/catch_session.hpp>
@@ -46,11 +51,14 @@
 #include <QQuickStyle>
 #include <QRasterWindow>
 #include <QScopeGuard>
+#include <QScreen>
 #include <QTest>
 #include <QtQml>
 
 #include <algorithm>
 #include <memory>
+#include <utility>
+#include <vector>
 
 static void initResources()
 {
@@ -62,6 +70,7 @@ namespace
 
 constexpr int kTimeoutMs = 15000;
 constexpr auto kControlArg = "--control-window";
+constexpr auto kFullScreenArg = "--fullscreen";
 constexpr auto kControlAppId = "krema-showdesktop-control";
 
 struct App {
@@ -241,9 +250,114 @@ int runControlWindow(int argc, char *argv[])
             QPainter(this).fillRect(QRect(QPoint(), size()), Qt::darkCyan);
         }
     } window;
-    window.resize(320, 240);
-    window.show();
+    if (argc > 2) {
+        window.showFullScreen();
+    } else {
+        window.resize(320, 240);
+        window.show();
+    }
     return application.exec();
+}
+
+/// A fullscreen window in a child process. KWin picks the output.
+class CoveringWindow
+{
+public:
+    CoveringWindow()
+    {
+        auto env = QProcessEnvironment::systemEnvironment();
+        env.remove(QStringLiteral("QT_WAYLAND_SHELL_INTEGRATION"));
+        m_process.setProcessEnvironment(env);
+        m_process.start(QCoreApplication::applicationFilePath(), {QLatin1String(kControlArg), QLatin1String(kFullScreenArg)});
+        REQUIRE(m_process.waitForStarted(kTimeoutMs));
+        m_pid = m_process.processId();
+        // Mapping it later would end Show Desktop.
+        REQUIRE(waitListed(true));
+    }
+    ~CoveringWindow()
+    {
+        m_process.kill();
+        m_process.waitForFinished(kTimeoutMs);
+        waitListed(false);
+    }
+
+private:
+    bool waitListed(bool listed) const
+    {
+        return QTest::qWaitFor(
+            [&] {
+                const auto *tasks = app().model->tasksModel();
+                return tasks->match(tasks->index(0, 0), krema::tasks::roles().AppPid, m_pid, 1, Qt::MatchExactly).isEmpty() != listed;
+            },
+            kTimeoutMs);
+    }
+
+    qint64 m_pid = 0;
+    QProcess m_process;
+};
+
+/// The controller only asks its platform for the edge here.
+class BottomEdge : public krema::DockPlatform
+{
+public:
+    void setupWindow(QWindow *) override
+    {
+    }
+    void setScreen(QScreen *) override
+    {
+    }
+    void setEdge(Edge) override
+    {
+    }
+    void setExclusiveZone(int) override
+    {
+    }
+    void setPanelRelative(bool) override
+    {
+    }
+    void setMargin(int) override
+    {
+    }
+    void setVisibilityMode(VisibilityMode) override
+    {
+    }
+    void setSize(const QSize &) override
+    {
+    }
+    void setInputRegion(const QRegion &) override
+    {
+    }
+    [[nodiscard]] Edge edge() const override
+    {
+        return Edge::Bottom;
+    }
+    void setKeyboardInteractivity(bool) override
+    {
+    }
+};
+
+/// A Dodge windows dock without surfaces: mapping the preview of a whole dock
+/// makes KWin leave Show Desktop.
+struct SurfacelessDock {
+    explicit SurfacelessDock(QScreen *screen)
+    {
+        window.setScreen(screen);
+        controller.setRestExtent(400, 200, 64);
+        controller.setMode(krema::DockPlatform::VisibilityMode::DodgeWindows);
+    }
+
+    BottomEdge platform;
+    QWindow window;
+    krema::DockVisibilityController controller{&platform, app().model->tasksModel(), app().model->virtualDesktopInfo(), app().model->activityInfo(), &window};
+};
+
+bool visibleBecomes(const krema::DockVisibilityController &dock, bool visible)
+{
+    return QTest::qWaitFor(
+        [&] {
+            return dock.isDockVisible() == visible;
+        },
+        kTimeoutMs);
 }
 
 } // namespace
@@ -365,6 +479,104 @@ TEST_CASE("Show Desktop keeps the dock visible", "[show-desktop]")
     REQUIRE(probes == 1);
     CHECK(probeKept);
     CHECK(kremaUnusable);
+}
+
+TEST_CASE("Show Desktop reveals only the dock that a window covers", "[show-desktop][dodge]")
+{
+    auto *settings = app().settings.get();
+    const int visibilityMode = settings->visibilityMode();
+    const bool dodgeActiveOnly = settings->dodgeActiveOnly();
+    const auto restoreSettings = qScopeGuard([&] {
+        settings->setMonitorMode(krema::MultiDockManager::PrimaryOnly);
+        settings->setVisibilityMode(visibilityMode);
+        settings->setDodgeActiveOnly(dodgeActiveOnly);
+    });
+    settings->setMonitorMode(krema::MultiDockManager::AllScreens);
+    settings->setVisibilityMode(static_cast<int>(krema::DockPlatform::VisibilityMode::DodgeWindows));
+    settings->setDodgeActiveOnly(false);
+
+    // As Application::run(): learning the output order later rebuilds the docks.
+    REQUIRE(QTest::qWaitFor(
+        [] {
+            return krema::OutputOrderMonitor::instance()->orderReady();
+        },
+        kTimeoutMs));
+    krema::MultiDockManager manager(settings, app().model.get(), app().tracker.get());
+    manager.initialize();
+    const auto shells = manager.shells();
+    REQUIRE(shells.size() == 2);
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            return std::ranges::all_of(shells, [](auto *shell) {
+                return shell->view()->isExposed();
+            });
+        },
+        kTimeoutMs));
+    const CoveringWindow window;
+    const auto *covered = shells[0]->view()->visibilityController();
+    const auto *free = shells[1]->view()->visibilityController();
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            return covered->isDockVisible() != free->isDockVisible();
+        },
+        kTimeoutMs));
+    if (covered->isDockVisible()) {
+        std::swap(covered, free);
+    }
+
+    int freeChanges = 0;
+    QObject receiver;
+    QObject::connect(free, &krema::DockVisibilityController::dockVisibleChanged, &receiver, [&] {
+        ++freeChanges;
+    });
+
+    const auto restore = qScopeGuard([] {
+        setShowingDesktop(false);
+    });
+    REQUIRE(setShowingDesktop(true));
+    CHECK(visibleBecomes(*covered, true));
+    // Past the 300 ms the controller waits before it checks for windows again.
+    QTest::qWait(600);
+    CHECK(covered->isDockVisible());
+
+    REQUIRE(setShowingDesktop(false));
+    CHECK(visibleBecomes(*covered, false));
+    QTest::qWait(600);
+    CHECK(free->isDockVisible());
+    CHECK(freeChanges == 0);
+}
+
+TEST_CASE("A dock created during Show Desktop is shown over covering windows", "[show-desktop][dodge]")
+{
+    const CoveringWindow window;
+    QScreen *screen = nullptr;
+    {
+        std::vector<std::unique_ptr<SurfacelessDock>> docks;
+        for (auto *candidate : QGuiApplication::screens()) {
+            docks.push_back(std::make_unique<SurfacelessDock>(candidate));
+        }
+        REQUIRE(QTest::qWaitFor(
+            [&] {
+                const auto hidden = std::ranges::find_if(docks, [](const auto &dock) {
+                    return !dock->controller.isDockVisible();
+                });
+                screen = hidden == docks.end() ? nullptr : (*hidden)->window.screen();
+                return screen != nullptr;
+            },
+            kTimeoutMs));
+    }
+
+    const auto restore = qScopeGuard([] {
+        setShowingDesktop(false);
+    });
+    REQUIRE(setShowingDesktop(true));
+    const SurfacelessDock dock(screen);
+    // Past the 300 ms the controller waits before it checks for windows.
+    QTest::qWait(1000);
+    CHECK(dock.controller.isDockVisible());
+
+    REQUIRE(setShowingDesktop(false));
+    CHECK(visibleBecomes(dock.controller, false));
 }
 
 int main(int argc, char *argv[])

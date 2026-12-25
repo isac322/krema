@@ -9,7 +9,7 @@
 - vis-smart-hide: Dodge windows with "Only dodge active window": dock hides when the active window overlaps its area
 - vis-keyboard-lock: Keyboard navigation prevents auto-hide
 - vis-screen-edge-trigger: Mouse at screen edge triggers dock show, also past an always-visible panel on the same edge (Reveal trigger: Screen edge or Dock position)
-- vis-show-desktop: Show Desktop (Meta+D) hides app windows but not the dock
+- vis-show-desktop: Show Desktop (Meta+D) hides app windows but not the dock, and reveals a dock hidden by Dodge windows
 - vis-attention-reveal: An app demanding attention reveals the hidden dock without taking focus
 
 ## Affected Files
@@ -23,6 +23,8 @@
 - src/platform/waylanddockplatform.cpp
 - src/platform/kwinpanelwatcher.h
 - src/platform/kwinpanelwatcher.cpp
+- src/platform/kwinshowdesktopwatcher.h
+- src/platform/kwinshowdesktopwatcher.cpp
 - src/utils/panelinset.h
 - src/utils/inputregion.h
 - src/utils/inputregion.cpp
@@ -193,18 +195,24 @@ listed in SET-021 and VIS-010.
 
 ## TC VIS-007: Show Desktop Keeps the Dock
 
-**Precondition:** Visibility mode set to AlwaysVisible. One app window open (e.g., kcalc).
+**Precondition:** One app window open (e.g., kcalc). Pointer away from the dock.
 **Steps:**
-1. Screenshot — verify dock and app window visible
-2. Press Meta+D (or call `org.kde.KWin.showDesktop true` on `/KWin`, the same path)
-3. Wait 500ms
-4. Screenshot — verify app window hidden, dock still visible
-5. Leave Show Desktop (Meta+D again, or `showDesktop false`)
+1. AlwaysVisible: press Meta+D (or call `org.kde.KWin.showDesktop true` on `/KWin`, the same path), then leave Show Desktop (Meta+D again, or `showDesktop false`)
+2. DodgeWindows, with and without "Only dodge active window": maximize the window, press Meta+D, then leave Show Desktop
+3. DodgeWindows: with a window over the dock and Show Desktop active, create a dock
+4. DodgeWindows with a long show delay: with the window maximized, rest the pointer on the screen edge and press Meta+D before the delay ends
+5. AutoHide: press Meta+D; leave Show Desktop, reveal the dock with Toggle Dock, press Meta+D twice
+6. DodgeWindows on two outputs: cover the dock on one of them, press Meta+D, then leave Show Desktop
 
 **Expected:**
 - KWin treats the dock surface as a Dock (layer-shell namespace `dock`), so Show Desktop leaves it on screen like a Plasma panel (#16)
+- DodgeWindows: the covered dock slides in while the desktop is shown and hides again afterwards (#199), also when it is created during Show Desktop, and without waiting for the show delay. Restarting Krema ends Show Desktop: KWin leaves it when the preview surface is mapped
+- AutoHide: Show Desktop neither reveals a hidden dock nor hides one revealed with Toggle Dock
+- Two outputs: the uncovered dock stays visible throughout; only the covered one reacts
+- KWin restart: the state ends with the old KWin and is read again from the new one
 
-**Verification:** screenshot (dock visible while the desktop is shown). Automated: `krema_showdesktop_tests` (tests/kwin).
+**Verification:** AT-SPI showing state and dock item geometry; KWin `showingDesktop`
+**Automated:** tests/appium/test_07_visibility.py::test_vis007_show_desktop_reveals_a_covered_dodge_dock, test_vis007_show_desktop_does_not_wait_for_a_pending_reveal, test_vis007_show_desktop_leaves_a_toggled_auto_hide_dock_alone; ctest `krema_showdesktop_tests` (tests/kwin: AlwaysVisible, created during Show Desktop, two outputs) and `krema_panel_watcher_tests` (tests/integration/test_show_desktop_watcher.cpp: KWin restart on a private bus).
 
 ---
 

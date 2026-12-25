@@ -876,6 +876,8 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             addTasks(["A", "B", "C"])
             const dock = makeDock(3)
             const item = items(dock)[1]
+            const badge = T.findFirst(item, o => o.objectName === "audioBadge")
+            DockModel.media.setIndicator(1, 1)
             const panel = item.parent.parent
             // Outside the item by @p out, on the side away from the screen edge.
             const past = out => {
@@ -923,6 +925,10 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             while (beyond(above(out)) < 30) ++out
             tryVerify(() => item.drawnReach > 13, 2000)
             settleDeferredCallbacks()
+            // The speaker badge rises along, so it stays clickable.
+            const speaker = badge.mapToItem(stage, badge.width / 2, badge.height / 2)
+            verify(item.badgeAt(stage, speaker.x, speaker.y) && takesInput(speaker.x, speaker.y), "the badge was left behind")
+
             const left = above(out)
             dock.trackPointer(left.x, left.y)
             compare(dock.hoveredIndex, 1, "a pointer the icon rises from loses it")
@@ -944,6 +950,35 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             tryVerify(() => item.drawnReach < 0.1, 2000)
             dock.trackPointer(past(30).x, past(30).y)
             compare(dock.hoveredIndex, -1)
+        }
+
+        // A launch bounce passes the pointer's place every few frames. That
+        // must not keep the zoom of a pointer that has left.
+        function test_leavingBelowABouncingIconEndsTheZoom() {
+            root.width = 800
+            root.height = DockView.surfaceHeight(24, 8, 8, 36, 8)
+            DockSettings.iconSize = 24
+            DockSettings.maxZoomFactor = 8
+            DockSettings.zoomAnimationPreset = 3
+            DockSettings.previewEnabled = false
+            addTasks(["A", "B", "C"])
+            const dock = makeDock(3)
+            const item = items(dock)[1]
+            const panel = item.parent.parent
+            const x = centerOf(item).x
+            const y = panel.mapToItem(stage, 0, panel.height - 46).y
+            mouseMove(stage, x, centerOf(item).y)
+            tryVerify(() => item.currentScale > 7.9, 1000)
+            mouseMove(stage, x, y)
+            // Driven here: the real duration depends on the desktop's settings.
+            const lift = up => { item.drawnReach = up ? 8 : 0; wait(50) }
+            item.animationReach = 8
+            lift(true)
+            verify(dock._belowLiftedIcon(), "fixture: the icon is off the pointer")
+            mouseMove(stage, -1, -1)
+            verify(dock._zoomActive, "the zoom does not wait for the icon")
+            for (let i = 0; i < 6; ++i) lift(i % 2 === 1)
+            verify(!dock._zoomActive, "the bounce holds the zoom")
         }
 
         // The pointer's target is the icon seen under it, in front of the

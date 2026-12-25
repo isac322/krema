@@ -760,6 +760,7 @@ DockCell {
         id: badge
         objectName: "badge"
         z: 2
+        transform: [bounceTranslate, attentionBounceT] // moves with the icon
         visible: dockItem._showBadge
         x: {
             let nom = dockItem._badgeOnLeft
@@ -875,6 +876,7 @@ DockCell {
         id: audioBadge
         objectName: "audioBadge"
         z: 2
+        transform: [bounceTranslate, attentionBounceT] // moves with the icon
         x: dockItem._badgeOnLeft ? iconImage.x + iconImage.width - width : iconImage.x
         y: iconImage.y
         active: dockItem._audioState !== 0 || opacity > 0

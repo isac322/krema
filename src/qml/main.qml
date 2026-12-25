@@ -1295,11 +1295,16 @@ Item {
         const drawn = _drawnSpan(item)
         return depth >= kept.near && depth <= kept.far && (depth < drawn.near || depth > drawn.far)
     }
-    // Once the icon is back, a pointer that stayed gets an enter event at the
-    // next commit. Nothing tells that a pointer has moved on instead.
+    // Once the icon is back, a pointer that still moves there gets an enter
+    // event: KWin looks again at motion, clicks and the wheel, not when a region
+    // changes. Nothing tells that the pointer has moved on instead. Counted from
+    // the first return: a fast bounce passes the place again and again.
+    readonly property bool _iconAway: _awaitingIcon && _belowLiftedIcon()
+    on_IconAwayChanged: if (_awaitingIcon && !_iconAway) iconReturnTimer.start()
+    on_AwaitingIconChanged: if (!_awaitingIcon) iconReturnTimer.stop()
     Timer {
+        id: iconReturnTimer
         interval: 100
-        running: root._awaitingIcon && !root._belowLiftedIcon()
         onTriggered: root._pointerLeft()
     }
     function _pointerExited() {

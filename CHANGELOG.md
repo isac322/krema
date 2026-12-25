@@ -70,6 +70,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Kept magnified icons at the ends of a nearly full dock on screen instead of cutting them off.
 - Made a per-screen `IconSize` or `MaxZoomFactor` in the configuration file apply to the whole dock of that screen, not only to the space reserved for it.
 - Let clicks beside and above magnified icons reach the windows below, and kept the pointer on an enlarged icon that reaches past either end of the dock.
+- Made the badges of a bouncing icon move with it instead of staying behind.
 - Fitted window previews into the space a strongly zoomed dock leaves on small screens instead of cutting them off.
 - Kept the tooltip of an icon near the screen edge fully visible instead of cutting off long names.
 

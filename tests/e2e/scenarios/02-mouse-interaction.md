@@ -494,7 +494,7 @@ or Squash rendering; visual verification remains manual.
 - The most magnified icon is the one the click goes to, and it is in front of its neighbors, also in a row that fills the screen
 - Every magnified icon and its name are whole on the screen; on a screen too small for `MaxZoomFactor` the icons grow less
 - In steps 2 and 3 the window below gets every click
-- In step 5 the icon keeps a pointer it rises from. A click or the wheel on the place it left goes to a neighbour drawn there, on the panel to the icon itself, and above the panel to the window below; between two bounces a click above the icon goes to that window too
+- In step 5 the icon keeps a pointer it rises from. A click or the wheel on the place it left goes to a neighbour drawn there, on the panel to the icon itself, and above the panel to the window below; between two bounces a click above the icon goes to that window too. Its badges move with it. A pointer that leaves from there ends the zoom within one bounce
 
 **Verification:** Click count of the window below, screenshots
 

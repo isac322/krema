@@ -51,6 +51,10 @@ KWin 6.8 session. Krema uses it in `src/models/appmenumodel.cpp` and
   `afterCompositorCaughtUp()` before it shows a menu.
   A press, the app menu opening, or the dock or item going away meanwhile cancels
   the menu.
+- For the same reason Qt drops the first keys of a surface when they arrive
+  together with its `wl_keyboard.enter`: it has no focus item yet. If the focus
+  comes from the dock, `AppMenuController` keeps these keys, and those the dock
+  still gets after the request, and replays them.
 - Hide a Qt Quick window that is shown again with `WindowHider`, not `hide()`
   ([lesson 30](lessons-learned.md)).
 - Input methods: text being composed is not in `TextField.text`; add

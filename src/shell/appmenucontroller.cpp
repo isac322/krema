@@ -16,12 +16,15 @@
 #include <LayerShellQt/Window>
 #include <QGuiApplication>
 #include <QIcon>
+#include <QKeyEvent>
 #include <QLoggingCategory>
 #include <QPointer>
 #include <QQmlEngine>
 #include <QQuickItem>
 #include <QQuickView>
 #include <QScreen>
+
+#include <utility>
 
 Q_LOGGING_CATEGORY(lcAppMenu, "krema.shell.appmenu", QtInfoMsg)
 
@@ -48,6 +51,7 @@ AppMenuController::AppMenuController(DockView *dockView, DockActions *actions, D
         }
     });
     connect(m_dockView, &DockView::edgeChanged, this, &AppMenuController::close);
+    m_dockView->installEventFilter(this);
     connect(m_contextMenu, &DockContextMenu::desktopActionLaunched, this, &AppMenuController::close);
 
     m_hideTimer.setSingleShot(true);
@@ -181,6 +185,9 @@ bool AppMenuController::createView()
         return false;
     }
     connect(view.get(), &QWindow::activeChanged, this, &AppMenuController::closeIfFocusLost);
+    view->installEventFilter(this);
+    // Queued: Qt is still busy moving the focus.
+    connect(view.get(), &QQuickWindow::activeFocusItemChanged, this, &AppMenuController::replayKeys, Qt::QueuedConnection);
     m_view = std::move(view);
     m_hider = new WindowHider(m_view.get());
     qCDebug(lcAppMenu) << "Created after" << m_openTimer.elapsed() << "ms";
@@ -270,6 +277,7 @@ void AppMenuController::close()
         return;
     }
     m_open = false;
+    m_earlyKeys.clear();
     m_model->setActive(false);
     // From here on nothing may depend on the popup's animation: a closed menu
     // that kept its input would lock the user out of the desktop.
@@ -360,6 +368,38 @@ void AppMenuController::closeIfFocusLost()
     // takes the focus too, but only borrows it.
     if (m_hadFocus && !m_contextMenu->isOpen() && m_focusReturns == 0) {
         close();
+    }
+}
+
+bool AppMenuController::eventFilter(QObject *watched, QEvent *event)
+{
+    // Until the menu has the focus, keys still go to a dock that had it. KWin
+    // then sends them to the menu, but Qt may move the focus one round trip
+    // later and drops what comes before. Keep them all, in order.
+    if (event->type() != QEvent::KeyPress || !m_open || !m_view || (watched == m_view.get() && m_view->activeFocusItem() && m_earlyKeys.empty())) {
+        return QObject::eventFilter(watched, event);
+    }
+    const auto *key = static_cast<QKeyEvent *>(event);
+    if (!key->isAutoRepeat()) { // the key that opened the menu, still down
+        m_earlyKeys.emplace_back(key->clone());
+        QMetaObject::invokeMethod(this, &AppMenuController::replayKeys, Qt::QueuedConnection);
+    }
+    return true;
+}
+
+void AppMenuController::replayKeys()
+{
+    if (!m_open || !m_view->activeFocusItem()) {
+        return; // again once it has one
+    }
+    const auto keys = std::exchange(m_earlyKeys, {});
+    for (const auto &key : keys) {
+        // A key may close the menu or open a context menu. What follows was
+        // not meant for the search then.
+        if (!m_open || m_contextMenu->isOpen()) {
+            break;
+        }
+        QCoreApplication::sendEvent(m_view.get(), key.get());
     }
 }
 

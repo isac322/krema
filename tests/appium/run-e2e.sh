@@ -37,7 +37,12 @@
 #                            gets a -shard-<i> suffix.
 #   KREMA_E2E_WORKQUEUE      shared host directory for dynamic atomic test
 #                            claiming across concurrent workers (overrides
-#                            static KREMA_E2E_SHARD partitioning when set)
+#                            static KREMA_E2E_SHARD partitioning when set).
+#                            All its sessions must collect the same tests, so
+#                            each KREMA_E2E_OUTPUT_COUNT needs its own.
+#   KREMA_E2E_PYCACHE        host directory (created if missing) that keeps the
+#                            compiled suite between sessions with
+#                            KREMA_E2E_BINARY, where /src is read-only
 #
 # If the host has /dev/dri (e.g. after `sudo tests/appium/setup-vgem.sh`), it
 # is passed through so KWin composites with OpenGL on the vgem render node:
@@ -116,6 +121,12 @@ if [ -n "${KREMA_E2E_WORKQUEUE:-}" ]; then
     workqueue_args="-v $workqueue_host:/workqueue -e KREMA_E2E_WORKQUEUE=/workqueue"
 fi
 
+pycache_args=
+if [ -n "${KREMA_E2E_PYCACHE:-}" ]; then
+    mkdir -p "$KREMA_E2E_PYCACHE"
+    pycache_args="-v $(cd "$KREMA_E2E_PYCACHE" && pwd -P):/pycache"
+fi
+
 # shellcheck disable=SC2086
 docker run --rm --init $tty_args $platform_args \
     --shm-size=512m \
@@ -123,6 +134,7 @@ docker run --rm --init $tty_args $platform_args \
     $build_args \
     -v "$artifacts:/artifacts" \
     $workqueue_args \
+    $pycache_args \
     -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" \
     -e KREMA_E2E_SCREEN_WIDTH -e KREMA_E2E_SCREEN_HEIGHT -e KREMA_E2E_OUTPUT_COUNT \
     -e KREMA_E2E_BINARY -e KREMA_E2E_DISTRO -e KREMA_E2E_SHARD \

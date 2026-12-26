@@ -624,6 +624,7 @@ public:
                 [this, contextMenu] {
                     waited = contextMenu->isOpen() && !QApplication::activePopupWidget();
                     if (waited && m_whileWaiting) {
+                        m_racing = true;
                         m_whileWaiting();
                     }
                 },
@@ -663,6 +664,7 @@ public:
         states.clear();
         shownMenus.clear();
         waited = false;
+        m_racing = false;
         m_whileWaiting = whileWaiting;
         m_armed = true;
         g_pointer->moveTo(onScreen(m_shell, position));
@@ -677,6 +679,30 @@ public:
         QTest::qWait(500);
         m_armed = false;
         REQUIRE(waited); // else the focus loss came first, and nothing was tested
+    }
+
+    // request() with a real press while the menu waits. The press takes its way
+    // through KWin, and on a busy machine the menu can be shown before it
+    // arrives. Nothing was left to cancel then, so ask again. A menu shown
+    // after the press has arrived is what the callers check for.
+    void requestAndPress(const QPoint &position, const std::function<void()> &press)
+    {
+        for (int attempt = 0; attempt < 20; ++attempt) {
+            m_shownBeforePress = false;
+            request(position, press);
+            if (!m_shownBeforePress) {
+                return;
+            }
+            if (auto *popup = QApplication::activePopupWidget()) {
+                popup->close();
+            }
+            REQUIRE(QTest::qWaitFor(
+                [&] {
+                    return !m_shell->contextMenu()->isOpen() && !m_appMenu->isVisible();
+                },
+                kTimeoutMs));
+        }
+        FAIL("the press never arrived before the menu was shown");
     }
 
     // The dock surface spans the bottom edge of its screen.
@@ -716,6 +742,10 @@ public:
     {
         if (const auto *menu = qobject_cast<QMenu *>(watched); menu && event->type() == QEvent::Show) {
             shownMenus.append(menu->actions().constFirst()->text());
+            m_shownBeforePress = m_shownBeforePress || m_racing;
+            m_racing = false;
+        } else if (event->type() == QEvent::MouseButtonPress && watched->isWindowType()) {
+            m_racing = false;
         }
         return false;
     }
@@ -730,6 +760,8 @@ private:
     std::function<void()> m_whileWaiting;
     bool m_armed = false;
     bool m_pressed = false;
+    bool m_racing = false; // the press of requestAndPress() is on its way
+    bool m_shownBeforePress = false;
 };
 
 } // namespace
@@ -765,23 +797,35 @@ TEST_CASE("A press cancels a context menu that is not shown yet", "[app-menu]")
     {
         QSignalSpy launching(shell->actions(), &krema::DockActions::taskLaunching);
         const QPoint other = menu.onScreen(shell, menu.icon(shell, kOther));
-        menu.request(menu.icon(shell, 0), [other] {
+        menu.requestAndPress(menu.icon(shell, 0), [other, &launching] {
+            launching.clear();
             g_pointer->moveTo(other);
             g_pointer->click();
         });
         menu.checkCancelled();
         CHECK_FALSE(shell->view()->visibilityController()->isInteracting());
+        REQUIRE(QTest::qWaitFor(
+            [&] {
+                return !launching.isEmpty();
+            },
+            kTimeoutMs));
         REQUIRE(launching.size() == 1);
         CHECK(launching.first().first().toInt() == kOther);
     }
     SECTION("a right click opens only the menu of the item under the pointer")
     {
         const QPoint other = menu.onScreen(shell, menu.icon(shell, kOther));
-        menu.request(menu.icon(shell, 0), [other] {
+        menu.requestAndPress(menu.icon(shell, 0), [other] {
             g_pointer->moveTo(other);
             g_pointer->press(krema::test::kBtnRight);
             g_pointer->release(krema::test::kBtnRight);
         });
+        // A busy machine shows the second menu later than request() waits.
+        CHECK(QTest::qWaitFor(
+            [&] {
+                return menu.states.size() >= 3 && QApplication::activePopupWidget();
+            },
+            kTimeoutMs));
         CHECK(menu.shownMenus == QStringList{launcherName(kOther)});
         CHECK(menu.states == QList<bool>{true, false, true});
         CHECK(QApplication::activePopupWidget());
@@ -811,12 +855,18 @@ TEST_CASE("A press on the dock of another screen cancels a context menu that is 
     constexpr int kOther = kLauncherCount - 1;
     QSignalSpy launching(second->actions(), &krema::DockActions::taskLaunching);
     const QPoint other = menu.onScreen(second, menu.icon(second, kOther));
-    menu.request(menu.icon(shell, 0), [other] {
+    menu.requestAndPress(menu.icon(shell, 0), [other, &launching] {
+        launching.clear();
         g_pointer->moveTo(other);
         g_pointer->click();
     });
     menu.checkCancelled();
     CHECK_FALSE(shell->view()->visibilityController()->isInteracting());
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            return !launching.isEmpty();
+        },
+        kTimeoutMs));
     REQUIRE(launching.size() == 1);
     CHECK(launching.first().first().toInt() == kOther);
 }

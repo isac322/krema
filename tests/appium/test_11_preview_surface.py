@@ -58,12 +58,12 @@ def _assert_popup_inside(krema: Krema, titles: list[str], stage: str, *, shrinki
         # shrink. Wait for KWin's asynchronous configure before recording it.
         if shrinking_from is not None and surface.width >= shrinking_from:
             return None
-        popup_rect = pv.screen_rect(krema, popup)
         thumbs = [krema.find(pv.thumb_xpath(title)) for title in displayed_titles]
         if any(thumb is None for thumb in thumbs):
             return None
+        popup_rect, *thumb_rects = krema.screen_rects([popup, *thumbs], "preview")
         rectangles = sorted(
-            ((title, pv.screen_rect(krema, thumb)) for title, thumb in zip(displayed_titles, thumbs, strict=True)),
+            zip(displayed_titles, thumb_rects, strict=True),
             key=lambda thumbnail: thumbnail[1].x,
         )
         if not _contains(surface, popup_rect) or not all(_contains(surface, rect) for _, rect in rectangles):
@@ -75,8 +75,7 @@ def _assert_popup_inside(krema: Krema, titles: list[str], stage: str, *, shrinki
 
     def settled() -> tuple[Rect, Rect, list[tuple[str, Rect]]] | None:
         # geometry() samples each element through its own AT-SPI round trip,
-        # and every screen_rect re-queries KWin for the surface origin, so a
-        # single pass takes tens of ms and can mix pre- and post-layout
+        # so a single pass takes several ms and can mix pre- and post-layout
         # states: when the group grows, the popup still reports its old
         # smaller rect while the row already shows the new thumbnail. The
         # full-width surface contains both, so the checks inside geometry()

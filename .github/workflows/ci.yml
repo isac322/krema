@@ -64,6 +64,7 @@ jobs:
             !tests/distro/**
             tests/distro/image-ref.sh
             tests/distro/build-ci-image.sh
+            tests/distro/e2e-pool.sh
             !tests/e2e/**
             !**/*.md
             .github/workflows/e2e.yml
@@ -81,6 +82,7 @@ jobs:
             tests/distro/**
             !**/*.md
             .github/workflows/distro-e2e.yml
+            .github/actions/distro-e2e/**
             .github/scripts/junit-summary.py
             .github/workflows/ci.yml
         run: |

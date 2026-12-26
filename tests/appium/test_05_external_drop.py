@@ -169,6 +169,7 @@ def external_drop(krema, path, target, label):
     events = env.artifact_path(f"pr137/{label}-drag.jsonl")
     output = env.artifact_path(f"pr137/{label}-source.log")
     child_env = krema.environment()
+    count = len(krema.items())
     with output.open("wb") as stream:
         process = subprocess.Popen(
             [
@@ -182,6 +183,8 @@ def external_drop(krema, path, target, label):
     try:
         window = wait_until(lambda: next((w for w in kwin.app_windows() if w.pid == process.pid), None),
                             message=f"external source {label} mapped")
+        # Its own dock item shifts the others: aim only after it has appeared.
+        wait_until(lambda: len(krema.items()) > count, message=f"external source {label} in the dock")
         # KWin client geometry is the Qt widget's actual screen coordinate space.
         start = (window.client_x + window.client_width // 2,
                  window.client_y + window.client_height // 2)

@@ -55,7 +55,7 @@ done
 for the active `KREMA_E2E_OUTPUT_COUNT` and deselects tests that need a
 different output count. Setting `KREMA_E2E_MULTI_OUTPUTS=1` on a full
 `run-distro-e2e.sh` run discovers all `@pytest.mark.outputs(n)` counts (`n >= 2`)
-automatically and runs each `<n>out` session in parallel with the 1-output suite.
+automatically and lets the worker pool of the 1-output suite run them too.
 
 These commands build/install the target package as needed. To reuse an
 image already built for that target, add `KREMA_DISTRO_SKIP_IMAGE_BUILD=1`
@@ -124,14 +124,17 @@ What it does (each phase prints `[distro] <phase>: <seconds>s`):
    without it krema cannot raise its own Settings window from the dock.
    Tier 2 keeps the checks off: a krema built from source has no installed
 
-   With `KREMA_E2E_SHARDS=N` (`N > 1`, or `auto` for `max(1, CPUs - 1)`) the
-   script starts `N` `run-e2e.sh` worker containers concurrently sharing an
-   atomic workqueue (`KREMA_E2E_WORKQUEUE`): worker `i` (0-based) claims tests
-   dynamically as it finishes earlier items, writes to
-   `artifacts-distro-<target>/shard-<i>/`, and is prefixed `[shard i]` in the
-   log; the script fails if any worker fails, after all workers finish. Each
-   worker runs its own container, KWin, D-Bus session, and WebDriver, so `N`
-   is bounded by host CPU/RAM.
+   With `KREMA_E2E_SHARDS=N` (or `auto`: three sessions per two CPUs, because a
+   session mostly waits) `N` workers (`e2e-pool.sh`) each run one `run-e2e.sh`
+   container at a time. Every output count has a claim queue
+   (`KREMA_E2E_WORKQUEUE`) that the sessions take tests from; a worker whose
+   queue is drained starts a session for the next queue that is not. Worker `i`
+   (0-based) writes to `artifacts-distro-<target>/shard-<i>/`, or
+   `artifacts-distro-<target>-<n>out/shard-<i>/` for `n` outputs, and is
+   prefixed `[shard i]` in the log. The pool records how long each test took and
+   claims the longest first in the next run, so that none starts last; without
+   a record it keeps the collection order. The script fails if any session
+   fails or if a collected test was never claimed.
 
 Without access to ghcr.io (offline, no login, fork) or on an arm64 host
 (only amd64 images are published) every image is built locally from the
@@ -147,8 +150,10 @@ Environment:
 | `KREMA_CI_REGISTRY` | image repository (default `ghcr.io/isac322/krema-ci`) |
 | `KREMA_E2E_ARTIFACTS` | artifacts directory (default `tests/appium/artifacts-distro-<target>`) |
 | `KREMA_E2E_PLATFORM` | container platform; defaults to `linux/amd64` for `arch` and `opensuse-slowroll` |
-| `KREMA_E2E_SHARDS` | number of concurrent dynamic-workqueue workers (default `1`; `auto` = `max(1, CPUs - 1)`) |
-| `KREMA_E2E_MULTI_OUTPUTS` | when `1`, discovers every `@pytest.mark.outputs(n)` count (`n >= 2`) in the filtered collection and runs each matching session sequentially in one parallel lane alongside the 1-output suite, writing to `<artifacts>-<n>out/` |
+| `KREMA_E2E_SHARDS` | number of concurrent sessions (default `1`; `auto`: five per two CPUs, about 250 MB each) |
+| `KREMA_E2E_MULTI_OUTPUTS` | when `1`, discovers every `@pytest.mark.outputs(n)` count (`n >= 2`) in the filtered collection and runs the matching tests in `n`-output sessions of the same workers, writing to `<artifacts>-<n>out/shard-<i>/` |
+| `KREMA_E2E_DURATIONS` | measured duration of each test, read and updated by the pool (default `tests/distro/.cache/durations/<target>.tsv`) |
+| `KREMA_E2E_PYCACHE` | compiled test files, kept between sessions (default `tests/distro/.cache/pycache/<target>/`) |
 | other `KREMA_E2E_*` | as in `tests/appium/run-e2e.sh` (screen size, output count, docker args) |
 
 ## Images
@@ -280,7 +285,7 @@ reported and only then pinned with a `xfail(strict=True)` conditioned on
 
 ## CI
 
-`.github/workflows/distro-e2e.yml` runs every target as its own job on a
+`.github/workflows/distro-e2e.yml` runs the targets two per job on a
 GitHub-hosted `ubuntu-latest` (amd64) runner, so `arch` and
 `opensuse-slowroll` run natively there. It triggers on pull requests touching
 the product (`src/`, `packaging/`, `CMakeLists.txt`, `LICENSES/`), the
@@ -290,8 +295,9 @@ catch drift in the rolling distros), and on demand (`workflow_dispatch`,
 optional `targets` input: comma/space separated ids, default `all`). The
 release procedure (`.agents/skills/release/SKILL.md`) dispatches it on `master`
 and waits for it to pass before tagging. A newer push to a pull request
-cancels its running jobs; `fail-fast` is off, so one distro's failure does
-not hide another's.
+cancels its running jobs; `fail-fast` is off and a job goes on to its second
+target, so one distro's failure does not hide another's. The steps of one
+target are in `.github/actions/distro-e2e/`.
 
 Each job logs in to ghcr.io with the job's `GITHUB_TOKEN` (`packages:
 read`) and loads the platform-bus vgem (see Running): the module comes from
@@ -301,8 +307,9 @@ headers and builds it. The job restores the target's ccache
 (`KREMA_CCACHE_DIR`, keyed on the builder reference; saved only by
 default-branch runs, which is where Actions caches are shared with every
 pull request). It then runs `tests/distro/run-distro-e2e.sh <target> -rs`
-with `KREMA_E2E_SHARDS=auto` (`3` dynamic atomic-workqueue workers on 4-vCPU
-runners): concurrent `kwin_wayland --virtual` sessions compositing with OpenGL
+with `KREMA_E2E_SHARDS=auto` (6 workers on 4-vCPU
+runners; the test durations and compiled test files of the default branch are
+restored from the Actions cache): concurrent `kwin_wayland --virtual` sessions compositing with OpenGL
 through llvmpipe on the vgem device (all targets, including `ubuntu-25.04`; its old
 preview flake was a PipeWire/KWin untyped-buffer race that
 `tests/appium/krema_e2e/preview.py` now renegotiates once). The job adds a
@@ -321,15 +328,15 @@ the new image in its own jobs.
 
 On `fedora-43` and `ubuntu-26.04`, `distro-e2e.yml` also sets
 `KREMA_E2E_MULTI_OUTPUTS=1` so the multi-output sessions discovered from
-`@pytest.mark.outputs(n)` (`n >= 2`) run concurrently alongside the 3 main
-workers, reusing each job's installed package image. Each discovered output
+`@pytest.mark.outputs(n)` (`n >= 2`) run in the same
+worker pool, reusing each job's installed package image. Each discovered output
 count writes its own report and summary section and uploads under
 `distro-e2e-<target>-multi-output`:
 
 | Target | Discovered outputs (current suite) | JUnit report | Artifact |
 |---|---|---|---|
-| `fedora-43` | 2, 3 | `tests/appium/artifacts-distro-fedora-43-<n>out/junit.xml` | `distro-e2e-fedora-43-multi-output` |
-| `ubuntu-26.04` | 2, 3 | `tests/appium/artifacts-distro-ubuntu-26.04-<n>out/junit.xml` | `distro-e2e-ubuntu-26.04-multi-output` |
+| `fedora-43` | 2, 3 | `tests/appium/artifacts-distro-fedora-43-<n>out/shard-<i>/junit.xml` | `distro-e2e-fedora-43-multi-output` |
+| `ubuntu-26.04` | 2, 3 | `tests/appium/artifacts-distro-ubuntu-26.04-<n>out/shard-<i>/junit.xml` | `distro-e2e-ubuntu-26.04-multi-output` |
 
 The main one-output run intentionally skips SET-008's two-output cases,
 SET-012's two- and three-output cases, and the SET-013 and VIS-008
@@ -354,7 +361,6 @@ is warm (4-vCPU runner; the runtime phases overlap the package phases):
 | `runtime-image` + `runtime-upgrade` + `dep-fetch` (background) | ~40–90 s | ~40–120 s |
 | `package-install` (deps prefetched; txn only) | ~20–35 s | ~20–35 s |
 | `image-commit` | ~5–15 s | ~5–15 s |
-| `suite` (2 shards) | ~260–330 s | ~260–330 s |
 
 A pull request that changes an image input pays the local image build
 instead of the pull (a few minutes, like before the images were published).

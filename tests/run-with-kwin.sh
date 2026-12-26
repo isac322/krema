@@ -87,12 +87,12 @@ kwin_pid=$!
 tries=0
 while [ ! -S "$XDG_RUNTIME_DIR/$socket" ]; do
     tries=$((tries + 1))
-    if [ "$tries" -gt 200 ] || ! kill -0 "$kwin_pid" 2>/dev/null; then
+    if [ "$tries" -gt 400 ] || ! kill -0 "$kwin_pid" 2>/dev/null; then
         echo "kwin_wayland did not start:" >&2
         cat "$scratch/kwin.log" >&2
         exit 1
     fi
-    sleep 0.1
+    sleep 0.05
 done
 
 test_status=0

@@ -299,6 +299,8 @@ def test_menu002_quick_toggles_end_open(krema: Krema, apps: TestWindows, lead_ms
         time.sleep(lead_ms / 1000)
         for _ in range((3, 5, 9)[step % 3]):
             invoke_shortcut("toggle-app-menu")
+        # Open once the dock has caught up, and still open after the late leave.
+        wait_open(krema)
         time.sleep(0.4)
         assert menu_window(krema) is not None, f"menu closed by itself in step {step}"
         invoke_shortcut("toggle-app-menu")

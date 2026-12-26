@@ -113,6 +113,7 @@ def _toggle_separation(krema: Krema, expected: bool) -> None:
     )
 
 
+@pytest.mark.no_krema_autostart  # it starts krema with its own config
 @pytest.mark.parametrize(
     "edge",
     [config.EDGE_TOP, config.EDGE_BOTTOM, config.EDGE_LEFT, config.EDGE_RIGHT],
@@ -207,6 +208,7 @@ def test_tzone001_live_toggle_orders_visible_tasks_and_persists(
     wait_until(lambda: krema.item_names() == off_restart_order, message="closing Settings preserves exact OFF-mode fixture order")
 
 
+@pytest.mark.no_krema_autostart  # it starts krema with its own config
 @pytest.mark.parametrize(
     "edge",
     [config.EDGE_TOP, config.EDGE_BOTTOM, config.EDGE_LEFT, config.EDGE_RIGHT],
@@ -227,13 +229,13 @@ def test_tzone002_separator_accessibility_geometry_and_single_zone_visibility(
     vertical = edge in (config.EDGE_LEFT, config.EDGE_RIGHT)
     wait_until(
         lambda: all(
-            (krema.screen_rect(item).height if vertical else krema.screen_rect(item).width) == 48
-            for item in krema.items()
+            (rect.height if vertical else rect.width) == 48
+            for rect in krema.screen_rects(krema.items())
         ),
         message="all dock items to return to their unzoomed primary extent",
     )
     wait_stable(
-        lambda: tuple(krema.screen_rect(item) for item in krema.items()),
+        lambda: krema.screen_rects(krema.items()),
         duration=0.6,
     )
 
@@ -298,6 +300,7 @@ def test_tzone002_separator_accessibility_geometry_and_single_zone_visibility(
     _wait_no_separator(krema)
 
 
+@pytest.mark.no_krema_autostart  # it starts krema with its own config
 def test_tzone003_grouped_instances_keep_one_pinned_slot_and_close_differently(
     krema: Krema, apps: TestWindows
 ) -> None:
@@ -330,6 +333,7 @@ def test_tzone003_grouped_instances_keep_one_pinned_slot_and_close_differently(
     assert krema.item_names() == [env.TEST_APP_NAME]
 
 
+@pytest.mark.no_krema_autostart  # it starts krema with its own config
 def test_tzone004_pin_and_unpin_use_real_context_menu_and_preserve_membership(
     krema: Krema, apps: TestWindows
 ) -> None:
@@ -367,13 +371,13 @@ def _drag_from_rest(
     vertical = edge in (config.EDGE_LEFT, config.EDGE_RIGHT)
     wait_until(
         lambda: all(
-            (krema.screen_rect(item).height if vertical else krema.screen_rect(item).width) == icon_size
-            for item in krema.items()
+            (rect.height if vertical else rect.width) == icon_size
+            for rect in krema.screen_rects(krema.items())
         ),
         message="dock to return to unzoomed drag geometry",
     )
     bounds = wait_stable(
-        lambda: {name: krema.screen_rect(krema.wait_for_item(name)) for name in (source, target)},
+        lambda: krema.item_rects((source, target)),
         duration=0.6,
     )
     dock = krema.surface_rect("dock")
@@ -393,6 +397,7 @@ def _drag_from_rest(
 
 
 
+@pytest.mark.no_krema_autostart  # it starts krema with its own config
 def test_tzone005_on_reorders_inside_both_zones_and_clamps_cross_boundary(
     krema: Krema, apps: TestWindows
 ) -> None:
@@ -435,6 +440,7 @@ def test_tzone005_on_reorders_inside_both_zones_and_clamps_cross_boundary(
         announcements.close()
 
 
+@pytest.mark.no_krema_autostart  # it starts krema with its own config
 def test_tzone006_off_allows_real_cross_zone_reorder_without_auto_pin(
     krema: Krema, apps: TestWindows
 ) -> None:

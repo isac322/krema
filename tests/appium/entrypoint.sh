@@ -64,6 +64,7 @@ fi
 fix_owner() {
     if [ -n "${HOST_UID:-}" ]; then
         chown -R "$HOST_UID:${HOST_GID:-$HOST_UID}" /artifacts 2>/dev/null || true
+        [ ! -d /pycache ] || chown -R "$HOST_UID:${HOST_GID:-$HOST_UID}" /pycache 2>/dev/null || true
     fi
 }
 trap fix_owner EXIT
@@ -80,7 +81,11 @@ if [ -n "${KREMA_E2E_BINARY:-}" ]; then
     [ -x "$KREMA_E2E_BINARY" ] || { echo "KREMA_E2E_BINARY=$KREMA_E2E_BINARY is not an executable" >&2; exit 1; }
     echo "[e2e] krema under test: $KREMA_E2E_BINARY${KREMA_E2E_DISTRO:+ ($KREMA_E2E_DISTRO)}"
     # /src is read-only.
-    export PYTHONDONTWRITEBYTECODE=1
+    if [ -d /pycache ]; then
+        export PYTHONPYCACHEPREFIX=/pycache
+    else
+        export PYTHONDONTWRITEBYTECODE=1
+    fi
     export KREMA_E2E_TESTS_DIR=/src/tests/appium
 else
     mkdir -p /work

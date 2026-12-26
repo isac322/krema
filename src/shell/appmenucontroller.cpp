@@ -396,10 +396,10 @@ bool AppMenuController::eventFilter(QObject *watched, QEvent *event)
     if (watched == m_dockView) {
         // Escape while the menu opens, but does not have the keyboard yet. Not
         // in the dock's QML: Qt may deliver the key only after the focus has
-        // moved on, and then no item of the dock gets it.
+        // moved on, and then no item of the dock gets it. The dock still sees
+        // the key: it cancels a drag.
         if (m_open && event->type() == QEvent::KeyPress && static_cast<QKeyEvent *>(event)->key() == Qt::Key_Escape) {
             closeOnceActive();
-            return true;
         }
         return QObject::eventFilter(watched, event);
     }

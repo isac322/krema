@@ -21,6 +21,7 @@ class AttentionReveal;
 class DockModel;
 class DockShell;
 class EdgeTrigger;
+class MinimizeWatcher;
 class MultiDockManagerTestAccess;
 class NotificationTracker;
 class SettingsWindow;
@@ -98,6 +99,13 @@ private:
     void setupFollowActive();
     void reconcileSelectedScreens();
 
+    /// Watch for windows being minimized while the setting is on and a dock
+    /// can be hidden.
+    void updateMinimizeWatcher();
+    /// Show the dock KWin animates @p window (its frame) into, for the length
+    /// of the animation.
+    void revealForMinimize(const QRect &window);
+
     DockShell *createShellForScreen(QScreen *screen);
     void destroyShellForScreen(QScreen *screen);
     void destroyAllShells();
@@ -124,6 +132,8 @@ private:
     DockModel *m_model;
     NotificationTracker *m_tracker;
     AttentionReveal *m_attentionReveal = nullptr;
+    // One for all docks; exists only while needed.
+    std::unique_ptr<MinimizeWatcher> m_minimizeWatcher;
 
     MonitorMode m_mode = PrimaryOnly;
     // One settings dialog for all docks. Declared before m_shells so it outlives

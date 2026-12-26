@@ -84,6 +84,14 @@ DockVisibilityController::DockVisibilityController(DockPlatform *platform,
         }
     });
 
+    for (std::size_t i = 0; i < m_reveals.size(); ++i) {
+        auto &expiry = m_reveals[i].expiry;
+        expiry.setSingleShot(true);
+        connect(&expiry, &QTimer::timeout, this, [this, i]() {
+            releaseReveal(static_cast<Reveal>(i));
+        });
+    }
+
     // Re-evaluate when virtual desktop or activity changes.
     if (m_virtualDesktopInfo) {
         tasks::connectNotify(m_virtualDesktopInfo, "currentDesktop", this, [this]() {
@@ -181,21 +189,59 @@ void DockVisibilityController::toggleVisibility()
     }
 
     const bool show = !m_visible;
-    if (!show && m_attentionRevealed) {
-        // Hiding the dock acknowledges the attention that revealed it.
-        Q_EMIT attentionDismissed();
+    if (!show) {
+        cancelReveals();
     }
     setVisible(show);
 }
 
+void DockVisibilityController::holdReveal(Reveal reason, std::chrono::milliseconds duration)
+{
+    auto &reveal = m_reveals[static_cast<std::size_t>(reason)];
+    if (duration > duration.zero()) {
+        reveal.expiry.start(duration);
+    } else {
+        reveal.expiry.stop();
+    }
+    if (!reveal.held) {
+        reveal.held = true;
+        evaluateVisibility();
+    }
+}
+
+void DockVisibilityController::releaseReveal(Reveal reason)
+{
+    auto &reveal = m_reveals[static_cast<std::size_t>(reason)];
+    reveal.expiry.stop();
+    if (!reveal.held) {
+        return;
+    }
+    reveal.held = false;
+    // A pending hide (pointer just left the dock) evaluates on its own.
+    if (!m_hideTimer.isActive()) {
+        evaluateVisibility();
+    }
+}
+
+void DockVisibilityController::cancelReveals()
+{
+    const bool attention = m_reveals[static_cast<std::size_t>(Reveal::Attention)].held;
+    for (auto &reveal : m_reveals) {
+        reveal.held = false;
+        reveal.expiry.stop();
+    }
+    if (attention) {
+        // Hiding the dock acknowledges the attention that revealed it.
+        Q_EMIT attentionDismissed();
+    }
+}
+
 void DockVisibilityController::setAttentionReveal(bool revealed, const QStringList &apps)
 {
-    if (m_attentionRevealed != revealed) {
-        m_attentionRevealed = revealed;
-        // A pending hide (pointer just left the dock) evaluates on its own.
-        if (revealed || !m_hideTimer.isActive()) {
-            evaluateVisibility();
-        }
+    if (revealed) {
+        holdReveal(Reveal::Attention);
+    } else {
+        releaseReveal(Reveal::Attention);
     }
     if (m_attentionApps != apps) {
         m_attentionApps = apps;
@@ -291,8 +337,8 @@ void DockVisibilityController::evaluateVisibility()
         return;
     }
 
-    // An app wants attention: show the dock over other windows
-    if (m_attentionRevealed) {
+    // Revealed for a while: show the dock over other windows
+    if (std::ranges::any_of(m_reveals, &RevealHold::held)) {
         setVisible(true);
         return;
     }

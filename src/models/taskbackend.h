@@ -65,6 +65,7 @@ struct Roles {
     int IsVirtualDesktopsChangeable = -1;
     int VirtualDesktops = -1;
     int IsOnAllVirtualDesktops = -1;
+    int Geometry = -1;
     int ScreenGeometry = -1;
     int Activities = -1;
     int IsDemandingAttention = -1;

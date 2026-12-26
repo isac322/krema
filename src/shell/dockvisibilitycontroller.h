@@ -8,6 +8,8 @@
 #include "platform/kwinpanelwatcher.h"
 #include "platform/kwinpointermotionwatcher.h"
 #include <QRect>
+#include <array>
+#include <chrono>
 #include <memory>
 #include <optional>
 
@@ -44,6 +46,12 @@ class DockVisibilityController : public QObject
     /// Apps the dock is shown for; see isAttentionPending().
     Q_PROPERTY(QStringList attentionApps READ attentionApps NOTIFY attentionAppsChanged)
 public:
+    /// Why a hidden dock is shown although its mode would hide it.
+    enum class Reveal {
+        Attention, ///< an app wants attention (see AttentionReveal)
+        Minimize, ///< a window is minimizing to its icon (see MinimizeWatcher)
+    };
+
     explicit DockVisibilityController(DockPlatform *platform,
                                       QAbstractItemModel *tasksModel,
                                       QObject *virtualDesktopInfo,
@@ -64,6 +72,12 @@ public:
     /// Toggle dock visibility. Used by global shortcut.
     /// In AlwaysVisible mode this is a no-op.
     Q_INVOKABLE void toggleVisibility();
+
+    /// Hold the dock shown for @p reason until releaseReveal() or, unless it
+    /// is zero, for @p duration from now. Each reason holds it on its own; the
+    /// user hiding the dock ends all of them.
+    void holdReveal(Reveal reason, std::chrono::milliseconds duration = {});
+    void releaseReveal(Reveal reason);
 
     /// Hold the dock shown for the attention of @p apps, or return to the
     /// mode's behavior. Never changes focus or keyboard interactivity.
@@ -156,6 +170,7 @@ Q_SIGNALS:
 private:
     void evaluateVisibility();
     void setVisible(bool visible);
+    void cancelReveals();
 
     /// Check if any window overlaps the dock geometry.
     /// @param activeOnly If true, only checks if an active window overlaps.
@@ -249,8 +264,11 @@ private:
     QRect m_crossingPath; // as KWin watches it
     bool m_watchingEdge = false;
 
-    // Held shown because an app wants attention (see AttentionReveal)
-    bool m_attentionRevealed = false;
+    struct RevealHold {
+        bool held = false;
+        QTimer expiry;
+    };
+    std::array<RevealHold, 2> m_reveals; // indexed by Reveal
     QStringList m_attentionApps;
 
     // Interaction lock: dock stays visible while context menu / settings window is open

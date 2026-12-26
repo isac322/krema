@@ -2535,6 +2535,81 @@ def test_set030_attention_reveal_applies_to_hiding_modes_autosaves_and_persists(
     assert has_state(scroll_into_view(krema, ATTENTION_SWITCH), "checked"), "the switch survives a restart"
     assert slider_value(krema.wait_for(ATTENTION_DURATION)) == 0, "the infinite stop survives a restart"
     close_settings(krema)
+
+
+# ------------------------------------------------------------------- SET-035
+MINIMIZE_SWITCH = f"{SETTINGS}//check_box[@name='Show the dock when a window is minimized']"
+
+
+@pytest.mark.kremarc({"PinnedLaunchers": [], "VisibilityMode": kcfg.ALWAYS_VISIBLE})
+def test_set035_minimize_reveal_applies_to_hiding_modes_autosaves_and_persists(krema: Krema, apps: TestWindows) -> None:
+    """The minimize reveal is disabled in Always visible and off by default. It
+    is one undo step, reaches the real dock at once and survives a restart."""
+
+    def state(name: str) -> bool:
+        return has_state(krema.wait_for(MINIMIZE_SWITCH), name)
+
+    alpha = apps.open("Alpha")
+    krema.wait_for_item("Alpha")
+    open_settings(krema)
+    open_page(krema, "Behavior")
+    assert not state("enabled"), "Always visible has no hidden dock to reveal"
+
+    pick(krema, "Visibility mode", "Auto hide")
+    switch = scroll_into_view(krema, MINIMIZE_SWITCH)
+    assert state("enabled")
+    assert not state("checked"), "the minimize reveal is off by default"
+    click_el(krema, switch)
+    wait_until(lambda: config_value(krema, "RevealOnMinimize") == "true", message="minimize reveal autosaved")
+    inp.key("ctrl", "z")
+    wait_until(lambda: not state("checked"), message="undone in one step")
+    inp.key("ctrl", "shift", "z")
+    wait_until(lambda: state("checked"), message="redone")
+
+    click_el(krema, krema.wait_for(f"{SETTINGS}//button[@name='Restore Defaults']"))
+    wait_until(lambda: not state("checked"), message="off by Restore Defaults")
+    wait_until(lambda: config_value(krema, "RevealOnMinimize") in ("false", None), message="default autosaved")
+    inp.key("ctrl", "z")
+    wait_until(lambda: state("checked"), message="Restore Defaults undone")
+    wait_until(lambda: config_value(krema, "VisibilityMode") == str(kcfg.AUTO_HIDE), message="mode restored with it")
+
+    # The search leads from another page to the switch.
+    open_page(krema, "Look")
+    click_el(krema, krema.wait_for(f"{SETTINGS}//text[@name='Search settings']"))
+    inp.type_text("magic lamp")
+    wait_until(lambda: [e.get_attribute("name") for e in krema.find_all(SIDEBAR)] == ["Behavior"], message="only Behavior found")
+    inp.key("Return")
+    wait_until(lambda: current_page(krema) == "Behavior", message="Behavior opened by the search")
+
+    # Within the page, below its stage. The page cannot know where KWin placed
+    # the window, so unlike page_viewport() this ignores a dock in front of it.
+    page = Rect.of(krema.wait_for(f"{SETTINGS}//{PAGE_ROLE}[@name='Behavior']"))
+
+    def in_view() -> bool:
+        r = Rect.of(krema.wait_for(MINIMIZE_SWITCH))
+        return bool(r.width) and r.y >= pinned_bottom(krema, page) and r.y + r.height <= page.y + page.height
+
+    wait_until(in_view, message="switch scrolled into view by the search")
+    inp.key("Escape")
+    close_settings(krema)
+
+    def showing() -> bool:
+        return has_state(krema.wait_for_item("Alpha"), "showing")
+
+    wait_until(lambda: not showing(), message="dock hidden without Settings")
+    kwin.set_minimized(alpha.internal_id, True)
+    wait_until(showing, timeout=1.4, message="dock out for the minimized window")
+    wait_until(lambda: not showing(), message="dock hidden again")
+
+    krema.restart()
+    krema.wait_for_item("Alpha")
+    open_settings(krema)
+    open_page(krema, "Behavior")
+    scroll_into_view(krema, MINIMIZE_SWITCH)
+    assert state("checked"), "the switch survives a restart"
+    close_settings(krema)
+
+
 APP_MENU = "App menu button"
 
 

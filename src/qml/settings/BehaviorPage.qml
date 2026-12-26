@@ -22,7 +22,7 @@ SettingsPage {
         i18n("Drag a window over the dock and it slips away")
     ][DockSettings.visibilityMode] ?? ""
     settingKeys: ["VisibilityMode", "ReserveScreenSpace", "DodgeActiveOnly", "ShowDelay", "HideDelay",
-                  "RevealTriggerLocation", "RevealOnAttention", "AttentionRevealDuration",
+                  "RevealTriggerLocation", "RevealOnMinimize", "RevealOnAttention", "AttentionRevealDuration",
                   "SeparateLaunchers", "ShowTrash", "TrashSlot",
                   "SingleWindowClickAction", "GroupedWindowClickAction"]
 
@@ -119,6 +119,8 @@ SettingsPage {
         }
         readonly property real cornerRadius: maximized ? 0 : Math.max(2, titleHeight * 0.35)
 
+        /// The middle of the minimize button, from the window's right edge.
+        readonly property real minimizeInset: s + buttons.width * 5 / 6
         /// Whether a point (in this item) is on the maximize button.
         function overMaximizeButton(px, py) {
             const p = buttons.mapFromItem(win, px, py)
@@ -770,9 +772,10 @@ SettingsPage {
 
         /// The scene played for an option or a delay below the stage: "show",
         /// "hide", "call", "activate", "minimize", "cycle", "previews",
-        /// "minimizeGrouped", "zones" (the divider opens) or "itemsSet" (the
-        /// divider and the Trash as set). The dock does not follow the pointer
-        /// meanwhile.
+        /// "minimizeGrouped", "minimizeReveal" (the hidden dock comes out for a
+        /// window being minimized), "zones" (the divider opens) or "itemsSet"
+        /// (the divider and the Trash as set). The dock does not follow the
+        /// pointer meanwhile.
         property string acting: ""
         /// Scene that starts over when it ends.
         property string repeated: ""
@@ -782,7 +785,7 @@ SettingsPage {
         readonly property bool revealing: showTimer.running || (acting === "show" && !approach.running && !dockShown)
         readonly property bool _groupScene: acting === "cycle" || acting === "previews" || acting === "minimizeGrouped"
         /// Icon the ghost pointer is on, -1 for none.
-        readonly property int ghostIcon: !ghosting || !dockShown || dock === null || !_onDock(ghostX, ghostY) ? -1
+        readonly property int ghostIcon: !ghosting || !dockShown || dock === null || acting === "minimizeReveal" || !_onDock(ghostX, ghostY) ? -1
             : acting.length > 0 && !_delayScene ? _appIndex : dock.middleIndex
 
         // The clicked app: the one of the main window, or the one that calls.
@@ -863,8 +866,9 @@ SettingsPage {
         // Dodge windows brings a second window onto the desktop, and so does
         // activating a window that is behind another one.
         property real company: acting === "activate" || _answered || (mode === 2 && !_groupScene) ? 1 : 0
-        // It waits over the dock when only the active window matters.
-        property real companyOverDock: mode === 2 && activeOnly && acting !== "activate" ? 1 : 0
+        // It waits over the dock when only the active window matters, or to
+        // cover the dock after the main window is gone.
+        property real companyOverDock: mode === 2 && (activeOnly || acting === "minimizeReveal") && acting !== "activate" ? 1 : 0
         property real companyOverlap: acting === "activate" ? 1 : 0
         // Other windows of the main window's app.
         property real mates: _groupScene ? 1 : 0
@@ -906,6 +910,7 @@ SettingsPage {
             dodgeDemo.stop()
             approach.stop()
             clickScene.stop()
+            minimizeRevealScene.stop()
             zonesScene.stop()
             callScene.stop()
             answerScene.stop()
@@ -963,6 +968,15 @@ SettingsPage {
             }
             ghostOpacity = 1
             ghosting = true
+            if (scene === "minimizeReveal") {
+                dockShown = false
+                _ghostDrop = _minimizeButton()
+                if (mode === 2) {
+                    _coverDock()
+                }
+                minimizeRevealScene.restart()
+                return
+            }
             if (_delayScene) {
                 dockShown = scene === "hide"
                 if (mode === 2) {
@@ -990,7 +1004,7 @@ SettingsPage {
         }
         /// The pointer left the option whose scene is playing.
         function leaveOption() {
-            if (acting.length > 0 && !_delayScene && acting !== "call" && acting !== "itemsSet") {
+            if (acting.length > 0 && !_delayScene && acting !== "call" && acting !== "minimizeReveal" && acting !== "itemsSet") {
                 interrupt()
             }
         }
@@ -1009,11 +1023,30 @@ SettingsPage {
             _answered = true
             activeWindow = secondWindow
         }
-        // Brings the main window where the dock dodges it.
-        function _coverDock() {
+        // The way of the main window to where the dock dodges it.
+        function _wayOverDock() {
             const from = pointAt(dockZone + (_free - _windowDepth) / 2, 0)
             const to = pointAt(dockZone * 0.3, 0)
-            mainWindow.glideTo((to.x - from.x) / width, (to.y - from.y) / height)
+            return Qt.point(to.x - from.x, to.y - from.y)
+        }
+        function _coverDock() {
+            const way = _wayOverDock()
+            mainWindow.glideTo(way.x / width, way.y / height)
+        }
+        // Where the "minimizeReveal" scene has the main window's button once
+        // every window has arrived.
+        function _minimizeButton() {
+            const centre = pointAt(dockZone + _free * 0.5, along * (mode === 2 ? 0.34 : 0.5))
+            const way = mode === 2 ? _wayOverDock() : Qt.point(0, 0)
+            return Qt.point(centre.x + way.x + mainWindow.floatSize.width / 2 - mainWindow.minimizeInset,
+                            centre.y + way.y - mainWindow.floatSize.height / 2 + mainWindow.titleHeight / 2)
+        }
+        function _minimizeAndReveal() {
+            mainWindow.away = 1
+            if (mode === 2) {
+                activeWindow = secondWindow
+            }
+            dockShown = true
         }
         function _beforeClick() {
             mainWindow.away = 0
@@ -1081,14 +1114,14 @@ SettingsPage {
             }
         }
         // The scene's window and ghost pointer go where its start placed them.
-        function _callGeometryChanged() {
-            if (acting === "call") {
+        function _sceneGeometryChanged() {
+            if (acting === "call" || acting === "minimizeReveal") {
                 interrupt()
             }
         }
-        onDepthChanged: _callGeometryChanged()
-        onAlongChanged: _callGeometryChanged()
-        onDockZoneChanged: _callGeometryChanged()
+        onDepthChanged: _sceneGeometryChanged()
+        onAlongChanged: _sceneGeometryChanged()
+        onDockZoneChanged: _sceneGeometryChanged()
         onLiveChanged: {
             if (!live && (ghosting || acting === "call")) {
                 interrupt()
@@ -1233,6 +1266,20 @@ SettingsPage {
                 } else {
                     ground.interrupt()
                 }
+            }
+        }
+        // Minimizes the main window; the dock comes out for as long as the real one.
+        SequentialAnimation {
+            id: minimizeRevealScene
+            GhostMove { ghost: ground; destination: ground._ghostDrop; time: ground.travelTime }
+            PauseAnimation { duration: 200 }
+            NumberAnimation { target: ground; property: "ghostPress"; to: 1; duration: Kirigami.Units.shortDuration }
+            ScriptAction { script: ground._minimizeAndReveal() }
+            NumberAnimation { target: ground; property: "ghostPress"; to: 0; duration: Kirigami.Units.shortDuration }
+            PauseAnimation { duration: 1500 }
+            onFinished: {
+                ground.dockShown = false
+                epilogue.restart()
             }
         }
         // The app calls and the dock comes out.
@@ -2455,6 +2502,34 @@ SettingsPage {
                 Binding { target: dockPositionCard; property: "checked"; value: DockSettings.revealTriggerLocation === 1 }
                 onChosen: DockSettings.revealTriggerLocation = 1
                 RevealTile { location: 1 }
+            }
+        }
+    }
+
+    SettingsGroup {
+        enabled: page.canHide
+        title: i18n("When a window is minimized")
+        description: page.canHide ? "" : i18n("Applies to Auto hide and Dodge windows")
+
+        SwitchRow {
+            text: i18n("Show the dock when a window is minimized")
+            description: i18n("The hidden dock comes out while the window flies to its icon")
+            checked: DockSettings.revealOnMinimize
+            onToggled: (checked) => {
+                DockSettings.revealOnMinimize = checked
+                if (checked) {
+                    showDelayTimeline.stop()
+                    hideDelayTimeline.stop()
+                    attentionTimeline.stop()
+                    page.actOut("minimizeReveal")
+                }
+            }
+            // Undo and Restore Defaults switch it off as well.
+            onCheckedChanged: {
+                const scenes = page.stageItem?.scenes
+                if (!checked && scenes?.acting === "minimizeReveal") {
+                    scenes.interrupt()
+                }
             }
         }
     }

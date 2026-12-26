@@ -57,6 +57,7 @@ constexpr RoleField kRoleFields[] = {
     {"IsVirtualDesktopsChangeable", &Roles::IsVirtualDesktopsChangeable, false},
     {"VirtualDesktops", &Roles::VirtualDesktops, false},
     {"IsOnAllVirtualDesktops", &Roles::IsOnAllVirtualDesktops, false},
+    {"Geometry", &Roles::Geometry, false},
     {"ScreenGeometry", &Roles::ScreenGeometry, false},
     {"Activities", &Roles::Activities, false},
     {"IsDemandingAttention", &Roles::IsDemandingAttention, false},

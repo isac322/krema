@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Added controls for apps that play without a window, for example after closing them to the system tray. A pinned app shows the badge and the controls on its icon; an app that is not pinned gets an icon while it plays, and a click brings its window back.
 - Added three cards under Settings → Window Previews → Sound and media to turn media controls, the speaker badge and the icons of background players off.
 - Added keys for media while the dock has the keyboard: `M` mutes the selected app; in the preview, `Space` plays or pauses, `J` and `L` skip 10 seconds, and `+` and `-` change the volume. The matching media keys work too.
+- Added **Show the dock when a window is minimized** to the Behavior settings for Auto hide and Dodge windows: the hidden dock comes out while the window flies to its icon, so effects like Magic Lamp no longer end at an empty spot, and hides again. With several docks only the one the window flies to comes out. Off by default (#204).
 
 ### Changed
 

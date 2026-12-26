@@ -190,6 +190,11 @@
       <max>60</max>
     </entry>
 
+    <entry name="RevealOnMinimize" type="Bool">
+      <label>Show the hidden dock while a window minimizes to it</label>
+      <default>false</default>
+    </entry>
+
     <entry name="BackgroundOpacity" type="Double">
       <label>Background opacity</label>
       <default>0.6</default>

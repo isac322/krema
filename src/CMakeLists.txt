@@ -25,6 +25,8 @@ add_library(krema_lib STATIC
 
     shell/attentionreveal.h
     shell/attentionreveal.cpp
+    shell/minimizewatcher.h
+    shell/minimizewatcher.cpp
     shell/dockshell.h
     shell/dockshell.cpp
     shell/multidockmanager.h

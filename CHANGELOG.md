@@ -20,7 +20,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Added media controls to window previews: track, position with seeking, play/pause, previous/next and 10 seconds back/forward. The speaker button mutes the app; rest on it for a volume slider, or scroll over it. Apps with several players got a switcher (#203, from an idea by @Logesh-Kumar-002 in #175).
 - Added a speaker badge to dock icons of apps that play audio. A click on the badge mutes or unmutes the app. The badge and the volume need PipeWire: they are not available with a plain PulseAudio server, and for Flatpak and Snap apps that use the PulseAudio protocol they need PipeWire 1.6.12 or newer.
 - Added controls for apps that play without a window, for example after closing them to the system tray. A pinned app shows the badge and the controls on its icon; an app that is not pinned gets an icon while it plays, and a click brings its window back.
-- Added three cards under Settings → Window Previews → Sound and media to turn media controls, the speaker badge and the icons of background players off.
+- Added two cards under Settings → Window Previews → Sound and media to turn media controls and the icons of background players off. The speaker badge is turned off in Settings → Attention & Badges, by dragging it off the icon.
+- Added free placement of everything around an icon: open windows, notification badge, tray icon, task progress and speaker badge. In Settings → Attention & Badges, drag them to any corner or side, or off the icon to hide them (#102).
+- Added styles for each of them: open windows as a number, progress in percent, backgrounds, colors, sizes and fonts, and four complete looks. Existing badge settings were kept (#102).
 - Added keys for media while the dock has the keyboard: `M` mutes the selected app; in the preview, `Space` plays or pauses, `J` and `L` skip 10 seconds, and `+` and `-` change the volume. The matching media keys work too.
 
 ### Changed
@@ -31,6 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Renamed the "Pinned and running apps" group of the Behavior settings to "Items in the dock"; its picture showed all pinned apps instead of the first few.
 - Hovering the dock used about 40% less CPU time
 - Closing Settings gave most of its memory back, and opening it repeatedly no longer made Krema grow
+- Kept everything around an icon apart and readable: where room ran out, neighbours shrank together, and on very small icons a number became a dot or a bar. The progress bar ended in front of the tray icon instead of running under it (#102).
 - Raised the highest zoom factor from 2 to 8. An icon grows at most as far as it and its name fit on the screen.
 - Krema no longer filled the system journal with debug messages; start it with `QT_LOGGING_RULES="krema.*=true"` to see them
 - Window previews used the dock's blur and tint when the dock style is Acrylic.
@@ -45,6 +48,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Made the dock background follow color scheme and accent color changes right away; it kept the old color until a restart.
 - Stopped a dock on the left or right edge from sliding in and out endlessly in Dodge windows while a window covered it.
 - Stopped a covered dock in Dodge windows from reopening after "Toggle Dock" was pressed again while it was still sliding in.
+- Kept icons magnified while the pointer rests at their inner end, where the name appears.
 - Stopped Krema from quitting when Settings was closed right after the monitor with the dock was unplugged or turned off.
 - Stopped Settings -> Position from trying to load the wallpaper at an enormous size while the page opened, which could take up huge amounts of memory.
 - Reduced Krema's CPU use by reporting pointer movement only when it entered or left a screen-edge strip.

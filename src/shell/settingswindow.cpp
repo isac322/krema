@@ -25,11 +25,13 @@
 #include <QEvent>
 #include <QFileInfo>
 #include <QGuiApplication>
+#include <QImageReader>
 #include <QLoggingCategory>
 #include <QPalette>
 #include <QQmlComponent>
 #include <QQmlContext>
 #include <QQmlEngine>
+#include <QQuickImageProvider>
 #include <QQuickWindow>
 #include <QRegularExpression>
 #include <QScreen>
@@ -37,6 +39,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <utility>
 
 #ifdef __GLIBC__
@@ -51,7 +54,45 @@ namespace
 // Fallback when no screen is known (also gives the 16:9 aspect).
 constexpr QSizeF kFallbackScreenSize(1920.0, 1080.0);
 
-constexpr QSize kWallpaperThumbnailSize(960, 600);
+// Most pixels of the wallpaper kept while Settings is open: 32 MiB, plus as
+// much and its mipmaps on the GPU. Sharp for a stage as wide as a 4K screen.
+constexpr qreal kMaxWallpaperPixels = 3840.0 * 2160;
+
+// Decodes a wallpaper file (the percent-encoded path as id) once for all
+// previews, off the GUI thread. An Image cannot limit the size itself: with
+// PreserveAspectCrop its sourceSize also scales small pictures up.
+class WallpaperProvider : public QQuickImageProvider
+{
+public:
+    static constexpr QLatin1StringView id{"wallpaper"};
+
+    WallpaperProvider()
+        : QQuickImageProvider(Image, ForceAsynchronousImageLoading)
+    {
+    }
+
+    static QUrl url(const QString &path)
+    {
+        return QUrl(QLatin1StringView("image://") + id + QLatin1Char('/') + QString::fromLatin1(QUrl::toPercentEncoding(path)));
+    }
+
+    QImage requestImage(const QString &path, QSize *size, const QSize & /*requestedSize*/) override
+    {
+        QImageReader reader(QUrl::fromPercentEncoding(path.toUtf8()));
+        const QSizeF full = reader.size();
+        const qreal scale = std::sqrt(kMaxWallpaperPixels / (full.width() * full.height()));
+        // The nominal size of a vector picture says nothing about its detail.
+        if (!full.isEmpty() && (scale < 1 || reader.format().startsWith("svg"))) {
+            reader.setScaledSize((full * scale).toSize());
+        }
+        const QImage image = reader.read();
+        if (image.isNull()) {
+            qCWarning(lcSettingsWindow) << "Failed to load the wallpaper" << reader.fileName() << reader.errorString();
+        }
+        *size = image.size();
+        return image;
+    }
+};
 
 // Picks the image of a wallpaper package (contents/images[_dark]/WxH.ext)
 // closest to the screen: the smallest image covering it, else the largest.
@@ -379,14 +420,9 @@ qreal SettingsWindow::screenAspect() const
     return size.width() / size.height();
 }
 
-QSize SettingsWindow::wallpaperThumbnailSize() const
-{
-    return kWallpaperThumbnailSize;
-}
-
 // Qt Quick soon drops decoded images that no Image refers to. An Image that
-// is never shown holds the thumbnail across page changes. Its size and fill
-// mode are part of the cache key and must match those in DesktopStage.qml.
+// is never shown holds the wallpaper across page changes. Its fill mode is
+// part of the cache key and must match the one in DesktopStage.qml.
 void SettingsWindow::keepWallpaperWarm(QQuickWindow *win)
 {
     constexpr int preserveAspectCrop = 2; // Image.PreserveAspectCrop
@@ -395,7 +431,6 @@ void SettingsWindow::keepWallpaperWarm(QQuickWindow *win)
     QObject *image = component.createWithInitialProperties({
         {QStringLiteral("asynchronous"), true},
         {QStringLiteral("fillMode"), preserveAspectCrop},
-        {QStringLiteral("sourceSize"), kWallpaperThumbnailSize},
         {QStringLiteral("source"), m_wallpaperUrl},
     });
     if (!image) {
@@ -436,7 +471,7 @@ void SettingsWindow::updateWallpaper()
     const QSize target = m_screenPixels.isEmpty() ? kFallbackScreenSize.toSize() : m_screenPixels;
     const bool dark = qGuiApp && qGuiApp->palette().color(QPalette::Window).lightnessF() < 0.5;
     const QString image = resolveWallpaperImage(plasmaWallpaperEntry(), target, dark);
-    const QUrl url = image.isEmpty() ? QUrl() : QUrl::fromLocalFile(image);
+    const QUrl url = image.isEmpty() ? QUrl() : WallpaperProvider::url(image);
     if (url != m_wallpaperUrl) {
         m_wallpaperUrl = url;
         Q_EMIT wallpaperUrlChanged();
@@ -781,6 +816,7 @@ QQuickWindow *SettingsWindow::createWindow(const QString &defaultModule)
 {
     if (!m_engine) {
         m_engine = new QQmlEngine(this);
+        m_engine->addImageProvider(WallpaperProvider::id, new WallpaperProvider);
         KLocalization::setupLocalizedContext(m_engine);
 
         // Expose this object so settings QML can call

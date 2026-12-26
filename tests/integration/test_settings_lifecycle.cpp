@@ -36,6 +36,7 @@
 #include <QApplication>
 #include <QDir>
 #include <QFile>
+#include <QImage>
 #include <QMenu>
 #include <QPointer>
 #include <QQuickItem>
@@ -54,6 +55,9 @@
 #include <functional>
 #include <limits>
 #include <memory>
+
+#include <sys/inotify.h>
+#include <unistd.h>
 
 // Static library resources must be initialized from the global namespace.
 static void initResources()
@@ -1085,6 +1089,72 @@ TEST_CASE("Every settings page loads without QML warnings", "[settings][pages]")
 
     closeSettings();
     CHECK(g_settingsQmlWarnings.isEmpty());
+}
+
+TEST_CASE("Opening settings and visiting every page reads the wallpaper file once", "[settings][wallpaper]")
+{
+    resetTo(MultiDockManager::PrimaryOnly);
+
+    // Larger than any stage and than the size Settings keeps.
+    QTemporaryDir directory;
+    REQUIRE(directory.isValid());
+    const QString path = directory.filePath(QStringLiteral("a wall%20paper #1.png"));
+    QImage picture(4000, 2500, QImage::Format_RGB32);
+    picture.fill(Qt::darkCyan);
+    REQUIRE(picture.save(path));
+
+    KConfig plasma(QStringLiteral("plasma-org.kde.plasma.desktop-appletsrc"), KConfig::NoGlobals);
+    auto containment = plasma.group(QStringLiteral("Containments")).group(QStringLiteral("1"));
+    containment.writeEntry("plugin", "org.kde.plasma.folder");
+    containment.writeEntry("lastScreen", 0);
+    containment.writeEntry("wallpaperplugin", "org.kde.image");
+    containment.group(QStringLiteral("Wallpaper"))
+        .group(QStringLiteral("org.kde.image"))
+        .group(QStringLiteral("General"))
+        .writeEntry("Image", QUrl::fromLocalFile(path).toString(QUrl::FullyEncoded));
+    REQUIRE(plasma.sync());
+    const auto restore = qScopeGuard([&] {
+        plasma.deleteGroup(QStringLiteral("Containments"));
+        plasma.sync();
+    });
+
+    const int watcher = inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
+    REQUIRE(watcher >= 0);
+    const auto closeWatcher = qScopeGuard([watcher] {
+        close(watcher);
+    });
+    // With the closes in between: the kernel merges equal events in a row.
+    REQUIRE(inotify_add_watch(watcher, QFile::encodeName(path).constData(), IN_OPEN | IN_CLOSE) >= 0);
+
+    openSettingsFrom(app().manager->primaryShell());
+    QPointer<QQuickWindow> dialog = settingsWindow();
+    REQUIRE(dialog);
+
+    const auto wallpaperShown = [&dialog] {
+        return findItem(dialog->contentItem(),
+                        [](QQuickItem *item) {
+                            return item->isVisible() && item->property("source").toUrl().toString().contains(QLatin1String("wall"))
+                                && item->property("status").toInt() == 1 /* Image.Ready */;
+                        })
+            != nullptr;
+    };
+    for (const char *moduleId : {"icons", "layout", "panelstyle", "shadow", "animations", "behavior", "monitors", "preview"}) {
+        CAPTURE(moduleId);
+        QMetaObject::invokeMethod(dialog, "openModule", Q_ARG(QVariant, QString::fromLatin1(moduleId)));
+        CHECK(QTest::qWaitFor(wallpaperShown, kTimeoutMs));
+        QTest::qWait(300);
+    }
+    // Neither a resize nor another stage size decodes it again.
+    dialog->resize(dialog->size() + QSize(300, 200));
+    QTest::qWait(500);
+    closeSettings();
+
+    // Events of a watched file carry no name, so all have the same size.
+    int opened = 0;
+    for (inotify_event event; read(watcher, &event, sizeof(event)) == sizeof(event);) {
+        opened += (event.mask & IN_OPEN) != 0;
+    }
+    CHECK(opened == 1);
 }
 
 namespace

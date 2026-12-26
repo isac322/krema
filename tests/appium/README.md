@@ -175,7 +175,7 @@ source-built krema. Four workflows are involved:
   GitHub's Azure kernel ships no vgem, so the module for the runner kernel
   comes from ghcr.io, or is built in the job on a kernel ci-images.yml has
   not seen). The suite runs across dynamic atomic-workqueue worker containers
-  (`KREMA_E2E_SHARDS=auto`, five per two CPUs). The `fedora-43` and
+  (`KREMA_E2E_SHARDS=auto`, two per CPU). The `fedora-43` and
   `ubuntu-26.04` entries set `KREMA_E2E_MULTI_OUTPUTS=1` to discover every
   `@pytest.mark.outputs(n)` count (`n >= 2`) and run the matching tests
   in the same worker pool, reusing the installed package image. Each

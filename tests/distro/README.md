@@ -124,7 +124,7 @@ What it does (each phase prints `[distro] <phase>: <seconds>s`):
    without it krema cannot raise its own Settings window from the dock.
    Tier 2 keeps the checks off: a krema built from source has no installed
 
-   With `KREMA_E2E_SHARDS=N` (or `auto`: three sessions per two CPUs, because a
+   With `KREMA_E2E_SHARDS=N` (or `auto`: two sessions per CPU, because a
    session mostly waits) `N` workers (`e2e-pool.sh`) each run one `run-e2e.sh`
    container at a time. Every output count has a claim queue
    (`KREMA_E2E_WORKQUEUE`) that the sessions take tests from; a worker whose
@@ -150,7 +150,7 @@ Environment:
 | `KREMA_CI_REGISTRY` | image repository (default `ghcr.io/isac322/krema-ci`) |
 | `KREMA_E2E_ARTIFACTS` | artifacts directory (default `tests/appium/artifacts-distro-<target>`) |
 | `KREMA_E2E_PLATFORM` | container platform; defaults to `linux/amd64` for `arch` and `opensuse-slowroll` |
-| `KREMA_E2E_SHARDS` | number of concurrent sessions (default `1`; `auto`: five per two CPUs, about 250 MB each) |
+| `KREMA_E2E_SHARDS` | number of concurrent sessions (default `1`; `auto`: two per CPU, about 250 MB each) |
 | `KREMA_E2E_MULTI_OUTPUTS` | when `1`, discovers every `@pytest.mark.outputs(n)` count (`n >= 2`) in the filtered collection and runs the matching tests in `n`-output sessions of the same workers, writing to `<artifacts>-<n>out/shard-<i>/` |
 | `KREMA_E2E_DURATIONS` | measured duration of each test, read and updated by the pool (default `tests/distro/.cache/durations/<target>.tsv`) |
 | `KREMA_E2E_PYCACHE` | compiled test files, kept between sessions (default `tests/distro/.cache/pycache/<target>/`) |

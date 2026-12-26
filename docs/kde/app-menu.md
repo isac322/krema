@@ -51,6 +51,26 @@ KWin 6.8 session. Krema uses it in `src/models/appmenumodel.cpp` and
   `afterCompositorCaughtUp()` before it shows a menu.
   A press, the app menu opening, or the dock or item going away meanwhile cancels
   the menu.
+- QtWayland moves its focus one round trip after `wl_keyboard.enter`, and enables
+  text input on the surface only then. If Krema is busy meanwhile, Qt drops the
+  keys that are already there, and an input method never sees them: Hangul comes
+  out as Latin letters. `KeyboardHandoff` enables text input before the surface
+  has the focus (KWin accepts that with `text-input-v2`) and moves Qt's focus in
+  the `enter` event. Do not queue and replay keys instead: they and the text of
+  an input method overtake each other.
+- QtWayland discards text of an input method until the compositor has confirmed
+  the text field. So the menu ignores Return and Menu in that time while the
+  search is empty. Never Escape: closing the menu harms nothing, and staying open
+  locks the user in.
+- Keys pressed before KWin activates the menu go to the window that had the
+  focus. The dock ignores them: it cannot know what an input method would have
+  made of them. Only Escape is clear: the menu closes as soon as it is active.
+- A focus change made synchronously overtakes key events that Qt has already
+  queued. The window still gets those, but has no focus item any more, so its QML
+  does not. That is why `AppMenuController` filters the Escape on the dock window.
+- QtWayland sends a `QContextMenuEvent` with every Menu key press, at the pointer.
+  A text field under it opens its own menu (Qt 6.9 and later), which then blocks a
+  `Shortcut` for that key.
 - Hide a Qt Quick window that is shown again with `WindowHider`, not `hide()`
   ([lesson 30](lessons-learned.md)).
 - Input methods: text being composed is not in `TextField.text`; add

@@ -103,12 +103,17 @@ a press on the dock: `tests/qml/tst_dock_main.qml::test_appMenuClosesWhenTheDock
 1. Press Meta+Alt+D, move to the app menu button, press Return.
 2. Search for an application, press Menu, choose "Pin to Dock".
 3. Press Escape twice.
+4. On a machine under load, open the menu from the dock and type a name as soon as
+   the menu shows. Repeat with an input method, e.g. in Hangul mode.
 
 **Expected:**
 - The button is one step beyond the task at its end of the dock; focus still
   starts on the first task.
 - The application appears in the dock and in `PinnedLaunchers`; the menu stays
   open and usable until Escape.
+- In 4 the search has the name. With an input method its beginning may be missing,
+  but Hangul never turns into Latin letters, and Return never starts another
+  application.
 
 **Automated:** `tests/appium/test_13_app_menu.py::test_menu003_keyboard_only_pin`,
 `tests/qml/tst_dock_main.qml::test_appMenuButtonByKeyboard`.

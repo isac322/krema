@@ -246,6 +246,21 @@ def test_menu002_reopened_while_closing_starts_over(krema: Krema) -> None:
 
 
 @pytest.mark.kremarc(MENU_ON)
+def test_menu002_escape_right_after_opening_from_the_dock(krema: Krema, apps: TestWindows) -> None:
+    alpha = apps.open("Alpha")
+    krema.wait_for_item("Alpha")
+    # The dock, or the menu while it takes the keyboard over, gets the Escape.
+    for _ in range(5):
+        invoke_shortcut("focus-dock")
+        krema.wait_keyboard_focus()
+        inp.key("Left")
+        wait_until(lambda: krema.focused_item() == BUTTON, message="app menu button focused")
+        inp.key("Return")
+        inp.key("Escape")
+        assert wait_stable(lambda: (menu_window(krema) is None, alpha.is_active()), accept=lambda state: state == (True, True), duration=0.5)
+
+
+@pytest.mark.kremarc(MENU_ON)
 def test_menu002_quick_reopen_and_close_leaves_no_surface(krema: Krema, apps: TestWindows) -> None:
     alpha = apps.open("Alpha")
     wait_until(alpha.is_active, message="Alpha active")

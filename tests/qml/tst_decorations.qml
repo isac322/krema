@@ -343,8 +343,60 @@ Item {
                                                      context + ": " + kindNames[kind] + " " + rect + " on " + kindNames[other] + " " + rects[other])
                         }
                     }
+                    verifyAtTheEnds(layer, context)
                 }
             }
+        }
+
+        // As the first and the last icon of a dock that fills the screen: the
+        // surface ends beside the icon, or cuts off a part of it.
+        function verifyAtTheEnds(layer, context) {
+            const cell = layer.iconSize
+            const side = layer.vertical
+            for (const margin of [2, 0, -0.2 * cell]) {
+                for (const atStart of [true, false]) {
+                    const [start, end] = atStart ? [-margin, Infinity] : [-Infinity, cell + margin]
+                    layer.visibleStart = start
+                    layer.visibleEnd = end
+                    const where = context + (atStart ? ": first" : ": last") + ", margin " + margin + ": "
+                    const moving = kinds.filter(kind => !layer._place(kind).atEdge)
+                    const rects = moving.map(kind => layer.decorationRect(kind))
+                    moving.forEach((kind, i) => {
+                        const r = rects[i]
+                        const [from, to] = side ? [r.y, r.y + r.height] : [r.x, r.x + r.width]
+                        verify(from >= start - 0.01 && to <= end + 0.01, where + kindNames[kind] + " " + r + " leaves the surface")
+                        if (kind === Decoration.Audio)
+                            verify(r.x >= layer.cellX - 0.01 && r.y >= layer.cellY - 0.01 && r.x + r.width <= layer.cellX + cell + 0.01
+                                   && r.y + r.height <= layer.cellY + cell + 0.01, where + "the speaker " + r + " leaves the icon")
+                        for (let k = 0; k < i; ++k)
+                            verify(overlap(r, rects[k]) * Math.max(1, layer.maxZoom / 2) <= 0.6,
+                                   where + kindNames[kind] + " " + r + " on " + kindNames[moving[k]] + " " + rects[k])
+                    })
+                }
+            }
+            layer.visibleStart = -Infinity
+            layer.visibleEnd = Infinity
+        }
+
+        // The last icon of a full dock: the badge in the other corner draws in,
+        // instead of pushing the speaker off the icon that takes its clicks.
+        function test_speakerStaysOnTheIconAtTheEndOfTheDock_data() { return test_defaultPlaces_data() }
+        function test_speakerStaysOnTheIconAtTheEndOfTheDock(data) {
+            const side = data.edge > 1
+            Decorations.badge.slot = side ? Decoration.BottomLeft : Decoration.TopRight
+            Decorations.audio.slot = Decoration.TopLeft
+            const layer = makeLayer({ edge: data.edge, iconSize: 48, spacing: 4, maxZoom: 1.8, badgeCount: 8, progressVisible: false, statusIcon: "" })
+            const end = r => side ? r.y + r.height : r.x + r.width
+            const start = r => side ? r.y : r.x
+            const cellEnd = 48
+            const before = layer.decorationRect(Decoration.Badge)
+            if (end(before) <= cellEnd) return
+            layer.visibleEnd = cellEnd
+            const badge = layer.decorationRect(Decoration.Badge)
+            verify(end(badge) <= cellEnd + 0.01, "the badge " + badge + " leaves the surface")
+            const speaker = layer.decorationRect(Decoration.Audio)
+            verify(start(speaker) >= -0.01, "the speaker " + speaker + " leaves the icon")
+            verify(layer.audioAt(Qt.point(speaker.x + 1, speaker.y + speaker.height / 2)))
         }
 
         // The ready-made looks keep every number from a 40 px icon on.
@@ -790,6 +842,44 @@ Item {
             compare(Decorations.badge.background, Decoration.Pill)
             compare(pill(), card)
             verify(card.activeFocus)
+        }
+
+        // Everything follows a bouncing icon, except what stands at the edge.
+        function test_everythingAroundTheIconIsLiftedOnce() {
+            for (const atEdge of [true, false]) {
+                Decorations.windows.slot = atEdge ? Decoration.Auto : Decoration.Left
+                const layer = makeLayer({ edge: 1, iconSize: 64 })
+                const before = kinds.map(kind => layer.decorationRect(kind))
+                layer.liftY = -10
+                for (const kind of kinds)
+                    fuzzyCompare(layer.decorationRect(kind).y - before[kind].y, atEdge && kind === Decoration.Windows ? 0 : -10, 0.001, kindNames[kind])
+                layer.destroy()
+            }
+        }
+
+        function test_stageBadgesBounceWithTheIcon_data() { return test_defaultPlaces_data() }
+        function test_stageBadgesBounceWithTheIcon(data) {
+            DockSettings.edge = data.edge
+            DockSettings.attentionAnimation = 1
+            const page = makePage()
+            const layer = handles(page).icon
+            const sample = T.findFirst(layer.parent, o => o.bounceDistance !== undefined)
+            verify(sample)
+            const offset = () => {
+                const r = layer.decorationRect(Decoration.Badge)
+                const badge = layer.mapToItem(layer.parent, r.x, r.y)
+                const icon = sample.mapToItem(layer.parent, 0, 0)
+                return Qt.point(badge.x - icon.x, badge.y - icon.y)
+            }
+            const rest = offset()
+            const from = sample.mapToItem(layer.parent, 0, 0)
+            page.call()
+            tryVerify(() => {
+                const now = sample.mapToItem(layer.parent, 0, 0)
+                return Math.hypot(now.x - from.x, now.y - from.y) > sample.bounceDistance / 2
+            }, 3000, "the icon does not bounce")
+            const now = offset()
+            verify(Math.hypot(now.x - rest.x, now.y - rest.y) < 0.01, "the badge is " + now + " from the icon, at rest " + rest)
         }
 
         // A picture of a speaker badge is no button to assistive technology.

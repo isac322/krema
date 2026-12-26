@@ -665,6 +665,47 @@ function stack(cell, slots, items, states) {
     return boxes
 }
 
+/// Brings the arrangement back onto the surface at an end of the dock. All of
+/// it moves together, so that nothing meets, but the speaker badge no farther
+/// than to the end of its icon, which takes its clicks. What still hangs out
+/// then draws in towards the icon with everything else.
+///
+/// bounds      arrange()'s
+/// speaker     the place of the speaker badge, or null
+/// start, end  part of the axis along the dock that is on the surface
+///
+/// Returns { shift, scale, x, y }: along the dock, and then around x, y; null if
+/// everything is on the surface, or the icon itself is too far out.
+function intoSurface(bounds, speaker, cell, edge, start, end) {
+    const upright = edge >= 2
+    const from = upright ? bounds.top : bounds.left
+    const to = upright ? bounds.bottom : bounds.right
+    if (from >= start && to <= end) return null
+    const length = Math.min(to - from, cell * 0.6)
+    const atStart = from < start
+    if (atStart ? start > cell - length : end < length) return null
+    let shift = atStart ? start - from : end - to
+    let scale = 1
+    let fixed = 0
+    if (speaker) {
+        const near = upright ? speaker.y : speaker.x
+        const far = near + (upright ? speaker.height : speaker.width)
+        if (atStart) {
+            shift = Math.min(shift, Math.max(0, cell - far))
+            fixed = Math.min(cell, to + shift)
+            scale = Math.min(1, (fixed - start) / (fixed - from - shift))
+        } else {
+            shift = Math.max(shift, -Math.max(0, near))
+            fixed = Math.max(0, from + shift)
+            scale = Math.min(1, (end - fixed) / (to + shift - fixed))
+        }
+    }
+    // Across the dock away from the indicators at the screen edge.
+    const across = edge === 0 ? Math.min(cell, bounds.bottom) : edge === 1 ? Math.max(0, bounds.top)
+        : edge === 2 ? Math.min(cell, bounds.right) : Math.max(0, bounds.left)
+    return { shift: shift, scale: scale, x: upright ? across : fixed, y: upright ? fixed : across }
+}
+
 function luminance(color) {
     const linear = v => v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)
     return 0.2126 * linear(color.r) + 0.7152 * linear(color.g) + 0.0722 * linear(color.b)

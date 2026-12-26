@@ -926,9 +926,13 @@ DockCell {
             : _surface.width - _panel.restX - _row.x - dockItem.x - dockItem.width
         edgeRoom: !_surface ? Infinity
             : Math.max(0, _behindRest + dockItem.secondaryExtent(maxZoom) - iconSize * maxZoom) / maxZoom
+        // They bounce along with the icon and are scaled like it. A launch
+        // counts only while it lasts, so that it costs no room at rest.
+        readonly property real _travel: Math.max(dockItem._attentionType === 1 ? Math.abs(dockItem._attentionBounceTarget) : 0,
+                                                 dockItem._bouncing ? Math.abs(dockItem._bounceTarget) : 0)
         awayRoom: !_surface ? Infinity
-            : Math.max(0, (DockView.isVertical ? _surface.width : _surface.height)
-                       - _behindRest - dockItem.secondaryExtent(maxZoom)) / maxZoom
+            : Math.max(0, ((DockView.isVertical ? _surface.width : _surface.height)
+                           - _behindRest - dockItem.secondaryExtent(maxZoom)) / maxZoom - _travel)
 
         // Along the dock it moves to stay inside. Following the zoom costs a
         // few evaluations per frame, so only icons with something that hangs

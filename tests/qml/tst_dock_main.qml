@@ -2088,6 +2088,52 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             }
         }
 
+        // Without a shadow the surface ends where the icon's bounce does.
+        function test_bounceKeepsDecorationsOnTheSurface_data() {
+            return dockEdges().concat(dockEdges().map(row => ({ tag: row.tag + "-launch", edge: row.edge, launch: true })))
+        }
+        function test_bounceKeepsDecorationsOnTheSurface(data) {
+            DockView.edge = data.edge
+            DockView.floatingPadding = 0
+            const zoom = 8
+            const depth = DockView.surfaceHeight(96, 8, zoom, 36, 0)
+            root.width = data.edge > 1 ? depth : 1200
+            root.height = data.edge > 1 ? 1200 : depth
+            Object.assign(DockSettings, { iconSize: 96, maxZoomFactor: zoom, floating: false, previewEnabled: false, attentionAnimation: data.launch ? 0 : 1 })
+            // The corners away from the screen edge.
+            const slots = [[Decoration.BottomLeft, Decoration.BottomRight], [Decoration.TopLeft, Decoration.TopRight],
+                           [Decoration.TopRight, Decoration.BottomRight], [Decoration.TopLeft, Decoration.BottomLeft]][data.edge]
+            Decorations.status.slot = slots[0]
+            Decorations.badge.slot = slots[1]
+            addTasks(["A"])
+            const dock = makeDock(1)
+            const item = items(dock)[0]
+            NotificationTracker.setSniMetadata("a", { overlayIconName: "mail-unread" })
+            NotificationTracker.setUnread("a", 8)
+            const layer = T.findFirst(item, o => o.decorationRect !== undefined)
+            const kinds = [Decoration.Badge, Decoration.Status]
+            for (const kind of kinds) tryVerify(() => layer.decorationRect(kind) !== null, 1000, "kind " + kind)
+            hoverItem(item)
+            tryVerify(() => item.currentScale > zoom - 0.01, 3000, "not magnified")
+            if (data.launch) item.manualLaunching = true
+            else item._animationActive = true
+            const lift = () => Math.abs(layer.liftX + layer.liftY)
+            let highest = 0
+            for (let i = 0; i < 80; ++i) {
+                wait(8)
+                highest = Math.max(highest, lift())
+                for (const kind of kinds) {
+                    const inner = layer.decorationRect(kind)
+                    const r = layer.mapToItem(dock, inner.x, inner.y, inner.width, inner.height)
+                    verify(r.x >= -0.5 && r.y >= -0.5 && r.x + r.width <= dock.width + 0.5 && r.y + r.height <= dock.height + 0.5,
+                           "kind " + kind + " at lift " + lift() + ": " + r + " of " + dock.width + "x" + dock.height)
+                }
+            }
+            verify(highest > (data.launch ? 7 : 13), "bounced only by " + highest)
+            item.manualLaunching = false
+            item._animationActive = false
+        }
+
         function test_heldSpeakerBadgeDragsNothing() {
             addTasks(["A", "B", "C"])
             const dock = makeDock(3)

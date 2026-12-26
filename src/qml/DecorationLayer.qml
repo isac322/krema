@@ -122,7 +122,7 @@ Item {
     function decorationRect(kind) {
         const loader = _loader(kind)
         // mapFromItem() alone is not observable.
-        const moves = [loader.x, loader.y, loader.width, loader.height, loader.scale, indicatorScale]
+        const moves = [loader.x, loader.y, loader.width, loader.height, loader.scale, indicatorScale, _fitScale, _fitX, _fitY, liftX, liftY]
         return loader.visible && loader.item ? mapFromItem(loader, 0, 0, loader.width, loader.height) : null
     }
     /// Whether @p point is on the speaker badge.
@@ -247,29 +247,39 @@ Item {
         return _arrangement.places[kind] ?? _nowhere
     }
 
-    // Moves everything that would leave the surface back inside, together so
-    // that nothing meets, unless that takes it off the icon.
-    readonly property var _bounds: overhanging ? _arrangement.bounds : null
-    readonly property real _shift: {
-        if (!_bounds) return 0
-        const from = vertical ? _bounds.top : _bounds.left
-        const to = vertical ? _bounds.bottom : _bounds.right
-        if (from >= visibleStart && to <= visibleEnd) return 0
-        const length = Math.min(to - from, iconSize * 0.6)
-        if (from < visibleStart) return visibleStart <= iconSize - length ? visibleStart - from : 0
-        return visibleEnd - length >= 0 ? visibleEnd - to : 0
-    }
-    readonly property real _shiftX: vertical ? 0 : _shift
-    readonly property real _shiftY: vertical ? _shift : 0
+    // At an end of the dock, what would leave the surface comes back inside.
+    readonly property var _fit: overhanging && _arrangement.bounds
+        ? Layout.intoSurface(_arrangement.bounds, _arrangement.places[Decoration.Audio], iconSize, edge, visibleStart, visibleEnd) : null
+    readonly property real _shiftX: vertical ? 0 : _fit?.shift ?? 0
+    readonly property real _shiftY: vertical ? _fit?.shift ?? 0 : 0
+    readonly property real _fitScale: _fit?.scale ?? 1
+    // What stays in place when everything draws in.
+    readonly property real _fitX: cellX + (_fit?.x ?? 0)
+    readonly property real _fitY: cellY + (_fit?.y ?? 0)
 
     component DecorationLoader: Loader {
         required property int kind
         readonly property var place: root._place(kind)
+        property real pivotX: root._fitX
+        property real pivotY: root._fitY
+        property real pivotScale: root._fitScale
 
         visible: active
         transformOrigin: Item.TopLeft
         scale: place.scale
-        transform: Translate { x: root.liftX; y: root.liftY }
+        // A derived component's list would come on top of this one.
+        transform: [
+            Scale {
+                origin.x: pivotX - x
+                origin.y: pivotY - y
+                xScale: pivotScale
+                yScale: pivotScale
+            },
+            Translate {
+                x: place.atEdge ? 0 : root.liftX
+                y: place.atEdge ? 0 : root.liftY
+            }
+        ]
         x: root.cellX + place.x + root._shiftX
         y: root.cellY + place.y + root._shiftY
     }
@@ -288,19 +298,12 @@ Item {
         scale: place.scale * _squeeze
         x: root.cellX + place.x + (root.vertical && place.atEdge ? (root.edge === 3 ? _freeX : 0) : _freeX / 2 + root._shiftX)
         y: root.cellY + place.y + (!root.vertical && place.atEdge ? (root.edge === 1 ? _freeY : 0) : _freeY / 2 + root._shiftY)
-        transform: [
-            Scale {
-                // The middle of the indicator, on the icon's side.
-                origin.x: (root.vertical ? (root.edge === 2 ? root.cellX : root.iconSize) : root.cellX + place.x + place.width / 2) - x
-                origin.y: (root.vertical ? root.cellY + place.y + place.height / 2 : root.edge === 0 ? root.cellY : root.iconSize) - y
-                xScale: place.atEdge ? root.indicatorScale : 1
-                yScale: xScale
-            },
-            Translate {
-                x: place.atEdge ? 0 : root.liftX
-                y: place.atEdge ? 0 : root.liftY
-            }
-        ]
+        // At the edge: the middle of the indicator, on the icon's side.
+        pivotX: !place.atEdge ? root._fitX : root.vertical ? (root.edge === 2 ? root.cellX : root.iconSize)
+            : root.cellX + place.x + place.width / 2
+        pivotY: !place.atEdge ? root._fitY : root.vertical ? root.cellY + place.y + place.height / 2
+            : root.edge === 0 ? root.cellY : root.iconSize
+        pivotScale: place.atEdge ? root.indicatorScale : root._fitScale
     }
 
     DecorationLoader {

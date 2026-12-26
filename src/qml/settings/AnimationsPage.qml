@@ -465,6 +465,8 @@ SettingsPage {
                     visible: attentionIcon.boxSize > 0
                     iconX: attentionIcon.boxPos.x
                     iconY: attentionIcon.boxPos.y
+                    liftX: attentionIcon.bounceX / scale
+                    liftY: attentionIcon.bounceY / scale
                     windowState: "active"
                     windowCount: 3
                     attention: page.attentionType === 5 && page.calling

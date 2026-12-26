@@ -231,10 +231,10 @@ Debug packages stay on. `rpmbuild` still produces debuginfo/debugsource,
 although CI installs only the binary package: splitting the debug info is
 the step that strips the shipped binary and adds its `.gnu_debuglink`
 (Fedora also its `.gnu_debugdata`), so turning it off would test a
-different binary. Only the rpm payload compression is lowered
-(`_binary_payload w3.zstdio`, `pkg/rpm-build.sh`): it changes how the files
-are compressed inside the `.rpm`, not the installed files or the dependency
-metadata.
+different binary. Only the compression inside the packages is lowered
+(`_binary_payload w3.zstdio` in `pkg/rpm-build.sh`,
+`DPKG_DEB_COMPRESSOR_TYPE=zstd` in `pkg/deb-build.sh`): it changes neither
+the installed files nor the dependency metadata.
 
 On Fedora the ccache hits are all preprocessed, not direct: Fedora's
 `optflags` pass `-Wp,-U_FORTIFY_SOURCE,-D_FORTIFY_SOURCE=3` (a single
@@ -360,10 +360,14 @@ is warm (4-vCPU runner; the runtime phases overlap the package phases):
 | `package-build` (ccache hits + packaging) | ~20–40 s | ~20–40 s, more after a toolchain update |
 | `runtime-image` + `runtime-upgrade` + `dep-fetch` (background) | ~40–90 s | ~40–120 s |
 | `package-install` (deps prefetched; txn only) | ~20–35 s | ~20–35 s |
-| `image-commit` | ~5–15 s | ~5–15 s |
+| `image-commit` | ~5 s | ~5 s |
 
 A pull request that changes an image input pays the local image build
 instead of the pull (a few minutes, like before the images were published).
+The job switches docker from the containerd image store to `overlay2` first:
+the containerd store gzips every layer it builds or commits and unpacks it
+again, about 50 s per image that never leaves the runner. Pulls get 5-9 s
+slower, about what the faster commit saves.
 
 ## Cleanup
 

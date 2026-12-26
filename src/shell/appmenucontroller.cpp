@@ -367,8 +367,16 @@ void AppMenuController::closeIfFocusLost()
     if (m_view->isActive()) {
         m_hadFocus = true;
         if (m_closeOnceActive) {
-            // Queued: Qt is still busy moving the focus.
-            QMetaObject::invokeMethod(this, &AppMenuController::close, Qt::QueuedConnection);
+            // Queued: Qt is still busy moving the focus. A menu opened again
+            // meanwhile has reset the request.
+            QMetaObject::invokeMethod(
+                this,
+                [this]() {
+                    if (m_closeOnceActive) {
+                        close();
+                    }
+                },
+                Qt::QueuedConnection);
         }
         return;
     }

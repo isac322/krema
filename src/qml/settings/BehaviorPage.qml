@@ -8,6 +8,7 @@ import QtQuick.Shapes
 import org.kde.kirigami as Kirigami
 import com.bhyoo.krema 1.0
 import "dockapps.js" as DockApps
+import ".."
 
 SettingsPage {
     id: page
@@ -47,6 +48,9 @@ SettingsPage {
     readonly property bool canHide: DockSettings.visibilityMode !== 0
     /// Tiles picturing the dock on its edge: a side dock needs their height.
     readonly property real dockTileHeight: Kirigami.Units.gridUnit * (DockSettings.edge >= 2 ? 8 : 5)
+    // How the dock marks open windows; the small pictures follow.
+    readonly property bool countsWindows: Decorations.windows.shown && Decorations.windows.style === Decoration.Number
+    readonly property bool dotsWindows: Decorations.windows.shown && Decorations.windows.style === Decoration.Dots
     /// Tile corner away from the dock.
     readonly property int tileBadgeCorner: DockSettings.edge === 0 ? Qt.BottomLeftCorner
         : DockSettings.edge === 2 ? Qt.TopRightCorner
@@ -2039,7 +2043,18 @@ SettingsPage {
                 }
             }
             // Window indicators of the clicked app.
+            WindowCount {
+                visible: page.countsWindows
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: 1
+                look: Decorations.windows
+                iconSize: click.iconSize
+                count: click.grouped ? 3 : 1
+                active: true
+            }
             Row {
+                visible: page.dotsWindows
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: 1
@@ -2160,16 +2175,34 @@ SettingsPage {
                         source: slot.modelData.icon
                         fallback: slot.modelData.fallback
                     }
-                    Rectangle {
-                        // Some of the pinned apps run too; the others only run.
-                        visible: slot.index === 1 || slot.index >= items.pinnedCount
+                    // Some of the pinned apps run too; the others only run.
+                    readonly property bool running: index === 1 || index >= items.pinnedCount
+                    Row {
+                        visible: slot.running && page.dotsWindows
                         anchors.horizontalCenter: parent.horizontalCenter
                         anchors.top: parent.bottom
                         anchors.topMargin: (items.gap - height) / 2
-                        width: Math.min(Kirigami.Units.smallSpacing, items.gap / 2)
-                        height: width
-                        radius: width / 2
-                        color: Kirigami.Theme.highlightColor
+                        spacing: Kirigami.Units.smallSpacing
+
+                        Repeater {
+                            model: Math.min(slot.modelData.windows ?? 1, 3)
+
+                            Rectangle {
+                                width: Kirigami.Units.smallSpacing
+                                height: width
+                                radius: width / 2
+                                color: Kirigami.Theme.highlightColor
+                            }
+                        }
+                    }
+                    WindowCount {
+                        visible: slot.running && page.countsWindows
+                        x: (parent.width - width) / 2
+                        y: parent.height + items.gap - edgeMargin - height
+                        look: Decorations.windows
+                        iconSize: items.iconSize
+                        indicatorSpace: items.gap
+                        count: slot.modelData.windows ?? 1
                     }
                 }
             }

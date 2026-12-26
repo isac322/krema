@@ -10,6 +10,14 @@
         <file>PanelBackground.qml</file>
         <file>ZoomAnimationProfile.qml</file>
         <file>SettingsDialog.qml</file>
+        <file>decorationlayout.js</file>
+        <file>DecorationLayer.qml</file>
+        <file>WindowDots.qml</file>
+        <file>WindowCount.qml</file>
+        <file>CountBadge.qml</file>
+        <file>ProgressIndicator.qml</file>
+        <file>StatusIcon.qml</file>
+        <file>SpeakerBadge.qml</file>
         <file>PreviewPopup.qml</file>
         <file>AppMenuButton.qml</file>
         <file>AppMenuPopup.qml</file>
@@ -36,6 +44,11 @@
         <file>settings/DesktopStage.qml</file>
         <file>settings/AttentionIconSample.qml</file>
         <file>settings/MiniDock.qml</file>
+        <file>settings/MiniDockDecorations.qml</file>
+        <file>settings/DecorationHandles.qml</file>
+        <file>settings/DecorationControls.qml</file>
+        <file>settings/SampleDecorations.qml</file>
+        <file>settings/FontList.qml</file>
         <file>settings/ShadowScene3D.qml</file>
         <file>settings/IconsPage.qml</file>
         <file>settings/LayoutPage.qml</file>

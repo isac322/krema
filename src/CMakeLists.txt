@@ -55,6 +55,9 @@ add_library(krema_lib STATIC
 
     config/screensettings.h
     config/screensettings.cpp
+    config/decorations.h
+    config/decorations.cpp
+    config/decorationsettings.cpp
 
     style/backgroundstyle.h
     style/backgroundstyle.cpp

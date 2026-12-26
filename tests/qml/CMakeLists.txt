@@ -13,6 +13,8 @@ add_executable(krema_qml_tests
     qmltestmocks.h
     ${CMAKE_SOURCE_DIR}/src/utils/pointerglide.h
     ${CMAKE_SOURCE_DIR}/src/utils/pointerglide.cpp
+    ${CMAKE_SOURCE_DIR}/src/config/decorations.h
+    ${CMAKE_SOURCE_DIR}/src/config/decorations.cpp
 )
 
 target_compile_definitions(krema_qml_tests PRIVATE
@@ -38,6 +40,7 @@ set(KREMA_QML_TEST_FILES
     tst_dockitem_surface_geometry
     tst_dockitem_geometry
     tst_dockitem_indicators
+    tst_decorations
     tst_dock_main
     tst_dock_glide
     tst_dock_glide_anchors

@@ -12,9 +12,10 @@
 - settings-monitors: Monitor mode cards, selected display switches and temporary fallback, follow trigger, screen transition, virtual desktop display mode (Displays & Desktops page)
 - settings-reserve-screen-space: Independent Always Visible reservation switch applies to maximized windows live and persists
 - settings-separate-launchers: Optional pinned/running sections apply live and persist without duplicating running pinned apps
-- settings-preview: Preview enable/disable, thumbnail size, media controls in previews, speaker badge, background players
+- settings-preview: Preview enable/disable, thumbnail size, media controls in previews, background players
 - settings-persist: Settings saved to KConfig and restored on restart
 - settings-live-preview: Changes apply in real-time without restart
+- settings-open-windows: Dots or number of open windows at the screen edge, applied live and saved
 - settings-tint-color: Custom tint color selection through the Tint color swatch row
 - settings-background-style: Style cards (Match Plasma, Transparent, Tinted, Acrylic) with live previews
 - settings-border: Optional panel border: None and Outline tiles, width handle on the stage, color swatches with opacity
@@ -25,6 +26,15 @@
 - src/qml/settings/DesktopStage.qml
 - src/qml/settings/MiniDock.qml
 - src/qml/settings/AttentionIconSample.qml
+- src/qml/settings/MiniDockDecorations.qml
+- src/qml/settings/DecorationHandles.qml
+- src/qml/settings/DecorationControls.qml
+- src/qml/settings/SampleDecorations.qml
+- src/qml/settings/FontList.qml
+- src/qml/DecorationLayer.qml
+- src/qml/decorationlayout.js
+- src/config/decorations.cpp
+- src/config/decorationsettings.cpp
 - src/qml/settings/ShadowScene3D.qml
 - src/qml/settings/ChoiceCard.qml
 - src/qml/settings/SettingsGroup.qml
@@ -136,7 +146,7 @@ the migrated Settings and reservation entry paths are pending.
 - Escape closes the window; the next open creates a fresh window
 
 **Verification:** window list (window count +1), AT-SPI (sidebar list, handles, card pickers), screenshot
-**Automated:** tests/appium/test_06_settings.py::test_set001_settings_opens_once_with_labelled_controls_and_keeps_dock_shown checks the sidebar entries in order, the Size & Zoom default, page switching (to Attention & Badges, which shows its "Attention animation" and "Badge display" cards), and the single window (English session: title "Settings"; the harness image is Fedora 43 with kirigami-addons ≥ 1.8, so the kirigami-addons 1.7.0 / Debian 13 / Ubuntu 25.04 run is out of this harness's scope). A fresh window after close is checked by `test_set005_changed_settings_persist_across_restart` and `test_set008_monitor_mode_all_monitors_from_open_settings` (closed with Alt+F4). The search (step 10) and Escape (step 11) remain manual checks.
+**Automated:** tests/appium/test_06_settings.py::test_set001_settings_opens_once_with_labelled_controls_and_keeps_dock_shown checks the sidebar entries in order, the Size & Zoom default, page switching (to Attention & Badges, which shows its "Attention animation" and "Looks" cards and the badges on the stage), and the single window (English session: title "Settings"; the harness image is Fedora 43 with kirigami-addons ≥ 1.8, so the kirigami-addons 1.7.0 / Debian 13 / Ubuntu 25.04 run is out of this harness's scope). A fresh window after close is checked by `test_set005_changed_settings_persist_across_restart` and `test_set008_monitor_mode_all_monitors_from_open_settings` (closed with Alt+F4). The search (step 10) and Escape (step 11) remain manual checks.
 
 ---
 
@@ -880,61 +890,30 @@ tests above do not provide this genuine-Plasma evidence.
 
 ---
 
-## TC SET-022: Badge Position, Color, and Accent Settings
+## TC SET-022: Place and look of the badges around an icon
 
-**Preconditions:** Krema runs with a fresh configuration and a running app
-whose dock context menu opens Settings. The badge defaults are Number
-(`BadgeDisplayMode=0`), Top-Right (`BadgePosition=0`), system accent color
-(`BadgeUseAccentColor=true`), and custom color `#e93a40`.
+**Precondition:** Fresh configuration, a running app, Settings open on Attention & Badges.
 
 **Steps:**
-1. Open Settings (default Size & Zoom page), search for "Badge position", "Badge
-   color", and "Use accent color", and verify "Attention & Badges" remains
-   listed in the sidebar for each query. Clear the search and open Attention &
-   Badges. Verify "Number" is selected, "Top-Right" is checked in the "Badge
-   position" group on the stage, and "Accent" is checked in the "Badge color"
-   swatch row.
-2. Select "Off" in "Badge display". Verify "Badge position" and "Badge color"
-   are hidden.
-3. Select "Dot". Verify both return with "Top-Right" and "Accent" checked.
-4. Choose "Top-Left" in "Badge position". Verify only it is checked and
-   `BadgePosition=1` is saved in `[General]` in `kremarc`.
-5. Choose "Auto (edge-aware)". Verify only it is checked and
-   `BadgePosition=2` is saved.
-6. Press Ctrl+E to show Exact Values and choose "More…" in the "Badge color"
-   row. Enter `#1080ff` in the popover's "Hex value" field and press Return.
-   Verify "More…" is checked instead of "Accent", and
-   `BadgeCustomColor=#1080ff` and `BadgeUseAccentColor=false` are saved.
-7. Press Escape. Verify only the popover closes.
-8. Close Settings and restart Krema. Reopen Attention & Badges and verify
-   "Dot", "Auto (edge-aware)", and the custom badge color ("More…") are
-   restored.
+1. Search for "badge position", "speaker", "running indicator" and "percent"; Attention & Badges stays listed.
+2. On the stage, drag the notification badge to the lower right corner. The slots light up during the drag.
+3. Drag it far off the icon, click "Show Notification badge", and press Ctrl+Z three times.
+4. Select the badge; press Down, Home and Delete, then show it again.
+5. Choose the look "Large", then "Krema".
+6. Choose the style "Dot", then "Number" with the background "Pill"; pick `#1080ff` as the background color.
+7. Restart Krema.
+8. Start Krema with `BadgePosition`, `BadgeDisplayMode`, `BadgeUseAccentColor` and `BadgeCustomColor` of an older release and an invalid `StatusDecoration`.
 
-**Expected Result:**
-- Position and color controls appear in Number and Dot modes and disappear
-  in Off mode. Accent is one of the badge color row's choices.
-- Top-Right and Top-Left select a fixed badge corner. Auto uses Top-Left
-  on a left-edge dock and Top-Right on top-, bottom-, and right-edge docks.
-- Accent mode uses the system highlight and highlighted text colors.
-- Custom mode uses the selected background with black or white text chosen
-  automatically for contrast.
-- Changes save without closing Settings and survive a process restart.
+**Expected:**
+- The dock follows the drag. A drop saves `BadgeDecoration=slot=bottom-right`; far off the icon the badge is hidden, and it returns to the place it was taken from
+- Each gesture is one undo step; arrow keys move the badge, Home lets it follow the screen edge, Delete hides it
+- "Krema" is the default look and stores nothing
+- Only backgrounds that fit the style are offered; text stays readable on every background unless its color was chosen
+- Decorations in one slot stand side by side, on every screen edge, icon size and zoom
+- The look survives a restart; settings of an older release keep their look, and invalid entries become defaults
 
-**Verification:** AT-SPI (card and swatch selection, control visibility, and
-the color popover), `kremarc`
-(`BadgeDisplayMode`, `BadgePosition`, `BadgeUseAccentColor`, and
-`BadgeCustomColor`), and a changed process identity after restart.
-Badge geometry and text contrast are checked separately by QML tests.
-
-**Automated:**
-`tests/appium/test_06_settings.py::test_set022_badge_settings_visibility_and_controls`
-covers steps 1–8 through real pointer and keyboard input, AT-SPI assertions,
-autosave checks, and a process restart.
-`tests/qml/tst_dockitem_indicators.qml` covers badge corners on all four
-edges, Number/Dot/Off rendering, accent colors, custom colors, and text
-contrast.
-`tests/unit/test_settings_autosave.cpp` covers badge defaults, position
-bounds, and saved settings.
+**Verification:** AT-SPI (selection, buttons), `kremarc`, a changed process identity after restart
+**Automated:** `tests/appium/test_06_settings.py::test_set022_badges_move_hide_and_come_back`, `::test_set022_badge_look_applies_and_persists`, `::test_set022_older_and_invalid_settings_are_converted`; `tests/qml/tst_decorations.qml` (every slot, all in one slot, contrast, drag, keyboard); `tests/unit/test_decorations.cpp` (stored form, migration)
 
 ---
 
@@ -1335,19 +1314,19 @@ is covered by VIS-012.
 
 ---
 
-## TC SET-032: Media controls, speaker badge and background players on the Window Previews page
+## TC SET-032: Media controls and background players on the Window Previews page
 
 **Precondition:** Fresh configuration, a running app in the dock, Settings open on Window Previews.
 
 **Steps:**
-1. Look at the stage and at the "Media controls", "Speaker badge" and "Background players" cards.
-2. Click each card, then press Ctrl+Z three times.
+1. Look at the stage and at the "Media controls" and "Background players" cards.
+2. Click each card, then press Ctrl+Z twice.
 3. Turn off "Show window previews on hover" and click the cards.
 4. With previews on, drag the preview's corner from its default to the largest size, on each screen edge.
 
 **Expected:**
-- All cards are checked. The preview on the stage has media controls, and its app carries a speaker badge in the top corner that the notification badge does not use
-- A click takes the controls or the badge off the stage and off the card's picture, and saves `PreviewMediaControls=false` or `AudioIndicator=false`. "Background players" takes the playing app off the end of the dock in its picture and saves `BackgroundPlayers=false`. Each click is one undo step
+- Both cards are checked. The preview on the stage has media controls, and its app carries a speaker badge in the top corner that the notification badge does not use
+- "Media controls" takes the controls off the stage and off the card's picture, and saves `PreviewMediaControls=false`. "Background players" takes the playing app off the end of the dock in its picture and saves `BackgroundPlayers=false`. Each click is one undo step
 - The cards work without hover previews, too: a click or the keyboard still opens previews
 - The corner handle stays under the pointer for the whole drag, and the drag is one undo step
 
@@ -1382,3 +1361,26 @@ is covered by VIS-012.
 **Verification:** AT-SPI (handle values, button states, item bounding boxes), kremarc (`ZoomSpreadFactor`, `MaxZoomFactor`)
 
 **Automated:** `tests/appium/test_06_settings.py::test_set033_pulling_the_curve_changes_the_spread_live_and_persists`; `tests/integration/test_settings_lifecycle.cpp` ("Size & Zoom pictures stay whole and their handles apart at the extremes", "Per-screen icon size and zoom apply to the whole dock and to Settings")
+
+---
+
+## TC SET-034: Open windows shown as dots or a number
+
+**Precondition:** A fresh configuration and three windows of one app.
+
+**Steps:**
+1. Open Settings -> Attention & Badges and click the open windows on the stage. Verify the style "Dots" is selected.
+2. Select "Number". Verify the app's three dots become the number 3, on the page's stage and on the dock, and `WindowDecoration=style=number` is saved in `kremarc`.
+3. Press Ctrl+Z and select "Number" again; click "Restore Defaults" and select "Number" again.
+4. Close windows one at a time and verify the number follows down to 1.
+5. Restart Krema. Verify the number is still shown and "Number" is selected.
+
+**Expected:**
+- The number replaces the dots at the screen edge on every edge and icon size, without changing the dock's thickness; launchers without windows show none
+- Active, inactive, minimized and "Dot color" attention states differ
+- Notification badges are unaffected and never cover the number, on the dock or on the stages of Attention & Badges, Behavior and Window Previews
+- Undo and "Restore Defaults" bring the dots back
+- The item's accessible description contains the window count, including "1 window"
+
+**Verification:** AT-SPI (card selection, item description), `kremarc`, and a changed process identity after restart
+**Automated:** `tests/appium/test_06_settings.py::test_set034_open_windows_number_is_live_and_persists` covers steps 1-5. `tests/qml/tst_dockitem_indicators.qml` covers the rendered number, states, placement on all four edges and distance from badges.

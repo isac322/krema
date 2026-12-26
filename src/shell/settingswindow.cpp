@@ -267,15 +267,21 @@ KService::Ptr serviceForLauncher(const QString &launcher)
     return service && service->isValid() ? service : KService::Ptr();
 }
 
-// Its position decides the entry's window state, so previews show all of them.
+// Its position decides the entry's window state and number of windows, so
+// previews show all of them.
 void appendPreviewApp(QVariantList &apps, const QString &icon, const QString &fallback, const QString &name, int launcher)
 {
     QString state;
     qreal padding = 1.0;
+    int windows = 1;
     switch (apps.size()) {
     case 0:
+        state = QStringLiteral("inactive");
+        windows = 3;
+        break;
     case 3:
         state = QStringLiteral("inactive");
+        windows = 2;
         break;
     case 1:
         state = QStringLiteral("active");
@@ -294,6 +300,7 @@ void appendPreviewApp(QVariantList &apps, const QString &icon, const QString &fa
         {QStringLiteral("fallback"), fallback},
         {QStringLiteral("name"), name},
         {QStringLiteral("state"), state},
+        {QStringLiteral("windows"), windows},
         {QStringLiteral("badge"), 0},
         {QStringLiteral("padding"), padding},
         {QStringLiteral("launcher"), launcher},

@@ -151,7 +151,7 @@ SettingsPage {
                     // The icon opacities are set on this page.
                     opaqueFocus: false
                     // A badge would lie under the corner handle.
-                    badgeDisplayMode: 2
+                    badges: false
                     // Hover zoom grows the panel, which would carry the
                     // corner away from the pointer reaching for it.
                     maxZoomFactor: 1.0
@@ -411,7 +411,7 @@ SettingsPage {
                 iconSpacing: 8
                 maxZoomFactor: 1.0
                 floating: false
-                badgeDisplayMode: 2
+                badges: false
                 opacityActive: 1.0
                 opacityInactive: 1.0
                 opacityMinimized: 1.0
@@ -606,7 +606,7 @@ SettingsPage {
                 iconSpacing: 8
                 maxZoomFactor: 1.0
                 floating: false
-                badgeDisplayMode: 2
+                badges: false
                 opacityActive: 1.0
                 opacityInactive: 1.0
                 opacityMinimized: 1.0

@@ -12,6 +12,7 @@
 
 #include "../isolatedsession.h"
 
+#include "config/decorations.h"
 #include "krema.h"
 #include "models/dockcontextmenu.h"
 #include "models/dockmodel.h"
@@ -34,10 +35,11 @@
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
 #include <QDBusMessage>
-#include <QMenu>
 #include <QDateTime>
+#include <QMenu>
 #include <QQuickItem>
 #include <QQuickStyle>
+#include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTest>
 #include <QtQml>
@@ -98,6 +100,7 @@ App &app()
             QQmlEngine::setObjectOwnership(settings, QQmlEngine::CppOwnership);
             return settings;
         });
+        krema::registerDecorations(settings);
         auto *tracker = a->tracker.get();
         qmlRegisterSingletonType<krema::NotificationTracker>("com.bhyoo.krema", 1, 0, "NotificationTracker", [tracker](QQmlEngine *, QJSEngine *) -> QObject * {
             QQmlEngine::setObjectOwnership(tracker, QQmlEngine::CppOwnership);
@@ -286,20 +289,23 @@ TEST_CASE("A LauncherEntry count shows as a badge on the dock item", "[launcher-
 {
     auto *item = dockItemFor(kKonsole);
     REQUIRE(item);
-    auto *badge = child(item, QStringLiteral("badge"));
-    REQUIRE(badge);
+    // The badge exists only while it is shown.
+    const auto badgeShown = [item] {
+        const auto *badge = child(item, QStringLiteral("badge"));
+        return badge && badge->isVisible();
+    };
     FakeApp konsole(QStringLiteral("launcher-entry-badge"));
 
     // QA-01: count + count-visible from the app shows the count on its icon
     konsole.update(kKonsoleUri, {{QStringLiteral("count"), 3}, {QStringLiteral("count-visible"), true}});
     CHECK(waitFor([&] {
-        return badge->isVisible() && item->property("_badgeCount").toInt() == 3;
+        return badgeShown() && item->property("_badgeCount").toInt() == 3;
     }));
 
     // QA-05: count-visible=false hides the badge again
     konsole.update(kKonsoleUri, {{QStringLiteral("count-visible"), false}});
     CHECK(waitFor([&] {
-        return !badge->isVisible() && item->property("_badgeCount").toInt() == 0;
+        return !badgeShown() && item->property("_badgeCount").toInt() == 0;
     }));
 }
 
@@ -307,8 +313,11 @@ TEST_CASE("A visible Unity zero count takes priority over notification fallback"
 {
     auto *item = dockItemFor(kKonsole);
     REQUIRE(item);
-    auto *badge = child(item, QStringLiteral("badge"));
-    REQUIRE(badge);
+    // The badge exists only while it is shown.
+    const auto badgeShown = [item] {
+        const auto *badge = child(item, QStringLiteral("badge"));
+        return badge && badge->isVisible();
+    };
 
     app().tracker->clearUnreadNotifications(QStringLiteral("org.kde.konsole"));
     app().tracker->Notify(990,
@@ -333,12 +342,12 @@ TEST_CASE("A visible Unity zero count takes priority over notification fallback"
         return app().launcherEntries->countVisible(kKonsole) && app().launcherEntries->count(kKonsole) == 0;
     }));
     CHECK(item->property("_badgeCount").toInt() == 0);
-    CHECK_FALSE(badge->isVisible());
+    CHECK_FALSE(badgeShown());
 
     // Hiding the Unity count reveals the watched-notification fallback again.
     konsole.update(kKonsoleUri, {{QStringLiteral("count-visible"), false}});
     CHECK(waitFor([&] {
-        return item->property("_badgeCount").toInt() == 1 && badge->isVisible();
+        return item->property("_badgeCount").toInt() == 1 && badgeShown();
     }));
 
     app().tracker->NotificationClosed(990, 2);
@@ -417,21 +426,21 @@ TEST_CASE("A LauncherEntry progress shows as a progress bar on the dock item", "
 {
     auto *item = dockItemFor(kKonsole);
     REQUIRE(item);
-    auto *bar = child(item, QStringLiteral("progressBar"));
-    auto *fill = child(item, QStringLiteral("progressFill"));
-    REQUIRE(bar);
-    REQUIRE(fill);
+    // The bar exists only while there is progress to show.
+    CHECK(child(item, QStringLiteral("progressBar")) == nullptr);
     FakeApp konsole(QStringLiteral("launcher-entry-progress"));
 
     // QA-02: the bar appears and its fill follows the reported fraction
     konsole.update(kKonsoleUri, {{QStringLiteral("progress"), 0.5}, {QStringLiteral("progress-visible"), true}});
     CHECK(waitFor([&] {
-        return bar->isVisible() && std::abs(fill->width() - bar->width() * 0.5) < 1.0;
+        auto *bar = child(item, QStringLiteral("progressBar"));
+        auto *fill = child(item, QStringLiteral("progressFill"));
+        return bar && fill && bar->isVisible() && std::abs(fill->width() - bar->width() * 0.5) < 1.0;
     }));
 
     konsole.update(kKonsoleUri, {{QStringLiteral("progress-visible"), false}});
     CHECK(waitFor([&] {
-        return !bar->isVisible();
+        return child(item, QStringLiteral("progressBar")) == nullptr;
     }));
 }
 
@@ -467,8 +476,8 @@ TEST_CASE("Control: other dock items stay unchanged", "[launcher-entry][dock][co
         return konsoleItem->property("_badgeCount").toInt() == 7;
     }));
     CHECK(dolphinItem->property("_badgeCount").toInt() == 0);
-    CHECK_FALSE(child(dolphinItem, QStringLiteral("badge"))->isVisible());
-    CHECK_FALSE(child(dolphinItem, QStringLiteral("progressBar"))->isVisible());
+    CHECK(child(dolphinItem, QStringLiteral("badge")) == nullptr);
+    CHECK(child(dolphinItem, QStringLiteral("progressBar")) == nullptr);
     resetEntries();
 }
 
@@ -693,6 +702,77 @@ TEST_CASE("Badge settings hide the count but keep progress", "[launcher-entry][t
     resetEntries();
 }
 
+TEST_CASE("Numbers on an icon leave the hover to the dock", "[launcher-entry][dock][hover]")
+{
+    // The Label of the KDE style has a HoverHandler. On top of the dock's
+    // MouseArea it takes the hover, and the icon under the pointer does not zoom.
+    auto *item = dockItemFor(kKonsole);
+    REQUIRE(item);
+    auto *settings = app().settings.get();
+    settings->setProgressDecoration(QStringLiteral("style=number"));
+    FakeApp konsole(QStringLiteral("launcher-entry-hover"));
+    konsole.update(kKonsoleUri,
+                   {{QStringLiteral("progress"), 0.42},
+                    {QStringLiteral("progress-visible"), true},
+                    {QStringLiteral("count"), 5},
+                    {QStringLiteral("count-visible"), true}});
+
+    auto *view = app().manager->primaryShell()->view();
+    for (const auto name : {QLatin1String("progressNumber"), QLatin1String("badge")}) {
+        CAPTURE(name.data());
+        QQuickItem *number = nullptr;
+        REQUIRE(waitFor([&] {
+            number = findItem(item, [name](QQuickItem *child) {
+                return child->objectName() == name && child->isVisible();
+            });
+            return number != nullptr;
+        }));
+        QTest::mouseMove(view, QPoint(1, 1));
+        // At rest, or the place read below is that of a shrinking icon.
+        REQUIRE(waitFor([&] {
+            return view->rootObject()->property("hoveredIndex").toInt() == -1 && item->property("currentScale").toReal() == 1.0;
+        }));
+        QTest::mouseMove(view, number->mapToScene(QPointF(number->width() / 2, number->height() / 2)).toPoint());
+        CHECK(QTest::qWaitFor(
+            [&] {
+                return view->rootObject()->property("hoveredIndex") == item->property("index");
+            },
+            2000));
+    }
+
+    QTest::mouseMove(view, QPoint(1, 1));
+    settings->setProgressDecoration(QString());
+    resetEntries();
+}
+
+TEST_CASE("The tooltip leaves the hover to the dock", "[launcher-entry][dock][hover]")
+{
+    // It lies where the inner end of a zoomed icon and its badges are.
+    auto *item = dockItemFor(kKonsole);
+    REQUIRE(item);
+    app().settings->setPreviewEnabled(false);
+    auto *view = app().manager->primaryShell()->view();
+    QTest::mouseMove(view, item->mapToScene(QPointF(item->width() / 2, item->height() / 2)).toPoint());
+    QQuickItem *tooltip = nullptr;
+    REQUIRE(waitFor([&] {
+        tooltip = findItem(view->rootObject(), [](QQuickItem *child) {
+            return child->objectName() == QLatin1String("dockTooltip") && child->isVisible() && child->opacity() == 1.0;
+        });
+        return tooltip != nullptr;
+    }));
+    // The lowest point of its text is still in the zone of the icon. The hover
+    // may come back at once when the tooltip hides: it must never be lost.
+    QSignalSpy hoverChanges(view->rootObject(), SIGNAL(hoveredIndexChanged()));
+    REQUIRE(hoverChanges.isValid());
+    QTest::mouseMove(view, tooltip->mapToScene(QPointF(tooltip->width() / 2, tooltip->height() - 6)).toPoint());
+    settle();
+    CHECK(hoverChanges.count() == 0);
+    CHECK(view->rootObject()->property("hoveredIndex") == item->property("index"));
+
+    QTest::mouseMove(view, QPoint(1, 1));
+    app().settings->setPreviewEnabled(true);
+}
+
 TEST_CASE("Do Not Disturb keeps LauncherEntry counts", "[launcher-entry][tracker][dnd]")
 {
     auto *tracker = app().launcherEntries.get();
@@ -743,9 +823,8 @@ int main(int argc, char *argv[])
     krema::test::requireIsolatedSession();
 
     QApplication application(argc, argv);
-    if (QQuickStyle::name().isEmpty()) {
-        QQuickStyle::setStyle(QStringLiteral("org.kde.desktop"));
-    }
+    // Without a KDE platform theme Qt picks Fusion, whose controls differ.
+    QQuickStyle::setStyle(QStringLiteral("org.kde.desktop"));
     KAboutData aboutData(QStringLiteral("krema"), QStringLiteral("Krema"), QStringLiteral("test"));
     KAboutData::setApplicationData(aboutData);
     initResources();

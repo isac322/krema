@@ -64,12 +64,16 @@ public:
     /// Give up the input and the keyboard at once; the popup fades out and is
     /// then unmapped.
     Q_INVOKABLE void close();
+    /// Close the menu as soon as it is the active window. Unmapping it then
+    /// gives the keyboard back to the window that had it before; closed
+    /// earlier, the keyboard would stay with the dock.
+    Q_INVOKABLE void closeOnceActive();
     /// Close the menu of whichever dock has one open.
     Q_INVOKABLE void closeAny();
 
     /// True while the menu takes the keyboard over and its search is still
     /// empty. Text from an input method may just have been lost then: a key
-    /// typed after it would act on the wrong application, or close the menu.
+    /// typed after it would act on the wrong application.
     [[nodiscard]] Q_INVOKABLE bool mayMissSearch() const;
 
     /// Launch the application at model row @p row and close the menu.
@@ -118,6 +122,7 @@ private:
     bool m_settling = false; // unmapped, but late focus events may be on their way
     bool m_revealed = false;
     bool m_hadFocus = false;
+    bool m_closeOnceActive = false;
     bool m_hideAfterContextMenu = false;
 };
 

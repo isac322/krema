@@ -88,7 +88,7 @@ Item {
             // As in Plasma's launcher: a search is cleared first
             if (searching)
                 searchField.clear()
-            else if (!AppMenu.mayMissSearch())
+            else
                 AppMenu.close()
         } else {
             return false

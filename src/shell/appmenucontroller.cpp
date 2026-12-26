@@ -129,6 +129,7 @@ void AppMenuController::openMenu(qreal buttonCenter)
     m_hider->cancel();
     m_hideAfterContextMenu = false;
     m_open = true;
+    m_closeOnceActive = false;
     const bool reopened = m_view->isVisible(); // still closing
     m_hadFocus = reopened && m_view->isActive();
     setKeyboardInteractive(true);
@@ -291,6 +292,12 @@ void AppMenuController::close()
     m_hideTimer.start(wasRevealed ? m_view->rootObject()->property("closeDuration").toInt() : 0);
 }
 
+void AppMenuController::closeOnceActive()
+{
+    m_closeOnceActive = m_open;
+    closeIfFocusLost();
+}
+
 void AppMenuController::closeAny()
 {
     if (s_openMenu) {
@@ -359,6 +366,10 @@ void AppMenuController::closeIfFocusLost()
     }
     if (m_view->isActive()) {
         m_hadFocus = true;
+        if (m_closeOnceActive) {
+            // Queued: Qt is still busy moving the focus.
+            QMetaObject::invokeMethod(this, &AppMenuController::close, Qt::QueuedConnection);
+        }
         return;
     }
     // A click elsewhere activates another window. The menu's own context menu

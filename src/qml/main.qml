@@ -444,6 +444,13 @@ Item {
             return
         }
 
+        // The app menu opens, but does not have the keyboard yet.
+        if (event.key === Qt.Key_Escape && AppMenu.open) {
+            AppMenu.closeOnceActive()
+            event.accepted = true
+            return
+        }
+
         if (!keyboardNavigating) return
 
         // Preview keyboard mode: route keys to PreviewController

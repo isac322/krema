@@ -1042,16 +1042,27 @@ TEST_CASE("The app menu takes the keys typed as soon as KWin has activated it", 
             },
             2000));
     }
-    SECTION("Escape does not close the menu yet")
+    // Escape always closes the menu, whatever may have been lost before it.
+    SECTION("Escape while Krema is busy, after the dock's keyboard navigation")
     {
-        const auto *menu = openAndTypeWhileBusy(true, {KEY_ESC});
-        CHECK(menu->isVisible());
+        openAndTypeWhileBusy(true, {KEY_ESC});
+        CHECK_FALSE(appMenuView()->isVisible());
+    }
+    SECTION("Escape while Krema is busy, after another application")
+    {
+        openAndTypeWhileBusy(false, {KEY_ESC});
+        CHECK_FALSE(appMenuView()->isVisible());
+    }
+    SECTION("Escape while the dock still has the keyboard")
+    {
+        focusDock();
+        shell->toggleAppMenu();
         type({KEY_ESC});
-        CHECK(QTest::qWaitFor(
-            [&] {
-                return !menu->isVisible();
-            },
-            2000));
+        auto *menu = appMenuView();
+        REQUIRE(menu);
+        QTest::qWait(1000);
+        CHECK_FALSE(menu->isVisible());
+        CHECK_FALSE(QGuiApplication::focusWindow());
     }
     SECTION("a click acts at once")
     {

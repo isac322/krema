@@ -117,6 +117,14 @@ DockVisibilityController::DockVisibilityController(DockPlatform *platform,
     }
 
     connectModelSignals();
+
+    // Other modes do not depend on it: re-evaluating Auto hide would hide a
+    // dock revealed with Toggle Dock.
+    connect(m_showDesktop.get(), &KWinShowDesktopWatcher::showingDesktopChanged, this, [this]() {
+        if (m_mode == DockPlatform::VisibilityMode::DodgeWindows) {
+            requestEvaluate();
+        }
+    });
 }
 
 DockVisibilityController::~DockVisibilityController() = default;
@@ -766,6 +774,12 @@ bool DockVisibilityController::hasOverlappingWindow(bool activeOnly) const
     const int count = m_overlapModel.rowCount();
     qCDebug(lcVisibility) << "hasOverlappingWindow: overlapModel rows=" << count << "activeOnly=" << activeOnly
                           << "regionGeometry=" << m_overlapModel.property("regionGeometry").toRect();
+
+    // Show Desktop hides windows without minimizing them, so the model still
+    // lists them.
+    if (m_showDesktop->isShowingDesktop()) {
+        return false;
+    }
 
     if (!activeOnly) {
         return count > 0;

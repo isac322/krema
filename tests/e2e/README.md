@@ -206,6 +206,7 @@ Quick reference: which scenarios to re-run when a source file changes.
 | `src/platform/waylanddockplatform.*` | 01, 06, 07 |
 | `src/platform/kwinpointermotionwatcher.*` | 01 |
 | `src/platform/kwinpanelwatcher.*` | 06 (SET-021), 07 (VIS-004, VIS-009, VIS-010) |
+| `src/platform/kwinshowdesktopwatcher.*` | 07 (VIS-007) |
 | `src/utils/panelinset.h` | 06 (SET-021), 07 (VIS-004, VIS-009, VIS-010) |
 | `src/platform/pointerfocustracker.*` | 02, 03, 04 |
 | `src/app/application.*` | 01, 06, 07, 08 |

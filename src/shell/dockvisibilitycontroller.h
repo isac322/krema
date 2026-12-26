@@ -7,6 +7,7 @@
 #include "platform/dockplatform.h"
 #include "platform/kwinpanelwatcher.h"
 #include "platform/kwinpointermotionwatcher.h"
+#include "platform/kwinshowdesktopwatcher.h"
 #include <QRect>
 #include <memory>
 #include <optional>
@@ -157,7 +158,8 @@ private:
     void evaluateVisibility();
     void setVisible(bool visible);
 
-    /// Check if any window overlaps the dock geometry.
+    /// Check if any window overlaps the dock geometry. None does while KWin
+    /// shows the desktop.
     /// @param activeOnly If true, only checks if an active window overlaps.
     [[nodiscard]] bool hasOverlappingWindow(bool activeOnly = false) const;
 
@@ -240,6 +242,8 @@ private:
     // Configured hide delay; the hide timer may run longer while the pointer
     // crosses the panels' band from the screen edge.
     int m_hideDelay = 400;
+
+    std::shared_ptr<KWinShowDesktopWatcher> m_showDesktop = KWinShowDesktopWatcher::acquire();
 
     // Shared KWin script when watching the outer screen edge past panels
     std::shared_ptr<KWinPanelWatcher> m_edgeWatcher;

@@ -41,6 +41,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Kept the dock visible while Show Desktop (Meta+D) is active in Dodge windows; the windows it hid still counted as covering the dock.
 - Blurred the desktop behind the dock right from the start on Plasma 6.7 and newer; it could stay sharp until the dock changed its size.
 - Made the dock background follow color scheme and accent color changes right away; it kept the old color until a restart.
 - Stopped a dock on the left or right edge from sliding in and out endlessly in Dodge windows while a window covered it.

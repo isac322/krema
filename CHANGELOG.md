@@ -35,6 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Krema no longer filled the system journal with debug messages; start it with `QT_LOGGING_RULES="krema.*=true"` to see them
 - Window previews used the dock's blur and tint when the dock style is Acrylic.
 - Previews of minimized windows stayed live instead of showing only the app icon.
+- Opening Settings and switching its pages used less CPU time: the wallpaper in the previews was loaded once instead of again for almost every picture.
 - At most four windows of a preview were captured at once; further ones showed their last frame until hovered.
 - An open preview stayed with its app when dock items moved, and closed when the app quit.
 - The keyboard selection stayed with its app when dock items moved.

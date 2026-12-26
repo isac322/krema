@@ -124,8 +124,8 @@ What it does (each phase prints `[distro] <phase>: <seconds>s`):
    without it krema cannot raise its own Settings window from the dock.
    Tier 2 keeps the checks off: a krema built from source has no installed
 
-   With `KREMA_E2E_SHARDS=N` (or `auto`: two sessions per CPU, because a session
-   mostly waits) `N` workers (`e2e-pool.sh`) each run one `run-e2e.sh`
+   With `KREMA_E2E_SHARDS=N` (or `auto`: three sessions per two CPUs, because a
+   session mostly waits) `N` workers (`e2e-pool.sh`) each run one `run-e2e.sh`
    container at a time. Every output count has a claim queue
    (`KREMA_E2E_WORKQUEUE`) that the sessions take tests from; a worker whose
    queue is drained starts a session for the next queue that is not. Worker `i`
@@ -307,7 +307,7 @@ headers and builds it. The job restores the target's ccache
 (`KREMA_CCACHE_DIR`, keyed on the builder reference; saved only by
 default-branch runs, which is where Actions caches are shared with every
 pull request). It then runs `tests/distro/run-distro-e2e.sh <target> -rs`
-with `KREMA_E2E_SHARDS=auto` (8 workers on 4-vCPU
+with `KREMA_E2E_SHARDS=auto` (6 workers on 4-vCPU
 runners; the test durations and compiled test files of the default branch are
 restored from the Actions cache): concurrent `kwin_wayland --virtual` sessions compositing with OpenGL
 through llvmpipe on the vgem device (all targets, including `ubuntu-25.04`; its old

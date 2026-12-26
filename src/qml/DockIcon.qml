@@ -21,6 +21,8 @@ Image {
 
     /// Press feedback: 0 = as is, 1 = black.
     property real darkness: 0
+    /// Source of the icon's IconShadow.
+    readonly property string shadowSource: status === Image.Ready ? source.toString().replace("icon", "iconshadow") : ""
 
     sourceSize: Qt.size(pixels, pixels)
     smooth: true

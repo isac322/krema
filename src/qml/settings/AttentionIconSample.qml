@@ -21,6 +21,7 @@ Item {
     property real restGlow: 0
     property string iconSource
     property string iconFallback
+    property alias shadowed: iconImage.shadowed
     property alias roundToIconSize: iconImage.roundToIconSize
     property real blinkOpacity: 1.0
     property real dotBlinkOpacity: 1.0
@@ -45,7 +46,7 @@ Item {
 
     transform: Translate { id: bounceT }
 
-    Kirigami.Icon {
+    DockIconSample {
         id: iconImage
         anchors.fill: parent
         source: sample.iconSource
@@ -59,7 +60,7 @@ Item {
 
         property real pulse: 0.15
 
-        source: iconImage
+        source: iconImage.icon
         anchors.fill: iconImage
         paddingRect: Qt.rect(16, 16, 16, 16)
         visible: sample.animationType === 4 && (sample.playing || sample.restGlow > 0)

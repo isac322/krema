@@ -17,7 +17,7 @@ SettingsPage {
     settingKeys: [
         "CornerRadius", "BackgroundStyle", "BackgroundOpacity", "UseAccentColor", "UseSystemColor", "TintColor",
         "BorderEnabled", "BorderWidth", "BorderColorSource", "BorderColor",
-        "IconOpacityActive", "IconOpacityInactive", "IconOpacityMinimized", "IconScale", "IconNormalization"
+        "IconOpacityActive", "IconOpacityInactive", "IconOpacityMinimized", "IconShadowEnabled", "IconScale", "IconNormalization"
     ]
     exactValues: [
         { key: "cornerRadius", label: i18n("Corner radius"), from: 0, to: 24, step: 1, decimals: 0, scale: 1, suffix: i18n("px") },
@@ -712,7 +712,7 @@ SettingsPage {
                 radius: Kirigami.Units.cornerRadius * 2
                 closeness: 1.5
             }
-            Kirigami.Icon {
+            DockIconSample {
                 anchors.centerIn: well
                 width: Math.min(Kirigami.Units.gridUnit * 5, well.width * 0.8)
                 height: width
@@ -840,6 +840,74 @@ SettingsPage {
         }
     }
 
+    // --- Icon shadow ---
+
+    // Icons straight on the wallpaper, without and with their shadow.
+    component IconShadowCard: ChoiceCard {
+        id: shadowCard
+
+        required property bool shadowed
+
+        previewHeight: Kirigami.Units.gridUnit * 5.5
+        badgeCorner: Qt.TopRightCorner
+        onChosen: DockSettings.iconShadowEnabled = shadowed
+
+        Binding {
+            target: shadowCard
+            property: "checked"
+            value: DockSettings.iconShadowEnabled === shadowCard.shadowed
+        }
+
+        Item {
+            id: shadowCloseUp
+            anchors.fill: parent
+
+            WallpaperCrop {
+                id: shadowGround
+                anchors.fill: parent
+                closeness: 1.5
+            }
+            MiniDock {
+                // The rest of the dock runs out of the tile.
+                x: vertical ? (shadowCloseUp.width - width) / 2 : Kirigami.Units.gridUnit
+                y: vertical ? Kirigami.Units.gridUnit : (shadowCloseUp.height - height) / 2
+                unit: 1.3
+                iconSize: 48
+                iconSpacing: 8
+                maxZoomFactor: 1.0
+                floating: false
+                badgeDisplayMode: 2
+                opacityActive: 1.0
+                opacityInactive: 1.0
+                opacityMinimized: 1.0
+                backdrop: shadowGround
+                active: page.windowActive
+                iconShadowEnabled: shadowCard.shadowed
+            }
+        }
+    }
+
+    SettingsGroup {
+        title: i18n("Icon shadow")
+
+        ChoiceRow {
+            Layout.fillWidth: true
+            name: i18n("Icon shadow")
+            columns: 2
+
+            IconShadowCard {
+                shadowed: false
+                text: i18nc("@option:radio icon shadow", "None")
+                description: i18n("Flat on the panel")
+            }
+            IconShadowCard {
+                shadowed: true
+                text: i18nc("@option:radio icon shadow", "Soft shadow")
+                description: i18n("Lifts icons off the background")
+            }
+        }
+    }
+
     // --- Icon fit ---
 
     // Three neighbouring icons, the middle one shipped with a margin around
@@ -875,7 +943,7 @@ SettingsPage {
                     { icon: "utilities-terminal", fill: 1.0 }
                 ]
 
-                Kirigami.Icon {
+                DockIconSample {
                     id: sampleIcon
                     required property var modelData
                     required property int index
@@ -939,7 +1007,7 @@ SettingsPage {
 
                     // Scaled rather than resized: icons snap to whole sizes,
                     // which would make the drag stutter.
-                    Kirigami.Icon {
+                    DockIconSample {
                         readonly property var app: page.previewApp("inactive", { icon: "system-file-manager" })
 
                         anchors.centerIn: parent

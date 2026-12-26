@@ -123,6 +123,8 @@ Kirigami.AbstractApplicationWindow {
                     words: [i18n("Icon presence"), i18nc("search keywords", "transparent, transparency, fade, dim, background")] },
                 { name: i18n("Minimized window icon opacity"), keys: ["IconOpacityMinimized"],
                     words: [i18n("Icon presence"), i18nc("search keywords", "transparent, transparency, fade, dim")] },
+                { name: i18n("Icon shadow"), keys: ["IconShadowEnabled"],
+                    words: [i18nc("@option:radio icon shadow", "Soft shadow"), i18nc("search keywords", "drop shadow, depth, outline, contrast")] },
                 { name: i18n("Icon fit"), control: i18n("Icon size normalization"), keys: ["IconNormalization"],
                     words: [i18nc("@option:radio icon sizes", "As shipped"), i18nc("@option:radio icon sizes", "Evened out"),
                         i18n("Keeps built-in margins"), i18n("Removes built-in margins"), i18nc("search keywords", "normalize, padding, uneven")] },

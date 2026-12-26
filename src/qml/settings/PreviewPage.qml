@@ -790,7 +790,7 @@ SettingsPage {
                 Item {
                     anchors.fill: parent
 
-                    Kirigami.Icon {
+                    DockIconSample {
                         id: closeUp
                         anchors.centerIn: parent
                         width: Math.round(parent.height * 0.72)

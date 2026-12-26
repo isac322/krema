@@ -41,6 +41,11 @@
       <max>1.0</max>
     </entry>
 
+    <entry name="IconShadowEnabled" type="Bool">
+      <label>Draw a soft shadow under every icon</label>
+      <default>false</default>
+    </entry>
+
     <entry name="MaxZoomFactor" type="Double">
       <label>Maximum parabolic zoom factor</label>
       <default>1.6</default>

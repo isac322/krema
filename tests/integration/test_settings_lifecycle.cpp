@@ -30,6 +30,7 @@
 #include <KAboutData>
 #include <KConfig>
 #include <KConfigGroup>
+#include <KIconLoader>
 
 #include <QAccessible>
 #include <QApplication>
@@ -1080,6 +1081,49 @@ TEST_CASE("Every settings page loads without QML warnings", "[settings][pages]")
     QMetaObject::invokeMethod(dialog, "openModule", Q_ARG(QVariant, QStringLiteral("icons")));
     QMetaObject::invokeMethod(dialog, "openModule", Q_ARG(QVariant, QStringLiteral("aboutkde")));
     CHECK(dialog->property("currentModule").toString() == QLatin1String("about"));
+
+    closeSettings();
+    CHECK(g_settingsQmlWarnings.isEmpty());
+}
+
+TEST_CASE("The icon shadows of the previews follow the icon theme", "[settings][icon-shadow]")
+{
+    resetTo(MultiDockManager::PrimaryOnly);
+    const auto restoreShadow = qScopeGuard([] {
+        app().settings->setIconShadowEnabled(false);
+    });
+    app().settings->setIconShadowEnabled(true);
+    g_settingsQmlWarnings.clear();
+    openSettingsFrom(app().manager->primaryShell());
+    QPointer<QQuickWindow> dialog = settingsWindow();
+    REQUIRE(dialog);
+    QMetaObject::invokeMethod(dialog, "openModule", Q_ARG(QVariant, QStringLiteral("panelstyle")));
+
+    const auto shadowSources = [&dialog] {
+        QStringList sources;
+        QList<QQuickItem *> pending{dialog->contentItem()};
+        while (!pending.isEmpty()) {
+            const QQuickItem *item = pending.takeFirst();
+            if (item->property("sampleIcon").isValid()) {
+                sources << item->property("source").toString();
+            }
+            pending << item->childItems();
+        }
+        return sources;
+    };
+    REQUIRE(QTest::qWaitFor(
+        [&shadowSources] {
+            return !shadowSources().isEmpty();
+        },
+        kTimeoutMs));
+    QTest::qWait(300);
+    const QStringList before = shadowSources();
+    Q_EMIT KIconLoader::global()->iconChanged(KIconLoader::Desktop);
+    const QStringList after = shadowSources();
+    REQUIRE(after.size() == before.size());
+    for (qsizetype i = 0; i < before.size(); ++i) {
+        CHECK(after[i] != before[i]);
+    }
 
     closeSettings();
     CHECK(g_settingsQmlWarnings.isEmpty());

@@ -18,6 +18,7 @@ QtObject {
     ]
     readonly property var dockApps: previewApps
     property bool trashAvailable: true
+    readonly property int iconCacheVersion: 0
     readonly property color systemPanelColor: "#31363b"
     readonly property color accentPanelColor: "#3daee9"
 

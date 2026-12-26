@@ -5,6 +5,8 @@
 
 #include "config/screensettings.h"
 #include "krema.h"
+#include "models/iconshadowprovider.h"
+#include "models/taskiconprovider.h"
 #include "models/trashmanager.h"
 #include "multidockmanager.h"
 #include "outputordermonitor.h"
@@ -16,6 +18,7 @@
 
 #include <KApplicationTrader>
 #include <KConfigGroup>
+#include <KIconLoader>
 #include <KLazyLocalizedString>
 #include <KLocalizedQmlContext>
 #include <KService>
@@ -294,6 +297,10 @@ SettingsWindow::SettingsWindow(KremaSettings *settings, QObject *parent)
     connect(m_settings, &KremaSettings::MonitorModeChanged, this, &SettingsWindow::updateAvailableScreens);
 
     connect(SystemColors::instance(), &SystemColors::changed, this, &SettingsWindow::updatePanelColors);
+    connect(KIconLoader::global(), &KIconLoader::iconChanged, this, [this] {
+        ++m_iconCacheVersion;
+        Q_EMIT iconCacheVersionChanged();
+    });
     connect(m_settings, &KremaSettings::BorderColorChanged, this, &SettingsWindow::panelColorsChanged);
 
     if (qGuiApp) {
@@ -507,6 +514,11 @@ void SettingsWindow::updatePreviewApps()
         m_dockApps = std::move(dock);
         Q_EMIT previewAppsChanged();
     }
+}
+
+int SettingsWindow::iconCacheVersion() const
+{
+    return m_iconCacheVersion;
 }
 
 QColor SettingsWindow::systemPanelColor() const
@@ -780,6 +792,11 @@ QQuickWindow *SettingsWindow::createWindow(const QString &defaultModule)
         // SettingsWindow.isStyleAvailable() without process-global singleton
         // registration or a per-dock object.
         m_engine->rootContext()->setContextProperty(QStringLiteral("SettingsWindow"), this);
+
+        // Shadows of the previews' icons, which are drawn as the theme has them.
+        auto *icons = new TaskIconProvider(false);
+        m_engine->addImageProvider(QStringLiteral("icon"), icons);
+        m_engine->addImageProvider(QStringLiteral("iconshadow"), new IconShadowProvider(icons));
 
         PointerGlide::registerType();
         m_component = new QQmlComponent(m_engine, QUrl(QStringLiteral("qrc:/qml/SettingsDialog.qml")), QQmlComponent::PreferSynchronous, m_engine);

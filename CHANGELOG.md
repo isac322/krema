@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Added
 
 - Added an optional border around the dock panel in Settings -> Look, so the dock stands out from a busy wallpaper. Pull the edge of the dock preview to make it thicker, and choose the system header color, the accent color, or a color of your own with transparency. It is independent of the material and its opacity (#165).
+- Added an optional soft shadow under the dock icons in Settings -> Look, so they stand out from the wallpaper, most of all with the Transparent material (#202).
 - Added **Show the dock when an app calls** to the Behavior settings for Auto hide and Dodge windows: the hidden dock slides in and plays the attention animation without taking focus, for a set time or until you answer the app, and stays hidden during Do Not Disturb. Off by default (#170).
 - Added a way to choose how many icons around the pointer magnify: on the Size & Zoom page, pull the zoom curve over the dock wider or narrower (#122).
 - Added a follow delay to the zoom: the magnification glides after the pointer like in the macOS Dock and catches up within 70 ms, and a click right after a quick move opens the app the pointer stopped on. To set it up to one second, or to 0 to keep the zoom on the pointer, pick the Custom animation in Settings -> Size & Zoom and pull the mark on top of the curve. Quick, Relaxed, Instant and an existing Custom animation follow the pointer directly as before (#121).

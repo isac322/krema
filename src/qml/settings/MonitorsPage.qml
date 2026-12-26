@@ -1076,7 +1076,7 @@ SettingsPage {
 
                         // An app of another desktop, carried inside the ring
                         // knob (same travel) and as solid as in the dock.
-                        Kirigami.Icon {
+                        DockIconSample {
                             readonly property real position: Math.max(0, Math.min(1,
                                 (opacityTrack.value - opacityTrack.from) / (opacityTrack.to - opacityTrack.from)))
 

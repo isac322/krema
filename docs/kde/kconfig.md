@@ -250,6 +250,7 @@ class DockSettings : public QObject {
 | `IconOpacityActive` | qreal | 1.0 | Icon opacity for the active window (0.1 to 1.0) |
 | `IconOpacityInactive` | qreal | 0.8 | Icon opacity for inactive windows and launchers (0.1 to 1.0) |
 | `IconOpacityMinimized` | qreal | 0.5 | Icon opacity for minimized windows (0.1 to 1.0) |
+| `IconShadowEnabled` | bool | false | Soft shadow under every icon |
 | `MaxZoomFactor` | qreal | 1.6 | Maximum zoom magnification (1.0 to 8.0). A dock uses at most as much of it as fits on its screen |
 | `ZoomStyle` | int | `0` | How magnified icons make room: 0 = Parabolic (neighbours pushed aside, background grows), 1 = InPlace (icons overlap) |
 | `ZoomSpreadFactor` | qreal | `1.2` | How far the hover zoom reaches around the pointer, as the Gaussian width in icon sizes (0.6 to 2.4). Global, no per-screen override |

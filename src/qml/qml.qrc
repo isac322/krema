@@ -6,6 +6,7 @@
         <file>DockItem.qml</file>
         <file>DockCell.qml</file>
         <file>DockIcon.qml</file>
+        <file>IconShadow.qml</file>
         <file>DragGhost.qml</file>
         <file>PanelBackground.qml</file>
         <file>ZoomAnimationProfile.qml</file>
@@ -35,6 +36,8 @@
         <file>settings/SettingsPage.qml</file>
         <file>settings/DesktopStage.qml</file>
         <file>settings/AttentionIconSample.qml</file>
+        <file>settings/DockIconSample.qml</file>
+        <file>settings/SampleShadow.qml</file>
         <file>settings/MiniDock.qml</file>
         <file>settings/ShadowScene3D.qml</file>
         <file>settings/IconsPage.qml</file>

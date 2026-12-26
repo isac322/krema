@@ -4,6 +4,7 @@
 import QtQuick
 import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
+import com.bhyoo.krema 1.0
 
 /**
  * The icon picked up from the dock: it lifts out of its slot, follows the
@@ -198,7 +199,19 @@ Item {
         height: drag.iconSize
         opacity: drag._fade * (1 - drag._vanish)
 
+        Loader {
+            active: DockSettings.iconShadowEnabled && picture.drag.shown
+            anchors.fill: parent
+            opacity: dragIcon.opacity
+            scale: dragIcon.scale
+            sourceComponent: IconShadow {
+                source: dragIcon.shadowSource
+                icon: dragIcon
+            }
+        }
+
         DockIcon {
+            id: dragIcon
             anchors.fill: parent
             source: picture.drag._source
             pixels: picture.drag._pixels

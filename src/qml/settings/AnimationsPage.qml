@@ -319,7 +319,7 @@ SettingsPage {
         Item {
             anchors.fill: parent
 
-            Kirigami.Icon {
+            DockIconSample {
                 id: closeUp
                 anchors.centerIn: parent
                 // Balances the badge rising above the icon.

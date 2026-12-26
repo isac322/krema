@@ -122,6 +122,32 @@ TEST_CASE("Surface geometry calculations", "[geometry]")
         REQUIRE(krema::shadowOverflowHeight(64, 300, 100, 50, 20.0) > 200);
     }
 
+    SECTION("The icons' shadow adds to the bounce, by the side it falls on")
+    {
+        // 48 px icons at 8x: 384 px, of which the shadow reaches 3/16 sideways
+        // and falls 1/16 down.
+        CHECK(krema::iconShadowOverflow(48, 8.0, 0) == 72);
+        CHECK(krema::iconShadowOverflow(48, 8.0, -1) == 48);
+        CHECK(krema::iconShadowOverflow(48, 8.0, 1) == 96);
+        CHECK(krema::surfaceHeight(48, 8, 8.0, 36, 8, 0, 48) == krema::surfaceHeight(48, 8, 8.0, 36, 8) + 48);
+    }
+
+    SECTION("The icons' shadow grows the surface by whole device pixels")
+    {
+        CHECK(krema::wholeDevicePixels(3, 1.0) == 3);
+        CHECK(krema::wholeDevicePixels(3, 1.25) == 4);
+        CHECK(krema::wholeDevicePixels(3, 1.5) == 4);
+        CHECK(krema::wholeDevicePixels(3, 1.1) == 10);
+        CHECK(krema::wholeDevicePixels(0, 1.25) == 0);
+        // The tooltip's 36 px hold the 34 px of the bounce and 2 of the 5 px of
+        // the shadow: 3 px are missing, which is 4 at 125%.
+        const int shadow = krema::iconShadowOverflow(24, 1.6, -1);
+        REQUIRE(shadow == 5);
+        CHECK(krema::surfaceHeight(24, 8, 1.6, 36, 8, 0, shadow, 1.25) == krema::surfaceHeight(24, 8, 1.6, 36, 8) + 4);
+        // Nothing is missing next to a larger reserve.
+        CHECK(krema::surfaceHeight(24, 8, 1.6, 90, 8, 0, shadow, 1.25) == krema::surfaceHeight(24, 8, 1.6, 90, 8));
+    }
+
     SECTION("Tooltip reserve wins when zoom overflow is small")
     {
         int h = krema::surfaceHeight(48, 8, 1.2, 36, 0);

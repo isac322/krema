@@ -63,6 +63,8 @@ DockCell {
         Accessible.ignored: true
     }
 
+    shadowedIcon: icon
+
     // Marks the open menu like the active window's dot.
     Rectangle {
         id: dot

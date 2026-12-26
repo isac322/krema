@@ -70,6 +70,9 @@ class SettingsWindow : public QObject
     /// The custom border color as the dock draws it (Header color when the
     /// stored value is invalid).
     Q_PROPERTY(QColor customBorderColor READ customBorderColor NOTIFY panelColorsChanged)
+    /// Part of the URLs of icon pictures, as DockView.iconCacheVersion: another
+    /// one once the icon theme changed.
+    Q_PROPERTY(int iconCacheVersion READ iconCacheVersion NOTIFY iconCacheVersionChanged)
     /// Colours picked in any ColorPopover since Krema started, latest first,
     /// as colour strings.
     Q_PROPERTY(QStringList recentColors READ recentColors NOTIFY recentColorsChanged)
@@ -110,6 +113,7 @@ public:
     [[nodiscard]] QVariantList previewApps() const;
     [[nodiscard]] QVariantList dockApps() const;
     [[nodiscard]] bool trashAvailable() const;
+    [[nodiscard]] int iconCacheVersion() const;
     [[nodiscard]] QColor systemPanelColor() const;
     [[nodiscard]] QColor accentPanelColor() const;
     [[nodiscard]] QColor customBorderColor() const;
@@ -172,6 +176,7 @@ Q_SIGNALS:
     void previewAppsChanged();
     void panelColorsChanged();
     void recentColorsChanged();
+    void iconCacheVersionChanged();
     void canUndoChanged();
     void canRedoChanged();
     void undoKeysChanged();
@@ -213,6 +218,7 @@ private:
     QUrl m_wallpaperUrl;
     QVariantList m_previewApps;
     QVariantList m_dockApps;
+    int m_iconCacheVersion = 0;
     QColor m_systemPanelColor;
     QColor m_accentPanelColor;
     QSizeF m_screenSize;

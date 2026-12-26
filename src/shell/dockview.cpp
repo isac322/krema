@@ -7,6 +7,7 @@
 #include "dockvisibilitycontroller.h"
 #include "draglayer.h"
 #include "krema.h"
+#include "models/iconshadowprovider.h"
 #include "models/taskiconprovider.h"
 #include "platform/dragfiles.h"
 #include "platform/kwinpanelwatcher.h"
@@ -98,6 +99,7 @@ void DockView::initialize(QAbstractItemModel *tasksModel,
     m_iconProvider = new TaskIconProvider(m_settings->iconNormalization());
     m_iconProvider->setIconScale(m_settings->iconScale());
     engine()->addImageProvider(QStringLiteral("icon"), m_iconProvider);
+    engine()->addImageProvider(QStringLiteral("iconshadow"), new IconShadowProvider(m_iconProvider));
 
     // Invalidate icon normalization cache when icon theme changes
     connect(KIconLoader::global(), &KIconLoader::iconChanged, this, [this]() {
@@ -241,6 +243,15 @@ int DockView::shadowOverflow() const
                                        m_settings->shadowLightZ(),
                                        m_settings->shadowElevation(),
                                        m_settings->shadowLightRadius());
+}
+
+int DockView::iconShadowOverflow() const
+{
+    if (!m_settings->iconShadowEnabled()) {
+        return 0;
+    }
+    const int inwardDown = isVertical() ? 0 : m_edge == DockPlatform::Edge::Top ? 1 : -1;
+    return krema::iconShadowOverflow(iconSize(), maxZoomFactor(), inwardDown);
 }
 
 int DockView::reservedPanelInset() const
@@ -394,6 +405,9 @@ bool DockView::event(QEvent *event)
         break;
     case QEvent::DevicePixelRatioChange:
         Q_EMIT displayScaleChanged();
+        if (iconShadowOverflow() > 0) {
+            updateSize();
+        }
         break;
     case QEvent::ApplicationPaletteChange:
         Q_EMIT SystemColors::instance()->changed();
@@ -536,7 +550,8 @@ void DockView::updateSize()
         m_surfaceFloatingPadding = targetPadding;
     }
     const QRect screenGeo = screen() ? screen()->geometry() : QRect();
-    int h = krema::surfaceHeight(iconSize, s_padding, maxZoom, tooltipReserve(), m_surfaceFloatingPadding, shadowOverflow());
+    int h =
+        krema::surfaceHeight(iconSize, s_padding, maxZoom, tooltipReserve(), m_surfaceFloatingPadding, shadowOverflow(), iconShadowOverflow(), displayScale());
     // What the reserve for bouncing icons and the shadow adds past the screen
     // is never seen, but would cost graphics memory.
     if (const int screenDepth = isVertical() ? screenGeo.width() : screenGeo.height(); screenDepth > 0) {

@@ -866,7 +866,7 @@ works too, e.g. `org.kde.kwrite` to pose as KWrite (kwrite and kfind
 | Member | Description |
 |---|---|
 | `TestWindows.open(title, app_id=TEST_APP_ID, width=400, height=300, badge=None, accessible=False, color=None, timeout=10) -> TestWindow` | Start a window and wait until KWin maps it. `badge=N` emits a Unity `LauncherEntry` count for the app id. `accessible=True` puts its widgets on the AT-SPI bus. `color="red"` (any QColor name) fills the window content solidly, so screenshots can tell which window a preview thumbnail shows. |
-| `TestWindows.close(tw)`, `close_all()`, `open_windows` | SIGTERM and wait until KWin drops the window. |
+| `TestWindows.close(tw)`, `close_all()`, `open_windows` | `close` sends SIGTERM, `close_all` SIGKILL to all windows at once; both wait until KWin drops the windows. |
 | `TestWindows.key_presses(title=None) -> [(title, qt_key, qt_modifiers)]` | Keys the fixture windows received. A combo KWin consumed as a global shortcut does not appear. |
 | `TestWindow.title`, `app_id`, `pid`, `process`, `window`, `internal_id` | `window` is the KWin snapshot taken when the window appeared. |
 | `TestWindow.refresh() -> kwin.Window \| None`, `is_active() -> bool` | Current KWin state. |
@@ -991,7 +991,9 @@ names are the entries in `src/config/krema.kcfg`.
   first truthy value. Exceptions count as "not yet". On timeout it raises
   `WaitTimeout`, an `AssertionError`, with the last value.
 * `wait_stable(getter, duration=0.5, timeout=10, interval=0.05)` waits until a
-  value stops changing, for example after zoom animations.
+  value stops changing, for example after zoom animations. `first=(value,
+  time.monotonic())` passes a sample taken before other lookups, which then
+  count toward the window.
 * `dbus.call(service, path, iface, method, signature=None, *args)`,
   `dbus.get_property`, `dbus.has_name`, `dbus.list_names`, `dbus.name_pid`,
   and `dbus.session_bus()` for the test session bus.

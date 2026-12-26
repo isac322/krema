@@ -365,12 +365,14 @@ def test_no_key_over_a_resting_pointer_ends_a_drag_as_move(
         finally:
             if when != "tapped":
                 press("keyUp", reversed(keys))
-        time.sleep(0.5)
+        # Time for a wrong move to show: the app gets longer than that to open.
+        if target == "app":
+            wait_app_closed(krema, close_opened_apps, [*APPS, TRASH] if trash else APPS)
+        else:
+            time.sleep(0.5)
         taken = not path.exists()
         with open(env.artifact_path("trash-actions.tsv"), "a") as table:
             print(trash, target, when, "+".join(keys) or "none", *krema.drag_end, "trashed" if taken else "kept", sep="\t", file=table)
-        if target == "app":
-            wait_app_closed(krema, close_opened_apps, [*APPS, TRASH] if trash else APPS)
         # Copy, or no drop at all.
         assert krema.drag_end in (("finished", COPY), ("cancelled", COPY), ("cancelled", IGNORED)), keys
         if target == "app":

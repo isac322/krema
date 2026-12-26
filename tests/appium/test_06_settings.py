@@ -169,7 +169,8 @@ def holds(predicate: Callable[[], bool], duration: float, message: str) -> None:
 
 def current_page(krema: Krema) -> str | None:
     """Name of the checked sidebar entry, i.e. the shown page."""
-    return next((e.get_attribute("name") for e in krema.find_all(SIDEBAR) if has_state(e, "checked")), None)
+    entry = krema.find(f"{SIDEBAR}[contains(@states, 'checked')]")
+    return entry.get_attribute("name") if entry is not None else None
 
 
 def page_viewport(krema: Krema) -> Rect:
@@ -213,19 +214,20 @@ def scroll_into_view(krema: Krema, xpath: str):
     wheel_at = krema.to_screen(Rect(view.x + 8, view.y + view.height // 2, 1, 1), "settings")[:2]
 
     el = krema.wait_for(xpath)
+    first = (Rect.of(el), time.monotonic())
 
-    def settled() -> Rect:
+    def settled(first: tuple[Rect, float] | None = None) -> Rect:
         # Decide on the settled position only: each wheel step animates and
         # a new step during the animation adds to its end value, so acting
         # on a mid-animation rect overshoots and can oscillate around the
         # target forever.
-        return wait_stable(lambda: Rect.of(el), duration=0.3)
+        return wait_stable(lambda: Rect.of(el), duration=0.3, first=first)
 
     def in_view(r: Rect, top: int) -> bool:
         return has_state(el, "showing") and bool(r.width) and r.y >= top and r.y + r.height <= bottom
 
     top = pinned_bottom(krema, view)
-    r = settled()
+    r = settled(first)
     if in_view(r, top):
         return el
     if r.width == 0 or r.y + r.height <= bottom:

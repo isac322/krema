@@ -328,6 +328,45 @@ Item {
             tryCompare(named(popup, "volumePopover"), "opacity", 0)
         }
 
+        // The top of the open slider lies above the controls, next to the windows.
+        // Qt may take the controls for a closed box after the first pointer move.
+        function test_fullVolumeCanBeDraggedDown_data() {
+            return [{ tag: "one window", windows: 1 }, { tag: "three windows", windows: 3 }]
+        }
+
+        function test_fullVolumeCanBeDraggedDown(data) {
+            if (data.windows > 1) {
+                const ids = []
+                for (let i = 0; i < data.windows; ++i) {
+                    ids.push("m-" + i)
+                    DockModel.tasksModel.addChildTask(0, { display: "Window " + i })
+                }
+                DockModel.tasksModel.setTaskData(0, "WinIdList", ids)
+            }
+            const popup = openPopup()
+            mouseMove(stage, stage.width / 2, stage.height - 20)
+            play({ volume: 100 })
+            const slider = openVolume(popup)
+            const x = slider.width / 2
+            const y = slider.handle.y + slider.handle.height / 2
+            mouseMove(slider, x, y)
+            mousePress(slider, x, y)
+            verify(slider.pressed, "the handle is held")
+            for (let i = 1; i <= 8; ++i)
+                mouseMove(slider, x, y + i * 4)
+            mouseRelease(slider, x, y + 32)
+            verify(media.volume < 80, "volume " + media.volume)
+
+            // Its label and margins keep the press from the window below.
+            const popover = named(popup, "volumePopover")
+            mouseClick(popover, 2, 2)
+            compare(DockModel.tasksModel.activateRequests, 0)
+            // Beside it, the window gets the press.
+            const thumb = T.findAll(popup, o => o.retryScreencast !== undefined && o.childIndex !== undefined).pop()
+            mouseClick(thumb, thumb.width / 4, thumb.thumbnailHeight - 4)
+            compare(DockModel.tasksModel.activateRequests, 1)
+        }
+
         function test_sliderStaysOpenUnderAPointerRestingAfterADrag() {
             play()
             const popup = openPopup()

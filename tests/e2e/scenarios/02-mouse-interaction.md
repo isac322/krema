@@ -6,7 +6,8 @@
 - mouse-minimize-state: Active, background, minimized, MRU, and current-child state
 - mouse-membership: 1→2→1 membership reselects the current action
 - mouse-new-instance: Middle-click launches new instance
-- mouse-hover-zoom: Parabolic zoom on mouse hover; magnified icons push neighbours aside, the dock background grows, and in the middle of the dock the background edges and far icons stay still; only entering and leaving the dock animate (pointer movement along the dock never lags). The hover transition follows the Zoom animation preset: Natural (default, 180 ms in / 240 ms out, ease in and out), Quick (100 ms ease-out both ways, the Krema 0.10 behaviour), Relaxed (300 ms in / 400 ms out, gentle ease in and out), Instant (snap), or Custom (separate zoom-in/zoom-out duration 0–1000 ms and easing). Durations are unscaled baselines: Plasma animation scaling still applies, and a 0 ms direction snaps
+- mouse-hover-zoom: Parabolic zoom on mouse hover; magnified icons push neighbours aside, the dock background grows, and in the middle of the dock the background edges and far icons stay still; only entering and leaving the dock animate, plus the pointer glide of Natural and Custom. The hover transition follows the Zoom animation preset: Natural (default, 180 ms in / 240 ms out, ease in and out), Quick (100 ms ease-out both ways, the Krema 0.10 behaviour), Relaxed (300 ms in / 400 ms out, gentle ease in and out), Instant (snap), or Custom (separate zoom-in/zoom-out duration 0–1000 ms and easing, follow delay 0–200 ms). Durations are unscaled baselines: Plasma animation scaling still applies, and a 0 ms direction snaps
+- mouse-pointer-glide: While the dock is zoomed the magnification catches up with the pointer within 70 ms with Natural and within the follow delay with Custom (also scaled by the Plasma animation speed). It starts at the pointer when the pointer enters. Hover, clicks, the wheel, and drags go to the icon that comes to rest under the pointer when the glide ends within 200 ms, else the one drawn there; a preview is centred where its icon settles
 - mouse-hover-tooltip: Tooltip shows app name on hover
 - mouse-wheel-cycle: Scroll wheel cycles windows of grouped app; it never launches a pinned app that isn't running
 - mouse-drag-reorder: Drag to reorder dock items
@@ -20,6 +21,8 @@
 - src/qml/ZoomAnimationProfile.qml
 - src/qml/settings/IconsPage.qml
 - src/utils/zoomcalculator.h
+- src/utils/pointerglide.h
+- src/utils/pointerglide.cpp
 - src/config/krema.kcfg
 - src/shell/dockview.h
 - src/shell/dockview.cpp
@@ -96,7 +99,7 @@ If the dock is hidden (Auto hide / Dodge windows), show it first (README "Showin
 - The dock background grows to contain the magnified icons
 - While the pointer sweeps across the middle of the dock, both background edges and the far icons stay still (no shaking or back-and-forth)
 - Toward a dock end, the background grows smoothly toward that end in one direction only
-- Moving the pointer along the dock updates the zoom directly, without animating or lagging; only entering and leaving the dock animate
+- Moving the pointer along the dock lets the zoom glide after it and settle within 70 ms (Natural) or the follow delay (Custom); with every other preset the zoom stays on the pointer (see MOUSE-020)
 - All items and the background return to the rest layout when the pointer leaves the dock, using the zoom-out duration and easing of the configured zoom animation preset with Plasma animation scaling
 
 **Verification:** screenshot comparison (zoomed vs baseline), AT-SPI (item bounding boxes: shifted positions, grown sizes, no overlap)
@@ -240,11 +243,11 @@ neighbour's zoomed position as a click target.
 - Hovered item and its neighbours grow via the same parabolic zoom curve
 - Icons scale in place: bounding-box centres do not move and the dock background does not grow
 - Magnified icons may overlap each other
-- Moving the pointer along the dock rescales icons directly, without per-icon animation or lag; only entering and leaving the dock animate
+- Moving the pointer along the dock rescales icons without per-icon animation; the zoom centre glides after the pointer with Natural or a Custom follow delay and stays on it otherwise
 - All icons return to base size when the pointer leaves the dock, using the zoom-out duration and easing of the configured zoom animation preset with Plasma animation scaling
 
 **Verification:** screenshot comparison (zoomed vs baseline), AT-SPI (bounding-box sizes grow while centres stay fixed)
-**Automated:** tests/appium/test_02_mouse.py::test_mouse009_in_place_zoom_scales_icons_without_moving_them; pointer tracking without lag: tests/qml/tst_dockitem_zoom.qml::test_inPlaceTracksPointerWithoutLag
+**Automated:** tests/appium/test_02_mouse.py::test_mouse009_in_place_zoom_scales_icons_without_moving_them; direct pointer tracking (Quick): tests/qml/tst_dockitem_zoom.qml::test_inPlaceTracksPointerWithoutLag; Natural glide: tests/qml/tst_dock_glide.qml
 
 ---
 
@@ -499,3 +502,42 @@ or Squash rendering; visual verification remains manual.
 **Verification:** Click count of the window below, screenshots
 
 **Automated:** `tests/qml/tst_dock_main.qml::test_highestZoomKeepsTheIconInReachAndTheNameClear` (input rects of the icons as drawn, all edges), `test_magnifiedEndsKeepThePointerPastThePanel` (step 1), `test_bouncingIconTakesInputWhereItIsDrawn` (step 5, and no region updates in a dock at rest), `test_targetIsTheFrontIconAsDrawn` (the target along the whole dock, all edges, both styles, crowded and roomy); `tests/unit/test_input_region.cpp` ("Extra rects take input as they are, the space around them does not"); `tests/unit/test_zoom_calculator.cpp` ("At the highest zoom the most magnified icon is under the cursor"); `tests/unit/test_surface_geometry.cpp` ("A magnified icon and its label fit on the screen")
+
+---
+
+## TC MOUSE-020: Zoom Glides After the Pointer
+
+**Precondition:** Dock visible with at least eight items, `ZoomAnimationPreset=0` (Natural), normal Plasma animation speed.
+**Steps:**
+1. Enter the dock over any item
+2. Sweep along the dock quickly and stop
+3. Sweep again and click the moment the pointer stops, while icons are still moving, and also while the pointer moves; repeat with the right and middle button and the wheel, at many positions and speeds, on all four edges and with both zoom styles
+4. Press during the catch-up and release only after the zoom has arrived
+5. Press during the catch-up, pull the icon out and drop it on another item
+6. Click the speaker badge of an app that plays audio during the catch-up
+7. Sweep and turn back during the catch-up, to just before the magnified icon, onto it, and past it
+8. Leave the dock during the catch-up; come back at another item, and also at the place the pointer left from
+9. Select Quick, Relaxed, or Instant and repeat step 2
+10. Select Custom and repeat steps 1-8 with a follow delay of 0, 70, 200, and 1000 ms, also with `MaxZoomFactor=8`
+11. Drag a file from another application onto an item of a left or right dock
+
+**Expected:**
+- On entry the zoom starts at the pointer, also while the previous zoom is still collapsing; it does not travel in from the previous position
+- During a sweep the magnification follows behind the pointer and settles on it within 70 ms, without overshooting or moving back
+- With Natural and a delay of up to 200 ms, every click, wheel turn, right-click, and drag acts on the icon that comes to rest under the pointer, as with Quick
+- With a longer delay they act on the icon drawn under the pointer at that moment, and in the last 200 ms of the glide on the one that comes to rest there
+- When the pointer turns back during the catch-up, the zoom never jumps, moves away from the pointer, or passes it
+- In step 4 the click acts on the pressed icon, even if another one has arrived under the pointer
+- A preview opened during the catch-up is centred where the icon settles
+- The dragged icon stays under the pointer and lands in the slot it is over
+- A click mutes only where the icon it acts on has its speaker badge
+- Selecting Instant, or Plasma's animation speed Instant, during the catch-up puts the zoom on the pointer at once
+- After a drop the zoom returns at the drop point
+- When the pointer leaves, the zoom collapses without a jump, and all icons return to rest
+- Quick, Relaxed, Instant, and Custom with a delay of 0 keep the zoom on the pointer
+- With Custom the zoom settles within the follow delay
+- A file dropped on a vertical dock opens with the item under the pointer
+- Once settled, the dock schedules no further frames
+
+**Verification:** screen recording (icon under the pointer against the activated app), CPU wakeups at rest
+**Automated:** tests/unit/test_pointer_glide.cpp (motion at 60 and 144 Hz), tests/qml/tst_dock_glide.qml (motion, turning back, leaving and re-entry, panel resize, turning the glide off, settings miniature), tests/qml/tst_dock_glide_targets.qml (actions against the icon drawn under the pointer with the longest delay on four edges, both zoom styles, 1.8x and 8x; actions against the icon that comes to rest with Natural and at the end of the longest delay; press and release around the arrival, drags, speaker badges), tests/qml/tst_dock_glide_anchors.qml (tooltip, preview anchor, end icon); vertical file drops: tests/appium/test_05_external_drop.py::test_dnd007_document_drop_targets_item_on_vertical_dock (left, right)

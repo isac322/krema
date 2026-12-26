@@ -95,6 +95,8 @@ add_library(krema_lib STATIC
     models/launcherentrytracker.h
     models/launcherentrytracker.cpp
 
+    utils/pointerglide.h
+    utils/pointerglide.cpp
     utils/zoomcalculator.h
     utils/zoomlayoutvariant.h
     utils/offthread.h

@@ -163,6 +163,15 @@ Item {
     property bool active: true
     /// Icon zoomed as if hovered while the pointer is elsewhere (-1: none).
     property int hoveredIndex: -1
+    /// Zoom the icons under the pointer while it is over the miniature.
+    property bool followsPointer: true
+    /// The panel normally poses with an icon magnified. The pointer then
+    /// counts as over it up to the ends of the zoomed panel, whatever is
+    /// zoomed at the moment.
+    property bool posesZoomed: false
+    /// Centre of the zoom in icons, for a picture that plays its own motion
+    /// (NaN: none).
+    property real playedSlot: NaN
     /// Zoom in and out on `focusIndex` in a loop (picker previews).
     property bool pulse: false
     /// Draw the focus icon as a running app at full opacity while the page
@@ -258,16 +267,72 @@ Item {
     // --- Hover zoom (same layout as the dock's computeDockZoom) ---
 
     property bool _pulseOn: false
-    readonly property bool zoomed: hoverArea.containsMouse || hoveredIndex >= 0 || _pulseOn
-    // Pointer in rest-row coordinates (0 = start of the first icon).
-    property real _mouseCursor: 0
-    // Cursor in icons (n = centre of icon n). Animated in this unit, so that
-    // a size or spacing under the user's hand moves the zoomed icon at once.
-    // Not readonly: the Behavior intercepts its writes.
-    property real _cursorSlot: hoverArea.containsMouse ? _slotAt(_mouseCursor) : focusIndex
-    readonly property real cursor: _cursorSlot * pitch + iconPx / 2
-        + (_zoned ? zoneGapPx * Math.max(0, Math.min(1, _cursorSlot - zoneBoundary + 1)) : 0)
-    // Inverse of `cursor`; the divider's gap lies between two slots.
+    readonly property bool _following: followsPointer && hoverArea.containsMouse
+    // The forced icon, -1 for none. One property, so that a release is never
+    // seen as a move to the icon `focusIndex` falls back to.
+    readonly property int _posedIndex: hoveredIndex >= 0 || _pulseOn ? focusIndex : -1
+    readonly property bool _posed: _posedIndex >= 0
+    readonly property bool zoomed: _following || _posed
+    // Zoom centres are in icons (n = centre of icon n), so that a size or
+    // spacing under the user's hand moves the zoomed icon at once.
+    //
+    // Where the pointer has the zoom. As in the dock, it glides after a
+    // pointer that stays on the panel and starts at one that enters. A zoomed
+    // pose never collapses, so there the zoom keeps gliding.
+    PointerGlide {
+        id: pointerGlide
+        delay: zoomProfile.effectiveGlideDuration
+    }
+    property bool _tracking: false
+    onFollowsPointerChanged: hoverArea.track()
+    // The forced icon, and the share of the pointer (1) against it (0) in the
+    // zoom's centre. Bound only until completion: once nothing holds the zoom
+    // both keep their value, so it collapses where it last was.
+    property real _poseSlot: focusIndex
+    property real _pointerShare: _posed ? 0 : 1
+    Behavior on _poseSlot {
+        enabled: dock.zoomAmount > 0 && dock._pointerShare < 1
+        NumberAnimation {
+            duration: Kirigami.Units.longDuration
+            easing.type: Easing.OutCubic
+        }
+    }
+    Behavior on _pointerShare {
+        enabled: dock.zoomAmount > 0
+        NumberAnimation {
+            duration: Kirigami.Units.longDuration
+            easing.type: Easing.OutCubic
+        }
+    }
+    function _holdZoom() {
+        if (_posedIndex >= 0) {
+            _poseSlot = _posedIndex
+        }
+        if (_following) {
+            _pointerShare = 1
+        } else if (_posedIndex >= 0) {
+            _pointerShare = 0
+        }
+    }
+    on_FollowingChanged: {
+        if (!_following) {
+            _tracking = false // the next entry places the zoom at the pointer
+        }
+        _holdZoom()
+    }
+    on_PosedIndexChanged: _holdZoom()
+    Component.onCompleted: {
+        _poseSlot = focusIndex
+        _pointerShare = _posed && !_following ? 0 : 1
+    }
+    /// Centre of the zoom, in icons.
+    readonly property real cursorSlot: !isNaN(playedSlot) ? playedSlot
+        : _poseSlot + (pointerGlide.position - _poseSlot) * _pointerShare
+    readonly property real cursor: _positionOf(cursorSlot)
+    function _positionOf(slot) {
+        return slot * pitch + iconPx / 2 + (_zoned ? zoneGapPx * Math.max(0, Math.min(1, slot - zoneBoundary + 1)) : 0)
+    }
+    // Inverse of _positionOf(); the divider's gap lies between two slots.
     function _slotAt(position) {
         const step = Math.max(1e-6, pitch)
         const fromFirst = position - iconPx / 2
@@ -277,13 +342,6 @@ Item {
         }
         return intoGap >= step + zoneGapPx ? (fromFirst - zoneGapPx) / step
             : zoneBoundary - 1 + intoGap / (step + zoneGapPx)
-    }
-    Behavior on _cursorSlot {
-        enabled: !hoverArea.containsMouse
-        NumberAnimation {
-            duration: Kirigami.Units.longDuration
-            easing.type: Easing.OutCubic
-        }
     }
 
     // 0 = rest, 1 = full zoom.
@@ -302,15 +360,18 @@ Item {
     // (0 = leading edge of the first icon; the panel's rest edges are the
     // background bounds). The growth is split between both ends, so far
     // icons and the background edges stay still while the pointer moves.
-    readonly property var zoomLayout: SettingsWindow.zoomLayout(
-        count, 0,
-        iconPx, gapPx,
-        _zoned ? zoneBoundary : -1, zoneGapPx,
-        -restStart, restContentLength + restStart,
-        1.0 + (maxZoomFactor - 1.0) * zoomAmount,
-        zoomStyle, zoomSpreadFactor,
-        zoomAmount > 0,
-        cursor, -Infinity, Infinity)
+    readonly property var zoomLayout: _layoutAt(cursor, zoomAmount)
+    function _layoutAt(position, amount) {
+        return SettingsWindow.zoomLayout(
+            count, 0,
+            iconPx, gapPx,
+            _zoned ? zoneBoundary : -1, zoneGapPx,
+            -restStart, restContentLength + restStart,
+            1.0 + (maxZoomFactor - 1.0) * amount,
+            zoomStyle, zoomSpreadFactor,
+            amount > 0,
+            position, -Infinity, Infinity)
+    }
 
     SequentialAnimation {
         id: pulseAnimation
@@ -718,17 +779,35 @@ Item {
     }
 
     // Pointer tracking over the panel plus the zoom overflow away from the
-    // edge, which is the dock's input region while it is hovered.
+    // edge, which is the dock's input region while it is hovered. A panel
+    // that poses zoomed is longer: covered at its full zoomed length, because
+    // its ends draw back once the zoom is on an outer icon or released.
     MouseArea {
         id: hoverArea
-        x: dock.edge === 3 ? -dock.zoomOverflow : 0
-        y: dock.edge === 1 ? -dock.zoomOverflow : 0
-        width: dock.width + (dock.vertical ? dock.zoomOverflow : 0)
-        height: dock.height + (dock.vertical ? 0 : dock.zoomOverflow)
+
+        readonly property var pose: dock.posesZoomed && dock.maxZoomFactor > 1.0
+            ? dock._layoutAt(dock._positionOf(dock.middleIndex), 1) : null
+        readonly property real leading: pose?.leadingGrowth ?? 0
+        readonly property real trailing: pose?.trailingGrowth ?? 0
+
+        x: dock.vertical ? (dock.edge === 3 ? -dock.zoomOverflow : 0) : -leading
+        y: dock.vertical ? -leading : (dock.edge === 1 ? -dock.zoomOverflow : 0)
+        width: dock.width + (dock.vertical ? dock.zoomOverflow : leading + trailing)
+        height: dock.height + (dock.vertical ? leading + trailing : dock.zoomOverflow)
         hoverEnabled: true
         acceptedButtons: Qt.NoButton
         function track() {
-            dock._mouseCursor = (dock.vertical ? mouseY + y : mouseX + x) - dock.restStart
+            if (dock.followsPointer && containsMouse) {
+                const slot = dock._slotAt((dock.vertical ? mouseY + y : mouseX + x) - dock.restStart)
+                // Past the resting panel an end of the pose zooms its icon.
+                const target = pose ? Math.max(0, Math.min(dock.count - 1, slot)) : slot
+                if (dock.zoomAmount > 0 && (dock._tracking || (dock._posed && dock._pointerShare > 0))) {
+                    pointerGlide.moveTo(target)
+                } else {
+                    pointerGlide.position = target
+                }
+                dock._tracking = true
+            }
         }
         // Entering does not report a position change.
         onEntered: track()

@@ -13,6 +13,7 @@
 #include "settingshistory.h"
 #include "style/backgroundstyle.h"
 #include "style/systemcolors.h"
+#include "utils/pointerglide.h"
 #include "utils/zoomlayoutvariant.h"
 
 #include <KApplicationTrader>
@@ -797,6 +798,7 @@ QQuickWindow *SettingsWindow::createWindow(const QString &defaultModule)
         m_engine->addImageProvider(QStringLiteral("icon"), icons);
         m_engine->addImageProvider(QStringLiteral("iconshadow"), new IconShadowProvider(icons));
 
+        PointerGlide::registerType();
         m_component = new QQmlComponent(m_engine, QUrl(QStringLiteral("qrc:/qml/SettingsDialog.qml")), QQmlComponent::PreferSynchronous, m_engine);
     }
 

@@ -13,6 +13,7 @@
 #include "platform/kwinpanelwatcher.h"
 #include "platform/pointerfocustracker.h"
 #include "style/systemcolors.h"
+#include "utils/pointerglide.h"
 #include "utils/qmlenginesingleton.h"
 #include "utils/surfacegeometry.h"
 #include "utils/zoomlayoutvariant.h"
@@ -122,6 +123,7 @@ void DockView::initialize(QAbstractItemModel *tasksModel,
     applyBackgroundStyle();
 
     // Load the QML UI
+    PointerGlide::registerType();
     setSource(QUrl(QStringLiteral("qrc:/qml/main.qml")));
 
     if (status() == QQuickView::Error) {

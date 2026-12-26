@@ -59,14 +59,35 @@ Item {
 
     // The fixed point of the zoom: the side at the screen edge, or as far
     // inside as limits the indicator space.
-    readonly property real _originInset: _pastDouble <= 0 ? 0
-        : _indicatorSpace * (1 - (maxIndicatorScale - 1) / (currentScale - 1))
-    readonly property real _originX: DockView.edge === 2 ? _originInset      // Left: grow right
-        : DockView.edge === 3 ? width - _originInset                         // Right: grow left
-        : width / 2
-    readonly property real _originY: DockView.edge === 0 ? _originInset      // Top: grow down
-        : DockView.edge === 1 ? height - _originInset                        // Bottom: grow up
-        : height / 2
+    readonly property real _originInset: _pastDouble <= 0 ? 0 : _originInsetAt(currentScale)
+    readonly property real _originX: _originXAt(_originInset)
+    readonly property real _originY: _originYAt(_originInset)
+    function _originInsetAt(scale) {
+        return scale <= maxIndicatorScale ? 0
+            : _indicatorSpace * (1 - (maxIndicatorScale - 1) / (scale - 1))
+    }
+    function _originXAt(inset) {
+        return DockView.edge === 2 ? inset       // Left: grow right
+            : DockView.edge === 3 ? width - inset // Right: grow left
+            : width / 2
+    }
+    function _originYAt(inset) {
+        return DockView.edge === 0 ? inset        // Top: grow down
+            : DockView.edge === 1 ? height - inset // Bottom: grow up
+            : height / 2
+    }
+
+    /// Point (@p x, @p y) of @p item in this cell at rest size, with the cell
+    /// drawn at @p scale and @p shift farther along the dock than it is now.
+    function pointAt(item, x, y, scale, shift) {
+        const point = parent.mapFromItem(item, x, y)
+        const along = primaryTranslate + shift
+        const inset = _originInsetAt(scale)
+        const originX = _originXAt(inset)
+        const originY = _originYAt(inset)
+        return Qt.point((point.x - cell.x - (DockView.isVertical ? 0 : along) - originX) / scale + originX,
+                        (point.y - cell.y - (DockView.isVertical ? along : 0) - originY) / scale + originY)
+    }
 
     width: DockView.isVertical ? iconSize + _indicatorSpace : iconSize
     height: DockView.isVertical ? iconSize : iconSize + _indicatorSpace

@@ -6,11 +6,14 @@ import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import QtQuick.Shapes
 import org.kde.kirigami as Kirigami
+import com.bhyoo.krema 1.0
 
 // Editor of the custom zoom animation. One graph shows the icon growing, held
 // and shrinking again: pull a foot of the hill to make that side longer, click
-// or drag the knob on a flank (or pick a glyph below) to change its shape. The
-// icon beside the graph plays the result.
+// or drag the knob on a flank (or pick a glyph below) to change its shape. On
+// the top, while the icon is held, the pointer stops at its mark and the zoom
+// arrives at the other one: pull them apart to let the zoom trail. The icons
+// beside the graph play the result in the same time as the graph.
 //
 // Durations are settings milliseconds, easings ZoomAnimationProfile indices.
 // The editor only reports changes; the owner stores them.
@@ -21,10 +24,10 @@ Item {
     property int outDuration
     property int inEasing
     property int outEasing
+    /// Time the zoom arrives after the pointer.
+    property int followDelay
     /// Magnification the sample icon plays.
     property real zoomFactor: 1.6
-    property string iconSource: "org.kde.dolphin"
-    property string iconFallback: "system-file-manager"
     /// The result may play.
     property bool active: true
 
@@ -32,8 +35,10 @@ Item {
     signal outDurationPicked(int value)
     signal inEasingPicked(int index)
     signal outEasingPicked(int index)
+    signal followDelayPicked(int value)
 
     readonly property int maximumDuration: 1000
+    readonly property int maximumFollowDelay: 1000
     readonly property var easingNames: [
         i18n("Linear"),
         i18n("Ease in"),
@@ -48,9 +53,57 @@ Item {
     function durationWords(ms) {
         return ms <= 0 ? i18n("Immediately")
             : ms <= 140 ? i18n("Quick")
-            : ms <= 280 ? i18n("Natural")
+            : ms <= 280 ? i18n("Moderate")
             : ms <= 600 ? i18n("Relaxed")
             : i18n("Slow")
+    }
+
+    function followWords(ms) {
+        return ms <= 0 ? i18n("With the pointer")
+            : ms <= 40 ? i18n("Close behind")
+            : ms <= 100 ? i18n("Gliding behind")
+            : ms <= 300 ? i18n("Trailing")
+            : i18n("Far behind")
+    }
+
+    // The hold: the pointer moves on to the next icon and stops _pointerStop
+    // into it, and the zoom arrives there followDelay later.
+    readonly property int _pointerStop: 150
+    readonly property int _pointerTravel: 120
+    readonly property int _holdTime: Math.max(500, 2 * _pointerStop + followDelay)
+    // The hold as drawn, in milliseconds on the scale of the flanks. It keeps
+    // its width whatever the delay: _pointerLead up to the pointer's mark, then
+    // the reach of the zoom's mark and some room behind it.
+    readonly property int _holdRoom: 800
+    readonly property int _pointerLead: 100
+    readonly property int _followReach: 600
+    // Where the zoom's mark is for a delay, from the pointer's mark. The short
+    // delays, where 10 ms can be felt, get most of the way: 200 ms is past half.
+    function _reachOf(ms) {
+        return _followReach * Math.log(1 + ms / 40) / Math.log(1 + maximumFollowDelay / 40)
+    }
+    // Where the playhead is on the hold: on each mark at its moment.
+    function _holdPlace(ms) {
+        if (ms <= _pointerStop) {
+            return _pointerLead * ms / _pointerStop
+        }
+        const behind = ms - _pointerStop
+        if (behind <= followDelay) {
+            return _pointerLead + _reachOf(behind)
+        }
+        const arrived = _pointerLead + _reachOf(followDelay)
+        return arrived + (_holdRoom - arrived) * (behind - followDelay) / (_holdTime - _pointerStop - followDelay)
+    }
+    // Same scaling as ZoomAnimationProfile.effectiveGlideDuration.
+    readonly property real _speed: Kirigami.Units.shortDuration / 100
+    // Milliseconds into the hold. While the lag is pulled, the moment the
+    // pointer stops: the distance still to go is the lag.
+    readonly property real _heldTime: followHandle.pressed ? _pointerStop
+        : _speed > 0 ? graph.held / _speed : 0
+
+    function _travelled(duration) {
+        const start = _pointerStop - _pointerTravel
+        return graph.ease(4, Math.max(0, Math.min(1, (_heldTime - start) / duration)))
     }
 
     implicitWidth: Kirigami.Units.gridUnit * 30
@@ -71,12 +124,18 @@ Item {
         property real sideMargin: 2
         property real topMargin: 2
         property real bottomMargin: 2
+        /// Milliseconds the zoom is held.
+        property int holdDuration: 450
+        /// Where the playhead is on the hold, 0 to 1.
+        property real holdPlace: _progressHold
         /// Loop the motion: moves the playhead and `amount`.
         property bool playing: false
 
         /// Zoom at the playhead: 0 at rest, 1 fully magnified.
         readonly property real amount: _progressOut > 0 ? 1 - outShape(_progressOut) : inShape(_progressIn)
         readonly property bool running: motion.running
+        /// Milliseconds the zoom has been held.
+        readonly property real held: _progressHold * holdDuration
 
         readonly property real pixelsPerMs: Math.max(0, (width - holdWidth) / 2 - sideMargin) / span
         readonly property real holdLeft: (width - holdWidth) / 2
@@ -216,7 +275,7 @@ Item {
                 target: curve
                 property: "_progressHold"
                 to: 1
-                duration: 450
+                duration: curve.holdDuration
             }
             NumberAnimation {
                 target: curve
@@ -266,38 +325,79 @@ Item {
             height: width
             radius: width / 2
             x: (curve._progressOut > 0 ? curve.holdRight + (curve.outFoot - curve.holdRight) * curve._progressOut
-                : curve._progressHold > 0 ? curve.holdLeft + curve.holdWidth * curve._progressHold
+                : curve._progressHold > 0 ? curve.holdLeft + curve.holdWidth * curve.holdPlace
                 : curve.inFoot + (curve.holdLeft - curve.inFoot) * curve._progressIn) - width / 2
             y: curve.yAt(curve.amount) - height / 2
             color: Kirigami.Theme.highlightColor
         }
     }
 
-    // An icon magnified by `amount`, standing on its lower edge like in the dock.
-    component ZoomedIcon: Item {
-        id: zoomed
+    // A row of icons, magnified by `amount` around `waveSlot`, and the pointer
+    // at `pointerSlot`, both in icons. Also the picture on the preset tiles.
+    component FollowSample: Item {
+        id: sample
 
-        property string source
-        property string fallback
+        property int count: 3
         property real zoomFactor: 1.6
         property real amount: 0
+        /// The motion plays: the sample follows `amount` as it is.
         property bool running: false
+        /// Shown still while magnified, `running` or not.
+        property bool held: false
+        property real pointerSlot: 0
+        property real waveSlot: 0
 
-        // Rendered at the largest size and scaled down, so it stays crisp.
-        DockIconSample {
-            anchors.bottom: parent.bottom
-            anchors.horizontalCenter: parent.horizontalCenter
-            width: zoomed.height
-            height: width
-            source: zoomed.source
-            fallback: zoomed.fallback
-            transformOrigin: Item.Bottom
-            scale: (1 + (zoomed.zoomFactor - 1) * zoomed.amount) / zoomed.zoomFactor
+        MiniDock {
+            id: sampleDock
 
-            Behavior on scale {
-                enabled: !zoomed.running
+            edge: 1
+            apps: SettingsWindow.previewApps.slice(0, sample.count).map(app => Object.assign({}, app, { state: "launcher" }))
+            iconSize: 48
+            iconSpacing: 6
+            maxZoomFactor: sample.zoomFactor
+            floating: false
+            backgroundStyle: 1
+            badgeDisplayMode: 2
+            // The row grows most around its middle icon, by this many times
+            // the growth of one icon.
+            readonly property real growth: Math.min(count,
+                1 + (count - 1) * Math.exp(-Math.pow((iconSize + iconSpacing) / (iconSize * zoomSpreadFactor), 2)))
+            unit: Math.min(sample.height / (iconSize * maxZoomFactor),
+                sample.width / (count * (iconSize + iconSpacing) + growth * iconSize * (maxZoomFactor - 1)))
+            x: (sample.width - width) / 2
+            y: sample.height - padPx - iconPx
+
+            followsPointer: false
+            playedSlot: sample.waveSlot
+            // Zooms with the curve, and eases back when it stops.
+            zoomAmount: sample.amount
+            zoomInDuration: sample.held ? Kirigami.Units.shortDuration : 0
+            zoomOutDuration: sample.running ? 0 : Kirigami.Units.shortDuration
+        }
+
+        PointerArrow {
+            x: sampleDock.x + sampleDock.restStart + sampleDock.pitch * sample.pointerSlot + sampleDock.iconPx / 2
+            y: sampleDock.y + sampleDock.padPx + sampleDock.iconPx * 0.4
+            opacity: (sample.running || sample.held) && sample.amount > 0 ? 1 : 0
+            visible: opacity > 0
+            Behavior on opacity {
                 NumberAnimation { duration: Kirigami.Units.shortDuration; easing.type: Easing.OutCubic }
             }
+        }
+    }
+
+    // The mouse pointer; its tip is the item's origin.
+    component PointerArrow: Shape {
+        width: 11
+        height: 16
+        preferredRendererType: Shape.CurveRenderer
+
+        ShapePath {
+            strokeColor: Kirigami.Theme.backgroundColor
+            strokeWidth: 1.5
+            joinStyle: ShapePath.RoundJoin
+            fillColor: Kirigami.Theme.textColor
+            PathSvg { path: "M 0 0 L 0 13 L 3.2 10.3 L 5.4 15.2 L 7.6 14.2 L 5.5 9.5 L 9.6 9.5 Z" }
         }
     }
 
@@ -584,11 +684,14 @@ Item {
                 inEasing: editor.inEasing
                 outEasing: editor.outEasing
                 span: editor.maximumDuration
-                holdWidth: Kirigami.Units.gridUnit * 3
+                holdWidth: editor._holdRoom * Math.max(0, width / 2 - sideMargin) / (span + editor._holdRoom / 2)
+                holdPlace: editor._holdPlace(editor._heldTime) / editor._holdRoom
+                holdDuration: Math.round(editor._holdTime * editor._speed)
                 sideMargin: Kirigami.Units.gridUnit
-                topMargin: Kirigami.Units.largeSpacing
+                topMargin: Kirigami.Units.gridUnit
                 bottomMargin: Kirigami.Units.gridUnit
                 playing: editor.active && editor.enabled && editor.visible && !inFootHandle.pressed && !outFootHandle.pressed
+                    && !followHandle.pressed
 
                 EasingKnob {
                     from: graph.inFoot
@@ -620,6 +723,51 @@ Item {
                     valueText: editor.durationWords(editor.inDuration)
                     onMoved: value => editor.inDurationPicked(Math.round(value))
                 }
+                Item {
+                    id: followMarks
+
+                    readonly property real pointerX: graph.holdLeft + editor._pointerLead * graph.pixelsPerMs
+                    readonly property real zoomX: pointerX + editor._reachOf(editor.followDelay) * graph.pixelsPerMs
+
+                    anchors.fill: parent
+
+                    Rectangle {
+                        x: followMarks.pointerX
+                        y: graph.topMargin
+                        width: followMarks.zoomX - x
+                        height: graph.baseY - y
+                        gradient: Gradient {
+                            GradientStop { position: 0; color: Qt.alpha(Kirigami.Theme.highlightColor, 0.35) }
+                            GradientStop { position: 1; color: Qt.alpha(Kirigami.Theme.highlightColor, 0) }
+                        }
+                    }
+
+                    // Hangs clear of the handle, which covers the line at 0.
+                    PointerArrow {
+                        x: followMarks.pointerX
+                        y: graph.topMargin + Kirigami.Units.largeSpacing
+                    }
+                }
+
+                StageHandle {
+                    id: followHandle
+                    centerX: followMarks.zoomX
+                    centerY: graph.topMargin
+                    settingName: i18n("Follow delay")
+                    exactKey: "zoomFollowDelay"
+                    suffix: i18n("ms")
+                    kind: StageHandle.Dot
+                    value: editor.followDelay
+                    minimumValue: 0
+                    maximumValue: editor.maximumFollowDelay
+                    stepSize: 10
+                    axis: Qt.vector2d(1, 0)
+                    path: value => Qt.point(editor._reachOf(value) * graph.pixelsPerMs, 0)
+                    valueText: editor.followWords(editor.followDelay)
+                    // A drag that ends beside the pointer means on it.
+                    onMoved: value => editor.followDelayPicked(pressed && value < 20 ? 0 : Math.round(value))
+                }
+
                 StageHandle {
                     id: outFootHandle
                     centerX: graph.outFoot
@@ -663,15 +811,17 @@ Item {
             }
         }
 
-        ZoomedIcon {
-            Layout.preferredWidth: height
+        FollowSample {
+            Layout.preferredWidth: Math.min(Kirigami.Units.gridUnit * 10, editor.width * 0.22)
             Layout.preferredHeight: Kirigami.Units.gridUnit * 5
             Layout.alignment: Qt.AlignVCenter
-            source: editor.iconSource
-            fallback: editor.iconFallback
+            count: 2
             zoomFactor: editor.zoomFactor
-            amount: graph.amount
+            amount: held ? 1 : graph.amount
             running: graph.running
+            held: followHandle.pressed
+            pointerSlot: editor._travelled(editor._pointerTravel)
+            waveSlot: editor._travelled(editor._pointerTravel + editor.followDelay)
         }
     }
 }

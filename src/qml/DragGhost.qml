@@ -36,13 +36,12 @@ Item {
     /// Dock item whose slot the icon flies into; it stays hidden until then.
     readonly property Item hiddenItem: _landed ? null : _landingItem
     /// Where the icon's centre is headed, whatever the animations are doing.
-    readonly property point restCentre: Qt.point(pointer.x - _grab.x / _fromScale,
-                                                 pointer.y - _grab.y / _fromScale)
+    readonly property point restCentre: Qt.point(pointer.x - _grab.x, pointer.y - _grab.y)
 
     /// The icon arrived in its slot, or the slot went away before that.
     signal landed()
 
-    /// Pick up @p item, pressed at @p grab from its icon's centre.
+    /// Pick up @p item, pressed at @p grab from its icon's centre, in rest size.
     function lift(item, grab) {
         finish()
         _source = item.iconSource
@@ -53,7 +52,7 @@ Item {
         _fromDarkness = item.iconDarkness
         _grab = grab
         let centre = _iconCentre(item)
-        _lag = Qt.point(centre.x - (pointer.x - grab.x), centre.y - (pointer.y - grab.y))
+        _lag = Qt.point(centre.x - (pointer.x - grab.x * _fromScale), centre.y - (pointer.y - grab.y * _fromScale))
         shown = true
         liftAnimation.restart()
     }
@@ -122,9 +121,8 @@ Item {
             let target = _iconCentre(_landingItem)
             return Qt.point(_mix(_landFrom.x, target.x, progress), _mix(_landFrom.y, target.y, progress))
         }
-        let shrink = iconScale / _fromScale
-        return Qt.point(pointer.x - _grab.x * shrink + _lag.x * (1 - _lift),
-                        pointer.y - _grab.y * shrink + _lag.y * (1 - _lift))
+        return Qt.point(pointer.x - _grab.x * iconScale + _lag.x * (1 - _lift),
+                        pointer.y - _grab.y * iconScale + _lag.y * (1 - _lift))
     }
     readonly property real iconScale: _landingItem
         ? _mix(_landFromScale, _landingItem.currentScale, _landing)

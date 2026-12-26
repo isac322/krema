@@ -586,6 +586,7 @@ SettingsPage {
                 // Pinning an app or moving the Trash shifts the indexes.
                 onAppsChanged: stage.currentApp = Qt.binding(() => stage.restingApp)
                 playingIndex: stage.restingApp
+                posesZoomed: page.popupInUse
                 inset: Math.max(0, stage._lift - floatPx)
             }
 

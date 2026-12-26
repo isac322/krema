@@ -57,7 +57,8 @@ filtering, ranking and categories: `tests/unit/test_app_menu_model.cpp`.
 1. Open the menu, type a search, press Escape twice.
 2. Open the menu, click the button again.
 3. Open the menu, click another window.
-4. Open the menu, right-click its button and choose "Settings...".
+4. Open the menu, right-click its button and choose "Settings...". Hold the right
+   button for about 0.1 s, and try slightly different times.
 5. Open the menu, click a task in the dock, holding the button for a moment.
 6. Open and close the menu again within a few milliseconds, many times. Then close
    it and toggle it an odd number of times just as it disappears.

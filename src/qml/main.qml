@@ -131,7 +131,7 @@ Item {
     // Keyboard navigation state
     property bool keyboardNavigating: false
 
-    // The item the left button went down on: { windows, launcher, badge,
+    // The item the left button went down on: { windows, launcher, badge, x, y,
     // background }. Rows can shift, or show another item, before the release.
     property var _pressed: null
 
@@ -591,7 +591,7 @@ Item {
     // in the dock unless the icon was held there until "Remove" showed.
     property Item _pressedItem: null  // held down, not picked up yet
     property point _pressPoint: Qt.point(0, 0)
-    property point _pressGrab: Qt.point(0, 0)  // _pressPoint from the icon's centre
+    property point _pressGrab: Qt.point(0, 0)  // _pressPoint from the icon's centre, at rest size
     property Item _dragItem: null  // picked up; null as soon as its app goes away
     readonly property bool _dragActive: _dragItem !== null
     readonly property int _dragSourceIndex: _dragItem ? _dragItem.index : -1
@@ -659,11 +659,12 @@ Item {
         onTriggered: dragGhost.removing = true
     }
 
-    function _pressItem(item, x, y) {
+    function _pressItem(target, x, y) {
+        const item = target.item
         _pressedItem = item
         _pressPoint = Qt.point(x, y)
-        let centre = item.mapToItem(root, item.iconCentre.x, item.iconCentre.y)
-        _pressGrab = Qt.point(x - centre.x, y - centre.y)
+        const point = _pointOn(target, x, y)
+        _pressGrab = Qt.point(point.x - item.iconCentre.x, point.y - item.iconCentre.y)
         holdMenuTimer.stepsLeft = 4
         holdMenuTimer.restart()
     }
@@ -829,7 +830,10 @@ Item {
         dragGhost.land(_dragItem)
         _dragItem = null
         // Hover did not follow the drag; zoom where the pointer is now.
-        if (_pointerOnDock) trackPointer(_pointerRootX, _pointerRootY)
+        if (_pointerOnDock) {
+            trackPointer(_pointerRootX, _pointerRootY)
+            dockPanel.placeZoom(dockPanel.mouseX)
+        }
     }
 
     // Return an item's unscaled rest-slot start in dockPanel coordinates.
@@ -926,11 +930,11 @@ Item {
     function _restCentre(item) {
         return (DockView.isVertical ? dockPanel.restY : dockPanel.restX) + item.itemCenterX
     }
-    // Global visual centre of the item once the zoom has eased in and the
-    // keyboard cursor has arrived. The popup stays where it is put, so it must
-    // not go by where a running animation shows the icon.
+    // Global visual centre of the item once the zoom has eased in and has
+    // caught up with the pointer or the keyboard. The popup stays where it is
+    // put, so it must not go by where a running animation shows the icon.
     function _settledCentre(item) {
-        const cursor = keyboardNavigating ? item.itemCenterX : dockPanel.zoomCursor
+        const cursor = keyboardNavigating ? item.itemCenterX : dockPanel.mouseX
         const layout = dockPanel.zoomLayoutAt(cursor, dockPanel.mouseInside ? 1 : 0)
         const centre = _restCentre(item) + (layout.offsets?.[item.index + _leadingSlots] ?? 0)
         return DockView.isVertical ? root.mapToGlobal(0, centre).y : root.mapToGlobal(centre, 0).x
@@ -970,9 +974,9 @@ Item {
 
     // Span on the secondary axis that keeps the hover of an item: from its
     // resting place to where a running animation has lifted it.
-    function _keptSpan(item) {
-        const span = _secondarySpan(item, item.currentScale)
-        const reach = item.drawnReach * item.currentScale
+    function _keptSpan(item, scale = item.currentScale) {
+        const span = _secondarySpan(item, scale)
+        const reach = item.drawnReach * scale
         if (DockView.edge === 1 || DockView.edge === 3)
             span.near -= reach
         else
@@ -982,11 +986,10 @@ Item {
 
     // The part of it that shows the icon right now. An icon at rest includes
     // the strip of its indicator dots; a lifted one leaves that behind.
-    function _drawnSpan(item) {
-        const span = _keptSpan(item)
+    function _drawnSpan(item, scale = item.currentScale) {
+        const span = _keptSpan(item, scale)
         const lift = item.drawnReach - 2 * item.drawnSwell
         if (lift <= 0) return span
-        const scale = item.currentScale
         const behind = lift * scale + item.secondaryExtent(scale) - root._iconSize * scale
         if (DockView.edge === 1 || DockView.edge === 3)
             span.far -= behind
@@ -1020,8 +1023,9 @@ Item {
         const vertical = DockView.isVertical
         const farPinned = DockView.edge === 1 || DockView.edge === 3
         const surfaceDepth = vertical ? width : height
-        const centre = (vertical ? dockPanel.y : dockPanel.x) + owner.itemCenterX + owner.currentOffset
-        const half = (root._iconSize * owner.currentScale + DockSettings.iconSpacing) / 2
+        const geometry = _geometryOf(owner)
+        const centre = (vertical ? dockPanel.y : dockPanel.x) + owner.itemCenterX + geometry.offset
+        const half = (root._iconSize * geometry.scale + DockSettings.iconSpacing) / 2
         const popupStart = vertical ? PreviewController.contentY : PreviewController.contentX
         const popupEnd = popupStart + (vertical ? PreviewController.contentHeight : PreviewController.contentWidth)
         // Distances from the screen edge: the resting item's end, the popup.
@@ -1198,12 +1202,12 @@ Item {
             return
         }
 
-        const bestIndex = _entryAt(false)
-        const bestItem = isNaN(bestIndex) ? null : _entryItem(bestIndex)
-        if (bestItem) {
+        const target = _targetAt(false)
+        if (target) {
+            _hoverTarget = target // kept for the way from the icon to its preview
             _zoomActive = true  // Activate zoom; stays until mouse leaves panel
-            if (hoveredItem !== bestItem) {
-                _setHoveredEntry(bestIndex)
+            if (hoveredItem !== target.item) {
+                _setHoveredEntry(target.entry)
                 tooltipTimer.restart()
             }
         } else {
@@ -1215,11 +1219,49 @@ Item {
         }
     }
 
-    // The icon under the pointer as it is on screen, also while the zoom
-    // eases in or out. Slots may overlap: the closest icon wins and comes to
-    // the front (z). Past double size, neighbours are held at the screen
-    // edges far from their places, and the one closest at rest is the most
-    // magnified one.
+    // --- What the pointer is on ---
+    // A target is an entry together with the geometry it was chosen by:
+    // { entry, item, scale, offset, drawn }. Whatever asks where the pointer is
+    // on the icon must use this geometry. `drawn` tells that it is the one on
+    // screen, not the one of a glide that is about to end.
+
+    // The last target the pointer hovered.
+    property var _hoverTarget: null
+
+    // The geometry the pointer meets an item in. A glide that is about to end
+    // counts as over: people press where they expect the icon, and before it
+    // has arrived there. Until then, it is what is on screen; so it is for an
+    // icon that was hovered because it is still drawn there. Read from the
+    // layout every time: the zoom moves on under a resting pointer.
+    function _geometryOf(item) {
+        const drawn = _hoverTarget?.item === item && _hoverTarget.drawn
+        return _geometryIn(drawn ? null : dockPanel.settledLayout, item)
+    }
+
+    // The geometry of an item in a zoom layout, or without one on screen.
+    function _geometryIn(layout, item) {
+        if (!layout) return { scale: item.currentScale, offset: item.currentOffset }
+        const slot = item === appMenuButton ? item.zoomSlot : item.index + _leadingSlots
+        return { scale: layout.scales[slot] ?? 1, offset: layout.offsets[slot] ?? 0 }
+    }
+
+    // The target under the pointer, or null. Beside the icons that come to rest
+    // there, what is on screen counts.
+    function _targetAt(acting) {
+        return (dockPanel.settledLayout ? _targetIn(dockPanel.settledLayout, acting) : null)
+            ?? _targetIn(null, acting)
+    }
+
+    // Point (x, y) of root in the target's item at rest size.
+    function _pointOn(target, x, y) {
+        return target.item.pointAt(root, x, y, target.scale, target.offset - target.item.currentOffset)
+    }
+
+    // The icon under the pointer in a zoom layout, or without one as it is on
+    // screen, also while the zoom eases in or out. Slots may overlap: the
+    // closest icon wins and comes to the front (z). Past double size,
+    // neighbours are held at the screen edges far from their places, and the
+    // one closest at rest is the most magnified one.
     // The space around an icon belongs to it only where no icon is drawn:
     // half the spacing on each side, or in place, where nothing moves, a
     // margin around the hovered icon that keeps small movements towards a
@@ -1228,8 +1270,7 @@ Item {
     // @p acting: what a press or the wheel acts on, not what stays hovered. A
     // lifted icon then leaves its place to a neighbour drawn there, and keeps
     // it only on the panel, where people click an icon at rest.
-    // Returns NaN without an entry; -1 can be the app menu button.
-    function _entryAt(acting) {
+    function _targetIn(layout, acting) {
         const inPlace = dockPanel.zoomStyle === 1
         const strong = _maxZoomFactor > 2
         const current = hoveredItem
@@ -1239,15 +1280,16 @@ Item {
         const halfIcon = _iconSize / 2
         const halfSpacing = DockSettings.iconSpacing / 2
         const hysteresis = 0.25 // 0.15 (light) – 0.35 (strong)
-        let bestEntry = NaN
+        let best = null
         let bestDist = Infinity
         let bestRank = -1 // 2: on the icon, 1: on its place on the panel, 0: beside it
         for (let i = _firstEntry; i <= _lastEntry; i++) {
             const item = _hitEntryItem(i)
             if (!item) continue
             const centre = item.itemCenterX
-            const drawnDist = Math.abs(cursor - centre - item.currentOffset)
-            const half = (halfIcon + item.drawnSwell) * item.currentScale
+            const { scale, offset } = _geometryIn(layout, item)
+            const drawnDist = Math.abs(cursor - centre - offset)
+            const half = (halfIcon + item.drawnSwell) * scale
             const sticky = inPlace && item === current
             let rank = drawnDist <= half ? 2 : 0
             if (rank < bestRank
@@ -1258,26 +1300,29 @@ Item {
                 dist = dist / half * (sticky ? 1 - hysteresis : 1)
             if (rank === bestRank && dist >= bestDist) continue
             const within = span => depth >= span.near && depth <= span.far
-            if (!within(acting ? _drawnSpan(item) : _keptSpan(item))) {
-                if (!acting || rank === 0 || !onPanel || !within(_keptSpan(item))) continue
+            if (!within(acting ? _drawnSpan(item, scale) : _keptSpan(item, scale))) {
+                if (!acting || rank === 0 || !onPanel || !within(_keptSpan(item, scale))) continue
                 rank = 1
                 if (rank < bestRank || (rank === bestRank && dist >= bestDist)) continue
             }
-            bestEntry = i
+            best = { entry: i, item: item, scale: scale, offset: offset, drawn: layout === null }
             bestDist = dist
             bestRank = rank
         }
-        return bestEntry
+        return best
     }
 
-    // The item a press or the wheel acts on: the hovered one, unless an
-    // animation has lifted that away from the pointer.
+    // What a press or the wheel acts on: the hovered item, unless an animation
+    // has lifted that away from the pointer.
     function _pointerTarget() {
-        if (_animationReach <= 0 || keyboardNavigating || _hoverHeld) return hoveredItem
-        const entry = _entryAt(true)
-        return isNaN(entry) ? null : _entryItem(entry)
+        if (_animationReach > 0 && !keyboardNavigating && !_hoverHeld) return _targetAt(true)
+        if (!hoveredItem) return null
+        return _hoverTarget?.item === hoveredItem ? _hoverTarget
+            : Object.assign({ item: hoveredItem }, _geometryIn(null, hoveredItem))
     }
-    // { item } when a press went to another item than the hovered one.
+    // { item, lifted } when a press fixed what the click acts on: it went to
+    // another item than the hovered one (lifted), or the zoom was still
+    // following the pointer and may bring a neighbor there before the release.
     property var _aimed: null
 
     // The hovered icon is lifted, and the pointer above the panel is where it
@@ -1289,10 +1334,11 @@ Item {
         if (!item || item === appMenuButton || item.drawnReach <= 0) return false
         const depth = dockPanel.mouseY
         if (depth >= 0 && depth <= (DockView.isVertical ? dockPanel.width : dockPanel.height)) return false
-        if (Math.abs(dockPanel.mouseX - item.itemCenterX - item.currentOffset) > _iconSize / 2 * item.currentScale)
+        const { scale, offset } = _geometryOf(item)
+        if (Math.abs(dockPanel.mouseX - item.itemCenterX - offset) > _iconSize / 2 * scale)
             return false
-        const kept = _keptSpan(item)
-        const drawn = _drawnSpan(item)
+        const kept = _keptSpan(item, scale)
+        const drawn = _drawnSpan(item, scale)
         return depth >= kept.near && depth <= kept.far && (depth < drawn.near || depth > drawn.far)
     }
     // Once the icon is back, a pointer that still moves there gets an enter
@@ -1433,10 +1479,12 @@ Item {
             else if (!root.keyboardNavigating || mouse.button === Qt.RightButton)
                 root.trackPointer(mouse.x, mouse.y)
             const target = root._pointerTarget()
-            root._aimed = target === root.hoveredItem ? null : { item: target }
+            const lifted = (target?.item ?? null) !== root.hoveredItem
+            root._aimed = lifted || dockPanel.zoomCursor !== dockPanel.mouseX
+                ? { item: target?.item ?? null, lifted: lifted } : null
             // Like any menu button, this one acts on the press.
             // Sliding onto a task before the release does not click that task.
-            if (target && target === root.appMenuButton && mouse.button === Qt.LeftButton) {
+            if (target && target.item === root.appMenuButton && mouse.button === Qt.LeftButton) {
                 root._pressConsumed = true
                 root.toggleAppMenu()
                 return
@@ -1445,15 +1493,18 @@ Item {
             if (mouse.button === Qt.LeftButton) {
                 // The pressed item, not the one under the pointer once it has
                 // moved: on a busy machine that is a neighbor.
-                const item = target
+                const item = target?.item ?? null
                 root._pressed = item ? {
+                    target: target,
                     windows: DockModel.windowIds(item.index),
                     launcher: DockModel.launcherUrl(item.index),
-                    badge: item.badgeAt(dockMouseArea, mouse.x, mouse.y),
+                    badge: item.badgeAt(root._pointOn(target, mouse.x, mouse.y)),
+                    x: mouse.x,
+                    y: mouse.y,
                     background: item.isBackground
                 } : null
                 // A press on a speaker badge mutes; it never drags the icon.
-                if (item && !root._pressed.badge) root._pressItem(item, mouse.x, mouse.y)
+                if (item && !root._pressed.badge) root._pressItem(target, mouse.x, mouse.y)
             }
         }
 
@@ -1467,6 +1518,7 @@ Item {
             if (containsMouse) {
                 root._pointerOnDock = true
                 root.trackPointer(mouse.x, mouse.y)
+                dockPanel.placeZoom(dockPanel.mouseX) // not from where the drag began
                 tooltipTimer.stop()
             }
         }
@@ -1480,8 +1532,8 @@ Item {
             // held menu or a press of the app menu button.
             if (root._pressConsumed) return
             // The place a lifted icon left empty belongs to the window below.
-            if (root._aimed && !root._aimed.item) return
-            const index = root._aimed ? root._aimed.item.index ?? -1 : root.hoveredIndex
+            if (root._aimed?.lifted && !root._aimed.item) return
+            const index = root._aimed ? root._aimed.item?.index ?? -1 : root.hoveredIndex
             if (mouse.button === Qt.RightButton) {
                 if (index >= 0)
                     DockContextMenu.showForTask(index)
@@ -1492,7 +1544,13 @@ Item {
             if (mouse.button === Qt.LeftButton) {
                 const pressed = root._pressed
                 const item = dockRepeater.itemAt(index)
-                const onBadge = item?.badgeAt(dockMouseArea, mouse.x, mouse.y) ?? false
+                // The pressed icon as it was pressed: the zoom and a bounce may
+                // have moved its badge since, also under a resting pointer.
+                const samePlace = item && mouse.x === pressed?.x && mouse.y === pressed.y
+                const target = !item ? null : pressed?.target.item === item ? pressed.target
+                    : Object.assign({ item: item }, root._geometryOf(item))
+                const onBadge = samePlace ? pressed.badge
+                    : target !== null && item.badgeAt(root._pointOn(target, mouse.x, mouse.y))
                 root._pressed = null
                 // On a badge or an item that comes and goes, a click counts
                 // only when pressed and released on the same one.
@@ -1533,7 +1591,7 @@ Item {
         // Mouse wheel: cycle through child windows of the hovered app
         onWheel: function(wheel) {
             if (root._hoverHeld) return
-            const index = root._pointerTarget()?.index ?? -1
+            const index = root._pointerTarget()?.item.index ?? -1
             if (index < 0) return
             if (wheel.angleDelta.y > 0) {
                 DockActions.cycleWindows(index, false)
@@ -1794,23 +1852,51 @@ Item {
         // scale over their neighbours, nothing moves).
         readonly property int zoomStyle: DockSettings.zoomStyle
 
-        // Last valid primary-axis cursor. Kept when the pointer leaves so the
-        // zoom-out animation collapses around the point the cursor left from.
-        property real zoomCursor: 0
-        onMouseXChanged: zoomCursor = mouseX
-        Behavior on zoomCursor {
-            enabled: root.keyboardNavigating
-            NumberAnimation {
-                duration: Kirigami.Units.shortDuration
-                easing.type: Easing.OutCubic
+        // Where on the primary axis the zoom is drawn. With a follow delay it
+        // glides after a pointer that stays on the dock; one that enters, also
+        // while an earlier zoom still collapses, finds it at its own position.
+        // Kept when the pointer leaves, so the zoom collapses around the point
+        // the cursor left from.
+        readonly property real zoomCursor: glide.position
+        PointerGlide {
+            id: glide
+            delay: zoomProfile.effectiveGlideDuration
+        }
+        function placeZoom(position) {
+            keyboardMove.stop()
+            glide.position = position
+        }
+        onMouseXChanged: {
+            if (root.keyboardNavigating) {
+                placeZoom(zoomCursor)
+                keyboardMove.to = mouseX
+                keyboardMove.start()
+            } else if (root._maxZoomFactor > 1 && mouseInside && zoomAmount > 0) {
+                keyboardMove.stop()
+                glide.moveTo(mouseX)
+            } else {
+                placeZoom(mouseX)
             }
         }
+        onMouseInsideChanged: if (mouseInside && !root.keyboardNavigating) placeZoom(mouseX)
+        // Nothing is left to see: do not glide on.
+        onZoomAmountChanged: if (zoomAmount <= 0 && !root.keyboardNavigating) placeZoom(mouseX)
+        // Where the icons come to rest, once the glide is about to end. The
+        // short glide of Natural is about to end all the time.
+        readonly property var settledLayout: glide.arriving && mouseInside ? zoomLayoutAt(mouseX, zoomAmount) : null
+        onSettledLayoutChanged: scheduleHoverUpdate()
+        NumberAnimation {
+            id: keyboardMove
+            target: glide
+            property: "position"
+            duration: Kirigami.Units.shortDuration
+            easing.type: Easing.OutCubic
+        }
 
-        // Global zoom amount (0 = rest, 1 = full zoom): the only animated zoom
-        // quantity, for both zoom styles. It eases in when the pointer enters
-        // and out when it leaves; per-icon scales/offsets and the background
-        // growth track the layout directly, so moving the pointer along the
-        // dock never lags.
+        // Global zoom amount (0 = rest, 1 = full zoom), for both zoom styles.
+        // It eases in when the pointer enters and out when it leaves. It and
+        // zoomCursor are the only animated zoom quantities: per-icon
+        // scales/offsets and the background growth track the layout directly.
         property real zoomAmount: mouseInside ? 1.0 : 0.0
         ZoomAnimationProfile { id: zoomProfile }
         // Direction comes from Behavior.targetValue (set before the animation
@@ -2583,6 +2669,7 @@ Item {
         // A file dragged onto Trash names what the drop will do.
         readonly property bool dropHint: externalDropArea.overTrash
         readonly property Item anchorItem: dropHint ? dropAnchor : root.hoveredItem
+        readonly property real anchorOffset: anchorItem ? root._geometryOf(anchorItem).offset : 0
         readonly property Item dropAnchor: externalDropArea.dropTarget
         // Rows can go away before the hover is re-tested; there is no item to
         // point at then.
@@ -2608,7 +2695,7 @@ Item {
             if (DockView.edge === 2) return dockPanel.x + dockPanel.width + gap  // Left → right
             if (DockView.edge === 3) return dockPanel.x - width - gap            // Right → left
             // Visual centre: rest centre plus the animated zoom offset (Scale keeps the centre)
-            let centred = dockPanel.x + root._primaryRestSlotStart(anchorItem) + anchorItem.width / 2 + anchorItem.currentOffset - width / 2
+            let centred = dockPanel.x + root._primaryRestSlotStart(anchorItem) + anchorItem.width / 2 + anchorOffset - width / 2
             // Long names at the end of a crowded row stay on screen
             return Math.max(0, Math.min(centred, root.width - width))
         }
@@ -2616,7 +2703,7 @@ Item {
             if (!anchorItem) return 0
             if (DockView.edge === 0) return dockPanel.y + dockPanel.height + gap  // Top → below
             if (DockView.edge === 1) return dockPanel.y - height - gap            // Bottom → above
-            return dockPanel.y + root._primaryRestSlotStart(anchorItem) + anchorItem.height / 2 + anchorItem.currentOffset - height / 2
+            return dockPanel.y + root._primaryRestSlotStart(anchorItem) + anchorItem.height / 2 + anchorOffset - height / 2
         }
 
         Kirigami.Theme.colorSet: Kirigami.Theme.Tooltip

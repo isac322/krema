@@ -464,7 +464,8 @@ Item {
                         media: PreviewController.media
                         active: PreviewController.visible
                         keyboard: PreviewController.previewKeyboardActive
-                        headroom: mediaArea.y + popupContent.anchors.margins
+                        popoverParent: popup
+                        popoverOrigin: Qt.point(popupContent.x + mediaArea.x + mediaLoader.x, popupContent.y + mediaArea.y)
                         pointer: surfaceHover
                     }
                 }

@@ -23,8 +23,12 @@ ColumnLayout {
     property bool active: true
     /// Driven from the keyboard: volume changes then show the slider for a moment.
     property bool keyboard: false
-    /// Free height above the controls that the volume slider may cover.
-    property real headroom: 0
+    /// Holds the volume slider, which opens above the controls. It has to lie
+    /// inside its parent: Qt 6.11 and later can skip the children of an item
+    /// for a pointer outside that item.
+    property Item popoverParent: null
+    /// Where the controls start in `popoverParent`.
+    property point popoverOrigin: Qt.point(0, 0)
     /// Follows the pointer over the whole popup. A handler on the volume
     /// slider itself can lose the pointer when a drag ends under it.
     property HoverHandler pointer: null
@@ -399,6 +403,7 @@ ColumnLayout {
         Rectangle {
             id: volumePopover
             objectName: "volumePopover"
+            parent: root.popoverParent ?? transport
             readonly property bool hovered: {
                 if (!root.pointer?.hovered)
                     return false
@@ -418,11 +423,12 @@ ColumnLayout {
                 }
             }
 
-            anchors.horizontalCenter: speakerButton.horizontalCenter
+            x: root.popoverOrigin.x + transport.x + speakerButton.x
             // Touches the button, so the pointer crosses no gap.
-            y: speakerButton.y - height
+            readonly property real bottomEdge: root.popoverOrigin.y + transport.y + speakerButton.y
+            y: bottomEdge - height
             width: speakerButton.width
-            height: Math.min(Kirigami.Units.gridUnit * 6, root.headroom + transport.y + speakerButton.y - Kirigami.Units.smallSpacing)
+            height: Math.min(Kirigami.Units.gridUnit * 6, bottomEdge - Kirigami.Units.smallSpacing)
             radius: Kirigami.Units.cornerRadius
             color: Kirigami.Theme.backgroundColor
             border.width: 1

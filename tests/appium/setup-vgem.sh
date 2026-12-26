@@ -31,6 +31,13 @@
 # platform bus, and libdrm < 2.4.126 does not enumerate faux devices at all:
 # with a faux vgem those KWin versions composite with QPainter or fail to
 # allocate buffers on the render node.
+#
+# vgem maps its buffers write-combined, for devices that do not snoop the CPU
+# caches. Here only CPUs touch them (llvmpipe, KWin), which agree through their
+# caches, so the module is built with cached mappings. Every read of a
+# write-combined buffer bypasses the cache, and blending reads the target:
+# KWin < 6.8, which renders into vgem buffers (later ones use udmabuf), needed
+# 0.5 s for a 1024x768 screenshot and most of the CPU time of the E2E suite.
 
 set -eu
 
@@ -97,6 +104,13 @@ if grep -q 'faux_device_create' "$work/vgem_drv.c"; then
         -e 's|faux_device_destroy(|platform_device_unregister(|g' \
         "$work/vgem_drv.c"
     echo "[setup-vgem] registering vgem as a platform device"
+fi
+
+if grep -q 'map_wc = true;' "$work/vgem_drv.c"; then
+    sed -i 's|map_wc = true;|map_wc = false;|' "$work/vgem_drv.c"
+    echo "[setup-vgem] mapping vgem buffers cached"
+else
+    echo "[setup-vgem] warning: no map_wc in vgem_drv.c, buffers may be slow to read" >&2
 fi
 
 printf 'obj-m := vgem.o\nvgem-y := vgem_drv.o vgem_fence.o\n' >"$work/Makefile"

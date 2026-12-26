@@ -719,3 +719,23 @@ render job reports that no frame is in flight.
   animates with slow frames is never hidden.
 - Count buffers that are attached but not committed (`WAYLAND_DEBUG=client`).
   The losses are far easier to catch than the freeze they lead to.
+
+## 31. Reading vgem memory is uncached (2026-12, E2E run time)
+
+**Symptom:** The E2E suite took up to twice as long on some distros. All of
+them ran KWin < 6.8, and KWin itself used up to 29 times the CPU time it used
+on the others, while Krema's stayed the same everywhere.
+
+**Cause:** vgem maps its buffers write-combined. KWin's virtual backend renders
+into them, and llvmpipe reads the target to blend, so each read bypassed the
+cache: a 1024x768 screenshot took 0.5 s. KWin 6.8 allocates from udmabuf
+instead.
+
+**Fix:** `tests/appium/setup-vgem.sh` builds vgem with cached mappings
+(0.5 s -> 30 ms). Only CPUs touch the buffers, so they stay coherent.
+
+**Key lessons:**
+- Compare CPU time per process between a fast and a slow target before
+  changing the tests. Test times rose evenly, which looked like slow runners.
+- A session that composites on a real GPU does not show this. Measure on the
+  renderer CI uses.

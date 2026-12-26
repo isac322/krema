@@ -221,16 +221,16 @@ export KREMA_E2E_ARTIFACTS="${KREMA_E2E_ARTIFACTS:-$repo/tests/appium/artifacts-
 # host gets, computed from its online CPUs. Tune it here and nowhere else.
 #
 # A session mostly waits (settling, hover and hide delays, paced input) and
-# needs about a third of a CPU and 250 MB, so there are 5 sessions per 2 CPUs.
-# Measured with 4 and 16 CPUs: fewer leave CPUs idle, more only slow each other
-# down.
+# needs about half a CPU and 250 MB, so there are 3 sessions per 2 CPUs. The rest
+# is headroom: some tests check real-time windows (a 190 ms pointer entry, a 3 s
+# reveal), which sessions that wait for a CPU miss.
 auto_workers() {
     local cpus
     cpus="$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)"
     if ! [[ "$cpus" =~ ^[0-9]+$ ]] || (( cpus < 1 )); then
         cpus=1
     fi
-    echo $(( cpus * 5 / 2 ))
+    echo $(( (cpus * 3 + 1) / 2 ))
 }
 
 shards="${KREMA_E2E_SHARDS:-1}"

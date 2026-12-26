@@ -124,7 +124,7 @@ What it does (each phase prints `[distro] <phase>: <seconds>s`):
    without it krema cannot raise its own Settings window from the dock.
    Tier 2 keeps the checks off: a krema built from source has no installed
 
-   With `KREMA_E2E_SHARDS=N` (or `auto`: five sessions per two CPUs, because a
+   With `KREMA_E2E_SHARDS=N` (or `auto`: three sessions per two CPUs, because a
    session mostly waits) `N` workers (`e2e-pool.sh`) each run one `run-e2e.sh`
    container at a time. Every output count has a claim queue
    (`KREMA_E2E_WORKQUEUE`) that the sessions take tests from; a worker whose
@@ -285,7 +285,7 @@ reported and only then pinned with a `xfail(strict=True)` conditioned on
 
 ## CI
 
-`.github/workflows/distro-e2e.yml` runs every target as its own job on a
+`.github/workflows/distro-e2e.yml` runs the targets two per job on a
 GitHub-hosted `ubuntu-latest` (amd64) runner, so `arch` and
 `opensuse-slowroll` run natively there. It triggers on pull requests touching
 the product (`src/`, `packaging/`, `CMakeLists.txt`, `LICENSES/`), the
@@ -295,8 +295,9 @@ catch drift in the rolling distros), and on demand (`workflow_dispatch`,
 optional `targets` input: comma/space separated ids, default `all`). The
 release procedure (`.agents/skills/release/SKILL.md`) dispatches it on `master`
 and waits for it to pass before tagging. A newer push to a pull request
-cancels its running jobs; `fail-fast` is off, so one distro's failure does
-not hide another's.
+cancels its running jobs; `fail-fast` is off and a job goes on to its second
+target, so one distro's failure does not hide another's. The steps of one
+target are in `.github/actions/distro-e2e/`.
 
 Each job logs in to ghcr.io with the job's `GITHUB_TOKEN` (`packages:
 read`) and loads the platform-bus vgem (see Running): the module comes from
@@ -306,7 +307,7 @@ headers and builds it. The job restores the target's ccache
 (`KREMA_CCACHE_DIR`, keyed on the builder reference; saved only by
 default-branch runs, which is where Actions caches are shared with every
 pull request). It then runs `tests/distro/run-distro-e2e.sh <target> -rs`
-with `KREMA_E2E_SHARDS=auto` (10 workers on 4-vCPU
+with `KREMA_E2E_SHARDS=auto` (6 workers on 4-vCPU
 runners; the test durations and compiled test files of the default branch are
 restored from the Actions cache): concurrent `kwin_wayland --virtual` sessions compositing with OpenGL
 through llvmpipe on the vgem device (all targets, including `ubuntu-25.04`; its old

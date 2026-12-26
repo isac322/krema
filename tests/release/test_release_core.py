@@ -372,6 +372,20 @@ class GateTests(unittest.TestCase):
             "jobs": jobs,
         }
 
+    def test_a_job_may_run_several_targets(self) -> None:
+        def paired(conclusion: str) -> dict:
+            first, *rest = self.EXPECTED
+            run = self.run_(1, targets=[", ".join((first, rest[0])), *rest[1:]])
+            run["jobs"][1]["conclusion"] = conclusion
+            return run
+
+        decision = release.classify_runs([paired("success")], self.EXPECTED, COMMIT)
+        self.assertEqual(decision["status"], "ready")
+        decision = release.classify_runs([paired("failure")], self.EXPECTED, COMMIT)
+        self.assertNotEqual(decision["status"], "ready")
+        for target in self.EXPECTED[:2]:
+            self.assertIn(target, " ".join(decision["runs"][0]["problems"]))
+
     def test_targets_follow_the_tagged_file(self) -> None:
         tsv = (
             "# header\n\n"

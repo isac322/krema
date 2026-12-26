@@ -56,11 +56,6 @@ QtObject {
     property int appMenuPosition: 0
     property int attentionAnimation: 2
     property int attentionAnimationDuration: 5
-    property int badgeDisplayMode: 0
-    property int badgePosition: 0
-    property bool audioIndicator: true
-    property bool badgeUseAccentColor: true
-    property string badgeCustomColor: "#e93a40"
     property real otherDesktopOpacity: 0.4
     property bool borderEnabled: false
     property int borderWidth: 1
@@ -71,6 +66,7 @@ QtObject {
     property bool previewMediaControls: true
     property bool backgroundPlayers: true
     property int previewHoverDelay: 500
+    property int previewHideDelay: 200
     property int singleWindowClickAction: 0
     property int groupedWindowClickAction: 0
     property int previewThumbnailSize: 200
@@ -85,7 +81,7 @@ QtObject {
 
     // Restores every property listed in _resettable to its declared value.
     readonly property var _resettable: ["edge", "visibilityMode", "dodgeActiveOnly", "showDelay", "hideDelay", "revealTriggerLocation",
-        "revealOnAttention", "attentionRevealDuration", "floating", "floatingMargin", "backgroundStyle", "backgroundOpacity", "useAccentColor", "useSystemColor", "tintColor", "iconNormalization", "iconSize", "iconSpacing", "maxZoomFactor", "zoomStyle", "zoomSpreadFactor", "zoomAnimationPreset", "zoomInDuration", "zoomOutDuration", "zoomInEasing", "zoomOutEasing", "zoomFollowDelay", "iconOpacityActive", "iconOpacityInactive", "iconOpacityMinimized", "iconScale", "cornerRadius", "floatingMarginReference", "reserveScreenSpace", "separateLaunchers", "showTrash", "trashSlot", "appMenuEnabled", "appMenuPosition", "attentionAnimation", "attentionAnimationDuration", "badgeDisplayMode", "badgePosition", "audioIndicator", "badgeUseAccentColor", "badgeCustomColor", "otherDesktopOpacity", "borderEnabled", "borderWidth", "borderColorSource", "borderColor", "previewEnabled", "previewHoverDelay", "singleWindowClickAction", "groupedWindowClickAction", "previewThumbnailSize", "previewMediaControls", "backgroundPlayers", "shadowEnabled", "shadowElevation", "shadowLightX", "shadowLightY", "shadowLightZ", "shadowLightRadius", "shadowColor", "shadowIntensity"]
+        "revealOnAttention", "attentionRevealDuration", "floating", "floatingMargin", "backgroundStyle", "backgroundOpacity", "useAccentColor", "useSystemColor", "tintColor", "iconNormalization", "iconSize", "iconSpacing", "maxZoomFactor", "zoomStyle", "zoomSpreadFactor", "zoomAnimationPreset", "zoomInDuration", "zoomOutDuration", "zoomInEasing", "zoomOutEasing", "zoomFollowDelay", "iconOpacityActive", "iconOpacityInactive", "iconOpacityMinimized", "iconScale", "cornerRadius", "floatingMarginReference", "reserveScreenSpace", "separateLaunchers", "showTrash", "trashSlot", "appMenuEnabled", "appMenuPosition", "attentionAnimation", "attentionAnimationDuration", "otherDesktopOpacity", "borderEnabled", "borderWidth", "borderColorSource", "borderColor", "previewEnabled", "previewHoverDelay", "previewHideDelay", "singleWindowClickAction", "groupedWindowClickAction", "previewThumbnailSize", "previewMediaControls", "backgroundPlayers", "shadowEnabled", "shadowElevation", "shadowLightX", "shadowLightY", "shadowLightZ", "shadowLightRadius", "shadowColor", "shadowIntensity"]
     property var _defaults: ({})
     Component.onCompleted: {
         for (const k of _resettable) _defaults[k] = this[k]

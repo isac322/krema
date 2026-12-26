@@ -15,6 +15,7 @@ add_executable(krema_unit_tests
     test_attention_reveal.cpp
     test_background_opacity.cpp
     test_border_color.cpp
+    test_decorations.cpp
     test_settings_autosave.cpp
     test_settings_history.cpp
     test_settings_migration.cpp

@@ -47,6 +47,138 @@ Item {
                                                    WinIdList: extra?.IsWindow === false ? [] : ["w-" + n] }, extra))
         }
 
+        function test_windowCountsStayApartWhileZooming_data() {
+            return [
+                { tag: "full-dock", count: 26, style: 0, zoom: 2, makesRoom: false },
+                { tag: "room-to-grow", count: 10, style: 0, zoom: 2, makesRoom: true },
+                { tag: "in-place", count: 10, style: 1, zoom: 2, makesRoom: false },
+                { tag: "8x", count: 10, style: 0, zoom: 8, makesRoom: false },
+                { tag: "8x-full-dock", count: 26, style: 0, zoom: 8, makesRoom: false },
+                { tag: "8x-in-place", count: 10, style: 1, zoom: 8, makesRoom: false },
+            ]
+        }
+
+        // A dock that already fills the output cannot make room for magnified
+        // icons; their window counts must not cover each other.
+        function test_windowCountsStayApartWhileZooming(data) {
+            DockSettings.iconSize = 24
+            DockSettings.iconSpacing = 0
+            DockSettings.maxZoomFactor = data.zoom
+            DockSettings.zoomStyle = data.style
+            Decorations.windows.style = Decoration.Number
+            DockSettings.previewEnabled = false
+            root.width = 640
+            for (let i = 0; i < data.count; ++i)
+                DockModel.tasksModel.addTask({ display: "App" + i, AppId: "app" + i, IsWindow: true, ChildCount: 12 })
+            let dock = makeDock(data.count)
+            let all = items(dock)
+            let middle = Math.floor(data.count / 2)
+            hoverItem(all[middle])
+            tryVerify(() => all[middle].currentScale > data.zoom * 0.95, 3000, "icon not magnified")
+            let pills = all.map(item => T.findFirst(item, o => o.rimOverlap !== undefined))
+            for (let i = 0; i + 1 < pills.length; ++i) {
+                let a = pills[i].mapToItem(dock, 0, 0, pills[i].width, pills[i].height)
+                let b = pills[i + 1].mapToItem(dock, 0, 0, pills[i + 1].width, pills[i + 1].height)
+                verify(a.x + a.width <= b.x + 0.01, "counts " + i + " and " + (i + 1) + " overlap by " + (a.x + a.width - b.x))
+            }
+            // With room to grow, indicators must not follow the zoom.
+            compare(all[0].parent.parent._zoomMakesRoom, data.makesRoom)
+        }
+
+        Component {
+            id: spyComponent
+            SignalSpy {}
+        }
+
+        function test_zoomOnlyMovesDecorations_data() {
+            const looks = {
+                default: ["", "", "", ""],
+                numbers: ["style=number", "background=pill", "style=number;slot=top-left", "slot=bottom-left"],
+                large: ["style=number;size=1.2", "background=pill;size=1.25", "size=1.6", "size=1.2"],
+                crowded: ["slot=right;size=1.6;background=pill", "slot=right;size=1.6", "style=number;slot=left;size=1.6", "slot=right;size=1.6"],
+            }
+            const rows = []
+            for (const zoomStyle of [0, 1])
+                for (const icon of zoomStyle ? [24] : [24, 48])
+                    for (const look in looks)
+                        for (const zoom of look === "crowded" ? [2.5, 8] : [2.5])
+                            rows.push({ tag: [zoomStyle ? "in-place" : "parabolic", icon, look, zoom + "x"].join("-"), zoomStyle: zoomStyle, icon: icon, zoom: zoom, look: looks[look] })
+            return rows
+        }
+
+        // The arrangement of the decorations is solved for a change of what
+        // there is to show or how, never for a frame of the zoom.
+        function test_zoomOnlyMovesDecorations(data) {
+            Object.assign(DockSettings, { iconSize: data.icon, iconSpacing: 4, maxZoomFactor: data.zoom, zoomStyle: data.zoomStyle, previewEnabled: false })
+            const kinds = [Decoration.Windows, Decoration.Badge, Decoration.Progress, Decoration.Audio]
+            kinds.forEach((kind, i) => Decorations.at(kind).spec = data.look[i])
+            const count = data.icon === 24 ? 27 : 13
+            for (let i = 0; i < count; ++i) {
+                const url = "applications:app" + i + ".desktop"
+                DockModel.tasksModel.addTask({ display: "App" + i, AppId: "app" + i, LauncherUrl: url, LauncherUrlWithoutIcon: url,
+                    IsWindow: true, IsActive: true, ChildCount: 12, WinIdList: ["w-" + i] })
+                LauncherEntryTracker.setEntry(url, { count: 23, countVisible: true, progress: 60, progressVisible: true })
+                DockModel.media.setIndicator(i, 1)
+            }
+            const dock = makeDock(count)
+            const all = items(dock)
+            const layers = all.map(item => T.findFirst(item, o => o.decorationRect !== undefined))
+            for (const kind of kinds) tryVerify(() => layers.every(layer => layer.decorationRect(kind) !== null), 3000, "decoration " + kind)
+            const panel = layers[0]._row?.parent ?? all[0].parent.parent
+            verify(!panel._zoomMakesRoom, "the dock is not nearly full")
+            wait(300)
+            const styles = () => JSON.stringify(layers.map(layer => layer._arrangement.places.map(place => place?.simple)))
+            const before = styles()
+            const spies = layers.map(layer => createTemporaryObject(spyComponent, stage, { target: layer, signalName: "_arrangementChanged" }))
+
+            let largest = 1
+            let smallestPitch = Infinity
+            const start = all[0].mapToItem(stage, all[0].width / 2, all[0].height / 2)
+            const end = all[count - 1].mapToItem(stage, all[count - 1].width / 2, all[count - 1].height / 2)
+            for (let step = 0; step <= 60; ++step) {
+                mouseMove(stage, start.x + (end.x - start.x) * step / 60, start.y)
+                wait(8)
+                largest = Math.max(largest, ...all.map(item => item.currentScale))
+                smallestPitch = Math.min(smallestPitch, ...all.map(item => item.indicatorPitch))
+                compare(styles(), before)
+            }
+            mouseMove(stage, -1, -1)
+            tryVerify(() => all.every(item => item.currentScale === 1))
+            compare(styles(), before)
+            verify(largest > 2, "zoomed to " + largest)
+            verify(smallestPitch < data.icon + 3, "the indicators never followed the zoom")
+            compare(spies.reduce((sum, spy) => sum + spy.count, 0), 0, "arrangements during the sweep")
+        }
+
+        function test_dotsStayApartWhileZooming_data() {
+            const rows = []
+            for (const zoomStyle of [0, 1])
+                for (const spec of ["", "size=1.6", "size=1.6;background=pill"])
+                    for (const spacing of [0, 4])
+                        rows.push({ tag: (zoomStyle ? "in-place" : "parabolic") + "-" + spacing + "-" + spec, zoomStyle: zoomStyle, spacing: spacing, spec: spec })
+            return rows
+        }
+        function test_dotsStayApartWhileZooming(data) {
+            Object.assign(DockSettings, { iconSize: 24, iconSpacing: data.spacing, maxZoomFactor: 2.0, zoomStyle: data.zoomStyle, previewEnabled: false })
+            Decorations.windows.spec = data.spec
+            root.width = 640
+            const count = data.spacing ? 21 : 25
+            for (let i = 0; i < count; ++i)
+                DockModel.tasksModel.addTask({ display: "App" + i, AppId: "app" + i, IsWindow: true, IsActive: true, ChildCount: 12 })
+            const dock = makeDock(count)
+            const all = items(dock)
+            const middle = Math.floor(count / 2)
+            hoverItem(all[middle])
+            tryVerify(() => all[middle].currentScale > 1.95, 3000, "icon not magnified")
+            const layers = all.map(item => T.findFirst(item, o => o.decorationRect !== undefined))
+            const rects = layers.map(layer => {
+                const r = layer.decorationRect(Decoration.Windows)
+                return layer.mapToItem(dock, r.x, r.y, r.width, r.height)
+            })
+            for (let i = 0; i + 1 < rects.length; ++i)
+                verify(rects[i].x + rects[i].width <= rects[i + 1].x + 0.01, "dots " + i + " and " + (i + 1) + " overlap by " + (rects[i].x + rects[i].width - rects[i + 1].x))
+        }
+
         function test_externalDrop_prefers_local_text_uri_over_portal_transfer_url() {
             let drop = {
                 hasUrls: true,
@@ -257,7 +389,7 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
         }
         function test_borderedDotsClearNeighborBadges(data) {
             DockView.edge = data.edge
-            DockSettings.badgePosition = data.position
+            Decorations.badge.slot = T.badgeSlots[data.position]
             DockSettings.attentionAnimation = 0
             DockSettings.iconSize = 24
             DockSettings.iconSpacing = 0
@@ -643,8 +775,8 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             DockSettings.iconSize = data.size
             DockSettings.iconSpacing = data.spacing
             DockSettings.maxZoomFactor = 2.0
-            DockSettings.badgePosition = data.pos
-            DockSettings.badgeDisplayMode = data.mode
+            Decorations.badge.slot = T.badgeSlots[data.pos]
+            Decorations.badge.style = T.badgeStyles[data.mode]
             DockSettings.attentionAnimation = 0
             DockSettings.previewEnabled = false
             let names = []
@@ -1072,8 +1204,9 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             DockSettings.iconSize = 96
             DockSettings.iconSpacing = 2
             DockSettings.maxZoomFactor = 2.0
-            DockSettings.badgePosition = 0
-            DockSettings.badgeDisplayMode = 0
+            Decorations.badge.slot = Decoration.TopRight
+            Decorations.badge.style = Decoration.Number
+            Decorations.status.style = Decoration.Icon
             DockSettings.attentionAnimation = 0
             DockSettings.previewEnabled = false
             let names = []
@@ -1882,6 +2015,77 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             mouseRelease(stage, onBadge().x, onBadge().y, Qt.LeftButton)
             compare(DockModel.media.muteToggles, data.toggles)
             compare(DockActions.callsTo("activate").length, 0)
+        }
+
+        function insideRegion(rect) {
+            const rects = [DockVisibility.panelRect].concat(DockVisibility.extraInputRects)
+            const inset = 0.5
+            const corners = [[inset, inset], [rect.width - inset, inset], [inset, rect.height - inset], [rect.width - inset, rect.height - inset]]
+            return corners.every(([x, y]) => rects.some(r => rect.x + x >= r.x && rect.x + x <= r.x + r.width
+                                                          && rect.y + y >= r.y && rect.y + y <= r.y + r.height))
+        }
+
+        // Next to a badge that hangs over the icon, the speaker still gets
+        // every click on it: the window below must not.
+        function test_speakerBadgeIsInsideTheInputRegion_data() { return dockEdges() }
+        function test_speakerBadgeIsInsideTheInputRegion(data) {
+            DockView.edge = data.edge
+            root.height = 800
+            Object.assign(DockSettings, { iconSize: 96, iconSpacing: 6, maxZoomFactor: 2.0, previewEnabled: false })
+            const slot = [Decoration.Bottom, Decoration.Top, Decoration.Right, Decoration.Left][data.edge]
+            Decorations.badge.slot = slot
+            Decorations.audio.slot = slot
+            addTasks(["A", "B"])
+            const dock = makeDock(2)
+            const item = items(dock)[0]
+            NotificationTracker.setUnread("a", 8)
+            DockModel.media.setIndicator(0, 1)
+            const badge = T.findFirst(item, o => o.objectName === "audioBadge")
+            tryCompare(badge, "opacity", 1)
+            const bounds = () => badge.mapToItem(dock, 0, 0, badge.width, badge.height)
+            tryVerify(() => insideRegion(bounds()), 1000, "at rest " + bounds())
+            hoverItem(item)
+            tryCompare(item, "currentScale", 2.0)
+            tryVerify(() => insideRegion(bounds()), 1000, "zoomed " + bounds())
+            const r = badge.mapToItem(stage, 0, 0, badge.width, badge.height)
+            const [x, y] = [[r.x + r.width / 2, r.y + r.height - 2], [r.x + r.width / 2, r.y + 2],
+                            [r.x + r.width - 2, r.y + r.height / 2], [r.x + 2, r.y + r.height / 2]][data.edge]
+            mouseClick(stage, x, y)
+            compare(DockModel.media.muteToggles, ["w-A"])
+        }
+
+        // The indicator area stops growing at double size, the icon does not:
+        // nothing around it may be cut off at the edge of the surface.
+        function test_strongZoomKeepsDecorationsOnTheSurface_data() { return dockEdges() }
+        function test_strongZoomKeepsDecorationsOnTheSurface(data) {
+            DockView.edge = data.edge
+            root.width = 1000
+            root.height = 800
+            Object.assign(DockSettings, { iconSize: 64, maxZoomFactor: 8.0, floating: false, previewEnabled: false })
+            Decorations.progress.style = Decoration.Number
+            Decorations.windows.spec = "background=pill;size=1.6"
+            const url = "applications:a.desktop"
+            addTasks(["A", "B", "C"], { LauncherUrl: url, LauncherUrlWithoutIcon: url, IsActive: true, ChildCount: 3 })
+            const dock = makeDock(3)
+            const item = items(dock)[1]
+            LauncherEntryTracker.setEntry(url, { progress: 60, progressVisible: true })
+            NotificationTracker.setSniMetadata("b", { overlayIconName: "mail-unread" })
+            NotificationTracker.setUnread("b", 8)
+            const layer = T.findFirst(item, o => o.decorationRect !== undefined)
+            const kinds = [Decoration.Windows, Decoration.Badge, Decoration.Status, Decoration.Progress]
+            for (const kind of kinds) tryVerify(() => layer.decorationRect(kind) !== null, 1000, "kind " + kind)
+            for (const zoomed of [false, true]) {
+                if (zoomed) {
+                    hoverItem(item)
+                    tryVerify(() => item.currentScale > 7.9, 3000, "not magnified")
+                }
+                for (const kind of kinds) {
+                    const inner = layer.decorationRect(kind)
+                    const r = layer.mapToItem(dock, inner.x, inner.y, inner.width, inner.height)
+                    verify(r.x >= -0.5 && r.y >= -0.5 && r.x + r.width <= dock.width + 0.5 && r.y + r.height <= dock.height + 0.5,
+                           "kind " + kind + (zoomed ? " zoomed " : " at rest ") + r + " of " + dock.width + "x" + dock.height)
+                }
+            }
         }
 
         function test_heldSpeakerBadgeDragsNothing() {

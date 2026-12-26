@@ -20,6 +20,7 @@
 
 #include "../isolatedsession.h"
 
+#include "config/decorations.h"
 #include "krema.h"
 #include "models/dockmodel.h"
 #include "models/launcherentrytracker.h"
@@ -101,6 +102,7 @@ App &app()
             QQmlEngine::setObjectOwnership(settings, QQmlEngine::CppOwnership);
             return settings;
         });
+        krema::registerDecorations(settings);
         auto *tracker = a->tracker.get();
         qmlRegisterSingletonType<krema::NotificationTracker>("com.bhyoo.krema", 1, 0, "NotificationTracker", [tracker](QQmlEngine *, QJSEngine *) -> QObject * {
             QQmlEngine::setObjectOwnership(tracker, QQmlEngine::CppOwnership);

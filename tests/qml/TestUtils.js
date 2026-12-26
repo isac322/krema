@@ -37,12 +37,46 @@ function isDockItem(o) {
     return o.zoomScale !== undefined && o.currentScale !== undefined
 }
 
-// DockItem's status indicator Flow (the only Flow inside a DockItem).
+// krema::Decoration::Slot and ::Style by the order of the test data.
+const badgeSlots = [3, 1, 0]
+const badgeStyles = [1, 2, 3]
+
+function named(root, name) {
+    return findFirst(root, o => o.objectName === name)
+}
+
+// A decoration of a dock item as the test sees it over its whole life: it only
+// exists while it is shown. The bounds are in the item, without the zoom.
+function decoration(dockItem, name) {
+    const read = (property, missing) => {
+        const found = named(dockItem, name)
+        return found ? found[property] : missing
+    }
+    const bounds = () => {
+        const found = named(dockItem, name)
+        return found ? found.mapToItem(dockItem, 0, 0, found.width, found.height) : { x: 0, y: 0, width: 0, height: 0 }
+    }
+    return {
+        get item() { return named(dockItem, name) },
+        get visible() { return read("visible", false) },
+        get x() { return bounds().x },
+        get y() { return bounds().y },
+        get width() { return bounds().width },
+        get height() { return bounds().height },
+        get color() { return read("color", "transparent") },
+        get text() { return read("text", "") },
+        get isDot() { return read("isDot", false) },
+        get source() { return read("source", "") },
+        get children() { return read("children", []) },
+        mapToItem(target, x, y, width, height) {
+            return this.item.mapToItem(target, x, y, width, height)
+        },
+    }
+}
+
+// The dots that mark the open windows.
 function indicatorDots(dockItem) {
-    let flow = directChildren(dockItem, c => c.flow !== undefined)[0]
-    if (!flow) return []
-    // Exclude the Repeater itself (it has no color).
-    return directChildren(flow, c => c.color !== undefined)
+    return findAll(dockItem, o => o.objectName === "windowDot")
 }
 
 // DockItem's app icon Image (direct child with sourceSize + status).
@@ -54,19 +88,16 @@ function isFitLabel(o) {
     return o.fontSizeMode === QQ.Text.Fit
 }
 
-// DockItem's badge: the direct Rectangle child containing a Text.Fit label.
 function badge(dockItem) {
-    return directChildren(dockItem, c => c.radius !== undefined
-        && directChildren(c, isFitLabel).length > 0)[0]
+    return decoration(dockItem, "badge")
 }
 
 function badgeLabel(dockItem) {
-    let b = badge(dockItem)
-    return b ? directChildren(b, isFitLabel)[0] : null
+    return decoration(dockItem, "badgeLabel")
 }
 
 function sniBadgeIcon(dockItem) {
-    return directChildren(dockItem, c => c.objectName === "sniBadgeIcon")[0]
+    return decoration(dockItem, "sniBadgeIcon")
 }
 
 // The fallback initial shown inside the icon when no icon image is loaded.
@@ -74,7 +105,6 @@ function placeholderLabel(dockItem) {
     return findFirst(iconImage(dockItem), o => o.text !== undefined)
 }
 
-// DockItem's LauncherEntry progress bar (3px high rounded track).
 function progressBar(dockItem) {
-    return directChildren(dockItem, c => c.radius === 1.5 && c.height === 3)[0]
+    return decoration(dockItem, "progressBar")
 }

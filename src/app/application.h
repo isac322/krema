@@ -46,8 +46,9 @@ public:
     /// that duration and an ease-out curve in both directions (unless a preset
     /// is already stored); the legacy key is always removed. A Custom
     /// animation from before ZoomFollowDelay existed gets a delay of 0, once
-    /// per configuration. @p settings are saved if anything changed. Call
-    /// right after load().
+    /// per configuration. The badge entries become the decoration entries, see
+    /// migrateDecorationSettings(). @p settings are saved if anything changed.
+    /// Call right after load().
     static void migrateLegacySettings(KremaSettings *settings);
 
 private:

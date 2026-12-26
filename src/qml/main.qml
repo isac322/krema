@@ -1948,6 +1948,28 @@ Item {
                 amount > 0,
                 cursor, _minZoomEdge, _maxZoomEdge)
         }
+        // Neighbours make room for all of an icon's growth, which is below
+        // 1 + spread * sqrt(pi) icons at full zoom (see computeDockZoom). Tells
+        // from rest geometry alone that indicators need not follow the zoom.
+        readonly property bool _zoomMakesRoom: zoomStyle === 0
+            && root._maxZoomFactor <= 2 && DockSettings.zoomSpreadFactor === 1.2
+            && (DockView.isVertical ? root.height - height : root.width - width)
+                >= 3.2 * root._iconSize * (root._maxZoomFactor - 1.0)
+        /// DockItem.indicatorPitch of a zoom slot: the distance to the closest
+        /// neighbour, shared by the scales both indicators are drawn at.
+        function indicatorPitch(slot) {
+            const pitch = root._iconSize + DockSettings.iconSpacing
+            if (_zoomMakesRoom || zoomAmount <= 0) return pitch - 1
+            const { scales, offsets } = zoomLayout
+            const boundary = root.taskZoneBoundary < 0 ? -1 : root.taskZoneBoundary + root._leadingSlots
+            const drawn = at => Math.min(scales[at] ?? 1, 2) // DockCell.maxIndicatorScale
+            let room = Infinity
+            for (let second = Math.max(1, slot); second <= slot + 1 && second < scales.length; ++second) {
+                const distance = pitch + (second === boundary ? root.taskZoneGap : 0) + offsets[second] - offsets[second - 1]
+                room = Math.min(room, 2 * distance / (drawn(second) + drawn(second - 1)))
+            }
+            return Math.max(1, room - 1)
+        }
         // Icons keep changing under a still pointer while zoom is engaged
         // (zoom-in/out via zoomAmount; Parabolic also moves them and clamps
         // at the edges), so the icon under it can change without a mouse
@@ -2155,6 +2177,7 @@ Item {
                         && !dockPanel.mouseInside && !root._dropping
                     zoomScale: dockPanel.zoomLayout.scales?.[index + root._leadingSlots] ?? 1.0
                     zoomOffset: dockPanel.zoomLayout.offsets?.[index + root._leadingSlots] ?? 0.0
+                    indicatorPitch: _windowCount > 0 ? dockPanel.indicatorPitch(index + root._leadingSlots) : 0
                     itemCenterX: DockView.isVertical
                         ? root._primaryRestSlotStart(taskDelegate) + height / 2
                         : root._primaryRestSlotStart(taskDelegate) + width / 2
@@ -2703,8 +2726,12 @@ Item {
         color: Kirigami.Theme.backgroundColor
         z: 100
 
-        QQC2.Label {
+        // Not a Label: that has a HoverHandler, which takes the hover from the
+        // dock where the tooltip lies over a zoomed icon.
+        Text {
             id: tooltipLabel
+            color: Kirigami.Theme.textColor
+            font: Kirigami.Theme.defaultFont
             anchors.centerIn: parent
             width: DockView.isVertical
                 ? Math.min(implicitWidth, tooltipItem.maxSideWidth - Kirigami.Units.largeSpacing * 2)

@@ -8,6 +8,7 @@ import QtQuick
 QtObject {
     function resetAll() {
         DockSettings.reset()
+        Decorations.reset()
         DockView.reset()
         DockVisibility.reset()
         DockActions.reset()

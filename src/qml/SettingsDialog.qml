@@ -49,6 +49,9 @@ Kirigami.AbstractApplicationWindow {
     readonly property color fadedTextColor: Kirigami.ColorUtils.linearInterpolation(
         Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.5)
 
+    // What can be changed about every badge.
+    readonly property string badgeWords: i18nc("search keywords", "position, place, corner, side, hide, show, color, colour, background, pill, circle, size, font, weight, bold, alignment, style")
+
     // Sidebar entries in display order. `tile` names the icon tile's color.
     // `settings` drives the search and leads from a change to its setting:
     // - name: what the search result shows
@@ -161,12 +164,23 @@ Kirigami.AbstractApplicationWindow {
                         i18nc("search keywords", "notifications, urgent, alert, shake, flash")] },
                 { name: i18n("Attention duration"), keys: ["AttentionAnimationDuration"],
                     words: [i18n("Dock calms down"), i18nc("search keywords", "time, how long, notifications, seconds")] },
-                { name: i18n("Badge display"), keys: ["BadgeDisplayMode"],
-                    words: [i18n("Badges"), i18n("Number"), i18n("Dot"), i18n("Off"), i18nc("search keywords", "notifications, unread, count, counter")] },
-                { name: i18n("Badge position"), keys: ["BadgePosition"],
-                    words: [i18n("Top-Right"), i18n("Top-Left"), i18n("Auto (edge-aware)"), i18nc("search keywords", "corner")] },
-                { name: i18n("Badge color"), keys: ["BadgeUseAccentColor", "BadgeCustomColor"],
-                    words: [i18n("Accent"), i18n("Use accent color"), i18nc("search keywords", "colour")] }
+                { name: i18n("Looks"), keys: [],
+                  words: [i18n("Krema"), i18n("Numbers"), i18n("Calm"), i18n("Large"), i18nc("search keywords", "preset, badges, theme")] },
+                { name: i18n("Notification badge"), keys: ["BadgeDecoration"],
+                  words: [i18n("Number"), i18n("Dot"), i18n("Only when urgent"), i18n("Badges"), badgeWords,
+                          // The names these settings had in earlier releases
+                          i18n("Badge display"), i18n("Badge position"), i18n("Badge color"), i18n("Off"),
+                          i18n("Accent"), i18n("Use accent color"), i18n("Top-Right"), i18n("Top-Left"), i18n("Auto (edge-aware)"),
+                          i18nc("search keywords", "notifications, unread, count, counter")] },
+                { name: i18n("Open windows"), keys: ["WindowDecoration"],
+                  words: [i18n("Dots"), i18n("Number"), i18n("One per window, up to three"), i18n("Counts every window"), badgeWords,
+                          i18nc("search keywords", "running indicator, dot, count, counter, window count")] },
+                { name: i18n("Tray icon"), keys: ["StatusDecoration"],
+                  words: [i18n("Only when urgent"), badgeWords, i18nc("search keywords", "system tray, status, overlay")] },
+                { name: i18n("Task progress"), keys: ["ProgressDecoration"],
+                  words: [i18n("Bar"), i18n("Number"), badgeWords, i18nc("search keywords", "download, copy, percent")] },
+                { name: i18n("Speaker badge"), keys: ["AudioDecoration"],
+                  words: [badgeWords, i18nc("search keywords", "sound, audio, music, playing, volume, mute, indicator")] }
             ]
         },
         {
@@ -236,8 +250,6 @@ Kirigami.AbstractApplicationWindow {
                 { name: i18n("Thumbnail width"), keys: ["PreviewThumbnailSize"], words: [i18nc("search keywords", "preview size, bigger, smaller, large")] },
                 { name: i18n("Media controls"), keys: ["PreviewMediaControls"],
                     words: [i18nc("search keywords", "sound, audio, music, video, player, play, pause, skip, seek, volume")] },
-                { name: i18n("Speaker badge"), keys: ["AudioIndicator"],
-                    words: [i18nc("search keywords", "sound, audio, music, playing, volume, mute, indicator")] },
                 { name: i18n("Background players"), keys: ["BackgroundPlayers"],
                     words: [i18nc("search keywords", "sound, audio, music, tray, closed, minimized, window, playing, temporary icon")] },
                 { name: i18n("Hover delay"), keys: ["PreviewHoverDelay"], words: [i18n("Timing"), i18nc("search keywords", "time, speed, wait, open")] },

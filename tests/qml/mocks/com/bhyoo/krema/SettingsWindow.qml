@@ -10,16 +10,17 @@ import krema.test
 
 QtObject {
     readonly property var previewApps: [
-        { icon: "org.kde.dolphin", fallback: "system-file-manager", name: "Dolphin", state: "inactive", badge: 0, padding: 1.0, launcher: 0 },
+        { icon: "org.kde.dolphin", fallback: "system-file-manager", name: "Dolphin", state: "inactive", windows: 3, badge: 0, padding: 1.0, launcher: 0 },
         { icon: "org.kde.konsole", fallback: "utilities-terminal", name: "Konsole", state: "active", badge: 0, padding: 1.0, launcher: 1 },
         { icon: "org.kde.kate", fallback: "accessories-text-editor", name: "Kate", state: "minimized", badge: 0, padding: 0.82, launcher: 2 },
-        { icon: "firefox", fallback: "org.kde.falkon", name: "Firefox", state: "inactive", badge: 0, padding: 1.0, launcher: 3 },
+        { icon: "firefox", fallback: "org.kde.falkon", name: "Firefox", state: "inactive", windows: 2, badge: 0, padding: 1.0, launcher: 3 },
         { icon: "systemsettings", fallback: "preferences-system", name: "System Settings", state: "launcher", badge: 3, padding: 0.88, launcher: 4 }
     ]
     readonly property var dockApps: previewApps
     property bool trashAvailable: true
     readonly property color systemPanelColor: "#31363b"
     readonly property color accentPanelColor: "#3daee9"
+    readonly property color customBorderColor: "#80ffffff"
 
     readonly property url wallpaperUrl: ""
     readonly property size screenSize: Qt.size(1920, 1080)

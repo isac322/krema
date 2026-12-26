@@ -120,7 +120,7 @@ def _park(krema: Krema) -> tuple[int, int]:
 def _rest(krema: Krema, names: tuple[str, ...], edge: int) -> dict[str, Rect]:
     _park(krema)
     wait_until(lambda: all(_extent(rect, edge) == ICON_SIZE for rect in _rects(krema, names).values()), message="all task primary extents at rest")
-    return wait_stable(lambda: _rects(krema, names))
+    return wait_stable(lambda: _rects(krema, names), duration=0.3)
 
 
 def _divider(krema: Krema, present: bool) -> None:
@@ -300,7 +300,7 @@ def _entry(krema: Krema, edge: int, target: Rect) -> list[tuple[int, int]]:
 
 
 def _physical(krema: Krema, names: tuple[str, ...], name: str, stage: str, path: list[tuple[int, int]]) -> dict[str, Rect]:
-    bounds = wait_stable(lambda: _rects(krema, names))
+    bounds = wait_stable(lambda: _rects(krema, names), duration=0.3)
     cursor = kwin.cursor_pos()
     dock = krema.surface_rect("dock")
     preview = krema.surface_rect("preview")
@@ -312,7 +312,7 @@ def _physical(krema: Krema, names: tuple[str, ...], name: str, stage: str, path:
 
 
 def _vertical_preview_hover(krema: Krema, names: tuple[str, ...], item: str, initial: bool) -> None:
-    before = _rest(krema, names, config.EDGE_LEFT) if initial else wait_stable(lambda: _rects(krema, names))
+    before = _rest(krema, names, config.EDGE_LEFT) if initial else wait_stable(lambda: _rects(krema, names), duration=0.3)
     assert all(rect.height == ICON_SIZE for rect in before.values())
     target = before[item]
     cursor = kwin.cursor_pos()
@@ -476,7 +476,7 @@ def _magnified_click(krema: Krema, names: tuple[str, ...], windows: dict[str, Te
     path = _entry(krema, edge, baseline[target])
     inp.move_path(path, step_ms=40)
     wait_until(lambda: _extent(_rects(krema, names)[target], edge) >= ICON_SIZE * 1.5, message=f"{target} actually magnifies near configured 1.6x")
-    drawn = wait_stable(lambda: _rects(krema, names))
+    drawn = wait_stable(lambda: _rects(krema, names), duration=0.3)
     index = names.index(target)
     for neighbor in (index - 1, index + 1):
         name = names[neighbor]
@@ -485,7 +485,7 @@ def _magnified_click(krema: Krema, names: tuple[str, ...], windows: dict[str, Te
     point = _expanded_point(baseline[target], drawn[target], edge)
     assert [name for name, rect in drawn.items() if rect.contains(*point)] == [target]
     inp.move_path(inp.line(kwin.cursor_pos(), point, 3), step_ms=40)
-    final = wait_stable(lambda: _rects(krema, names))
+    final = wait_stable(lambda: _rects(krema, names), duration=0.3)
     cursor = kwin.cursor_pos()
     _record(krema, "magnified-expanded-hit", target=target, edge=edge, separate=separate, baseline=_json_rects(baseline), magnified=_json_rects(final), point=point, native_cursor=cursor)
     assert cursor == point

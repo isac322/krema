@@ -34,17 +34,24 @@
 #   KREMA_E2E_ARTIFACTS   default tests/appium/artifacts-distro-<target>
 #   KREMA_E2E_PLATFORM    default linux/amd64 for arch and opensuse-slowroll
 #                         (their repositories are amd64-only), else native
-#   KREMA_E2E_SHARDS=N|auto  run the suite across concurrent dynamic-workqueue
-#                            worker containers (default 1; `auto` uses
-#                            max(1, CPUs - 1)). Worker i (0-based) writes to
+#   KREMA_E2E_SHARDS=N|auto  run the suite with N concurrent workers (default
+#                            1; `auto`: see auto_workers below), each running
+#                            one session container at a time that claims tests
+#                            from a shared queue. Worker i (0-based) writes to
 #                            <artifacts>/shard-<i>/ with a [shard i] log
-#                            prefix; any worker failing fails the run.
+#                            prefix; any session failing, or a collected test
+#                            that no session claimed, fails the run.
 #   KREMA_E2E_MULTI_OUTPUTS=1  discover every @pytest.mark.outputs(n) count
-#                            (n >= 2) in the filtered collection and run each
-#                            matching multi-output session sequentially in one
-#                            parallel lane alongside the main 1-output suite,
-#                            writing to <artifacts>-<n>out/.
+#                            (n >= 2) in the filtered collection and run the
+#                            matching tests in n-output sessions too. Each n
+#                            has its own queue, served by the same N workers
+#                            (never more than N sessions at a time; also with
+#                            N = 1), writing to <artifacts>-<n>out/shard-<i>/
+#                            with an [<n>out shard i] log prefix.
 #   --shell cannot be used with sharding or KREMA_E2E_MULTI_OUTPUTS=1.
+#   KREMA_E2E_DURATIONS     file with the measured duration of each test, read
+#                           and updated by the pool to start long tests first
+#                           (default tests/distro/.cache/durations/<target>.tsv)
 #   Any other KREMA_E2E_* variable of tests/appium/run-e2e.sh.
 
 set -euo pipefail
@@ -53,6 +60,8 @@ here="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd -- "$here/../.." && pwd)"
 # shellcheck source=tests/distro/image-ref.sh
 . "$here/image-ref.sh"
+# shellcheck source=tests/distro/e2e-pool.sh
+. "$here/e2e-pool.sh"
 
 usage() {
     awk 'NR > 4 && /^#/ { sub(/^# ?/, ""); print; next } NR > 4 { exit }' "${BASH_SOURCE[0]}" >&2
@@ -199,20 +208,34 @@ export KREMA_E2E_IMAGE="$image"
 export KREMA_E2E_SKIP_BUILD=1
 export KREMA_E2E_BINARY=/usr/bin/krema
 export KREMA_E2E_DISTRO="$target"
+# Every session would compile the whole suite again before its first test.
+export KREMA_E2E_PYCACHE="${KREMA_E2E_PYCACHE:-$here/.cache/pycache/$target}"
 export KREMA_E2E_ARTIFACTS="${KREMA_E2E_ARTIFACTS:-$repo/tests/appium/artifacts-distro-$target}"
 
 # ---------------------------------------------------------------------------
-# Suite run: single container, dynamic-workqueue shards, and/or multi-output
+# Suite run: a single container, or a worker pool over one claim queue per
+# output count (e2e-pool.sh)
 # ---------------------------------------------------------------------------
 
-cpus="$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)"
-if ! [[ "$cpus" =~ ^[0-9]+$ ]] || (( cpus < 1 )); then
-    cpus=1
-fi
+# The meaning of KREMA_E2E_SHARDS=auto: how many concurrent sessions this
+# host gets, computed from its online CPUs. Tune it here and nowhere else.
+#
+# A session mostly waits (settling, hover and hide delays, paced input) and
+# needs about a third of a CPU and 250 MB, so there are 5 sessions per 2 CPUs.
+# Measured with 4 and 16 CPUs: fewer leave CPUs idle, more only slow each other
+# down.
+auto_workers() {
+    local cpus
+    cpus="$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)"
+    if ! [[ "$cpus" =~ ^[0-9]+$ ]] || (( cpus < 1 )); then
+        cpus=1
+    fi
+    echo $(( cpus * 5 / 2 ))
+}
 
 shards="${KREMA_E2E_SHARDS:-1}"
 if [[ "$shards" == auto ]]; then
-    shards=$(( cpus > 1 ? cpus - 1 : 1 ))
+    shards="$(auto_workers)"
 fi
 if ! [[ "$shards" =~ ^[0-9]+$ ]] || (( shards < 1 )); then
     echo "error: KREMA_E2E_SHARDS must be a positive integer or 'auto' (got '$shards')" >&2
@@ -265,7 +288,10 @@ fi
 shard_dir="$(mktemp -d -t krema-e2e-shards.XXXXXX)"
 shard_state="$shard_dir"
 
-discovered_outputs=()
+# <n>:<tests> per multi-output count; the pool begins queues in this order,
+# so these come before the main queue.
+queues=()
+main_tests=0
 if [[ "$multi_outputs" == 1 ]]; then
     discover_dir="$shard_dir/discover"
     mkdir -m 01777 "$discover_dir"
@@ -277,74 +303,42 @@ if [[ "$multi_outputs" == 1 ]]; then
         rm -rf "$shard_dir"
         finish "$discover_rc"
     fi
-    if [[ -s "$discover_dir/multi-outputs.txt" ]]; then
-        while IFS= read -r out_n; do
-            [[ -n "$out_n" ]] && discovered_outputs+=("$out_n")
-        done <"$discover_dir/multi-outputs.txt"
+    while IFS=$'\t' read -r out_n tests; do
+        if (( out_n == 1 )); then
+            main_tests="$tests"
+        else
+            queues+=("$out_n:$tests")
+        fi
+    done <"$discover_dir/multi-outputs.txt"
+fi
+# The main queue runs with the caller's KREMA_E2E_OUTPUT_COUNT (default 1)
+# and reports the tests of the other output counts as skipped.
+queues+=("main:$main_tests")
+
+durations="${KREMA_E2E_DURATIONS:-$here/.cache/durations/$target.tsv}"
+
+suite_args=("$@")
+# run_session <queue> <worker>: one session container of the pool, which sets
+# KREMA_E2E_WORKQUEUE and KREMA_E2E_SHARD.
+run_session() {
+    local queue="$1" worker="$2"
+    local label="shard $worker" artifacts="$base_artifacts"
+    local -a session_env=() session_args=()
+    if [[ "$queue" != main ]]; then
+        label="${queue}out shard $worker"
+        artifacts="${base_artifacts}-${queue}out"
+        session_env+=("KREMA_E2E_OUTPUT_COUNT=$queue")
+        session_args+=(--only-matching-outputs)
     fi
-fi
-
-if (( shards == 1 )); then
-    (
-        rc_main=0
-        KREMA_E2E_ARTIFACTS="$base_artifacts" \
-            "$repo/tests/appium/run-e2e.sh" "$@" 2>&1 || rc_main=$?
-        echo "$rc_main" >"$shard_dir/rc.0"
-    ) | awk '{ print "[main] " $0; fflush() }' &
-else
-    workqueue_dir="$shard_dir/workqueue"
-    mkdir -m 01777 "$workqueue_dir"
-    for (( i = 0; i < shards; i++ )); do
-        (
-            rc_shard=0
-            shard_env=(
-                "KREMA_E2E_SHARD=$i/$shards"
-                "KREMA_E2E_WORKQUEUE=$workqueue_dir"
-                "KREMA_E2E_ARTIFACTS=$base_artifacts/shard-$i"
-            )
-            [[ -z "$base_volume" ]] || shard_env+=("KREMA_E2E_VOLUME=${base_volume}-shard-$i")
-            env "${shard_env[@]}" "$repo/tests/appium/run-e2e.sh" "$@" 2>&1 || rc_shard=$?
-            echo "$rc_shard" >"$shard_dir/rc.$i"
-        ) | awk -v s="$i" '{ print "[shard " s "] " $0; fflush() }' &
-    done
-fi
-
-if (( ${#discovered_outputs[@]} > 0 )); then
-    (
-        multi_rc=0
-        for out_n in "${discovered_outputs[@]}"; do
-            out_rc=0
-            (
-                rc_leg=0
-                out_env=(
-                    -u KREMA_E2E_SHARD
-                    -u KREMA_E2E_WORKQUEUE
-                    "KREMA_E2E_OUTPUT_COUNT=$out_n"
-                    "KREMA_E2E_ARTIFACTS=${base_artifacts}-${out_n}out"
-                )
-                [[ -z "$base_volume" ]] || out_env+=("KREMA_E2E_VOLUME=${base_volume}-${out_n}out")
-                env "${out_env[@]}" "$repo/tests/appium/run-e2e.sh" --only-matching-outputs "$@" 2>&1 || rc_leg=$?
-                echo "$rc_leg" >"$shard_dir/rc.out-$out_n"
-            ) | awk -v o="${out_n}out" '{ print "[" o "] " $0; fflush() }'
-            [[ -f "$shard_dir/rc.out-$out_n" ]] && out_rc="$(<"$shard_dir/rc.out-$out_n")"
-            [[ "$out_rc" == 0 ]] || multi_rc=1
-        done
-        echo "$multi_rc" >"$shard_dir/rc.multi"
-    ) &
-fi
-
-wait
+    session_env+=("KREMA_E2E_ARTIFACTS=$artifacts/shard-$worker")
+    # Per worker is enough: a worker never runs two sessions at once.
+    [[ -z "$base_volume" ]] || session_env+=("KREMA_E2E_VOLUME=${base_volume}-shard-$worker")
+    # pipefail: the status is run-e2e.sh's.
+    env "${session_env[@]}" "$repo/tests/appium/run-e2e.sh" "${session_args[@]}" "${suite_args[@]}" 2>&1 |
+        awk -v label="$label" '{ print "[" label "] " $0; fflush() }'
+}
 
 rc=0
-for (( i = 0; i < shards; i++ )); do
-    shard_rc="missing"
-    [[ -f "$shard_dir/rc.$i" ]] && shard_rc="$(<"$shard_dir/rc.$i")"
-    [[ "$shard_rc" == 0 ]] || rc=1
-done
-if (( ${#discovered_outputs[@]} > 0 )); then
-    multi_rc="missing"
-    [[ -f "$shard_dir/rc.multi" ]] && multi_rc="$(<"$shard_dir/rc.multi")"
-    [[ "$multi_rc" == 0 ]] || rc=1
-fi
+e2e_pool "$shards" "$shard_dir" "$durations" run_session "${queues[@]}" || rc=$?
 rm -rf "$shard_dir"
 finish "$rc"

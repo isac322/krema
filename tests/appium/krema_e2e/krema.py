@@ -28,7 +28,11 @@ from .shortcuts import invoke_shortcut
 from .waits import wait_stable, wait_until
 
 #: XPath of the dock tool bar and its items (see tests/e2e/README.md).
-TOOLBAR_XPATH = "//tool_bar[@name='Krema Dock']"
+#: From the root in child steps only, so that a lookup does not read the levels
+#: below, e.g. the controls of an open Settings window (tools/bounded-lookup.patch).
+DOCK_FRAMES_XPATH = "/*/frame"
+_TOOLBAR = "tool_bar[@name='Krema Dock']"
+TOOLBAR_XPATH = f"{DOCK_FRAMES_XPATH}/{_TOOLBAR}"
 ITEMS_XPATH = TOOLBAR_XPATH + "/button"
 PREVIEW_XPATH = "//popup_menu"
 THUMBNAILS_XPATH = PREVIEW_XPATH + "/button"
@@ -43,6 +47,9 @@ SETTINGS_SIDEBAR_XPATH = SETTINGS_XPATH + "//list[@name='Settings pages']"
 #: The sidebar's page entries (checkable ItemDelegates; the checked one is the
 #: shown page), matched by their description.
 SETTINGS_PAGES_XPATH = SETTINGS_SIDEBAR_XPATH + "//list_item[starts-with(@description, 'Settings page: ')]"
+
+#: Compiled QML and shaders, shared by every krema of the session.
+COMPILE_CACHE = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "krema-e2e"
 
 #: Default kremarc for tests: nothing pinned, so the dock shows only what the
 #: test opens. Override per test via Krema(config=...).
@@ -146,6 +153,11 @@ class Krema:
             QT_LINUX_ACCESSIBILITY_ALWAYS_ON="1",
             QT_QPA_PLATFORM="wayland",
             QT_LOGGING_RULES="krema.*=true",
+            # Compiled QML and shaders depend on the installed files alone. The
+            # first krema of the session compiles them, as after an upgrade;
+            # the later ones find them, like every other start on a desktop.
+            QML_DISK_CACHE_PATH=str(COMPILE_CACHE / "qml"),
+            MESA_SHADER_CACHE_DIR=str(COMPILE_CACHE / "mesa"),
         )
         return e
 
@@ -342,7 +354,7 @@ class Krema:
 
     def _frame_xpath(self, surface: str) -> str:
         return {
-            "dock": f"/*/frame[{TOOLBAR_XPATH[2:]}]",
+            "dock": f"{DOCK_FRAMES_XPATH}[{_TOOLBAR}]",
             "preview": f"/*/frame[.{PREVIEW_XPATH}]",
             "settings": SETTINGS_XPATH,
         }[surface]
@@ -382,14 +394,16 @@ class Krema:
         """``item_center`` once it stops moving. Adding or removing an item
         animates the panel width (main.qml ``Behavior on width``) and shifts
         its neighbours; pointer input aimed at a moving centre lands on the
-        wrong item."""
-        return wait_stable(lambda: self.item_center(name))
+        wrong item. That animation starts with the change, so 0.3 s is enough
+        (tests/appium/README.md)."""
+        return wait_stable(lambda: self.item_center(name), duration=0.3)
 
     # ------------------------------------------------------------------- input
-    def hover_item(self, name: str, steps: int = 5, step_ms: int = 40) -> None:
+    def hover_item(self, name: str, steps: int = 5, step_ms: int = 40, *, at: tuple[int, int] | None = None) -> None:
         """Glide the pointer onto item ``name`` from just above the dock
-        (gradual, so enter/hover handlers run like with a real mouse)."""
-        x, y = self.settled_item_center(name)
+        (gradual, so enter/hover handlers run like with a real mouse).
+        ``at`` is the item's centre when the caller has just seen it at rest."""
+        x, y = at or self.settled_item_center(name)
         dock = self.surface_rect("dock") or Rect(0, env.SCREEN_HEIGHT - 1, env.SCREEN_WIDTH, 1)
         start = (x, max(0, dock.y - 40))
         # Teleport to ``start`` and glide down in one inputsynth run.

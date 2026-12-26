@@ -37,6 +37,7 @@
 #include <QtQml>
 
 #include <algorithm>
+#include <array>
 #include <csignal>
 
 Q_LOGGING_CATEGORY(lcApp, "krema.app", QtInfoMsg)
@@ -90,6 +91,7 @@ void Application::connectSettingsAutoSave(KremaSettings *settings, QObject *cont
     connect(settings, &KremaSettings::ZoomOutDurationChanged, context, saveSettings);
     connect(settings, &KremaSettings::ZoomInEasingChanged, context, saveSettings);
     connect(settings, &KremaSettings::ZoomOutEasingChanged, context, saveSettings);
+    connect(settings, &KremaSettings::ZoomFollowDelayChanged, context, saveSettings);
     connect(settings, &KremaSettings::CornerRadiusChanged, context, saveSettings);
     connect(settings, &KremaSettings::FloatingChanged, context, saveSettings);
     connect(settings, &KremaSettings::FloatingMarginChanged, context, saveSettings);
@@ -153,30 +155,52 @@ void Application::connectSettingsAutoSave(KremaSettings *settings, QObject *cont
 
 void Application::migrateLegacySettings(KremaSettings *settings)
 {
+    // "General" is the krema.kcfg group holding the zoom entries.
+    KConfigGroup group = settings->config()->group(QStringLiteral("General"));
+    constexpr int customPreset = 4;
+    bool changed = false;
+
     // Krema 0.10 stored a single ZoomAnimationDuration (only when changed from
     // its 100 ms default) applied with an ease-out curve to both directions.
     // Map it to the Custom preset with the same duration and easing, so the
     // upgraded dock keeps exactly the old feel, and drop the obsolete key.
-    // "General" is the krema.kcfg group holding the zoom entries.
-    KConfigGroup group = settings->config()->group(QStringLiteral("General"));
     const QString legacyKey = QStringLiteral("ZoomAnimationDuration");
-    if (!group.hasKey(legacyKey)) {
-        return;
+    if (group.hasKey(legacyKey)) {
+        if (!group.hasKey(QStringLiteral("ZoomAnimationPreset"))) {
+            constexpr int easeOut = 2;
+            const int duration = std::clamp(group.readEntry(legacyKey, 100), 0, 1000);
+            settings->setZoomAnimationPreset(customPreset);
+            settings->setZoomInDuration(duration);
+            settings->setZoomOutDuration(duration);
+            settings->setZoomInEasing(easeOut);
+            settings->setZoomOutEasing(easeOut);
+        }
+        group.deleteEntry(legacyKey);
+        changed = true;
     }
 
-    if (!group.hasKey(QStringLiteral("ZoomAnimationPreset"))) {
-        constexpr int customPreset = 4;
-        constexpr int easeOut = 2;
-        const int duration = std::clamp(group.readEntry(legacyKey, 100), 0, 1000);
-        settings->setZoomAnimationPreset(customPreset);
-        settings->setZoomInDuration(duration);
-        settings->setZoomOutDuration(duration);
-        settings->setZoomInEasing(easeOut);
-        settings->setZoomOutEasing(easeOut);
+    // Before ZoomFollowDelay existed, the Custom zoom stayed on the pointer:
+    // keep it there for everyone who has a Custom animation. KConfig does not
+    // store a value that equals the default, so a missing key alone cannot
+    // tell an old Custom animation from a delay set to the default since; the
+    // marker makes this run once per configuration.
+    const QString followDelayMarker = QStringLiteral("ZoomFollowDelayMigrated");
+    if (!group.hasKey(followDelayMarker)) {
+        const auto isStored = [&group](const char *key) {
+            return group.hasKey(key);
+        };
+        constexpr std::array customKeys{"ZoomInDuration", "ZoomOutDuration", "ZoomInEasing", "ZoomOutEasing"};
+        const bool hasCustom = settings->zoomAnimationPreset() == customPreset || std::ranges::any_of(customKeys, isStored);
+        if (hasCustom && !isStored("ZoomFollowDelay")) {
+            settings->setZoomFollowDelay(0);
+        }
+        group.writeEntry(followDelayMarker, true);
+        changed = true;
     }
 
-    group.deleteEntry(legacyKey);
-    settings->save();
+    if (changed) {
+        settings->save();
+    }
 }
 
 int Application::run(const KAboutData &aboutData)

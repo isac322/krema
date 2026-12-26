@@ -3,8 +3,11 @@
 
 #include "qmltestmocks.h"
 
+#include "utils/pointerglide.h"
 #include "utils/surfacegeometry.h"
 #include "utils/zoomlayoutvariant.h"
+
+#include <Kirigami/Platform/Units>
 
 #include <QMetaEnum>
 #include <QQmlEngine>
@@ -221,6 +224,14 @@ int ZoomLayoutEngine::surfaceHeight(int iconSize, int padding, qreal maxZoomFact
     return krema::surfaceHeight(iconSize, padding, maxZoomFactor, tooltipReserve, floatingPadding);
 }
 
+void AnimationSpeed::set(int shortDuration, int longDuration)
+{
+    auto *units = qmlEngine(this)->singletonInstance<Kirigami::Platform::Units *>("org.kde.kirigami.platform", "Units");
+    Q_ASSERT(units);
+    units->setShortDuration(shortDuration);
+    units->setLongDuration(longDuration);
+}
+
 void registerMockTypes()
 {
     // The mocks/ import path carries a type-less qmldir for these URIs, which
@@ -228,7 +239,11 @@ void registerMockTypes()
     qmlRegisterUncreatableType<MockAbstractTasksModel>("org.kde.taskmanager", 0, 1, "AbstractTasksModel", QStringLiteral("Role enum holder"));
     qmlRegisterType<MockScreencastingRequest>("org.kde.taskmanager", 0, 1, "ScreencastingRequest");
     qmlRegisterType<MockPipeWireSourceItem>("org.kde.pipewire", 0, 1, "PipeWireSourceItem");
+    krema::PointerGlide::registerType();
     qmlRegisterType<MockTasksModel>("krema.test", 1, 0, "MockTasksModel");
+    qmlRegisterSingletonType<AnimationSpeed>("krema.test", 1, 0, "AnimationSpeed", [](QQmlEngine *, QJSEngine *) -> QObject * {
+        return new AnimationSpeed;
+    });
     qmlRegisterSingletonType<ZoomLayoutEngine>("krema.test", 1, 0, "ZoomLayoutEngine", [](QQmlEngine *, QJSEngine *) -> QObject * {
         return new ZoomLayoutEngine;
     });

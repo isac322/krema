@@ -1532,6 +1532,9 @@ TEST_CASE("Size & Zoom pictures stay whole and their handles apart at the extrem
                     if (item->metaObject()->indexOfProperty("zoomSpreadFactor") < 0 || item->metaObject()->indexOfProperty("panelItem") < 0) {
                         continue;
                     }
+                    if (!std::isnan(item->property("playedSlot").toReal())) {
+                        continue; // plays on a zoom animation tile, which is no card tile
+                    }
                     // The stage, or the card tile that clips the miniature.
                     const bool onStage = stage->isAncestorOf(item);
                     auto *frame = onStage ? stage : item->parentItem();

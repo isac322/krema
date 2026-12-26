@@ -43,6 +43,14 @@ KWin 6.8 session. Krema uses it in `src/models/appmenumodel.cpp` and
   them only after a sync of its own. A popup mapped again before that takes them
   for focus changes of the new surface. Neither a delay nor the first frame
   tells them apart; `afterCompositorCaughtUp()` does.
+- The same holds when a context menu closes: KWin hands the focus back only after
+  its popup is gone, and the chosen action runs before that on the GUI thread.
+- Qt closes every popup when the application becomes inactive. A right click that
+  closes the app menu makes it inactive for a moment. While the focus window is
+  hidden, that news is still to come, and `DockContextMenu` waits for it with
+  `afterCompositorCaughtUp()` before it shows a menu.
+  A press, the app menu opening, or the dock or item going away meanwhile cancels
+  the menu.
 - Hide a Qt Quick window that is shown again with `WindowHider`, not `hide()`
   ([lesson 30](lessons-learned.md)).
 - Input methods: text being composed is not in `TextField.text`; add

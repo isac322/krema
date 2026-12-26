@@ -162,11 +162,11 @@ DockCell {
     property int _lastAudioState: 0
     on_AudioStateChanged: if (_audioState !== 0) _lastAudioState = _audioState
 
-    /// Whether the point (in @p item coordinates) is on the speaker badge, also
-    /// while it fades out: a click must not reach the application then. main.qml
-    /// routes clicks; the badge itself takes no input.
-    function badgeAt(item, x, y) {
-        return audioBadge.visible && audioBadge.contains(audioBadge.mapFromItem(item, x, y))
+    /// Whether @p point (of this item, see pointAt()) is on the speaker badge,
+    /// also while it fades out: a click must not reach the application then.
+    /// main.qml routes clicks; the badge itself takes no input.
+    function badgeAt(point) {
+        return audioBadge.visible && audioBadge.contains(audioBadge.mapFromItem(dockItem, point.x, point.y))
     }
 
     /// Mute or unmute the application. False when there is nothing to mute.

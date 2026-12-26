@@ -36,6 +36,7 @@ inline constexpr uint32_t kFakeInputAuthenticate = 0;
 inline constexpr uint32_t kFakeInputButton = 2;
 inline constexpr uint32_t kFakeInputPointerMotionAbsolute = 9;
 inline constexpr uint32_t kBtnLeft = 0x110; // BTN_LEFT, linux/input-event-codes.h
+inline constexpr uint32_t kBtnRight = 0x111;
 
 /// Real pointer motion and clicks through KWin's normal input pipeline
 /// (pointer focus, enter/leave, cursorPosChanged for KWin scripts), on a
@@ -83,10 +84,18 @@ public:
     {
         send(kFakeInputPointerMotionAbsolute, wl_fixed_from_int(pos.x()), wl_fixed_from_int(pos.y()));
     }
+    void press(uint32_t button = kBtnLeft)
+    {
+        send(kFakeInputButton, button, uint32_t(WL_POINTER_BUTTON_STATE_PRESSED));
+    }
+    void release(uint32_t button = kBtnLeft)
+    {
+        send(kFakeInputButton, button, uint32_t(WL_POINTER_BUTTON_STATE_RELEASED));
+    }
     void click()
     {
-        send(kFakeInputButton, kBtnLeft, uint32_t(WL_POINTER_BUTTON_STATE_PRESSED));
-        send(kFakeInputButton, kBtnLeft, uint32_t(WL_POINTER_BUTTON_STATE_RELEASED));
+        press();
+        release();
     }
 
 private:

@@ -65,6 +65,9 @@ KWin 6.8 session. Krema uses it in `src/models/appmenumodel.cpp` and
 - Keys pressed before KWin activates the menu go to the window that had the
   focus. The dock ignores them: it cannot know what an input method would have
   made of them. Only Escape is clear: the menu closes as soon as it is active.
+- A focus change made synchronously overtakes key events that Qt has already
+  queued. The window still gets those, but has no focus item any more, so its QML
+  does not. That is why `AppMenuController` filters the Escape on the dock window.
 - QtWayland sends a `QContextMenuEvent` with every Menu key press, at the pointer.
   A text field under it opens its own menu (Qt 6.9 and later), which then blocks a
   `Shortcut` for that key.

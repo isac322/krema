@@ -15,7 +15,6 @@ QtObject {
     function toggle(center) { _record("toggle", arguments); open = !open }
     function close() { _record("close", arguments); open = false }
 
-    function closeOnceActive() { _record("closeOnceActive", arguments); open = false }
     function mayMissSearch() { return false }
     function closeAny() { _record("closeAny", arguments); open = false }
 

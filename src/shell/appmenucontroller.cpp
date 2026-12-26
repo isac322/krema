@@ -18,6 +18,7 @@
 #include <QContextMenuEvent>
 #include <QGuiApplication>
 #include <QIcon>
+#include <QKeyEvent>
 #include <QLoggingCategory>
 #include <QPointer>
 #include <QQmlEngine>
@@ -50,6 +51,7 @@ AppMenuController::AppMenuController(DockView *dockView, DockActions *actions, D
         }
     });
     connect(m_dockView, &DockView::edgeChanged, this, &AppMenuController::close);
+    m_dockView->installEventFilter(this);
     connect(m_contextMenu, &DockContextMenu::desktopActionLaunched, this, &AppMenuController::close);
 
     m_hideTimer.setSingleShot(true);
@@ -140,6 +142,8 @@ void AppMenuController::openMenu(qreal buttonCenter)
     if (reopened) {
         setInputRegion(QRegion(m_popupRect));
         publishSurfaceState(m_view.get());
+        // Another window may have taken the focus meanwhile.
+        m_handoff = std::make_unique<KeyboardHandoff>(m_view.get());
         reveal();
         return;
     }
@@ -389,6 +393,16 @@ void AppMenuController::closeIfFocusLost()
 
 bool AppMenuController::eventFilter(QObject *watched, QEvent *event)
 {
+    if (watched == m_dockView) {
+        // Escape while the menu opens, but does not have the keyboard yet. Not
+        // in the dock's QML: Qt may deliver the key only after the focus has
+        // moved on, and then no item of the dock gets it.
+        if (m_open && event->type() == QEvent::KeyPress && static_cast<QKeyEvent *>(event)->key() == Qt::Key_Escape) {
+            closeOnceActive();
+            return true;
+        }
+        return QObject::eventFilter(watched, event);
+    }
     // QtWayland sends this along with the Menu key, which is a shortcut of the
     // popup. The search field would open its own menu as well.
     if (event->type() == QEvent::ContextMenu && static_cast<QContextMenuEvent *>(event)->reason() == QContextMenuEvent::Keyboard) {

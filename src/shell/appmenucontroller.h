@@ -64,10 +64,6 @@ public:
     /// Give up the input and the keyboard at once; the popup fades out and is
     /// then unmapped.
     Q_INVOKABLE void close();
-    /// Close the menu as soon as it is the active window. Unmapping it then
-    /// gives the keyboard back to the window that had it before; closed
-    /// earlier, the keyboard would stay with the dock.
-    Q_INVOKABLE void closeOnceActive();
     /// Close the menu of whichever dock has one open.
     Q_INVOKABLE void closeAny();
 
@@ -104,6 +100,10 @@ private:
     /// The context menu closes: its focus goes back to the menu or elsewhere.
     void awaitFocusReturn();
     void closeIfFocusLost();
+    /// Close the menu as soon as it is the active window. Unmapping it then
+    /// gives the keyboard back to the window that had it before; closed
+    /// earlier, the keyboard would stay with the dock.
+    void closeOnceActive();
 
     DockView *m_dockView;
     DockActions *m_actions;
@@ -111,7 +111,7 @@ private:
     // Declared before m_view: the popup binds to the model.
     std::unique_ptr<AppMenuModel> m_model;
     std::unique_ptr<QQuickView> m_view;
-    std::unique_ptr<KeyboardHandoff> m_handoff; // since the surface was mapped
+    std::unique_ptr<KeyboardHandoff> m_handoff; // since the menu was opened
     WindowHider *m_hider = nullptr;
     QRect m_popupRect;
     QElapsedTimer m_openTimer;

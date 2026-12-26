@@ -55,6 +55,7 @@
 #include <QtQml>
 
 #include <algorithm>
+#include <atomic>
 #include <functional>
 #include <memory>
 #include <utility>
@@ -1063,6 +1064,75 @@ TEST_CASE("The app menu takes the keys typed as soon as KWin has activated it", 
         QTest::qWait(1000);
         CHECK_FALSE(menu->isVisible());
         CHECK_FALSE(QGuiApplication::focusWindow());
+    }
+    SECTION("Escape that Qt delivers to the dock after the focus has moved on")
+    {
+        focusDock();
+        shell->toggleAppMenu();
+        auto *menu = appMenuView();
+        REQUIRE(menu);
+        REQUIRE(QTest::qWaitFor(
+            [&] {
+                return menu->isActive() && !shell->view()->activeFocusItem();
+            },
+            kTimeoutMs));
+        QKeyEvent escape(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
+        QCoreApplication::sendEvent(shell->view(), &escape);
+        CHECK(QTest::qWaitFor(
+            [&] {
+                return !menu->isVisible();
+            },
+            2000));
+    }
+    SECTION("opened again while it closes, after the dock's keyboard navigation")
+    {
+        // The dock gets the focus and opens the menu again before that has
+        // faded out, and Krema is busy while KWin activates the menu.
+        bool typed = false;
+        for (int attempt = 0; attempt < 20 && !typed; ++attempt) {
+            shell->toggleAppMenu();
+            auto *menu = appMenuView();
+            REQUIRE(menu);
+            REQUIRE(QTest::qWaitFor(
+                [&] {
+                    return menu->isActive();
+                },
+                kTimeoutMs));
+            QTest::qWait(500);
+            shell->toggleAppMenu();
+            focusDock();
+            if (menu->isVisible()) {
+                shell->toggleAppMenu();
+                // On the render thread: that frame asks KWin for the keyboard.
+                std::atomic<bool> swapped = false;
+                const auto connection = QObject::connect(
+                    menu,
+                    &QQuickWindow::frameSwapped,
+                    menu,
+                    [&swapped] {
+                        swapped = true;
+                    },
+                    Qt::DirectConnection);
+                QElapsedTimer waiting;
+                waiting.start();
+                while (!swapped && waiting.elapsed() < 1000) {
+                    QCoreApplication::processEvents();
+                }
+                QObject::disconnect(connection);
+                if (swapped && QGuiApplication::focusWindow() != menu) {
+                    QThread::msleep(300);
+                    type({KEY_K, KEY_R, KEY_E, KEY_M, KEY_A});
+                    typed = true;
+                }
+            }
+            QTest::qWait(500);
+            if (!typed && menu->isVisible()) {
+                shell->toggleAppMenu();
+                QTest::qWait(500);
+            }
+        }
+        REQUIRE(typed);
+        CHECK(search() == QLatin1String("krema"));
     }
     SECTION("a click acts at once")
     {

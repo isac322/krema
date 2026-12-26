@@ -14,6 +14,7 @@ import textwrap
 import time
 import unittest
 import xml.etree.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 APPIUM_DIR = Path(__file__).resolve().parents[1] / "appium"
@@ -519,18 +520,27 @@ class PrivateSessionTests(unittest.TestCase):
             "no config home": {"XDG_CONFIG_HOME": ""},
             "another config home": {"XDG_CONFIG_HOME": "/nonexistent/host"},
         }
-        for workqueue in (False, True):
-            for what, env in cases.items():
-                with self.subTest(what, workqueue=workqueue), tempfile.TemporaryDirectory() as tmp:
-                    root = Path(tmp)
-                    suite = _write_suite(root)
-                    if workqueue:
-                        (root / "queue").mkdir()
-                        env = {**env, "KREMA_E2E_WORKQUEUE": str(root / "queue")}
-                    res = _run_pytest(suite, [], {**env, "SCHED_TEST_LOG_DIR": str(root)})
+
+        def refused(case: tuple[bool, dict[str, str]]) -> tuple[subprocess.CompletedProcess[str], list[Path]]:
+            workqueue, env = case
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                suite = _write_suite(root)
+                if workqueue:
+                    (root / "queue").mkdir()
+                    env = {**env, "KREMA_E2E_WORKQUEUE": str(root / "queue")}
+                res = _run_pytest(suite, [], {**env, "SCHED_TEST_LOG_DIR": str(root)})
+                return res, list(root.glob("*.jsonl"))
+
+        runs = [(workqueue, what) for workqueue in (False, True) for what in cases]
+        # Independent pytest processes, which mostly import.
+        with ThreadPoolExecutor(os.cpu_count()) as pool:
+            results = pool.map(refused, [(workqueue, cases[what]) for workqueue, what in runs])
+            for (workqueue, what), (res, logs) in zip(runs, results, strict=True):
+                with self.subTest(what, workqueue=workqueue):
                     self.assertEqual(res.returncode, 4, res.stderr + res.stdout)
                     self.assertIn("run-e2e.sh", res.stderr + res.stdout)
-                    self.assertEqual(list(root.glob("*.jsonl")), [], "a fixture ran")
+                    self.assertEqual(logs, [], "a fixture ran")
 
     def test_helpers_refuse_another_session(self) -> None:
         tests = APPIUM_DIR.parent

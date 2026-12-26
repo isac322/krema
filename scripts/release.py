@@ -56,6 +56,7 @@ from release_common import (  # noqa: E402
     run_process,
     sha256_bytes,
     source_root_name,
+    with_lfs_objects,
 )
 
 DEFAULT_REPOSITORY = "isac322/krema"
@@ -561,6 +562,11 @@ def gate(
 
 
 def _git_archive(root: Path, commit: str, version: str) -> bytes:
+    """Tar of ``commit`` holding the committed Git LFS pointers.
+
+    ``git archive`` runs the machine's LFS filters, which can replace pointers
+    with the media, so they are switched off.
+    """
     try:
         proc = run_process(
             [
@@ -569,6 +575,12 @@ def _git_archive(root: Path, commit: str, version: str) -> bytes:
                 str(root),
                 "-c",
                 "tar.umask=0022",
+                "-c",
+                "filter.lfs.smudge=",
+                "-c",
+                "filter.lfs.process=",
+                "-c",
+                "filter.lfs.required=false",
                 "archive",
                 "--format=tar",
                 f"--prefix={source_root_name(version)}/",
@@ -659,7 +671,9 @@ def prepare(
         remote, origin = served
         if remote != data:
             remote_comment, remote_manifest = archive_manifest(remote, version)
-            differences = compare_manifests(manifest, remote_manifest)
+            # v0.14.0 was published with the LFS media instead of pointers.
+            expected = with_lfs_objects(data, version, manifest, remote_manifest)
+            differences = compare_manifests(expected, remote_manifest)
             if remote_comment != commit or differences:
                 what = (
                     asset_name(version) if origin == "published" else "source archive"

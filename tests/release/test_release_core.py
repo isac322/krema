@@ -694,6 +694,153 @@ def recompress(raw_tar: bytes, mtime: int) -> bytes:
     return out.getvalue()
 
 
+class LfsArchiveTests(TempDirTest):
+    """Archives of a tag whose media are committed as Git LFS pointers."""
+
+    MEDIA = {f"branding/{n}.png": f"media {n}\n".encode() for n in range(6)}
+
+    @staticmethod
+    def pointer(payload: bytes) -> str:
+        return (
+            "version https://git-lfs.github.com/spec/v1\n"
+            f"oid sha256:{sha256_bytes(payload)}\nsize {len(payload)}\n"
+        )
+
+    def setUp(self) -> None:
+        super().setUp()
+        env = mock.patch.dict(os.environ, GitArchiveTests.GIT_ENV)
+        env.start()
+        self.addCleanup(env.stop)
+        self.files = source_files(
+            **{".gitattributes": "branding/*.png filter=lfs -text\n"},
+            **{name: self.pointer(data) for name, data in self.MEDIA.items()},
+        )
+        self.repo = self.tmp / "repo"
+        self.repo.mkdir()
+        release.git(self.repo, "init", "-q", "-b", "main")
+        for name, text in self.files.items():
+            path = self.repo / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text)
+        release.git(self.repo, "add", "-A")
+        release.git(self.repo, "commit", "-q", "-m", "x")
+        release.git(self.repo, "tag", "-a", "v1.2.3", "-m", "v1.2.3")
+        self.commit = release.git(self.repo, "rev-parse", "HEAD")
+
+    def media_files(self, **overrides: str) -> dict[str, str]:
+        media = {name: data.decode() for name, data in self.MEDIA.items()}
+        return self.files | media | overrides
+
+    def prepare(self, asset: bytes) -> dict:
+        listed = {"name": "krema-1.2.3.tar.gz", "state": "uploaded"}
+        releases = [{"draft": False, "assets": [listed]}]
+        with (
+            mock.patch.object(release, "verify_signature", return_value=PINNED),
+            mock.patch.object(release_github, "find_releases", return_value=releases),
+            mock.patch.object(release_github, "download_asset", return_value=asset),
+        ):
+            return release.prepare(
+                "v1.2.3", self.fresh(), self.repo, "isac322/krema", (PINNED,)
+            )
+
+    def test_archive_ignores_the_configured_lfs_filters(self) -> None:
+        plain = release._git_archive(self.repo, self.commit, "1.2.3")
+        with tarfile.open(fileobj=io.BytesIO(plain), mode="r:") as tar:
+            for name, data in self.MEDIA.items():
+                member = tar.extractfile(f"krema-1.2.3/{name}")
+                self.assertEqual(member.read().decode(), self.pointer(data))
+
+        missing = "/nonexistent/git-lfs"
+        cases = {
+            "smudge": {"smudge": "tr a-z A-Z"},
+            "missing smudge": {"smudge": missing, "required": "true"},
+            "missing process": {"process": missing, "required": "true"},
+        }
+        for name, config in cases.items():
+            env = {"GIT_CONFIG_COUNT": str(len(config))}
+            for i, (key, value) in enumerate(config.items()):
+                env[f"GIT_CONFIG_KEY_{i}"] = f"filter.lfs.{key}"
+                env[f"GIT_CONFIG_VALUE_{i}"] = value
+            with self.subTest(case=name), mock.patch.dict(os.environ, env):
+                # Control: the filter does affect an unprotected git archive.
+                raw = run_process(
+                    ["git", "-C", str(self.repo), "-c", "tar.umask=0022", "archive"]
+                    + ["--format=tar", "--prefix=krema-1.2.3/", self.commit],
+                    binary=True,
+                )
+                self.assertNotEqual((raw.returncode, raw.stdout), (0, plain))
+                self.assertEqual(
+                    release._git_archive(self.repo, self.commit, "1.2.3"), plain
+                )
+
+    def test_published_archive_may_hold_pointers_or_their_media(self) -> None:
+        for name, files in {
+            "pointers": self.files,
+            "media": self.media_files(),
+        }.items():
+            with self.subTest(case=name):
+                asset = make_archive(files, commit=self.commit)
+                out = self.prepare(asset)
+                self.assertEqual(out["archive_origin"], "published")
+                self.assertEqual(Path(out["archive"]).read_bytes(), asset)
+                context = load_context(Path(out["context"]))
+                self.assertEqual(context.sha256, sha256_bytes(asset))
+
+    def test_prepared_media_cannot_be_swapped_for_its_pointer(self) -> None:
+        out = self.prepare(make_archive(self.media_files(), commit=self.commit))
+        source = Path(out["context"]).parent / "krema-1.2.3"
+        name = "branding/0.png"
+        (source / name).write_text(self.files[name])
+        with self.assertRaisesRegex(ReleaseError, "source_dir differs"):
+            load_context(Path(out["context"]))
+
+    def test_published_media_not_recorded_by_its_pointer_is_refused(self) -> None:
+        name = "branding/0.png"
+        missing = self.media_files()
+        del missing[name]
+        executable = io.BytesIO()
+        good = make_archive(self.media_files(), commit=self.commit)
+        with (
+            tarfile.open(fileobj=io.BytesIO(good), mode="r:gz") as src,
+            tarfile.open(
+                fileobj=executable,
+                mode="w",
+                format=tarfile.PAX_FORMAT,
+                pax_headers={"comment": self.commit},
+            ) as dst,
+        ):
+            for info in src.getmembers():
+                info.mode = 0o755 if info.name.endswith(name) else info.mode
+                dst.addfile(info, src.extractfile(info) if info.isreg() else None)
+        cases = {
+            "bytes": (self.media_files(**{name: "tampered\n"}), f"changed {name}"),
+            "other pointer's media": (
+                self.media_files(**{name: self.MEDIA["branding/1.png"].decode()}),
+                f"changed {name}",
+            ),
+            "source file": (
+                self.media_files(**{"packaging/arch/PKGBUILD": "evil\n"}),
+                "changed packaging/arch/PKGBUILD",
+            ),
+            "missing": (missing, f"missing {name}"),
+            "extra": (self.media_files(extra="x"), "unexpected extra"),
+            "executable": (
+                gzip_deterministic(executable.getvalue()),
+                f"changed {name}",
+            ),
+            "symlink": (
+                make_archive(missing, commit=self.commit, links={name: "1.png"}),
+                f"changed {name}",
+            ),
+        }
+        for case, (asset, problem) in cases.items():
+            if isinstance(asset, dict):
+                asset = make_archive(asset, commit=self.commit)
+            with self.subTest(case=case), self.assertRaises(ReleaseError) as caught:
+                self.prepare(asset)
+            self.assertIn(problem, str(caught.exception))
+
+
 class PrepareArchiveSourceTests(TempDirTest):
     """Which source bytes ``prepare`` records for a real annotated tag."""
 

@@ -154,32 +154,34 @@ def drag_from_source(krema, path, aim, *, actions="both", key=None, payload="por
         wait_until(lambda: len(krema.items()) > count, message="drag source in the dock")
         end = aim(krema)
         start = (window.client_x + window.client_width // 2, window.client_y + window.client_height // 2)
+        held = False
         inp.press("left", *start)
-        way = inp.line(start, end, 24)
-        inp.move_path(way[:8], step_ms=30)
-        # Until KWin has the drag, the source window gets the pointer events, and
-        # one that belongs to the dock would be lost.
-        wait_until(
-            lambda: re.search(r"\bwl_data_source[#@]\d+\.(target|action)\(", wire_log(events).read_text(errors="replace")),
-            message="the drag started",
-        )
-        if key:
-            # Only now: KWin refuses a drag that starts after a key press.
-            hold_key("keyDown", key)
-        # Rest on the target: the source learns only after a round trip that the
-        # dock accepts, and a release before that cancels any Wayland drag.
-        if jump:
-            # One event on the dock, then none. No app window may lie under the
-            # first point: KWin before 6.4 applies the late refusal of a window
-            # just left to the dock too, which gets no event about it. So wait
-            # there for the refusal of the source's own window.
-            inp.move_path([(end[0], end[1] - 200)])
-            wait_until(lambda: left_and_refused(events), message="the window just left has refused the drag")
-            inp.move_path([end])
-            time.sleep(0.5)
-        else:
-            inp.move_path([*way[8:], *[(end[0] + i % 2, end[1]) for i in range(16)]], step_ms=30)
         try:
+            way = inp.line(start, end, 24)
+            inp.move_path(way[:8], step_ms=30)
+            # Until KWin has the drag, the source window gets the pointer events, and
+            # one that belongs to the dock would be lost.
+            wait_until(
+                lambda: re.search(r"\bwl_data_source[#@]\d+\.(target|action)\(", wire_log(events).read_text(errors="replace")),
+                message="the drag started",
+            )
+            if key:
+                # Only now: KWin refuses a drag that starts after a key press.
+                hold_key("keyDown", key)
+                held = True
+            # Rest on the target: the source learns only after a round trip that the
+            # dock accepts, and a release before that cancels any Wayland drag.
+            if jump:
+                # One event on the dock, then none. No app window may lie under the
+                # first point: KWin before 6.4 applies the late refusal of a window
+                # just left to the dock too, which gets no event about it. So wait
+                # there for the refusal of the source's own window.
+                inp.move_path([(end[0], end[1] - 200)])
+                wait_until(lambda: left_and_refused(events), message="the window just left has refused the drag")
+                inp.move_path([end])
+                time.sleep(0.5)
+            else:
+                inp.move_path([*way[8:], *[(end[0] + i % 2, end[1]) for i in range(16)]], step_ms=30)
             if accepted:
                 wait_until(
                     lambda: next((r["action"] for r in map(json.loads, reversed(events.read_text().splitlines())) if r["event"] == "drag-action"), IGNORED),
@@ -190,7 +192,7 @@ def drag_from_source(krema, path, aim, *, actions="both", key=None, payload="por
         finally:
             # inp.release() moves first, which would update the target.
             inp.run_actions([inp._pointer_set([{"type": "pointerUp", "button": 0}])])
-            if key:
+            if held:
                 hold_key("keyUp", key)
         finished = wait_until(
             lambda: next((r for r in map(json.loads, events.read_text().splitlines()) if r["event"] == "drag-finished"), None),

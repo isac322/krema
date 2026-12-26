@@ -134,6 +134,12 @@ void AppMenuController::openMenu(qreal buttonCenter)
     m_closeOnceActive = false;
     const bool reopened = m_view->isVisible(); // still closing
     m_hadFocus = reopened && m_view->isActive();
+    if (reopened) {
+        // KWin activates a layer surface only when it starts to accept the
+        // keyboard. Without a frame since close() KWin has not seen it stop,
+        // and the keyboard would stay with the dock or whoever took it.
+        commitSurfaceNow(m_view.get());
+    }
     setKeyboardInteractive(true);
     if (!reopened) {
         placeSurface(buttonCenter);

@@ -38,6 +38,10 @@ KWin 6.8 session. Krema uses it in `src/models/appmenumodel.cpp` and
 - A closing popup gives up its input region and keyboard interactivity in the
   call that closes it. An animation may never run (a `Behavior` target changed
   back before its first tick changes nothing), so it must not decide this.
+- KWin activates a mapped layer surface only when its committed interactivity
+  changes from `None`. A menu opened again before a frame has committed the
+  `None` of `close()` would never get the keyboard back from the dock, so
+  `openMenu()` commits it first.
 - `QWindow::isActive()` runs behind the compositor: after `hide()`, the enter and
   leave events of the old surface are still on their way, and QtWayland applies
   them only after a sync of its own. A popup mapped again before that takes them

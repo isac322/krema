@@ -358,6 +358,20 @@ void runEdge(Edge edge)
 krema::test::FakePointer *g_pointer = nullptr;
 
 /// The popup of the app menu; it exists once the menu was opened.
+QQuickItem *findItem(QQuickItem *root, const std::function<bool(const QQuickItem *)> &matches)
+{
+    if (matches(root)) {
+        return root;
+    }
+    const auto children = root->childItems();
+    for (auto *child : children) {
+        if (auto *found = findItem(child, matches)) {
+            return found;
+        }
+    }
+    return nullptr;
+}
+
 QQuickView *appMenuView()
 {
     const auto windows = QGuiApplication::topLevelWindows();
@@ -913,6 +927,15 @@ TEST_CASE("The Menu key in the app menu opens the application's menu, not the se
 
 TEST_CASE("The app menu takes the keys typed as soon as KWin has activated it", "[app-menu]")
 {
+    // The first application of the menu. It tells when it was started.
+    const QString started = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation) + QStringLiteral("/krema-first-started");
+    const QString firstName = QStringLiteral("0 Krema First");
+    const QString applications = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/applications");
+    REQUIRE(QDir().mkpath(applications));
+    QFile first(applications + QStringLiteral("/krema-first.desktop"));
+    REQUIRE(first.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    first.write(QStringLiteral("[Desktop Entry]\nType=Application\nName=%1\nExec=touch %2\nStartupNotify=false\n").arg(firstName, started).toUtf8());
+    first.close();
     pinLaunchers();
     const auto manager = settledDock();
     app().settings->setAppMenuEnabled(true);
@@ -940,7 +963,7 @@ TEST_CASE("The app menu takes the keys typed as soon as KWin has activated it", 
     };
     // Krema is busy with the first frame while KWin activates the menu. The
     // focus and the keys are all there when it goes on.
-    const auto openAndTypeWhileBusy = [&](bool fromDock, std::initializer_list<uint32_t> keys) {
+    const auto openWhileBusy = [&](bool fromDock, const std::function<void()> &act) {
         // Now and then the focus is there before the frame is reported.
         for (int attempt = 0; attempt < 10; ++attempt) {
             if (fromDock) {
@@ -951,22 +974,22 @@ TEST_CASE("The app menu takes the keys typed as soon as KWin has activated it", 
             REQUIRE(menu);
             QObject context;
             bool swapped = false;
-            bool typed = false;
+            bool acted = false;
             QObject::connect(menu, &QQuickWindow::frameSwapped, &context, [&] {
                 if (std::exchange(swapped, true) || QGuiApplication::focusWindow() == menu) {
                     return;
                 }
                 QThread::msleep(300);
-                type(keys);
-                typed = true;
+                act();
+                acted = true;
             });
             REQUIRE(QTest::qWaitFor(
                 [&] {
-                    return swapped && menu->isActive() && menu->activeFocusItem();
+                    return swapped && (acted || (menu->isActive() && menu->activeFocusItem()));
                 },
                 kTimeoutMs));
             QTest::qWait(500);
-            if (typed) {
+            if (acted) {
                 return menu;
             }
             shell->toggleAppMenu();
@@ -974,6 +997,11 @@ TEST_CASE("The app menu takes the keys typed as soon as KWin has activated it", 
         }
         FAIL("the menu always had the focus with its first frame");
         return appMenuView();
+    };
+    const auto openAndTypeWhileBusy = [&](bool fromDock, std::initializer_list<uint32_t> keys) {
+        return openWhileBusy(fromDock, [&] {
+            type(keys);
+        });
     };
     const auto search = [] {
         return appMenuView()->activeFocusItem()->property("text").toString();
@@ -1024,6 +1052,53 @@ TEST_CASE("The app menu takes the keys typed as soon as KWin has activated it", 
                 return !menu->isVisible();
             },
             2000));
+    }
+    SECTION("a click acts at once")
+    {
+        // Where the first application is.
+        shell->toggleAppMenu();
+        auto *menu = appMenuView();
+        REQUIRE(menu);
+        QTest::qWait(1000);
+        const auto *item = findItem(menu->contentItem(), [&](const QQuickItem *candidate) {
+            return candidate->property("display").toString() == firstName;
+        });
+        REQUIRE(item);
+        const QMargins margins = LayerShellQt::Window::get(menu)->margins();
+        const QRect screen = menu->screen()->geometry();
+        const QPoint origin(screen.left() + margins.left(), screen.bottom() + 1 - margins.bottom() - menu->height());
+        const QPoint position = origin + item->mapToScene(item->boundingRect().center()).toPoint();
+        const auto leave = qScopeGuard([&] {
+            g_pointer->moveTo(screen.topLeft());
+        });
+        shell->toggleAppMenu();
+        QTest::qWait(500);
+        const auto click = [&](uint32_t button) {
+            openWhileBusy(true, [&] {
+                g_pointer->moveTo(position);
+                g_pointer->press(button);
+                g_pointer->release(button);
+            });
+            g_pointer->moveTo(screen.topLeft());
+        };
+
+        click(krema::test::kBtnRight);
+        auto *popup = qobject_cast<QMenu *>(QApplication::activePopupWidget());
+        REQUIRE(popup);
+        CHECK(popup->actions().constFirst()->text() == firstName);
+        popup->close();
+        QTest::qWait(300);
+        shell->toggleAppMenu();
+        QTest::qWait(500);
+
+        QFile::remove(started);
+        click(krema::test::kBtnLeft);
+        CHECK_FALSE(menu->isVisible());
+        CHECK(QTest::qWaitFor(
+            [&] {
+                return QFile::exists(started);
+            },
+            kTimeoutMs));
     }
     SECTION("closed before it got the focus")
     {

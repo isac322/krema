@@ -65,7 +65,7 @@ Item {
     }
 
     function launch(index) {
-        if (index < 0 || !AppMenu.open || AppMenu.mayMissSearch()) return
+        if (index < 0 || !AppMenu.open) return
         const item = grid.itemAtIndex(index)
         if (item)
             Accessible.announce(i18n("Starting %1", item.display), Accessible.Assertive)
@@ -73,7 +73,7 @@ Item {
     }
 
     function showContextMenu(index, x, y) {
-        if (index >= 0 && !AppMenu.mayMissSearch())
+        if (index >= 0)
             AppMenu.showContextMenu(index, x, y)
     }
 
@@ -103,7 +103,7 @@ Item {
         enabled: AppMenu.open
         onActivated: {
             const item = grid.currentItem
-            if (item) {
+            if (item && !AppMenu.mayMissSearch()) {
                 const pos = item.mapToItem(root, item.width / 2, item.height / 2)
                 root.showContextMenu(grid.currentIndex, pos.x, pos.y)
             }
@@ -270,7 +270,8 @@ Item {
                         break
                     case Qt.Key_Return:
                     case Qt.Key_Enter:
-                        root.launch(current)
+                        if (!AppMenu.mayMissSearch())
+                            root.launch(current)
                         break
                     case Qt.Key_Tab:
                         categoryList.forceActiveFocus(Qt.TabFocusReason)

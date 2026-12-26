@@ -2051,8 +2051,8 @@ def test_set022_badges_move_hide_and_come_back(krema: Krema, apps: TestWindows) 
     inp.type_text("use accent color")
     click_el(krema, krema.wait_for(f"{SIDEBAR}[@name='Attention & Badges']"))
     wait_until(lambda: current_card(krema, ICON_BADGES) == "Notification badge", message="the result selects its badge")
-    click_el(krema, search)
-    inp.key("ctrl", "a")
+    # Selects the text by keys alone: see inp.click() about keys after a click.
+    inp.key("ctrl", "f")
     inp.key("BackSpace")
     wait_until(lambda: len(krema.find_all(SIDEBAR)) >= 8, message="search cleared")
 
@@ -2383,6 +2383,7 @@ def test_set025_exact_value_entry_applies_live(krema: Krema, apps: TestWindows) 
     # The inspector slides in, or the window widens for it.
     wait_stable(lambda: krema.screen_rect(krema.wait_for(field_xpath), "settings"))
     click_el(krema, krema.wait_for(field_xpath))
+    wait_until(lambda: has_state(krema.wait_for(f"{field_xpath}/text"), "focused"), message="the click to reach the field")
     inp.key("ctrl", "a")
     inp.type_text("72")
     inp.key("enter")

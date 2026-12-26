@@ -229,13 +229,13 @@ def test_tzone002_separator_accessibility_geometry_and_single_zone_visibility(
     vertical = edge in (config.EDGE_LEFT, config.EDGE_RIGHT)
     wait_until(
         lambda: all(
-            (krema.screen_rect(item).height if vertical else krema.screen_rect(item).width) == 48
-            for item in krema.items()
+            (rect.height if vertical else rect.width) == 48
+            for rect in krema.screen_rects(krema.items())
         ),
         message="all dock items to return to their unzoomed primary extent",
     )
     wait_stable(
-        lambda: tuple(krema.screen_rect(item) for item in krema.items()),
+        lambda: krema.screen_rects(krema.items()),
         duration=0.6,
     )
 
@@ -371,13 +371,13 @@ def _drag_from_rest(
     vertical = edge in (config.EDGE_LEFT, config.EDGE_RIGHT)
     wait_until(
         lambda: all(
-            (krema.screen_rect(item).height if vertical else krema.screen_rect(item).width) == icon_size
-            for item in krema.items()
+            (rect.height if vertical else rect.width) == icon_size
+            for rect in krema.screen_rects(krema.items())
         ),
         message="dock to return to unzoomed drag geometry",
     )
     bounds = wait_stable(
-        lambda: {name: krema.screen_rect(krema.wait_for_item(name)) for name in (source, target)},
+        lambda: krema.item_rects((source, target)),
         duration=0.6,
     )
     dock = krema.surface_rect("dock")

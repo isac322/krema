@@ -56,7 +56,7 @@ def _primary_center(rect: Rect, edge: int) -> int:
 
 
 def _rects(krema: Krema, names: tuple[str, ...]) -> dict[str, Rect]:
-    return {name: krema.screen_rect(krema.wait_for_item(name)) for name in names}
+    return krema.item_rects(names)
 
 
 def _json_rects(rects: dict[str, Rect]) -> dict[str, dict]:

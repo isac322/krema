@@ -8,7 +8,7 @@ copyable directory plus a ZIP archive. When the tagged source tree carries
 the authoritative templates; otherwise the templates installed next to this
 script are used and the kit marks them for human review. Version, tag, commit,
 source archive bytes, and SHA-256 always come from the context. Media that are
-Git LFS pointers (as in every ``git archive`` tarball) are fetched from the
+Git LFS pointers (as in every generated source archive) are fetched from the
 context commit into ``work_dir/submission-kit-lfs/`` and verified against the
 pointer's SHA-256 and size; the source tree and archive are never modified. It
 never authenticates, submits forms, invokes Git, or creates a Flatpak manifest.
@@ -34,11 +34,14 @@ from typing import Any, Iterable
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from release_common import (  # noqa: E402
+    LFS_PREFIX,
+    MAX_LFS_POINTER_BYTES,
     ReleaseContext,
     ReleaseError,
     asset_name,
     asset_url,
     load_context,
+    parse_lfs_pointer,
     read_archive,
     sha256_bytes,
     sha256_file,
@@ -49,7 +52,6 @@ ROOT = Path(__file__).resolve().parent.parent
 SCHEMA_DIR = Path("packaging/submissions")
 CHANNELS = ("kde-store", "alternativeto", "launchpad")
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
-LFS_PREFIX = b"version https://git-lfs.github.com/spec/v1"
 SHA256_RE = re.compile(r"^[0-9a-fA-F]{64}$")
 COMMIT_RE = re.compile(r"^[0-9a-f]{40}$")
 VERSION_RE = re.compile(r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$")
@@ -69,12 +71,6 @@ CMAKE_VERSION_RE = re.compile(
 MAX_DOWNLOAD_BYTES = 128 * 1024 * 1024
 LFS_STAGING = "submission-kit-lfs"
 LFS_MEDIA_BASE = "https://media.githubusercontent.com/media"
-MAX_LFS_POINTER_BYTES = 1024
-LFS_POINTER_RE = re.compile(
-    r"version https://git-lfs\.github\.com/spec/v1\n"
-    r"oid sha256:([0-9a-f]{64})\n"
-    r"size (0|[1-9][0-9]*)\n"
-)
 
 
 class KitError(ReleaseError):
@@ -205,13 +201,13 @@ def lfs_pointer(path: Path, location: str) -> tuple[str, int] | None:
         fail(f"cannot read {location}: {exc}")
     if not head.startswith(LFS_PREFIX):
         return None
-    match = LFS_POINTER_RE.fullmatch(head.decode("ascii", "replace"))
-    if len(head) > MAX_LFS_POINTER_BYTES or not match:
+    pointer = parse_lfs_pointer(head)
+    if pointer is None:
         fail(f"{location} is not a valid Git LFS pointer")
-    size = int(match.group(2))
+    oid, size = pointer
     if not 0 < size <= MAX_DOWNLOAD_BYTES:
         fail(f"{location} Git LFS object size {size} is out of range")
-    return match.group(1), size
+    return oid, size
 
 
 def fetch_lfs_object(url: str, oid: str, size: int) -> bytes:

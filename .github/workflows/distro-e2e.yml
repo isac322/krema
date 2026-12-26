@@ -45,6 +45,8 @@
 # output count (KREMA_E2E_SHARDS=auto; auto_workers in
 # tests/distro/run-distro-e2e.sh), and the JUnit files of all sessions feed
 # the summaries.
+# A job runs two targets, one after the other, through the composite action
+# .github/actions/distro-e2e.
 # A thumbnail whose PipeWire buffer set arrives untyped (an upstream
 # PipeWire/KWin race that load makes likelier; see tests/appium/krema_e2e/
 # preview.py) is renegotiated once by the preview oracle and reported as a
@@ -112,12 +114,20 @@ jobs:
               grep -qxF -- "$t" <<<"$known" || { echo "::error::unknown target '$t' (known: $(tr '\n' ' ' <<<"$known"))"; exit 1; }
             done
           fi
-          matrix="$(python3 -c 'import json,sys; print(json.dumps(sys.stdin.read().split()))' <<<"$selected")"
+          # Two targets per job, the first with the last: the list is grouped by
+          # distro family, and suites of one family take about the same time.
+          matrix="$(python3 -c '
+          import json, sys
+          targets = sys.stdin.read().split()
+          half = (len(targets) + 1) // 2
+          print(json.dumps([[a, b] if a != b else [a] for a, b in zip(targets[:half], reversed(targets))]))
+          ' <<<"$selected")"
           echo "matrix=$matrix" >>"$GITHUB_OUTPUT"
           echo "targets: $matrix"
 
   distro-e2e:
-    name: Distro E2E (${{ matrix.target }})
+    # scripts/release.py reads the targets of a job from this name.
+    name: Distro E2E (${{ join(matrix.targets, ', ') }})
     needs: targets
     runs-on: ubuntu-latest
     permissions:
@@ -127,10 +137,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: ${{ fromJSON(needs.targets.outputs.matrix) }}
-    env:
-      TARGET: ${{ matrix.target }}
-      MULTI_OUTPUTS: ${{ (matrix.target == 'fedora-43' || matrix.target == 'ubuntu-26.04') && '1' || '0' }}
+        targets: ${{ fromJSON(needs.targets.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -162,114 +169,15 @@ jobs:
           fi
           sudo VGEM_KO="$ko" tests/appium/setup-vgem.sh
 
-      - name: Resolve ccache key
-        id: ccache
-        run: |
-          tag="$(tests/distro/image-ref.sh builder "$TARGET")"
-          tag="${tag##*:}"
-          {
-            echo "prefix=ccache-distro-$tag-"
-            echo "target_prefix=ccache-distro-${tag%-*}-"
-          } >>"$GITHUB_OUTPUT"
-
-      - name: Restore ccache
-        uses: actions/cache/restore@v6
+      - name: ${{ matrix.targets[0] }}
+        uses: ./.github/actions/distro-e2e
         with:
-          path: ${{ runner.temp }}/ccache
-          key: ${{ steps.ccache.outputs.prefix }}${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: |
-            ${{ steps.ccache.outputs.prefix }}
-            ${{ steps.ccache.outputs.target_prefix }}
+          target: ${{ matrix.targets[0] }}
+          multi-outputs: ${{ contains(fromJSON('["fedora-43", "ubuntu-26.04"]'), matrix.targets[0]) && '1' || '0' }}
 
-      # Test durations and compiled test files of earlier runs: they only decide
-      # how fast the pool gets through the suite, never what it runs.
-      - name: Restore suite cache
-        uses: actions/cache/restore@v6
+      - name: ${{ matrix.targets[1] || 'No second target' }}
+        if: ${{ !cancelled() && matrix.targets[1] }}
+        uses: ./.github/actions/distro-e2e
         with:
-          path: ${{ runner.temp }}/suite-cache
-          key: distro-suite-${{ matrix.target }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: distro-suite-${{ matrix.target }}-
-
-      - name: Run tests/distro/run-distro-e2e.sh (${{ matrix.target }})
-        id: main
-        env:
-          KREMA_E2E_SHARDS: auto
-          KREMA_E2E_MULTI_OUTPUTS: ${{ env.MULTI_OUTPUTS }}
-          KREMA_CCACHE_DIR: ${{ runner.temp }}/ccache
-          KREMA_E2E_DURATIONS: ${{ runner.temp }}/suite-cache/durations.tsv
-          KREMA_E2E_PYCACHE: ${{ runner.temp }}/suite-cache/pycache
-        run: tests/distro/run-distro-e2e.sh "$TARGET" -rs
-
-      - name: Save ccache
-        # Pull requests only restore (see the header). Saving is an
-        # optimisation: it never fails the job.
-        if: always() && github.event_name != 'pull_request' && (steps.main.outcome == 'success' || steps.main.outcome == 'failure')
-        continue-on-error: true
-        uses: actions/cache/save@v6
-        with:
-          path: ${{ runner.temp }}/ccache
-          key: ${{ steps.ccache.outputs.prefix }}${{ github.run_id }}-${{ github.run_attempt }}
-
-      - name: Save suite cache
-        if: always() && github.event_name != 'pull_request' && (steps.main.outcome == 'success' || steps.main.outcome == 'failure')
-        continue-on-error: true
-        uses: actions/cache/save@v6
-        with:
-          path: ${{ runner.temp }}/suite-cache
-          key: distro-suite-${{ matrix.target }}-${{ github.run_id }}-${{ github.run_attempt }}
-
-      - name: JUnit summary
-        if: always()
-        run: |
-          shopt -s nullglob
-          dir=tests/appium/artifacts-distro-"$TARGET"
-          reports=("$dir"/junit.xml "$dir"/shard-*/junit.xml)
-          python3 .github/scripts/junit-summary.py "Distro E2E: $TARGET" \
-            "${reports[@]:-$dir/junit.xml}" \
-            --forbid-skip 'QPainter|render node' >>"$GITHUB_STEP_SUMMARY"
-
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: distro-e2e-${{ matrix.target }}
-          path: tests/appium/artifacts-distro-${{ matrix.target }}
-          if-no-files-found: ignore
-
-      - name: JUnit summary (${{ matrix.target }}, multi-output)
-        if: always() && env.MULTI_OUTPUTS == '1'
-        run: |
-          shopt -s nullglob
-          rc=0
-          mapfile -t out_dirs < <(
-            for d in tests/appium/artifacts-distro-"$TARGET"-*out; do
-              n="${d##*-}"
-              n="${n%out}"
-              [[ "$n" =~ ^[0-9]+$ ]] && printf '%d\t%s\n' "$n" "$d"
-            done | sort -n | cut -f2-
-          )
-          if (( ${#out_dirs[@]} == 0 )); then
-            echo "::error::no multi-output reports for $TARGET"
-            rc=1
-          fi
-          for out_dir in "${out_dirs[@]}"; do
-            n="${out_dir##*-}"
-            n="${n%out}"
-            # One directory per worker that ran an n-output session.
-            reports=("$out_dir"/shard-*/junit.xml)
-            if (( ${#reports[@]} == 0 )); then
-              echo "::error::no JUnit report under $out_dir"
-              rc=1
-              continue
-            fi
-            python3 .github/scripts/junit-summary.py "Distro E2E: $TARGET ($n outputs)" \
-              "${reports[@]}" \
-              --forbid-skip 'QPainter|render node' >>"$GITHUB_STEP_SUMMARY" || rc=1
-          done
-          exit "$rc"
-
-      - uses: actions/upload-artifact@v7
-        if: always() && env.MULTI_OUTPUTS == '1'
-        with:
-          name: distro-e2e-${{ matrix.target }}-multi-output
-          path: tests/appium/artifacts-distro-${{ matrix.target }}-*out
-          if-no-files-found: ignore
+          target: ${{ matrix.targets[1] }}
+          multi-outputs: ${{ contains(fromJSON('["fedora-43", "ubuntu-26.04"]'), matrix.targets[1]) && '1' || '0' }}

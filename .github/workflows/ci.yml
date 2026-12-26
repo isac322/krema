@@ -82,6 +82,7 @@ jobs:
             tests/distro/**
             !**/*.md
             .github/workflows/distro-e2e.yml
+            .github/actions/distro-e2e/**
             .github/scripts/junit-summary.py
             .github/workflows/ci.yml
         run: |

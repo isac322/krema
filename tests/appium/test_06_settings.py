@@ -184,7 +184,7 @@ def page_viewport(krema: Krema) -> Rect:
     bottom = H
     if int(config_value(krema, "Edge") or kcfg.EDGE_BOTTOM) == kcfg.EDGE_BOTTOM:
         # 16 px: the panel's padding around its icons, with some slack.
-        bottom = min([H, *(krema.screen_rect(item).y - 16 for item in krema.items())])
+        bottom = min([H, *(r.y - 16 for r in krema.screen_rects(krema.items()))])
     top = krema.to_screen(view, "settings").y
     return Rect(view.x, view.y, view.width, min(view.height, bottom - top))
 
@@ -468,7 +468,7 @@ def panel_band(krema: Krema, tag: str) -> list[tuple[int, int, int]]:
     side is used because an open Settings window adds krema's own item on the
     right."""
     img = krema.screenshot(tag, krema.surface_rect("dock"))
-    ir = min((krema.screen_rect(e) for e in krema.items()), key=lambda r: r.x)
+    ir = min(krema.screen_rects(krema.items()), key=lambda r: r.x)
     cy = ir.y + ir.height // 2
     x = ir.x - 1
     while x > 0 and sum(img.getpixel((x, cy))) > 30:
@@ -2434,7 +2434,7 @@ def border_run(krema: Krema, tag: str, color: tuple[int, int, int]) -> int:
     """Height in pixels of the ``color`` line at the top of the dock panel,
     in the padding above the middle of the first item."""
     img = krema.screenshot(tag, krema.surface_rect("dock"))
-    ir = min((krema.screen_rect(e) for e in krema.items()), key=lambda r: r.x)
+    ir = min(krema.screen_rects(krema.items()), key=lambda r: r.x)
     x = ir.x + ir.width // 2
     return sum(
         max(abs(a - b) for a, b in zip(img.getpixel((x, y)), color)) <= 6 for y in range(ir.y - 12, ir.y + 2)

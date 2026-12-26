@@ -632,13 +632,13 @@ def test_mouse007_indicator_dots_reflect_running_state(krema: Krema, apps: TestW
     krema.wait_for_item(NAME1)
     krema.wait_for_item(NAME2)
     krema.move_away(close_preview=False)
-    pinned = wait_stable(lambda: tuple(krema.screen_rect(e) for e in krema.items()))
+    pinned = wait_stable(lambda: krema.screen_rects(krema.items()))
     dock = _dock_area(krema)
     baseline = _pixels(krema.screenshot("pinned-only", dock))
 
     def settle_shot(name: str) -> np.ndarray:
         krema.move_away(close_preview=False)
-        wait_stable(lambda: tuple(krema.screen_rect(e) for e in krema.items()))
+        wait_stable(lambda: krema.screen_rects(krema.items()))
         return _pixels(krema.screenshot(name, dock))
 
     one = apps.open(NAME1, app_id=APP1)
@@ -665,7 +665,7 @@ def test_mouse007_indicator_dots_reflect_running_state(krema: Krema, apps: TestW
 
     apps.close(two)
     apps.close(one)
-    wait_until(lambda: tuple(krema.screen_rect(e) for e in krema.items()) == pinned, message="dock back to pinned-only layout")
+    wait_until(lambda: krema.screen_rects(krema.items()) == pinned, message="dock back to pinned-only layout")
     wait_until(
         lambda: _dot_pixels(krema, NAME1, settle_shot("closed"), baseline) == 0,
         timeout=3,

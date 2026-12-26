@@ -832,6 +832,7 @@ Component, the original error propagates.
 | `windows() -> list[kwin.Window]` | KWin windows of this krema (dock, preview, menus, settings). |
 | `surface_rect(surface="dock") -> Rect \| None` | Screen rect of `"dock"`, `"preview"` or `"settings"`; None while unmapped. |
 | `to_screen(rect, surface="dock") -> Rect`, `screen_rect(element, surface="dock") -> Rect` | Surface-local to screen coordinates. |
+| `screen_rects(elements, surface="dock") -> list[Rect]`, `item_rects(names=None) -> dict[str, Rect]` | The same for several elements with one lookup of the surface: use them instead of `screen_rect` in a loop. |
 | `item_center(name) -> (x, y)` | Screen centre of a dock item. |
 | `settled_item_center(name) -> (x, y)` | `item_center` once it has stopped moving for 0.3 s (adding/removing an item animates the panel width and shifts its neighbours). `hover_item`, `click_item` and `scroll_item` aim with it. |
 

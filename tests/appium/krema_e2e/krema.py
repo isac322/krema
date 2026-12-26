@@ -12,7 +12,7 @@ import signal
 import subprocess
 import urllib.request
 from pathlib import Path
-from typing import Any, Mapping, NamedTuple, Sequence
+from typing import Any, Iterable, Mapping, NamedTuple, Sequence
 
 from appium import webdriver
 from appium.options.common.base import AppiumOptions
@@ -378,13 +378,36 @@ class Krema:
         Secondary-output Settings children already include their output's
         horizontal offset; primary-output and dock/preview children remain local.
         """
+        return self._to_screen([rect], surface)[0]
+
+    def _to_screen(self, rects: Iterable[Rect], surface: str) -> list[Rect]:
         origin = wait_until(lambda: self.surface_rect(surface), timeout=5, message=f"{surface} surface geometry")
         output_x = (origin.x // env.SCREEN_WIDTH) * env.SCREEN_WIDTH
-        x = rect.x - output_x if surface == "settings" and output_x and rect.x >= output_x else rect.x
-        return Rect(origin.x + x, origin.y + rect.y, rect.width, rect.height)
+        shift = output_x if surface == "settings" else 0
+        return [
+            Rect(origin.x + r.x - (shift if r.x >= shift else 0), origin.y + r.y, r.width, r.height) for r in rects
+        ]
 
     def screen_rect(self, element: WebElement, surface: str = "dock") -> Rect:
         return self.to_screen(Rect.of(element), surface)
+
+    def screen_rects(self, elements: Iterable[WebElement], surface: str = "dock") -> list[Rect]:
+        """``screen_rect`` of several elements of one surface, whose own
+        geometry is looked up once for all of them."""
+        return self._to_screen([Rect.of(e) for e in elements], surface)
+
+    def item_rects(self, names: Iterable[str] | None = None) -> dict[str, Rect]:
+        """Screen rect of every dock item by name, in dock order; with
+        ``names``, of those items, waiting for each to exist."""
+        if names is None:
+            names, items = [], []
+            for item in self.items():
+                names.append(item.get_attribute("name"))
+                items.append(item)
+        else:
+            names = list(names)
+            items = [self.wait_for_item(name) for name in names]
+        return dict(zip(names, self.screen_rects(items), strict=True))
 
     def item_center(self, name: str) -> tuple[int, int]:
         """Screen coordinates of the centre of dock item ``name``."""

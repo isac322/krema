@@ -190,7 +190,7 @@ class Scene:
         scene = cls(krema, [], {}, np.zeros(0))
 
         def sample() -> tuple[list[str], dict[str, Rect], bytes]:
-            scene.rects = {e.get_attribute("name"): krema.screen_rect(e) for e in krema.items()}
+            scene.rects = krema.item_rects()
             scene.names = list(scene.rects)
             scene.base = scene.shot("baseline")
             return scene.names, scene.rects, scene.base[scene.band_top :].tobytes()
@@ -222,7 +222,7 @@ class Scene:
         return self.rects[name].center
 
     def item_rects(self) -> dict[str, Rect]:
-        return {n: self.krema.screen_rect(self.krema.item(n)) for n in self.names}
+        return self.krema.item_rects(self.names)
 
     # -- gap for the dragged icon: the items between its slot and the pointer's
     # slide over by one slot
@@ -230,11 +230,12 @@ class Scene:
     def gap_open(self, source: str, target: str) -> bool:
         """The other items make room for ``source`` at ``target``'s slot."""
         i, j = self.names.index(source), self.names.index(target)
+        rects = self.krema.item_rects(n for n in self.names if n != source)
         for k, name in enumerate(self.names):
             if name == source:
                 continue
             shift = -PITCH if i < k <= j else PITCH if j <= k < i else 0
-            if abs(self.krema.screen_rect(self.krema.item(name)).x - self.rects[name].x - shift) > 1:
+            if abs(rects[name].x - self.rects[name].x - shift) > 1:
                 return False
         return True
 
@@ -361,9 +362,8 @@ def test_dnd_003_drag_shows_ghost_and_gap(krema: Krema) -> None:
         wait_until(feedback, timeout=5, message=lambda: f"drag feedback: {seen}")
         # Zoom is off during the drag: the pointer is in the zoom zone right
         # above an item, yet every item keeps its base size.
-        rects = {
-            n: painted_rect(krema.screen_rect(krema.item(n)), scene.rects[n]) for n in scene.names if n != source
-        }
+        others = krema.item_rects(n for n in scene.names if n != source)
+        rects = {n: painted_rect(r, scene.rects[n]) for n, r in others.items()}
         assert all(r.width == ICON for r in rects.values()), f"items zoomed during drag: {rects}"
 
     order = [TW2, KWRITE, KFIND, TW]

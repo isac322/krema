@@ -1007,7 +1007,8 @@ TEST_CASE("The app menu takes the keys typed as soon as KWin has activated it", 
         });
     };
     const auto search = [] {
-        return appMenuView()->activeFocusItem()->property("text").toString();
+        const auto *field = appMenuView()->activeFocusItem();
+        return field ? field->property("text").toString() : QStringLiteral("(no focus)");
     };
 
     SECTION("after the dock's keyboard navigation")
@@ -1135,6 +1136,50 @@ TEST_CASE("The app menu takes the keys typed as soon as KWin has activated it", 
         }
         REQUIRE(typed);
         CHECK(search() == QLatin1String("krema"));
+    }
+    SECTION("opened again before a frame has told KWin that it closed")
+    {
+        struct FrameHolder : QObject {
+            bool eventFilter(QObject *, QEvent *event) override
+            {
+                return event->type() == QEvent::UpdateRequest;
+            }
+        };
+        bool reopened = false;
+        for (int attempt = 0; attempt < 10 && !reopened; ++attempt) {
+            shell->toggleAppMenu();
+            auto *menu = appMenuView();
+            REQUIRE(menu);
+            REQUIRE(QTest::qWaitFor(
+                [&] {
+                    return menu->isActive();
+                },
+                kTimeoutMs));
+            QTest::qWait(500);
+            {
+                FrameHolder holder;
+                menu->installEventFilter(&holder);
+                shell->toggleAppMenu();
+                focusDock();
+                reopened = menu->isVisible(); // else it has faded out already
+                if (reopened) {
+                    shell->toggleAppMenu();
+                }
+            }
+            menu->update();
+            if (!reopened) {
+                QTest::qWait(500);
+            }
+        }
+        REQUIRE(reopened);
+        CHECK(QTest::qWaitFor(
+            [] {
+                return appMenuView()->isActive() && appMenuView()->activeFocusItem();
+            },
+            5000));
+        type({KEY_K});
+        QTest::qWait(500);
+        CHECK(search() == QLatin1String("k"));
     }
     SECTION("a click acts at once")
     {

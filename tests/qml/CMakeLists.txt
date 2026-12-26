@@ -51,15 +51,43 @@ set(KREMA_QML_TEST_FILES
     tst_zoom_preset_tiles
 )
 
-foreach(test_name IN LISTS KREMA_QML_TEST_FILES)
-    add_test(NAME qml_${test_name}
-        COMMAND krema_qml_tests -input ${CMAKE_CURRENT_SOURCE_DIR}/${test_name}.qml
-    )
-    # tst_dock_main takes about 110 s even on an idle machine: hundreds of
-    # cases wait for real animations.
-    set_tests_properties(qml_${test_name} PROPERTIES
-        LABELS "qml"
-        TIMEOUT 300
-        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;QT_QUICK_CONTROLS_STYLE=Basic;LANGUAGE=en_US;XDG_CONFIG_HOME=${CMAKE_CURRENT_BINARY_DIR}/xdg-config;XDG_CACHE_HOME=${CMAKE_CURRENT_BINARY_DIR}/xdg-cache"
-    )
-endforeach()
+# One CTest test per test function: the functions mostly wait for real
+# animations, so they run in parallel. The runner lists them after the build,
+# as catch_discover_tests() does for Catch2 programs.
+set(qml_ctest_file ${CMAKE_CURRENT_BINARY_DIR}/krema_qml_tests_functions.cmake)
+set(qml_ctest_include_file ${CMAKE_CURRENT_BINARY_DIR}/krema_qml_tests_include.cmake)
+add_custom_command(TARGET krema_qml_tests POST_BUILD
+    BYPRODUCTS ${qml_ctest_file}
+    COMMAND ${CMAKE_COMMAND}
+        -D "TEST_EXECUTABLE=$<TARGET_FILE:krema_qml_tests>"
+        -D "TEST_SOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}"
+        -D "TEST_FILES=${KREMA_QML_TEST_FILES}"
+        -D "TEST_PROPERTIES=LABELS;qml;TIMEOUT;300"
+        -D "TEST_ENVIRONMENT=QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;QT_QUICK_CONTROLS_STYLE=Basic;LANGUAGE=en_US"
+        -D "TEST_XDG_DIR=${CMAKE_CURRENT_BINARY_DIR}/xdg"
+        -D "CTEST_FILE=${qml_ctest_file}"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/discover_tests.cmake
+    VERBATIM
+)
+
+# The program does not contain the test files: relinking it is what lists the
+# functions again after one was added, renamed or removed.
+set(qml_discovery_inputs ${KREMA_QML_TEST_FILES})
+list(TRANSFORM qml_discovery_inputs PREPEND ${CMAKE_CURRENT_SOURCE_DIR}/)
+list(TRANSFORM qml_discovery_inputs APPEND .qml)
+set_property(TARGET krema_qml_tests APPEND PROPERTY LINK_DEPENDS
+    ${qml_discovery_inputs}
+    ${CMAKE_CURRENT_SOURCE_DIR}/DockGlideCase.qml
+    ${CMAKE_CURRENT_SOURCE_DIR}/discover_tests.cmake
+)
+
+# Without a build there is no list: fail instead of finding nothing to run.
+file(WRITE ${qml_ctest_include_file}
+"if(EXISTS [==[${qml_ctest_file}]==])
+    include([==[${qml_ctest_file}]==])
+else()
+    add_test(qml_tests_NOT_BUILT qml_tests_NOT_BUILT)
+    set_tests_properties(qml_tests_NOT_BUILT PROPERTIES LABELS qml)
+endif()
+")
+set_property(DIRECTORY APPEND PROPERTY TEST_INCLUDE_FILES ${qml_ctest_include_file})

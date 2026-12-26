@@ -19,8 +19,8 @@
 # The module for the runner's kernel comes from ghcr.io (ci-images.yml
 # builds it on the runner kernel); on a kernel it has not seen yet, it is
 # built here. fedora-43 and ubuntu-26.04 also discover every
-# @pytest.mark.outputs(n) topology (n >= 2) and run each matching multi-output
-# session concurrently alongside the main suite; other targets skip them.
+# @pytest.mark.outputs(n) topology (n >= 2) and run the matching tests in
+# n-output sessions of the same worker pool; other targets skip them.
 #
 # ccache: the package build compiles through ccache (KREMA_CCACHE_DIR),
 # restored per target from the default branch's seed (ci-images.yml runs the
@@ -41,9 +41,10 @@
 # harness is tests/distro. tests/unit, qml, kwin, integration and e2e
 # (scenario docs) and Markdown are never used here.
 #
-# The suite runs across dynamic atomic-workqueue worker containers
-# (KREMA_E2E_SHARDS=auto, i.e. max(1, CPUs - 1); tests/distro/run-distro-e2e.sh),
-# and all workers' JUnit files feed the summary.
+# The suite runs in a pool of workers that claim tests from one queue per
+# output count (KREMA_E2E_SHARDS=auto; auto_workers in
+# tests/distro/run-distro-e2e.sh), and the JUnit files of all sessions feed
+# the summaries.
 # A thumbnail whose PipeWire buffer set arrives untyped (an upstream
 # PipeWire/KWin race that load makes likelier; see tests/appium/krema_e2e/
 # preview.py) is renegotiated once by the preview oracle and reported as a
@@ -180,12 +181,23 @@ jobs:
             ${{ steps.ccache.outputs.prefix }}
             ${{ steps.ccache.outputs.target_prefix }}
 
+      # Test durations and compiled test files of earlier runs: they only decide
+      # how fast the pool gets through the suite, never what it runs.
+      - name: Restore suite cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/suite-cache
+          key: distro-suite-${{ matrix.target }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: distro-suite-${{ matrix.target }}-
+
       - name: Run tests/distro/run-distro-e2e.sh (${{ matrix.target }})
         id: main
         env:
           KREMA_E2E_SHARDS: auto
           KREMA_E2E_MULTI_OUTPUTS: ${{ env.MULTI_OUTPUTS }}
           KREMA_CCACHE_DIR: ${{ runner.temp }}/ccache
+          KREMA_E2E_DURATIONS: ${{ runner.temp }}/suite-cache/durations.tsv
+          KREMA_E2E_PYCACHE: ${{ runner.temp }}/suite-cache/pycache
         run: tests/distro/run-distro-e2e.sh "$TARGET" -rs
 
       - name: Save ccache
@@ -197,6 +209,14 @@ jobs:
         with:
           path: ${{ runner.temp }}/ccache
           key: ${{ steps.ccache.outputs.prefix }}${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Save suite cache
+        if: always() && github.event_name != 'pull_request' && (steps.main.outcome == 'success' || steps.main.outcome == 'failure')
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.temp }}/suite-cache
+          key: distro-suite-${{ matrix.target }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: JUnit summary
         if: always()
@@ -228,17 +248,23 @@ jobs:
             done | sort -n | cut -f2-
           )
           if (( ${#out_dirs[@]} == 0 )); then
-            python3 .github/scripts/junit-summary.py "Distro E2E: $TARGET (multi-output)" \
-              "tests/appium/artifacts-distro-$TARGET-multi-output/junit.xml" >>"$GITHUB_STEP_SUMMARY"
-          else
-            for out_dir in "${out_dirs[@]}"; do
-              n="${out_dir##*-}"
-              n="${n%out}"
-              python3 .github/scripts/junit-summary.py "Distro E2E: $TARGET ($n outputs)" \
-                "$out_dir/junit.xml" \
-                --forbid-skip 'QPainter|render node' >>"$GITHUB_STEP_SUMMARY" || rc=1
-            done
+            echo "::error::no multi-output reports for $TARGET"
+            rc=1
           fi
+          for out_dir in "${out_dirs[@]}"; do
+            n="${out_dir##*-}"
+            n="${n%out}"
+            # One directory per worker that ran an n-output session.
+            reports=("$out_dir"/shard-*/junit.xml)
+            if (( ${#reports[@]} == 0 )); then
+              echo "::error::no JUnit report under $out_dir"
+              rc=1
+              continue
+            fi
+            python3 .github/scripts/junit-summary.py "Distro E2E: $TARGET ($n outputs)" \
+              "${reports[@]}" \
+              --forbid-skip 'QPainter|render node' >>"$GITHUB_STEP_SUMMARY" || rc=1
+          done
           exit "$rc"
 
       - uses: actions/upload-artifact@v7

@@ -130,7 +130,8 @@ Consumed by `run-e2e.sh`/`entrypoint.sh` (host side) and `krema_e2e.env`
 | `KREMA_E2E_DOCKER_ARGS` | unset | extra `docker run` arguments, e.g. `--cpus=2` to approximate a slower CI runner |
 | `LP_NUM_THREADS` | `0` | llvmpipe worker threads of KWin and krema; above `0`, Mesa can freeze or crash either one ([lesson 29](../../docs/kde/lessons-learned.md)) |
 | `KREMA_E2E_SHARD` | unset | `<i>/<N>` (0-based): static round-robin fallback when `KREMA_E2E_WORKQUEUE` is unset. `tests/distro/run-distro-e2e.sh` sets both `KREMA_E2E_SHARD` and `KREMA_E2E_WORKQUEUE` per worker container (`KREMA_E2E_SHARDS`). The default build volume gets a `-shard-<i>` suffix |
-| `KREMA_E2E_WORKQUEUE` | unset | host directory shared across concurrent worker containers; workers claim tests dynamically via atomic lock files instead of static `pos % N` partitioning |
+| `KREMA_E2E_WORKQUEUE` | unset | host directory shared across concurrent worker containers; workers claim tests dynamically via atomic lock files instead of static `pos % N` partitioning. One directory per output count |
+| `KREMA_E2E_PYCACHE` | unset | host directory that keeps the compiled suite between sessions with `KREMA_E2E_BINARY` |
 
 ### CI
 
@@ -165,19 +166,20 @@ source-built krema. Four workflows are involved:
   every target with `BUILD_TESTING=ON` through ccache (persisted across runs
   in an `actions/cache` `.ccache/` dir, `CCACHE_MAXSIZE=500M`, seeded by runs
   on `master`), and runs the full `ctest` (unit, integration, KWin, QML and
-  desktop-entry tests) except the `e2e` label, in parallel with
-  `-j$(nproc)`.
+  desktop-entry tests) except the `e2e` label, two per CPU
+  (`-j$((2 * $(nproc)))`: the tests mostly wait). Every Catch2 case and every QML
+  test function is a CTest test of its own.
 * `.github/workflows/distro-e2e.yml`: runs this suite against the packaged
   krema on each of the 13 distro targets (`tests/distro/README.md`), on
   `kwin_wayland --virtual` with an out-of-tree vgem (`setup-vgem.sh`;
   GitHub's Azure kernel ships no vgem, so the module for the runner kernel
   comes from ghcr.io, or is built in the job on a kernel ci-images.yml has
   not seen). The suite runs across dynamic atomic-workqueue worker containers
-  (`KREMA_E2E_SHARDS=auto`, `max(1, CPUs - 1)`). The `fedora-43` and
+  (`KREMA_E2E_SHARDS=auto`, five per two CPUs). The `fedora-43` and
   `ubuntu-26.04` entries set `KREMA_E2E_MULTI_OUTPUTS=1` to discover every
-  `@pytest.mark.outputs(n)` count (`n >= 2`) and run each matching session in
-  parallel alongside the main suite, reusing the installed package image. Each
-  multi-output leg writes `tests/appium/artifacts-distro-<target>-<n>out/junit.xml`,
+  `@pytest.mark.outputs(n)` count (`n >= 2`) and run the matching tests
+  in the same worker pool, reusing the installed package image. Each
+  multi-output leg writes `tests/appium/artifacts-distro-<target>-<n>out/shard-<i>/junit.xml`,
   adds a JUnit summary section, and uploads under
   `distro-e2e-<target>-multi-output`. See
   [installed-package reproduction commands](../distro/README.md#selected-monitor-reproduction).
@@ -483,7 +485,7 @@ Tier 3 runs the Tier 2 Appium scenarios against installed distro packages.
 | PREV-008 | `test_03_preview.py::test_prev008_explicit_group_click_shows_all_thumbnails_and_selected_child_closes` | KWin, AT-SPI, screenshot | pending; DRM capture required |
 | PREV-009 | `test_03_preview.py::test_prev009_explicit_group_pending_hide_retargets_after_reenter` | AT-SPI, screenshot | pending; DRM capture required |
 | PREV-011 | `test_11_preview_surface.py::test_prev011_grouped_preview_surface_tracks_two_three_and_single_layouts` (Left, Right, horizontal control) | Entire popup/thumbnail containment in KWin native surface, real last-thumbnail input, exact PID/internalId, wrong underlying-client negative, live grow/shrink/reuse, transparent-area pass-through | pass: source-built and Fedora 43 installed RPM; no DRM or pixel proof |
-| DND-005 | `test_05_drag.py::test_dnd005_release_inside_outside_and_exit_reenter_preserves_window_state` (72 base scenarios: six policy pairs × 12 source/release cases, plus 24 held-left/right release-order controls) | KWin, AT-SPI, screenshot | pending; DRM capture required |
+| DND-005 | `test_05_drag.py::test_dnd005_release_inside_outside_and_exit_reenter_preserves_window_state` (72 base scenarios: six policy pairs × 12 source/release cases, plus 24 held-left/right release-order controls in `test_dnd005_chord_release_order_preserves_window_state`) | KWin, AT-SPI, screenshot | pending; DRM capture required |
 | CLK-002 | `test_06_settings.py::test_clk002_click_action_combinations_apply_live_persist_and_restore` (six cases), `test_06_settings.py::test_clk002_all_screens_share_live_click_choices_and_recreated_dock_restores_them` (`outputs(2)`) | KWin, AT-SPI, `kremarc` | pending |
 | CLK-011 | `test_06_settings.py::test_clk011_preview_controls_follow_hover_and_explicit_group_choice` (six cases) | AT-SPI, screenshot, `kremarc` | pending; DRM capture required |
 | CLK-012 | `test_07_visibility.py::test_clk012_repeated_explicit_preview_releases_visibility_hold` (six cases), `test_clk012_repeated_explicit_preview_releases_follow_active_screen_hold` (four `outputs(2)` cases) | KWin, AT-SPI, screenshot | pending; DRM capture required |
@@ -556,7 +558,7 @@ source-review disposition for a real non-minimizable fixture.
 | QA-CLK-011 | Hover remains independent; explicit preview clears tooltip and restores it after close without overlap | `SET-014`; `test_mouse013_group_preview_clears_tooltip_and_restores_it_after_close`; `test_mouse014_fast_hover_launcher_tooltip_healthy_control`; `test_prev009_explicit_group_pending_hide_retargets_after_reenter`; `test_clk011_preview_controls_follow_hover_and_explicit_group_choice`; QML `test_groupPreviewClickStopsDelayedTooltip`, `test_groupPreviewClickReenterDuringHideKeepsTooltipHidden`, `test_previewCloseWhilePointerOverItemRestartsTextTooltip`, `test_fastLauncherTooltipAtZeroDelay`, `test_fastLauncherTooltipRecoversAfterPreviewClose`, `test_previewClosePreservesPendingHoverDeadline`, `test_previewInvalidationDuringDragDoesNotReopenTooltip` | Tier 1 + Tier 2 |
 | QA-CLK-012 | Repeated explicit popup releases AutoHide/Dodge/SmartHide and follow-screen holds | `VIS-008`; `test_clk012_repeated_explicit_preview_releases_visibility_hold`; `test_clk012_repeated_explicit_preview_releases_follow_active_screen_hold` | Tier 2, `outputs(2)` |
 | QA-CLK-013 | Invalid indices preserve unrelated focus/minimized state; non-minimizable guard remains source-review only | KWin `Invalid minimize-click indices preserve unrelated focus and minimized windows`; API/source review | Tier 2 + review |
-| QA-CLK-014 | Actual inside/outside/exit-reenter drag releases preserve every window state and keep the popup closed; the additional held-left/right release-order controls preserve the same state and popup invariants | `test_dnd005_release_inside_outside_and_exit_reenter_preserves_window_state` (72 base scenarios plus 24 chord controls) | Tier 2 |
+| QA-CLK-014 | Actual inside/outside/exit-reenter drag releases preserve every window state and keep the popup closed; the additional held-left/right release-order controls preserve the same state and popup invariants | `test_dnd005_release_inside_outside_and_exit_reenter_preserves_window_state` (72 base scenarios), `test_dnd005_chord_release_order_preserves_window_state` (24 chord controls) | Tier 2 |
 | QA-CLK-015 | 1→2→1 membership uses the current action immediately | `test_mouse011_membership_change_reselects_single_and_group_actions`; QML `test_membershipTransitionsUseCurrentGroupingAction`; KWin `Minimize-click targeting tracks single-group-single window membership` | Tier 1 + Tier 2 |
 | QA-CLK-016 | Group2 minimizes only the active child and preserves other children | `test_mouse010_click_policies_observe_single_and_group_window_state`; KWin `Active grouped-window clicks minimize only the current child` | Tier 2 |
 | QA-CLK-017 | Group2 restores only the existing MRU child when no child is active or all are minimized | `test_mouse012_group2_restores_one_mru_child_when_all_children_are_minimized`; KWin `Background grouped-window minimize clicks enter only the most recently used child` | Tier 2 |
@@ -783,7 +785,8 @@ of "Timings" above, building the full tree takes 2.6 ms instead of 12 ms
 for the dock (11 nodes) and 28 ms instead of 191 ms with the Settings
 window open (180 nodes). The cost still grows with the tree: pages visited
 in the Settings window stay in it (up to ~380 nodes). A lookup that matches
-nothing still rebuilds the tree until the 50 ms implicit wait has elapsed.
+nothing rebuilds the tree until the 50 ms implicit wait has elapsed, pausing
+10 ms between passes (`tools/lookup-pause.patch`).
 
 Each find (element or elements) builds the tree with only the attributes
 its XPath reads. The role (the tag name), path and children are always
@@ -791,8 +794,10 @@ read. name, description, accessibility-id and states are read only when the
 XPath names them after `@` or `attribute::`, and any other attribute
 reference (`@*`, `@node()`, an `@` inside a string literal) reads all of
 them. An XPath cannot see an attribute it does not name, so it matches the
-same elements. A lookup like `//tool_bar[@name='Krema Dock']` makes three
-calls per node instead of six, which halves lookups while Settings is open.
+same elements. An absolute XPath of
+child steps (`/*/frame/tool_bar[@name='Krema Dock']`) also reads only the
+elements that its steps name, level by level (`tools/bounded-lookup.patch`):
+prefer it to `//` for anything polled, because `//` reads every control of an open Settings window.
 The page source always has every attribute.
 
 Upstream checks that each match's index path still leads to the same object
@@ -828,7 +833,7 @@ Component, the original error propagates.
 | `surface_rect(surface="dock") -> Rect \| None` | Screen rect of `"dock"`, `"preview"` or `"settings"`; None while unmapped. |
 | `to_screen(rect, surface="dock") -> Rect`, `screen_rect(element, surface="dock") -> Rect` | Surface-local to screen coordinates. |
 | `item_center(name) -> (x, y)` | Screen centre of a dock item. |
-| `settled_item_center(name) -> (x, y)` | `item_center` once it has stopped moving (adding/removing an item animates the panel width and shifts its neighbours). `hover_item`, `click_item` and `scroll_item` aim with it. |
+| `settled_item_center(name) -> (x, y)` | `item_center` once it has stopped moving for 0.3 s (adding/removing an item animates the panel width and shifts its neighbours). `hover_item`, `click_item` and `scroll_item` aim with it. |
 
 Input and UI flows:
 

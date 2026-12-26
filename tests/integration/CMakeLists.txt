@@ -100,28 +100,50 @@ target_link_libraries(krema_notification_config_writer PRIVATE
     KF6::ConfigCore
 )
 
+# Every test case is a CTest test of its own, so that they run in parallel. The
+# prefix keeps "ctest -R <program>" working.
+
 # Starts its own dbus-daemon and plays KWin on it, so it needs neither a session nor a compositor.
 if(DBUS_DAEMON_EXECUTABLE)
-    add_test(NAME krema_panel_watcher_tests COMMAND krema_panel_watcher_tests)
-    set_tests_properties(krema_panel_watcher_tests PROPERTIES TIMEOUT 120)
+    catch_discover_tests(krema_panel_watcher_tests
+        TEST_PREFIX "krema_panel_watcher_tests: "
+        DISCOVERY_MODE POST_BUILD
+        PROPERTIES TIMEOUT 120
+    )
 endif()
 
 if(KWIN_WAYLAND_EXECUTABLE AND DBUS_DAEMON_EXECUTABLE)
-    add_test(NAME krema_integration_tests
-        COMMAND ${CMAKE_SOURCE_DIR}/tests/run-with-kwin.sh $<TARGET_FILE:krema_integration_tests>
+    # catch_discover_tests() has no launcher option of its own: this property is
+    # what it puts in front of the program, both to list the test cases after the
+    # build and to run each of them. The programs refuse to do either outside the
+    # private session.
+    set_target_properties(
+        krema_integration_tests
+        krema_launcher_entry_tests
+        krema_app_media_tests
+        krema_notification_tracker_tests
+        krema_plain_text_errors_tests
+        PROPERTIES CROSSCOMPILING_EMULATOR ${CMAKE_SOURCE_DIR}/tests/run-with-kwin.sh
     )
-    add_test(NAME krema_launcher_entry_tests
-        COMMAND ${CMAKE_SOURCE_DIR}/tests/run-with-kwin.sh $<TARGET_FILE:krema_launcher_entry_tests>
+    catch_discover_tests(krema_integration_tests
+        TEST_PREFIX "krema_integration_tests: "
+        DISCOVERY_MODE POST_BUILD
+        PROPERTIES
+            TIMEOUT 180
+            ENVIRONMENT_MODIFICATION "MALLOC_PERTURB_=set:85"
     )
-    add_test(NAME krema_app_media_tests
-        COMMAND ${CMAKE_SOURCE_DIR}/tests/run-with-kwin.sh $<TARGET_FILE:krema_app_media_tests>
+    foreach(target IN ITEMS
+        krema_launcher_entry_tests
+        krema_app_media_tests
+        krema_notification_tracker_tests
+        krema_plain_text_errors_tests
     )
-    add_test(NAME krema_notification_tracker_tests
-        COMMAND ${CMAKE_SOURCE_DIR}/tests/run-with-kwin.sh $<TARGET_FILE:krema_notification_tracker_tests>
-    )
-    add_test(NAME krema_plain_text_errors_tests
-        COMMAND ${CMAKE_SOURCE_DIR}/tests/run-with-kwin.sh $<TARGET_FILE:krema_plain_text_errors_tests>
-    )
+        catch_discover_tests(${target}
+            TEST_PREFIX "${target}: "
+            DISCOVERY_MODE POST_BUILD
+            PROPERTIES TIMEOUT 180
+        )
+    endforeach()
     add_test(NAME krema_notification_config_writer
         COMMAND ${CMAKE_SOURCE_DIR}/tests/run-with-kwin.sh ${CMAKE_SOURCE_DIR}/tests/notification/test-config-writer.sh
                 $<TARGET_FILE:krema_notification_config_writer>
@@ -133,8 +155,6 @@ if(KWIN_WAYLAND_EXECUTABLE AND DBUS_DAEMON_EXECUTABLE)
                 $<TARGET_FILE:krema_notification_tracker_tests> $<TARGET_FILE:krema_plain_text_errors_tests>
     )
     set_tests_properties(krema_integration_test_isolation PROPERTIES TIMEOUT 300)
-    set_tests_properties(krema_integration_tests krema_launcher_entry_tests krema_app_media_tests krema_notification_tracker_tests krema_plain_text_errors_tests PROPERTIES TIMEOUT 180)
-    set_tests_properties(krema_integration_tests PROPERTIES ENVIRONMENT_MODIFICATION "MALLOC_PERTURB_=set:85")
 else()
     message(STATUS "kwin_wayland or dbus-daemon not found: krema_integration_tests is built but not registered with CTest")
 endif()

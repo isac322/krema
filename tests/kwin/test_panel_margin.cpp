@@ -1755,8 +1755,11 @@ void parkPointer()
 {
     auto &pointer = fakePointer();
     REQUIRE(pointer.isValid());
-    const QRect screen = QGuiApplication::primaryScreen()->geometry();
-    pointer.moveTo(QPoint(screen.center().x(), screen.y() + screen.height() / 4));
+    // The surface of a large dock reaches a quarter into the screen, and all of
+    // it takes the pointer until the dock has set its input region. KWin tells
+    // a resting pointer about the smaller region only when it moves again, so
+    // the dock would stay hovered. The center is clear on every edge.
+    pointer.moveTo(QGuiApplication::primaryScreen()->geometry().center());
 }
 
 // Moves the ordinary window of @p pid to @p frame and waits until KWin has it.

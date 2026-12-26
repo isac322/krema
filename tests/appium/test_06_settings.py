@@ -212,36 +212,48 @@ def scroll_into_view(krema: Krema, xpath: str):
     # never reaches a focused slider, which would step.
     wheel_at = krema.to_screen(Rect(view.x + 8, view.y + view.height // 2, 1, 1), "settings")[:2]
 
-    def settled():
+    el = krema.wait_for(xpath)
+
+    def settled() -> Rect:
         # Decide on the settled position only: each wheel step animates and
         # a new step during the animation adds to its end value, so acting
         # on a mid-animation rect overshoots and can oscillate around the
         # target forever.
-        el = krema.wait_for(xpath)
-        return el, wait_stable(lambda: Rect.of(el), duration=0.3)
+        return wait_stable(lambda: Rect.of(el), duration=0.3)
 
-    def in_view(el, r: Rect, top: int) -> bool:
+    def in_view(r: Rect, top: int) -> bool:
         return has_state(el, "showing") and bool(r.width) and r.y >= top and r.y + r.height <= bottom
 
     top = pinned_bottom(krema, view)
-    el, r = settled()
-    if in_view(el, r, top):
+    r = settled()
+    if in_view(r, top):
         return el
-    # Unscrolled, the stage covers nothing: header, stage and first groups.
-    inp.scroll(*wheel_at, dy=-15 * 40)
-    el, r = settled()
-    if in_view(el, r, view.y):
-        return el
+    if r.width == 0 or r.y + r.height <= bottom:
+        # Unscrolled, the stage covers nothing: header, stage and first groups.
+        inp.scroll(*wheel_at, dy=-15 * 40)
+        r = settled()
+        if in_view(r, view.y):
+            return el
+    notch = 0.0  # how far one notch scrolls the page, once a step has shown it
     for _ in range(60):
         below = r.width == 0 or r.y + r.height > bottom
-        # Four notches while far away; one notch once the element is within
-        # half a page, so a step can not jump over the visible window.
+        # As far as the element needs, by the distance of the earlier steps.
+        # Until that is known, four notches while far away; one notch once the
+        # element is within half a page, so a step can not jump over the
+        # visible window.
         gap = (r.y + r.height - bottom) if below else (top - r.y)
-        notches = 1 if r.width and gap < view.height // 2 else 4
+        if r.width and notch:
+            notches = max(1, math.ceil(gap / notch))
+        else:
+            notches = 1 if r.width and gap < view.height // 2 else 4
+        before = r
         inp.scroll(*wheel_at, dy=15 * notches if below else -15 * notches)
-        el, r = settled()
-        if in_view(el, r, top):
+        r = settled()
+        if in_view(r, top):
             return el
+        if before.width and r.width:
+            # The largest: a step that the end of the page cut short is no measure.
+            notch = max(notch, abs(r.y - before.y) / notches)
     raise AssertionError(f"could not scroll {xpath} into view (last rect {r})")
 
 
@@ -1349,7 +1361,7 @@ def click_item_on_output(krema: Krema, name: str, output_x: int = 0) -> None:
     )
     rect = wait_until(item_rect, message=f"{name} on output at {output_x}")
     inp.move(rect.center[0], dock.client_y + rect.center[1])
-    rect = wait_stable(item_rect)
+    rect = wait_stable(item_rect, duration=0.3)
     inp.click(rect.center[0], dock.client_y + rect.center[1])
 
 

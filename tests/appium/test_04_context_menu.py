@@ -208,7 +208,9 @@ def test_ctx001_right_click_opens_native_menu_at_the_item(krema: Krema, apps: Te
     assert area.x + area.width <= env.SCREEN_WIDTH and area.y + area.height <= env.SCREEN_HEIGHT
 
     # Rendered with content (text/separators), not an empty surface.
-    shot = crop(capture(krema, "menu-open", area), area)
+    # At rest: KWin fades popups in, and a capture during the fade differs from
+    # every later one in all its pixels.
+    shot = wait_stable(lambda: crop(capture(krema, "menu-open", area), area), duration=0.3)
     colors = shot.getcolors(maxcolors=1 << 16)
     assert colors is None or len(colors) > 16, f"menu region looks blank: {colors}"
 

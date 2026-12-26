@@ -12,7 +12,8 @@ release:
     cmake --build --preset release
 
 test:
-    ctest --preset dev
+    # The tests mostly wait, so CPUs stay idle with one test each.
+    ctest --preset dev -j "$((2 * $(nproc)))"
 
 run: build
     ./build/dev/bin/krema

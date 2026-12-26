@@ -495,6 +495,7 @@ def test_mouse004_tooltip_shows_app_name_on_hover(krema: Krema) -> None:
 
 
 # ------------------------------------------------------------------ MOUSE-005
+@pytest.mark.no_krema_autostart  # it starts krema with its own config
 @pytest.mark.parametrize(("single", "grouped"), CLICK_ACTION_CASES, ids=CLICK_ACTION_IDS)
 @pytest.mark.kremarc({"PinnedLaunchers": [], "PreviewEnabled": False})
 def test_mouse005_scroll_wheel_cycles_grouped_windows(
@@ -697,6 +698,7 @@ def _window_title(wins: list[TestWindow]) -> str | None:
     return next((w.title for w in wins if active is not None and active.pid == w.pid), None)
 
 
+@pytest.mark.no_krema_autostart  # it starts krema with its own config
 @pytest.mark.parametrize(
     ("single", "grouped"),
     CLICK_ACTION_CASES,
@@ -789,6 +791,7 @@ def test_mouse010_click_policies_observe_single_and_group_window_state(
         assert (w := grouped_wins[2].refresh()) is not None and not w.minimized
 
 
+@pytest.mark.no_krema_autostart  # it starts krema with its own config
 def test_mouse011_membership_change_reselects_single_and_group_actions(krema: Krema, apps: TestWindows) -> None:
     """The 1-window -> 2-window -> 1-window transition does not cache mode."""
     _configure_click_actions(krema, single=1, grouped=1)
@@ -826,6 +829,7 @@ def test_mouse011_membership_change_reselects_single_and_group_actions(krema: Kr
     )
 
 
+@pytest.mark.no_krema_autostart  # it starts krema with its own config
 def test_mouse012_group2_restores_one_mru_child_when_all_children_are_minimized(
     krema: Krema, apps: TestWindows
 ) -> None:
@@ -927,6 +931,7 @@ def test_mouse013_tooltip_glyph_oracle_rejects_popup_boundary() -> None:
     assert _tooltip_glyph_count(preview, rect, glyphs) < 40
 
 
+@pytest.mark.no_krema_autostart  # it starts krema with its own config
 @pytest.mark.parametrize(
     ("hover_delay", "target"), [(500, "Observer"), (0, "KFind")], ids=["window-hover500", "launcher-hover0"]
 )
@@ -1097,6 +1102,7 @@ def test_mouse015_unconfigured_defaults_keep_single_active_and_group_cycle_mru(
     assert not krema.preview_visible()
 
 
+@pytest.mark.no_krema_autostart  # it starts krema with its own config
 @pytest.mark.parametrize(("single", "grouped"), CLICK_ACTION_CASES, ids=CLICK_ACTION_IDS)
 def test_mouse016_nonleft_activation_paths_ignore_mouse_click_policies(
     krema: Krema, apps: TestWindows, single: int, grouped: int

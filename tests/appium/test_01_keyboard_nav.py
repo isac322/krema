@@ -61,7 +61,7 @@ def wait_focused(krema: Krema, name: str) -> None:
 
 def item_rects(krema: Krema) -> dict[str, Rect]:
     """Settled surface-local rects of the dock items by name."""
-    return wait_stable(lambda: {e.get_attribute("name"): Rect.of(e) for e in krema.items()})
+    return wait_stable(lambda: {e.get_attribute("name"): Rect.of(e) for e in krema.items()}, at_rest=krema.at_rest)
 
 
 def wait_widest(krema: Krema, name: str, rest: dict[str, Rect]) -> dict[str, Rect]:
@@ -150,7 +150,7 @@ def _assert_dock_keyboard_entry(krema: Krema, first: str, rest: dict[str, Rect])
         ring = blueish_pixels(krema.screenshot("keyboard-focus", region), region)
         inp.key("Escape")
         wait_until(lambda: focused_items(krema) == [], message="Escape to end keyboard navigation")
-        wait_stable(lambda: Rect.of(krema.item(first)))
+        wait_stable(lambda: Rect.of(krema.item(first)), at_rest=krema.at_rest)
         plain = blueish_pixels(krema.screenshot("no-keyboard-focus", region), region)
         assert ring > 200 and ring > 3 * plain, f"no focus ring on {first!r}: {ring} blue px focused vs {plain} unfocused"
 
@@ -304,7 +304,7 @@ def test_kbd006_left_right_move_between_thumbnails(krema: Krema, apps: TestWindo
         thumbs = {thumbnail_title(e.get_attribute("name")): e for e in krema.thumbnails()}
         # The popup follows its icon while a new item settles into its slot.
         ring_rect, plain_rect = wait_stable(
-            lambda: krema.screen_rects([thumbs[title] for title in (second, first)], "preview")
+            lambda: krema.screen_rects([thumbs[title] for title in (second, first)], "preview"), at_rest=krema.at_rest
         )
         area = kwin.bounds(ring_rect, plain_rect)
         counts: list[tuple[int, int]] = []
@@ -435,7 +435,7 @@ def _keyboard_mode_keeps_dock_shown(krema: Krema, apps: TestWindows, visibility:
     wait_focused(krema, first)
     krema.wait_keyboard_focus()
     if kwin.can_capture():
-        wait_stable(lambda: Rect.of(krema.item(first)))  # slide-in finished
+        wait_stable(lambda: Rect.of(krema.item(first)), at_rest=krema.at_rest)  # slide-in finished
         img = krema.screenshot("keyboard-shown", krema.surface_rect("dock"))
         r = krema.screen_rect(krema.item(first))
         assert 0 <= r.y and r.y + r.height <= env.SCREEN_HEIGHT, f"item off screen: {r}"

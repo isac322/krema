@@ -15,6 +15,10 @@ T = TypeVar("T")
 KWIN_POLL_INTERVAL = 0.02
 
 
+#: Pause between the two times that krema has to be at rest.
+REST_INTERVAL = 0.02
+
+
 class WaitTimeout(AssertionError):
     """A wait_until() condition did not become truthy in time.
 
@@ -33,9 +37,11 @@ def wait_until(
 
     Exceptions raised by the predicate count as "not yet" (the element may not
     exist yet, D-Bus may be starting); the last one is chained into the
-    WaitTimeout raised after ``timeout`` seconds.
+    WaitTimeout raised after ``timeout`` seconds. The first pauses are shorter
+    than ``interval``: most conditions come true within a few ms.
     """
     deadline = time.monotonic() + timeout
+    pause = min(interval, 0.005)
     last_value: object = None
     last_error: BaseException | None = None
     while True:
@@ -48,7 +54,8 @@ def wait_until(
             last_error = e
         if time.monotonic() >= deadline:
             break
-        time.sleep(interval)
+        time.sleep(pause)
+        pause = min(interval, 2 * pause)
     text = message() if callable(message) else message
     detail = f"last value: {last_value!r}"
     if last_error is not None:
@@ -64,6 +71,7 @@ def wait_stable(
     *,
     accept: Callable[[T], bool] | None = None,
     first: tuple[T, float] | None = None,
+    at_rest: Callable[[], bool] | None = None,
 ) -> T:
     """Wait until ``getter()`` returns the same value for ``duration`` seconds.
 
@@ -77,21 +85,37 @@ def wait_stable(
     This keeps a temporarily stable but incomplete layout from being ready.
     ``first`` is a sample the caller took itself, as (value, time.monotonic()
     after reading it), so that its other lookups run inside the window.
+
+    ``at_rest`` (Krema.at_rest, for values that krema animates or lays out)
+    ends the wait early: a value that is the same before and after krema said
+    twice that nothing moves has settled. While an endless animation runs, e.g.
+    in a Settings preview, ``duration`` decides as before, less the time that
+    krema was too busy to answer: nothing moves while it is stalled.
     """
     deadline = time.monotonic() + timeout
     value, read_at = first or (getter(), time.monotonic())
     since = read_at if accept is None or accept(value) else None
+    rests = 0
+    sampled_at = read_at
     while time.monotonic() < deadline:
+        resting = at_rest is not None and since is not None and at_rest()
         remaining = duration - (time.monotonic() - since) if since is not None else duration
-        time.sleep(min(interval, max(0.0, remaining)))
+        time.sleep(min(REST_INTERVAL if resting else interval, max(0.0, remaining)))
         current = getter()
+        if at_rest is not None and since is not None:
+            now = time.monotonic()
+            since += max(0.0, now - sampled_at - 2 * interval)
+            sampled_at = now
         accepted = accept is None or accept(current)
+        rests = rests + 1 if resting and accepted and current == value else 0
+        if rests == 2:
+            return value
         if not accepted:
             value = current
             since = None
         elif current != value or since is None:
             value = current
-            since = time.monotonic()
+            since = sampled_at = time.monotonic()
         elif time.monotonic() - since >= duration:
             return value
     raise WaitTimeout(f"value did not settle for {duration}s within {timeout}s (last: {value!r})")

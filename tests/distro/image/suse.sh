@@ -78,7 +78,7 @@ family_build() {
         qt6-base-devel qt6-base-private-devel qt6-wayland-devel qt6-waylandclient-private-devel \
         kf6-kwindowsystem-devel kf6-kcoreaddons-devel \
         kwayland6-devel kpipewire6-devel pulseaudio-qt6-devel wayland-devel \
-        plasma-wayland-protocols libxkbcommon-devel
+        glib2-devel plasma-wayland-protocols libxkbcommon-devel
 }
 
 family_toolchain() {
@@ -127,4 +127,9 @@ family_krema() {
     suse_install "$@"
     # Shrink the committed diff: no cached packages or metadata.
     zypper --non-interactive clean --all
+}
+
+# Every installed package with its version.
+family_installed() {
+    rpm -qa
 }

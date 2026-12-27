@@ -170,7 +170,7 @@ def test_tzone001_live_toggle_orders_visible_tasks_and_persists(
         lambda: len(names := krema.item_names()) == 4 and names[:2] == [PINNED_A, PINNED_B] and set(names[2:]) == {UNPINNED_A, UNPINNED_B},
         message="ON restart restores pinned order and exactly one of each running fixture",
     )
-    restarted_order = wait_stable(krema.item_names)
+    restarted_order = wait_stable(krema.item_names, at_rest=krema.at_rest)
     assert len(restarted_order) == 4
     assert restarted_order[:2] == [PINNED_A, PINNED_B]
     assert set(restarted_order[2:]) == {UNPINNED_A, UNPINNED_B}
@@ -193,7 +193,7 @@ def test_tzone001_live_toggle_orders_visible_tasks_and_persists(
         lambda: len(names := krema.item_names()) == 4 and set(names) == set(ALL_NAMES),
         message="OFF restart restores exactly one of each fixture without imposing task ranks",
     )
-    off_restart_order = wait_stable(krema.item_names)
+    off_restart_order = wait_stable(krema.item_names, at_rest=krema.at_rest)
     assert len(off_restart_order) == 4 and set(off_restart_order) == set(ALL_NAMES)
     switch = _open_behavior_switch(krema)
     wait_until(

@@ -71,6 +71,32 @@ class StableWaitTests(unittest.TestCase):
         self.assertFalse(waits.wait_stable(lambda: False, duration=0.5, timeout=1))
         self.assertAlmostEqual(self.clock.now, 0.5)
 
+    def test_rest_ends_the_wait_after_two_looks(self):
+        self.assertEqual(waits.wait_stable(lambda: 1, duration=0.5, at_rest=lambda: True), 1)
+        self.assertAlmostEqual(self.clock.now, 2 * waits.REST_INTERVAL)
+
+    def test_motion_between_two_looks_is_not_rest(self):
+        looks = iter([True, False])
+        waits.wait_stable(lambda: 1, duration=0.5, at_rest=lambda: next(looks, True))
+        self.assertAlmostEqual(self.clock.now, 3 * waits.REST_INTERVAL + 0.05)
+
+    def test_a_value_that_changes_at_rest_is_not_settled(self):
+        result = waits.wait_stable(lambda: self.clock.now >= 0.03, duration=0.5, at_rest=lambda: True)
+        self.assertTrue(result)
+
+    def test_without_rest_the_duration_decides(self):
+        waits.wait_stable(lambda: 1, duration=0.5, at_rest=lambda: False)
+        self.assertAlmostEqual(self.clock.now, 0.5)
+
+    def test_a_stall_does_not_count_as_stable_time(self):
+        stalls = iter([0.0, 0.0, 0.8])
+
+        def value():
+            self.clock.now += next(stalls, 0.0)
+            return 1 if self.clock.now < 1.0 else 2
+
+        self.assertEqual(waits.wait_stable(value, duration=0.3, at_rest=lambda: False), 2)
+
     def test_acceptance_errors_are_not_hidden(self):
         def broken(_):
             raise ValueError("invalid observation")

@@ -6,11 +6,19 @@ exercised with a real assertion."""
 
 from __future__ import annotations
 
+from typing import Iterator
+from xml.etree import ElementTree
+
+import gi
+import pyatspi
 import pytest
+
+gi.require_version("Atspi", "2.0")
+from gi.repository import Atspi, GLib  # noqa: E402
 
 from krema_e2e import env, kwin
 from krema_e2e import input as inp
-from krema_e2e.krema import Krema, Rect, painted_rect
+from krema_e2e.krema import SETTINGS_PAGES_XPATH, SETTINGS_XPATH, Krema, Rect, painted_rect
 from krema_e2e.shortcuts import invoke_shortcut
 from krema_e2e.waits import wait_stable, wait_until
 from krema_e2e.windows import TestWindows
@@ -27,6 +35,65 @@ def test_toolbar_is_exposed_and_dock_is_bottom_anchored(krema: Krema) -> None:
     assert dock is not None
     assert dock.y + dock.height == env.SCREEN_HEIGHT
     assert (dock.x, dock.width) == (0, env.SCREEN_WIDTH)
+
+
+def over_atspi(krema: Krema, node: str = "root") -> Iterator[tuple]:
+    """The nodes from ``node`` down, asked one by one like a screen reader."""
+
+    def ask(interface: str, method: str, reply: str, *args: str):
+        return krema.tree.at_spi(node, interface, method, GLib.Variant(f"({'s' * len(args)})", args) if args else None, reply)[0]
+
+    accessible = "org.a11y.atspi.Accessible"
+    role = Atspi.role_get_name(Atspi.Role(ask(accessible, "GetRole", "(u)"))).replace(" ", "_")
+    name, description = (ask("org.freedesktop.DBus.Properties", "Get", "(v)", accessible, text) for text in ("Name", "Description"))
+    low, high = ask(accessible, "GetState", "(au)")
+    states = ", ".join(pyatspi.stateToString(bit) for bit in range(64) if (high << 32 | low) >> bit & 1)
+    children = [path.rsplit("/", 1)[1] for _, path in ask(accessible, "GetChildren", "(a(so))")]
+    yield role, name, description, states, len(children)
+    for child in children:
+        yield from over_atspi(krema, child)
+
+
+def test_tree_is_what_atspi_exposes(krema: Krema, apps: TestWindows) -> None:
+    """Every other test reads the tree inside krema (krema_e2e.tree). It has to
+    be the one that a screen reader gets over D-Bus, node by node."""
+
+    def compare() -> None:
+        def both() -> tuple[list, list]:
+            ours = [(e.tag, e.get("name"), e.get("description"), e.get("states"), len(e))
+                    for e in ElementTree.fromstring(krema.page_source()).iter()]
+            return ours, list(over_atspi(krema))
+
+        nodes, _ = wait_until(
+            lambda: pair if (pair := both())[0] == pair[1] else None,
+            message=lambda: "\n".join(f"{ours} over AT-SPI: {theirs}" for ours, theirs in zip(*both()) if ours != theirs),
+        )
+        assert len(nodes) > 1
+
+    apps.open("Alpha")
+    apps.open("Beta")
+    krema.wait_for_item(APP1)
+    compare()
+    krema.hover_item(APP1)
+    wait_until(krema.preview_visible, message="preview popup")
+    compare()
+    item = krema.item(APP1)
+    extents = krema.item_accessible(APP1).queryComponent().getExtents(pyatspi.XY_SCREEN)
+    assert Rect.of(item) == (extents.x, extents.y, extents.width, extents.height)
+    krema.move_away()
+    krema.open_settings()
+    values = 0
+    for page in krema.find_all(SETTINGS_PAGES_XPATH):
+        name = page.get_attribute("name")
+        inp.click(*krema.screen_rect(page, "settings").center)
+        wait_until(lambda: krema.find(f"{SETTINGS_PAGES_XPATH}[@name='{name}'][contains(@states, 'checked')]"), message=f"page {name}")
+        compare()
+        for slider in krema.find_all(f"{SETTINGS_XPATH}//slider"):
+            (value,) = krema.tree.at_spi(slider.id, "org.freedesktop.DBus.Properties", "Get",
+                                         GLib.Variant("(ss)", ("org.a11y.atspi.Value", "CurrentValue")), "(v)")
+            assert float(slider.get_attribute("value")) == value
+            values += 1
+    assert values > 0
 
 
 def test_open_windows_appear_as_one_grouped_dock_item(krema: Krema, apps: TestWindows) -> None:
@@ -61,12 +128,12 @@ def test_hovering_an_item_zooms_it_beyond_its_neighbour(krema: Krema, apps: Test
     krema.wait_for_item("One")
     krema.wait_for_item("Two")
     krema.move_away()
-    rest = wait_stable(lambda: (Rect.of(krema.item("One")), Rect.of(krema.item("Two"))), duration=0.3)
+    rest = wait_stable(lambda: (Rect.of(krema.item("One")), Rect.of(krema.item("Two"))), duration=0.3, at_rest=krema.at_rest)
     assert rest[0].width == rest[1].width
 
     krema.hover_item("One")
 
-    hovered, neighbour = wait_stable(lambda: (Rect.of(krema.item("One")), Rect.of(krema.item("Two"))), duration=0.3)
+    hovered, neighbour = wait_stable(lambda: (Rect.of(krema.item("One")), Rect.of(krema.item("Two"))), duration=0.3, at_rest=krema.at_rest)
     hovered, neighbour = painted_rect(hovered, rest[0]), painted_rect(neighbour, rest[1])
     assert hovered.width > rest[0].width
     assert hovered.width > neighbour.width

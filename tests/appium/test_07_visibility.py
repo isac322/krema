@@ -105,9 +105,8 @@ def _slide_samples(krema: Krema, name: str, surface: Rect, until_shown: bool, tr
     """Run ``trigger`` (the pointer input that starts the slide), then sample
     the item's y while the panel slides until it is fully shown (or hidden).
     Reads the same AT-SPI extents and ``showing`` state as
-    :func:`_item_state`, but on an in-process accessible looked up before
-    ``trigger``: a webdriver lookup serializes krema's whole tree per call
-    and, on a loaded runner, takes longer than the whole slide. The samples
+    :func:`_item_state`, but of one accessible looked up before ``trigger``:
+    a lookup reads krema's whole tree per call. The samples
     (with their times) go to ``slide-samples.txt`` in the test's artifacts."""
     item = wait_until(lambda: krema.item_accessible(name), message=f"dock item {name!r} over AT-SPI")
     component = item.queryComponent()
@@ -207,7 +206,7 @@ def frame(w: kwin.Window) -> Rect:
 
 def settle_item_rect(krema: Krema, name: str) -> Rect:
     """Screen rect of a dock item once its slide/zoom animation settled."""
-    wait_stable(lambda: Rect.of(krema.item(name)))
+    wait_stable(lambda: Rect.of(krema.item(name)), at_rest=krema.at_rest)
     return krema.screen_rect(krema.item(name))
 
 
@@ -291,7 +290,7 @@ def test_vis002_auto_hide_hides_after_timeout_and_frees_the_screen(krema: Krema,
     # Pointer onto the dock area (edge trigger strip) shows it.
     inp.move(*EDGE)
     wait_shown(krema, "Hider", why=" with the pointer on the dock area")
-    shown_y = wait_stable(lambda: Rect.of(krema.item("Hider"))).y
+    shown_y = wait_stable(lambda: Rect.of(krema.item("Hider")), at_rest=krema.at_rest).y
     surface = krema.surface_rect("dock")
 
     # Pointer away: after the hide delay the panel slides out.

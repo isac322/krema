@@ -177,6 +177,15 @@ def _longest_first(queue_dir: Path, items: list[pytest.Item]) -> list[pytest.Ite
     return sorted(items, key=lambda item: -durations.get(item.nodeid, float("inf")))
 
 
+def _known_passes(queue_dir: Path) -> set[str]:
+    """Tests that passed before with the same inputs (``<queue>/known``, from
+    tests/distro/passed_tests.py). They are claimed and not run."""
+    try:
+        return set((queue_dir / "known").read_text(encoding="utf-8").splitlines())
+    except FileNotFoundError:
+        return set()
+
+
 @pytest.hookimpl(tryfirst=True)
 def pytest_runtestloop(session: pytest.Session) -> bool | None:
     if session.config.getoption("--list-multi-outputs"):
@@ -204,7 +213,9 @@ def pytest_runtestloop(session: pytest.Session) -> bool | None:
     shard_label = os.environ.get("KREMA_E2E_SHARD", "0/1")
     all_items = _longest_first(queue_dir, list(session.items))
     _publish_collection(queue_dir, [item.nodeid for item in all_items])
+    known = _known_passes(queue_dir)
     claimed: list[pytest.Item] = []
+    passed: list[str] = []
     keep_session = _SessionKeepAlive(session)
     scan_from = 0
     total = len(all_items)
@@ -228,12 +239,16 @@ def pytest_runtestloop(session: pytest.Session) -> bool | None:
             if claimed_idx is None:
                 break
             item = all_items[claimed_idx]
+            if item.nodeid in known:
+                continue
             claimed.append(item)
             started = time.monotonic()
             item.config.hook.pytest_runtest_protocol(item=item, nextitem=keep_session)
             # One short append per test: lines of concurrent workers do not mix.
             with (queue_dir / "timings").open("a", encoding="utf-8") as timings:
                 timings.write(f"{time.monotonic() - started:.2f}\t{item.nodeid}\n")
+            if all((rep := getattr(item, f"rep_{when}", None)) and rep.passed for when in ("setup", "call", "teardown")):
+                passed.append(item.nodeid)
             if session.shouldfail:
                 raise session.Failed(session.shouldfail)
             if session.shouldstop:
@@ -241,6 +256,9 @@ def pytest_runtestloop(session: pytest.Session) -> bool | None:
     finally:
         session._setupstate.teardown_exact(None)
         session.items[:] = claimed
+        # Only now: a session that broke down vouches for nothing.
+        with (queue_dir / "passed").open("a", encoding="utf-8") as file:
+            file.write("".join(f"{nodeid}\n" for nodeid in passed))
     return True
 
 @pytest.hookimpl(tryfirst=True, hookwrapper=True)
@@ -305,7 +323,7 @@ def krema(request: pytest.FixtureRequest, tmp_path_factory: pytest.TempPathFacto
         _collect_failure_artifacts(instance, name)
     crashed = instance.process is not None and instance.process.poll() is not None
     code = instance.process.returncode if crashed else None
-    instance.stop()
+    instance.stop(kill=True)
     if crashed:
         pytest.fail(f"krema exited during the test (code {code}); log: {instance.log_path}")
 
@@ -316,7 +334,7 @@ def _collect_failure_artifacts(instance: Krema, name: str) -> None:
     except Exception as e:  # noqa: BLE001 - best effort
         env.artifact_path(f"{name}/failure-screenshot-error.txt").write_text(repr(e))
     try:
-        if instance.driver is not None:
+        if instance.tree is not None:
             env.artifact_path(f"{name}/atspi-tree.xml").write_text(instance.page_source())
     except Exception as e:  # noqa: BLE001
         env.artifact_path(f"{name}/atspi-tree-error.txt").write_text(repr(e))

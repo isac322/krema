@@ -474,7 +474,7 @@ def screenshot(path: str | Path, area: tuple[int, int, int, int] | None = None) 
     Without ``area`` this is the whole active output (CaptureActiveScreen).
     With ``area`` (x, y, width, height, e.g. a Rect) KWin renders and reads
     back only that part of the screen (CaptureArea; the helper takes the area
-    through tools/pipelined-tree.patch), several times cheaper on llvmpipe.
+    through tools/screenshot-area.patch), several times cheaper on llvmpipe.
     The result is still a full-screen image, black outside ``area``, so
     callers index it with screen coordinates. The PNG then holds only
     ``area``. Inside ``area`` the pixels equal a full capture's for the

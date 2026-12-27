@@ -104,9 +104,7 @@ def _install_slow_launcher(krema: Krema) -> None:
 
 
 def _has_description(krema: Krema, name: str, part: str) -> bool:
-    """Whether dock item ``name``'s accessible description contains ``part``.
-    (XPath on @description: the webdriver's get_attribute("description")
-    returns None.)"""
+    """Whether dock item ``name``'s accessible description contains ``part``."""
     return krema.find(f"{ITEMS_XPATH}[@name='{name}'][contains(@description, '{part}')]") is not None
 
 
@@ -172,7 +170,7 @@ def _dot_pixels(krema: Krema, name: str, shot: np.ndarray, baseline: np.ndarray)
 
 
 def _item_rects(krema: Krema) -> list[Rect]:
-    return wait_stable(lambda: [Rect.of(e) for e in krema.items()])
+    return wait_stable(lambda: [Rect.of(e) for e in krema.items()], at_rest=krema.at_rest)
 
 
 def _painted_rects(krema: Krema, rest: list[Rect]) -> list[Rect]:
@@ -181,7 +179,7 @@ def _painted_rects(krema: Krema, rest: list[Rect]) -> list[Rect]:
 
 
 def _settled_painted_rects(krema: Krema, rest: list[Rect]) -> list[Rect]:
-    return wait_stable(lambda: _painted_rects(krema, rest))
+    return wait_stable(lambda: _painted_rects(krema, rest), at_rest=krema.at_rest)
 
 
 def _background_span(krema: Krema, y: int, tag: str) -> tuple[int, int]:
@@ -229,7 +227,7 @@ def test_mouse001_click_without_motion_on_an_item_that_appeared_under_the_pointe
     """A user whose pointer rests on the dock where an app's icon then
     appears clicks without moving: the click must go to that icon."""
     probe = apps.open("Probe", app_id=APP1)
-    spot = wait_stable(lambda: krema.item_center("Probe"), duration=0.5)
+    spot = wait_stable(lambda: krema.item_center("Probe"), duration=0.5, at_rest=krema.at_rest)
     apps.close(probe)
     krema.wait_for_no_item("Probe")
     # The dock is empty: whatever the pointer enters here, no item is under it.
@@ -237,7 +235,7 @@ def test_mouse001_click_without_motion_on_an_item_that_appeared_under_the_pointe
 
     first = apps.open("First", app_id=APP1)
     krema.wait_for_item("First")
-    assert wait_stable(lambda: krema.item_center("First"), duration=0.5) == spot, "item reappears under the pointer"
+    assert wait_stable(lambda: krema.item_center("First"), duration=0.5, at_rest=krema.at_rest) == spot, "item reappears under the pointer"
     kwin.set_minimized(first.internal_id, True)
     wait_until(lambda: (w := first.refresh()) is not None and w.minimized, message="First to be minimized")
     assert kwin.cursor_pos() == spot
@@ -305,11 +303,11 @@ def test_mouse002_pinned_launch_bounces(krema: Krema) -> None:
     _require_capture()
     _install_slow_launcher(krema)
     krema.start()
-    rest = wait_stable(lambda: krema.screen_rect(krema.item(SLOW_NAME)))
+    rest = wait_stable(lambda: krema.screen_rect(krema.item(SLOW_NAME)), at_rest=krema.at_rest)
     krema.hover_item(SLOW_NAME)
     # The hovered icon is zoomed: where it is drawn comes from painted_rect
     # (Qt < 6.9 reports zoomed extents with the unscaled size).
-    item = wait_stable(lambda: painted_rect(krema.screen_rect(krema.item(SLOW_NAME)), rest), duration=0.3)
+    item = wait_stable(lambda: painted_rect(krema.screen_rect(krema.item(SLOW_NAME)), rest), duration=0.3, at_rest=krema.at_rest)
     ref = _pixels(krema.screenshot("hovered", item))
 
     # Click where the pointer already rests: a click at a centre recomputed
@@ -508,7 +506,7 @@ def test_mouse005_scroll_wheel_cycles_grouped_windows(
     # The first read after the item appears can catch the tool bar while it
     # is still regrouping the windows (seen as an empty item list): assert
     # on the settled list.
-    names = wait_stable(krema.item_names)
+    names = wait_stable(krema.item_names, at_rest=krema.at_rest)
     assert names.count(NAME1) == 1, f"grouped windows not one dock item: {names}"
 
     def active_title() -> str | None:
@@ -632,13 +630,13 @@ def test_mouse007_indicator_dots_reflect_running_state(krema: Krema, apps: TestW
     krema.wait_for_item(NAME1)
     krema.wait_for_item(NAME2)
     krema.move_away(close_preview=False)
-    pinned = wait_stable(lambda: krema.screen_rects(krema.items()))
+    pinned = wait_stable(lambda: krema.screen_rects(krema.items()), at_rest=krema.at_rest)
     dock = _dock_area(krema)
     baseline = _pixels(krema.screenshot("pinned-only", dock))
 
     def settle_shot(name: str) -> np.ndarray:
         krema.move_away(close_preview=False)
-        wait_stable(lambda: krema.screen_rects(krema.items()))
+        wait_stable(lambda: krema.screen_rects(krema.items()), at_rest=krema.at_rest)
         return _pixels(krema.screenshot(name, dock))
 
     one = apps.open(NAME1, app_id=APP1)
@@ -1114,7 +1112,7 @@ def test_mouse016_nonleft_activation_paths_ignore_mouse_click_policies(
     solo = apps.open("Solo", app_id=APP2)
     krema.wait_for_item(NAME1)
     krema.wait_for_item("Solo")
-    names = wait_stable(krema.item_names)
+    names = wait_stable(krema.item_names, at_rest=krema.at_rest)
 
     # WebDriver click() invokes the item's AT-SPI Press action; it is not
     # pointer input and must not route through the mouse-only choices.
@@ -1204,7 +1202,7 @@ def test_mouse017_slow_pointer_transfer_between_zoomed_dock_and_preview(
     # The popup can overlap the transparent Right-dock surface; the generic
     # painted-pixel helper treats that whole surface as an occluder. This
     # transfer case needs settled layout rather than thumbnail pixel proof.
-    popup_rect = wait_stable(lambda: preview.screen_rect(krema, popup), duration=0.3)
+    popup_rect = wait_stable(lambda: preview.screen_rect(krema, popup), duration=0.3, at_rest=krema.at_rest)
     assert popup_rect.width > 100 and popup_rect.height > 100
     assert krema.preview_visible()
     start = kwin.cursor_pos()

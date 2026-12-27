@@ -7,9 +7,8 @@ each supported distribution; see `tests/distro/README.md`.
 Automated end-to-end tests for the real dock. Each test starts a fresh krema
 inside a private `kwin_wayland --virtual` session, drives it with real input
 (KWin fake-input), and asserts on observable
-state: the AT-SPI tree (through
-KDE's [selenium-webdriver-at-spi]), KWin's window list, `kremarc`, and
-screenshots.
+state: the accessibility tree, KWin's window list, `kremarc`, and
+screenshots. The session is the one of KDE's [selenium-webdriver-at-spi].
 
 Everything runs in one unprivileged container (`docker run`, no
 `--privileged`, no KVM, no GPU), on linux/amd64 and linux/arm64.
@@ -238,12 +237,13 @@ runner's apport processed each core dump.
 |---|---|---|
 | Image build | ~6 min (dnf ~4.2 min, image export ~1 min, selenium-webdriver-at-spi ~14 s) | ~1 s (cached) |
 | krema build | ~35 s (empty volume) | <1 s (no changes) |
-| `test_smoke.py` (6 tests) | ~12 s | ~12 s |
+| `test_smoke.py` (7 tests) | ~15 s | ~15 s |
 
 ## Coverage
 
-`test_smoke.py` (6 tests) exercises the harness itself: the `Krema Dock`
-tool bar is exposed and bottom-anchored, windows group into one dock item,
+`test_smoke.py` (7 tests) exercises the harness itself: the `Krema Dock`
+tool bar is exposed and bottom-anchored, the tree that the suite reads is the
+one that AT-SPI exposes, windows group into one dock item,
 a click activates a window, hover zooms, the Focus Dock shortcut focuses a
 dock button, and ScreenShot2 captures the rendered dock.
 
@@ -748,10 +748,11 @@ Lifecycle and config:
 
 | Member | Description |
 |---|---|
-| `start(timeout=30)` | Launch krema (log: `artifacts/<name>/krema-N.log`), attach a WebDriver session to its AT-SPI tree by PID, and wait for the `Krema Dock` tool bar and the KWin dock surface. Waits for a previous instance to release `org.kde.krema` first. |
-| `stop(timeout=10)` | Quit the session, SIGTERM (then SIGKILL) krema. |
+| `start(timeout=30)` | Launch krema (log: `artifacts/<name>/krema-N.log`), connect to its accessibility tree, and wait for the `Krema Dock` tool bar and until the KWin dock surface is settled. Waits for a previous instance to release `org.kde.krema` first. |
+| `stop(timeout=10, kill=False)` | SIGTERM (then SIGKILL) krema; `kill` sends SIGKILL at once, as at the end of a test. |
 | `restart(timeout=30)` | `stop()` + `start()`; XDG dirs and kremarc are kept. |
-| `is_running() -> bool`, `pid`, `process`, `driver` | `driver` is the raw Appium `webdriver.Remote` (implicit wait 50 ms, one lookup pass per call). |
+| `is_running() -> bool`, `pid`, `process`, `driver` | `driver` is a raw Appium `webdriver.Remote` on krema's AT-SPI tree, attached on first use (implicit wait 50 ms, one lookup pass per call). |
+| `at_rest() -> bool` | Krema has handled everything that KWin sent it, runs no animation, and has no frame, layout or timer (within 300 ms) to do. |
 | `config_path`, `write_config(settings)`, `read_config() -> {group: {key: str}}` | kremarc. `write_config` takes effect on the next (re)start. |
 | `environment() -> dict` | Environment krema is started with. |
 
@@ -761,60 +762,35 @@ AT-SPI lookup (XPath tags are role names with `_`: `tool_bar`, `button`,
 
 | Member | Description |
 |---|---|
-| `find(xpath) -> WebElement \| None`, `find_all(xpath) -> list`, `wait_for(xpath, timeout=10)` | Generic lookup in krema's tree. |
+| `find(xpath) -> Element \| None`, `find_all(xpath) -> list`, `wait_for(xpath, timeout=10)` | Generic lookup in krema's tree. |
 | `toolbar()` | The `[tool bar] "Krema Dock"`. |
 | `items()`, `item_names() -> list[str]` | Dock item buttons in visual order. |
 | `item(name)`, `wait_for_item(name, timeout=10)`, `wait_for_no_item(name, timeout=10)` | One dock item by accessible name. |
 | `focused_item() -> str \| None` | Name of the item with the `focused` state. |
 | `wait_keyboard_focus(surface="dock")` | Wait until KWin gives the surface keyboard focus (its window is KWin's active window). Call it before the first key after entering keyboard navigation: the `focused` state appears before KWin applies the layer surface's keyboard interactivity, and an earlier key goes to the previously active window. |
 | `preview_popup()`, `preview_visible() -> bool`, `thumbnails() -> list` | Preview `[popup menu]` (always in the tree, 0x0 while hidden) and its thumbnail buttons (name = window title). |
-| `settings() -> WebElement \| None` | The Settings window frame (`SETTINGS_XPATH`). |
+| `settings() -> Element \| None` | The Settings window frame (`SETTINGS_XPATH`). |
 | `page_source() -> str` | Whole tree as XML. |
 | `has_state(element, state) -> bool` (module function) | `focused`, `showing`, `visible`, `focusable`, `sensitive`, `active`, ... |
 | Constants | `TOOLBAR_XPATH`, `ITEMS_XPATH`, `PREVIEW_XPATH`, `THUMBNAILS_XPATH`, `SETTINGS_XPATH`, `SETTINGS_SIDEBAR_XPATH` (the Settings sidebar list "Settings pages"), `SETTINGS_PAGES_XPATH` (its page entries; the checked one is the shown page), `DEFAULT_CONFIG`; `PAGE_ROLE` (a Settings page is `page_tab` before Qt 6.11, `panel` since, from `env.QT_VERSION`, the runtime `qVersion()`) |
 
-Lookup cost. Every XPath lookup (`find`, `find_all`, `wait_for`, every
-`item*`/`preview*`/`surface_rect` helper) makes selenium-webdriver-at-spi
-build an XML tree of krema's AT-SPI tree and evaluate the XPath on it.
-Upstream reads each node with about eight synchronous D-Bus round trips
-(~1 ms per node). The image patches it (`tools/pipelined-tree.patch`) to
-send each node's calls (`GetRole`, the `Name`, `Description` and
-`AccessibleId` properties, `GetState`, `GetChildren`) asynchronously, all
-in flight at once. With every attribute read, the XML is the same element
-for element as upstream's (checked on the dock, the open preview, every
-Settings page and an open Settings combo box). Qt's `Cache.GetItems`
-returns no items, so no single call returns the tree. Anything the patch
-cannot reproduce exactly (an error reply, another application's child, a
-role outside libatspi's table) falls back to the upstream walk. On the host
-of "Timings" above, building the full tree takes 2.6 ms instead of 12 ms
-for the dock (11 nodes) and 28 ms instead of 191 ms with the Settings
-window open (180 nodes). The cost still grows with the tree: pages visited
-in the Settings window stay in it (up to ~380 nodes). A lookup that matches
-nothing rebuilds the tree until the 50 ms implicit wait has elapsed, pausing
-10 ms between passes (`tools/lookup-pause.patch`).
+Lookups. `find`, `find_all`, `wait_for` and every `item*`/`preview*`/
+`surface_rect` helper evaluate their XPath on krema's accessibility tree,
+which a Qt plugin inside krema (`tools/krema-test-window/accessibletree.cpp`)
+hands over in one message through a Unix socket. It reads the `QAccessible`
+interfaces that Qt's AT-SPI bridge reads and names roles and states like
+AT-SPI does; over AT-SPI every node costs several D-Bus calls, which was a
+quarter of the suite's CPU time. The plugin is a Qt generic plugin that only
+the suite's environment loads: the krema under test is the installed one.
+`test_smoke.py::test_tree_is_what_atspi_exposes` compares both trees node by
+node on every distro.
 
-Each find (element or elements) builds the tree with only the attributes
-its XPath reads. The role (the tag name), path and children are always
-read. name, description, accessibility-id and states are read only when the
-XPath names them after `@` or `attribute::`, and any other attribute
-reference (`@*`, `@node()`, an `@` inside a string literal) reads all of
-them. An XPath cannot see an attribute it does not name, so it matches the
-same elements. An absolute XPath of
-child steps (`/*/frame/tool_bar[@name='Krema Dock']`) also reads only the
-elements that its steps name, level by level (`tools/bounded-lookup.patch`):
-prefer it to `//` for anything polled, because `//` reads every control of an open Settings window.
-The page source always has every attribute.
-
-Upstream checks that each match's index path still leads to the same object
-by comparing names and descriptions, and returns nothing for the whole
-lookup on a difference. A dock item's description changes whenever its
-window gains or loses "Active" or its window count changes, so a lookup
-could miss an item that existed throughout (on CI, 34 of 42 such rejections
-in two full-matrix runs were the same object; with KWin switching the
-active window in a loop, 70-80% of `find_all` calls returned nothing). The
-pipelined build compares D-Bus object paths instead: at each step of the
-walk, and when an index has shifted it finds the child by object path, so
-a match is dropped only when its object has left the tree.
+An `Element` holds the attributes of the moment it was found (`found`,
+`found_rect`), all from the same moment as the other elements of that lookup.
+`get_attribute()` and `rect` ask krema again. Real AT-SPI stays where it is
+what a test is about: `Element.click()` invokes the Press action over D-Bus,
+`item_accessible()` returns the pyatspi object, and `krema.driver` attaches
+the webdriver on first use.
 
 Geometry. On Wayland, AT-SPI rects (`element.rect`, `Rect.of(element)`) are
 relative to the element's surface. The surface's screen position comes from
@@ -997,7 +973,9 @@ names are the entries in `src/config/krema.kcfg`.
 * `wait_stable(getter, duration=0.5, timeout=10, interval=0.05)` waits until a
   value stops changing, for example after zoom animations. `first=(value,
   time.monotonic())` passes a sample taken before other lookups, which then
-  count toward the window.
+  count toward the window. `at_rest=krema.at_rest` ends the wait as soon as
+  krema says twice that nothing moves; time in which krema does not answer
+  does not count toward the window.
 * `dbus.call(service, path, iface, method, signature=None, *args)`,
   `dbus.get_property`, `dbus.has_name`, `dbus.list_names`, `dbus.name_pid`,
   and `dbus.session_bus()` for the test session bus.
@@ -1007,9 +985,12 @@ names are the entries in `src/config/krema.kcfg`.
   version-conditional expectations), and
   `artifact_path(name)`.
 
-`wait_until` polls every 50 ms by default: it returns only when the
-predicate is true, so a shorter interval lowers latency and checks the same
-thing. `wait_stable` defaults to a 0.5 s settle window because the window
+`wait_until` polls every 50 ms by default, the first times sooner: it returns
+only when the predicate is true, so a shorter interval lowers latency and
+checks the same thing. Pass `at_rest=krema.at_rest` to `wait_stable` for
+everything that krema itself lays out or animates. Leave it out for pixels and
+for other processes, whose state krema does not know, and for a check that
+something does *not* change: that one is about the time. `wait_stable` defaults to a 0.5 s settle window because the window
 must be longer than any pause in the transition (dock hide delay 400 ms,
 attention animation pauses up to 2 s). A call may pass `duration=0.3` only
 when the value comes from a hover zoom or a layout animation that starts
@@ -1051,7 +1032,7 @@ Screenshots of an area: `krema.screenshot(name, area)` and
 `kwin.screenshot(path, area)` take an optional `(x, y, width, height)` in
 screen coordinates (a `Rect`, or `kwin.bounds(...)` of several). KWin then
 renders and reads back only that area (ScreenShot2.CaptureArea through the
-screenshotter helper, patched in `tools/pipelined-tree.patch`). A dock item
+screenshotter helper, `tools/screenshot-area.patch`). A dock item
 costs 13 ms instead of 52 ms on fedora-43 and 29 ms instead of 180 ms on
 debian-13. Both functions return a PIL image, not a path. It stays
 screen-sized and black outside the area, so checks index it with screen

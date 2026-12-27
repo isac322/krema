@@ -7,7 +7,7 @@ Real captures of Krema running in a headless KDE Plasma 6 session. Nothing in th
 | `dock-overview.png` | Desktop with Dolphin and Konsole open and Kate minimized. The dock holds 10 pinned launchers; the running ones have indicators. | 1920×1080 |
 | `dock-zoom.png` | Parabolic zoom (default `MaxZoomFactor` 1.6) with the pointer over Okular, including the in-scene tooltip | 1920×1080 |
 | `settings.png` | The Krema settings window on the Light & Shadow page, with the lamp moved to the left of the dock; other windows are minimized. | 1920×1080 |
-| `media-controls.png` | The window preview of a playing app with media controls and the volume slider, and speaker badges on two dock icons, at scale 1.75. The player, its tracks and artist are made up. Used by the v0.15.0 release notes. | 1920×1080 |
+| `media-controls.png` | The window preview of a playing app with media controls and the volume slider, and speaker badges on two dock icons, at scale 1.75. The player, its tracks and artist are made up. Used by the v0.15.0 release notes and the KDE Store and AlternativeTo listings. | 1920×1080 |
 
 All files are 8-bit RGB PNGs optimized with `nix shell nixpkgs#oxipng -c oxipng -o 4 --strip safe`.
 

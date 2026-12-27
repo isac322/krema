@@ -538,7 +538,8 @@ them covering the dock. Run in `Auto hide` and `Dodge windows`.
 10. With a dock on each of two monitors in `Auto hide`, minimize a window to the
     dock that is not the primary one and press "Toggle Dock" at once, then again.
 11. In "Follow active display" with "Active window focus", minimize the active
-    window while the next window is on the other monitor.
+    window while the next window is on the other monitor. Also move the focus
+    there and back within 0.3 s, with and without minimizing.
 12. Turn the setting off and repeat step 1.
 
 **Expected:**
@@ -556,7 +557,7 @@ them covering the dock. Run in `Auto hide` and `Dodge windows`.
 - Step 10: the first press hides the dock that came out and shows no other one;
   the second one shows the primary dock.
 - Step 11: the dock stays on its monitor until the window has arrived, then
-  moves to the monitor with the focus.
+  moves to the monitor with the focus. When the focus is back in time, it stays.
 - Step 12: the dock stays hidden (the default).
 
 **Verification:** KWin window state, dock state, video.

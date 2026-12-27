@@ -125,8 +125,10 @@ private:
     // --- Follow Active ---
     void setActiveScreen(QScreen *screen);
     /// Debounced switch to @p screen (prevents flicker on rapid Alt+Tab).
-    void scheduleActiveScreen(QScreen *screen, bool forFocus = false);
-    void switchToPendingScreen();
+    void scheduleActiveScreen(QScreen *screen);
+    /// The debounce is over: switch to where the pointer or the focus is.
+    void followActive();
+    [[nodiscard]] QScreen *focusedScreen() const;
     void onActiveWindowChanged();
     void onEdgeTriggerHovered(QScreen *screen, bool hovered);
     /// Map the Mouse-trigger edge strips of the inactive screens only.
@@ -148,10 +150,7 @@ private:
     std::unordered_map<QScreen *, std::unique_ptr<DockShell>> m_shells;
     QScreen *m_activeScreen = nullptr;
     QScreen *m_pendingScreen = nullptr;
-    bool m_pendingForFocus = false; // m_pendingScreen has the active window
-    // The focus moved on while a window minimized to the active dock: look
-    // where it is once that is over.
-    bool m_focusSwitchDeferred = false;
+    bool m_focusMoved = false; // to another screen; not followed yet
     // Follow Active + Mouse/Composite trigger: one edge strip per screen. The
     // inactive screens' docks are unmapped and get no pointer events.
     std::unordered_map<QScreen *, std::unique_ptr<EdgeTrigger>> m_edgeTriggers;

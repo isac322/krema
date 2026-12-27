@@ -33,14 +33,24 @@ def test_evaluate_reports_after_lower_script_id_is_unloaded(tmp_path: Path) -> N
     for path in paths:
         path.write_text("void 0;\n", encoding="utf-8")
 
-    try:
+    def load_both() -> list[int]:
+        for plugin in (plugin_a, plugin_b):
+            dbus.call("org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting", "unloadScript", "s", plugin)
         script_ids = []
         for path, plugin in zip(paths, (plugin_a, plugin_b)):
             script_id = dbus.call("org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting", "loadScript", "ss", str(path), plugin)
-            assert script_id >= 0, f"KWin did not load owned script {plugin}"
             script_ids.append(script_id)
+        return script_ids
+
+    def increasing() -> list[int] | None:
+        script_ids = load_both()
+        return script_ids if 0 <= script_ids[0] < script_ids[1] else None
+
+    try:
+        # The ID is the number of scripts that are loaded. Those of a krema
+        # that has just quit can go in between.
+        for script_id in wait_until(increasing, message="two owned scripts with increasing IDs"):
             dbus.call("org.kde.KWin", f"/Scripting/Script{script_id}", "org.kde.kwin.Script", "run")
-        assert script_ids[1] > script_ids[0], f"expected increasing script IDs, got {script_ids}"
         assert dbus.call("org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting", "isScriptLoaded", "s", plugin_b)
 
         assert dbus.call("org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting", "unloadScript", "s", plugin_a)

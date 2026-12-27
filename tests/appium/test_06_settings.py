@@ -2120,8 +2120,13 @@ def test_set022_badges_move_hide_and_come_back(krema: Krema, apps: TestWindows) 
     drag_badge(krema, "Notification badge", 250, -20)
     wait_until(lambda: "shown=false" in badge_spec(krema), message="badge hidden")
     time.sleep(0.8)
-    show = f"{SETTINGS}//button[@name='Show Notification badge']"
-    click_el(krema, krema.wait_for(show))
+
+    def bring_back() -> None:
+        button = krema.wait_for(f"{SETTINGS}//button[@name='Show Notification badge']")
+        settled_rect(krema, button)  # the page can still scroll
+        click_el(krema, button)
+
+    bring_back()
     wait_until(lambda: badge_spec(krema) == "slot=bottom-right", message="badge back in its place")
     time.sleep(0.8)
     inp.key("ctrl", "z")
@@ -2139,7 +2144,7 @@ def test_set022_badges_move_hide_and_come_back(krema: Krema, apps: TestWindows) 
     wait_until(lambda: badge_spec(krema) == "slot=auto", message="Home follows the screen edge")
     inp.key("Delete")
     wait_until(lambda: "shown=false" in badge_spec(krema), message="Delete hides the badge")
-    click_el(krema, krema.wait_for(show))
+    bring_back()
     wait_until(lambda: badge_spec(krema) == "slot=auto", message="badge shown again")
 
 

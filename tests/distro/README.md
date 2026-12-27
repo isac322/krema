@@ -398,7 +398,9 @@ are the ones `ci-images.yml` last found in the images, so the roles change by
 themselves when a distro moves on. A target without published versions, like a
 new one, runs every test. So does one that has other minor versions than the
 published ones once krema is installed, because the distro moved on since or
-the pull request changes its image. `python3 tests/distro/plan.py <target>...` prints
+the pull request changes its image. Until the versions are published again, the
+next morning, the version it had can be left with a smoke test in pull requests;
+the nightly run tests it in full. `python3 tests/distro/plan.py <target>...` prints
 the versions, the scopes and the jobs; so does the `Resolve targets` job.
 
 `--one-case` picks a case by target and test function. A target always runs

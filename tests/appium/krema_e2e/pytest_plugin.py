@@ -8,6 +8,9 @@ from __future__ import annotations
 import json
 import os
 import re
+import time
+import uuid
+from collections import Counter
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any, Iterator
@@ -37,8 +40,9 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         metavar="PATH",
         default=None,
         help=(
-            "Write each collected @pytest.mark.outputs(n) count >= 2 "
-            "(ascending, one per line) to PATH and exit without running tests."
+            "Write each collected @pytest.mark.outputs(n) count (unmarked tests: 1) "
+            "and its number of tests to PATH, ascending, one tab-separated pair per "
+            "line, and exit without running tests."
         ),
     )
 
@@ -89,10 +93,10 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
     differs from this session's when ``--only-matching-outputs`` is not set."""
     list_path = config.getoption("--list-multi-outputs")
     if list_path:
-        counts = sorted({n for item in items if (n := _wanted_outputs(item)) >= 2})
+        counts = sorted(Counter(map(_wanted_outputs, items)).items())
         out_file = Path(list_path)
         out_file.parent.mkdir(parents=True, exist_ok=True)
-        out_file.write_text("".join(f"{n}\n" for n in counts), encoding="utf-8")
+        out_file.write_text("".join(f"{n}\t{tests}\n" for n, tests in counts), encoding="utf-8")
         return
 
     if config.getoption("--only-matching-outputs"):
@@ -140,6 +144,39 @@ class _SessionKeepAlive:
         return self._chain
 
 
+def _publish_collection(queue_dir: Path, nodeids: list[str]) -> None:
+    """Record the tests to claim in ``<queue>/collected``, one node id per
+    line, for tests/distro/e2e-pool.sh. Claims are indices into this list, so
+    a session that collected anything else must not claim from the queue."""
+    listing = "".join(f"{nodeid}\n" for nodeid in nodeids).encode()
+    manifest = queue_dir / "collected"
+    # Link a complete file into place: readers never see a partial list, and
+    # only the first session's list is kept.
+    draft = queue_dir / f"draft-{uuid.uuid4().hex}"
+    draft.write_bytes(listing)
+    try:
+        os.link(draft, manifest)
+    except FileExistsError:
+        pass
+    finally:
+        draft.unlink()
+    if manifest.read_bytes() != listing:
+        raise pytest.UsageError(f"this session collected other tests than the queue's {manifest}")
+
+
+def _longest_first(queue_dir: Path, items: list[pytest.Item]) -> list[pytest.Item]:
+    """Order by the durations of earlier runs (``<queue>/durations``, lines of
+    ``<seconds>\\t<node id>``), so that no long test starts last and leaves the
+    other workers idle. A test without one may be long and goes first. Without
+    the file the collection order stays. Only the order depends on it."""
+    try:
+        lines = (queue_dir / "durations").read_text(encoding="utf-8").splitlines()
+    except FileNotFoundError:
+        return items
+    durations = {nodeid: float(seconds) for seconds, nodeid in (line.split("\t", 1) for line in lines)}
+    return sorted(items, key=lambda item: -durations.get(item.nodeid, float("inf")))
+
+
 @pytest.hookimpl(tryfirst=True)
 def pytest_runtestloop(session: pytest.Session) -> bool | None:
     if session.config.getoption("--list-multi-outputs"):
@@ -147,13 +184,15 @@ def pytest_runtestloop(session: pytest.Session) -> bool | None:
             raise session.Interrupted(f"{session.testsfailed} error during collection")
         return True
 
+    queue_env = os.environ.get("KREMA_E2E_WORKQUEUE")
     if session.config.option.collectonly:
+        if queue_env:
+            _publish_collection(Path(queue_env), [])  # nothing will be claimed
         return None
     # Before any fixture runs.
     if not (e2e_session.in_session() and e2e_session.has_private_homes()):
         raise pytest.UsageError(f"{e2e_session.REFUSAL} (--collect-only works anywhere.)")
 
-    queue_env = os.environ.get("KREMA_E2E_WORKQUEUE")
     if not queue_env:
         return None
     if session.testsfailed and not session.config.option.continue_on_collection_errors:
@@ -163,7 +202,8 @@ def pytest_runtestloop(session: pytest.Session) -> bool | None:
         raise pytest.UsageError(f"KREMA_E2E_WORKQUEUE directory does not exist: {queue_dir}")
 
     shard_label = os.environ.get("KREMA_E2E_SHARD", "0/1")
-    all_items = list(session.items)
+    all_items = _longest_first(queue_dir, list(session.items))
+    _publish_collection(queue_dir, [item.nodeid for item in all_items])
     claimed: list[pytest.Item] = []
     keep_session = _SessionKeepAlive(session)
     scan_from = 0
@@ -189,7 +229,11 @@ def pytest_runtestloop(session: pytest.Session) -> bool | None:
                 break
             item = all_items[claimed_idx]
             claimed.append(item)
+            started = time.monotonic()
             item.config.hook.pytest_runtest_protocol(item=item, nextitem=keep_session)
+            # One short append per test: lines of concurrent workers do not mix.
+            with (queue_dir / "timings").open("a", encoding="utf-8") as timings:
+                timings.write(f"{time.monotonic() - started:.2f}\t{item.nodeid}\n")
             if session.shouldfail:
                 raise session.Failed(session.shouldfail)
             if session.shouldstop:

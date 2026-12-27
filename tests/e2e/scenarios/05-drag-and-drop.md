@@ -168,8 +168,9 @@ external MIME delivery and the task context menu's pin action.
 AT-SPI item geometry, and popup visibility. Visual drag capture requires the
 existing DRM/vgem path.
 **Automated (Tier 2):** `tests/appium/test_05_drag.py::test_dnd005_release_inside_outside_and_exit_reenter_preserves_window_state`
-(six policy pairs × 12 source/release cases = 72 base scenarios, plus 24
-held-left/right release-order controls).
+(six policy pairs × 12 source/release cases = 72 base scenarios) and
+`test_dnd005_chord_release_order_preserves_window_state` (24 held-left/right
+release-order controls).
 
 ---
 

@@ -63,6 +63,7 @@ def wait_stable(
     interval: float = 0.05,
     *,
     accept: Callable[[T], bool] | None = None,
+    first: tuple[T, float] | None = None,
 ) -> T:
     """Wait until ``getter()`` returns the same value for ``duration`` seconds.
 
@@ -74,10 +75,12 @@ def wait_stable(
     With ``accept``, only accepted observations count toward stability. A
     rejected sample restarts the interval, even if its value is unchanged.
     This keeps a temporarily stable but incomplete layout from being ready.
+    ``first`` is a sample the caller took itself, as (value, time.monotonic()
+    after reading it), so that its other lookups run inside the window.
     """
     deadline = time.monotonic() + timeout
-    value = getter()
-    since = time.monotonic() if accept is None or accept(value) else None
+    value, read_at = first or (getter(), time.monotonic())
+    since = read_at if accept is None or accept(value) else None
     while time.monotonic() < deadline:
         remaining = duration - (time.monotonic() - since) if since is not None else duration
         time.sleep(min(interval, max(0.0, remaining)))

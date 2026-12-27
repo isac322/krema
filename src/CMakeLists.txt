@@ -118,6 +118,9 @@ add_library(krema_lib STATIC
     ${QML_RESOURCES}
 )
 
+# Only for the file that uses it: a new version must not recompile the rest.
+set_source_files_properties(app/application.cpp PROPERTIES COMPILE_DEFINITIONS "KREMA_VERSION_STRING=\"${PROJECT_VERSION}\"")
+
 # kde_output_order_v1: KWin's published primary-output order. The XML is
 # vendored because upstream treats the protocol as a DE implementation
 # detail and does not install it. qt6_generate_* emits both the C

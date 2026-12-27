@@ -214,7 +214,9 @@ Item {
             }
 
             leave()
-            tryCompare(panel, "zoomAmount", 0)
+            // Exactly 0: tryCompare takes the last step before it for 0 too, and
+            // the zoom is placed once more in the step that ends the collapse.
+            tryVerify(() => panel.zoomAmount === 0)
             const spy = createTemporaryObject(cursorSpyComponent, tc, { target: panel })
             wait(100)
             compare(spy.count, 0, "glides on in a dock at rest")

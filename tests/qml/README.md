@@ -13,12 +13,14 @@ cmake --build build --target krema_qml_tests
 ctest --test-dir build -R qml --output-on-failure
 ```
 
-Each `tst_*.qml` file is its own ctest entry (`qml_tst_*`, label `qml`). To
-run a single test function directly:
+Each test function is its own ctest entry, `qml_<file>: <TestCase>::<function>`
+(label `qml`), so `ctest -j` runs them in parallel and `-R qml_tst_dock_main`
+selects a file. Building `krema_qml_tests` lists the functions again after a
+test file changed. To run a single test function directly:
 
 ```sh
 QT_QUICK_BACKEND=software QT_QUICK_CONTROLS_STYLE=Basic \
-  build/bin/krema_qml_tests -input tests/qml/tst_dockitem_zoom.qml test_peakAtHoveredItemEqualsMaxZoom
+  build/bin/krema_qml_tests -input tests/qml/tst_dockitem_zoom.qml DockItemZoom::test_peakAtHoveredItemEqualsMaxZoom
 ```
 
 The tests reference `src/qml` by relative path (`../../src/qml`), so run them

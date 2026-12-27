@@ -1,0 +1,30 @@
+selenium-webdriver-at-spi.py: pause between the passes of a lookup
+
+A lookup that matches nothing repeats until the implicit wait is over, and
+the loop had no pause: every pass serialised the application's tree again
+right away. One lookup of an absent element (a popup that is still closed, an
+item that has gone) cost 127 ms of CPU time in 50 ms, spread over the
+webdriver, the accessibility bus and krema; a lookup that matches costs 3 ms.
+The suite polls for absence all the time, so this load limited how many
+sessions one machine can run side by side, and it slowed down the krema under
+test.
+
+Sleep up to 10 ms between passes. The implicit wait, and so how long an
+element is looked for before it counts as absent, is unchanged.
+
+diff --git a/selenium-webdriver-at-spi.py b/selenium-webdriver-at-spi.py
+index 81353f9..2c8d659 100644
+--- a/selenium-webdriver-at-spi.py
++++ b/selenium-webdriver-at-spi.py
+@@ -579,6 +579,11 @@ def locator(session, strategy, selector, start, findAll = False):
+         if len(results) > 0:
+             break
+ 
++        # Look again until the implicit wait is over, without spinning.
++        remaining = (end_time - datetime.now()).total_seconds()
++        if remaining > 0:
++            time.sleep(min(0.01, remaining))
++
+     return results
+ 
+ 

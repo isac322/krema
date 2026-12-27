@@ -20,6 +20,9 @@ install -m644 /pkg/packaging/obs/debian.copyright "$src/debian/copyright"
 install -m755 /pkg/packaging/obs/debian.rules "$src/debian/rules"
 
 cd "$src"
+# Only the compression inside the .deb is lowered, as in rpm-build.sh: it
+# changes neither the installed files nor the dependency metadata.
+export DPKG_DEB_COMPRESSOR_TYPE=zstd DPKG_DEB_COMPRESSOR_LEVEL=1
 # The automatic dbgsym package stays on: dh_strip only adds the
 # .gnu_debuglink section to the shipped binary when it saves the debug
 # symbols, so noautodbgsym would change the tested binary.

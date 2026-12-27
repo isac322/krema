@@ -363,9 +363,11 @@ BackgroundApps *DockModel::backgroundApps() const
     return m_background;
 }
 
-int DockModel::backgroundRow(int index) const
+DockModel::Extra DockModel::extraAt(int index) const
 {
-    return m_items->backgroundRow(index);
+    const DockItemsModel::Extra extra = m_items->extraAt(index);
+    // Only sources are added.
+    return {.source = static_cast<DockItemSource *>(extra.source), .row = extra.row};
 }
 
 tasks::TasksModel DockModel::tasks() const
@@ -465,7 +467,9 @@ int DockModel::taskRow(int index) const
 
 int DockModel::itemIndex(int app) const
 {
-    return m_items->itemRow(app);
+    const int row = m_items->itemRow(app);
+    const Extra extra = extraAt(row);
+    return extra && extra.source->section() == DockItemSource::Section::Rest ? -1 : row;
 }
 
 void DockModel::setTrashVisible(bool visible)
@@ -680,8 +684,14 @@ bool DockModel::moveTask(int from, int to)
         settleHiddenSides();
         return true;
     }
-    // Background players stay behind the tasks. Below, rows do not count them.
-    if (backgroundRow(from) >= 0 || backgroundRow(to) >= 0) {
+    // Items of a source keep to themselves, behind the tasks. Below, rows do
+    // not count them.
+    const Extra extra = extraAt(from);
+    const Extra target = extraAt(to);
+    if (extra && extra.source == target.source) {
+        return extra.source->move(extra.row, target.row);
+    }
+    if (extra || target) {
         return false;
     }
     const int trash = m_items->trashRow();
@@ -1117,8 +1127,8 @@ QString DockModel::iconName(int index) const
     if (index >= 0 && index == trashIndex()) {
         return m_trash->iconName();
     }
-    if (const int row = backgroundRow(index); row >= 0) {
-        return m_background->iconName(row);
+    if (const Extra extra = extraAt(index)) {
+        return extra.source->iconName(extra.row);
     }
     const auto taskModel = tasks();
     const QModelIndex idx = taskModelIndex(index);
@@ -1164,8 +1174,8 @@ QString DockModel::iconName(int index) const
 
 QUrl DockModel::launcherUrl(int index) const
 {
-    if (const int row = backgroundRow(index); row >= 0) {
-        return m_background->launcherUrl(row);
+    if (const Extra extra = extraAt(index)) {
+        return extra.source->launcherUrl(extra.row);
     }
     const QModelIndex idx = taskModelIndex(index);
     if (!idx.isValid()) {
@@ -1199,9 +1209,23 @@ QVariantList DockModel::windowIds(int index) const
     return idx.data(tasks::roles().WinIdList).toList();
 }
 
-int DockModel::findItem(const QVariantList &windows, const QUrl &launcherUrl) const
+QString DockModel::itemId(int index) const
+{
+    if (index >= 0 && index == trashIndex()) {
+        return QStringLiteral("trash");
+    }
+    const Extra extra = extraAt(index);
+    return extra ? extra.source->kind() + QLatin1Char(':') + extra.source->key(extra.row) : QString();
+}
+
+int DockModel::findItem(const QVariantList &windows, const QUrl &launcherUrl, const QString &itemId) const
 {
     const int count = m_items->rowCount();
+    for (int row = 0; row < count && !itemId.isEmpty(); ++row) {
+        if (this->itemId(row) == itemId) {
+            return row;
+        }
+    }
     int launcher = -1;
     int window = -1;
     for (int row = 0; row < count; ++row) {
@@ -1258,8 +1282,8 @@ QString DockModel::appName(int index) const
 
 QString DockModel::appId(int index) const
 {
-    if (const int row = backgroundRow(index); row >= 0) {
-        return m_background->appId(row);
+    if (const Extra extra = extraAt(index)) {
+        return extra.source->appId(extra.row);
     }
     const QModelIndex idx = taskModelIndex(index);
     if (!idx.isValid()) {

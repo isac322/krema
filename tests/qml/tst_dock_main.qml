@@ -2157,6 +2157,87 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             compare(DockActions.callsTo("moveTask").length, 0)
         }
 
+        // --- Items that are no tasks (DockItemSource) ---
+
+        function addExtra(name, extra) {
+            DockModel.tasksModel.addTask(Object.assign({ display: name, IsWindow: false, ExtraKind: "thing", IsMovable: true }, extra))
+        }
+
+        function test_extraItemsAreOrderedAmongTheirKind() {
+            addTasks(["A", "B"])
+            addExtra("other", { ExtraKind: "other" })
+            for (const name of ["x", "y", "z"]) addExtra(name)
+            const dock = makeDock(6)
+            const its = items(dock)
+            const at = i => its[i].mapToItem(dock, its[i].width / 2, 0).x
+            dock._dragItem = its[3]
+            compare(dock.computeDropIndex(at(5)), 5)
+            compare(dock.computeDropIndex(at(0)), 3)
+            dock._dragItem = its[0]
+            compare(dock.computeDropIndex(at(5)), 1)
+            dock._dragItem = null
+
+            const p = hoverItem(its[3])
+            mousePress(stage, p.x, p.y, Qt.LeftButton)
+            for (let i = 1; i <= 10; ++i) mouseMove(stage, p.x + i * (at(4) - at(3)) / 10, p.y)
+            verify(its[3].isDragSource)
+            mouseRelease(stage, p.x + at(4) - at(3), p.y, Qt.LeftButton)
+            const moves = DockActions.callsTo("moveTask")
+            compare(moves.length, 1)
+            compare(moves[0].args, [3, 4])
+        }
+
+        function test_extraItemActsLikeAnyItem() {
+            addTasks(["A"])
+            addExtra("x")
+            const dock = makeDock(2)
+            const x = items(dock)[1]
+            compare(x.Accessible.name, "x")
+            const p = hoverItem(x)
+            tryVerify(() => dockTooltip(dock).visible)
+            compare(PreviewController.callsTo("showPreview").length, 0)
+            mouseClick(stage, p.x, p.y, Qt.LeftButton)
+            compare(DockActions.callsTo("activate").pop().args[0], 1)
+            mouseClick(stage, p.x, p.y, Qt.RightButton)
+            compare(DockContextMenu.callsTo("showForTask").pop().args[0], 1)
+            // Files are for apps and Trash.
+            compare(dock.computeExternalDropIndex(x.itemCenterX), -1)
+        }
+
+        // The keyboard selection stays with the item when rows shift.
+        function test_selectionFollowsExtraItem() {
+            addTasks(["A", "B"])
+            addExtra("x")
+            addExtra("y")
+            const dock = makeDock(4)
+            dock.startKeyboardNavigation()
+            for (let i = 0; i < 3; ++i) dock.navigateItem(1)
+            compare(dock.hoveredName, "y")
+            DockModel.tasksModel.removeTask(0)
+            tryCompare(dock, "hoveredIndex", 2)
+            tryCompare(dock, "hoveredName", "y")
+            DockModel.tasksModel.removeTask(2)
+            tryCompare(dock, "hoveredIndex", -1)
+        }
+
+        function test_faceReplacesTheIcon() {
+            addTasks(["A"])
+            addExtra("x", { Face: Qt.resolvedUrl("TestFace.qml") })
+            const dock = makeDock(2)
+            const face = T.findFirst(items(dock)[1], o => o.objectName === "testFace")
+            verify(face)
+            compare(face.dockItem, items(dock)[1])
+            compare(face.width, DockSettings.iconSize)
+            verify(!T.findFirst(items(dock)[0], o => o.objectName === "testFace"))
+            // The picked up item keeps its face.
+            const p = hoverItem(items(dock)[1])
+            mousePress(stage, p.x, p.y, Qt.LeftButton)
+            mouseMove(stage, p.x + 30, p.y)
+            const ghost = T.findFirst(dock, o => o.objectName === "dragGhostInDock")
+            tryVerify(() => T.findFirst(ghost, o => o.objectName === "testFace")?.dockItem === items(dock)[1])
+            mouseRelease(stage, p.x + 30, p.y, Qt.LeftButton)
+        }
+
         // --- Background players (rows behind the tasks) ---
 
         function addBackgroundPlayer(name) {

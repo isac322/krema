@@ -26,6 +26,7 @@
 - src/models/dockactions.cpp
 - src/models/dockmodel.h
 - src/models/dockitemsmodel.h
+- src/models/dockitemsource.h
 - src/models/dockitemsmodel.cpp
 - src/models/trashmanager.h
 - src/models/trashmanager.cpp

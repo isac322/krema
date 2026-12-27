@@ -3,7 +3,7 @@
 
 #include "dockitemsmodel.h"
 
-#include "backgroundapps.h"
+#include "dockitemsource.h"
 #include "trashmanager.h"
 
 #include <KLocalizedString>
@@ -19,7 +19,6 @@ namespace krema
 DockItemsModel::DockItemsModel(QAbstractItemModel *tasksModel, QAbstractItemModel *background, const TrashManager *trash, QObject *parent)
     : QAbstractListModel(parent)
     , m_tasksModel(tasksModel)
-    , m_background(background)
     , m_trash(trash)
 {
     connect(m_trash, &TrashManager::emptyChanged, this, [this]() {
@@ -28,25 +27,7 @@ DockItemsModel::DockItemsModel(QAbstractItemModel *tasksModel, QAbstractItemMode
         }
     });
 
-    connect(m_background, &QAbstractItemModel::rowsAboutToBeInserted, this, [this](const QModelIndex &, int first, int last) {
-        beginInsertRows({}, backgroundItemRow(first), backgroundItemRow(last));
-    });
-    connect(m_background, &QAbstractItemModel::rowsAboutToBeRemoved, this, [this](const QModelIndex &, int first, int last) {
-        beginRemoveRows({}, backgroundItemRow(first), backgroundItemRow(last));
-    });
-    const auto trashShifted = [this] {
-        if (m_trashRow >= 0 && m_keepLast) {
-            Q_EMIT trashIndexChanged();
-        }
-    };
-    connect(m_background, &QAbstractItemModel::rowsInserted, this, [this, trashShifted] {
-        endInsertRows();
-        trashShifted();
-    });
-    connect(m_background, &QAbstractItemModel::rowsRemoved, this, [this, trashShifted] {
-        endRemoveRows();
-        trashShifted();
-    });
+    addSource(background);
 
     if (!m_tasksModel) {
         return;
@@ -172,9 +153,58 @@ DockItemsModel::DockItemsModel(QAbstractItemModel *tasksModel, QAbstractItemMode
     });
 }
 
+void DockItemsModel::addSource(QAbstractItemModel *source)
+{
+    m_sources.append(source);
+
+    connect(source, &QAbstractItemModel::rowsAboutToBeInserted, this, [this, source](const QModelIndex &, int first, int last) {
+        beginInsertRows({}, extraItemRow(source, first), extraItemRow(source, last));
+    });
+    connect(source, &QAbstractItemModel::rowsAboutToBeRemoved, this, [this, source](const QModelIndex &, int first, int last) {
+        beginRemoveRows({}, extraItemRow(source, first), extraItemRow(source, last));
+    });
+    const auto trashShifted = [this] {
+        if (m_trashRow >= 0 && m_keepLast) {
+            Q_EMIT trashIndexChanged();
+        }
+    };
+    connect(source, &QAbstractItemModel::rowsInserted, this, [this, trashShifted] {
+        endInsertRows();
+        trashShifted();
+    });
+    connect(source, &QAbstractItemModel::rowsRemoved, this, [this, trashShifted] {
+        endRemoveRows();
+        trashShifted();
+    });
+    connect(source,
+            &QAbstractItemModel::rowsAboutToBeMoved,
+            this,
+            [this, source](const QModelIndex &, int first, int last, const QModelIndex &, int destination) {
+                beginMoveRows({}, extraItemRow(source, first), extraItemRow(source, last), {}, extraItemRow(source, destination));
+            });
+    connect(source, &QAbstractItemModel::rowsMoved, this, [this] {
+        endMoveRows();
+    });
+    connect(source,
+            &QAbstractItemModel::dataChanged,
+            this,
+            [this, source](const QModelIndex &topLeft, const QModelIndex &bottomRight, const QList<int> &roles) {
+                Q_EMIT dataChanged(index(extraItemRow(source, topLeft.row())), index(extraItemRow(source, bottomRight.row())), roles);
+            });
+}
+
 int DockItemsModel::taskCount() const
 {
     return m_tasksModel ? m_tasksModel->rowCount() : 0;
+}
+
+int DockItemsModel::extraCount() const
+{
+    int count = 0;
+    for (const QAbstractItemModel *source : m_sources) {
+        count += source->rowCount();
+    }
+    return count;
 }
 
 int DockItemsModel::rowCount(const QModelIndex &parent) const
@@ -182,7 +212,7 @@ int DockItemsModel::rowCount(const QModelIndex &parent) const
     if (parent.isValid()) {
         return 0;
     }
-    return taskCount() + m_background->rowCount() + (m_trashRow >= 0 ? 1 : 0);
+    return taskCount() + extraCount() + (m_trashRow >= 0 ? 1 : 0);
 }
 
 QVariant DockItemsModel::data(const QModelIndex &index, int role) const
@@ -198,7 +228,18 @@ QVariant DockItemsModel::data(const QModelIndex &index, int role) const
         return m_tasksModel->index(row, 0).data(role);
     }
     if (!isTrash) {
-        return m_background->index(backgroundRow(index.row()), 0).data(role);
+        const Extra extra = extraAt(index.row());
+        const auto *source = qobject_cast<const DockItemSource *>(extra.source);
+        switch (source ? role : -1) {
+        case ExtraKindRole:
+            return source->kind();
+        case FaceRole:
+            return source->face();
+        case IsMovableRole:
+            return source->isMovable();
+        default:
+            return extra.source->index(extra.row, 0).data(role);
+        }
     }
     switch (role) {
     case Qt::DisplayRole:
@@ -214,7 +255,9 @@ QHash<int, QByteArray> DockItemsModel::roleNames() const
 {
     QHash<int, QByteArray> names = m_tasksModel ? m_tasksModel->roleNames() : QAbstractListModel::roleNames();
     names.insert(IsTrashRole, QByteArrayLiteral("IsTrash"));
-    names.insert(BackgroundApps::IsBackgroundRole, QByteArrayLiteral("IsBackground"));
+    names.insert(ExtraKindRole, QByteArrayLiteral("ExtraKind"));
+    names.insert(FaceRole, QByteArrayLiteral("Face"));
+    names.insert(IsMovableRole, QByteArrayLiteral("IsMovable"));
     return names;
 }
 
@@ -226,7 +269,7 @@ int DockItemsModel::trashRow() const
 void DockItemsModel::setTrashRow(int row, bool keepLast)
 {
     const int from = trashIndex();
-    const int to = row >= 0 && keepLast ? row + m_background->rowCount() : row;
+    const int to = row >= 0 && keepLast ? row + extraCount() : row;
     const auto place = [this, row, keepLast] {
         m_trashRow = row;
         m_keepLast = keepLast;
@@ -253,10 +296,10 @@ void DockItemsModel::setTrashRow(int row, bool keepLast)
 
 int DockItemsModel::trashIndex() const
 {
-    return m_trashRow >= 0 && m_keepLast ? m_trashRow + m_background->rowCount() : m_trashRow;
+    return m_trashRow >= 0 && m_keepLast ? m_trashRow + extraCount() : m_trashRow;
 }
 
-int DockItemsModel::appRow(int item) const
+int DockItemsModel::otherRow(int item) const
 {
     if (item < 0 || item >= rowCount()) {
         return -1;
@@ -270,24 +313,48 @@ int DockItemsModel::appRow(int item) const
 
 int DockItemsModel::taskRow(int row) const
 {
-    const int app = appRow(row);
-    return app < taskCount() ? app : -1;
+    const int other = otherRow(row);
+    return other < taskCount() ? other : -1;
 }
 
 int DockItemsModel::backgroundRow(int row) const
 {
-    return std::max(appRow(row) - taskCount(), -1);
+    const Extra extra = extraAt(row);
+    return extra.source == m_sources.constFirst() ? extra.row : -1;
 }
 
-int DockItemsModel::itemRow(int app) const
+DockItemsModel::Extra DockItemsModel::extraAt(int row) const
+{
+    int rest = otherRow(row) - taskCount();
+    if (rest < 0) {
+        return {};
+    }
+    for (QAbstractItemModel *source : m_sources) {
+        const int count = source->rowCount();
+        if (rest < count) {
+            return {.source = source, .row = rest};
+        }
+        rest -= count;
+    }
+    return {};
+}
+
+int DockItemsModel::itemRow(int other) const
 {
     const int trash = trashIndex();
-    return trash >= 0 && app >= trash ? app + 1 : app;
+    return trash >= 0 && other >= trash ? other + 1 : other;
 }
 
-int DockItemsModel::backgroundItemRow(int row) const
+int DockItemsModel::extraItemRow(const QAbstractItemModel *source, int row) const
 {
-    return taskCount() + (m_trashRow >= 0 && !m_keepLast ? 1 : 0) + row;
+    int before = taskCount() + (m_trashRow >= 0 && !m_keepLast ? 1 : 0);
+    for (const QAbstractItemModel *other : m_sources) {
+        if (other == source) {
+            break;
+        }
+        before += other->rowCount();
+    }
+    return before + row;
 }
 
 void DockItemsModel::sourceRowsAboutToBeMoved(const QModelIndex &sourceParent, int first, int last, const QModelIndex &destinationParent, int destination)

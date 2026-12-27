@@ -132,14 +132,14 @@ Item {
     property bool keyboardNavigating: false
 
     // The item the left button went down on: { windows, launcher, badge, x, y,
-    // background }. Rows can shift, or show another item, before the release.
+    // id, extra }. Rows can shift, or show another item, before the release.
     property var _pressed: null
 
     // Identity of the task at hoveredIndex. Rows shift while the keyboard
     // selection rests; the selection stays with its task.
     property var _selectedWindows: []
     property url _selectedLauncher: ""
-    property bool _selectedTrash: false
+    property string _selectedId: "" // of an item that is no task
     // The selected task is gone. Its identity is kept: when the last window of
     // a pinned application closes, its launcher appears only afterwards.
     property bool _selectionLost: false
@@ -150,13 +150,12 @@ Item {
     function _rememberSelection() {
         _selectedWindows = hoveredIndex >= 0 ? DockModel.windowIds(hoveredIndex) : []
         _selectedLauncher = hoveredIndex >= 0 ? DockModel.launcherUrl(hoveredIndex) : ""
-        _selectedTrash = hoveredIndex >= 0 && hoveredIndex === DockModel.trashIndex
+        _selectedId = hoveredIndex >= 0 ? DockModel.itemId(hoveredIndex) : ""
     }
     function _followSelection() {
         if (!keyboardNavigating || (hoveredIndex < 0 && !_selectionLost)) return
         // -1 when the task is gone: keys must not reach its neighbour.
-        const row = _selectedTrash ? DockModel.trashIndex
-                                   : DockModel.findItem(_selectedWindows, _selectedLauncher)
+        const row = DockModel.findItem(_selectedWindows, _selectedLauncher, _selectedId)
         _selectionLost = row < 0
         if (row !== hoveredIndex)
             hoveredIndex = row
@@ -772,7 +771,7 @@ Item {
         _dropping = true
         // Rows that waited for the end of the drag move first.
         DockModel.settleRows()
-        const kind = item => item?.isTrash ? 2 : item?.isBackground ? 1 : 0
+        const kind = item => item?.isTrash ? 2 : item?.extraKind ? 1 : 0
         let places = []
         for (let i = 0; i < dockRepeater.count; i++) {
             const item = dockRepeater.itemAt(i)
@@ -781,7 +780,7 @@ Item {
         let slot = -1
         if (change()) {
             reorder(places)
-            // Background players are in front of Trash while it is last, else
+            // The other items are in front of Trash while it is last, else
             // behind it: a drop can make the two change places.
             const ofKind = [0, 1, 2].map(k => places.filter(place => place.kind === k))
             places = []
@@ -861,8 +860,8 @@ Item {
     // Compute the target index where the dragged item would be inserted.
     // Compares the pointer with each icon's rest centre (including the source so
     // that dropping near the original position keeps the item in place).
-    // Background players stay behind the tasks: a task over them goes behind
-    // the last task, and Trash behind the players.
+    // Items that are no tasks stay behind them: a task over them goes behind the
+    // last task, and Trash behind the items. They are ordered among their own.
     function computeDropIndex(globalMousePos) {
         const vertical = DockView.isVertical
         const panelPos = globalMousePos - (vertical ? dockPanel.y : dockPanel.x)
@@ -873,7 +872,9 @@ Item {
         for (let i = 0; i < dockRepeater.count; i++) {
             let item = dockRepeater.itemAt(i)
             if (!item) continue
-            if (!item.isBackground) {
+            if (_dragItem?.extraKind) {
+                if (item.extraKind !== _dragItem.extraKind) continue
+            } else if (!item.extraKind) {
                 if (!item.isTrash) ++tasks
                 if (!_acceptsReorder(i)) continue
                 if (!item.isTrash) lastTask = i
@@ -883,7 +884,7 @@ Item {
         }
         if (_dragItem?.isTrash)
             return best >= tasks ? dockRepeater.count - 1 : best
-        return dockRepeater.itemAt(best)?.isBackground ? lastTask : best
+        return !_dragItem?.extraKind && dockRepeater.itemAt(best)?.extraKind ? lastTask : best
     }
 
     // Icon under an external drag at @p pos on the primary axis, in dockPanel
@@ -891,7 +892,7 @@ Item {
     function computeExternalDropIndex(pos) {
         for (let i = 0; i < dockRepeater.count; i++) {
             let item = dockRepeater.itemAt(i)
-            if (!item || item.isBackground) continue
+            if (!item || item.extraKind) continue
             let start = _primaryRestSlotStart(item)
             if (pos >= start && pos <= start + (DockView.isVertical ? item.height : item.width)) return i
         }
@@ -1501,7 +1502,8 @@ Item {
                     badge: item.badgeAt(root._pointOn(target, mouse.x, mouse.y)),
                     x: mouse.x,
                     y: mouse.y,
-                    background: item.isBackground
+                    id: DockModel.itemId(item.index),
+                    extra: item.extraKind !== ""
                 } : null
                 // A press on a speaker badge mutes; it never drags the icon.
                 if (item && !root._pressed.badge) root._pressItem(target, mouse.x, mouse.y)
@@ -1554,9 +1556,9 @@ Item {
                 root._pressed = null
                 // On a badge or an item that comes and goes, a click counts
                 // only when pressed and released on the same one.
-                if (onBadge || pressed?.badge || item?.isBackground || pressed?.background) {
+                if (onBadge || pressed?.badge || item?.extraKind || pressed?.extra) {
                     if (!pressed || pressed.badge !== onBadge
-                            || DockModel.findItem(pressed.windows, pressed.launcher) !== index) return
+                            || DockModel.findItem(pressed.windows, pressed.launcher, pressed.id) !== index) return
                     if (onBadge) {
                         item.toggleMute()
                         return
@@ -1609,8 +1611,8 @@ Item {
             if (root._pressedItem
                     && Math.hypot(mouse.x - root._pressPoint.x, mouse.y - root._pressPoint.y)
                         >= Application.styleHints.startDragDistance) {
-                // A background player has no place of its own to keep.
-                if (root._pressedItem.isBackground) root._releasePress()
+                // Such as a background player: it has no place of its own to keep.
+                if (!root._pressedItem.movable) root._releasePress()
                 else root._startDrag(mouse.x, mouse.y)
             }
             if (root._dragActive) {

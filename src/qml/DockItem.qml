@@ -18,9 +18,11 @@ DockCell {
     // Properties set by the Repeater delegate
     required property int index
     required property var model
-    /// Shows a background player (BackgroundApps), not a task.
-    readonly property bool isBackground: model.IsBackground ?? false
-
+    /// DockItemSource.kind() of an item that is neither a task nor Trash, else empty.
+    readonly property string extraKind: model.ExtraKind ?? ""
+    readonly property bool movable: extraKind === "" || (model.IsMovable ?? false)
+    /// Drawn in place of the icon, see DockIcon.face.
+    readonly property url face: model.Face ?? ""
     readonly property bool isTrash: model.IsTrash ?? false
 
     // Display name for tooltip (readable by parent)
@@ -584,6 +586,8 @@ DockCell {
     DockIcon {
         id: iconImage
         name: dockItem.displayName
+        face: dockItem.face
+        faceOwner: dockItem
         darkness: dockItem.isPressed ? 0.4 : 0
         Behavior on darkness { NumberAnimation { duration: Kirigami.Units.shortDuration } }
         // Anchors set via states below (iconAnchorStates)

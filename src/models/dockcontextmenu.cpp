@@ -6,6 +6,7 @@
 #include "backgroundapps.h"
 #include "desktopactions.h"
 #include "dockactions.h"
+#include "dockitemsource.h"
 #include "dockmodel.h"
 #include "notificationtracker.h"
 #include "platform/waylanddockplatform.h"
@@ -68,8 +69,12 @@ void DockContextMenu::showForTask(int index)
         return;
     }
 
-    const bool background = m_model->backgroundRow(index) >= 0;
-    const QModelIndex idx = background ? m_model->items()->index(index, 0) : m_model->taskModelIndex(index);
+    const auto extra = m_model->extraAt(index);
+    if (extra && extra.source->launcherUrl(extra.row).isEmpty()) {
+        showForExtra(index);
+        return;
+    }
+    const QModelIndex idx = extra ? m_model->items()->index(index, 0) : m_model->taskModelIndex(index);
     if (!idx.isValid()) {
         return;
     }
@@ -85,8 +90,8 @@ void DockContextMenu::showForTask(int index)
 
     // New Instance
     const QVariantList windows = m_model->windowIds(index);
-    menu->addAction(QIcon::fromTheme(QStringLiteral("list-add")), i18nc("@action:inmenu", "New Instance"), this, [this, windows, background, launcherUrl]() {
-        if (background) {
+    menu->addAction(QIcon::fromTheme(QStringLiteral("list-add")), i18nc("@action:inmenu", "New Instance"), this, [this, windows, extra, launcherUrl]() {
+        if (extra) {
             launchApplication(launcherUrl);
         } else {
             m_actions->newInstance(m_model->findItem(windows, launcherUrl));
@@ -111,16 +116,19 @@ void DockContextMenu::showForTask(int index)
         });
     }
 
+    if (extra) {
+        extra.source->addActions(menu, extra.row);
+    }
     addSettingsAction(menu);
-    if (background) {
+    if (extra.source == m_model->backgroundApps()) {
         // Before popup(), which closes the preview: its hold may be the only one.
         m_model->backgroundApps()->hold(menu, launcherUrl);
         connect(menu, &QMenu::aboutToHide, m_model->backgroundApps(), [menu, apps = m_model->backgroundApps()] {
             apps->hold(menu, {});
         });
     }
-    popup(menu, QCursor::pos(), [this, windows, launcherUrl]() {
-        const int item = m_model->findItem(windows, launcherUrl);
+    popup(menu, QCursor::pos(), [this, windows, launcherUrl, id = m_model->itemId(index)]() {
+        const int item = m_model->findItem(windows, launcherUrl, id);
         // A pinned app keeps its item when its last window closes, but the menu
         // is about the window.
         return item >= 0 && (windows.isEmpty() || !m_model->windowIds(item).isEmpty());
@@ -134,6 +142,17 @@ void DockContextMenu::addSettingsAction(QMenu *menu)
     menu->addSeparator();
     menu->addAction(QIcon::fromTheme(QStringLiteral("configure")), i18nc("@action:inmenu", "Krema Settings..."), this, [this]() {
         Q_EMIT settingsRequested();
+    });
+}
+
+void DockContextMenu::showForExtra(int index)
+{
+    const auto extra = m_model->extraAt(index);
+    QMenu *menu = createMenu(m_model->items()->index(index, 0).data().toString());
+    extra.source->addActions(menu, extra.row);
+    addSettingsAction(menu);
+    popup(menu, QCursor::pos(), [this, id = m_model->itemId(index)]() {
+        return m_model->findItem({}, {}, id) >= 0;
     });
 }
 

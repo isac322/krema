@@ -72,6 +72,7 @@ add_library(krema_lib STATIC
     models/attentiontracker.cpp
     models/dockmodel.h
     models/dockmodel.cpp
+    models/dockitemsource.h
     models/dockitemsmodel.h
     models/dockitemsmodel.cpp
     models/backgroundapps.h

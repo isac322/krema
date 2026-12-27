@@ -18,6 +18,7 @@ namespace krema
 
 class BackgroundApps;
 class DockItemsModel;
+class DockItemSource;
 
 /**
  * Central model for the dock's task manager section.
@@ -30,8 +31,8 @@ class DockModel : public QObject
 {
     Q_OBJECT
     Q_PROPERTY(QAbstractItemModel *tasksModel READ tasksModel CONSTANT)
-    /// What the dock shows: the top-level tasks, then the applications that
-    /// play in the background, and Trash. Every @p index of this class,
+    /// What the dock shows: the top-level tasks, then the items that are no
+    /// tasks (see DockItemSource), and Trash. Every @p index of this class,
     /// DockActions, DockContextMenu and PreviewController is a row of this model.
     Q_PROPERTY(QAbstractItemModel *items READ items CONSTANT)
     Q_PROPERTY(krema::TrashManager *trash READ trash CONSTANT)
@@ -52,8 +53,16 @@ public:
     /// Media of the applications; off until enabled.
     [[nodiscard]] AppMedia *media() const;
     [[nodiscard]] BackgroundApps *backgroundApps() const;
-    /// Row in backgroundApps() of the item at @p index, -1 for a task.
-    [[nodiscard]] int backgroundRow(int index) const;
+    /// The source and the row there of an item that is neither a task nor Trash.
+    struct Extra {
+        DockItemSource *source = nullptr;
+        int row = -1;
+        explicit operator bool() const
+        {
+            return source;
+        }
+    };
+    [[nodiscard]] Extra extraAt(int index) const;
     [[nodiscard]] krema::tasks::TasksModel tasks() const;
     [[nodiscard]] QAbstractItemModel *items() const;
     [[nodiscard]] TrashManager *trash() const;
@@ -90,11 +99,11 @@ public:
     /// behind the launchers.
     void setTrashSlot(int slot);
 
-    /// Row in tasksModel of the item at @p index, or -1 for Trash and
-    /// background players.
+    /// Row in tasksModel of the item at @p index, or -1 for all other items.
     Q_INVOKABLE int taskRow(int index) const;
     /// Index of the item for row @p app of tasksModel. The rows after its last
-    /// one stand for the background players.
+    /// one stand for the items among the running apps, such as background
+    /// players; -1 past them.
     [[nodiscard]] int itemIndex(int app) const;
 
     /// Virtual desktop display mode: 0=ShowAll, 1=DimOtherDesktops, 2=CurrentOnly
@@ -128,8 +137,13 @@ public:
     /// Finds an item again after rows changed: the row with one of these
     /// windows, else the windowless one with this launcher, else -1. An item
     /// without windows may have got one since; one that had windows only turns
-    /// into a launcher, never into other windows.
-    Q_INVOKABLE int findItem(const QVariantList &windows, const QUrl &launcherUrl) const;
+    /// into a launcher, never into other windows. An item with an itemId() is
+    /// first looked for by that.
+    Q_INVOKABLE int findItem(const QVariantList &windows, const QUrl &launcherUrl, const QString &itemId = {}) const;
+
+    /// Names an item that is no task for as long as it exists: "trash" or the
+    /// kind and key of its source ("background:vlc"). Empty for tasks.
+    Q_INVOKABLE QString itemId(int index) const;
 
     /// Return the number of child windows for the task at @p index.
     Q_INVOKABLE int childCount(int index) const;

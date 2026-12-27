@@ -152,6 +152,8 @@ Environment:
 | `KREMA_E2E_PLATFORM` | container platform; defaults to `linux/amd64` for `arch` and `opensuse-slowroll` |
 | `KREMA_E2E_SHARDS` | number of concurrent sessions (default `1`; `auto`: three per CPU, about 250 MB each) |
 | `KREMA_E2E_MULTI_OUTPUTS` | when `1`, discovers every `@pytest.mark.outputs(n)` count (`n >= 2`) in the filtered collection and runs the matching tests in `n`-output sessions of the same workers, writing to `<artifacts>-<n>out/shard-<i>/` |
+| `KREMA_E2E_SCOPE` | `full` (default), `one-case` or `smoke` (see [What a pull request runs](#what-a-pull-request-runs)) |
+| `KREMA_E2E_PLANNED` | the KWin and Qt minor versions that scope was chosen for, e.g. `6.8 6.12`; with others, the scope becomes `full` |
 | `KREMA_E2E_DURATIONS` | measured duration of each test, read and updated by the pool (default `tests/distro/.cache/durations/<target>.tsv`) |
 | `KREMA_E2E_PASSED` | file that remembers which tests passed with which inputs; those are not run again (see [Tests that already passed](#tests-that-already-passed)). Unset: every test runs |
 | `KREMA_CI_ROOTFS` | directory for the root filesystems of the target: podman runs in them instead of docker in images (see [Images](#images)) |
@@ -394,7 +396,9 @@ one of three scopes:
 Patch versions do not count, and KWin stands for all of Plasma. The versions
 are the ones `ci-images.yml` last found in the images, so the roles change by
 themselves when a distro moves on. A target without published versions, like a
-new one, runs every test. `python3 tests/distro/plan.py <target>...` prints
+new one, runs every test. So does one that has other minor versions than the
+published ones once krema is installed, because the distro moved on since or
+the pull request changes its image. `python3 tests/distro/plan.py <target>...` prints
 the versions, the scopes and the jobs; so does the `Resolve targets` job.
 
 `--one-case` picks a case by target and test function. A target always runs

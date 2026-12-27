@@ -186,6 +186,7 @@ jobs:
         with:
           target: ${{ matrix.targets[0] }}
           scope: ${{ matrix.scope }}
+          versions: ${{ matrix.versions[matrix.targets[0]] }}
 
       - name: ${{ matrix.targets[1] || 'No second target' }}
         if: ${{ !cancelled() && matrix.targets[1] }}
@@ -193,6 +194,7 @@ jobs:
         with:
           target: ${{ matrix.targets[1] }}
           scope: ${{ matrix.scope }}
+          versions: ${{ matrix.versions[matrix.targets[1]] }}
 
       - name: ${{ matrix.targets[2] || 'No third target' }}
         if: ${{ !cancelled() && matrix.targets[2] }}
@@ -200,3 +202,4 @@ jobs:
         with:
           target: ${{ matrix.targets[2] }}
           scope: ${{ matrix.scope }}
+          versions: ${{ matrix.versions[matrix.targets[2]] }}

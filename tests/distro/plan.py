@@ -5,8 +5,8 @@
 
     plan.py TARGET...
 
-Prints a JSON list of jobs, {"name", "scope", "targets"}, for the matrix of
-.github/workflows/distro-e2e.yml. Most of the suite tests Krema's own logic,
+Prints a JSON list of jobs, {"name", "scope", "targets", "versions"}, for the
+matrix of .github/workflows/distro-e2e.yml. Most of the suite tests Krema's own logic,
 which is the same everywhere. What differs is the Plasma and the Qt below it:
 
 full      The main target has the newest KWin and Qt and runs every test.
@@ -18,7 +18,8 @@ smoke     The rest. Build and install the package, and run test_smoke.py.
 Patch versions do not count. KWin stands for all of Plasma, which distros
 update as a whole. The versions are those that ci-images.yml found in the
 images of the last day (versions.sh), so the roles move with the distros. A
-target without published versions runs every test.
+target without published versions runs every test, and so does one that has
+others when krema is installed there (run-distro-e2e.sh gets "versions").
 """
 
 from __future__ import annotations
@@ -101,7 +102,7 @@ def roles(targets: list[str], versions: Versions) -> dict[str, str]:
     return scopes | dict.fromkeys(representatives, "one-case")
 
 
-def jobs(scopes: dict[str, str]) -> list[dict]:
+def jobs(scopes: dict[str, str], versions: Versions) -> list[dict]:
     """One job per target that runs more than the smoke test. The names of full
     jobs are those of a full run (scripts/release.py reads them there)."""
     names = {"full": "Distro E2E", "one-case": "Distro E2E, one case per test", "smoke": "Distro smoke test"}
@@ -110,7 +111,15 @@ def jobs(scopes: dict[str, str]) -> list[dict]:
     groups = [(scope, [target]) for wanted in ("full", "one-case") for target, scope in scopes.items() if scope == wanted]
     # Neighbours in targets.tsv take about the same time: spread them.
     groups += [("smoke", smoke[first::count]) for first in range(count)]
-    return [{"name": names[scope], "scope": scope, "targets": targets} for scope, targets in groups]
+    return [
+        {
+            "name": names[scope],
+            "scope": scope,
+            "targets": targets,
+            "versions": {target: "6.{} 6.{}".format(*versions[target]) for target in targets if target in versions},
+        }
+        for scope, targets in groups
+    ]
 
 
 def main(targets: list[str]) -> int:
@@ -122,7 +131,7 @@ def main(targets: list[str]) -> int:
     for target, scope in scopes.items():
         kwin, qt = versions.get(target, ("?", "?"))
         print(f"{target}: KWin 6.{kwin}, Qt 6.{qt}: {scope}", file=sys.stderr)
-    print(json.dumps(jobs(scopes)))
+    print(json.dumps(jobs(scopes, versions)))
     return 0
 
 

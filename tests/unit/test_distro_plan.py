@@ -88,10 +88,12 @@ class Jobs(unittest.TestCase):
     def test_every_target_is_in_one_job(self) -> None:
         for versions in (VERSIONS, {}, {"arch": (8, 12)}):
             with self.subTest(versions):
-                jobs = plan.jobs(plan.roles(list(VERSIONS), versions))
+                jobs = plan.jobs(plan.roles(list(VERSIONS), versions), versions)
                 self.assertEqual(Counter(target for job in jobs for target in job["targets"]), Counter(list(VERSIONS)))
                 self.assertLessEqual(max(len(job["targets"]) for job in jobs), 3)
                 self.assertTrue(all(len(job["targets"]) == 1 for job in jobs if job["scope"] != "smoke"))
+                planned = {target: text for job in jobs for target, text in job["versions"].items()}
+                self.assertEqual(planned, {target: f"6.{kwin} 6.{qt}" for target, (kwin, qt) in versions.items()})
 
 
 class Published(unittest.TestCase):

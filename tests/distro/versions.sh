@@ -27,19 +27,9 @@ fi
 target="$2"
 runtime="$(ci_image_ref runtime "$target")"
 
-# The library files are named after the full version: libkwin.so.6.8.4.
-# shellcheck disable=SC2016 # expanded in the container
-versions="$(docker run --rm "$runtime" sh -euc '
-    for name in libkwin libQt6Core; do
-        library=$(ldconfig -p | sed -n "s/^[[:space:]]*$name\.so\.6 .* => //p" | head -n 1)
-        library=$(readlink -f "$library")
-        echo "${library##*.so.}"
-    done')"
-read -r -d '' kwin qt <<<"$versions" || true
-for version in "$kwin" "$qt"; do
-    [[ "$version" =~ ^6\.[0-9]+\.[0-9]+ ]] || { echo "error: no KWin or Qt version in $runtime: '$versions'" >&2; exit 1; }
-done
-echo "$kwin $qt"
+versions="$(docker run --rm -i "$runtime" sh <"$here/pkg/versions.sh")"
+read -r kwin qt <<<"$versions"
+echo "$versions"
 
 [[ "$1" == publish ]] || exit 0
 ref="${runtime%:*}:versions-$target"

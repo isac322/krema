@@ -398,7 +398,7 @@ class GateTests(unittest.TestCase):
                 "status": "completed",
                 "conclusion": "success",
             }
-            for job in plan.jobs(scopes)
+            for job in plan.jobs(scopes, {})
         ]
         decision = release.classify_runs([run], self.EXPECTED, COMMIT)
         self.assertNotEqual(decision["status"], "ready")

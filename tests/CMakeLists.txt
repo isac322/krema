@@ -3,7 +3,14 @@
 
 find_package(Catch2 3 REQUIRED)
 include(Catch)
+include(GroupedTests.cmake)
 find_package(LibNotificationManager REQUIRED)
+
+# Compiled QML and shaders, shared by all tests: each has private XDG
+# directories and would compile them again.
+set(KREMA_TEST_CACHE ${CMAKE_CURRENT_BINARY_DIR}/cache)
+# In front of a program that needs a compositor.
+set(KREMA_RUN_WITH_KWIN ${CMAKE_CURRENT_SOURCE_DIR}/run-with-kwin.sh --cache ${KREMA_TEST_CACHE})
 
 add_test(NAME krema_desktop_entries
     COMMAND ${CMAKE_COMMAND}
@@ -59,33 +66,38 @@ set_tests_properties(krema_cli_license PROPERTIES
 find_program(KWIN_WAYLAND_EXECUTABLE kwin_wayland)
 find_program(DBUS_DAEMON_EXECUTABLE dbus-daemon)
 if(KWIN_WAYLAND_EXECUTABLE AND DBUS_DAEMON_EXECUTABLE)
+    # For the tests that every program refuses to run outside the session.
+    add_library(krema_many_starts MODULE manystarts.c)
+    target_link_libraries(krema_many_starts PRIVATE ${CMAKE_DL_LIBS})
+    set(KREMA_TEST_ISOLATION ${CMAKE_CURRENT_SOURCE_DIR}/test-isolation.sh $<TARGET_FILE:krema_many_starts>)
+
     add_test(NAME krema_cli_version_while_running
-        COMMAND ${CMAKE_SOURCE_DIR}/tests/run-with-kwin.sh
+        COMMAND ${KREMA_RUN_WITH_KWIN}
             ${CMAKE_CURRENT_SOURCE_DIR}/version-while-running.sh $<TARGET_FILE:krema> "krema ${PROJECT_VERSION}"
     )
     add_test(NAME krema_kwin_script_cleanup
-        COMMAND ${CMAKE_SOURCE_DIR}/tests/run-with-kwin.sh
+        COMMAND ${KREMA_RUN_WITH_KWIN}
             ${CMAKE_CURRENT_SOURCE_DIR}/kwin-script-cleanup.sh $<TARGET_FILE:krema>
     )
     set_tests_properties(krema_kwin_script_cleanup PROPERTIES TIMEOUT 120)
     add_test(NAME krema_cli_unknown_option
-        COMMAND ${CMAKE_SOURCE_DIR}/tests/run-with-kwin.sh
+        COMMAND ${KREMA_RUN_WITH_KWIN}
             ${CMAKE_CURRENT_SOURCE_DIR}/cli-unknown-option.sh $<TARGET_FILE:krema>
     )
     add_test(NAME krema_cli_desktopfile_default
-        COMMAND ${CMAKE_SOURCE_DIR}/tests/run-with-kwin.sh
+        COMMAND ${KREMA_RUN_WITH_KWIN}
             ${CMAKE_CURRENT_SOURCE_DIR}/desktop-file-name.sh $<TARGET_FILE:krema> com.bhyoo.krema
     )
     add_test(NAME krema_cli_desktopfile_option
-        COMMAND ${CMAKE_SOURCE_DIR}/tests/run-with-kwin.sh
+        COMMAND ${KREMA_RUN_WITH_KWIN}
             ${CMAKE_CURRENT_SOURCE_DIR}/desktop-file-name.sh $<TARGET_FILE:krema> org.example.Test
             --desktopfile org.example.Test
     )
     add_test(NAME krema_private_session
-        COMMAND ${CMAKE_SOURCE_DIR}/tests/run-with-kwin.sh ${CMAKE_CURRENT_SOURCE_DIR}/appium/test-private-session.sh
+        COMMAND ${KREMA_RUN_WITH_KWIN} ${CMAKE_CURRENT_SOURCE_DIR}/appium/test-private-session.sh
     )
     add_test(NAME krema_script_test_isolation
-        COMMAND ${CMAKE_SOURCE_DIR}/tests/run-with-kwin.sh ${CMAKE_CURRENT_SOURCE_DIR}/test-isolation.sh
+        COMMAND ${KREMA_RUN_WITH_KWIN} ${KREMA_TEST_ISOLATION}
                 ${CMAKE_CURRENT_SOURCE_DIR}/version-while-running.sh ${CMAKE_CURRENT_SOURCE_DIR}/kwin-script-cleanup.sh
                 ${CMAKE_CURRENT_SOURCE_DIR}/cli-unknown-option.sh ${CMAKE_CURRENT_SOURCE_DIR}/desktop-file-name.sh
                 ${CMAKE_CURRENT_SOURCE_DIR}/test-isolation.sh ${CMAKE_CURRENT_SOURCE_DIR}/notification/test-config-writer.sh

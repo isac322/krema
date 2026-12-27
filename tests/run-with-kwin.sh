@@ -6,13 +6,21 @@
 # two outputs by default, a private session bus and throwaway XDG directories,
 # so the test never touches the user's session, config or running dock.
 #
-# Usage: run-with-kwin.sh <test-binary> [args...]
+# Usage: run-with-kwin.sh [--cache <directory>] <test-binary> [args...]
+# --cache keeps what Qt and Mesa compile, QML and shaders, in a directory that
+# all tests share.
 # Set KREMA_TEST_OUTPUT_COUNT=3 for selected-monitor subset coverage.
 #
 # Test programs refuse to run without this script (tests/isolatedsession.h and
 # tests/isolated-session.sh).
 
 set -eu
+
+if [ "$1" = --cache ]; then
+    export QML_DISK_CACHE_PATH="$2/qml" MESA_SHADER_CACHE_DIR="$2/shaders"
+    mkdir -p "$QML_DISK_CACHE_PATH" "$MESA_SHADER_CACHE_DIR"
+    shift 2
+fi
 
 scratch=$(mktemp -d)
 kwin_pid=

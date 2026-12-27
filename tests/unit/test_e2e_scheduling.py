@@ -7,20 +7,22 @@ from __future__ import annotations
 
 import json
 import os
+import signal
 import subprocess
 import sys
 import tempfile
 import textwrap
 import time
+import traceback
 import unittest
 import xml.etree.ElementTree as ET
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 APPIUM_DIR = Path(__file__).resolve().parents[1] / "appium"
 if str(APPIUM_DIR) not in sys.path:
     sys.path.insert(0, str(APPIUM_DIR))
 
+import pytest  # noqa: E402
 from gi.repository import GLib  # noqa: E402
 from krema_e2e import kwin  # noqa: E402
 
@@ -156,15 +158,59 @@ def _pytest_env(extra_env: dict[str, str]) -> dict[str, str]:
     return env
 
 
+class _Pytest:
+    """``python -m pytest`` in a forked child. It has pytest and the libraries of
+    krema_e2e already, whose imports take far longer than these suites."""
+
+    def __init__(self, suite: Path, args: list[str], extra_env: dict[str, str]) -> None:
+        self._args = args
+        self._out = tempfile.TemporaryFile("w+", encoding="utf-8")
+        self._err = tempfile.TemporaryFile("w+", encoding="utf-8")
+        env = _pytest_env(extra_env)
+        sys.stdout.flush()
+        sys.stderr.flush()
+        self._pid = os.fork()
+        if self._pid == 0:
+            status = 99
+            try:
+                status = self._main(suite, env)
+            except BaseException:
+                traceback.print_exc()
+            finally:
+                sys.stdout.flush()
+                sys.stderr.flush()
+                os._exit(status)
+
+    def _main(self, suite: Path, env: dict[str, str]) -> int:
+        signal.alarm(30)
+        os.dup2(os.open(os.devnull, os.O_RDONLY), 0)
+        os.dup2(self._out.fileno(), 1)
+        os.dup2(self._err.fileno(), 2)
+        sys.stdout = open(1, "w", encoding="utf-8", closefd=False)
+        sys.stderr = open(2, "w", encoding="utf-8", closefd=False)
+        os.chdir(suite)
+        os.environ.clear()
+        os.environ.update(env)
+        # These read the environment when they are imported.
+        for name in list(sys.modules):
+            if name.partition(".")[0] in ("krema_e2e", "e2e_session"):
+                del sys.modules[name]
+        sys.path.insert(0, str(suite))
+        sys.dont_write_bytecode = True
+        return int(pytest.main(self._args))
+
+    def wait(self) -> subprocess.CompletedProcess[str]:
+        status = os.waitstatus_to_exitcode(os.waitpid(self._pid, 0)[1])
+        texts = []
+        for file in (self._out, self._err):
+            with file:
+                file.seek(0)
+                texts.append(file.read())
+        return subprocess.CompletedProcess(self._args, status, *texts)
+
+
 def _run_pytest(suite: Path, args: list[str], extra_env: dict[str, str]) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        [sys.executable, "-m", "pytest", *args],
-        cwd=suite,
-        env=_pytest_env(extra_env),
-        capture_output=True,
-        text=True,
-        timeout=30,
-    )
+    return _Pytest(suite, args, extra_env).wait()
 
 
 def _run_pool(
@@ -252,34 +298,21 @@ class DynamicWorkqueueTests(unittest.TestCase):
             queue_dir.mkdir()
             log_dir.mkdir()
 
-            base_env = os.environ.copy()
-            base_env.pop("WAYLAND_SOCKET", None)
-            base_env.update(SESSION_ENV)
-            base_env["KREMA_E2E_OUTPUT_COUNT"] = "1"
-            base_env["KREMA_E2E_WORKQUEUE"] = str(queue_dir)
-            base_env["SCHED_TEST_LOG_DIR"] = str(log_dir)
-            base_env["PYTHONPATH"] = str(APPIUM_DIR) + (
-                os.pathsep + base_env["PYTHONPATH"] if base_env.get("PYTHONPATH") else ""
-            )
-            base_env["PYTHONDONTWRITEBYTECODE"] = "1"
-
-            procs: list[tuple[int, subprocess.Popen[str], Path]] = []
-            for idx in range(3):
-                junit = root / f"shard-{idx}.xml"
-                w_env = dict(base_env, KREMA_E2E_SHARD=f"{idx}/4", SCHED_TEST_WORKER=f"w{idx}")
-                proc = subprocess.Popen(
-                    [sys.executable, "-m", "pytest", f"--junitxml={junit}"],
-                    cwd=suite,
-                    env=w_env,
-                    stdout=subprocess.PIPE,
-                    stderr=subprocess.PIPE,
-                    text=True,
+            workers = [
+                _Pytest(
+                    suite,
+                    [f"--junitxml={root / f'shard-{idx}.xml'}"],
+                    {
+                        "KREMA_E2E_WORKQUEUE": str(queue_dir),
+                        "KREMA_E2E_SHARD": f"{idx}/4",
+                        "SCHED_TEST_LOG_DIR": str(log_dir),
+                        "SCHED_TEST_WORKER": f"w{idx}",
+                    },
                 )
-                procs.append((idx, proc, junit))
-
-            for _, proc, _ in procs:
-                out, err = proc.communicate(timeout=30)
-                self.assertEqual(proc.returncode, 0, err + out)
+                for idx in range(3)
+            ]
+            for res in [worker.wait() for worker in workers]:
+                self.assertEqual(res.returncode, 0, res.stderr + res.stdout)
 
             # Worker 3 joins after the queue is already drained (0 claimed items).
             late_junit = root / "shard-3.xml"
@@ -437,6 +470,26 @@ class WorkerPoolTests(unittest.TestCase):
             self.assertEqual(float(saved["test_gone.py::test_old"]), 3.0)
             self.assertLess(float(saved["test_beta.py::test_b_param[3]"]), 9.0)
 
+    def test_known_passes_are_not_run_and_new_ones_are_recorded(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _write_suite(root)
+            (root / "suite/test_fails.py").write_text(
+                "import pytest\n\ndef test_fails():\n    assert False\n\n@pytest.mark.skip\ndef test_skipped():\n    pass\n", encoding="utf-8"
+            )
+            known = root / "known"
+            known.write_text("test_beta.py::test_b_param[1]\ntest_gone.py::test_old\n", encoding="utf-8")
+            junit = root / "junit.xml"
+            session = f'"{sys.executable}" -m pytest suite --rootdir suite -q -k "b_param or fails or skipped" --junitxml "{junit}"'
+            res = _run_pool(root, 1, session, ["main:8"], {"KREMA_E2E_KNOWN": str(known)})
+            self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
+            self.assertNotIn("that no session ran", res.stderr)
+            ran = _junit_cases(junit)
+            self.assertIn("test_beta::test_b_param[0]", ran)
+            self.assertNotIn("test_beta::test_b_param[1]", ran)
+            passed = (root / "state/queue-main/passed").read_text(encoding="utf-8").splitlines()
+            self.assertEqual(sorted(passed), [f"test_beta.py::test_b_param[{i}]" for i in (0, 2, 3, 4, 5)])
+
     def test_worker_joins_a_queue_with_unclaimed_tests(self) -> None:
         # Worker 1 only ends once worker 0, done with x, has claimed y's second test.
         session = textwrap.dedent(
@@ -521,26 +574,24 @@ class PrivateSessionTests(unittest.TestCase):
             "another config home": {"XDG_CONFIG_HOME": "/nonexistent/host"},
         }
 
-        def refused(case: tuple[bool, dict[str, str]]) -> tuple[subprocess.CompletedProcess[str], list[Path]]:
-            workqueue, env = case
-            with tempfile.TemporaryDirectory() as tmp:
-                root = Path(tmp)
-                suite = _write_suite(root)
-                if workqueue:
-                    (root / "queue").mkdir()
-                    env = {**env, "KREMA_E2E_WORKQUEUE": str(root / "queue")}
-                res = _run_pytest(suite, [], {**env, "SCHED_TEST_LOG_DIR": str(root)})
-                return res, list(root.glob("*.jsonl"))
-
-        runs = [(workqueue, what) for workqueue in (False, True) for what in cases]
-        # Independent pytest processes, which mostly import.
-        with ThreadPoolExecutor(os.cpu_count()) as pool:
-            results = pool.map(refused, [(workqueue, cases[what]) for workqueue, what in runs])
-            for (workqueue, what), (res, logs) in zip(runs, results, strict=True):
+        with tempfile.TemporaryDirectory() as tmp:
+            runs = []
+            for workqueue in (False, True):
+                for what, env in cases.items():
+                    root = Path(tmp) / f"{len(runs)}"
+                    root.mkdir()
+                    suite = _write_suite(root)
+                    if workqueue:
+                        (root / "queue").mkdir()
+                        env = {**env, "KREMA_E2E_WORKQUEUE": str(root / "queue")}
+                    run = _Pytest(suite, [], {**env, "SCHED_TEST_LOG_DIR": str(root)})
+                    runs.append((what, workqueue, root, run))
+            results = [(what, workqueue, root, run.wait()) for what, workqueue, root, run in runs]
+            for what, workqueue, root, res in results:
                 with self.subTest(what, workqueue=workqueue):
                     self.assertEqual(res.returncode, 4, res.stderr + res.stdout)
                     self.assertIn("run-e2e.sh", res.stderr + res.stdout)
-                    self.assertEqual(logs, [], "a fixture ran")
+                    self.assertEqual(list(root.glob("*.jsonl")), [], "a fixture ran")
 
     def test_helpers_refuse_another_session(self) -> None:
         tests = APPIUM_DIR.parent

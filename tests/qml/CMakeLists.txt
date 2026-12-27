@@ -31,66 +31,65 @@ target_link_libraries(krema_qml_tests PRIVATE
     Qt6::Qml
     Qt6::Quick
     Qt6::QuickTest
+    KF6::I18n
     KF6::I18nQml
     KF6::KirigamiPlatform
 )
 
+# Each file with the number of processes its functions are spread over, more for
+# those that wait long for real animations. Every function is a CTest test of its
+# own; see ../GroupedTests.cmake.
 set(KREMA_QML_TEST_FILES
-    tst_dockitem_zoom
-    tst_dockitem_surface_geometry
-    tst_dockitem_geometry
-    tst_dockitem_indicators
-    tst_decorations
-    tst_dock_main
-    tst_dock_glide
-    tst_dock_glide_anchors
-    tst_dock_glide_targets
-    tst_media_controls
-    tst_panel_background
-    tst_preview_popup
-    tst_shadow_geometry
-    tst_settings_behavior
-    tst_zoom_curve_editor
-    tst_zoom_preset_tiles
+    tst_dockitem_zoom=1
+    tst_dockitem_surface_geometry=1
+    tst_dockitem_geometry=1
+    tst_dockitem_indicators=1
+    tst_decorations=1
+    tst_dock_main=5
+    tst_dock_glide=2
+    tst_dock_glide_anchors=1
+    tst_dock_glide_targets=4
+    tst_media_controls=1
+    tst_panel_background=1
+    tst_preview_popup=1
+    tst_shadow_geometry=1
+    tst_settings_behavior=1
+    tst_zoom_curve_editor=1
+    tst_zoom_preset_tiles=1
+)
+# Long enough for a process of their own.
+set(KREMA_QML_TESTS_ALONE
+    "tst_dock_main: DockMain::test_zoomOnlyMovesDecorations"
+    "tst_decorations: Decorations::test_anyCombinationStaysReadableAndApart"
 )
 
-# One CTest test per test function: the functions mostly wait for real
-# animations, so they run in parallel. The runner lists them after the build,
-# as catch_discover_tests() does for Catch2 programs.
+# The runner lists the functions after the build.
 set(qml_ctest_file ${CMAKE_CURRENT_BINARY_DIR}/krema_qml_tests_functions.cmake)
-set(qml_ctest_include_file ${CMAKE_CURRENT_BINARY_DIR}/krema_qml_tests_include.cmake)
 add_custom_command(TARGET krema_qml_tests POST_BUILD
     BYPRODUCTS ${qml_ctest_file}
     COMMAND ${CMAKE_COMMAND}
         -D "TEST_EXECUTABLE=$<TARGET_FILE:krema_qml_tests>"
         -D "TEST_SOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}"
         -D "TEST_FILES=${KREMA_QML_TEST_FILES}"
-        -D "TEST_PROPERTIES=LABELS;qml;TIMEOUT;300"
-        -D "TEST_ENVIRONMENT=QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;QT_QUICK_CONTROLS_STYLE=Basic;LANGUAGE=en_US"
+        -D "TEST_ALONE=${KREMA_QML_TESTS_ALONE}"
+        -D "TEST_PROPERTIES=TIMEOUT;300"
+        -D "TEST_ENVIRONMENT=QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;QT_QUICK_CONTROLS_STYLE=Basic;LANGUAGE=en_US;QML_DISK_CACHE_PATH=${KREMA_TEST_CACHE}/qml"
         -D "TEST_XDG_DIR=${CMAKE_CURRENT_BINARY_DIR}/xdg"
+        -D "TEST_DIR=${CMAKE_CURRENT_BINARY_DIR}/groups"
         -D "CTEST_FILE=${qml_ctest_file}"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/discover_tests.cmake
     VERBATIM
 )
+krema_include_discovered_tests(krema_qml_tests ${qml_ctest_file} qml)
 
 # The program does not contain the test files: relinking it is what lists the
 # functions again after one was added, renamed or removed.
 set(qml_discovery_inputs ${KREMA_QML_TEST_FILES})
+list(TRANSFORM qml_discovery_inputs REPLACE "=[0-9]+$" ".qml")
 list(TRANSFORM qml_discovery_inputs PREPEND ${CMAKE_CURRENT_SOURCE_DIR}/)
-list(TRANSFORM qml_discovery_inputs APPEND .qml)
 set_property(TARGET krema_qml_tests APPEND PROPERTY LINK_DEPENDS
     ${qml_discovery_inputs}
     ${CMAKE_CURRENT_SOURCE_DIR}/DockGlideCase.qml
     ${CMAKE_CURRENT_SOURCE_DIR}/discover_tests.cmake
+    ${CMAKE_CURRENT_SOURCE_DIR}/../write-groups.cmake
 )
-
-# Without a build there is no list: fail instead of finding nothing to run.
-file(WRITE ${qml_ctest_include_file}
-"if(EXISTS [==[${qml_ctest_file}]==])
-    include([==[${qml_ctest_file}]==])
-else()
-    add_test(qml_tests_NOT_BUILT qml_tests_NOT_BUILT)
-    set_tests_properties(qml_tests_NOT_BUILT PROPERTIES LABELS qml)
-endif()
-")
-set_property(DIRECTORY APPEND PROPERTY TEST_INCLUDE_FILES ${qml_ctest_include_file})

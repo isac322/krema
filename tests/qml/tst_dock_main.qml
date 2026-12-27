@@ -90,6 +90,13 @@ Item {
             SignalSpy {}
         }
 
+        Component {
+            id: hiddenDecorations
+            DecorationSet {
+                Component.onCompleted: { for (let kind = 0; kind < 5; ++kind) at(kind).shown = false }
+            }
+        }
+
         function test_zoomOnlyMovesDecorations_data() {
             const looks = {
                 default: ["", "", "", ""],
@@ -111,7 +118,6 @@ Item {
         function test_zoomOnlyMovesDecorations(data) {
             Object.assign(DockSettings, { iconSize: data.icon, iconSpacing: 4, maxZoomFactor: data.zoom, zoomStyle: data.zoomStyle, previewEnabled: false })
             const kinds = [Decoration.Windows, Decoration.Badge, Decoration.Progress, Decoration.Audio]
-            kinds.forEach((kind, i) => Decorations.at(kind).spec = data.look[i])
             const count = data.icon === 24 ? 27 : 13
             for (let i = 0; i < count; ++i) {
                 const url = "applications:app" + i + ".desktop"
@@ -120,9 +126,16 @@ Item {
                 LauncherEntryTracker.setEntry(url, { count: 23, countVisible: true, progress: 60, progressVisible: true })
                 DockModel.media.setIndicator(i, 1)
             }
+            // A layer is arranged again for each decoration it creates, and for
+            // each of its properties: draw them once everything is known.
+            for (const kind of kinds) Decorations.at(kind).shown = false
             const dock = makeDock(count)
             const all = items(dock)
             const layers = all.map(item => T.findFirst(item, o => o.decorationRect !== undefined))
+            const nothing = createTemporaryObject(hiddenDecorations, stage)
+            for (const layer of layers) layer.look = nothing
+            kinds.forEach((kind, i) => Decorations.at(kind).spec = data.look[i])
+            for (const layer of layers) layer.look = Decorations
             for (const kind of kinds) tryVerify(() => layers.every(layer => layer.decorationRect(kind) !== null), 3000, "decoration " + kind)
             const panel = layers[0]._row?.parent ?? all[0].parent.parent
             verify(!panel._zoomMakesRoom, "the dock is not nearly full")

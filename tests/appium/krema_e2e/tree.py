@@ -24,6 +24,9 @@ from gi.repository import Atspi, Gio, GLib  # noqa: E402
 #: Where the test image installs the plugin (its parent of ``generic/``).
 PLUGIN_PATH = "/usr/lib/krema-e2e"
 
+#: Seconds until krema has to answer. It does not while it creates Settings,
+#: which takes several seconds on a busy machine.
+TIMEOUT = 30
 #: AT-SPI's tag of each QAccessible::Role met so far, e.g. "tool_bar".
 _tags: dict[int, str] = {}
 
@@ -89,7 +92,7 @@ class Tree:
         self._pid = pid
         self._bus_name: str | None = None
         self._socket = socket.socket(socket.AF_UNIX)
-        self._socket.settimeout(30)
+        self._socket.settimeout(TIMEOUT)
         try:
             self._socket.connect(str(path))
         except OSError:
@@ -134,7 +137,7 @@ class Tree:
             self._bus_name = next(a for a in apps if a is not None and a.get_process_id() == self._pid).app.bus_name
         return _a11y_bus().call_sync(
             self._bus_name, f"/org/a11y/atspi/accessible/{node_id}", interface, method,
-            args, GLib.VariantType(reply), Gio.DBusCallFlags.NONE, 5000, None).unpack()
+            args, GLib.VariantType(reply), Gio.DBusCallFlags.NONE, TIMEOUT * 1000, None).unpack()
 
     def _learn_tag(self, role: int, node_id: str) -> None:
         """Ask AT-SPI for the role of a node that has QAccessible role ``role``."""

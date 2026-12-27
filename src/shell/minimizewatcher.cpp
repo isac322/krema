@@ -51,7 +51,17 @@ MinimizeWatcher::MinimizeWatcher(DockModel *model, QObject *parent)
 
 int MinimizeWatcher::targetDistance(const QRect &window, const QRect &dock) const
 {
-    return m_measuresCenters ? (dock.center() - window.center()).manhattanLength() : (dock.topLeft() - window.topLeft()).manhattanLength();
+    return targetDistance(window, dock, m_measuresCenters);
+}
+
+int MinimizeWatcher::targetDistance(const QRect &window, const QRect &dock, bool betweenCenters)
+{
+    if (!betweenCenters) {
+        return (dock.topLeft() - window.topLeft()).manhattanLength();
+    }
+    // KWin only drops the fraction of the result; QRect::center() would round
+    // each center first.
+    return static_cast<int>((QRectF(dock).center() - QRectF(window).center()).manhattanLength());
 }
 
 } // namespace krema

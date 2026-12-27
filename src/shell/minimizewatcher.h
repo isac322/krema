@@ -31,6 +31,10 @@ public:
     /// surfaces with an icon for a window, it animates into the nearest.
     [[nodiscard]] int targetDistance(const QRect &window, const QRect &dock) const;
 
+    /// KWin's Window::iconGeometry(): between the centers, or up to Plasma 6.6
+    /// between the top left corners.
+    [[nodiscard]] static int targetDistance(const QRect &window, const QRect &dock, bool betweenCenters);
+
 Q_SIGNALS:
     /// @p geometry is the window's frame before it was minimized.
     void windowMinimized(const QRect &geometry);

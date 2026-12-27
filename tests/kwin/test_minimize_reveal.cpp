@@ -522,7 +522,8 @@ TEST_CASE("Only the dock KWin animates the window into comes out", "[minimize-re
     // In the middle of each output, and near the border between them, where the
     // window's corner is closer to the other output's. The last one's center is
     // half a pixel from the border.
-    for (const auto &[x, width] : {Place{left.x() + 300, 320}, Place{left.x() + left.width() + 300, 320}, Place{left.x() + 640, 320}}) {
+    for (const auto &[x, width] :
+         {Place{left.x() + 300, 320}, Place{left.x() + left.width() + 300, 320}, Place{left.x() + 640, 320}, Place{left.right() - 160, 321}}) {
         CAPTURE(x);
         const QPoint icon = control.moveTo(x, width);
         const bool toPrimary = outputs.primary.geometry.contains(icon);

@@ -177,31 +177,41 @@ class Scene:
     base: np.ndarray  # RGB screenshot of the resting dock
 
     @classmethod
-    def capture(cls, krema: Krema, names: list[str]) -> "Scene":
-        for n in names:
-            krema.wait_for_item(n, timeout=15)
-        wait_until(lambda: krema.item_names() == names, message=lambda: f"dock order {names} (have {krema.item_names()})")
+    def capture(cls, krema: Krema, names: list[str] | None = None) -> "Scene":
+        """The dock once its items, their rects and its pixels are all at rest
+        over one common settle window. ``names`` is the order to wait for
+        first; without it, any order that is at rest."""
+        if names is not None:
+            for n in names:
+                krema.wait_for_item(n, timeout=15)
+            wait_until(lambda: krema.item_names() == names, message=lambda: f"dock order {names} (have {krema.item_names()})")
         krema.move_away(close_preview=False)
-        rects = wait_stable(lambda: {n: krema.screen_rect(krema.item(n)) for n in names}, duration=0.6)
-        assert all(r.width == ICON for r in rects.values()), f"items not at rest: {rects}"
-        scene = cls(krema, names, rects, np.zeros(0))
-        scene.base = scene.stable_shot("baseline")
+
+        scene = cls(krema, [], {}, np.zeros(0))
+
+        def sample() -> tuple[list[str], dict[str, Rect], bytes]:
+            scene.rects = krema.item_rects()
+            scene.names = list(scene.rects)
+            scene.base = scene.shot("baseline")
+            return scene.names, scene.rects, scene.base[scene.band_top :].tobytes()
+
+        wait_stable(sample, duration=0.6, interval=0.1)
+        assert names is None or scene.names == names, f"dock order {names} (have {scene.names})"
+        assert all(r.width == ICON for r in scene.rects.values()), f"items not at rest: {scene.rects}"
         return scene
 
     # -- screenshots
+    @property
+    def band_top(self) -> int:
+        """First row the pixel checks read: 60 px above the item row."""
+        return min(r.y for r in self.rects.values()) - 60
+
     def shot(self, name: str) -> np.ndarray:
         """RGB screenshot (flattened onto black by kwin.screenshot) of the
         rows every pixel check reads: from 60 px above the item row (the
         drag ghost sits 16 px above it) down to the screen edge."""
-        top = min(r.y for r in self.rects.values()) - 60
+        top = self.band_top
         return np.asarray(self.krema.screenshot(name, Rect(0, top, env.SCREEN_WIDTH, env.SCREEN_HEIGHT - top)))
-
-    def stable_shot(self, name: str) -> np.ndarray:
-        """Screenshot once the dock band stopped changing (icons loaded,
-        show/zoom animations over)."""
-        top = min(r.y for r in self.rects.values()) - 60
-        wait_stable(lambda: self.shot(name)[top:].tobytes(), duration=0.6, interval=0.2)
-        return self.shot(name)
 
     # -- geometry
     @property
@@ -212,7 +222,7 @@ class Scene:
         return self.rects[name].center
 
     def item_rects(self) -> dict[str, Rect]:
-        return {n: self.krema.screen_rect(self.krema.item(n)) for n in self.names}
+        return self.krema.item_rects(self.names)
 
     # -- gap for the dragged icon: the items between its slot and the pointer's
     # slide over by one slot
@@ -220,11 +230,12 @@ class Scene:
     def gap_open(self, source: str, target: str) -> bool:
         """The other items make room for ``source`` at ``target``'s slot."""
         i, j = self.names.index(source), self.names.index(target)
+        rects = self.krema.item_rects(n for n in self.names if n != source)
         for k, name in enumerate(self.names):
             if name == source:
                 continue
             shift = -PITCH if i < k <= j else PITCH if j <= k < i else 0
-            if abs(self.krema.screen_rect(self.krema.item(name)).x - self.rects[name].x - shift) > 1:
+            if abs(rects[name].x - self.rects[name].x - shift) > 1:
                 return False
         return True
 
@@ -351,9 +362,8 @@ def test_dnd_003_drag_shows_ghost_and_gap(krema: Krema) -> None:
         wait_until(feedback, timeout=5, message=lambda: f"drag feedback: {seen}")
         # Zoom is off during the drag: the pointer is in the zoom zone right
         # above an item, yet every item keeps its base size.
-        rects = {
-            n: painted_rect(krema.screen_rect(krema.item(n)), scene.rects[n]) for n in scene.names if n != source
-        }
+        others = krema.item_rects(n for n in scene.names if n != source)
+        rects = {n: painted_rect(r, scene.rects[n]) for n, r in others.items()}
         assert all(r.width == ICON for r in rects.values()), f"items zoomed during drag: {rects}"
 
     order = [TW2, KWRITE, KFIND, TW]
@@ -565,162 +575,210 @@ def _configure_drag_click_actions(krema: Krema, single: int, grouped: int) -> No
     )
 
 
-@pytest.mark.parametrize(
+drag_click_action_cases = pytest.mark.parametrize(
     ("single", "grouped"),
     DRAG_CLICK_ACTION_CASES,
     ids=[f"single{single}-group{grouped}" for single, grouped in DRAG_CLICK_ACTION_CASES],
 )
+
+
+Observation = tuple[dict[str, tuple[bool, bool]], bool, set[str]]
+
+
+@dataclass
+class DragWindows:
+    """The DND-005 fixture windows, by title, and what a drag must not change."""
+
+    krema: Krema
+    windows: dict[str, TestWindow]
+
+    @classmethod
+    def open(cls, krema: Krema, apps: TestWindows, single: int, grouped: int) -> "DragWindows":
+        _configure_drag_click_actions(krema, single, grouped)
+        windows = {
+            title: apps.open(title, app_id=app_id, width=300, height=200)
+            for title, app_id in (
+                ("Alpha", env.TEST_APP_ID),
+                ("Beta", env.TEST_APP_ID),
+                ("Solo", env.TEST_APP2_ID),
+                (FOCUS, DESKTOP_IDS[KWRITE]),
+            )
+        }
+        for win in windows.values():
+            kwin.evaluate(
+                f"const w = workspace.windowList().find(w => String(w.internalId) === {win.internal_id!r});"
+                "w.frameGeometry = {x: 0, y: 0, width: 300, height: 200}; report(true);"
+            )
+        for name in (TW, "Solo", FOCUS):
+            krema.wait_for_item(name)
+        return cls(krema, windows)
+
+    def observation(self) -> Observation:
+        return (
+            {w.internal_id: (w.active, w.minimized) for w in kwin.app_windows()},
+            self.krema.preview_visible(),
+            {w.internal_id for w in self.krema.windows() if not w.normal_window},
+        )
+
+    def wait_landed(self, before: Observation) -> None:
+        # The icon flies back on a surface of its own, gone once it is in place.
+        wait_until(lambda: self.observation()[2] == before[2], timeout=5, message="the dragged icon to land")
+
+
+# Active sources catch accidental minimize/cycle. Background sources catch
+# accidental activation by requiring the unrelated Focus window to survive.
+@pytest.mark.no_krema_autostart  # it starts krema with its own config
+@drag_click_action_cases
+@pytest.mark.parametrize(
+    ("source", "active_title"),
+    [
+        pytest.param(TW, "Alpha", id="grouped-active"),
+        pytest.param(TW, FOCUS, id="grouped-background"),
+        pytest.param("Solo", "Solo", id="solo-active"),
+        pytest.param("Solo", FOCUS, id="solo-background"),
+    ],
+)
 def test_dnd005_release_inside_outside_and_exit_reenter_preserves_window_state(
-    krema: Krema, apps: TestWindows, single: int, grouped: int
+    krema: Krema, apps: TestWindows, single: int, grouped: int, source: str, active_title: str
 ) -> None:
     """Drag release never routes through a configured click action."""
-    _configure_drag_click_actions(krema, single, grouped)
-    alpha = apps.open("Alpha", app_id=env.TEST_APP_ID, width=300, height=200)
-    beta = apps.open("Beta", app_id=env.TEST_APP_ID, width=300, height=200)
-    solo = apps.open("Solo", app_id=env.TEST_APP2_ID, width=300, height=200)
-    focus = apps.open(FOCUS, app_id=DESKTOP_IDS[KWRITE], width=300, height=200)
-    for win in (alpha, beta, solo, focus):
-        kwin.evaluate(
-            f"const w = workspace.windowList().find(w => String(w.internalId) === {win.internal_id!r});"
-            "w.frameGeometry = {x: 0, y: 0, width: 300, height: 200}; report(true);"
+    fixture = DragWindows.open(krema, apps, single, grouped)
+    active = fixture.windows[active_title]
+
+    for release_kind in ("inside", "outside", "exit-reenter"):
+        kwin.activate(active.internal_id)
+        wait_until(active.is_active, message=f"{active.title!r} active before dragging {source!r}")
+        scene = Scene.capture(krema)
+        krema.hover_item(source, at=scene.center(source))
+        start = wait_stable(
+            lambda: painted_rect(krema.screen_rect(krema.item(source)), scene.rects[source]).center,
+            duration=0.3,  # hover zoom
         )
-    for name in (TW, "Solo", FOCUS):
-        krema.wait_for_item(name)
+        current = painted_rect(krema.screen_rect(krema.item(source)), scene.rects[source])
+        assert current.contains(*start), f"zoomed hit point {start} outside current {source!r} bounds {current}"
+        outside = (env.SCREEN_WIDTH // 2, 20)
+        inside = (start[0] + current.width, start[1])
+        dock = krema.surface_rect("dock")
+        assert dock is not None and dock.contains(*start) and dock.contains(*inside), (
+            f"horizontal latch path {start} -> {inside} left the actual dock surface {dock}"
+        )
+        if release_kind == "inside":
+            legs: list[tuple[int, int] | int] = [inside, start]
+        elif release_kind == "outside":
+            legs = [inside, outside]
+        else:
+            legs = [inside, outside, start]
 
-    def states() -> dict[str, tuple[bool, bool]]:
-        return {w.internal_id: (w.active, w.minimized) for w in kwin.app_windows()}
-
-    def observation() -> tuple[dict[str, tuple[bool, bool]], bool, set[str]]:
-        return (
-            states(),
-            krema.preview_visible(),
-            {w.internal_id for w in krema.windows() if not w.normal_window},
+        before = fixture.observation()
+        drag(start, legs)
+        # This helper only waits for KWin's active state; it does not issue
+        # activation or otherwise repair a ghost click.
+        wait_focus_returned(active)
+        fixture.wait_landed(before)
+        assert_stays(
+            fixture.observation,
+            before,
+            1.0,
+            f"state changed after {source!r} {release_kind} drag",
         )
 
-    def wait_landed() -> None:
-        # The icon flies back on a surface of its own, gone once it is in place.
-        wait_until(lambda: observation()[2] == before[2], timeout=5, message="the dragged icon to land")
-
-    # Active sources catch accidental minimize/cycle. Background sources catch
-    # accidental activation by requiring the unrelated Focus window to survive.
-    for source, active in ((TW, alpha), (TW, focus), ("Solo", solo), ("Solo", focus)):
-        for release_kind in ("inside", "outside", "exit-reenter"):
-            kwin.activate(active.internal_id)
-            wait_until(active.is_active, message=f"{active.title!r} active before dragging {source!r}")
-            scene = Scene.capture(krema, wait_stable(krema.item_names))
-            krema.hover_item(source)
-            start = wait_stable(
-                lambda: painted_rect(krema.screen_rect(krema.item(source)), scene.rects[source]).center
-            )
-            current = painted_rect(krema.screen_rect(krema.item(source)), scene.rects[source])
-            assert current.contains(*start), f"zoomed hit point {start} outside current {source!r} bounds {current}"
-            outside = (env.SCREEN_WIDTH // 2, 20)
-            inside = (start[0] + current.width, start[1])
-            dock = krema.surface_rect("dock")
-            assert dock is not None and dock.contains(*start) and dock.contains(*inside), (
-                f"horizontal latch path {start} -> {inside} left the actual dock surface {dock}"
-            )
-            if release_kind == "inside":
-                legs: list[tuple[int, int] | int] = [inside, start]
-            elif release_kind == "outside":
-                legs = [inside, outside]
-            else:
-                legs = [inside, outside, start]
-
-            before = observation()
-            drag(start, legs)
-            # This helper only waits for KWin's active state; it does not issue
-            # activation or otherwise repair a ghost click.
-            wait_focus_returned(active)
-            wait_landed()
-            assert_stays(
-                observation,
-                before,
-                1.0,
-                f"state changed after {source!r} {release_kind} drag",
-            )
-
-            if source == TW and active is alpha and release_kind == "outside":
-                # The first fresh right press after an outside drop must not
-                # be swallowed by the retained drag-release click guard.
-                click = krema.settled_item_center(source)
-                menu = krema.open_context_menu(source)
-                assert menu.pid == krema.pid and not menu.normal_window
-                area = Rect(*menu.client_geometry)
-                work = Rect(
-                    *(
-                        round(v)
-                        for v in kwin.evaluate(
-                            "const a = workspace.clientArea(KWin.PlacementArea, workspace.activeScreen, workspace.currentDesktop);"
-                            "report([a.x, a.y, a.width, a.height]);"
-                        )
+        if source == TW and active_title == "Alpha" and release_kind == "outside":
+            # The first fresh right press after an outside drop must not
+            # be swallowed by the retained drag-release click guard.
+            click = krema.settled_item_center(source)
+            menu = krema.open_context_menu(source)
+            assert menu.pid == krema.pid and not menu.normal_window
+            area = Rect(*menu.client_geometry)
+            work = Rect(
+                *(
+                    round(v)
+                    for v in kwin.evaluate(
+                        "const a = workspace.clientArea(KWin.PlacementArea, workspace.activeScreen, workspace.currentDesktop);"
+                        "report([a.x, a.y, a.width, a.height]);"
                     )
                 )
-                anchor = (click[0], min(click[1], work.y + work.height - 1))
-                grown = Rect(area.x - 2, area.y - 2, area.width + 4, area.height + 4)
-                assert grown.contains(*anchor), f"fresh right-click menu {area} not anchored at {anchor}"
-                assert area.x >= 0 and area.y >= 0
-                assert area.x + area.width <= env.SCREEN_WIDTH and area.y + area.height <= env.SCREEN_HEIGHT
+            )
+            anchor = (click[0], min(click[1], work.y + work.height - 1))
+            grown = Rect(area.x - 2, area.y - 2, area.width + 4, area.height + 4)
+            assert grown.contains(*anchor), f"fresh right-click menu {area} not anchored at {anchor}"
+            assert area.x >= 0 and area.y >= 0
+            assert area.x + area.width <= env.SCREEN_WIDTH and area.y + area.height <= env.SCREEN_HEIGHT
 
-                inp.key("Escape")
-                wait_until(
-                    lambda: all(w.internal_id != menu.internal_id for w in kwin.windows()),
-                    timeout=5,
-                    message="fresh right-click native menu to close on Escape",
-                )
-                wait_focus_returned(active)
-                assert_stays(observation, before, 1.0, "fresh right-click changed state after drag")
+            inp.key("Escape")
+            wait_until(
+                lambda: all(w.internal_id != menu.internal_id for w in kwin.windows()),
+                timeout=5,
+                message="fresh right-click native menu to close on Escape",
+            )
+            wait_focus_returned(active)
+            assert_stays(fixture.observation, before, 1.0, "fresh right-click changed state after drag")
+
+
+@pytest.mark.no_krema_autostart  # it starts krema with its own config
+@drag_click_action_cases
+@pytest.mark.parametrize(
+    ("source", "active_title"),
+    [
+        pytest.param(TW, "Alpha", id="grouped-active"),
+        pytest.param("Solo", "Solo", id="solo-active"),
+    ],
+)
+def test_dnd005_chord_release_order_preserves_window_state(
+    krema: Krema, apps: TestWindows, single: int, grouped: int, source: str, active_title: str
+) -> None:
+    """A secondary press while Left is held is not a new click cycle, and
+    releasing either button first must not consume the drag-release guard."""
+    fixture = DragWindows.open(krema, apps, single, grouped)
+    active = fixture.windows[active_title]
 
     # All button chains use the session's same persistent fake-input device.
-    # A secondary press while Left is held is not a new click cycle, and
-    # releasing either button first must not consume the drag-release guard.
-    for source, active in ((TW, alpha), ("Solo", solo)):
-        for release_order in (("right", "left"), ("left", "right")):
-            kwin.activate(active.internal_id)
-            wait_until(active.is_active, message=f"{active.title!r} active before the chord drag")
-            scene = Scene.capture(krema, wait_stable(krema.item_names))
-            krema.hover_item(source)
-            start = wait_stable(
-                lambda: painted_rect(krema.screen_rect(krema.item(source)), scene.rects[source]).center
-            )
-            current = painted_rect(krema.screen_rect(krema.item(source)), scene.rects[source])
-            assert current.contains(*start), f"chord start {start} outside current {source!r} bounds {current}"
-            outside = (env.SCREEN_WIDTH // 2, 20)
-            inside = (start[0] + current.width, start[1])
-            dock = krema.surface_rect("dock")
-            assert dock is not None and dock.contains(*start) and dock.contains(*inside), (
-                f"chord latch path {start} -> {inside} left the actual dock surface {dock}"
-            )
-            before = observation()
-            held: list[str] = []
-            try:
-                inp.press("left", *start)
-                held.append("left")
-                inp.run_actions(_pointer([_pause(HOLD_MS)]))
-                inp.move_path(inp.line(start, inside, 8), step_ms=STEP_MS)
-                wait_cursor(inside)
-                krema.wait_keyboard_focus()
-                inp.move_path(inp.line(inside, outside, 8), step_ms=STEP_MS)
-                wait_cursor(outside)
-                inp.move_path(inp.line(outside, start, 8), step_ms=STEP_MS)
-                wait_cursor(start)
-                inp.press("right")
-                held.append("right")
-                for button in release_order:
-                    inp.release(button)
-                    held.remove(button)
-            finally:
-                for button in reversed(held):
-                    inp.release(button)
+    for release_order in (("right", "left"), ("left", "right")):
+        kwin.activate(active.internal_id)
+        wait_until(active.is_active, message=f"{active.title!r} active before the chord drag")
+        scene = Scene.capture(krema)
+        krema.hover_item(source, at=scene.center(source))
+        start = wait_stable(
+            lambda: painted_rect(krema.screen_rect(krema.item(source)), scene.rects[source]).center,
+            duration=0.3,  # hover zoom
+        )
+        current = painted_rect(krema.screen_rect(krema.item(source)), scene.rects[source])
+        assert current.contains(*start), f"chord start {start} outside current {source!r} bounds {current}"
+        outside = (env.SCREEN_WIDTH // 2, 20)
+        inside = (start[0] + current.width, start[1])
+        dock = krema.surface_rect("dock")
+        assert dock is not None and dock.contains(*start) and dock.contains(*inside), (
+            f"chord latch path {start} -> {inside} left the actual dock surface {dock}"
+        )
+        before = fixture.observation()
+        held: list[str] = []
+        try:
+            inp.press("left", *start)
+            held.append("left")
+            inp.run_actions(_pointer([_pause(HOLD_MS)]))
+            inp.move_path(inp.line(start, inside, 8), step_ms=STEP_MS)
+            wait_cursor(inside)
+            krema.wait_keyboard_focus()
+            inp.move_path(inp.line(inside, outside, 8), step_ms=STEP_MS)
+            wait_cursor(outside)
+            inp.move_path(inp.line(outside, start, 8), step_ms=STEP_MS)
+            wait_cursor(start)
+            inp.press("right")
+            held.append("right")
+            for button in release_order:
+                inp.release(button)
+                held.remove(button)
+        finally:
+            for button in reversed(held):
+                inp.release(button)
 
-            wait_focus_returned(active)
-            wait_landed()
-            assert_stays(
-                observation,
-                before,
-                1.0,
-                f"{source!r} chord release order {release_order} changed state",
-            )
+        wait_focus_returned(active)
+        fixture.wait_landed(before)
+        assert_stays(
+            fixture.observation,
+            before,
+            1.0,
+            f"{source!r} chord release order {release_order} changed state",
+        )
 
 
 @pytest.mark.kremarc(kremarc(TW, TW2, KWRITE, KFIND))

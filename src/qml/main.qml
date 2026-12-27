@@ -1948,6 +1948,28 @@ Item {
                 amount > 0,
                 cursor, _minZoomEdge, _maxZoomEdge)
         }
+        // Neighbours make room for all of an icon's growth, which is below
+        // 1 + spread * sqrt(pi) icons at full zoom (see computeDockZoom). Tells
+        // from rest geometry alone that indicators need not follow the zoom.
+        readonly property bool _zoomMakesRoom: zoomStyle === 0
+            && root._maxZoomFactor <= 2 && DockSettings.zoomSpreadFactor === 1.2
+            && (DockView.isVertical ? root.height - height : root.width - width)
+                >= 3.2 * root._iconSize * (root._maxZoomFactor - 1.0)
+        /// DockItem.indicatorPitch of a zoom slot: the distance to the closest
+        /// neighbour, shared by the scales both indicators are drawn at.
+        function indicatorPitch(slot) {
+            const pitch = root._iconSize + DockSettings.iconSpacing
+            if (_zoomMakesRoom || zoomAmount <= 0) return pitch - 1
+            const { scales, offsets } = zoomLayout
+            const boundary = root.taskZoneBoundary < 0 ? -1 : root.taskZoneBoundary + root._leadingSlots
+            const drawn = at => Math.min(scales[at] ?? 1, 2) // DockCell.maxIndicatorScale
+            let room = Infinity
+            for (let second = Math.max(1, slot); second <= slot + 1 && second < scales.length; ++second) {
+                const distance = pitch + (second === boundary ? root.taskZoneGap : 0) + offsets[second] - offsets[second - 1]
+                room = Math.min(room, 2 * distance / (drawn(second) + drawn(second - 1)))
+            }
+            return Math.max(1, room - 1)
+        }
         // Icons keep changing under a still pointer while zoom is engaged
         // (zoom-in/out via zoomAmount; Parabolic also moves them and clamps
         // at the edges), so the icon under it can change without a mouse
@@ -2155,6 +2177,7 @@ Item {
                         && !dockPanel.mouseInside && !root._dropping
                     zoomScale: dockPanel.zoomLayout.scales?.[index + root._leadingSlots] ?? 1.0
                     zoomOffset: dockPanel.zoomLayout.offsets?.[index + root._leadingSlots] ?? 0.0
+                    indicatorPitch: _windowCount > 0 ? dockPanel.indicatorPitch(index + root._leadingSlots) : 0
                     itemCenterX: DockView.isVertical
                         ? root._primaryRestSlotStart(taskDelegate) + height / 2
                         : root._primaryRestSlotStart(taskDelegate) + width / 2
@@ -2326,7 +2349,7 @@ Item {
         // application, and a file transfer can often be read only once.
         property var _offer: null
         // The dragged files (krema::DragFiles), read past Qt: for a dragged link
-        // Qt names the file behind it. Only for the Trash.
+        // Qt names the file behind it, and without the portal it names none.
         property var _files: null
         property bool _revealing: false
         // The answer to the last event. A resting pointer sends no other, so a
@@ -2392,6 +2415,9 @@ Item {
                     DockVisibility.setHovered(false)
             }
         }
+        function _awaitListed() {
+            return _files ? _files.awaitUrls() : []
+        }
         // Returns whether the drop did something.
         function _dropWithTrash(drop) {
             const dock = _dockAt(drop.x, drop.y, true)
@@ -2410,7 +2436,7 @@ Item {
             }
             if (first === "reject")
                 return false
-            const urls = ExternalDrop.normalizedUrls(drop)
+            const urls = ExternalDrop.normalizedUrls(drop, _awaitListed)
             const offer = _offerNow({ urls: urls.length, launcher: urls.length > 0 && DockModel.isDesktopFile(urls[0]) })
             switch (ExternalDrop.decide(offer, dock)) {
             case "pin":
@@ -2442,16 +2468,17 @@ Item {
                 return
             }
             drag.accepted = true
+            // Browsers offer links and images as URLs too, next to HTML.
+            const files = drag.hasUrls && !drag.formats.some(format => format === "text/html" || format === "text/x-moz-url")
+            if (files)
+                _files = DockView.readDrag()
             if (withTrash) {
                 _accepted = true
                 _offer = {
                     copy: !!(drag.supportedActions & Qt.CopyAction),
                     move: !!(drag.supportedActions & Qt.MoveAction),
-                    // Browsers offer links and images as URLs too, next to HTML.
-                    files: !drag.formats.some(format => format === "text/html" || format === "text/x-moz-url"),
+                    files: files,
                 }
-                if (_offer.files && _offer.move)
-                    _files = DockView.readDrag()
                 // The compositor sends no pointer events during a drag, so this
                 // is the only sign that a hidden dock has to come up.
                 _revealing = true
@@ -2482,11 +2509,11 @@ Item {
                 _finish()
                 return
             }
-            let urls = ExternalDrop.normalizedUrls(drop)
+            let urls = ExternalDrop.normalizedUrls(drop, _awaitListed)
 
             if (urls.length === 0) {
                 drop.accepted = false
-                dropTarget = null
+                _finish()
                 return
             }
 
@@ -2504,7 +2531,7 @@ Item {
             // else: regular file on dock background -> no action
 
             drop.accepted = true
-            dropTarget = null
+            _finish()
         }
 
         onExited: _finish()
@@ -2703,8 +2730,12 @@ Item {
         color: Kirigami.Theme.backgroundColor
         z: 100
 
-        QQC2.Label {
+        // Not a Label: that has a HoverHandler, which takes the hover from the
+        // dock where the tooltip lies over a zoomed icon.
+        Text {
             id: tooltipLabel
+            color: Kirigami.Theme.textColor
+            font: Kirigami.Theme.defaultFont
             anchors.centerIn: parent
             width: DockView.isVertical
                 ? Math.min(implicitWidth, tooltipItem.maxSideWidth - Kirigami.Units.largeSpacing * 2)

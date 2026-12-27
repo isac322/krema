@@ -13,7 +13,7 @@ SettingsPage {
 
     title: i18n("Window Previews")
     subtitle: i18n("Rest on an app to see its windows")
-    settingKeys: ["PreviewEnabled", "PreviewThumbnailSize", "PreviewMediaControls", "AudioIndicator", "BackgroundPlayers", "PreviewHoverDelay", "PreviewHideDelay"]
+    settingKeys: ["PreviewEnabled", "PreviewThumbnailSize", "PreviewMediaControls", "BackgroundPlayers", "PreviewHoverDelay", "PreviewHideDelay"]
     hint: popupInUse ? i18n("Drag the preview's corner to resize it") : i18n("Previews are off")
 
     mainSwitch: Component {
@@ -578,6 +578,9 @@ SettingsPage {
 
             BehaviorPage.SlidingDock {
                 id: stageDock
+
+                // The popup shows one window per app.
+                windowsPerApp: 1
                 unit: stage.dockUnit
                 edge: stage.edge
                 backdrop: stage.backdrop
@@ -769,45 +772,6 @@ SettingsPage {
                         media: DockSettings.previewMediaControls
                         appIcon: page.playingApp.icon ?? "org.kde.dolphin"
                         appFallback: page.playingApp.fallback ?? "system-file-manager"
-                    }
-                }
-            }
-
-            ChoiceCard {
-                id: speakerCard
-                toggle: true
-                text: i18n("Speaker badge")
-                description: i18n("Marks apps that play sound; click to mute")
-                previewHeight: mediaCard.previewHeight
-                onChosen: DockSettings.audioIndicator = checked
-
-                Binding {
-                    target: speakerCard
-                    property: "checked"
-                    value: DockSettings.audioIndicator
-                }
-
-                Item {
-                    anchors.fill: parent
-
-                    Kirigami.Icon {
-                        id: closeUp
-                        anchors.centerIn: parent
-                        width: Math.round(parent.height * 0.72)
-                        height: width
-                        roundToIconSize: false
-                        source: page.playingApp.icon ?? "org.kde.dolphin"
-                        fallback: page.playingApp.fallback ?? "system-file-manager"
-                    }
-                    MiniDock.FadingBadge {
-                        // The corner the notification badge leaves free.
-                        readonly property bool onRight: DockSettings.badgePosition === 1
-                            || (DockSettings.badgePosition === 2 && DockSettings.edge === 2)
-
-                        shown: DockSettings.audioIndicator
-                        iconWidth: closeUp.width
-                        x: onRight ? closeUp.x + closeUp.width - width : closeUp.x
-                        y: closeUp.y
                     }
                 }
             }

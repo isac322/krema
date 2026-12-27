@@ -1,0 +1,170 @@
+selenium-webdriver-at-spi.py: read only what an XPath can reach
+
+A lookup reads the application's whole AT-SPI tree, also when its XPath ends a
+few levels down: finding a dock item read every control of an open Settings
+window (more than 80 nodes, three to four D-Bus calls each). Half of the
+suite's lookups are of this kind, repeated many times per second while a test
+waits.
+
+For an absolute XPath of child steps (/*/frame/tool_bar[@name='x']/button)
+whose predicates only test attributes or children, _xpathLevels() lists the
+element names that the XPath can look at on each level. The pipelined build
+then asks for a node's role first, and for its attributes and children only
+when the name is one of its level's; below the last level it asks for nothing.
+An element with any other name can be neither matched nor tested, so every
+lookup finds the same elements. Any other XPath (//, .., an explicit axis, a
+union, a position, another function) and the page source still read the whole
+tree.
+
+diff --git a/selenium-webdriver-at-spi.py b/selenium-webdriver-at-spi.py
+index 2c8d659..a2cf4e3 100644
+--- a/selenium-webdriver-at-spi.py
++++ b/selenium-webdriver-at-spi.py
+@@ -168,17 +168,18 @@ class _PipelineUnsupported(Exception):
+     pass
+ 
+ 
+-def _createTree(accessible, attributes=None):
++def _createTree(accessible, attributes=None, levels=None):
+     # Same XML as _createNode2(accessible, None), but the D-Bus calls for every node are sent asynchronously and are
+     # all in flight at once, instead of ~8 synchronous round trips per node one after the other. (Qt's
+     # org.a11y.atspi.Cache.GetItems returns no items, so no single call returns the whole tree.) Whatever this cannot
+     # reproduce exactly (another toolkit, the desktop root, a node that vanished or answers with an error, a role
+     # outside libatspi's table) is built the synchronous way.
+     # attributes: the optional XML attributes (_OPTIONAL_ATTRIBUTES) to read, None for all of them; the synchronous
+-    # build always has all. Returns the tree and, for the pipelined build, each element's D-Bus object path by its
++    # build always has all. levels: from _xpathLevels(), None to read everything; the synchronous build always does.
++    # Returns the tree and, for the pipelined build, each element's D-Bus object path by its
+     # path attribute (None for the synchronous build).
+     try:
+-        return _createTreePipelined(accessible, attributes)
++        return _createTreePipelined(accessible, attributes, levels)
+     except _PipelineUnsupported:
+         return _createNode2(accessible, None), None
+ 
+@@ -203,7 +204,53 @@ def _stringValue(reply):
+     return value.get_string()
+ 
+ 
+-def _createTreePipelined(accessible, attributes):
++# An XPath that _xpathLevels() can follow: child steps from the root, with predicates on attributes or on children.
++_XPATH_STEP = re.compile(r'\*|[A-Za-z_][\w-]*(?![\w(:-])')
++_XPATH_ATTRIBUTE_TEST = re.compile(r'''\[\s*(?:@[\w-]+\s*(?:=\s*(?:'[^']*'|"[^"]*"))?|(?:contains|starts-with)\(\s*@[\w-]+\s*,\s*(?:'[^']*'|"[^"]*")\s*\))\s*\]''')
++
++
++@functools.cache
++def _xpathLevels(selector):
++    # The element names an XPath can look at on each level, from the root down ('*' for any), or None when the XPath is
++    # not of the form above and may look anywhere. An element with another name on its level is neither matched nor
++    # tested, so its attributes and children do not matter, nor does anything below the last level.
++    levels = []
++
++    def step(position, depth):
++        name = _XPATH_STEP.match(selector, position)
++        if not name:
++            raise ValueError(selector)
++        if depth == len(levels):
++            levels.append(set())
++        levels[depth].add(name.group())
++        position = name.end()
++        while selector.startswith('[', position):
++            test = _XPATH_ATTRIBUTE_TEST.match(selector, position)
++            if test:
++                position = test.end()
++                continue
++            position = steps(position + 1, depth + 1)
++            if not selector.startswith(']', position):
++                raise ValueError(selector)
++            position += 1
++        return position
++
++    def steps(position, depth):
++        position = step(position, depth)
++        while selector.startswith('/', position):
++            depth += 1
++            position = step(position + 1, depth)
++        return position
++
++    try:
++        if not selector.startswith('/') or steps(1, 0) != len(selector):
++            return None
++    except ValueError:
++        return None
++    return tuple(frozenset(names) for names in levels)
++
++
++def _createTreePipelined(accessible, attributes, levels):
+     if not accessible or accessible.toolkitName != "Qt":
+         raise _PipelineUnsupported()
+     bus_name = accessible.app.bus_name
+@@ -211,6 +258,7 @@ def _createTreePipelined(accessible, attributes):
+     context = GLib.MainContext.new()
+     calls = tuple(call for call in _NODE_CALLS if call[1] is None or attributes is None or call[1] in attributes)
+     nodes = {}  # object path -> {key: reply value}
++    depths = {}  # object path -> levels below accessible
+     pending = 0
+     failed = False
+ 
+@@ -234,6 +282,10 @@ def _createTreePipelined(accessible, attributes):
+             failed = True
+             return
+         nodes[path][key] = value
++        if key == 'role' and levels is not None and value < Atspi.ROLE_COUNT:
++            names = levels[depths[path]]
++            if '*' in names or (_role_name(value) or "accessible").replace(" ", "_") in names:
++                read(path, [call for call in calls if call[0] != 'role'])
+         if key == 'children':
+             for child_bus, child_path in value:
+                 if child_path == _ATSPI_NULL_PATH:
+@@ -241,19 +293,26 @@ def _createTreePipelined(accessible, attributes):
+                 if child_bus != bus_name or child_path in nodes:
+                     failed = True  # another application's object; an object under two parents
+                     return
+-                request(child_path)
++                request(child_path, depths[path] + 1)
+ 
+-    def request(path):
+-        nonlocal pending
++    def request(path, depth):
+         nodes[path] = {}
+-        for key, _attribute, interface, method, parameters, reply_type in calls:
++        depths[path] = depth
++        # With levels, the role tells whether the rest is needed.
++        read(path, calls if levels is None else [call for call in calls if call[0] == 'role'])
++
++    def read(path, wanted):
++        nonlocal pending
++        for key, _attribute, interface, method, parameters, reply_type in wanted:
++            if key == 'children' and levels is not None and depths[path] + 1 == len(levels):
++                continue
+             connection.call(bus_name, path, interface, method, parameters, reply_type, Gio.DBusCallFlags.NONE, 4000,
+                             None, reply, path, key)
+             pending += 1  # the reply is dispatched by context.iteration() below, never before this
+ 
+     context.push_thread_default()
+     try:
+-        request(accessible.path)
++        request(accessible.path, 0)
+         while pending > 0:
+             context.iteration(True)
+     finally:
+@@ -284,7 +343,7 @@ def _createTreePipelined(accessible, attributes):
+             # pyatspi's StateSet.getStates() lists the 64 state bits (GetState: low word, high word) in bit order.
+             bits = node['states'][0] | (node['states'][1] << 32)
+             e.set("states", ', '.join(_state_name(i) for i in range(64) if bits & (1 << i)))
+-        for i, (_child_bus, child_path) in enumerate(node['children']):
++        for i, (_child_bus, child_path) in enumerate(node.get('children', ())):
+             if child_path != _ATSPI_NULL_PATH:
+                 e.append(element(child_path, indexInParents + [i]))
+         return e
+@@ -530,8 +589,8 @@ def locator(session, strategy, selector, start, findAll = False):
+ 
+     while datetime.now() < end_time:
+         if strategy == 'xpath':
+-            # The tree has only the attributes the XPath can read, so the XPath matches the same elements.
+-            doc, objectPaths = _createTree(start, _xpathAttributes(selector))
++            # The tree has only what the XPath can read, so the XPath matches the same elements.
++            doc, objectPaths = _createTree(start, _xpathAttributes(selector), _xpathLevels(selector))
+             for c in doc.xpath(selector):
+                 path = [int(x) for x in c.get('path').split()]
+                 # path is relative to the app root, not our start item!

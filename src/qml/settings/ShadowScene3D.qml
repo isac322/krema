@@ -823,15 +823,14 @@ FocusScope {
         }
 
         Image {
-            readonly property real step: 128
             anchors.fill: parent
+            // The picture DesktopStage shows, decoded once for both.
             source: SettingsWindow.wallpaperUrl
             asynchronous: true
-            // A rescale swaps the picture without a flash.
+            // Another wallpaper swaps the picture without a flash.
             retainWhileLoading: true
             fillMode: Image.PreserveAspectCrop
-            sourceSize.width: Math.ceil(width * Screen.devicePixelRatio / step) * step
-            sourceSize.height: Math.ceil(height * Screen.devicePixelRatio / step) * step
+            mipmap: true
         }
     }
 

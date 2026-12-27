@@ -357,7 +357,7 @@ Item {
             maxZoomFactor: sample.zoomFactor
             floating: false
             backgroundStyle: 1
-            badgeDisplayMode: 2
+            badges: false
             // The row grows most around its middle icon, by this many times
             // the growth of one icon.
             readonly property real growth: Math.min(count,

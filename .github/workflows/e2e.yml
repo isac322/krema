@@ -7,7 +7,8 @@
 # `e2e` label: Catch2 unit tests, the KWin integration tests
 # (tests/integration, tests/kwin; each on a private `kwin_wayland --virtual`
 # via tests/run-with-kwin.sh), the Qt Quick QML tests and the desktop-entry
-# check. ctest runs with -j$(nproc); every test is parallel-safe by
+# check. ctest runs two tests per CPU, because the tests mostly wait (settling,
+# hold and hide delays) and leave CPUs idle otherwise; every test is parallel-safe by
 # construction (private kwin session, private session bus,
 # per-test mktemp XDG dirs).
 #
@@ -51,6 +52,7 @@ on:
       - "!tests/distro/**"
       - "tests/distro/image-ref.sh"
       - "tests/distro/build-ci-image.sh"
+      - "tests/distro/e2e-pool.sh"
       - "!tests/e2e/**"
       - "!**/*.md"
       - ".github/workflows/e2e.yml"
@@ -132,7 +134,7 @@ jobs:
                 || { tail -n 80 /results/build.log; exit 1; }
               rc=0
               ctest --test-dir /tmp/build -LE e2e --output-on-failure --no-tests=error \
-                -j"$(nproc)" --output-junit /results/junit.xml || rc=$?
+                -j"$((2 * $(nproc)))" --output-junit /results/junit.xml || rc=$?
               ccache -s
               exit $rc'
 

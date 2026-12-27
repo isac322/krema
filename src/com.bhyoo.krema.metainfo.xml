@@ -71,6 +71,11 @@
     <color type="primary" scheme_preference="dark">#231A14</color>
   </branding>
   <releases>
+    <release version="0.15.0" date="2026-12-27">
+      <description>
+        <p>Krema v0.15.0 added media controls and a speaker badge, an optional app menu and Trash, and free placement of the badges around an icon. It also added a panel border and a wider choice of zoom, and fixed several crashes, freezes and unsafe file drops.</p>
+      </description>
+    </release>
     <release version="0.14.0" date="2026-12-24">
       <description>
         <p>Krema v0.14.0 rebuilt Settings around direct manipulation: shape a live copy of your dock by hand and move a lamp in a 3D scene to set its shadow. It added undo and redo, light moods, and exact numeric values, and Settings now opens from the right-click menu of any app icon or by launching Krema again.</p>

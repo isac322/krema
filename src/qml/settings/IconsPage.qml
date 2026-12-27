@@ -476,7 +476,7 @@ SettingsPage {
 
                     apps: page.sampleApps(dock.vertical ? 3 : 5, hero.front)
                     // The corner handle sits where a badge would.
-                    badgeDisplayMode: 2
+                    badges: false
                     unit: hero.shape.unit
                     backdrop: stage.backdrop
                     active: stage.active
@@ -866,7 +866,7 @@ SettingsPage {
             iconSize: 48
             iconSpacing: 4
             maxZoomFactor: zoom
-            badgeDisplayMode: 2
+            badges: false
             hoveredIndex: tileDock.middleIndex
             unit: Math.min((tileDock.vertical ? 0.95 * styleTile.height : 0.9 * styleTile.width)
                     / (tileDock.restLengthReal + grownReal),

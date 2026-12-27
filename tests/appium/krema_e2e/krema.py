@@ -12,7 +12,7 @@ import signal
 import subprocess
 import urllib.request
 from pathlib import Path
-from typing import Any, Mapping, NamedTuple, Sequence
+from typing import Any, Iterable, Mapping, NamedTuple, Sequence
 
 from appium import webdriver
 from appium.options.common.base import AppiumOptions
@@ -28,7 +28,11 @@ from .shortcuts import invoke_shortcut
 from .waits import wait_stable, wait_until
 
 #: XPath of the dock tool bar and its items (see tests/e2e/README.md).
-TOOLBAR_XPATH = "//tool_bar[@name='Krema Dock']"
+#: From the root in child steps only, so that a lookup does not read the levels
+#: below, e.g. the controls of an open Settings window (tools/bounded-lookup.patch).
+DOCK_FRAMES_XPATH = "/*/frame"
+_TOOLBAR = "tool_bar[@name='Krema Dock']"
+TOOLBAR_XPATH = f"{DOCK_FRAMES_XPATH}/{_TOOLBAR}"
 ITEMS_XPATH = TOOLBAR_XPATH + "/button"
 PREVIEW_XPATH = "//popup_menu"
 THUMBNAILS_XPATH = PREVIEW_XPATH + "/button"
@@ -43,6 +47,9 @@ SETTINGS_SIDEBAR_XPATH = SETTINGS_XPATH + "//list[@name='Settings pages']"
 #: The sidebar's page entries (checkable ItemDelegates; the checked one is the
 #: shown page), matched by their description.
 SETTINGS_PAGES_XPATH = SETTINGS_SIDEBAR_XPATH + "//list_item[starts-with(@description, 'Settings page: ')]"
+
+#: Compiled QML and shaders, shared by every krema of the session.
+COMPILE_CACHE = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "krema-e2e"
 
 #: Default kremarc for tests: nothing pinned, so the dock shows only what the
 #: test opens. Override per test via Krema(config=...).
@@ -146,6 +153,11 @@ class Krema:
             QT_LINUX_ACCESSIBILITY_ALWAYS_ON="1",
             QT_QPA_PLATFORM="wayland",
             QT_LOGGING_RULES="krema.*=true",
+            # Compiled QML and shaders depend on the installed files alone. The
+            # first krema of the session compiles them, as after an upgrade;
+            # the later ones find them, like every other start on a desktop.
+            QML_DISK_CACHE_PATH=str(COMPILE_CACHE / "qml"),
+            MESA_SHADER_CACHE_DIR=str(COMPILE_CACHE / "mesa"),
         )
         return e
 
@@ -342,7 +354,7 @@ class Krema:
 
     def _frame_xpath(self, surface: str) -> str:
         return {
-            "dock": f"/*/frame[{TOOLBAR_XPATH[2:]}]",
+            "dock": f"{DOCK_FRAMES_XPATH}[{_TOOLBAR}]",
             "preview": f"/*/frame[.{PREVIEW_XPATH}]",
             "settings": SETTINGS_XPATH,
         }[surface]
@@ -366,13 +378,36 @@ class Krema:
         Secondary-output Settings children already include their output's
         horizontal offset; primary-output and dock/preview children remain local.
         """
+        return self._to_screen([rect], surface)[0]
+
+    def _to_screen(self, rects: Iterable[Rect], surface: str) -> list[Rect]:
         origin = wait_until(lambda: self.surface_rect(surface), timeout=5, message=f"{surface} surface geometry")
         output_x = (origin.x // env.SCREEN_WIDTH) * env.SCREEN_WIDTH
-        x = rect.x - output_x if surface == "settings" and output_x and rect.x >= output_x else rect.x
-        return Rect(origin.x + x, origin.y + rect.y, rect.width, rect.height)
+        shift = output_x if surface == "settings" else 0
+        return [
+            Rect(origin.x + r.x - (shift if r.x >= shift else 0), origin.y + r.y, r.width, r.height) for r in rects
+        ]
 
     def screen_rect(self, element: WebElement, surface: str = "dock") -> Rect:
         return self.to_screen(Rect.of(element), surface)
+
+    def screen_rects(self, elements: Iterable[WebElement], surface: str = "dock") -> list[Rect]:
+        """``screen_rect`` of several elements of one surface, whose own
+        geometry is looked up once for all of them."""
+        return self._to_screen([Rect.of(e) for e in elements], surface)
+
+    def item_rects(self, names: Iterable[str] | None = None) -> dict[str, Rect]:
+        """Screen rect of every dock item by name, in dock order; with
+        ``names``, of those items, waiting for each to exist."""
+        if names is None:
+            names, items = [], []
+            for item in self.items():
+                names.append(item.get_attribute("name"))
+                items.append(item)
+        else:
+            names = list(names)
+            items = [self.wait_for_item(name) for name in names]
+        return dict(zip(names, self.screen_rects(items), strict=True))
 
     def item_center(self, name: str) -> tuple[int, int]:
         """Screen coordinates of the centre of dock item ``name``."""
@@ -382,14 +417,16 @@ class Krema:
         """``item_center`` once it stops moving. Adding or removing an item
         animates the panel width (main.qml ``Behavior on width``) and shifts
         its neighbours; pointer input aimed at a moving centre lands on the
-        wrong item."""
-        return wait_stable(lambda: self.item_center(name))
+        wrong item. That animation starts with the change, so 0.3 s is enough
+        (tests/appium/README.md)."""
+        return wait_stable(lambda: self.item_center(name), duration=0.3)
 
     # ------------------------------------------------------------------- input
-    def hover_item(self, name: str, steps: int = 5, step_ms: int = 40) -> None:
+    def hover_item(self, name: str, steps: int = 5, step_ms: int = 40, *, at: tuple[int, int] | None = None) -> None:
         """Glide the pointer onto item ``name`` from just above the dock
-        (gradual, so enter/hover handlers run like with a real mouse)."""
-        x, y = self.settled_item_center(name)
+        (gradual, so enter/hover handlers run like with a real mouse).
+        ``at`` is the item's centre when the caller has just seen it at rest."""
+        x, y = at or self.settled_item_center(name)
         dock = self.surface_rect("dock") or Rect(0, env.SCREEN_HEIGHT - 1, env.SCREEN_WIDTH, 1)
         start = (x, max(0, dock.y - 40))
         # Teleport to ``start`` and glide down in one inputsynth run.

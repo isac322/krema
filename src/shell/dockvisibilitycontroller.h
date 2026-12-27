@@ -165,6 +165,8 @@ Q_SIGNALS:
     void attentionAppsChanged();
     /// The user hid the dock while it was shown for attention.
     void attentionDismissed();
+    /// The time for a minimized window is over or was cut short.
+    void minimizeRevealEnded();
     void modeChanged();
     void panelRectChanged();
     /// The pointer moved (anywhere on screen) during keyboard navigation.

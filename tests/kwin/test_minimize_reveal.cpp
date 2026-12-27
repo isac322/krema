@@ -443,6 +443,23 @@ Outputs twoOutputs()
     return outputs;
 }
 
+bool setOutputEnabled(const QString &name, bool enabled)
+{
+    auto env = QProcessEnvironment::systemEnvironment();
+    env.remove(QStringLiteral("QT_WAYLAND_SHELL_INTEGRATION"));
+    QProcess process;
+    process.setProcessEnvironment(env);
+    process.start(QStandardPaths::findExecutable(QStringLiteral("kscreen-doctor")),
+                  {QStringLiteral("output.%1.%2").arg(name, enabled ? QStringLiteral("enable") : QStringLiteral("disable"))});
+    // Not waitForFinished(): the docks have to follow meanwhile.
+    return QTest::qWaitFor(
+               [&] {
+                   return process.state() == QProcess::NotRunning;
+               },
+               kTimeoutMs)
+        && process.error() == QProcess::UnknownError && process.exitCode() == 0;
+}
+
 } // namespace
 
 TEST_CASE("Minimizing a window shows the hidden dock for a moment", "[minimize-reveal]")
@@ -706,6 +723,83 @@ TEST_CASE("Toggle Dock dismisses attention on every output", "[minimize-reveal]"
         CHECK_FALSE(attention.isRevealing());
         CHECK(docks.hidden(other.name));
         CHECK(docks.shown(primary.name));
+    }
+}
+
+TEST_CASE("The dock follows the focus only after the window has arrived", "[minimize-reveal]")
+{
+    const auto [first, second] = twoOutputs();
+    app().settings->setRevealOnMinimize(true);
+    app().settings->setFollowActiveTrigger(1); // focus
+    Docks docks(Mode::AutoHide, Monitors::FollowActive);
+
+    const ControlWindow leaving({}, kApps[0]);
+    const ControlWindow next({}, kApps[1]);
+    static_cast<void>(next.moveTo(second.geometry.x() + 300));
+    static_cast<void>(leaving.moveTo(first.geometry.x() + 300));
+    leaving.activate(); // the window opened last has the focus already
+    next.activate();
+    REQUIRE(docks.movesTo(second.name, kTimeoutMs));
+    leaving.activate();
+    REQUIRE(docks.movesTo(first.name, kTimeoutMs));
+    REQUIRE(docks.hides(kTimeoutMs, first.name));
+
+    leaving.setMinimized(true);
+    REQUIRE(docks.comesOut(250, first.name));
+    next.activate();
+    // Past the 300 ms after which the dock follows the focus.
+    CHECK_FALSE(docks.movesTo(second.name, 800));
+    REQUIRE(docks.mapped() == QStringList{first.name});
+    REQUIRE(docks.shown(first.name));
+
+    SECTION("the reveal runs out")
+    {
+        CHECK(docks.movesTo(second.name, kHidesMs));
+    }
+    SECTION("the reveal is dismissed")
+    {
+        docks.manager().toggleDock();
+        CHECK(docks.hidden(first.name));
+        CHECK(docks.movesTo(second.name, 600));
+    }
+    SECTION("the setting is switched off")
+    {
+        app().settings->setRevealOnMinimize(false);
+        CHECK(docks.movesTo(second.name, 600));
+    }
+    SECTION("the focus comes back")
+    {
+        leaving.setMinimized(false);
+        leaving.activate();
+        CHECK_FALSE(docks.movesTo(second.name, kHidesMs));
+        CHECK(docks.mapped() == QStringList{first.name});
+    }
+    SECTION("the monitor mode changes")
+    {
+        docks.manager().setMonitorMode(Monitors::PrimaryOnly);
+        QTest::qWait(2000);
+        CHECK(docks.mapped() == QStringList{first.name});
+        docks.manager().setMonitorMode(Monitors::FollowActive);
+        REQUIRE(docks.movesTo(first.name, kTimeoutMs));
+        leaving.setMinimized(false);
+        leaving.activate();
+        next.activate();
+        CHECK(docks.movesTo(second.name, kTimeoutMs));
+    }
+    SECTION("the output is unplugged")
+    {
+        const auto restore = qScopeGuard([&] {
+            setOutputEnabled(first.name, true);
+            QTest::qWaitFor(
+                [] {
+                    return QGuiApplication::screens().size() == 2;
+                },
+                kTimeoutMs);
+        });
+        REQUIRE(setOutputEnabled(first.name, false));
+        CHECK(docks.movesTo(second.name, kTimeoutMs));
+        QTest::qWait(2000);
+        CHECK(docks.mapped() == QStringList{second.name});
     }
 }
 

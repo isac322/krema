@@ -221,11 +221,15 @@ void DockVisibilityController::releaseReveal(Reveal reason)
     if (!m_hideTimer.isActive()) {
         evaluateVisibility();
     }
+    if (reason == Reveal::Minimize) {
+        Q_EMIT minimizeRevealEnded();
+    }
 }
 
 void DockVisibilityController::cancelReveals()
 {
     const bool attention = isRevealHeld(Reveal::Attention);
+    const bool minimize = isRevealHeld(Reveal::Minimize);
     for (auto &reveal : m_reveals) {
         reveal.held = false;
         reveal.expiry.stop();
@@ -233,6 +237,9 @@ void DockVisibilityController::cancelReveals()
     if (attention) {
         // Hiding the dock acknowledges the attention that revealed it.
         Q_EMIT attentionDismissed();
+    }
+    if (minimize) {
+        Q_EMIT minimizeRevealEnded();
     }
 }
 

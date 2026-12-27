@@ -72,9 +72,7 @@ MultiDockManager::MultiDockManager(KremaSettings *settings, DockModel *model, No
     // Debounce follow-active screen switches (prevents flicker on rapid Alt+Tab)
     m_followActiveDebounce.setSingleShot(true);
     m_followActiveDebounce.setInterval(300);
-    connect(&m_followActiveDebounce, &QTimer::timeout, this, [this]() {
-        setActiveScreen(std::exchange(m_pendingScreen, nullptr));
-    });
+    connect(&m_followActiveDebounce, &QTimer::timeout, this, &MultiDockManager::switchToPendingScreen);
 
     // Monitor screen lifecycle
     connect(qApp, &QGuiApplication::screenAdded, this, &MultiDockManager::onScreenAdded);
@@ -284,6 +282,7 @@ void MultiDockManager::applyMode()
     // Stop follow-active tracking when switching modes
     m_followActiveDebounce.stop();
     m_pendingScreen = nullptr;
+    m_focusSwitchDeferred = false;
     m_activeScreen = nullptr;
     m_edgeTriggers.clear();
 
@@ -403,6 +402,11 @@ DockShell *MultiDockManager::createShellForScreen(QScreen *screen)
     connect(shell->actions(), &DockActions::pinnedLaunchersChanged, this, &MultiDockManager::pinnedLaunchersChanged);
 
     connect(shell->view()->visibilityController(), &DockVisibilityController::modeChanged, this, &MultiDockManager::updateMinimizeWatcher);
+    connect(shell->view()->visibilityController(), &DockVisibilityController::minimizeRevealEnded, this, [this] {
+        if (std::exchange(m_focusSwitchDeferred, false)) {
+            onActiveWindowChanged();
+        }
+    });
 
     auto *shellPtr = shell.get();
     m_shells.emplace(screen, std::move(shell));
@@ -421,6 +425,7 @@ void MultiDockManager::destroyShellForScreen(QScreen *screen)
     // picks a new active screen; the removed QScreen is gone by then.
     if (m_activeScreen == screen) {
         m_activeScreen = nullptr;
+        m_focusSwitchDeferred = false;
     }
     if (auto it = m_shells.find(screen); it != m_shells.end()) {
         qCInfo(lcMultiDock) << "Destroying dock shell for screen:" << screen->name();
@@ -523,15 +528,32 @@ void MultiDockManager::setActiveScreen(QScreen *screen)
     }
 
     // Show new active shell
+    m_focusSwitchDeferred = false;
     m_activeScreen = screen;
     setShellVisible(it->second.get(), true);
     updateEdgeTriggers();
 }
 
-void MultiDockManager::scheduleActiveScreen(QScreen *screen)
+void MultiDockManager::scheduleActiveScreen(QScreen *screen, bool forFocus)
 {
     m_pendingScreen = screen;
+    m_pendingForFocus = forFocus;
     m_followActiveDebounce.start();
+}
+
+void MultiDockManager::switchToPendingScreen()
+{
+    auto *screen = std::exchange(m_pendingScreen, nullptr);
+    if (m_pendingForFocus) {
+        // Minimizing the active window moves the focus, perhaps to another
+        // screen, while the window still flies to this dock.
+        const auto active = m_shells.find(m_activeScreen);
+        if (active != m_shells.end() && active->second->view()->visibilityController()->isRevealHeld(DockVisibilityController::Reveal::Minimize)) {
+            m_focusSwitchDeferred = true;
+            return;
+        }
+    }
+    setActiveScreen(screen);
 }
 
 void MultiDockManager::onEdgeTriggerHovered(QScreen *screen, bool hovered)
@@ -593,7 +615,7 @@ void MultiDockManager::onActiveWindowChanged()
 
         auto *targetScreen = QGuiApplication::screenAt(screenGeo.center());
         if (targetScreen && targetScreen != m_activeScreen) {
-            scheduleActiveScreen(targetScreen);
+            scheduleActiveScreen(targetScreen, true);
         }
         break;
     }

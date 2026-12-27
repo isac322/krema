@@ -537,7 +537,9 @@ them covering the dock. Run in `Auto hide` and `Dodge windows`.
 9. Minimize the window while an app calls (VIS-012), with both settings on.
 10. With a dock on each of two monitors in `Auto hide`, minimize a window to the
     dock that is not the primary one and press "Toggle Dock" at once, then again.
-11. Turn the setting off and repeat step 1.
+11. In "Follow active display" with "Active window focus", minimize the active
+    window while the next window is on the other monitor.
+12. Turn the setting off and repeat step 1.
 
 **Expected:**
 - Step 1: the dock slides in over the covering window at once, and the
@@ -553,11 +555,13 @@ them covering the dock. Run in `Auto hide` and `Dodge windows`.
   "Toggle Dock" ends both.
 - Step 10: the first press hides the dock that came out and shows no other one;
   the second one shows the primary dock.
-- Step 11: the dock stays hidden (the default).
+- Step 11: the dock stays on its monitor until the window has arrived, then
+  moves to the monitor with the focus.
+- Step 12: the dock stays hidden (the default).
 
 **Verification:** KWin window state, dock state, video.
 **Automated:** `tests/kwin/test_minimize_reveal.cpp` (ctest
-`krema_minimize_reveal_tests`) covers steps 1 to 4 and 6 to 11 without the
+`krema_minimize_reveal_tests`) covers steps 1 to 4 and 6 to 12 without the
 effect; it compares step 6 with the icon KWin animates into.
 `tests/appium/test_07_visibility.py::test_vis013_minimizing_a_window_shows_the_hidden_dock_for_a_moment`
 covers steps 1 and 2 in both modes. Step 5 and the animation are manual checks.

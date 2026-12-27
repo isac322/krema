@@ -891,6 +891,58 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             tryCompare(dock, "hoveredIndex", 1)
         }
 
+        function test_theIconAtRestUnderThePointerIsHovered_data() {
+            const rows = []
+            for (const e of dockEdges())
+                for (const [zoom, full, icon, spread] of [[1.8, true, 48, 1.2], [2.2, false, 48, 1.2], [8, true, 48, 1.2], [2, true, 96, 2.4]])
+                    rows.push({ tag: e.tag + "-" + icon + "px-" + zoom + "x" + (full ? "-full" : ""), edge: e.edge, zoom: zoom, full: full, icon: icon, spread: spread })
+            return rows
+        }
+
+        // From one end of the dock to the other and back, with the app menu
+        // button, the separator and the Trash in it.
+        function test_theIconAtRestUnderThePointerIsHovered(data) {
+            const vertical = data.edge >= 2
+            const depth = DockView.surfaceHeight(data.icon, 8, data.zoom, vertical ? 278 : 36, 8)
+            const count = 10
+            // Icons, spacing, separator and padding of the panel, and some room.
+            const length = data.full ? (count + 2) * (data.icon + 4) - 4 + 5 + 16 + 30 : 1600
+            root.width = vertical ? depth : length
+            root.height = vertical ? length : depth
+            DockView.edge = data.edge
+            Object.assign(DockSettings, { iconSize: data.icon, iconSpacing: 4, maxZoomFactor: data.zoom, zoomSpreadFactor: data.spread, zoomAnimationPreset: 3,
+                previewEnabled: false, separateLaunchers: true, appMenuEnabled: true, appMenuPosition: 0 })
+            for (let i = 0; i < count; ++i)
+                addTasks(["App" + i], { IsWindow: i >= 4, IsLauncher: i < 4 })
+            DockModel.pinnedTaskCount = 4
+            DockModel.showTrash(count)
+            const dock = makeDock(count + 1)
+            tryVerify(() => dock.appMenuButton !== null && !dock.appMenuButton.appearing, 2000)
+            compare(dock.taskZoneBoundary, 4)
+            wait(Kirigami.Units.longDuration + 50)
+
+            const entries = [dock.appMenuButton].concat(items(dock))
+            const slots = entries.map(item => centerOf(item))
+            const along = point => vertical ? point.y : point.x
+            const reach = data.icon / 2 - 1
+            const path = []
+            for (let p = Math.ceil(along(slots[0])) - reach; p <= along(slots[slots.length - 1]) + reach; p += 7) path.push(p)
+            let steps = 0
+            for (const position of path.concat(path.slice().reverse())) {
+                const distances = slots.map(slot => Math.abs(along(slot) - position))
+                const nearest = Math.min(...distances)
+                // Between two icons either will do.
+                if (nearest > reach) continue
+                const expected = distances.indexOf(nearest)
+                mouseMove(stage, vertical ? slots[0].x : position, vertical ? position : slots[0].y)
+                compare(entries.indexOf(dock.hoveredItem), expected, "at " + position)
+                // It stays while the pointer rests.
+                if (++steps % 6) continue
+                settleDeferredCallbacks()
+                compare(entries.indexOf(dock.hoveredItem), expected, "at rest at " + position)
+            }
+        }
+
         // The whole magnified icon takes the pointer, out to its far end, and
         // a name past double size stands clear of it.
         function test_highestZoomKeepsTheIconInReachAndTheNameClear_data() {
@@ -1200,7 +1252,9 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
                     if (dist < best) { second = best; best = dist; old = i }
                     else second = Math.min(second, dist)
                 })
-                // Rounding decides between two icons that are equally close.
+                // Rounding decides between two icons that are equally close, or
+                // rest equally close and moved for lack of room.
+                if ((cursor - start + 2) % 52 === 0) continue
                 if (old >= 0 && second - best > 1e-3 && cursor >= slots[old].near && cursor <= slots[old].far)
                     compare(dock.hoveredIndex, old, "differs from v0.14 at " + cursor)
             }

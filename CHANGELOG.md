@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Fixed a neighbor being picked instead of the app under the pointer, near the divider and in a dock that nearly fills its screen
 - Fixed Krema being killed at random after showing a window preview, on systems without rtkit or whose desktop portal could not reach it
 - Kept the dock visible while Show Desktop (Meta+D) is active in Dodge windows; the windows it hid still counted as covering the dock.
 - Fixed a file dropped on an app opening a broken web address instead of the file while the system was busy (Qt 6.12.0 and 6.12.1)

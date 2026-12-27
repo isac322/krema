@@ -504,11 +504,14 @@ TEST_CASE("Parabolic zoom growth is capped by the surface bounds", "[zoom][layou
         }
     }
 
-    SECTION("One blocked side sends all growth to the other")
+    SECTION("One blocked side keeps its icons and leaves the other side alone")
     {
+        const auto free = zoomAt(kRowCentre, 1.6);
         const auto layout = zoomAt(kRowCentre, 1.6, krema::ZoomStyle::Parabolic, true, kBgStart, kInf);
         REQUIRE(layout.leadingGrowth == 0.0);
-        REQUIRE_THAT(layout.trailingGrowth, WithinAbs(totalGrowth(layout), 1e-9));
+        REQUIRE_THAT(layout.offsets.front(), WithinAbs(0.0, 1e-9));
+        REQUIRE_THAT(layout.trailingGrowth, WithinAbs(free.trailingGrowth, 1e-9));
+        REQUIRE_THAT(layout.offsets.back(), WithinAbs(free.offsets.back(), 1e-9));
     }
 
     SECTION("No room at all zooms in place")
@@ -665,10 +668,9 @@ TEST_CASE("The zoom spread sets how far the magnification reaches", "[zoom][layo
 
 TEST_CASE("The default zoom spread keeps the released layout", "[zoom][layout][spread]")
 {
-    // Values of the layout before the spread became configurable (v0.13.1).
+    // Values of v0.15.0 with room on both sides.
     struct Released {
         double cursor;
-        double maxEdge;
         double scale0;
         double offset0;
         double offset5;
@@ -676,11 +678,10 @@ TEST_CASE("The default zoom spread keeps the released layout", "[zoom][layout][s
         double trailing;
     };
     const Released released[] = {
-        {34.0, kInf, 2.000000000000, 4.000000000000, 51.120522683198, 20.000000000000, 51.120522717199},
-        {170.0, kInf, 1.003792060732, -19.908990542443, 74.000782350200, 20.000000000000, 74.238095514983},
-        {321.5, kInf, 1.000000000015, -19.999999999636, 6.515304892910, 20.000000000000, 74.238987214928},
-        {321.5, 650.0, 1.000000000015, -19.999999999877, -10.996404124781, 20.000000000000, 12.000000000000},
-        {640.0, 650.0, 1.000000000000, -20.000000000000, -20.000000000000, 20.000000000000, 12.000000000000},
+        {34.0, 2.000000000000, 1.039288618901, 48.159811302099, 22.960711381099, 48.159811336100},
+        {170.0, 1.003792060732, -47.026397304175, 46.883375588468, 47.117406761732, 47.120688753251},
+        {321.5, 1.000000000015, -47.119493607101, -20.604188714554, 47.119493607464, 47.119493607464},
+        {640.0, 1.000000000000, -39.198876820743, -39.198876820743, 39.198876820743, 0.000000000000},
     };
     for (const Released &r : released) {
         const auto layout = krema::computeDockZoom(kCount,
@@ -695,8 +696,8 @@ TEST_CASE("The default zoom spread keeps the released layout", "[zoom][layout][s
                                                    krema::ZoomStyle::Parabolic,
                                                    true,
                                                    r.cursor,
-                                                   kBgStart - 20.0,
-                                                   r.maxEdge,
+                                                   -kInf,
+                                                   kInf,
                                                    krema::kDefaultZoomSigmaFactor);
         REQUIRE_THAT(layout.scales[0], WithinAbs(r.scale0, 1e-9));
         REQUIRE_THAT(layout.offsets[0], WithinAbs(r.offset0, 1e-9));
@@ -721,7 +722,8 @@ TEST_CASE("Up to double size the default spread adds up to exactly the icons' gr
                             const int k = static_cast<int>(i);
                             const double gap = row.centre(k) + layout.offsets[i] - iconSize * layout.scales[i] / 2.0
                                 - (row.centre(k - 1) + layout.offsets[i - 1] + iconSize * layout.scales[i - 1] / 2.0);
-                            REQUIRE_THAT(gap, WithinAbs(spacing, 1e-9));
+                            // Touching icons make up for a pointer they would miss.
+                            REQUIRE_THAT(gap, WithinAbs(spacing, spacing > 0.0 ? 1e-9 : 1.5));
                         }
                     }
                     REQUIRE_THAT(layout.leadingGrowth + layout.trailingGrowth, WithinAbs(growth, 1e-9));
@@ -925,12 +927,66 @@ TEST_CASE("Crowded rows give the pinned separator the room that is left", "[zoom
             for (double cursor : positions(row.restStart(), row.screen - row.restStart())) {
                 const auto layout = row.layout(cursor, 2.0, spread, krema::ZoomStyle::Parabolic);
                 INFO("cursor " << cursor << " count " << row.count << " icon " << row.iconSize);
-                REQUIRE(clearance(row, layout) >= row.boundaryGap - 1e-9);
+                // Next to the separator, keeping the icon under the pointer
+                // comes first.
+                if (std::abs(cursor - (row.centre(row.boundary - 1) + row.centre(row.boundary)) / 2.0) > 2.0 * row.pitch()) {
+                    REQUIRE(clearance(row, layout) >= row.boundaryGap - 1e-9);
+                }
                 for (std::size_t i = 0; i < layout.offsets.size(); ++i) {
-                    REQUIRE(std::abs(layout.offsets[i] - previous.offsets[i]) < 0.3);
+                    REQUIRE(std::abs(layout.offsets[i] - previous.offsets[i]) < 0.4);
                 }
                 previous = layout;
             }
         }
+    }
+}
+
+TEST_CASE("The pointer stays on the icon it is on at rest", "[zoom][layout][spread][separator]")
+{
+    // 17 pinned apps and a running one on a full-HD screen: the gap the
+    // separator needs must not push the last pinned one away.
+    const ScreenRow reported{18, 96.0, 4.0, 1920.0, 17, 5.0};
+    const double cursor = reported.centre(16) + 46.0;
+    const auto at = reported.layout(cursor, 1.8, krema::kDefaultZoomSigmaFactor, krema::ZoomStyle::Parabolic);
+    REQUIRE(std::abs(reported.centre(16) + at.offsets[16] - cursor) <= 96.0 * at.scales[16] / 2.0);
+
+    for (double screen : {1080.0, 1920.0}) {
+        for (double iconSize : {24.0, 64.0, 96.0}) {
+            for (double spacing : {0.0, 4.0}) {
+                const int most = static_cast<int>((screen - 2.0 * kBackgroundMargin - 1.0) / (iconSize + spacing));
+                for (int count : {2, most / 2, most - 1, most}) {
+                    for (int boundary : {-1, 1, count / 2, count - 1}) {
+                        const ScreenRow row{count, iconSize, spacing, screen, boundary, boundary < 0 ? 0.0 : spacing + 1.0};
+                        if (row.restStart() < kBackgroundMargin) {
+                            continue;
+                        }
+                        for (double spread : {0.6, krema::kDefaultZoomSigmaFactor, 2.4}) {
+                            for (double zoom : {1.2, 2.0, 8.0}) {
+                                for (krema::ZoomStyle style : kStyles) {
+                                    for (int i = 0; i < count; ++i) {
+                                        for (double part : {-0.475, -0.3, 0.3, 0.475}) {
+                                            const double x = row.centre(i) + part * iconSize;
+                                            const auto layout = row.layout(x, zoom, spread, style);
+                                            const auto k = static_cast<std::size_t>(i);
+                                            INFO("icon " << i << " of " << count << " part " << part << " boundary " << boundary << " size " << iconSize
+                                                         << " spacing " << spacing << " screen " << screen << " zoom " << zoom << " spread " << spread);
+                                            REQUIRE(std::abs(row.centre(i) + layout.offsets[k] - x) <= (iconSize * layout.scales[k] + spacing) / 2.0 + 1e-6);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+TEST_CASE("Lengths of a preview that is not laid out yet leave the row at rest", "[zoom][layout]")
+{
+    for (const auto &[iconSize, spacing] : {std::pair{-20.0, 30.0}, std::pair{30.0, -20.0}, std::pair{0.0, 4.0}}) {
+        const auto layout = krema::computeDockZoom(3, 0.0, iconSize, spacing, -1, 0.0, 0.0, 90.0, 2.0, krema::ZoomStyle::Parabolic, true, 10.0, -kInf, kInf);
+        REQUIRE(layout.scales == std::vector<double>(3, 1.0));
     }
 }

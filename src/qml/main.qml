@@ -1278,10 +1278,9 @@ Item {
     }
 
     // The icon under the pointer in a zoom layout, or without one as it is on
-    // screen, also while the zoom eases in or out. Slots may overlap: the
-    // closest icon wins and comes to the front (z). Past double size,
-    // neighbours are held at the screen edges far from their places, and the
-    // one closest at rest is the most magnified one.
+    // screen, also while the zoom eases in or out. Icons may overlap: the one
+    // closest at rest wins and comes to the front (z). It is the most magnified
+    // one, and computeDockZoom() keeps it under the pointer.
     // The space around an icon belongs to it only where no icon is drawn:
     // half the spacing on each side, or in place, where nothing moves, a
     // margin around the hovered icon that keeps small movements towards a
@@ -1292,7 +1291,6 @@ Item {
     // it only on the panel, where people click an icon at rest.
     function _targetIn(layout, acting) {
         const inPlace = dockPanel.zoomStyle === 1
-        const strong = _maxZoomFactor > 2
         const current = hoveredItem
         const cursor = dockPanel.mouseX
         const depth = dockPanel.mouseY
@@ -1315,7 +1313,7 @@ Item {
             if (rank < bestRank
                     || (rank === 0 && drawnDist > (!inPlace ? half + halfSpacing : sticky ? half * (1 + hysteresis) : half)))
                 continue
-            let dist = strong ? Math.abs(cursor - centre) : drawnDist
+            let dist = Math.abs(cursor - centre)
             if (inPlace)
                 dist = dist / half * (sticky ? 1 - hysteresis : 1)
             if (rank === bestRank && dist >= bestDist) continue

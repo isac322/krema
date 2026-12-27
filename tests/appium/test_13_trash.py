@@ -455,12 +455,21 @@ def test_dragged_text_does_not_bring_up_the_dock(krema: Krema, key: str | None) 
 
 
 @pytest.mark.kremarc(CONFIG)
-def test_trash_needs_the_portal_to_know_the_files(krema: Krema) -> None:
-    """The source still lists the file as text/plain; that is enough to open
-    it, not to delete it."""
+def test_trash_needs_the_portal_to_know_the_files(krema: Krema, close_opened_apps) -> None:
+    """The source still lists the file; that is enough to open it, not to delete
+    it. Qt 6.12.1 names the useless transfer key instead of the file."""
     path = home_file("keep-stale.txt")
     assert drag_from_source(krema, path, on_trash, payload="stale-key", accepted=True) != MOVE
-    assert drag_from_source(krema, path, on_app, payload="stale-key", accepted=True) == COPY
+    for show_trash in (True, False):
+        if not show_trash:
+            krema.stop()
+            krema.write_config({**CONFIG, "ShowTrash": False})
+            krema.start()
+        assert drag_from_source(krema, path, on_app, payload="stale-key", accepted=True) == COPY
+        opened = wait_until(lambda: kwin.app_windows(), timeout=15, message="the app opens")
+        arguments = Path(f"/proc/{opened[0].pid}/cmdline").read_text().split("\0")
+        assert Path(arguments[0]).name == "krema-test-window" and str(path) in arguments, arguments
+        wait_app_closed(krema, close_opened_apps, [*APPS, TRASH] if show_trash else APPS)
     assert path.exists()
     assert trashed(krema) == []
 

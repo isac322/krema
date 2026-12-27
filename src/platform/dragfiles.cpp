@@ -200,7 +200,8 @@ void DragFiles::receive(const QString &mimeType, std::function<void(const QByteA
     connect(notifier, &QObject::destroyed, [fd = pipe[0]]() {
         ::close(fd);
     });
-    connect(notifier, &QSocketNotifier::activated, this, [notifier, end, data = QByteArray()]() mutable {
+    m_listPipe = pipe[0];
+    m_readList = [this, notifier, end, data = QByteArray()]() mutable {
         std::array<char, 16384> buffer;
         ssize_t size = 0;
         while ((size = ::read(notifier->socket(), buffer.data(), buffer.size())) > 0 && data.size() < MaxSize) {
@@ -209,10 +210,31 @@ void DragFiles::receive(const QString &mimeType, std::function<void(const QByteA
         if (size < 0 && (errno == EAGAIN || errno == EINTR)) {
             return;
         }
+        m_listPipe = -1;
         notifier->setEnabled(false);
         notifier->deleteLater();
         end(size == 0 ? data : QByteArray()); // part of a list is no list
+    };
+    connect(notifier, &QSocketNotifier::activated, this, [this]() {
+        m_readList();
     });
+}
+
+QList<QUrl> DragFiles::awaitUrls()
+{
+    const QDeadlineTimer deadline(PortalWait);
+    while (m_listPipe >= 0) {
+        pollfd source{.fd = m_listPipe, .events = POLLIN, .revents = 0};
+        const int ready = ::poll(&source, 1, int(deadline.remainingTime()));
+        if (ready < 0 && errno == EINTR) {
+            continue;
+        }
+        if (ready <= 0) {
+            break;
+        }
+        m_readList();
+    }
+    return m_urls;
 }
 
 bool DragFiles::release()

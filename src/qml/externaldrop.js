@@ -1,62 +1,31 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Krema Contributors
 
+function hasScheme(uri) {
+    return /^[A-Za-z][A-Za-z0-9+.-]*:/.test(String(uri))
+}
+
 function parseUris(data) {
-    if (!data) {
-        return []
-    }
-
-    let urls = []
-    let lines = data.split(/\r\n|\n|\r/)
-    for (let i = 0; i < lines.length; i++) {
-        let uri = lines[i].trim()
-        if (!uri || uri[0] === "#"
-                || !/^[A-Za-z][A-Za-z0-9+.-]*:/.test(uri)) {
-            continue
-        }
-        urls.push(Qt.resolvedUrl(uri))
-    }
-    return urls
+    return (data || "").split(/\r\n|\n|\r/).map(line => line.trim())
+        .filter(hasScheme).map(uri => Qt.resolvedUrl(uri))
 }
 
-function isLocalFile(url) {
-    return String(url).toLowerCase().indexOf("file:") === 0
-}
-
-function isPortalTransferToken(url) {
-    // Qt's portal transfer key is exposed as an HTTP URL with an opaque,
-    // dotless host containing an underscore (the exact prefix is not stable
-    // across desktop environments).
-    return /^https?:\/\/[A-Za-z0-9-]+_[A-Za-z0-9_-]+(?:[/?#].*)?$/.test(String(url))
-}
-
-function normalizedUrls(drop) {
-    let mimeUrls = typeof drop.getDataAsString === "function"
+// The URLs of a drop. `awaitListed` returns the source's own list
+// (DragFiles.awaitUrls()) and may block for a moment, so ask only if needed.
+//
+// Qt 6.12.0 and 6.12.1 give the document portal 10 ms to name the dragged files.
+// Without an answer, drop.urls and "text/uri-list" hold the portal's transfer key
+// instead of URLs. A key has no scheme. KIO would open it as a web address.
+function normalizedUrls(drop, awaitListed) {
+    const urls = drop.hasUrls ? Array.from(drop.urls || []) : []
+    if (urls.length > 0 && urls.every(hasScheme))
+        return urls
+    const listed = awaitListed()
+    if (listed.length > 0)
+        return Array.from(listed)
+    const mimeUrls = typeof drop.getDataAsString === "function"
         ? parseUris(drop.getDataAsString("text/uri-list")) : []
-    let textUrls = typeof drop.text === "string" ? parseUris(drop.text) : []
-    let mimeTokensOnly = mimeUrls.length > 0 && mimeUrls.every(isPortalTransferToken)
-    let fallback = mimeUrls.length > 0 ? mimeUrls : textUrls
-    if (mimeTokensOnly && textUrls.some(isLocalFile)) {
-        fallback = textUrls
-    }
-    if (!drop.hasUrls || !drop.urls || drop.urls.length === 0) {
-        return fallback
-    }
-
-    let urls = []
-    for (let i = 0; i < drop.urls.length; i++) {
-        urls.push(drop.urls[i])
-    }
-
-    // Qt's Wayland portal can replace a local file URL with a synthetic HTTP
-    // transfer URL when portal access fails. Its independent text payload can
-    // still carry the original local file URI in that case.
-    let hasLocalFallback = fallback.some(isLocalFile)
-    let portalTokensOnly = urls.length > 0 && urls.every(isPortalTransferToken)
-    if (hasLocalFallback && portalTokensOnly) {
-        return fallback
-    }
-    return urls
+    return mimeUrls.length > 0 ? mimeUrls : parseUris(drop.text)
 }
 
 // Whether the user and the source agree to "copied", the only answer the dock

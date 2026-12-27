@@ -81,6 +81,9 @@ and again on release. `krema::DragFiles` finds out which files a drop on Trash m
   `DragFiles::release()` asks the portal (at most 250 ms) and returns false if it
   gets no answer; the drop is then refused. Looking at the files happens in another
   thread.
+- **Qt 6.12.0 and 6.12.1 give the portal 10 ms.** After that, `DropEvent.urls` holds the transfer
+  key, a relative URL that KIO turns into `http://<key>`. `normalizedUrls()` then takes the source's
+  own list from `DragFiles::awaitUrls()` (at most 250 ms), as the later fix on Qt's 6.12 branch does.
 - **The portal resolves symbolic links**, and Qt replaces the source's list with the
   portal's answer, so a dragged link looks like the file behind it. `DragFiles` acts
   on the source's own list, if the portal granted exactly those files and none was

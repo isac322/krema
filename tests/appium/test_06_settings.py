@@ -2268,12 +2268,12 @@ def test_set018_light_scene_gestures_shape_the_shadow(krema: Krema, apps: TestWi
     start = dict(before)
     x, y = light_center(krema, "Light X")
     inp.drag((x, y), (x - 80, y))
-    moved = wait_stable(lambda: shadow_values(krema), duration=0.5)
+    lamp = light_center(krema, "Light X")  # once krema has handled the drag
+    handle = slider_value(krema.wait_for(light_slider("Light X")))
+    moved = wait_until(lambda: values if (values := shadow_values(krema))["ShadowLightX"] == handle else None, message="handle value saved")
     assert moved["ShadowLightX"] < -20, f"the light must follow the pointer to the left: {moved}"
     assert {k for k in moved if moved[k] != before[k]} <= {"ShadowLightX", "ShadowLightY"}
-    lamp = light_center(krema, "Light X")
     assert abs(lamp[0] - (x - 80)) <= 12, f"the lamp must stay under the pointer: {lamp} vs {(x - 80, y)}"
-    wait_until(lambda: slider_value(krema.wait_for(light_slider("Light X"))) == moved["ShadowLightX"], message="handle value")
     inp.key("ctrl", "z")
     wait_until(lambda: shadow_values(krema) == start, message="one undo step for the lamp drag")
     before = dict(start)

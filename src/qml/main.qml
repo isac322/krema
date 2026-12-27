@@ -924,7 +924,7 @@ Item {
     }
 
     function _tryAutoPreview() {
-        if (_hoverHeld) return
+        if (_hoverHeld || keyboardNavigating) return
         if (!DockSettings.previewEnabled) return
         if (hoveredIndex < 0 || PreviewController.visible) return
         if (_canPreview(hoveredIndex)) {

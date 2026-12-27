@@ -21,6 +21,7 @@
 
 #include <atomic>
 #include <memory>
+#include <utility>
 
 using krema::WindowHider;
 
@@ -29,12 +30,19 @@ namespace
 constexpr int kTimeoutMs = 10000;
 
 /// A window whose frames can be held in the render thread.
-struct Fixture {
+///
+/// Only the GUI thread can let a held frame go, so it must never wait for one.
+/// Qt makes it wait for the frame in progress when it draws the next one, and
+/// until the end of a frame that it draws for an expose event. Those come at any
+/// time: KWin configures the window, or was slow to answer the last frame.
+struct Fixture : QObject {
     std::unique_ptr<QQuickWindow> window = std::make_unique<QQuickWindow>();
     WindowHider *hider = new WindowHider(window.get());
     std::atomic<bool> threaded = false;
     std::atomic<bool> inFrame = false;
-    std::atomic<bool> hold = false;
+    bool hold = false; // the next frame to begin
+    bool holding = false; // set while the GUI thread waits for the frame to begin
+    bool drawLater = false;
     QSemaphore held;
     QSemaphore resume;
     bool hiddenInFrame = false;
@@ -48,6 +56,8 @@ struct Fixture {
             [this]() {
                 threaded = QThread::currentThread() != qApp->thread();
                 inFrame = true;
+                holding = std::exchange(hold, false);
+                m_holdThis = holding;
             },
             Qt::DirectConnection);
         QObject::connect(
@@ -55,7 +65,7 @@ struct Fixture {
             &QQuickWindow::afterRendering,
             window.get(),
             [this]() {
-                if (hold.exchange(false)) {
+                if (std::exchange(m_holdThis, false)) {
                     held.release();
                     resume.acquire();
                 }
@@ -72,6 +82,7 @@ struct Fixture {
         QObject::connect(window.get(), &QWindow::visibleChanged, window.get(), [this](bool visible) {
             hiddenInFrame |= !visible && inFrame;
         });
+        window->installEventFilter(this); // sees events before the hider
         window->resize(200, 100);
         showWindow();
         if (!threaded) {
@@ -79,11 +90,35 @@ struct Fixture {
         }
     }
 
-    ~Fixture()
+    ~Fixture() override
     {
         hold = false;
-        resume.release();
+        letGo();
         window.reset();
+    }
+
+    /// Let the held frame go on.
+    void letGo()
+    {
+        holding = false;
+        resume.release();
+        if (std::exchange(drawLater, false) && window) {
+            window->update();
+        }
+    }
+
+    bool eventFilter(QObject *watched, QEvent *event) override
+    {
+        // Not the updates during a hide: the hider has to hold those back.
+        if (holding && (event->type() == QEvent::Expose || (event->type() == QEvent::UpdateRequest && !hider->isPending()))) {
+            drawLater = true;
+            return true;
+        }
+        if (event->type() == QEvent::Expose && std::exchange(hold, false)) {
+            // Hold the frame after this one.
+            QMetaObject::invokeMethod(this, &Fixture::requestHold, Qt::QueuedConnection);
+        }
+        return QObject::eventFilter(watched, event);
     }
 
     void showWindow()
@@ -94,16 +129,36 @@ struct Fixture {
         QTest::qWait(100);
     }
 
-    void holdFrame()
+    void requestHold()
     {
         hold = true;
         window->update();
+    }
+
+    void holdFrame()
+    {
+        requestHold();
+        waitForHeldFrame();
+        // Qt takes the window for hidden while KWin is slow. The hider need not
+        // wait for a frame then.
+        while (!window->isExposed()) {
+            letGo();
+            requestHold();
+            waitForHeldFrame();
+        }
+    }
+
+    void waitForHeldFrame()
+    {
         REQUIRE(QTest::qWaitFor(
             [this]() {
                 return held.tryAcquire();
             },
             kTimeoutMs));
     }
+
+private:
+    bool m_holdThis = false; // render thread only
 };
 }
 
@@ -122,7 +177,7 @@ TEST_CASE("A window is hidden once its frame is out, without blocking", "[window
     CHECK(f.hider->isPending());
     CHECK(hidden == 0);
 
-    f.resume.release();
+    f.letGo();
     REQUIRE(QTest::qWaitFor(
         [&hidden]() {
             return hidden == 1;
@@ -145,14 +200,14 @@ TEST_CASE("A cancelled hide does not come back", "[window-hider]")
 
     SECTION("the window stays")
     {
-        f.resume.release();
+        f.letGo();
         QTest::qWait(200);
         CHECK(f.window->isVisible());
         CHECK(first == 0);
 
         // Rendering goes on.
         f.holdFrame();
-        f.resume.release();
+        f.letGo();
     }
 
     SECTION("a frame asked for meanwhile is drawn")
@@ -162,13 +217,13 @@ TEST_CASE("A cancelled hide does not come back", "[window-hider]")
         QTest::qWait(50);
         f.hold = true;
         f.hider->cancel();
-        f.resume.release();
+        f.letGo();
         REQUIRE(QTest::qWaitFor(
             [&f]() {
                 return f.held.tryAcquire();
             },
             kTimeoutMs));
-        f.resume.release();
+        f.letGo();
     }
 
     SECTION("a later hide calls only its own callback")
@@ -177,7 +232,7 @@ TEST_CASE("A cancelled hide does not come back", "[window-hider]")
         f.hider->hide([&second]() {
             ++second;
         });
-        f.resume.release();
+        f.letGo();
         REQUIRE(QTest::qWaitFor(
             [&second]() {
                 return second > 0;
@@ -197,7 +252,7 @@ TEST_CASE("The window may be destroyed while a hide is pending", "[window-hider]
     f.hider->hide([&hidden]() {
         hidden = true;
     });
-    f.resume.release();
+    f.letGo();
     f.window.reset();
     QTest::qWait(50);
     CHECK_FALSE(hidden);

@@ -385,7 +385,8 @@ test last passed in this pull request:
 * Krema's sources and packaging, i.e. every tracked file outside `tests/`,
   `docs/`, `website/`, `marketing/`, `.github/` and `.agents/`, and the
   scripts of this directory;
-* the distro packages in the container, with their versions;
+* the distro packages that Krema is built with and those in the test container,
+  with their versions;
 * the test's own module, the test modules it imports, and everything else in
   `tests/appium/`.
 

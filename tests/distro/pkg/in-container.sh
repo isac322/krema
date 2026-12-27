@@ -58,6 +58,8 @@ phase() {
 
 phase builder-upgrade sh "$packages" upgrade
 phase build-deps sh "$packages" builddeps
+# What the package is built with (KREMA_E2E_PASSED in run-distro-e2e.sh).
+sh "$packages" installed | LC_ALL=C sort >/out/build-environment.txt
 
 # CMake (>= 3.17) initialises CMAKE_<LANG>_COMPILER_LAUNCHER from these
 # variables, and rpmbuild, dpkg-buildpackage/debhelper and makepkg pass the

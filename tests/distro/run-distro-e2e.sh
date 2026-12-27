@@ -222,12 +222,13 @@ if [[ "$skip_image" != 1 ]]; then
 
     if [[ -n "${KREMA_E2E_PASSED:-}" ]]; then
         # What a test can depend on besides tests/appium: Krema's sources and
-        # packaging, and the packages of the system.
+        # packaging, the packages it is built with, and those of the system.
         inputs="$(mktemp -t krema-distro-inputs.XXXXXX)"
         (cd "$repo" && {
             git ls-files -z -- . ':!tests' ':!docs' ':!website' ':!marketing' ':!.github' ':!.agents' ':!*.md'
             git ls-files -z -- tests/distro ':!*.md'
         } | LC_ALL=C sort -z | xargs -0 sha256sum) >"$inputs"
+        cat "$pkg_dir/build-environment.txt" >>"$inputs"
         "${docker[@]}" exec "$prep_ctr" sh "$packages" installed | grep -v '^krema' | LC_ALL=C sort >>"$inputs"
     fi
 

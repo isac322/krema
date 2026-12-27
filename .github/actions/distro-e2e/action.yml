@@ -47,9 +47,10 @@ runs:
         restore-keys: distro-suite-${{ inputs.target }}-
 
     # What passed in earlier runs of this pull request. A test whose inputs are
-    # all the same (Krema's sources, the installed packages, its own files) is
-    # not run again: a push to the tests, a merge of master that changed other
-    # things or a second attempt runs only the rest. Every other event runs all.
+    # all the same (Krema's sources, the packages it is built with, the
+    # installed packages, its own files) is not run again: a push to the tests,
+    # a merge of master that changed other things or a second attempt runs only
+    # the rest. Every other event runs all.
     - name: Restore passed tests
       if: github.event_name == 'pull_request'
       uses: actions/cache/restore@v6

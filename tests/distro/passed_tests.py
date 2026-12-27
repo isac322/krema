@@ -11,9 +11,9 @@
 
 ENVIRONMENT is a file that names everything outside tests/appium that a test
 can depend on: run-distro-e2e.sh writes the digest of the sources of the
-package and the installed distro packages. Inside tests/appium, a test depends
-on its own module, on the test modules that this one imports, and on every file
-that is not a test module.
+package, the distro packages it is built with and the installed ones. Inside
+tests/appium, a test depends on its own module, on the test modules that this
+one imports, and on every file that is not a test module.
 """
 
 from __future__ import annotations

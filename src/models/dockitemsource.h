@@ -17,7 +17,8 @@ namespace krema
  *
  * DockModel lists its sources in dock order. The dock reads Qt::DisplayRole
  * (tooltip and accessible name), Qt::DecorationRole (its change reloads
- * iconName()) and any role of the Plasma task model a source wants to answer.
+ * iconName()) and any role of the Plasma task model a source wants to answer;
+ * the launcher and AppId roles come from launcherUrl() and appId().
  *
  * A source reports inserted, removed, moved and changed rows. It never resets
  * and never changes its layout, so that delegates survive.

@@ -4,6 +4,7 @@
 #include "dockitemsmodel.h"
 
 #include "dockitemsource.h"
+#include "taskbackend.h"
 #include "trashmanager.h"
 
 #include <KLocalizedString>
@@ -229,17 +230,25 @@ QVariant DockItemsModel::data(const QModelIndex &index, int role) const
     }
     if (!isTrash) {
         const Extra extra = extraAt(index.row());
-        const auto *source = qobject_cast<const DockItemSource *>(extra.source);
-        switch (source ? role : -1) {
-        case ExtraKindRole:
-            return source->kind();
-        case FaceRole:
-            return source->face();
-        case CanReorderRole:
-            return source->isMovable();
-        default:
-            return extra.source->index(extra.row, 0).data(role);
+        if (const auto *source = qobject_cast<const DockItemSource *>(extra.source)) {
+            const auto &roles = tasks::roles();
+            if (role == ExtraKindRole) {
+                return source->kind();
+            }
+            if (role == FaceRole) {
+                return source->face();
+            }
+            if (role == CanReorderRole) {
+                return source->isMovable();
+            }
+            if (role == roles.LauncherUrlWithoutIcon || role == roles.LauncherUrl) {
+                return source->launcherUrl(extra.row);
+            }
+            if (role == roles.AppId) {
+                return source->appId(extra.row);
+            }
         }
+        return extra.source->index(extra.row, 0).data(role);
     }
     switch (role) {
     case Qt::DisplayRole:

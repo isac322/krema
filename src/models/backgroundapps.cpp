@@ -178,12 +178,6 @@ QVariant BackgroundApps::data(const QModelIndex &index, int role) const
     if (role == Qt::DecorationRole) {
         return QIcon::fromTheme(app.icon);
     }
-    if (role == roles.AppId) {
-        return app.id;
-    }
-    if (role == roles.LauncherUrlWithoutIcon || role == roles.LauncherUrl) {
-        return app.launcher;
-    }
     if (role == IsBackgroundRole) {
         return true;
     }

@@ -203,14 +203,15 @@ listed in SET-021 and VIS-010.
 **Steps:**
 1. AlwaysVisible: press Meta+D (or call `org.kde.KWin.showDesktop true` on `/KWin`, the same path), then leave Show Desktop (Meta+D again, or `showDesktop false`)
 2. DodgeWindows, with and without "Only dodge active window": maximize the window, press Meta+D, then leave Show Desktop
-3. DodgeWindows: with a window over the dock and Show Desktop active, create a dock
+3. Automated only (visibility controller without a dock surface): with a window over its place and Show Desktop active, create a DodgeWindows controller. A whole dock cannot be started this way: KWin leaves Show Desktop when the dock maps its preview surface
 4. DodgeWindows with a long show delay: with the window maximized, rest the pointer on the screen edge and press Meta+D before the delay ends
 5. AutoHide: press Meta+D; leave Show Desktop, reveal the dock with Toggle Dock, press Meta+D twice
 6. DodgeWindows on two outputs: cover the dock on one of them, press Meta+D, then leave Show Desktop
 
 **Expected:**
 - KWin treats the dock surface as a Dock (layer-shell namespace `dock`), so Show Desktop leaves it on screen like a Plasma panel (#16)
-- DodgeWindows: the covered dock slides in while the desktop is shown and hides again afterwards (#199), also when it is created during Show Desktop, and without waiting for the show delay. Restarting Krema ends Show Desktop: KWin leaves it when the preview surface is mapped
+- DodgeWindows: the covered dock slides in while the desktop is shown and hides again afterwards (#199), without waiting for the show delay
+- Controller created during Show Desktop: it is shown as soon as KWin has answered
 - AutoHide: Show Desktop neither reveals a hidden dock nor hides one revealed with Toggle Dock
 - Two outputs: the uncovered dock stays visible throughout; only the covered one reacts
 - KWin restart: the state ends with the old KWin and is read again from the new one

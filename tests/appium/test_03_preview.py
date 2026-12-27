@@ -15,11 +15,12 @@ import warnings
 from pathlib import Path
 
 import pytest
+from gi.repository import GLib
 from PIL import Image
 from selenium.common.exceptions import WebDriverException
 from selenium.webdriver.remote.command import Command
 
-from krema_e2e import config, env, kwin
+from krema_e2e import config, dbus, env, kwin
 from krema_e2e import input as inp
 from krema_e2e import preview as pv
 from krema_e2e.krema import Krema, Rect, has_state
@@ -706,3 +707,35 @@ def test_qa_prev02_popup_geometry_after_a_hidden_first_read(krema: Krema, apps: 
     krema.move_away()
     assert Rect.of(popup)[2:] == (0, 0)
     assert not has_state(popup, "showing")
+
+
+# ---------------------------------------------------------------- PREV-018
+
+
+@pytest.mark.no_krema_autostart
+def test_prev018_preview_leaves_a_realtime_limit_to_live_with(krema: Krema, apps: TestWindows) -> None:
+    """At a limit of 0, which PipeWire sets where rtkit is missing, the kernel kills Krema."""
+    _require_capture()
+    # PipeWire asks the portal only when it runs already.
+    try:
+        dbus.call("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "StartServiceByName",
+                  "su", "org.freedesktop.portal.Desktop", 0)
+    except GLib.Error as error:
+        pytest.skip(f"no desktop portal: {error.message}")
+    krema.start()
+    apps.open("Red")
+    krema.wait_for_item("Red")
+    pv.open_by_hover(krema, "Red")
+
+    assert krema.process is not None
+    process = Path(f"/proc/{krema.process.pid}")
+    # Loaded after module-rt.
+    wait_until(lambda: "libpipewire-module-protocol-native" in (process / "maps").read_text(), message="PipeWire in use")
+    if "module-rt" in [comm.read_text().strip() for comm in process.glob("task/*/comm")]:
+
+        def limit() -> str | None:
+            line = next(line for line in (process / "limits").open() if line.startswith("Max realtime timeout"))
+            hard = line.split()[4]
+            return hard if hard != "unlimited" else None
+
+        assert wait_until(limit, message="realtime limit set by PipeWire") != "0"

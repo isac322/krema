@@ -32,6 +32,8 @@
 #include <KSignalHandler>
 
 #include <QAction>
+#include <QDBusConnection>
+#include <QDBusConnectionInterface>
 #include <QIcon>
 #include <QLoggingCategory>
 #include <QQuickStyle>
@@ -204,6 +206,25 @@ void Application::migrateLegacySettings(KremaSettings *settings)
     }
 }
 
+namespace
+{
+
+// Without rtkit the realtime portal reports a budget of 0 µs, and PipeWire then
+// sets RLIMIT_RTTIME to 0 for the whole process with the first window preview.
+// The kernel answers that with SIGKILL sooner or later, also without realtime
+// threads (flatpak/xdg-desktop-portal#2110). Launched apps may inherit this:
+// they have no rtkit either.
+void keepPipeWireFromZeroRealtimeLimit()
+{
+    const QString rtkit = QStringLiteral("org.freedesktop.RealtimeKit1");
+    const auto *bus = QDBusConnection::systemBus().interface();
+    if (!bus || (!bus->isServiceRegistered(rtkit) && !bus->activatableServiceNames().value().contains(rtkit))) {
+        qputenv("DISABLE_RTKIT", "1");
+    }
+}
+
+} // namespace
+
 int Application::run(const KAboutData &aboutData)
 {
     // Ensure Qt Quick Controls use the KDE Plasma style (needed for Kirigami theming)
@@ -236,6 +257,8 @@ int Application::run(const KAboutData &aboutData)
     // LayerShellQt::Shell::useLayerShell() (it only sets this variable); must
     // happen before the first QWindow is created.
     qputenv("QT_WAYLAND_SHELL_INTEGRATION", "layer-shell");
+
+    keepPipeWireFromZeroRealtimeLimit();
 
     // Load settings from KConfig (~/.config/kremarc)
     m_settings = std::make_unique<KremaSettings>();

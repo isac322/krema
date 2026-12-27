@@ -1143,9 +1143,19 @@ TEST_CASE("The app menu takes the keys typed as soon as KWin has activated it", 
         type({KEY_ESC});
         auto *menu = appMenuView();
         REQUIRE(menu);
-        QTest::qWait(1000);
-        CHECK_FALSE(menu->isVisible());
-        CHECK_FALSE(QGuiApplication::focusWindow());
+        REQUIRE(menu->isVisible());
+        // KWin sends Escape to the dock until it has the menu's first frame,
+        // which takes seconds on a busy machine. The menu closes after that.
+        REQUIRE(QTest::qWaitFor(
+            [menu] {
+                return menu->isActive() || !menu->isVisible();
+            },
+            kTimeoutMs));
+        CHECK(QTest::qWaitFor(
+            [menu] {
+                return !menu->isVisible() && !QGuiApplication::focusWindow();
+            },
+            2000));
     }
     SECTION("Escape that Qt delivers to the dock after the focus has moved on")
     {

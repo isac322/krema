@@ -183,6 +183,7 @@ Quick reference: which scenarios to re-run when a source file changes.
 | `src/shell/dockshell.*` | 01, 04, 06 (SET-021), 07 (VIS-004, VIS-009, VIS-010), 08 |
 | `src/shell/dockvisibilitycontroller.*` | 01, 05, 06, 07 |
 | `src/shell/attentionreveal.*`, `src/models/attentiontracker.*` | 07 (VIS-012) |
+| `src/shell/minimizewatcher.*` | 06 (SET-035), 07 (VIS-013) |
 | `src/models/dockactions.*` | 02, 03, 04, 05, 06, 08 |
 | `src/models/dockcontextmenu.*` | 04, 08 |
 | `src/models/trashmanager.*` | 04, 05, 06 |

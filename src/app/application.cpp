@@ -145,6 +145,7 @@ void Application::connectSettingsAutoSave(KremaSettings *settings, QObject *cont
     connect(settings, &KremaSettings::DodgeActiveOnlyChanged, context, saveSettings);
     connect(settings, &KremaSettings::RevealOnAttentionChanged, context, saveSettings);
     connect(settings, &KremaSettings::AttentionRevealDurationChanged, context, saveSettings);
+    connect(settings, &KremaSettings::RevealOnMinimizeChanged, context, saveSettings);
     connect(settings, &KremaSettings::ReserveScreenSpaceChanged, context, saveSettings);
     connect(settings, &KremaSettings::ShowTrashChanged, context, saveSettings);
     connect(settings, &KremaSettings::TrashSlotChanged, context, saveSettings);
@@ -405,9 +406,7 @@ void Application::registerGlobalShortcuts()
     kga->setDefaultShortcut(toggleAction, {QKeySequence(Qt::META | Qt::Key_QuoteLeft)});
     kga->setShortcut(toggleAction, {QKeySequence(Qt::META | Qt::Key_QuoteLeft)});
     connect(toggleAction, &QAction::triggered, this, [this]() {
-        if (auto *shell = m_dockManager->activeShell()) {
-            shell->view()->visibilityController()->toggleVisibility();
-        }
+        m_dockManager->toggleDock();
     });
 
     // Focus dock for keyboard navigation: Meta+Alt+D (like Plasma's "Move keyboard

@@ -780,3 +780,29 @@ def test_vis012_attention_leaves_the_dock_hidden_by_default(krema: Krema, apps: 
     asking, _front = _open_attention_pair(krema, apps)
     demand_attention(asking)
     assert_stays(lambda: dock_hidden(krema, "Asking"), 2.0, "dock hidden with the setting off")
+
+
+# --------------------------------------------------------------------------- VIS-013
+
+
+@pytest.mark.parametrize(
+    "mode",
+    [
+        pytest.param(
+            mode,
+            id=name,
+            marks=pytest.mark.kremarc({"PinnedLaunchers": [], "RevealOnMinimize": True, "VisibilityMode": mode}),
+        )
+        for name, mode in (("autohide", config.AUTO_HIDE), ("dodge", config.DODGE_WINDOWS))
+    ],
+)
+def test_vis013_minimizing_a_window_shows_the_hidden_dock_for_a_moment(krema: Krema, apps: TestWindows, mode: int) -> None:
+    leaving, front = _open_attention_pair(krema, apps)
+
+    kwin.set_minimized(leaving.internal_id, True)
+    wait_shown(krema, "Asking", timeout=1.4, why=" for the minimized window")
+    assert front.is_active(), "revealing the dock must not move focus"
+    wait_hidden(krema, "Asking", why=" after the animation")
+    kwin.set_minimized(leaving.internal_id, False)
+    kwin.activate(front.internal_id)
+    assert_stays(lambda: dock_hidden(krema, "Asking"), 1.5, "dock hidden while a window is restored")

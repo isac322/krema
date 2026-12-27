@@ -21,6 +21,7 @@ class AttentionReveal;
 class DockModel;
 class DockShell;
 class EdgeTrigger;
+class MinimizeWatcher;
 class MultiDockManagerTestAccess;
 class NotificationTracker;
 class SettingsWindow;
@@ -69,6 +70,10 @@ public:
     /// screen's shell in that mode, primaryShell() otherwise.
     [[nodiscard]] DockShell *activeShell() const;
 
+    /// Hide the docks held out for attention or a minimized window, on every
+    /// screen; without any, show or hide activeShell().
+    void toggleDock();
+
     /// Return the shell on the screen containing the given point, or
     /// primaryShell(). In Follow Active mode returns activeShell().
     [[nodiscard]] DockShell *shellAtCursor() const;
@@ -98,6 +103,13 @@ private:
     void setupFollowActive();
     void reconcileSelectedScreens();
 
+    /// Watch for windows being minimized while the setting is on and a dock
+    /// can be hidden.
+    void updateMinimizeWatcher();
+    /// Show the dock KWin animates @p window (its frame) into, for the length
+    /// of the animation.
+    void revealForMinimize(const QRect &window);
+
     DockShell *createShellForScreen(QScreen *screen);
     void destroyShellForScreen(QScreen *screen);
     void destroyAllShells();
@@ -114,6 +126,9 @@ private:
     void setActiveScreen(QScreen *screen);
     /// Debounced switch to @p screen (prevents flicker on rapid Alt+Tab).
     void scheduleActiveScreen(QScreen *screen);
+    /// The debounce is over: switch to where the pointer or the focus is.
+    void followActive();
+    [[nodiscard]] QScreen *focusedScreen() const;
     void onActiveWindowChanged();
     void onEdgeTriggerHovered(QScreen *screen, bool hovered);
     /// Map the Mouse-trigger edge strips of the inactive screens only.
@@ -124,6 +139,8 @@ private:
     DockModel *m_model;
     NotificationTracker *m_tracker;
     AttentionReveal *m_attentionReveal = nullptr;
+    // One for all docks; exists only while needed.
+    std::unique_ptr<MinimizeWatcher> m_minimizeWatcher;
 
     MonitorMode m_mode = PrimaryOnly;
     // One settings dialog for all docks. Declared before m_shells so it outlives
@@ -133,6 +150,7 @@ private:
     std::unordered_map<QScreen *, std::unique_ptr<DockShell>> m_shells;
     QScreen *m_activeScreen = nullptr;
     QScreen *m_pendingScreen = nullptr;
+    bool m_focusMoved = false; // to another screen; not followed yet
     // Follow Active + Mouse/Composite trigger: one edge strip per screen. The
     // inactive screens' docks are unmapped and get no pointer events.
     std::unordered_map<QScreen *, std::unique_ptr<EdgeTrigger>> m_edgeTriggers;

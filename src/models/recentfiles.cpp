@@ -292,6 +292,25 @@ RecentKind kindOf(const QList<RecentFile> &files)
     return RecentKind::Files;
 }
 
+QStringList resourcesOfKind(const QString &agent, const QString &activity, RecentKind kind)
+{
+    QStringList resources;
+#ifdef KREMA_HAVE_ACTIVITIES_STATS
+    // Without a limit of its own a query stops at 50; 0 is no limit.
+    const Stats::ResultSet results(historyOf(agent, activity) | Terms::Limit(0));
+    for (const auto &result : results) {
+        if (isOfKind(kind, result.url(), result.mimetype())) {
+            resources.append(result.resource());
+        }
+    }
+#else
+    Q_UNUSED(agent)
+    Q_UNUSED(activity)
+    Q_UNUSED(kind)
+#endif
+    return resources;
+}
+
 void forgetRecentFiles(const QString &agent, const QString &activity, RecentKind kind)
 {
 #ifdef KREMA_HAVE_ACTIVITIES_STATS
@@ -302,13 +321,11 @@ void forgetRecentFiles(const QString &agent, const QString &activity, RecentKind
     // Plasma forgets everything here, too. The list shows only the last few
     // entries, so older ones may be of another kind than the title says.
     QMetaObject::invokeMethod(historyReader(), [agent, activity, kind] {
-        const Stats::ResultSet results(historyOf(agent, activity));
-        for (const auto &result : results) {
-            if (isOfKind(kind, result.url(), result.mimetype())) {
-                // Taken as a pattern. Versions of the daemon differ in how to
-                // escape a "*", so it may match similar names of this app, too.
-                Stats::forgetResource(Terms::Activity(activity), Terms::Agent(agent), result.resource());
-            }
+        const QStringList resources = resourcesOfKind(agent, activity, kind);
+        for (const QString &resource : resources) {
+            // Taken as a pattern. Versions of the daemon differ in how to
+            // escape a "*", so it may match similar names of this app, too.
+            Stats::forgetResource(Terms::Activity(activity), Terms::Agent(agent), resource);
         }
     });
 #else

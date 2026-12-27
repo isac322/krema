@@ -7,6 +7,7 @@
 
 #include <QList>
 #include <QString>
+#include <QStringList>
 #include <QUrl>
 
 #include <functional>
@@ -50,6 +51,10 @@ enum class RecentKind {
 };
 /// The narrowest kind that all of @p files are.
 [[nodiscard]] RecentKind kindOf(const QList<RecentFile> &files);
+
+/// Everything of @p kind that @p agent used in @p activity, not only the last
+/// few. Reads the database in the calling thread.
+[[nodiscard]] QStringList resourcesOfKind(const QString &agent, const QString &activity, RecentKind kind);
 
 /// Drop what @p agent used in @p activity, only entries of @p kind.
 void forgetRecentFiles(const QString &agent, const QString &activity, RecentKind kind);

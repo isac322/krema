@@ -190,3 +190,19 @@ TEST_CASE("A list of recent files is named after what all of them are", "[recent
     CHECK(krema::kindOf({server}) == krema::RecentKind::Connections);
     CHECK(krema::kindOf({folder, server}) == krema::RecentKind::Files);
 }
+
+TEST_CASE("Forgetting a kind of recent files finds all of them, however many", "[recent-files]")
+{
+    if (!canRun()) {
+        SKIP("no activity history or no SQLite");
+    }
+    History history;
+    const QString downloads = QStandardPaths::writableLocation(QStandardPaths::DownloadLocation);
+    for (int i = 0; i < 60; ++i) {
+        history.use(downloads + u"/%1.txt"_s.arg(i), 100 + i);
+    }
+    history.use(history.path(u"older.txt"_s), 1);
+
+    CHECK(krema::resourcesOfKind(kApp, kActivity, krema::RecentKind::Downloads).size() == 60);
+    CHECK(krema::resourcesOfKind(kApp, kActivity, krema::RecentKind::Files).size() == 61);
+}

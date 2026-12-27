@@ -20,6 +20,7 @@ KActivities::Stats::forgetResources(query);   // <PlasmaActivities/Stats/Cleanin
   thread that stays.
 - `Terms::Activity::current()` makes a D-Bus call, blocking in a thread without an event loop. Pass the ID that
   `ActivityInfo` of the task manager already knows.
+- A query without `Limit` stops at 50 results. `Limit(0)` means no limit (`limitOffsetSuffix()` in `resultset.cpp`).
 - Entries of deleted files stay in the database.
 - `forgetResources()` sends the URL filter of the query, `*` without one. `kactivitymanagerd` then deletes the scores and events
   of that application and activity, but the matching `ResourceInfo` rows (title and MIME type) of **every** application.

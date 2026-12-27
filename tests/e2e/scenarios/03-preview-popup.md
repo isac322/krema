@@ -547,17 +547,19 @@ another running application sits in front of it in the dock.
 
 ---
 
-## TC PREV-018: Previews without rtkit do not end Krema
+## TC PREV-018: Previews leave a realtime limit to live with
 
-**Precondition:** xdg-desktop-portal runs, `rtkit-daemon` is not installed (`busctl --user get-property org.freedesktop.portal.Desktop /org/freedesktop/portal/desktop org.freedesktop.portal.Realtime RTTimeUSecMax` answers `x 0`).
+**Precondition:** The desktop portal reports a realtime budget (`RTTimeUSecMax` of `org.freedesktop.portal.Realtime`) of 0, as without rtkit; then one of 200000.
 
 **Steps:**
 1. Start Krema, open a window and hover its icon until the preview shows the window.
 2. Read "Max realtime timeout" in `/proc/<pid of Krema>/limits`.
+3. Middle-click the icon and read the environment of the new instance.
 
 **Expected:**
 - The limit is not 0: at 0 the kernel kills Krema sooner or later
+- The new instance has `DISABLE_RTKIT` only with the budget of 0
 
-**Verification:** `/proc`
+**Verification:** `/proc`, a stand-in for the portal
 
 **Automated:** `tests/appium/test_03_preview.py::test_prev018_preview_leaves_a_realtime_limit_to_live_with`

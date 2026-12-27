@@ -33,7 +33,11 @@
 
 #include <QAction>
 #include <QDBusConnection>
-#include <QDBusConnectionInterface>
+#include <QDBusMessage>
+#include <QDBusPendingCallWatcher>
+#include <QDBusPendingReply>
+#include <QDBusServiceWatcher>
+#include <QDBusVariant>
 #include <QIcon>
 #include <QLoggingCategory>
 #include <QQuickStyle>
@@ -209,18 +213,46 @@ void Application::migrateLegacySettings(KremaSettings *settings)
 namespace
 {
 
-// Without rtkit the realtime portal reports a budget of 0 µs, and PipeWire then
-// sets RLIMIT_RTTIME to 0 for the whole process with the first window preview.
-// The kernel answers that with SIGKILL sooner or later, also without realtime
-// threads (flatpak/xdg-desktop-portal#2110). Launched apps may inherit this:
-// they have no rtkit either.
-void keepPipeWireFromZeroRealtimeLimit()
+// The realtime portal can report a budget of 0 µs: without rtkit, or when it
+// could not ask rtkit at its own start (flatpak/xdg-desktop-portal#2110).
+// PipeWire then sets RLIMIT_RTTIME to 0 for the whole process with the first
+// window preview, and the kernel answers that with SIGKILL sooner or later, also
+// without realtime threads. Previews need none, so PipeWire is kept from asking
+// until the portal gives another answer. Launched apps inherit the variable:
+// only a budget of 0, which would kill them as well, may leave it set.
+// PipeWire's development branch after 1.6 still takes the 0, but no longer
+// reads the variable.
+void keepPipeWireFromZeroRealtimeLimit(QObject *parent)
 {
-    const QString rtkit = QStringLiteral("org.freedesktop.RealtimeKit1");
-    const auto *bus = QDBusConnection::systemBus().interface();
-    if (!bus || (!bus->isServiceRegistered(rtkit) && !bus->activatableServiceNames().value().contains(rtkit))) {
-        qputenv("DISABLE_RTKIT", "1");
+    static constexpr const char *variable = "DISABLE_RTKIT";
+    if (qEnvironmentVariableIsSet(variable)) {
+        return; // the user's choice
     }
+    qputenv(variable, "1");
+
+    const QString portal = QStringLiteral("org.freedesktop.portal.Desktop");
+    const auto check = [parent, portal] {
+        QDBusMessage get = QDBusMessage::createMethodCall(portal,
+                                                          QStringLiteral("/org/freedesktop/portal/desktop"),
+                                                          QStringLiteral("org.freedesktop.DBus.Properties"),
+                                                          QStringLiteral("Get"));
+        get << QStringLiteral("org.freedesktop.portal.Realtime") << QStringLiteral("RTTimeUSecMax");
+        // PipeWire asks a running portal only.
+        get.setAutoStartService(false);
+        auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(get), parent);
+        QObject::connect(watcher, &QDBusPendingCallWatcher::finished, parent, [watcher] {
+            watcher->deleteLater();
+            const QDBusPendingReply<QDBusVariant> budget = *watcher;
+            if (budget.isValid() && budget.value().variant().toLongLong() == 0) {
+                qputenv(variable, "1");
+            } else {
+                qunsetenv(variable); // PipeWire leaves the limit alone after an error
+            }
+        });
+    };
+    auto *started = new QDBusServiceWatcher(portal, QDBusConnection::sessionBus(), QDBusServiceWatcher::WatchForRegistration, parent);
+    QObject::connect(started, &QDBusServiceWatcher::serviceRegistered, parent, check);
+    check();
 }
 
 } // namespace
@@ -258,7 +290,7 @@ int Application::run(const KAboutData &aboutData)
     // happen before the first QWindow is created.
     qputenv("QT_WAYLAND_SHELL_INTEGRATION", "layer-shell");
 
-    keepPipeWireFromZeroRealtimeLimit();
+    keepPipeWireFromZeroRealtimeLimit(this);
 
     // Load settings from KConfig (~/.config/kremarc)
     m_settings = std::make_unique<KremaSettings>();

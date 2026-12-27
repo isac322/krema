@@ -10,17 +10,20 @@ events for ``Accessible.announce``.
 
 from __future__ import annotations
 
+import os
+import signal
+import subprocess
+import sys
 import time
 import warnings
 from pathlib import Path
 
 import pytest
-from gi.repository import GLib
 from PIL import Image
 from selenium.common.exceptions import WebDriverException
 from selenium.webdriver.remote.command import Command
 
-from krema_e2e import config, dbus, env, kwin
+from krema_e2e import config, env, kwin
 from krema_e2e import input as inp
 from krema_e2e import preview as pv
 from krema_e2e.krema import Krema, Rect, has_state
@@ -713,29 +716,33 @@ def test_qa_prev02_popup_geometry_after_a_hidden_first_read(krema: Krema, apps: 
 
 
 @pytest.mark.no_krema_autostart
-def test_prev018_preview_leaves_a_realtime_limit_to_live_with(krema: Krema, apps: TestWindows) -> None:
-    """At a limit of 0, which PipeWire sets where rtkit is missing, the kernel kills Krema."""
+@pytest.mark.parametrize("budget", [0, 200000])
+def test_prev018_preview_leaves_a_realtime_limit_to_live_with(krema: Krema, apps: TestWindows, budget: int) -> None:
+    """PipeWire takes the portal's budget as the limit of the whole process, and at 0 the kernel kills it."""
     _require_capture()
-    # PipeWire asks the portal only when it runs already.
-    try:
-        dbus.call("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "StartServiceByName",
-                  "su", "org.freedesktop.portal.Desktop", 0)
-    except GLib.Error as error:
-        pytest.skip(f"no desktop portal: {error.message}")
-    krema.start()
-    apps.open("Red")
-    krema.wait_for_item("Red")
-    pv.open_by_hover(krema, "Red")
+    tool = Path(__file__).parent / "tools/realtime_portal.py"
+    with subprocess.Popen([sys.executable, str(tool), str(budget)], stdout=subprocess.PIPE, text=True) as portal:
+        try:
+            assert portal.stdout.readline() == "ready\n"
+            krema.start()
+            red = apps.open("Red", color="red")
+            krema.wait_for_item("Red")
+            pv.open_by_hover(krema, "Red")
+            _wait_thumbnail_color(krema, "Red", pv.is_red, "prev018")
 
-    assert krema.process is not None
-    process = Path(f"/proc/{krema.process.pid}")
-    # Loaded after module-rt.
-    wait_until(lambda: "libpipewire-module-protocol-native" in (process / "maps").read_text(), message="PipeWire in use")
-    if "module-rt" in [comm.read_text().strip() for comm in process.glob("task/*/comm")]:
+            limits = Path(f"/proc/{krema.process.pid}/limits")
+            hard = wait_stable(
+                lambda: next(line.split()[4] for line in limits.open() if line.startswith("Max realtime timeout"))
+            )
+            assert hard != "0"
 
-        def limit() -> str | None:
-            line = next(line for line in (process / "limits").open() if line.startswith("Max realtime timeout"))
-            hard = line.split()[4]
-            return hard if hard != "unlimited" else None
-
-        assert wait_until(limit, message="realtime limit set by PipeWire") != "0"
+            # A launched application may use realtime threads wherever there is a budget.
+            krema.click_item("Red", button="middle")
+            launched = wait_until(
+                lambda: next((w for w in kwin.app_windows() if w.pid != red.pid), None), message="window of the new instance"
+            )
+            environment = Path(f"/proc/{launched.pid}/environ").read_bytes().split(b"\0")
+            os.kill(launched.pid, signal.SIGTERM)
+            assert (b"DISABLE_RTKIT=1" in environment) == (budget == 0)
+        finally:
+            portal.terminate()

@@ -9,7 +9,7 @@
 - ctx-window-actions: Move to Desktop, Show in Activities and More, as in Plasma's task manager
 - ctx-window-list: The windows of a group, to switch to one
 - ctx-recent-files: Recent files of the app from KDE's activity history
-- ctx-mute: Mute an app that has an audio stream
+- ctx-mute: Mute an app that has an audio stream, unless both the speaker badge and the media controls of previews are off: Krema does not connect to the audio server then
 - ctx-close: Close all windows of the app
 - ctx-settings: Open settings dialog from the dock menu and from every app menu
 - ctx-quit: Quit Krema from the empty-area dock menu only
@@ -434,10 +434,13 @@ widths through `painted_rect`), screenshot (menu entry highlight), krema's
 **Expected:**
 - Each entry changes the window like the same entry of Plasma's task manager; checked entries show the present state.
 - Move to Desktop needs more than one desktop, Show in Activities more than one running activity.
+- New Desktop makes one desktop and moves all windows of the item there.
+- For a group, an activity is added to or removed from each window; its other activities stay.
+- A window of the app that opens while the menu is open is left alone, also by Close.
 - No Titlebar and Frame and Hide from Screencast are missing on a Plasma that cannot do them.
 
 **Verification:** KWin window state
-**Automated:** tests/appium/test_04_context_menu.py::test_ctx014_more_menu_changes_the_window (Minimize, Maximize); the rest is manual.
+**Automated:** tests/appium/test_04_context_menu.py::test_ctx014_more_menu_changes_the_window (Minimize, Maximize); tests/kwin/test_grouped_activation.cpp [context-menu] (New Desktop, windows opened later); tests/unit/test_window_actions.cpp (activities); the rest is manual.
 
 ---
 
@@ -475,6 +478,7 @@ widths through `painted_rect`), screenshot (menu entry highlight), krema's
 - The five files used last are listed, newest first, without the deleted one. The menu opens as fast as without them.
 - The file opens in the app. For the file deleted in step 3 a notification says that it no longer exists.
 - The dead mount delays the first menu by about 50 ms and the next ones not at all; the dock keeps working, and a notification reports that the drive does not respond.
+- "Forget Recent Downloads" (all listed files are downloads) keeps the other entries of the app.
 - After step 5, and in step 6, there is no Recent Files section.
 
 **Verification:** screenshot, KWin window list

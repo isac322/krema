@@ -19,7 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - The right-click menu of an app lists the files it opened last and opens or forgets them. It follows System Settings > Recent Files and leaves out files that no longer exist
 - The right-click menu of an app has the window actions of Plasma's task manager: move to another desktop or activity, move, resize, maximize, minimize, keep above or below others, fullscreen, no titlebar and hide from screencast
 - The right-click menu of an app with several windows lists them, to switch to one
-- The right-click menu of an app that plays sound can mute it
+- The right-click menu of an app that plays sound can mute it, as long as the speaker badge or the media controls of previews are on
 
 ### Changed
 

@@ -25,9 +25,11 @@
 #include <QMimeDatabase>
 #include <QMutex>
 #include <QPointer>
+#include <QStandardPaths>
 #include <QThread>
 #include <QTimer>
 
+#include <algorithm>
 #include <atomic>
 #include <cerrno>
 #include <memory>
@@ -48,6 +50,21 @@ constexpr auto QueryDeadline = 100ms;
 constexpr auto FilesDeadline = 50ms;
 /// A sleeping disk gets this long to answer once the user picked a file on it.
 constexpr auto OpenDeadline = 8s;
+
+bool isOfKind(RecentKind kind, const QUrl &url, const QString &mimeType)
+{
+    switch (kind) {
+    case RecentKind::Files:
+        return true;
+    case RecentKind::Downloads:
+        return url.toLocalFile().startsWith(QStandardPaths::writableLocation(QStandardPaths::DownloadLocation) + QLatin1Char('/'));
+    case RecentKind::Connections:
+        return !url.isLocalFile() && url.fileName().isEmpty();
+    case RecentKind::Places:
+        return mimeType == QLatin1String("inode/directory");
+    }
+    return false;
+}
 
 /// False only for a file that is certainly not there.
 bool mayExist(const QUrl &url)
@@ -263,13 +280,41 @@ void findRecentFiles(QObject *context, const QString &agent, const QString &acti
 #endif
 }
 
-void forgetRecentFiles(const QString &agent, const QString &activity)
+RecentKind kindOf(const QList<RecentFile> &files)
+{
+    for (const RecentKind kind : {RecentKind::Downloads, RecentKind::Connections, RecentKind::Places}) {
+        if (std::ranges::all_of(files, [kind](const RecentFile &file) {
+                return isOfKind(kind, file.url, file.mimeType);
+            })) {
+            return kind;
+        }
+    }
+    return RecentKind::Files;
+}
+
+void forgetRecentFiles(const QString &agent, const QString &activity, RecentKind kind)
 {
 #ifdef KREMA_HAVE_ACTIVITIES_STATS
-    Stats::forgetResources(historyOf(agent, activity));
+    if (kind == RecentKind::Files) {
+        Stats::forgetResources(historyOf(agent, activity)); // the call Plasma makes
+        return;
+    }
+    // Plasma forgets everything here, too. The list shows only the last few
+    // entries, so older ones may be of another kind than the title says.
+    QMetaObject::invokeMethod(historyReader(), [agent, activity, kind] {
+        const Stats::ResultSet results(historyOf(agent, activity));
+        for (const auto &result : results) {
+            if (isOfKind(kind, result.url(), result.mimetype())) {
+                // Taken as a pattern. Versions of the daemon differ in how to
+                // escape a "*", so it may match similar names of this app, too.
+                Stats::forgetResource(Terms::Activity(activity), Terms::Agent(agent), result.resource());
+            }
+        }
+    });
 #else
     Q_UNUSED(agent)
     Q_UNUSED(activity)
+    Q_UNUSED(kind)
 #endif
 }
 

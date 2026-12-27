@@ -12,6 +12,7 @@
 #include <QGuiApplication>
 #include <QSqlDatabase>
 #include <QSqlQuery>
+#include <QStandardPaths>
 #include <QTemporaryDir>
 
 #include <optional>
@@ -173,4 +174,19 @@ TEST_CASE("Recent files stay hidden while the user keeps no history", "[recent-f
 
     history.write(u"kactivitymanagerd-pluginsrc"_s, "[Plugin-org.kde.ActivityManager.Resources.Scoring]\nwhat-to-remember=2\n");
     CHECK(History::names().isEmpty());
+}
+
+TEST_CASE("A list of recent files is named after what all of them are", "[recent-files]")
+{
+    const QString downloads = QStandardPaths::writableLocation(QStandardPaths::DownloadLocation);
+    const krema::RecentFile download{.url = QUrl::fromLocalFile(downloads + u"/a.txt"_s), .name = {}, .icon = {}, .mimeType = u"text/plain"_s};
+    const krema::RecentFile lookalike{.url = QUrl::fromLocalFile(downloads + u"-old/a.txt"_s), .name = {}, .icon = {}, .mimeType = u"text/plain"_s};
+    const krema::RecentFile folder{.url = QUrl::fromLocalFile(u"/srv"_s), .name = {}, .icon = {}, .mimeType = u"inode/directory"_s};
+    const krema::RecentFile server{.url = QUrl(u"sftp://example.org"_s), .name = {}, .icon = {}, .mimeType = {}};
+
+    CHECK(krema::kindOf({download}) == krema::RecentKind::Downloads);
+    CHECK(krema::kindOf({download, lookalike}) == krema::RecentKind::Files);
+    CHECK(krema::kindOf({folder}) == krema::RecentKind::Places);
+    CHECK(krema::kindOf({server}) == krema::RecentKind::Connections);
+    CHECK(krema::kindOf({folder, server}) == krema::RecentKind::Files);
 }

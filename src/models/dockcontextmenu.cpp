@@ -23,12 +23,10 @@
 #include <QIcon>
 #include <QKeyEvent>
 #include <QMenu>
-#include <QStandardPaths>
 #include <QUrl>
 #include <QUuid>
 #include <QWindow>
 
-#include <algorithm>
 #include <utility>
 
 namespace krema
@@ -68,25 +66,18 @@ QMenu *createMenu(const QString &title)
     return menu;
 }
 
-/// Title of the recent files and text of the entry that forgets them, which
-/// name what they are as in Plasma's task manager.
-std::pair<QString, QString> recentFilesTexts(const QList<RecentFile> &files)
+/// Title of the recent files and text of the entry that forgets them.
+std::pair<QString, QString> recentFilesTexts(RecentKind kind)
 {
-    const QString downloads = QStandardPaths::writableLocation(QStandardPaths::DownloadLocation) + QLatin1Char('/');
-    if (std::ranges::all_of(files, [&downloads](const RecentFile &file) {
-            return file.url.toLocalFile().startsWith(downloads);
-        })) {
+    switch (kind) {
+    case RecentKind::Downloads:
         return {i18nc("@title:group for section of menu items", "Recent Downloads"), i18nc("@action:inmenu", "Forget Recent Downloads")};
-    }
-    if (std::ranges::all_of(files, [](const RecentFile &file) {
-            return !file.url.isLocalFile() && file.url.fileName().isEmpty();
-        })) {
+    case RecentKind::Connections:
         return {i18nc("@title:group for section of menu items", "Recent Connections"), i18nc("@action:inmenu", "Forget Recent Connections")};
-    }
-    if (std::ranges::all_of(files, [](const RecentFile &file) {
-            return file.mimeType == QLatin1String("inode/directory");
-        })) {
+    case RecentKind::Places:
         return {i18nc("@title:group for section of menu items", "Recent Places"), i18nc("@action:inmenu", "Forget Recent Places")};
+    case RecentKind::Files:
+        break;
     }
     return {i18nc("@title:group for section of menu items", "Recent Files"), i18nc("@action:inmenu", "Forget Recent Files")};
 }
@@ -211,7 +202,8 @@ void DockContextMenu::addRecentFiles(QMenu *menu, QAction *actionsTitle, const K
             return; // the user has moved on
         }
         if (!files.isEmpty()) {
-            const auto [title, forget] = recentFilesTexts(files);
+            const RecentKind kind = kindOf(files);
+            const auto [title, forget] = recentFilesTexts(kind);
             menu->insertSection(actionsTitle, title);
             for (const RecentFile &file : files) {
                 auto *action = new QAction(QIcon::fromTheme(file.icon), menuText(file.name, menu->fontMetrics()), menu);
@@ -222,8 +214,8 @@ void DockContextMenu::addRecentFiles(QMenu *menu, QAction *actionsTitle, const K
             }
             menu->insertSeparator(actionsTitle);
             auto *action = new QAction(QIcon::fromTheme(QStringLiteral("edit-clear-history")), forget, menu);
-            connect(action, &QAction::triggered, this, [agent, activity] {
-                forgetRecentFiles(agent, activity);
+            connect(action, &QAction::triggered, this, [agent, activity, kind] {
+                forgetRecentFiles(agent, activity, kind);
             });
             menu->insertAction(actionsTitle, action);
             actionsTitle->setVisible(true);

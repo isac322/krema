@@ -21,6 +21,11 @@ KActivities::Stats::forgetResources(query);   // <PlasmaActivities/Stats/Cleanin
 - `Terms::Activity::current()` makes a D-Bus call, blocking in a thread without an event loop. Pass the ID that
   `ActivityInfo` of the task manager already knows.
 - Entries of deleted files stay in the database.
+- `forgetResources()` sends the URL filter of the query, `*` without one. `kactivitymanagerd` then deletes the scores and events
+  of that application and activity, but the matching `ResourceInfo` rows (title and MIME type) of **every** application.
+  Plasma's task manager makes this call for all its "Forget Recent ..." entries. Krema makes it for "Forget Recent Files" only;
+  for downloads, connections and places it calls `forgetResource()` for each entry of that kind. The resource is a pattern: `*`
+  matches anything. Do not escape: `kactivitymanagerd` 6.8 escapes `\` itself, 6.3 does not.
 - `KIO::iconNameForUrl()` and the start of `KIO::ApplicationLauncherJob` look at a local file in the calling thread. On a mount
   that does not answer they block.
 

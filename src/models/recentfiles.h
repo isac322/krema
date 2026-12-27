@@ -41,8 +41,18 @@ inline constexpr int MaxRecentFiles = 5;
  */
 void findRecentFiles(QObject *context, const QString &agent, const QString &activity, std::function<void(const QList<RecentFile> &)> done);
 
-/// Drop the history of @p agent in @p activity.
-void forgetRecentFiles(const QString &agent, const QString &activity);
+/// What the title of a list says about it, as in Plasma's task manager.
+enum class RecentKind {
+    Files, ///< anything
+    Downloads,
+    Connections, ///< other machines
+    Places, ///< folders
+};
+/// The narrowest kind that all of @p files are.
+[[nodiscard]] RecentKind kindOf(const QList<RecentFile> &files);
+
+/// Drop what @p agent used in @p activity, only entries of @p kind.
+void forgetRecentFiles(const QString &agent, const QString &activity, RecentKind kind);
 
 /// Open @p file with @p service, or with the default application if @p service
 /// only creates such files. Errors become notifications.

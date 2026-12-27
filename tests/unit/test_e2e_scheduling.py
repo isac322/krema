@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 Krema Contributors
-"""Headless contracts for E2E dynamic workqueue, multi-output discovery, and KWin oracle waits."""
+"""Headless contracts for E2E dynamic workqueue, worker pool, multi-output discovery, and KWin oracle waits."""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ import textwrap
 import time
 import unittest
 import xml.etree.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 APPIUM_DIR = Path(__file__).resolve().parents[1] / "appium"
@@ -22,6 +23,8 @@ if str(APPIUM_DIR) not in sys.path:
 
 from gi.repository import GLib  # noqa: E402
 from krema_e2e import kwin  # noqa: E402
+
+POOL_SCRIPT = APPIUM_DIR.parent / "distro" / "e2e-pool.sh"
 
 
 SUITE_CONFTEST = textwrap.dedent(
@@ -114,6 +117,20 @@ SUITE_MOD_B = textwrap.dedent(
 )
 
 
+#: A stand-in for the session entrypoint.sh starts; nothing listens there.
+SESSION_ENV = {
+    "XDG_RUNTIME_DIR": "/nonexistent",
+    "WAYLAND_DISPLAY": "wayland-e2e",
+    "DBUS_SESSION_BUS_ADDRESS": "unix:path=/nonexistent/bus",
+    "KREMA_E2E_SESSION": "/nonexistent wayland-e2e unix:path=/nonexistent/bus",
+    "XDG_CONFIG_HOME": "/nonexistent/config",
+    "XDG_DATA_HOME": "/nonexistent/data",
+    "XDG_CACHE_HOME": "/nonexistent/cache",
+    "XDG_STATE_HOME": "/nonexistent/state",
+    "KREMA_E2E_HOMES": "/nonexistent/config /nonexistent/data /nonexistent/cache /nonexistent/state",
+}
+
+
 def _write_suite(root: Path) -> Path:
     suite = root / "suite"
     suite.mkdir()
@@ -124,20 +141,44 @@ def _write_suite(root: Path) -> Path:
     return suite
 
 
-def _run_pytest(suite: Path, args: list[str], extra_env: dict[str, str]) -> subprocess.CompletedProcess[str]:
+def _pytest_env(extra_env: dict[str, str]) -> dict[str, str]:
     env = os.environ.copy()
     env.pop("KREMA_E2E_SHARD", None)
     env.pop("KREMA_E2E_WORKQUEUE", None)
+    env.pop("WAYLAND_SOCKET", None)
+    env.update(SESSION_ENV)
     env["KREMA_E2E_OUTPUT_COUNT"] = "1"
     env["PYTHONPATH"] = str(APPIUM_DIR) + (
         os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else ""
     )
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     env.update(extra_env)
+    return env
+
+
+def _run_pytest(suite: Path, args: list[str], extra_env: dict[str, str]) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         [sys.executable, "-m", "pytest", *args],
         cwd=suite,
-        env=env,
+        env=_pytest_env(extra_env),
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+
+
+def _run_pool(
+    root: Path, workers: int, session: str, queues: list[str], extra_env: dict[str, str] | None = None
+) -> subprocess.CompletedProcess[str]:
+    """Run e2e_pool with the bash function body ``session`` ($1 queue, $2
+    worker) as its session command; ``$LOG`` is ``root/log``."""
+    state = root / "state"
+    state.mkdir()
+    script = f'set -euo pipefail\n. "$0"\nsession() {{\n{session}\n}}\ne2e_pool "$@"\n'
+    return subprocess.run(
+        ["bash", "-c", script, str(POOL_SCRIPT), str(workers), str(state), str(root / "durations.tsv"), "session", *queues],
+        cwd=root,
+        env=_pytest_env({"LOG": str(root / "log"), **(extra_env or {})}),
         capture_output=True,
         text=True,
         timeout=30,
@@ -166,7 +207,7 @@ class MultiOutputDiscoveryAndFilterTests(unittest.TestCase):
             out_all = root / "all-outputs.txt"
             res = _run_pytest(suite, ["--list-multi-outputs", str(out_all)], {})
             self.assertEqual(res.returncode, 0, res.stderr + res.stdout)
-            self.assertEqual(out_all.read_text(encoding="utf-8").splitlines(), ["2", "3", "4"])
+            self.assertEqual(out_all.read_text(encoding="utf-8").splitlines(), ["1\t9", "2\t1", "3\t1", "4\t1"])
 
             out_filtered = root / "filtered-outputs.txt"
             res_filtered = _run_pytest(
@@ -175,7 +216,7 @@ class MultiOutputDiscoveryAndFilterTests(unittest.TestCase):
                 {},
             )
             self.assertEqual(res_filtered.returncode, 0, res_filtered.stderr + res_filtered.stdout)
-            self.assertEqual(out_filtered.read_text(encoding="utf-8"), "")
+            self.assertEqual(out_filtered.read_text(encoding="utf-8"), "1\t6\n")
 
     def test_only_matching_outputs_selects_exact_output_topology_without_skips(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -212,6 +253,8 @@ class DynamicWorkqueueTests(unittest.TestCase):
             log_dir.mkdir()
 
             base_env = os.environ.copy()
+            base_env.pop("WAYLAND_SOCKET", None)
+            base_env.update(SESSION_ENV)
             base_env["KREMA_E2E_OUTPUT_COUNT"] = "1"
             base_env["KREMA_E2E_WORKQUEUE"] = str(queue_dir)
             base_env["SCHED_TEST_LOG_DIR"] = str(log_dir)
@@ -310,6 +353,229 @@ class DynamicWorkqueueTests(unittest.TestCase):
             ]
             self.assertEqual(events[0], "session_setup")
             self.assertEqual(events[-1], "session_teardown")
+
+
+    def test_refuses_a_queue_with_another_collection(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            suite = _write_suite(root)
+            queue_dir = root / "workqueue"
+            queue_dir.mkdir()
+            (queue_dir / "collected").write_text("test_other.py::test_other\n", encoding="utf-8")
+            res = _run_pytest(suite, [], {"KREMA_E2E_WORKQUEUE": str(queue_dir)})
+            self.assertEqual(res.returncode, 4, res.stderr + res.stdout)
+            self.assertEqual(list(queue_dir.glob("claim-*")), [])
+
+
+class WorkerPoolTests(unittest.TestCase):
+    def test_workers_drain_every_queue_and_run_each_test_once(self) -> None:
+        session = textwrap.dedent(
+            """\
+            local outputs=1 rc=0
+            local -a args=()
+            if [[ "$1" != main ]]; then
+                outputs="$1"
+                args=(--only-matching-outputs)
+            fi
+            echo "start $1 $2" >>"$LOG"
+            (cd suite && KREMA_E2E_OUTPUT_COUNT="$outputs" \\
+                "$PYTHON" -m pytest --junitxml="$REPORTS/$1-$2.xml" "${args[@]}") || rc=$?
+            echo "end $1 $2" >>"$LOG"
+            return "$rc"
+            """
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _write_suite(root)
+            reports = root / "reports"
+            reports.mkdir()
+            res = _run_pool(
+                root, 2, session, ["2:1", "3:1", "4:1", "main:9"], {"PYTHON": sys.executable, "REPORTS": str(reports)}
+            )
+            self.assertEqual(res.returncode, 0, res.stderr + res.stdout)
+
+            seen: dict[str, list[str]] = {"passed": [], "skipped": [], "failed": []}
+            for report in reports.glob("*.xml"):
+                for case, status in _junit_cases(report).items():
+                    seen[status].append(case)
+                    if status == "skipped":
+                        self.assertTrue(report.name.startswith("main-"), f"{case} skipped in {report.name}")
+            self.assertEqual(len(seen["passed"]), 12)
+            self.assertEqual(len(set(seen["passed"])), 12)
+            self.assertEqual(
+                sorted(case.rsplit("::", 1)[1] for case in seen["skipped"]),
+                ["test_a2_two_outputs", "test_a3_four_outputs", "test_b_three_outputs"],
+            )
+            self.assertEqual(seen["failed"], [])
+
+            running = 0
+            for line in (root / "log").read_text(encoding="utf-8").splitlines():
+                running += 1 if line.startswith("start ") else -1
+                self.assertLessEqual(running, 2)
+
+    def test_claims_the_longest_tests_first_and_updates_the_durations(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _write_suite(root)
+            durations = root / "durations.tsv"
+            earlier = {
+                "test_alpha.py::test_a1": 1.0,
+                "test_beta.py::test_b_param[3]": 9.0,
+                "test_beta.py::test_b_param[1]": 5.0,
+                "test_gone.py::test_old": 3.0,
+            }
+            durations.write_text("".join(f"{s}\t{n}\n" for n, s in earlier.items()), encoding="utf-8")
+            session = f'"{sys.executable}" -m pytest suite --rootdir suite -q -k "a1 or b_param"'
+            res = _run_pool(root, 1, session, ["main:7"])
+            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+            order = (root / "state/queue-main/collected").read_text(encoding="utf-8").splitlines()
+            # A test without a duration may be long.
+            self.assertEqual(order[:4], [f"test_beta.py::test_b_param[{i}]" for i in (0, 2, 4, 5)])
+            self.assertEqual(order[4:], ["test_beta.py::test_b_param[3]", "test_beta.py::test_b_param[1]", "test_alpha.py::test_a1"])
+            saved = dict(line.split("\t")[::-1] for line in durations.read_text(encoding="utf-8").splitlines())
+            self.assertEqual(set(saved), {*order, "test_gone.py::test_old"})
+            self.assertEqual(float(saved["test_gone.py::test_old"]), 3.0)
+            self.assertLess(float(saved["test_beta.py::test_b_param[3]"]), 9.0)
+
+    def test_worker_joins_a_queue_with_unclaimed_tests(self) -> None:
+        # Worker 1 only ends once worker 0, done with x, has claimed y's second test.
+        session = textwrap.dedent(
+            """\
+            local queue="$KREMA_E2E_WORKQUEUE"
+            echo "$1 $2" >>"$LOG"
+            case "$1 $2" in
+                "x 0") echo t0 >"$queue/collected"; : >"$queue/claim-00000" ;;
+                "y 1")
+                    : >"$queue/claim-00000"
+                    printf 't0\\nt1\\n' >"$queue/draft"
+                    mv "$queue/draft" "$queue/collected"  # never seen half-written
+                    until [[ -e "$queue/claim-00001" ]]; do sleep 0.01; done ;;
+                "y 0")
+                    : >"$queue/claim-00001" ;;
+            esac
+            """
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            res = _run_pool(root, 2, session, ["x:1", "y:2"])
+            self.assertEqual(res.returncode, 0, res.stderr + res.stdout)
+            self.assertEqual(sorted((root / "log").read_text(encoding="utf-8").splitlines()), ["x 0", "y 0", "y 1"])
+
+    def test_no_session_for_a_drained_queue(self) -> None:
+        # Both sessions end only when both queues are drained.
+        session = textwrap.dedent(
+            """\
+            echo "$1 $2" >>"$LOG"
+            : >"$KREMA_E2E_WORKQUEUE/claim-00000"
+            echo t0 >"$KREMA_E2E_WORKQUEUE/collected"
+            until [[ -s state/queue-x/collected && -s state/queue-y/collected ]]; do sleep 0.01; done
+            """
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            res = _run_pool(root, 2, session, ["x:1", "y:1"])
+            self.assertEqual(res.returncode, 0, res.stderr + res.stdout)
+            self.assertEqual(sorted((root / "log").read_text(encoding="utf-8").splitlines()), ["x 0", "y 1"])
+
+    def test_fails_when_a_collected_test_was_never_claimed(self) -> None:
+        session = 'printf "t0\\nt1\\n" >"$KREMA_E2E_WORKQUEUE/collected"; : >"$KREMA_E2E_WORKQUEUE/claim-00000"'
+        with tempfile.TemporaryDirectory() as tmp:
+            res = _run_pool(Path(tmp), 1, session, ["main:2"])
+            self.assertEqual(res.returncode, 1, res.stderr + res.stdout)
+            self.assertIn("t1", res.stderr.splitlines())
+            self.assertNotIn("t0", res.stderr.splitlines())
+
+    def test_spreads_first_sessions_and_fails_without_a_collection(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            res = _run_pool(root, 5, 'echo "$1 $2" >>"$LOG"', ["2:30", "3:1", "main:300"])
+            self.assertEqual(res.returncode, 1, res.stderr + res.stdout)
+            self.assertEqual(res.stderr.count("no session collected"), 3)
+            first: dict[str, str] = {}
+            for line in (root / "log").read_text(encoding="utf-8").splitlines():
+                queue, worker = line.split()
+                first.setdefault(worker, queue)
+            self.assertEqual(first, {"0": "2", "1": "3", "2": "main", "3": "main", "4": "main"})
+
+    def test_failed_session_or_killed_worker_fails_a_fully_claimed_run(self) -> None:
+        for what, end in {"failed session": "return 3", "killed worker": 'kill -KILL "$BASHPID"'}.items():
+            with self.subTest(what), tempfile.TemporaryDirectory() as tmp:
+                session = (
+                    'echo t0 >"$KREMA_E2E_WORKQUEUE/collected"; : >"$KREMA_E2E_WORKQUEUE/claim-00000"\n'
+                    f'[[ "$1" != x ]] || {end}'
+                )
+                res = _run_pool(Path(tmp), 2, session, ["x:1", "y:1"])
+                self.assertEqual(res.returncode, 1, res.stderr + res.stdout)
+                self.assertNotIn("error:", res.stderr)  # fails by exit status alone
+
+
+class PrivateSessionTests(unittest.TestCase):
+    def test_refuses_another_session_before_any_fixture(self) -> None:
+        cases = {
+            "no harness": {"KREMA_E2E_SESSION": ""},
+            "another bus": {"DBUS_SESSION_BUS_ADDRESS": "unix:path=/nonexistent/host-bus"},
+            "another compositor": {"WAYLAND_DISPLAY": "wayland-0"},
+            "another runtime directory": {"XDG_RUNTIME_DIR": "/nonexistent/host"},
+            "an inherited Wayland connection": {"WAYLAND_SOCKET": "99"},
+            "no config home": {"XDG_CONFIG_HOME": ""},
+            "another config home": {"XDG_CONFIG_HOME": "/nonexistent/host"},
+        }
+
+        def refused(case: tuple[bool, dict[str, str]]) -> tuple[subprocess.CompletedProcess[str], list[Path]]:
+            workqueue, env = case
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                suite = _write_suite(root)
+                if workqueue:
+                    (root / "queue").mkdir()
+                    env = {**env, "KREMA_E2E_WORKQUEUE": str(root / "queue")}
+                res = _run_pytest(suite, [], {**env, "SCHED_TEST_LOG_DIR": str(root)})
+                return res, list(root.glob("*.jsonl"))
+
+        runs = [(workqueue, what) for workqueue in (False, True) for what in cases]
+        # Independent pytest processes, which mostly import.
+        with ThreadPoolExecutor(os.cpu_count()) as pool:
+            results = pool.map(refused, [(workqueue, cases[what]) for workqueue, what in runs])
+            for (workqueue, what), (res, logs) in zip(runs, results, strict=True):
+                with self.subTest(what, workqueue=workqueue):
+                    self.assertEqual(res.returncode, 4, res.stderr + res.stdout)
+                    self.assertIn("run-e2e.sh", res.stderr + res.stdout)
+                    self.assertEqual(logs, [], "a fixture ran")
+
+    def test_helpers_refuse_another_session(self) -> None:
+        tests = APPIUM_DIR.parent
+        for script in ("appium/tools/file_transfer_portal.py", "notification/notify.py"):
+            for what, change in {
+                "no harness": {"KREMA_E2E_SESSION": ""},
+                "another bus": {"DBUS_SESSION_BUS_ADDRESS": "unix:path=/nonexistent/host-bus"},
+            }.items():
+                with self.subTest(script, what=what):
+                    res = subprocess.run(
+                        [sys.executable, str(tests / script), "notify"],
+                        env={**os.environ, **SESSION_ENV, **change},
+                        capture_output=True, text=True, timeout=30,
+                    )
+                    self.assertEqual(res.returncode, 1, res.stderr)
+                    self.assertIn("Refusing to run", res.stderr)
+
+    def test_collects_anywhere(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            res = _run_pytest(
+                _write_suite(root), ["--collect-only", "-q"], {"KREMA_E2E_SESSION": "", "SCHED_TEST_LOG_DIR": tmp}
+            )
+            self.assertEqual(res.returncode, 0, res.stderr + res.stdout)
+            self.assertIn("test_a1", res.stdout)
+            self.assertEqual(list(root.glob("*.jsonl")), [])
+
+    def test_collect_only_leaves_nothing_to_claim_in_a_queue(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            queue_dir = root / "workqueue"
+            queue_dir.mkdir()
+            res = _run_pytest(_write_suite(root), ["--collect-only", "-q"], {"KREMA_E2E_WORKQUEUE": str(queue_dir)})
+            self.assertEqual(res.returncode, 0, res.stderr + res.stdout)
+            self.assertEqual([(p.name, p.read_text(encoding="utf-8")) for p in queue_dir.iterdir()], [("collected", "")])
 
 
 class EventDrivenOraclePumpTests(unittest.TestCase):

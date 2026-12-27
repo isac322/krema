@@ -4,7 +4,7 @@
 # GUI integration tests: real dock shells on a private KWin virtual compositor.
 # Tests use two outputs by default; selected-monitor coverage uses three.
 find_program(KWIN_WAYLAND_EXECUTABLE kwin_wayland)
-find_program(DBUS_RUN_SESSION_EXECUTABLE dbus-run-session)
+find_program(DBUS_DAEMON_EXECUTABLE dbus-daemon)
 find_package(Qt6 REQUIRED COMPONENTS Test)
 
 add_executable(krema_kwin_tests
@@ -179,80 +179,81 @@ target_link_libraries(krema_window_hider_tests PRIVATE
     krema_lib
 )
 
-if(KWIN_WAYLAND_EXECUTABLE AND DBUS_RUN_SESSION_EXECUTABLE)
-    add_test(NAME krema_kwin_tests
-        COMMAND ${DBUS_RUN_SESSION_EXECUTABLE} -- ${CMAKE_SOURCE_DIR}/tests/run-with-kwin.sh $<TARGET_FILE:krema_kwin_tests>
+if(KWIN_WAYLAND_EXECUTABLE AND DBUS_DAEMON_EXECUTABLE)
+    # Each executable of this directory, so that a new one cannot be forgotten.
+    set(guarded_tests)
+    get_property(targets DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
+    foreach(target IN LISTS targets)
+        get_target_property(type ${target} TYPE)
+        if(type STREQUAL "EXECUTABLE")
+            list(APPEND guarded_tests $<TARGET_FILE:${target}>)
+            # catch_discover_tests() has no launcher option of its own: this
+            # property is what it puts in front of the program, both to list the
+            # test cases after the build and to run each of them. The programs
+            # refuse to do either outside the private session.
+            set_property(TARGET ${target} PROPERTY
+                CROSSCOMPILING_EMULATOR ${CMAKE_SOURCE_DIR}/tests/run-with-kwin.sh)
+        endif()
+    endforeach()
+    add_test(NAME krema_kwin_test_isolation
+        COMMAND ${CMAKE_SOURCE_DIR}/tests/run-with-kwin.sh ${CMAKE_SOURCE_DIR}/tests/test-isolation.sh ${guarded_tests}
     )
-    add_test(NAME krema_selected_output_tests
-        COMMAND ${DBUS_RUN_SESSION_EXECUTABLE} -- ${CMAKE_SOURCE_DIR}/tests/run-with-kwin.sh $<TARGET_FILE:krema_selected_output_tests>
+    set_tests_properties(krema_kwin_test_isolation PROPERTIES TIMEOUT 300)
+
+    # The cases mostly wait, so each is a CTest test with a session of its own
+    # and they run in parallel. The prefix keeps "ctest -R <program>" working.
+    foreach(target IN ITEMS
+        krema_kwin_tests
+        krema_grouped_activation_tests
+        krema_launch_in_place_tests
+        krema_hittest_tests
+        krema_panel_margin_tests
     )
-    set_tests_properties(krema_selected_output_tests PROPERTIES
-        TIMEOUT 300
-        ENVIRONMENT "KREMA_TEST_OUTPUT_COUNT=3"
+        catch_discover_tests(${target}
+            TEST_PREFIX "${target}: "
+            DISCOVERY_MODE POST_BUILD
+            PROPERTIES TIMEOUT 300
+        )
+    endforeach()
+    foreach(target IN ITEMS krema_tooltip_tests krema_preview_tests)
+        catch_discover_tests(${target}
+            TEST_PREFIX "${target}: "
+            DISCOVERY_MODE POST_BUILD
+            PROPERTIES TIMEOUT 120
+        )
+    endforeach()
+    foreach(target IN ITEMS krema_showdesktop_tests krema_delegate_geometry_tests)
+        catch_discover_tests(${target}
+            TEST_PREFIX "${target}: "
+            DISCOVERY_MODE POST_BUILD
+            PROPERTIES
+                TIMEOUT 120
+                ENVIRONMENT "KREMA_TEST_KWIN_EFFECTS=${CMAKE_CURRENT_SOURCE_DIR}/effects"
+        )
+    endforeach()
+    catch_discover_tests(krema_selected_output_tests
+        TEST_PREFIX "krema_selected_output_tests: "
+        DISCOVERY_MODE POST_BUILD
+        PROPERTIES
+            TIMEOUT 300
+            ENVIRONMENT "KREMA_TEST_OUTPUT_COUNT=3"
     )
 
-    set_tests_properties(krema_kwin_tests PROPERTIES TIMEOUT 300)
-
-    add_test(NAME krema_grouped_activation_tests
-        COMMAND ${DBUS_RUN_SESSION_EXECUTABLE} -- ${CMAKE_SOURCE_DIR}/tests/run-with-kwin.sh $<TARGET_FILE:krema_grouped_activation_tests>
+    # Catch2 exits with 4 when the test case was skipped: TaskManager reports no
+    # raw icon, this KWin cannot blur, or there is no render thread. Catch2 sets
+    # this itself only since 3.7.
+    catch_discover_tests(krema_task_icons_tests
+        TEST_PREFIX "krema_task_icons_tests: "
+        DISCOVERY_MODE POST_BUILD
+        PROPERTIES TIMEOUT 300 SKIP_RETURN_CODE 4
     )
-    set_tests_properties(krema_grouped_activation_tests PROPERTIES TIMEOUT 300)
-    add_test(NAME krema_task_icons_tests
-        COMMAND ${DBUS_RUN_SESSION_EXECUTABLE} -- ${CMAKE_SOURCE_DIR}/tests/run-with-kwin.sh $<TARGET_FILE:krema_task_icons_tests>
-    )
-    set_tests_properties(krema_task_icons_tests PROPERTIES TIMEOUT 300)
-    add_test(NAME krema_launch_in_place_tests
-        COMMAND ${DBUS_RUN_SESSION_EXECUTABLE} -- ${CMAKE_SOURCE_DIR}/tests/run-with-kwin.sh $<TARGET_FILE:krema_launch_in_place_tests>
-    )
-    set_tests_properties(krema_launch_in_place_tests PROPERTIES TIMEOUT 300)
-
-
-    add_test(NAME krema_showdesktop_tests
-        COMMAND ${DBUS_RUN_SESSION_EXECUTABLE} -- ${CMAKE_SOURCE_DIR}/tests/run-with-kwin.sh $<TARGET_FILE:krema_showdesktop_tests>
-    )
-    set_tests_properties(krema_showdesktop_tests PROPERTIES
-        TIMEOUT 120
-        ENVIRONMENT "KREMA_TEST_KWIN_EFFECTS=${CMAKE_CURRENT_SOURCE_DIR}/effects"
-    )
-
-    add_test(NAME krema_background_blur_tests
-        COMMAND ${DBUS_RUN_SESSION_EXECUTABLE} -- ${CMAKE_SOURCE_DIR}/tests/run-with-kwin.sh $<TARGET_FILE:krema_background_blur_tests>
-    )
-    # Catch2 exits with 4 when every test case was skipped: this KWin cannot blur.
-    set_tests_properties(krema_background_blur_tests PROPERTIES TIMEOUT 120 SKIP_RETURN_CODE 4)
-    add_test(NAME krema_tooltip_tests
-        COMMAND ${DBUS_RUN_SESSION_EXECUTABLE} -- ${CMAKE_SOURCE_DIR}/tests/run-with-kwin.sh $<TARGET_FILE:krema_tooltip_tests>
-    )
-    set_tests_properties(krema_tooltip_tests PROPERTIES TIMEOUT 120)
-
-    add_test(NAME krema_hittest_tests
-        COMMAND ${DBUS_RUN_SESSION_EXECUTABLE} -- ${CMAKE_SOURCE_DIR}/tests/run-with-kwin.sh $<TARGET_FILE:krema_hittest_tests>
-    )
-    set_tests_properties(krema_hittest_tests PROPERTIES TIMEOUT 300)
-
-    add_test(NAME krema_preview_tests
-        COMMAND ${DBUS_RUN_SESSION_EXECUTABLE} -- ${CMAKE_SOURCE_DIR}/tests/run-with-kwin.sh $<TARGET_FILE:krema_preview_tests>
-    )
-    set_tests_properties(krema_preview_tests PROPERTIES TIMEOUT 120)
-
-    add_test(NAME krema_delegate_geometry_tests
-        COMMAND ${DBUS_RUN_SESSION_EXECUTABLE} -- ${CMAKE_SOURCE_DIR}/tests/run-with-kwin.sh $<TARGET_FILE:krema_delegate_geometry_tests>
-    )
-    set_tests_properties(krema_delegate_geometry_tests PROPERTIES
-        TIMEOUT 120
-        ENVIRONMENT "KREMA_TEST_KWIN_EFFECTS=${CMAKE_CURRENT_SOURCE_DIR}/effects"
-    )
-
-    add_test(NAME krema_panel_margin_tests
-        COMMAND ${DBUS_RUN_SESSION_EXECUTABLE} -- ${CMAKE_SOURCE_DIR}/tests/run-with-kwin.sh $<TARGET_FILE:krema_panel_margin_tests>
-    )
-    set_tests_properties(krema_panel_margin_tests PROPERTIES TIMEOUT 300)
-
-    add_test(NAME krema_window_hider_tests
-        COMMAND ${DBUS_RUN_SESSION_EXECUTABLE} -- ${CMAKE_SOURCE_DIR}/tests/run-with-kwin.sh $<TARGET_FILE:krema_window_hider_tests>
-    )
-    # 4: every test case was skipped, without a render thread.
-    set_tests_properties(krema_window_hider_tests PROPERTIES TIMEOUT 120 SKIP_RETURN_CODE 4)
+    foreach(target IN ITEMS krema_background_blur_tests krema_window_hider_tests)
+        catch_discover_tests(${target}
+            TEST_PREFIX "${target}: "
+            DISCOVERY_MODE POST_BUILD
+            PROPERTIES TIMEOUT 120 SKIP_RETURN_CODE 4
+        )
+    endforeach()
 else()
-    message(STATUS "kwin_wayland or dbus-run-session not found: krema_kwin_tests, krema_selected_output_tests, krema_grouped_activation_tests, krema_task_icons_tests, krema_launch_in_place_tests, krema_showdesktop_tests, krema_background_blur_tests, krema_tooltip_tests, krema_hittest_tests, krema_preview_tests, krema_delegate_geometry_tests, krema_panel_margin_tests and krema_window_hider_tests are built but not registered with CTest")
+    message(STATUS "kwin_wayland or dbus-daemon not found: krema_kwin_tests, krema_selected_output_tests, krema_grouped_activation_tests, krema_task_icons_tests, krema_launch_in_place_tests, krema_showdesktop_tests, krema_background_blur_tests, krema_tooltip_tests, krema_hittest_tests, krema_preview_tests, krema_delegate_geometry_tests, krema_panel_margin_tests and krema_window_hider_tests are built but not registered with CTest")
 endif()

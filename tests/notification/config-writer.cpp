@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Krema Contributors
 
+#include "../isolatedsession.h"
+
 #include <KConfigGroup>
 #include <KSharedConfig>
 
@@ -12,6 +14,8 @@
 
 int main(int argc, char **argv)
 {
+    krema::test::requireE2eSession();
+
     QCoreApplication application(argc, argv);
     const auto arguments = application.arguments();
     const bool clear = arguments.size() == 2 && arguments.at(1) == QStringLiteral("--clear");

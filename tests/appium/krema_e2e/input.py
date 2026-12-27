@@ -365,7 +365,13 @@ def line(start: tuple[int, int], end: tuple[int, int], steps: int) -> list[tuple
 
 def click(x: int | None = None, y: int | None = None, button: str = "left", count: int = 1, hold_ms: int = 0) -> None:
     """Click ``button`` (left/middle/right/back/forward) ``count`` times at
-    (x, y), or at the current position when x/y are None."""
+    (x, y), or at the current position when x/y are None.
+
+    Wait for an effect of the click before sending keys that depend on it. Qt
+    delays a pointer frame that it reads within 100 us of the one before
+    (QWaylandEventCompressionPrivate), but not key events. If the client was
+    busy and reads click and keys in one go, the release comes after the keys,
+    and a text field then drops the selection of a Ctrl+A."""
     global _pointer
     actions: list[dict] = []
     if x is not None and y is not None:

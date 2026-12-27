@@ -52,7 +52,7 @@ Krema brings back the beloved dock experience for KDE Plasma users who miss Latt
 
 ### Core Dock
 - **Parabolic Zoom** — macOS-style magnification on hover that pushes neighbouring icons aside, with an optional in-place style
-- **Zoom Animation** — Pick a hover zoom preset: Natural (default, eases in and out like the macOS Dock), Quick, Relaxed, or Instant; or switch to Custom to set zoom-in and zoom-out duration and easing separately
+- **Zoom Animation** — Pick a hover zoom preset: Natural (default, eases in and out like the macOS Dock), Quick, Relaxed, or Instant; or switch to Custom to set zoom-in and zoom-out duration and easing separately, and how far the zoom trails the pointer
 - **Icon Size Normalization** — Auto-detects icon padding and scales for uniform appearance
 - **Indicator Dots** — Visual markers for running applications
 - **Pin/Unpin** — Keep favorite apps in the dock
@@ -72,9 +72,9 @@ Krema brings back the beloved dock experience for KDE Plasma users who miss Latt
 - **Multi-Window List** — All windows of grouped apps shown together; the optional grouped click action opens this list even with hover previews off
 - **Click-to-Activate** — Click a preview to switch to that window
 - **Preview Close Button** — Close windows directly from the preview popup
-- **Media Controls** *(planned)* — Play, pause, seek, skip and set the volume of the app from its preview
-- **Background Players** *(planned)* — An app that keeps playing from the system tray stays within reach: badge and controls on its pinned icon, or an icon of its own while it plays
-- **Minimized Windows** *(planned)* — Previews of minimized windows stay live
+- **Media Controls** — Play, pause, seek, skip and set the volume of the app from its preview
+- **Background Players** — An app that keeps playing from the system tray stays within reach: badge and controls on its pinned icon, or an icon of its own while it plays
+- **Minimized Windows** — Previews of minimized windows stay live
 
 ### Notifications & Attention
 - **Notification Badges** — Badge count on dock icons via D-Bus and SmartLauncher Unity API
@@ -83,8 +83,9 @@ Krema brings back the beloved dock experience for KDE Plasma users who miss Latt
 - **Telegram Desktop badges** — Supports `org.telegram.desktop`, `telegram`, `telegram-desktop`, and `telegramdesktop`; reads theme icon names or composited tray badges, with window-title counts as a fallback
 - **Element Desktop badges** — Recognizes `io.element.element`, `im.riot.riot`, `element`, and `element-desktop`; `Element [N]` titles report a Mention count, while `Element *` / `Element •` titles, optionally with `[offline]`, report Unread. Grouped windows keep the highest mention count.
 - **Ferdium Desktop badges** — Uses direct-message D-Bus counts for numeric Mention badges and indirect-message counts for state-only Unread badges. When both counts are zero, top-right tray-icon markers provide a red Mention or teal Unread fallback; owner changes invalidate stale state.
-- **Speaker Badge** *(planned)* — Marks apps that play audio; click it to mute the app. Badge and volume need PipeWire: they are not available with a plain PulseAudio server, and Flatpak and Snap apps that use the PulseAudio protocol need PipeWire 1.6.12 or newer
+- **Speaker Badge** — Marks apps that play audio; click it to mute the app. Badge and volume need PipeWire: they are not available with a plain PulseAudio server, and Flatpak and Snap apps that use the PulseAudio protocol need PipeWire 1.6.12 or newer
 - **Badge Display Modes** — Choose between Number, Dot, or Off
+- **Free Badge Placement** — Drag open windows, notification badge, tray icon, progress and speaker badge around the icon, hide them, and change their style, color, size and font
 - **6 Attention Animations** — Bounce, Wiggle, Pulse, Glow, Dot Color, and Blink
 - **Task Progress Bar** — Progress indicator on dock icons (e.g. file copy in Dolphin)
 - **Do Not Disturb** — Attention animations suppressed when system DND is active
@@ -251,7 +252,7 @@ just dev-desktop  # add a launcher and app icon for build/dev/bin/krema to ~/.lo
 just package      # Arch: build and install a package from this checkout
 ```
 
-`just test` also runs the GUI integration tests on a private, headless `kwin_wayland --virtual` compositor when `kwin_wayland` and `dbus-run-session` are installed; your session and settings are not touched.
+`just test` also runs the GUI integration tests on a private, headless `kwin_wayland --virtual` compositor when `kwin_wayland` and `dbus-daemon` are installed; your session and settings are not touched.
 
 After a system upgrade (Qt, KDE Frameworks, Plasma, the compiler, Catch2, ...), the next build recompiles everything once; ccache keeps that fast. A Krema binary built before a Qt minor upgrade can crash against the new Qt private/QPA libraries, so rebuild it. Plasma upgrades do not require a Krema rebuild: Krema loads Plasma's task manager and notification settings through their QML modules. Installed Krema packages require only the Qt minor release they were built against.
 

@@ -28,8 +28,8 @@ namespace krema
  * key only at the release, to check that list against the granted files.
  *
  * release() must be called from the drop event: once that returns, Qt tells the
- * source that the drag is over, and the source ends the transfer. This is the
- * only wait in the caller's thread, for at most PortalWait.
+ * source that the drag is over, and the source ends the transfer. This and
+ * awaitUrls() are the only waits in the caller's thread, for at most PortalWait.
  *
  * Files are looked at in another thread and with a deadline, so a mount that
  * does not answer refuses the drop instead of stopping the dock. A file that is
@@ -55,6 +55,9 @@ public:
     [[nodiscard]] bool pending() const;
     [[nodiscard]] QList<QUrl> urls() const;
 
+    /// What the source lists, for a drop: waits for a list still on its way, for
+    /// at most PortalWait.
+    [[nodiscard]] Q_INVOKABLE QList<QUrl> awaitUrls();
     /// The drag was dropped here. False if its files cannot be told: the drop
     /// must then not be accepted. Else they are checked and released() follows,
     /// and this object deletes itself either way.
@@ -110,6 +113,8 @@ private:
     QList<QUrl> m_urls;
     QList<std::optional<Identity>> m_identities;
     std::optional<QStringList> m_granted;
+    std::function<void()> m_readList; ///< Reads what has arrived of the list.
+    int m_listPipe = -1; ///< Open until the list is read.
     int m_keyPipe = -1; ///< The transfer key waits in it until the release.
     int m_reading = 0;
     bool m_listRead = false;

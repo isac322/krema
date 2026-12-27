@@ -15,7 +15,7 @@ namespace krema::test
 {
 
 // org_kde_kwin_fake_input (plasma-wayland-protocols fake-input.xml), declared
-// here by hand: only requests up to pointer_motion_absolute (since 3) are sent.
+// here by hand: only requests up to keyboard_key (since 4) are sent.
 inline const wl_interface *kNoTypes[] = {nullptr, nullptr, nullptr};
 inline const wl_message kFakeInputRequests[] = {
     {"authenticate", "ss", kNoTypes},
@@ -28,14 +28,17 @@ inline const wl_message kFakeInputRequests[] = {
     {"touch_cancel", "2", kNoTypes},
     {"touch_frame", "2", kNoTypes},
     {"pointer_motion_absolute", "3ff", kNoTypes},
+    {"keyboard_key", "4uu", kNoTypes},
 };
-inline constexpr int kFakeInputVersion = 3;
+inline constexpr int kFakeInputVersion = 4;
 inline const wl_interface kFakeInputInterface =
     {"org_kde_kwin_fake_input", kFakeInputVersion, static_cast<int>(std::size(kFakeInputRequests)), kFakeInputRequests, 0, nullptr};
 inline constexpr uint32_t kFakeInputAuthenticate = 0;
 inline constexpr uint32_t kFakeInputButton = 2;
 inline constexpr uint32_t kFakeInputPointerMotionAbsolute = 9;
+inline constexpr uint32_t kFakeInputKeyboardKey = 10;
 inline constexpr uint32_t kBtnLeft = 0x110; // BTN_LEFT, linux/input-event-codes.h
+inline constexpr uint32_t kBtnRight = 0x111;
 
 /// Real pointer motion and clicks through KWin's normal input pipeline
 /// (pointer focus, enter/leave, cursorPosChanged for KWin scripts), on a
@@ -83,10 +86,24 @@ public:
     {
         send(kFakeInputPointerMotionAbsolute, wl_fixed_from_int(pos.x()), wl_fixed_from_int(pos.y()));
     }
+    void press(uint32_t button = kBtnLeft)
+    {
+        send(kFakeInputButton, button, uint32_t(WL_POINTER_BUTTON_STATE_PRESSED));
+    }
+    void release(uint32_t button = kBtnLeft)
+    {
+        send(kFakeInputButton, button, uint32_t(WL_POINTER_BUTTON_STATE_RELEASED));
+    }
+    /// Types @p key, a KEY_* code of linux/input-event-codes.h.
+    void type(uint32_t key)
+    {
+        send(kFakeInputKeyboardKey, key, uint32_t(WL_KEYBOARD_KEY_STATE_PRESSED));
+        send(kFakeInputKeyboardKey, key, uint32_t(WL_KEYBOARD_KEY_STATE_RELEASED));
+    }
     void click()
     {
-        send(kFakeInputButton, kBtnLeft, uint32_t(WL_POINTER_BUTTON_STATE_PRESSED));
-        send(kFakeInputButton, kBtnLeft, uint32_t(WL_POINTER_BUTTON_STATE_RELEASED));
+        press();
+        release();
     }
 
 private:

@@ -6,6 +6,8 @@
 // Must run under run-with-kwin.sh, which provides a private session bus and
 // WAYLAND_DISPLAY for Plasma's task manager module (task model roles).
 
+#include "../isolatedsession.h"
+
 #include "models/appmedia.h"
 #include "models/backgroundapps.h"
 #include "models/dockitemsmodel.h"
@@ -1142,6 +1144,8 @@ TEST_CASE("An unpinned background player gets a dock item for a while", "[media]
 
 int main(int argc, char *argv[])
 {
+    krema::test::requireIsolatedSession();
+
     // An installed application to be recognized.
     QTemporaryDir data;
     QDir(data.path()).mkpath(u"applications"_s);

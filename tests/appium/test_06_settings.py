@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 Krema Contributors
-"""E2E automation of tests/e2e/scenarios/06-settings.md (SET-001..SET-033).
+"""E2E automation of tests/e2e/scenarios/06-settings.md (SET-001..SET-034).
 
 The real Kirigami settings window is driven with real pointer and
 keyboard input (KWin fake-input) and located through AT-SPI. Every test
@@ -18,8 +18,8 @@ AT-SPI facts this relies on (probed in this harness):
 * A page has a fixed header (title, optional main switch, Undo, Redo,
   Restore Defaults, Exact Values), a stage below it that shrinks but stays
   pinned, and groups that scroll below and under the stage.
-* Pickers (ChoiceCards, swatches, the Screen edge zones, the Badge position
-  corners, the easings) are ``radio_button`` elements named after the option,
+* Pickers (ChoiceCards, swatches, the Screen edge zones, the badges
+  on the stage, the easings) are ``radio_button`` elements named after the option,
   inside the picker's group element (``*[@name=<setting>]``); the selected
   option has the ``checked`` state.
 * Handles, tracks and timelines are ``slider[@name=<setting>]`` whose
@@ -169,7 +169,8 @@ def holds(predicate: Callable[[], bool], duration: float, message: str) -> None:
 
 def current_page(krema: Krema) -> str | None:
     """Name of the checked sidebar entry, i.e. the shown page."""
-    return next((e.get_attribute("name") for e in krema.find_all(SIDEBAR) if has_state(e, "checked")), None)
+    entry = krema.find(f"{SIDEBAR}[contains(@states, 'checked')]")
+    return entry.get_attribute("name") if entry is not None else None
 
 
 def page_viewport(krema: Krema) -> Rect:
@@ -184,7 +185,7 @@ def page_viewport(krema: Krema) -> Rect:
     bottom = H
     if int(config_value(krema, "Edge") or kcfg.EDGE_BOTTOM) == kcfg.EDGE_BOTTOM:
         # 16 px: the panel's padding around its icons, with some slack.
-        bottom = min([H, *(krema.screen_rect(item).y - 16 for item in krema.items())])
+        bottom = min([H, *(r.y - 16 for r in krema.screen_rects(krema.items()))])
     top = krema.to_screen(view, "settings").y
     return Rect(view.x, view.y, view.width, min(view.height, bottom - top))
 
@@ -212,36 +213,49 @@ def scroll_into_view(krema: Krema, xpath: str):
     # never reaches a focused slider, which would step.
     wheel_at = krema.to_screen(Rect(view.x + 8, view.y + view.height // 2, 1, 1), "settings")[:2]
 
-    def settled():
+    el = krema.wait_for(xpath)
+    first = (Rect.of(el), time.monotonic())
+
+    def settled(first: tuple[Rect, float] | None = None) -> Rect:
         # Decide on the settled position only: each wheel step animates and
         # a new step during the animation adds to its end value, so acting
         # on a mid-animation rect overshoots and can oscillate around the
         # target forever.
-        el = krema.wait_for(xpath)
-        return el, wait_stable(lambda: Rect.of(el), duration=0.3)
+        return wait_stable(lambda: Rect.of(el), duration=0.3, first=first)
 
-    def in_view(el, r: Rect, top: int) -> bool:
+    def in_view(r: Rect, top: int) -> bool:
         return has_state(el, "showing") and bool(r.width) and r.y >= top and r.y + r.height <= bottom
 
     top = pinned_bottom(krema, view)
-    el, r = settled()
-    if in_view(el, r, top):
+    r = settled(first)
+    if in_view(r, top):
         return el
-    # Unscrolled, the stage covers nothing: header, stage and first groups.
-    inp.scroll(*wheel_at, dy=-15 * 40)
-    el, r = settled()
-    if in_view(el, r, view.y):
-        return el
+    if r.width == 0 or r.y + r.height <= bottom:
+        # Unscrolled, the stage covers nothing: header, stage and first groups.
+        inp.scroll(*wheel_at, dy=-15 * 40)
+        r = settled()
+        if in_view(r, view.y):
+            return el
+    notch = 0.0  # how far one notch scrolls the page, once a step has shown it
     for _ in range(60):
         below = r.width == 0 or r.y + r.height > bottom
-        # Four notches while far away; one notch once the element is within
-        # half a page, so a step can not jump over the visible window.
+        # As far as the element needs, by the distance of the earlier steps.
+        # Until that is known, four notches while far away; one notch once the
+        # element is within half a page, so a step can not jump over the
+        # visible window.
         gap = (r.y + r.height - bottom) if below else (top - r.y)
-        notches = 1 if r.width and gap < view.height // 2 else 4
+        if r.width and notch:
+            notches = max(1, math.ceil(gap / notch))
+        else:
+            notches = 1 if r.width and gap < view.height // 2 else 4
+        before = r
         inp.scroll(*wheel_at, dy=15 * notches if below else -15 * notches)
-        el, r = settled()
-        if in_view(el, r, top):
+        r = settled()
+        if in_view(r, top):
             return el
+        if before.width and r.width:
+            # The largest: a step that the end of the page cut short is no measure.
+            notch = max(notch, abs(r.y - before.y) / notches)
     raise AssertionError(f"could not scroll {xpath} into view (last rect {r})")
 
 
@@ -269,6 +283,17 @@ def open_page(krema: Krema, name: str) -> None:
         except WaitTimeout:
             if attempt == 1:
                 raise
+
+
+# The decorations on the stage of Attention & Badges and their kremarc keys.
+ICON_BADGES = "Around the icon"
+DECORATIONS = {
+    "Notification badge": "BadgeDecoration",
+    "Open windows": "WindowDecoration",
+    "Tray icon": "StatusDecoration",
+    "Task progress": "ProgressDecoration",
+    "Speaker badge": "AudioDecoration",
+}
 
 
 def card_xpath(group: str, option: str | None = None) -> str:
@@ -456,7 +481,7 @@ def panel_band(krema: Krema, tag: str) -> list[tuple[int, int, int]]:
     side is used because an open Settings window adds krema's own item on the
     right."""
     img = krema.screenshot(tag, krema.surface_rect("dock"))
-    ir = min((krema.screen_rect(e) for e in krema.items()), key=lambda r: r.x)
+    ir = min(krema.screen_rects(krema.items()), key=lambda r: r.x)
     cy = ir.y + ir.height // 2
     x = ir.x - 1
     while x > 0 and sum(img.getpixel((x, cy))) > 30:
@@ -527,8 +552,10 @@ def test_set001_settings_opens_once_with_labelled_controls_and_keeps_dock_shown(
     open_page(krema, "Attention & Badges")
     assert card_names(krema, "Attention animation") == ["None", "Bounce", "Wiggle", "Pulse", "Glow", "Dot color", "Blink"]
     assert current_card(krema, "Attention animation") == "Wiggle"
-    assert card_names(krema, "Badge display") == ["Number", "Dot", "Off"]
-    assert current_card(krema, "Badge display") == "Number"
+    assert card_names(krema, ICON_BADGES) == list(DECORATIONS)
+    assert current_card(krema, ICON_BADGES) == "Notification badge"
+    assert card_names(krema, "Looks") == ["Krema", "Numbers", "Calm", "Large"]
+    assert current_card(krema, "Looks") == "Krema"
     assert krema.find(f"{SETTINGS}//slider[@name='Zoom factor']") is None, "the first page must be replaced"
 
 
@@ -1225,6 +1252,7 @@ def test_set011_zoom_animation_presets_and_custom_apply_and_persist(krema: Krema
     wait_until(lambda: config_value(krema, "ZoomAnimationPreset") == "4", message="kremarc ZoomAnimationPreset=4")
     duration = focus_slider(krema, ZOOM_IN_DURATION)
     assert slider_value(duration) == 180.0
+    assert slider_value(krema.wait_for(FOLLOW_DELAY)) == 70.0
     assert current_card(krema, ZOOM_OUT_EASING) == "Ease in and out"
     for _ in range(2):
         inp.key("up")
@@ -1278,6 +1306,49 @@ def test_set011_zoom_animation_presets_and_custom_apply_and_persist(krema: Krema
     close_settings(krema)
 
 
+FOLLOW_DELAY = f"{SETTINGS}//slider[@name='Follow delay']"
+
+
+@pytest.mark.kremarc({"PinnedLaunchers": [], "PreviewEnabled": False, "ZoomAnimationPreset": 4})
+def test_set011_follow_delay_drag_undo_and_restart(krema: Krema, apps: TestWindows) -> None:
+    """A Custom animation from before the setting existed stays on the pointer;
+    the handle on the curve changes that, live and for good."""
+    apps.open("Alpha")
+    open_settings(krema)
+    handle = focus_slider(krema, FOLLOW_DELAY)
+    assert slider_value(handle) == 0.0
+    inp.key("up")
+    wait_until(lambda: config_value(krema, "ZoomFollowDelay") == "10", message="kremarc ZoomFollowDelay=10")
+    inp.key("end")
+    wait_until(lambda: config_value(krema, "ZoomFollowDelay") == "1000", message="kremarc ZoomFollowDelay=1000")
+    wait_until(lambda: not button_enabled(krema, "Redo") and button_enabled(krema, "Undo"), message="an undo step")
+    time.sleep(0.8)  # the drag must not join the keyboard's undo step
+
+    hover_ready(krema, "Alpha")
+    krema.move_away()
+
+    x, y = krema.screen_rect(scroll_into_view(krema, FOLLOW_DELAY), "settings").center
+    inp.drag((x, y), (x - 200, y))
+    wait_until(lambda: slider_value(krema.wait_for(FOLLOW_DELAY)) == 0.0, message="dragged back onto the pointer")
+    wait_until(lambda: config_value(krema, "ZoomFollowDelay") == "0", message="kremarc ZoomFollowDelay=0")
+    inp.key("ctrl", "z")
+    wait_until(lambda: slider_value(krema.wait_for(FOLLOW_DELAY)) == 1000.0, message="the drag is one undo step")
+
+    # The default is not written to kremarc; it must not be taken for an old
+    # Custom animation on the next start.
+    focus_slider(krema, FOLLOW_DELAY)
+    inp.key("home")
+    for _ in range(7):
+        inp.key("up")
+    wait_until(lambda: slider_value(krema.wait_for(FOLLOW_DELAY)) == 70.0, message="follow delay 70 ms")
+    wait_until(lambda: config_value(krema, "ZoomFollowDelay") in ("70", None), message="kremarc ZoomFollowDelay=70")
+    close_settings(krema)
+    krema.restart()
+    open_settings(krema)
+    assert slider_value(scroll_into_view(krema, FOLLOW_DELAY)) == 70.0
+    close_settings(krema)
+
+
 # ------------------------------------------------------------------- QA-CLK-002 / QA-CLK-011
 SINGLE_CLICK_ROW = "Single window click action"
 GROUPED_CLICK_ROW = "Grouped window click action"
@@ -1305,7 +1376,7 @@ def click_item_on_output(krema: Krema, name: str, output_x: int = 0) -> None:
     )
     rect = wait_until(item_rect, message=f"{name} on output at {output_x}")
     inp.move(rect.center[0], dock.client_y + rect.center[1])
-    rect = wait_stable(item_rect)
+    rect = wait_stable(item_rect, duration=0.3)
     inp.click(rect.center[0], dock.client_y + rect.center[1])
 
 
@@ -1951,97 +2022,151 @@ def test_set015_reservation_switch_is_native_conditional_and_autosaves(
 
 
 # ------------------------------------------------------------------- SET-022 / QA-28..QA-31
+def badge_spec(krema: Krema, name: str = "Notification badge") -> str:
+    """The stored look of a decoration; empty is the default."""
+    return config_value(krema, DECORATIONS[name]) or ""
+
+
+def stage_badge(krema: Krema, name: str) -> tuple[int, int]:
+    return krema.screen_rect(scroll_into_view(krema, card_xpath(ICON_BADGES, name)), "settings").center
+
+
+def drag_badge(krema: Krema, name: str, dx: int, dy: int) -> None:
+    start = stage_badge(krema, name)
+    inp.press("left", *start)
+    inp.move_path(inp.line(start, (start[0] + dx, start[1] + dy), 16), step_ms=20)
+    time.sleep(0.2)
+    inp.release("left")
+
+
 @pytest.mark.kremarc({"PinnedLaunchers": []})
-def test_set022_badge_settings_visibility_and_controls(krema: Krema, apps: TestWindows) -> None:
+def test_set022_badges_move_hide_and_come_back(krema: Krema, apps: TestWindows) -> None:
     apps.open("Alpha")
     open_settings(krema)
     search = krema.wait_for(f"{SETTINGS}//text[@name='Search settings']")
     click_el(krema, search)
-    for query in ("Badge position", "Badge color", "Use accent color"):
+    # Also by the names that badge settings had in earlier releases.
+    for query in ("badge position", "badge display", "auto edge aware", "speaker", "running indicator", "percent"):
         inp.key("ctrl", "a")
         inp.type_text(query)
         wait_until(
-            lambda: (
-                names := [e.get_attribute("name") for e in krema.find_all(SIDEBAR)]
-            )
+            lambda: (names := [e.get_attribute("name") for e in krema.find_all(SIDEBAR)])
             and "Attention & Badges" in names
             and "Light & Shadow" not in names,
             message=f"Attention & Badges filtered by search query {query!r}",
         )
     inp.key("ctrl", "a")
     inp.key("BackSpace")
-    wait_until(
-        lambda: len(krema.find_all(SIDEBAR)) >= 8,
-        message="all settings pages restored after clearing search",
-    )
+    wait_until(lambda: len(krema.find_all(SIDEBAR)) >= 8, message="all settings pages restored after clearing search")
     open_page(krema, "Attention & Badges")
-    position = card_xpath("Badge position", "Top-Right")
-    accent = card_xpath("Badge color", "Accent")
+    assert card_names(krema, ICON_BADGES) == list(DECORATIONS)
+    pick(krema, ICON_BADGES, "Open windows")
+    click_el(krema, search)
+    inp.type_text("use accent color")
+    click_el(krema, krema.wait_for(f"{SIDEBAR}[@name='Attention & Badges']"))
+    wait_until(lambda: current_card(krema, ICON_BADGES) == "Notification badge", message="the result selects its badge")
+    # Selects the text by keys alone: see inp.click() about keys after a click.
+    inp.key("ctrl", "f")
+    inp.key("BackSpace")
+    wait_until(lambda: len(krema.find_all(SIDEBAR)) >= 8, message="search cleared")
 
-    assert current_card(krema, "Badge display") == "Number"
-    assert card_names(krema, "Badge position") == ["Top-Right", "Top-Left", "Auto (edge-aware)"]
-    assert has_state(scroll_into_view(krema, position), "checked")
-    assert has_state(scroll_into_view(krema, accent), "checked")
+    # Down the icon's right side, to its lower corner.
+    icon = stage_badge(krema, "Tray icon")
+    badge = stage_badge(krema, "Notification badge")
+    drag_badge(krema, "Notification badge", 0, icon[1] - badge[1])
+    wait_until(lambda: badge_spec(krema) == "slot=bottom-right", message="dropped place saved")
+    time.sleep(0.8)  # changes less than 600 ms apart are one undo step
 
-    pick(krema, "Badge display", "Off")
-    for group in ("Badge position", "Badge color"):
-        wait_until(
-            lambda: not any(has_state(el, "visible") for el in krema.find_all(card_xpath(group))),
-            message=f"{group} hidden with Off",
-        )
+    # Far off the icon it is hidden; a button on the stage brings it back.
+    drag_badge(krema, "Notification badge", 250, -20)
+    wait_until(lambda: "shown=false" in badge_spec(krema), message="badge hidden")
+    time.sleep(0.8)
+    show = f"{SETTINGS}//button[@name='Show Notification badge']"
+    click_el(krema, krema.wait_for(show))
+    wait_until(lambda: badge_spec(krema) == "slot=bottom-right", message="badge back in its place")
+    time.sleep(0.8)
+    inp.key("ctrl", "z")
+    wait_until(lambda: "shown=false" in badge_spec(krema), message="showing it undone")
+    inp.key("ctrl", "z")
+    wait_until(lambda: badge_spec(krema) == "slot=bottom-right", message="hiding it undone")
+    inp.key("ctrl", "z")
+    wait_until(lambda: badge_spec(krema) == "", message="the move undone")
 
-    pick(krema, "Badge display", "Dot")
-    assert has_state(scroll_into_view(krema, position), "checked")
-    assert has_state(scroll_into_view(krema, accent), "checked")
+    # The same from the keyboard.
+    click_el(krema, scroll_into_view(krema, card_xpath(ICON_BADGES, "Notification badge")))
+    inp.key("Down")
+    wait_until(lambda: badge_spec(krema) == "slot=right", message="arrow key moves the badge")
+    inp.key("Home")
+    wait_until(lambda: badge_spec(krema) == "slot=auto", message="Home follows the screen edge")
+    inp.key("Delete")
+    wait_until(lambda: "shown=false" in badge_spec(krema), message="Delete hides the badge")
+    click_el(krema, krema.wait_for(show))
+    wait_until(lambda: badge_spec(krema) == "slot=auto", message="badge shown again")
 
-    def drop_target(option: str) -> None:
-        """Click the corner ``option``: the targets show only around the hovered badge,
-        so the pointer goes to it from the badge without a stop."""
-        shown = "Top-Left" if config_value(krema, "BadgePosition") == "1" else "Top-Right"
-        badge = krema.screen_rect(scroll_into_view(krema, card_xpath("Badge position", shown)), "settings").center
-        target = krema.screen_rect(krema.wait_for(card_xpath("Badge position", option)), "settings").center
-        inp.move(*badge)
-        inp.move_path(inp.line(badge, target, 8), step_ms=20)
-        inp.click(*target)
-        wait_until(lambda: current_card(krema, "Badge position") == option, message=f"badge position {option} selected")
 
-    drop_target("Top-Left")
-    wait_until(lambda: config_value(krema, "BadgePosition") == "1", message="Top-Left badge position autosaved")
-    drop_target("Auto (edge-aware)")
-    wait_until(lambda: config_value(krema, "BadgePosition") == "2", message="Auto badge position autosaved")
+@pytest.mark.kremarc({"PinnedLaunchers": []})
+def test_set022_badge_look_applies_and_persists(krema: Krema, apps: TestWindows) -> None:
+    apps.open("Alpha")
+    open_settings(krema)
+    open_page(krema, "Attention & Badges")
+    pick(krema, "Looks", "Large")
+    wait_until(lambda: "size=1.25" in badge_spec(krema), message="complete look saved")
+    pick(krema, "Looks", "Krema")
+    wait_until(lambda: not any(badge_spec(krema, name) for name in DECORATIONS), message="default look saved")
 
-    # A colour from the popover replaces the accent colour. Its hex value is
-    # one of the exact values.
+    # Only what fits the style is offered.
+    assert has_state(scroll_into_view(krema, card_xpath("Background color", "Automatic")), "checked")
+    pick(krema, "Style", "Dot")
+    wait_until(lambda: badge_spec(krema) == "style=dot", message="dot saved")
+    assert not any(has_state(el, "visible") for el in krema.find_all(card_xpath("Background")))
+    pick(krema, "Style", "Number")
+    pick(krema, "Background", "Pill")
+    wait_until(lambda: badge_spec(krema) == "background=pill", message="pill saved")
+
     inp.key("ctrl", "e")
-    popover = open_color_popover(krema, "Badge color", "Choose badge color")
+    popover = open_color_popover(krema, "Background color", "Choose a color")
     tab_to(krema, f"{popover}//*[@name='Hex value']")
     inp.key("ctrl", "a")
     inp.type_text("#1080ff")
     inp.key("enter")
-    wait_until(lambda: custom_color_selected(krema, "Badge color"), message="custom badge colour selected")
-    wait_until(lambda: config_value(krema, "BadgeCustomColor") == "#1080ff", message="custom badge colour autosaved")
+    wait_until(lambda: custom_color_selected(krema, "Background color"), message="custom colour selected")
     close_color_popover(krema, popover)
-    saved = {
-        "BadgeDisplayMode": "1",
-        "BadgePosition": "2",
-        "BadgeUseAccentColor": "false",
-        "BadgeCustomColor": "#1080ff",
-    }
-    wait_until(
-        lambda: {key: config_value(krema, key) for key in saved} == saved,
-        message="all badge settings saved before restart",
-    )
+    saved = "background=pill;background-color=#1080ff"
+    wait_until(lambda: badge_spec(krema) == saved, message="custom colour saved")
+
     close_settings(krema)
     old_pid = krema.pid
     krema.restart()
     assert krema.pid != old_pid
-    assert {key: config_value(krema, key) for key in saved} == saved
+    assert badge_spec(krema) == saved
 
+    open_settings(krema, krema.item_names()[0])
+    open_page(krema, "Attention & Badges")
+    assert current_card(krema, "Background") == "Pill"
+    assert custom_color_selected(krema, "Background color")
+
+
+@pytest.mark.kremarc(
+    {
+        "PinnedLaunchers": [],
+        "BadgePosition": 1,
+        "BadgeDisplayMode": 1,
+        "BadgeUseAccentColor": "false",
+        "BadgeCustomColor": "#1080ff",
+        "StatusDecoration": "slot=nowhere;size=1e99",
+    }
+)
+def test_set022_older_and_invalid_settings_are_converted(krema: Krema, apps: TestWindows) -> None:
+    apps.open("Alpha")
+    wait_until(
+        lambda: badge_spec(krema) == "slot=top-left;style=dot;background-color=#1080ff",
+        message="badge settings of an older release converted",
+    )
+    # An older version still finds its own entry.
+    assert config_value(krema, "BadgePosition") == "1"
     open_settings(krema)
     open_page(krema, "Attention & Badges")
-    assert current_card(krema, "Badge display") == "Dot"
-    assert current_card(krema, "Badge position") == "Auto (edge-aware)"
-    assert custom_color_selected(krema, "Badge color")
+    assert current_card(krema, "Style") == "Dot"
 
 
 # --------------------------------------------------------------------- SET-018
@@ -2272,6 +2397,7 @@ def test_set025_exact_value_entry_applies_live(krema: Krema, apps: TestWindows) 
     # The inspector slides in, or the window widens for it.
     wait_stable(lambda: krema.screen_rect(krema.wait_for(field_xpath), "settings"))
     click_el(krema, krema.wait_for(field_xpath))
+    wait_until(lambda: has_state(krema.wait_for(f"{field_xpath}/text"), "focused"), message="the click to reach the field")
     inp.key("ctrl", "a")
     inp.type_text("72")
     inp.key("enter")
@@ -2329,6 +2455,52 @@ def test_set027_restore_defaults_resets_only_the_shown_page(krema: Krema, apps: 
     wait_until(lambda: current_card(krema, ZOOM_STYLE) == IN_PLACE, message="zoom style back")
 
 
+# --------------------------------------------------------------------------- SET-034
+
+
+@pytest.mark.kremarc({"PinnedLaunchers": []})
+def test_set034_open_windows_number_is_live_and_persists(krema: Krema, apps: TestWindows) -> None:
+    apps.open("Alpha")
+    others = [apps.open("Beta"), apps.open("Gamma")]
+    wait_until(lambda: len(krema.item_names()) == 1, message="windows grouped into one item")
+    name = krema.item_names()[0]
+    wait_until(lambda: _item_has_description(krema, name, "3 windows"), message="group of three windows")
+
+    open_settings(krema, name)
+    open_page(krema, "Attention & Badges")
+    pick(krema, ICON_BADGES, "Open windows")
+    assert current_card(krema, "Style") == "Dots"
+    pick(krema, "Style", "Number")
+    wait_until(lambda: badge_spec(krema, "Open windows") == "style=number", message="open windows style autosaved")
+
+    inp.key("ctrl", "z")
+    wait_until(lambda: current_card(krema, "Style") == "Dots", message="undo brings the dots back")
+    pick(krema, "Style", "Number")
+    click_el(krema, scroll_into_view(krema, f"{SETTINGS}//button[@name='Restore Defaults']"))
+    wait_until(lambda: current_card(krema, "Style") == "Dots", message="Restore Defaults covers the setting")
+    pick(krema, "Style", "Number")
+    wait_until(lambda: badge_spec(krema, "Open windows") == "style=number", message="open windows style autosaved again")
+    close_settings(krema)
+
+    apps.close(others.pop())
+    wait_until(lambda: _item_has_description(krema, name, "2 windows"), message="count follows a closed window")
+
+    old_pid = krema.pid
+    krema.restart()
+    assert krema.pid != old_pid
+    assert badge_spec(krema, "Open windows") == "style=number"
+    wait_until(lambda: len(krema.item_names()) == 1, message="item restored")
+    name = krema.item_names()[0]
+    wait_until(lambda: _item_has_description(krema, name, "2 windows"), message="count restored")
+    apps.close(others.pop())
+    wait_until(lambda: any(_item_has_description(krema, n, "1 window") for n in krema.item_names()), message="single window counted")
+
+    open_settings(krema, krema.item_names()[0])
+    open_page(krema, "Attention & Badges")
+    pick(krema, ICON_BADGES, "Open windows")
+    assert current_card(krema, "Style") == "Number"
+
+
 def launch_again(krema: Krema) -> None:
     """Start krema a second time; it hands over to the running one and ends."""
     assert subprocess.run([env.KREMA_BINARY], env=krema.environment(), timeout=20).returncode == 0
@@ -2378,7 +2550,7 @@ def border_run(krema: Krema, tag: str, color: tuple[int, int, int]) -> int:
     """Height in pixels of the ``color`` line at the top of the dock panel,
     in the padding above the middle of the first item."""
     img = krema.screenshot(tag, krema.surface_rect("dock"))
-    ir = min((krema.screen_rect(e) for e in krema.items()), key=lambda r: r.x)
+    ir = min(krema.screen_rects(krema.items()), key=lambda r: r.x)
     x = ir.x + ir.width // 2
     return sum(
         max(abs(a - b) for a, b in zip(img.getpixel((x, y)), color)) <= 6 for y in range(ir.y - 12, ir.y + 2)
@@ -2648,7 +2820,6 @@ def test_set032_media_cards_apply_persist_and_undo(krema: Krema, apps: TestWindo
     open_page(krema, "Window Previews")
     cards = {
         "Media controls": "PreviewMediaControls",
-        "Speaker badge": "AudioIndicator",
         "Background players": "BackgroundPlayers",
     }
     for name, key in cards.items():

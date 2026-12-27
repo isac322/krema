@@ -8,14 +8,17 @@
 #include "models/desktopactions.h"
 #include "models/dockactions.h"
 #include "models/dockcontextmenu.h"
+#include "platform/keyboardhandoff.h"
 #include "platform/waylanddockplatform.h"
 #include "utils/popupplacement.h"
 #include "windowhider.h"
 
 #include <KIconLoader>
 #include <LayerShellQt/Window>
+#include <QContextMenuEvent>
 #include <QGuiApplication>
 #include <QIcon>
+#include <QKeyEvent>
 #include <QLoggingCategory>
 #include <QPointer>
 #include <QQmlEngine>
@@ -48,11 +51,9 @@ AppMenuController::AppMenuController(DockView *dockView, DockActions *actions, D
         }
     });
     connect(m_dockView, &DockView::edgeChanged, this, &AppMenuController::close);
+    m_dockView->installEventFilter(this);
     connect(m_contextMenu, &DockContextMenu::desktopActionLaunched, this, &AppMenuController::close);
 
-    m_focusReturnTimer.setSingleShot(true);
-    m_focusReturnTimer.setInterval(200);
-    connect(&m_focusReturnTimer, &QTimer::timeout, this, &AppMenuController::closeIfFocusLost);
     m_hideTimer.setSingleShot(true);
     connect(&m_hideTimer, &QTimer::timeout, this, &AppMenuController::hideView);
     connect(m_contextMenu, &DockContextMenu::openChanged, this, [this]() {
@@ -64,7 +65,7 @@ AppMenuController::AppMenuController(DockView *dockView, DockActions *actions, D
             return;
         }
         if (m_open) {
-            m_focusReturnTimer.start();
+            awaitFocusReturn();
         }
         if (m_hideAfterContextMenu) {
             m_hideAfterContextMenu = false;
@@ -123,14 +124,22 @@ void AppMenuController::openMenu(qreal buttonCenter)
     }
     // A press on this dock takes no focus from another dock's menu.
     closeAny();
+    DockContextMenu::cancelAnyPending(); // the global shortcut is no press
     s_openMenu = this;
     m_model->setActive(true);
     m_hideTimer.stop();
     m_hider->cancel();
     m_hideAfterContextMenu = false;
     m_open = true;
+    m_closeOnceActive = false;
     const bool reopened = m_view->isVisible(); // still closing
     m_hadFocus = reopened && m_view->isActive();
+    if (reopened) {
+        // KWin activates a layer surface only when it starts to accept the
+        // keyboard. Without a frame since close() KWin has not seen it stop,
+        // and the keyboard would stay with the dock or whoever took it.
+        commitSurfaceNow(m_view.get());
+    }
     setKeyboardInteractive(true);
     if (!reopened) {
         placeSurface(buttonCenter);
@@ -139,6 +148,8 @@ void AppMenuController::openMenu(qreal buttonCenter)
     if (reopened) {
         setInputRegion(QRegion(m_popupRect));
         publishSurfaceState(m_view.get());
+        // Another window may have taken the focus meanwhile.
+        m_handoff = std::make_unique<KeyboardHandoff>(m_view.get());
         reveal();
         return;
     }
@@ -157,6 +168,7 @@ void AppMenuController::showView()
             &AppMenuController::reveal,
             static_cast<Qt::ConnectionType>(Qt::QueuedConnection | Qt::SingleShotConnection));
     m_view->show();
+    m_handoff = std::make_unique<KeyboardHandoff>(m_view.get());
 }
 
 bool AppMenuController::createView()
@@ -183,6 +195,7 @@ bool AppMenuController::createView()
         return false;
     }
     connect(view.get(), &QWindow::activeChanged, this, &AppMenuController::closeIfFocusLost);
+    view->installEventFilter(this);
     m_view = std::move(view);
     m_hider = new WindowHider(m_view.get());
     qCDebug(lcAppMenu) << "Created after" << m_openTimer.elapsed() << "ms";
@@ -272,7 +285,7 @@ void AppMenuController::close()
         return;
     }
     m_open = false;
-    m_focusReturnTimer.stop();
+    m_handoff.reset();
     m_model->setActive(false);
     // From here on nothing may depend on the popup's animation: a closed menu
     // that kept its input would lock the user out of the desktop.
@@ -287,6 +300,12 @@ void AppMenuController::close()
     }
     Q_EMIT openChanged();
     m_hideTimer.start(wasRevealed ? m_view->rootObject()->property("closeDuration").toInt() : 0);
+}
+
+void AppMenuController::closeOnceActive()
+{
+    m_closeOnceActive = m_open;
+    closeIfFocusLost();
 }
 
 void AppMenuController::closeAny()
@@ -334,6 +353,22 @@ void AppMenuController::setInputRegion(const QRegion &region)
     }
 }
 
+void AppMenuController::awaitFocusReturn()
+{
+    ++m_focusReturns;
+    // Queued: the context menu is still on the screen, and its action runs
+    // before this returns to the event loop. KWin hands the focus back after.
+    QMetaObject::invokeMethod(
+        this,
+        [this]() {
+            afterCompositorCaughtUp(this, [this]() {
+                --m_focusReturns;
+                closeIfFocusLost();
+            });
+        },
+        Qt::QueuedConnection);
+}
+
 void AppMenuController::closeIfFocusLost()
 {
     if (!m_open || m_settling) {
@@ -341,13 +376,50 @@ void AppMenuController::closeIfFocusLost()
     }
     if (m_view->isActive()) {
         m_hadFocus = true;
+        if (m_closeOnceActive) {
+            // Queued: Qt is still busy moving the focus. A menu opened again
+            // meanwhile has reset the request.
+            QMetaObject::invokeMethod(
+                this,
+                [this]() {
+                    if (m_closeOnceActive) {
+                        close();
+                    }
+                },
+                Qt::QueuedConnection);
+        }
         return;
     }
     // A click elsewhere activates another window. The menu's own context menu
     // takes the focus too, but only borrows it.
-    if (m_hadFocus && !m_contextMenu->isOpen() && !m_focusReturnTimer.isActive()) {
+    if (m_hadFocus && !m_contextMenu->isOpen() && m_focusReturns == 0) {
         close();
     }
+}
+
+bool AppMenuController::eventFilter(QObject *watched, QEvent *event)
+{
+    if (watched == m_dockView) {
+        // Escape while the menu opens, but does not have the keyboard yet. Not
+        // in the dock's QML: Qt may deliver the key only after the focus has
+        // moved on, and then no item of the dock gets it. The dock still sees
+        // the key: it cancels a drag.
+        if (m_open && event->type() == QEvent::KeyPress && static_cast<QKeyEvent *>(event)->key() == Qt::Key_Escape) {
+            closeOnceActive();
+        }
+        return QObject::eventFilter(watched, event);
+    }
+    // QtWayland sends this along with the Menu key, which is a shortcut of the
+    // popup. The search field would open its own menu as well.
+    if (event->type() == QEvent::ContextMenu && static_cast<QContextMenuEvent *>(event)->reason() == QContextMenuEvent::Keyboard) {
+        return true;
+    }
+    return QObject::eventFilter(watched, event);
+}
+
+bool AppMenuController::mayMissSearch() const
+{
+    return m_handoff && m_handoff->isSettling() && m_model->searchText().isEmpty();
 }
 
 void AppMenuController::launch(int row)

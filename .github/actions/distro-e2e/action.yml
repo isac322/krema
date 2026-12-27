@@ -1,0 +1,148 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 Krema Contributors
+#
+# Distro E2E of one target, a step of a distro-e2e.yml job (see its header).
+# The job has checked out the repository, logged in to ghcr.io and loaded vgem.
+name: Distro E2E of one target
+description: Build and install the target's krema package and run the E2E suite against it
+inputs:
+  target:
+    description: Target id from tests/distro/targets.tsv, or arch
+    required: true
+  multi-outputs:
+    description: "1 to run the tests of every output count too"
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Resolve ccache key
+      id: ccache
+      shell: bash
+      env:
+        TARGET: ${{ inputs.target }}
+      run: |
+        tag="$(tests/distro/image-ref.sh builder "$TARGET")"
+        tag="${tag##*:}"
+        {
+          echo "prefix=ccache-distro-$tag-"
+          echo "target_prefix=ccache-distro-${tag%-*}-"
+        } >>"$GITHUB_OUTPUT"
+
+    - name: Restore ccache
+      uses: actions/cache/restore@v6
+      with:
+        path: ${{ runner.temp }}/ccache
+        key: ${{ steps.ccache.outputs.prefix }}${{ github.run_id }}-${{ github.run_attempt }}
+        restore-keys: |
+          ${{ steps.ccache.outputs.prefix }}
+          ${{ steps.ccache.outputs.target_prefix }}
+
+    # Test durations and compiled test files of earlier runs: they only decide
+    # how fast the pool gets through the suite, never what it runs.
+    - name: Restore suite cache
+      uses: actions/cache/restore@v6
+      with:
+        path: ${{ runner.temp }}/suite-cache
+        key: distro-suite-${{ inputs.target }}-${{ github.run_id }}-${{ github.run_attempt }}
+        restore-keys: distro-suite-${{ inputs.target }}-
+
+    - name: Run tests/distro/run-distro-e2e.sh
+      id: main
+      shell: bash
+      env:
+        TARGET: ${{ inputs.target }}
+        KREMA_E2E_SHARDS: auto
+        KREMA_E2E_MULTI_OUTPUTS: ${{ inputs.multi-outputs }}
+        KREMA_CCACHE_DIR: ${{ runner.temp }}/ccache
+        KREMA_E2E_DURATIONS: ${{ runner.temp }}/suite-cache/durations.tsv
+        KREMA_E2E_PYCACHE: ${{ runner.temp }}/suite-cache/pycache
+      run: tests/distro/run-distro-e2e.sh "$TARGET" -rs
+
+    - name: Save ccache
+      # Pull requests only restore (see the header). Saving is an
+      # optimisation: it never fails the job.
+      if: always() && github.event_name != 'pull_request' && (steps.main.outcome == 'success' || steps.main.outcome == 'failure')
+      continue-on-error: true
+      uses: actions/cache/save@v6
+      with:
+        path: ${{ runner.temp }}/ccache
+        key: ${{ steps.ccache.outputs.prefix }}${{ github.run_id }}-${{ github.run_attempt }}
+
+    - name: Save suite cache
+      if: always() && github.event_name != 'pull_request' && (steps.main.outcome == 'success' || steps.main.outcome == 'failure')
+      continue-on-error: true
+      uses: actions/cache/save@v6
+      with:
+        path: ${{ runner.temp }}/suite-cache
+        key: distro-suite-${{ inputs.target }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+    - name: JUnit summary
+      if: always()
+      shell: bash
+      env:
+        TARGET: ${{ inputs.target }}
+      run: |
+        shopt -s nullglob
+        dir=tests/appium/artifacts-distro-"$TARGET"
+        reports=("$dir"/junit.xml "$dir"/shard-*/junit.xml)
+        python3 .github/scripts/junit-summary.py "Distro E2E: $TARGET" \
+          "${reports[@]:-$dir/junit.xml}" \
+          --forbid-skip 'QPainter|render node' >>"$GITHUB_STEP_SUMMARY"
+
+    - uses: actions/upload-artifact@v7
+      if: always()
+      with:
+        name: distro-e2e-${{ inputs.target }}
+        path: tests/appium/artifacts-distro-${{ inputs.target }}
+        if-no-files-found: ignore
+
+    - name: JUnit summary (multi-output)
+      if: always() && inputs.multi-outputs == '1'
+      shell: bash
+      env:
+        TARGET: ${{ inputs.target }}
+      run: |
+        shopt -s nullglob
+        rc=0
+        mapfile -t out_dirs < <(
+          for d in tests/appium/artifacts-distro-"$TARGET"-*out; do
+            n="${d##*-}"
+            n="${n%out}"
+            [[ "$n" =~ ^[0-9]+$ ]] && printf '%d\t%s\n' "$n" "$d"
+          done | sort -n | cut -f2-
+        )
+        if (( ${#out_dirs[@]} == 0 )); then
+          echo "::error::no multi-output reports for $TARGET"
+          rc=1
+        fi
+        for out_dir in "${out_dirs[@]}"; do
+          n="${out_dir##*-}"
+          n="${n%out}"
+          # One directory per worker that ran an n-output session.
+          reports=("$out_dir"/shard-*/junit.xml)
+          if (( ${#reports[@]} == 0 )); then
+            echo "::error::no JUnit report under $out_dir"
+            rc=1
+            continue
+          fi
+          python3 .github/scripts/junit-summary.py "Distro E2E: $TARGET ($n outputs)" \
+            "${reports[@]}" \
+            --forbid-skip 'QPainter|render node' >>"$GITHUB_STEP_SUMMARY" || rc=1
+        done
+        exit "$rc"
+
+    - uses: actions/upload-artifact@v7
+      if: always() && inputs.multi-outputs == '1'
+      with:
+        name: distro-e2e-${{ inputs.target }}-multi-output
+        path: tests/appium/artifacts-distro-${{ inputs.target }}-*out
+        if-no-files-found: ignore
+
+    # The next target of the job uses the same cache paths (a path is part of an
+    # Actions cache's identity) and needs the disk space.
+    - name: Clean up for the next target
+      if: always()
+      shell: bash
+      run: |
+        sudo rm -rf "$RUNNER_TEMP/ccache" "$RUNNER_TEMP/suite-cache"
+        docker image prune -af >/dev/null

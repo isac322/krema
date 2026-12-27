@@ -19,6 +19,7 @@ class AppMenuModel;
 class DockActions;
 class DockContextMenu;
 class DockView;
+class KeyboardHandoff;
 class WindowHider;
 
 /**
@@ -66,11 +67,18 @@ public:
     /// Close the menu of whichever dock has one open.
     Q_INVOKABLE void closeAny();
 
+    /// True while the menu takes the keyboard over and its search is still
+    /// empty. Text from an input method may just have been lost then: a key
+    /// typed after it would act on the wrong application.
+    [[nodiscard]] Q_INVOKABLE bool mayMissSearch() const;
+
     /// Launch the application at model row @p row and close the menu.
     Q_INVOKABLE void launch(int row);
     /// Context menu (desktop actions, pin) of the application at @p row, at
     /// @p x, @p y in the popup surface.
     Q_INVOKABLE void showContextMenu(int row, qreal x, qreal y);
+
+    bool eventFilter(QObject *watched, QEvent *event) override;
 
 Q_SIGNALS:
     void openChanged();
@@ -89,7 +97,13 @@ private:
     void setInputRegion(const QRegion &region);
     void setKeyboardInteractive(bool interactive);
     void showView();
+    /// The context menu closes: its focus goes back to the menu or elsewhere.
+    void awaitFocusReturn();
     void closeIfFocusLost();
+    /// Close the menu as soon as it is the active window. Unmapping it then
+    /// gives the keyboard back to the window that had it before; closed
+    /// earlier, the keyboard would stay with the dock.
+    void closeOnceActive();
 
     DockView *m_dockView;
     DockActions *m_actions;
@@ -97,17 +111,18 @@ private:
     // Declared before m_view: the popup binds to the model.
     std::unique_ptr<AppMenuModel> m_model;
     std::unique_ptr<QQuickView> m_view;
+    std::unique_ptr<KeyboardHandoff> m_handoff; // since the menu was opened
     WindowHider *m_hider = nullptr;
     QRect m_popupRect;
     QElapsedTimer m_openTimer;
-    // Lets KWin hand the focus back after the menu's context menu closed.
-    QTimer m_focusReturnTimer;
     // Unmaps the surface after the closing animation, whether or not it ran.
     QTimer m_hideTimer;
     bool m_open = false;
+    int m_focusReturns = 0; // closed context menus whose focus is still on its way
     bool m_settling = false; // unmapped, but late focus events may be on their way
     bool m_revealed = false;
     bool m_hadFocus = false;
+    bool m_closeOnceActive = false;
     bool m_hideAfterContextMenu = false;
 };
 

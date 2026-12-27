@@ -7,7 +7,16 @@ from __future__ import annotations
 
 import argparse
 import os
+import sys
 from pathlib import Path
+
+if __name__ == "__main__":
+    # On the user's bus this would post notifications and take over tray and
+    # notification services.
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "appium"))
+    from e2e_session import require_session
+
+    require_session()
 
 import dbus
 import dbus.service

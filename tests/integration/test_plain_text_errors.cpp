@@ -3,6 +3,8 @@
 
 // Errors of Trash jobs carry file names, which anyone can choose.
 
+#include "../isolatedsession.h"
+
 #include "utils/plaintexterrors.h"
 
 #include <catch2/catch_session.hpp>
@@ -68,6 +70,8 @@ TEST_CASE("A file name in an error notification is no markup", "[trash][notifica
 
 int main(int argc, char **argv)
 {
+    krema::test::requireIsolatedSession();
+
     QGuiApplication app(argc, argv);
     return Catch::Session().run(argc, argv);
 }

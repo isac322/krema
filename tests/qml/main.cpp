@@ -39,6 +39,12 @@ public Q_SLOTS:
     }
 };
 
-QUICK_TEST_MAIN_WITH_SETUP(krema_qml, KremaQmlTestSetup)
+int main(int argc, char *argv[])
+{
+    // Never windows and pointer events on the user's desktop.
+    qputenv("QT_QPA_PLATFORM", "offscreen");
+    KremaQmlTestSetup setup;
+    return quick_test_main_with_setup(argc, argv, "krema_qml", nullptr, &setup);
+}
 
 #include "main.moc"

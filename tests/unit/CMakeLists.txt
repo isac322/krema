@@ -7,6 +7,7 @@ add_executable(krema_unit_tests
     smoke_test.cpp
     test_catch2_cleanup.cpp
     test_zoom_calculator.cpp
+    test_pointer_glide.cpp
     test_surface_geometry.cpp
     test_input_region.cpp
     test_panel_inset.cpp
@@ -14,6 +15,7 @@ add_executable(krema_unit_tests
     test_attention_reveal.cpp
     test_background_opacity.cpp
     test_border_color.cpp
+    test_decorations.cpp
     test_settings_autosave.cpp
     test_settings_history.cpp
     test_settings_migration.cpp
@@ -59,8 +61,10 @@ if(KREMA_TEST_PYTHON_EXECUTABLE)
         COMMAND ${KREMA_TEST_PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_e2e_waits.py
     )
     set_tests_properties(krema_e2e_waits PROPERTIES TIMEOUT 30)
-    add_test(NAME krema_e2e_scheduling
-        COMMAND ${KREMA_TEST_PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_e2e_scheduling.py
-    )
-    set_tests_properties(krema_e2e_scheduling PROPERTIES TIMEOUT 60)
+    foreach(case MultiOutputDiscoveryAndFilterTests DynamicWorkqueueTests WorkerPoolTests PrivateSessionTests EventDrivenOraclePumpTests)
+        add_test(NAME krema_e2e_scheduling:${case}
+            COMMAND ${KREMA_TEST_PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_e2e_scheduling.py ${case}
+        )
+        set_tests_properties(krema_e2e_scheduling:${case} PROPERTIES TIMEOUT 60)
+    endforeach()
 endif()

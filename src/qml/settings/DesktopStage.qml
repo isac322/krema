@@ -108,32 +108,6 @@ Item {
     implicitHeight: Math.round(Math.min(maximumHeight, (width > 0 ? width : implicitWidth) / aspectRatio))
     Layout.fillWidth: true
 
-    // Fades in when it had to be loaded; a cached picture shows at once,
-    // since behaviors do not run before the component is complete.
-    component WallpaperImage: Image {
-        property bool loaded: false
-
-        anchors.fill: parent
-        source: SettingsWindow.wallpaperUrl
-        visible: status !== Image.Error
-        asynchronous: true
-        // A rescale swaps the picture without a flash.
-        retainWhileLoading: true
-        fillMode: Image.PreserveAspectCrop
-        opacity: loaded ? 1 : 0
-        onStatusChanged: {
-            if (status === Image.Ready) {
-                loaded = true
-            } else if (status === Image.Error) {
-                loaded = false
-            }
-        }
-
-        Behavior on opacity {
-            NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic }
-        }
-    }
-
     readonly property bool _verticalEdge: edge === 2 || edge === 3
     readonly property color _shadowColor: Qt.alpha(Qt.darker(Kirigami.Theme.backgroundColor, 4.0), 0.35)
 
@@ -184,20 +158,34 @@ Item {
                     }
                 }
 
-                // Kept decoded by SettingsWindow: there from the first frame
-                // of a new page, while the sharp picture still loads.
-                WallpaperImage {
-                    sourceSize: SettingsWindow.wallpaperThumbnailSize
-                    visible: status !== Image.Error && sharpWallpaper.opacity < 1
-                }
+                Image {
+                    property bool loaded: false
 
-                WallpaperImage {
-                    id: sharpWallpaper
-                    // Decoding size in 128 px steps, so resizing the window
-                    // rarely reloads and stages of one size share the cache.
-                    readonly property real step: 128
-                    sourceSize: Qt.size(Math.ceil(width * Screen.devicePixelRatio / step) * step,
-                                        Math.ceil(height * Screen.devicePixelRatio / step) * step)
+                    anchors.fill: parent
+                    // One decoded picture for every stage: a sourceSize here
+                    // would decode the file once more.
+                    source: SettingsWindow.wallpaperUrl
+                    visible: status !== Image.Error
+                    asynchronous: true
+                    // Another wallpaper swaps the picture without a flash.
+                    retainWhileLoading: true
+                    fillMode: Image.PreserveAspectCrop
+                    mipmap: true
+                    // Fades in when it had to be loaded; a cached picture
+                    // shows at once, since behaviors do not run before the
+                    // component is complete.
+                    opacity: loaded ? 1 : 0
+                    onStatusChanged: {
+                        if (status === Image.Ready) {
+                            loaded = true
+                        } else if (status === Image.Error) {
+                            loaded = false
+                        }
+                    }
+
+                    Behavior on opacity {
+                        NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic }
+                    }
                 }
             }
         }

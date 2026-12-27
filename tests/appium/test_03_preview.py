@@ -414,6 +414,7 @@ def _configure_explicit_preview(krema: Krema, hide_delay: int = 200, max_zoom: f
     )
 
 
+@pytest.mark.no_krema_autostart  # it starts krema with its own config
 def test_prev008_explicit_group_click_shows_all_thumbnails_and_selected_child_closes(
     krema: Krema, apps: TestWindows
 ) -> None:
@@ -458,6 +459,7 @@ def test_prev008_explicit_group_click_shows_all_thumbnails_and_selected_child_cl
     assert (w := gamma.refresh()) is not None and w.minimized, "unselected minimized child must remain minimized"
 
 
+@pytest.mark.no_krema_autostart  # it starts krema with its own config
 def test_prev009_explicit_group_pending_hide_retargets_after_reenter(
     krema: Krema, apps: TestWindows
 ) -> None:

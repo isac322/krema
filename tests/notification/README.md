@@ -83,7 +83,9 @@ tests/notification/run-qa.sh \
 
 
 For the Appium notification lifecycle case, the test launches a test-owned
-server without relying on Plasma's notification daemon:
+server without relying on Plasma's notification daemon. `notify.py` refuses to
+run outside that test session, because it would take over services of your
+desktop:
 
 ```sh
 python3 tests/notification/notify.py serve \

@@ -115,15 +115,17 @@ class TestWindows:
 
     def close_all(self) -> None:
         """Close every window still open, all at once: signal all of them
-        before waiting, so their shutdowns overlap."""
+        before waiting, so their shutdowns overlap. Killed, because KWin drops
+        the windows of a dead client at once, while a quitting one first shuts
+        Qt down."""
         try:
-            self._close(list(self._open), 10.0)
+            self._close(list(self._open), 10.0, kill=True)
         except Exception:  # noqa: BLE001 - best-effort teardown
             for tw in self._open:
                 tw.process.kill()
         self._open.clear()
 
-    def _close(self, tws: list[TestWindow], timeout: float) -> None:
+    def _close(self, tws: list[TestWindow], timeout: float, kill: bool = False) -> None:
         if not tws:
             return
         mapped = {w.pid for w in kwin.windows() if w.normal_window}
@@ -135,7 +137,7 @@ class TestWindows:
                 # threads blocked on futexes), where the fixture's SIGTERM
                 # -> QCoreApplication::quit has no effect. It has nothing
                 # left to close, so it is only reaped.
-                tw.process.send_signal(signal.SIGTERM if tw.pid in mapped else signal.SIGKILL)
+                tw.process.send_signal(signal.SIGTERM if tw.pid in mapped and not kill else signal.SIGKILL)
         for tw in tws:
             try:
                 tw.process.wait(timeout)

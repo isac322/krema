@@ -129,6 +129,7 @@ Item {
         }
 
         function test_zoomFollowsPointerContinuously() {
+            DockSettings.zoomAnimationPreset = 1 // Natural glides instead
             let row = makeRow(5)
             let item = row.itemAt(2)
             verify(item.itemCenterX - 120 >= 0, "sweep must stay at non-negative panel x (-1 means outside)")
@@ -356,12 +357,12 @@ Item {
 
         function test_presetsResolveTimingAndEasing_data() {
             return [
-                { tag: "natural", preset: 0, inMs: 180, inEasing: 3, outMs: 240, outEasing: 3 },
+                { tag: "natural", preset: 0, inMs: 180, inEasing: 3, outMs: 240, outEasing: 3, glideMs: 70 },
                 { tag: "quick", preset: 1, inMs: 100, inEasing: 2, outMs: 100, outEasing: 2 },
                 { tag: "relaxed", preset: 2, inMs: 300, inEasing: 4, outMs: 400, outEasing: 4 },
                 { tag: "instant", preset: 3, inMs: 0, outMs: 0 },
-                { tag: "custom", preset: 4, inMs: 520, inEasing: 1, outMs: 760, outEasing: 0 },
-                { tag: "out-of-range", preset: 7, inMs: 180, inEasing: 3, outMs: 240, outEasing: 3 },
+                { tag: "custom", preset: 4, inMs: 520, inEasing: 1, outMs: 760, outEasing: 0, glideMs: 120 },
+                { tag: "out-of-range", preset: 7, inMs: 180, inEasing: 3, outMs: 240, outEasing: 3, glideMs: 70 },
             ]
         }
 
@@ -374,6 +375,7 @@ Item {
             DockSettings.zoomInEasing = 1
             DockSettings.zoomOutDuration = 760
             DockSettings.zoomOutEasing = 0
+            DockSettings.zoomFollowDelay = 120
             DockSettings.zoomAnimationPreset = data.preset
             let profile = createTemporaryObject(profileComponent, tc)
             verify(profile)
@@ -389,6 +391,7 @@ Item {
             }
             compare(profile.effectiveZoomInDuration, scaled(data.inMs))
             compare(profile.effectiveZoomOutDuration, scaled(data.outMs))
+            compare(profile.effectiveGlideDuration, scaled(data.glideMs ?? 0), "only Natural and Custom glide")
             compare(profile.animated, scaled(data.inMs) > 0 || scaled(data.outMs) > 0)
 
             if (data.preset >= 0 && data.preset < profile.customPreset) {
@@ -502,8 +505,10 @@ Item {
         }
 
         // InPlace no longer animates per icon: once zoomed in, moving along the
-        // dock moves the magnification with the pointer in the same turn.
+        // dock moves the magnification with the pointer in the same turn (every
+        // preset but Natural, whose glide tst_dock_main.qml covers).
         function test_inPlaceTracksPointerWithoutLag() {
+            DockSettings.zoomAnimationPreset = 1
             DockSettings.zoomStyle = 1
             let row = makeRow(5)
             hover(row, row.itemAt(1).itemCenterX)

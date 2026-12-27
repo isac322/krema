@@ -4,10 +4,12 @@
 #pragma once
 
 #include <KService>
+#include <QMenu>
 #include <QObject>
+#include <QPointer>
 
+#include <functional>
 
-class QMenu;
 class QWindow;
 
 namespace krema
@@ -27,13 +29,15 @@ class DockContextMenu : public QObject
 {
     Q_OBJECT
 
-    /// True from just before the menu pops up until it starts hiding. QML
-    /// holds the dock's hover state while open, so it must already be true
-    /// when QtWayland synthesizes the popup-grab leave for the dock window.
+    /// True from the request to show the menu, just before it pops up, until
+    /// it starts hiding. QML holds the dock's hover state while open, so it must
+    /// already be true when QtWayland synthesizes the popup-grab leave for the
+    /// dock window.
     Q_PROPERTY(bool open READ isOpen NOTIFY openChanged)
 
 public:
     explicit DockContextMenu(DockModel *model, DockActions *actions, NotificationTracker *tracker, QObject *parent = nullptr);
+    ~DockContextMenu() override;
 
     /// Show the native context menu for the item (task or Trash) at @p index.
     Q_INVOKABLE void showForTask(int index);
@@ -47,6 +51,13 @@ public:
 
     [[nodiscard]] bool isOpen() const;
 
+    /// Drop a menu that was requested but is not on the screen yet.
+    void cancelPending();
+    /// The same for whichever dock has one.
+    static void cancelAnyPending();
+
+    bool eventFilter(QObject *watched, QEvent *event) override;
+
 Q_SIGNALS:
     void settingsRequested();
     void aboutRequested();
@@ -58,13 +69,17 @@ private:
     DockActions *m_actions;
     NotificationTracker *m_tracker;
     bool m_open = false;
+    QPointer<QMenu> m_pendingMenu; // waits for a focus change before it is shown
+    static DockContextMenu *s_pending; // the one with a pending menu
 
     void setOpen(bool open);
     void addDesktopActions(QMenu *menu, const QUrl &launcherUrl);
     void addPinAction(QMenu *menu, bool pinned, const QUrl &launcherUrl);
     void showForTrash();
     void addSettingsAction(QMenu *menu);
-    void popup(QMenu *menu, const QPoint &pos);
+    /// @p isCurrent tells whether what the menu is about still exists.
+    void popup(QMenu *menu, const QPoint &pos, const std::function<bool()> &isCurrent = {});
+    void dropPending();
 };
 
 } // namespace krema

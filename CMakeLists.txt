@@ -3,7 +3,7 @@
 
 cmake_minimum_required(VERSION 3.22)
 
-project(krema VERSION 0.14.0 LANGUAGES C CXX)
+project(krema VERSION 0.15.0 LANGUAGES C CXX)
 
 set(QT_MIN_VERSION "6.8.0")
 set(KF6_MIN_VERSION "6.0.0")
@@ -88,7 +88,6 @@ check_cxx_source_compiles("
 int main() { static_cast<LayerShellQt::Window*>(nullptr)->setScreen(static_cast<QScreen*>(nullptr)); }
 " _HAVE_LAYERSHELLQT_SET_SCREEN)
 
-add_compile_definitions(KREMA_VERSION_STRING="${PROJECT_VERSION}")
 if(NOT _HAVE_LAYERSHELLQT_DESIRED_SIZE)
     add_compile_definitions(KREMA_COMPAT_NO_LAYERSHELL_DESIRED_SIZE)
 endif()

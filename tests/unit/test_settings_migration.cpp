@@ -4,7 +4,8 @@
 // Krema 0.10 stored a single ZoomAnimationDuration (applied with OutCubic in
 // both directions). Application::migrateLegacySettings() must carry a
 // customised value over to the Custom zoom animation preset with the same
-// feel, and leave untouched configurations on the Natural default.
+// feel, and leave untouched configurations on the Natural default. A Custom
+// animation from before ZoomFollowDelay existed stays on the pointer.
 
 #include "app/application.h"
 #include "krema.h"
@@ -104,6 +105,7 @@ TEST_CASE("Legacy zoom animation duration migrates to the Custom preset", "[sett
         CHECK(settings.zoomOutDuration() == expected);
         CHECK(settings.zoomInEasing() == kEaseOut);
         CHECK(settings.zoomOutEasing() == kEaseOut);
+        CHECK(settings.zoomFollowDelay() == 0);
         CHECK(settings.iconSize() == 56);
     }
 
@@ -115,6 +117,7 @@ TEST_CASE("Legacy zoom animation duration migrates to the Custom preset", "[sett
     CHECK(restarted.zoomOutDuration() == expected);
     CHECK(restarted.zoomInEasing() == kEaseOut);
     CHECK(restarted.zoomOutEasing() == kEaseOut);
+    CHECK(restarted.zoomFollowDelay() == 0);
     CHECK(restarted.iconSize() == 56);
 
     // ...and the legacy key is gone from kremarc, so it never migrates twice.
@@ -171,4 +174,52 @@ TEST_CASE("Without a legacy key the Natural preset stays the default", "[setting
     CHECK_FALSE(group.hasKey(QStringLiteral("ZoomInEasing")));
     CHECK_FALSE(group.hasKey(QStringLiteral("ZoomOutEasing")));
     CHECK(group.readEntry(QStringLiteral("IconSize"), 0) == 56);
+}
+
+TEST_CASE("The follow delay keeps an existing Custom zoom on the pointer", "[settings][migration]")
+{
+    const auto [entries, expected] = GENERATE(table<QByteArray, int>({
+        {"", 70},
+        {"ZoomAnimationPreset=1\n", 70},
+        {"ZoomAnimationPreset=4\n", 0},
+        {"ZoomAnimationPreset=4\nZoomInDuration=300\n", 0},
+        // A Custom animation that is set up but not selected at the moment.
+        {"ZoomInDuration=300\n", 0},
+        {"ZoomAnimationPreset=2\nZoomOutEasing=1\n", 0},
+        {"ZoomAnimationPreset=4\nZoomFollowDelay=120\n", 120},
+    }));
+    INFO("kremarc: " << entries.toStdString());
+
+    const ScopedConfigHome home;
+    writeKremarc(home, entries);
+    for (int start = 0; start < 2; ++start) {
+        KremaSettings settings;
+        settings.load();
+        krema::Application::migrateLegacySettings(&settings);
+        CHECK(settings.zoomFollowDelay() == expected);
+    }
+}
+
+// KConfig drops an entry that is back at its default, so on disk this choice
+// looks like a Custom animation from an older Krema.
+TEST_CASE("A follow delay set to the default survives a restart", "[settings][migration]")
+{
+    const QByteArray before = GENERATE("", "ZoomAnimationPreset=4\n");
+    const ScopedConfigHome home;
+    writeKremarc(home, before);
+    {
+        KremaSettings settings;
+        settings.load();
+        krema::Application::migrateLegacySettings(&settings);
+        settings.setZoomAnimationPreset(kCustomPreset);
+        settings.setZoomInDuration(300);
+        settings.setZoomFollowDelay(settings.defaultZoomFollowDelayValue());
+        settings.save();
+    }
+
+    KremaSettings restarted;
+    restarted.load();
+    krema::Application::migrateLegacySettings(&restarted);
+    CHECK(restarted.zoomAnimationPreset() == kCustomPreset);
+    CHECK(restarted.zoomFollowDelay() == 70);
 }

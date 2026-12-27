@@ -69,6 +69,8 @@ What it does:
 3. Starts PipeWire, then `selenium-webdriver-at-spi-run`, which creates a
    private D-Bus session, `kwin_wayland --virtual`, the AT-SPI bus, and the
    WebDriver server on `:4723`, and finally runs pytest inside that session.
+   Started any other way, pytest refuses to run a test, so that the suite
+   never acts on your desktop; `--collect-only` works anywhere.
 
 With CMake: `-DBUILD_TESTING=ON -DKREMA_E2E_TESTS=ON` registers the whole
 suite as the CTest test `krema_e2e` (label `e2e`), which calls
@@ -128,7 +130,8 @@ Consumed by `run-e2e.sh`/`entrypoint.sh` (host side) and `krema_e2e.env`
 | `KREMA_E2E_DOCKER_ARGS` | unset | extra `docker run` arguments, e.g. `--cpus=2` to approximate a slower CI runner |
 | `LP_NUM_THREADS` | `0` | llvmpipe worker threads of KWin and krema; above `0`, Mesa can freeze or crash either one ([lesson 29](../../docs/kde/lessons-learned.md)) |
 | `KREMA_E2E_SHARD` | unset | `<i>/<N>` (0-based): static round-robin fallback when `KREMA_E2E_WORKQUEUE` is unset. `tests/distro/run-distro-e2e.sh` sets both `KREMA_E2E_SHARD` and `KREMA_E2E_WORKQUEUE` per worker container (`KREMA_E2E_SHARDS`). The default build volume gets a `-shard-<i>` suffix |
-| `KREMA_E2E_WORKQUEUE` | unset | host directory shared across concurrent worker containers; workers claim tests dynamically via atomic lock files instead of static `pos % N` partitioning |
+| `KREMA_E2E_WORKQUEUE` | unset | host directory shared across concurrent worker containers; workers claim tests dynamically via atomic lock files instead of static `pos % N` partitioning. One directory per output count |
+| `KREMA_E2E_PYCACHE` | unset | host directory that keeps the compiled suite between sessions with `KREMA_E2E_BINARY` |
 
 ### CI
 
@@ -163,19 +166,20 @@ source-built krema. Four workflows are involved:
   every target with `BUILD_TESTING=ON` through ccache (persisted across runs
   in an `actions/cache` `.ccache/` dir, `CCACHE_MAXSIZE=500M`, seeded by runs
   on `master`), and runs the full `ctest` (unit, integration, KWin, QML and
-  desktop-entry tests) except the `e2e` label, in parallel with
-  `-j$(nproc)`.
+  desktop-entry tests) except the `e2e` label, two per CPU
+  (`-j$((2 * $(nproc)))`: the tests mostly wait). Every Catch2 case and every QML
+  test function is a CTest test of its own.
 * `.github/workflows/distro-e2e.yml`: runs this suite against the packaged
   krema on each of the 13 distro targets (`tests/distro/README.md`), on
   `kwin_wayland --virtual` with an out-of-tree vgem (`setup-vgem.sh`;
   GitHub's Azure kernel ships no vgem, so the module for the runner kernel
   comes from ghcr.io, or is built in the job on a kernel ci-images.yml has
   not seen). The suite runs across dynamic atomic-workqueue worker containers
-  (`KREMA_E2E_SHARDS=auto`, `max(1, CPUs - 1)`). The `fedora-43` and
+  (`KREMA_E2E_SHARDS=auto`, two per CPU). The `fedora-43` and
   `ubuntu-26.04` entries set `KREMA_E2E_MULTI_OUTPUTS=1` to discover every
-  `@pytest.mark.outputs(n)` count (`n >= 2`) and run each matching session in
-  parallel alongside the main suite, reusing the installed package image. Each
-  multi-output leg writes `tests/appium/artifacts-distro-<target>-<n>out/junit.xml`,
+  `@pytest.mark.outputs(n)` count (`n >= 2`) and run the matching tests
+  in the same worker pool, reusing the installed package image. Each
+  multi-output leg writes `tests/appium/artifacts-distro-<target>-<n>out/shard-<i>/junit.xml`,
   adds a JUnit summary section, and uploads under
   `distro-e2e-<target>-multi-output`. See
   [installed-package reproduction commands](../distro/README.md#selected-monitor-reproduction).
@@ -266,7 +270,8 @@ the built binaries at `/build/bin/krema` and
 `krema_notification_config_writer` test target. It writes a typed KConfig
 `QDateTime` with `KConfig::Notify`, syncs, then makes a blocking session-bus
 `org.freedesktop.DBus.GetId` call before exit so the framework notification
-cannot be lost with a short-lived CLI sender. The recorder uses the isolated
+cannot be lost with a short-lived CLI sender. It refuses to run without
+the E2E session and the config directory of the recorded Krema. The recorder uses the isolated
 Krema environment and fails if this helper is missing; it does not synthesize
 KConfig signals or fall back to another writer:
 
@@ -460,7 +465,7 @@ Tier 3 runs the Tier 2 Appium scenarios against installed distro packages.
 | SET-008 | `test_06_settings.py::test_set008_monitor_mode_all_monitors_from_open_settings`, `test_set008_follow_active_mouse_opening_settings_keeps_dock_on_its_screen`, `test_set008_follow_active_shortcuts_act_on_the_shown_dock`, `test_set008_follow_active_mouse_trigger_moves_dock_to_the_pointer_screen`, `test_set008_follow_active_unlock_brings_back_only_the_shown_dock` | KWin, AT-SPI, kremarc | pass |
 | SET-009 | `test_06_settings.py::test_set009_quit_while_settings_is_open_exits_cleanly` | KWin (process exit) | pass |
 | SET-010 | `test_06_settings.py::test_set010_zoom_style_cards_switch_zoom_live_and_persists` | AT-SPI, kremarc | pass |
-| SET-011 | `test_06_settings.py::test_set011_zoom_animation_presets_and_custom_apply_and_persist`; preset default/persistence/Instant/disabled state also in `test_set001_settings_opens_once_with_labelled_controls_and_keeps_dock_shown`, `test_set005_changed_settings_persist_across_restart`, `test_set010_zoom_style_cards_switch_zoom_live_and_persists` | AT-SPI, kremarc | partial: settings automated (validation pending for SET-011); timing and easing covered by QML tests, live-dock curve screenshots manual |
+| SET-011 | `test_06_settings.py::test_set011_zoom_animation_presets_and_custom_apply_and_persist`, `test_set011_follow_delay_drag_undo_and_restart`; preset default/persistence/Instant/disabled state also in `test_set001_settings_opens_once_with_labelled_controls_and_keeps_dock_shown`, `test_set005_changed_settings_persist_across_restart`, `test_set010_zoom_style_cards_switch_zoom_live_and_persists` | AT-SPI, kremarc | partial: settings automated (validation pending for SET-011); timing and easing covered by QML tests, live-dock curve screenshots manual |
 | SET-012 | `test_06_settings.py::test_set012_selected_monitors_toggle_keeps_settings_open`, `test_set012_selected_monitors_fallback_warns_and_keeps_saved_names[empty]`, `test_set012_selected_monitors_fallback_warns_and_keeps_saved_names[disconnected]` (2 outputs); `test_set012_selected_subset_preserves_docks_and_routes_shortcuts` (3 outputs) | KWin dock/preview output and identity, AT-SPI switches/warning/focus, kremarc, KGlobalAccel | automated; validation pending |
 | VIS-001 | `test_07_visibility.py::test_vis001_always_visible_dock_stays_shown_over_a_maximized_window`, `test_vis001_always_visible_reserves_the_dock_area_for_maximized_windows` | AT-SPI, screenshot, KWin | pass |
 | VIS-002 | `test_07_visibility.py::test_vis002_auto_hide_hides_after_timeout_and_frees_the_screen` | AT-SPI, KWin | pass |
@@ -480,7 +485,7 @@ Tier 3 runs the Tier 2 Appium scenarios against installed distro packages.
 | PREV-008 | `test_03_preview.py::test_prev008_explicit_group_click_shows_all_thumbnails_and_selected_child_closes` | KWin, AT-SPI, screenshot | pending; DRM capture required |
 | PREV-009 | `test_03_preview.py::test_prev009_explicit_group_pending_hide_retargets_after_reenter` | AT-SPI, screenshot | pending; DRM capture required |
 | PREV-011 | `test_11_preview_surface.py::test_prev011_grouped_preview_surface_tracks_two_three_and_single_layouts` (Left, Right, horizontal control) | Entire popup/thumbnail containment in KWin native surface, real last-thumbnail input, exact PID/internalId, wrong underlying-client negative, live grow/shrink/reuse, transparent-area pass-through | pass: source-built and Fedora 43 installed RPM; no DRM or pixel proof |
-| DND-005 | `test_05_drag.py::test_dnd005_release_inside_outside_and_exit_reenter_preserves_window_state` (72 base scenarios: six policy pairs × 12 source/release cases, plus 24 held-left/right release-order controls) | KWin, AT-SPI, screenshot | pending; DRM capture required |
+| DND-005 | `test_05_drag.py::test_dnd005_release_inside_outside_and_exit_reenter_preserves_window_state` (72 base scenarios: six policy pairs × 12 source/release cases, plus 24 held-left/right release-order controls in `test_dnd005_chord_release_order_preserves_window_state`) | KWin, AT-SPI, screenshot | pending; DRM capture required |
 | CLK-002 | `test_06_settings.py::test_clk002_click_action_combinations_apply_live_persist_and_restore` (six cases), `test_06_settings.py::test_clk002_all_screens_share_live_click_choices_and_recreated_dock_restores_them` (`outputs(2)`) | KWin, AT-SPI, `kremarc` | pending |
 | CLK-011 | `test_06_settings.py::test_clk011_preview_controls_follow_hover_and_explicit_group_choice` (six cases) | AT-SPI, screenshot, `kremarc` | pending; DRM capture required |
 | CLK-012 | `test_07_visibility.py::test_clk012_repeated_explicit_preview_releases_visibility_hold` (six cases), `test_clk012_repeated_explicit_preview_releases_follow_active_screen_hold` (four `outputs(2)` cases) | KWin, AT-SPI, screenshot | pending; DRM capture required |
@@ -493,7 +498,7 @@ Tier 3 runs the Tier 2 Appium scenarios against installed distro packages.
 | SET-019 | `test_06_settings.py::test_set019_display_and_desktop_options_are_conditional_and_autosave` | AT-SPI, `kremarc` | pass |
 | SET-020 | `test_08_reservation.py::test_vis009_live_floating_margin_update_maximized_consumer` (four edges: fresh 8 px default, Page Up to 18 px with autosave, reserved strip grows by exactly 10 px, slider disabled and full margin removed with Floating off, margin retained, restart restores the 18 px strip) | AT-SPI slider value/enabled state, `kremarc` `FloatingMargin`, real KWin maximized frame/workarea/output bounds, process identity | pass |
 | SET-021 | `test_08_reservation.py::test_set021_floating_margin_reference_choice_autosaves_live_and_persists` (bottom edge, no Plasma panel: "Measure gap from" combo row defaults to Panels, Screen edge autosaves `FloatingMarginReference=0` live with an unchanged reserved strip, row stays enabled with Floating off, End reaches 128 px with a 120 px larger strip, choice survives restart); panel-relative placement, ignored non-reserving panels and the no-KWin-scripting fallback are manual | AT-SPI combo row name/current choice/enabled state, `kremarc` `FloatingMarginReference`/`FloatingMargin`, real KWin maximized frame/workarea/output bounds, process identity | pass |
-| SET-022 | `test_06_settings.py::test_set022_badge_settings_visibility_and_controls`, `tests/qml/tst_dockitem_indicators.qml`, `tests/unit/test_settings_autosave.cpp` | AT-SPI combo/switch/swatch visibility and selection, hex value entry, `kremarc` `BadgePosition`/`BadgeUseAccentColor`/`BadgeCustomColor`, restart persistence, QML preview parity | pass |
+| SET-022 | `test_06_settings.py::test_set022_badges_move_hide_and_come_back`, `::test_set022_badge_look_applies_and_persists`, `::test_set022_older_and_invalid_settings_are_converted`, `tests/qml/tst_decorations.qml`, `tests/unit/test_decorations.cpp` | Real pointer drags on the stage, keyboard, AT-SPI selection, `kremarc`, undo, restart, migration | pass |
 | SET-023 | `test_06_settings.py::test_set023_reveal_trigger_choice_is_conditional_autosaves_live_and_persists` ("Reveal trigger" combo row absent in Always visible, shown in Dodge windows and Auto hide with Screen edge as default, choices Screen edge and Dock position in kcfg order, Dock position autosaves `RevealTriggerLocation=1` live, row hidden again in Always visible with the value kept, choice survives restart); the reveal itself beside a panel is VIS-010 in `tests/kwin/test_panel_margin.cpp` | AT-SPI combo row presence/name/choices/current choice/enabled state, `kremarc` `RevealTriggerLocation`, process identity | pass |
 | SET-028 | `test_06_settings.py::test_set028_launching_krema_again_opens_settings`, `::test_set028_launching_krema_again_raises_open_settings` (Qt 6.9 or newer) | Second krema process, KWin window list (focus, window id) | pass |
 | SET-029 | `test_06_settings.py::test_set029_panel_border_applies_live_and_persists` (off by default, Outline tile, 1 px line, width handle drag with undo and redo, swatch and opacity, Transparent material, restart); color sources in `tests/unit/test_border_color.cpp`, device-pixel alignment in `tests/qml/tst_dock_main.qml`; corners at fractional scales and live theme changes manual | AT-SPI controls, dock screenshot, `kremarc` | pass |
@@ -507,12 +512,14 @@ Tier 3 runs the Tier 2 Appium scenarios against installed distro packages.
 | MENU-005 | `test_13_app_menu.py::test_menu005_auto_hidden_dock_stays_while_open` | AT-SPI geometry | native Tier 2 coverage; installed Tier 3 unverified |
 | SET-032 | `test_06_settings.py::test_set032_media_cards_apply_persist_and_undo`, `::test_set032_thumbnail_handle_follows_the_pointer` (each edge) | AT-SPI controls, `kremarc` | pass |
 | SET-033 | `test_06_settings.py::test_set033_pulling_the_curve_changes_the_spread_live_and_persists`; pictures and stage handles at the extremes in `krema_integration_tests` | AT-SPI, kremarc | pass |
+| SET-034 | `test_06_settings.py::test_set034_open_windows_number_is_live_and_persists`, `tests/qml/tst_dockitem_indicators.qml` | AT-SPI card selection, item description window count, `kremarc` `WindowDecoration`, undo, Restore Defaults, restart persistence, QML rendering | pass |
 | VIS-010 | `tests/kwin/test_panel_margin.cpp` ctest `krema_panel_margin_tests` (Auto hide, bottom edge, stand-in panel logging its clicks, real pointer through KWin fake-input: with Screen edge the hidden dock keeps a 1x1 input region, the panel band does not reveal it, the outer edge does, and clicks on the band and at the edge reach the panel; with Dock position the outer edge leaves it hidden, a click there reaches the panel, and the panel's inner edge reveals it; also rebuilds the dock shell via Monitor mode while external reveal is active) | Dock visibility, dock surface input mask, panel click log, KWin stand-in frame | pass |
 | CTX-007 | `test_09_task_zones.py::test_tzone003_grouped_instances_keep_one_pinned_slot_and_close_differently`, `test_tzone004_pin_and_unpin_use_real_context_menu_and_preserve_membership`; TZONE-002 for empty-section divider state | Real fixture windows/context menu input, ordered AT-SPI app names, separator state, saved pinned membership | native Tier 2 coverage; no DRM; installed Tier 3 unverified |
 | DND-006 | `test_09_task_zones.py::test_tzone005_on_reorders_inside_both_zones_and_clamps_cross_boundary`, `test_tzone006_off_allows_real_cross_zone_reorder_without_auto_pin` (both cross-boundary directions with separation on/off) | Real drags, ordered AT-SPI app names, saved pinned membership | native Tier 2 coverage; gap/drag ghost/paint unverified; installed Tier 3 unverified |
 | KBD-010 | `tests/appium/test_10_task_zone_input.py::test_kbd010_task_navigation_survives_native_launch_and_close` (four edges) | Real keys, AT-SPI item focus, native launch/close, KWin activation | native Tier 2 coverage; F12 is a delivery probe, not launch proof; painted-divider quality and KWin RPC unverified |
 | MOUSE-018 | `tests/appium/test_10_task_zone_input.py::test_mouse018_separation_modes_and_magnified_boundary_hits` (four edges × separation ON/OFF, `MaxZoomFactor=1.6`) | Real pointer hover, AT-SPI separator/item geometry, outward-neighbor reflow, exact native PID hit targets | native Tier 2 coverage; rest separator clearance is measured in TZONE-002 to iconSpacing ±1 px on all four edges; pixel/AA, overlap screenshots, and DRM unverified |
 | MOUSE-019 | `tests/qml/tst_dock_main.qml::test_highestZoomKeepsTheIconInReachAndTheNameClear`, `tests/unit/test_input_region.cpp` | Input rects of the magnified icons on all four edges, region computation | component coverage; clicks reaching a window below are a manual check |
+| MOUSE-020 | `tests/qml/tst_dock_glide.qml`, `tst_dock_glide_targets.qml`, `tst_dock_glide_anchors.qml` (ctest `qml_tst_dock_glide*`) | Activated rows against the icon drawn under the pointer and the one that comes to rest there | Tier 1 coverage; wakeups and on-screen pixels are checked manually |
 | PREV-010 | `tests/appium/test_10_task_zone_input.py::test_prev010_last_thumbnail_and_other_app_pin_transitions` (horizontal three-thumbnail and vertical two-thumbnail invocations) | Ordered grouped window IDs/titles, every-slot physical selection and exact KWin activation, AT-SPI preview state | Strict partition/order/index/pin-transition coverage with thumbnail-center reachability in the native input surface. PREV-011 covers whole-popup/thumbnail containment. Image/RHI/DRM/default-timing unverified |
 | PREV-017 | `tests/qml/tst_preview_popup.qml::test_popupFitsTheRoomBesideTheDock` | Popup and thumbnail size for the room beside the dock | component coverage; native surfaces on small outputs are a manual check |
 The Tier 1 QML names are:
@@ -552,7 +559,7 @@ source-review disposition for a real non-minimizable fixture.
 | QA-CLK-011 | Hover remains independent; explicit preview clears tooltip and restores it after close without overlap | `SET-014`; `test_mouse013_group_preview_clears_tooltip_and_restores_it_after_close`; `test_mouse014_fast_hover_launcher_tooltip_healthy_control`; `test_prev009_explicit_group_pending_hide_retargets_after_reenter`; `test_clk011_preview_controls_follow_hover_and_explicit_group_choice`; QML `test_groupPreviewClickStopsDelayedTooltip`, `test_groupPreviewClickReenterDuringHideKeepsTooltipHidden`, `test_previewCloseWhilePointerOverItemRestartsTextTooltip`, `test_fastLauncherTooltipAtZeroDelay`, `test_fastLauncherTooltipRecoversAfterPreviewClose`, `test_previewClosePreservesPendingHoverDeadline`, `test_previewInvalidationDuringDragDoesNotReopenTooltip` | Tier 1 + Tier 2 |
 | QA-CLK-012 | Repeated explicit popup releases AutoHide/Dodge/SmartHide and follow-screen holds | `VIS-008`; `test_clk012_repeated_explicit_preview_releases_visibility_hold`; `test_clk012_repeated_explicit_preview_releases_follow_active_screen_hold` | Tier 2, `outputs(2)` |
 | QA-CLK-013 | Invalid indices preserve unrelated focus/minimized state; non-minimizable guard remains source-review only | KWin `Invalid minimize-click indices preserve unrelated focus and minimized windows`; API/source review | Tier 2 + review |
-| QA-CLK-014 | Actual inside/outside/exit-reenter drag releases preserve every window state and keep the popup closed; the additional held-left/right release-order controls preserve the same state and popup invariants | `test_dnd005_release_inside_outside_and_exit_reenter_preserves_window_state` (72 base scenarios plus 24 chord controls) | Tier 2 |
+| QA-CLK-014 | Actual inside/outside/exit-reenter drag releases preserve every window state and keep the popup closed; the additional held-left/right release-order controls preserve the same state and popup invariants | `test_dnd005_release_inside_outside_and_exit_reenter_preserves_window_state` (72 base scenarios), `test_dnd005_chord_release_order_preserves_window_state` (24 chord controls) | Tier 2 |
 | QA-CLK-015 | 1→2→1 membership uses the current action immediately | `test_mouse011_membership_change_reselects_single_and_group_actions`; QML `test_membershipTransitionsUseCurrentGroupingAction`; KWin `Minimize-click targeting tracks single-group-single window membership` | Tier 1 + Tier 2 |
 | QA-CLK-016 | Group2 minimizes only the active child and preserves other children | `test_mouse010_click_policies_observe_single_and_group_window_state`; KWin `Active grouped-window clicks minimize only the current child` | Tier 2 |
 | QA-CLK-017 | Group2 restores only the existing MRU child when no child is active or all are minimized | `test_mouse012_group2_restores_one_mru_child_when_all_children_are_minimized`; KWin `Background grouped-window minimize clicks enter only the most recently used child` | Tier 2 |
@@ -623,7 +630,8 @@ remain unverified.
 
 `DND-007` launches the native C++ `krema-test-window --drag-source` fixture,
 which emits a real Qt `QDrag` with a `text/uri-list` payload from pointer
-input. The stdlib Python helper `tools/desktop_drop_source.py` is used only as
+input. The button is released only after the target has accepted the drag
+(the fixture's `drag-action` event): KWin cancels an earlier release. The stdlib Python helper `tools/desktop_drop_source.py` is used only as
 the installed desktop entry's document receipt process. The test checks unknown
 local and repeated-suffix rejection, installed-entry and symlink acceptance,
 canonical launcher identities, duplicate suppression, regular-document
@@ -778,7 +786,8 @@ of "Timings" above, building the full tree takes 2.6 ms instead of 12 ms
 for the dock (11 nodes) and 28 ms instead of 191 ms with the Settings
 window open (180 nodes). The cost still grows with the tree: pages visited
 in the Settings window stay in it (up to ~380 nodes). A lookup that matches
-nothing still rebuilds the tree until the 50 ms implicit wait has elapsed.
+nothing rebuilds the tree until the 50 ms implicit wait has elapsed, pausing
+10 ms between passes (`tools/lookup-pause.patch`).
 
 Each find (element or elements) builds the tree with only the attributes
 its XPath reads. The role (the tag name), path and children are always
@@ -786,8 +795,10 @@ read. name, description, accessibility-id and states are read only when the
 XPath names them after `@` or `attribute::`, and any other attribute
 reference (`@*`, `@node()`, an `@` inside a string literal) reads all of
 them. An XPath cannot see an attribute it does not name, so it matches the
-same elements. A lookup like `//tool_bar[@name='Krema Dock']` makes three
-calls per node instead of six, which halves lookups while Settings is open.
+same elements. An absolute XPath of
+child steps (`/*/frame/tool_bar[@name='Krema Dock']`) also reads only the
+elements that its steps name, level by level (`tools/bounded-lookup.patch`):
+prefer it to `//` for anything polled, because `//` reads every control of an open Settings window.
 The page source always has every attribute.
 
 Upstream checks that each match's index path still leads to the same object
@@ -822,8 +833,9 @@ Component, the original error propagates.
 | `windows() -> list[kwin.Window]` | KWin windows of this krema (dock, preview, menus, settings). |
 | `surface_rect(surface="dock") -> Rect \| None` | Screen rect of `"dock"`, `"preview"` or `"settings"`; None while unmapped. |
 | `to_screen(rect, surface="dock") -> Rect`, `screen_rect(element, surface="dock") -> Rect` | Surface-local to screen coordinates. |
+| `screen_rects(elements, surface="dock") -> list[Rect]`, `item_rects(names=None) -> dict[str, Rect]` | The same for several elements with one lookup of the surface: use them instead of `screen_rect` in a loop. |
 | `item_center(name) -> (x, y)` | Screen centre of a dock item. |
-| `settled_item_center(name) -> (x, y)` | `item_center` once it has stopped moving (adding/removing an item animates the panel width and shifts its neighbours). `hover_item`, `click_item` and `scroll_item` aim with it. |
+| `settled_item_center(name) -> (x, y)` | `item_center` once it has stopped moving for 0.3 s (adding/removing an item animates the panel width and shifts its neighbours). `hover_item`, `click_item` and `scroll_item` aim with it. |
 
 Input and UI flows:
 
@@ -854,7 +866,7 @@ works too, e.g. `org.kde.kwrite` to pose as KWrite (kwrite and kfind
 | Member | Description |
 |---|---|
 | `TestWindows.open(title, app_id=TEST_APP_ID, width=400, height=300, badge=None, accessible=False, color=None, timeout=10) -> TestWindow` | Start a window and wait until KWin maps it. `badge=N` emits a Unity `LauncherEntry` count for the app id. `accessible=True` puts its widgets on the AT-SPI bus. `color="red"` (any QColor name) fills the window content solidly, so screenshots can tell which window a preview thumbnail shows. |
-| `TestWindows.close(tw)`, `close_all()`, `open_windows` | SIGTERM and wait until KWin drops the window. |
+| `TestWindows.close(tw)`, `close_all()`, `open_windows` | `close` sends SIGTERM, `close_all` SIGKILL to all windows at once; both wait until KWin drops the windows. |
 | `TestWindows.key_presses(title=None) -> [(title, qt_key, qt_modifiers)]` | Keys the fixture windows received. A combo KWin consumed as a global shortcut does not appear. |
 | `TestWindow.title`, `app_id`, `pid`, `process`, `window`, `internal_id` | `window` is the KWin snapshot taken when the window appeared. |
 | `TestWindow.refresh() -> kwin.Window \| None`, `is_active() -> bool` | Current KWin state. |
@@ -979,7 +991,9 @@ names are the entries in `src/config/krema.kcfg`.
   first truthy value. Exceptions count as "not yet". On timeout it raises
   `WaitTimeout`, an `AssertionError`, with the last value.
 * `wait_stable(getter, duration=0.5, timeout=10, interval=0.05)` waits until a
-  value stops changing, for example after zoom animations.
+  value stops changing, for example after zoom animations. `first=(value,
+  time.monotonic())` passes a sample taken before other lookups, which then
+  count toward the window.
 * `dbus.call(service, path, iface, method, signature=None, *args)`,
   `dbus.get_property`, `dbus.has_name`, `dbus.list_names`, `dbus.name_pid`,
   and `dbus.session_bus()` for the test session bus.

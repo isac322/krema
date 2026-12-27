@@ -579,6 +579,22 @@ def check_source_versions(source_dir: Path, version: str) -> str:
 # Manifest values: ("file", "<sha256>", executable) or ("link", "<target>", False).
 Manifest = dict[str, tuple[str, str, bool]]
 
+LFS_PREFIX = b"version https://git-lfs.github.com/spec/v1"
+MAX_LFS_POINTER_BYTES = 1024
+_LFS_POINTER_RE = re.compile(
+    rb"version https://git-lfs\.github\.com/spec/v1\n"
+    rb"oid sha256:([0-9a-f]{64})\n"
+    rb"size (0|[1-9][0-9]*)\n"
+)
+
+
+def parse_lfs_pointer(content: bytes) -> tuple[str, int] | None:
+    """``(oid, size)`` of a canonical Git LFS pointer, None for anything else."""
+    if len(content) > MAX_LFS_POINTER_BYTES:
+        return None
+    match = _LFS_POINTER_RE.fullmatch(content)
+    return (match.group(1).decode(), int(match.group(2))) if match else None
+
 
 def _check_member_path(name: str, root: str) -> str:
     """Return ``name`` relative to ``root/`` or raise on unsafe paths."""
@@ -753,6 +769,31 @@ def compare_manifests(expected: Manifest, actual: Manifest) -> list[str]:
     ]
     problems.extend(f"changed {rel}" for rel in changed[:5])
     return problems
+
+
+def with_lfs_objects(
+    data: bytes, version: str, expected: Manifest, actual: Manifest
+) -> Manifest:
+    """``expected``, the manifest of ``data``, allowing LFS media for pointers.
+
+    A pointer's entry becomes its object only where ``actual`` holds exactly the
+    SHA-256 that the pointer in ``data`` records, so those bytes stay bound to
+    the commit ``data`` was generated from.
+    """
+    allowed = dict(expected)
+    _, members = read_archive(data, version)
+    with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tar:
+        for info, rel in members:
+            if not info.isreg() or info.size > MAX_LFS_POINTER_BYTES:
+                continue
+            handle = tar.extractfile(info)
+            pointer = parse_lfs_pointer(handle.read()) if handle else None
+            if pointer is None:
+                continue
+            media = ("file", pointer[0], expected[rel][2])
+            if actual.get(rel) == media:
+                allowed[rel] = media
+    return allowed
 
 
 def extract_archive(data: bytes, version: str, destination: Path) -> Path:

@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import time
+from itertools import combinations
 from pathlib import Path
 from typing import Any, Callable
 
@@ -54,9 +55,34 @@ def close_xpath(title: str) -> str:
 
 
 def thumb_titles(krema: Krema) -> list[str]:
-    """Titles of the thumbnails in visual (left-to-right) order."""
-    labels = krema.find_all(THUMB_XPATH + "/label")
-    return [el.get_attribute("name") for el in sorted(labels, key=lambda el: Rect.of(el).x)]
+    """Titles of the thumbnails in visual (left-to-right) order.
+
+    Every rectangle is an AT-SPI call of its own, so thumbnails that move
+    meanwhile sort wrongly. Waits until two reads agree and none overlap."""
+
+    def read() -> list[tuple[Rect, str]]:
+        buttons = [Rect.of(el) for el in krema.find_all(THUMB_XPATH)]
+        titles = [el.get_attribute("name") for el in krema.find_all(THUMB_XPATH + "/label")]
+        return sorted(zip(buttons, titles, strict=True))
+
+    def overlap(a: Rect, b: Rect) -> bool:
+        return a.x < b.x + b.width and b.x < a.x + a.width and a.y < b.y + b.height and b.y < a.y + a.height
+
+    last: list[tuple[Rect, str]] | None = None
+
+    def settled() -> bool:
+        nonlocal last
+        previous, last = last, None
+        last = read()
+        rects = [rect for rect, _ in last]
+        return (
+            last == previous
+            and all(r.width > 0 and r.height > 0 for r in rects)
+            and not any(overlap(a, b) for a, b in combinations(rects, 2))
+        )
+
+    wait_until(settled, message=lambda: f"thumbnails at rest (have {last})")
+    return [title for _, title in last or []]
 
 
 def screen_rect(krema: Krema, element: WebElement) -> Rect:

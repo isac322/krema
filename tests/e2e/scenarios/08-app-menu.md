@@ -57,7 +57,8 @@ filtering, ranking and categories: `tests/unit/test_app_menu_model.cpp`.
 1. Open the menu, type a search, press Escape twice.
 2. Open the menu, click the button again.
 3. Open the menu, click another window.
-4. Open the menu, right-click its button and choose "Settings...".
+4. Open the menu, right-click its button and choose "Settings...". Hold the right
+   button for about 0.1 s, and try slightly different times.
 5. Open the menu, click a task in the dock, holding the button for a moment.
 6. Open and close the menu again within a few milliseconds, many times. Then close
    it and toggle it an odd number of times just as it disappears.
@@ -102,12 +103,17 @@ a press on the dock: `tests/qml/tst_dock_main.qml::test_appMenuClosesWhenTheDock
 1. Press Meta+Alt+D, move to the app menu button, press Return.
 2. Search for an application, press Menu, choose "Pin to Dock".
 3. Press Escape twice.
+4. On a machine under load, open the menu from the dock and type a name as soon as
+   the menu shows. Repeat with an input method, e.g. in Hangul mode.
 
 **Expected:**
 - The button is one step beyond the task at its end of the dock; focus still
   starts on the first task.
 - The application appears in the dock and in `PinnedLaunchers`; the menu stays
   open and usable until Escape.
+- In 4 the search has the name. With an input method its beginning may be missing,
+  but Hangul never turns into Latin letters, and Return never starts another
+  application.
 
 **Automated:** `tests/appium/test_13_app_menu.py::test_menu003_keyboard_only_pin`,
 `tests/qml/tst_dock_main.qml::test_appMenuButtonByKeyboard`.

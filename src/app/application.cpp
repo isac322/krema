@@ -3,6 +3,7 @@
 
 #include "application.h"
 
+#include "config/decorations.h"
 #include "krema.h"
 #include "models/appmedia.h"
 #include "models/attentiontracker.h"
@@ -37,6 +38,7 @@
 #include <QtQml>
 
 #include <algorithm>
+#include <array>
 #include <csignal>
 
 Q_LOGGING_CATEGORY(lcApp, "krema.app", QtInfoMsg)
@@ -90,6 +92,7 @@ void Application::connectSettingsAutoSave(KremaSettings *settings, QObject *cont
     connect(settings, &KremaSettings::ZoomOutDurationChanged, context, saveSettings);
     connect(settings, &KremaSettings::ZoomInEasingChanged, context, saveSettings);
     connect(settings, &KremaSettings::ZoomOutEasingChanged, context, saveSettings);
+    connect(settings, &KremaSettings::ZoomFollowDelayChanged, context, saveSettings);
     connect(settings, &KremaSettings::CornerRadiusChanged, context, saveSettings);
     connect(settings, &KremaSettings::FloatingChanged, context, saveSettings);
     connect(settings, &KremaSettings::FloatingMarginChanged, context, saveSettings);
@@ -130,13 +133,13 @@ void Application::connectSettingsAutoSave(KremaSettings *settings, QObject *cont
     connect(settings, &KremaSettings::ScreenTransitionChanged, context, saveSettings);
     connect(settings, &KremaSettings::IconScaleChanged, context, saveSettings);
     connect(settings, &KremaSettings::AttentionAnimationDurationChanged, context, saveSettings);
-    connect(settings, &KremaSettings::BadgeDisplayModeChanged, context, saveSettings);
-    connect(settings, &KremaSettings::BadgePositionChanged, context, saveSettings);
-    connect(settings, &KremaSettings::AudioIndicatorChanged, context, saveSettings);
+    connect(settings, &KremaSettings::WindowDecorationChanged, context, saveSettings);
+    connect(settings, &KremaSettings::BadgeDecorationChanged, context, saveSettings);
+    connect(settings, &KremaSettings::StatusDecorationChanged, context, saveSettings);
+    connect(settings, &KremaSettings::AudioDecorationChanged, context, saveSettings);
     connect(settings, &KremaSettings::PreviewMediaControlsChanged, context, saveSettings);
     connect(settings, &KremaSettings::BackgroundPlayersChanged, context, saveSettings);
-    connect(settings, &KremaSettings::BadgeUseAccentColorChanged, context, saveSettings);
-    connect(settings, &KremaSettings::BadgeCustomColorChanged, context, saveSettings);
+    connect(settings, &KremaSettings::ProgressDecorationChanged, context, saveSettings);
     connect(settings, &KremaSettings::UseSystemColorChanged, context, saveSettings);
     connect(settings, &KremaSettings::UseAccentColorChanged, context, saveSettings);
     connect(settings, &KremaSettings::DodgeActiveOnlyChanged, context, saveSettings);
@@ -152,30 +155,52 @@ void Application::connectSettingsAutoSave(KremaSettings *settings, QObject *cont
 
 void Application::migrateLegacySettings(KremaSettings *settings)
 {
+    // "General" is the krema.kcfg group holding the zoom entries.
+    KConfigGroup group = settings->config()->group(QStringLiteral("General"));
+    constexpr int customPreset = 4;
+    bool changed = migrateDecorationSettings(settings);
+
     // Krema 0.10 stored a single ZoomAnimationDuration (only when changed from
     // its 100 ms default) applied with an ease-out curve to both directions.
     // Map it to the Custom preset with the same duration and easing, so the
     // upgraded dock keeps exactly the old feel, and drop the obsolete key.
-    // "General" is the krema.kcfg group holding the zoom entries.
-    KConfigGroup group = settings->config()->group(QStringLiteral("General"));
     const QString legacyKey = QStringLiteral("ZoomAnimationDuration");
-    if (!group.hasKey(legacyKey)) {
-        return;
+    if (group.hasKey(legacyKey)) {
+        if (!group.hasKey(QStringLiteral("ZoomAnimationPreset"))) {
+            constexpr int easeOut = 2;
+            const int duration = std::clamp(group.readEntry(legacyKey, 100), 0, 1000);
+            settings->setZoomAnimationPreset(customPreset);
+            settings->setZoomInDuration(duration);
+            settings->setZoomOutDuration(duration);
+            settings->setZoomInEasing(easeOut);
+            settings->setZoomOutEasing(easeOut);
+        }
+        group.deleteEntry(legacyKey);
+        changed = true;
     }
 
-    if (!group.hasKey(QStringLiteral("ZoomAnimationPreset"))) {
-        constexpr int customPreset = 4;
-        constexpr int easeOut = 2;
-        const int duration = std::clamp(group.readEntry(legacyKey, 100), 0, 1000);
-        settings->setZoomAnimationPreset(customPreset);
-        settings->setZoomInDuration(duration);
-        settings->setZoomOutDuration(duration);
-        settings->setZoomInEasing(easeOut);
-        settings->setZoomOutEasing(easeOut);
+    // Before ZoomFollowDelay existed, the Custom zoom stayed on the pointer:
+    // keep it there for everyone who has a Custom animation. KConfig does not
+    // store a value that equals the default, so a missing key alone cannot
+    // tell an old Custom animation from a delay set to the default since; the
+    // marker makes this run once per configuration.
+    const QString followDelayMarker = QStringLiteral("ZoomFollowDelayMigrated");
+    if (!group.hasKey(followDelayMarker)) {
+        const auto isStored = [&group](const char *key) {
+            return group.hasKey(key);
+        };
+        constexpr std::array customKeys{"ZoomInDuration", "ZoomOutDuration", "ZoomInEasing", "ZoomOutEasing"};
+        const bool hasCustom = settings->zoomAnimationPreset() == customPreset || std::ranges::any_of(customKeys, isStored);
+        if (hasCustom && !isStored("ZoomFollowDelay")) {
+            settings->setZoomFollowDelay(0);
+        }
+        group.writeEntry(followDelayMarker, true);
+        changed = true;
     }
 
-    group.deleteEntry(legacyKey);
-    settings->save();
+    if (changed) {
+        settings->save();
+    }
 }
 
 int Application::run(const KAboutData &aboutData)
@@ -245,6 +270,7 @@ int Application::run(const KAboutData &aboutData)
         QQmlEngine::setObjectOwnership(settings, QQmlEngine::CppOwnership);
         return settings;
     });
+    const auto *decorations = registerDecorations(settings);
     auto *tracker = m_notificationTracker.get();
     qmlRegisterSingletonType<NotificationTracker>("com.bhyoo.krema", 1, 0, "NotificationTracker", [tracker](QQmlEngine *, QJSEngine *) -> QObject * {
         QQmlEngine::setObjectOwnership(tracker, QQmlEngine::CppOwnership);
@@ -302,15 +328,15 @@ int Application::run(const KAboutData &aboutData)
     });
 
     // Connect to media players and the audio server only for what is shown.
-    const auto applyMediaSettings = [this]() {
+    const auto applyMediaSettings = [this, decorations]() {
         auto *media = m_dockModel->media();
         media->setPlayersEnabled(m_settings->previewMediaControls() || m_settings->backgroundPlayers());
-        media->setAudioEnabled(m_settings->audioIndicator() || m_settings->previewMediaControls());
+        media->setAudioEnabled(decorations->audio()->shown() || m_settings->previewMediaControls());
         m_dockModel->backgroundApps()->setEnabled(m_settings->backgroundPlayers());
     };
     applyMediaSettings();
     connect(s, &KremaSettings::BackgroundPlayersChanged, this, applyMediaSettings);
-    connect(s, &KremaSettings::AudioIndicatorChanged, this, applyMediaSettings);
+    connect(decorations->audio(), &Decoration::changed, this, applyMediaSettings);
     connect(s, &KremaSettings::PreviewMediaControlsChanged, this, applyMediaSettings);
 
     // Monitor mode change

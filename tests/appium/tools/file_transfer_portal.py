@@ -6,8 +6,16 @@ xdg-document-portal cannot start. Hands host paths back like the real one does
 to unsandboxed applications, and once per key (autostop)."""
 
 import os
+import sys
+from pathlib import Path
 
-from gi.repository import Gio, GLib
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from e2e_session import require_session  # noqa: E402
+
+# It replaces the document portal of the bus it runs on.
+require_session()
+
+from gi.repository import Gio, GLib  # noqa: E402
 
 XML = """<node><interface name='org.freedesktop.portal.FileTransfer'>
 <method name='StartTransfer'><arg type='a{sv}' direction='in'/><arg type='s' direction='out'/></method>

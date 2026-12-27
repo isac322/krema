@@ -46,11 +46,10 @@ class SettingsWindow : public QObject
     /// Highest MaxZoomFactor that krema.kcfg allows.
     Q_PROPERTY(qreal highestZoomFactor READ highestZoomFactor CONSTANT)
     Q_PROPERTY(bool hasSelectedMonitorFallback READ hasSelectedMonitorFallback NOTIFY hasSelectedMonitorFallbackChanged)
-    /// Current Plasma wallpaper image of the primary screen (empty if unknown).
+    /// Current Plasma wallpaper of the primary screen (empty if unknown), as an
+    /// image:// URL. Kept decoded while the window is open: an Image with
+    /// PreserveAspectCrop and no sourceSize shows it at once.
     Q_PROPERTY(QUrl wallpaperUrl READ wallpaperUrl NOTIFY wallpaperUrlChanged)
-    /// Image.sourceSize of the wallpaper kept decoded while the window is
-    /// open; with it and PreserveAspectCrop an Image shows at once.
-    Q_PROPERTY(QSize wallpaperThumbnailSize READ wallpaperThumbnailSize CONSTANT)
     /// Width / height of the primary screen (16/9 when unknown).
     Q_PROPERTY(qreal screenAspect READ screenAspect NOTIFY screenGeometryChanged)
     /// Logical size of the primary screen (1920x1080 when unknown).
@@ -104,7 +103,6 @@ public:
     [[nodiscard]] qreal highestZoomFactor() const;
     [[nodiscard]] bool hasSelectedMonitorFallback() const;
     [[nodiscard]] QUrl wallpaperUrl() const;
-    [[nodiscard]] QSize wallpaperThumbnailSize() const;
     [[nodiscard]] qreal screenAspect() const;
     [[nodiscard]] QSizeF screenSize() const;
     [[nodiscard]] QVariantList previewApps() const;

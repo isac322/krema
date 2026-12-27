@@ -12,6 +12,7 @@ add_library(krema_lib STATIC
     platform/dockplatform.h
     platform/dragfiles.h
     platform/dragfiles.cpp
+    platform/keyboardhandoff.cpp
     platform/dockplatformfactory.h
     platform/dockplatformfactory.cpp
     platform/kwinpanelwatcher.h
@@ -56,6 +57,9 @@ add_library(krema_lib STATIC
 
     config/screensettings.h
     config/screensettings.cpp
+    config/decorations.h
+    config/decorations.cpp
+    config/decorationsettings.cpp
 
     style/backgroundstyle.h
     style/backgroundstyle.cpp
@@ -95,6 +99,8 @@ add_library(krema_lib STATIC
     models/launcherentrytracker.h
     models/launcherentrytracker.cpp
 
+    utils/pointerglide.h
+    utils/pointerglide.cpp
     utils/zoomcalculator.h
     utils/zoomlayoutvariant.h
     utils/offthread.h
@@ -113,6 +119,9 @@ add_library(krema_lib STATIC
     ${KREMA_KCFG_SRCS}
     ${QML_RESOURCES}
 )
+
+# Only for the file that uses it: a new version must not recompile the rest.
+set_source_files_properties(app/application.cpp PROPERTIES COMPILE_DEFINITIONS "KREMA_VERSION_STRING=\"${PROJECT_VERSION}\"")
 
 # kde_output_order_v1: KWin's published primary-output order. The XML is
 # vendored because upstream treats the protocol as a DE implementation
@@ -160,12 +169,12 @@ target_link_libraries(krema_lib PUBLIC
 )
 target_link_libraries(krema_lib PRIVATE Qt6::GuiPrivate Qt6::WaylandClientPrivate)
 
-# qwaylanddatadevice_p.h includes a sibling header as <qtwaylandclientglobal_p.h>.
+# qwaylanddatadevice_p.h, among others, includes a sibling header as <qtwaylandclientglobal_p.h>.
 get_target_property(_wayland_client_includes Qt6::WaylandClient INTERFACE_INCLUDE_DIRECTORIES)
 foreach(_dir IN LISTS _wayland_client_includes)
     set(_private_dir "${_dir}/${Qt6WaylandClient_VERSION}/QtWaylandClient/private")
     if(EXISTS "${_private_dir}/qtwaylandclientglobal_p.h")
-        set_property(SOURCE platform/dragfiles.cpp APPEND PROPERTY INCLUDE_DIRECTORIES "${_private_dir}")
+        set_property(SOURCE platform/dragfiles.cpp platform/keyboardhandoff.cpp APPEND PROPERTY INCLUDE_DIRECTORIES "${_private_dir}")
     endif()
 endforeach()
 

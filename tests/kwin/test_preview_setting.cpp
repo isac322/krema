@@ -13,6 +13,9 @@
 //
 // Must run under run-with-kwin.sh.
 
+#include "../isolatedsession.h"
+
+#include "config/decorations.h"
 #include "krema.h"
 #include "models/appmedia.h"
 #include "models/backgroundapps.h"
@@ -102,6 +105,7 @@ App &app()
             QQmlEngine::setObjectOwnership(settings, QQmlEngine::CppOwnership);
             return settings;
         });
+        krema::registerDecorations(settings);
         auto *tracker = a->tracker.get();
         qmlRegisterSingletonType<krema::NotificationTracker>("com.bhyoo.krema", 1, 0, "NotificationTracker", [tracker](QQmlEngine *, QJSEngine *) -> QObject * {
             QQmlEngine::setObjectOwnership(tracker, QQmlEngine::CppOwnership);
@@ -1030,6 +1034,8 @@ TEST_CASE("Visible preview input follows shadow and native surface resizes", "[p
 
 int main(int argc, char *argv[])
 {
+    krema::test::requireIsolatedSession();
+
     if (argc > 1 && qstrcmp(argv[1], "--child") == 0) {
         return windowMain(argc, argv, QStringLiteral("krema-previewtest"), kHoveredTitle);
     }

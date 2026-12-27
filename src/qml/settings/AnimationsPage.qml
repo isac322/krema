@@ -8,35 +8,72 @@ import QtQuick.Effects
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import com.bhyoo.krema 1.0
+import ".."
 
 SettingsPage {
     id: page
 
     title: i18n("Attention & Badges")
     subtitle: i18n("How an app calls for you")
-    settingKeys: ["AttentionAnimation", "AttentionAnimationDuration", "BadgeDisplayMode",
-                  "BadgePosition", "BadgeUseAccentColor", "BadgeCustomColor"]
-    hint: badgesShown ? i18n("Drag the badge to a corner, or to Auto") : ""
-    exactValues: [
-        {
-            key: "attentionAnimationDuration",
-            label: i18n("Attention duration"),
-            description: i18n("0 = until seen"),
-            from: 0, to: 60, step: 1, decimals: 0, scale: 1,
-            suffix: i18nc("@label unit, seconds", "s"),
-            enabled: DockSettings.attentionAnimation > 0,
-            disabledReason: i18n("Choose an animation to edit")
+    settingKeys: ["AttentionAnimation", "AttentionAnimationDuration", "WindowDecoration", "BadgeDecoration",
+        "StatusDecoration", "ProgressDecoration", "AudioDecoration"]
+    hint: i18n("Drag a badge to another place, or off the icon to hide it")
+    exactValues: {
+        const rows = [
+            { key: "attentionAnimationDuration", label: i18n("Attention duration"), description: i18n("0 = until seen"),
+              from: 0, to: 60, step: 1, decimals: 0, scale: 1,
+              suffix: i18nc("@label unit, seconds", "s"), enabled: DockSettings.attentionAnimation > 0,
+              disabledReason: i18n("Choose an animation to edit") }
+        ]
+        for (const part of parts) {
+            const decoration = Decorations.at(part.kind)
+            rows.push({ key: part.id + ".size", target: decoration, property: "size",
+                label: i18nc("@label %1 is a kind of badge", "%1: size", part.name),
+                from: 0.7, to: 1.6, step: 0.05, decimals: 0, scale: 100, suffix: i18n("%"),
+                enabled: decoration.shown, disabledReason: i18n("Hidden") })
+            if (decoration.allowsStyle(Decoration.Number)) {
+                rows.push({ key: part.id + ".weight", target: decoration, property: "weight",
+                    label: i18nc("@label %1 is a kind of badge", "%1: font weight", part.name),
+                    from: 100, to: 900, step: 100, decimals: 0, scale: 1,
+                    enabled: decoration.shown && decoration.style === Decoration.Number,
+                    disabledReason: decoration.shown ? i18n("Choose Number to edit") : i18n("Hidden") })
+            }
         }
-    ]
+        return rows
+    }
 
-    readonly property bool badgesShown: DockSettings.badgeDisplayMode !== 2
+    /// The decorations, in the order of the Tab key. Every page part that
+    /// lists them takes them from here.
+    readonly property var parts: [
+        { kind: Decoration.Badge, id: "badge", icon: "notifications-symbolic", name: i18n("Notification badge"),
+          about: i18n("Unread notifications, or a dot when the app calls for you") },
+        { kind: Decoration.Windows, id: "windows", icon: "window-symbolic", name: i18n("Open windows"),
+          about: i18n("How many windows the app has open") },
+        { kind: Decoration.Status, id: "status", icon: "mail-unread-symbolic", name: i18n("Tray icon"),
+          about: i18n("The mark the app puts on its icon in the system tray") },
+        { kind: Decoration.Progress, id: "progress", icon: "folder-download-symbolic", name: i18n("Task progress"),
+          about: i18n("Downloads, copies and other running tasks") },
+        { kind: Decoration.Audio, id: "audio", icon: "audio-volume-high-symbolic", name: i18n("Speaker badge"),
+          about: i18n("The app plays sound; click the badge to mute it") }
+    ]
+    /// Kind of the decoration whose controls are shown.
+    property int selected: Decoration.Badge
+
+    // A search result that is on the stage gets selected, too.
+    on_HighlightTargetChanged: {
+        const part = parts.find(entry => entry.name === _highlightName)
+        if (_highlightTarget && part) selected = part.kind
+    }
+
     // Animations may run: the window is shown and motion is not reduced.
     readonly property bool motion: windowActive && Kirigami.Units.longDuration > 0
 
     // The app is calling right now: the stage and the "Attention duration"
     // timeline play as one.
     readonly property bool calling: durationTimeline.playing
-    readonly property int attentionType: DockSettings.attentionAnimation
+    // "Dot color" has nothing to color while the open windows are hidden.
+    readonly property bool attentionUnseen: DockSettings.attentionAnimation === 5 && !Decorations.windows.shown
+    readonly property int attentionType: attentionUnseen ? 0 : DockSettings.attentionAnimation
 
     function call() {
         // play() during a play would stop it.
@@ -95,7 +132,7 @@ SettingsPage {
         if (source.length === 0) {
             return []
         }
-        const available = Math.min(DockSettings.edge >= 2 ? 3 : 5, source.length)
+        const available = Math.min(3, source.length)
         const count = available - (available % 2 === 0 ? 1 : 0)
         const middle = (count - 1) / 2
         const example = Math.min(exampleIndex, source.length - 1)
@@ -107,60 +144,15 @@ SettingsPage {
             name: app.name,
             padding: app.padding,
             badge: 0,
-            // MiniDock gives launchers no running dot: the stage draws the
-            // calling app's, which "Dot color" recolors.
+            windows: app.windows ?? 1,
+            // MiniDock gives launchers no running indicator: the stage draws
+            // the calling app's, which "Dot color" recolors.
             state: index === middle ? "launcher" : app.state
         }))
     }
     readonly property var sampleApp: sampleApps[Math.floor(sampleApps.length / 2)]
     readonly property string sampleIcon: sampleApp?.icon ?? "internet-mail"
     readonly property string sampleIconFallback: sampleApp?.fallback ?? "applications-internet"
-
-    readonly property color customBadgeColor: {
-        const str = DockSettings.badgeCustomColor ? DockSettings.badgeCustomColor.trim() : ""
-        return /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(str) ? Qt.color(str) : Kirigami.Theme.highlightColor
-    }
-    readonly property color sampleBadgeColor: DockSettings.badgeUseAccentColor
-        ? Kirigami.Theme.highlightColor : customBadgeColor
-    readonly property color sampleBadgeTextColor: {
-        if (DockSettings.badgeUseAccentColor) {
-            return Kirigami.Theme.highlightedTextColor
-        }
-        return Kirigami.ColorUtils.brightnessForColor(sampleBadgeColor) === Kirigami.ColorUtils.Light
-            ? "#000000" : "#ffffff"
-    }
-
-    // DockItem's badge on an icon of `iconWidth`: 38% count pill or 18% dot.
-    component SampleBadge: Rectangle {
-        id: sampleBadge
-
-        property real iconWidth: 0
-        property bool dot: false
-
-        width: Math.round(iconWidth * (dot ? 0.18 : 0.38))
-        height: width
-        radius: width / 2
-        color: page.sampleBadgeColor
-        Accessible.ignored: true
-
-        layer.enabled: !dot
-        layer.effect: MultiEffect {
-            shadowEnabled: true
-            shadowColor: Qt.alpha("black", 0.4)
-            shadowBlur: 0.3
-            shadowVerticalOffset: 1
-        }
-
-        QQC2.Label {
-            visible: !sampleBadge.dot
-            anchors.centerIn: parent
-            text: i18nc("@label sample badge count", "8")
-            color: page.sampleBadgeTextColor
-            font.pixelSize: Math.max(1, sampleBadge.height * 0.55)
-            font.bold: true
-            Accessible.ignored: true
-        }
-    }
 
     // One attention animation. Still, it draws the trace of its motion; it
     // plays only while hovered or focused.
@@ -276,11 +268,21 @@ SettingsPage {
             }
 
             // Running indicator; "Dot color" recolors and blinks it.
+            WindowCount {
+                visible: Decorations.windows.shown && Decorations.windows.style === Decoration.Number
+                look: Decorations.windows
+                x: Math.round(tileSample.x + (tileSample.width - width) / 2)
+                y: Math.round(tileSample.y + tileSample.height + (art.height - tileSample.y - tileSample.height - height) / 2)
+                iconSize: art.iconSize
+                attention: tileDot.calls
+                blinkOpacity: tileSample.dotBlinkOpacity
+            }
             Rectangle {
                 id: tileDot
 
                 readonly property bool calls: attentionCard.animationType === 5
 
+                visible: Decorations.windows.shown && Decorations.windows.style === Decoration.Dots
                 anchors.horizontalCenter: tileSample.horizontalCenter
                 y: Math.round(tileSample.y + tileSample.height + (art.height - tileSample.y - tileSample.height - height) / 2)
                 width: Math.max(4, Math.round(art.iconSize / 8))
@@ -301,158 +303,77 @@ SettingsPage {
         }
     }
 
-    // One badge display mode on a large icon.
-    component BadgeCard: ChoiceCard {
-        id: badgeCard
+    // One complete look on a large icon.
+    component LookCard: ChoiceCard {
+        id: lookCard
 
-        property int mode: 0
+        /// The DecorationSet the card applies.
+        property var look
 
         previewHeight: Kirigami.Units.gridUnit * 6
-        onChosen: DockSettings.badgeDisplayMode = mode
+        onChosen: Decorations.assign(look)
 
         Binding {
-            target: badgeCard
+            target: lookCard
             property: "checked"
-            value: DockSettings.badgeDisplayMode === badgeCard.mode
+            // The revision is read to compare again after every change.
+            value: page._settingsRevision >= 0 && Decorations.equals(lookCard.look)
         }
 
         Item {
             anchors.fill: parent
 
-            Kirigami.Icon {
+            Item {
                 id: closeUp
                 anchors.centerIn: parent
-                // Balances the badge rising above the icon.
-                anchors.verticalCenterOffset: Math.round(height * 0.03)
-                width: Math.round(Math.min(parent.width, parent.height) * 0.72)
+                width: Math.round(Math.min(parent.width, parent.height) * 0.64)
                 height: width
-                roundToIconSize: false
-                source: page.sampleIcon
-                fallback: page.sampleIconFallback
-            }
 
-            SampleBadge {
-                readonly property bool onLeft: DockSettings.badgePosition === 1
-                    || (DockSettings.badgePosition === 2 && DockSettings.edge === 2)
-
-                visible: badgeCard.mode !== 2
-                iconWidth: closeUp.width
-                dot: badgeCard.mode === 1
-                x: onLeft ? closeUp.x - width * 0.2 : closeUp.x + closeUp.width - width * 0.8
-                y: closeUp.y - height * 0.2
-            }
-        }
-    }
-
-    // A place the badge can go: click it, or drop the badge on it.
-    // Instances draw the ghost, centred on `centerX`/`centerY`.
-    component BadgeTarget: QQC2.AbstractButton {
-        id: badgeTarget
-
-        property int position: 0
-        property real centerX: 0
-        property real centerY: 0
-        property string explanation: text
-        // The dragged badge would land here.
-        property bool targeted: false
-        // Hidden, it stays focusable but lets the pointer through. The owner
-        // fades the content: an item of opacity 0 is hidden from AT-SPI too.
-        property bool shown: true
-        // Focused, but not just by a click.
-        readonly property bool keyboardFocus: activeFocus && focusReason !== Qt.MouseFocusReason
-        readonly property bool current: DockSettings.badgePosition === position
-
-        x: centerX - width / 2
-        y: centerY - height / 2
-        padding: 0
-        background: null
-        // The button reports this one to AT-SPI, over Accessible.checked.
-        checked: current
-        hoverEnabled: shown
-        containmentMask: shown ? null : passThrough
-        focusPolicy: Qt.StrongFocus
-        activeFocusOnTab: true
-
-        // Empty, so it contains no point.
-        Item { id: passThrough }
-
-        Accessible.role: Accessible.RadioButton
-        Accessible.name: text
-        Accessible.description: explanation !== text ? explanation : ""
-        Accessible.checkable: true
-        Accessible.checked: current
-        Accessible.onPressAction: badgeTarget.clicked()
-        Accessible.onToggleAction: badgeTarget.clicked()
-
-        QQC2.ToolTip.text: explanation
-        QQC2.ToolTip.visible: hovered || visualFocus
-        QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-
-        onClicked: DockSettings.badgePosition = position
-        Keys.onReturnPressed: clicked()
-        Keys.onEnterPressed: clicked()
-    }
-
-    // A corner of the icon, drawn as a ghost of the badge.
-    component CornerTarget: BadgeTarget {
-        id: cornerTarget
-
-        property real ghostSize: 0
-        // The badge rests here and covers the ghost.
-        property bool occupied: false
-
-        width: Math.max(32, ghostSize)
-        height: width
-
-        contentItem: Item {
-            opacity: cornerTarget.shown ? 1 : 0
-
-            Behavior on opacity {
-                NumberAnimation { duration: Kirigami.Units.shortDuration; easing.type: Easing.OutCubic }
-            }
-
-            Rectangle {
-                anchors.centerIn: parent
-                width: cornerTarget.ghostSize + 2
-                height: width
-                radius: width / 2
-                opacity: cornerTarget.occupied ? 0 : 1
-                scale: cornerTarget.targeted || cornerTarget.hovered ? 1.15 : 1.0
-                color: Qt.alpha(page.sampleBadgeColor, cornerTarget.targeted || cornerTarget.hovered ? 0.6 : 0.25)
-                // Dark outside, light inside: readable on any wallpaper.
-                border.width: 1
-                border.color: Qt.rgba(0, 0, 0, 0.5)
-
-                Behavior on scale {
-                    NumberAnimation { duration: Kirigami.Units.shortDuration; easing.type: Easing.OutCubic }
-                }
-
-                Rectangle {
+                Kirigami.Icon {
                     anchors.fill: parent
-                    anchors.margins: 1
-                    radius: width / 2
-                    color: "transparent"
-                    border.width: 1.5
-                    border.color: Qt.rgba(1, 1, 1, 0.9)
+                    roundToIconSize: false
+                    source: page.sampleIcon
+                    fallback: page.sampleIconFallback
+                }
+                SampleDecorations {
+                    look: lookCard.look
+                    cell: closeUp.width
                 }
             }
-
-            Rectangle {
-                visible: cornerTarget.visualFocus
-                anchors.centerIn: parent
-                width: cornerTarget.ghostSize + 10
-                height: width
-                radius: width / 2
-                color: "transparent"
-                border.width: 2
-                border.color: Kirigami.Theme.focusColor
-            }
         }
+    }
+
+    DecorationSet { id: standardLook }
+    DecorationSet {
+        id: countingLook
+        windows.spec: "style=number"
+        badge.spec: "background=pill"
+        progress.spec: "style=number;slot=top-left"
+        audio.spec: "slot=bottom-left"
+    }
+    DecorationSet {
+        id: calmLook
+        badge.spec: "style=dot"
+        status.spec: "style=urgent"
+        audio.spec: "background=none;size=0.8"
+    }
+    DecorationSet {
+        id: largeLook
+        windows.spec: "style=number;size=1.2"
+        badge.spec: "background=pill;size=1.25"
+        status.spec: "background=circle;size=1.4"
+        progress.spec: "size=1.6"
+        audio.spec: "size=1.2"
     }
 
     stage: Component {
         Item {
             id: scene
+
+            // 0 on the full stage, 1 on the small one above scrolled controls.
+            readonly property real closeUp: page._fullStageHeight > page._compactStageHeight
+                ? Math.max(0, Math.min(1, (page._fullStageHeight - height) / (page._fullStageHeight - page._compactStageHeight))) : 0
+
 
             DesktopStage {
                 id: desktopStage
@@ -471,26 +392,31 @@ SettingsPage {
                 Item {
                     id: ground
                     width: parent.width
-                    height: parent.height - (dock.edge === 1 ? page.hintInset : 0)
+                    height: parent.height - (dock.edge === 1 ? page.hintInset * (1 - scene.closeUp) : 0)
 
                     MiniDock {
                         id: dock
 
                         // The whole dock fits along its edge with a margin.
-                        // Across, it leaves room for a bounce and "Auto".
+                        // Across, it leaves room for a bounce and "Auto". On
+                        // the small stage above the controls, the edited icon
+                        // fills the height instead; its neighbours may leave.
                         readonly property real lengthRoom: Math.max(0, (vertical ? scene.height : scene.width)
                             - 2 * Kirigami.Units.gridUnit)
                         readonly property real depthRoom: Math.max(0, vertical ? scene.width : scene.height - page.hintInset)
+                        readonly property real wholeUnit: Math.min(lengthRoom / restLengthReal, depthRoom * 0.58 / depthReal)
+                        readonly property real closeUnit: vertical ? Math.min(scene.height * 0.56 / iconSize, scene.width * 0.6 / depthReal)
+                            : scene.height * 0.84 / depthReal
                         readonly property real depthReal: iconSize + 2 * Kirigami.Units.largeSpacing
                             + (floating ? floatingMargin : 0)
 
-                        unit: Math.min(lengthRoom / restLengthReal, depthRoom * 0.58 / depthReal)
+                        unit: wholeUnit + Math.max(0, closeUnit - wholeUnit) * scene.closeUp
                         maxZoomFactor: 1.0
                         backdrop: desktopStage.backdrop
                         active: desktopStage.active
                         apps: page.sampleApps
-                        // Drawn by `attentionIcon`, so a bounce or blink
-                        // leaves nothing behind.
+                        // Drawn by `attentionIcon` and `decorations`, so a
+                        // bounce or blink leaves nothing behind.
                         hiddenIconIndex: dock.focusIndex
                     }
                 }
@@ -527,414 +453,116 @@ SettingsPage {
                     visible: width > 0
                     edge: dock.edge
                     animationType: page.attentionType
-                    playing: page.motion && page.calling && !badge.dragging
+                    playing: page.motion && page.calling && handles.dragged < 0
                 }
 
-                // The calling app's running indicator. "Dot color" turns it
-                // red and swells it at the peak of each blink.
-                Rectangle {
-                    id: callDot
+                // The calling app has something to say about everything. "Dot
+                // color" turns its open windows red.
+                MiniDockDecorations {
+                    id: decorations
 
-                    readonly property bool calls: page.attentionType === 5 && page.calling
-                    // 0..1 over the blink's opacity range of 0.3..1.
-                    readonly property real peak: calls ? (attentionIcon.dotBlinkOpacity - 0.3) / 0.7 : 0
-                    readonly property Item slot: dock.focusIcon ? dock.focusIcon.parent : null
-                    readonly property point slotPos: slot ? desktopStage.screenPos(slot) : Qt.point(0, 0)
-                    readonly property real slotWidth: slot ? slot.width : 0
-                    readonly property real slotHeight: slot ? slot.height : 0
-                    readonly property real gap: (dock.padPx - width) / 2
-                    readonly property real lift: dock.indicatorLift(width)
-
-                    visible: slot !== null
-                    width: Math.max(2, Math.round(3 * dock.unit))
-                    height: width
-                    radius: width / 2
-                    x: slotPos.x + (dock.vertical ? (dock.edge === 2 ? -dock.padPx + gap + lift : slotWidth + gap - lift)
-                                                  : (slotWidth - width) / 2)
-                    y: slotPos.y + (dock.vertical ? (slotHeight - height) / 2
-                                                  : (dock.edge === 0 ? -dock.padPx + gap + lift : slotHeight + gap - lift))
-                    scale: 1 + 0.8 * peak
-                    color: calls ? Kirigami.Theme.negativeTextColor : dock._dotColor
-                    // Keeps the bright red distinct from the panel.
-                    border.width: calls ? 1 : 0
-                    border.color: dock._readableOnPanel(Kirigami.Theme.negativeTextColor)
-                    opacity: attentionIcon.dotBlinkOpacity
-
-                    // The tile's halo while calling, else MiniDock's outline
-                    // for dots on a mostly clear panel or over the icon.
-                    Rectangle {
-                        anchors.centerIn: parent
-                        z: -1
-                        visible: callDot.calls || callDot.lift > 0 || dock.backgroundStyle === 1 || dock.backgroundOpacity < 0.5
-                        width: callDot.calls ? parent.width * 1.45 : parent.width + 2 * (callDot.lift > 0 ? Math.max(1, dock.unit) : 1)
-                        height: width
-                        radius: width / 2
-                        color: callDot.calls ? Qt.alpha(Kirigami.Theme.negativeTextColor, 0.35)
-                            : callDot.lift > 0 ? dock._solidPanelColor
-                            : dock._luminance(callDot.color) > 0.179 ? "#80000000" : "#80ffffff"
-                    }
+                    miniDock: dock
+                    visible: attentionIcon.boxSize > 0
+                    iconX: attentionIcon.boxPos.x
+                    iconY: attentionIcon.boxPos.y
+                    liftX: attentionIcon.bounceX / scale
+                    liftY: attentionIcon.bounceY / scale
+                    windowState: "active"
+                    windowCount: 3
+                    attention: page.attentionType === 5 && page.calling
+                    blinkOpacity: attentionIcon.dotBlinkOpacity
+                    badgeCount: 8
+                    urgent: true
+                    statusIcon: "mail-unread"
+                    statusUrgent: true
+                    progressVisible: true
+                    progress: 60
+                    audio: 1
                 }
 
-                // --- Badge corners ---
-
-                Item {
-                    id: corners
-
-                    readonly property real badgeSize: badge.width
-                    readonly property real leftX: attentionIcon.boxPos.x + badgeSize * 0.3
-                    readonly property real rightX: attentionIcon.boxPos.x + attentionIcon.boxSize - badgeSize * 0.3
-                    readonly property real cornerY: attentionIcon.boxPos.y + badgeSize * 0.3
-                    readonly property bool onLeft: DockSettings.badgePosition === 1
-                        || (DockSettings.badgePosition === 2 && dock.edge === 2)
+                DecorationHandles {
+                    id: handles
 
                     anchors.fill: parent
-                    visible: page.badgesShown && attentionIcon.boxSize > 0
+                    visible: decorations.visible
+                    icon: decorations
+                    parts: page.parts
+                    selected: page.selected
+                    onPicked: kind => page.selected = kind
+                }
+            }
 
-                    Accessible.role: Accessible.Grouping
-                    Accessible.name: i18n("Badge position")
+            // What is hidden waits here; a click brings it back.
+            Flow {
+                id: shelf
 
-                    // The targets show while the badge is hovered, focused or
-                    // dragged, and stay while the pointer goes over to one.
-                    property bool revealed: false
-                    readonly property bool wanted: badge.dragging || badgeArea.containsMouse || hoverZone.containsMouse
-                        || rightTarget.hovered || leftTarget.hovered || autoTarget.hovered
-                        || rightTarget.keyboardFocus || leftTarget.keyboardFocus || autoTarget.keyboardFocus
+                // In the free corner opposite to the play button, or below it
+                // beside a dock on the left or right.
+                x: dock.edge === 2 ? scene.width - width - Kirigami.Units.largeSpacing : Kirigami.Units.largeSpacing
+                y: dock.edge === 1 ? Kirigami.Units.largeSpacing : scene.height - height - Kirigami.Units.largeSpacing
+                width: Math.min(shelfWidth, scene.width * (dock.vertical ? 0.4 : 0.7))
+                readonly property real shelfWidth: {
+                    let sum = 0
+                    for (const child of children) sum += child.visible ? child.width + spacing : 0
+                    return sum
+                }
+                spacing: Kirigami.Units.smallSpacing
+                Accessible.role: Accessible.Grouping
+                Accessible.name: i18nc("@label group of hidden badges", "Hidden")
 
-                    onWantedChanged: {
-                        if (wanted) {
-                            hideDelay.stop()
-                            revealed = true
-                        } else {
-                            hideDelay.restart()
-                        }
-                    }
+                Repeater {
+                    model: page.parts
 
-                    Timer {
-                        id: hideDelay
-                        interval: 300
-                        onTriggered: corners.revealed = false
-                    }
+                    QQC2.AbstractButton {
+                        id: chip
 
-                    // The way between the targets; it reveals nothing itself.
-                    MouseArea {
-                        id: hoverZone
+                        required property var modelData
+                        /// For SettingsPage.highlightSetting().
+                        readonly property string settingName: modelData.name
 
-                        readonly property real farX: Math.max(rightTarget.x + rightTarget.width, autoTarget.x + autoTarget.width)
-                        readonly property real farY: Math.max(rightTarget.y + rightTarget.height, autoTarget.y + autoTarget.height)
-
-                        x: Math.min(leftTarget.x, autoTarget.x)
-                        y: Math.min(leftTarget.y, autoTarget.y)
-                        width: farX - x
-                        height: farY - y
-                        enabled: corners.revealed
+                        objectName: "hiddenDecoration"
+                        visible: !Decorations.at(modelData.kind).shown && handles.dragged !== modelData.kind
                         hoverEnabled: true
-                        acceptedButtons: Qt.NoButton
-                    }
-
-                    CornerTarget {
-                        id: rightTarget
-                        position: 0
-                        text: i18n("Top-Right")
-                        centerX: corners.rightX
-                        centerY: corners.cornerY
-                        ghostSize: corners.badgeSize
-                        occupied: !corners.onLeft && !badge.dragging
-                        targeted: badge.candidate === position
-                        shown: corners.revealed
-                        KeyNavigation.left: autoTarget
-                    }
-
-                    CornerTarget {
-                        id: leftTarget
-                        position: 1
-                        text: i18n("Top-Left")
-                        centerX: corners.leftX
-                        centerY: corners.cornerY
-                        ghostSize: corners.badgeSize
-                        occupied: corners.onLeft && !badge.dragging
-                        targeted: badge.candidate === position
-                        shown: corners.revealed
-                        KeyNavigation.right: autoTarget
-                    }
-
-                    BadgeTarget {
-                        id: autoTarget
-
-                        readonly property bool strong: current || targeted
-                        readonly property color ink: strong ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
-                        readonly property real faceHeight: Math.max(30, Math.min(40, corners.badgeSize))
-                        // Distance from the icon to this target, clear of the
-                        // panel and of a bouncing icon.
-                        readonly property real gap: Math.max(dock.padPx, attentionIcon.bounceDistance)
-                            + Kirigami.Units.smallSpacing
-
-                        position: 2
-                        text: i18n("Auto (edge-aware)")
-                        explanation: i18n("Auto: the corner that suits the dock's screen edge")
-                        targeted: badge.candidate === position
-                        shown: corners.revealed
-                        KeyNavigation.left: leftTarget
-                        KeyNavigation.right: rightTarget
-
-                        width: autoFace.implicitWidth + faceHeight * 0.7
-                        height: Math.max(32, faceHeight)
-                        // Beside the icon, on the side away from the screen edge.
-                        centerX: {
-                            const box = attentionIcon.boxPos.x
-                            switch (dock.edge) {
-                            case 2: return box + attentionIcon.boxSize + gap + width / 2
-                            case 3: return box - gap - width / 2
-                            default: return box + attentionIcon.boxSize / 2
-                            }
+                        focusPolicy: Qt.StrongFocus
+                        activeFocusOnTab: true
+                        horizontalPadding: Kirigami.Units.largeSpacing
+                        verticalPadding: Kirigami.Units.smallSpacing
+                        text: modelData.name
+                        Accessible.name: i18nc("@action:button %1 is a kind of badge", "Show %1", text)
+                        QQC2.ToolTip.text: i18n("Hidden. Click to bring it back.")
+                        QQC2.ToolTip.visible: hovered
+                        QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
+                        onClicked: {
+                            Decorations.at(modelData.kind).shown = true
+                            page.selected = modelData.kind
                         }
-                        centerY: {
-                            const box = attentionIcon.boxPos.y
-                            switch (dock.edge) {
-                            case 0: return box + attentionIcon.boxSize + gap + height / 2
-                            case 1: return box - gap - height / 2
-                            default: return box + attentionIcon.boxSize / 2
-                            }
+                        Keys.onReturnPressed: clicked()
+                        Keys.onEnterPressed: clicked()
+                        background: Rectangle {
+                            radius: height / 2
+                            color: Qt.alpha(Kirigami.Theme.backgroundColor, chip.hovered || chip.down ? 0.95 : 0.75)
+                            border.width: chip.visualFocus ? 2 : 1
+                            border.color: chip.visualFocus ? Kirigami.Theme.focusColor : Qt.alpha(Kirigami.Theme.textColor, 0.15)
                         }
+                        contentItem: RowLayout {
+                            spacing: Kirigami.Units.smallSpacing
 
-                        contentItem: Item {
-                            opacity: autoTarget.shown ? 1 : 0
-
-                            Behavior on opacity {
-                                NumberAnimation { duration: Kirigami.Units.shortDuration; easing.type: Easing.OutCubic }
+                            Kirigami.Icon {
+                                Layout.preferredWidth: Kirigami.Units.iconSizes.small
+                                Layout.preferredHeight: Kirigami.Units.iconSizes.small
+                                source: chip.modelData.icon
+                                color: Kirigami.Theme.textColor
                             }
-
-                            Rectangle {
-                                anchors.centerIn: parent
-                                width: parent.width
-                                height: autoTarget.faceHeight
-                                radius: height / 2
-                                scale: autoTarget.targeted || autoTarget.hovered ? 1.1 : 1.0
-                                color: autoTarget.strong ? Kirigami.Theme.highlightColor
-                                                         : Qt.alpha(Kirigami.Theme.backgroundColor, 0.88)
-                                // The corner ghosts' dual-tone outline.
-                                border.width: 1
-                                border.color: Qt.rgba(0, 0, 0, 0.5)
-
-                                Behavior on scale {
-                                    NumberAnimation { duration: Kirigami.Units.shortDuration; easing.type: Easing.OutCubic }
-                                }
-
-                                Rectangle {
-                                    anchors.fill: parent
-                                    anchors.margins: 1
-                                    radius: height / 2
-                                    color: "transparent"
-                                    border.width: 1.5
-                                    border.color: Qt.rgba(1, 1, 1, 0.9)
-                                }
-
-                                Row {
-                                    id: autoFace
-                                    anchors.centerIn: parent
-                                    spacing: Kirigami.Units.smallSpacing * 1.5
-
-                                    // An icon with both corners; the one Auto
-                                    // picks on this edge is filled.
-                                    Item {
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        width: 22
-                                        height: 18
-
-                                        Rectangle {
-                                            x: 4
-                                            y: 4
-                                            width: 14
-                                            height: 14
-                                            radius: 4
-                                            color: Qt.alpha(autoTarget.ink, 0.25)
-                                        }
-                                        Repeater {
-                                            model: 2
-
-                                            Rectangle {
-                                                required property int index
-
-                                                x: index === 0 ? 0 : 14
-                                                width: 8
-                                                height: 8
-                                                radius: 4
-                                                color: (index === 0) === (dock.edge === 2)
-                                                    ? autoTarget.ink : Qt.alpha(autoTarget.ink, 0)
-                                                border.width: 1
-                                                border.color: autoTarget.ink
-                                            }
-                                        }
-                                    }
-
-                                    QQC2.Label {
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        text: i18nc("@label badge corner chosen automatically", "Auto")
-                                        color: autoTarget.ink
-                                        Accessible.ignored: true
-                                    }
-
-                                    Kirigami.Icon {
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        visible: autoTarget.current
-                                        width: Kirigami.Units.iconSizes.small
-                                        height: width
-                                        source: "checkmark-symbolic"
-                                        fallback: "dialog-ok-apply-symbolic"
-                                        color: autoTarget.ink
-                                    }
-                                }
+                            QQC2.Label {
+                                text: chip.text
+                                color: Kirigami.Theme.textColor
+                                Accessible.ignored: true
                             }
-
-                            Rectangle {
-                                visible: autoTarget.visualFocus
-                                anchors.centerIn: parent
-                                width: parent.width + 8
-                                height: autoTarget.faceHeight + 8
-                                radius: height / 2
-                                color: "transparent"
-                                border.width: 2
-                                border.color: Kirigami.Theme.focusColor
-                            }
-                        }
-                    }
-
-                    SampleBadge {
-                        id: badge
-
-                        property bool dragging: false
-                        // Centre while dragged.
-                        property point dragPos: Qt.point(0, 0)
-                        // Distance from home left over from a drop; springs to 0.
-                        property real offsetX: 0
-                        property real offsetY: 0
-                        // 0 left corner, 1 right corner.
-                        property real side: corners.onLeft ? 0 : 1
-                        readonly property real homeX: corners.leftX + (corners.rightX - corners.leftX) * side
-                        readonly property real centerX: dragging ? dragPos.x : homeX + offsetX
-                        readonly property real centerY: dragging ? dragPos.y : corners.cornerY + offsetY
-
-                        // Position the badge would take if dropped now; -1 is
-                        // too far away and returns it.
-                        readonly property int candidate: {
-                            if (!dragging) {
-                                return -1
-                            }
-                            let best = -1
-                            let bestDistance = dock.iconPx
-                            for (const target of [rightTarget, leftTarget, autoTarget]) {
-                                // "Auto" is wider than high: measure to its middle line.
-                                const reach = Math.max(0, target.width - target.height) / 2
-                                const distance = Math.hypot(
-                                    Math.max(0, Math.abs(dragPos.x - target.centerX) - reach),
-                                    dragPos.y - target.centerY)
-                                if (distance < bestDistance) {
-                                    best = target.position
-                                    bestDistance = distance
-                                }
-                            }
-                            return best
-                        }
-
-                        function drop(position) {
-                            offsetX = dragPos.x - homeX
-                            offsetY = dragPos.y - corners.cornerY
-                            dragging = false
-                            if (position >= 0) {
-                                DockSettings.badgePosition = position
-                            }
-                            if (page.motion) {
-                                settle.restart()
-                            } else {
-                                offsetX = 0
-                                offsetY = 0
-                            }
-                        }
-
-                        iconWidth: attentionIcon.boxSize
-                        dot: DockSettings.badgeDisplayMode === 1
-                        x: centerX - width / 2
-                        y: centerY - height / 2
-                        z: 1
-                        scale: dragging ? 1.2 : badgeArea.containsMouse ? 1.08 : 1.0
-
-                        Behavior on scale {
-                            NumberAnimation { duration: Kirigami.Units.shortDuration; easing.type: Easing.OutCubic }
-                        }
-                        Behavior on side {
-                            enabled: page.motion
-                            SpringAnimation { spring: 5; damping: 0.4; epsilon: 0.005 }
-                        }
-
-                        ParallelAnimation {
-                            id: settle
-                            SpringAnimation { target: badge; property: "offsetX"; to: 0; spring: 5; damping: 0.4; epsilon: 0.25 }
-                            SpringAnimation { target: badge; property: "offsetY"; to: 0; spring: 5; damping: 0.4; epsilon: 0.25 }
-                        }
-
-                        // Claims Escape before the window closes on it.
-                        Keys.onShortcutOverride: event => {
-                            event.accepted = badge.dragging && event.key === Qt.Key_Escape
-                        }
-                        Keys.onEscapePressed: event => {
-                            event.accepted = badge.dragging
-                            if (badge.dragging) {
-                                badgeArea.armed = false
-                                badge.drop(-1)
-                            }
-                        }
-
-                        MouseArea {
-                            id: badgeArea
-
-                            // The press may still become or continue a drag.
-                            property bool armed: false
-                            property point pressPos: Qt.point(0, 0)
-                            property point grabOffset: Qt.point(0, 0)
-
-                            anchors.centerIn: parent
-                            width: Math.max(36, badge.width)
-                            height: width
-                            hoverEnabled: true
-                            preventStealing: true
-                            cursorShape: badge.dragging ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-
-                            QQC2.ToolTip.text: i18n("Badge position")
-                            QQC2.ToolTip.visible: containsMouse && !pressed
-                            QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
-
-                            onPressed: mouse => {
-                                badge.forceActiveFocus(Qt.MouseFocusReason)
-                                pressPos = mapToItem(corners, mouse.x, mouse.y)
-                                grabOffset = Qt.point(pressPos.x - badge.centerX, pressPos.y - badge.centerY)
-                                armed = true
-                            }
-                            onPositionChanged: mouse => {
-                                if (!armed) {
-                                    return
-                                }
-                                const pos = mapToItem(corners, mouse.x, mouse.y)
-                                if (!badge.dragging && Math.hypot(pos.x - pressPos.x, pos.y - pressPos.y)
-                                        < Application.styleHints.startDragDistance) {
-                                    return
-                                }
-                                settle.stop()
-                                badge.dragPos = Qt.point(pos.x - grabOffset.x, pos.y - grabOffset.y)
-                                badge.dragging = true
-                            }
-                            onReleased: {
-                                if (badge.dragging) {
-                                    badge.drop(badge.candidate)
-                                } else if (armed) {
-                                    // The badge covers its corner's target.
-                                    DockSettings.badgePosition = corners.onLeft ? 1 : 0
-                                }
-                                armed = false
-                            }
-                            onCanceled: {
-                                armed = false
-                                if (badge.dragging) {
-                                    badge.drop(-1)
-                                }
+                            Kirigami.Icon {
+                                Layout.preferredWidth: Kirigami.Units.iconSizes.small
+                                Layout.preferredHeight: Kirigami.Units.iconSizes.small
+                                source: "list-add-symbolic"
+                                color: Kirigami.Theme.textColor
                             }
                         }
                     }
@@ -987,6 +615,26 @@ SettingsPage {
     }
 
     SettingsGroup {
+        title: i18n("Looks")
+
+        ChoiceRow {
+            Layout.fillWidth: true
+            name: i18n("Looks")
+
+            LookCard { look: standardLook; text: i18nc("@option:radio look of the badges", "Krema"); description: i18n("Dots and round badges") }
+            LookCard { look: countingLook; text: i18nc("@option:radio look of the badges", "Numbers"); description: i18n("Counts and percentages") }
+            LookCard { look: calmLook; text: i18nc("@option:radio look of the badges", "Calm"); description: i18n("Small marks, no counts") }
+            LookCard { look: largeLook; text: i18nc("@option:radio look of the badges", "Large"); description: i18n("Easy to read from afar") }
+        }
+    }
+
+    DecorationControls {
+        part: page.parts.find(part => part.kind === page.selected)
+        iconSource: page.sampleIcon
+        iconFallback: page.sampleIconFallback
+    }
+
+    SettingsGroup {
         title: i18n("Attention")
 
         ChoiceRow {
@@ -1001,15 +649,33 @@ SettingsPage {
             AttentionCard { animationType: 2; text: i18n("Wiggle") }
             AttentionCard { animationType: 3; text: i18n("Pulse") }
             AttentionCard { animationType: 4; text: i18n("Glow") }
-            AttentionCard { animationType: 5; text: i18n("Dot color") }
+            AttentionCard {
+                animationType: 5
+                text: i18n("Dot color")
+                available: Decorations.windows.shown
+                unavailableReason: i18n("Open windows are hidden")
+            }
             AttentionCard { animationType: 6; text: i18n("Blink") }
+        }
+
+        Kirigami.InlineMessage {
+            objectName: "attentionUnseen"
+            Layout.fillWidth: true
+            visible: page.attentionUnseen
+            type: Kirigami.MessageType.Warning
+            text: i18n("An app that calls does not stand out: Dot color blinks the open windows, and they are hidden.")
+            actions: Kirigami.Action {
+                text: i18nc("@action:button", "Show Open Windows")
+                icon.name: "view-visible-symbolic"
+                onTriggered: Decorations.windows.shown = true
+            }
         }
 
         Timeline {
             id: durationTimeline
             Layout.fillWidth: true
             playable: Kirigami.Units.longDuration > 0
-            visible: DockSettings.attentionAnimation > 0
+            visible: page.attentionType > 0
             settingName: i18n("Attention duration")
             exactKey: "attentionAnimationDuration"
             startLabel: i18n("App calls")
@@ -1024,38 +690,6 @@ SettingsPage {
             suffix: i18nc("@label unit, seconds", "s")
             words: value => lastingWords(value)
             onMoved: value => DockSettings.attentionAnimationDuration = value
-        }
-    }
-
-    SettingsGroup {
-        title: i18n("Badges")
-
-        ChoiceRow {
-            Layout.fillWidth: true
-            name: i18n("Badge display")
-            columns: 3
-
-            // mode follows the BadgeDisplayMode kcfg enum (0..2).
-            BadgeCard { mode: 0; text: i18n("Number") }
-            BadgeCard { mode: 1; text: i18n("Dot") }
-            BadgeCard { mode: 2; text: i18n("Off") }
-        }
-
-        SwatchRow {
-            Layout.fillWidth: true
-            visible: page.badgesShown
-            settingName: i18n("Badge color")
-            dialogTitle: i18n("Choose badge color")
-            showAlphaChannel: false
-            options: [{ id: "accent", text: i18n("Accent"), color: Kirigami.Theme.highlightColor }]
-            currentOption: DockSettings.badgeUseAccentColor ? "accent" : ""
-            colors: ["#e93a40", "#f67400", "#fdbc4b", "#27ae60", "#1d99f3", "#9b59b6", "#31363b"]
-            current: page.customBadgeColor
-            onOptionPicked: DockSettings.badgeUseAccentColor = true
-            onPicked: color => {
-                DockSettings.badgeCustomColor = color.toString()
-                DockSettings.badgeUseAccentColor = false
-            }
         }
     }
 }

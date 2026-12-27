@@ -11,7 +11,10 @@
 //
 // Must run under run-with-kwin.sh with KREMA_TEST_OUTPUT_COUNT=3.
 
+#include "../isolatedsession.h"
+
 #include "app/application.h"
+#include "config/decorations.h"
 #include "krema.h"
 #include "models/dockmodel.h"
 #include "models/launcherentrytracker.h"
@@ -108,6 +111,7 @@ App &app()
             QQmlEngine::setObjectOwnership(settings, QQmlEngine::CppOwnership);
             return settings;
         });
+        krema::registerDecorations(settings);
         auto *tracker = a->tracker.get();
         qmlRegisterSingletonType<krema::NotificationTracker>("com.bhyoo.krema", 1, 0, "NotificationTracker", [tracker](QQmlEngine *, QJSEngine *) -> QObject * {
             QQmlEngine::setObjectOwnership(tracker, QQmlEngine::CppOwnership);
@@ -758,6 +762,8 @@ TEST_CASE(
 
 int main(int argc, char *argv[])
 {
+    krema::test::requireIsolatedSession();
+
     qputenv("QT_WAYLAND_SHELL_INTEGRATION", "layer-shell");
 
     QApplication application(argc, argv);

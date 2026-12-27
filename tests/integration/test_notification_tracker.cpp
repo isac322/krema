@@ -8,6 +8,8 @@
 // surface as the session-bus callbacks without depending on a particular
 // notification server implementation or its transient notification state.
 
+#include "../isolatedsession.h"
+
 #include "../notification/fixtures/dbuspeers.h"
 
 #include "models/dockmodel.h"
@@ -2141,6 +2143,8 @@ TEST_CASE("Element window title and SNI ToolTip adapters extract activity dot an
 
 int main(int argc, char *argv[])
 {
+    krema::test::requireIsolatedSession();
+
     QCoreApplication application(argc, argv);
     return Catch::Session().run(argc, argv);
 }

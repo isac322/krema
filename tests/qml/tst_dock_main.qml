@@ -1962,6 +1962,22 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             tryCompare(item, "currentScale", DockSettings.maxZoomFactor)
         }
 
+        // On a busy system the dock hears only after the shortcut that the
+        // pointer had left it.
+        function test_keyboardSelectionOutlivesALatePointerLeave() {
+            addTasks(["A", "B"])
+            const dock = makeDock(2)
+            hoverItem(items(dock)[1])
+            compare(dock.hoveredIndex, 1)
+            dock.startKeyboardNavigation()
+            mouseMove(stage, -1, -1)
+            verify(!dock._pointerOnDock, "fixture: the leave arrived")
+            compare(dock.hoveredIndex, 1)
+            keyClick(Qt.Key_Left)
+            compare(dock.hoveredIndex, 0)
+            tryCompare(items(dock)[0], "currentScale", DockSettings.maxZoomFactor)
+        }
+
         function test_keyboardSelectionEndsWithItsTask() {
             addTasks(["A", "B", "C"])
             const dock = makeDock(3)

@@ -1388,6 +1388,13 @@ Item {
         _previewTransferActive = false
         _pointerOnDock = false
         _hoverReconciling = false
+        // The leave can arrive after the shortcut that started keyboard
+        // navigation, whose selection and zoom are not the pointer's.
+        if (keyboardNavigating) {
+            if (!PreviewController.visible)
+                DockVisibility.setHovered(false)
+            return
+        }
         // Keep zoom state when preview is visible (dock→preview mouse transition)
         if (!PreviewController.visible) {
             dockPanel.pointerInZone = false
@@ -1418,11 +1425,8 @@ Item {
                 // pointer hover a mouse-opened preview was keeping: the menu
                 // hid that preview while hover was held, so nothing else
                 // releases it and the dock could never auto-hide again.
-                if (!DockView.pointerInside) {
-                    root._pointerOnDock = false
-                    if (!PreviewController.visible)
-                        DockVisibility.setHovered(false)
-                }
+                if (!DockView.pointerInside)
+                    root._pointerLeft()
                 return
             }
             if (DockView.pointerInside) {

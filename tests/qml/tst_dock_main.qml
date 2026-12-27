@@ -4018,5 +4018,83 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             DockSettings.appMenuEnabled = false
             compare(menuButton(dock), null)
         }
+
+        // --- Icon shadows ---
+
+        function iconShadows(dock) {
+            return T.findAll(dock, o => o.lighting !== undefined && o.outline !== undefined)
+        }
+
+        function test_iconShadowsExistOnlyForRaisedIcons() {
+            DockSettings.appMenuEnabled = true
+            addTasks(["A", "B"])
+            let dock = makeDock(2)
+            compare(iconShadows(dock).length, 0)
+            DockSettings.shadowIconElevation = 10
+            compare(iconShadows(dock).length, 0) // the lamp is off
+            DockSettings.shadowIntensity = 0
+            DockSettings.shadowEnabled = true
+            compare(iconShadows(dock).length, 0) // nothing to see
+            DockSettings.shadowIntensity = 0.3
+            // Two apps and the app menu button.
+            tryVerify(() => iconShadows(dock).length === 3)
+            // All in one place under all icons: none falls on a neighbour.
+            let layer = iconShadows(dock)[0].lighting
+            verify(iconShadows(dock).every(shadow => shadow.parent.parent === layer))
+            verify(layer.parent.z < items(dock)[0].parent.z)
+            // The panel can lie flat meanwhile.
+            DockSettings.shadowElevation = 0
+            compare(iconShadows(dock).length, 3)
+            DockSettings.shadowIconElevation = 0
+            tryVerify(() => iconShadows(dock).length === 0)
+        }
+
+        function test_iconShadowsFollowTheZoom_data() { return dockEdges() }
+        function test_iconShadowsFollowTheZoom(data) {
+            DockView.edge = data.edge
+            DockSettings.maxZoomFactor = 3
+            DockSettings.shadowEnabled = true
+            DockSettings.shadowIconElevation = 10
+            addTasks(["A", "B", "C"])
+            let dock = makeDock(3)
+            let its = items(dock)
+            tryVerify(() => iconShadows(dock).length === 3)
+            hoverItem(its[1])
+            tryVerify(() => its[1].currentScale > 2.9)
+            for (let shadow of iconShadows(dock)) {
+                // The icon as IconShadowItem places it.
+                let x = shadow.origin.x + (shadow.icon.x - shadow.origin.x) * shadow.zoom + (shadow.vertical ? 0 : shadow.shift)
+                let y = shadow.origin.y + (shadow.icon.y - shadow.origin.y) * shadow.zoom + (shadow.vertical ? shadow.shift : 0)
+                verify(its.some(it => {
+                    let centre = it.mapToItem(shadow.parent, it.iconCentre.x, it.iconCentre.y)
+                    return Math.abs(centre.x - x) < 0.01 && Math.abs(centre.y - y) < 0.01
+                        && Math.abs(it.iconSize * it.currentScale - shadow.icon.z * shadow.zoom) < 0.01
+                }), "no icon at " + x + ", " + y)
+            }
+        }
+
+        function test_aDraggedIconTakesItsShadowAlong() {
+            DockSettings.shadowEnabled = true
+            DockSettings.shadowIconElevation = 10
+            addTasks(["A", "B"], { IsLauncher: true })
+            DockModel.pinnedTaskCount = 2
+            let dock = makeDock(2)
+            let shown = () => iconShadows(dock).filter(shadow => shadow.visible)
+            tryVerify(() => shown().length === 2)
+            let from = centerOf(items(dock)[0])
+            mousePress(stage, from.x, from.y)
+            mouseMove(stage, from.x + 15, from.y)
+            mouseMove(stage, from.x + 30, from.y)
+            let ghost = ghostOf(dock)
+            tryVerify(() => ghost.visible)
+            // The empty slot casts none, the icon under the pointer does.
+            tryVerify(() => shown().length === 2 && shown().some(shadow => {
+                let centre = ghost.mapToItem(shadow.parent, ghost.width / 2, ghost.height / 2)
+                return Math.abs(centre.x - shadow.icon.x) < 0.01 && Math.abs(centre.y - shadow.icon.y) < 0.01
+            }))
+            mouseRelease(stage, from.x + 30, from.y)
+            tryVerify(() => !ghost.visible)
+            compare(iconShadows(dock).length, 2)
+        }
     }
 }

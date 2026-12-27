@@ -11,6 +11,7 @@
 #include "platform/dragfiles.h"
 #include "platform/kwinpanelwatcher.h"
 #include "platform/pointerfocustracker.h"
+#include "style/iconshadow.h"
 #include "style/systemcolors.h"
 #include "utils/pointerglide.h"
 #include "utils/qmlenginesingleton.h"
@@ -122,6 +123,7 @@ void DockView::initialize(QAbstractItemModel *tasksModel,
 
     // Load the QML UI
     PointerGlide::registerType();
+    IconShadowLayer::registerTypes();
     setSource(QUrl(QStringLiteral("qrc:/qml/main.qml")));
 
     if (status() == QQuickView::Error) {
@@ -241,6 +243,30 @@ int DockView::shadowOverflow() const
                                        m_settings->shadowLightZ(),
                                        m_settings->shadowElevation(),
                                        m_settings->shadowLightRadius());
+}
+
+int DockView::iconShadowOverflow() const
+{
+    if (!m_settings->shadowEnabled() || m_settings->shadowIntensity() <= 0) {
+        return 0;
+    }
+    // Screen coordinates grow to the right and down.
+    const int light = isVertical() ? m_settings->shadowLightX() : m_settings->shadowLightY();
+    const bool towardsOrigin = m_edge == DockPlatform::Edge::Bottom || m_edge == DockPlatform::Edge::Right;
+    return krema::iconShadowOverflowHeight(iconSize() + s_padding * 2,
+                                           animationOverflowHeight(),
+                                           towardsOrigin ? -light : light,
+                                           m_settings->shadowLightZ(),
+                                           m_settings->shadowElevation(),
+                                           m_settings->shadowIconElevation(),
+                                           m_settings->shadowLightRadius());
+}
+
+void DockView::updateIconShadowRoom()
+{
+    if (iconShadowOverflow() != m_appliedIconShadow) {
+        updateSize();
+    }
 }
 
 int DockView::reservedPanelInset() const
@@ -394,6 +420,9 @@ bool DockView::event(QEvent *event)
         break;
     case QEvent::DevicePixelRatioChange:
         Q_EMIT displayScaleChanged();
+        if (iconShadowOverflow() > 0) {
+            updateSize();
+        }
         break;
     case QEvent::ApplicationPaletteChange:
         Q_EMIT SystemColors::instance()->changed();
@@ -537,6 +566,11 @@ void DockView::updateSize()
     }
     const QRect screenGeo = screen() ? screen()->geometry() : QRect();
     int h = krema::surfaceHeight(iconSize, s_padding, maxZoom, tooltipReserve(), m_surfaceFloatingPadding, shadowOverflow());
+    m_appliedIconShadow = iconShadowOverflow();
+    if (m_appliedIconShadow > 0) {
+        const int needed = iconSize + s_padding * 2 + m_appliedIconShadow + m_surfaceFloatingPadding;
+        h += krema::wholeDevicePixels(std::max(0, needed - h), displayScale());
+    }
     // What the reserve for bouncing icons and the shadow adds past the screen
     // is never seen, but would cost graphics memory.
     if (const int screenDepth = isVertical() ? screenGeo.width() : screenGeo.height(); screenDepth > 0) {

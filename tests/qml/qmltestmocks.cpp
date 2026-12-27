@@ -5,6 +5,7 @@
 
 #include "config/decorations.h"
 
+#include "style/iconshadow.h"
 #include "utils/pointerglide.h"
 #include "utils/surfacegeometry.h"
 #include "utils/zoomlayoutvariant.h"
@@ -242,6 +243,7 @@ void registerMockTypes()
     qmlRegisterType<MockScreencastingRequest>("org.kde.taskmanager", 0, 1, "ScreencastingRequest");
     qmlRegisterType<MockPipeWireSourceItem>("org.kde.pipewire", 0, 1, "PipeWireSourceItem");
     krema::PointerGlide::registerType();
+    krema::IconShadowLayer::registerTypes();
     qmlRegisterUncreatableType<krema::Decoration>("com.bhyoo.krema", 1, 0, "Decoration", QStringLiteral("Part of a DecorationSet"));
     qmlRegisterType<krema::DecorationSet>("com.bhyoo.krema", 1, 0, "DecorationSet");
     qmlRegisterType<MockTasksModel>("krema.test", 1, 0, "MockTasksModel");

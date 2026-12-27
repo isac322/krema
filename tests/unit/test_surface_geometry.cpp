@@ -122,6 +122,34 @@ TEST_CASE("Surface geometry calculations", "[geometry]")
         REQUIRE(krema::shadowOverflowHeight(64, 300, 100, 50, 20.0) > 200);
     }
 
+    SECTION("A flat layer casts no shadow")
+    {
+        REQUIRE(krema::shadowOverflowHeight(64, -150, 500, 0, 5.0) == 0);
+        REQUIRE(krema::iconShadowOverflowHeight(64, 48, 150, 500, 15, 0, 5.0) == 0);
+    }
+
+    SECTION("Icon shadow reserve follows the lamp's side")
+    {
+        // The icon ends 32 + 48 = 80 px from the centre. A lamp 150 px out on
+        // that side throws the shadow back: 150 + (80 - 150 + 15) * 500 / 475.
+        REQUIRE(krema::iconShadowOverflowHeight(64, 48, 150, 500, 15, 10, 5.0) == 61);
+        // From the other side it is thrown out: -150 + (230 + 15) * 500 / 475.
+        REQUIRE(krema::iconShadowOverflowHeight(64, 48, -150, 500, 15, 10, 5.0) == 76);
+        // Lamp barely above the icons: far, but finite.
+        const int far = krema::iconShadowOverflowHeight(64, 48, -300, 100, 50, 30, 20.0);
+        REQUIRE(far > 1000);
+        REQUIRE(far < 5000);
+    }
+
+    SECTION("The surface grows by whole device pixels")
+    {
+        REQUIRE(krema::wholeDevicePixels(13, 1.0) == 13);
+        REQUIRE(krema::wholeDevicePixels(13, 2.0) == 13);
+        REQUIRE(krema::wholeDevicePixels(13, 1.25) == 16);
+        REQUIRE(krema::wholeDevicePixels(13, 1.5) == 14);
+        REQUIRE(krema::wholeDevicePixels(0, 1.25) == 0);
+    }
+
     SECTION("Tooltip reserve wins when zoom overflow is small")
     {
         int h = krema::surfaceHeight(48, 8, 1.2, 36, 0);

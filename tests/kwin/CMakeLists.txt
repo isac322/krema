@@ -191,6 +191,16 @@ target_link_libraries(krema_window_hider_tests PRIVATE
     krema_lib
 )
 
+add_executable(krema_icon_shadow_tests
+    test_icon_shadow.cpp
+)
+kde_target_enable_exceptions(krema_icon_shadow_tests PRIVATE)
+target_link_libraries(krema_icon_shadow_tests PRIVATE
+    Catch2::Catch2
+    Qt6::Test
+    krema_lib
+)
+
 if(KWIN_WAYLAND_EXECUTABLE AND DBUS_DAEMON_EXECUTABLE)
     # Each executable of this directory, so that a new one cannot be forgotten.
     set(guarded_tests)
@@ -227,7 +237,7 @@ if(KWIN_WAYLAND_EXECUTABLE AND DBUS_DAEMON_EXECUTABLE)
             PROPERTIES TIMEOUT 300
         )
     endforeach()
-    foreach(target IN ITEMS krema_tooltip_tests krema_preview_tests krema_minimize_reveal_tests)
+    foreach(target IN ITEMS krema_tooltip_tests krema_preview_tests krema_minimize_reveal_tests krema_icon_shadow_tests)
         catch_discover_tests(${target}
             TEST_PREFIX "${target}: "
             DISCOVERY_MODE POST_BUILD
@@ -267,5 +277,5 @@ if(KWIN_WAYLAND_EXECUTABLE AND DBUS_DAEMON_EXECUTABLE)
         )
     endforeach()
 else()
-    message(STATUS "kwin_wayland or dbus-daemon not found: krema_kwin_tests, krema_selected_output_tests, krema_grouped_activation_tests, krema_task_icons_tests, krema_launch_in_place_tests, krema_showdesktop_tests, krema_minimize_reveal_tests, krema_background_blur_tests, krema_tooltip_tests, krema_hittest_tests, krema_preview_tests, krema_delegate_geometry_tests, krema_panel_margin_tests and krema_window_hider_tests are built but not registered with CTest")
+    message(STATUS "kwin_wayland or dbus-daemon not found: krema_kwin_tests, krema_selected_output_tests, krema_grouped_activation_tests, krema_task_icons_tests, krema_launch_in_place_tests, krema_showdesktop_tests, krema_minimize_reveal_tests, krema_background_blur_tests, krema_tooltip_tests, krema_hittest_tests, krema_preview_tests, krema_delegate_geometry_tests, krema_panel_margin_tests, krema_icon_shadow_tests and krema_window_hider_tests are built but not registered with CTest")
 endif()

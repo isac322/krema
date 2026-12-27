@@ -1255,6 +1255,44 @@ TEST_CASE("Floating margin animates the native dock bar on every edge", "[panel-
     }
 }
 
+TEST_CASE("The shadow strength resizes the dock only from and to zero", "[panel-margin][shadow]")
+{
+    auto *settings = app().settings.get();
+    configure(0, 8, 0, true, false);
+    const auto restore =
+        qScopeGuard([=, enabled = settings->shadowEnabled(), icons = settings->shadowIconElevation(), intensity = settings->shadowIntensity()] {
+            settings->setShadowEnabled(enabled);
+            settings->setShadowIconElevation(icons);
+            settings->setShadowIntensity(intensity);
+        });
+    settings->setShadowEnabled(true);
+    settings->setShadowIconElevation(20);
+    settings->setShadowIntensity(0.3);
+
+    auto manager = startDock();
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            auto *shell = manager->primaryShell();
+            return shell && shell->view()->isExposed();
+        },
+        kTimeoutMs));
+    // Emitted by every updateSize().
+    QSignalSpy resized(manager->primaryShell()->view(), &krema::DockView::shadowOverflowChanged);
+    settings->setShadowIntensity(0.4);
+    settings->setShadowIntensity(0.5);
+    CHECK(resized.count() == 0);
+    settings->setShadowIntensity(0.0);
+    CHECK(resized.count() == 1);
+    settings->setShadowIntensity(0.5);
+    CHECK(resized.count() == 2);
+
+    settings->setShadowIconElevation(0);
+    resized.clear();
+    settings->setShadowIntensity(0.0);
+    settings->setShadowIntensity(0.5);
+    CHECK(resized.count() == 0);
+}
+
 TEST_CASE("Screen-edge zone-0 panel shifts the shadow boundary without changing the visible gap", "[panel-margin][shadow]")
 {
     auto *settings = app().settings.get();

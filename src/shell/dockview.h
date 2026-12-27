@@ -86,6 +86,10 @@ public:
     [[nodiscard]] qreal displayedEdgeDistance() const;
     void setDisplayedEdgeDistance(qreal distance);
     [[nodiscard]] int shadowOverflow() const;
+    /// The same for the shadows of the icons.
+    [[nodiscard]] int iconShadowOverflow() const;
+    /// updateSize(), but only if that room changed.
+    void updateIconShadowRoom();
     [[nodiscard]] int iconCacheVersion() const;
     [[nodiscard]] int iconSize() const;
     [[nodiscard]] qreal maxZoomFactor() const;
@@ -250,6 +254,7 @@ private:
     TaskIconProvider *m_iconProvider = nullptr;
     int m_iconCacheVersion = 0;
     int m_sideTooltipReserve = 0;
+    int m_appliedIconShadow = 0; // iconShadowOverflow() at the last updateSize()
     qreal m_appliedZoomFactor = 0; // maxZoomFactor() at the last updateSize()
     DockPlatform::Edge m_edge = DockPlatform::Edge::Bottom;
     std::shared_ptr<KWinPanelWatcher> m_panelWatcher;

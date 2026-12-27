@@ -294,10 +294,16 @@
     </entry>
 
     <entry name="ShadowElevation" type="Int">
-      <label>Panel elevation above screen surface (for shadow projection)</label>
+      <label>Panel elevation above screen surface (0 = it lies flat and casts no shadow)</label>
       <default>15</default>
-      <min>1</min>
+      <min>0</min>
       <max>50</max>
+    </entry>
+    <entry name="ShadowIconElevation" type="Int">
+      <label>Icon elevation above the panel (0 = they lie flat and cast no shadow)</label>
+      <default>0</default>
+      <min>0</min>
+      <max>30</max>
     </entry>
 
     <entry name="PreviewEnabled" type="Bool">

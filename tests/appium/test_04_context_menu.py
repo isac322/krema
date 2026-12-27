@@ -375,8 +375,8 @@ def test_ctx005_close_closes_every_window_of_an_unpinned_app(krema: Krema, apps:
     krema.choose_context_menu_entry("Close", UNPINNED_WINDOW)
 
     wait_until(lambda: app_windows() == [], timeout=10, message="all app windows to close")
-    krema.wait_for_no_item(APP_NAME, timeout=5)
-    assert krema.item_names() == []
+    # With one of its windows left, the item has the name of that window.
+    wait_until(lambda: krema.item_names() == [], timeout=5, message="the item to leave the dock")
 
 
 @pytest.mark.kremarc({"PinnedLaunchers": [LAUNCHER]})

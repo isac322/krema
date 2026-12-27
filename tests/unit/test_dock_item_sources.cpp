@@ -181,6 +181,71 @@ TEST_CASE("A source moves and changes its own rows", "[sources]")
     CHECK(changes.first().at(0).toModelIndex().row() == 6);
 }
 
+TEST_CASE("Placed items stand among the tasks", "[sources]")
+{
+    guiApplication();
+    Fixture f;
+    Letters placed{QStringLiteral("placed")};
+    f.items.setPlacedSource(&placed);
+    f.tasks.setStringList({QStringLiteral("A"), QStringLiteral("B"), QStringLiteral("C")});
+
+    // In the place of the task that closed, else behind the running ones.
+    f.tasks.removeRow(1);
+    placed.insert(0, QLatin1Char('b'));
+    CHECK(f.order() == QStringLiteral("AbCxyzs"));
+    placed.insert(1, QLatin1Char('d'));
+    CHECK(f.order() == QStringLiteral("AbCdxyzs"));
+    CHECK(f.items.extraAt(1).source == &placed);
+    CHECK(f.items.taskRow(1) == -1);
+    CHECK(f.items.taskRow(2) == 1);
+    CHECK(f.items.extraAt(4).source == &f.first);
+    CHECK(f.items.placedRow(1) == 3);
+
+    // New tasks and new items of the sources come in around them.
+    REQUIRE(f.tasks.insertRow(2));
+    REQUIRE(f.tasks.setData(f.tasks.index(2), QStringLiteral("E")));
+    f.first.insert(0, QLatin1Char('w'));
+    CHECK(f.order() == QStringLiteral("AbCEdwxyzs"));
+
+    f.items.setTrashRow(1, false);
+    CHECK(f.order() == QStringLiteral("Ab*CEdwxyzs"));
+    f.items.setTrashRow(3, true);
+    CHECK(f.order() == QStringLiteral("AbCEdwxyzs*"));
+
+    // A dragged task takes them along the way it was shown.
+    const QList<int> rows = f.items.placedRowsAfterMove(0, 3);
+    f.tasks.setStringList({QStringLiteral("C"), QStringLiteral("E"), QStringLiteral("A")});
+    f.items.setPlacedRows(rows);
+    CHECK(f.order() == QStringLiteral("bCEAdwxyzs*"));
+    f.items.movePlaced(0, 2);
+    CHECK(f.order() == QStringLiteral("CEbAdwxyzs*"));
+
+    // Neighbors keep their order.
+    placed.insert(2, QLatin1Char('e'));
+    f.items.movePlaced(5, 3);
+    REQUIRE(f.order() == QStringLiteral("CEbeAdwxyzs*"));
+    f.items.setPlacedRows({3, 4, 5});
+    CHECK(f.order() == QStringLiteral("CEAbedwxyzs*"));
+    f.items.setPlacedRows({0, 1, 5});
+    CHECK(f.order() == QStringLiteral("beCEAdwxyzs*"));
+    f.items.setPlacedRows({2, 3, 5});
+    CHECK(f.order() == QStringLiteral("CEbeAdwxyzs*"));
+    placed.remove(2);
+
+    // Rows around one leave in a single range, without a reset.
+    QSignalSpy resets(&f.items, &QAbstractItemModel::modelReset);
+    REQUIRE(f.tasks.removeRows(0, 3));
+    CHECK(f.order() == QStringLiteral("bdwxyzs*"));
+    CHECK(resets.isEmpty());
+    placed.remove(0);
+    CHECK(f.order() == QStringLiteral("dwxyzs*"));
+    f.items.setTrashRow(-1, false);
+    CHECK(f.order() == QStringLiteral("dwxyzs"));
+    // The tasks of a new session come in front.
+    f.tasks.setStringList({QStringLiteral("A"), QStringLiteral("B")});
+    CHECK(f.order() == QStringLiteral("ABdwxyzs"));
+}
+
 TEST_CASE("Only the items of a source carry its roles", "[sources]")
 {
     guiApplication();

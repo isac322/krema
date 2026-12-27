@@ -71,6 +71,15 @@ public:
     {
     }
 
+    /// Whether dragging an item off the dock removes it, as remove() does.
+    [[nodiscard]] virtual bool isRemovable() const
+    {
+        return false;
+    }
+    virtual void remove([[maybe_unused]] int row)
+    {
+    }
+
     /// Whether the user orders the items by dragging, among themselves only.
     [[nodiscard]] virtual bool isMovable() const
     {

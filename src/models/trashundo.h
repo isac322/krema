@@ -10,6 +10,7 @@
 #include <QString>
 #include <QUrl>
 
+#include <chrono>
 #include <functional>
 
 namespace KIO
@@ -68,6 +69,7 @@ public:
         FileId file;
         QByteArray record; ///< its .trashinfo
     };
+    using Clock = std::chrono::steady_clock;
     using Volumes = QHash<QString, QString>; ///< ID to directory of the trash
 
     /// What to know about @p urls before they are moved. Slow on a slow mount.
@@ -124,8 +126,9 @@ private:
     void restore(quint64 id, const Volumes &volumes);
     /// The end of restore(), whose own check found every file: start KIO's undo,
     /// unless a look of refresh() since then found otherwise, did not find out or
-    /// is not done. Then say why not.
-    void moveBack(quint64 id);
+    /// is not done, or the last look of that check began too long ago. Then say
+    /// why not.
+    void moveBack(quint64 id, Clock::time_point lookedAt);
     [[nodiscard]] const Drop *find(quint64 id) const;
     void forget(quint64 id);
 

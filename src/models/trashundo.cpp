@@ -42,6 +42,11 @@ namespace
 
 constexpr std::chrono::seconds Patience{3};
 
+/// KIO's undo starts at most this long after the last look at any file or
+/// folder began, however slow the drive or this program is. Another program can
+/// go unnoticed for that long, and until KIO gets to the file.
+constexpr std::chrono::milliseconds LastLook{500};
+
 /// The default one opens a message box.
 class UndoErrors : public FileUndoManager::UiInterface
 {
@@ -72,6 +77,7 @@ enum class Problem {
     NotLast,
     Busy,
     Changing,
+    TooSlow,
     Taken,
     NoFolder,
     OtherFolder,
@@ -81,6 +87,7 @@ enum class Problem {
 struct Finding {
     Problem problem = Problem::None;
     QString path;
+    TrashUndo::Clock::time_point lookedAt; ///< when the last look at everything began
 };
 
 bool isMissing(int error)
@@ -236,10 +243,10 @@ Finding checkTrash(const QList<TrashUndo::Item> &items)
     for (const TrashUndo::Item &item : items) {
         const Problem problem = problemInTrash(item);
         if (problem == Problem::Gone || problem == Problem::Changed) {
-            return {.problem = problem, .path = item.source.path};
+            return {.problem = problem, .path = item.source.path, .lookedAt = {}};
         }
         if (problem != Problem::None) {
-            found = {.problem = problem, .path = item.source.path};
+            found = {.problem = problem, .path = item.source.path, .lookedAt = {}};
         }
     }
     return found;
@@ -285,7 +292,7 @@ Finding checkOrigins(const QList<TrashUndo::Item> &items, const TrashUndo::Volum
             break;
         }
         if (problem != Problem::None) {
-            return {.problem = problem, .path = item.source.path};
+            return {.problem = problem, .path = item.source.path, .lookedAt = {}};
         }
     }
     return {};
@@ -294,13 +301,22 @@ Finding checkOrigins(const QList<TrashUndo::Item> &items, const TrashUndo::Volum
 /// The reason not to restore @p items, if any.
 Finding checkAll(const QList<TrashUndo::Item> &items, const TrashUndo::Volumes &volumes)
 {
-    // A folder may be slow, so the trash can change after a look at it, and a
-    // folder while many files are compared. Each comes after the other once.
+    // Take the time it needs, find the reasons and fill the caches.
     const Finding origins = checkOrigins(items, volumes);
     if (const Finding trash = checkTrash(items); trash.problem != Problem::None) {
         return trash;
     }
-    return origins.problem != Problem::None ? origins : checkOrigins(items, volumes);
+    if (origins.problem != Problem::None) {
+        return origins;
+    }
+    // Then everything at one go, which only counts if it was fast: see LastLook.
+    const auto start = TrashUndo::Clock::now();
+    Finding last = checkTrash(items);
+    if (last.problem == Problem::None) {
+        last = checkOrigins(items, volumes);
+    }
+    last.lookedAt = start;
+    return last;
 }
 
 QString explain(const Finding &found)
@@ -334,6 +350,8 @@ QString explain(const Finding &found)
         return i18nc("@info", "Nothing was restored: another undo is still running. Undo again when it is done.");
     case Problem::Changing:
         return i18nc("@info", "Nothing was restored: the Trash is changing right now. Undo again in a moment.");
+    case Problem::TooSlow:
+        return i18nc("@info", "Nothing was restored: checking the files took too long. Undo again in a moment.");
     case Problem::Taken:
         return i18nc("@info %1 is a file name, %2 a folder",
                      "Nothing was restored: there is another \"%1\" in %2 now. Move or rename it, then undo again.",
@@ -578,7 +596,7 @@ void TrashUndo::undo(quint64 id)
         return; // a second click
     }
     if (m_undoing != 0) {
-        showPlainTextError(explain({.problem = Problem::Busy, .path = drop->items.first().source.path}));
+        showPlainTextError(explain({.problem = Problem::Busy, .path = drop->items.first().source.path, .lookedAt = {}}));
         return;
     }
     m_undoing = id;
@@ -617,7 +635,7 @@ void TrashUndo::restore(quint64 id, const Volumes &volumes)
     };
     const QString first = drop->items.first().source.path;
     offThread(this, Patience, look, [this, id, first](const std::optional<Finding> &answer) {
-        const Finding found = answer.value_or(Finding{.problem = Problem::Unreachable, .path = first});
+        const Finding found = answer.value_or(Finding{.problem = Problem::Unreachable, .path = first, .lookedAt = {}});
         if (found.problem != Problem::None) {
             m_undoing = 0;
             showPlainTextError(explain(found));
@@ -627,17 +645,17 @@ void TrashUndo::restore(quint64 id, const Volumes &volumes)
             refresh();
             return;
         }
-        moveBack(id);
+        moveBack(id, found.lookedAt);
     });
 }
 
-void TrashUndo::moveBack(quint64 id)
+void TrashUndo::moveBack(quint64 id, Clock::time_point lookedAt)
 {
     m_undoing = 0;
     // The menu may be older than another drop, and the check older than what
     // refresh() saw. Whoever clicked gets the files or a reason.
     auto *manager = FileUndoManager::self();
-    Finding found{.problem = Problem::None, .path = find(id)->items.first().source.path};
+    Finding found{.problem = Problem::None, .path = find(id)->items.first().source.path, .lookedAt = lookedAt};
     if (!manager->isUndoAvailable()) {
         found.problem = Problem::Busy;
     } else if (manager->currentCommandSerialNumber() != id) {
@@ -646,6 +664,8 @@ void TrashUndo::moveBack(quint64 id)
         found.problem = Problem::Changing;
     } else if (m_news != News::Clean) {
         found.problem = Problem::Unreachable;
+    } else if (Clock::now() - lookedAt > LastLook) {
+        found.problem = Problem::TooSlow;
     }
     if (found.problem != Problem::None) {
         showPlainTextError(explain(found));

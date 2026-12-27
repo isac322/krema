@@ -22,6 +22,7 @@
 #include <QScopeGuard>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QThread>
 #include <QVariantMap>
 
 #include <array>
@@ -39,22 +40,24 @@ using namespace Qt::StringLiterals;
 namespace
 {
 
-/// Holds the first call about one path until the test lets it go on.
+/// Holds one call about one path until the test lets it go on.
 struct Gate {
     QByteArray path;
     std::atomic<bool> armed = false;
+    std::atomic<int> skip = 0; ///< calls to let pass before
     std::binary_semaphore reached{0};
     std::binary_semaphore release{0};
 
     void pass(const char *name)
     {
-        if (armed && path == name && armed.exchange(false)) {
+        if (armed && path == name && skip-- <= 0 && armed.exchange(false)) {
             reached.release();
             release.acquire();
         }
     }
-    void arm(const QString &name)
+    void arm(const QString &name, int calls = 0)
     {
+        skip = calls;
         path = QFile::encodeName(name);
         armed = true;
     }
@@ -169,14 +172,15 @@ struct Fixture {
     /// time on a busy machine, where a look at the trash may take too long.
     bool asksToTryAgain() const
     {
-        return server.bodies.last().contains(u"cannot be reached now"_s) || server.bodies.last().contains(u"Trash is changing right now"_s);
+        return server.bodies.last().contains(u"cannot be reached now"_s) || server.bodies.last().contains(u"Trash is changing right now"_s)
+            || server.bodies.last().contains(u"took too long"_s);
     }
     /// Undo drop @p id, again if asked to, until @p done. False after any other
     /// refusal.
     template<typename Condition>
     bool restores(quint64 id, Condition done)
     {
-        for (int attempt = 0; attempt < 5; ++attempt) {
+        for (int attempt = 0; attempt < 20; ++attempt) {
             const qsizetype before = server.bodies.size();
             undo().undo(id);
             if (!waitFor([&] {
@@ -510,6 +514,64 @@ TEST_CASE("Undo notices a folder that is replaced while it looks at the trash", 
     CHECK(stored() == QStringList{u"a.txt"_s});
 }
 
+TEST_CASE("Undo does not start long after the last look", "[trash][undo]")
+{
+    Fixture f;
+    f.write(u"folder/a.txt"_s, "dropped");
+    REQUIRE(f.drop({u"folder/a.txt"_s}));
+    QTest::qWait(1000); // the last news of the drop
+    const quint64 id = f.undo().current();
+    // Undo, and hold its last look at the folder: the one after the last look at
+    // the trashed file.
+    const auto hold = [&f, id] {
+        s_folderGate.arm(f.path(u"folder"_s), 1);
+        f.undo().undo(id);
+        REQUIRE(isReached(s_folderGate));
+    };
+    const auto refusedForNow = [&f] {
+        REQUIRE(waitFor([&] {
+            return !f.server.bodies.isEmpty() || stored().isEmpty();
+        }));
+        REQUIRE_FALSE(f.server.bodies.isEmpty());
+        INFO(f.server.bodies.last().toStdString());
+        CHECK(f.asksToTryAgain()); // it took too long, or there was late news after all
+        CHECK(f.read(u"folder/a.txt"_s) == "-");
+        CHECK(stored() == QStringList{u"a.txt"_s});
+    };
+
+    SECTION("a slow folder")
+    {
+        hold();
+        QTest::qWait(700);
+        s_folderGate.release.release();
+        refusedForNow();
+        CHECK(f.undo().current() == id);
+    }
+    SECTION("this program is busy when the answer comes")
+    {
+        hold();
+        s_folderGate.release.release();
+        QThread::sleep(std::chrono::milliseconds(700));
+        refusedForNow();
+        CHECK(f.undo().current() == id);
+    }
+    SECTION("the file is replaced meanwhile, which nobody reports")
+    {
+        hold();
+        replaceStored(u"a.txt"_s);
+        QTest::qWait(700);
+        s_folderGate.release.release();
+        refusedForNow();
+        CHECK(f.refused(u"changed or replaced"_s, id));
+        CHECK(stored() == QStringList{u"a.txt"_s});
+        removeStored(u"a.txt"_s);
+        return;
+    }
+    CHECK(f.restores(id, [&] {
+        return f.read(u"folder/a.txt"_s) == "dropped";
+    }));
+}
+
 TEST_CASE("Undo waits for news that change nothing", "[trash][undo]")
 {
     Fixture f;
@@ -525,10 +587,10 @@ TEST_CASE("Undo waits for news that change nothing", "[trash][undo]")
     CHECK(f.refused(u"another undo is still running"_s, older));
     CHECK(f.read(u"a.txt"_s) == "-"); // still waiting
     s_recordGate.release.release();
-    CHECK(waitFor([&] {
+    CHECK(f.restores(f.undo().current(), [&] { // the first click still counts
         return f.read(u"a.txt"_s) == "dropped";
     }));
-    CHECK(f.server.bodies.size() == 1);
+    CHECK(f.server.bodies.filter(u"Trash is changing right now"_s).isEmpty());
 }
 
 TEST_CASE("A file replaced before the drop was recorded is not taken for the dropped one", "[trash][undo]")

@@ -19,8 +19,11 @@
 #include "shell/dockview.h"
 #include "shell/dockvisibilitycontroller.h"
 #include "shell/multidockmanager.h"
+#include "shell/outputordermonitor.h"
 
 #include <KAboutData>
+#include <KConfigGroup>
+#include <KSharedConfig>
 #include <catch2/catch_session.hpp>
 #include <catch2/catch_test_macros.hpp>
 
@@ -28,6 +31,7 @@
 #include <QDBusConnection>
 #include <QDBusInterface>
 #include <QDBusReply>
+#include <QDir>
 #include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -37,6 +41,7 @@
 #include <QRasterWindow>
 #include <QScopeGuard>
 #include <QScreen>
+#include <QStandardPaths>
 #include <QTemporaryFile>
 #include <QTest>
 #include <QUuid>
@@ -57,6 +62,9 @@ constexpr int kTimeoutMs = 15000;
 constexpr auto kControlArg = "--control-window";
 // The dock is out for 1.5 s.
 constexpr int kStaysMs = 700;
+// With desktop entries: Plasma groups windows without one by their executable,
+// and the group of windows on two outputs is on neither.
+const QStringList kApps{QStringLiteral("krema-minimize-a"), QStringLiteral("krema-minimize-b")};
 constexpr int kHidesMs = 3000;
 
 struct App {
@@ -107,11 +115,11 @@ App &app()
 }
 
 // A normal application window (xdg toplevel) in a child process.
-// Arguments: its id, which is also its title, and how to open it.
+// Arguments: its id, which is also its title, how to open it, and its app.
 int runControlWindow(int argc, char *argv[])
 {
     QGuiApplication application(argc, argv);
-    QGuiApplication::setDesktopFileName(QStringLiteral("krema-minimize-control"));
+    QGuiApplication::setDesktopFileName(QString::fromLatin1(argv[4]));
     class Window : public QRasterWindow
     {
     protected:
@@ -122,7 +130,7 @@ int runControlWindow(int argc, char *argv[])
     } window;
     window.setTitle(QString::fromLatin1(argv[2]));
     window.resize(320, 240);
-    const QByteArray state = argc > 3 ? argv[3] : "";
+    const QByteArray state = argv[3];
     if (state == "maximized") {
         window.showMaximized();
     } else if (state == "minimized") {
@@ -131,6 +139,24 @@ int runControlWindow(int argc, char *argv[])
         window.show();
     }
     return application.exec();
+}
+
+/// Call before the first task model exists.
+bool installDesktopEntries()
+{
+    const QString directory = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/applications/");
+    if (!QDir().mkpath(directory)) {
+        return false;
+    }
+    for (const QString &app : kApps) {
+        QFile entry(directory + app + QStringLiteral(".desktop"));
+        const QByteArray text =
+            QStringLiteral("[Desktop Entry]\nType=Application\nName=%1\nExec=%1\nIcon=utilities-terminal\nStartupWMClass=%1\n").arg(app).toUtf8();
+        if (!entry.open(QIODevice::WriteOnly) || entry.write(text) != text.size()) {
+            return false;
+        }
+    }
+    return QProcess::execute(QStringLiteral("kbuildsycoca6"), {}) == 0;
 }
 
 /// Every window on its own row, whatever the dock shows.
@@ -186,12 +212,12 @@ QJsonObject runInKWin(const QString &title, const QString &body)
 class ControlWindow
 {
 public:
-    explicit ControlWindow(const QString &state = {})
+    explicit ControlWindow(const QString &state = {}, const QString &app = kApps[0])
     {
         auto env = QProcessEnvironment::systemEnvironment();
         env.remove(QStringLiteral("QT_WAYLAND_SHELL_INTEGRATION"));
         m_process.setProcessEnvironment(env);
-        m_process.start(QCoreApplication::applicationFilePath(), {QLatin1String(kControlArg), m_id, state});
+        m_process.start(QCoreApplication::applicationFilePath(), {QLatin1String(kControlArg), m_id, state, app});
         REQUIRE(m_process.waitForStarted(kTimeoutMs));
         REQUIRE(QTest::qWaitFor(
             [this] {
@@ -215,6 +241,36 @@ public:
     [[nodiscard]] QString id() const
     {
         return m_id;
+    }
+    [[nodiscard]] bool isActive() const
+    {
+        return task().data(krema::tasks::roles().IsActive).toBool();
+    }
+    void activate() const
+    {
+        runInKWin(m_id, QStringLiteral("workspace.activeWindow = w; report({});"));
+        REQUIRE(QTest::qWaitFor(
+            [this] {
+                return isActive();
+            },
+            kTimeoutMs));
+    }
+    /// Moves the window and returns where KWin animates it to: the middle of
+    /// its icon in a dock.
+    [[nodiscard]] QPoint moveTo(int x, int width = 320) const
+    {
+        runInKWin(m_id, QStringLiteral("w.frameGeometry = {x: %1, y: 200, width: %2, height: 240}; report({});").arg(x).arg(width));
+        QJsonObject icon;
+        REQUIRE(QTest::qWaitFor(
+            [&] {
+                icon = runInKWin(m_id,
+                                 QStringLiteral("report({x: w.iconGeometry.x + w.iconGeometry.width / 2, y: w.iconGeometry.y + w.iconGeometry.height / 2, "
+                                                "width: w.iconGeometry.width, at: w.frameGeometry.x, size: w.frameGeometry.width});"));
+                return icon.value(QStringLiteral("width")).toDouble() > 0 && icon.value(QStringLiteral("at")).toInt() == x
+                    && icon.value(QStringLiteral("size")).toInt() == width;
+            },
+            kTimeoutMs));
+        return QPointF(icon.value(QStringLiteral("x")).toDouble(), icon.value(QStringLiteral("y")).toDouble()).toPoint();
     }
     [[nodiscard]] bool isMinimized() const
     {
@@ -267,14 +323,19 @@ public:
                              });
         };
         noteShown();
-        const auto count = monitors == krema::MultiDockManager::AllScreens ? QGuiApplication::screens().size() : 1;
+        const bool onAll = monitors == krema::MultiDockManager::AllScreens || monitors == krema::MultiDockManager::FollowActive;
+        const auto count = onAll ? QGuiApplication::screens().size() : 1;
+        const auto mapped = monitors == krema::MultiDockManager::FollowActive ? 1 : count;
         REQUIRE(QTest::qWaitFor(
             [&] {
                 noteShown();
                 const auto shells = m_manager.shells();
-                return shells.size() == count && std::ranges::all_of(shells, [](auto *shell) {
-                           return shell->view()->isExposed();
-                       });
+                return shells.size() == count
+                    && std::ranges::count_if(shells,
+                                             [](auto *shell) {
+                                                 return shell->view()->isExposed();
+                                             })
+                    == mapped;
             },
             kTimeoutMs));
     }
@@ -299,6 +360,29 @@ public:
             }
         }
         return nullptr;
+    }
+    [[nodiscard]] krema::MultiDockManager &manager()
+    {
+        return m_manager;
+    }
+    /// The screens whose dock is mapped; one of them in Follow Active.
+    [[nodiscard]] QStringList mapped() const
+    {
+        QStringList names;
+        for (auto *shell : m_manager.shells()) {
+            if (shell->view()->isVisible()) {
+                names << shell->view()->screen()->name();
+            }
+        }
+        return names;
+    }
+    [[nodiscard]] bool movesTo(const QString &screen, int timeoutMs) const
+    {
+        return QTest::qWaitFor(
+            [&] {
+                return mapped() == QStringList{screen};
+            },
+            timeoutMs);
     }
     [[nodiscard]] bool shown(const QString &screen = {}) const
     {
@@ -334,6 +418,30 @@ private:
 
 using Mode = krema::DockPlatform::VisibilityMode;
 using Monitors = krema::MultiDockManager::MonitorMode;
+
+// Copies: an output, and its QScreen, can go away in any wait.
+struct Output {
+    QString name;
+    QRect geometry;
+};
+struct Outputs {
+    Output primary;
+    Output other;
+};
+Outputs twoOutputs()
+{
+    REQUIRE(QTest::qWaitFor(
+        [] {
+            return krema::OutputOrderMonitor::instance()->orderReady() && QGuiApplication::screens().size() == 2;
+        },
+        kTimeoutMs));
+    Outputs outputs;
+    for (const auto *screen : QGuiApplication::screens()) {
+        (screen == krema::OutputOrderMonitor::instance()->primaryScreen() ? outputs.primary : outputs.other) = Output{screen->name(), screen->geometry()};
+    }
+    REQUIRE((!outputs.primary.name.isEmpty() && !outputs.other.name.isEmpty()));
+    return outputs;
+}
 
 } // namespace
 
@@ -385,40 +493,25 @@ TEST_CASE("Only the dock KWin animates the window into comes out", "[minimize-re
     const ControlWindow control;
     app().settings->setRevealOnMinimize(true);
     const Docks docks(Mode::AutoHide, Monitors::AllScreens);
-    // Copies: an output, and its QScreen, can go away in any wait below.
-    struct Output {
-        QString name;
-        QRect geometry;
-    };
-    QList<Output> outputs;
-    for (const auto *screen : QGuiApplication::screens()) {
-        outputs.append({screen->name(), screen->geometry()});
-    }
-    REQUIRE(outputs.size() == 2);
-    for (const auto &output : outputs) {
-        REQUIRE(docks.hides(kTimeoutMs, output.name));
-    }
+    const Outputs outputs = twoOutputs();
+    REQUIRE(docks.hides(kTimeoutMs, outputs.primary.name));
+    REQUIRE(docks.hides(kTimeoutMs, outputs.other.name));
 
-    const QRect left = outputs[0].geometry.x() < outputs[1].geometry.x() ? outputs[0].geometry : outputs[1].geometry;
+    const QRect left = outputs.primary.geometry.x() < outputs.other.geometry.x() ? outputs.primary.geometry : outputs.other.geometry;
+    struct Place {
+        int x;
+        int width;
+    };
     // In the middle of each output, and near the border between them, where the
-    // window's corner is closer to the other output's.
-    for (const int x : {left.x() + 300, left.x() + left.width() + 300, left.x() + 640}) {
+    // window's corner is closer to the other output's. The last one's center is
+    // half a pixel from the border.
+    for (const auto &[x, width] : {Place{left.x() + 300, 320}, Place{left.x() + left.width() + 300, 320}, Place{left.x() + 640, 320}}) {
         CAPTURE(x);
-        runInKWin(control.id(), QStringLiteral("w.frameGeometry = {x: %1, y: 200, width: 320, height: 240}; report({});").arg(x));
-        QJsonObject icon;
-        REQUIRE(QTest::qWaitFor(
-            [&] {
-                icon = runInKWin(control.id(),
-                                 QStringLiteral("report({x: w.iconGeometry.x + w.iconGeometry.width / 2, y: w.iconGeometry.y + w.iconGeometry.height / 2, "
-                                                "width: w.iconGeometry.width, at: w.frameGeometry.x});"));
-                return icon.value(QStringLiteral("width")).toDouble() > 0 && icon.value(QStringLiteral("at")).toInt() == x;
-            },
-            kTimeoutMs));
-        const QPoint center = QPointF(icon.value(QStringLiteral("x")).toDouble(), icon.value(QStringLiteral("y")).toDouble()).toPoint();
-        REQUIRE((outputs[0].geometry.contains(center) || outputs[1].geometry.contains(center)));
-        const bool first = outputs[0].geometry.contains(center);
-        const QString target = outputs[first ? 0 : 1].name;
-        const QString other = outputs[first ? 1 : 0].name;
+        const QPoint icon = control.moveTo(x, width);
+        const bool toPrimary = outputs.primary.geometry.contains(icon);
+        REQUIRE((toPrimary || outputs.other.geometry.contains(icon)));
+        const QString target = toPrimary ? outputs.primary.name : outputs.other.name;
+        const QString other = toPrimary ? outputs.other.name : outputs.primary.name;
 
         control.setMinimized(true);
         CHECK(docks.comesOut(250, target));
@@ -552,10 +645,74 @@ TEST_CASE("Windows that are minimized from the start do not show the dock", "[mi
     }
 }
 
+TEST_CASE("Toggle Dock ends a reveal on another output than the primary one", "[minimize-reveal]")
+{
+    const ControlWindow control;
+    app().settings->setRevealOnMinimize(true);
+    Docks docks(Mode::AutoHide, Monitors::AllScreens);
+    const auto [primary, other] = twoOutputs();
+    REQUIRE(docks.hides(kTimeoutMs, primary.name));
+    REQUIRE(docks.hides(kTimeoutMs, other.name));
+    REQUIRE(other.geometry.contains(control.moveTo(other.geometry.x() + 300)));
+
+    control.setMinimized(true);
+    REQUIRE(docks.comesOut(250, other.name));
+    docks.manager().toggleDock();
+    CHECK(docks.hidden(other.name));
+    CHECK_FALSE(docks.comesOut(kStaysMs, primary.name));
+    CHECK(docks.hidden(other.name));
+
+    // Without a reveal it is the primary dock's again.
+    docks.manager().toggleDock();
+    CHECK(docks.shown(primary.name));
+    CHECK(docks.hidden(other.name));
+    docks.manager().toggleDock();
+    CHECK(docks.hidden(primary.name));
+}
+
+TEST_CASE("Toggle Dock dismisses attention on every output", "[minimize-reveal]")
+{
+    const auto [primary, other] = twoOutputs();
+    krema::AttentionReveal attention;
+    attention.setDuration(0); // until it is cleared
+    const auto call = [&] {
+        attention.update({{.key = QStringLiteral("asking"), .demanding = false}});
+        attention.update({{.key = QStringLiteral("asking"), .demanding = true}});
+    };
+
+    SECTION("with all docks hidden")
+    {
+        Docks docks(Mode::AutoHide, Monitors::AllScreens, &attention);
+        REQUIRE(docks.hides(kTimeoutMs, primary.name));
+        REQUIRE(docks.hides(kTimeoutMs, other.name));
+        call();
+        REQUIRE((docks.shown(primary.name) && docks.shown(other.name)));
+        docks.manager().toggleDock();
+        CHECK_FALSE(attention.isRevealing());
+        CHECK((docks.hidden(primary.name) && docks.hidden(other.name)));
+    }
+    SECTION("with a primary dock that never hides")
+    {
+        KConfigGroup group(KSharedConfig::openConfig(QStringLiteral("kremarc")), QStringLiteral("Screen-%1").arg(primary.name));
+        group.writeEntry("VisibilityMode", 0);
+        const auto restore = qScopeGuard([&] {
+            group.deleteGroup();
+        });
+        Docks docks(Mode::AutoHide, Monitors::AllScreens, &attention);
+        REQUIRE(docks.hides(kTimeoutMs, other.name));
+        call();
+        REQUIRE(docks.shown(other.name));
+        docks.manager().toggleDock();
+        CHECK_FALSE(attention.isRevealing());
+        CHECK(docks.hidden(other.name));
+        CHECK(docks.shown(primary.name));
+    }
+}
+
 int main(int argc, char *argv[])
 {
     krema::test::requireIsolatedSession();
-    if (argc > 2 && qstrcmp(argv[1], kControlArg) == 0) {
+    if (argc > 4 && qstrcmp(argv[1], kControlArg) == 0) {
         return runControlWindow(argc, argv);
     }
 
@@ -570,6 +727,10 @@ int main(int argc, char *argv[])
     KAboutData aboutData(QStringLiteral("krema"), QStringLiteral("Krema"), QStringLiteral("test"));
     KAboutData::setApplicationData(aboutData);
     initResources();
+    if (!installDesktopEntries()) {
+        qCritical("Cannot install the desktop entries of the test windows");
+        return 1;
+    }
     app(); // loads the task roles every case reads
 
     return Catch::Session().run(argc, argv);

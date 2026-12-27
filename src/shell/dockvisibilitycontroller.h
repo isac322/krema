@@ -78,6 +78,9 @@ public:
     /// user hiding the dock ends all of them.
     void holdReveal(Reveal reason, std::chrono::milliseconds duration = {});
     void releaseReveal(Reveal reason);
+    [[nodiscard]] bool isRevealHeld(Reveal reason) const;
+    /// Whether the dock would be hidden without the reveals held.
+    [[nodiscard]] bool isRevealed() const;
 
     /// Hold the dock shown for the attention of @p apps, or return to the
     /// mode's behavior. Never changes focus or keyboard interactivity.
@@ -171,6 +174,8 @@ private:
     void evaluateVisibility();
     void setVisible(bool visible);
     void cancelReveals();
+    [[nodiscard]] bool isAnyRevealHeld() const;
+    [[nodiscard]] bool isShownWithoutReveal() const;
 
     /// Check if any window overlaps the dock geometry.
     /// @param activeOnly If true, only checks if an active window overlaps.

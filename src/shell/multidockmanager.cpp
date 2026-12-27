@@ -235,6 +235,25 @@ DockShell *MultiDockManager::activeShell() const
     return primaryShell();
 }
 
+void MultiDockManager::toggleDock()
+{
+    bool dismissed = false;
+    for (const auto &[screen, shell] : m_shells) {
+        auto *visibility = shell->view()->visibilityController();
+        // Asked one by one: dismissing the attention hides the other docks too.
+        if (shell->view()->isVisible() && visibility->isRevealed()) {
+            visibility->toggleVisibility();
+            dismissed = true;
+        }
+    }
+    if (dismissed) {
+        return;
+    }
+    if (auto *shell = activeShell()) {
+        shell->view()->visibilityController()->toggleVisibility();
+    }
+}
+
 DockShell *MultiDockManager::shellAtCursor() const
 {
     if (m_mode == FollowActive) {

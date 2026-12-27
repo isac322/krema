@@ -225,7 +225,7 @@ void DockVisibilityController::releaseReveal(Reveal reason)
 
 void DockVisibilityController::cancelReveals()
 {
-    const bool attention = m_reveals[static_cast<std::size_t>(Reveal::Attention)].held;
+    const bool attention = isRevealHeld(Reveal::Attention);
     for (auto &reveal : m_reveals) {
         reveal.held = false;
         reveal.expiry.stop();
@@ -319,43 +319,40 @@ void DockVisibilityController::evaluateVisibility()
 {
     qCDebug(lcVisibility) << "evaluateVisibility: mode=" << static_cast<int>(m_mode) << "hovered=" << m_hovered << "interacting=" << m_interactingCount;
 
-    // If interacting (context menu / settings open), always show
-    if (m_interactingCount > 0) {
-        setVisible(true);
-        return;
-    }
+    setVisible(isAnyRevealHeld() || isShownWithoutReveal());
+}
 
-    // If keyboard navigation is active, always show
-    if (m_keyboardActive) {
-        setVisible(true);
-        return;
-    }
-
-    // If hovered, always show
-    if (m_hovered) {
-        setVisible(true);
-        return;
-    }
-
-    // Revealed for a while: show the dock over other windows
-    if (std::ranges::any_of(m_reveals, &RevealHold::held)) {
-        setVisible(true);
-        return;
+bool DockVisibilityController::isShownWithoutReveal() const
+{
+    // In use: context menu, settings, keyboard navigation or the pointer
+    if (m_interactingCount > 0 || m_keyboardActive || m_hovered) {
+        return true;
     }
 
     switch (m_mode) {
     case DockPlatform::VisibilityMode::AlwaysVisible:
-        setVisible(true);
-        break;
-
+        return true;
     case DockPlatform::VisibilityMode::AutoHide:
-        setVisible(false);
-        break;
-
+        return false;
     case DockPlatform::VisibilityMode::DodgeWindows:
-        setVisible(!hasOverlappingWindow(m_dodgeActiveOnly));
-        break;
+        return !hasOverlappingWindow(m_dodgeActiveOnly);
     }
+    return true;
+}
+
+bool DockVisibilityController::isAnyRevealHeld() const
+{
+    return std::ranges::any_of(m_reveals, &RevealHold::held);
+}
+
+bool DockVisibilityController::isRevealHeld(Reveal reason) const
+{
+    return m_reveals[static_cast<std::size_t>(reason)].held;
+}
+
+bool DockVisibilityController::isRevealed() const
+{
+    return isAnyRevealHeld() && !isShownWithoutReveal();
 }
 
 void DockVisibilityController::setDodgeActiveOnly(bool activeOnly)

@@ -19,6 +19,7 @@ namespace krema
 class BackgroundApps;
 class DockItemsModel;
 class DockItemSource;
+class RecentApps;
 
 /**
  * Central model for the dock's task manager section.
@@ -53,6 +54,8 @@ public:
     /// Media of the applications; off until enabled.
     [[nodiscard]] AppMedia *media() const;
     [[nodiscard]] BackgroundApps *backgroundApps() const;
+    /// Null without a usable Plasma task model.
+    [[nodiscard]] RecentApps *recentApps() const;
     /// The source and the row there of an item that is neither a task nor Trash.
     struct Extra {
         DockItemSource *source = nullptr;
@@ -88,7 +91,8 @@ public:
     /// Keep the rows where they are while something is dragged over the dock:
     /// repairs of the order wait for the last hold to end. Calls nest.
     Q_INVOKABLE void holdRows(bool hold);
-    /// Do a waiting repair now, before the drop that ended the drag is applied.
+    /// Do a waiting repair now: before the drop that ended the drag is applied,
+    /// or before a frame shows a new task out of its place.
     Q_INVOKABLE void settleRows();
     [[nodiscard]] int trashIndex() const;
     void setTrashVisible(bool visible);
@@ -101,9 +105,8 @@ public:
 
     /// Row in tasksModel of the item at @p index, or -1 for all other items.
     Q_INVOKABLE int taskRow(int index) const;
-    /// Index of the item for row @p app of tasksModel. The rows after its last
-    /// one stand for the items among the running apps, such as background
-    /// players; -1 past them.
+    /// Index of the @p app-th application of the dock: tasks, recently closed
+    /// apps and background players, but not Trash. -1 past them.
     [[nodiscard]] int itemIndex(int app) const;
 
     /// Virtual desktop display mode: 0=ShowAll, 1=DimOtherDesktops, 2=CurrentOnly
@@ -127,6 +130,9 @@ public:
 
     /// Return true if the task at @p index is a pinned launcher.
     Q_INVOKABLE bool isPinned(int index) const;
+
+    /// Whether dragging the item at @p index off the dock removes it.
+    Q_INVOKABLE bool isRemovable(int index) const;
 
     /// Return window IDs (UUIDs on Wayland) for the task at @p index.
     Q_INVOKABLE QVariantList windowIds(int index) const;
@@ -223,6 +229,16 @@ private:
     /// Keep the slot next to the same launchers when some are (un)pinned.
     void followLauncherChanges();
     [[nodiscard]] int launcherPositionAt(int taskRow) const;
+    /// Number of tasks in front of the item at @p from once it is at @p to.
+    [[nodiscard]] int tasksBefore(int from, int to) const;
+    /// Move the task at item @p from to where item @p to is, past Trash and the
+    /// recently closed apps in between.
+    bool placeTask(int from, int to);
+    /// The same for rows of tasksModel, leaving Trash alone.
+    bool moveTaskRow(int from, int to);
+    /// Put the tasks of recently closed apps that run or are pinned again in
+    /// their place.
+    void replaceRecentApps();
     void scheduleTaskPartition();
     void reconcileTaskPartition();
     bool placeStartedTasksInLauncherSlots();
@@ -268,6 +284,7 @@ private:
     AppMedia *m_media;
     BackgroundApps *m_background;
     DockItemsModel *m_items;
+    RecentApps *m_recent = nullptr;
     /// Tasks of every desktop, for m_media; exists while the dock filters.
     QAbstractItemModel *m_allTasksModel = nullptr;
 };

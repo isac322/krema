@@ -25,3 +25,17 @@ function withTrash(apps, slot) {
     })
     return items
 }
+
+/// `count` closed apps for the picture of a dock with `apps`.
+function recents(apps, count) {
+    return [
+        ["org.kde.gwenview", "image-x-generic"], ["okular", "x-office-document"], ["org.kde.kcalc", "accessories-calculator"],
+        ["org.kde.elisa", "audio-x-generic"], ["org.kde.ark", "package-x-generic"], ["org.kde.kwrite", "accessories-text-editor"],
+        ["org.kde.spectacle", "spectacle"], ["org.kde.discover", "system-software-install"], ["org.kde.konsole", "utilities-terminal"],
+        ["systemsettings", "preferences-system"], ["org.kde.dolphin", "system-file-manager"], ["org.kde.kate", "accessories-text-editor"],
+        ["firefox", "internet-web-browser"], ["org.kde.kfind", "system-search"], ["org.kde.plasma-systemmonitor", "utilities-system-monitor"],
+        ["help-browser", "help-browser"], ["org.kde.kinfocenter", "hwinfo"], ["kdeconnect", "smartphone"]
+    ].filter(icon => !apps.some(app => app.icon === icon[0])).slice(0, count).map(([icon, fallback]) => ({
+        icon: icon, fallback: fallback, name: "", state: "launcher", badge: 0, padding: 1.0, launcher: -1
+    }))
+}

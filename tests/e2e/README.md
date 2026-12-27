@@ -205,6 +205,8 @@ Quick reference: which scenarios to re-run when a source file changes.
 | `src/qml/settings/IconsPage.qml` | 02, 06, 07 |
 | `src/qml/settings/LayoutPage.qml` | 06, 07 |
 | `src/qml/settings/BehaviorPage.qml` | 06, 07 |
+| `src/qml/settings/ExcludedApps.qml` | 06 (SET-RECENT) |
+| `src/models/recentapps.*` | 05 (DND-RECENT), 06 (SET-RECENT) |
 | `src/qml/settings/PanelStylePage.qml`, `ShadowPage.qml`, `AnimationsPage.qml`, `MonitorsPage.qml`, `PreviewPage.qml` | 06 |
 | `src/config/krema.kcfg` | 02, 03, 05, 06, 07, 08 |
 | `src/platform/waylanddockplatform.*` | 01, 06, 07 |

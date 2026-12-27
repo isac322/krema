@@ -13,7 +13,7 @@
 
 #include "fakepointer.h"
 #include "models/dockmodel.h"
-
+#include "models/recentapps.h"
 
 #include <LayerShellQt/Window>
 
@@ -162,6 +162,13 @@ bool installDesktopEntries()
                 return false;
             }
         }
+        // Web apps and others whose window class is not the name of their entry.
+        QFile web(QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/applications/org.example.Web-w.desktop"));
+        if (!web.open(QIODevice::WriteOnly | QIODevice::Truncate)
+            || web.write("[Desktop Entry]\nType=Application\nName=Web\nExec=true\nStartupWMClass=crx_krema\n") < 0) {
+            return false;
+        }
+        web.close();
         return QProcess::execute(QStringLiteral("kbuildsycoca6"), {}) == 0;
     }();
     return installed;
@@ -176,6 +183,12 @@ public:
             process->kill();
             process->waitForFinished(kTimeoutMs);
         }
+    }
+
+    /// Close the window of the @p index-th app started.
+    void close(std::size_t index)
+    {
+        m_processes.at(index)->kill();
     }
 
     bool start(const QString &appId)
@@ -1612,6 +1625,252 @@ TEST_CASE("Trash shown again ignores a start that failed long ago", "[launch-in-
     REQUIRE(reachesItems(QStringLiteral("L0 L1 W-1 W-1")));
     model().setTrashVisible(true);
     CHECK(reachesItems(QStringLiteral("L0 L1 T W-1 W-1")));
+}
+
+namespace
+{
+
+/// The dock by the last letter of each app: pinned ones uppercase, closed ones
+/// in parentheses, Trash as "*".
+QString dockOrder()
+{
+    QString order;
+    for (int index = 0; index < model().items()->rowCount(); ++index) {
+        if (index == model().trashIndex()) {
+            order += QLatin1Char('*');
+            continue;
+        }
+        const QString app = QUrl(model().launcherUrl(index)).path().chopped(8).right(1);
+        const auto extra = model().extraAt(index);
+        order += extra ? QLatin1Char('(') + app + QLatin1Char(')') : model().isPinned(index) ? app.toUpper() : app;
+        if (model().taskModelIndex(index).data(krema::tasks::roles().IsStartup).toBool()) {
+            order += QLatin1Char('?'); // its window comes in another row
+        }
+    }
+    return order;
+}
+
+bool awaitOrder(const QString &expected)
+{
+    const auto reached = [&expected] {
+        return dockOrder() == expected;
+    };
+    const bool settled = QTest::qWaitFor(reached, kTimeoutMs) && settleEvents() && reached();
+    UNSCOPED_INFO("expected " << expected.toStdString() << ", have " << dockOrder().toStdString());
+    return settled;
+}
+
+} // namespace
+
+TEST_CASE("A closed app keeps its place and gives it to its next window", "[launch-in-place][recent]")
+{
+    const auto cleanup = qScopeGuard([] {
+        model().recentApps()->setEnabled(false);
+        model().recentApps()->setApps({});
+        model().setTrashVisible(false);
+        model().setTrashSlot(-1);
+        configure(false);
+        CHECK(awaitLayout({QStringLiteral("L0"), QStringLiteral("L1"), QStringLiteral("L2")}));
+    });
+    REQUIRE(installDesktopEntries());
+    const QString b = kAppIds[1];
+    const QString c = kAppIds[2];
+    const QString u = QStringLiteral("krema-inplace-unpinned-u");
+    const QString v = QStringLiteral("krema-inplace-unpinned-v");
+    const auto findRecent = [] {
+        return static_cast<int>(dockOrder().remove(QLatin1Char(')')).indexOf(QLatin1Char('(')));
+    };
+    model().recentApps()->setEnabled(true);
+    for (const bool separate : {false, true}) {
+        INFO("separate: " << separate);
+        configure(separate);
+        model().setPinnedLaunchers({launcher(kAppIds[0])});
+        // The apps of the round before have quit.
+        REQUIRE(QTest::qWaitFor([] {
+            return windowRows() == 0;
+        }));
+        model().recentApps()->setApps({});
+        REQUIRE(awaitOrder(QStringLiteral("A")));
+
+        Children children;
+        QString order = QStringLiteral("A");
+        for (const QString &app : {u, v, b}) {
+            REQUIRE(children.start(app));
+            REQUIRE(awaitOrder(order += app.right(1)));
+        }
+
+        // Both in the middle; the last one closed starts first.
+        children.close(0);
+        REQUIRE(awaitOrder(QStringLiteral("A(u)vb")));
+        children.close(1);
+        REQUIRE(awaitOrder(QStringLiteral("A(u)(v)b")));
+        REQUIRE(children.start(v));
+        CHECK(awaitOrder(QStringLiteral("A(u)vb")));
+        children.close(3);
+        REQUIRE(awaitOrder(QStringLiteral("A(u)(v)b")));
+        REQUIRE(children.start(u));
+        CHECK(awaitOrder(QStringLiteral("Au(v)b")));
+        children.close(4);
+        REQUIRE(children.start(v));
+        REQUIRE(awaitOrder(QStringLiteral("A(u)vb")));
+        // Another new app does not move them.
+        REQUIRE(children.start(c));
+        CHECK(awaitOrder(QStringLiteral("A(u)vbc")));
+
+        // The user drags a task over it, it over a task, and Trash next to it.
+        REQUIRE(model().moveTask(2, 1));
+        CHECK(awaitOrder(QStringLiteral("Av(u)bc")));
+        REQUIRE(model().moveTask(findRecent(), 3));
+        CHECK(awaitOrder(QStringLiteral("Avb(u)c")));
+        model().setTrashSlot(-1);
+        model().setTrashVisible(true);
+        CHECK(awaitOrder(QStringLiteral("Avb(u)c*")));
+        REQUIRE(model().moveTask(5, 3));
+        CHECK(awaitOrder(QStringLiteral("Avb*(u)c")));
+        model().setTrashVisible(false);
+        CHECK(awaitOrder(QStringLiteral("Avb(u)c")));
+
+        // The pinned app starts and stays in front.
+        REQUIRE(children.start(kAppIds[0]));
+        REQUIRE(QTest::qWaitFor([] {
+            return windowRows() == 4;
+        }));
+        CHECK(awaitOrder(QStringLiteral("Avb(u)c")));
+
+        // Dropped on the pinned app it is pinned there.
+        REQUIRE(model().moveTask(3, 0));
+        CHECK(awaitOrder(QStringLiteral("UAvbc")));
+        CHECK(model().pinnedLaunchers() == QStringList{launcher(u), launcher(kAppIds[0])});
+        CHECK(model().recentApps()->apps().isEmpty());
+
+        // Pinned from the menu, a closed app stays where it is or joins the zone.
+        children.close(2);
+        REQUIRE(awaitOrder(QStringLiteral("UAv(b)c")));
+        REQUIRE(model().addLauncher(QUrl(launcher(b))));
+        CHECK(awaitOrder(separate ? QStringLiteral("UABvc") : QStringLiteral("UAvBc")));
+        model().setTrashSlot(-1);
+    }
+}
+
+TEST_CASE("A web app keeps its place under its own name", "[launch-in-place][recent]")
+{
+    const auto cleanup = qScopeGuard([] {
+        model().recentApps()->setEnabled(false);
+        model().recentApps()->setApps({});
+        configure(false);
+        CHECK(awaitLayout({QStringLiteral("L0"), QStringLiteral("L1"), QStringLiteral("L2")}));
+    });
+    REQUIRE(installDesktopEntries());
+    configure(false);
+    model().setPinnedLaunchers({launcher(kAppIds[0])});
+    model().recentApps()->setEnabled(true);
+    Children children;
+    const QString web = QStringLiteral("crx_krema");
+    REQUIRE(children.start(web));
+    REQUIRE(awaitOrder(QStringLiteral("Aw")));
+    children.close(0);
+    REQUIRE(awaitOrder(QStringLiteral("A(w)")));
+    CHECK(model().recentApps()->apps() == QStringList{QStringLiteral("applications:org.example.Web-w.desktop")});
+    REQUIRE(children.start(web));
+    CHECK(awaitOrder(QStringLiteral("Aw")));
+    children.close(1);
+    REQUIRE(awaitOrder(QStringLiteral("A(w)")));
+    REQUIRE(model().addLauncher(QUrl(model().recentApps()->apps().constFirst())));
+    CHECK(awaitOrder(QStringLiteral("AW")));
+}
+
+TEST_CASE("Closed apps take no place but their own", "[launch-in-place][recent]")
+{
+    const QString u = QStringLiteral("krema-inplace-unpinned-u");
+    const QString v = QStringLiteral("krema-inplace-unpinned-v");
+    const auto cleanup = qScopeGuard([] {
+        model().recentApps()->setEnabled(false);
+        model().recentApps()->setApps({});
+        model().recentApps()->setLimit(3);
+        configure(false);
+        CHECK(awaitLayout({QStringLiteral("L0"), QStringLiteral("L1"), QStringLiteral("L2")}));
+    });
+    REQUIRE(installDesktopEntries());
+    configure(false);
+
+    // Unpinned while the feature is off, then a list is restored.
+    REQUIRE(model().tasks().requestRemoveLauncher(QUrl(launcher(kAppIds[0]))));
+    REQUIRE(awaitOrder(QStringLiteral("BC")));
+    model().recentApps()->setApps({launcher(u)});
+    model().recentApps()->setEnabled(true);
+    CHECK(awaitOrder(QStringLiteral("BC(u)")));
+    model().recentApps()->setApps({});
+    REQUIRE(awaitOrder(QStringLiteral("BC")));
+
+    // The oldest one makes room in front of the one that closes.
+    model().recentApps()->setLimit(1);
+    Children children;
+    for (const QString &app : {u, v, kAppIds[0]}) {
+        REQUIRE(children.start(app));
+        REQUIRE(QTest::qWaitFor([&app] {
+            return dockOrder().endsWith(app.right(1));
+        }));
+    }
+    REQUIRE(awaitOrder(QStringLiteral("BCuva")));
+    children.close(0);
+    REQUIRE(awaitOrder(QStringLiteral("BC(u)va")));
+    children.close(1);
+    CHECK(awaitOrder(QStringLiteral("BC(v)a")));
+
+    // Separate zones keep the order of the closed apps between pinned ones.
+    model().recentApps()->setLimit(3);
+    model().recentApps()->setEnabled(false);
+    model().recentApps()->setApps({launcher(u), launcher(v)});
+    model().recentApps()->setEnabled(true);
+    REQUIRE(awaitOrder(QStringLiteral("BCa(u)(v)")));
+    REQUIRE(model().moveTask(1, 4));
+    REQUIRE(awaitOrder(QStringLiteral("Ba(u)(v)C")));
+    model().setSeparateLaunchers(true);
+    CHECK(awaitOrder(QStringLiteral("BCa(u)(v)")));
+}
+
+TEST_CASE("Closed apps behind the pinned zone and on other desktops", "[launch-in-place][recent]")
+{
+    QDBusInterface desktops(QStringLiteral("org.kde.KWin"), QStringLiteral("/VirtualDesktopManager"), QStringLiteral("org.kde.KWin.VirtualDesktopManager"));
+    QDBusInterface kwin(QStringLiteral("org.kde.KWin"), QStringLiteral("/KWin"), QStringLiteral("org.kde.KWin"));
+    REQUIRE(desktops.call(QStringLiteral("createDesktop"), 1U, QStringLiteral("Second")).type() == QDBusMessage::ReplyMessage);
+    const auto show = [&kwin](int desktop) {
+        return kwin.call(QStringLiteral("setCurrentDesktop"), desktop).arguments().value(0).toBool();
+    };
+    const auto cleanup = qScopeGuard([&] {
+        show(1);
+        model().setVirtualDesktopMode(0);
+        model().recentApps()->setEnabled(false);
+        model().recentApps()->setApps({});
+        configure(false);
+        CHECK(awaitLayout({QStringLiteral("L0"), QStringLiteral("L1"), QStringLiteral("L2")}));
+    });
+    REQUIRE(installDesktopEntries());
+    configure(false);
+    const QString u = QStringLiteral("krema-inplace-unpinned-u");
+    const QString v = QStringLiteral("krema-inplace-unpinned-v");
+    model().setPinnedLaunchers({launcher(kAppIds[0]), launcher(kAppIds[1])});
+    model().recentApps()->setEnabled(true);
+    Children children;
+    REQUIRE(children.start(u));
+    REQUIRE(awaitOrder(QStringLiteral("ABu")));
+    REQUIRE(model().moveTask(2, 1));
+    children.close(0);
+    REQUIRE(awaitOrder(QStringLiteral("A(u)B")));
+    model().setSeparateLaunchers(true);
+    CHECK(awaitOrder(QStringLiteral("AB(u)")));
+
+    // A window that another desktop hides is not closed.
+    model().setVirtualDesktopMode(2);
+    REQUIRE(children.start(v));
+    REQUIRE(awaitOrder(QStringLiteral("ABv(u)")));
+    REQUIRE(show(2));
+    CHECK(awaitOrder(QStringLiteral("AB(u)")));
+    QTest::qWait(300);
+    CHECK(awaitOrder(QStringLiteral("AB(u)")));
+    children.close(1);
+    // Where its window was shown.
+    CHECK(awaitOrder(QStringLiteral("AB(v)(u)")));
 }
 
 int main(int argc, char *argv[])

@@ -27,6 +27,8 @@
 - src/models/dockmodel.h
 - src/models/dockitemsmodel.h
 - src/models/dockitemsource.h
+- src/models/recentapps.h
+- src/models/recentapps.cpp
 - src/models/dockitemsmodel.cpp
 - src/models/trashmanager.h
 - src/models/trashmanager.cpp
@@ -317,6 +319,33 @@ and video capture were not verified.
 - tests/appium/test_13_trash.py::test_trash_is_moved_by_drag_and_stays
 - tests/appium/test_13_trash.py::test_trash_pressed_on_a_busy_machine_is_what_moves
 - tests/kwin/test_launch_in_place.cpp ("Trash keeps its place among launchers, windows and restarts", "A running app keeps its side of Trash while another desktop is shown", "A starting app stays where it was dropped when its window arrives", "Rows stay put during a drag and are repaired after it", "A failed start leaves no place for a later one"); tests/qml/tst_dock_main.qml (`test_dragFollowsItsItem`, `test_dragEndsWithItsItem`, `test_dropCountsAfterWaitingRepair`)
+
+---
+
+## TC DND-RECENT: Closed Apps Stay in the Dock
+
+**Precondition:** `ShowRecentApps=true`, `RecentAppsCount=3`; one pinned app; three other apps running.
+
+**Steps:**
+1. Close the first and the second of the other apps.
+2. Click the second closed app, then the first.
+3. Close an app and drag its icon over a running app, then among the pinned apps.
+4. Close another app and drag its icon off the dock until "Remove" shows, then release.
+5. Close four apps one after the other.
+6. Restart Krema.
+7. Right-click a closed app and choose **Never Keep This App**. Open and close that app.
+
+**Expected:**
+- Step 1: each icon stays where it is and loses its window mark
+- Step 2: the app starts and its icon stays in the same place
+- Step 3: over a running app it only changes places; among the pinned apps it is pinned there
+- Step 4: the icon disappears
+- Step 5: the last three stay, the oldest is gone
+- Step 6: the same three icons stand behind the running apps
+- Step 7: its icon is gone and does not come back
+- Dialogs of the system and Krema's own windows never leave an icon, nor does an app whose window is on another desktop
+
+**Automated:** `tests/appium/test_14_recent_apps.py::test_closed_app_stays_reopens_in_place_and_leaves`, `tests/kwin/test_launch_in_place.cpp` (`[recent]`), `tests/integration/test_recent_apps.cpp`, `tests/unit/test_dock_item_sources.cpp` ("Placed items stand among the tasks"), `tests/qml/tst_dock_main.qml` (`test_closedAppIsDraggedAmongTasks`)
 
 ---
 

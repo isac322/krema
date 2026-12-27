@@ -120,6 +120,11 @@ public:
 
     /// Puts @p color in front of recentColors.
     Q_INVOKABLE void rememberColor(const QString &color);
+    /// The installed applications by name: maps with name, icon and launcher
+    /// (its URL).
+    Q_INVOKABLE QVariantList installedApps() const;
+    /// The same for one launcher URL, also when it is not installed.
+    Q_INVOKABLE QVariantMap installedApp(const QString &launcher) const;
     /// Stores a setting changed on the dock itself (see SettingsHistory::adopt).
     void adoptFromDock(const QString &key, const QVariant &value);
     Q_INVOKABLE void undo();

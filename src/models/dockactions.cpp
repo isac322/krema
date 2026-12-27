@@ -329,6 +329,13 @@ bool DockActions::removeLauncher(const QUrl &url)
     return ok;
 }
 
+void DockActions::removeItem(int index)
+{
+    if (const auto extra = m_model->extraAt(index)) {
+        extra.source->remove(extra.row);
+    }
+}
+
 void DockActions::openUrlsWithTask(int index, const QList<QUrl> &urls)
 {
     // Called from a drop handler. Starting an application can run a nested

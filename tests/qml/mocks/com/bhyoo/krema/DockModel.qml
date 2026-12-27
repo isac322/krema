@@ -72,6 +72,7 @@ QtObject {
 
     function _role(i, name) { return tasksModel.get(taskRow(i), name) }
     function isPinned(i) { return !!_role(i, "IsLauncher") }
+    function isRemovable(i) { return isPinned(i) || _role(i, "ExtraKind") === "recent" }
     function appId(i) { return _role(i, "AppId") || "" }
     function iconName(i) { return _role(i, "IconName") || "" }
     function launcherUrl(i) { return _role(i, "LauncherUrl") || "" }

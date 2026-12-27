@@ -16,6 +16,7 @@
 #include "minimizewatcher.h"
 #include "models/dockactions.h"
 #include "models/dockmodel.h"
+#include "models/recentapps.h"
 #include "platform/dockplatform.h"
 #include "platform/dockplatformfactory.h"
 #include "settingswindow.h"
@@ -92,6 +93,12 @@ MultiDockManager::MultiDockManager(KremaSettings *settings, DockModel *model, No
     connect(m_model, &DockModel::trashMoved, this, [this] {
         m_settingsWindow->adoptFromDock(QStringLiteral("TrashSlot"), m_model->trashSlot());
     });
+    // Closed apps are excluded in their menu and in Settings.
+    if (const auto *recentApps = m_model->recentApps()) {
+        connect(recentApps, &RecentApps::excludeRequested, this, [this](const QString &launcher) {
+            m_settingsWindow->adoptFromDock(QStringLiteral("RecentAppsExcluded"), m_settings->recentAppsExcluded() << launcher);
+        });
+    }
     connect(m_settings, &KremaSettings::TrashSlotChanged, this, [this] {
         m_model->setTrashSlot(m_settings->trashSlot());
     });

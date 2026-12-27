@@ -18,6 +18,7 @@ QtObject {
     function moveTask(from, to) { _record("moveTask", arguments) }
     function addLauncher(url) { _record("addLauncher", arguments); return true }
     function removeLauncher(url) { _record("removeLauncher", arguments) }
+    function removeItem(i) { _record("removeItem", arguments) }
     function openUrlsWithTask(i, urls) { _record("openUrlsWithTask", arguments) }
 
     // Restores every property listed in _resettable to its declared value.

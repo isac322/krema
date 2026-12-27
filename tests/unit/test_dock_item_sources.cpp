@@ -55,6 +55,10 @@ public:
     {
         return Section::Rest;
     }
+    QStringList successorKeys(const QModelIndex &task) const override
+    {
+        return {task.data().toString().toLower()};
+    }
     QString key(int row) const override
     {
         return m_letters.mid(row, 1);
@@ -244,6 +248,44 @@ TEST_CASE("Placed items stand among the tasks", "[sources]")
     // The tasks of a new session come in front.
     f.tasks.setStringList({QStringLiteral("A"), QStringLiteral("B")});
     CHECK(f.order() == QStringLiteral("ABdwxyzs"));
+}
+
+TEST_CASE("A placed item takes only the place of its own task", "[sources]")
+{
+    guiApplication();
+    Fixture f;
+    Letters placed{QStringLiteral("placed")};
+    f.items.setPlacedSource(&placed);
+    f.tasks.setStringList({QStringLiteral("A"), QStringLiteral("B"), QStringLiteral("C")});
+    f.tasks.removeRow(0);
+    placed.insert(0, QLatin1Char('a'));
+    REQUIRE(f.order() == QStringLiteral("aBCxyzs"));
+
+    // An older item in front of it leaves first.
+    f.tasks.removeRow(0);
+    placed.remove(0);
+    placed.insert(0, QLatin1Char('b'));
+    CHECK(f.order() == QStringLiteral("bCxyzs"));
+
+    // The place of another task is none.
+    f.tasks.setStringList({QStringLiteral("A"), QStringLiteral("B"), QStringLiteral("C")});
+    placed.remove(0);
+    f.tasks.removeRow(0);
+    placed.insert(0, QLatin1Char('q'));
+    CHECK(f.order() == QStringLiteral("BCqxyzs"));
+
+    // Nor is one that is long gone.
+    f.tasks.insertRow(0);
+    f.tasks.setData(f.tasks.index(0), QStringLiteral("D"));
+    placed.insert(1, QLatin1Char('a'));
+    CHECK(f.order() == QStringLiteral("DBCqaxyzs"));
+
+    f.tasks.setStringList({QStringLiteral("A"), QStringLiteral("B"), QStringLiteral("C")});
+    f.items.movePlaced(3, 1);
+    f.items.movePlaced(4, 2);
+    REQUIRE(f.order() == QStringLiteral("AqaBCxyzs"));
+    f.items.keepPlacedBehind(2);
+    CHECK(f.order() == QStringLiteral("ABqaCxyzs"));
 }
 
 TEST_CASE("Only the items of a source carry its roles", "[sources]")

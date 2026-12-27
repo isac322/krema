@@ -19,9 +19,8 @@
 namespace
 {
 
-// Saved by Application::run()'s pinnedLaunchersChanged handler, not by
-// connectSettingsAutoSave().
-const QString kSeparatelySaved = QStringLiteral("PinnedLaunchers");
+// Saved by handlers in Application::run(), not by connectSettingsAutoSave().
+const QStringList kSeparatelySaved{QStringLiteral("PinnedLaunchers"), QStringLiteral("RecentApps")};
 
 QMetaProperty propertyFor(const KremaSettings &settings, const QString &itemName)
 {
@@ -118,7 +117,7 @@ TEST_CASE("Changing any single setting persists it across a restart", "[settings
         KremaSettings settings;
         const auto items = settings.items();
         for (const auto *item : items) {
-            if (item->name() != kSeparatelySaved) {
+            if (!kSeparatelySaved.contains(item->name())) {
                 itemNames.append(item->name());
             }
         }

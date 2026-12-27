@@ -37,6 +37,7 @@
         <file>settings/SettingsGroup.qml</file>
         <file>settings/SettingRow.qml</file>
         <file>settings/SwitchRow.qml</file>
+        <file>settings/ExcludedApps.qml</file>
         <file>settings/ExactValuesPanel.qml</file>
         <file>settings/QuietScrollBar.qml</file>
         <file>settings/AboutPage.qml</file>

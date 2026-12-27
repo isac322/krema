@@ -313,6 +313,19 @@ Item {
         }
     }
 
+    // The task of a closed app that starts comes in at the end of the dock.
+    // Give it the place of that app before any frame shows it there.
+    property bool _settleBeforeFrame: false
+    Connections {
+        target: root.Window.window
+        enabled: root._settleBeforeFrame
+        function onAfterAnimating() {
+            root._settleBeforeFrame = false
+            DockModel.settleRows()
+            dockRow.forceLayout()
+        }
+    }
+
     // restoreFocus=false when a task was just activated: that activation
     // already moves focus, returning it would override the user's choice.
     function endKeyboardNavigation(restoreFocus = true) {
@@ -654,7 +667,7 @@ Item {
     Timer {
         id: removeTimer
         interval: 400
-        running: root._dragOutside && DockModel.isPinned(root._dragSourceIndex)
+        running: root._dragOutside && DockModel.isRemovable(root._dragSourceIndex)
         onTriggered: dragGhost.removing = true
     }
 
@@ -724,7 +737,8 @@ Item {
                 let source = -1
                 _rearrange(function() {
                     source = item.index
-                    DockActions.removeLauncher(launcher)
+                    if (item.extraKind) DockActions.removeItem(source)
+                    else DockActions.removeLauncher(launcher)
                     return dockRepeater.count < count
                 }, order => order.splice(source, 1))
                 let kept = dockRepeater.count === count ? dockRepeater.itemAt(source) : null
@@ -780,6 +794,9 @@ Item {
         let slot = -1
         if (change()) {
             reorder(places)
+            // A closed app dropped among the pinned ones is a task now.
+            const dragged = places.findIndex(place => place.dragged)
+            if (places[dragged]?.kind === 1) places[dragged].kind = kind(dockRepeater.itemAt(dragged))
             // The other items are in front of Trash while it is last, else
             // behind it: a drop can make the two change places.
             const ofKind = [0, 1, 2].map(k => places.filter(place => place.kind === k))
@@ -860,31 +877,33 @@ Item {
     // Compute the target index where the dragged item would be inserted.
     // Compares the pointer with each icon's rest centre (including the source so
     // that dropping near the original position keeps the item in place).
-    // Items that are no tasks stay behind them: a task over them goes behind the
-    // last task, and Trash behind the items. They are ordered among their own.
+    // Closed apps stand among the tasks and can go to any of them. Other items
+    // that are no tasks stay behind them: a task over them goes behind the last
+    // task, and Trash behind the items. They are ordered among their own.
     function computeDropIndex(globalMousePos) {
         const vertical = DockView.isVertical
         const panelPos = globalMousePos - (vertical ? dockPanel.y : dockPanel.x)
         let best = -1
         let bestDist = Infinity
         let lastTask = -1 // that accepts the dragged item
-        let tasks = 0
         for (let i = 0; i < dockRepeater.count; i++) {
             let item = dockRepeater.itemAt(i)
             if (!item) continue
-            if (_dragItem?.extraKind) {
+            if (_dragItem?.isRecent) {
+                if (item.isTrash || (item.extraKind && !item.isRecent)) continue
+            } else if (_dragItem?.extraKind) {
                 if (item.extraKind !== _dragItem.extraKind) continue
-            } else if (!item.extraKind) {
-                if (!item.isTrash) ++tasks
+            } else if (!item.extraKind || item.isRecent) {
                 if (!_acceptsReorder(i)) continue
-                if (!item.isTrash) lastTask = i
+                if (!item.isTrash && !(item.isRecent && _dragItem?.isTrash)) lastTask = i
             }
             let d = Math.abs(panelPos - _primaryRestSlotStart(item) - (vertical ? item.height : item.width) / 2)
             if (d < bestDist) { bestDist = d; best = i }
         }
         if (_dragItem?.isTrash)
-            return best >= tasks ? dockRepeater.count - 1 : best
-        return !_dragItem?.extraKind && dockRepeater.itemAt(best)?.extraKind ? lastTask : best
+            return best > lastTask || (best === lastTask && _dragSourceIndex < best) ? dockRepeater.count - 1 : best
+        const over = dockRepeater.itemAt(best)
+        return !_dragItem?.extraKind && over?.extraKind && !over.isRecent ? lastTask : best
     }
 
     // Icon under an external drag at @p pos on the primary axis, in dockPanel
@@ -2778,6 +2797,7 @@ Item {
         target: DockModel.items
         function onDataChanged() { root._followSelection() }
         function onRowsInserted(parent, first) {
+            root._settleBeforeFrame = DockSettings.showRecentApps
             root._followSelection()
             root.scheduleDelegateGeometryRefresh()
             // Background players and Trash push items away under the pointer.

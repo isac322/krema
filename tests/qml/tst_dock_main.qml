@@ -3560,6 +3560,39 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             if (!data.quits) tryCompare(its[1], "isDragSource", false)
         }
 
+        // A closed app stands among the tasks: it goes to any of them, tasks
+        // go past it, and off the dock it is removed.
+        function test_closedAppIsDraggedAmongTasks() {
+            DockSettings.separateLaunchers = true
+            DockSettings.previewEnabled = false
+            DockSettings.maxZoomFactor = 1
+            addTasks(["A"], { IsLauncher: true, IsWindow: false })
+            addTasks(["B"])
+            DockModel.tasksModel.addTask({ display: "R", IsWindow: false, ExtraKind: "recent", CanReorder: true })
+            addTasks(["C"])
+            DockModel.tasksModel.addTask({ display: "x", IsWindow: false, ExtraKind: "other" })
+            DockModel.pinnedTaskCount = 1
+            const dock = makeDock(5)
+            const its = items(dock)
+            const at = i => its[i].mapToItem(dock, its[i].width / 2, 0).x
+            dock._dragItem = its[2]
+            for (const i of [0, 1, 3]) compare(dock.computeDropIndex(at(i)), i)
+            compare(dock.computeDropIndex(at(4)), 3)
+            dock._dragItem = its[1]
+            compare(dock.computeDropIndex(at(2)), 2)
+            compare(dock.computeDropIndex(at(4)), 3)
+            compare(dock.computeDropIndex(at(0)), 1)
+            dock._dragItem = null
+
+            const from = pickUp(dock, its[2])
+            mouseMove(stage, from.x, 20, -1, Qt.LeftButton)
+            const label = T.findFirst(ghostOf(dock), o => o.objectName === "dragRemoveLabel")
+            tryCompare(label, "visible", true, 2000)
+            mouseRelease(stage, from.x, 20, Qt.LeftButton)
+            compare(DockActions.callsTo("removeItem").map(c => c.args[0]), [2])
+            compare(DockActions.callsTo("removeLauncher").length, 0)
+        }
+
         function test_heldPressOpensMenu() {
             DockSettings.previewEnabled = false
             addTasks(["A", "B"])

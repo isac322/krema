@@ -59,7 +59,7 @@ DockItemsModel::DockItemsModel(QAbstractItemModel *tasksModel, QAbstractItemMode
         const int offset = m_trashRow >= 0 && !before ? 1 : 0;
         m_pendingTrashRow = before ? m_trashRow + last - first + 1 : m_trashRow;
         const int row = openPlaces(first + offset, last - first + 1, true);
-        m_vacatedRow = -1;
+        m_vacancies.clear();
         beginInsertRows({}, row, row + last - first);
     });
     connect(m_tasksModel, &QAbstractItemModel::rowsInserted, this, [this](const QModelIndex &parent) {
@@ -87,7 +87,12 @@ DockItemsModel::DockItemsModel(QAbstractItemModel *tasksModel, QAbstractItemMode
         for (Placed &item : m_placed) {
             item.pending = item.place > lastBase ? item.place - (last - first + 1) : item.place;
         }
-        m_vacatedRow = itemRow(first);
+        m_vacancies.clear();
+        for (int row = first; m_placedSource && row <= last; ++row) {
+            if (const QStringList keys = m_placedSource->successorKeys(m_tasksModel->index(row, 0)); !keys.isEmpty()) {
+                m_vacancies.append({.keys = keys, .row = itemRow(first)});
+            }
+        }
         if (m_resetting) {
             beginResetModel();
         } else {
@@ -148,6 +153,7 @@ DockItemsModel::DockItemsModel(QAbstractItemModel *tasksModel, QAbstractItemMode
         changePersistentIndexList(m_layoutIndexes, changed);
         m_layoutIndexes.clear();
         m_layoutSourceIndexes.clear();
+        m_vacancies.clear();
         Q_EMIT layoutChanged({}, hint);
     });
 
@@ -166,7 +172,7 @@ DockItemsModel::DockItemsModel(QAbstractItemModel *tasksModel, QAbstractItemMode
         for (Placed &item : m_placed) {
             item.place = std::min(item.pending, lastPlace()); // behind all tasks it stays there
         }
-        m_vacatedRow = -1;
+        m_vacancies.clear();
         endResetModel();
         if (m_trashRow != previous) {
             Q_EMIT trashIndexChanged();
@@ -183,9 +189,11 @@ void DockItemsModel::addSource(QAbstractItemModel *source)
         const auto *items = qobject_cast<const DockItemSource *>(source);
         const bool isRest = items && items->section() == DockItemSource::Section::Rest;
         const int row = openPlaces(extraBaseRow(source, first), last - first + 1, !isRest);
+        m_vacancies.clear();
         beginInsertRows({}, row, row + last - first);
     });
     connect(source, &QAbstractItemModel::rowsAboutToBeRemoved, this, [this, source](const QModelIndex &, int first, int last) {
+        m_vacancies.clear();
         const int lastBase = extraBaseRow(source, last);
         takePlacedOut(extraBaseRow(source, first), lastBase);
         for (Placed &item : m_placed) {
@@ -225,7 +233,7 @@ void DockItemsModel::addSource(QAbstractItemModel *source)
             });
 }
 
-void DockItemsModel::setPlacedSource(QAbstractItemModel *source)
+void DockItemsModel::setPlacedSource(DockItemSource *source)
 {
     m_placedSource = source;
 
@@ -235,8 +243,16 @@ void DockItemsModel::setPlacedSource(QAbstractItemModel *source)
             const int endRow = end + static_cast<int>(std::ranges::count_if(m_placed, [end](const Placed &item) {
                                    return item.place <= end;
                                }));
-            const int item = std::exchange(m_vacatedRow, -1);
-            const int to = item < 0 ? endRow : std::min(item, endRow);
+            const auto vacancy = std::ranges::find_if(m_vacancies, [key = m_placedSource->key(row)](const Vacancy &vacancy) {
+                return vacancy.keys.contains(key);
+            });
+            const int to = vacancy == m_vacancies.end() ? endRow : std::min(vacancy->row, endRow);
+            if (vacancy != m_vacancies.end()) {
+                m_vacancies.erase(vacancy);
+            }
+            for (Vacancy &other : m_vacancies) {
+                other.row += to <= other.row ? 1 : 0;
+            }
             const int trash = trashIndex();
             beginInsertRows({}, to, to);
             insertPlaced({.item = m_placedSource->index(row, 0)}, to);
@@ -249,6 +265,9 @@ void DockItemsModel::setPlacedSource(QAbstractItemModel *source)
     connect(source, &QAbstractItemModel::rowsAboutToBeRemoved, this, [this](const QModelIndex &, int first, int last) {
         for (int row = first; row <= last; ++row) {
             const int from = placedRow(row);
+            for (Vacancy &vacancy : m_vacancies) {
+                vacancy.row -= from < vacancy.row ? 1 : 0;
+            }
             const int trash = trashIndex();
             beginRemoveRows({}, from, from);
             m_placed.removeAt(placedAt(from));
@@ -339,6 +358,7 @@ void DockItemsModel::takePlacedOut(int firstBase, int lastBase)
     for (int i = static_cast<int>(m_placed.size()) - 1; i >= 0; --i) {
         if (m_placed.at(i).place > firstBase && m_placed.at(i).place <= lastBase) {
             // Right behind the last of these rows, in front of those already there.
+            m_vacancies.clear();
             const int from = m_placed.at(i).place + i;
             beginMoveRows({}, from, from, {}, lastBase + 1 + i + 1);
             m_placed[i].place = lastBase + 1;
@@ -363,10 +383,23 @@ void DockItemsModel::movePlaced(int from, int to)
     if (at < 0 || from == to) {
         return;
     }
+    m_vacancies.clear();
     const int trash = trashIndex();
     beginMoveRows({}, from, from, {}, to > from ? to + 1 : to);
     insertPlaced(m_placed.takeAt(at), to);
     endMoveRows();
+    if (trashIndex() != trash) {
+        Q_EMIT trashIndexChanged();
+    }
+}
+
+void DockItemsModel::keepPlacedBehind(int tasks)
+{
+    if (tasks <= 0) {
+        return;
+    }
+    const int trash = trashIndex();
+    takePlacedOut(-1, baseRow(itemRow(tasks - 1)));
     if (trashIndex() != trash) {
         Q_EMIT trashIndexChanged();
     }
@@ -509,6 +542,7 @@ void DockItemsModel::setTrashRow(int row, bool keepLast)
         place();
         return;
     }
+    m_vacancies.clear();
     const int from = trashIndex();
     if (from < 0) {
         beginInsertRows({}, to, to);

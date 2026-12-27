@@ -50,6 +50,9 @@ public:
     /// Remove the pinned launcher @p url. Returns true on success.
     Q_INVOKABLE bool removeLauncher(const QUrl &url);
 
+    /// Remove the item at @p index, which is no task (see DockItemSource).
+    Q_INVOKABLE void removeItem(int index);
+
     /// Open the given URLs with the application at @p index.
     Q_INVOKABLE void openUrlsWithTask(int index, const QList<QUrl> &urls);
 

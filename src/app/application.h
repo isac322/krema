@@ -55,6 +55,8 @@ private:
     void registerGlobalShortcuts();
     /// Register or withdraw the app menu's global shortcut with its button.
     void updateAppMenuShortcut();
+    /// Hands the list and settings of recently closed apps to the dock model.
+    void setupRecentApps();
     /// Creates the attention reveal and keeps it in sync with the settings.
     void setupAttentionReveal();
 

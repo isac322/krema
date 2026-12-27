@@ -6,6 +6,7 @@
 #include <QAbstractListModel>
 #include <QList>
 #include <QPersistentModelIndex>
+#include <QStringList>
 
 namespace krema
 {
@@ -45,10 +46,12 @@ public:
     /// sources before it. Its rows are inserted, removed, moved and changed,
     /// never reset. Only before the model is in use.
     void addSource(QAbstractItemModel *source);
-    /// Show each row of @p source, a DockItemSource, in a place of its own: that
-    /// of the task that was just removed, else behind the running apps. Its rows
-    /// are inserted, removed and changed, never moved.
-    void setPlacedSource(QAbstractItemModel *source);
+    /// Show each row of @p source in a place of its own: that of the task it
+    /// succeeds (see DockItemSource::successorKeys), else behind the running
+    /// apps. Its rows are inserted, removed and changed, never moved.
+    void setPlacedSource(DockItemSource *source);
+    /// Move the placed items that are in front of the @p tasks-th task behind it.
+    void keepPlacedBehind(int tasks);
     /// Put the item of the placed source at @p from where the one at @p to is.
     void movePlaced(int from, int to);
     /// Rows of the placed items once the item at @p from has moved to @p to.
@@ -126,9 +129,15 @@ private:
     const TrashManager *m_trash;
     int m_trashRow = -1;
     bool m_keepLast = false;
-    QAbstractItemModel *m_placedSource = nullptr;
+    /// Where a removed task was, until other rows change.
+    struct Vacancy {
+        QStringList keys; ///< of the item that may take it
+        int row = -1;
+    };
+
+    DockItemSource *m_placedSource = nullptr;
     QList<Placed> m_placed; ///< in dock order
-    int m_vacatedRow = -1; ///< where the last removed task was
+    QList<Vacancy> m_vacancies;
 
     // State between a source model's "about to" signal and its completion.
     int m_pendingTrashRow = -1;

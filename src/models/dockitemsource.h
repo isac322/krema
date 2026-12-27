@@ -5,6 +5,7 @@
 
 #include <QAbstractListModel>
 #include <QString>
+#include <QStringList>
 #include <QUrl>
 
 class QMenu;
@@ -69,6 +70,14 @@ public:
     /// menu is open: its actions must keep the key, never @p row.
     virtual void addActions([[maybe_unused]] QMenu *menu, [[maybe_unused]] int row)
     {
+    }
+
+    /// Keys of the item that takes the place of @p task when that is removed, by
+    /// the names the task goes by. Empty for none. Only asked of the source of
+    /// placed items (see DockItemsModel).
+    [[nodiscard]] virtual QStringList successorKeys([[maybe_unused]] const QModelIndex &task) const
+    {
+        return {};
     }
 
     /// Whether dragging an item off the dock removes it, as remove() does.

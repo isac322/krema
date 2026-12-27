@@ -35,9 +35,6 @@ public:
     /// Request a new instance of the app at @p index.
     Q_INVOKABLE void newInstance(int index);
 
-    /// Close all windows for the task at @p index.
-    Q_INVOKABLE void closeTask(int index);
-
     /// Cycle through child windows of the grouped task at @p index.
     Q_INVOKABLE void cycleWindows(int index, bool forward);
 

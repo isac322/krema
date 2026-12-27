@@ -84,15 +84,6 @@ void DockActions::newInstance(int index)
     }
 }
 
-void DockActions::closeTask(int index)
-{
-    const auto tasksModel = m_model->tasks();
-    const QModelIndex idx = m_model->taskModelIndex(index);
-    if (idx.isValid()) {
-        tasksModel.requestClose(idx);
-    }
-}
-
 namespace
 {
 

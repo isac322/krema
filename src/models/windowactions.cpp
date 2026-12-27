@@ -15,7 +15,6 @@
 #include <QRect>
 
 #include <algorithm>
-#include <utility>
 
 namespace krema
 {
@@ -42,14 +41,46 @@ QModelIndexList windowsOf(const DockModel *model, const QModelIndex &task)
     return result;
 }
 
-/// Run @p request(tasks, task) for the item of @p windows when @p action is chosen.
-template<typename Request>
-void onChosen(QAction *action, DockModel *model, const QVariantList &windows, Request request)
+/// Those of @p ids that are still open, lowest first. A window that joined
+/// their group later is not among them. Persistent, as requests may move rows.
+QList<QPersistentModelIndex> openWindows(const DockModel *model, const QVariantList &ids)
 {
-    QObject::connect(action, &QAction::triggered, model, [model, windows, request] {
-        if (const QModelIndex task = taskOf(model, windows); task.isValid()) {
-            request(model->tasks(), task);
+    QList<QPersistentModelIndex> result;
+    const int count = model->tasks().rowCount();
+    for (int row = 0; row < count; ++row) {
+        for (const QModelIndex &window : windowsOf(model, model->tasks().index(row, 0))) {
+            const QVariantList own = window.data(tasks::roles().WinIdList).toList();
+            if (std::ranges::any_of(own, [&ids](const QVariant &id) {
+                    return ids.contains(id);
+                })) {
+                result.append(window);
+            }
         }
+    }
+    std::ranges::stable_sort(result, {}, [](const QPersistentModelIndex &window) {
+        return window.data(tasks::roles().StackingOrder).toInt();
+    });
+    return result;
+}
+
+/// Run @p request(tasks, window) for each of @p ids that is still open.
+template<typename Request>
+void forOpenWindows(const DockModel *model, const QVariantList &ids, Request request)
+{
+    const auto windows = openWindows(model, ids);
+    for (const QPersistentModelIndex &window : windows) {
+        if (window.isValid()) {
+            request(model->tasks(), QModelIndex(window));
+        }
+    }
+}
+
+/// The same when @p action is chosen.
+template<typename Request>
+void onChosen(QAction *action, DockModel *model, const QVariantList &ids, Request request)
+{
+    QObject::connect(action, &QAction::triggered, model, [model, ids, request] {
+        forOpenWindows(model, ids, request);
     });
 }
 
@@ -85,6 +116,28 @@ QString menuText(const QString &text, const QFontMetrics &metrics)
     return result.replace(QLatin1Char('&'), QLatin1String("&&"));
 }
 
+QVariantList itemWindowIds(const DockModel *model, int index)
+{
+    // The list of a group can lag behind its children.
+    QVariantList ids = model->windowIds(index);
+    for (const QModelIndex &window : windowsOf(model, model->taskModelIndex(index))) {
+        const QVariantList own = window.data(tasks::roles().WinIdList).toList();
+        for (const QVariant &id : own) {
+            if (!ids.contains(id)) {
+                ids.append(id);
+            }
+        }
+    }
+    return ids;
+}
+
+void closeWindows(const DockModel *model, const QVariantList &windows)
+{
+    forOpenWindows(model, windows, [](const tasks::TasksModel &tasks, const QModelIndex &window) {
+        tasks.requestClose(window);
+    });
+}
+
 bool addWindowList(QMenu *menu, DockModel *model, const QVariantList &windows)
 {
     const QModelIndex task = taskOf(model, windows);
@@ -115,13 +168,8 @@ bool addWindowList(QMenu *menu, DockModel *model, const QVariantList &windows)
             action->setFont(font);
         }
         const QVariantList id = child.data(tasks::roles().WinIdList).toList();
-        onChosen(action, model, id, [model, id](const tasks::TasksModel &tasks, const QModelIndex &task) {
-            for (const QModelIndex &window : windowsOf(model, task)) {
-                if (window.data(tasks::roles().WinIdList).toList() == id) {
-                    tasks.requestActivate(window);
-                    return;
-                }
-            }
+        onChosen(action, model, id, [](const tasks::TasksModel &tasks, const QModelIndex &window) {
+            tasks.requestActivate(window);
         });
     }
     return true;
@@ -146,17 +194,8 @@ void addDesktopMenu(QMenu *menu, DockModel *model, const QVariantList &windows)
         return !window.data(tasks::roles().IsOnAllVirtualDesktops).toBool()
             && !window.data(tasks::roles().VirtualDesktops).toList().contains(currentDesktopFor(info, window));
     }));
-    onChosen(toCurrent, model, windows, [model](const tasks::TasksModel &tasks, const QModelIndex &task) {
-        // The rows may change with every request.
-        QList<std::pair<QPersistentModelIndex, QVariant>> moves;
-        for (const QModelIndex &window : windowsOf(model, task)) {
-            moves.append({window, currentDesktopFor(model->virtualDesktopInfo(), window)});
-        }
-        for (const auto &[window, desktop] : std::as_const(moves)) {
-            if (window.isValid()) {
-                tasks.requestVirtualDesktops(window, {desktop});
-            }
-        }
+    onChosen(toCurrent, model, windows, [info](const tasks::TasksModel &tasks, const QModelIndex &window) {
+        tasks.requestVirtualDesktops(window, {currentDesktopFor(info, window)});
     });
 
     auto *group = new QActionGroup(submenu);
@@ -178,12 +217,10 @@ void addDesktopMenu(QMenu *menu, DockModel *model, const QVariantList &windows)
                  });
     }
     submenu->addSeparator();
-    onChosen(submenu->addAction(QIcon::fromTheme(QStringLiteral("list-add")), i18nc("@action:inmenu", "&New Desktop")),
-             model,
-             windows,
-             [](const tasks::TasksModel &tasks, const QModelIndex &task) {
-                 tasks.requestNewVirtualDesktop(task);
-             });
+    QAction *toNew = submenu->addAction(QIcon::fromTheme(QStringLiteral("list-add")), i18nc("@action:inmenu", "&New Desktop"));
+    onChosen(toNew, model, windows, [](const tasks::TasksModel &tasks, const QModelIndex &window) {
+        tasks.requestNewVirtualDesktop(window);
+    });
 }
 
 void addActivityMenu(QMenu *menu, DockModel *model, const QVariantList &windows)
@@ -207,8 +244,8 @@ void addActivityMenu(QMenu *menu, DockModel *model, const QVariantList &windows)
     QMenu *submenu = menu->addMenu(QIcon::fromTheme(QStringLiteral("activities")), i18nc("@action:inmenu", "Show in &Activities"));
     QAction *addToCurrent = submenu->addAction(i18nc("@action:inmenu", "Add To Current Activity"));
     addToCurrent->setEnabled(!current.isEmpty() && !current.contains(currentActivity));
-    onChosen(addToCurrent, model, windows, [activitiesOf, currentActivity](const tasks::TasksModel &tasks, const QModelIndex &task) {
-        tasks.requestActivities(task, activitiesOf(task) << currentActivity);
+    onChosen(addToCurrent, model, windows, [activitiesOf, currentActivity](const tasks::TasksModel &tasks, const QModelIndex &window) {
+        tasks.requestActivities(window, activitiesOf(window) << currentActivity);
     });
 
     QAction *all = addChoice(submenu, nullptr, i18nc("@action:inmenu", "All Activities"), current.isEmpty());
@@ -219,13 +256,13 @@ void addActivityMenu(QMenu *menu, DockModel *model, const QVariantList &windows)
     for (const QString &id : std::as_const(running)) {
         QAction *action = addChoice(submenu, nullptr, menuText(text("activityName", id), menu->fontMetrics()), current.contains(id));
         action->setIcon(QIcon::fromTheme(text("activityIcon", id)));
-        onChosen(action, model, windows, [activitiesOf, id, remove = current.contains(id)](const tasks::TasksModel &tasks, const QModelIndex &task) {
-            QStringList activities = activitiesOf(task);
+        onChosen(action, model, windows, [activitiesOf, id, remove = current.contains(id)](const tasks::TasksModel &tasks, const QModelIndex &window) {
+            QStringList activities = activitiesOf(window);
             activities.removeAll(id);
             if (!remove) {
                 activities.append(id);
             }
-            tasks.requestActivities(task, activities);
+            tasks.requestActivities(window, activities);
         });
     }
     submenu->addSeparator();
@@ -259,10 +296,17 @@ void addMoreMenu(QMenu *menu, DockModel *model, const QVariantList &windows)
     };
     // A role that the running Plasma does not know is -1.
     const auto addToggle = [&](const char *icon, const QString &text, Request request, int state, int possible) {
-        QAction *action = add(icon, text, request);
+        QAction *action = submenu->addAction(QIcon::fromTheme(QLatin1String(icon)), text);
+        const bool checked = task.data(state).toBool();
         action->setCheckable(true);
-        action->setChecked(task.data(state).toBool());
+        action->setChecked(checked);
         action->setEnabled(possible < 0 || task.data(possible).toBool());
+        // The windows of a group may differ; all get what the entry offers.
+        onChosen(action, model, windows, [request, state, checked](const tasks::TasksModel &tasks, const QModelIndex &window) {
+            if (window.data(state).toBool() == checked) {
+                (tasks.*request)(window);
+            }
+        });
     };
 
     using Tasks = tasks::TasksModel;

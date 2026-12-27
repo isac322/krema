@@ -20,9 +20,14 @@ class DockModel;
 
 /**
  * The window entries of an application's menu, with the wording and order of
- * Plasma's task manager. @p windows are the windows of the item. Rows change
- * while a menu is open, so the entries find the item by its windows again.
+ * Plasma's task manager. @p windows are the windows the menu is about. Its
+ * entries act on those that are still open, wherever their rows are by then,
+ * and not on a window that opened later.
  */
+
+/// The windows of the item at @p index, for the functions below.
+[[nodiscard]] QVariantList itemWindowIds(const DockModel *model, int index);
+void closeWindows(const DockModel *model, const QVariantList &windows);
 
 /// The windows of a group, to switch to one. Returns whether there is a group.
 bool addWindowList(QMenu *menu, DockModel *model, const QVariantList &windows);

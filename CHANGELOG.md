@@ -28,12 +28,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - The divider between pinned and running apps now looks like that of the macOS Dock: it is as long as the icons, easier to see on every panel color, and has more space on both sides, so a dock with a divider gets a little longer. Zooming moves it aside and changes nothing else about it (#169)
 - The right-click menu of an app follows the order and wording of Plasma's task manager: "New Instance" is now "Open New Window", and "Close" is the last entry, or "Close All" for several windows
 
-
 ### Fixed
 
 - Fixed a neighbor being picked instead of the app under the pointer, near the divider and in a dock that nearly fills its screen
 - Fixed Krema being killed at random after showing a window preview, on systems without rtkit or whose desktop portal could not reach it
 - Kept the dock visible while Show Desktop (Meta+D) is active in Dodge windows; the windows it hid still counted as covering the dock.
+- Fixed "Close" in the menu of an app also closing a window that opened while the menu was open
 - Fixed a file dropped on an app opening a broken web address instead of the file while the system was busy (Qt 6.12.0 and 6.12.1)
 - Made "Toggle Dock" hide a dock that came out for an app that calls when the dock on the first monitor never hides; it did nothing before.
 - Kept the dock in "Follow active display" where it is when the focus moved to another monitor and right back.

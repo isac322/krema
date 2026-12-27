@@ -111,7 +111,7 @@ void DockContextMenu::showForTask(int index)
     }
 
     const bool isWindow = idx.data(tasks::roles().IsWindow).toBool();
-    const QVariantList windows = m_model->windowIds(index);
+    const QVariantList windows = itemWindowIds(m_model, index);
     // Group parents report their first window's launcher URL.
     const QUrl launcherUrl = idx.data(tasks::roles().LauncherUrlWithoutIcon).toUrl();
     const KService::Ptr service = launcherService(launcherUrl);
@@ -169,7 +169,7 @@ void DockContextMenu::showForTask(int index)
         menu->addSeparator();
         const QString text = idx.data(tasks::roles().IsGroupParent).toBool() ? i18nc("@action:inmenu", "&Close All") : i18nc("@action:inmenu", "&Close");
         QAction *close = menu->addAction(QIcon::fromTheme(QStringLiteral("window-close")), text, this, [this, windows]() {
-            m_actions->closeTask(m_model->findItem(windows, {}));
+            closeWindows(m_model, windows);
         });
         close->setEnabled(tasks::roles().IsClosable < 0 || idx.data(tasks::roles().IsClosable).toBool());
     }

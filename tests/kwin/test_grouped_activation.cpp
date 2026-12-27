@@ -394,6 +394,20 @@ TEST_CASE("Left-click on a grouped app cycles through its windows", "[grouped-ac
     CHECK(model().tasksModel()->rowCount(model().tasksModel()->index(groupRow(), 0)) == 2);
 }
 
+namespace
+{
+
+void trigger(const QMenu *menu, const QString &text)
+{
+    const auto actions = menu->actions();
+    const auto it = std::ranges::find(actions, text, &QAction::text);
+    INFO(text.toStdString());
+    REQUIRE(it != actions.end());
+    (*it)->trigger();
+}
+
+} // namespace
+
 TEST_CASE("The menu entries of a group reach the chosen window or all of them", "[grouped-activation][context-menu]")
 {
     REQUIRE(noStaleTestWindows());
@@ -406,17 +420,9 @@ TEST_CASE("The menu entries of a group reach the chosen window or all of them", 
         kTimeoutMs));
 
     QMenu menu;
-    const QVariantList windows = model().windowIds(groupRow());
+    const QVariantList windows = krema::itemWindowIds(&model(), groupRow());
     REQUIRE(krema::addWindowList(&menu, &model(), windows));
     krema::addMoreMenu(&menu, &model(), windows);
-    const auto trigger = [](const QMenu *in, const QString &text) {
-        const auto actions = in->actions();
-        const auto it = std::ranges::find(actions, text, &QAction::text);
-        INFO(text.toStdString());
-        REQUIRE(it != actions.end());
-        (*it)->trigger();
-    };
-
     for (const QString &title : {kWindowA, kWindowB, kWindowA}) {
         trigger(&menu, title);
         INFO("tasks:\n" << describeTasks());
@@ -434,6 +440,47 @@ TEST_CASE("The menu entries of a group reach the chosen window or all of them", 
             return windowIndex(kWindowA).data(isMinimized).toBool() && windowIndex(kWindowB).data(isMinimized).toBool();
         },
         kTimeoutMs));
+}
+
+TEST_CASE("A menu leaves windows alone that opened after it", "[grouped-activation][context-menu]")
+{
+    REQUIRE(noStaleTestWindows());
+    QProcess first;
+    const auto stopFirst = startChild(first, QStringLiteral("--single"));
+    REQUIRE(QTest::qWaitFor(
+        [] {
+            return windowIndex(kWindowA).isValid();
+        },
+        kTimeoutMs));
+    QMenu menu;
+    const QVariantList windows = krema::itemWindowIds(&model(), windowIndex(kWindowA).row());
+    krema::addMoreMenu(&menu, &model(), windows);
+
+    QProcess second;
+    const auto stopSecond = startChild(second, QStringLiteral("--single-b"));
+    REQUIRE(QTest::qWaitFor(
+        [] {
+            return groupRow() >= 0;
+        },
+        kTimeoutMs));
+
+    trigger(menu.actions().constLast()->menu(), QStringLiteral("Mi&nimize"));
+    REQUIRE(QTest::qWaitFor(
+        [] {
+            return windowIndex(kWindowA).data(krema::tasks::roles().IsMinimized).toBool();
+        },
+        kTimeoutMs));
+    QTest::qWait(300);
+    CHECK_FALSE(windowIndex(kWindowB).data(krema::tasks::roles().IsMinimized).toBool());
+
+    krema::closeWindows(&model(), windows);
+    REQUIRE(QTest::qWaitFor(
+        [] {
+            return !windowIndex(kWindowA).isValid();
+        },
+        kTimeoutMs));
+    QTest::qWait(300);
+    CHECK(windowIndex(kWindowB).isValid());
 }
 
 TEST_CASE("Wheel over a non-running pinned launcher does not launch it", "[grouped-activation]")

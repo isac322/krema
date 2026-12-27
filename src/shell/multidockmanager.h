@@ -70,8 +70,8 @@ public:
     /// screen's shell in that mode, primaryShell() otherwise.
     [[nodiscard]] DockShell *activeShell() const;
 
-    /// Hide the docks that are only shown for attention or a minimized window,
-    /// on whatever screen; without any, show or hide activeShell().
+    /// Hide the docks held out for attention or a minimized window, on every
+    /// screen; without any, show or hide activeShell().
     void toggleDock();
 
     /// Return the shell on the screen containing the given point, or

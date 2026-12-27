@@ -235,19 +235,19 @@ DockShell *MultiDockManager::activeShell() const
 
 void MultiDockManager::toggleDock()
 {
-    bool dismissed = false;
+    // All of them first: hiding one dock dismisses the attention on every other.
+    QList<DockVisibilityController *> revealed;
     for (const auto &[screen, shell] : m_shells) {
         auto *visibility = shell->view()->visibilityController();
-        // Asked one by one: dismissing the attention hides the other docks too.
         if (shell->view()->isVisible() && visibility->isRevealed()) {
-            visibility->toggleVisibility();
-            dismissed = true;
+            revealed.append(visibility);
         }
     }
-    if (dismissed) {
-        return;
-    }
-    if (auto *shell = activeShell()) {
+    if (!revealed.isEmpty()) {
+        for (auto *visibility : std::as_const(revealed)) {
+            visibility->hide();
+        }
+    } else if (auto *shell = activeShell()) {
         shell->view()->visibilityController()->toggleVisibility();
     }
 }

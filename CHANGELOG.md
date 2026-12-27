@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - Fixed a file dropped on an app opening a broken web address instead of the file while the system was busy (Qt 6.12.0 and 6.12.1)
+- Made "Toggle Dock" hide a dock that came out for an app that calls when the dock on the first monitor never hides; it did nothing before.
 - Kept the dock in "Follow active display" where it is when the focus moved to another monitor and right back.
 
 ## [0.15.0] - 2026-12-27

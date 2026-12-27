@@ -176,7 +176,16 @@ void DockVisibilityController::toggleVisibility()
     if (m_mode == DockPlatform::VisibilityMode::AlwaysVisible) {
         return;
     }
+    setShownByUser(!m_visible);
+}
 
+void DockVisibilityController::hide()
+{
+    setShownByUser(false);
+}
+
+void DockVisibilityController::setShownByUser(bool show)
+{
     // Cancel any pending show/hide
     m_showTimer.stop();
     m_hideTimer.stop();
@@ -188,7 +197,6 @@ void DockVisibilityController::toggleVisibility()
         m_hovered = m_surfaceHovered;
     }
 
-    const bool show = !m_visible;
     if (!show) {
         cancelReveals();
     }
@@ -326,30 +334,43 @@ void DockVisibilityController::evaluateVisibility()
 {
     qCDebug(lcVisibility) << "evaluateVisibility: mode=" << static_cast<int>(m_mode) << "hovered=" << m_hovered << "interacting=" << m_interactingCount;
 
-    setVisible(isAnyRevealHeld() || isShownWithoutReveal());
-}
+    // If interacting (context menu / settings open), always show
+    if (m_interactingCount > 0) {
+        setVisible(true);
+        return;
+    }
 
-bool DockVisibilityController::isShownWithoutReveal() const
-{
-    // In use: context menu, settings, keyboard navigation or the pointer
-    if (m_interactingCount > 0 || m_keyboardActive || m_hovered) {
-        return true;
+    // If keyboard navigation is active, always show
+    if (m_keyboardActive) {
+        setVisible(true);
+        return;
+    }
+
+    // If hovered, always show
+    if (m_hovered) {
+        setVisible(true);
+        return;
+    }
+
+    // Revealed for a while: show the dock over other windows
+    if (std::ranges::any_of(m_reveals, &RevealHold::held)) {
+        setVisible(true);
+        return;
     }
 
     switch (m_mode) {
     case DockPlatform::VisibilityMode::AlwaysVisible:
-        return true;
-    case DockPlatform::VisibilityMode::AutoHide:
-        return false;
-    case DockPlatform::VisibilityMode::DodgeWindows:
-        return !hasOverlappingWindow(m_dodgeActiveOnly);
-    }
-    return true;
-}
+        setVisible(true);
+        break;
 
-bool DockVisibilityController::isAnyRevealHeld() const
-{
-    return std::ranges::any_of(m_reveals, &RevealHold::held);
+    case DockPlatform::VisibilityMode::AutoHide:
+        setVisible(false);
+        break;
+
+    case DockPlatform::VisibilityMode::DodgeWindows:
+        setVisible(!hasOverlappingWindow(m_dodgeActiveOnly));
+        break;
+    }
 }
 
 bool DockVisibilityController::isRevealHeld(Reveal reason) const
@@ -359,7 +380,7 @@ bool DockVisibilityController::isRevealHeld(Reveal reason) const
 
 bool DockVisibilityController::isRevealed() const
 {
-    return isAnyRevealHeld() && !isShownWithoutReveal();
+    return m_mode != DockPlatform::VisibilityMode::AlwaysVisible && std::ranges::any_of(m_reveals, &RevealHold::held);
 }
 
 void DockVisibilityController::setDodgeActiveOnly(bool activeOnly)

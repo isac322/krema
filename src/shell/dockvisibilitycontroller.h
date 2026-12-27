@@ -73,13 +73,17 @@ public:
     /// In AlwaysVisible mode this is a no-op.
     Q_INVOKABLE void toggleVisibility();
 
+    /// Hide the dock as toggleVisibility() does, whatever shows it.
+    void hide();
+
     /// Hold the dock shown for @p reason until releaseReveal() or, unless it
     /// is zero, for @p duration from now. Each reason holds it on its own; the
     /// user hiding the dock ends all of them.
     void holdReveal(Reveal reason, std::chrono::milliseconds duration = {});
     void releaseReveal(Reveal reason);
     [[nodiscard]] bool isRevealHeld(Reveal reason) const;
-    /// Whether the dock would be hidden without the reveals held.
+    /// Whether a reveal holds a dock that can hide, also while something else
+    /// (the pointer, no window to dodge) shows it too.
     [[nodiscard]] bool isRevealed() const;
 
     /// Hold the dock shown for the attention of @p apps, or return to the
@@ -176,8 +180,7 @@ private:
     void evaluateVisibility();
     void setVisible(bool visible);
     void cancelReveals();
-    [[nodiscard]] bool isAnyRevealHeld() const;
-    [[nodiscard]] bool isShownWithoutReveal() const;
+    void setShownByUser(bool show);
 
     /// Check if any window overlaps the dock geometry.
     /// @param activeOnly If true, only checks if an active window overlaps.

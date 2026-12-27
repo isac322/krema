@@ -678,6 +678,12 @@ public:
                 return !m_pressed;
             },
             kTimeoutMs));
+        // Until the menu is shown or dropped, and what follows from that.
+        REQUIRE(QTest::qWaitFor(
+            [&] {
+                return !states.isEmpty() && (QApplication::activePopupWidget() || !m_shell->contextMenu()->isOpen());
+            },
+            kTimeoutMs));
         QTest::qWait(500);
         m_armed = false;
         REQUIRE(waited); // else the focus loss came first, and nothing was tested
@@ -689,10 +695,21 @@ public:
     // after the press has arrived is what the callers check for.
     void requestAndPress(const QPoint &position, const std::function<void()> &press)
     {
-        for (int attempt = 0; attempt < 20; ++attempt) {
-            m_shownBeforePress = false;
+        repeatUntilInTime([&] {
             request(position, press);
-            if (!m_shownBeforePress) {
+        });
+    }
+
+    // Runs @p attempt, which calls request(), again as long as the menu was
+    // shown before the dock knew of what should cancel it: before the press
+    // arrived or, if given, @p known returned true.
+    void repeatUntilInTime(const std::function<void()> &attempt, const std::function<bool()> &known = {})
+    {
+        m_known = known;
+        for (int i = 0; i < 20; ++i) {
+            m_shownTooEarly = false;
+            attempt();
+            if (!m_shownTooEarly) {
                 return;
             }
             if (auto *popup = QApplication::activePopupWidget()) {
@@ -704,7 +721,7 @@ public:
                 },
                 kTimeoutMs));
         }
-        FAIL("the press never arrived before the menu was shown");
+        FAIL("the menu was always shown before the dock knew of what should cancel it");
     }
 
     // The dock surface spans the bottom edge of its screen.
@@ -744,7 +761,7 @@ public:
     {
         if (const auto *menu = qobject_cast<QMenu *>(watched); menu && event->type() == QEvent::Show) {
             shownMenus.append(menu->actions().constFirst()->text());
-            m_shownBeforePress = m_shownBeforePress || m_racing;
+            m_shownTooEarly = m_shownTooEarly || (m_racing && !(m_known && m_known()));
             m_racing = false;
         } else if (event->type() == QEvent::MouseButtonPress && watched->isWindowType()) {
             m_racing = false;
@@ -762,8 +779,9 @@ private:
     std::function<void()> m_whileWaiting;
     bool m_armed = false;
     bool m_pressed = false;
-    bool m_racing = false; // the press of requestAndPress() is on its way
-    bool m_shownBeforePress = false;
+    std::function<bool()> m_known;
+    bool m_racing = false; // what should cancel the menu is on its way
+    bool m_shownTooEarly = false;
 };
 
 } // namespace
@@ -901,7 +919,6 @@ TEST_CASE("A context menu is not shown for a dock or an item that went away", "[
         env.remove(QStringLiteral("QT_WAYLAND_SHELL_INTEGRATION"));
         QProcess process;
         process.setProcessEnvironment(env);
-        process.start(QCoreApplication::applicationFilePath(), {QStringLiteral("--window")});
         const auto kill = qScopeGuard([&] {
             process.kill();
             process.waitForFinished();
@@ -909,17 +926,29 @@ TEST_CASE("A context menu is not shown for a dock or an item that went away", "[
         const auto hasWindow = [] {
             return !app().model->windowIds(0).isEmpty();
         };
-        REQUIRE(QTest::qWaitFor(hasWindow, kTimeoutMs));
-        QTest::qWait(500);
-        menu.request(menu.icon(shell, 0), [&] {
-            process.kill();
-            process.waitForFinished();
-            // KWin reports the closed window before it answers the dock again.
-            for (int i = 0; i < 5; ++i) {
-                QThread::msleep(50);
-                g_pointer->moveTo(menu.onScreen(shell, menu.icon(shell, 0)));
-            }
-        });
+        const auto windowGone = [&] {
+            return !hasWindow();
+        };
+        // On a busy machine KWin can report the closed window after the menu is
+        // shown. The app is still pinned, so that menu is right.
+        menu.repeatUntilInTime(
+            [&] {
+                REQUIRE(QTest::qWaitFor(windowGone, kTimeoutMs)); // that of the last attempt
+                process.start(QCoreApplication::applicationFilePath(), {QStringLiteral("--window")});
+                REQUIRE(QTest::qWaitFor(hasWindow, kTimeoutMs));
+                QTest::qWait(500);
+                menu.request(menu.icon(shell, 0), [&] {
+                    process.kill();
+                    process.waitForFinished();
+                    // KWin usually reports the closed window before it answers
+                    // the dock again.
+                    for (int i = 0; i < 5; ++i) {
+                        QThread::msleep(50);
+                        g_pointer->moveTo(menu.onScreen(shell, menu.icon(shell, 0)));
+                    }
+                });
+            },
+            windowGone);
         CHECK_FALSE(hasWindow());
         CHECK(app().model->items()->rowCount() == kLauncherCount);
         menu.checkCancelled();

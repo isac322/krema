@@ -2415,6 +2415,9 @@ Item {
                     DockVisibility.setHovered(false)
             }
         }
+        function _awaitListed() {
+            return _files ? _files.awaitUrls() : []
+        }
         // Returns whether the drop did something.
         function _dropWithTrash(drop) {
             const dock = _dockAt(drop.x, drop.y, true)
@@ -2433,7 +2436,7 @@ Item {
             }
             if (first === "reject")
                 return false
-            const urls = ExternalDrop.normalizedUrls(drop, _files?.urls)
+            const urls = ExternalDrop.normalizedUrls(drop, _awaitListed)
             const offer = _offerNow({ urls: urls.length, launcher: urls.length > 0 && DockModel.isDesktopFile(urls[0]) })
             switch (ExternalDrop.decide(offer, dock)) {
             case "pin":
@@ -2506,7 +2509,7 @@ Item {
                 _finish()
                 return
             }
-            let urls = ExternalDrop.normalizedUrls(drop, _files?.urls)
+            let urls = ExternalDrop.normalizedUrls(drop, _awaitListed)
 
             if (urls.length === 0) {
                 drop.accepted = false

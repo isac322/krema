@@ -10,16 +10,18 @@ function parseUris(data) {
         .filter(hasScheme).map(uri => Qt.resolvedUrl(uri))
 }
 
-// The URLs of a drop. `listed` is the source's own list (DragFiles.urls).
+// The URLs of a drop. `awaitListed` returns the source's own list
+// (DragFiles.awaitUrls()) and may block for a moment, so ask only if needed.
 //
 // Qt 6.12.0 and 6.12.1 give the document portal 10 ms to name the dragged files.
 // Without an answer, drop.urls and "text/uri-list" hold the portal's transfer key
 // instead of URLs. A key has no scheme. KIO would open it as a web address.
-function normalizedUrls(drop, listed) {
+function normalizedUrls(drop, awaitListed) {
     const urls = drop.hasUrls ? Array.from(drop.urls || []) : []
     if (urls.length > 0 && urls.every(hasScheme))
         return urls
-    if (listed && listed.length > 0)
+    const listed = awaitListed()
+    if (listed.length > 0)
         return Array.from(listed)
     const mimeUrls = typeof drop.getDataAsString === "function"
         ? parseUris(drop.getDataAsString("text/uri-list")) : []

@@ -14,10 +14,11 @@ import "../shadowgeometry.js" as ShadowGeometry
 // World units are real pixels with the panel's centre on the floor at the
 // origin: x = screen right, z = screen down, y = height above the screen.
 //
-// The shadow is the dock's own projective shader drawn into the floor
-// texture with the exact settings, so it equals the real dock's shadow. Only
+// The shadows are the dock's own, drawn into the textures of the floor and of
+// the panel with the exact settings, so they equal the real dock's. Only
 // the objects around it are schematic, to stay readable and in frame:
-//  - the dock is lifted by `liftScale` world units per elevation pixel,
+//  - the dock is lifted by `liftScale` world units per elevation pixel, and its
+//    icons off it by `iconLiftScale`,
 //  - the lamp's offset is scaled so that its range spans the stage
 //    (`lampSpreadX`, `lampReachZ`), its height is on a logarithmic scale.
 //
@@ -71,7 +72,11 @@ FocusScope {
         DockSettings.shadowLightRadius = clamp(Math.round(r * 2) / 2, 0.5, 20)
     }
     function setElevation(e) {
-        DockSettings.shadowElevation = Math.round(clamp(e, 1, 50))
+        DockSettings.shadowElevation = Math.round(clamp(e, 0, 50))
+    }
+
+    function setIconElevation(e) {
+        DockSettings.shadowIconElevation = Math.round(clamp(e, 0, 30))
     }
     function setIntensity(i) {
         DockSettings.shadowIntensity = Math.round(clamp(i, 0, 1) * 100) / 100
@@ -89,12 +94,13 @@ FocusScope {
 
     readonly property string dragMode: sceneMouse.mode
     readonly property bool dragging: dragMode === "light" || dragMode === "height"
-        || dragMode === "softness" || dragMode === "elevation"
+        || dragMode === "softness" || dragMode === "elevation" || dragMode === "icons"
     property real dragX: 0
     property real dragY: 0
     property real dragZ: 500
     property real dragRadius: 5
     property real dragElevation: 15
+    property real dragIconElevation: 0
 
     // How far the lamp gives way (world units) when pulled past its range.
     // Only the drawn lamp moves; the light stays at its limit.
@@ -119,6 +125,7 @@ FocusScope {
     property real shownZ: dragMode === "height" ? dragZ : DockSettings.shadowLightZ
     property real shownRadius: dragMode === "softness" ? dragRadius : DockSettings.shadowLightRadius
     property real shownElevation: dragMode === "elevation" ? dragElevation : DockSettings.shadowElevation
+    property real shownIconElevation: dragMode === "icons" ? dragIconElevation : DockSettings.shadowIconElevation
     property real shownIntensity: DockSettings.shadowIntensity
     property color shownColor: DockSettings.shadowColor
     // 0 = lamp off, 1 = lit.
@@ -141,6 +148,10 @@ FocusScope {
         NumberAnimation { duration: root.glideDuration; easing.type: Easing.OutCubic }
     }
     Behavior on shownElevation {
+        enabled: root.gliding
+        NumberAnimation { duration: root.glideDuration; easing.type: Easing.OutCubic }
+    }
+    Behavior on shownIconElevation {
         enabled: root.gliding
         NumberAnimation { duration: root.glideDuration; easing.type: Easing.OutCubic }
     }
@@ -192,6 +203,10 @@ FocusScope {
     // that falls behind the dock.
     readonly property real liftScale: (uprightDock ? 0.15 : 0.21) * frameH / 50 * (1 - 0.5 * cameraRise)
     readonly property real lift: shownElevation * liftScale
+    // The icons' own layer, above the panel's top.
+    readonly property real iconLiftScale: (uprightDock ? 0.05 : 0.09) * frameH / 30 * (1 - 0.5 * cameraRise)
+    readonly property real iconLift: shownIconElevation * iconLiftScale
+    readonly property real iconTop: lift + bodyThickness + iconLift
 
     // At X = 300 the largest halo just fits beside the stage's edge, also
     // where perspective enlarges it most.
@@ -384,24 +399,37 @@ FocusScope {
     readonly property vector3d lampPoint: project(lampX, lampHeight, lampZ)
     readonly property vector3d footPoint: project(lampX, 0, lampZ)
     readonly property vector3d dockPoint: project(0, lift + bodyThickness, 0)
-    readonly property var dockCorners: {
-        const top = lift + bodyThickness
-        const hw = panelW / 2
-        const hd = panelH / 2
+    readonly property var dockCorners: cornersAt(panelW, panelH, lift + bodyThickness)
+    // The icons without the padding around them.
+    readonly property var iconCorners: cornersAt(panelW - 2 * Kirigami.Units.largeSpacing,
+                                                 panelH - 2 * Kirigami.Units.largeSpacing, iconTop)
+    function cornersAt(w, h, top) {
+        const hw = w / 2
+        const hd = h / 2
         return [project(-hw, top, -hd), project(hw, top, -hd), project(hw, top, hd), project(-hw, top, hd)]
     }
     // Same projection as outer_shadow.frag.
     function shadowCoordinate(panelCoordinate, light) {
         return light + (panelCoordinate - light) * shownZ / Math.max(1, shownZ - shownElevation)
     }
+    // What the rays pass and where they end: the dock and its shadow on the
+    // floor, or the icons and theirs on the panel.
+    readonly property var rayCorners: activeTarget === "icons" ? iconCorners : dockCorners
     readonly property var shadowCorners: {
-        const hw = panelW / 2
-        const hd = panelH / 2
-        const left = shadowCoordinate(-hw, shownX)
-        const right = shadowCoordinate(hw, shownX)
-        const back = shadowCoordinate(-hd, shownY)
-        const front = shadowCoordinate(hd, shownY)
-        return [project(left, 0, back), project(right, 0, back), project(right, 0, front), project(left, 0, front)]
+        const onIcons = activeTarget === "icons"
+        const inset = onIcons ? Kirigami.Units.largeSpacing : 0
+        const hw = panelW / 2 - inset
+        const hd = panelH / 2 - inset
+        const lampHeight = shownZ - shownElevation
+        const coordinate = onIcons
+            ? (c, light) => light + (c - light) * lampHeight / Math.max(1, lampHeight - shownIconElevation)
+            : shadowCoordinate
+        const top = onIcons ? lift + bodyThickness : 0
+        const left = coordinate(-hw, shownX)
+        const right = coordinate(hw, shownX)
+        const back = coordinate(-hd, shownY)
+        const front = coordinate(hd, shownY)
+        return [project(left, top, back), project(right, top, back), project(right, top, front), project(left, top, front)]
     }
     readonly property vector3d shadowPoint: project(shadowCoordinate(0, shownX), 0, shadowCoordinate(0, shownY))
 
@@ -416,10 +444,16 @@ FocusScope {
                                                      lampPoint.y + (footPoint.y - lampPoint.y) * 0.62)
     // Beside the panel's right end, or on the rim of a vertical dock's
     // desktop side, at any view angle.
-    readonly property point dockGripCenter: {
-        const c = dockCorners
-        const a = uprightDock && defaultYaw > 0 ? c[3] : c[1]
-        const b = uprightDock && defaultYaw > 0 ? c[0] : c[2]
+    readonly property point dockGripCenter: uprightDock && defaultYaw > 0
+        ? gripBeside(dockCorners[3], dockCorners[0], -3) : gripBeside(dockCorners[1], dockCorners[2], uprightDock ? -3 : 8)
+    // At the other end of a horizontal dock, on the other side of a vertical
+    // one, as high as the icons.
+    readonly property point iconGripCenter: {
+        const c = cornersAt(panelW, panelH, iconTop)
+        return uprightDock && defaultYaw > 0 ? gripBeside(c[1], c[2], 8) : gripBeside(c[3], c[0], 8)
+    }
+    // Centre of a grip past the edge from `a` to `b` of the dock.
+    function gripBeside(a, b, gap) {
         const length = Math.max(1, Math.hypot(b.x - a.x, b.y - a.y))
         // The corners run clockwise on screen: this normal points outwards.
         const nx = (b.y - a.y) / length
@@ -427,7 +461,7 @@ FocusScope {
         // Half the extent of the grip (a 16 x 28 capsule) along the normal,
         // plus a gap; on the long side it overlaps the rim instead, by less
         // than the padding around the icons.
-        const distance = 8 + 6 * Math.abs(ny) + (uprightDock ? -3 : 8)
+        const distance = 8 + 6 * Math.abs(ny) + gap
         const margin = Kirigami.Units.gridUnit
         return Qt.point(clamp((a.x + b.x) / 2 + nx * distance, margin, viewW - margin),
                         clamp((a.y + b.y) / 2 + ny * distance, margin, viewH - margin))
@@ -454,6 +488,7 @@ FocusScope {
         : heightSlider.ringShown ? "height"
         : radiusSlider.ringShown ? "softness"
         : elevationSlider.ringShown ? "elevation"
+        : iconElevationSlider.ringShown ? "icons"
         : intensitySlider.ringShown ? "strength"
         : powerButton.activeFocus && !sceneMouse.pressed ? "power" : ""
     readonly property string activeTarget: dragging ? dragMode
@@ -501,6 +536,7 @@ FocusScope {
         const z = DockSettings.shadowLightZ
         const r = DockSettings.shadowLightRadius
         const e = DockSettings.shadowElevation
+        const icons = DockSettings.shadowIconElevation
         const i = DockSettings.shadowIntensity
         switch (target) {
         case "light":
@@ -515,7 +551,11 @@ FocusScope {
                 : r < 3 ? i18n("Crisp") : r < 8 ? i18n("Soft") : r < 14 ? i18n("Very soft") : i18n("Hazy")
         case "elevation":
             return exactValuesShown ? pixels(e)
-                : e < 8 ? i18n("Close to the desktop") : e < 25 ? i18n("Floating") : i18n("High above the desktop")
+                : e === 0 ? i18n("Flat on the desktop") : e < 8 ? i18n("Close to the desktop") : e < 25 ? i18n("Floating") : i18n("High above the desktop")
+        case "icons":
+            return exactValuesShown ? pixels(icons)
+                : icons === 0 ? i18n("Flat on the dock") : icons < 6 ? i18n("Close to the dock")
+                : icons < 16 ? i18n("Floating") : i18n("High above the dock")
         case "strength":
             return exactValuesShown ? percent(i)
                 : i < 0.02 ? i18n("No shadow") : i < 0.2 ? i18n("Faint") : i < 0.45 ? i18n("Gentle") : i < 0.75 ? i18n("Strong") : i18n("Dark")
@@ -528,6 +568,7 @@ FocusScope {
         case "height": return i18n("Raise the light")
         case "softness": return i18n("Soften")
         case "elevation": return i18n("Lift the dock")
+        case "icons": return i18n("Lift the icons")
         case "power": return i18n("Turn on the light")
         }
         return ""
@@ -549,7 +590,7 @@ FocusScope {
         lightXSlider.forceActiveFocus(Qt.TabFocusReason)
     }
     function focusName() {
-        for (const slider of [lightXSlider, lightYSlider, heightSlider, radiusSlider, elevationSlider, intensitySlider]) {
+        for (const slider of [lightXSlider, lightYSlider, heightSlider, radiusSlider, elevationSlider, iconElevationSlider, intensitySlider]) {
             if (slider.ringShown) {
                 return slider.settingName
             }
@@ -586,6 +627,25 @@ FocusScope {
         visible: strength > 0
         fragmentShader: "qrc:/qml/shaders/outer_shadow.frag.qsb"
         Accessible.ignored: true
+    }
+
+    // The dock at rest, lit as shown. Its parts are separate textures.
+    component LayerDock: MiniDock {
+        required property var scene
+
+        floating: false
+        backdrop: null
+        active: false
+        maxZoomFactor: 1.0
+        lightX: scene.shownX
+        lightY: scene.shownY
+        lightZ: scene.shownZ
+        lightRadius: scene.shownRadius
+        shadowColor: scene.shownColor
+        // Fades in with the first pixel instead of popping up during a drag.
+        shadowIntensity: scene.shownIntensity * scene.power * Math.min(1, scene.shownIconElevation)
+        panelElevation: scene.shownElevation
+        iconElevation: scene.shownIconElevation
     }
 
     // Straight 2D light ray with a dark outline between two projected points.
@@ -885,6 +945,7 @@ FocusScope {
             property real panelWidth: root.panelW
             property real panelHeight: root.panelH
             property real cornerRadius: root.panelRadius
+            visible: root.shownElevation > 0
             property real elevation: root.shownElevation
             property real lightX: root.shownX
             property real lightY: root.shownY
@@ -893,7 +954,7 @@ FocusScope {
             property real shadowR: root.shownColor.r
             property real shadowG: root.shownColor.g
             property real shadowB: root.shownColor.b
-            property real shadowA: root.shownIntensity * root.power
+            property real shadowA: root.shownIntensity * root.power * Math.min(1, root.shownElevation)
             property real margin: ShadowGeometry.projectedMargin(
                 panelWidth, panelHeight, elevation, lightX, lightY, lightZ, lightRadius)
             // The dock floats here: the floor under it shows its shadow.
@@ -905,6 +966,23 @@ FocusScope {
             scale: shadowSource.unit
             fragmentShader: "qrc:/qml/shaders/outer_shadow.frag.qsb"
             Accessible.ignored: true
+        }
+
+        // The part of the icons' shadows that misses the panel.
+        Loader {
+            anchors.centerIn: parent
+            active: root.shownIconElevation > 0
+            sourceComponent: LayerDock {
+                scene: root
+                unit: shadowSource.unit
+                panelShown: false
+                iconsShown: false
+                panelCatches: false
+                panelCasts: true
+                shadedUnderPanel: true
+                // A panel that lies on the floor catches what falls there.
+                footprintShown: root.shownElevation > 0 || !dockMiniature.panelCatches
+            }
         }
     }
 
@@ -958,13 +1036,12 @@ FocusScope {
             width: root.panelW * dockSource.unit
             height: root.panelH * dockSource.unit
 
-            MiniDock {
+            LayerDock {
                 id: dockMiniature
+                scene: root
                 unit: dockSource.unit
-                floating: false
-                backdrop: null
-                active: false
-                maxZoomFactor: 1.0
+                iconsShown: false
+                desktopCatches: false
             }
             // Lit rim of the glass; accent coloured while the dock is held.
             // A panel border lies in the same place and keeps its own colour
@@ -982,6 +1059,40 @@ FocusScope {
         }
     }
 
+    // The icons, apart from the panel they float over.
+    Item {
+        id: iconSource
+        x: -width - 16
+        width: dockSource.width
+        height: dockSource.height
+        layer.enabled: true
+        layer.smooth: true
+        layer.live: !root.parked
+        Accessible.ignored: true
+
+        Item {
+            x: dockSource.padding * dockSource.unit
+            y: x
+            width: root.panelW * dockSource.unit
+            height: root.panelH * dockSource.unit
+
+            LayerDock {
+                scene: root
+                unit: dockSource.unit
+                panelShown: false
+                iconElevation: 0
+            }
+            Rectangle {
+                anchors.fill: parent
+                anchors.margins: Kirigami.Units.largeSpacing * dockSource.unit / 2
+                visible: root.activeTarget === "icons"
+                radius: Math.max(0, root.panelRadius * dockSource.unit - anchors.margins)
+                color: "transparent"
+                border.width: 2.5
+                border.color: Kirigami.Theme.highlightColor
+            }
+        }
+    }
     // One slice of the dock's side wall.
     Item {
         id: wallSource
@@ -1162,6 +1273,23 @@ FocusScope {
             }
         }
 
+        // Drawn after the panel also when they lie on it.
+        Model {
+            source: "#Rectangle"
+            eulerRotation.x: -90
+            position: Qt.vector3d(0, root.iconTop, 0)
+            scale: Qt.vector3d((root.panelW + dockSource.padding * 2) / 100, (root.panelH + dockSource.padding * 2) / 100, 1)
+            depthBias: -root.cameraDistance * 10
+            pickable: false
+            castsShadows: false
+            receivesShadows: false
+            materials: PrincipledMaterial {
+                lighting: PrincipledMaterial.NoLighting
+                alphaMode: PrincipledMaterial.Blend
+                baseColorMap: Texture { sourceItem: iconSource }
+            }
+        }
+
         // The lamp's stem: a light core in front of a wider dark one, which
         // reads on any wallpaper. In 3D so that the dock can cover it.
         Repeater3D {
@@ -1217,14 +1345,14 @@ FocusScope {
                 required property int index
                 RayLine {
                     start: root.lampPoint
-                    end: root.dockCorners[cornerRay.index]
+                    end: root.rayCorners[cornerRay.index]
                     rayColor: root.lampColor
                     outlineColor: root.inkColor
                     startAlpha: 0.9
                     endAlpha: 0.6
                 }
                 RayLine {
-                    start: root.dockCorners[cornerRay.index]
+                    start: root.rayCorners[cornerRay.index]
                     end: root.shadowCorners[cornerRay.index]
                     rayColor: root.lampColor
                     outlineColor: root.inkColor
@@ -1336,6 +1464,12 @@ FocusScope {
         opacity: root.power
         visible: opacity > 0
     }
+    VerticalGrip {
+        center: root.iconGripCenter
+        lit: root.activeTarget === "icons"
+        opacity: root.power
+        visible: opacity > 0
+    }
 
     // --- Pointer ---
 
@@ -1371,7 +1505,8 @@ FocusScope {
             switch (pressed ? mode : hoverMode) {
             case "light": return pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
             case "height":
-            case "elevation": return Qt.SizeVerCursor
+            case "elevation":
+            case "icons": return Qt.SizeVerCursor
             case "softness": return Qt.SizeBDiagCursor
             case "power": return Qt.PointingHandCursor
             case "orbit": return Qt.SizeAllCursor
@@ -1387,18 +1522,20 @@ FocusScope {
             return Math.hypot(mx - a.x - t * dx, my - a.y - t * dy)
         }
 
-        function overDock(mx, my) {
-            const c = root.dockCorners
-            let inside = true
+        function within(mx, my, corners) {
             for (let i = 0; i < 4; ++i) {
-                const a = c[i]
-                const b = c[(i + 1) % 4]
+                const a = corners[i]
+                const b = corners[(i + 1) % 4]
                 if ((b.x - a.x) * (my - a.y) - (b.y - a.y) * (mx - a.x) < 0) {
-                    inside = false
-                    break
+                    return false
                 }
             }
-            if (inside) {
+            return true
+        }
+
+        function overDock(mx, my) {
+            const c = root.dockCorners
+            if (within(mx, my, c)) {
                 return true
             }
             // At least 32 px across, however flat the dock appears.
@@ -1424,18 +1561,22 @@ FocusScope {
             if (near(root.dockGripCenter)) {
                 return "elevation"
             }
+            if (near(root.iconGripCenter)) {
+                return "icons"
+            }
             if (Math.abs(fromLamp - root.haloRadius) <= 16) {
                 return "softness"
             }
             const onStem = fromLamp > root.haloRadius
                 && segmentDistance(mx, my, root.lampPoint, root.footPoint) <= 16
-            const onDock = overDock(mx, my)
+            const onIcons = within(mx, my, root.iconCorners)
+            const onDock = onIcons || overDock(mx, my)
             // The one in front wins.
             const towardsCamera = root.lampX * root.cameraAxes.b.x + root.lampZ * root.cameraAxes.b.z
             if (onStem && (!onDock || towardsCamera > 0)) {
                 return "height"
             }
-            return onDock ? "elevation" : ""
+            return onIcons ? "icons" : onDock ? "elevation" : ""
         }
 
         // The handles also move under a resting pointer: undo, presets,
@@ -1450,6 +1591,7 @@ FocusScope {
             function onLampPointChanged() { Qt.callLater(sceneMouse.refreshHover) }
             function onFootPointChanged() { Qt.callLater(sceneMouse.refreshHover) }
             function onDockCornersChanged() { Qt.callLater(sceneMouse.refreshHover) }
+        function onIconCornersChanged() { Qt.callLater(sceneMouse.refreshHover) }
             function onHaloRadiusChanged() { Qt.callLater(sceneMouse.refreshHover) }
             function onLampOnChanged() { Qt.callLater(sceneMouse.refreshHover) }
         }
@@ -1460,8 +1602,15 @@ FocusScope {
             root.parallaxPitch = moves ? root.clamp(my / root.viewH * 2 - 1, -1, 1) * -1 : 0
         }
 
+        // View pixels per world unit of a lift. From above, lifting hardly moves
+        // the dock on screen. Half the travel of the normal view keeps the range
+        // usable.
+        function liftPressScale() {
+            return root.dockPoint.z * Math.max(root.cameraAxes.u.y, 0.5 * Math.cos(root.basePitch * Math.PI / 180) / (1 - 0.5 * root.cameraRise))
+        }
+
         function clearFocusRings() {
-            for (const slider of [lightXSlider, lightYSlider, heightSlider, radiusSlider, elevationSlider, intensitySlider]) {
+            for (const slider of [lightXSlider, lightYSlider, heightSlider, radiusSlider, elevationSlider, iconElevationSlider, intensitySlider]) {
                 slider.ringShown = false
             }
         }
@@ -1474,6 +1623,7 @@ FocusScope {
             DockSettings.shadowLightZ = v.z
             DockSettings.shadowLightRadius = v.radius
             DockSettings.shadowElevation = v.elevation
+            DockSettings.shadowIconElevation = v.iconElevation
         }
 
         onPressed: (mouse) => {
@@ -1485,7 +1635,8 @@ FocusScope {
                 y: DockSettings.shadowLightY,
                 z: DockSettings.shadowLightZ,
                 radius: DockSettings.shadowLightRadius,
-                elevation: DockSettings.shadowElevation
+                elevation: DockSettings.shadowElevation,
+                iconElevation: DockSettings.shadowIconElevation
             }
             grabX = mouse.x
             grabY = mouse.y
@@ -1517,12 +1668,15 @@ FocusScope {
                 break
             case "elevation":
                 startValue = root.shownElevation
-                // From above, lifting hardly moves the dock on screen. Half
-                // the travel of the normal view keeps the range usable.
-                pressScale = root.dockPoint.z * Math.max(root.cameraAxes.u.y,
-                    0.5 * Math.cos(root.basePitch * Math.PI / 180) / (1 - 0.5 * root.cameraRise))
+                pressScale = liftPressScale()
                 root.dragElevation = root.shownElevation
                 root.takeFocus(elevationSlider)
+                break
+            case "icons":
+                startValue = root.shownIconElevation
+                pressScale = liftPressScale()
+                root.dragIconElevation = root.shownIconElevation
+                root.takeFocus(iconElevationSlider)
                 break
             case "":
                 startYaw = root.orbitYaw
@@ -1567,8 +1721,12 @@ FocusScope {
                 break
             }
             case "elevation":
-                root.dragElevation = root.clamp(startValue + (grabY - mouse.y) / pressScale / root.liftScale, 1, 50)
+                root.dragElevation = root.clamp(startValue + (grabY - mouse.y) / pressScale / root.liftScale, 0, 50)
                 root.setElevation(root.dragElevation)
+                break
+            case "icons":
+                root.dragIconElevation = root.clamp(startValue + (grabY - mouse.y) / pressScale / root.iconLiftScale, 0, 30)
+                root.setIconElevation(root.dragIconElevation)
                 break
             case "orbit":
                 root.orbitYaw = root.clamp(startYaw - (mouse.x - grabX) * 0.2, -30, 30)
@@ -1612,7 +1770,8 @@ FocusScope {
                 "light": "shadowLightX",
                 "height": "shadowLightZ",
                 "softness": "shadowLightRadius",
-                "elevation": "shadowElevation"
+                "elevation": "shadowElevation",
+                "icons": "shadowIconElevation"
             }
             if (hit === "") {
                 mode = "cancelled"
@@ -1748,12 +1907,26 @@ FocusScope {
             exactKey: "shadowElevation"
             source: DockSettings.shadowElevation
             description: root.pixels(DockSettings.shadowElevation)
-            minimumValue: 1
+            minimumValue: 0
             maximumValue: 50
             stepSize: 1
             center: Qt.vector3d(root.dockGripCenter.x, root.dockGripCenter.y, 1)
             shown: root.controlsShown
             onMoved: (newValue) => root.setElevation(newValue)
+            onExactRequested: (key) => root.showExactValue(key)
+        }
+        SceneSlider {
+            id: iconElevationSlider
+            settingName: i18n("Icon elevation")
+            exactKey: "shadowIconElevation"
+            source: DockSettings.shadowIconElevation
+            description: root.pixels(DockSettings.shadowIconElevation)
+            minimumValue: 0
+            maximumValue: 30
+            stepSize: 1
+            center: Qt.vector3d(root.iconGripCenter.x, root.iconGripCenter.y, 1)
+            shown: root.controlsShown
+            onMoved: (newValue) => root.setIconElevation(newValue)
             onExactRequested: (key) => root.showExactValue(key)
         }
         SceneSlider {
@@ -1822,7 +1995,7 @@ FocusScope {
             return root.actionText(target)
         }
         // The first place around `center` that is inside the stage and clear
-        // of the grips: `preferred` ("above", "side" or "below"), then above,
+        // of the grips: `preferred` ("above", "side", "away" or "below"), then above,
         // the side towards the middle, the other side, below.
         function placeAround(center, reachX, reachY, preferred) {
             const gap = Kirigami.Units.largeSpacing
@@ -1833,7 +2006,10 @@ FocusScope {
             const inner = Qt.point(center.x + side * dx, center.y)
             const outer = Qt.point(center.x - side * dx, center.y)
             const below = Qt.point(center.x, center.y + dy)
-            const places = preferred === "side" ? [inner, outer, above, below]
+            // From a vertical dock, over the free floor.
+            const away = Qt.point(center.x + Math.sign(root.defaultYaw) * dx, center.y)
+            const places = preferred === "away" ? [away, below, above]
+                : preferred === "side" ? [inner, outer, above, below]
                 : preferred === "below" ? [below, above, inner, outer]
                 : [above, inner, outer, below]
             const inside = p => p.x - width / 2 >= 8 && p.x + width / 2 <= root.viewW - 8
@@ -1842,6 +2018,7 @@ FocusScope {
             const clearOf = (p, grip) => Math.abs(p.x - grip.x) >= width / 2 + 16
                 || Math.abs(p.y - grip.y) >= height / 2 + 22
             const free = p => clearOf(p, root.stemGripCenter) && clearOf(p, root.dockGripCenter)
+                && clearOf(p, root.iconGripCenter)
             return places.find(p => inside(p) && free(p)) ?? places.find(inside) ?? above
         }
         readonly property point anchorPoint: {
@@ -1857,6 +2034,8 @@ FocusScope {
                 return placeAround(root.stemGripCenter, 14, 20, "side")
             case "elevation":
                 return placeAround(root.dockGripCenter, 14, 20, "above")
+            case "icons":
+                return placeAround(root.iconGripCenter, 14, 20, root.uprightDock ? "away" : "above")
             }
             return placeAround(root.shadowPoint, 0, root.panelH * root.sceneScale * 0.35, "below")
         }

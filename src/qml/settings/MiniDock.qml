@@ -62,6 +62,27 @@ Item {
     property real opacityActive: DockSettings.iconOpacityActive
     property real opacityInactive: DockSettings.iconOpacityInactive
     property real opacityMinimized: DockSettings.iconOpacityMinimized
+    /// The lamp and the height of the icons above the panel, for the shadows of
+    /// the icons; 0 for none. (The panel's own shadow is left to the page.)
+    property real lightX: DockSettings.shadowLightX
+    property real lightY: DockSettings.shadowLightY
+    property real lightZ: DockSettings.shadowLightZ
+    property real lightRadius: DockSettings.shadowLightRadius
+    property color shadowColor: DockSettings.shadowColor
+    property real shadowIntensity: DockSettings.shadowIntensity
+    property real panelElevation: DockSettings.shadowElevation
+    property real iconElevation: DockSettings.shadowEnabled ? DockSettings.shadowIconElevation : 0
+    /// See IconShadowLayer.
+    property bool panelCatches: background.panelColor.a > 0
+    property bool desktopCatches: true
+    property bool footprintShown: true
+    property bool shadedUnderPanel: false
+    /// The page draws the panel's shadow around this dock.
+    property bool panelCasts: false
+    /// For a page that shows the panel, the icons and their shadows apart.
+    property bool panelShown: true
+    property bool iconsShown: true
+
     /// The DecorationSet drawn around the icons.
     property var look: Decorations
     /// Open windows of every running app; 0 takes them from `apps`.
@@ -132,6 +153,8 @@ Item {
     /// Icon not drawn, for a page that draws its own animated copy in its
     /// place (-1: none), together with what surrounds it.
     property int hiddenIconIndex: -1
+    /// That copy (an AttentionIconSample), whose shadow this dock draws.
+    property Item standIn: null
     /// App that calls for attention (-1: none): its badge counts one more and,
     /// while `callPlaying`, its icon plays the attention animation.
     property int callingIndex: -1
@@ -396,6 +419,7 @@ Item {
 
     Item {
         id: background
+        opacity: dock.panelShown ? 1 : 0
 
         readonly property bool blurred: (dock.backgroundStyle === 0 || dock.backgroundStyle === 3) && dock.backdrop !== null
         readonly property color baseColor: dock.backgroundStyle === 2 && !dock.useSystemColor
@@ -470,12 +494,44 @@ Item {
 
     // --- Icons ---
 
+    // Under all icons, so that no shadow falls on a neighbour (main.qml).
+    Loader {
+        id: iconShadows
+        x: row.x
+        y: row.y
+        active: dock.iconElevation > 0 && dock.shadowIntensity > 0 && (dock.panelCatches || dock.desktopCatches)
+        sourceComponent: IconShadowLayer {
+            // Works in real pixels.
+            transformOrigin: Item.TopLeft
+            scale: dock.unit
+            panel: Qt.rect((background.x - row.x) / dock.unit, (background.y - row.y) / dock.unit,
+                           background.width / dock.unit, background.height / dock.unit)
+            cornerRadius: background.radius / dock.unit
+            panelCatches: dock.panelCatches
+            desktopCatches: dock.desktopCatches
+            footprintShown: dock.footprintShown
+            panelCasts: dock.panelCasts
+            shadedUnderPanel: dock.shadedUnderPanel
+            iconsCover: dock.iconsShown
+            lightX: dock.lightX
+            lightY: dock.lightY
+            lightZ: dock.lightZ
+            lightRadius: dock.lightRadius
+            shadowColor: dock.shadowColor
+            intensity: dock.shadowIntensity
+            panelElevation: dock.panelElevation
+            iconElevation: dock.iconElevation
+        }
+    }
+
     // Static rest-position container (rest frame: its primary-axis origin is
     // the leading edge of the first icon). Zoom moves each slot explicitly.
     Item {
         id: row
         x: dock.vertical ? dock.padPx : dock.restStart
         y: dock.vertical ? dock.restStart : dock.padPx
+        // Not hidden: the shadows take their outlines from the icons.
+        opacity: dock.iconsShown ? 1 : 0
 
         Repeater {
             id: repeater
@@ -530,6 +586,7 @@ Item {
                 // Cell rendered at the maximum zoom size and scaled down to
                 // the current zoom, so magnified icons stay crisp.
                 Item {
+                    id: iconCell
                     readonly property real cellSize: dock.iconPx * Math.max(1.0, dock.maxZoomFactor)
                     x: box.x + (box.width - width) / 2
                     y: box.y + (box.height - height) / 2
@@ -566,6 +623,34 @@ Item {
                             edge: dock.edge
                             animationType: DockSettings.attentionAnimation
                             playing: dock.callPlaying
+                        }
+                    }
+                }
+
+                Loader {
+                    parent: iconShadows.item
+                    active: iconShadows.item !== null && (slot.index !== dock.hiddenIconIndex || dock.standIn !== null)
+                    sourceComponent: IconShadow {
+                        // Set while the icon plays an attention animation.
+                        readonly property Item sample: slot.index === dock.hiddenIconIndex ? dock.standIn : callingIcon.item
+                        // The page draws its copy at the size of the box.
+                        readonly property real sampleScale: slot.index === dock.hiddenIconIndex ? 1 : iconCell.scale
+
+                        lighting: iconShadows.item
+                        icon: Qt.vector4d((slot.x + box.x + box.width / 2 + (sample?.bounceX ?? 0) * sampleScale) / dock.unit,
+                                          (slot.y + box.y + box.height / 2 + (sample?.bounceY ?? 0) * sampleScale) / dock.unit,
+                                          appIcon.width * iconCell.scale * (sample?.scale ?? 1) / dock.unit,
+                                          (sample?.rotation ?? 0) * Math.PI / 180)
+                        iconOpacity: sample?.icon.opacity ?? appIcon.opacity
+                        outline: iconOutline
+
+                        // A child: only an item of the window has a texture.
+                        ShaderEffectSource {
+                            id: iconOutline
+                            sourceItem: sample?.icon ?? appIcon
+                            textureSize: Qt.size(128, 128)
+                            mipmap: true
+                            visible: false
                         }
                     }
                 }

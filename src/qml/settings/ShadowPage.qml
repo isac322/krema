@@ -14,10 +14,10 @@ SettingsPage {
     title: i18n("Light & Shadow")
     subtitle: i18n("Move the lamp and watch the shadow answer")
     hint: DockSettings.shadowEnabled
-        ? i18n("Drag the lamp, its stem, its halo or the dock")
+        ? i18n("Drag the lamp, its stem, its halo, the dock or its icons")
         : i18n("Click the lamp to turn it on")
     settingKeys: ["ShadowEnabled", "ShadowLightX", "ShadowLightY", "ShadowLightZ", "ShadowLightRadius",
-        "ShadowElevation", "ShadowIntensity", "ShadowColor"]
+        "ShadowElevation", "ShadowIconElevation", "ShadowIntensity", "ShadowColor"]
     stageHeight: Kirigami.Units.gridUnit * 22
 
     exactValues: [
@@ -25,7 +25,8 @@ SettingsPage {
         { key: "shadowLightY", label: i18n("Light Y"), from: -300, to: 300, step: 1, decimals: 0, scale: 1, suffix: i18n("px"), enabled: DockSettings.shadowEnabled, disabledReason: i18n("Turn on the light to edit") },
         { key: "shadowLightZ", label: i18n("Light height"), from: 100, to: 2000, step: 10, decimals: 0, scale: 1, suffix: i18n("px"), enabled: DockSettings.shadowEnabled, disabledReason: i18n("Turn on the light to edit") },
         { key: "shadowLightRadius", label: i18n("Light radius"), from: 0.5, to: 20, step: 0.5, decimals: 1, scale: 1, suffix: i18n("px"), enabled: DockSettings.shadowEnabled, disabledReason: i18n("Turn on the light to edit") },
-        { key: "shadowElevation", label: i18n("Panel elevation"), from: 1, to: 50, step: 1, decimals: 0, scale: 1, suffix: i18n("px"), enabled: DockSettings.shadowEnabled, disabledReason: i18n("Turn on the light to edit") },
+        { key: "shadowElevation", label: i18n("Panel elevation"), from: 0, to: 50, step: 1, decimals: 0, scale: 1, suffix: i18n("px"), enabled: DockSettings.shadowEnabled, disabledReason: i18n("Turn on the light to edit") },
+        { key: "shadowIconElevation", label: i18n("Icon elevation"), from: 0, to: 30, step: 1, decimals: 0, scale: 1, suffix: i18n("px"), enabled: DockSettings.shadowEnabled, disabledReason: i18n("Turn on the light to edit") },
         { key: "shadowIntensity", label: i18n("Shadow intensity"), from: 0, to: 1, step: 0.01, decimals: 0, scale: 100, suffix: "%", enabled: DockSettings.shadowEnabled, disabledReason: i18n("Turn on the light to edit") }
     ]
 
@@ -163,7 +164,13 @@ SettingsPage {
         required property int lightZ
         required property real lightRadius
         required property int elevation
+        required property int iconElevation
         required property real intensity
+
+        // A mood sets how high things float, not which: what lies flat stays
+        // flat. With both flat there would be no shadow, so the panel rises.
+        readonly property int iconHeight: DockSettings.shadowIconElevation > 0 ? iconElevation : 0
+        readonly property int panelHeight: DockSettings.shadowElevation > 0 || iconHeight === 0 ? elevation : 0
 
         previewHeight: Kirigami.Units.gridUnit * 5
 
@@ -172,7 +179,10 @@ SettingsPage {
             DockSettings.shadowLightY = lightY
             DockSettings.shadowLightZ = lightZ
             DockSettings.shadowLightRadius = lightRadius
-            DockSettings.shadowElevation = elevation
+            // Both heights follow from the old ones.
+            const heights = [panelHeight, iconHeight]
+            DockSettings.shadowElevation = heights[0]
+            DockSettings.shadowIconElevation = heights[1]
             DockSettings.shadowIntensity = intensity
             DockSettings.shadowEnabled = true
         }
@@ -184,7 +194,8 @@ SettingsPage {
                 && DockSettings.shadowLightX === mood.lightX
                 && DockSettings.shadowLightY === mood.lightY
                 && DockSettings.shadowLightZ === mood.lightZ
-                && DockSettings.shadowElevation === mood.elevation
+                && DockSettings.shadowElevation === mood.panelHeight
+                && DockSettings.shadowIconElevation === mood.iconHeight
                 && Math.abs(DockSettings.shadowLightRadius - mood.lightRadius) < 0.01
                 && Math.abs(DockSettings.shadowIntensity - mood.intensity) < 0.001
         }
@@ -245,7 +256,8 @@ SettingsPage {
                     property real panelWidth: tileDock.width / tileDock.unit
                     property real panelHeight: tileDock.height / tileDock.unit
                     property real cornerRadius: Math.min(DockSettings.cornerRadius, panelWidth / 2, panelHeight / 2)
-                    property real elevation: mood.elevation
+                    visible: mood.panelHeight > 0
+                    property real elevation: mood.panelHeight
                     property real lightX: mood.lightX
                     property real lightY: mood.lightY
                     property real lightZ: mood.lightZ
@@ -277,6 +289,14 @@ SettingsPage {
                     floating: false
                     maxZoomFactor: 1.0
                     active: false
+                    lightX: mood.lightX
+                    lightY: mood.lightY
+                    lightZ: mood.lightZ
+                    lightRadius: mood.lightRadius
+                    shadowIntensity: mood.intensity
+                    panelCasts: true
+                    panelElevation: mood.panelHeight
+                    iconElevation: mood.iconHeight
                 }
             }
         }
@@ -298,6 +318,7 @@ SettingsPage {
                 lightZ: 500
                 lightRadius: 1.5
                 elevation: 20
+                iconElevation: 8
                 intensity: 0.45
             }
             MoodCard {
@@ -307,6 +328,7 @@ SettingsPage {
                 lightZ: 220
                 lightRadius: 4
                 elevation: 22
+                iconElevation: 9
                 intensity: 0.35
             }
             MoodCard {
@@ -316,6 +338,7 @@ SettingsPage {
                 lightZ: 200
                 lightRadius: 9
                 elevation: 28
+                iconElevation: 10
                 intensity: 0.4
             }
             MoodCard {
@@ -325,6 +348,7 @@ SettingsPage {
                 lightZ: 600
                 lightRadius: 18
                 elevation: 30
+                iconElevation: 12
                 intensity: 0.5
             }
             MoodCard {
@@ -334,6 +358,7 @@ SettingsPage {
                 lightZ: 500
                 lightRadius: 12
                 elevation: 35
+                iconElevation: 12
                 intensity: 0.28
             }
         }

@@ -145,6 +145,7 @@ Kirigami.AbstractApplicationWindow {
                 { name: i18n("Light height"), keys: ["ShadowLightZ"], words: [i18nc("search keywords", "lamp, sun, distance")] },
                 { name: i18n("Light radius"), keys: ["ShadowLightRadius"], words: [i18nc("search keywords", "lamp, soft, softness, blur, sharp")] },
                 { name: i18n("Panel elevation"), keys: ["ShadowElevation"], words: [i18nc("search keywords", "lift, depth, height, raise")] },
+                { name: i18n("Icon elevation"), keys: ["ShadowIconElevation"], words: [i18n("Icon shadow"), i18nc("search keywords", "icon drop shadow, lift, depth, height, raise")] },
                 { name: i18n("Shadow intensity"), keys: ["ShadowIntensity"],
                     words: [i18n("Strength"), i18nc("search keywords", "dark, faint, opacity, strong")] },
                 { name: i18n("Light mood"), keys: [],

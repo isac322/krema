@@ -294,10 +294,13 @@ Finding checkOrigins(const QList<TrashUndo::Item> &items, const TrashUndo::Volum
 /// The reason not to restore @p items, if any.
 Finding checkAll(const QList<TrashUndo::Item> &items, const TrashUndo::Volumes &volumes)
 {
-    // The trash last: folders may be slow, and it can change meanwhile.
+    // A folder may be slow, so the trash can change after a look at it, and a
+    // folder while many files are compared. Each comes after the other once.
     const Finding origins = checkOrigins(items, volumes);
-    const Finding trash = checkTrash(items);
-    return trash.problem != Problem::None ? trash : origins;
+    if (const Finding trash = checkTrash(items); trash.problem != Problem::None) {
+        return trash;
+    }
+    return origins.problem != Problem::None ? origins : checkOrigins(items, volumes);
 }
 
 QString explain(const Finding &found)
@@ -579,15 +582,36 @@ void TrashUndo::undo(quint64 id)
         return;
     }
     m_undoing = id;
+    if (!m_looking) {
+        check(id);
+        return;
+    }
+    // Often only the last news of the drop itself. Wait for it, but not for ever,
+    // and not after the check, which would be out of date then.
+    auto *patience = new QTimer(this);
+    const auto go = [this, id, patience]() {
+        disconnect(this, nullptr, patience, nullptr);
+        patience->stop();
+        patience->deleteLater();
+        check(id);
+    };
+    connect(this, &TrashUndo::settled, patience, go);
+    connect(patience, &QTimer::timeout, patience, go);
+    patience->start(Patience);
+}
+
+void TrashUndo::check(quint64 id)
+{
     m_news = News::Clean;
-    findVolumes(drop->items, [this, id](const Volumes &volumes) {
+    // There: only the undo in progress forgets one.
+    findVolumes(find(id)->items, [this, id](const Volumes &volumes) {
         restore(id, volumes);
     });
 }
 
 void TrashUndo::restore(quint64 id, const Volumes &volumes)
 {
-    const Drop *drop = find(id); // there: only the undo in progress forgets one
+    const Drop *drop = find(id);
     const auto look = [items = drop->items, volumes]() {
         return checkAll(items, volumes);
     };
@@ -603,21 +627,7 @@ void TrashUndo::restore(quint64 id, const Volumes &volumes)
             refresh();
             return;
         }
-        if (!m_looking) {
-            moveBack(id);
-            return;
-        }
-        // Often only the last news of the drop itself. Wait for it, but not for ever.
-        auto *patience = new QTimer(this);
-        const auto go = [this, id, patience]() {
-            disconnect(this, nullptr, patience, nullptr);
-            patience->stop();
-            patience->deleteLater();
-            moveBack(id);
-        };
-        connect(this, &TrashUndo::settled, patience, go);
-        connect(patience, &QTimer::timeout, patience, go);
-        patience->start(Patience);
+        moveBack(id);
     });
 }
 

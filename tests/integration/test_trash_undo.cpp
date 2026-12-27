@@ -22,7 +22,6 @@
 #include <QScopeGuard>
 #include <QTemporaryDir>
 #include <QTest>
-#include <QThread>
 #include <QVariantMap>
 
 #include <array>
@@ -113,6 +112,14 @@ template<typename Condition>
 bool waitFor(Condition condition)
 {
     return QTest::qWaitFor(condition, 30000);
+}
+
+/// Waits with events: a click may have to wait for a look in progress first.
+bool isReached(Gate &gate)
+{
+    return waitFor([&gate] {
+        return gate.reached.try_acquire();
+    });
 }
 
 struct Fixture {
@@ -412,7 +419,7 @@ TEST_CASE("Undo notices a file that is replaced while it checks", "[trash][undo]
             gate.release.release();
         });
         f.undo().undo(id);
-        REQUIRE(gate.reached.try_acquire_for(std::chrono::seconds(30)));
+        REQUIRE(isReached(gate));
         replaceStored(name);
         f.undo().refresh();
         REQUIRE(f.offersNothing());
@@ -439,7 +446,7 @@ TEST_CASE("Undo notices a file that is replaced while it checks", "[trash][undo]
     const QString record = QFileInfo(krema::TrashManager::homeTrash()).canonicalFilePath() + u"/info/b.txt.trashinfo"_s;
     refusedSince(check(s_recordGate, record, u"b.txt"_s), u"b.txt"_s);
 
-    // After the check, while the dock was told but is still busy looking.
+    // While the click waits for the dock, which is busy looking.
     f.write(u"c.txt"_s, "dropped");
     REQUIRE(f.drop({u"c.txt"_s}));
     const quint64 id = f.undo().current();
@@ -450,13 +457,11 @@ TEST_CASE("Undo notices a file that is replaced while it checks", "[trash][undo]
         s_recordGate.release.release();
     });
     f.undo().refresh();
-    REQUIRE(s_recordGate.reached.try_acquire_for(std::chrono::seconds(30)));
+    REQUIRE(isReached(s_recordGate));
     f.undo().undo(id);
-    QThread::sleep(std::chrono::seconds(1)); // no events: the answer has to wait
     replaceStored(u"c.txt"_s);
     f.undo().refresh();
     refusedSince({id, before}, u"c.txt"_s);
-    CHECK(f.server.bodies.value(before).contains(u"Trash is changing right now"_s));
 }
 
 TEST_CASE("Undo does not take a look that never ended for a clean one", "[trash][undo]")
@@ -473,20 +478,35 @@ TEST_CASE("Undo does not take a look that never ended for a clean one", "[trash]
         s_recordGate.release.release();
     });
     f.undo().refresh();
-    REQUIRE(s_recordGate.reached.try_acquire_for(std::chrono::seconds(30)));
+    REQUIRE(isReached(s_recordGate));
     f.undo().undo(id);
-    QThread::sleep(std::chrono::seconds(1)); // the check of undo() ends, and finds the file
     replaceStored(u"a.txt"_s);
     // The look stays closed until it is given up.
     REQUIRE(waitFor([&] {
         return !f.server.bodies.isEmpty();
     }));
-    const QString reason = f.server.bodies.first();
-    INFO(reason.toStdString());
-    // The second if there was late news after all.
-    CHECK((reason.contains(u"cannot be reached now"_s) || reason.contains(u"Trash is changing right now"_s)));
     CHECK(f.refused(u"changed or replaced"_s, id));
     CHECK(f.read(u"a.txt"_s) == "-");
+    CHECK(stored() == QStringList{u"a.txt"_s});
+}
+
+TEST_CASE("Undo notices a folder that is replaced while it looks at the trash", "[trash][undo]")
+{
+    Fixture f;
+    f.write(u"folder/a.txt"_s, "dropped");
+    REQUIRE(f.drop({u"folder/a.txt"_s}));
+    const quint64 id = f.undo().current();
+    s_recordGate.arm(QFileInfo(krema::TrashManager::homeTrash()).canonicalFilePath() + u"/info/a.txt.trashinfo"_s);
+    f.undo().undo(id);
+    REQUIRE(isReached(s_recordGate));
+    const bool replaced = QDir().rename(f.path(u"folder"_s), f.path(u"away"_s)) && QDir().mkdir(f.path(u"folder"_s));
+    s_recordGate.release.release();
+    REQUIRE(replaced);
+    REQUIRE(waitFor([&] {
+        return !f.server.bodies.isEmpty() || stored().isEmpty();
+    }));
+    CHECK(f.refused(u"another folder now"_s, id));
+    CHECK(f.read(u"folder/a.txt"_s) == "-");
     CHECK(stored() == QStringList{u"a.txt"_s});
 }
 
@@ -500,7 +520,7 @@ TEST_CASE("Undo waits for news that change nothing", "[trash][undo]")
     REQUIRE(f.drop({u"a.txt"_s}));
     s_recordGate.arm(QFileInfo(krema::TrashManager::homeTrash()).canonicalFilePath() + u"/info/a.txt.trashinfo"_s);
     f.undo().refresh();
-    REQUIRE(s_recordGate.reached.try_acquire_for(std::chrono::seconds(30)));
+    REQUIRE(isReached(s_recordGate));
     f.undo().undo(f.undo().current());
     CHECK(f.refused(u"another undo is still running"_s, older));
     CHECK(f.read(u"a.txt"_s) == "-"); // still waiting

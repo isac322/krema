@@ -107,7 +107,7 @@ private:
         QList<Item> items;
     };
 
-    /// What the looks of refresh() found since undo() began.
+    /// What the looks of refresh() found since check() began.
     enum class News {
         Clean, ///< every one, also if there was none, that all files are there
         Unclear, ///< one did not find out
@@ -118,6 +118,9 @@ private:
     /// Ask KIO where the trash of each volume is. Empty if it does not answer,
     /// or if @p items are all in the home trash.
     void findVolumes(const QList<Item> &items, const std::function<void(const Volumes &)> &done);
+    /// The steps of undo(), which first waits for refresh(). Nothing waits between
+    /// the end of the check in restore() and KIO's undo.
+    void check(quint64 id);
     void restore(quint64 id, const Volumes &volumes);
     /// The end of restore(), whose own check found every file: start KIO's undo,
     /// unless a look of refresh() since then found otherwise, did not find out or
@@ -128,7 +131,7 @@ private:
 
     QList<Drop> m_drops;
     quint64 m_offered = 0; ///< last drop, unless some of it is known to have left the trash
-    quint64 m_undoing = 0; ///< drop that undo() is checking
+    quint64 m_undoing = 0; ///< drop of the undo() in progress
     News m_news = News::Clean;
     bool m_looking = false;
     bool m_lookAgain = false;

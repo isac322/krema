@@ -16,6 +16,7 @@
 - preview-task-index: Preview thumbnails keep their initial displayed order and exact native targets after pinned/running partitioning
 
 ## Affected Files
+- src/app/application.cpp
 - src/qml/main.qml
 - src/config/krema.kcfg
 - src/models/dockactions.h
@@ -543,3 +544,22 @@ another running application sits in front of it in the dock.
 **Verification:** AT-SPI (popup extents), KWin window list (preview surface), screenshots
 
 **Automated:** `tests/qml/tst_preview_popup.qml::test_popupFitsTheRoomBesideTheDock`
+
+---
+
+## TC PREV-018: Previews leave a realtime limit to live with
+
+**Precondition:** The desktop portal reports a realtime budget (`RTTimeUSecMax` of `org.freedesktop.portal.Realtime`) of 0, as without rtkit; then one of 200000.
+
+**Steps:**
+1. Start Krema, open a window and hover its icon until the preview shows the window.
+2. Read "Max realtime timeout" in `/proc/<pid of Krema>/limits`.
+3. Middle-click the icon and read the environment of the new instance.
+
+**Expected:**
+- The limit is not 0: at 0 the kernel kills Krema sooner or later
+- The new instance has `DISABLE_RTKIT` only with the budget of 0
+
+**Verification:** `/proc`, a stand-in for the portal
+
+**Automated:** `tests/appium/test_03_preview.py::test_prev018_preview_leaves_a_realtime_limit_to_live_with`

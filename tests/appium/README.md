@@ -524,6 +524,7 @@ Tier 3 runs the Tier 2 Appium scenarios against installed distro packages.
 | MOUSE-020 | `tests/qml/tst_dock_glide.qml`, `tst_dock_glide_targets.qml`, `tst_dock_glide_anchors.qml` (ctest `qml_tst_dock_glide*`) | Activated rows against the icon drawn under the pointer and the one that comes to rest there | Tier 1 coverage; wakeups and on-screen pixels are checked manually |
 | PREV-010 | `tests/appium/test_10_task_zone_input.py::test_prev010_last_thumbnail_and_other_app_pin_transitions` (horizontal three-thumbnail and vertical two-thumbnail invocations) | Ordered grouped window IDs/titles, every-slot physical selection and exact KWin activation, AT-SPI preview state | Strict partition/order/index/pin-transition coverage with thumbnail-center reachability in the native input surface. PREV-011 covers whole-popup/thumbnail containment. Image/RHI/DRM/default-timing unverified |
 | PREV-017 | `tests/qml/tst_preview_popup.qml::test_popupFitsTheRoomBesideTheDock` | Popup and thumbnail size for the room beside the dock | component coverage; native surfaces on small outputs are a manual check |
+| PREV-018 | `test_03_preview.py::test_prev018_preview_leaves_a_realtime_limit_to_live_with` | `/proc/<pid>/limits` and `environ`, stand-in for the desktop portal (`tools/realtime_portal.py`) | pass for the budgets 0 and 200000 |
 The Tier 1 QML names are:
 `test_groupPreviewClickShowsPopupAndSuppressesTooltip`,
 `test_groupPreviewClickStopsDelayedTooltip`,

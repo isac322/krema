@@ -32,8 +32,15 @@
 #include <KSignalHandler>
 
 #include <QAction>
+#include <QDBusConnection>
+#include <QDBusMessage>
+#include <QDBusPendingCallWatcher>
+#include <QDBusPendingReply>
+#include <QDBusServiceWatcher>
+#include <QDBusVariant>
 #include <QIcon>
 #include <QLoggingCategory>
+#include <QPointer>
 #include <QQuickStyle>
 #include <QtQml>
 
@@ -204,6 +211,66 @@ void Application::migrateLegacySettings(KremaSettings *settings)
     }
 }
 
+namespace
+{
+
+// The realtime portal can report a budget of 0 µs: without rtkit, or when it
+// could not ask rtkit at its own start (flatpak/xdg-desktop-portal#2110).
+// PipeWire then sets RLIMIT_RTTIME to 0 for the whole process with the first
+// window preview, and the kernel answers that with SIGKILL sooner or later, also
+// without realtime threads. Previews need none, so PipeWire is kept from asking
+// until the portal gives another answer. Launched apps inherit the variable:
+// only a budget of 0, which would kill them as well, may leave it set.
+// PipeWire's development branch after 1.6 still takes the 0, but no longer
+// reads the variable.
+void keepPipeWireFromZeroRealtimeLimit(QObject *parent)
+{
+    static constexpr const char *variable = "DISABLE_RTKIT";
+    if (qEnvironmentVariableIsSet(variable)) {
+        return; // the user's choice
+    }
+    qputenv(variable, "1");
+
+    const QString portal = QStringLiteral("org.freedesktop.portal.Desktop");
+    auto ask = [parent, portal, question = QPointer<QDBusPendingCallWatcher>()]() mutable {
+        delete question; // an answer of the previous portal no longer counts
+        QDBusMessage get = QDBusMessage::createMethodCall(portal,
+                                                          QStringLiteral("/org/freedesktop/portal/desktop"),
+                                                          QStringLiteral("org.freedesktop.DBus.Properties"),
+                                                          QStringLiteral("Get"));
+        get << QStringLiteral("org.freedesktop.portal.Realtime") << QStringLiteral("RTTimeUSecMax");
+        // PipeWire asks a running portal only.
+        get.setAutoStartService(false);
+        question = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(get), parent);
+        QObject::connect(question, &QDBusPendingCallWatcher::finished, parent, [](QDBusPendingCallWatcher *answered) {
+            answered->deleteLater();
+            const QDBusPendingReply<QDBusVariant> budget = *answered;
+            // There is nothing to ask, so PipeWire gets no 0 either. After any
+            // other error, like a timeout, it still might.
+            static const QStringList nothingToAsk{
+                QStringLiteral("org.freedesktop.DBus.Error.NameHasNoOwner"),
+                QStringLiteral("org.freedesktop.DBus.Error.ServiceUnknown"),
+                QStringLiteral("org.freedesktop.DBus.Error.UnknownObject"),
+                QStringLiteral("org.freedesktop.DBus.Error.UnknownInterface"),
+                QStringLiteral("org.freedesktop.DBus.Error.UnknownMethod"),
+                QStringLiteral("org.freedesktop.DBus.Error.UnknownProperty"),
+                QStringLiteral("org.freedesktop.DBus.Error.InvalidArgs"), // GDBus: no such interface or property
+            };
+            if (budget.isError() ? nothingToAsk.contains(budget.error().name()) : budget.value().variant().toLongLong() != 0) {
+                qunsetenv(variable);
+            }
+        });
+    };
+    auto *owner = new QDBusServiceWatcher(portal, QDBusConnection::sessionBus(), QDBusServiceWatcher::WatchForOwnerChange, parent);
+    ask(); // before the copy below, which has to know this question
+    QObject::connect(owner, &QDBusServiceWatcher::serviceOwnerChanged, parent, [ask]() mutable {
+        qputenv(variable, "1");
+        ask();
+    });
+}
+
+} // namespace
+
 int Application::run(const KAboutData &aboutData)
 {
     // Ensure Qt Quick Controls use the KDE Plasma style (needed for Kirigami theming)
@@ -236,6 +303,8 @@ int Application::run(const KAboutData &aboutData)
     // LayerShellQt::Shell::useLayerShell() (it only sets this variable); must
     // happen before the first QWindow is created.
     qputenv("QT_WAYLAND_SHELL_INTEGRATION", "layer-shell");
+
+    keepPipeWireFromZeroRealtimeLimit(this);
 
     // Load settings from KConfig (~/.config/kremarc)
     m_settings = std::make_unique<KremaSettings>();

@@ -10,6 +10,10 @@ events for ``Accessible.announce``.
 
 from __future__ import annotations
 
+import os
+import signal
+import subprocess
+import sys
 import time
 import warnings
 from pathlib import Path
@@ -706,3 +710,43 @@ def test_qa_prev02_popup_geometry_after_a_hidden_first_read(krema: Krema, apps: 
     krema.move_away()
     assert Rect.of(popup)[2:] == (0, 0)
     assert not has_state(popup, "showing")
+
+
+# ---------------------------------------------------------------- PREV-018
+
+
+@pytest.mark.no_krema_autostart
+@pytest.mark.parametrize("budget", [0, 200000])
+def test_prev018_preview_leaves_a_realtime_limit_to_live_with(
+    krema: Krema, apps: TestWindows, monkeypatch: pytest.MonkeyPatch, budget: int
+) -> None:
+    """PipeWire takes the portal's budget as the limit of the whole process, and at 0 the kernel kills it."""
+    _require_capture()
+    monkeypatch.delenv("DISABLE_RTKIT", raising=False)
+    tool = Path(__file__).parent / "tools/realtime_portal.py"
+    with subprocess.Popen([sys.executable, str(tool), str(budget)], stdout=subprocess.PIPE, text=True) as portal:
+        try:
+            assert portal.stdout.readline() == "ready\n"
+            krema.start()
+            apps.open("Red", color="red")
+            krema.wait_for_item("Red")
+            pv.open_by_hover(krema, "Red")
+            _wait_thumbnail_color(krema, "Red", pv.is_red, "prev018")
+
+            limits = Path(f"/proc/{krema.process.pid}/limits")
+            hard = wait_stable(
+                lambda: next(line.split()[4] for line in limits.open() if line.startswith("Max realtime timeout"))
+            )
+            assert hard != "0"
+
+            # A launched application may use realtime threads wherever there is a budget.
+            before = {w.pid for w in kwin.app_windows()}
+            krema.click_item("Red", button="middle")
+            launched = wait_until(
+                lambda: next((w for w in kwin.app_windows() if w.app_id == env.TEST_APP_ID and w.pid not in before), None), message="window of the new instance"
+            )
+            environment = Path(f"/proc/{launched.pid}/environ").read_bytes().split(b"\0")
+            os.kill(launched.pid, signal.SIGTERM)
+            assert (b"DISABLE_RTKIT=1" in environment) == (budget == 0)
+        finally:
+            portal.terminate()

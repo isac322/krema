@@ -13,6 +13,7 @@ add_executable(krema_unit_tests
     test_panel_inset.cpp
     test_output_order.cpp
     test_attention_reveal.cpp
+    test_minimize_target.cpp
     test_background_opacity.cpp
     test_border_color.cpp
     test_decorations.cpp

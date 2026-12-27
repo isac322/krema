@@ -8,7 +8,7 @@
 - settings-visual-pickers: Card pickers (ChoiceCard) and screen edge radios that work by mouse, keyboard, and AT-SPI
 - settings-click-actions: Independent single and grouped left-click choices
 - settings-click-persistence: Six policy pairs apply live, save, and restore
-- settings-behavior: Visibility mode cards, reservation, dodge and delay controls, reveal trigger (screen edge or dock position), showing the hidden dock when an app calls
+- settings-behavior: Visibility mode cards, reservation, dodge and delay controls, reveal trigger (screen edge or dock position), showing the hidden dock when an app calls or a window is minimized
 - settings-monitors: Monitor mode cards, selected display switches and temporary fallback, follow trigger, screen transition, virtual desktop display mode (Displays & Desktops page)
 - settings-reserve-screen-space: Independent Always Visible reservation switch applies to maximized windows live and persists
 - settings-separate-launchers: Optional pinned/running sections apply live and persist without duplicating running pinned apps
@@ -1384,3 +1384,42 @@ is covered by VIS-012.
 
 **Verification:** AT-SPI (card selection, item description), `kremarc`, and a changed process identity after restart
 **Automated:** `tests/appium/test_06_settings.py::test_set034_open_windows_number_is_live_and_persists` covers steps 1-5. `tests/qml/tst_dockitem_indicators.qml` covers the rendered number, states, placement on all four edges and distance from badges.
+
+---
+
+## TC SET-035: Minimizing a window can show the hidden dock
+
+**Precondition:** A fresh configuration (no `RevealOnMinimize` key), visibility
+mode `Always visible`, one app window. Open Settings → Behavior.
+
+**Steps:**
+1. Look at the group "When a window is minimized".
+2. Select "Auto hide", then switch on "Show the dock when a window is minimized"
+   and watch the stage. Repeat in "Dodge windows", also with "Only dodge active
+   window", and with the dock on each edge.
+3. Switch it off or press Ctrl+Z while the stage still acts, or resize the window.
+4. Press Ctrl+Z and Ctrl+Shift+Z, then use Restore Defaults.
+5. Search for "magic lamp".
+6. Select "Auto hide" again, which Restore Defaults undid, switch it on, close
+   Settings and minimize the app window.
+7. Restart Krema and reopen the page.
+
+**Expected:**
+- Step 1: the group is disabled and says it applies to Auto hide and Dodge
+  windows. In both of these it is enabled, and off by default.
+- Step 2: a pointer clicks the minimize button of the miniature window. The
+  hidden miniature dock slides in as the window flies to its icon, and hides
+  again. In Dodge windows a second window covers the dock.
+- Step 3: the scene ends at once.
+- Step 4: the switch is one undo step and is off after Restore Defaults.
+- Step 5: the search leads to the switch.
+- Step 6: the real dock comes out and hides again, without a restart.
+- Step 7: the switch is still on.
+
+**Verification:** AT-SPI (switch state), `kremarc` (`RevealOnMinimize`),
+screenshots of the stage.
+**Automated:** `tests/appium/test_06_settings.py::test_set035_minimize_reveal_applies_to_hiding_modes_autosaves_and_persists`
+covers steps 1 and 4 to 7 in `Auto hide`.
+`tests/qml/tst_settings_behavior.qml` covers the scene of step 2 and switching
+off in step 3, also by undo. The other edges are manual checks.
+The real dock is covered by VIS-013.

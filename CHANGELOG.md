@@ -7,10 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Added **Show the dock when a window is minimized** to the Behavior settings for Auto hide and Dodge windows: the hidden dock comes out while the window flies to its icon, so effects like Magic Lamp no longer end at an empty spot, and hides again. With several docks only the one the window flies to comes out. Off by default (#204).
+
 ### Fixed
 
 - Kept the dock visible while Show Desktop (Meta+D) is active in Dodge windows; the windows it hid still counted as covering the dock.
 - Fixed a file dropped on an app opening a broken web address instead of the file while the system was busy (Qt 6.12.0 and 6.12.1)
+- Made "Toggle Dock" hide a dock that came out for an app that calls when the dock on the first monitor never hides; it did nothing before.
+- Kept the dock in "Follow active display" where it is when the focus moved to another monitor and right back.
 
 ## [0.15.0] - 2026-12-27
 

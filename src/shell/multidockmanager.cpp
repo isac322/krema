@@ -13,6 +13,7 @@
 #include "dockvisibilitycontroller.h"
 #include "edgetrigger.h"
 #include "krema.h"
+#include "minimizewatcher.h"
 #include "models/dockactions.h"
 #include "models/dockmodel.h"
 #include "platform/dockplatform.h"
@@ -27,12 +28,34 @@
 #include <QScreen>
 
 #include <algorithm>
+#include <chrono>
+#include <limits>
 #include <utility>
 
 Q_LOGGING_CATEGORY(lcMultiDock, "krema.shell.multidock", QtInfoMsg)
 
 namespace krema
 {
+
+namespace
+{
+
+// Outlasts KWin's minimize animations at the default animation speed.
+constexpr std::chrono::milliseconds kMinimizeReveal{1500};
+
+/// Where KWin has the surface of a dock that can hide: along the whole edge.
+QRect surfaceGeometry(const DockView *view, const QRect &screen)
+{
+    QRect rect(screen.topLeft(), view->size());
+    if (view->edge() == static_cast<int>(DockPlatform::Edge::Bottom)) {
+        rect.moveBottom(screen.bottom());
+    } else if (view->edge() == static_cast<int>(DockPlatform::Edge::Right)) {
+        rect.moveRight(screen.right());
+    }
+    return rect;
+}
+
+} // namespace
 
 MultiDockManager::MultiDockManager(KremaSettings *settings, DockModel *model, NotificationTracker *tracker, QObject *parent)
     : QObject(parent)
@@ -49,9 +72,7 @@ MultiDockManager::MultiDockManager(KremaSettings *settings, DockModel *model, No
     // Debounce follow-active screen switches (prevents flicker on rapid Alt+Tab)
     m_followActiveDebounce.setSingleShot(true);
     m_followActiveDebounce.setInterval(300);
-    connect(&m_followActiveDebounce, &QTimer::timeout, this, [this]() {
-        setActiveScreen(std::exchange(m_pendingScreen, nullptr));
-    });
+    connect(&m_followActiveDebounce, &QTimer::timeout, this, &MultiDockManager::followActive);
 
     // Monitor screen lifecycle
     connect(qApp, &QGuiApplication::screenAdded, this, &MultiDockManager::onScreenAdded);
@@ -64,6 +85,8 @@ MultiDockManager::MultiDockManager(KremaSettings *settings, DockModel *model, No
             reconcileSelectedScreens();
         }
     });
+
+    connect(m_settings, &KremaSettings::RevealOnMinimizeChanged, this, &MultiDockManager::updateMinimizeWatcher);
 
     // The Trash is moved on the dock and in Settings.
     connect(m_model, &DockModel::trashMoved, this, [this] {
@@ -87,6 +110,46 @@ void MultiDockManager::setAttentionReveal(AttentionReveal *reveal)
     };
     connect(reveal, &AttentionReveal::revealingChanged, this, update);
     connect(reveal, &AttentionReveal::pendingAppsChanged, this, update);
+}
+
+void MultiDockManager::updateMinimizeWatcher()
+{
+    const bool needed = m_settings->revealOnMinimize() && std::ranges::any_of(m_shells, [](const auto &entry) {
+                            return entry.second->view()->visibilityController()->mode() != static_cast<int>(DockPlatform::VisibilityMode::AlwaysVisible);
+                        });
+    if (needed == (m_minimizeWatcher != nullptr)) {
+        return;
+    }
+    if (needed) {
+        m_minimizeWatcher = std::make_unique<MinimizeWatcher>(m_model);
+        connect(m_minimizeWatcher.get(), &MinimizeWatcher::windowMinimized, this, &MultiDockManager::revealForMinimize);
+        return;
+    }
+    m_minimizeWatcher.reset();
+    for (const auto &[screen, shell] : m_shells) {
+        shell->view()->visibilityController()->releaseReveal(DockVisibilityController::Reveal::Minimize);
+    }
+}
+
+void MultiDockManager::revealForMinimize(const QRect &window)
+{
+    // Every dock on screen has an icon for the window; KWin takes the nearest.
+    DockView *target = nullptr;
+    int targetDistance = std::numeric_limits<int>::max();
+    for (const auto &[screen, shell] : m_shells) {
+        auto *view = shell->view();
+        if (!view->isVisible()) {
+            continue;
+        }
+        const int distance = m_minimizeWatcher->targetDistance(window, surfaceGeometry(view, screen->geometry()));
+        if (distance < targetDistance) {
+            target = view;
+            targetDistance = distance;
+        }
+    }
+    if (target) {
+        target->visibilityController()->holdReveal(DockVisibilityController::Reveal::Minimize, kMinimizeReveal);
+    }
 }
 
 void MultiDockManager::initialize()
@@ -170,6 +233,25 @@ DockShell *MultiDockManager::activeShell() const
     return primaryShell();
 }
 
+void MultiDockManager::toggleDock()
+{
+    // All of them first: hiding one dock dismisses the attention on every other.
+    QList<DockVisibilityController *> revealed;
+    for (const auto &[screen, shell] : m_shells) {
+        auto *visibility = shell->view()->visibilityController();
+        if (shell->view()->isVisible() && visibility->isRevealed()) {
+            revealed.append(visibility);
+        }
+    }
+    if (!revealed.isEmpty()) {
+        for (auto *visibility : std::as_const(revealed)) {
+            visibility->hide();
+        }
+    } else if (auto *shell = activeShell()) {
+        shell->view()->visibilityController()->toggleVisibility();
+    }
+}
+
 DockShell *MultiDockManager::shellAtCursor() const
 {
     if (m_mode == FollowActive) {
@@ -200,6 +282,7 @@ void MultiDockManager::applyMode()
     // Stop follow-active tracking when switching modes
     m_followActiveDebounce.stop();
     m_pendingScreen = nullptr;
+    m_focusMoved = false;
     m_activeScreen = nullptr;
     m_edgeTriggers.clear();
 
@@ -318,8 +401,16 @@ DockShell *MultiDockManager::createShellForScreen(QScreen *screen)
     // Forward pinned launcher changes from this shell to the manager-level signal
     connect(shell->actions(), &DockActions::pinnedLaunchersChanged, this, &MultiDockManager::pinnedLaunchersChanged);
 
+    connect(shell->view()->visibilityController(), &DockVisibilityController::modeChanged, this, &MultiDockManager::updateMinimizeWatcher);
+    connect(shell->view()->visibilityController(), &DockVisibilityController::minimizeRevealEnded, this, [this] {
+        if (m_focusMoved) {
+            m_followActiveDebounce.start();
+        }
+    });
+
     auto *shellPtr = shell.get();
     m_shells.emplace(screen, std::move(shell));
+    updateMinimizeWatcher();
     return shellPtr;
 }
 
@@ -338,6 +429,7 @@ void MultiDockManager::destroyShellForScreen(QScreen *screen)
     if (auto it = m_shells.find(screen); it != m_shells.end()) {
         qCInfo(lcMultiDock) << "Destroying dock shell for screen:" << screen->name();
         m_shells.erase(it);
+        updateMinimizeWatcher();
     }
 }
 
@@ -435,6 +527,7 @@ void MultiDockManager::setActiveScreen(QScreen *screen)
     }
 
     // Show new active shell
+    m_focusMoved = false;
     m_activeScreen = screen;
     setShellVisible(it->second.get(), true);
     updateEdgeTriggers();
@@ -446,6 +539,25 @@ void MultiDockManager::scheduleActiveScreen(QScreen *screen)
     m_followActiveDebounce.start();
 }
 
+void MultiDockManager::followActive()
+{
+    if (auto *screen = std::exchange(m_pendingScreen, nullptr)) {
+        setActiveScreen(screen);
+        return;
+    }
+    if (!m_focusMoved) {
+        return;
+    }
+    // Minimizing the active window moves the focus, perhaps to another screen,
+    // while the window still flies to this dock: minimizeRevealEnded() returns.
+    const auto active = m_shells.find(m_activeScreen);
+    if (active != m_shells.end() && active->second->view()->visibilityController()->isRevealHeld(DockVisibilityController::Reveal::Minimize)) {
+        return;
+    }
+    m_focusMoved = false;
+    setActiveScreen(focusedScreen());
+}
+
 void MultiDockManager::onEdgeTriggerHovered(QScreen *screen, bool hovered)
 {
     if (m_mode != FollowActive || screen == m_activeScreen) {
@@ -453,9 +565,9 @@ void MultiDockManager::onEdgeTriggerHovered(QScreen *screen, bool hovered)
     }
 
     if (!hovered) {
-        // Left the edge before the debounce elapsed: stay put.
+        // Left the edge before the debounce elapsed: stay put, unless the
+        // focus moved as well.
         if (m_pendingScreen == screen) {
-            m_followActiveDebounce.stop();
             m_pendingScreen = nullptr;
         }
         return;
@@ -484,11 +596,19 @@ void MultiDockManager::onActiveWindowChanged()
     if (m_mode != FollowActive) {
         return;
     }
+    // followActive() looks where the focus is by then: it may have returned.
+    if (auto *screen = focusedScreen(); screen && screen != m_activeScreen) {
+        m_pendingScreen = nullptr;
+        m_focusMoved = true;
+        m_followActiveDebounce.start();
+    }
+}
 
-    // Find the active task's screen geometry
-    auto *tasksModel = m_model->tasksModel();
+QScreen *MultiDockManager::focusedScreen() const
+{
+    const auto *tasksModel = m_model->tasksModel();
     for (int i = 0; i < tasksModel->rowCount(); ++i) {
-        auto idx = tasksModel->index(i, 0);
+        const auto idx = tasksModel->index(i, 0);
         if (!idx.data(tasks::roles().IsActive).toBool()) {
             continue;
         }
@@ -498,17 +618,12 @@ void MultiDockManager::onActiveWindowChanged()
             continue;
         }
 
-        QRect screenGeo = idx.data(tasks::roles().ScreenGeometry).toRect();
-        if (screenGeo.isEmpty()) {
-            continue;
+        const QRect screenGeo = idx.data(tasks::roles().ScreenGeometry).toRect();
+        if (!screenGeo.isEmpty()) {
+            return QGuiApplication::screenAt(screenGeo.center());
         }
-
-        auto *targetScreen = QGuiApplication::screenAt(screenGeo.center());
-        if (targetScreen && targetScreen != m_activeScreen) {
-            scheduleActiveScreen(targetScreen);
-        }
-        break;
     }
+    return nullptr;
 }
 
 void MultiDockManager::setShellVisible(DockShell *shell, bool visible)

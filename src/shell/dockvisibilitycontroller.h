@@ -9,6 +9,8 @@
 #include "platform/kwinpointermotionwatcher.h"
 #include "platform/kwinshowdesktopwatcher.h"
 #include <QRect>
+#include <array>
+#include <chrono>
 #include <memory>
 #include <optional>
 
@@ -45,6 +47,12 @@ class DockVisibilityController : public QObject
     /// Apps the dock is shown for; see isAttentionPending().
     Q_PROPERTY(QStringList attentionApps READ attentionApps NOTIFY attentionAppsChanged)
 public:
+    /// Why a hidden dock is shown although its mode would hide it.
+    enum class Reveal {
+        Attention, ///< an app wants attention (see AttentionReveal)
+        Minimize, ///< a window is minimizing to its icon (see MinimizeWatcher)
+    };
+
     explicit DockVisibilityController(DockPlatform *platform,
                                       QAbstractItemModel *tasksModel,
                                       QObject *virtualDesktopInfo,
@@ -65,6 +73,19 @@ public:
     /// Toggle dock visibility. Used by global shortcut.
     /// In AlwaysVisible mode this is a no-op.
     Q_INVOKABLE void toggleVisibility();
+
+    /// Hide the dock as toggleVisibility() does, whatever shows it.
+    void hide();
+
+    /// Hold the dock shown for @p reason until releaseReveal() or, unless it
+    /// is zero, for @p duration from now. Each reason holds it on its own; the
+    /// user hiding the dock ends all of them.
+    void holdReveal(Reveal reason, std::chrono::milliseconds duration = {});
+    void releaseReveal(Reveal reason);
+    [[nodiscard]] bool isRevealHeld(Reveal reason) const;
+    /// Whether a reveal holds a dock that can hide, also while something else
+    /// (the pointer, no window to dodge) shows it too.
+    [[nodiscard]] bool isRevealed() const;
 
     /// Hold the dock shown for the attention of @p apps, or return to the
     /// mode's behavior. Never changes focus or keyboard interactivity.
@@ -149,6 +170,8 @@ Q_SIGNALS:
     void attentionAppsChanged();
     /// The user hid the dock while it was shown for attention.
     void attentionDismissed();
+    /// The time for a minimized window is over or was cut short.
+    void minimizeRevealEnded();
     void modeChanged();
     void panelRectChanged();
     /// The pointer moved (anywhere on screen) during keyboard navigation.
@@ -157,6 +180,8 @@ Q_SIGNALS:
 private:
     void evaluateVisibility();
     void setVisible(bool visible);
+    void cancelReveals();
+    void setShownByUser(bool show);
 
     /// Check if any window overlaps the dock geometry. None does while KWin
     /// shows the desktop.
@@ -253,8 +278,11 @@ private:
     QRect m_crossingPath; // as KWin watches it
     bool m_watchingEdge = false;
 
-    // Held shown because an app wants attention (see AttentionReveal)
-    bool m_attentionRevealed = false;
+    struct RevealHold {
+        bool held = false;
+        QTimer expiry;
+    };
+    std::array<RevealHold, 2> m_reveals; // indexed by Reveal
     QStringList m_attentionApps;
 
     // Interaction lock: dock stays visible while context menu / settings window is open

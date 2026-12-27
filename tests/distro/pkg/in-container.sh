@@ -66,6 +66,9 @@ phase build-deps sh "$packages" builddeps
 # independent of the versioned source directory too (it only affects the
 # DW_AT_comp_dir of a cache hit's debug info).
 if [[ -d /ccache ]] && command -v ccache >/dev/null; then
+    # The compiler by its content: its time stamp differs between the image and
+    # its mounted files (rootfs.sh).
+    export CCACHE_COMPILERCHECK=content
     export CCACHE_DIR=/ccache CCACHE_BASEDIR=/work CCACHE_NOHASHDIR=1
     export CCACHE_MAXSIZE="${CCACHE_MAXSIZE:-500M}"
     export CMAKE_C_COMPILER_LAUNCHER=ccache CMAKE_CXX_COMPILER_LAUNCHER=ccache

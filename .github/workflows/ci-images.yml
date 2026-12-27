@@ -8,6 +8,8 @@
 #   runtime-<target>-<hash>  distro-e2e.yml test harness (no krema in it)
 #   builder-<target>-<hash>  build-package.sh packaging toolchain + build deps
 #   ctest-fedora-43-<hash>   e2e.yml "Build & tests" (tests/appium/Dockerfile)
+#   rootfs-<target>-<hash>   the files of runtime and builder in one, which the
+#   rootfs-ctest-...         jobs mount (rootfs.sh); the same for ctest
 #   vgem-<kernel>-<hash>     FROM scratch, /vgem.ko built on the runner kernel
 #
 # Consumers never depend on this workflow for correctness: a ref missing
@@ -25,8 +27,8 @@
 #     version skew. The rolling targets additionally run a full upgrade at
 #     job time, which a daily image keeps small;
 #   * workflow_dispatch with `force`.
-# runtime and builder of one target share one hash and are always rebuilt
-# and pushed together, so a package is never built against an older Qt
+# runtime, builder and rootfs of one target share one hash and are always
+# rebuilt and pushed together, so a package is never built against an older Qt
 # (krema uses Qt private API) than the runtime it is installed into.
 #
 # ccache seeding: each target job then runs the real package build once
@@ -42,8 +44,8 @@
 # Retention (job `prune`, schedule and dispatch only): daily rebuilds move
 # tags and leave the previous versions untagged, and a changed image input
 # leaves the old hash's tags behind. Deleted: untagged versions older than
-# 2 days, and versions whose every tag is a runtime-/builder-/ctest-/vgem-
-# tag not updated for 14 days (superseded hashes; an open pull request
+# 2 days, and versions whose every tag is a runtime-/builder-/ctest-/rootfs-/
+# vgem- tag not updated for 14 days (superseded hashes; an open pull request
 # still on an old hash builds it locally). Never deleted: anything updated
 # in the last 2 days, and the refs this tree currently computes with the
 # images they list (the vgem ref for the runner kernel is rebuilt only when
@@ -167,9 +169,10 @@ jobs:
         run: |
           runtime="$(tests/distro/image-ref.sh runtime "$TARGET")"
           builder="$(tests/distro/image-ref.sh builder "$TARGET")"
+          rootfs="$(tests/distro/image-ref.sh rootfs "$TARGET")"
           exists() { docker manifest inspect "$1" >/dev/null 2>&1; }
           if [[ $FORCE == true ]]; then reason="forced"
-          elif ! exists "$runtime" || ! exists "$builder"; then reason="missing in ghcr.io"
+          elif ! exists "$runtime" || ! exists "$builder" || ! exists "$rootfs"; then reason="missing in ghcr.io"
           elif [[ $EVENT == schedule ]]; then reason="daily refresh"
           else reason=
           fi
@@ -200,6 +203,9 @@ jobs:
           t0=$SECONDS
           tests/distro/build-ci-image.sh builder "$TARGET" >/dev/null
           echo "[ci-images] builder built and pushed: $((SECONDS - t0))s"
+          t0=$SECONDS
+          tests/distro/rootfs.sh publish "$TARGET" >/dev/null
+          echo "[ci-images] rootfs built and pushed: $((SECONDS - t0))s"
 
       - name: Restore ccache
         uses: actions/cache/restore@v6
@@ -254,13 +260,16 @@ jobs:
         run: |
           ref="$(tests/distro/image-ref.sh ctest)"
           if [[ $FORCE == true ]]; then reason="forced"
-          elif ! docker manifest inspect "$ref" >/dev/null 2>&1; then reason="missing in ghcr.io"
+          elif ! docker manifest inspect "$ref" >/dev/null 2>&1 ||
+              ! docker manifest inspect "$(tests/distro/image-ref.sh rootfs ctest)" >/dev/null 2>&1; then
+            reason="missing in ghcr.io"
           elif [[ $EVENT == schedule ]]; then reason="daily refresh"
           else echo "$ref: up to date, not rebuilt"; exit 0
           fi
           echo "$ref: $reason"
           t0=$SECONDS
           tests/distro/build-ci-image.sh ctest >/dev/null
+          tests/distro/rootfs.sh publish ctest >/dev/null
           echo "[ci-images] ctest built and pushed: $((SECONDS - t0))s"
 
   vgem:
@@ -338,16 +347,18 @@ jobs:
             for t in $(awk -F '\t' '/^[[:space:]]*#/ || NF < 4 { next } { print $1 }' tests/distro/targets.tsv) arch; do
               tests/distro/image-ref.sh runtime "$t"
               tests/distro/image-ref.sh builder "$t"
+              tests/distro/image-ref.sh rootfs "$t"
             done
             tests/distro/image-ref.sh ctest
+            tests/distro/image-ref.sh rootfs ctest
             tests/distro/image-ref.sh vgem
           )"
           keep_json="$(python3 -c 'import json,sys; print(json.dumps([r.rsplit(":", 1)[1] for r in sys.stdin.read().split()]))' <<<"$keep")"
-          # 2 refs per distro target (targets.tsv rows + arch) + ctest + vgem;
+          # 3 refs per distro target (targets.tsv rows + arch) + 2 ctest + vgem;
           # fewer means image-ref.sh failed, and pruning would then hit
           # current refs.
           rows=$(awk -F '\t' '/^[[:space:]]*#/ || NF < 4 { next } { n++ } END { print n + 0 }' tests/distro/targets.tsv)
-          want=$(( 2 * (rows + 1) + 2 ))
+          want=$(( 3 * (rows + 1) + 3 ))
           got=$(jq length <<<"$keep_json")
           echo "protected tags: $got of $want"
           (( got == want )) || { echo "::error::could not compute the current refs; not pruning"; exit 1; }
@@ -379,7 +390,7 @@ jobs:
               | select(.name | IN($children[]) | not)
               | if ($tags | length) == 0 then "\(.id)\tuntagged\t\(.updated_at)"
                 elif $age > 14 * 86400
-                  and all($tags[]; test("^(runtime|builder|ctest|vgem)-"))
+                  and all($tags[]; test("^(runtime|builder|ctest|rootfs|vgem)-"))
                 then "\(.id)\t\($tags | join(","))\t\(.updated_at)"
                 else empty end' |
             while IFS=$'\t' read -r id tags updated; do

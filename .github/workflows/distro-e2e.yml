@@ -144,17 +144,6 @@ jobs:
           persist-credentials: false
           lfs: false
 
-      # The runner's containerd image store gzips every layer that is built or
-      # committed and unpacks it again; the images made here never leave the
-      # runner. overlay2 stores them as they are.
-      - name: Use docker's overlay2 store
-        run: |
-          config=/etc/docker/daemon.json
-          [[ -s $config ]] || echo '{}' | sudo tee "$config" >/dev/null
-          jq '.features["containerd-snapshotter"] = false' "$config" >"$RUNNER_TEMP/daemon.json"
-          sudo cp "$RUNNER_TEMP/daemon.json" "$config"
-          sudo systemctl restart docker
-
       # Public package: pulls also work anonymously, so a failed login (a
       # fork's token) only costs the rate limit, never the run.
       - name: Log in to ghcr.io

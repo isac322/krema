@@ -12,8 +12,11 @@
 #   collected      node ids that have to be claimed, one per line
 #   claim-<index>  one per claimed test; <index> is its 0-based line above
 #   timings        <seconds><tab><node id> per finished test
+#   passed         node ids of the passed tests, by sessions that ended well
 # and read
-#   durations      such lines of earlier runs, to claim long tests first
+#   durations      timings of earlier runs, to claim long tests first
+#   known          node ids that they claim without running them: tests that
+#                  passed before with the same inputs (passed_tests.py)
 
 # Prints the node ids of queue directory $1 that no session claimed.
 e2e_queue_unclaimed() {
@@ -55,7 +58,7 @@ e2e_save_durations() {
 # workers. A worker runs one session at a time and at most one per queue: a
 # session returns when its queue has no unclaimed test left, then the worker
 # goes on to the next queue that still has some. <tests> only steers which
-# queue a worker starts with.
+# queue a worker starts with. KREMA_E2E_KNOWN names the file for `known`.
 #
 # Returns 1 if any session or worker failed, or if a collected test was
 # never claimed; a failed session does not stop the other ones.
@@ -72,6 +75,7 @@ e2e_pool() {
         # World-writable: the sessions may run as another user (container root).
         mkdir -m 01777 "$state/queue-${spec%%:*}"
         [[ ! -f "$durations" ]] || cp "$durations" "$state/queue-${spec%%:*}/durations"
+        [[ ! -f "${KREMA_E2E_KNOWN:-}" ]] || cp "$KREMA_E2E_KNOWN" "$state/queue-${spec%%:*}/known"
     done
 
     for (( worker = 0; worker < workers; worker++ )); do

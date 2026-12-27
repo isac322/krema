@@ -46,6 +46,18 @@ runs:
         key: distro-suite-${{ inputs.target }}-${{ github.run_id }}-${{ github.run_attempt }}
         restore-keys: distro-suite-${{ inputs.target }}-
 
+    # What passed in earlier runs of this pull request. A test whose inputs are
+    # all the same (Krema's sources, the installed packages, its own files) is
+    # not run again: a push to the tests, a merge of master that changed other
+    # things or a second attempt runs only the rest. Every other event runs all.
+    - name: Restore passed tests
+      if: github.event_name == 'pull_request'
+      uses: actions/cache/restore@v6
+      with:
+        path: ${{ runner.temp }}/passed
+        key: distro-passed-${{ inputs.target }}-${{ github.run_id }}-${{ github.run_attempt }}
+        restore-keys: distro-passed-${{ inputs.target }}-
+
     - name: Run tests/distro/run-distro-e2e.sh
       id: main
       shell: bash
@@ -54,9 +66,19 @@ runs:
         KREMA_E2E_SHARDS: auto
         KREMA_E2E_MULTI_OUTPUTS: ${{ inputs.multi-outputs }}
         KREMA_CCACHE_DIR: ${{ runner.temp }}/ccache
+        KREMA_CI_ROOTFS: ${{ runner.temp }}/rootfs
         KREMA_E2E_DURATIONS: ${{ runner.temp }}/suite-cache/durations.tsv
         KREMA_E2E_PYCACHE: ${{ runner.temp }}/suite-cache/pycache
+        KREMA_E2E_PASSED: ${{ github.event_name == 'pull_request' && format('{0}/passed/tests.tsv', runner.temp) || '' }}
       run: tests/distro/run-distro-e2e.sh "$TARGET" -rs
+
+    - name: Save passed tests
+      if: always() && github.event_name == 'pull_request' && (steps.main.outcome == 'success' || steps.main.outcome == 'failure')
+      continue-on-error: true
+      uses: actions/cache/save@v6
+      with:
+        path: ${{ runner.temp }}/passed
+        key: distro-passed-${{ inputs.target }}-${{ github.run_id }}-${{ github.run_attempt }}
 
     - name: Save ccache
       # Pull requests only restore (see the header). Saving is an
@@ -144,5 +166,7 @@ runs:
       if: always()
       shell: bash
       run: |
-        sudo rm -rf "$RUNNER_TEMP/ccache" "$RUNNER_TEMP/suite-cache"
-        docker image prune -af >/dev/null
+        sudo rm -rf "$RUNNER_TEMP/ccache" "$RUNNER_TEMP/suite-cache" "$RUNNER_TEMP/passed"
+        tests/distro/rootfs.sh release "$RUNNER_TEMP/rootfs.installed"
+        tests/distro/rootfs.sh release "$RUNNER_TEMP/rootfs"
+        docker buildx prune -af >/dev/null

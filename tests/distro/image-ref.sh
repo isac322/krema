@@ -7,6 +7,8 @@
 #   tests/distro/image-ref.sh runtime <target>   distro E2E runtime (no krema)
 #   tests/distro/image-ref.sh builder <target>   distro package builder
 #   tests/distro/image-ref.sh ctest              tests/appium/Dockerfile ctest-image
+#   tests/distro/image-ref.sh rootfs <target>|ctest  the files of these images,
+#                                                which CI mounts (rootfs.sh)
 #   tests/distro/image-ref.sh vgem               FROM scratch image with /vgem.ko
 #
 # <target> is a row of tests/distro/targets.tsv or `arch`. The reference is
@@ -14,6 +16,7 @@
 #   <registry>:runtime-<target>-<hash12>
 #   <registry>:builder-<target>-<hash12>
 #   <registry>:ctest-<base>-<hash12>          (<base>: fedora-43 for fedora:43)
+#   <registry>:rootfs-<target>-<hash12>, <registry>:rootfs-ctest-<base>-<hash12>
 #   <registry>:vgem-<kernel release>-<hash12>
 #
 # <hash12> is the first 12 hex digits of a sha256 over the files that define
@@ -154,8 +157,19 @@ ci_image_ref() {
             hash="$(_ir_hash -- tests/appium/setup-vgem.sh)" || return 1
             printf '%s:vgem-%s-%s\n' "$registry" "${krel//[^A-Za-z0-9_.-]/_}" "$hash"
             ;;
+        rootfs)
+            # The same files as the images, so the same hash.
+            local image
+            if [[ "$target" == ctest ]]; then
+                image="$(ci_image_ref ctest)" || return
+            else
+                image="$(ci_image_ref runtime "$target")" || return
+                image="${image/:runtime-/:}"
+            fi
+            printf '%s:rootfs-%s\n' "$registry" "${image##*:}"
+            ;;
         *)
-            echo "usage: tests/distro/image-ref.sh runtime|builder <target> | ctest | vgem" >&2
+            echo "usage: tests/distro/image-ref.sh runtime|builder <target> | ctest | rootfs <target>|ctest | vgem" >&2
             return 64
             ;;
     esac

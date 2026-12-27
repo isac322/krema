@@ -37,14 +37,15 @@
 #                          to the invoking user after the build
 #   CCACHE_MAXSIZE         ccache size limit (default 500M)
 #   KREMA_CI_REGISTRY      see tests/distro/image-ref.sh
+#   KREMA_CI_ROOTFS        see tests/distro/run-distro-e2e.sh
 
 set -euo pipefail
 
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 repo_root="$(cd -- "$script_dir/../.." && pwd)"
 packaging_dir="$repo_root/packaging"
-# shellcheck source=tests/distro/image-ref.sh
-. "$script_dir/image-ref.sh"
+# shellcheck source=tests/distro/rootfs.sh
+. "$script_dir/rootfs.sh"
 
 usage() {
     awk 'NR > 4 && /^#/ { sub(/^# ?/, ""); print; next } NR > 4 { exit }' "${BASH_SOURCE[0]}" >&2
@@ -55,7 +56,7 @@ usage() {
 target_filter="$1"
 outdir_arg="$2"
 
-command -v docker >/dev/null || { echo "error: docker not found" >&2; exit 69; }
+[[ -n "${KREMA_CI_ROOTFS:-}" ]] || command -v docker >/dev/null || { echo "error: docker not found" >&2; exit 69; }
 # GNU tar required (sort=/--transform/--exclude-vcs); macOS ships bsdtar.
 tar_cmd=tar
 if ! tar --version 2>/dev/null | grep -qi gnu; then
@@ -153,9 +154,18 @@ run_build() {
         fi
     fi
 
-    local image t0=$SECONDS
-    image="$(KREMA_DOCKER_PLATFORM="$platform" \
-        "$script_dir/build-ci-image.sh" --pull builder "$id")" || return $?
+    local t0=$SECONDS
+    local -a docker=(docker) image=()
+    if [[ -n "${KREMA_CI_ROOTFS:-}" ]]; then
+        [[ -d "$KREMA_CI_ROOTFS/builder" ]] || rootfs_build builder "$id" "$KREMA_CI_ROOTFS" || return $?
+        rootfs_args "$KREMA_CI_ROOTFS/builder"
+        docker=(rootfs_podman)
+        image=("${ROOTFS_ARGS[@]}")
+        platform=
+    else
+        image=("$(KREMA_DOCKER_PLATFORM="$platform" \
+            "$script_dir/build-ci-image.sh" --pull builder "$id")") || return $?
+    fi
     echo "[distro] builder-image: $((SECONDS - t0))s"
 
     local target_out="$outdir/$id"
@@ -177,9 +187,9 @@ run_build() {
     )
     [[ -z "${CCACHE_MAXSIZE:-}" ]] || args+=(-e "CCACHE_MAXSIZE=$CCACHE_MAXSIZE")
     [[ -n "$platform" ]] && args+=(--platform "$platform")
-    args+=("$image" "/pkg/bin/in-container.sh")
+    args+=("${image[@]}" "/pkg/bin/in-container.sh")
 
-    docker "${args[@]}"
+    "${docker[@]}" "${args[@]}"
 }
 
 # ---------------------------------------------------------------------------

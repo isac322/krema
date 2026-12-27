@@ -68,6 +68,15 @@
       "alt": "Krema dock at the bottom of a KDE Plasma desktop with pinned launchers, running application indicators, Dolphin, and Konsole."
     },
     {
+      "source": "branding/screenshots/media-controls.png",
+      "filename": "krema-media-controls.png",
+      "role": "screenshot",
+      "width": 1920,
+      "height": 1080,
+      "caption": "Control playback and volume from an app's window preview",
+      "alt": "Krema window preview of a playing music app with seek bar, playback buttons, and volume slider above the dock; speaker badges mark two dock icons."
+    },
+    {
       "source": "branding/screenshots/settings.png",
       "filename": "krema-settings.png",
       "role": "screenshot",
@@ -93,7 +102,7 @@
       "When publication is authorized, sign in to the intended KDE Store/OpenDesktop account in a normal browser. This preparation kit does not authenticate or submit anything.",
       "Open the existing Krema listing at submission.entry_url and compare its displayed version and source download with {{version}} and {{source_filename}}. If the listing already shows {{version}} with a source file whose SHA-256 matches, the update is already published; stop without re-uploading. Otherwise update its version to {{version}} and review the prepared metadata against the available authenticated controls. Do not create a duplicate listing. The KDE Store/OpenDesktop/Pling OCS mirrors use this same content record, so update the canonical listing once and verify the mirrors afterward.",
       "Paste the complete contents of kde-store.txt into the listing description. Keep the standalone-application and Wayland-only wording, package links, source-build links, and warning that Krema is not a Plasmoid or widget.",
-      "Review the existing logo, banner, and screenshot gallery. Update media where needed with krema-kde-store-logo.png, krema-kde-store-banner.png, krema-dock-zoom.png, krema-dock-overview.png, and krema-settings.png, using each media entry's caption and alt text where controls are available; avoid duplicate images.",
+      "Review the existing logo, banner, and screenshot gallery. Update media where needed with krema-kde-store-logo.png, krema-kde-store-banner.png, krema-dock-zoom.png, krema-dock-overview.png, krema-media-controls.png, and krema-settings.png, using each media entry's caption and alt text where controls are available; avoid duplicate images.",
       "Update the current source download with {{source_filename}}. Use the label 'Krema {{version}} source code (tarball, requires compilation)' and verify the SHA-256 value {{source_sha256}} before accepting the upload. Do not upload a fake binary, installer, widget, or Plasmoid archive.",
       "Review the rendered listing, category, version, links, captions, alt text, and source-file label. Stop before the final publish or submit action until the maintainer explicitly authorizes publication."
     ]

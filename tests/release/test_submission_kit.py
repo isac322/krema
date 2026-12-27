@@ -142,7 +142,7 @@ class SubmissionKitBoundaryTest(ReleaseFixture):
         kit = built["output"]
 
         sums = (kit / "SHA256SUMS").read_text(encoding="utf-8").splitlines()
-        self.assertEqual(len(sums), 26)
+        self.assertEqual(len(sums), 28)
         for line in sums:
             digest, name = line.split("  ", 1)
             self.assertEqual(
@@ -150,7 +150,7 @@ class SubmissionKitBoundaryTest(ReleaseFixture):
             )
         with zipfile.ZipFile(built["zip"]) as archive:
             self.assertIsNone(archive.testzip())
-            self.assertEqual(len(archive.namelist()), 27)
+            self.assertEqual(len(archive.namelist()), 29)
 
         info = json.loads((kit / "kit.json").read_text(encoding="utf-8"))
         self.assertEqual(info["release"]["tag"], "v9.8.7")

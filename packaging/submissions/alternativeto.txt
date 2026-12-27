@@ -1,6 +1,8 @@
 Krema is a free, open source dock for Linux desktops running KDE Plasma 6 on Wayland. As a spiritual successor to Latte Dock, it combines pinned application launchers and running windows in a configurable KDE Plasma dock.
 
-Parabolic hover zoom enlarges the icon under the pointer and moves neighboring icons aside. You can also choose in-place zoom and adjust the zoom animation duration. PipeWire window previews help you find the window you want, while notification badges and task progress indicators keep application activity visible on the dock.
+Parabolic hover zoom enlarges the icon under the pointer and moves neighboring icons aside. You can also choose in-place zoom, set how far the zoom spreads, and adjust its animation. PipeWire window previews help you find the window you want. For supported media players they add controls to play, pause, and seek where the player allows it.
+
+On systems that play sound through PipeWire, you can set an app's volume from its preview, and a speaker badge shows which apps play audio and mutes them with a click. Notification badges and task progress keep other activity visible. In Settings you can move each badge around the icon, change its look, or hide it. An optional app menu lets you search all your apps from the dock, and an optional Trash item takes files you drop on it.
 
 For multi-monitor setups, choose Primary Only, All Screens, Follow Active Screen, or Selected monitors, with per-screen dock overrides and virtual desktop filtering. Independent single and grouped-window click actions, screen-space reservation for Always visible mode, and separate pinned and running app sections complement the Kirigami settings. Keyboard navigation and AT-SPI screen reader support provide ways to use the dock beyond the mouse.
 

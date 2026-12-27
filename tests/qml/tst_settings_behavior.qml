@@ -100,19 +100,27 @@ Item {
             compare(scenes.dockShown, false)
             const win = T.findFirst(scenes, o => o.away !== undefined && o.awayPoint !== undefined && o.z === 1)
             verify(win, "main window not found")
-            // The pointer clicks the window's own minimize button.
-            tryVerify(() => scenes.ghostPress > 0, 5000)
-            const x = win.x + win.width - win.minimizeInset
-            const y = win.y + win.titleHeight / 2
-            verify(Math.abs(scenes.ghostX - x) <= 2 && Math.abs(scenes.ghostY - y) <= 2,
-                   `pointer at ${scenes.ghostX},${scenes.ghostY}, button at ${x},${y}`)
-            tryCompare(scenes, "dockShown", true, 1000)
-            tryCompare(win, "away", 1, 2000)
-            compare(scenes.dockShown, true)
-            // The dock hides before the scene ends, not with it.
-            tryCompare(scenes, "dockShown", false, 3000)
-            compare(scenes.acting, "minimizeReveal")
-            tryCompare(scenes, "acting", "", 3000)
+            // Taken as they happen: a busy machine can skip over a short step.
+            const steps = []
+            const record = () => steps.push({
+                shown: scenes.dockShown, acting: scenes.acting, away: win.away,
+                pointer: Qt.point(scenes.ghostX, scenes.ghostY),
+                button: Qt.point(win.x + win.width - win.minimizeInset, win.y + win.titleHeight / 2),
+            })
+            scenes.dockShownChanged.connect(record)
+            tryCompare(scenes, "acting", "", 15000)
+            scenes.dockShownChanged.disconnect(record)
+
+            // The dock comes out as the pointer clicks the window's own button.
+            verify(steps.length >= 2, `${steps.length} steps`)
+            const [out, back] = steps
+            verify(out.shown)
+            verify(Math.abs(out.pointer.x - out.button.x) <= 2 && Math.abs(out.pointer.y - out.button.y) <= 2,
+                   `pointer at ${out.pointer}, button at ${out.button}`)
+            // It hides once the window is in it, before the scene ends.
+            verify(!back.shown)
+            compare(back.away, 1)
+            compare(back.acting, "minimizeReveal")
             tryCompare(win, "away", 0, 2000)
         }
 

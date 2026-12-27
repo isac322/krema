@@ -67,6 +67,7 @@ jobs:
             tests/distro/rootfs.sh
             tests/distro/e2e-pool.sh
             tests/distro/passed_tests.py
+            tests/distro/plan.py
             !tests/e2e/**
             !**/*.md
             .github/workflows/e2e.yml

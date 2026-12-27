@@ -249,6 +249,7 @@ def _reserve(krema: Krema, reserved: bool) -> None:
     _park()
 
 
+@pytest.mark.every_case
 @pytest.mark.parametrize("edge", _edge_cases(False))
 def test_vis009_reservation_off_maximized_window_uses_full_output(krema: Krema, apps: TestWindows, edge: int) -> None:
     """Negative control: pre-feature AlwaysVisible reserves despite OFF."""

@@ -282,6 +282,75 @@ class MultiOutputDiscoveryAndFilterTests(unittest.TestCase):
                 self.assertTrue(next(iter(cases)).endswith(f"::{expected_name}"))
 
 
+class OneCaseTests(unittest.TestCase):
+    SUITE = textwrap.dedent(
+        """\
+        import pytest
+
+        @pytest.mark.parametrize("n", range(5))
+        @pytest.mark.parametrize("edge", ["top", "left"])
+        def test_param(n, edge):
+            pass
+
+        @pytest.mark.parametrize("n", [1, pytest.param(2, marks=pytest.mark.outputs(2)), pytest.param(3, marks=pytest.mark.outputs(2))])
+        def test_outputs(n):
+            pass
+
+        @pytest.mark.every_case
+        @pytest.mark.parametrize("n", range(3))
+        def test_every(n):
+            pass
+
+        def test_plain():
+            pass
+        """
+    )
+
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.suite = _write_suite(self.root)
+        for module in self.suite.glob("test_*.py"):
+            module.unlink()
+        (self.suite / "test_cases.py").write_text(self.SUITE, encoding="utf-8")
+
+    def collect(self, distro: str, *args: str) -> list[str]:
+        res = _run_pytest(self.suite, ["--one-case", "--collect-only", "-q", *args], {"KREMA_E2E_DISTRO": distro})
+        self.assertEqual(res.returncode, 0, res.stderr + res.stdout)
+        return [line.partition("::")[2] for line in res.stdout.splitlines() if "::" in line]
+
+    def test_one_case_per_function_and_output_count(self) -> None:
+        tests = self.collect("debian-13")
+        self.assertEqual([test.partition("[")[0] for test in tests], ["test_param", "test_outputs", "test_outputs", *["test_every"] * 3, "test_plain"])
+        self.assertIn("test_outputs[1]", tests)
+        self.assertEqual(self.collect("debian-13"), tests)
+        self.assertEqual(len(self.collect("debian-13", "-k", "left and test_param")), 1)
+        self.assertEqual(self.collect("debian-13", "test_cases.py::test_param[left-3]"), ["test_param[left-3]"])
+
+    def test_distros_run_different_cases(self) -> None:
+        cases = {self.collect(distro, "-k", "test_param")[0] for distro in ("debian-13", "opensuse-leap-16.0", "ubuntu-26.04", "ubuntu-26.10")}
+        self.assertGreater(len(cases), 1)
+
+    def test_discovery_counts_what_is_left(self) -> None:
+        out = self.root / "outputs.txt"
+        self.assertEqual(_run_pytest(self.suite, ["--one-case", "--list-multi-outputs", str(out)], {}).returncode, 0)
+        self.assertEqual(out.read_text(encoding="utf-8"), "1\t6\n2\t1\n")
+
+    def test_the_sessions_of_a_queue_agree(self) -> None:
+        queue = self.root / "queue"
+        queue.mkdir()
+        sessions = [
+            _Pytest(self.suite, ["--one-case"], {"KREMA_E2E_DISTRO": "arch", "KREMA_E2E_WORKQUEUE": str(queue), "KREMA_E2E_SHARD": f"{n}/2"})
+            for n in range(2)
+        ]
+        for session in sessions:
+            res = session.wait()
+            self.assertIn(res.returncode, (0, 5), res.stderr + res.stdout)
+        self.assertEqual(len((queue / "collected").read_text(encoding="utf-8").splitlines()), 7)
+        self.assertEqual(len((queue / "timings").read_text(encoding="utf-8").splitlines()), 7)
+
+
 class DynamicWorkqueueTests(unittest.TestCase):
     def test_workqueue_partitions_items_bijectively_and_balances_fixture_teardowns(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

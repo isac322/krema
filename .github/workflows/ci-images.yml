@@ -11,6 +11,8 @@
 #   rootfs-<target>-<hash>   the files of runtime and builder in one, which the
 #   rootfs-ctest-...         jobs mount (rootfs.sh); the same for ctest
 #   vgem-<kernel>-<hash>     FROM scratch, /vgem.ko built on the runner kernel
+#   versions-<target>        no files, the versions of KWin and Qt in runtime,
+#                            for the plan of a pull request (versions.sh)
 #
 # Consumers never depend on this workflow for correctness: a ref missing
 # from ghcr.io (a pull request changing an image input, a new runner
@@ -206,6 +208,7 @@ jobs:
           t0=$SECONDS
           tests/distro/rootfs.sh publish "$TARGET" >/dev/null
           echo "[ci-images] rootfs built and pushed: $((SECONDS - t0))s"
+          tests/distro/versions.sh publish "$TARGET"
 
       - name: Restore ccache
         uses: actions/cache/restore@v6

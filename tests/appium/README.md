@@ -169,13 +169,16 @@ source-built krema. Four workflows are involved:
   (`-j$((2 * $(nproc)))`: the tests mostly wait). Every Catch2 case and every QML
   test function is a CTest test of its own.
 * `.github/workflows/distro-e2e.yml`: runs this suite against the packaged
-  krema on each of the 13 distro targets (`tests/distro/README.md`), on
+  krema on each distro target, every night and before a release; a pull
+  request runs all of it on one target, one case of each test on a few and
+  `test_smoke.py` on the others
+  ([What a pull request runs](../distro/README.md#what-a-pull-request-runs)). It runs on
   `kwin_wayland --virtual` with an out-of-tree vgem (`setup-vgem.sh`;
   GitHub's Azure kernel ships no vgem, so the module for the runner kernel
   comes from ghcr.io, or is built in the job on a kernel ci-images.yml has
   not seen). The suite runs across dynamic atomic-workqueue worker containers
-  (`KREMA_E2E_SHARDS=auto`, two per CPU). The `fedora-43` and
-  `ubuntu-26.04` entries set `KREMA_E2E_MULTI_OUTPUTS=1` to discover every
+  (`KREMA_E2E_SHARDS=auto`, three per CPU). Beside the smoke tests, it sets
+  `KREMA_E2E_MULTI_OUTPUTS=1` to discover every
   `@pytest.mark.outputs(n)` count (`n >= 2`) and run the matching tests
   in the same worker pool, reusing the installed package image. Each
   multi-output leg writes `tests/appium/artifacts-distro-<target>-<n>out/shard-<i>/junit.xml`,

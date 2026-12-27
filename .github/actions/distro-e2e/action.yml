@@ -9,8 +9,8 @@ inputs:
   target:
     description: Target id from tests/distro/targets.tsv, or arch
     required: true
-  multi-outputs:
-    description: "1 to run the tests of every output count too"
+  scope:
+    description: "What to run (tests/distro/plan.py): full, one-case or smoke"
     required: true
 runs:
   using: composite
@@ -64,14 +64,22 @@ runs:
       shell: bash
       env:
         TARGET: ${{ inputs.target }}
-        KREMA_E2E_SHARDS: auto
-        KREMA_E2E_MULTI_OUTPUTS: ${{ inputs.multi-outputs }}
+        SCOPE: ${{ inputs.scope }}
+        KREMA_E2E_SHARDS: ${{ inputs.scope == 'smoke' && '1' || 'auto' }}
+        KREMA_E2E_MULTI_OUTPUTS: ${{ inputs.scope == 'smoke' && '0' || '1' }}
         KREMA_CCACHE_DIR: ${{ runner.temp }}/ccache
         KREMA_CI_ROOTFS: ${{ runner.temp }}/rootfs
         KREMA_E2E_DURATIONS: ${{ runner.temp }}/suite-cache/durations.tsv
         KREMA_E2E_PYCACHE: ${{ runner.temp }}/suite-cache/pycache
         KREMA_E2E_PASSED: ${{ github.event_name == 'pull_request' && format('{0}/passed/tests.tsv', runner.temp) || '' }}
-      run: tests/distro/run-distro-e2e.sh "$TARGET" -rs
+      run: |
+        case "$SCOPE" in
+          full) args=() ;;
+          one-case) args=(--one-case) ;;
+          smoke) args=(test_smoke.py) ;;
+          *) echo "::error::unknown scope '$SCOPE'"; exit 1 ;;
+        esac
+        tests/distro/run-distro-e2e.sh "$TARGET" -rs "${args[@]}"
 
     - name: Save passed tests
       if: always() && github.event_name == 'pull_request' && (steps.main.outcome == 'success' || steps.main.outcome == 'failure')
@@ -120,7 +128,7 @@ runs:
         if-no-files-found: ignore
 
     - name: JUnit summary (multi-output)
-      if: always() && inputs.multi-outputs == '1'
+      if: always() && inputs.scope != 'smoke'
       shell: bash
       env:
         TARGET: ${{ inputs.target }}
@@ -155,7 +163,7 @@ runs:
         exit "$rc"
 
     - uses: actions/upload-artifact@v7
-      if: always() && inputs.multi-outputs == '1'
+      if: always() && inputs.scope != 'smoke'
       with:
         name: distro-e2e-${{ inputs.target }}-multi-output
         path: tests/appium/artifacts-distro-${{ inputs.target }}-*out

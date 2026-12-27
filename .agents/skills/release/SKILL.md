@@ -129,6 +129,14 @@ Version bumps stay manual: the tooling only reads them, and `prepare` rejects a 
 
 `prepare` checks that CMake, the CHANGELOG section, metainfo, `krema.spec`, `krema.dsc` and `debian.changelog` all name the tag's version; any mismatch stops the release.
 
+Then list the issues this release will close and the ones it only mentions:
+
+```bash
+python3 scripts/close_released_issues.py --next master
+```
+
+Read each issue reported as `stays open`. If the release delivers what it asks for, put `Implements #N` on its own line in the message of the release commit (the squash message, when it goes through a pull request). Leave it out for partial work.
+
 ```bash
 git add CMakeLists.txt CHANGELOG.md ROADMAP.md src/com.bhyoo.krema.metainfo.xml \
   packaging/obs/krema.spec packaging/obs/krema.dsc packaging/obs/debian.changelog

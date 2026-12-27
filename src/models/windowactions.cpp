@@ -171,6 +171,23 @@ void closeWindows(const DockModel *model, const QVariantList &windows)
     });
 }
 
+std::optional<QStringList> withActivity(QStringList own, const QString &id, bool everywhere)
+{
+    if ((own.isEmpty() && !everywhere) || own.contains(id)) {
+        return std::nullopt;
+    }
+    own.append(id);
+    return own;
+}
+
+std::optional<QStringList> withoutActivity(QStringList own, const QString &id, bool onlyThere)
+{
+    if (!own.removeAll(id) || (own.isEmpty() && !onlyThere)) {
+        return std::nullopt;
+    }
+    return own;
+}
+
 bool addWindowList(QMenu *menu, DockModel *model, const QVariantList &windows)
 {
     const QModelIndex task = taskOf(model, windows);
@@ -277,8 +294,11 @@ void addActivityMenu(QMenu *menu, DockModel *model, const QVariantList &windows)
     QMenu *submenu = menu->addMenu(QIcon::fromTheme(QStringLiteral("activities")), i18nc("@action:inmenu", "Show in &Activities"));
     QAction *addToCurrent = submenu->addAction(i18nc("@action:inmenu", "Add To Current Activity"));
     addToCurrent->setEnabled(!current.isEmpty() && !current.contains(currentActivity));
+    // Each window keeps the other activities it is on.
     onChosen(addToCurrent, model, windows, [activitiesOf, currentActivity](const tasks::TasksModel &tasks, const QModelIndex &window) {
-        tasks.requestActivities(window, activitiesOf(window) << currentActivity);
+        if (const auto activities = withActivity(activitiesOf(window), currentActivity, false)) {
+            tasks.requestActivities(window, *activities);
+        }
     });
 
     QAction *all = addChoice(submenu, nullptr, i18nc("@action:inmenu", "All Activities"), current.isEmpty());
@@ -289,14 +309,17 @@ void addActivityMenu(QMenu *menu, DockModel *model, const QVariantList &windows)
     for (const QString &id : std::as_const(running)) {
         QAction *action = addChoice(submenu, nullptr, menuText(text("activityName", id), menu->fontMetrics()), current.contains(id));
         action->setIcon(QIcon::fromTheme(text("activityIcon", id)));
-        onChosen(action, model, windows, [activitiesOf, id, remove = current.contains(id)](const tasks::TasksModel &tasks, const QModelIndex &window) {
-            QStringList activities = activitiesOf(window);
-            activities.removeAll(id);
-            if (!remove) {
-                activities.append(id);
-            }
-            tasks.requestActivities(window, activities);
-        });
+        onChosen(action,
+                 model,
+                 windows,
+                 [activitiesOf, id, remove = current.contains(id), onlyThere = current == QStringList{id}, everywhere = current.isEmpty()](
+                     const tasks::TasksModel &tasks,
+                     const QModelIndex &window) {
+                     const QStringList own = activitiesOf(window);
+                     if (const auto activities = remove ? withoutActivity(own, id, onlyThere) : withActivity(own, id, everywhere)) {
+                         tasks.requestActivities(window, *activities);
+                     }
+                 });
     }
     submenu->addSeparator();
     for (const QString &id : std::as_const(running)) {

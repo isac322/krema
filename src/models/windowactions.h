@@ -4,7 +4,10 @@
 #pragma once
 
 #include <QString>
+#include <QStringList>
 #include <QVariantList>
+
+#include <optional>
 
 class QFontMetrics;
 class QMenu;
@@ -37,5 +40,13 @@ void addDesktopMenu(QMenu *menu, DockModel *model, const QVariantList &windows);
 void addActivityMenu(QMenu *menu, DockModel *model, const QVariantList &windows);
 /// "More": move, resize, maximize and so on.
 void addMoreMenu(QMenu *menu, DockModel *model, const QVariantList &windows);
+
+/// The activities of a window that is on @p own (none means all) once it is also
+/// on @p id. Nothing if that changes nothing. When all windows of the menu are
+/// @p everywhere, choosing one activity limits them to it.
+[[nodiscard]] std::optional<QStringList> withActivity(QStringList own, const QString &id, bool everywhere);
+/// The same once it is no longer on @p id. A window of a group whose others are
+/// elsewhere (not @p onlyThere) keeps its last activity, as none means all.
+[[nodiscard]] std::optional<QStringList> withoutActivity(QStringList own, const QString &id, bool onlyThere);
 
 } // namespace krema

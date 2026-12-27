@@ -34,6 +34,7 @@
 #include "models/dockmodel.h"
 #include "models/launcherentrytracker.h"
 #include "models/notificationtracker.h"
+#include "platform/kwinshowdesktopwatcher.h"
 #include "shell/dockshell.h"
 #include "shell/dockview.h"
 #include "shell/dockvisibilitycontroller.h"
@@ -575,9 +576,15 @@ TEST_CASE("A dock created during Show Desktop is shown over covering windows", "
     });
     REQUIRE(setShowingDesktop(true));
     const SurfacelessDock dock(screen);
-    // Past the 300 ms the controller waits before it checks for windows.
-    QTest::qWait(1000);
-    CHECK(dock.controller.isDockVisible());
+    // Nothing has waited for KWin: the dock hides from the window until it answers.
+    REQUIRE_FALSE(dock.controller.isDockVisible());
+    const auto watcher = krema::KWinShowDesktopWatcher::acquire(); // the dock's own
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            return watcher->isShowingDesktop();
+        },
+        kTimeoutMs));
+    CHECK(visibleBecomes(dock.controller, true));
 
     REQUIRE(setShowingDesktop(false));
     CHECK(visibleBecomes(dock.controller, false));

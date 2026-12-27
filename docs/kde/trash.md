@@ -50,6 +50,41 @@ job->start();
   again" in any other KDE application (`kiorc`, `ConfirmEmptyTrash=false`).
 - The job must be started explicitly and deletes itself.
 
+## Undoing a drop
+
+`src/models/trashundo.{h,cpp}`. Checked against `KIOWidgets/KIO/FileUndoManager` and the source of KIO 6.33.
+
+`DeleteOrTrashJob` records itself in `KIO::FileUndoManager`, a last-in-first-out history. `undo()` moves the files
+back without overwriting (`ERR_FILE_ALREADY_EXIST`). What it does not do:
+
+- **Its URLs do not identify a file.** `trash:/0-notes.txt` is volume 0 and the stored name. After the trash was
+  emptied, the next `notes.txt` gets the same URL, and `undo()` would move that one. The `.trashinfo` does not settle it:
+  its time has whole seconds. `TrashUndo` takes device, inode, type, size and modification time of each file before it is
+  trashed, expects them in the trash, and compares them and the `.trashinfo` before every undo.
+- **The number of a volume other than home is its mount ID** and changes with every mount. `special()` command 4 of
+  `kio_trash` answers with the metadata `TRASH_DIRECTORIES`, JSON of number to directory (6.0 and later). Ask before an
+  undo. A drive that is away keeps its Undo. Mounted again, it can be undone as long as KIO's worker still knows it by
+  the old number.
+- **Each worker of `kio_trash` looks for trash directories once** and lives until it was idle for some minutes. One that
+  looked before a drive got its trash does not know it. So `TrashUndo` finds the trash of a dropped file on the drive
+  itself, and keeps Undo while the worker that answers does not list the drive.
+- **`KIO::stat()` and listings change the trash:** `createUDSEntry()` deletes the `.trashinfo` of an entry whose file it
+  cannot `lstat()`, for whatever reason. Do not use them to look whether a file is still there.
+- **It follows the original path**, also through a folder that is a symbolic link by now. The canonical path, device and
+  inode of the folder have to be those at the drop.
+- **It forgets a command before running it.** If one file of several fails, the rest stays in the trash and cannot be
+  undone any more. `TrashUndo` checks all files first and starts only if every one can go back.
+- **It takes a command as a whole.** Files that change while a long undo runs are not checked again, in any KIO
+  application. A check before each file would need an undo of our own beside KIO's.
+- **It cannot drop a command.** While the last drop is no longer complete in the trash, there is no Undo, also not for
+  the drop before it.
+- **The history belongs to one process.** The object has D-Bus signals (`push`, `pop`, `lock`), but KIO 6 never emits
+  them. Dolphin's Undo does not know drops on the dock, and the dock does not offer what Dolphin did.
+
+The default `UiInterface` opens a message box; ours uses `PlainTextErrors`. The job that names the trashed URLs
+(`CopyJob::copyingDone`) is a child of `DeleteOrTrashJob`, created after the confirmation. `DeleteOrTrashJob::started()`
+exists only since KF 6.15, so `jobRecordingStarted()` announces it.
+
 ## Opening it
 
 `KIO::OpenUrlJob(QUrl("trash:/"), "inode/directory")` starts the default file

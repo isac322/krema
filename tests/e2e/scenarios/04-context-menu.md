@@ -13,7 +13,7 @@
 - ctx-task-zones: Pin and unpin live tasks between zones without duplicate dock items
 - ctx-desktop-actions: The app's .desktop file actions (e.g. "New Private Window") launch from the menu
 - ctx-hover-hold: Hovered item keeps its zoom and its window preview stays closed while the menu is open
-- ctx-trash: Open and Empty Trash from the menu of the Trash item
+- ctx-trash: Open and Empty Trash from the menu of the Trash item, and undo the last drop on it
 - ctx-keyboard-dock: Shift+F10 or Shift+Menu opens dock actions during keyboard navigation
 
 ## Affected Files
@@ -32,6 +32,8 @@
 - src/models/dockmodel.h
 - src/models/trashmanager.h
 - src/models/trashmanager.cpp
+- src/models/trashundo.h
+- src/models/trashundo.cpp
 - src/models/dockmodel.cpp
 - src/shell/previewcontroller.h
 - src/shell/previewcontroller.cpp
@@ -386,3 +388,26 @@ widths through `painted_rect`), screenshot (menu entry highlight), krema's
 **Verification:** Home trash directory, KWin (menu and dialog windows), AT-SPI description of the item
 
 **Automated:** tests/appium/test_13_trash.py::test_trash_receives_a_file_and_is_emptied, ::test_trash_menu_opens_settings
+
+---
+
+## TC CTX-TRASH-UNDO: Trash Menu Undoes the Last Drop
+
+**Precondition:** `ShowTrash=true`; an empty Trash; two disposable files outside the Trash.
+
+**Steps:**
+1. Right-click the Trash item.
+2. Drag both files together onto the Trash item, then right-click it and choose **Undo: Move 2 Items to Trash**.
+3. Drop one of them again. Create a new file with its name in the old place, then choose **Undo: Move "NAME" to Trash**.
+4. Remove the new file and choose Undo again.
+5. Right-click the Trash item.
+
+**Expected:**
+- Steps 1 and 5: the menu has no Undo entry.
+- Step 2: both files are back in their folder and the Trash is empty.
+- Step 3: a notification says that nothing was restored. The new file is unchanged, the old one stays in the Trash, and Undo is still in the menu.
+- Step 4: the old file is back.
+
+**Verification:** Home trash directory and file contents; the menu entries by keyboard navigation
+
+**Automated:** tests/appium/test_13_trash.py::test_trash_menu_undoes_the_last_drop; tests/integration/test_trash_undo.cpp (several drops, replaced files, missing or replaced folder, permissions, unreachable volume, menu texts)

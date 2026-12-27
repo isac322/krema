@@ -67,7 +67,12 @@ function report() {
     var outputs = {};
     var screens = workspace.screens;
     for (var i = 0; i < screens.length; ++i) {
-        outputs[screens[i].name] = { geometry: rectOf(screens[i].geometry), anchor: null, panels: [] };
+        outputs[screens[i].name] = {
+            geometry: rectOf(screens[i].geometry),
+            free: rectOf(workspace.clientArea(KWin.MaximizeArea, screens[i], workspace.currentDesktop)),
+            anchor: null,
+            panels: []
+        };
     }
     var windows = workspace.windowList();
     for (var j = 0; j < windows.length; ++j) {
@@ -265,13 +270,14 @@ std::optional<KWinPanelWatcher::OutputPanels> outputFrom(const QJsonValue &value
 {
     const QJsonObject entry = value.toObject();
     const auto geometry = rectFrom(entry.value(QStringLiteral("geometry")));
+    const auto free = rectFrom(entry.value(QStringLiteral("free")));
     const QJsonValue anchorValue = entry.value(QStringLiteral("anchor"));
     const auto anchor = anchorValue.isNull() ? QRect() : rectFrom(anchorValue);
     const QJsonValue panels = entry.value(QStringLiteral("panels"));
-    if (!geometry || !anchor || !panels.isArray()) {
+    if (!geometry || !free || !anchor || !panels.isArray()) {
         return std::nullopt;
     }
-    KWinPanelWatcher::OutputPanels output{*geometry, *anchor, {}};
+    KWinPanelWatcher::OutputPanels output{*geometry, *free, *anchor, {}};
     const QJsonArray list = panels.toArray();
     output.panels.reserve(list.size());
     for (const QJsonValue &v : list) {
@@ -364,6 +370,20 @@ KWinPanelWatcher::~KWinPanelWatcher()
 bool KWinPanelWatcher::isAvailable() const
 {
     return m_available;
+}
+
+void KWinPanelWatcher::keepUntilQuit()
+{
+    // Never destroyed: without aboutToQuit() it lives until the process ends,
+    // when Qt is gone. The script then notices that itself.
+    static std::shared_ptr<KWinPanelWatcher> *kept = nullptr;
+    if (kept) {
+        return;
+    }
+    kept = new std::shared_ptr<KWinPanelWatcher>(acquire());
+    connect(qApp, &QCoreApplication::aboutToQuit, qApp, [] {
+        kept->reset();
+    });
 }
 
 KWinPanelWatcher::OutputPanels KWinPanelWatcher::output(const QString &outputName) const

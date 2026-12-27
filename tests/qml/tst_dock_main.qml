@@ -891,6 +891,42 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             tryCompare(dock, "hoveredIndex", 1)
         }
 
+        // What DockView fits the icon size to: every icon with the app menu
+        // button and the Trash, and the separator.
+        function test_reportsTheRowThatHasToFit() {
+            Object.assign(DockSettings, { iconSpacing: 4, separateLaunchers: true, appMenuEnabled: true, previewEnabled: false })
+            addTasks(["A", "B"], { IsWindow: false, IsLauncher: true })
+            addTasks(["C"])
+            DockModel.pinnedTaskCount = 2
+            DockModel.showTrash(3)
+            makeDock(4)
+            tryVerify(() => DockView.row?.slots === 5)
+            compare(DockView.row, { slots: 5, spacing: 4, separator: 5 })
+            DockSettings.iconSpacing = 10
+            compare(DockView.row, { slots: 5, spacing: 10, separator: 11 })
+        }
+
+        // The icons change size at once, so the panel's thickness does too: on
+        // the right and bottom edges they hang on its inner side.
+        function test_thicknessFollowsTheIconsAtOnce_data() {
+            return dockEdges()
+        }
+
+        function test_thicknessFollowsTheIconsAtOnce(data) {
+            DockView.edge = data.edge
+            Object.assign(DockSettings, { iconSize: 64, previewEnabled: false })
+            addTasks(["A", "B", "C"])
+            const dock = makeDock(3)
+            const panel = items(dock)[1].parent.parent
+            verify(panel.zoomAmount !== undefined)
+            wait(Kirigami.Units.longDuration + 50)
+            const vertical = data.edge >= 2
+            const thickness = () => vertical ? panel.width : panel.height
+            const before = thickness()
+            DockSettings.iconSize = 40
+            compare(thickness(), before - 24)
+        }
+
         // The whole magnified icon takes the pointer, out to its far end, and
         // a name past double size stands clear of it.
         function test_highestZoomKeepsTheIconInReachAndTheNameClear_data() {

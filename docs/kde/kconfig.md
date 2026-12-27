@@ -247,6 +247,7 @@ class DockSettings : public QObject {
 | `PinnedLaunchers` | QStringList | `{}` | Pinned launcher URLs |
 | `IconSize` | int | 48 | Icon size in pixels |
 | `IconSpacing` | int | 8 | Spacing between icons |
+| `ShrinkToFit` | bool | `true` | Draw the icons smaller than `IconSize` (down to 16 px) while the dock would come closer than 44 px to the ends of its screen edge, or to a panel that reserves its space on a neighboring edge; so also a dock that would just fit. Global, no per-screen override |
 | `IconOpacityActive` | qreal | 1.0 | Icon opacity for the active window (0.1 to 1.0) |
 | `IconOpacityInactive` | qreal | 0.8 | Icon opacity for inactive windows and launchers (0.1 to 1.0) |
 | `IconOpacityMinimized` | qreal | 0.5 | Icon opacity for minimized windows (0.1 to 1.0) |

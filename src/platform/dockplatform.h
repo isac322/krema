@@ -60,6 +60,13 @@ public:
     /// panels reserve ends; the AlwaysVisible reservation moves to the probe.
     virtual void setPanelRelative(bool enabled) = 0;
 
+    /// Keep an invisible strip along the dock's edge, between the panels on the
+    /// neighbouring edges. KWin tells nobody that a panel starts or stops to
+    /// reserve its space without moving; it resizes this strip then, which
+    /// makes KWinPanelWatcher report again. For a dock surface that ignores
+    /// those reservations; KWin resizes the others themselves.
+    virtual void setLengthProbed(bool enabled) = 0;
+
     /// Set the gap between the dock and the screen edge (floating mode).
     virtual void setMargin(int margin) = 0;
 

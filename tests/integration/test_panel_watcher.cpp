@@ -224,7 +224,7 @@ private:
 
 QString report(const QString &geometry, const QString &anchor = QStringLiteral("null"), const QString &panels = QStringLiteral("[]"))
 {
-    return QStringLiteral(R"({"A":{"geometry":%1,"anchor":%2,"panels":%3}})").arg(geometry, anchor, panels);
+    return QStringLiteral(R"({"A":{"geometry":%1,"free":%1,"anchor":%2,"panels":%3}})").arg(geometry, anchor, panels);
 }
 
 } // namespace panelwatcher
@@ -550,7 +550,8 @@ TEST_CASE("A malformed or out of range report changes nothing", "[panel-watcher]
         QStringLiteral("{\"A\":null}"),
         QStringLiteral("{\"A\":{\"geometry\":[0,0,800,600]}}"),
         // One bad output spoils the report, whatever the order.
-        QStringLiteral(R"({"A":{"geometry":[0,0,8,8],"anchor":null,"panels":[]},"B":{"geometry":[0,0,1e9,8],"anchor":null,"panels":[]}})"),
+        QStringLiteral(
+            R"({"A":{"geometry":[0,0,8,8],"free":[0,0,8,8],"anchor":null,"panels":[]},"B":{"geometry":[0,0,1e9,8],"free":[0,0,8,8],"anchor":null,"panels":[]}})"),
         report(screen, none, QStringLiteral("{}")),
         report(screen, none, QStringLiteral("[null]")),
     };

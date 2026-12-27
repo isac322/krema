@@ -20,6 +20,11 @@
       <max>64</max>
     </entry>
 
+    <entry name="ShrinkToFit" type="Bool">
+      <label>Draw smaller icons while the dock would come closer than 44 px to the ends of its screen edge</label>
+      <default>true</default>
+    </entry>
+
     <entry name="IconOpacityActive" type="Double">
       <label>Icon opacity for the active window</label>
       <default>1.0</default>

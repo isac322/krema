@@ -36,6 +36,8 @@ QtObject {
     function beginFloatingPaddingTransition() {}
     function releaseFloatingPaddingEnvelope() {}
 
+    property var row: null
+    function setRow(slots, spacing, separator) { row = { slots: slots, spacing: spacing, separator: separator } }
     function readDrag() { return null }
 
     // Production DockView::zoomLayout (krema::computeDockZoom), not a copy.

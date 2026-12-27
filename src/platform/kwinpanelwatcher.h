@@ -43,6 +43,8 @@ class KWinPanelWatcher : public QObject, protected QDBusContext
 public:
     struct OutputPanels {
         QRect geometry;
+        /// What the reservations of all surfaces leave of the output.
+        QRect free;
         /// Frame of Krema's probe surface on this output; null when absent.
         QRect anchor;
         /// Frames of the other visible processes' dock-type surfaces on this
@@ -53,6 +55,10 @@ public:
 
     /// Shared instance, created on first use and destroyed with its last user.
     [[nodiscard]] static std::shared_ptr<KWinPanelWatcher> acquire();
+    /// Hold the shared instance for the rest of the process, also while no dock
+    /// exists. KWin names scripts by their count: after an unloaded one, the
+    /// next script of another program can get a name in use and never start.
+    static void keepUntilQuit();
 
     ~KWinPanelWatcher() override;
 
@@ -80,7 +86,7 @@ public:
 
 public Q_SLOTS:
     /// Called by the KWin script over D-Bus with a JSON object keyed by output
-    /// name: {"geometry": [x,y,w,h], "anchor": [x,y,w,h] | null, "panels":
+    /// name: {"geometry": [x,y,w,h], "free": [x,y,w,h], "anchor": [x,y,w,h] | null, "panels":
     /// [[x,y,w,h], ...]}. Panels are visible frames; the probe-derived
     /// exclusive-zone depth may still be zero while panels is non-empty.
     /// A report with anything malformed or out of range is dropped whole.

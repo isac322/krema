@@ -73,6 +73,7 @@ public:
     void setEdge(Edge edge) override;
     void setExclusiveZone(int zone) override;
     void setPanelRelative(bool enabled) override;
+    void setLengthProbed(bool enabled) override;
     void setMargin(int margin) override;
     void setVisibilityMode(VisibilityMode mode) override;
     void setSize(const QSize &size) override;
@@ -84,6 +85,7 @@ private:
     void applyAnchors();
     void applyExclusiveZone();
     void showProbe();
+    void placeLengthProbe();
 
     LayerShellQt::Window *m_layerWindow = nullptr;
     QWindow *m_window = nullptr;
@@ -92,6 +94,10 @@ private:
     /// 1 px probe surface on the Bottom layer while panel-relative (see setPanelRelative).
     std::unique_ptr<QWindow> m_probe;
     LayerShellQt::Window *m_probeLayerWindow = nullptr;
+    /// See setLengthProbed(). Exists while the dock surface does.
+    std::unique_ptr<QWindow> m_lengthProbe;
+    /// Set while the length is probed: context of the connection to m_window.
+    std::unique_ptr<QObject> m_lengthProbing;
     Edge m_edge = Edge::Bottom;
     VisibilityMode m_visibilityMode = VisibilityMode::AlwaysVisible;
     int m_margin = 0;

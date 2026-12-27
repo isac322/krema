@@ -24,6 +24,8 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <QApplication>
+#include <QDBusConnection>
+#include <QDBusMessage>
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
@@ -406,6 +408,11 @@ void trigger(const QMenu *menu, const QString &text)
     (*it)->trigger();
 }
 
+QVariantList desktopIds()
+{
+    return model().virtualDesktopInfo()->property("desktopIds").toList();
+}
+
 } // namespace
 
 TEST_CASE("The menu entries of a group reach the chosen window or all of them", "[grouped-activation][context-menu]")
@@ -481,6 +488,51 @@ TEST_CASE("A menu leaves windows alone that opened after it", "[grouped-activati
         kTimeoutMs));
     QTest::qWait(300);
     CHECK(windowIndex(kWindowB).isValid());
+}
+
+TEST_CASE("A group moves to one new desktop", "[grouped-activation][context-menu]")
+{
+    REQUIRE(noStaleTestWindows());
+    QProcess child;
+    const auto stopChild = startChild(child, QStringLiteral("--child"));
+    REQUIRE(QTest::qWaitFor(
+        [] {
+            return groupRow() >= 0;
+        },
+        kTimeoutMs));
+
+    // The menu offers desktops once there are two.
+    auto create = QDBusMessage::createMethodCall(QStringLiteral("org.kde.KWin"),
+                                                 QStringLiteral("/VirtualDesktopManager"),
+                                                 QStringLiteral("org.kde.KWin.VirtualDesktopManager"),
+                                                 QStringLiteral("createDesktop"));
+    create << 1U << QStringLiteral("Second");
+    REQUIRE(QDBusConnection::sessionBus().call(create).type() == QDBusMessage::ReplyMessage);
+    REQUIRE(QTest::qWaitFor(
+        [] {
+            return desktopIds().size() == 2;
+        },
+        kTimeoutMs));
+    const QVariantList before = desktopIds();
+
+    QMenu menu;
+    krema::addDesktopMenu(&menu, &model(), krema::itemWindowIds(&model(), groupRow()));
+    REQUIRE(menu.actions().size() == 1);
+    trigger(menu.actions().constFirst()->menu(), QStringLiteral("&New Desktop"));
+
+    const auto isMoved = [&before](const QString &title) {
+        const QVariantList on = windowIndex(title).data(krema::tasks::roles().VirtualDesktops).toList();
+        return on.size() == 1 && !before.contains(on.constFirst());
+    };
+    const bool moved = QTest::qWaitFor(
+        [&] {
+            return isMoved(kWindowA) && isMoved(kWindowB);
+        },
+        kTimeoutMs);
+    INFO("desktops: " << desktopIds().size());
+    CHECK(moved);
+    QTest::qWait(300);
+    CHECK(desktopIds().size() == 3);
 }
 
 TEST_CASE("Wheel over a non-running pinned launcher does not launch it", "[grouped-activation]")

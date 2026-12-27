@@ -13,8 +13,10 @@
 #include <QMenu>
 #include <QPersistentModelIndex>
 #include <QRect>
+#include <QTimer>
 
 #include <algorithm>
+#include <chrono>
 
 namespace krema
 {
@@ -82,6 +84,37 @@ void onChosen(QAction *action, DockModel *model, const QVariantList &ids, Reques
     QObject::connect(action, &QAction::triggered, model, [model, ids, request] {
         forOpenWindows(model, ids, request);
     });
+}
+
+/// Move @p ids to a desktop made for them. The first window asks KWin for it;
+/// each one asking would make a desktop of its own.
+void moveToNewDesktop(DockModel *model, const QVariantList &ids)
+{
+    QObject *info = model->virtualDesktopInfo();
+    const auto windows = openWindows(model, ids);
+    if (windows.isEmpty()) {
+        return;
+    }
+    const auto desktops = [info] {
+        return info->property("desktopIds").toList();
+    };
+    auto *request = new QObject(model);
+    tasks::connectNotify(info, "desktopIds", request, [model, ids, request, desktops, before = desktops()] {
+        const QVariantList now = desktops();
+        const auto created = std::ranges::find_if(now, [&before](const QVariant &id) {
+            return !before.contains(id);
+        });
+        if (created == now.end()) {
+            return;
+        }
+        forOpenWindows(model, ids, [desktop = *created](const tasks::TasksModel &tasks, const QModelIndex &window) {
+            tasks.requestVirtualDesktops(window, {desktop});
+        });
+        request->deleteLater();
+    });
+    // KWin makes none beyond its limit. A desktop added later is not for these.
+    QTimer::singleShot(std::chrono::seconds(3), request, &QObject::deleteLater);
+    model->tasks().requestNewVirtualDesktop(windows.constFirst());
 }
 
 QAction *addChoice(QMenu *menu, QActionGroup *group, const QString &text, bool checked)
@@ -218,8 +251,8 @@ void addDesktopMenu(QMenu *menu, DockModel *model, const QVariantList &windows)
     }
     submenu->addSeparator();
     QAction *toNew = submenu->addAction(QIcon::fromTheme(QStringLiteral("list-add")), i18nc("@action:inmenu", "&New Desktop"));
-    onChosen(toNew, model, windows, [](const tasks::TasksModel &tasks, const QModelIndex &window) {
-        tasks.requestNewVirtualDesktop(window);
+    QObject::connect(toNew, &QAction::triggered, model, [model, windows] {
+        moveToNewDesktop(model, windows);
     });
 }
 

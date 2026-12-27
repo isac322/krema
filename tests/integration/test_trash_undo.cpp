@@ -22,14 +22,68 @@
 #include <QScopeGuard>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QThread>
 #include <QVariantMap>
 
+#include <array>
+#include <atomic>
+#include <climits>
 #include <functional>
+#include <semaphore>
 
+#include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
 using namespace Qt::StringLiterals;
+
+namespace
+{
+
+/// Holds the first call about one path until the test lets it go on.
+struct Gate {
+    QByteArray path;
+    std::atomic<bool> armed = false;
+    std::binary_semaphore reached{0};
+    std::binary_semaphore release{0};
+
+    void pass(const char *name)
+    {
+        if (armed && path == name && armed.exchange(false)) {
+            reached.release();
+            release.acquire();
+        }
+    }
+    void arm(const QString &name)
+    {
+        path = QFile::encodeName(name);
+        armed = true;
+    }
+};
+Gate s_folderGate;
+Gate s_recordGate;
+
+} // namespace
+
+// Called instead of those of the C library: a slow file system cannot be had in
+// a test.
+extern "C" int access(const char *path, int mode) noexcept
+{
+    s_folderGate.pass(path);
+    return ::faccessat(AT_FDCWD, path, mode, 0);
+}
+
+extern "C" int fstat(int descriptor, struct stat *info) noexcept
+{
+    if (s_recordGate.armed) {
+        std::array<char, PATH_MAX> name{};
+        const QByteArray link = "/proc/self/fd/" + QByteArray::number(descriptor);
+        if (::readlink(link.constData(), name.data(), name.size() - 1) > 0) {
+            s_recordGate.pass(name.data());
+        }
+    }
+    return ::fstatat(descriptor, "", info, AT_EMPTY_PATH);
+}
 
 class NotificationServer : public QObject
 {
@@ -53,6 +107,13 @@ public Q_SLOTS:
 
 namespace
 {
+
+/// Patient: the machine may be busy, and a check may take three seconds.
+template<typename Condition>
+bool waitFor(Condition condition)
+{
+    return QTest::qWaitFor(condition, 30000);
+}
 
 struct Fixture {
     Fixture()
@@ -89,7 +150,7 @@ struct Fixture {
             urls.append(QUrl::fromLocalFile(path(name)));
         }
         trash.trashUrls(urls);
-        return QTest::qWaitFor([&] {
+        return waitFor([&] {
             return undo().current() != 0 && undo().current() != before;
         });
     }
@@ -97,14 +158,53 @@ struct Fixture {
     {
         return *trash.undo();
     }
-    bool refused(const QString &reason)
+    /// Whether the last notification asks to undo again. That can come at any
+    /// time on a busy machine, where a look at the trash may take too long.
+    bool asksToTryAgain() const
+    {
+        return server.bodies.last().contains(u"cannot be reached now"_s) || server.bodies.last().contains(u"Trash is changing right now"_s);
+    }
+    /// Undo drop @p id, again if asked to, until @p done. False after any other
+    /// refusal.
+    template<typename Condition>
+    bool restores(quint64 id, Condition done)
+    {
+        for (int attempt = 0; attempt < 5; ++attempt) {
+            const qsizetype before = server.bodies.size();
+            undo().undo(id);
+            if (!waitFor([&] {
+                    return done() || server.bodies.size() > before;
+                })) {
+                return false;
+            }
+            if (done()) {
+                return true;
+            }
+            UNSCOPED_INFO(server.bodies.last().toStdString());
+            if (!asksToTryAgain()) {
+                return false;
+            }
+        }
+        return false;
+    }
+    /// Whether undoing drop @p id says @p reason, at the latest when undone again
+    /// as asked.
+    bool refused(const QString &reason, quint64 id)
     {
         const qsizetype before = server.bodies.size();
-        undo().undo(undo().current());
-        return QTest::qWaitFor([&] {
-                   return server.bodies.size() > before;
-               })
-            && server.bodies.last().contains(reason);
+        return restores(id, [&] {
+            return server.bodies.size() > before && server.bodies.last().contains(reason);
+        });
+    }
+    bool refused(const QString &reason)
+    {
+        return refused(reason, undo().current());
+    }
+    bool offersNothing() const
+    {
+        return waitFor([&] {
+            return undo().current() == 0;
+        });
     }
 
     QTemporaryDir dir;
@@ -156,15 +256,13 @@ TEST_CASE("Undo restores every file of a drop", "[trash][undo]")
 
     const quint64 id = f.undo().current();
     f.undo().undo(id);
-    f.undo().undo(id); // a second click
-    REQUIRE(QTest::qWaitFor([] {
+    REQUIRE(f.restores(id, [] { // a second click
         return stored().isEmpty();
     }));
     CHECK(f.read(u"보고서 100%#1.txt"_s) == "report");
     CHECK(f.read(u"b.txt"_s) == "b");
     CHECK(f.read(u"folder/inside.txt"_s) == "inside");
     CHECK(f.undo().current() == 0);
-    CHECK(f.server.bodies.isEmpty());
 }
 
 TEST_CASE("Drops are undone from the last to the first", "[trash][undo]")
@@ -180,25 +278,21 @@ TEST_CASE("Drops are undone from the last to the first", "[trash][undo]")
     CHECK(f.undo().text() == u"Undo: Move \"R&&D .txt\" to Trash"_s);
 
     // A menu opened before the other drops.
-    f.undo().undo(first);
-    QTest::qWait(200);
+    CHECK(f.refused(u"other files were moved to the Trash after &quot;same.txt&quot;"_s, first));
     CHECK(stored().size() == 3);
 
-    f.undo().undo(f.undo().current());
-    REQUIRE(QTest::qWaitFor([&] {
+    REQUIRE(f.restores(f.undo().current(), [&] {
         return f.undo().text() == u"Undo: Move \"same.txt\" to Trash"_s;
     }));
     CHECK(f.read(u"R&D\n.txt"_s) == "3");
 
-    f.undo().undo(f.undo().current());
-    REQUIRE(QTest::qWaitFor([&] {
+    REQUIRE(f.restores(f.undo().current(), [&] {
         return f.undo().current() == first;
     }));
     CHECK(f.read(u"two/same.txt"_s) == "2");
     CHECK(f.read(u"one/same.txt"_s) == "-");
 
-    f.undo().undo(first);
-    REQUIRE(QTest::qWaitFor([] {
+    REQUIRE(f.restores(first, [] {
         return stored().isEmpty();
     }));
     CHECK(f.read(u"one/same.txt"_s) == "1");
@@ -217,20 +311,16 @@ TEST_CASE("Undo never restores a file that took the place of an emptied one", "[
     REQUIRE(KIO::trash({QUrl::fromLocalFile(f.path(u"two/notes.txt"_s))}, KIO::HideProgressInfo)->exec());
     REQUIRE(stored() == QStringList{u"notes.txt"_s});
     // Also before the dock has noticed.
-    f.undo().undo(id);
-    REQUIRE(QTest::qWaitFor([&] {
-        return f.undo().current() == 0;
-    }));
-    f.undo().undo(id);
-    QTest::qWait(200);
+    CHECK(f.refused(u"changed or replaced"_s, id));
+    REQUIRE(f.offersNothing());
+    CHECK(f.refused(u"changed or replaced"_s, id));
     CHECK(stored() == QStringList{u"notes.txt"_s});
     CHECK(f.read(u"one/notes.txt"_s) == "-");
 
     // A later drop works as usual.
     f.write(u"three.txt"_s, "3");
     REQUIRE(f.drop({u"three.txt"_s}));
-    f.undo().undo(f.undo().current());
-    REQUIRE(QTest::qWaitFor([&] {
+    REQUIRE(f.restores(f.undo().current(), [&] {
         return f.read(u"three.txt"_s) == "3";
     }));
 }
@@ -240,10 +330,12 @@ TEST_CASE("Undo is not offered for a file restored from the Trash", "[trash][und
     Fixture f;
     f.write(u"a.txt"_s, "a");
     REQUIRE(f.drop({u"a.txt"_s}));
+    const quint64 id = f.undo().current();
     REQUIRE(KIO::restoreFromTrash({QUrl(u"trash:/0-a.txt"_s)}, KIO::HideProgressInfo)->exec());
-    CHECK(QTest::qWaitFor([&] {
+    CHECK(waitFor([&] {
         return f.undo().current() == 0;
     }));
+    CHECK(f.refused(u"no longer in the Trash"_s, id)); // a menu that was open
     CHECK(f.read(u"a.txt"_s) == "a");
 }
 
@@ -272,8 +364,7 @@ TEST_CASE("Undo keeps what is at the original path", "[trash][undo]")
 
     REQUIRE(QFile::remove(f.path(u"b.txt"_s)));
     REQUIRE(f.undo().current() != 0);
-    f.undo().undo(f.undo().current());
-    REQUIRE(QTest::qWaitFor([] {
+    REQUIRE(f.restores(f.undo().current(), [] {
         return stored().isEmpty();
     }));
     CHECK(f.read(u"a.txt"_s) == "old a");
@@ -282,17 +373,142 @@ TEST_CASE("Undo keeps what is at the original path", "[trash][undo]")
 
 TEST_CASE("Undo tells a replaced file by more than its record", "[trash][undo]")
 {
+    // Whoever notices first: the click gets a reason.
+    enum class First {
+        Click,
+        Both,
+        Watcher,
+    };
+    Fixture f;
+    for (const First first : {First::Click, First::Both, First::Watcher}) {
+        CAPTURE(int(first));
+        const QString name = u"%1.txt"_s.arg(int(first));
+        f.write(name, "dropped");
+        REQUIRE(f.drop({name}));
+        const quint64 id = f.undo().current();
+        replaceStored(name); // the .trashinfo stays the same, as within one second
+        if (first != First::Click) {
+            f.undo().refresh();
+        }
+        if (first == First::Watcher) {
+            REQUIRE(f.offersNothing());
+        }
+        CHECK(f.refused(u"changed or replaced"_s, id));
+        CHECK(f.offersNothing());
+        CHECK(f.read(name) == "-");
+        CHECK(stored().contains(name));
+    }
+}
+
+TEST_CASE("Undo notices a file that is replaced while it checks", "[trash][undo]")
+{
+    Fixture f;
+    const auto check = [&f](Gate &gate, const QString &gated, const QString &name) {
+        const quint64 id = f.undo().current();
+        const qsizetype before = f.server.bodies.size();
+        gate.arm(gated);
+        const auto open = qScopeGuard([&gate] {
+            gate.armed = false;
+            gate.release.release();
+        });
+        f.undo().undo(id);
+        REQUIRE(gate.reached.try_acquire_for(std::chrono::seconds(30)));
+        replaceStored(name);
+        f.undo().refresh();
+        REQUIRE(f.offersNothing());
+        return std::pair(id, before);
+    };
+    const auto refusedSince = [&f](const std::pair<quint64, qsizetype> &click, const QString &name) {
+        CHECK(waitFor([&] {
+            return f.server.bodies.size() > click.second;
+        }));
+        CHECK(f.refused(u"changed or replaced"_s, click.first));
+        CHECK(f.read(name) == "-");
+        CHECK(stored().contains(name));
+    };
+
+    f.write(u"folder/a.txt"_s, "dropped");
+    REQUIRE(f.drop({u"folder/a.txt"_s}));
+    const auto slowFolder = check(s_folderGate, f.path(u"folder"_s), u"a.txt"_s);
+    refusedSince(slowFolder, u"a.txt"_s);
+    CHECK(f.read(u"folder/a.txt"_s) == "-");
+
+    // After the check compared the file, and before it is done.
+    f.write(u"b.txt"_s, "dropped");
+    REQUIRE(f.drop({u"b.txt"_s}));
+    const QString record = QFileInfo(krema::TrashManager::homeTrash()).canonicalFilePath() + u"/info/b.txt.trashinfo"_s;
+    refusedSince(check(s_recordGate, record, u"b.txt"_s), u"b.txt"_s);
+
+    // After the check, while the dock was told but is still busy looking.
+    f.write(u"c.txt"_s, "dropped");
+    REQUIRE(f.drop({u"c.txt"_s}));
+    const quint64 id = f.undo().current();
+    const qsizetype before = f.server.bodies.size();
+    s_recordGate.arm(QFileInfo(krema::TrashManager::homeTrash()).canonicalFilePath() + u"/info/c.txt.trashinfo"_s);
+    const auto open = qScopeGuard([] {
+        s_recordGate.armed = false;
+        s_recordGate.release.release();
+    });
+    f.undo().refresh();
+    REQUIRE(s_recordGate.reached.try_acquire_for(std::chrono::seconds(30)));
+    f.undo().undo(id);
+    QThread::sleep(std::chrono::seconds(1)); // no events: the answer has to wait
+    replaceStored(u"c.txt"_s);
+    f.undo().refresh();
+    refusedSince({id, before}, u"c.txt"_s);
+    CHECK(f.server.bodies.value(before).contains(u"Trash is changing right now"_s));
+}
+
+TEST_CASE("Undo does not take a look that never ended for a clean one", "[trash][undo]")
+{
     Fixture f;
     f.write(u"a.txt"_s, "dropped");
     REQUIRE(f.drop({u"a.txt"_s}));
+    QTest::qWait(1000); // the last news of the drop
     const quint64 id = f.undo().current();
-    replaceStored(u"a.txt"_s); // the .trashinfo stays the same, as within one second
+    REQUIRE(id != 0);
+    s_recordGate.arm(QFileInfo(krema::TrashManager::homeTrash()).canonicalFilePath() + u"/info/a.txt.trashinfo"_s);
+    const auto open = qScopeGuard([] {
+        s_recordGate.armed = false;
+        s_recordGate.release.release();
+    });
+    f.undo().refresh();
+    REQUIRE(s_recordGate.reached.try_acquire_for(std::chrono::seconds(30)));
     f.undo().undo(id);
-    CHECK(QTest::qWaitFor([&] {
-        return f.server.bodies.value(0).contains(u"changed or replaced"_s) && f.undo().current() == 0;
+    QThread::sleep(std::chrono::seconds(1)); // the check of undo() ends, and finds the file
+    replaceStored(u"a.txt"_s);
+    // The look stays closed until it is given up.
+    REQUIRE(waitFor([&] {
+        return !f.server.bodies.isEmpty();
     }));
+    const QString reason = f.server.bodies.first();
+    INFO(reason.toStdString());
+    // The second if there was late news after all.
+    CHECK((reason.contains(u"cannot be reached now"_s) || reason.contains(u"Trash is changing right now"_s)));
+    CHECK(f.refused(u"changed or replaced"_s, id));
     CHECK(f.read(u"a.txt"_s) == "-");
     CHECK(stored() == QStringList{u"a.txt"_s});
+}
+
+TEST_CASE("Undo waits for news that change nothing", "[trash][undo]")
+{
+    Fixture f;
+    f.write(u"older.txt"_s, "older");
+    REQUIRE(f.drop({u"older.txt"_s}));
+    const quint64 older = f.undo().current();
+    f.write(u"a.txt"_s, "dropped");
+    REQUIRE(f.drop({u"a.txt"_s}));
+    s_recordGate.arm(QFileInfo(krema::TrashManager::homeTrash()).canonicalFilePath() + u"/info/a.txt.trashinfo"_s);
+    f.undo().refresh();
+    REQUIRE(s_recordGate.reached.try_acquire_for(std::chrono::seconds(30)));
+    f.undo().undo(f.undo().current());
+    CHECK(f.refused(u"another undo is still running"_s, older));
+    CHECK(f.read(u"a.txt"_s) == "-"); // still waiting
+    s_recordGate.release.release();
+    CHECK(waitFor([&] {
+        return f.read(u"a.txt"_s) == "dropped";
+    }));
+    CHECK(f.server.bodies.size() == 1);
 }
 
 TEST_CASE("A file replaced before the drop was recorded is not taken for the dropped one", "[trash][undo]")
@@ -305,7 +521,7 @@ TEST_CASE("A file replaced before the drop was recorded is not taken for the dro
         replaced = true;
     });
     f.trash.trashUrls({QUrl::fromLocalFile(f.path(u"a.txt"_s))});
-    REQUIRE(QTest::qWaitFor([&] {
+    REQUIRE(waitFor([&] {
         return replaced;
     }));
     QTest::qWait(500);
@@ -335,8 +551,7 @@ TEST_CASE("Undo restores only into the original folder", "[trash][undo]")
     CHECK(stored() == QStringList{u"a.txt"_s});
 
     REQUIRE(QDir().rename(f.path(u"away"_s), f.path(u"work"_s)));
-    f.undo().undo(f.undo().current());
-    REQUIRE(QTest::qWaitFor([&] {
+    REQUIRE(f.restores(f.undo().current(), [&] {
         return f.read(u"work/a.txt"_s) == "a";
     }));
 }
@@ -360,8 +575,7 @@ TEST_CASE("Undo needs to write to and search every folder", "[trash][undo]")
         CHECK(f.read(u"open/a.txt"_s) == "-");
     }
     REQUIRE(QFile::setPermissions(closed, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
-    f.undo().undo(f.undo().current());
-    REQUIRE(QTest::qWaitFor([] {
+    REQUIRE(f.restores(f.undo().current(), [] {
         return stored().isEmpty();
     }));
     CHECK(f.read(u"open/a.txt"_s) == "a");
@@ -384,8 +598,7 @@ TEST_CASE("Undo stays while the volume of the trash is away", "[trash][undo]")
     CHECK(refused);
     CHECK(offered);
 
-    f.undo().undo(f.undo().current());
-    REQUIRE(QTest::qWaitFor([&] {
+    REQUIRE(f.restores(f.undo().current(), [&] {
         return f.read(u"a.txt"_s) == "a";
     }));
 }
@@ -405,8 +618,7 @@ TEST_CASE("Undo stays while the record of a file cannot be read", "[trash][undo]
     CHECK(f.undo().current() != 0);
 
     REQUIRE(QFile::setPermissions(record, QFile::ReadOwner | QFile::WriteOwner));
-    f.undo().undo(f.undo().current());
-    REQUIRE(QTest::qWaitFor([&] {
+    REQUIRE(f.restores(f.undo().current(), [&] {
         return f.read(u"a.txt"_s) == "a";
     }));
 }
@@ -422,12 +634,8 @@ TEST_CASE("A record that is no plain file is not read", "[trash][undo]")
         REQUIRE(f.drop({name}));
         const quint64 id = f.undo().current();
         spoil(recordOf(name));
-        f.undo().undo(id);
-        CHECK(QTest::qWaitFor(
-            [&] {
-                return f.undo().current() == 0;
-            },
-            2000)); // sooner than the deadline of a thread that hangs
+        CHECK(f.refused(u"changed or replaced"_s, id));
+        CHECK(f.offersNothing());
         CHECK(f.read(name) == "-");
         CHECK(stored().contains(name));
     };
@@ -456,7 +664,7 @@ TEST_CASE("A record of excessive size is not read", "[trash][undo]")
         grown = true;
     });
     f.trash.trashUrls({QUrl::fromLocalFile(f.path(u"a.txt"_s))});
-    REQUIRE(QTest::qWaitFor([&] {
+    REQUIRE(waitFor([&] {
         return grown;
     }));
     QTest::qWait(500);

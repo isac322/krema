@@ -69,6 +69,9 @@ enum class Problem {
     Unreachable,
     Remounted,
     NotListed,
+    NotLast,
+    Busy,
+    Changing,
     Taken,
     NoFolder,
     OtherFolder,
@@ -192,13 +195,15 @@ bool namesSource(const TrashUndo::Item &item)
     return path == item.source.path || path == QDir(item.source.folder.path).filePath(QFileInfo(item.source.path).fileName());
 }
 
-Problem problemInTrash(const TrashUndo::Item &item)
+/// An unmounted volume leaves an empty directory of another file system, or none.
+bool isVolumeThere(const TrashUndo::Item &item)
 {
-    // An unmounted volume leaves an empty directory of another file system, or none.
     const auto parent = folderId(QFileInfo(item.trash).path());
-    if (!parent || parent->device != item.device) {
-        return Problem::Unreachable;
-    }
+    return parent && parent->device == item.device;
+}
+
+Problem compareWithTrash(const TrashUndo::Item &item)
+{
     const auto file = fileId(storedFile(item));
     if (!file) {
         return isMissing(errno) ? Problem::Gone : Problem::Unreachable;
@@ -211,6 +216,16 @@ Problem problemInTrash(const TrashUndo::Item &item)
         return record.problem;
     }
     return record.text == item.record ? Problem::None : Problem::Changed;
+}
+
+Problem problemInTrash(const TrashUndo::Item &item)
+{
+    if (!isVolumeThere(item)) {
+        return Problem::Unreachable;
+    }
+    const Problem problem = compareWithTrash(item);
+    // The volume may have gone away in between.
+    return problem == Problem::None || isVolumeThere(item) ? problem : Problem::Unreachable;
 }
 
 /// Whether some of @p items left the trash. Otherwise one that cannot be
@@ -249,12 +264,9 @@ Problem problemAtOrigin(const TrashUndo::Item &item)
     return isMissing(errno) ? Problem::None : Problem::Unreachable;
 }
 
-/// The first reason not to restore @p items.
-Finding checkAll(const QList<TrashUndo::Item> &items, const TrashUndo::Volumes &volumes)
+/// The first reason not to put @p items back where they were.
+Finding checkOrigins(const QList<TrashUndo::Item> &items, const TrashUndo::Volumes &volumes)
 {
-    if (Finding found = checkTrash(items); found.problem != Problem::None) {
-        return found;
-    }
     for (const TrashUndo::Item &item : items) {
         // KIO will go by the URL.
         Problem problem = Problem::None;
@@ -277,6 +289,15 @@ Finding checkAll(const QList<TrashUndo::Item> &items, const TrashUndo::Volumes &
         }
     }
     return {};
+}
+
+/// The reason not to restore @p items, if any.
+Finding checkAll(const QList<TrashUndo::Item> &items, const TrashUndo::Volumes &volumes)
+{
+    // The trash last: folders may be slow, and it can change meanwhile.
+    const Finding origins = checkOrigins(items, volumes);
+    const Finding trash = checkTrash(items);
+    return trash.problem != Problem::None ? trash : origins;
 }
 
 QString explain(const Finding &found)
@@ -304,6 +325,12 @@ QString explain(const Finding &found)
                      "Nothing was restored: the system does not know the Trash on the drive of \"%1\" yet. Undo again in five minutes, or restore the file in "
                      "the Trash.",
                      name);
+    case Problem::NotLast:
+        return i18nc("@info %1 is a file name", "Nothing was restored: other files were moved to the Trash after \"%1\". Undo that first.", name);
+    case Problem::Busy:
+        return i18nc("@info", "Nothing was restored: another undo is still running. Undo again when it is done.");
+    case Problem::Changing:
+        return i18nc("@info", "Nothing was restored: the Trash is changing right now. Undo again in a moment.");
     case Problem::Taken:
         return i18nc("@info %1 is a file name, %2 a folder",
                      "Nothing was restored: there is another \"%1\" in %2 now. Move or rename it, then undo again.",
@@ -483,11 +510,11 @@ void TrashUndo::forget(quint64 id)
 quint64 TrashUndo::current() const
 {
     // Do not create KIO's manager before there is a drop.
-    if (m_verified == 0) {
+    if (m_offered == 0) {
         return 0;
     }
     const auto *manager = FileUndoManager::self();
-    return manager->isUndoAvailable() && manager->currentCommandSerialNumber() == m_verified ? m_verified : 0;
+    return manager->isUndoAvailable() && manager->currentCommandSerialNumber() == m_offered ? m_offered : 0;
 }
 
 QString TrashUndo::text() const
@@ -505,7 +532,7 @@ QString TrashUndo::text() const
 void TrashUndo::refresh()
 {
     if (m_drops.isEmpty()) {
-        m_verified = 0;
+        m_offered = 0;
         return;
     }
     if (m_looking) {
@@ -514,7 +541,7 @@ void TrashUndo::refresh()
     }
     const Drop *drop = find(FileUndoManager::self()->currentCommandSerialNumber());
     if (!drop) {
-        m_verified = 0;
+        m_offered = 0;
         return;
     }
     m_looking = true;
@@ -524,50 +551,99 @@ void TrashUndo::refresh()
     offThread(this, Patience, look, [this, id = drop->id](const std::optional<Problem> &problem) {
         m_looking = false;
         // A drive that is away may come back, and undo() can say so.
-        m_verified = find(id) && problem != Problem::Gone && problem != Problem::Changed ? id : 0;
+        const bool changed = problem == Problem::Gone || problem == Problem::Changed;
+        m_offered = find(id) && !changed ? id : 0;
+        // To restore takes more than to offer: see moveBack().
+        if (changed) {
+            m_news = News::Changed;
+        } else if (problem != Problem::None && m_news == News::Clean) {
+            m_news = News::Unclear;
+        }
         if (std::exchange(m_lookAgain, false)) {
             refresh();
+        }
+        if (!m_looking) {
+            Q_EMIT settled();
         }
     });
 }
 
 void TrashUndo::undo(quint64 id)
 {
-    const Drop *drop = id != 0 && id == current() ? find(id) : nullptr;
-    if (drop) {
-        findVolumes(drop->items, [this, id](const Volumes &volumes) {
-            restore(id, volumes);
-        });
+    const Drop *drop = find(id);
+    if (!drop || id == m_undoing) {
+        return; // a second click
     }
+    if (m_undoing != 0) {
+        showPlainTextError(explain({.problem = Problem::Busy, .path = drop->items.first().source.path}));
+        return;
+    }
+    m_undoing = id;
+    m_news = News::Clean;
+    findVolumes(drop->items, [this, id](const Volumes &volumes) {
+        restore(id, volumes);
+    });
 }
 
 void TrashUndo::restore(quint64 id, const Volumes &volumes)
 {
-    const Drop *drop = find(id);
-    if (!drop) {
-        return;
-    }
+    const Drop *drop = find(id); // there: only the undo in progress forgets one
     const auto look = [items = drop->items, volumes]() {
         return checkAll(items, volumes);
     };
     const QString first = drop->items.first().source.path;
     offThread(this, Patience, look, [this, id, first](const std::optional<Finding> &answer) {
-        // Another drop, or a second click, may have been faster.
-        if (!find(id) || id != current()) {
-            return;
-        }
         const Finding found = answer.value_or(Finding{.problem = Problem::Unreachable, .path = first});
-        if (found.problem == Problem::None) {
-            forget(id);
-            FileUndoManager::self()->undo();
+        if (found.problem != Problem::None) {
+            m_undoing = 0;
+            showPlainTextError(explain(found));
+            if (found.problem == Problem::Remounted) {
+                forget(id); // KIO's URLs lead nowhere from now on
+            }
+            refresh();
             return;
         }
-        showPlainTextError(explain(found));
-        if (found.problem == Problem::Remounted) {
-            forget(id); // KIO's URLs lead nowhere from now on
+        if (!m_looking) {
+            moveBack(id);
+            return;
         }
-        refresh();
+        // Often only the last news of the drop itself. Wait for it, but not for ever.
+        auto *patience = new QTimer(this);
+        const auto go = [this, id, patience]() {
+            disconnect(this, nullptr, patience, nullptr);
+            patience->stop();
+            patience->deleteLater();
+            moveBack(id);
+        };
+        connect(this, &TrashUndo::settled, patience, go);
+        connect(patience, &QTimer::timeout, patience, go);
+        patience->start(Patience);
     });
+}
+
+void TrashUndo::moveBack(quint64 id)
+{
+    m_undoing = 0;
+    // The menu may be older than another drop, and the check older than what
+    // refresh() saw. Whoever clicked gets the files or a reason.
+    auto *manager = FileUndoManager::self();
+    Finding found{.problem = Problem::None, .path = find(id)->items.first().source.path};
+    if (!manager->isUndoAvailable()) {
+        found.problem = Problem::Busy;
+    } else if (manager->currentCommandSerialNumber() != id) {
+        found.problem = Problem::NotLast;
+    } else if (m_offered != id || m_looking || m_news == News::Changed) {
+        found.problem = Problem::Changing;
+    } else if (m_news != News::Clean) {
+        found.problem = Problem::Unreachable;
+    }
+    if (found.problem != Problem::None) {
+        showPlainTextError(explain(found));
+        refresh();
+        return;
+    }
+    forget(id);
+    manager->undo();
 }
 
 void TrashUndo::findVolumes(const QList<Item> &items, const std::function<void(const Volumes &)> &done)

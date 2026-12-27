@@ -90,11 +90,16 @@ public:
     [[nodiscard]] quint64 current() const;
     /// Menu text that names what current() restores.
     [[nodiscard]] QString text() const;
-    /// Restore the files of drop @p id. Does nothing if it is not current()
-    /// any more. Reports why if it cannot; the files then stay in the trash.
+    /// Restore the files of drop @p id, or report why not; the files then stay in
+    /// the trash. @p id may come from a menu that is out of date. Does nothing
+    /// while the same drop is being undone, or afterwards.
     void undo(quint64 id);
     /// Look again whether the last drop is still in the trash.
     void refresh();
+
+Q_SIGNALS:
+    /// refresh() is done, and nothing else was reported meanwhile.
+    void settled();
 
 private:
     struct Drop {
@@ -102,16 +107,29 @@ private:
         QList<Item> items;
     };
 
+    /// What the looks of refresh() found since undo() began.
+    enum class News {
+        Clean, ///< every one, also if there was none, that all files are there
+        Unclear, ///< one did not find out
+        Changed,
+    };
+
     void remember(KIO::CopyJob *job, const QList<Source> &sources);
     /// Ask KIO where the trash of each volume is. Empty if it does not answer,
     /// or if @p items are all in the home trash.
     void findVolumes(const QList<Item> &items, const std::function<void(const Volumes &)> &done);
     void restore(quint64 id, const Volumes &volumes);
+    /// The end of restore(), whose own check found every file: start KIO's undo,
+    /// unless a look of refresh() since then found otherwise, did not find out or
+    /// is not done. Then say why not.
+    void moveBack(quint64 id);
     [[nodiscard]] const Drop *find(quint64 id) const;
     void forget(quint64 id);
 
     QList<Drop> m_drops;
-    quint64 m_verified = 0; ///< last drop, unless some of it left the trash
+    quint64 m_offered = 0; ///< last drop, unless some of it is known to have left the trash
+    quint64 m_undoing = 0; ///< drop that undo() is checking
+    News m_news = News::Clean;
     bool m_looking = false;
     bool m_lookAgain = false;
 };

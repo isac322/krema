@@ -57,6 +57,7 @@
 - src/qml/settings/AnimationsPage.qml
 - src/qml/settings/MonitorsPage.qml
 - src/qml/settings/BehaviorPage.qml
+- src/qml/settings/ExcludedApps.qml
 - src/qml/settings/PreviewPage.qml
 - src/qml/MediaControls.qml
 - src/qml/SettingsDialog.qml
@@ -1283,6 +1284,29 @@ is covered by VIS-012.
 **Verification:** AT-SPI (switch, handle value and description, dock item order), `kremarc` (`ShowTrash`, `TrashSlot`)
 
 **Automated:** `tests/appium/test_13_trash.py::test_show_trash_switch`, `::test_trash_is_placed_in_settings`; `tests/unit/test_settings_history.cpp` (changes made on the dock)
+
+---
+
+## TC SET-RECENT: Closed Apps Are Pictured, Limited and Excluded
+
+**Precondition:** `ShowRecentApps=false`, Settings open on Behavior, scrolled to "Items in the dock".
+
+**Steps:**
+1. Turn on **Keep recently closed apps**.
+2. In the picture above it, drag the end of the closed apps to the right. Press Ctrl+Z, then Ctrl+Shift+Z.
+3. Click **Add App…**, type a part of a name and press Enter.
+4. Click the app's button below **Apps not to keep**.
+5. Click "Restore Defaults".
+
+**Expected:**
+- Step 1: closed apps appear in the picture and on the stage; `ShowRecentApps=true` is saved
+- Step 2: the picture and the dock follow during the drag; `RecentAppsCount` is saved and the drag is one undo step
+- Step 3: the app is listed with its icon and leaves the dock if it was closed; `RecentAppsExcluded` is saved
+- Step 4: the app is no longer listed
+- Step 5: the closed apps leave the dock and `RecentApps` is empty. Ctrl+Z turns the setting on again, but the forgotten apps do not return
+- An app name with markup such as `<b>` shows as it is written, in the list and on the button
+
+**Automated:** `tests/qml/tst_settings_behavior.qml` (`test_closedAppsArePicturedAndExcluded`)
 
 ---
 

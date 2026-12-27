@@ -45,6 +45,8 @@ Item {
         finish()
         _source = item.iconSource
         _pixels = item.iconPixels
+        _face = item.face
+        _faceOwner = item
         _name = item.displayName
         _fromScale = item.currentScale
         _fromOpacity = item.iconOpacity
@@ -92,6 +94,8 @@ Item {
     property real _lift: 0
     property url _source
     property int _pixels: 0
+    property url _face
+    property Item _faceOwner: null
     property string _name: ""
     property real _fromScale: 1
     property real _fromOpacity: 1
@@ -202,6 +206,8 @@ Item {
             anchors.fill: parent
             source: picture.drag._source
             pixels: picture.drag._pixels
+            face: picture.drag._face
+            faceOwner: picture.drag._faceOwner
             name: picture.drag._name
             darkness: picture.drag._fromDarkness * (1 - picture.drag._lift)
             opacity: picture.drag.iconOpacity

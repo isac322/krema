@@ -621,6 +621,32 @@ int SettingsWindow::revision() const
     return m_history->revision();
 }
 
+QVariantList SettingsWindow::installedApps() const
+{
+    auto services = KApplicationTrader::query([](const KService::Ptr &service) {
+        return !service->noDisplay() && !service->menuId().isEmpty();
+    });
+    std::ranges::sort(services, [](const KService::Ptr &a, const KService::Ptr &b) {
+        return a->name().localeAwareCompare(b->name()) < 0;
+    });
+    QVariantList apps;
+    apps.reserve(services.size());
+    for (const KService::Ptr &service : std::as_const(services)) {
+        apps.append(installedApp(QStringLiteral("applications:") + service->menuId()));
+    }
+    return apps;
+}
+
+QVariantMap SettingsWindow::installedApp(const QString &launcher) const
+{
+    const KService::Ptr service = serviceForLauncher(launcher);
+    return {
+        {QStringLiteral("launcher"), launcher},
+        {QStringLiteral("name"), service ? service->name() : QUrl(launcher).path()},
+        {QStringLiteral("icon"), service ? service->icon() : QStringLiteral("application-x-executable")},
+    };
+}
+
 void SettingsWindow::adoptFromDock(const QString &key, const QVariant &value)
 {
     m_history->adopt(key, value);

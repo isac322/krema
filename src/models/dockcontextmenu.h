@@ -76,6 +76,8 @@ private:
     void addDesktopActions(QMenu *menu, const QUrl &launcherUrl);
     void addPinAction(QMenu *menu, bool pinned, const QUrl &launcherUrl);
     void showForTrash();
+    /// Menu of an item that stands for no application: its source fills it.
+    void showForExtra(int index);
     void addSettingsAction(QMenu *menu);
     /// @p isCurrent tells whether what the menu is about still exists.
     void popup(QMenu *menu, const QPoint &pos, const std::function<bool()> &isCurrent = {});

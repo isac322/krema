@@ -205,6 +205,8 @@ Quick reference: which scenarios to re-run when a source file changes.
 | `src/qml/settings/IconsPage.qml` | 02, 06, 07 |
 | `src/qml/settings/LayoutPage.qml` | 06, 07 |
 | `src/qml/settings/BehaviorPage.qml` | 06, 07 |
+| `src/qml/settings/ExcludedApps.qml` | 06 (SET-RECENT) |
+| `src/models/recentapps.*` | 05 (DND-RECENT), 06 (SET-RECENT) |
 | `src/qml/settings/PanelStylePage.qml`, `ShadowPage.qml`, `AnimationsPage.qml`, `MonitorsPage.qml`, `PreviewPage.qml` | 06 |
 | `src/config/krema.kcfg` | 02, 03, 05, 06, 07, 08 |
 | `src/platform/waylanddockplatform.*` | 01, 06, 07 |
@@ -221,7 +223,7 @@ Quick reference: which scenarios to re-run when a source file changes.
 | `src/shell/dockview.*` | 02, 05, 06 (SET-021), 07 (VIS-004, VIS-009, VIS-010) |
 | `src/shell/draglayer.*` | 05 |
 | `src/models/dockmodel.*` | 01, 02, 03, 04, 05, 06 |
-| `src/models/dockitemsmodel.*` | 01, 02, 03, 04, 05, 06 |
+| `src/models/dockitemsmodel.*`, `src/models/dockitemsource.h` | 01, 02, 03, 04, 05, 06 |
 | `src/models/taskiconprovider.*` | 01, 03, 05 |
 | `src/shell/multidockmanager.*` | 02, 03, 06, 07 |
 | `src/shell/edgetrigger.*` | 06 |

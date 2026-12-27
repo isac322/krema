@@ -12,7 +12,8 @@ QtObject {
     id: root
     readonly property MockTasksModel tasksModel: MockTasksModel {}
     // Item rows equal task rows unless a test shows Trash with showTrash().
-    // A background player is a task row with the role IsBackground here.
+    // An item of another source is a task row with the role ExtraKind here;
+    // a background player one with IsBackground.
     readonly property QtObject items: trashIndex >= 0 ? _itemsWithTrash : tasksModel
     property int trashIndex: -1
     readonly property QtObject trash: QtObject {
@@ -28,10 +29,10 @@ QtObject {
         const count = tasksModel.rowCount()
         for (let i = 0; i <= count; ++i) {
             if (i === index)
-                _itemsWithTrash.append({ display: "Trash", IsTrash: true, IsBackground: false })
+                _itemsWithTrash.append({ display: "Trash", IsTrash: true, ExtraKind: "" })
             if (i < count)
                 _itemsWithTrash.append({ display: String(tasksModel.get(i, "display")), IsTrash: false,
-                                         IsBackground: !!tasksModel.get(i, "IsBackground") })
+                                         ExtraKind: String(tasksModel.get(i, "ExtraKind")) })
         }
         trashIndex = index
     }
@@ -71,12 +72,20 @@ QtObject {
 
     function _role(i, name) { return tasksModel.get(taskRow(i), name) }
     function isPinned(i) { return !!_role(i, "IsLauncher") }
+    function isRemovable(i) { return isPinned(i) || _role(i, "ExtraKind") === "recent" }
     function appId(i) { return _role(i, "AppId") || "" }
     function iconName(i) { return _role(i, "IconName") || "" }
     function launcherUrl(i) { return _role(i, "LauncherUrl") || "" }
     function isOnCurrentDesktop(i) { let v = _role(i, "IsOnCurrentDesktop"); return v === undefined ? true : !!v }
     function windowIds(i) { return _role(i, "WinIdList") || [] }
-    function findItem(windows, launcher) {
+    function itemId(i) {
+        if (i === trashIndex) return "trash"
+        const kind = _role(i, "ExtraKind")
+        return kind ? kind + ":" + (launcherUrl(i) || _role(i, "display")) : ""
+    }
+    function findItem(windows, launcher, id) {
+        const named = Array.from({ length: items.rowCount() }, (_, i) => i).find(i => id && itemId(i) === id)
+        if (named !== undefined) return named
         const known = windows.map(String)
         const rows = Array.from({ length: items.rowCount() }, (_, i) => i)
         const same = rows.find(i => windowIds(i).some(id => known.includes(String(id))))

@@ -28,6 +28,9 @@ namespace krema
  */
 QList<KServiceAction> desktopActions(const QUrl &launcherUrl);
 
+/// The application behind @p launcherUrl, resolved the same way. Null if none.
+KService::Ptr launcherService(const QUrl &launcherUrl);
+
 /// Launch @p action like TaskManager launches applications (KIO, with XDG
 /// activation and launch errors reported as notifications).
 void launchDesktopAction(const KServiceAction &action);

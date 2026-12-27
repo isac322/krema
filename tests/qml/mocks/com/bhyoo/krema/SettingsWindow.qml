@@ -34,6 +34,18 @@ QtObject {
     readonly property var redoKeys: []
     readonly property int revision: 0
 
+    // Only installed: its name must show as it is written.
+    readonly property var markupApp: ({ icon: "org.example.markup", name: "<b>Bold</b><img src='x.png'>" })
+
+    function installedApps() {
+        return previewApps.concat([markupApp]).map(app => installedApp("applications:" + app.icon + ".desktop"))
+    }
+
+    function installedApp(launcher) {
+        const app = previewApps.concat([markupApp]).find(app => launcher === "applications:" + app.icon + ".desktop")
+        return { launcher: launcher, name: app?.name ?? launcher, icon: app?.icon ?? "" }
+    }
+
     function isDefault(keys) {
         return true
     }

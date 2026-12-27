@@ -3,7 +3,8 @@
 
 #pragma once
 
-#include <QAbstractListModel>
+#include "dockitemsource.h"
+
 #include <QDeadlineTimer>
 #include <QHash>
 #include <QList>
@@ -23,7 +24,7 @@ class AppMedia;
  * Name and icon come from the installed desktop entry, never from the player.
  * Rows answer the roles of the Plasma task model that dock items read.
  */
-class BackgroundApps : public QAbstractListModel
+class BackgroundApps : public DockItemSource
 {
     Q_OBJECT
 
@@ -49,16 +50,16 @@ public:
     [[nodiscard]] int rowCount(const QModelIndex &parent = {}) const override;
     [[nodiscard]] QVariant data(const QModelIndex &index, int role = Qt::DisplayRole) const override;
 
-    [[nodiscard]] QUrl launcherUrl(int row) const;
-    [[nodiscard]] QString appId(int row) const;
-    [[nodiscard]] QString name(int row) const;
-    [[nodiscard]] QString iconName(int row) const;
+    [[nodiscard]] QString kind() const override;
+    [[nodiscard]] Section section() const override;
+    [[nodiscard]] QString key(int row) const override;
+    [[nodiscard]] QUrl launcherUrl(int row) const override;
+    [[nodiscard]] QString appId(int row) const override;
+    [[nodiscard]] QString iconName(int row) const override;
 
     /// Bring the application up: its player shows the window if it can,
     /// otherwise the application is launched. True when it was launched.
-    bool open(int row);
-    /// Launch it like its launcher does.
-    void launch(int row) const;
+    bool open(int row) override;
 
     /// Compare with the media and the items of the dock again.
     void update();

@@ -3,7 +3,8 @@
 
 #include "dockactions.h"
 
-#include "backgroundapps.h"
+#include "desktopactions.h"
+#include "dockitemsource.h"
 #include "dockmodel.h"
 
 #include <KApplicationTrader>
@@ -32,8 +33,8 @@ void DockActions::activate(int index)
         return;
     }
 
-    if (const int row = m_model->backgroundRow(index); row >= 0) {
-        if (m_model->backgroundApps()->open(row)) {
+    if (const auto extra = m_model->extraAt(index)) {
+        if (extra.source->open(extra.row)) {
             Q_EMIT taskLaunching(index);
         }
         return;
@@ -68,9 +69,11 @@ void DockActions::activate(int index)
 
 void DockActions::newInstance(int index)
 {
-    if (const int row = m_model->backgroundRow(index); row >= 0) {
-        m_model->backgroundApps()->launch(row);
-        Q_EMIT taskLaunching(index);
+    if (const auto extra = m_model->extraAt(index)) {
+        if (const QUrl launcher = extra.source->launcherUrl(extra.row); launcher.isValid()) {
+            launchApplication(launcher);
+            Q_EMIT taskLaunching(index);
+        }
         return;
     }
     const auto tasksModel = m_model->tasks();
@@ -324,6 +327,13 @@ bool DockActions::removeLauncher(const QUrl &url)
         Q_EMIT pinnedLaunchersChanged();
     }
     return ok;
+}
+
+void DockActions::removeItem(int index)
+{
+    if (const auto extra = m_model->extraAt(index)) {
+        extra.source->remove(extra.row);
+    }
 }
 
 void DockActions::openUrlsWithTask(int index, const QList<QUrl> &urls)

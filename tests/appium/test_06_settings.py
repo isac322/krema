@@ -159,6 +159,15 @@ def click_el(krema: Krema, el, surface: str = "settings", button: str = "left") 
     else:
         inp.click(*target, button=button)
 
+
+def focus_search(krema: Krema) -> None:
+    """Click into the search field and wait for its focus: see inp.click()
+    about keys after a click."""
+    search = krema.wait_for(f"{SETTINGS}//text[@name='Search settings']")
+    click_el(krema, search)
+    wait_until(lambda: has_state(search, "focused"), message="the click to reach the search field")
+
+
 def holds(predicate: Callable[[], bool], duration: float, message: str) -> None:
     """Assert ``predicate`` stays true for ``duration`` seconds (polled)."""
     deadline = time.monotonic() + duration
@@ -2072,8 +2081,7 @@ def test_wheel_scrolls_the_page_to_its_last_control_and_back(krema: Krema, apps:
 def test_set022_badges_move_hide_and_come_back(krema: Krema, apps: TestWindows) -> None:
     apps.open("Alpha")
     open_settings(krema)
-    search = krema.wait_for(f"{SETTINGS}//text[@name='Search settings']")
-    click_el(krema, search)
+    focus_search(krema)
     # Also by the names that badge settings had in earlier releases.
     for query in ("badge position", "badge display", "auto edge aware", "speaker", "running indicator", "percent"):
         inp.key("ctrl", "a")
@@ -2090,7 +2098,7 @@ def test_set022_badges_move_hide_and_come_back(krema: Krema, apps: TestWindows) 
     open_page(krema, "Attention & Badges")
     assert card_names(krema, ICON_BADGES) == list(DECORATIONS)
     pick(krema, ICON_BADGES, "Open windows")
-    click_el(krema, search)
+    focus_search(krema)
     inp.type_text("use accent color")
     # Every letter filters the sidebar again, with new entries.
     wait_stable(lambda: [entry.id for entry in krema.find_all(SIDEBAR)], duration=0.2, at_rest=krema.at_rest)
@@ -2731,7 +2739,7 @@ def test_set035_minimize_reveal_applies_to_hiding_modes_autosaves_and_persists(k
 
     # The search leads from another page to the switch.
     open_page(krema, "Look")
-    click_el(krema, krema.wait_for(f"{SETTINGS}//text[@name='Search settings']"))
+    focus_search(krema)
     inp.type_text("magic lamp")
     wait_until(lambda: [e.get_attribute("name") for e in krema.find_all(SIDEBAR)] == ["Behavior"], message="only Behavior found")
     inp.key("Return")

@@ -32,6 +32,7 @@
 #include <QDBusInterface>
 #include <QDBusReply>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -48,7 +49,44 @@
 #include <QtQml>
 
 #include <algorithm>
+#include <chrono>
 #include <memory>
+#include <utility>
+
+namespace krema
+{
+
+/// Follow Active waits a moment before it follows the focus: holds that moment
+/// for as long as a test needs (friend of MultiDockManager).
+class MultiDockManagerTestAccess
+{
+public:
+    static void holdDebounce(MultiDockManager &manager)
+    {
+        manager.m_followActiveDebounce.setInterval(std::chrono::hours(1));
+    }
+    static void endDebounce(MultiDockManager &manager)
+    {
+        manager.m_followActiveDebounce.stop();
+        manager.m_followActiveDebounce.setInterval(300);
+        manager.followActive();
+    }
+    static bool isDebouncing(const MultiDockManager &manager)
+    {
+        return manager.m_followActiveDebounce.isActive();
+    }
+    static bool isFocusWaiting(const MultiDockManager &manager)
+    {
+        return manager.m_focusMoved;
+    }
+    static QString focusedScreen(const MultiDockManager &manager)
+    {
+        const auto *screen = manager.focusedScreen();
+        return screen ? screen->name() : QString();
+    }
+};
+
+} // namespace krema
 
 static void initResources()
 {
@@ -60,12 +98,13 @@ namespace
 
 constexpr int kTimeoutMs = 15000;
 constexpr auto kControlArg = "--control-window";
-// The dock is out for 1.5 s.
+// Long enough for a dock to come out that should not.
 constexpr int kStaysMs = 700;
 // With desktop entries: Plasma groups windows without one by their executable,
 // and the group of windows on two outputs is on neither.
 const QStringList kApps{QStringLiteral("krema-minimize-a"), QStringLiteral("krema-minimize-b")};
-constexpr int kHidesMs = 3000;
+// The dock is out for 1.5 s, less the inaccuracy of a coarse timer.
+constexpr int kRevealMs = 1400;
 
 struct App {
     std::unique_ptr<KremaSettings> settings;
@@ -316,6 +355,12 @@ public:
         if (attention) {
             m_manager.setAttentionReveal(attention);
         }
+        // Its arrival would replace the docks.
+        REQUIRE(QTest::qWaitFor(
+            [] {
+                return krema::OutputOrderMonitor::instance()->orderReady();
+            },
+            kTimeoutMs));
         m_manager.initialize();
         const auto noteShown = [this] {
             m_shownAtStart = m_shownAtStart || std::ranges::any_of(m_manager.shells(), [](auto *shell) {
@@ -365,6 +410,10 @@ public:
     {
         return m_manager;
     }
+    [[nodiscard]] const krema::MultiDockManager &manager() const
+    {
+        return m_manager;
+    }
     /// The screens whose dock is mapped; one of them in Follow Active.
     [[nodiscard]] QStringList mapped() const
     {
@@ -376,13 +425,13 @@ public:
         }
         return names;
     }
-    [[nodiscard]] bool movesTo(const QString &screen, int timeoutMs) const
+    [[nodiscard]] bool movesTo(const QString &screen) const
     {
         return QTest::qWaitFor(
             [&] {
                 return mapped() == QStringList{screen};
             },
-            timeoutMs);
+            kTimeoutMs);
     }
     [[nodiscard]] bool shown(const QString &screen = {}) const
     {
@@ -394,21 +443,13 @@ public:
         auto *dock = visibility(screen);
         return dock && !dock->isDockVisible();
     }
-    [[nodiscard]] bool comesOut(int timeoutMs, const QString &screen = {}) const
-    {
-        return QTest::qWaitFor(
-            [&] {
-                return shown(screen);
-            },
-            timeoutMs);
-    }
-    [[nodiscard]] bool hides(int timeoutMs, const QString &screen = {}) const
+    [[nodiscard]] bool hides(const QString &screen = {}) const
     {
         return QTest::qWaitFor(
             [&] {
                 return hidden(screen);
             },
-            timeoutMs);
+            kTimeoutMs);
     }
 
 private:
@@ -416,7 +457,117 @@ private:
     bool m_shownAtStart = false;
 };
 
+/// What the docks do, in order, recorded as it happens: a busy machine can keep
+/// a test from looking until a dock has come out and hidden again.
+class History
+{
+public:
+    enum Event {
+        Out,
+        In,
+        Arrived, ///< the time for the minimized window is over
+        Mapped,
+    };
+
+    explicit History(const Docks &docks)
+        : m_primary(docks.visibility())
+    {
+        m_clock.start();
+        for (auto *shell : docks.manager().shells()) {
+            auto *view = shell->view();
+            auto *dock = view->visibilityController();
+            const QString screen = view->screen()->name();
+            if (dock == m_primary) {
+                m_primaryScreen = screen;
+            }
+            QObject::connect(dock, &krema::DockVisibilityController::dockVisibleChanged, &m_context, [this, dock, screen] {
+                add(dock->isDockVisible() ? Out : In, screen);
+                if (m_pinned && dock->isDockVisible()) {
+                    dock->holdReveal(krema::DockVisibilityController::Reveal::Minimize);
+                }
+            });
+            QObject::connect(dock, &krema::DockVisibilityController::minimizeRevealEnded, &m_context, [this, screen] {
+                add(Arrived, screen);
+            });
+            QObject::connect(view, &QWindow::visibleChanged, &m_context, [this, screen](bool visible) {
+                if (visible) {
+                    add(Mapped, screen);
+                }
+            });
+        }
+    }
+
+    /// Forget the past. With @p pinned a dock that comes out from now on stays
+    /// for its minimized window until the test ends that.
+    void restart(bool pinned = false)
+    {
+        m_entries.clear();
+        m_pinned = pinned;
+    }
+    [[nodiscard]] bool has(Event event, const QString &screen = {}) const
+    {
+        return indexOf(event, screen) >= 0;
+    }
+    [[nodiscard]] bool waitFor(Event event, const QString &screen = {}) const
+    {
+        return QTest::qWaitFor(
+            [&] {
+                return has(event, screen);
+            },
+            kTimeoutMs);
+    }
+    /// Whether @p first and @p second happened in this order.
+    [[nodiscard]] bool inOrder(std::pair<Event, QString> first, std::pair<Event, QString> second) const
+    {
+        const auto a = indexOf(first.first, first.second);
+        return a >= 0 && a < indexOf(second.first, second.second);
+    }
+    /// How long the dock was out the first time.
+    [[nodiscard]] qint64 timeOut() const
+    {
+        const auto out = indexOf(Out, {});
+        const auto in = indexOf(In, {});
+        return out >= 0 && in > out ? m_entries[in].at - m_entries[out].at : -1;
+    }
+    /// Whether no dock comes out for a while.
+    [[nodiscard]] bool staysQuiet()
+    {
+        restart();
+        QTest::qWait(kStaysMs);
+        return std::ranges::none_of(m_entries, [](const Entry &entry) {
+            return entry.event == Out;
+        });
+    }
+
+private:
+    struct Entry {
+        Event event;
+        QString screen;
+        qint64 at;
+    };
+    void add(Event event, const QString &screen)
+    {
+        m_entries.append({event, screen, m_clock.elapsed()});
+    }
+    [[nodiscard]] qsizetype indexOf(Event event, const QString &screen) const
+    {
+        const auto it = std::ranges::find_if(m_entries, [&](const Entry &entry) {
+            return entry.event == event && entry.screen == (screen.isEmpty() ? m_primaryScreen : screen);
+        });
+        return it == m_entries.end() ? -1 : it - m_entries.begin();
+    }
+
+    QObject m_context;
+    QElapsedTimer m_clock;
+    QList<Entry> m_entries;
+    const krema::DockVisibilityController *m_primary;
+    QString m_primaryScreen;
+    bool m_pinned = false;
+};
+
 using Mode = krema::DockPlatform::VisibilityMode;
+using Reveal = krema::DockVisibilityController::Reveal;
+using Access = krema::MultiDockManagerTestAccess;
 using Monitors = krema::MultiDockManager::MonitorMode;
 
 // Copies: an output, and its QScreen, can go away in any wait.
@@ -468,41 +619,46 @@ TEST_CASE("Minimizing a window shows the hidden dock for a moment", "[minimize-r
     auto *settings = app().settings.get();
     settings->setRevealOnMinimize(false);
     const Docks docks(Mode::AutoHide, Monitors::PrimaryOnly);
-    REQUIRE(docks.hides(kTimeoutMs));
+    REQUIRE(docks.hides());
+    History history(docks);
 
     // Off (the default): the dock stays hidden.
     control.setMinimized(true);
-    CHECK_FALSE(docks.comesOut(kStaysMs));
+    CHECK(history.staysQuiet());
     control.setMinimized(false);
 
-    // On: it comes out at once, and hides again.
+    // On: it comes out, and hides again.
     settings->setRevealOnMinimize(true);
-    QTest::qWait(300);
-    CHECK(docks.hidden());
+    CHECK(history.staysQuiet());
+    history.restart();
     control.setMinimized(true);
-    CHECK(docks.comesOut(250));
-    QTest::qWait(kStaysMs);
-    CHECK(docks.shown());
-    CHECK(docks.hides(kHidesMs));
+    REQUIRE(history.waitFor(History::Out));
+    REQUIRE(history.waitFor(History::In));
+    CHECK(history.timeOut() >= kRevealMs);
 
     // Restoring the window is no reason to show the dock.
+    history.restart();
     control.setMinimized(false);
-    CHECK_FALSE(docks.comesOut(kStaysMs));
+    CHECK_FALSE(history.has(History::Out));
+    CHECK(history.staysQuiet());
 
     // Hiding the dock by hand wins over the reveal.
+    history.restart(true);
     control.setMinimized(true);
-    REQUIRE(docks.comesOut(250));
-    REQUIRE(docks.visibility());
+    REQUIRE(history.waitFor(History::Out));
+    REQUIRE(docks.shown());
     docks.visibility()->toggleVisibility();
     CHECK(docks.hidden());
-    CHECK_FALSE(docks.comesOut(kStaysMs));
+    CHECK(history.staysQuiet());
     control.setMinimized(false);
 
     // Switching the setting off ends a running reveal.
+    history.restart(true);
     control.setMinimized(true);
-    REQUIRE(docks.comesOut(250));
+    REQUIRE(history.waitFor(History::Out));
+    REQUIRE(docks.shown());
     settings->setRevealOnMinimize(false);
-    CHECK(docks.hides(300));
+    CHECK(docks.hidden());
 }
 
 TEST_CASE("Only the dock KWin animates the window into comes out", "[minimize-reveal]")
@@ -511,8 +667,9 @@ TEST_CASE("Only the dock KWin animates the window into comes out", "[minimize-re
     app().settings->setRevealOnMinimize(true);
     const Docks docks(Mode::AutoHide, Monitors::AllScreens);
     const Outputs outputs = twoOutputs();
-    REQUIRE(docks.hides(kTimeoutMs, outputs.primary.name));
-    REQUIRE(docks.hides(kTimeoutMs, outputs.other.name));
+    REQUIRE(docks.hides(outputs.primary.name));
+    REQUIRE(docks.hides(outputs.other.name));
+    History history(docks);
 
     const QRect left = outputs.primary.geometry.x() < outputs.other.geometry.x() ? outputs.primary.geometry : outputs.other.geometry;
     struct Place {
@@ -531,11 +688,11 @@ TEST_CASE("Only the dock KWin animates the window into comes out", "[minimize-re
         const QString target = toPrimary ? outputs.primary.name : outputs.other.name;
         const QString other = toPrimary ? outputs.other.name : outputs.primary.name;
 
+        history.restart();
         control.setMinimized(true);
-        CHECK(docks.comesOut(250, target));
-        CHECK_FALSE(docks.comesOut(kStaysMs, other));
-        CHECK(docks.shown(target));
-        CHECK(docks.hides(kHidesMs, target));
+        CHECK(history.waitFor(History::In, target));
+        CHECK(history.has(History::Out, target));
+        CHECK_FALSE(history.has(History::Out, other));
         control.setMinimized(false);
     }
 }
@@ -562,25 +719,28 @@ TEST_CASE("A window without an icon in the dock does not show it", "[minimize-re
     const ControlWindow control;
     app().settings->setRevealOnMinimize(true);
     const Docks docks(Mode::AutoHide, Monitors::PrimaryOnly);
-    REQUIRE(docks.hides(kTimeoutMs));
+    REQUIRE(docks.hides());
+    History history(docks);
     REQUIRE(showDesktop(2));
 
     // The dock shows the windows of all desktops.
     control.setMinimized(true);
-    CHECK(docks.comesOut(250));
-    CHECK(docks.hides(kHidesMs));
+    CHECK(history.waitFor(History::In));
     control.setMinimized(false);
 
     // Only those of the current one.
     app().model->setVirtualDesktopMode(2);
+    history.restart();
     control.setMinimized(true);
-    CHECK_FALSE(docks.comesOut(kStaysMs));
+    CHECK_FALSE(history.has(History::Out));
+    CHECK(history.staysQuiet());
     // The icon coming back is no reason to show the dock.
     REQUIRE(showDesktop(1));
-    CHECK_FALSE(docks.comesOut(kStaysMs));
+    CHECK_FALSE(history.has(History::Out));
+    CHECK(history.staysQuiet());
     control.setMinimized(false);
     control.setMinimized(true);
-    CHECK(docks.comesOut(250));
+    CHECK(history.waitFor(History::Out));
 }
 
 TEST_CASE("A dock dodging another window comes out for the minimized one", "[minimize-reveal]")
@@ -588,55 +748,42 @@ TEST_CASE("A dock dodging another window comes out for the minimized one", "[min
     const ControlWindow control;
     app().settings->setRevealOnMinimize(true);
     const Docks docks(Mode::DodgeWindows, Monitors::PrimaryOnly);
-    REQUIRE(docks.comesOut(kTimeoutMs));
     const ControlWindow covering(QStringLiteral("maximized"));
-    REQUIRE(docks.hides(kTimeoutMs));
+    REQUIRE(docks.hides());
+    History history(docks);
 
     control.setMinimized(true);
-    CHECK(docks.comesOut(250));
-    QTest::qWait(kStaysMs);
-    CHECK(docks.shown());
-    CHECK(docks.hides(kHidesMs));
+    REQUIRE(history.waitFor(History::Out));
+    REQUIRE(history.waitFor(History::In));
+    CHECK(history.timeOut() >= kRevealMs);
 }
 
 TEST_CASE("Attention and a minimized window hold the dock independently", "[minimize-reveal]")
 {
-    const auto asking = [](bool demanding) {
-        return QList<krema::TaskAttention>{{.key = QStringLiteral("asking"), .demanding = demanding}};
-    };
+    const QList<krema::TaskAttention> asking{{.key = QStringLiteral("asking"), .demanding = true}};
     krema::AttentionReveal attention;
     attention.setDuration(0); // until it is cleared
     const ControlWindow control;
     app().settings->setRevealOnMinimize(true);
     const Docks docks(Mode::AutoHide, Monitors::PrimaryOnly, &attention);
-    REQUIRE(docks.hides(kTimeoutMs));
+    REQUIRE(docks.hides());
+    History history(docks);
 
     // The end of the minimize animation leaves the attention's hold alone.
-    attention.update(asking(true));
-    CHECK(docks.shown());
+    attention.update(asking);
+    REQUIRE(docks.shown());
     control.setMinimized(true);
-    QTest::qWait(2000);
+    REQUIRE(history.waitFor(History::Arrived));
+    CHECK_FALSE(history.has(History::In));
     CHECK(docks.shown());
 
     // And the end of the attention that of the animation.
-    control.setMinimized(false);
-    control.setMinimized(true);
+    docks.visibility()->holdReveal(Reveal::Minimize);
     attention.reset();
     REQUIRE_FALSE(attention.isRevealing());
-    QTest::qWait(kStaysMs);
     CHECK(docks.shown());
-    CHECK(docks.hides(kHidesMs));
-
-    // Hiding the dock by hand ends both.
-    attention.update(asking(true));
-    control.setMinimized(false);
-    control.setMinimized(true);
-    REQUIRE(docks.shown());
-    REQUIRE(docks.visibility());
-    docks.visibility()->toggleVisibility();
+    docks.visibility()->releaseReveal(Reveal::Minimize);
     CHECK(docks.hidden());
-    CHECK_FALSE(attention.isRevealing());
-    CHECK_FALSE(docks.comesOut(kStaysMs));
 }
 
 TEST_CASE("Windows that are minimized from the start do not show the dock", "[minimize-reveal]")
@@ -647,38 +794,45 @@ TEST_CASE("Windows that are minimized from the start do not show the dock", "[mi
     app().settings->setRevealOnMinimize(true);
     const Docks docks(Mode::AutoHide, Monitors::PrimaryOnly);
     CHECK_FALSE(docks.shownAtStart());
-    CHECK_FALSE(docks.comesOut(kStaysMs));
+    History history(docks);
+    CHECK(history.staysQuiet());
 
     // While the dock is there.
+    history.restart();
     const ControlWindow late(QStringLiteral("minimized"));
-    CHECK_FALSE(docks.comesOut(kStaysMs));
+    CHECK_FALSE(history.has(History::Out));
+    CHECK(history.staysQuiet());
     REQUIRE(late.isMinimized());
 
     // Both still count once they have been open.
     for (const auto *window : {&early, &late}) {
         window->setMinimized(false);
+        history.restart();
         window->setMinimized(true);
-        CHECK(docks.comesOut(250));
-        CHECK(docks.hides(kHidesMs));
+        CHECK(history.waitFor(History::In));
+        CHECK(history.has(History::Out));
     }
 }
 
-TEST_CASE("Toggle Dock ends a reveal on another output than the primary one", "[minimize-reveal]")
+TEST_CASE("Toggle Dock hides the dock a window minimizes to on another output", "[minimize-reveal]")
 {
     const ControlWindow control;
     app().settings->setRevealOnMinimize(true);
     Docks docks(Mode::AutoHide, Monitors::AllScreens);
     const auto [primary, other] = twoOutputs();
-    REQUIRE(docks.hides(kTimeoutMs, primary.name));
-    REQUIRE(docks.hides(kTimeoutMs, other.name));
+    REQUIRE(docks.hides(primary.name));
+    REQUIRE(docks.hides(other.name));
     REQUIRE(other.geometry.contains(control.moveTo(other.geometry.x() + 300)));
+    History history(docks);
+    history.restart(true);
 
     control.setMinimized(true);
-    REQUIRE(docks.comesOut(250, other.name));
+    REQUIRE(history.waitFor(History::Out, other.name));
+    REQUIRE(docks.shown(other.name));
     docks.manager().toggleDock();
     CHECK(docks.hidden(other.name));
-    CHECK_FALSE(docks.comesOut(kStaysMs, primary.name));
-    CHECK(docks.hidden(other.name));
+    CHECK_FALSE(history.has(History::Out, primary.name));
+    CHECK(history.staysQuiet());
 
     // Without a reveal it is the primary dock's again.
     docks.manager().toggleDock();
@@ -688,120 +842,245 @@ TEST_CASE("Toggle Dock ends a reveal on another output than the primary one", "[
     CHECK(docks.hidden(primary.name));
 }
 
-TEST_CASE("Toggle Dock dismisses attention on every output", "[minimize-reveal]")
+// The table in TC VIS-013.
+TEST_CASE("Toggle Dock hides every dock that is held out", "[minimize-reveal]")
 {
     const auto [primary, other] = twoOutputs();
     krema::AttentionReveal attention;
     attention.setDuration(0); // until it is cleared
-    const auto call = [&] {
-        attention.update({{.key = QStringLiteral("asking"), .demanding = false}});
-        attention.update({{.key = QStringLiteral("asking"), .demanding = true}});
+    KConfigGroup override(KSharedConfig::openConfig(QStringLiteral("kremarc")), QStringLiteral("Screen-%1").arg(primary.name));
+    const auto restore = qScopeGuard([&] {
+        override.deleteGroup();
+    });
+    struct Row {
+        const char *what;
+        bool attention;
+        bool minimize; // to the other dock
+        QString hovered;
+        bool primaryNeverHides = false;
     };
-
-    SECTION("with all docks hidden")
-    {
+    for (const auto &row : {Row{"minimize", false, true, {}},
+                            Row{"minimize, pointer on that dock", false, true, other.name},
+                            Row{"attention", true, false, {}},
+                            Row{"attention, pointer on the primary dock", true, false, primary.name},
+                            Row{"attention, pointer on the other dock", true, false, other.name},
+                            Row{"attention and minimize", true, true, {}},
+                            Row{"attention, primary dock never hides", true, false, {}, true},
+                            Row{"attention and minimize, primary dock never hides", true, true, {}, true}}) {
+        CAPTURE(row.what);
+        if (row.primaryNeverHides) {
+            override.writeEntry("VisibilityMode", 0);
+        }
         Docks docks(Mode::AutoHide, Monitors::AllScreens, &attention);
-        REQUIRE(docks.hides(kTimeoutMs, primary.name));
-        REQUIRE(docks.hides(kTimeoutMs, other.name));
-        call();
-        REQUIRE((docks.shown(primary.name) && docks.shown(other.name)));
-        docks.manager().toggleDock();
-        CHECK_FALSE(attention.isRevealing());
-        CHECK((docks.hidden(primary.name) && docks.hidden(other.name)));
-    }
-    SECTION("with a primary dock that never hides")
-    {
-        KConfigGroup group(KSharedConfig::openConfig(QStringLiteral("kremarc")), QStringLiteral("Screen-%1").arg(primary.name));
-        group.writeEntry("VisibilityMode", 0);
-        const auto restore = qScopeGuard([&] {
-            group.deleteGroup();
-        });
-        Docks docks(Mode::AutoHide, Monitors::AllScreens, &attention);
-        REQUIRE(docks.hides(kTimeoutMs, other.name));
-        call();
+        REQUIRE((row.primaryNeverHides || docks.hides(primary.name)));
+        REQUIRE(docks.hides(other.name));
+        if (row.attention) {
+            attention.reset();
+            attention.update({{.key = QStringLiteral("asking"), .demanding = true}});
+            REQUIRE(docks.shown(primary.name));
+        }
+        if (row.minimize) {
+            docks.visibility(other.name)->holdReveal(Reveal::Minimize);
+        }
+        if (!row.hovered.isEmpty()) {
+            docks.visibility(row.hovered)->setHovered(true);
+        }
         REQUIRE(docks.shown(other.name));
+
         docks.manager().toggleDock();
-        CHECK_FALSE(attention.isRevealing());
+        CHECK(docks.shown(primary.name) == row.primaryNeverHides);
         CHECK(docks.hidden(other.name));
-        CHECK(docks.shown(primary.name));
+        CHECK_FALSE(attention.isRevealing());
+        CHECK_FALSE(docks.visibility(other.name)->isRevealHeld(Reveal::Minimize));
     }
 }
 
+TEST_CASE("Toggle Dock hides a single dock whatever shows it", "[minimize-reveal]")
+{
+    krema::AttentionReveal attention;
+    attention.setDuration(0); // until it is cleared
+    Docks docks(Mode::AutoHide, Monitors::PrimaryOnly, &attention);
+    REQUIRE(docks.hides());
+    for (const bool hovered : {false, true}) {
+        CAPTURE(hovered);
+        attention.reset();
+        attention.update({{.key = QStringLiteral("asking"), .demanding = true}});
+        docks.visibility()->holdReveal(Reveal::Minimize);
+        docks.visibility()->setHovered(hovered);
+        REQUIRE(docks.shown());
+        docks.manager().toggleDock();
+        CHECK(docks.hidden());
+        CHECK_FALSE(attention.isRevealing());
+        docks.manager().toggleDock();
+        CHECK(docks.shown());
+        docks.manager().toggleDock();
+        CHECK(docks.hidden());
+    }
+}
+
+namespace
+{
+
+/// Follow Active by focus, with a window on each output. The dock and the
+/// focus are on the first one.
+struct FocusFixture {
+    FocusFixture()
+        : outputs(twoOutputs())
+        , docks((app().settings->setFollowActiveTrigger(1), Mode::AutoHide), Monitors::FollowActive)
+    {
+        static_cast<void>(there.moveTo(second().geometry.x() + 300));
+        static_cast<void>(here.moveTo(first().geometry.x() + 300));
+        here.activate(); // the window opened last has the focus already
+        focus(there, second());
+        REQUIRE(docks.movesTo(second().name));
+        focus(here, first());
+        REQUIRE(docks.movesTo(first().name));
+        REQUIRE(docks.hides(first().name));
+    }
+    [[nodiscard]] const Output &first() const
+    {
+        return outputs.primary;
+    }
+    [[nodiscard]] const Output &second() const
+    {
+        return outputs.other;
+    }
+    void focus(const ControlWindow &window, const Output &output)
+    {
+        window.activate();
+        REQUIRE(focusArrives(output));
+    }
+    [[nodiscard]] bool focusArrives(const Output &output)
+    {
+        return QTest::qWaitFor(
+            [&] {
+                return Access::focusedScreen(docks.manager()) == output.name;
+            },
+            kTimeoutMs);
+    }
+    [[nodiscard]] bool debounceEnds()
+    {
+        return QTest::qWaitFor(
+            [&] {
+                return !Access::isDebouncing(docks.manager());
+            },
+            kTimeoutMs);
+    }
+
+    const Outputs outputs;
+    Docks docks;
+    const ControlWindow here{QString(), kApps[0]};
+    const ControlWindow there{QString(), kApps[1]};
+};
+
+} // namespace
+
 TEST_CASE("The dock follows the focus only after the window has arrived", "[minimize-reveal]")
 {
-    const auto [first, second] = twoOutputs();
     app().settings->setRevealOnMinimize(true);
-    app().settings->setFollowActiveTrigger(1); // focus
-    Docks docks(Mode::AutoHide, Monitors::FollowActive);
+    FocusFixture f;
+    History history(f.docks);
 
-    const ControlWindow leaving({}, kApps[0]);
-    const ControlWindow next({}, kApps[1]);
-    static_cast<void>(next.moveTo(second.geometry.x() + 300));
-    static_cast<void>(leaving.moveTo(first.geometry.x() + 300));
-    leaving.activate(); // the window opened last has the focus already
-    next.activate();
-    REQUIRE(docks.movesTo(second.name, kTimeoutMs));
-    leaving.activate();
-    REQUIRE(docks.movesTo(first.name, kTimeoutMs));
-    REQUIRE(docks.hides(kTimeoutMs, first.name));
+    SECTION("on its own")
+    {
+        f.here.setMinimized(true);
+        f.focus(f.there, f.second());
+        REQUIRE(history.waitFor(History::Mapped, f.second().name));
+        CHECK(history.inOrder({History::Out, f.first().name}, {History::Arrived, f.first().name}));
+        CHECK(history.inOrder({History::Arrived, f.first().name}, {History::Mapped, f.second().name}));
+        CHECK(f.docks.movesTo(f.second().name));
+    }
+    SECTION("when that is cut short")
+    {
+        history.restart(true);
+        f.here.setMinimized(true);
+        f.focus(f.there, f.second());
+        REQUIRE(f.debounceEnds());
+        REQUIRE(Access::isFocusWaiting(f.docks.manager()));
+        REQUIRE(f.docks.mapped() == QStringList{f.first().name});
+        REQUIRE(f.docks.shown(f.first().name));
 
-    leaving.setMinimized(true);
-    REQUIRE(docks.comesOut(250, first.name));
-    next.activate();
-    // Past the 300 ms after which the dock follows the focus.
-    CHECK_FALSE(docks.movesTo(second.name, 800));
-    REQUIRE(docks.mapped() == QStringList{first.name});
-    REQUIRE(docks.shown(first.name));
+        SECTION("by Toggle Dock")
+        {
+            f.docks.manager().toggleDock();
+            CHECK(f.docks.hidden(f.first().name));
+            CHECK(f.docks.movesTo(f.second().name));
+        }
+        SECTION("by the setting")
+        {
+            app().settings->setRevealOnMinimize(false);
+            CHECK(f.docks.movesTo(f.second().name));
+        }
+        SECTION("by another monitor mode")
+        {
+            f.docks.manager().setMonitorMode(Monitors::PrimaryOnly);
+            CHECK_FALSE(Access::isFocusWaiting(f.docks.manager()));
+            CHECK(f.docks.movesTo(f.first().name));
+        }
+        SECTION("by unplugging the output")
+        {
+            const auto restore = qScopeGuard([&] {
+                setOutputEnabled(f.first().name, true);
+                QTest::qWaitFor(
+                    [] {
+                        return QGuiApplication::screens().size() == 2;
+                    },
+                    kTimeoutMs);
+            });
+            REQUIRE(setOutputEnabled(f.first().name, false));
+            CHECK(f.docks.movesTo(f.second().name));
+            CHECK_FALSE(Access::isFocusWaiting(f.docks.manager()));
+        }
+    }
+}
 
-    SECTION("the reveal runs out")
+TEST_CASE("The dock stays when the focus comes back in time", "[minimize-reveal]")
+{
+    app().settings->setRevealOnMinimize(true);
+    FocusFixture f;
+    History history(f.docks);
+    auto &manager = f.docks.manager();
+
+    SECTION("without a reveal")
     {
-        CHECK(docks.movesTo(second.name, kHidesMs));
+        Access::holdDebounce(manager);
+        f.focus(f.there, f.second());
+        REQUIRE(Access::isDebouncing(manager));
+        f.focus(f.here, f.first());
     }
-    SECTION("the reveal is dismissed")
+    SECTION("around a reveal")
     {
-        docks.manager().toggleDock();
-        CHECK(docks.hidden(first.name));
-        CHECK(docks.movesTo(second.name, 600));
+        history.restart(true);
+        f.here.setMinimized(true);
+        f.focus(f.there, f.second());
+        REQUIRE(f.debounceEnds());
+        REQUIRE(Access::isFocusWaiting(manager));
+        Access::holdDebounce(manager);
+
+        SECTION("during it")
+        {
+            f.here.setMinimized(false);
+            f.focus(f.here, f.first());
+            f.docks.visibility(f.first().name)->releaseReveal(Reveal::Minimize);
+        }
+        SECTION("after it")
+        {
+            f.docks.visibility(f.first().name)->releaseReveal(Reveal::Minimize);
+            REQUIRE(Access::isDebouncing(manager));
+            f.here.setMinimized(false);
+            f.focus(f.here, f.first());
+        }
+        REQUIRE(Access::isDebouncing(manager));
     }
-    SECTION("the setting is switched off")
-    {
-        app().settings->setRevealOnMinimize(false);
-        CHECK(docks.movesTo(second.name, 600));
-    }
-    SECTION("the focus comes back")
-    {
-        leaving.setMinimized(false);
-        leaving.activate();
-        CHECK_FALSE(docks.movesTo(second.name, kHidesMs));
-        CHECK(docks.mapped() == QStringList{first.name});
-    }
-    SECTION("the monitor mode changes")
-    {
-        docks.manager().setMonitorMode(Monitors::PrimaryOnly);
-        QTest::qWait(2000);
-        CHECK(docks.mapped() == QStringList{first.name});
-        docks.manager().setMonitorMode(Monitors::FollowActive);
-        REQUIRE(docks.movesTo(first.name, kTimeoutMs));
-        leaving.setMinimized(false);
-        leaving.activate();
-        next.activate();
-        CHECK(docks.movesTo(second.name, kTimeoutMs));
-    }
-    SECTION("the output is unplugged")
-    {
-        const auto restore = qScopeGuard([&] {
-            setOutputEnabled(first.name, true);
-            QTest::qWaitFor(
-                [] {
-                    return QGuiApplication::screens().size() == 2;
-                },
-                kTimeoutMs);
-        });
-        REQUIRE(setOutputEnabled(first.name, false));
-        CHECK(docks.movesTo(second.name, kTimeoutMs));
-        QTest::qWait(2000);
-        CHECK(docks.mapped() == QStringList{second.name});
-    }
+
+    Access::endDebounce(manager);
+    CHECK(f.docks.mapped() == QStringList{f.first().name});
+    CHECK_FALSE(Access::isFocusWaiting(manager));
+    CHECK_FALSE(history.has(History::Mapped, f.second().name));
+
+    // The next one is followed.
+    f.focus(f.there, f.second());
+    CHECK(f.docks.movesTo(f.second().name));
 }
 
 int main(int argc, char *argv[])

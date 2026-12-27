@@ -1400,7 +1400,8 @@ mode `Always visible`, one app window. Open Settings → Behavior.
 3. Switch it off or press Ctrl+Z while the stage still acts, or resize the window.
 4. Press Ctrl+Z and Ctrl+Shift+Z, then use Restore Defaults.
 5. Search for "magic lamp".
-6. Switch it on, close Settings and minimize the app window.
+6. Select "Auto hide" again, which Restore Defaults undid, switch it on, close
+   Settings and minimize the app window.
 7. Restart Krema and reopen the page.
 
 **Expected:**

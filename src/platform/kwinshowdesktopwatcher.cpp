@@ -4,14 +4,13 @@
 #include "kwinshowdesktopwatcher.h"
 
 #include <QDBusConnection>
+#include <QDBusError>
 #include <QDBusMessage>
 #include <QDBusPendingCallWatcher>
-#include <QDBusPendingReply>
 #include <QDBusServiceWatcher>
 #include <QDBusVariant>
 #include <QLoggingCategory>
 
-#include <limits>
 #include <utility>
 
 Q_LOGGING_CATEGORY(lcShowDesktop, "krema.platform.showdesktop", QtInfoMsg)
@@ -25,8 +24,6 @@ const QString kKWinService = QStringLiteral("org.kde.KWin");
 const QString kKWinPath = QStringLiteral("/KWin");
 const QString kKWinInterface = QStringLiteral("org.kde.KWin");
 const QString kChangedSignal = QStringLiteral("showingDesktopChanged");
-// Nothing waits for the replies, and a late one is still right.
-constexpr int kNoTimeout = std::numeric_limits<int>::max();
 
 std::weak_ptr<KWinShowDesktopWatcher> s_shared;
 } // namespace
@@ -56,16 +53,7 @@ KWinShowDesktopWatcher::KWinShowDesktopWatcher()
                                                     QStringLiteral("org.freedesktop.DBus"),
                                                     QStringLiteral("GetNameOwner"));
     ownerCall << kKWinService;
-    const quint64 query = ++m_query;
-    auto *call = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(ownerCall, kNoTimeout), this);
-    connect(call, &QDBusPendingCallWatcher::finished, this, [this, query](QDBusPendingCallWatcher *w) {
-        w->deleteLater();
-        const QDBusPendingReply<QString> reply = *w;
-        // An owner change reported meanwhile is newer than this answer.
-        if (query == m_query && reply.isValid()) {
-            setOwner(reply.value());
-        }
-    });
+    ask(ownerCall, &KWinShowDesktopWatcher::readOwner);
 }
 
 KWinShowDesktopWatcher::~KWinShowDesktopWatcher() = default;
@@ -73,6 +61,30 @@ KWinShowDesktopWatcher::~KWinShowDesktopWatcher() = default;
 bool KWinShowDesktopWatcher::isShowingDesktop() const
 {
     return m_showingDesktop;
+}
+
+void KWinShowDesktopWatcher::ask(const QDBusMessage &question, void (KWinShowDesktopWatcher::*answered)(const QDBusMessage &answer))
+{
+    m_question = std::make_unique<QDBusPendingCallWatcher>(QDBusConnection::sessionBus().asyncCall(question, s_answerTimeout.count()));
+    connect(m_question.get(), &QDBusPendingCallWatcher::finished, this, [this, question, answered](QDBusPendingCallWatcher *finished) {
+        const QDBusMessage answer = finished->reply();
+        m_question.release()->deleteLater();
+        // Out of time, which has no sender. KWin sends only changes on its own:
+        // without its answer the state could stay wrong until the next one.
+        if (answer.errorName() == QDBusError::errorString(QDBusError::NoReply) && answer.service().isEmpty()) {
+            ask(question, answered);
+            return;
+        }
+        (this->*answered)(answer);
+    });
+}
+
+void KWinShowDesktopWatcher::readOwner(const QDBusMessage &answer)
+{
+    // An error: KWin is not running. The service watcher tells when it is.
+    if (answer.type() == QDBusMessage::ReplyMessage) {
+        setOwner(answer.arguments().value(0).toString());
+    }
 }
 
 void KWinShowDesktopWatcher::setOwner(const QString &owner)
@@ -85,32 +97,25 @@ void KWinShowDesktopWatcher::setOwner(const QString &owner)
         bus.disconnect(m_owner, kKWinPath, kKWinInterface, kChangedSignal, this, slot);
     }
     m_owner = owner;
-    ++m_query;
+    m_question.reset();
     setShowingDesktop(false);
-    if (!m_owner.isEmpty()) {
-        bus.connect(m_owner, kKWinPath, kKWinInterface, kChangedSignal, this, slot);
-        queryState();
+    if (m_owner.isEmpty()) {
+        return;
     }
-}
-
-void KWinShowDesktopWatcher::queryState()
-{
+    bus.connect(m_owner, kKWinPath, kKWinInterface, kChangedSignal, this, slot);
     auto get = QDBusMessage::createMethodCall(m_owner, kKWinPath, QStringLiteral("org.freedesktop.DBus.Properties"), QStringLiteral("Get"));
     get << kKWinInterface << QStringLiteral("showingDesktop");
-    const quint64 query = ++m_query;
-    auto *call = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(get, kNoTimeout), this);
-    connect(call, &QDBusPendingCallWatcher::finished, this, [this, query](QDBusPendingCallWatcher *w) {
-        w->deleteLater();
-        if (query != m_query) {
-            return; // another KWin, or a change it reported, came first
-        }
-        const QDBusPendingReply<QDBusVariant> reply = *w;
-        if (reply.isError()) {
-            qCWarning(lcShowDesktop) << "Cannot read KWin's Show Desktop state:" << reply.error().message();
-            return;
-        }
-        setShowingDesktop(reply.value().variant().toBool());
-    });
+    ask(get, &KWinShowDesktopWatcher::readState);
+}
+
+void KWinShowDesktopWatcher::readState(const QDBusMessage &answer)
+{
+    const QVariant state = answer.arguments().value(0).value<QDBusVariant>().variant();
+    if (answer.type() != QDBusMessage::ReplyMessage || state.typeId() != QMetaType::Bool) {
+        qCWarning(lcShowDesktop) << "Cannot read KWin's Show Desktop state:" << answer;
+        return;
+    }
+    setShowingDesktop(state.toBool());
 }
 
 void KWinShowDesktopWatcher::onShowingDesktopChanged(bool showing, const QDBusMessage &message)
@@ -119,7 +124,7 @@ void KWinShowDesktopWatcher::onShowingDesktopChanged(bool showing, const QDBusMe
     if (message.service() != m_owner) {
         return;
     }
-    ++m_query;
+    m_question.reset(); // its answer may be older
     setShowingDesktop(showing);
 }
 

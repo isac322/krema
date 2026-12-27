@@ -179,37 +179,34 @@ Item {
                 verify(rects[i].x + rects[i].width <= rects[i + 1].x + 0.01, "dots " + i + " and " + (i + 1) + " overlap by " + (rects[i].x + rects[i].width - rects[i + 1].x))
         }
 
-        function test_externalDrop_prefers_local_text_uri_over_portal_transfer_url() {
-            let drop = {
+        // What Qt 6.12.1 reports when the document portal does not answer in time.
+        function keyDrop(text) {
+            return {
                 hasUrls: true,
-                urls: ["http://i_portal_transfer_failure"],
-                getDataAsString: function(format) {
-                    compare(format, "text/uri-list")
-                    return "file:///tmp/registered.desktop\n"
-                },
+                urls: ["X9vb-xvVI8xjnaIZ9UPt3g"],
+                text: text,
+                getDataAsString: function(format) { return "X9vb-xvVI8xjnaIZ9UPt3g" },
             }
-            let urls = ExternalDrop.normalizedUrls(drop)
-            compare(urls.length, 1)
-            compare(String(urls[0]), "file:///tmp/registered.desktop")
         }
 
-        function test_externalDrop_prefers_plain_text_when_portal_corrupts_uri_list() {
-            let drop = {
-                hasUrls: true,
-                urls: ["http://i_portal_transfer_failure"],
-                text: "file:///tmp/registered.desktop\n",
-                getDataAsString: function(format) { return "i_portal_transfer_failure" },
-            }
-            compare(String(ExternalDrop.normalizedUrls(drop)[0]), "file:///tmp/registered.desktop")
+        function test_externalDrop_replaces_a_transfer_key_with_the_listed_files() {
+            compare(ExternalDrop.normalizedUrls(keyDrop("file:///tmp/text.txt"), ["file:///tmp/listed.txt"]).map(String),
+                    ["file:///tmp/listed.txt"])
         }
 
-        function test_externalDrop_recognizes_other_portal_token_shapes() {
-            let drop = {
-                hasUrls: true,
-                urls: ["http://bdv6bbzxlr4c_d1ku1rowq"],
-                text: "file:///tmp/registered.desktop",
-            }
-            compare(String(ExternalDrop.normalizedUrls(drop)[0]), "file:///tmp/registered.desktop")
+        function test_externalDrop_replaces_a_transfer_key_with_the_plain_text() {
+            compare(ExternalDrop.normalizedUrls(keyDrop("file:///tmp/registered.desktop\n"), []).map(String),
+                    ["file:///tmp/registered.desktop"])
+        }
+
+        function test_externalDrop_never_returns_a_transfer_key() {
+            compare(ExternalDrop.normalizedUrls(keyDrop("X9vb-xvVI8xjnaIZ9UPt3g"), []), [])
+            compare(ExternalDrop.normalizedUrls(keyDrop(undefined), undefined), [])
+        }
+
+        function test_externalDrop_keeps_the_portal_answer_over_the_listed_files() {
+            const drop = { hasUrls: true, urls: ["file:///run/user/1000/doc/1/a.txt"] }
+            compare(ExternalDrop.normalizedUrls(drop, ["file:///app/a.txt"]).map(String), ["file:///run/user/1000/doc/1/a.txt"])
         }
 
         function test_externalDrop_keeps_remote_mime_with_unrelated_local_text_without_native_urls() {

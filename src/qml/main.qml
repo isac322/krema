@@ -2349,7 +2349,7 @@ Item {
         // application, and a file transfer can often be read only once.
         property var _offer: null
         // The dragged files (krema::DragFiles), read past Qt: for a dragged link
-        // Qt names the file behind it. Only for the Trash.
+        // Qt names the file behind it, and without the portal it names none.
         property var _files: null
         property bool _revealing: false
         // The answer to the last event. A resting pointer sends no other, so a
@@ -2433,7 +2433,7 @@ Item {
             }
             if (first === "reject")
                 return false
-            const urls = ExternalDrop.normalizedUrls(drop)
+            const urls = ExternalDrop.normalizedUrls(drop, _files?.urls)
             const offer = _offerNow({ urls: urls.length, launcher: urls.length > 0 && DockModel.isDesktopFile(urls[0]) })
             switch (ExternalDrop.decide(offer, dock)) {
             case "pin":
@@ -2465,16 +2465,17 @@ Item {
                 return
             }
             drag.accepted = true
+            // Browsers offer links and images as URLs too, next to HTML.
+            const files = drag.hasUrls && !drag.formats.some(format => format === "text/html" || format === "text/x-moz-url")
+            if (files)
+                _files = DockView.readDrag()
             if (withTrash) {
                 _accepted = true
                 _offer = {
                     copy: !!(drag.supportedActions & Qt.CopyAction),
                     move: !!(drag.supportedActions & Qt.MoveAction),
-                    // Browsers offer links and images as URLs too, next to HTML.
-                    files: !drag.formats.some(format => format === "text/html" || format === "text/x-moz-url"),
+                    files: files,
                 }
-                if (_offer.files && _offer.move)
-                    _files = DockView.readDrag()
                 // The compositor sends no pointer events during a drag, so this
                 // is the only sign that a hidden dock has to come up.
                 _revealing = true
@@ -2505,11 +2506,11 @@ Item {
                 _finish()
                 return
             }
-            let urls = ExternalDrop.normalizedUrls(drop)
+            let urls = ExternalDrop.normalizedUrls(drop, _files?.urls)
 
             if (urls.length === 0) {
                 drop.accepted = false
-                dropTarget = null
+                _finish()
                 return
             }
 
@@ -2527,7 +2528,7 @@ Item {
             // else: regular file on dock background -> no action
 
             drop.accepted = true
-            dropTarget = null
+            _finish()
         }
 
         onExited: _finish()

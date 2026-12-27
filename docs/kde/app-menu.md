@@ -2,7 +2,8 @@
 
 Verified against the KF 6 headers in `/usr/include/KF6/KService/` and a running
 KWin 6.8 session. Krema uses it in `src/models/appmenumodel.cpp` and
-`src/shell/appmenucontroller.cpp`.
+`src/shell/appmenucontroller.cpp`; the surface is `src/shell/dockpopup.cpp`, which
+the folder popup shares.
 
 ## Applications
 
@@ -41,7 +42,7 @@ KWin 6.8 session. Krema uses it in `src/models/appmenumodel.cpp` and
 - KWin activates a mapped layer surface only when its committed interactivity
   changes from `None`. A menu opened again before a frame has committed the
   `None` of `close()` would never get the keyboard back from the dock, so
-  `openMenu()` commits it first.
+  `DockPopup::openAt()` commits it first.
 - `QWindow::isActive()` runs behind the compositor: after `hide()`, the enter and
   leave events of the old surface are still on their way, and QtWayland applies
   them only after a sync of its own. A popup mapped again before that takes them
@@ -71,7 +72,7 @@ KWin 6.8 session. Krema uses it in `src/models/appmenumodel.cpp` and
   made of them. Only Escape is clear: the menu closes as soon as it is active.
 - A focus change made synchronously overtakes key events that Qt has already
   queued. The window still gets those, but has no focus item any more, so its QML
-  does not. That is why `AppMenuController` filters the Escape on the dock window.
+  does not. That is why `DockPopup` filters the Escape on the dock window.
 - QtWayland sends a `QContextMenuEvent` with every Menu key press, at the pointer.
   A text field under it opens its own menu (Qt 6.9 and later), which then blocks a
   `Shortcut` for that key.

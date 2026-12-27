@@ -54,6 +54,8 @@ add_library(krema_lib STATIC
     shell/dockvisibilitycontroller.cpp
     shell/edgetrigger.h
     shell/edgetrigger.cpp
+    shell/dockpopup.h
+    shell/dockpopup.cpp
     shell/appmenucontroller.h
     shell/appmenucontroller.cpp
     shell/previewcontroller.h

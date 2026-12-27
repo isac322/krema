@@ -38,7 +38,7 @@ DockShell::DockShell(KremaSettings *globalSettings,
     , m_actions(std::make_unique<DockActions>(model, this))
     , m_contextMenu(std::make_unique<DockContextMenu>(model, m_actions.get(), tracker, MenuLayout::of(globalSettings), this))
     , m_previewController(std::make_unique<PreviewController>(model, m_view.get(), globalSettings))
-    , m_appMenu(std::make_unique<AppMenuController>(m_view.get(), m_actions.get(), m_contextMenu.get()))
+    , m_appMenu(std::make_unique<AppMenuController>(m_view.get(), m_contextMenu.get()))
 {
 }
 

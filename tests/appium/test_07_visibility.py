@@ -22,13 +22,13 @@ Timings (src/shell/dockvisibilitycontroller.cpp, krema.kcfg): show dwell
 from __future__ import annotations
 
 import time
-from typing import Callable
+from typing import Callable, Iterator
 
 import pyatspi
 import pytest
 from PIL import Image, ImageChops, ImageStat
 
-from krema_e2e import config, env, kwin, shortcuts
+from krema_e2e import config, dbus, env, kwin, shortcuts
 from krema_e2e import input as inp
 from krema_e2e import preview as pv
 from krema_e2e.krema import ITEMS_XPATH, PREVIEW_XPATH, Krema, Rect, _xpath_str, has_state
@@ -509,6 +509,95 @@ def test_vis006_keyboard_menu_over_preview_lets_the_dock_hide_again(krema: Krema
     pointer = Rect(*kwin.cursor_pos(), 1, 1)
     assert not rects_intersect(pointer, krema.surface_rect("dock")), "the pointer stayed off the dock, where the preview was"
     wait_hidden(krema, "Keys", why=" after the menu and keyboard navigation ended with the pointer off the dock")
+
+
+# --------------------------------------------------------------------------- VIS-007
+
+
+def show_desktop(on: bool) -> None:
+    """Toggle Show Desktop the way Meta+D does. KWin ends it when the calling
+    connection closes; krema_e2e.dbus keeps one for the whole run."""
+    dbus.call("org.kde.KWin", "/KWin", "org.kde.KWin", "showDesktop", "b", on)
+    wait_until(
+        lambda: dbus.get_property("org.kde.KWin", "/KWin", "org.kde.KWin", "showingDesktop") == on,
+        message=f"KWin showingDesktop to be {on}",
+    )
+
+
+@pytest.fixture
+def leave_show_desktop() -> Iterator[None]:
+    yield
+    show_desktop(False)
+
+
+@pytest.mark.usefixtures("leave_show_desktop")
+@pytest.mark.parametrize(
+    "active_only",
+    [
+        pytest.param(
+            active_only,
+            id=name,
+            marks=pytest.mark.kremarc(
+                {"PinnedLaunchers": [], "VisibilityMode": config.DODGE_WINDOWS, "DodgeActiveOnly": active_only}
+            ),
+        )
+        for name, active_only in (("dodge", False), ("smart-hide", True))
+    ],
+)
+def test_vis007_show_desktop_reveals_a_covered_dodge_dock(
+    krema: Krema, apps: TestWindows, active_only: bool
+) -> None:
+    win = apps.open("Covering")
+    krema.wait_for_item("Covering")
+    inp.move(*CENTRE)
+    maximize(win)
+    wait_hidden(krema, "Covering", why=" under the maximized window")
+
+    show_desktop(True)
+    wait_shown(krema, "Covering", why=" while the desktop is shown")
+    assert_stays(lambda: dock_shown(krema, "Covering"), 1.0, "dock shown while the desktop is shown")
+
+    show_desktop(False)
+    if active_only:
+        kwin.activate(win.internal_id)
+    wait_hidden(krema, "Covering", why=" after leaving Show Desktop")
+
+
+@pytest.mark.usefixtures("leave_show_desktop")
+@pytest.mark.kremarc(
+    {"PinnedLaunchers": [], "VisibilityMode": config.DODGE_WINDOWS, "DodgeActiveOnly": False, "ShowDelay": 20000}
+)
+def test_vis007_show_desktop_does_not_wait_for_a_pending_reveal(krema: Krema, apps: TestWindows) -> None:
+    win = apps.open("Covering")
+    krema.wait_for_item("Covering")
+    inp.move(*CENTRE)
+    maximize(win)
+    wait_hidden(krema, "Covering", why=" under the maximized window")
+
+    inp.move(*EDGE)
+    assert_stays(lambda: dock_hidden(krema, "Covering"), 1.0, "dock hidden during the reveal delay")
+    show_desktop(True)
+    wait_shown(krema, "Covering", why=" before the 20 s reveal delay ends")
+
+
+@pytest.mark.usefixtures("leave_show_desktop")
+@pytest.mark.kremarc({"PinnedLaunchers": [], "VisibilityMode": config.AUTO_HIDE})
+def test_vis007_show_desktop_leaves_a_toggled_auto_hide_dock_alone(krema: Krema, apps: TestWindows) -> None:
+    set_geometry(apps.open("Aside"), Rect(40, 40, 400, 300))
+    krema.wait_for_item("Aside")
+    inp.move(*CENTRE)
+    wait_hidden(krema, "Aside", why=" with the pointer away")
+
+    show_desktop(True)
+    assert_stays(lambda: dock_hidden(krema, "Aside"), 1.0, "auto-hide dock hidden over the shown desktop")
+    show_desktop(False)
+
+    shortcuts.invoke_shortcut("toggle-dock")
+    wait_shown(krema, "Aside", why=" after Toggle Dock")
+    show_desktop(True)
+    assert_stays(lambda: dock_shown(krema, "Aside"), 1.5, "toggled dock shown when Show Desktop starts")
+    show_desktop(False)
+    assert_stays(lambda: dock_shown(krema, "Aside"), 1.5, "toggled dock shown when Show Desktop ends")
 
 
 # --------------------------------------------------------------------------- QA-CLK-012

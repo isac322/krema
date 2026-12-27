@@ -79,6 +79,7 @@ target_link_libraries(krema_notification_tracker_tests PRIVATE
 
 add_executable(krema_panel_watcher_tests
     test_panel_watcher.cpp
+    test_show_desktop_watcher.cpp
 )
 
 kde_target_enable_exceptions(krema_panel_watcher_tests PRIVATE)

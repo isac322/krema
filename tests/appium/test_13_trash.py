@@ -28,6 +28,7 @@ from test_06_settings import SETTINGS, button_enabled, mapped_dock_xs, open_page
 TRASH = "Trash"
 IGNORED, COPY, MOVE = 0, 1, 2  # Qt::DropAction
 MENU = ["Open", "Empty Trash", "Krema Settings..."]
+MENU_AFTER_DROP = ["Open", "Empty Trash", "Undo", "Krema Settings..."]
 SWITCH = f"{SETTINGS}//check_box[@name='Show Trash in the dock']"
 PLACE = f"{SETTINGS}//slider[@name='Trash position']"
 APPS = [env.TEST_APP_NAME, env.TEST_APP2_NAME]
@@ -286,6 +287,46 @@ def test_trash_receives_a_file_and_is_emptied(krema: Krema) -> None:
     inp.key("Return")
     wait_until(lambda: trashed(krema) == [], timeout=15, message="trash emptied")
     wait_until(lambda: state(krema) == "Empty", message="empty state")
+
+
+@pytest.mark.kremarc(CONFIG)
+def test_trash_menu_undoes_the_last_drop(krema: Krema) -> None:
+    """The menu's texts are not in the AT-SPI tree; its height tells whether Undo is there."""
+
+    def menu_height() -> int:
+        menu = krema.open_context_menu(TRASH)
+        krema.screenshot(f"trash-menu-{len(trashed(krema))}")
+        inp.key("Escape")
+        wait_until(lambda: all(w.internal_id != menu.internal_id for w in krema.windows()), message="menu closed")
+        return menu.height
+
+    def undo() -> None:
+        krema.open_context_menu(TRASH)
+        krema.choose_context_menu_entry("Undo", MENU_AFTER_DROP)
+
+    without_undo = menu_height()
+
+    paths = [home_file("undo-a.txt"), home_file("undo-b.txt")]
+    assert drag_from_source(krema, paths, on_trash, accepted=True) == COPY
+    wait_until(lambda: len(trashed(krema)) == 2, timeout=15, message="files trashed")
+    wait_until(lambda: menu_height() > without_undo, message="Undo in the menu")
+    undo()
+    wait_until(lambda: trashed(krema) == [] and all(p.exists() for p in paths), timeout=15, message="both files restored")
+    wait_until(lambda: menu_height() == without_undo, message="nothing left to undo")
+
+    path = paths[0]
+    path.write_text("old")
+    assert drag_from_source(krema, path, on_trash, accepted=True) == COPY
+    wait_until(lambda: trashed(krema) == [path.name], timeout=15, message="file trashed")
+    wait_until(lambda: menu_height() > without_undo, message="Undo in the menu")
+    path.write_text("new")
+    undo()
+    time.sleep(1)
+    assert path.read_text() == "new"
+    assert trashed(krema) == [path.name]
+    path.unlink()
+    undo()
+    wait_until(lambda: path.exists() and path.read_text() == "old", timeout=15, message="old file restored")
 
 
 @pytest.mark.kremarc(CONFIG)

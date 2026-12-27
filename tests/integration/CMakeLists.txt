@@ -39,6 +39,17 @@ target_link_libraries(krema_launcher_entry_tests PRIVATE
     krema_lib
 )
 
+add_executable(krema_trash_undo_tests
+    test_trash_undo.cpp
+)
+kde_target_enable_exceptions(krema_trash_undo_tests PRIVATE)
+target_link_libraries(krema_trash_undo_tests PRIVATE
+    Catch2::Catch2
+    Qt6::Test
+    Qt6::DBus
+    krema_lib
+)
+
 add_executable(krema_plain_text_errors_tests
     test_plain_text_errors.cpp
 )
@@ -124,6 +135,7 @@ if(KWIN_WAYLAND_EXECUTABLE AND DBUS_DAEMON_EXECUTABLE)
         krema_app_media_tests
         krema_notification_tracker_tests
         krema_plain_text_errors_tests
+        krema_trash_undo_tests
         PROPERTIES CROSSCOMPILING_EMULATOR ${CMAKE_SOURCE_DIR}/tests/run-with-kwin.sh
     )
     catch_discover_tests(krema_integration_tests
@@ -138,6 +150,7 @@ if(KWIN_WAYLAND_EXECUTABLE AND DBUS_DAEMON_EXECUTABLE)
         krema_app_media_tests
         krema_notification_tracker_tests
         krema_plain_text_errors_tests
+        krema_trash_undo_tests
     )
         catch_discover_tests(${target}
             TEST_PREFIX "${target}: "
@@ -154,6 +167,7 @@ if(KWIN_WAYLAND_EXECUTABLE AND DBUS_DAEMON_EXECUTABLE)
         COMMAND ${CMAKE_SOURCE_DIR}/tests/run-with-kwin.sh ${CMAKE_SOURCE_DIR}/tests/test-isolation.sh
                 $<TARGET_FILE:krema_integration_tests> $<TARGET_FILE:krema_launcher_entry_tests> $<TARGET_FILE:krema_app_media_tests>
                 $<TARGET_FILE:krema_notification_tracker_tests> $<TARGET_FILE:krema_plain_text_errors_tests>
+                $<TARGET_FILE:krema_trash_undo_tests>
     )
     set_tests_properties(krema_integration_test_isolation PROPERTIES TIMEOUT 300)
 else()

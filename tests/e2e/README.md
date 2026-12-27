@@ -187,6 +187,7 @@ Quick reference: which scenarios to re-run when a source file changes.
 | `src/models/dockactions.*` | 02, 03, 04, 05, 06, 08 |
 | `src/models/dockcontextmenu.*` | 04, 08 |
 | `src/models/trashmanager.*` | 04, 05, 06 |
+| `src/models/trashundo.*` | 04 |
 | `src/models/desktopactions.*` | 04, 08 |
 | `src/models/notificationtracker.*` | 01, 04, 06 |
 | `src/models/appmedia.*`, `src/models/mediasession.*`, `src/models/mprisplayers.*`, `src/utils/mediaowner.*`, `src/utils/processinfo.*` | 03 (PREV-012, PREV-013, PREV-015, PREV-016) |

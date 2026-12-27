@@ -1,0 +1,522 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 Krema Contributors
+
+// Undo of drops on the Trash, with KIO's real trash in a throwaway home.
+
+#include "../isolatedsession.h"
+#include "models/trashmanager.h"
+#include "models/trashundo.h"
+
+#include <KIO/CopyJob>
+#include <KIO/FileUndoManager>
+#include <KIO/RestoreJob>
+
+#include <catch2/catch_session.hpp>
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
+
+#include <QApplication>
+#include <QDBusConnection>
+#include <QDir>
+#include <QFile>
+#include <QScopeGuard>
+#include <QTemporaryDir>
+#include <QTest>
+#include <QVariantMap>
+
+#include <functional>
+
+#include <sys/stat.h>
+#include <unistd.h>
+
+using namespace Qt::StringLiterals;
+
+class NotificationServer : public QObject
+{
+    Q_OBJECT
+    Q_CLASSINFO("D-Bus Interface", "org.freedesktop.Notifications")
+
+public:
+    QStringList bodies;
+
+public Q_SLOTS:
+    QStringList GetCapabilities()
+    {
+        return {QStringLiteral("body"), QStringLiteral("body-markup")};
+    }
+    uint Notify(const QString &, uint, const QString &, const QString &, const QString &body, const QStringList &, const QVariantMap &, int)
+    {
+        bodies.append(body);
+        return bodies.size();
+    }
+};
+
+namespace
+{
+
+struct Fixture {
+    Fixture()
+        : bus(QDBusConnection::connectToBus(QDBusConnection::SessionBus, u"notification-server"_s))
+    {
+        REQUIRE(dir.isValid());
+        REQUIRE(bus.registerObject(u"/org/freedesktop/Notifications"_s, &server, QDBusConnection::ExportAllSlots));
+        REQUIRE(bus.registerService(u"org.freedesktop.Notifications"_s));
+        trash.setActive(true);
+    }
+
+    QString path(const QString &name) const
+    {
+        return dir.filePath(name);
+    }
+    void write(const QString &name, const QByteArray &data) const
+    {
+        REQUIRE(QDir().mkpath(QFileInfo(path(name)).path()));
+        QFile file(path(name));
+        REQUIRE(file.open(QIODevice::WriteOnly));
+        file.write(data);
+    }
+    /// Contents, or "-" if there is no such file.
+    QByteArray read(const QString &name) const
+    {
+        QFile file(path(name));
+        return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray("-");
+    }
+    bool drop(const QStringList &names)
+    {
+        const quint64 before = undo().current();
+        QList<QUrl> urls;
+        for (const QString &name : names) {
+            urls.append(QUrl::fromLocalFile(path(name)));
+        }
+        trash.trashUrls(urls);
+        return QTest::qWaitFor([&] {
+            return undo().current() != 0 && undo().current() != before;
+        });
+    }
+    krema::TrashUndo &undo() const
+    {
+        return *trash.undo();
+    }
+    bool refused(const QString &reason)
+    {
+        const qsizetype before = server.bodies.size();
+        undo().undo(undo().current());
+        return QTest::qWaitFor([&] {
+                   return server.bodies.size() > before;
+               })
+            && server.bodies.last().contains(reason);
+    }
+
+    QTemporaryDir dir;
+    NotificationServer server;
+    QDBusConnection bus;
+    krema::TrashManager trash;
+};
+
+QStringList stored()
+{
+    return QDir(krema::TrashManager::homeTrash() + u"/files"_s).entryList(QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot);
+}
+
+/// What emptying does to one entry. Never use KIO::emptyTrash() here: it empties
+/// the trash of every mounted volume, also those of the developer.
+void removeStored(const QString &name)
+{
+    REQUIRE(QFile::remove(krema::TrashManager::homeTrash() + u"/files/"_s + name));
+    REQUIRE(QFile::remove(krema::TrashManager::homeTrash() + u"/info/"_s + name + u".trashinfo"_s));
+}
+
+/// Another file in the place of a trashed one, with the same .trashinfo.
+void replaceStored(const QString &name)
+{
+    const QString payload = krema::TrashManager::homeTrash() + u"/files/"_s + name;
+    // Written first, so that it cannot get the inode of the old one.
+    QFile other(payload + u".new"_s);
+    REQUIRE(other.open(QIODevice::WriteOnly));
+    other.write("another");
+    other.close();
+    REQUIRE(QFile::remove(payload));
+    REQUIRE(other.rename(payload));
+}
+
+} // namespace
+
+TEST_CASE("Undo restores every file of a drop", "[trash][undo]")
+{
+    Fixture f;
+    CHECK(f.undo().current() == 0);
+    CHECK(f.undo().text().isEmpty());
+
+    f.write(u"보고서 100%#1.txt"_s, "report");
+    f.write(u"b.txt"_s, "b");
+    f.write(u"folder/inside.txt"_s, "inside");
+    REQUIRE(f.drop({u"보고서 100%#1.txt"_s, u"b.txt"_s, u"folder"_s}));
+    CHECK(stored().size() == 3);
+    CHECK(f.undo().text() == u"Undo: Move 3 Items to Trash"_s);
+
+    const quint64 id = f.undo().current();
+    f.undo().undo(id);
+    f.undo().undo(id); // a second click
+    REQUIRE(QTest::qWaitFor([] {
+        return stored().isEmpty();
+    }));
+    CHECK(f.read(u"보고서 100%#1.txt"_s) == "report");
+    CHECK(f.read(u"b.txt"_s) == "b");
+    CHECK(f.read(u"folder/inside.txt"_s) == "inside");
+    CHECK(f.undo().current() == 0);
+    CHECK(f.server.bodies.isEmpty());
+}
+
+TEST_CASE("Drops are undone from the last to the first", "[trash][undo]")
+{
+    Fixture f;
+    f.write(u"one/same.txt"_s, "1");
+    f.write(u"two/same.txt"_s, "2");
+    f.write(u"R&D\n.txt"_s, "3");
+    REQUIRE(f.drop({u"one/same.txt"_s}));
+    const quint64 first = f.undo().current();
+    REQUIRE(f.drop({u"two/same.txt"_s}));
+    REQUIRE(f.drop({u"R&D\n.txt"_s}));
+    CHECK(f.undo().text() == u"Undo: Move \"R&&D .txt\" to Trash"_s);
+
+    // A menu opened before the other drops.
+    f.undo().undo(first);
+    QTest::qWait(200);
+    CHECK(stored().size() == 3);
+
+    f.undo().undo(f.undo().current());
+    REQUIRE(QTest::qWaitFor([&] {
+        return f.undo().text() == u"Undo: Move \"same.txt\" to Trash"_s;
+    }));
+    CHECK(f.read(u"R&D\n.txt"_s) == "3");
+
+    f.undo().undo(f.undo().current());
+    REQUIRE(QTest::qWaitFor([&] {
+        return f.undo().current() == first;
+    }));
+    CHECK(f.read(u"two/same.txt"_s) == "2");
+    CHECK(f.read(u"one/same.txt"_s) == "-");
+
+    f.undo().undo(first);
+    REQUIRE(QTest::qWaitFor([] {
+        return stored().isEmpty();
+    }));
+    CHECK(f.read(u"one/same.txt"_s) == "1");
+}
+
+TEST_CASE("Undo never restores a file that took the place of an emptied one", "[trash][undo]")
+{
+    Fixture f;
+    f.write(u"one/notes.txt"_s, "dropped");
+    f.write(u"two/notes.txt"_s, "other");
+    REQUIRE(f.drop({u"one/notes.txt"_s}));
+    const quint64 id = f.undo().current();
+
+    removeStored(u"notes.txt"_s);
+    // Another application, which gets the same trash:/0-notes.txt.
+    REQUIRE(KIO::trash({QUrl::fromLocalFile(f.path(u"two/notes.txt"_s))}, KIO::HideProgressInfo)->exec());
+    REQUIRE(stored() == QStringList{u"notes.txt"_s});
+    // Also before the dock has noticed.
+    f.undo().undo(id);
+    REQUIRE(QTest::qWaitFor([&] {
+        return f.undo().current() == 0;
+    }));
+    f.undo().undo(id);
+    QTest::qWait(200);
+    CHECK(stored() == QStringList{u"notes.txt"_s});
+    CHECK(f.read(u"one/notes.txt"_s) == "-");
+
+    // A later drop works as usual.
+    f.write(u"three.txt"_s, "3");
+    REQUIRE(f.drop({u"three.txt"_s}));
+    f.undo().undo(f.undo().current());
+    REQUIRE(QTest::qWaitFor([&] {
+        return f.read(u"three.txt"_s) == "3";
+    }));
+}
+
+TEST_CASE("Undo is not offered for a file restored from the Trash", "[trash][undo]")
+{
+    Fixture f;
+    f.write(u"a.txt"_s, "a");
+    REQUIRE(f.drop({u"a.txt"_s}));
+    REQUIRE(KIO::restoreFromTrash({QUrl(u"trash:/0-a.txt"_s)}, KIO::HideProgressInfo)->exec());
+    CHECK(QTest::qWaitFor([&] {
+        return f.undo().current() == 0;
+    }));
+    CHECK(f.read(u"a.txt"_s) == "a");
+}
+
+TEST_CASE("Undo keeps what is at the original path", "[trash][undo]")
+{
+    Fixture f;
+    f.write(u"a.txt"_s, "old a");
+    f.write(u"b.txt"_s, "old b");
+    REQUIRE(f.drop({u"a.txt"_s, u"b.txt"_s}));
+
+    SECTION("a new file")
+    {
+        f.write(u"b.txt"_s, "new b");
+        REQUIRE(f.refused(u"another &quot;b.txt&quot;"_s));
+        CHECK(f.read(u"b.txt"_s) == "new b");
+    }
+    SECTION("a link to nowhere")
+    {
+        REQUIRE(QFile::link(u"/nowhere"_s, f.path(u"b.txt"_s)));
+        REQUIRE(f.refused(u"another &quot;b.txt&quot;"_s));
+        CHECK(QFileInfo(f.path(u"b.txt"_s)).isSymbolicLink());
+    }
+    // All or nothing, and nothing is forgotten.
+    CHECK(f.read(u"a.txt"_s) == "-");
+    CHECK(stored().size() == 2);
+
+    REQUIRE(QFile::remove(f.path(u"b.txt"_s)));
+    REQUIRE(f.undo().current() != 0);
+    f.undo().undo(f.undo().current());
+    REQUIRE(QTest::qWaitFor([] {
+        return stored().isEmpty();
+    }));
+    CHECK(f.read(u"a.txt"_s) == "old a");
+    CHECK(f.read(u"b.txt"_s) == "old b");
+}
+
+TEST_CASE("Undo tells a replaced file by more than its record", "[trash][undo]")
+{
+    Fixture f;
+    f.write(u"a.txt"_s, "dropped");
+    REQUIRE(f.drop({u"a.txt"_s}));
+    const quint64 id = f.undo().current();
+    replaceStored(u"a.txt"_s); // the .trashinfo stays the same, as within one second
+    f.undo().undo(id);
+    CHECK(QTest::qWaitFor([&] {
+        return f.server.bodies.value(0).contains(u"changed or replaced"_s) && f.undo().current() == 0;
+    }));
+    CHECK(f.read(u"a.txt"_s) == "-");
+    CHECK(stored() == QStringList{u"a.txt"_s});
+}
+
+TEST_CASE("A file replaced before the drop was recorded is not taken for the dropped one", "[trash][undo]")
+{
+    Fixture f;
+    f.write(u"a.txt"_s, "dropped");
+    bool replaced = false;
+    QObject::connect(KIO::FileUndoManager::self(), &KIO::FileUndoManager::jobRecordingFinished, &f.server, [&replaced] {
+        replaceStored(u"a.txt"_s);
+        replaced = true;
+    });
+    f.trash.trashUrls({QUrl::fromLocalFile(f.path(u"a.txt"_s))});
+    REQUIRE(QTest::qWaitFor([&] {
+        return replaced;
+    }));
+    QTest::qWait(500);
+    CHECK(f.undo().current() == 0);
+    CHECK(stored() == QStringList{u"a.txt"_s});
+}
+
+TEST_CASE("Undo restores only into the original folder", "[trash][undo]")
+{
+    Fixture f;
+    f.write(u"work/a.txt"_s, "a");
+    f.write(u"elsewhere/keep.txt"_s, "keep");
+    REQUIRE(f.drop({u"work/a.txt"_s}));
+    REQUIRE(QDir().rename(f.path(u"work"_s), f.path(u"away"_s)));
+
+    REQUIRE(f.refused(u"does not exist any more"_s));
+    CHECK_FALSE(QFile::exists(f.path(u"work"_s)));
+
+    REQUIRE(QFile::link(f.path(u"elsewhere"_s), f.path(u"work"_s)));
+    REQUIRE(f.refused(u"another folder now"_s));
+    CHECK(f.read(u"elsewhere/a.txt"_s) == "-");
+    REQUIRE(QFile::remove(f.path(u"work"_s)));
+
+    REQUIRE(QDir().mkdir(f.path(u"work"_s)));
+    REQUIRE(f.refused(u"another folder now"_s));
+    REQUIRE(QDir().rmdir(f.path(u"work"_s)));
+    CHECK(stored() == QStringList{u"a.txt"_s});
+
+    REQUIRE(QDir().rename(f.path(u"away"_s), f.path(u"work"_s)));
+    f.undo().undo(f.undo().current());
+    REQUIRE(QTest::qWaitFor([&] {
+        return f.read(u"work/a.txt"_s) == "a";
+    }));
+}
+
+TEST_CASE("Undo needs to write to and search every folder", "[trash][undo]")
+{
+    if (geteuid() == 0) {
+        SKIP("root may do everything");
+    }
+    Fixture f;
+    f.write(u"open/a.txt"_s, "a");
+    f.write(u"closed/b.txt"_s, "b");
+    REQUIRE(f.drop({u"open/a.txt"_s, u"closed/b.txt"_s}));
+    const QString closed = f.path(u"closed"_s);
+    const auto unlock = qScopeGuard([&closed] {
+        QFile::setPermissions(closed, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+    });
+    for (const QFile::Permissions permissions : {QFile::ReadOwner | QFile::WriteOwner, QFile::ReadOwner | QFile::ExeOwner}) {
+        REQUIRE(QFile::setPermissions(closed, permissions));
+        REQUIRE(f.refused(u"cannot write"_s));
+        CHECK(f.read(u"open/a.txt"_s) == "-");
+    }
+    REQUIRE(QFile::setPermissions(closed, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+    f.undo().undo(f.undo().current());
+    REQUIRE(QTest::qWaitFor([] {
+        return stored().isEmpty();
+    }));
+    CHECK(f.read(u"open/a.txt"_s) == "a");
+    CHECK(f.read(u"closed/b.txt"_s) == "b");
+}
+
+TEST_CASE("Undo stays while the volume of the trash is away", "[trash][undo]")
+{
+    Fixture f;
+    f.write(u"a.txt"_s, "a");
+    REQUIRE(f.drop({u"a.txt"_s}));
+    // The directory that holds the trash, as when a drive is unmounted.
+    const QString volume = QFileInfo(krema::TrashManager::homeTrash()).path();
+    REQUIRE(QDir().rename(volume, volume + u".away"_s));
+    const bool refused = f.refused(u"cannot be reached now"_s);
+    QTest::qWait(300);
+    const bool offered = f.undo().current() != 0;
+    QDir(volume).removeRecursively(); // if someone made a new one
+    REQUIRE(QDir().rename(volume + u".away"_s, volume));
+    CHECK(refused);
+    CHECK(offered);
+
+    f.undo().undo(f.undo().current());
+    REQUIRE(QTest::qWaitFor([&] {
+        return f.read(u"a.txt"_s) == "a";
+    }));
+}
+
+TEST_CASE("Undo stays while the record of a file cannot be read", "[trash][undo]")
+{
+    if (geteuid() == 0) {
+        SKIP("root may read everything");
+    }
+    Fixture f;
+    f.write(u"a.txt"_s, "a");
+    REQUIRE(f.drop({u"a.txt"_s}));
+    const QString record = krema::TrashManager::homeTrash() + u"/info/a.txt.trashinfo"_s;
+    REQUIRE(QFile::setPermissions(record, {}));
+    REQUIRE(f.refused(u"cannot be reached now"_s));
+    QTest::qWait(300);
+    CHECK(f.undo().current() != 0);
+
+    REQUIRE(QFile::setPermissions(record, QFile::ReadOwner | QFile::WriteOwner));
+    f.undo().undo(f.undo().current());
+    REQUIRE(QTest::qWaitFor([&] {
+        return f.read(u"a.txt"_s) == "a";
+    }));
+}
+
+TEST_CASE("A record that is no plain file is not read", "[trash][undo]")
+{
+    Fixture f;
+    const auto recordOf = [](const QString &name) {
+        return krema::TrashManager::homeTrash() + u"/info/"_s + name + u".trashinfo"_s;
+    };
+    const auto spoiled = [&](const QString &name, const std::function<void(const QString &)> &spoil) {
+        f.write(name, "a");
+        REQUIRE(f.drop({name}));
+        const quint64 id = f.undo().current();
+        spoil(recordOf(name));
+        f.undo().undo(id);
+        CHECK(QTest::qWaitFor(
+            [&] {
+                return f.undo().current() == 0;
+            },
+            2000)); // sooner than the deadline of a thread that hangs
+        CHECK(f.read(name) == "-");
+        CHECK(stored().contains(name));
+    };
+    // The same text, behind a link.
+    spoiled(u"link.txt"_s, [&](const QString &record) {
+        REQUIRE(QFile::rename(record, f.path(u"record"_s)));
+        REQUIRE(QFile::link(f.path(u"record"_s), record));
+    });
+    // Opening a pipe waits for someone who writes to it.
+    spoiled(u"pipe.txt"_s, [](const QString &record) {
+        REQUIRE(QFile::remove(record));
+        REQUIRE(::mkfifo(QFile::encodeName(record).constData(), 0600) == 0);
+    });
+}
+
+TEST_CASE("A record of excessive size is not read", "[trash][undo]")
+{
+    Fixture f;
+    f.write(u"a.txt"_s, "a");
+    bool grown = false;
+    // Names the right file, but is no record that KIO wrote.
+    QObject::connect(KIO::FileUndoManager::self(), &KIO::FileUndoManager::jobRecordingFinished, &f.server, [&grown] {
+        QFile record(krema::TrashManager::homeTrash() + u"/info/a.txt.trashinfo"_s);
+        REQUIRE(record.open(QIODevice::Append));
+        REQUIRE(record.write(QByteArray(64 * 1024, '\n')) == 64 * 1024);
+        grown = true;
+    });
+    f.trash.trashUrls({QUrl::fromLocalFile(f.path(u"a.txt"_s))});
+    REQUIRE(QTest::qWaitFor([&] {
+        return grown;
+    }));
+    QTest::qWait(500);
+    CHECK(f.undo().current() == 0);
+    CHECK(stored() == QStringList{u"a.txt"_s});
+}
+
+TEST_CASE("The trash of another volume is found without KIO", "[trash][undo]")
+{
+    const QTemporaryDir volume;
+    REQUIRE(volume.isValid());
+    const QString uid = QString::number(::getuid());
+    const QString trash = GENERATE_COPY(u".Trash-"_s + uid, u".Trash/"_s + uid);
+    QDir top(QFileInfo(volume.path()).canonicalFilePath());
+    REQUIRE(top.mkpath(u"some/folder"_s));
+    REQUIRE(top.mkpath(trash + u"/files"_s));
+    REQUIRE(top.mkpath(trash + u"/info"_s));
+    const auto write = [&top](const QString &name, const QByteArray &data) {
+        QFile file(top.filePath(name));
+        REQUIRE(file.open(QIODevice::WriteOnly));
+        file.write(data);
+    };
+    write(u"some/folder/a b.txt"_s, "a");
+    krema::TrashUndo::Item item;
+    item.source = krema::TrashUndo::look({QUrl::fromLocalFile(top.filePath(u"some/folder/a b.txt"_s))}).first();
+    item.trashed = QUrl(u"trash:/42-a b.txt"_s);
+    CHECK_FALSE(krema::TrashUndo::locate(item));
+
+    REQUIRE(top.rename(u"some/folder/a b.txt"_s, trash + u"/files/a b.txt"_s));
+    const QString record = trash + u"/info/a b.txt.trashinfo"_s;
+    write(record, "[Trash Info]\nPath=some/other/a%20b.txt\n");
+    CHECK_FALSE(krema::TrashUndo::locate(item));
+    write(record, "[Trash Info]\nPath=some/folder/a%20b.txt\n");
+    REQUIRE(krema::TrashUndo::locate(item));
+    CHECK(item.trash == top.filePath(trash));
+}
+
+TEST_CASE("No answer about the volumes is not the same as a missing volume", "[trash][undo]")
+{
+    using Listing = krema::TrashUndo::Listing;
+    krema::TrashUndo::Item item;
+    item.trashed = QUrl(u"trash:/42-a-b.txt"_s);
+    item.trash = u"/mnt/usb/.Trash-1000"_s;
+    const QString home = u"/home/me/.local/share/Trash"_s;
+    CHECK(krema::TrashUndo::listing(item, {}) == Listing::NoAnswer);
+    CHECK(krema::TrashUndo::listing(item, {{u"0"_s, home}}) == Listing::Missing);
+    CHECK(krema::TrashUndo::listing(item, {{u"0"_s, home}, {u"42"_s, item.trash}}) == Listing::Same);
+    CHECK(krema::TrashUndo::listing(item, {{u"0"_s, home}, {u"43"_s, item.trash}}) == Listing::Moved);
+    CHECK(krema::TrashUndo::listing(item, {{u"0"_s, home}, {u"42"_s, u"/mnt/other/.Trash-1000"_s}}) == Listing::Moved);
+    item.trashed = QUrl(u"trash:/0-a-b.txt"_s);
+    CHECK(krema::TrashUndo::listing(item, {}) == Listing::Same);
+}
+
+int main(int argc, char **argv)
+{
+    krema::test::requireIsolatedSession();
+    // KIO's trash also looks at the home directory, for its volume.
+    qputenv("HOME", qgetenv("KREMA_TEST_SESSION"));
+    QApplication app(argc, argv);
+    return Catch::Session().run(argc, argv);
+}
+
+#include "test_trash_undo.moc"

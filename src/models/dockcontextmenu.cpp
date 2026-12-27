@@ -9,6 +9,7 @@
 #include "dockmodel.h"
 #include "notificationtracker.h"
 #include "platform/waylanddockplatform.h"
+#include "trashundo.h"
 
 #include <KLocalizedString>
 
@@ -145,6 +146,13 @@ void DockContextMenu::showForTrash()
 
     QAction *empty = menu->addAction(QIcon::fromTheme(QStringLiteral("trash-empty")), i18nc("@action:inmenu", "Empty Trash"), trash, &TrashManager::emptyTrash);
     empty->setEnabled(!trash->isEmpty());
+
+    if (const quint64 drop = trash->undo()->current()) {
+        menu->addSeparator();
+        menu->addAction(QIcon::fromTheme(QStringLiteral("edit-undo")), trash->undo()->text(), trash, [trash, drop]() {
+            trash->undo()->undo(drop);
+        });
+    }
 
     addSettingsAction(menu);
     popup(menu, QCursor::pos(), [this]() {

@@ -51,6 +51,7 @@ def shown_apps(krema: Krema) -> list[str]:
 
 def search(krema: Krema, text: str, expected: list[str]) -> None:
     inp.type_text(text)
+    krema.at_rest()  # answers after the last key; the first few can find the app
     wait_until(lambda: shown_apps(krema) == expected, message=lambda: f"{expected} found (have {shown_apps(krema)})")
 
 

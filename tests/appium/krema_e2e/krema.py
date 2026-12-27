@@ -637,17 +637,33 @@ class DescriptionChanges:
         self._registry.deregisterEventListener(self._on_event, self.EVENT)
 
 
-def context_menu_entries(pinned: bool, is_window: bool, has_notifications: bool = False, desktop_actions: Sequence[str] = ()) -> list[str]:
+def context_menu_entries(
+    pinned: bool, is_window: bool, has_notifications: bool = False, desktop_actions: Sequence[str] = (), windows: Sequence[str] = (), installed: bool = True
+) -> list[str]:
     """Enabled entries of a dock item's context menu in order (the disabled
     app-name header and separators are skipped by keyboard navigation);
     mirrors src/models/dockcontextmenu.cpp. ``desktop_actions`` are the
-    visible desktop-file actions of the app, in their Actions= order."""
-    entries = [*desktop_actions, "Unpin from Dock" if pinned else "Pin to Dock", "New Instance"]
+    visible desktop-file actions of the app, in their Actions= order;
+    ``windows`` the titles of a group's windows; a window of an app that is not
+    ``installed`` cannot open another one. The E2E session has one
+    virtual desktop and activity, and its test apps have no recent files, so
+    those entries are missing."""
+    entries = [*windows, *desktop_actions]
+    if installed:
+        entries.append("Open New Window")
+    entries.append("Unpin from Dock" if pinned else "Pin to Dock")
+    if is_window:
+        entries.append("More")
     if has_notifications:
         entries.append("Clear Notifications")
+    entries.append("Krema Settings...")
     if is_window:
-        entries.append("Close")
-    return [*entries, "Krema Settings..."]
+        entries.append("Close All" if windows else "Close")
+    return entries
+
+
+#: Enabled entries of the "More" submenu of a normal window (Plasma 6.8).
+MORE_MENU_ENTRIES = ["Move", "Resize", "Maximize", "Minimize", "Keep Above Others", "Keep Below Others", "Fullscreen", "No Titlebar and Frame", "Hide from Screencast"]
 
 
 DOCK_CONTEXT_MENU_ENTRIES = ["Settings...", "About Krema", "Quit Krema"]

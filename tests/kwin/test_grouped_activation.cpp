@@ -16,7 +16,7 @@
 
 #include "models/dockactions.h"
 #include "models/dockmodel.h"
-
+#include "models/windowactions.h"
 
 #include <KService>
 
@@ -27,6 +27,7 @@
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
+#include <QMenu>
 #include <QProcess>
 #include <QScopeGuard>
 #include <QSet>
@@ -35,6 +36,7 @@
 #include <QTest>
 #include <QWidget>
 
+#include <algorithm>
 #include <memory>
 
 namespace
@@ -390,6 +392,48 @@ TEST_CASE("Left-click on a grouped app cycles through its windows", "[grouped-ac
     // Clicking a running group activates windows; it never launches the app.
     CHECK(launching.isEmpty());
     CHECK(model().tasksModel()->rowCount(model().tasksModel()->index(groupRow(), 0)) == 2);
+}
+
+TEST_CASE("The menu entries of a group reach the chosen window or all of them", "[grouped-activation][context-menu]")
+{
+    REQUIRE(noStaleTestWindows());
+    QProcess child;
+    const auto stopChild = startChild(child, QStringLiteral("--child"));
+    REQUIRE(QTest::qWaitFor(
+        [] {
+            return groupRow() >= 0 && !activeGroupWindow().isEmpty();
+        },
+        kTimeoutMs));
+
+    QMenu menu;
+    const QVariantList windows = model().windowIds(groupRow());
+    REQUIRE(krema::addWindowList(&menu, &model(), windows));
+    krema::addMoreMenu(&menu, &model(), windows);
+    const auto trigger = [](const QMenu *in, const QString &text) {
+        const auto actions = in->actions();
+        const auto it = std::ranges::find(actions, text, &QAction::text);
+        INFO(text.toStdString());
+        REQUIRE(it != actions.end());
+        (*it)->trigger();
+    };
+
+    for (const QString &title : {kWindowA, kWindowB, kWindowA}) {
+        trigger(&menu, title);
+        INFO("tasks:\n" << describeTasks());
+        REQUIRE(QTest::qWaitFor(
+            [&title] {
+                return activeGroupWindow() == title;
+            },
+            kTimeoutMs));
+    }
+
+    trigger(menu.actions().constLast()->menu(), QStringLiteral("Mi&nimize"));
+    REQUIRE(QTest::qWaitFor(
+        [] {
+            const auto &isMinimized = krema::tasks::roles().IsMinimized;
+            return windowIndex(kWindowA).data(isMinimized).toBool() && windowIndex(kWindowB).data(isMinimized).toBool();
+        },
+        kTimeoutMs));
 }
 
 TEST_CASE("Wheel over a non-running pinned launcher does not launch it", "[grouped-activation]")

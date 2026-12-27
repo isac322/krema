@@ -38,7 +38,7 @@ RUN --mount=type=cache,target=/var/cache/libdnf5,sharing=locked \
         kf6-kcolorscheme-devel kf6-kguiaddons-devel kf6-kiconthemes-devel kf6-kcrash-devel \
         kf6-kxmlgui-devel kf6-kservice-devel kf6-kio-devel kf6-kjobwidgets-devel kf6-kitemmodels-devel \
         kf6-kirigami-devel kf6-kirigami-addons kf6-kirigami-addons-devel \
-        plasma-workspace-devel kpipewire-devel pipewire-devel 'cmake(KF6PulseAudioQt)' \
+        plasma-workspace-devel kpipewire-devel pipewire-devel 'cmake(KF6PulseAudioQt)' plasma-activities-stats-devel \
         layer-shell-qt layer-shell-qt-devel wayland-devel \
         kwayland-devel glib2-devel plasma-wayland-protocols-devel libxkbcommon-devel \
         kwin-devel vulkan-headers vulkan-loader-devel libdrm-devel libepoxy-devel libxcb-devel \

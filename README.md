@@ -223,7 +223,7 @@ sudo pacman -S --needed \
     qt6-base qt6-declarative qt6-wayland qt6-shadertools \
     kwindowsystem kconfig kcoreaddons ki18n \
     kglobalaccel kcolorscheme kguiaddons kiconthemes kcrash kxmlgui kservice kio kjobwidgets \
-    kirigami layer-shell-qt wayland kpipewire libpipewire libepoxy pulseaudio-qt plasma-workspace \
+    kirigami layer-shell-qt wayland kpipewire libpipewire libepoxy pulseaudio-qt plasma-activities-stats plasma-workspace \
     kwin vulkan-headers catch2
 ```
 

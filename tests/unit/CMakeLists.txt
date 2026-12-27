@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 Krema Contributors
 
-find_package(Qt6 REQUIRED COMPONENTS Test)
+find_package(Qt6 REQUIRED COMPONENTS Sql Test)
 
 add_executable(krema_unit_tests
     smoke_test.cpp
@@ -23,6 +23,7 @@ add_executable(krema_unit_tests
     test_settings_migration.cpp
     test_taskiconprovider.cpp
     test_desktop_actions.cpp
+    test_recent_files.cpp
     test_drag_files.cpp
     test_offthread.cpp
     test_trash.cpp
@@ -41,6 +42,7 @@ target_compile_definitions(krema_unit_tests PRIVATE _GLIBCXX_ASSERTIONS)
 
 target_link_libraries(krema_unit_tests PRIVATE
     Catch2::Catch2WithMain
+    Qt6::Sql
     Qt6::Test
     krema_lib
 )

@@ -5,7 +5,11 @@
 - ctx-clear-notifications: Clear watcher unread notifications for the selected app
   without touching another app or a visible Unity LauncherEntry count
 - ctx-pin-unpin: Toggle pin/unpin app in dock
-- ctx-new-instance: Launch new instance from menu
+- ctx-new-instance: Launch new instance from menu ("Open New Window")
+- ctx-window-actions: Move to Desktop, Show in Activities and More, as in Plasma's task manager
+- ctx-window-list: The windows of a group, to switch to one
+- ctx-recent-files: Recent files of the app from KDE's activity history
+- ctx-mute: Mute an app that has an audio stream
 - ctx-close: Close all windows of the app
 - ctx-settings: Open settings dialog from the dock menu and from every app menu
 - ctx-quit: Quit Krema from the empty-area dock menu only
@@ -24,6 +28,10 @@
 - src/models/dockactions.cpp
 - src/models/desktopactions.h
 - src/models/desktopactions.cpp
+- src/models/windowactions.h
+- src/models/windowactions.cpp
+- src/models/recentfiles.h
+- src/models/recentfiles.cpp
 - src/qml/main.qml
 - src/shell/settingswindow.h
 - src/shell/settingswindow.cpp
@@ -41,7 +49,7 @@
 - src/platform/pointerfocustracker.cpp
 
 **Tier:** Tier 2 (Appium/KWin). The left-click policy settings do not change
-right-click menu contents, entry ordering, Pin/Unpin, New Instance, Close,
+right-click menu contents, entry ordering, Pin/Unpin, Open New Window, Close,
 Settings, About, or Quit behavior.
 
 **Automation note:** General Settings and reservation tests use Focus Dock,
@@ -67,19 +75,16 @@ entries with the keyboard (Down/Return) or by position on a screenshot.
 **Expected:**
 - Native KDE context menu appears (QMenu / Breeze styled)
 - Menu header shows app name
-- Menu items (top to bottom): AppName, [the app's .desktop actions, then a
-  separator — only when the app declares visible actions, see CTX-008],
-  Pin/Unpin, New Instance, Close (running apps), separator, Krema Settings...
+- Menu items (top to bottom), in the order of Plasma's task manager: AppName,
+  [Windows of a group], [Recent Files], [the app's .desktop actions, see
+  CTX-008], [Mute], Open New Window, [Move to Desktop], [Show in Activities],
+  Pin/Unpin, More (running apps), separator, Krema Settings..., separator,
+  Close or Close All (running apps). Entries in brackets appear only when they
+  apply. "Actions" titles the rest when one of the first two sections is there.
 - About Krema, Quit, and Quit Krema never appear in an application's menu
 
-**Menu item positions** (approximate y-offsets from menu top):
-- AppName: +0px
-- Pin to Dock / Unpin: +25px
-- New Instance: +57px
-- Close: +90px
-
 **Verification:** screenshot only (menu visible with expected entries)
-**Automated:** tests/appium/test_04_context_menu.py::test_ctx001_right_click_opens_native_menu_at_the_item (QMenu is outside AT-SPI). tests/integration/test_settings_lifecycle.cpp [context-menu] checks that native task menus end with Krema Settings... and have no other dock-wide action.
+**Automated:** tests/appium/test_04_context_menu.py::test_ctx001_right_click_opens_native_menu_at_the_item (QMenu is outside AT-SPI). tests/integration/test_settings_lifecycle.cpp [context-menu] checks that the menu of a launcher ends with Krema Settings... and have no other dock-wide action.
 
 ---
 
@@ -139,7 +144,7 @@ entries with the keyboard (Down/Return) or by position on a screenshot.
 
 **Steps:**
 1. Right-click the app's icon.
-2. Choose Krema Settings..., the last entry.
+2. Choose Krema Settings....
 
 **Expected:** The settings window opens with keyboard focus. The app is neither launched, closed nor unpinned.
 
@@ -186,13 +191,13 @@ entries with the keyboard (Down/Return) or by position on a screenshot.
 
 ---
 
-## TC CTX-004: New Instance Launch
+## TC CTX-004: Open New Window Launch
 
 **Precondition:** App already running (e.g., kcalc).
 **Steps:**
 1. Count the app's windows in the window list
 2. Right-click the app's dock item
-3. Click "New Instance"
+3. Click "Open New Window"
 4. Wait 2000ms
 5. Check the window list — window count increased
 
@@ -211,7 +216,7 @@ entries with the keyboard (Down/Return) or by position on a screenshot.
 **Steps:**
 1. Note the app's windows in the window list
 2. Right-click the app's dock item
-3. Click "Close"
+3. Click "Close All"
 4. Wait 1000ms
 5. Check the window list — all windows of that app are closed
 
@@ -291,7 +296,7 @@ app with a distinct window title.
 
 **Expected:**
 - Below the app-name header: "New Draft" (with its icon), a separator,
-  "Open Inbox", then a separator before Pin/Unpin; the existing entries keep
+  "Open Inbox", then the other entries, which keep
   their order below
 - Labels are the localized `Name` of each action; hidden (`NoDisplay`)
   actions are not shown; the order is the `Actions=` key's
@@ -343,7 +348,7 @@ window, so it is a task with a window preview.
 2. Right-click without moving the pointer and wait for the menu.
 3. Watch the item and the preview for about 1.5 s while the menu is open.
 4. Press Escape without moving the pointer.
-5. Repeat steps 1-2, then click "New Instance" in the menu with the pointer, so
+5. Repeat steps 1-2, then click "Open New Window" in the menu with the pointer, so
    the menu closes with the pointer off the dock.
 
 **Expected:**
@@ -355,7 +360,7 @@ window, so it is a task with a window preview.
   its preview reopens after the normal hover delay.
 - After the menu closes with the pointer off the dock, every item returns to
   its rest size and the preview stays closed, like a normal pointer exit.
-- New Instance opens a second window of the targeted app. Its single-window
+- Open New Window opens a second window of the targeted app. Its single-window
   title becomes the grouped app name; the zoom check follows that same slot
   under its new name after launch feedback ends. The extra window is cleaned up.
 - Variant: Krema starts while no mouse is connected (the seat has no pointer)
@@ -412,3 +417,65 @@ widths through `painted_rect`), screenshot (menu entry highlight), krema's
 **Verification:** Home trash directory and file contents; the menu entries by keyboard navigation
 
 **Automated:** tests/appium/test_13_trash.py::test_trash_menu_undoes_the_last_drop; tests/integration/test_trash_undo.cpp (several drops, replaced files, missing or replaced folder, permissions, unreachable volume, menu texts)
+
+---
+
+## TC CTX-014: Window Actions in the App Menu
+
+**Precondition:** One window of an app; two virtual desktops for steps 3-4, two activities for step 5.
+
+**Steps:**
+1. Right-click the item, choose More > Minimize, then again; repeat with Maximize, Keep Above Others, Fullscreen, No Titlebar and Frame.
+2. Choose More > Move and More > Resize, move the pointer and click.
+3. Choose Move to Desktop > the other desktop, then Move To Current Desktop.
+4. Choose Move to Desktop > All Desktops, then New Desktop.
+5. Choose Show in Activities > All Activities, then one activity.
+
+**Expected:**
+- Each entry changes the window like the same entry of Plasma's task manager; checked entries show the present state.
+- Move to Desktop needs more than one desktop, Show in Activities more than one running activity.
+- No Titlebar and Frame and Hide from Screencast are missing on a Plasma that cannot do them.
+
+**Verification:** KWin window state
+**Automated:** tests/appium/test_04_context_menu.py::test_ctx014_more_menu_changes_the_window (Minimize, Maximize); the rest is manual.
+
+---
+
+## TC CTX-015: Windows of a Group
+
+**Precondition:** Two or more windows of one app; one minimized.
+
+**Steps:**
+1. Right-click the grouped item.
+2. Choose a window; repeat with the minimized one.
+3. Open eight or more windows and open the menu again.
+
+**Expected:**
+- "Windows" lists every title; the active one is bold, a minimized one says so. The chosen window gets the focus.
+- From eight windows on, the list shows five and a submenu holds the others.
+
+**Verification:** KWin active window, screenshot
+**Automated:** tests/appium/test_04_context_menu.py::test_ctx015_group_menu_activates_the_chosen_window; tests/kwin/test_grouped_activation.cpp [context-menu]
+
+---
+
+## TC CTX-016: Recent Files
+
+**Precondition:** `kactivitymanagerd` runs. Open several files with Kate, then delete one.
+
+**Steps:**
+1. Right-click Kate, with and without a window.
+2. Choose a file.
+3. Open the menu, delete the first file, then choose it.
+4. Put a file on a mount that stops answering into the history; open the menu twice, then choose the file.
+5. Choose Forget Recent Files.
+6. Set System Settings > Recent Files to remember nothing and open the menu.
+
+**Expected:**
+- The five files used last are listed, newest first, without the deleted one. The menu opens as fast as without them.
+- The file opens in the app. For the file deleted in step 3 a notification says that it no longer exists.
+- The dead mount delays the first menu by about 50 ms and the next ones not at all; the dock keeps working, and a notification reports that the drive does not respond.
+- After step 5, and in step 6, there is no Recent Files section.
+
+**Verification:** screenshot, KWin window list
+**Automated:** tests/unit/test_recent_files.cpp (order, limit, deleted files, privacy setting); the rest is manual.

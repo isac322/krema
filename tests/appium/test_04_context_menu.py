@@ -15,11 +15,13 @@ Entry labels cannot be read, so the menu *order* is verified by effect: every
 enabled position is activated by some test and each one has a distinct,
 asserted outcome::
 
-    0  Pin to Dock / Unpin from Dock   CTX-002 / CTX-003 (kremarc PinnedLaunchers)
-    1  New Instance                    CTX-004 (KWin window count +1)
-    2  Close                           CTX-005 (KWin windows of the app gone)
+    0  Open New Window                 CTX-004 (KWin window count +1)
+    1  Pin to Dock / Unpin from Dock   CTX-002 / CTX-003 (kremarc PinnedLaunchers)
+    2  More                            CTX-014 (KWin state of the window)
+    3  Krema Settings...               CTX-013 (settings window)
+    4  Close / Close All               CTX-005 (KWin windows of the app gone)
 
-The last entry of every app menu is Krema Settings... (CTX-013).
+The menu of a group lists its windows first (CTX-015).
 The empty-area dock menu has Settings..., About Krema, and Quit Krema.
 Only its final entry exits the dock (CTX-010).
 
@@ -44,7 +46,7 @@ from PIL import Image, ImageChops
 
 from krema_e2e import config, dbus, env, kwin
 from krema_e2e import input as inp
-from krema_e2e.krema import DOCK_CONTEXT_MENU_ENTRIES, ITEMS_XPATH, PAGE_ROLE, SETTINGS_PAGES_XPATH, SETTINGS_XPATH, DescriptionChanges, Krema, Rect, context_menu_entries, has_state, painted_rect
+from krema_e2e.krema import DOCK_CONTEXT_MENU_ENTRIES, ITEMS_XPATH, MORE_MENU_ENTRIES, PAGE_ROLE, SETTINGS_PAGES_XPATH, SETTINGS_XPATH, DescriptionChanges, Krema, Rect, context_menu_entries, has_state, painted_rect
 from krema_e2e.waits import KWIN_POLL_INTERVAL, wait_stable, wait_until
 from krema_e2e.shortcuts import invoke_shortcut
 from krema_e2e.tree import Element
@@ -389,7 +391,7 @@ def test_ctx004_new_instance_launches_another_window(krema: Krema, apps: TestWin
     spawned: list[int] = []
     try:
         krema.open_context_menu("Alpha")
-        krema.choose_context_menu_entry("New Instance", UNPINNED_WINDOW)
+        krema.choose_context_menu_entry("Open New Window", UNPINNED_WINDOW)
         after = wait_until(lambda: len(app_windows()) == 2 and app_windows(), timeout=15, message="a second window")
         spawned = [w.pid for w in after if w.pid != alpha.pid]
         assert len(spawned) == 1
@@ -418,7 +420,7 @@ def test_ctx005_close_closes_every_window_of_an_unpinned_app(krema: Krema, apps:
     assert sorted(w.title for w in app_windows()) == ["Alpha", "Beta"]
 
     krema.open_context_menu(APP_NAME)
-    krema.choose_context_menu_entry("Close", UNPINNED_WINDOW)
+    krema.choose_context_menu_entry("Close All", context_menu_entries(pinned=False, is_window=True, windows=("Alpha", "Beta")))
 
     wait_until(lambda: app_windows() == [], timeout=10, message="all app windows to close")
     # With one of its windows left, the item has the name of that window.
@@ -433,7 +435,7 @@ def test_ctx005_close_keeps_a_pinned_app_without_indicator(krema: Krema, apps: T
     wait_until(lambda: "2 windows" in description(krema, APP_NAME), timeout=5, message="grouped item")
 
     krema.open_context_menu(APP_NAME)
-    krema.choose_context_menu_entry("Close", PINNED_WINDOW)
+    krema.choose_context_menu_entry("Close All", context_menu_entries(pinned=True, is_window=True, windows=("Alpha", "Beta")))
 
     wait_until(lambda: app_windows() == [], timeout=10, message="all app windows to close")
     assert wait_stable(krema.item_names, duration=1.0) == [APP_NAME]
@@ -478,6 +480,40 @@ def test_ctx006_settings_entry_opens_the_settings_window(krema: Krema, apps: Tes
     shot = crop(capture(krema, "settings"), Rect(*win.client_geometry))
     colors = shot.getcolors(maxcolors=1 << 16)
     assert colors is None or len(colors) > 16, "settings window looks blank"
+
+
+# ------------------------------------------------------------------ CTX-014
+def test_ctx014_more_menu_changes_the_window(krema: Krema, apps: TestWindows) -> None:
+    window = apps.open("Alpha")
+
+    def choose(entry: str) -> None:
+        krema.wait_for_item("Alpha")
+        krema.open_context_menu("Alpha")
+        for _ in range(UNPINNED_WINDOW.index("More") + 1):
+            inp.key("Down")
+        inp.key("Right")  # opens the submenu with its first entry selected
+        for _ in range(MORE_MENU_ENTRIES.index(entry)):
+            inp.key("Down")
+        inp.key("Return")
+
+    choose("Minimize")
+    wait_until(lambda: window.refresh().minimized, timeout=5, message="the window to minimize")
+    choose("Minimize")
+    wait_until(lambda: not window.refresh().minimized, timeout=5, message="the window to come back")
+    choose("Maximize")
+    wait_until(lambda: window.refresh().client_width >= env.SCREEN_WIDTH - 2, timeout=5, message="the window to maximize")
+
+
+# ------------------------------------------------------------------ CTX-015
+def test_ctx015_group_menu_activates_the_chosen_window(krema: Krema, apps: TestWindows) -> None:
+    alpha = apps.open("Alpha")
+    beta = apps.open("Beta")
+    krema.wait_for_item(APP_NAME)
+    entries = context_menu_entries(pinned=False, is_window=True, windows=("Alpha", "Beta"))
+    for title, window in (("Alpha", alpha), ("Beta", beta)):
+        krema.open_context_menu(APP_NAME)
+        krema.choose_context_menu_entry(title, entries)
+        wait_until(lambda w=window: (active := kwin.active_window()) is not None and active.pid == w.pid, timeout=5, message=f"{title} to become active")
 
 
 # ------------------------------------------------------------------ CTX-013
@@ -586,7 +622,7 @@ def test_ctx008_grouped_windows_launch_the_chosen_desktop_action(krema: Krema, a
     spawned: list[int] = []
     try:
         krema.open_context_menu(ACTIONS_NAME)
-        krema.choose_context_menu_entry("New Draft", context_menu_entries(pinned=False, is_window=True, desktop_actions=ACTIONS))
+        krema.choose_context_menu_entry("New Draft", context_menu_entries(pinned=False, is_window=True, desktop_actions=ACTIONS, windows=("One", "Two")))
         new = wait_until(
             lambda: [w for w in app_windows(ACTIONS_ID) if w.pid not in known] or None, timeout=15, message="window of the chosen desktop action"
         )
@@ -733,33 +769,33 @@ def test_ctx009_zoom_releases_when_menu_closes_away_from_the_dock(krema: Krema, 
     try:
         rest, base, zoomed, dock = hover_zoomed_with_preview(krema, apps)
         before = app_windows(HOLD_TARGET_APP)
-        assert len(before) == 1, f"expected one target window before New Instance: {before}"
+        assert len(before) == 1, f"expected one target window before Open New Window: {before}"
         known.update(w.pid for w in before)
 
         menu = right_click_in_place(krema)
         wait_until(lambda: not krema.preview_visible(), timeout=1.0, message="preview to close when the context menu opens")
 
-        # Locate the "New Instance" row: highlight it with the keyboard and diff
+        # Locate the "Open New Window" row: highlight it with the keyboard and diff
         # the menu against its unhighlighted frame (QMenu is not in AT-SPI).
         area = Rect(*menu.client_geometry)
         shot = crop(settled_capture(krema, "hold-menu-open", area), area)
-        for _ in range(PINNED_WINDOW.index("New Instance") + 1):
+        for _ in range(PINNED_WINDOW.index("Open New Window") + 1):
             inp.key("Down")
         row = wait_stable(
             lambda: ImageChops.difference(shot, crop(capture(krema, "hold-menu-new-instance", area), area)).getbbox(),
             duration=0.5,
         )
-        assert row is not None, "keyboard highlight of 'New Instance' not visible in the menu"
+        assert row is not None, "keyboard highlight of 'Open New Window' not visible in the menu"
         target = (area.x + (row[0] + row[2]) // 2, area.y + (row[1] + row[3]) // 2)
         zoomed_top = dock.y + zoomed.y
-        assert target[1] < zoomed_top, f"'New Instance' row at {target} is not above the magnified icon (top {zoomed_top})"
+        assert target[1] < zoomed_top, f"'Open New Window' row at {target} is not above the magnified icon (top {zoomed_top})"
 
         # Click the entry with the pointer: the menu closes with the pointer on
         # the menu's former place, off the dock.
         inp.move_path(inp.line(kwin.cursor_pos(), target, 20), 15)
         inp.click()
         wait_menu_closed(menu)
-        wait_until(lambda: len(app_windows(HOLD_TARGET_APP)) == 2, timeout=15, message="New Instance launched a second target-app window")
+        wait_until(lambda: len(app_windows(HOLD_TARGET_APP)) == 2, timeout=15, message="Open New Window launched a second target-app window")
         krema.wait_for_item(HOLD_TARGET_LAUNCHER)
         wait_until(lambda: "2 windows" in description(krema, HOLD_TARGET_LAUNCHER), message="new instance joined the target group")
         wait_until(lambda: "Starting" not in description(krema, HOLD_TARGET_LAUNCHER), timeout=10, message="new-instance launch feedback to end")
@@ -777,7 +813,7 @@ def test_ctx009_zoom_releases_when_menu_closes_away_from_the_dock(krema: Krema, 
     finally:
         # Never leave the pointer resting on the dock, even after a failure.
         krema.move_away(close_preview=False)
-        # New Instance is launched by Krema, not tracked by the apps fixture.
+        # The new window is launched by Krema, not tracked by the apps fixture.
         for pid in {w.pid for w in app_windows(HOLD_TARGET_APP)} - known:
             kill_pid(pid)
 

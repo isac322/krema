@@ -484,7 +484,7 @@ another running application sits in front of it in the dock.
 8. Restart Krema while the player plays without a window.
 9. Turn on Trash. Drag it from the end in front of the player's icon, behind it and among the tasks; drag a task to every place.
 10. Open the preview of a task with the keyboard while a player's icon comes and goes.
-11. Open the menu of the last task, quit the task, then choose **New Instance** or **Pin to Dock**.
+11. Open the menu of the last task, quit the task, then choose **Open New Window** or **Pin to Dock**.
 12. Turn on the app menu button, at the start and at the end. Press Meta+1 to Meta+9 and walk over all items with the keyboard.
 
 **Expected:**

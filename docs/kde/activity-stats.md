@@ -1,0 +1,33 @@
+# Recent Files of an Application (PlasmaActivitiesStats)
+
+Verified against Plasma 6.8.4: the headers in `/usr/include/PlasmaActivitiesStats/`, the library's source, and the task
+manager's `Backend::recentDocumentActions()` (`plasma-desktop/applets/taskmanager/backend.cpp`). Krema uses it in
+`src/models/recentfiles.{h,cpp}` for the dock item context menu.
+
+```cpp
+#include <PlasmaActivities/Stats/ResultSet>   // Plasma::ActivitiesStats
+namespace Terms = KActivities::Stats::Terms;
+using KActivities::Stats::operator|;          // a template, not found through the terms' namespace
+const auto query = Terms::UsedResources | Terms::RecentlyUsedFirst | Terms::Agent(app) | Terms::Type::any()
+    | Terms::Activity(id) | Terms::Limit(20);
+for (const auto &result : KActivities::Stats::ResultSet(query)) { result.url(); result.mimetype(); }
+KActivities::Stats::forgetResources(query);   // <PlasmaActivities/Stats/Cleaning>, an asynchronous D-Bus call
+```
+
+- `Agent` is the desktop entry name without `.desktop`.
+- `ResultSet` reads SQLite in the calling thread. It keeps one connection **per thread ID** and never removes it.
+  `QSqlDatabase` refuses a connection made in another thread, so a new thread that gets an old ID cannot read. Use one
+  thread that stays.
+- `Terms::Activity::current()` makes a D-Bus call, blocking in a thread without an event loop. Pass the ID that
+  `ActivityInfo` of the task manager already knows.
+- Entries of deleted files stay in the database.
+- `KIO::iconNameForUrl()` and the start of `KIO::ApplicationLauncherJob` look at a local file in the calling thread. On a mount
+  that does not answer they block.
+
+## Privacy
+
+System Settings > Recent Files writes `kactivitymanagerd-pluginsrc`, group
+`Plugin-org.kde.ActivityManager.Resources.Scoring`. `what-to-remember=2` means "do not remember". The task manager then shows
+no recent files, although older entries can still be in the database. The other keys (blocked applications, how long to keep
+the history) only affect what `kactivitymanagerd` records.
+The task manager has no setting of its own for recent files.

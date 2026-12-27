@@ -151,7 +151,7 @@ def test_dnd007_unknown_local_task_pin_is_rejected(krema, apps, tmp_path):
     assert before == []
     assert "Pinned" not in description(krema, title)
     menu = krema.open_context_menu(title)
-    krema.choose_context_menu_entry("Pin to Dock", context_menu_entries(pinned=False, is_window=True))
+    krema.choose_context_menu_entry("Pin to Dock", context_menu_entries(pinned=False, is_window=True, installed=False))
     wait_until(lambda: all(w.internal_id != menu.internal_id for w in kwin.windows()), message="pin menu closes")
     unchanged_for(krema, before)
     assert "Pinned" not in description(krema, title)

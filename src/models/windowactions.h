@@ -1,0 +1,36 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 Krema Contributors
+
+#pragma once
+
+#include <QString>
+#include <QVariantList>
+
+class QFontMetrics;
+class QMenu;
+
+namespace krema
+{
+
+class DockModel;
+
+/// @p text of a window, file or application as the text of a menu entry: on one
+/// line, no wider than Plasma's menus allow, and without mnemonics.
+[[nodiscard]] QString menuText(const QString &text, const QFontMetrics &metrics);
+
+/**
+ * The window entries of an application's menu, with the wording and order of
+ * Plasma's task manager. @p windows are the windows of the item. Rows change
+ * while a menu is open, so the entries find the item by its windows again.
+ */
+
+/// The windows of a group, to switch to one. Returns whether there is a group.
+bool addWindowList(QMenu *menu, DockModel *model, const QVariantList &windows);
+/// "Move to Desktop" while there are several virtual desktops.
+void addDesktopMenu(QMenu *menu, DockModel *model, const QVariantList &windows);
+/// "Show in Activities" while several activities run.
+void addActivityMenu(QMenu *menu, DockModel *model, const QVariantList &windows);
+/// "More": move, resize, maximize and so on.
+void addMoreMenu(QMenu *menu, DockModel *model, const QVariantList &windows);
+
+} // namespace krema

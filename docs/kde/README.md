@@ -52,6 +52,7 @@ Verified API documentation from actual KDE headers (`/usr/include/`).
 |----------|-------------|
 | [notification-badges.md](notification-badges.md) | Multi-source badge architecture — RegisterWatcher, SNI, Unity API, EWMH; all apps coverage |
 | [media-integration.md](media-integration.md) | MPRIS and PulseAudioQt — matching players and audio streams to dock items |
+| [activity-stats.md](activity-stats.md) | PlasmaActivitiesStats — recent files of an application |
 
 ### M7: Visual Effects
 

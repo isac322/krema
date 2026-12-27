@@ -57,10 +57,15 @@ struct Roles {
     int IsGroupable = -1;
     int IsActive = -1;
     int IsClosable = -1;
+    int IsMovable = -1;
+    int IsResizable = -1;
     int IsMinimizable = -1;
     int IsMinimized = -1;
     int IsMaximizable = -1;
     int IsMaximized = -1;
+    int IsKeepAbove = -1;
+    int IsKeepBelow = -1;
+    int IsFullScreenable = -1;
     int IsFullScreen = -1;
     int IsVirtualDesktopsChangeable = -1;
     int VirtualDesktops = -1;
@@ -78,6 +83,9 @@ struct Roles {
     int ApplicationMenuObjectPath = -1;
     int IsHidden = -1;
     int CanLaunchNewInstance = -1;
+    int HasNoBorder = -1;
+    int CanSetNoBorder = -1;
+    int IsExcludedFromCapture = -1;
 };
 
 /// Roles of the running Plasma. Valid only after Backend::ensureLoaded()
@@ -166,6 +174,18 @@ public:
     void requestClose(const QModelIndex &index) const;
     void requestToggleMinimized(const QModelIndex &index) const;
     void requestToggleMaximized(const QModelIndex &index) const;
+    void requestMove(const QModelIndex &index) const;
+    void requestResize(const QModelIndex &index) const;
+    void requestToggleKeepAbove(const QModelIndex &index) const;
+    void requestToggleKeepBelow(const QModelIndex &index) const;
+    void requestToggleFullScreen(const QModelIndex &index) const;
+    void requestToggleNoBorder(const QModelIndex &index) const;
+    void requestToggleExcludeFromCapture(const QModelIndex &index) const;
+    void requestNewVirtualDesktop(const QModelIndex &index) const;
+    /// No desktop means all of them.
+    void requestVirtualDesktops(const QModelIndex &index, const QVariantList &desktops) const;
+    /// No activity means all of them.
+    void requestActivities(const QModelIndex &index, const QStringList &activities) const;
     void requestPublishDelegateGeometry(const QModelIndex &index, const QRect &geometry, QObject *delegate = nullptr) const;
 
     /// Generic property access (e.g. "filterByVirtualDesktop", "regionGeometry").

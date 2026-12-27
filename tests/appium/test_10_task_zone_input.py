@@ -395,13 +395,13 @@ def _select_thumbnail(krema: Krema, baseline: tuple[TestWindow, ...], index: int
     wait_until(lambda: not krema.preview_visible(), message=f"thumbnail slot {index} activation closes preview")
 
 
-def _toggle_pin(krema: Krema, name: str, app_id: str, *, pinned: bool, order: tuple[str, ...]) -> None:
+def _toggle_pin(krema: Krema, name: str, app_id: str, *, pinned: bool, order: tuple[str, ...], windows: tuple[str, ...] = ()) -> None:
     _park(krema)
     before_names = krema.item_names()
     before_launchers = config.as_list(krema.read_config()["General"]["PinnedLaunchers"])
     krema.open_context_menu(name)
     action = "Unpin from Dock" if pinned else "Pin to Dock"
-    krema.choose_context_menu_entry(action, context_menu_entries(pinned=pinned, is_window=True))
+    krema.choose_context_menu_entry(action, context_menu_entries(pinned=pinned, is_window=True, windows=windows))
     launcher = config.launcher(app_id)
     wait_until(lambda: (launcher in config.as_list(krema.read_config()["General"].get("PinnedLaunchers", ""))) is not pinned, message=f"real {action} membership change")
     _expect_order(krema, order)
@@ -423,8 +423,8 @@ def test_prev010_last_thumbnail_and_other_app_pin_transitions(krema: Krema, apps
     original = (name, PINNED_B, UNPINNED_A)
     reordered = (PINNED_B, name, UNPINNED_A)
     _expect_order(krema, original)
-    _toggle_pin(krema, name, env.TEST_APP_ID, pinned=True, order=reordered)
-    _toggle_pin(krema, name, env.TEST_APP_ID, pinned=False, order=reordered)
+    _toggle_pin(krema, name, env.TEST_APP_ID, pinned=True, order=reordered, windows=group_titles)
+    _toggle_pin(krema, name, env.TEST_APP_ID, pinned=False, order=reordered, windows=group_titles)
     assert config.as_list(krema.read_config()["General"]["PinnedLaunchers"]) == [config.launcher(env.TEST_APP2_ID), config.launcher(env.TEST_APP_ID)]
     _divider(krema, True)
     baseline = _preview(krema, edge, reordered, name, name, group, "initial-group", initial=True)

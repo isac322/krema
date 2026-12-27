@@ -50,10 +50,15 @@ constexpr RoleField kRoleFields[] = {
     {"IsGroupable", &Roles::IsGroupable, false},
     {"IsActive", &Roles::IsActive, true},
     {"IsClosable", &Roles::IsClosable, false},
+    {"IsMovable", &Roles::IsMovable, false},
+    {"IsResizable", &Roles::IsResizable, false},
     {"IsMinimizable", &Roles::IsMinimizable, false},
     {"IsMinimized", &Roles::IsMinimized, true},
     {"IsMaximizable", &Roles::IsMaximizable, false},
     {"IsMaximized", &Roles::IsMaximized, false},
+    {"IsKeepAbove", &Roles::IsKeepAbove, false},
+    {"IsKeepBelow", &Roles::IsKeepBelow, false},
+    {"IsFullScreenable", &Roles::IsFullScreenable, false},
     {"IsFullScreen", &Roles::IsFullScreen, false},
     {"IsVirtualDesktopsChangeable", &Roles::IsVirtualDesktopsChangeable, false},
     {"VirtualDesktops", &Roles::VirtualDesktops, false},
@@ -71,6 +76,9 @@ constexpr RoleField kRoleFields[] = {
     {"ApplicationMenuObjectPath", &Roles::ApplicationMenuObjectPath, false},
     {"IsHidden", &Roles::IsHidden, false},
     {"CanLaunchNewInstance", &Roles::CanLaunchNewInstance, false},
+    {"HasNoBorder", &Roles::HasNoBorder, false},
+    {"CanSetNoBorder", &Roles::CanSetNoBorder, false},
+    {"IsExcludedFromCapture", &Roles::IsExcludedFromCapture, false},
 };
 
 // Members of the plugin types Krema calls. Checked once against the running
@@ -91,13 +99,21 @@ constexpr const char *kTasksModelMethods[] = {
     "requestClose",
     "requestToggleMinimized",
     "requestToggleMaximized",
+    "requestToggleKeepAbove",
+    "requestToggleKeepBelow",
+    "requestToggleFullScreen",
+    "requestMove",
+    "requestResize",
+    "requestVirtualDesktops",
+    "requestNewVirtualDesktop",
+    "requestActivities",
     "requestPublishDelegateGeometry",
     "move",
     "syncLaunchers",
     "makeModelIndex",
     "makePersistentModelIndex",
 };
-constexpr const char *kVirtualDesktopInfoProperties[] = {"currentDesktop", "desktopIds"};
+constexpr const char *kVirtualDesktopInfoProperties[] = {"currentDesktop", "desktopIds", "desktopNames"};
 constexpr const char *kActivityInfoProperties[] = {"currentActivity"};
 constexpr const char *kSettingsProperties[] = {
     "badgesInTaskManager",
@@ -480,6 +496,56 @@ void TasksModel::requestToggleMinimized(const QModelIndex &index) const
 void TasksModel::requestToggleMaximized(const QModelIndex &index) const
 {
     invoke(m_model, "requestToggleMaximized", index);
+}
+
+void TasksModel::requestMove(const QModelIndex &index) const
+{
+    invoke(m_model, "requestMove", index);
+}
+
+void TasksModel::requestResize(const QModelIndex &index) const
+{
+    invoke(m_model, "requestResize", index);
+}
+
+void TasksModel::requestToggleKeepAbove(const QModelIndex &index) const
+{
+    invoke(m_model, "requestToggleKeepAbove", index);
+}
+
+void TasksModel::requestToggleKeepBelow(const QModelIndex &index) const
+{
+    invoke(m_model, "requestToggleKeepBelow", index);
+}
+
+void TasksModel::requestToggleFullScreen(const QModelIndex &index) const
+{
+    invoke(m_model, "requestToggleFullScreen", index);
+}
+
+void TasksModel::requestToggleNoBorder(const QModelIndex &index) const
+{
+    invoke(m_model, "requestToggleNoBorder", index);
+}
+
+void TasksModel::requestToggleExcludeFromCapture(const QModelIndex &index) const
+{
+    invoke(m_model, "requestToggleExcludeFromCapture", index);
+}
+
+void TasksModel::requestNewVirtualDesktop(const QModelIndex &index) const
+{
+    invoke(m_model, "requestNewVirtualDesktop", index);
+}
+
+void TasksModel::requestVirtualDesktops(const QModelIndex &index, const QVariantList &desktops) const
+{
+    invoke(m_model, "requestVirtualDesktops", index, desktops);
+}
+
+void TasksModel::requestActivities(const QModelIndex &index, const QStringList &activities) const
+{
+    invoke(m_model, "requestActivities", index, activities);
 }
 
 void TasksModel::requestPublishDelegateGeometry(const QModelIndex &index, const QRect &geometry, QObject *delegate) const

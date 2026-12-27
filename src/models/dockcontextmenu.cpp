@@ -10,18 +10,26 @@
 #include "dockmodel.h"
 #include "notificationtracker.h"
 #include "platform/waylanddockplatform.h"
+#include "recentfiles.h"
 #include "trashundo.h"
+#include "windowactions.h"
 
 #include <KLocalizedString>
 
 #include <QApplication>
 #include <QCursor>
+#include <QFileInfo>
 #include <QGuiApplication>
 #include <QIcon>
 #include <QKeyEvent>
 #include <QMenu>
+#include <QStandardPaths>
 #include <QUrl>
+#include <QUuid>
 #include <QWindow>
+
+#include <algorithm>
+#include <utility>
 
 namespace krema
 {
@@ -50,7 +58,7 @@ QMenu *createMenu(const QString &title)
     menu->setAttribute(Qt::WA_DeleteOnClose);
 
     // Item name header (disabled, bold)
-    QAction *header = menu->addAction(title);
+    QAction *header = menu->addAction(menuText(title, menu->fontMetrics()));
     header->setEnabled(false);
     QFont boldFont = header->font();
     boldFont.setBold(true);
@@ -58,6 +66,29 @@ QMenu *createMenu(const QString &title)
 
     menu->addSeparator();
     return menu;
+}
+
+/// Title of the recent files and text of the entry that forgets them, which
+/// name what they are as in Plasma's task manager.
+std::pair<QString, QString> recentFilesTexts(const QList<RecentFile> &files)
+{
+    const QString downloads = QStandardPaths::writableLocation(QStandardPaths::DownloadLocation) + QLatin1Char('/');
+    if (std::ranges::all_of(files, [&downloads](const RecentFile &file) {
+            return file.url.toLocalFile().startsWith(downloads);
+        })) {
+        return {i18nc("@title:group for section of menu items", "Recent Downloads"), i18nc("@action:inmenu", "Forget Recent Downloads")};
+    }
+    if (std::ranges::all_of(files, [](const RecentFile &file) {
+            return !file.url.isLocalFile() && file.url.fileName().isEmpty();
+        })) {
+        return {i18nc("@title:group for section of menu items", "Recent Connections"), i18nc("@action:inmenu", "Forget Recent Connections")};
+    }
+    if (std::ranges::all_of(files, [](const RecentFile &file) {
+            return file.mimeType == QLatin1String("inode/directory");
+        })) {
+        return {i18nc("@title:group for section of menu items", "Recent Places"), i18nc("@action:inmenu", "Forget Recent Places")};
+    }
+    return {i18nc("@title:group for section of menu items", "Recent Files"), i18nc("@action:inmenu", "Forget Recent Files")};
 }
 
 } // namespace
@@ -80,23 +111,43 @@ void DockContextMenu::showForTask(int index)
     }
 
     const bool isWindow = idx.data(tasks::roles().IsWindow).toBool();
-
-    QMenu *menu = createMenu(idx.data(Qt::DisplayRole).toString());
+    const QVariantList windows = m_model->windowIds(index);
     // Group parents report their first window's launcher URL.
     const QUrl launcherUrl = idx.data(tasks::roles().LauncherUrlWithoutIcon).toUrl();
-    addDesktopActions(menu, launcherUrl);
-    // Rows change while the menu is open, so no action keeps the index.
-    addPinAction(menu, m_model->isPinned(index), launcherUrl);
+    const KService::Ptr service = launcherService(launcherUrl);
 
-    // New Instance
-    const QVariantList windows = m_model->windowIds(index);
-    menu->addAction(QIcon::fromTheme(QStringLiteral("list-add")), i18nc("@action:inmenu", "New Instance"), this, [this, windows, extra, launcherUrl]() {
-        if (extra) {
-            launchApplication(launcherUrl);
-        } else {
-            m_actions->newInstance(m_model->findItem(windows, launcherUrl));
-        }
-    });
+    // Wording and order of Plasma's task manager (ContextMenu.qml). Rows change
+    // while the menu is open, so no action keeps the index.
+    QMenu *menu = createMenu(idx.data(Qt::DisplayRole).toString());
+    const bool hasWindowList = isWindow && addWindowList(menu, m_model, windows);
+    // Tells the actions from the sections above; needless without any.
+    QAction *actionsTitle = menu->addSection(i18nc("@title:group for section of menu items", "Actions"));
+    actionsTitle->setVisible(hasWindowList);
+    addDesktopActions(menu, launcherUrl);
+    addMuteAction(menu, windows, launcherUrl);
+
+    // Plasma hides it for applications with a single window, and for launchers,
+    // where Krema has always had it.
+    if (!isWindow || tasks::roles().CanLaunchNewInstance < 0 || idx.data(tasks::roles().CanLaunchNewInstance).toBool()) {
+        menu->addAction(QIcon::fromTheme(QStringLiteral("window-new")),
+                        i18nc("@action:inmenu", "Open New Window"),
+                        this,
+                        [this, windows, extra, launcherUrl]() {
+                            if (extra) {
+                                launchApplication(launcherUrl);
+                            } else {
+                                m_actions->newInstance(m_model->findItem(windows, launcherUrl));
+                            }
+                        });
+    }
+    if (isWindow) {
+        addDesktopMenu(menu, m_model, windows);
+        addActivityMenu(menu, m_model, windows);
+    }
+    addPinAction(menu, m_model->isPinned(index), launcherUrl);
+    if (isWindow) {
+        addMoreMenu(menu, m_model, windows);
+    }
 
     // Clear Notifications (only when badges are present)
     if (m_tracker != nullptr) {
@@ -108,18 +159,21 @@ void DockContextMenu::showForTask(int index)
         }
     }
 
-    // Close (only for running windows)
-    if (isWindow) {
-        menu->addSeparator();
-        menu->addAction(QIcon::fromTheme(QStringLiteral("window-close")), i18nc("@action:inmenu", "Close"), this, [this, windows]() {
-            m_actions->closeTask(m_model->findItem(windows, {}));
-        });
-    }
-
     if (extra) {
         extra.source->addActions(menu, extra.row);
     }
     addSettingsAction(menu);
+
+    // Close (only for running windows)
+    if (isWindow) {
+        menu->addSeparator();
+        const QString text = idx.data(tasks::roles().IsGroupParent).toBool() ? i18nc("@action:inmenu", "&Close All") : i18nc("@action:inmenu", "&Close");
+        QAction *close = menu->addAction(QIcon::fromTheme(QStringLiteral("window-close")), text, this, [this, windows]() {
+            m_actions->closeTask(m_model->findItem(windows, {}));
+        });
+        close->setEnabled(tasks::roles().IsClosable < 0 || idx.data(tasks::roles().IsClosable).toBool());
+    }
+
     if (extra.source == m_model->backgroundApps()) {
         // Before popup(), which closes the preview: its hold may be the only one.
         m_model->backgroundApps()->hold(menu, launcherUrl);
@@ -127,12 +181,72 @@ void DockContextMenu::showForTask(int index)
             apps->hold(menu, {});
         });
     }
-    popup(menu, QCursor::pos(), [this, windows, launcherUrl, id = m_model->itemId(index)]() {
-        const int item = m_model->findItem(windows, launcherUrl, id);
-        // A pinned app keeps its item when its last window closes, but the menu
-        // is about the window.
-        return item >= 0 && (windows.isEmpty() || !m_model->windowIds(item).isEmpty());
+    popup(
+        menu,
+        QCursor::pos(),
+        [this, windows, launcherUrl, id = m_model->itemId(index)]() {
+            const int item = m_model->findItem(windows, launcherUrl, id);
+            // A pinned app keeps its item when its last window closes, but the menu
+            // is about the window.
+            return item >= 0 && (windows.isEmpty() || !m_model->windowIds(item).isEmpty());
+        },
+        [this, menu, actionsTitle, service](const Step &next) {
+            addRecentFiles(menu, actionsTitle, service, next);
+        });
+}
+
+void DockContextMenu::addRecentFiles(QMenu *menu, QAction *actionsTitle, const KService::Ptr &service, const Step &next)
+{
+    const QObject *activities = m_model->activityInfo();
+    const QString activity = activities ? activities->property("currentActivity").toString() : QString();
+    // The null UUID stands for an activity manager that does not run.
+    if (!service || QUuid(activity).isNull() || !hasRecentFiles()) {
+        next();
+        return;
+    }
+    // The name the activity history knows the application by.
+    const QString agent = QFileInfo(service->entryPath()).completeBaseName();
+    findRecentFiles(this, agent, activity, [this, menu = QPointer(menu), actionsTitle, service, agent, activity, next](const QList<RecentFile> &files) {
+        if (!menu || m_pendingMenu != menu) {
+            return; // the user has moved on
+        }
+        if (!files.isEmpty()) {
+            const auto [title, forget] = recentFilesTexts(files);
+            menu->insertSection(actionsTitle, title);
+            for (const RecentFile &file : files) {
+                auto *action = new QAction(QIcon::fromTheme(file.icon), menuText(file.name, menu->fontMetrics()), menu);
+                connect(action, &QAction::triggered, this, [this, file, service] {
+                    openRecentFile(this, file, service);
+                });
+                menu->insertAction(actionsTitle, action);
+            }
+            menu->insertSeparator(actionsTitle);
+            auto *action = new QAction(QIcon::fromTheme(QStringLiteral("edit-clear-history")), forget, menu);
+            connect(action, &QAction::triggered, this, [agent, activity] {
+                forgetRecentFiles(agent, activity);
+            });
+            menu->insertAction(actionsTitle, action);
+            actionsTitle->setVisible(true);
+        }
+        next();
     });
+}
+
+void DockContextMenu::addMuteAction(QMenu *menu, const QVariantList &windows, const QUrl &launcherUrl)
+{
+    AppMedia *media = m_model->media();
+    if (!media->hasAudio(windows, launcherUrl)) {
+        return;
+    }
+    QAction *mute = menu->addAction(QIcon::fromTheme(QStringLiteral("audio-volume-muted")), i18nc("@option:check inmenu, no separate unmute action", "Mute"));
+    mute->setCheckable(true);
+    mute->setChecked(media->isMuted(windows, launcherUrl));
+    connect(mute, &QAction::toggled, media, [media, windows, launcherUrl](bool muted) {
+        if (media->isMuted(windows, launcherUrl) != muted) {
+            media->toggleMute(windows, launcherUrl);
+        }
+    });
+    menu->addSeparator();
 }
 
 void DockContextMenu::addSettingsAction(QMenu *menu)
@@ -186,6 +300,7 @@ void DockContextMenu::showForApplication(const KService::Ptr &service, QWindow *
 
     QMenu *menu = createMenu(service->name());
     addDesktopActions(menu, launcherUrl);
+    menu->addSeparator();
     addPinAction(menu, pinned, launcherUrl);
 
     // The popup belongs to the window the application was picked in.
@@ -201,9 +316,6 @@ void DockContextMenu::addDesktopActions(QMenu *menu, const QUrl &launcherUrl)
     // KService, so it launches the right application even if task rows change
     // while the menu is open.
     const QList<KServiceAction> appActions = desktopActions(launcherUrl);
-    if (appActions.isEmpty()) {
-        return;
-    }
     for (const KServiceAction &action : appActions) {
         if (action.isSeparator()) {
             menu->addSeparator();
@@ -217,7 +329,6 @@ void DockContextMenu::addDesktopActions(QMenu *menu, const QUrl &launcherUrl)
             Q_EMIT desktopActionLaunched();
         });
     }
-    menu->addSeparator();
 }
 
 void DockContextMenu::addPinAction(QMenu *menu, bool pinned, const QUrl &launcherUrl)
@@ -251,7 +362,7 @@ void DockContextMenu::showForDock()
     popup(menu, QCursor::pos());
 }
 
-void DockContextMenu::popup(QMenu *menu, const QPoint &pos, const std::function<bool()> &isCurrent)
+void DockContextMenu::popup(QMenu *menu, const QPoint &pos, const std::function<bool()> &isCurrent, const std::function<void(const Step &)> &fill)
 {
     // Open before popup(): the popup grab makes QtWayland send the dock a
     // synthetic leave, which QML must already see as part of the menu hold.
@@ -266,19 +377,12 @@ void DockContextMenu::popup(QMenu *menu, const QPoint &pos, const std::function<
     } else {
         cancelAnyPending();
     }
-    const QWindow *focus = QGuiApplication::focusWindow();
-    if (!focus || focus->isVisible()) {
-        menu->popup(pos);
-        return;
-    }
-    // A window that is off the screen still counts as focused: the app menu,
-    // closed by the press of this very click. Qt is about to hear that the
-    // application is inactive, and then closes every popup. Let that pass.
     m_pendingMenu = menu;
     s_pending = this;
     qApp->installEventFilter(this);
-    // Not called once the menu is deleted, which dropPending() does.
-    afterCompositorCaughtUp(menu, [this, menu, pos, isCurrent]() {
+
+    // Neither runs once the menu is deleted, which dropPending() does.
+    const Step show = [this, menu, pos, isCurrent]() {
         if (isCurrent && !isCurrent()) {
             cancelPending();
             return;
@@ -286,7 +390,23 @@ void DockContextMenu::popup(QMenu *menu, const QPoint &pos, const std::function<
         m_pendingMenu = nullptr;
         dropPending();
         menu->popup(pos);
-    });
+    };
+    const Step showOnceFocusSettled = [menu, show]() {
+        const QWindow *focus = QGuiApplication::focusWindow();
+        if (!focus || focus->isVisible()) {
+            show();
+            return;
+        }
+        // A window that is off the screen still counts as focused: the app menu,
+        // closed by the press of this very click. Qt is about to hear that the
+        // application is inactive, and then closes every popup. Let that pass.
+        afterCompositorCaughtUp(menu, show);
+    };
+    if (fill) {
+        fill(showOnceFocusSettled);
+    } else {
+        showOnceFocusSettled();
+    }
 }
 
 void DockContextMenu::dropPending()

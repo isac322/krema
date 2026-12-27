@@ -69,7 +69,7 @@ private:
     DockActions *m_actions;
     NotificationTracker *m_tracker;
     bool m_open = false;
-    QPointer<QMenu> m_pendingMenu; // waits for a focus change before it is shown
+    QPointer<QMenu> m_pendingMenu; // waits for its recent files or a focus change
     static DockContextMenu *s_pending; // the one with a pending menu
 
     void setOpen(bool open);
@@ -79,8 +79,13 @@ private:
     /// Menu of an item that stands for no application: its source fills it.
     void showForExtra(int index);
     void addSettingsAction(QMenu *menu);
-    /// @p isCurrent tells whether what the menu is about still exists.
-    void popup(QMenu *menu, const QPoint &pos, const std::function<bool()> &isCurrent = {});
+    using Step = std::function<void()>;
+    /// @p isCurrent tells whether what the menu is about still exists. @p fill
+    /// adds entries that take a moment and then calls its argument.
+    void popup(QMenu *menu, const QPoint &pos, const std::function<bool()> &isCurrent = {}, const std::function<void(const Step &)> &fill = {});
+    /// List what the application @p service used last above @p actionsTitle, then call @p next.
+    void addRecentFiles(QMenu *menu, QAction *actionsTitle, const KService::Ptr &service, const Step &next);
+    void addMuteAction(QMenu *menu, const QVariantList &windows, const QUrl &launcherUrl);
     void dropPending();
 };
 

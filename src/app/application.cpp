@@ -40,6 +40,7 @@
 #include <QDBusVariant>
 #include <QIcon>
 #include <QLoggingCategory>
+#include <QPointer>
 #include <QQuickStyle>
 #include <QtQml>
 
@@ -231,7 +232,8 @@ void keepPipeWireFromZeroRealtimeLimit(QObject *parent)
     qputenv(variable, "1");
 
     const QString portal = QStringLiteral("org.freedesktop.portal.Desktop");
-    const auto check = [parent, portal] {
+    auto ask = [parent, portal, question = QPointer<QDBusPendingCallWatcher>()]() mutable {
+        delete question; // an answer of the previous portal no longer counts
         QDBusMessage get = QDBusMessage::createMethodCall(portal,
                                                           QStringLiteral("/org/freedesktop/portal/desktop"),
                                                           QStringLiteral("org.freedesktop.DBus.Properties"),
@@ -239,20 +241,32 @@ void keepPipeWireFromZeroRealtimeLimit(QObject *parent)
         get << QStringLiteral("org.freedesktop.portal.Realtime") << QStringLiteral("RTTimeUSecMax");
         // PipeWire asks a running portal only.
         get.setAutoStartService(false);
-        auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(get), parent);
-        QObject::connect(watcher, &QDBusPendingCallWatcher::finished, parent, [watcher] {
-            watcher->deleteLater();
-            const QDBusPendingReply<QDBusVariant> budget = *watcher;
-            if (budget.isValid() && budget.value().variant().toLongLong() == 0) {
-                qputenv(variable, "1");
-            } else {
-                qunsetenv(variable); // PipeWire leaves the limit alone after an error
+        question = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(get), parent);
+        QObject::connect(question, &QDBusPendingCallWatcher::finished, parent, [](QDBusPendingCallWatcher *answered) {
+            answered->deleteLater();
+            const QDBusPendingReply<QDBusVariant> budget = *answered;
+            // There is nothing to ask, so PipeWire gets no 0 either. After any
+            // other error, like a timeout, it still might.
+            static const QStringList nothingToAsk{
+                QStringLiteral("org.freedesktop.DBus.Error.NameHasNoOwner"),
+                QStringLiteral("org.freedesktop.DBus.Error.ServiceUnknown"),
+                QStringLiteral("org.freedesktop.DBus.Error.UnknownObject"),
+                QStringLiteral("org.freedesktop.DBus.Error.UnknownInterface"),
+                QStringLiteral("org.freedesktop.DBus.Error.UnknownMethod"),
+                QStringLiteral("org.freedesktop.DBus.Error.UnknownProperty"),
+                QStringLiteral("org.freedesktop.DBus.Error.InvalidArgs"), // GDBus: no such interface or property
+            };
+            if (budget.isError() ? nothingToAsk.contains(budget.error().name()) : budget.value().variant().toLongLong() != 0) {
+                qunsetenv(variable);
             }
         });
     };
-    auto *started = new QDBusServiceWatcher(portal, QDBusConnection::sessionBus(), QDBusServiceWatcher::WatchForRegistration, parent);
-    QObject::connect(started, &QDBusServiceWatcher::serviceRegistered, parent, check);
-    check();
+    auto *owner = new QDBusServiceWatcher(portal, QDBusConnection::sessionBus(), QDBusServiceWatcher::WatchForOwnerChange, parent);
+    ask(); // before the copy below, which has to know this question
+    QObject::connect(owner, &QDBusServiceWatcher::serviceOwnerChanged, parent, [ask]() mutable {
+        qputenv(variable, "1");
+        ask();
+    });
 }
 
 } // namespace

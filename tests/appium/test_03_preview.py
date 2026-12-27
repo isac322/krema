@@ -717,15 +717,18 @@ def test_qa_prev02_popup_geometry_after_a_hidden_first_read(krema: Krema, apps: 
 
 @pytest.mark.no_krema_autostart
 @pytest.mark.parametrize("budget", [0, 200000])
-def test_prev018_preview_leaves_a_realtime_limit_to_live_with(krema: Krema, apps: TestWindows, budget: int) -> None:
+def test_prev018_preview_leaves_a_realtime_limit_to_live_with(
+    krema: Krema, apps: TestWindows, monkeypatch: pytest.MonkeyPatch, budget: int
+) -> None:
     """PipeWire takes the portal's budget as the limit of the whole process, and at 0 the kernel kills it."""
     _require_capture()
+    monkeypatch.delenv("DISABLE_RTKIT", raising=False)
     tool = Path(__file__).parent / "tools/realtime_portal.py"
     with subprocess.Popen([sys.executable, str(tool), str(budget)], stdout=subprocess.PIPE, text=True) as portal:
         try:
             assert portal.stdout.readline() == "ready\n"
             krema.start()
-            red = apps.open("Red", color="red")
+            apps.open("Red", color="red")
             krema.wait_for_item("Red")
             pv.open_by_hover(krema, "Red")
             _wait_thumbnail_color(krema, "Red", pv.is_red, "prev018")
@@ -737,9 +740,10 @@ def test_prev018_preview_leaves_a_realtime_limit_to_live_with(krema: Krema, apps
             assert hard != "0"
 
             # A launched application may use realtime threads wherever there is a budget.
+            before = {w.pid for w in kwin.app_windows()}
             krema.click_item("Red", button="middle")
             launched = wait_until(
-                lambda: next((w for w in kwin.app_windows() if w.pid != red.pid), None), message="window of the new instance"
+                lambda: next((w for w in kwin.app_windows() if w.app_id == env.TEST_APP_ID and w.pid not in before), None), message="window of the new instance"
             )
             environment = Path(f"/proc/{launched.pid}/environ").read_bytes().split(b"\0")
             os.kill(launched.pid, signal.SIGTERM)

@@ -88,6 +88,7 @@ jobs:
     name: Resolve targets
     runs-on: ubuntu-latest
     permissions:
+      actions: read
       contents: read
     timeout-minutes: 5
     outputs:
@@ -97,13 +98,17 @@ jobs:
         with:
           persist-credentials: false
           lfs: false
-          sparse-checkout: tests/distro/targets.tsv
+          sparse-checkout: |
+            tests/distro/targets.tsv
+            .github/scripts/pair-targets.py
           sparse-checkout-cone-mode: false
 
       - name: Resolve target list
         id: resolve
         env:
           REQUESTED: ${{ inputs.targets || 'all' }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           known="$(awk -F '\t' '/^[[:space:]]*#/ || NF < 4 { next } { print $1 }' tests/distro/targets.tsv; echo arch)"
           if [[ -z ${REQUESTED// } || $REQUESTED == all ]]; then
@@ -114,14 +119,9 @@ jobs:
               grep -qxF -- "$t" <<<"$known" || { echo "::error::unknown target '$t' (known: $(tr '\n' ' ' <<<"$known"))"; exit 1; }
             done
           fi
-          # Two targets per job, the first with the last: the list is grouped by
-          # distro family, and suites of one family take about the same time.
-          matrix="$(python3 -c '
-          import json, sys
-          targets = sys.stdin.read().split()
-          half = (len(targets) + 1) // 2
-          print(json.dumps([[a, b] if a != b else [a] for a, b in zip(targets[:half], reversed(targets))]))
-          ' <<<"$selected")"
+          # Two targets per job, a slow one with a fast one.
+          # shellcheck disable=SC2086  # one argument per target
+          matrix="$(python3 .github/scripts/pair-targets.py $selected)"
           echo "matrix=$matrix" >>"$GITHUB_OUTPUT"
           echo "targets: $matrix"
 

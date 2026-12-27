@@ -2160,7 +2160,7 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
         // --- Items that are no tasks (DockItemSource) ---
 
         function addExtra(name, extra) {
-            DockModel.tasksModel.addTask(Object.assign({ display: name, IsWindow: false, ExtraKind: "thing", IsMovable: true }, extra))
+            DockModel.tasksModel.addTask(Object.assign({ display: name, IsWindow: false, ExtraKind: "thing", CanReorder: true }, extra))
         }
 
         function test_extraItemsAreOrderedAmongTheirKind() {

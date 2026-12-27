@@ -32,7 +32,7 @@ public:
     /// What a DockItemSource says about its item; not set for tasks and Trash.
     static constexpr int ExtraKindRole = IsTrashRole + 1; ///< kind()
     static constexpr int FaceRole = IsTrashRole + 2; ///< face()
-    static constexpr int IsMovableRole = IsTrashRole + 3; ///< isMovable()
+    static constexpr int CanReorderRole = IsTrashRole + 3; ///< isMovable()
 
     /// @p tasksModel can be null. @p background is the first added source.
     DockItemsModel(QAbstractItemModel *tasksModel, QAbstractItemModel *background, const TrashManager *trash, QObject *parent = nullptr);

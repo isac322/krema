@@ -187,6 +187,6 @@ TEST_CASE("Only the items of a source carry its roles", "[sources]")
     Fixture f;
     CHECK(f.items.index(2).data(DockItemsModel::ExtraKindRole) == QStringLiteral("first"));
     CHECK(f.items.index(5).data(DockItemsModel::ExtraKindRole) == QStringLiteral("second"));
-    CHECK(f.items.index(2).data(DockItemsModel::IsMovableRole).toBool());
+    CHECK(f.items.index(2).data(DockItemsModel::CanReorderRole).toBool());
     CHECK_FALSE(f.items.index(0).data(DockItemsModel::ExtraKindRole).isValid());
 }

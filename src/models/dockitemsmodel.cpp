@@ -235,7 +235,7 @@ QVariant DockItemsModel::data(const QModelIndex &index, int role) const
             return source->kind();
         case FaceRole:
             return source->face();
-        case IsMovableRole:
+        case CanReorderRole:
             return source->isMovable();
         default:
             return extra.source->index(extra.row, 0).data(role);
@@ -257,7 +257,7 @@ QHash<int, QByteArray> DockItemsModel::roleNames() const
     names.insert(IsTrashRole, QByteArrayLiteral("IsTrash"));
     names.insert(ExtraKindRole, QByteArrayLiteral("ExtraKind"));
     names.insert(FaceRole, QByteArrayLiteral("Face"));
-    names.insert(IsMovableRole, QByteArrayLiteral("IsMovable"));
+    names.insert(CanReorderRole, QByteArrayLiteral("CanReorder"));
     return names;
 }
 

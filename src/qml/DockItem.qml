@@ -20,7 +20,7 @@ DockCell {
     required property var model
     /// DockItemSource.kind() of an item that is neither a task nor Trash, else empty.
     readonly property string extraKind: model.ExtraKind ?? ""
-    readonly property bool movable: extraKind === "" || (model.IsMovable ?? false)
+    readonly property bool movable: extraKind === "" || (model.CanReorder ?? false)
     /// Drawn in place of the icon, see DockIcon.face.
     readonly property url face: model.Face ?? ""
     readonly property bool isTrash: model.IsTrash ?? false

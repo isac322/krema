@@ -13,6 +13,7 @@ from __future__ import annotations
 import re
 import socket
 import struct
+import time
 from pathlib import Path
 
 import gi
@@ -20,6 +21,8 @@ from lxml import etree
 
 gi.require_version("Atspi", "2.0")
 from gi.repository import Atspi, Gio, GLib  # noqa: E402
+
+from . import dbus  # noqa: E402
 
 #: Where the test image installs the plugin (its parent of ``generic/``).
 PLUGIN_PATH = "/usr/lib/krema-e2e"
@@ -125,8 +128,15 @@ class Tree:
 
     def xml(self, levels: int = 0) -> bytes:
         """The tree down to ``levels`` below the application, 0 for all."""
+        deadline = time.monotonic() + TIMEOUT
         while unknown := re.search(rb'<role-(\d+) id="(\d+)"', data := self.ask(f"tree {levels}")):
-            self._learn_tag(int(unknown[1]), unknown[2].decode())
+            try:
+                self._learn_tag(int(unknown[1]), unknown[2].decode())
+            except GLib.Error as error:
+                # The element has left since that answer, e.g. with its window:
+                # the next one is without it.
+                if not dbus.is_unknown_object(error) or time.monotonic() >= deadline:
+                    raise
         return data
 
     def at_spi(self, node_id: str, interface: str, method: str, args: GLib.Variant | None, reply: str) -> tuple:
@@ -171,8 +181,6 @@ _bus: Gio.DBusConnection | None = None
 def _a11y_bus() -> Gio.DBusConnection:
     global _bus
     if _bus is None:
-        from . import dbus  # noqa: PLC0415
-
         address = dbus.call("org.a11y.Bus", "/org/a11y/bus", "org.a11y.Bus", "GetAddress")
         flags = Gio.DBusConnectionFlags.AUTHENTICATION_CLIENT | Gio.DBusConnectionFlags.MESSAGE_BUS_CONNECTION
         _bus = Gio.DBusConnection.new_for_address_sync(address, flags, None, None)

@@ -6,6 +6,7 @@ exercised with a real assertion."""
 
 from __future__ import annotations
 
+import difflib
 from typing import Iterator
 from xml.etree import ElementTree
 
@@ -54,24 +55,36 @@ def over_atspi(krema: Krema, node: str = "root") -> Iterator[tuple]:
         yield from over_atspi(krema, child)
 
 
+# No attention animation: the page "Attention & Badges" plays it for 5 s when it
+# opens. The button of that preview changes at the end, in the middle of a slow
+# comparison, and until then every frame delays the walk.
+@pytest.mark.kremarc({"PinnedLaunchers": [], "AttentionAnimation": 0})
 def test_tree_is_what_atspi_exposes(krema: Krema, apps: TestWindows) -> None:
     """Every other test reads the tree inside krema (krema_e2e.tree). It has to
     be the one that a screen reader gets over D-Bus, node by node."""
 
     def compare() -> None:
-        def both() -> tuple[list, list]:
-            ours = [(e.tag, e.get("name"), e.get("description"), e.get("states"), len(e))
-                    for e in ElementTree.fromstring(krema.page_source()).iter()]
-            return ours, list(over_atspi(krema))
+        # What the last complete comparison read.
+        ours: list[tuple] = []
+        theirs: list[tuple] = []
+
+        def equal() -> bool:
+            nonlocal ours, theirs
+            inside = [(e.tag, e.get("name"), e.get("description"), e.get("states"), len(e))
+                      for e in ElementTree.fromstring(krema.page_source()).iter()]
+            ours, theirs = inside, list(over_atspi(krema))
+            return ours == theirs
+
+        def difference() -> str:
+            return "\n".join(difflib.unified_diff(
+                [str(node) for node in ours], [str(node) for node in theirs],
+                f"inside krema: {len(ours)} nodes", f"over AT-SPI: {len(theirs)} nodes", n=0, lineterm=""))
 
         # On a busy runner one walk over AT-SPI takes seconds: do not spend the
         # timeout on a page that is still opening.
         wait_stable(krema.page_source, at_rest=krema.at_rest)
-        nodes, _ = wait_until(
-            lambda: pair if (pair := both())[0] == pair[1] else None,
-            message=lambda: "\n".join(f"{ours} over AT-SPI: {theirs}" for ours, theirs in zip(*both()) if ours != theirs),
-        )
-        assert len(nodes) > 1
+        wait_until(equal, message=difference)
+        assert len(ours) > 1
 
     apps.open("Alpha")
     apps.open("Beta")

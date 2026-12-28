@@ -1294,7 +1294,7 @@ def test_set037_a_dock_too_long_for_its_screen_shrinks_live(krema: Krema, apps: 
     def dock_length() -> tuple[int, int]:
         """Icon size and length of the row along the dock."""
         krema.move_away()
-        rects = wait_stable(lambda: [Rect.of(e) for e in krema.items()], duration=0.3)
+        rects = wait_stable(lambda: [Rect.of(e) for e in krema.items()], duration=0.3, at_rest=krema.at_rest)
         return rects[0].width, rects[-1].x + rects[-1].width - rects[0].x
 
     # On by default.
@@ -2318,10 +2318,11 @@ def test_set018_light_scene_gestures_shape_the_shadow(krema: Krema, apps: TestWi
     def changed(*keys: str) -> dict[str, float]:
         """Values after a gesture, which changed ``keys`` and nothing else."""
         nonlocal before
-        # A busy machine handles the queued pointer motion late and in bursts:
-        # a short pause in the values is not yet the end of the drag.
+        # A busy krema handles the queued pointer motion late and in bursts, and
+        # saves nothing meanwhile. at_rest() answers once it has handled all of
+        # the gesture, with the release.
         wait_until(lambda: shadow_values(krema) != before, message=f"{keys} to change")
-        after = wait_stable(lambda: shadow_values(krema), duration=2.0)
+        after = wait_stable(lambda: shadow_values(krema), at_rest=krema.at_rest)
         assert {k for k in after if after[k] != before[k]} == set(keys), f"{before} -> {after}"
         before = after
         return after

@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 Krema Contributors
-"""Runs a command, then ends everything that it left running.
+"""Runs a command in a directory of its own, $KREMA_TEST_SESSION. Afterwards ends
+everything that the command left running, then removes the directory: with a
+process that still writes there, that would fail.
 
 Usage: subreaper.py <command> [argument...]
 
@@ -9,14 +11,15 @@ Services and KIO workers detach: they leave the process group and lose their
 parent. This process is a child subreaper, so it becomes their parent, and the
 kernel tells when no descendant is left, whatever they start meanwhile.
 
-Exits with the status of the command, or 128 + n when signal n ended it.
-SIGINT and SIGTERM end the command early.
+Exits with the status of the command, or 128 + n when signal n ended it. SIGINT
+and SIGTERM end the command early.
 """
 
 import ctypes
 import os
 import signal
 import sys
+import tempfile
 import time
 
 PR_SET_CHILD_SUBREAPER = 36  # linux/prctl.h
@@ -35,15 +38,21 @@ def name(pid: int) -> str:
         return f"{file.read().strip()} ({pid})"
 
 
-def main() -> int:
+def run(command: list[str]) -> int:
     if ctypes.CDLL(None).prctl(PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0) != 0:
         sys.exit("subreaper.py: cannot become a child subreaper")
     signals = {signal.SIGCHLD, signal.SIGINT, signal.SIGTERM}
     mask = signal.pthread_sigmask(signal.SIG_BLOCK, signals)
-    # Python ignores SIGPIPE and SIGXFSZ. The command should not.
-    command = os.posix_spawnp(
-        sys.argv[1], sys.argv[1:], os.environ, setsigmask=mask, setsigdef=[signal.SIGPIPE, signal.SIGXFSZ]
-    )
+    with tempfile.TemporaryDirectory(prefix="krema-") as directory:
+        env = {**os.environ, "KREMA_TEST_SESSION": directory}
+        # Python ignores SIGPIPE and SIGXFSZ. The command should not.
+        default = [signal.SIGPIPE, signal.SIGXFSZ]
+        command_pid = os.posix_spawnp(command[0], command, env, setsigmask=mask, setsigdef=default)
+        return end(command_pid, signals)
+
+
+def end(command_pid: int, signals: set[signal.Signals]) -> int:
+    """Waits for the command, then ends what is left. Returns the exit status."""
     status = 1
     told_to_end = set()
     deadline = None  # for SIGTERM. Set when the command has ended or has to.
@@ -51,14 +60,18 @@ def main() -> int:
         try:
             while (ended := os.waitpid(-1, os.WNOHANG))[0] != 0:
                 told_to_end.discard(ended[0])
-                if ended[0] == command:
+                if ended[0] == command_pid and deadline is None:
                     status = os.waitstatus_to_exitcode(ended[1])
-                    deadline = deadline or time.monotonic() + GRACE
+                    if status < 0:
+                        status = 128 - status
+                    deadline = time.monotonic() + GRACE
         except ChildProcessError:  # nothing is left
-            return status if status >= 0 else 128 - status
+            return status
 
         if deadline is None:
-            if signal.sigwait(signals) != signal.SIGCHLD:
+            received = signal.sigwait(signals)
+            if received != signal.SIGCHLD:
+                status = 128 + received
                 deadline = time.monotonic() + GRACE
             continue
 
@@ -78,4 +91,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(run(sys.argv[1:]))

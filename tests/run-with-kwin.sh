@@ -22,17 +22,11 @@ if [ "$1" = --cache ]; then
     shift 2
 fi
 
-# The outer half makes the directory of the session and removes it. In between,
-# subreaper.py runs the inner half and ends everything that it started: rm, and
-# with it a passed test, fails when something still writes there.
+# subreaper.py makes the directory of the session, runs the rest of this script,
+# ends everything that it started and removes the directory.
 if [ "$1" != --inner ]; then
     command -v python3 >/dev/null || { echo "$0 needs python3 (tests/subreaper.py)" >&2; exit 1; }
-    scratch=$(mktemp -d)
-    trap 'rm -rf "$scratch"' EXIT
-    trap 'exit 1' INT TERM
-    status=0
-    KREMA_TEST_SESSION="$scratch" python3 "$(dirname "$0")/subreaper.py" sh "$0" --inner "$@" || status=$?
-    exit "$status"
+    exec python3 "$(dirname "$0")/subreaper.py" sh "$0" --inner "$@"
 fi
 shift
 scratch=$KREMA_TEST_SESSION

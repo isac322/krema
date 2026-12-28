@@ -23,6 +23,7 @@
 #include <string_view>
 #include <vector>
 
+#include <dlfcn.h>
 #include <epoxy/egl.h>
 #include <epoxy/gl.h>
 #include <pipewire/pipewire.h>
@@ -416,7 +417,12 @@ private:
 
     bool startGl()
     {
-        // epoxy ends the process when a function is missing, so ask first.
+        // epoxy ends the process when a function or this library is missing, so ask
+        // first. It opens the library by itself: nothing else says that it is needed.
+        if (!dlopen("libGLESv2.so.2", RTLD_LAZY | RTLD_LOCAL)) {
+            qCWarning(lcGlassRenderer) << "OpenGL ES is not installed:" << dlerror();
+            return false;
+        }
         if (!epoxy_has_egl_extension(EGL_NO_DISPLAY, "EGL_EXT_platform_base")) {
             return false;
         }

@@ -107,6 +107,8 @@ BuildRequires:  vulkan-headers
 # Owns the hicolor icon theme directories used by the installed app icons
 BuildRequires:  hicolor-icon-theme
 Requires:       hicolor-icon-theme
+# libepoxy opens it for the glass that krema draws itself.
+Requires:       libGLESv2.so.2()(64bit)
 
 %if 0%{?suse_version}
 Requires:       kf6-kirigami%{?_isa}

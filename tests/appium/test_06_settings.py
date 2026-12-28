@@ -819,6 +819,15 @@ def test_set_liquid_glass_applies_live(krema: Krema, apps: TestWindows) -> None:
         holds(lambda: config_value(krema, "GlassDiffusion") is None, 1.0, "a disabled Diffusion was saved")
         assert slider_value(krema.wait_for(diffusion)) == 0.5
 
+    if effect in kwin.loaded_effects():
+        # What a KWin update does to the effect: Krema draws the glass by itself, with
+        # libraries that only this part of it needs.
+        kwin.unload_effect(effect)
+        assert effect not in kwin.loaded_effects()
+        inp.move(W - 20, H // 3)
+        holds(krema.is_running, 2.0, "Krema ended when KWin dropped the effect")
+        wait_until(glassy, timeout=5, message="the glass without the effect")
+
     pick(krema, "Style", "Acrylic")
     wait_until(lambda: config_value(krema, "BackgroundStyle") == "3", message="kremarc BackgroundStyle=3")
     assert look_controls(krema, controls) == others

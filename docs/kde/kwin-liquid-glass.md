@@ -47,6 +47,8 @@ change over while the dock is shown.
 - Two differences to the effect remain, because the stream does not have them: HDR and wide-gamut content behind the dock is
   mapped to sRGB, and "sRGB colour intensity" in KWin's display settings does not reach the glass.
 - Where the dock is on the screen comes from `KWinPanelWatcher`: other panels can move a dock that reserves space.
+- libepoxy opens `libGLESv2.so.2` when the first function is called, and ends the process without it. No tool that finds the
+  dependencies of a package sees this: the packaging files name the library, and `startGl()` checks for it first.
 - Do not use `pw_loop_invoke()`. It returns early when two threads call it at once, and it runs the job in the calling thread
   while the loop has not started. Every dock has a render thread, and each calls into the one glass thread.
 

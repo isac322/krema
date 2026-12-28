@@ -488,6 +488,10 @@ def known_effects() -> list[str]:
     return list(dbus.get_property("org.kde.KWin", "/Effects", "org.kde.kwin.Effects", "listOfEffects"))
 
 
+def unload_effect(name: str) -> None:
+    dbus.call("org.kde.KWin", "/Effects", "org.kde.kwin.Effects", "unloadEffect", "s", name)
+
+
 def loaded_effects() -> list[str]:
     return list(dbus.get_property("org.kde.KWin", "/Effects", "org.kde.kwin.Effects", "loadedEffects"))
 

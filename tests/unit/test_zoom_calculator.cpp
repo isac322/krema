@@ -958,7 +958,7 @@ TEST_CASE("The pointer stays on the icon it is on at rest", "[zoom][layout][spre
     REQUIRE(std::abs(wide.centre(2) + narrow.offsets[2] - 959.0) <= 96.0 * narrow.scales[2] / 2.0 + 1e-6);
 }
 
-TEST_CASE("The drawn icon under the pointer is the one it is on at rest", "[zoom][layout][spread][separator]")
+TEST_CASE("The pointer selects the icon it is on at rest, and one of two beside a gap", "[zoom][layout][spread][separator]")
 {
     // The icon that _targetIn() in main.qml selects; -1: none. Nothing is
     // hovered before, so "Icons overlap" holds on to no other icon.
@@ -972,7 +972,8 @@ TEST_CASE("The drawn icon under the pointer is the one it is on at rest", "[zoom
             const double half = row.iconSize * layout.scales[k] / 2.0;
             const bool drawn = std::abs(cursor - row.centre(i) - layout.offsets[k]) <= half + 1e-6;
             const double distance = std::abs(cursor - row.centre(i)) / (inPlace ? half : 1.0);
-            if ((inPlace && !drawn) || drawn < bestDrawn || (drawn == bestDrawn && distance >= bestDistance)) {
+            if (std::abs(cursor - row.centre(i) - layout.offsets[k]) > half + (inPlace ? 0.0 : row.spacing / 2.0) + 1e-6 || drawn < bestDrawn
+                || (drawn == bestDrawn && distance >= bestDistance)) {
                 continue;
             }
             best = i;
@@ -993,18 +994,27 @@ TEST_CASE("The drawn icon under the pointer is the one it is on at rest", "[zoom
                             continue;
                         }
                         for (double spread : kSpreads) {
-                            for (double zoom : {1.0, 1.2, 2.0, 3.0, 8.0}) {
+                            for (double zoom : {1.0, 1.2, 2.0, 3.0, 6.0, 8.0}) {
                                 for (krema::ZoomStyle style : kStyles) {
+                                    const auto check = [&](double cursor, int first, int last) {
+                                        const int found = selected(row, row.layout(cursor, zoom, spread, style), cursor, style);
+                                        if (found != first && found != last) {
+                                            FAIL("icon " << found << " instead of " << first << " or " << last << " of " << count << " at " << cursor
+                                                         << " boundary " << boundary << " size " << iconSize << " spacing " << spacing << " screen " << screen
+                                                         << " zoom " << zoom << " spread " << spread << " style " << static_cast<int>(style));
+                                        }
+                                    };
                                     for (int i = 0; i < count; ++i) {
                                         // The first and the last pixel of the icon at rest.
-                                        for (double side : {-0.5, 0.5}) {
-                                            const double cursor = row.centre(i) + side * (iconSize - 1.0);
-                                            const int found = selected(row, row.layout(cursor, zoom, spread, style), cursor, style);
-                                            if (found != i) {
-                                                FAIL("icon " << found << " instead of " << i << " of " << count << " side " << side << " boundary " << boundary
-                                                             << " size " << iconSize << " spacing " << spacing << " screen " << screen << " zoom " << zoom
-                                                             << " spread " << spread << " style " << static_cast<int>(style));
-                                            }
+                                        check(row.centre(i) - (iconSize - 1.0) / 2.0, i, i);
+                                        check(row.centre(i) + (iconSize - 1.0) / 2.0, i, i);
+                                        // The gap to the next one, but not the separator. "Icons
+                                        // overlap" leaves a wide gap to the dock.
+                                        if (i + 1 == count || i + 1 == boundary || style == krema::ZoomStyle::InPlace) {
+                                            continue;
+                                        }
+                                        for (double beside = 0.5; beside < spacing; beside += 1.0) {
+                                            check(row.centre(i) + iconSize / 2.0 + beside, i, i + 1);
                                         }
                                     }
                                 }

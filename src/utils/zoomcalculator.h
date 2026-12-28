@@ -330,9 +330,26 @@ struct DockZoomLayout {
         }
     }
     // The slots can be wider than their icons, which would leave the cursor
-    // beside the icon it rests on, or on its neighbor. That icon stays within
-    // half the spacing, and under the cursor if the neighbor would be. The
-    // farther the cursor is from its place, the looser the hold.
+    // beside the icon it rests on, on its neighbor, or in a gap out of reach of
+    // both.
+    // The two icons around the cursor close in until the gap between them is
+    // the spacing: half of it reaches the cursor from one of them. This eases
+    // in from the middle of the icons. The separator keeps its room.
+    for (std::size_t i = 0; i + 1 < n; ++i) {
+        const double fromStart = cursor - restCentre(i);
+        const double toEnd = restCentre(i + 1) - cursor;
+        if (fromStart < 0.0 || toEnd < 0.0 || (hasBoundary && static_cast<int>(i) + 1 == boundary)) {
+            continue;
+        }
+        const double halves = iconSize * (layout.scales[i] + layout.scales[i + 1]) * 0.5;
+        const double excess = std::max(0.0, fromStart + toEnd - layout.offsets[i] + layout.offsets[i + 1] - halves - spacing);
+        const double part = std::min(1.0, std::min(fromStart, toEnd) / (iconSize * 0.5));
+        layout.offsets[i] += excess * 0.5 * part;
+        layout.offsets[i + 1] -= excess * 0.5 * part;
+    }
+    // The icon that the cursor rests on stays within half the spacing, and under
+    // the cursor if the neighbor would be. The farther the cursor is from its
+    // place, the looser the hold.
     const auto missOf = [&](std::size_t i) {
         return std::abs(cursor - restCentre(i) - layout.offsets[i]) - iconSize * layout.scales[i] * 0.5;
     };

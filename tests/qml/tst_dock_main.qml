@@ -936,9 +936,10 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
                 const nearest = Math.min(...distances)
                 const expected = distances.indexOf(nearest)
                 mouseMove(stage, vertical ? slots[0].x : position, vertical ? position : slots[0].y)
-                // Between two icons either will do.
+                // Between two icons of a zone either will do; the divider is the dock's.
                 if (nearest > data.icon / 2) {
-                    verify(dock.hoveredItem, "nothing at " + position)
+                    const before = slots.filter(slot => along(slot) < position).length
+                    verify(before === 5 || dock.hoveredItem, "nothing at " + position)
                     continue
                 }
                 compare(entries.indexOf(dock.hoveredItem), expected, "at " + position)
@@ -2676,6 +2677,97 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             dock.hoveredIndex = 0
             mouseClick(stage, p.x, p.y, Qt.RightButton)
             compare(DockContextMenu.callsTo("showForDock").length, 2)
+        }
+
+        // Four pinned and four running apps, zoomed in with the glide of Natural.
+        function makeZonedDock(edge) {
+            const vertical = edge >= 2
+            const depth = DockView.surfaceHeight(48, 8, 1.6, vertical ? 278 : 36, 8)
+            root.width = vertical ? depth : 1000
+            root.height = vertical ? 1000 : depth
+            DockView.edge = edge
+            Object.assign(DockSettings, { iconSize: 48, iconSpacing: 4, maxZoomFactor: 1.6, zoomSpreadFactor: 1.2, zoomStyle: 0,
+                zoomAnimationPreset: 0, previewEnabled: false, separateLaunchers: true })
+            for (let i = 0; i < 8; ++i)
+                addTasks(["App" + i], { IsWindow: i >= 4, IsLauncher: i < 4 })
+            DockModel.pinnedTaskCount = 4
+            const dock = makeDock(8)
+            compare(dock.taskZoneBoundary, 4)
+            wait(Kirigami.Units.longDuration + 50)
+            return dock
+        }
+
+        function glideArrived(dock) {
+            const panel = items(dock)[0].parent.parent
+            tryVerify(() => panel.zoomAmount === 1 && Math.abs(panel.zoomCursor - panel.mouseX) < 0.01, 3000)
+            settleDeferredCallbacks()
+        }
+
+        function test_rightClickBesideTheIconsOfAZoomedDock_data() {
+            return dockEdges()
+        }
+
+        // The divider and the padding at both ends belong to the dock.
+        function test_rightClickBesideTheIconsOfAZoomedDock(data) {
+            const dock = makeZonedDock(data.edge)
+            const vertical = data.edge >= 2
+            const its = items(dock)
+            const slots = its.map(item => centerOf(item))
+            const panel = its[0].parent.parent
+            const near = panel.mapToItem(stage, 0, 0)
+            const far = panel.mapToItem(stage, panel.width, panel.height)
+            const at = position => vertical ? Qt.point(slots[0].x, position) : Qt.point(position, slots[0].y)
+            const along = point => vertical ? point.y : point.x
+            const places = [[(along(slots[3]) + along(slots[4])) / 2, 3], [along(near) + 1, 0], [along(far) - 1, 7]]
+            let shown = 0
+            for (const [position, beside] of places) {
+                mouseMove(stage, slots[beside].x, slots[beside].y)
+                glideArrived(dock)
+                compare(dock.hoveredIndex, beside)
+                const p = at(position)
+                mouseMove(stage, p.x, p.y)
+                glideArrived(dock)
+                compare(dock.hoveredIndex, -1, "at " + position)
+                mouseClick(stage, p.x, p.y, Qt.RightButton)
+                compare(DockContextMenu.callsTo("showForTask").length, 0, "task menu at " + position)
+                compare(DockContextMenu.callsTo("showForDock").length, ++shown)
+            }
+        }
+
+        function test_slowlyOverTheDivider_data() {
+            return dockEdges()
+        }
+
+        // The hover goes from one icon to the other without coming back,
+        // whether the zoom still follows the pointer or has arrived.
+        function test_slowlyOverTheDivider(data) {
+            const dock = makeZonedDock(data.edge)
+            const vertical = data.edge >= 2
+            const slots = items(dock).map(item => centerOf(item))
+            const along = point => vertical ? point.y : point.x
+            const at = position => vertical ? Qt.point(slots[0].x, position) : Qt.point(position, slots[0].y)
+            for (const pause of ["none", "short", "until the zoom has arrived"]) {
+                for (const [from, to] of [[3, 4], [4, 3]]) {
+                    mouseMove(stage, slots[from].x, slots[from].y)
+                    glideArrived(dock)
+                    const seen = [dock.hoveredIndex]
+                    const note = () => { if (dock.hoveredIndex !== seen[seen.length - 1]) seen.push(dock.hoveredIndex) }
+                    dock.hoveredIndexChanged.connect(note)
+                    // The last pixels of one icon to the first of the other.
+                    const step = to > from ? 1 : -1
+                    const first = Math.round(along(slots[from])) + step * 22
+                    const end = Math.round(along(slots[to])) - step * 22
+                    for (let p = first; p !== end; p += step) {
+                        mouseMove(stage, at(p).x, at(p).y)
+                        if (pause === "short") wait(12)
+                        else if (pause !== "none") glideArrived(dock)
+                    }
+                    glideArrived(dock)
+                    dock.hoveredIndexChanged.disconnect(note)
+                    const steps = seen.filter(index => index >= 0).join()
+                    compare(steps, from + "," + to, "hover went " + seen + ", pause per pixel: " + pause)
+                }
+            }
         }
 
         function test_emptyDockRightClick() {

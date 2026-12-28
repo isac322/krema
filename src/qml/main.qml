@@ -1282,8 +1282,7 @@ Item {
     // closest at rest wins and comes to the front (z). It is the most magnified
     // one, and computeDockZoom() keeps it under the pointer.
     // The space around an icon belongs to it only where no icon is drawn:
-    // half the spacing on each side of it, and of its place in a zoomed row; or
-    // in place, where nothing moves, a
+    // half the spacing on each side, or in place, where nothing moves, a
     // margin around the hovered icon that keeps small movements towards a
     // neighbour from switching the selection (Schmitt trigger; Grossman &
     // Balakrishnan, CHI 2005, Bubble Cursor).
@@ -1299,9 +1298,6 @@ Item {
         const halfIcon = _iconSize / 2
         const halfSpacing = DockSettings.iconSpacing / 2
         const hysteresis = 0.25 // 0.15 (light) – 0.35 (strong)
-        // Its place in the row, with half of the widest gap, once the zoom has settled.
-        const place = _zoomActive && _maxZoomFactor > 1 && !inPlace && !dockPanel.settledLayout
-            ? halfIcon + halfSpacing + taskZoneGap / 2 : 0
         let best = null
         let bestDist = Infinity
         let bestRank = -1 // 2: on the icon, 1: on its place on the panel, 0: beside it
@@ -1315,7 +1311,7 @@ Item {
             const sticky = inPlace && item === current
             let rank = drawnDist <= half ? 2 : 0
             if (rank < bestRank
-                    || (rank === 0 && Math.abs(cursor - centre) > place && drawnDist > (!inPlace ? half + halfSpacing : sticky ? half * (1 + hysteresis) : half)))
+                    || (rank === 0 && drawnDist > (!inPlace ? half + halfSpacing : sticky ? half * (1 + hysteresis) : half)))
                 continue
             let dist = Math.abs(cursor - centre)
             if (inPlace)

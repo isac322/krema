@@ -47,6 +47,7 @@ from krema_e2e import input as inp
 from krema_e2e.krema import DOCK_CONTEXT_MENU_ENTRIES, PAGE_ROLE, SETTINGS_PAGES_XPATH, SETTINGS_XPATH, DescriptionChanges, Krema, Rect, context_menu_entries, has_state, painted_rect
 from krema_e2e.waits import KWIN_POLL_INTERVAL, wait_stable, wait_until
 from krema_e2e.shortcuts import invoke_shortcut
+from krema_e2e.tree import Element
 from krema_e2e.windows import TestWindows
 from test_02_mouse import ZOOM_KREMARC, _require_capture
 
@@ -91,6 +92,53 @@ def test_ctx012_padding_after_zoom_opens_dock_settings(krema: Krema, edge: int, 
     krema.choose_context_menu_entry("Settings...", DOCK_CONTEXT_MENU_ENTRIES)
     wait_until(lambda: settings_window(krema), timeout=15, message="Settings from padding after zoom")
     assert pinned_launchers(krema) == before, "padding opened the app menu and changed pinning"
+
+
+def _dock_menu_settings_after_preview(krema: Krema, item: Element, surface: Rect) -> None:
+    """Hover ``item`` until its preview is open, then use the dock menu."""
+    center = wait_stable(lambda: krema.screen_rect(item).center, duration=0.3, at_rest=krema.at_rest)
+    inp.move_path(inp.line(kwin.cursor_pos(), center, 12), 20)
+    wait_until(krema.preview_visible, message="preview to open on hover")
+    menu = krema.open_dock_context_menu(surface=surface, items=[item])
+    assert not krema.preview_visible(), "the preview is still open beside the dock menu"
+    assert surface.x <= menu.client_x < surface.x + env.SCREEN_WIDTH, f"menu opened on the wrong output: {menu}"
+    krema.choose_context_menu_entry("Settings...", DOCK_CONTEXT_MENU_ENTRIES)
+    wait_until(lambda: settings_window(krema), timeout=15, message="Settings from padding after a preview")
+
+
+def _open_preview_cases():
+    for name, edge in (("top", config.EDGE_TOP), ("bottom", config.EDGE_BOTTOM), ("left", config.EDGE_LEFT), ("right", config.EDGE_RIGHT)):
+        yield pytest.param(edge, marks=pytest.mark.kremarc({
+            "PinnedLaunchers": [],
+            "VisibilityMode": config.ALWAYS_VISIBLE,
+            "Edge": edge,
+            # The largest: beside a vertical dock, a default preview does not
+            # reach past the dock's surface.
+            "PreviewThumbnailSize": 320,
+        }), id=name)
+
+
+@pytest.mark.parametrize("edge", list(_open_preview_cases()))
+def test_ctx012_dock_menu_opens_after_an_open_preview(krema: Krema, apps: TestWindows, edge: int) -> None:
+    apps.open("Alpha")
+    item = krema.wait_for_item("Alpha")
+    surface = wait_until(lambda: krema.surface_rect("dock"), message="dock geometry")
+    _dock_menu_settings_after_preview(krema, item, surface)
+
+
+@pytest.mark.outputs(2)
+@pytest.mark.kremarc({"PinnedLaunchers": [], "VisibilityMode": config.ALWAYS_VISIBLE, "MonitorMode": 1})
+def test_ctx012_dock_menu_opens_after_an_open_preview_on_the_second_output(krema: Krema, apps: TestWindows) -> None:
+    apps.open("Alpha")
+    item = wait_until(
+        lambda: next((i for i in krema.items() if Rect.of(i).x >= env.SCREEN_WIDTH), None),
+        message="Alpha on the second output's dock",
+    )
+    surface = wait_until(
+        lambda: next((Rect(*w.client_geometry) for w in krema.windows() if w.dock and w.client_width == env.SCREEN_WIDTH and w.client_x == env.SCREEN_WIDTH), None),
+        message="the second output's dock surface",
+    )
+    _dock_menu_settings_after_preview(krema, item, surface)
 
 
 @pytest.mark.parametrize("with_app", [False, True], ids=["empty", "populated"])

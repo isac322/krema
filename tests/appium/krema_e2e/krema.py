@@ -349,8 +349,8 @@ class Krema:
         return self.find(PREVIEW_XPATH)
 
     def preview_visible(self) -> bool:
-        el = self.preview_popup()
-        return bool(el is not None and has_state(el, "showing") and el.rect["width"] > 0)
+        """Whether a preview is open on any output: each dock has its own."""
+        return any(has_state(el, "showing") and el.rect["width"] > 0 for el in self.find_all(PREVIEW_XPATH))
 
     def thumbnails(self) -> list[Element]:
         """Thumbnail buttons of the preview popup (name = window title)."""
@@ -515,22 +515,7 @@ class Krema:
         if dock_items:
             # Leave the whole surface, not just a resting icon slot: an
             # InPlace icon can cover the resting panel while magnified.
-            # Use mapped non-dock layer geometry on the target output, rather
-            # than matching AT-SPI frame dimensions across several outputs.
-            # KWin's 2px input helpers are special surfaces too.
-            previews = [
-                w.client_geometry
-                for w in self.windows()
-                if w.special_window
-                and not w.dock
-                and not w.desktops
-                and w.client_width > 2
-                and w.client_height > 2
-                and output.contains(w.client_x + w.client_width // 2, w.client_y + w.client_height // 2)
-            ]
-            preview = Rect(*kwin.bounds(*previews)) if previews else None
-            neutral = dock_menu_neutral_point(area, edge, preview, output)
-            inp.move_path(inp.line(kwin.cursor_pos(), neutral, 12), 15)
+            inp.move_path(inp.line(kwin.cursor_pos(), dock_menu_neutral_point(edge, output), 12), 15)
             wait_until(lambda: not self.preview_visible(), timeout=timeout, message="preview to close before dock menu")
             icon = int(settings.get("IconSize", 48))
 
@@ -665,26 +650,24 @@ def context_menu_entries(pinned: bool, is_window: bool, has_notifications: bool 
 DOCK_CONTEXT_MENU_ENTRIES = ["Settings...", "About Krema", "Quit Krema"]
 
 
-def dock_menu_neutral_point(area: Rect, edge: int, preview: Rect | None, output: Rect) -> tuple[int, int]:
-    """Return a 32 px desktop-side point outside the dock and mapped preview."""
+def dock_menu_neutral_point(edge: int, output: Rect) -> tuple[int, int]:
+    """Middle of the output edge opposite the dock.
+
+    A pointer that rests on an open preview keeps it open and the dock zoomed.
+    No preview reaches this point, whatever its size and whether or not it is
+    open yet: PreviewController::applyEdgeLayout keeps kScreenPadding (8 px)
+    free there.
+    """
+    x, y = output.center
     if edge == kcfg.EDGE_TOP:
-        depth = max(area.y + area.height, preview.y + preview.height if preview is not None else area.y + area.height)
-        point = (area.center[0], depth + 32)
-    elif edge == kcfg.EDGE_BOTTOM:
-        depth = min(area.y, preview.y if preview is not None else area.y)
-        point = (area.center[0], depth - 32)
-    elif edge == kcfg.EDGE_LEFT:
-        depth = max(area.x + area.width, preview.x + preview.width if preview is not None else area.x + area.width)
-        point = (depth + 32, area.center[1])
-    elif edge == kcfg.EDGE_RIGHT:
-        depth = min(area.x, preview.x if preview is not None else area.x)
-        point = (depth - 32, area.center[1])
-    else:
-        raise ValueError(f"unknown dock edge {edge}")
-    assert output.contains(*point) and not area.contains(*point) and (preview is None or not preview.contains(*point)), (
-        f"dock menu neutral point {point} escapes geometry: area={area}, preview={preview}, output={output}, edge={edge}"
-    )
-    return point
+        return x, output.y + output.height - 1
+    if edge == kcfg.EDGE_BOTTOM:
+        return x, output.y
+    if edge == kcfg.EDGE_LEFT:
+        return output.x + output.width - 1, y
+    if edge == kcfg.EDGE_RIGHT:
+        return output.x, y
+    raise ValueError(f"unknown dock edge {edge}")
 
 
 def dock_padding_target(area: Rect, settings: Mapping[str, Any], first: Rect | None = None) -> tuple[int, int]:

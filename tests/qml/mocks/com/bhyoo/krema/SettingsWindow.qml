@@ -53,10 +53,10 @@ QtObject {
     // Production SettingsWindow::zoomLayout (krema::computeDockZoom), not a copy.
     function zoomLayout(count, restStart, iconSize, spacing, boundary, boundaryGap,
                         restBackgroundStart, restBackgroundEnd, maxZoomFactor, style, spread,
-                        active, cursor, minEdge, maxEdge) {
+                        active, cursor, minEdge, maxEdge, endBoundary = -1, endGap = 0) {
         return ZoomLayoutEngine.zoomLayout(count, restStart, iconSize, spacing, boundary,
                                            boundaryGap, restBackgroundStart, restBackgroundEnd,
                                            maxZoomFactor, style, spread, active, cursor,
-                                           minEdge, maxEdge)
+                                           minEdge, maxEdge, endBoundary, endGap)
     }
 }

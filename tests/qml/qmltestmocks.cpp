@@ -219,7 +219,9 @@ QVariantMap ZoomLayoutEngine::zoomLayout(int count,
                                          bool active,
                                          qreal cursor,
                                          qreal minEdge,
-                                         qreal maxEdge) const
+                                         qreal maxEdge,
+                                         int endBoundary,
+                                         qreal endGap) const
 {
     // The production conversion, as DockView::zoomLayout uses it.
     return krema::zoomLayoutVariant(count,
@@ -236,7 +238,9 @@ QVariantMap ZoomLayoutEngine::zoomLayout(int count,
                                     active,
                                     cursor,
                                     minEdge,
-                                    maxEdge);
+                                    maxEdge,
+                                    endBoundary,
+                                    endGap);
 }
 
 int ZoomLayoutEngine::surfaceHeight(int iconSize, int padding, qreal maxZoomFactor, int tooltipReserve, int floatingPadding) const

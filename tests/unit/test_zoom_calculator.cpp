@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Krema Contributors
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 #include "utils/zoomcalculator.h"
@@ -324,6 +325,73 @@ TEST_CASE("Separated parabolic zoom keeps its fixed boundary gap and bounded mot
             }
             previous = layout;
         }
+    }
+}
+
+TEST_CASE("The margins of dividers never change while the dock zooms", "[zoom][layout][separator]")
+{
+    struct Row {
+        int count;
+        krema::ZoneGap launchers, rest;
+    };
+    // 27% of 64 px, a margin of its own, none at all, and a zone of one icon.
+    const Row row =
+        GENERATE(Row{12, {5, 29.0}, {}}, Row{12, {}, {11, 29.0}}, Row{12, {5, 29.0}, {11, 123.0}}, Row{12, {5, -5.0}, {6, 29.0}}, Row{3, {1, 29.0}, {2, 29.0}});
+    const double room = GENERATE(44.0, 100.0, 1000.0); // shrink-to-fit leaves at least 44 px
+    const double zoom = GENERATE(1.2, 1.8, 2.2, 3.0);
+    const double spread = GENERATE(0.8, 1.2, 2.0);
+    constexpr double icon = 64.0;
+    constexpr double spacing = 6.0;
+    const auto gapsBefore = [&](int i) {
+        return (row.launchers.first > 0 && i >= row.launchers.first ? row.launchers.extra : 0.0)
+            + (row.rest.first > 0 && i >= row.rest.first ? row.rest.extra : 0.0);
+    };
+    const auto centre = [&](int i) {
+        return i * (icon + spacing) + gapsBefore(i) + icon / 2;
+    };
+    const double end = centre(row.count - 1) + icon / 2;
+    const auto at = [&](double cursor) {
+        return krema::computeDockZoom(row.count,
+                                      0.0,
+                                      icon,
+                                      spacing,
+                                      row.launchers.first,
+                                      row.launchers.extra,
+                                      -8.0,
+                                      end + 8.0,
+                                      zoom,
+                                      krema::ZoomStyle::Parabolic,
+                                      true,
+                                      cursor,
+                                      -8.0 - room,
+                                      end + 8.0 + room,
+                                      spread,
+                                      row.rest);
+    };
+    INFO("room " << room << " zoom " << zoom << " spread " << spread << " rows " << row.count << " at " << row.launchers.first << ", " << row.rest.first);
+    // What the icons beside the dividers need has to fit at all.
+    const bool fits = room > 500.0 || (row.count > 3 && zoom < (room > 50.0 ? 2.5 : 2.0));
+    auto previous = at(0.0);
+    for (double cursor = 0.0; cursor <= end; cursor += 0.5) {
+        const auto layout = at(cursor);
+        for (int i = 0; i < row.count; ++i) {
+            const auto k = static_cast<std::size_t>(i);
+            INFO("cursor " << cursor << " icon " << i);
+            REQUIRE(std::abs(layout.offsets[k] - previous.offsets[k]) < 0.75 * zoom);
+            const bool under = std::abs(cursor - centre(i)) <= icon / 2;
+            if (under) {
+                REQUIRE(std::abs(cursor - centre(i) - layout.offsets[k]) <= icon * layout.scales[k] / 2 + spacing / 2);
+            }
+            if (fits && i > 0 && (i == row.launchers.first || i == row.rest.first)) {
+                const double left = centre(i - 1) + layout.offsets[k - 1] + icon * layout.scales[k - 1] / 2;
+                const double right = centre(i) + layout.offsets[k] - icon * layout.scales[k] / 2;
+                REQUIRE_THAT(right - left, WithinAbs(centre(i) - centre(i - 1) - icon, 1e-6));
+            }
+        }
+        REQUIRE(layout.leadingGrowth >= -1e-9);
+        REQUIRE(layout.leadingGrowth <= room + 1e-9);
+        REQUIRE(layout.trailingGrowth <= room + 1e-9);
+        previous = layout;
     }
 }
 

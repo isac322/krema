@@ -17,7 +17,8 @@ namespace krema
 /// unknown values fall back to Parabolic. @p spread is the Gaussian width
 /// of the zoom curve in icon sizes. @p boundary is the first item
 /// in the second zone, or -1 when no separator is present. @p boundaryGap
-/// is the fixed extra primary-axis gap inserted before it.
+/// is the fixed extra primary-axis gap inserted before it, and @p endGap that
+/// before @p endBoundary, for a second divider.
 /// minEdge/maxEdge bound the grown background (pass -Infinity/Infinity for
 /// no bound).
 /// Returns keys: scales, offsets (QVariantList of double), leadingGrowth
@@ -36,7 +37,9 @@ namespace krema
                                                    bool active,
                                                    qreal cursor,
                                                    qreal minEdge,
-                                                   qreal maxEdge)
+                                                   qreal maxEdge,
+                                                   int endBoundary = -1,
+                                                   qreal endGap = 0.0)
 {
     // Unknown values fall back to the default, Parabolic.
     const ZoomStyle zoomStyle = style == static_cast<int>(ZoomStyle::InPlace) ? ZoomStyle::InPlace : ZoomStyle::Parabolic;
@@ -54,7 +57,8 @@ namespace krema
                                                   cursor,
                                                   minEdge,
                                                   maxEdge,
-                                                  spread);
+                                                  spread,
+                                                  {.first = endBoundary, .extra = endGap});
 
     QVariantList scales;
     scales.reserve(static_cast<qsizetype>(layout.scales.size()));

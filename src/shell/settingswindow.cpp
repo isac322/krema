@@ -777,7 +777,9 @@ QVariantMap SettingsWindow::zoomLayout(int count,
                                        bool active,
                                        qreal cursor,
                                        qreal minEdge,
-                                       qreal maxEdge) const
+                                       qreal maxEdge,
+                                       int endBoundary,
+                                       qreal endGap) const
 {
     return zoomLayoutVariant(count,
                              restStart,
@@ -793,7 +795,9 @@ QVariantMap SettingsWindow::zoomLayout(int count,
                              active,
                              cursor,
                              minEdge,
-                             maxEdge);
+                             maxEdge,
+                             endBoundary,
+                             endGap);
 }
 
 void SettingsWindow::show()

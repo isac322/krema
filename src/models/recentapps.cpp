@@ -151,8 +151,20 @@ void RecentApps::setApps(const QStringList &launchers)
     update();
 }
 
+void RecentApps::holdRows(bool hold)
+{
+    m_holds += hold ? 1 : -1;
+    if (m_holds == 0 && std::exchange(m_updateHeld, false)) {
+        update();
+    }
+}
+
 void RecentApps::update()
 {
+    if (m_holds > 0) {
+        m_updateHeld = true;
+        return;
+    }
     if (!m_enabled) {
         refreshRows({}, {});
         return;

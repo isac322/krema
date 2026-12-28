@@ -247,10 +247,14 @@ private:
     /// The same for rows of tasksModel, leaving Trash alone.
     bool moveTaskRow(int from, int to);
     /// Put the tasks of recently closed apps that run or are pinned again in
-    /// their place.
-    void replaceRecentApps();
+    /// their place. Returns whether there were any.
+    bool replaceRecentApps();
     void scheduleTaskPartition();
     void reconcileTaskPartition();
+    /// Do a waiting repair now, also while the rows are held.
+    void repairRows();
+    /// addLauncher() for rows that are settled.
+    bool pinLauncher(const QUrl &url);
     bool placeStartedTasksInLauncherSlots();
     [[nodiscard]] static int findRow(const QList<CurrentRow> &rows, const SettledRow &settled, int settledLauncherPosition, int excludedRow);
     [[nodiscard]] QList<CurrentRow> currentRows() const;

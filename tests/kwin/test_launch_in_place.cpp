@@ -669,9 +669,9 @@ bool awaitLayout(const QStringList &expected)
     return settled && layout() == expected;
 }
 
-int windowRows()
+int windowRows(krema::DockModel &dock = model())
 {
-    auto *tasks = model().tasksModel();
+    auto *tasks = dock.tasksModel();
     int count = 0;
     for (int row = 0; row < tasks->rowCount(); ++row) {
         count += tasks->index(row, 0).data(krema::tasks::roles().IsWindow).toBool();
@@ -1605,6 +1605,12 @@ TEST_CASE("A running app keeps its side of Trash while another desktop is shown"
         configure(false);
         CHECK(awaitLayout({QStringLiteral("L0"), QStringLiteral("L1"), QStringLiteral("L2")}));
     });
+    // The apps of the test before have quit.
+    REQUIRE(QTest::qWaitFor(
+        [] {
+            return windowRows() == 0;
+        },
+        kTimeoutMs));
     REQUIRE(installDesktopEntries());
     configure(false);
     model().setPinnedLaunchers({launcher(kAppIds[0]), launcher(kAppIds[1])});
@@ -1807,31 +1813,31 @@ namespace
 
 /// The dock by the last letter of each app: pinned ones uppercase, closed ones
 /// in parentheses, Trash as "*".
-QString dockOrder()
+QString dockOrder(krema::DockModel &dock = model())
 {
     QString order;
-    for (int index = 0; index < model().items()->rowCount(); ++index) {
-        if (index == model().trashIndex()) {
+    for (int index = 0; index < dock.items()->rowCount(); ++index) {
+        if (index == dock.trashIndex()) {
             order += QLatin1Char('*');
             continue;
         }
-        const QString app = QUrl(model().launcherUrl(index)).path().chopped(8).right(1);
-        const auto extra = model().extraAt(index);
-        order += extra ? QLatin1Char('(') + app + QLatin1Char(')') : model().isPinned(index) ? app.toUpper() : app;
-        if (model().taskModelIndex(index).data(krema::tasks::roles().IsStartup).toBool()) {
+        const QString app = QUrl(dock.launcherUrl(index)).path().chopped(8).right(1);
+        const auto extra = dock.extraAt(index);
+        order += extra ? QLatin1Char('(') + app + QLatin1Char(')') : dock.isPinned(index) ? app.toUpper() : app;
+        if (dock.taskModelIndex(index).data(krema::tasks::roles().IsStartup).toBool()) {
             order += QLatin1Char('?'); // its window comes in another row
         }
     }
     return order;
 }
 
-bool awaitOrder(const QString &expected)
+bool awaitOrder(const QString &expected, krema::DockModel &dock = model())
 {
-    const auto reached = [&expected] {
-        return dockOrder() == expected;
+    const auto reached = [&] {
+        return dockOrder(dock) == expected;
     };
     const bool settled = QTest::qWaitFor(reached, kTimeoutMs) && settleEvents() && reached();
-    UNSCOPED_INFO("expected " << expected.toStdString() << ", have " << dockOrder().toStdString());
+    UNSCOPED_INFO("expected " << expected.toStdString() << ", have " << dockOrder(dock).toStdString());
     return settled;
 }
 
@@ -1927,6 +1933,130 @@ TEST_CASE("A closed app keeps its place and gives it to its next window", "[laun
     }
 }
 
+TEST_CASE("Closed apps are pinned while the task model hides their launchers for a moment", "[launch-in-place][recent]")
+{
+    const QString u = QStringLiteral("krema-inplace-unpinned-u");
+    const QString v = QStringLiteral("krema-inplace-unpinned-v");
+    bool hide = false;
+    bool hidden = false;
+    QObject watcher;
+    const auto cleanup = qScopeGuard([&] {
+        hide = false;
+        model().recentApps()->setExcluded({});
+        model().recentApps()->setEnabled(false);
+        model().recentApps()->setApps({});
+        configure(false);
+        CHECK(awaitLayout({QStringLiteral("L0"), QStringLiteral("L1"), QStringLiteral("L2")}));
+    });
+    REQUIRE(installDesktopEntries());
+    // The apps of the round before have quit.
+    REQUIRE(QTest::qWaitFor(
+        [] {
+            return windowRows() == 0;
+        },
+        kTimeoutMs));
+    configure(false);
+    model().setPinnedLaunchers({launcher(kAppIds[0]), launcher(kAppIds[1])});
+    Children children;
+    // Before Plasma 6.7 a running pinned app is enough for that, inside
+    // syncLaunchers(). Later versions need help at the same point.
+    REQUIRE(children.start(kAppIds[0]));
+    REQUIRE(QTest::qWaitFor([] {
+        return windowRows() == 1;
+    }));
+    model().recentApps()->setApps({launcher(u), launcher(v)});
+    model().recentApps()->setEnabled(true);
+    REQUIRE(awaitOrder(QStringLiteral("AB(u)(v)")));
+
+    hide = GENERATE(false, true);
+    CAPTURE(hide);
+    krema::tasks::connectSignal(model().tasksModel(), "launcherListChanged", &watcher, [&] {
+        // Not for the launcher that is only added, at the end.
+        if (hide && model().pinnedLaunchers().constLast() == launcher(kAppIds[1])) {
+            hidden = true;
+            model().tasks().setProperty("filterNotMinimized", true);
+            model().tasks().setProperty("filterNotMinimized", false);
+        }
+    });
+
+    SECTION("One that is dropped on a running pinned app")
+    {
+        REQUIRE(model().moveTask(2, 0));
+        CHECK(awaitOrder(QStringLiteral("UAB(v)")));
+        CHECK(model().pinnedLaunchers() == QStringList{launcher(u), launcher(kAppIds[0]), launcher(kAppIds[1])});
+        CHECK(model().recentApps()->apps() == QStringList{launcher(v)});
+    }
+    SECTION("One after the other")
+    {
+        REQUIRE(model().moveTask(3, 0));
+        REQUIRE(model().moveTask(3, 1));
+        CHECK(awaitOrder(QStringLiteral("VUAB")));
+        CHECK(model().pinnedLaunchers() == QStringList{launcher(v), launcher(u), launcher(kAppIds[0]), launcher(kAppIds[1])});
+        CHECK(model().recentApps()->apps().isEmpty());
+    }
+    SECTION("While one in front of it goes away")
+    {
+        // The change arrives while the launcher is being moved.
+        krema::tasks::connectSignal(model().tasksModel(), "launcherListChanged", &watcher, [&] {
+            if (model().pinnedLaunchers().constLast() == launcher(kAppIds[1])) {
+                model().recentApps()->setExcluded({launcher(u)});
+            }
+        });
+        REQUIRE(model().moveTask(3, 0));
+        CHECK(awaitOrder(QStringLiteral("VAB")));
+        CHECK(model().pinnedLaunchers() == QStringList{launcher(v), launcher(kAppIds[0]), launcher(kAppIds[1])});
+    }
+    CHECK(hidden == hide);
+}
+
+TEST_CASE("Pinning a closed app keeps the place of an app that opened during the drag", "[launch-in-place][recent]")
+{
+    const QString u = QStringLiteral("krema-inplace-unpinned-u");
+    REQUIRE(installDesktopEntries());
+    const bool old = GENERATE(false, true);
+    CAPTURE(old);
+    krema::DockModel &dock = old ? modelBeforePlasma67() : model();
+    const auto cleanup = qScopeGuard([&] {
+        dock.recentApps()->setEnabled(false);
+        dock.recentApps()->setApps({});
+        dock.setPinnedLaunchers({launcher(kAppIds[0]), launcher(kAppIds[1]), launcher(kAppIds[2])});
+        CHECK(awaitOrder(QStringLiteral("ABC"), dock));
+    });
+    // The apps of the round before have quit.
+    REQUIRE(QTest::qWaitFor(
+        [&dock] {
+            return windowRows(dock) == 0;
+        },
+        kTimeoutMs));
+    dock.setPinnedLaunchers({launcher(kAppIds[0]), launcher(kAppIds[1])});
+    dock.recentApps()->setApps({launcher(u)});
+    dock.recentApps()->setEnabled(true);
+    REQUIRE(awaitOrder(QStringLiteral("AB(u)"), dock));
+
+    // Its desktop file is dragged over the dock, which holds the rows.
+    dock.holdRows(true);
+    Children children;
+    const bool opened = children.start(kAppIds[0])
+        && QTest::qWaitFor(
+                            [&dock] {
+                                return windowRows(dock) == 1;
+                            },
+                            kTimeoutMs)
+        && settleEvents();
+    // Plasma 6.8.0 and 6.8.1 leave the window at the end for the repair, which
+    // waits; the others put it in place by themselves.
+    if (dock.isPinned(0) && dock.launcherUrl(0) == QUrl(launcher(kAppIds[0]))) {
+        CHECK(dock.tasks().move(0, 1));
+    }
+    CHECK(settleEvents());
+    CHECK(dockOrder(dock).startsWith(QLatin1String("BA")));
+    const bool pinned = opened && dock.addLauncher(QUrl(launcher(u)));
+    dock.holdRows(false);
+    REQUIRE(pinned);
+    CHECK(awaitOrder(QStringLiteral("ABU"), dock));
+    CHECK(dock.pinnedLaunchers() == QStringList{launcher(kAppIds[0]), launcher(kAppIds[1]), launcher(u)});
+}
+
 TEST_CASE("A web app keeps its place under its own name", "[launch-in-place][recent]")
 {
     const auto cleanup = qScopeGuard([] {
@@ -1937,6 +2067,12 @@ TEST_CASE("A web app keeps its place under its own name", "[launch-in-place][rec
     });
     REQUIRE(installDesktopEntries());
     configure(false);
+    // The apps of the test before have quit.
+    REQUIRE(QTest::qWaitFor(
+        [] {
+            return windowRows() == 0;
+        },
+        kTimeoutMs));
     model().setPinnedLaunchers({launcher(kAppIds[0])});
     model().recentApps()->setEnabled(true);
     Children children;

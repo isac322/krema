@@ -89,7 +89,8 @@ def close_opened_apps(krema: Krema):
 
     def close() -> None:
         for window in kwin.app_windows():
-            if window.pid not in before:
+            # Settings may still be open, which is krema itself.
+            if window.pid not in before and window.pid != krema.pid:
                 os.kill(window.pid, signal.SIGTERM)
 
     yield close

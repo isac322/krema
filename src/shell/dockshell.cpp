@@ -188,6 +188,8 @@ void DockShell::connectSettingsSignals()
     // Background style changes — per-screen overrideable: backgroundOpacity, backgroundStyle, cornerRadius
     connect(ss, &ScreenSettings::backgroundOpacityChanged, m_view.get(), &DockView::applyBackgroundStyle);
     connect(ss, &ScreenSettings::backgroundStyleChanged, m_view.get(), &DockView::applyBackgroundStyle);
+    // Transparent casts no panel shadow, which needs less room.
+    connect(ss, &ScreenSettings::backgroundStyleChanged, m_view.get(), &DockView::updateSize);
     // Tint/accent/system colors are global-only (not per-screen overrideable)
     connect(s, &KremaSettings::TintColorChanged, m_view.get(), &DockView::applyBackgroundStyle);
     connect(s, &KremaSettings::UseAccentColorChanged, m_view.get(), &DockView::applyBackgroundStyle);

@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Added
 
 - Added **Show the dock when a window is minimized** to the Behavior settings for Auto hide and Dodge windows: the hidden dock comes out while the window flies to its icon, so effects like Magic Lamp no longer end at an empty spot, and hides again. With several docks only the one the window flies to comes out. Off by default (#204).
-- Icons can float above the panel and cast shadows of their own: lift them in Settings > Light & Shadow. The panel can also lie flat there, so that only the icons cast a shadow, for example with a transparent panel.
+- Icons can float above the panel and cast shadows of their own: lift them in Settings > Light & Shadow. The panel can also lie flat there, so that only the icons cast a shadow.
 - Added **Undo** to the right-click menu of the Trash: it names what was dropped last and puts it back where it came from. If a file cannot go back, for example because a new one has its name, nothing is moved and a notification says why.
 - Added **Keep recently closed apps** to the Behavior settings: an app you did not pin keeps its icon after you close it. Click the icon to open the app again in the same place, drag it among the pinned apps to pin it, or drag it off to remove it. You choose how many stay and which apps never do. Off by default.
 
@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - Fixed a neighbor being picked instead of the app under the pointer, near the divider and in a dock that nearly fills its screen
+- Transparent no longer shows the shadow of a panel that is not there: only the icons remain, and their own shadows if you lift them. Another material brings the panel's shadow back as it was.
 - Fixed Krema being killed at random after showing a window preview, on systems without rtkit or whose desktop portal could not reach it
 - Kept the dock visible while Show Desktop (Meta+D) is active in Dodge windows; the windows it hid still counted as covering the dock.
 - Fixed a file dropped on an app opening a broken web address instead of the file while the system was busy (Qt 6.12.0 and 6.12.1)

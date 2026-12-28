@@ -13,19 +13,23 @@ SettingsPage {
 
     title: i18n("Light & Shadow")
     subtitle: i18n("Move the lamp and watch the shadow answer")
-    hint: DockSettings.shadowEnabled
-        ? i18n("Drag the lamp, its stem, its halo, the dock or its icons")
-        : i18n("Click the lamp to turn it on")
+    hint: !DockSettings.shadowEnabled ? i18n("Click the lamp to turn it on")
+        : transparentStyle ? i18n("Drag the lamp, its stem, its halo or the icons")
+        : i18n("Drag the lamp, its stem, its halo, the dock or its icons")
     settingKeys: ["ShadowEnabled", "ShadowLightX", "ShadowLightY", "ShadowLightZ", "ShadowLightRadius",
         "ShadowElevation", "ShadowIconElevation", "ShadowIntensity", "ShadowColor"]
     stageHeight: Kirigami.Units.gridUnit * 22
+
+    // Transparent has no panel to lift; its saved height waits for another style.
+    readonly property bool transparentStyle: DockSettings.backgroundStyle === 1
 
     exactValues: [
         { key: "shadowLightX", label: i18n("Light X"), from: -300, to: 300, step: 1, decimals: 0, scale: 1, suffix: i18n("px"), enabled: DockSettings.shadowEnabled, disabledReason: i18n("Turn on the light to edit") },
         { key: "shadowLightY", label: i18n("Light Y"), from: -300, to: 300, step: 1, decimals: 0, scale: 1, suffix: i18n("px"), enabled: DockSettings.shadowEnabled, disabledReason: i18n("Turn on the light to edit") },
         { key: "shadowLightZ", label: i18n("Light height"), from: 100, to: 2000, step: 10, decimals: 0, scale: 1, suffix: i18n("px"), enabled: DockSettings.shadowEnabled, disabledReason: i18n("Turn on the light to edit") },
         { key: "shadowLightRadius", label: i18n("Light radius"), from: 0.5, to: 20, step: 0.5, decimals: 1, scale: 1, suffix: i18n("px"), enabled: DockSettings.shadowEnabled, disabledReason: i18n("Turn on the light to edit") },
-        { key: "shadowElevation", label: i18n("Panel elevation"), from: 0, to: 50, step: 1, decimals: 0, scale: 1, suffix: i18n("px"), enabled: DockSettings.shadowEnabled, disabledReason: i18n("Turn on the light to edit") },
+        { key: "shadowElevation", label: i18n("Panel elevation"), from: 0, to: 50, step: 1, decimals: 0, scale: 1, suffix: i18n("px"), enabled: DockSettings.shadowEnabled && !page.transparentStyle,
+          disabledReason: DockSettings.shadowEnabled ? i18n("Transparent has no panel") : i18n("Turn on the light to edit") },
         { key: "shadowIconElevation", label: i18n("Icon elevation"), from: 0, to: 30, step: 1, decimals: 0, scale: 1, suffix: i18n("px"), enabled: DockSettings.shadowEnabled, disabledReason: i18n("Turn on the light to edit") },
         { key: "shadowIntensity", label: i18n("Shadow intensity"), from: 0, to: 1, step: 0.01, decimals: 0, scale: 100, suffix: "%", enabled: DockSettings.shadowEnabled, disabledReason: i18n("Turn on the light to edit") }
     ]
@@ -256,8 +260,8 @@ SettingsPage {
                     property real panelWidth: tileDock.width / tileDock.unit
                     property real panelHeight: tileDock.height / tileDock.unit
                     property real cornerRadius: Math.min(DockSettings.cornerRadius, panelWidth / 2, panelHeight / 2)
-                    visible: mood.panelHeight > 0
-                    property real elevation: mood.panelHeight
+                    visible: elevation > 0
+                    property real elevation: tileDock.panelElevation
                     property real lightX: mood.lightX
                     property real lightY: mood.lightY
                     property real lightZ: mood.lightZ
@@ -295,7 +299,7 @@ SettingsPage {
                     lightRadius: mood.lightRadius
                     shadowIntensity: mood.intensity
                     panelCasts: true
-                    panelElevation: mood.panelHeight
+                    panelElevation: backgroundStyle === 1 ? 0 : mood.panelHeight
                     iconElevation: mood.iconHeight
                 }
             }

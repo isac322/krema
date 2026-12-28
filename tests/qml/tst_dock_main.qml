@@ -4427,6 +4427,35 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             tryVerify(() => iconShadows(dock).length === 0)
         }
 
+        function test_transparentCastsNoPanelShadow_data() {
+            return [{ tag: "no border", border: false }, { tag: "border", border: true }]
+        }
+        function test_transparentCastsNoPanelShadow(data) {
+            addTasks(["A"])
+            DockSettings.shadowEnabled = true
+            DockSettings.shadowElevation = 4
+            DockSettings.shadowIconElevation = 10
+            DockSettings.borderEnabled = data.border
+            DockView.backgroundStyleType = 2
+            let dock = makeDock(1)
+            const panelShadow = T.findAll(dock, o => o.panelWidth !== undefined && o.elevation !== undefined)[0]
+            tryVerify(() => iconShadows(dock).length === 1)
+            const layer = iconShadows(dock)[0].lighting
+            verify(panelShadow.visible)
+            compare(layer.panelElevation, 4)
+
+            DockView.backgroundStyleType = 1
+            verify(!panelShadow.visible)
+            // The icon's shadow stays, and lands on the desktop.
+            compare(iconShadows(dock).length, 1)
+            compare(layer.panelElevation, 0)
+            compare(DockSettings.shadowElevation, 4)
+
+            DockView.backgroundStyleType = 2
+            verify(panelShadow.visible)
+            compare(panelShadow.elevation, 4)
+        }
+
         function test_iconShadowsFollowTheZoom_data() { return dockEdges() }
         function test_iconShadowsFollowTheZoom(data) {
             DockView.edge = data.edge

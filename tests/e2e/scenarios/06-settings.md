@@ -653,6 +653,11 @@ on, dock visible.
    Drag the icons, or the grip at the dock's other end, upward: the icons
    leave the dock (up to 30) and cast shadows of their own shape on it, in the
    scene and on the real dock. Press Escape during a drag: the height is back.
+   Choose "Transparent" on the Look page: the panel's shadow is gone from the
+   real dock, the scene and the mood tiles, also with a border; the icons'
+   shadows stay. The dock's grip and the "Panel elevation" field are disabled
+   and say "Transparent has no panel". Choose "Tinted": the shadow is back at
+   the same height.
 5. Drag empty space in the scene: the view orbits within a limited angle.
    Double-click the scene: the view returns to its default angle. No shadow
    setting changes.
@@ -708,8 +713,11 @@ covers steps 2-4 (without softness and Shift+scroll) and
 `::test_set018_light_mood_and_switch_apply_live_and_persist` and
 `::test_set018_light_mood_keeps_a_flat_layer_flat` step 7's moods and lamp.
 `krema_icon_shadow_tests` compares the drawn icon shadows with the panel's, and
-`qml_tst_dock_main` covers that they follow zoom and drag. The ring, Shift+scroll, orbiting, and the look of the scene remain manual
-checks.
+`qml_tst_dock_main` covers that they follow zoom and drag. Transparent in step 4:
+`qml_tst_dock_main` (`test_transparentCastsNoPanelShadow`), `krema_panel_margin_tests`
+"Transparent keeps no room for a panel shadow" and `krema_integration_tests`
+"Transparent disables the panel's height handle and keeps the height". The ring,
+Shift+scroll, orbiting, and the look of the scene remain manual checks.
 
 ---
 

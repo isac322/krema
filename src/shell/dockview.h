@@ -87,6 +87,8 @@ public:
     [[nodiscard]] QColor backgroundColor() const;
     [[nodiscard]] QColor borderColor() const;
     [[nodiscard]] int backgroundStyleType() const;
+    /// Height of the panel above the desktop as its shadow shows it: 0 for Transparent.
+    [[nodiscard]] int panelElevation() const;
     [[nodiscard]] int floatingPadding() const;
     [[nodiscard]] qreal displayedEdgeDistance() const;
     void setDisplayedEdgeDistance(qreal distance);

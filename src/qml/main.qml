@@ -1668,7 +1668,7 @@ Item {
     // The surface reserves enough interior space for the projected shadow.
     ShaderEffect {
         id: dockShadow
-        visible: DockSettings.shadowEnabled && DockSettings.shadowElevation > 0
+        visible: DockSettings.shadowEnabled && elevation > 0
         z: dockPanel.z - 1
         Accessible.ignored: true
 
@@ -1676,7 +1676,8 @@ Item {
         property real panelWidth: dockBackground.width
         property real panelHeight: dockBackground.height
         property real cornerRadius: dockBackground.radius
-        property real elevation: DockSettings.shadowElevation
+        // Transparent has no panel to cast a shadow (DockView::panelElevation()).
+        property real elevation: DockView.backgroundStyleType === 1 ? 0 : DockSettings.shadowElevation
         property real lightX: DockSettings.shadowLightX
         property real lightY: DockSettings.shadowLightY
         property real lightZ: DockSettings.shadowLightZ
@@ -2109,7 +2110,7 @@ Item {
                 lightRadius: DockSettings.shadowLightRadius
                 shadowColor: DockSettings.shadowColor
                 intensity: DockSettings.shadowIntensity
-                panelElevation: DockSettings.shadowElevation
+                panelElevation: dockShadow.elevation
                 iconElevation: DockSettings.shadowIconElevation
             }
         }

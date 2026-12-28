@@ -70,7 +70,7 @@ Item {
     property real lightRadius: DockSettings.shadowLightRadius
     property color shadowColor: DockSettings.shadowColor
     property real shadowIntensity: DockSettings.shadowIntensity
-    property real panelElevation: DockSettings.shadowElevation
+    property real panelElevation: backgroundStyle === 1 ? 0 : DockSettings.shadowElevation
     property real iconElevation: DockSettings.shadowEnabled ? DockSettings.shadowIconElevation : 0
     /// See IconShadowLayer.
     property bool panelCatches: background.panelColor.a > 0

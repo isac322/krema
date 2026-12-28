@@ -235,6 +235,12 @@ int DockView::backgroundStyleType() const
     return m_settings->backgroundStyle();
 }
 
+int DockView::panelElevation() const
+{
+    // Transparent has no panel to cast a shadow: the icons float over the desktop.
+    return backgroundStyleType() == static_cast<int>(BackgroundStyleType::Transparent) ? 0 : m_settings->shadowElevation();
+}
+
 qreal DockView::displayedEdgeDistance() const
 {
     return m_displayedEdgeDistance;
@@ -268,7 +274,7 @@ int DockView::shadowOverflow() const
     return krema::shadowOverflowHeight(iconSize() + s_padding * 2,
                                        isVertical() ? m_settings->shadowLightX() : m_settings->shadowLightY(),
                                        m_settings->shadowLightZ(),
-                                       m_settings->shadowElevation(),
+                                       panelElevation(),
                                        m_settings->shadowLightRadius());
 }
 
@@ -284,7 +290,7 @@ int DockView::iconShadowOverflow() const
                                            animationOverflowHeight(),
                                            towardsOrigin ? -light : light,
                                            m_settings->shadowLightZ(),
-                                           m_settings->shadowElevation(),
+                                           panelElevation(),
                                            m_settings->shadowIconElevation(),
                                            m_settings->shadowLightRadius());
 }

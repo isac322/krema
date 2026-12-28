@@ -61,6 +61,7 @@
 #include <functional>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <utility>
 
 #include <sys/inotify.h>
@@ -1184,6 +1185,24 @@ bool hasAccessibleNamed(QAccessibleInterface *iface, const QString &name, bool r
     return false;
 }
 
+/// Whether every shown control called @p name can be used, or nothing if there is none.
+std::optional<bool> accessibleEnabled(QAccessibleInterface *iface, const QString &name)
+{
+    if (!iface || !iface->isValid()) {
+        return std::nullopt;
+    }
+    std::optional<bool> enabled;
+    if (iface->text(QAccessible::Name) == name && !iface->state().invisible) {
+        enabled = !iface->state().disabled;
+    }
+    for (int i = 0; i < iface->childCount(); ++i) {
+        if (const auto below = accessibleEnabled(iface->child(i), name)) {
+            enabled = enabled.value_or(true) && *below;
+        }
+    }
+    return enabled;
+}
+
 bool settingsExposesAccessible(QQuickWindow *dialog, const QString &name)
 {
     return dialog && hasAccessibleNamed(QAccessible::queryAccessibleInterface(dialog), name, false);
@@ -1195,6 +1214,54 @@ bool settingsShowsAccessible(QQuickWindow *dialog, const QString &name)
 }
 
 } // namespace
+
+TEST_CASE("Transparent disables the panel's height handle and keeps the height", "[settings][shadow]")
+{
+    resetTo(MultiDockManager::PrimaryOnly);
+    auto *settings = app().settings.get();
+    const auto restore = qScopeGuard([=, enabled = settings->shadowEnabled(), style = settings->backgroundStyle(), elevation = settings->shadowElevation()] {
+        settings->setShadowEnabled(enabled);
+        settings->setBackgroundStyle(style);
+        settings->setShadowElevation(elevation);
+    });
+    settings->setShadowEnabled(true);
+    settings->setShadowElevation(4);
+    settings->setBackgroundStyle(2); // Tinted
+    g_settingsQmlWarnings.clear();
+    g_qmlErrors.clear();
+
+    openSettingsFrom(app().manager->primaryShell());
+    const QPointer<QQuickWindow> dialog = settingsWindow();
+    REQUIRE(dialog);
+    QMetaObject::invokeMethod(dialog, "openModule", Q_ARG(QVariant, QStringLiteral("shadow")));
+    const auto usable = [&dialog](const QString &name) {
+        return dialog ? accessibleEnabled(QAccessible::queryAccessibleInterface(dialog), name) : std::nullopt;
+    };
+    const QString panel = QStringLiteral("Panel elevation");
+    const QString icons = QStringLiteral("Icon elevation");
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            return usable(panel) == true;
+        },
+        kTimeoutMs));
+
+    settings->setBackgroundStyle(1); // Transparent
+    CHECK(usable(panel) == false);
+    CHECK(usable(icons) == true);
+    CHECK(settings->shadowElevation() == 4);
+
+    settings->setBackgroundStyle(2);
+    CHECK(usable(panel) == true);
+    CHECK(g_settingsQmlWarnings.isEmpty());
+    CHECK(g_qmlErrors.isEmpty());
+
+    closeSettings();
+    REQUIRE(QTest::qWaitFor(
+        [] {
+            return settingsWindowObjectCount() == 0;
+        },
+        kTimeoutMs));
+}
 
 // Regression for Settings Shadow 3D stage teardown UAF: unloading a QtQuick3D
 // View3D through a QQuickLoader while the QQuickWindow stays open clears

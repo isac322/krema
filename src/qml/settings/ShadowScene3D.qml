@@ -57,6 +57,8 @@ FocusScope {
 
     readonly property bool lampOn: DockSettings.shadowEnabled
     readonly property bool controlsShown: lampOn && !parked
+    // Transparent shows the icons alone: no panel, so nothing to lift.
+    readonly property bool noPanel: DockSettings.backgroundStyle === 1
 
     function clamp(value, low, high) {
         return Math.max(low, Math.min(high, value))
@@ -124,7 +126,7 @@ FocusScope {
     property real shownY: dragMode === "light" ? dragY : DockSettings.shadowLightY
     property real shownZ: dragMode === "height" ? dragZ : DockSettings.shadowLightZ
     property real shownRadius: dragMode === "softness" ? dragRadius : DockSettings.shadowLightRadius
-    property real shownElevation: dragMode === "elevation" ? dragElevation : DockSettings.shadowElevation
+    property real shownElevation: noPanel ? 0 : dragMode === "elevation" ? dragElevation : DockSettings.shadowElevation
     property real shownIconElevation: dragMode === "icons" ? dragIconElevation : DockSettings.shadowIconElevation
     property real shownIntensity: DockSettings.shadowIntensity
     property color shownColor: DockSettings.shadowColor
@@ -185,7 +187,8 @@ FocusScope {
     readonly property real panelH: dockMiniature.vertical ? dockMiniature.restLengthReal : panelThickness
     readonly property real panelRadius: Math.min(DockSettings.cornerRadius, panelW / 2, panelH / 2)
     // Thinner under the risen camera, for the same reason as liftScale.
-    readonly property real bodyThickness: Math.max(3, frameW * 0.009) * (1 - 0.5 * cameraRise)
+    // Without a panel the icons, and a border, lie just above the ground's layers.
+    readonly property real bodyThickness: noPanel ? 1.2 : Math.max(3, frameW * 0.009) * (1 - 0.5 * cameraRise)
 
     // World size of the view at the floor's origin. A horizontal dock spans
     // 62% of the width. A vertical one lies diagonally in the view (see
@@ -414,9 +417,10 @@ FocusScope {
     }
     // What the rays pass and where they end: the dock and its shadow on the
     // floor, or the icons and theirs on the panel.
-    readonly property var rayCorners: activeTarget === "icons" ? iconCorners : dockCorners
+    readonly property bool raysToIcons: noPanel || activeTarget === "icons"
+    readonly property var rayCorners: raysToIcons ? iconCorners : dockCorners
     readonly property var shadowCorners: {
-        const onIcons = activeTarget === "icons"
+        const onIcons = raysToIcons
         const inset = onIcons ? Kirigami.Units.largeSpacing : 0
         const hw = panelW / 2 - inset
         const hd = panelH / 2 - inset
@@ -568,6 +572,7 @@ FocusScope {
         case "height": return i18n("Raise the light")
         case "softness": return i18n("Soften")
         case "elevation": return i18n("Lift the dock")
+        case "noPanel": return i18n("Transparent has no panel")
         case "icons": return i18n("Lift the icons")
         case "power": return i18n("Turn on the light")
         }
@@ -731,6 +736,8 @@ FocusScope {
         required property real stepSize
         required property vector3d center
         required property bool shown
+        // Why the handle cannot be used; empty if it can.
+        property string disabledReason: ""
         // Steps the Down key adds; 0 leaves Up and Down to `nudged`.
         property int downSteps: -1
         property real extent: 32
@@ -772,6 +779,7 @@ FocusScope {
         width: extent
         height: extent
         visible: shown
+        enabled: disabledReason === ""
         activeFocusOnTab: shown
         onActiveFocusChanged: {
             if (activeFocus) {
@@ -787,7 +795,7 @@ FocusScope {
         Accessible.ignored: !shown
         Accessible.role: Accessible.Slider
         Accessible.name: settingName
-        Accessible.description: description
+        Accessible.description: disabledReason || description
         Accessible.focusable: shown
         Accessible.focused: activeFocus
         Accessible.onIncreaseAction: moved(source + stepSize)
@@ -1048,7 +1056,7 @@ FocusScope {
             // until the dock is dragged; the grip shows hover and focus.
             Rectangle {
                 anchors.fill: parent
-                visible: !DockSettings.borderEnabled || root.dragMode === "elevation"
+                visible: !root.noPanel && (!DockSettings.borderEnabled || root.dragMode === "elevation")
                 radius: root.panelRadius * dockSource.unit
                 color: "transparent"
                 border.width: root.activeTarget === "elevation" ? 2.5 : 1.5
@@ -1241,7 +1249,7 @@ FocusScope {
 
         // The dock's body: stacked outlines read as a rounded glass wall.
         Repeater3D {
-            model: 8
+            model: root.noPanel ? 0 : 8
             Model {
                 required property int index
                 source: "#Rectangle"
@@ -1461,7 +1469,7 @@ FocusScope {
     VerticalGrip {
         center: root.dockGripCenter
         lit: root.activeTarget === "elevation"
-        opacity: root.power
+        opacity: root.power * (root.noPanel ? 0.4 : 1)
         visible: opacity > 0
     }
     VerticalGrip {
@@ -1559,7 +1567,7 @@ FocusScope {
                 return "height"
             }
             if (near(root.dockGripCenter)) {
-                return "elevation"
+                return root.noPanel ? "noPanel" : "elevation"
             }
             if (near(root.iconGripCenter)) {
                 return "icons"
@@ -1570,7 +1578,7 @@ FocusScope {
             const onStem = fromLamp > root.haloRadius
                 && segmentDistance(mx, my, root.lampPoint, root.footPoint) <= 16
             const onIcons = within(mx, my, root.iconCorners)
-            const onDock = onIcons || overDock(mx, my)
+            const onDock = onIcons || (!root.noPanel && overDock(mx, my))
             // The one in front wins.
             const towardsCamera = root.lampX * root.cameraAxes.b.x + root.lampZ * root.cameraAxes.b.z
             if (onStem && (!onDock || towardsCamera > 0)) {
@@ -1907,6 +1915,7 @@ FocusScope {
             exactKey: "shadowElevation"
             source: DockSettings.shadowElevation
             description: root.pixels(DockSettings.shadowElevation)
+            disabledReason: root.noPanel ? i18n("Transparent has no panel") : ""
             minimumValue: 0
             maximumValue: 50
             stepSize: 1
@@ -2033,6 +2042,7 @@ FocusScope {
             case "height":
                 return placeAround(root.stemGripCenter, 14, 20, "side")
             case "elevation":
+            case "noPanel":
                 return placeAround(root.dockGripCenter, 14, 20, "above")
             case "icons":
                 return placeAround(root.iconGripCenter, 14, 20, root.uprightDock ? "away" : "above")

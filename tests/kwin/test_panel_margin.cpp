@@ -63,6 +63,7 @@
 #include "shell/dockvisibilitycontroller.h"
 #include "shell/multidockmanager.h"
 #include "shell/outputordermonitor.h"
+#include "style/backgroundstyle.h"
 #include "utils/inputregion.h"
 #include "utils/surfacegeometry.h"
 
@@ -1831,6 +1832,62 @@ TEST_CASE("The shadow strength resizes the dock only from and to zero", "[panel-
     settings->setShadowIntensity(0.0);
     settings->setShadowIntensity(0.5);
     CHECK(resized.count() == 0);
+}
+
+TEST_CASE("Transparent keeps no room for a panel shadow", "[panel-margin][shadow]")
+{
+    auto *settings = app().settings.get();
+    configure(0, 8, kEdgeBottom, true, false);
+    const auto restore = qScopeGuard([=,
+                                      enabled = settings->shadowEnabled(),
+                                      style = settings->backgroundStyle(),
+                                      panel = settings->shadowElevation(),
+                                      icons = settings->shadowIconElevation(),
+                                      lightY = settings->shadowLightY(),
+                                      lightZ = settings->shadowLightZ()] {
+        settings->setShadowEnabled(enabled);
+        settings->setBackgroundStyle(style);
+        settings->setShadowElevation(panel);
+        settings->setShadowIconElevation(icons);
+        settings->setShadowLightY(lightY);
+        settings->setShadowLightZ(lightZ);
+    });
+    // A low lamp below the dock throws the panel's shadow far up the screen.
+    settings->setShadowEnabled(true);
+    settings->setBackgroundStyle(static_cast<int>(krema::BackgroundStyleType::Tinted));
+    settings->setShadowElevation(50);
+    settings->setShadowIconElevation(0);
+    settings->setShadowLightY(300);
+    settings->setShadowLightZ(100);
+
+    auto manager = startDock();
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            auto *shell = manager->primaryShell();
+            return shell && shell->view()->isExposed();
+        },
+        kTimeoutMs));
+    auto *view = manager->primaryShell()->view();
+    const int room = view->shadowOverflow();
+    const int height = view->height();
+    REQUIRE(room > 0);
+
+    settings->setBackgroundStyle(static_cast<int>(krema::BackgroundStyleType::Transparent));
+    CHECK(view->shadowOverflow() == 0);
+    CHECK(view->height() < height);
+    CHECK(settings->shadowElevation() == 50);
+    // The icons' shadows fall as if the panel lay on the desktop.
+    settings->setShadowIconElevation(20);
+    const int overTransparent = view->iconShadowOverflow();
+    CHECK(overTransparent > 0);
+    settings->setShadowElevation(10);
+    CHECK(view->iconShadowOverflow() == overTransparent);
+    settings->setShadowElevation(50);
+    settings->setShadowIconElevation(0);
+
+    settings->setBackgroundStyle(static_cast<int>(krema::BackgroundStyleType::Tinted));
+    CHECK(view->shadowOverflow() == room);
+    CHECK(view->height() == height);
 }
 
 TEST_CASE("Screen-edge zone-0 panel shifts the shadow boundary without changing the visible gap", "[panel-margin][shadow]")

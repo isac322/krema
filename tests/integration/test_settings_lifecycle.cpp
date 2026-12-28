@@ -481,6 +481,23 @@ bool laidOut(QQuickWindow *window)
         kTimeoutMs);
 }
 
+// Waits until the page of the settings window @p dialog has its final place, so
+// that a position read from it is still right when it is pressed.
+bool pageAtRest(QQuickWindow *dialog)
+{
+    const auto *loader = dialog->findChild<QQuickItem *>(QStringLiteral("settingsPageLoader"));
+    // KWin fits a new window to the screen, and activates it last.
+    return loader
+        && QTest::qWaitForWindowActive(dialog, kTimeoutMs)
+        // The page fades in while it slides to its place.
+        && QTest::qWaitFor(
+               [loader] {
+                   return loader->opacity() == 1.0;
+               },
+               kTimeoutMs)
+        && laidOut(dialog);
+}
+
 DockShell *shellForOutput(const QString &name)
 {
     for (auto *shell : app().manager->shells()) {
@@ -1424,6 +1441,8 @@ TEST_CASE("The shadow of the light scene keeps its resolution during a drag", "[
             return scene && !scene->property("parked").toBool() && settingsShowsAccessible(dialog, QStringLiteral("Icon elevation"));
         },
         kTimeoutMs));
+    // The grip moves with the window's size, farther than a press may miss it.
+    REQUIRE(pageAtRest(dialog));
     const QPointer<QQuickItem> shadow = findItem(scene, [](QQuickItem *item) {
         return item->property("neededMargin").isValid();
     });
@@ -1638,15 +1657,7 @@ TEST_CASE("Parabolic zoom in a settings preview keeps the panel still under a mo
             return loader->property("status").toInt() == 1 /* Loader.Ready */ && loader->property("item").value<QQuickItem *>();
         },
         kTimeoutMs));
-    // KWin fits a new window to the screen, and activates it last.
-    REQUIRE(QTest::qWaitForWindowActive(dialog, kTimeoutMs));
-    // The page fades in while it slides to its place.
-    REQUIRE(QTest::qWaitFor(
-        [loader] {
-            return loader->opacity() == 1.0;
-        },
-        kTimeoutMs));
-    REQUIRE(laidOut(dialog));
+    REQUIRE(pageAtRest(dialog));
 
     // The stage's miniature: the largest visible MiniDock in the page's
     // visual tree that zooms. The one on the "Background players" card does not.

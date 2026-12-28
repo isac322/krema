@@ -22,51 +22,26 @@ if [ "$1" = --cache ]; then
     shift 2
 fi
 
-scratch=$(mktemp -d)
-kwin_pid=
-bus_pid=
-# Prints the PIDs of what KWin and the bus leave behind: services, and KIO
-# workers, which programs start detached. All they share is the environment.
-# Looks at every thread: one can still write a file after the first has ended.
-leftovers() {
-    grep -lsFxz "KREMA_TEST_SESSION=$scratch" /proc/[0-9]*/task/*/environ | cut -d/ -f3 | sort -u
-}
-# The whole session has to end before its directory is removed: rm, and with it
-# a passed test, fails when something still writes there.
-cleanup() {
-    trap '' INT TERM # a second one must not stop this half-way
-    # These two have nothing to save. Must not fail: under set -e a failing
-    # kill/wait (KWin already gone) would end the trap here.
-    for pid in $kwin_pid $bus_pid; do
-        kill -KILL "$pid" 2>/dev/null || true
-        wait "$pid" 2>/dev/null || true
-    done
-    # The others get SIGTERM and 5 s: xdg-document-portal has to unmount
-    # runtime/doc, and rm fails on what a killed one leaves mounted.
-    unset KREMA_TEST_SESSION # or grep finds itself
-    tries=0
-    while pids=$(leftovers) && [ -n "$pids" ]; do
-        # shellcheck disable=SC2086 # one word per PID
-        if [ "$tries" -eq 0 ]; then
-            kill $pids 2>/dev/null || true
-        elif [ "$tries" -ge 100 ]; then
-            kill -KILL $pids 2>/dev/null || true
-        fi
-        tries=$((tries + 1))
-        sleep 0.05
-    done
-    rm -rf "$scratch"
-}
-trap cleanup EXIT
-trap 'exit 1' INT TERM
+# The outer half makes the directory of the session and removes it. In between,
+# subreaper.py runs the inner half and ends everything that it started: rm, and
+# with it a passed test, fails when something still writes there.
+if [ "$1" != --inner ]; then
+    command -v python3 >/dev/null || { echo "$0 needs python3 (tests/subreaper.py)" >&2; exit 1; }
+    scratch=$(mktemp -d)
+    trap 'rm -rf "$scratch"' EXIT
+    trap 'exit 1' INT TERM
+    status=0
+    KREMA_TEST_SESSION="$scratch" python3 "$(dirname "$0")/subreaper.py" sh "$0" --inner "$@" || status=$?
+    exit "$status"
+fi
+shift
+scratch=$KREMA_TEST_SESSION
 
 export XDG_RUNTIME_DIR="$scratch/runtime"
 export XDG_CONFIG_HOME="$scratch/config"
 export XDG_DATA_HOME="$scratch/data"
 export XDG_CACHE_HOME="$scratch/cache"
 export XDG_STATE_HOME="$scratch/state"
-# Everything in the session inherits this (see leftovers).
-export KREMA_TEST_SESSION="$scratch"
 mkdir -p "$XDG_RUNTIME_DIR" "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "$XDG_STATE_HOME"
 chmod 700 "$XDG_RUNTIME_DIR"
 # WAYLAND_SOCKET is an open connection and wins over WAYLAND_DISPLAY.
@@ -81,8 +56,7 @@ export QT_FORCE_STDERR_LOGGING=1
 export KWIN_WAYLAND_NO_PERMISSION_CHECKS=1
 
 # The address is written once the bus accepts connections. Services the bus
-# starts inherit its output and can outlive it (plasma_waitforname, 60 s):
-# with the output of this script, CTest would wait for them.
+# starts inherit its output, which is shown only when the test fails.
 export DBUS_SESSION_BUS_ADDRESS="unix:path=$scratch/bus"
 dbus-daemon --session --nofork --address="$DBUS_SESSION_BUS_ADDRESS" --print-address=3 3>"$scratch/bus-address" >"$scratch/bus.log" 2>&1 &
 bus_pid=$!
@@ -134,4 +108,6 @@ if [ "$test_status" -ne 0 ]; then
         tail -n 50 "$scratch/bus.log"
     } >&2 || true
 fi
+# Before the bus: KWin can hang if the bus goes away while it ends.
+kill -KILL "$kwin_pid" 2>/dev/null || true
 exit "$test_status"

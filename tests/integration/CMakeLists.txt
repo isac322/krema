@@ -5,6 +5,7 @@
 # KWin virtual compositor (see tests/run-with-kwin.sh).
 find_program(KWIN_WAYLAND_EXECUTABLE kwin_wayland)
 find_program(DBUS_DAEMON_EXECUTABLE dbus-daemon)
+find_program(KREMA_TEST_PYTHON_EXECUTABLE python3)
 find_package(Qt6 REQUIRED COMPONENTS Test DBus)
 
 set(CMAKE_AUTOMOC ON)
@@ -130,7 +131,7 @@ if(DBUS_DAEMON_EXECUTABLE)
     )
 endif()
 
-if(KWIN_WAYLAND_EXECUTABLE AND DBUS_DAEMON_EXECUTABLE)
+if(KWIN_WAYLAND_EXECUTABLE AND DBUS_DAEMON_EXECUTABLE AND KREMA_TEST_PYTHON_EXECUTABLE)
     # The programs refuse to list their cases, too, outside the private session.
     krema_discover_grouped_tests(krema_integration_tests
         GROUPS 4
@@ -180,6 +181,6 @@ if(KWIN_WAYLAND_EXECUTABLE AND DBUS_DAEMON_EXECUTABLE)
     )
     set_tests_properties(krema_integration_test_isolation PROPERTIES TIMEOUT 300)
 else()
-    message(STATUS "kwin_wayland or dbus-daemon not found: krema_integration_tests is built but not registered with CTest")
+    message(STATUS "kwin_wayland, dbus-daemon or python3 not found: krema_integration_tests is built but not registered with CTest")
 endif()
 

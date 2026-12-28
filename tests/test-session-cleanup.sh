@@ -14,12 +14,13 @@ trap 'rm -rf "$work"' EXIT
 export TMPDIR="$work" # for the directories of the sessions
 failed=0
 
-# program <signal the worker ignores> <exit status, or "run" to run on>
+# program <what the worker does on SIGTERM> <exit status, or "run" to run on>
 # Leaves a process behind that is detached and writes into the session's
 # directory, like a KIO worker.
 cat >"$work/program" <<'PROGRAM'
 #!/bin/sh
-setsid sh -c 'trap "" "$1"; while mkdir -p "$XDG_CONFIG_HOME/worker"; do sleep 0.01; done' - "$1" >/dev/null 2>&1 &
+export worker='while mkdir -p "$XDG_CONFIG_HOME/worker"; do sleep 0.01; done'
+setsid sh -c "trap '$1' TERM; $worker" >/dev/null 2>&1 &
 while [ ! -e "$XDG_CONFIG_HOME/worker" ]; do sleep 0.01; done
 [ "$2" = run ] || exit "$2"
 : >"$TMPDIR/running"
@@ -37,7 +38,7 @@ expect() {
     session=$!
     if [ "$signal" != - ]; then
         while [ ! -e "$work/running" ] && kill -0 "$session" 2>/dev/null; do sleep 0.05; done
-        kill -s "$signal" -- "-$session"
+        kill -s "$signal" -- "-$session" || true
     fi
     status=0
     wait "$session" || status=$?
@@ -57,13 +58,15 @@ expect() {
     failed=1
 }
 
-expect 0 - "$@" "$work/program" HUP 0
-expect 0 - "$@" "$work/program" TERM 0
-expect 7 - "$@" "$work/program" HUP 7
+expect 0 - "$@" "$work/program" exit 0
+expect 0 - "$@" "$work/program" "" 0
+# Starts another process while the session ends.
+expect 0 - "$@" "$work/program" 'setsid sh -c "$worker" & exit' 0
+expect 7 - "$@" "$work/program" exit 7
 for log in "lines of kwin_wayland log" "lines of dbus-daemon"; do
     grep -q "$log" "$work/log" || { echo "FAILED: no $log for a failed test" >&2; failed=1; }
 done
-expect 1 TERM "$@" "$work/program" HUP run
-expect 1 INT "$@" "$work/program" HUP run
+expect 1 TERM "$@" "$work/program" exit run
+expect 1 INT "$@" "$work/program" exit run
 
 exit "$failed"

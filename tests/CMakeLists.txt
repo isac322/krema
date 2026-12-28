@@ -65,7 +65,8 @@ set_tests_properties(krema_cli_license PROPERTIES
 #   advertised --desktopfile option overrides it.
 find_program(KWIN_WAYLAND_EXECUTABLE kwin_wayland)
 find_program(DBUS_DAEMON_EXECUTABLE dbus-daemon)
-if(KWIN_WAYLAND_EXECUTABLE AND DBUS_DAEMON_EXECUTABLE)
+find_program(KREMA_TEST_PYTHON_EXECUTABLE python3)
+if(KWIN_WAYLAND_EXECUTABLE AND DBUS_DAEMON_EXECUTABLE AND KREMA_TEST_PYTHON_EXECUTABLE)
     # For the tests that every program refuses to run outside the session.
     add_library(krema_many_starts MODULE manystarts.c)
     target_link_libraries(krema_many_starts PRIVATE ${CMAKE_DL_LIBS})

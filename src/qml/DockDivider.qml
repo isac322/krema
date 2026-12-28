@@ -65,7 +65,11 @@ Rectangle {
     // close its gap toward the middle once it is off the dock.
     property real gapShift: {
         const source = dock._dragSourceIndex
-        if (dock._dragOutside) return source < boundary ? -dock._slotPitch / 2 : dock._slotPitch / 2
+        if (dock._dragOutside) {
+            // The app menu button's own offset already has its half of the way.
+            if (itemBehind === dock.appMenuButton) return -dock._slotPitch / 4
+            return source < boundary ? -dock._slotPitch / 2 : dock._slotPitch / 2
+        }
         // Only Trash changes sides. Dropped right at the boundary, it joins the
         // pinned apps.
         if (atEnd || source < 0 || source !== DockModel.trashIndex) return 0

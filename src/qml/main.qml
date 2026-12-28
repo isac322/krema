@@ -86,6 +86,12 @@ Item {
         return (taskZoneBoundary >= 0 && index >= taskZoneBoundary ? taskZoneGap : 0)
             + (restBoundary >= 0 && index >= restBoundary ? restGap : 0)
     }
+    // Space between an icon and the divider in front of the entry at @p index;
+    // -1 without one.
+    function _dividerMarginBefore(index) {
+        const percent = index === taskZoneBoundary ? _launchersMargin : index === restBoundary ? _restMargin : -1
+        return index < 0 || percent < 0 ? -1 : (Dividers.space(_iconSize, percent) - 1) / 2
+    }
     property string hoveredName: ""
 
     // The row for DockView to fit the icon size to.
@@ -1349,11 +1355,17 @@ Item {
             const centre = item.itemCenterX
             const { scale, offset } = _geometryIn(layout, item)
             const drawnDist = Math.abs(cursor - centre - offset)
+            const isBehind = cursor > centre + offset
             const half = (halfIcon + item.drawnSwell) * scale
             const sticky = inPlace && item === current
-            let rank = drawnDist <= half ? 2 : 0
-            if (rank < bestRank
-                    || (rank === 0 && drawnDist > (!inPlace ? half + halfSpacing : sticky ? half * (1 + hysteresis) : half)))
+            let reach = !inPlace ? half + halfSpacing : sticky ? half * (1 + hysteresis) : half
+            // The line of a divider belongs to no icon: its pixel starts where
+            // the margin of the icon in front of it ends.
+            const margin = _dividerMarginBefore(isBehind ? i + 1 : i)
+            if (margin >= 0) reach = Math.min(reach, half + margin)
+            const reaches = distance => margin >= 0 && isBehind ? drawnDist < distance : drawnDist <= distance
+            let rank = reaches(half) ? 2 : 0
+            if (rank < bestRank || (rank === 0 && !reaches(reach)))
                 continue
             let dist = Math.abs(cursor - centre)
             if (inPlace)

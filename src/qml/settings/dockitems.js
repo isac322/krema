@@ -138,6 +138,47 @@ function shifted(layout, distance) {
     return result
 }
 
+/// `layout` with places on the panel that count in icons. `size` and `start`
+/// stay in pixels.
+function onPanel(layout) {
+    const place = zone => zone ? { x: (zone.x - layout.start) / layout.size, width: zone.width / layout.size } : null
+    const result = { size: layout.size, start: layout.start, length: layout.length / layout.size, x: {}, dividers: {}, zones: {} }
+    for (const key in layout.x) result.x[key] = (layout.x[key] - layout.start) / layout.size
+    for (const name in layout.dividers) result.dividers[name] = place(layout.dividers[name])
+    for (const name in layout.zones) result.zones[name] = place(layout.zones[name])
+    return result
+}
+
+/// Whether both, from onPanel(), have the same things at the same places.
+function isSame(a, b) {
+    const near = (p, q) => Math.abs(p - q) < 1e-6
+    const nearPlaces = (p, q) => p && q ? near(p.x, q.x) && near(p.width, q.width) : !p && !q
+    return near(a.length, b.length) && Object.keys(a.x).length === Object.keys(b.x).length
+        && Object.keys(b.x).every(key => key in a.x && near(a.x[key], b.x[key]))
+        && Object.keys(b.dividers).every(name => nearPlaces(a.dividers[name], b.dividers[name]))
+        && Object.keys(b.zones).every(name => nearPlaces(a.zones[name], b.zones[name]))
+}
+
+/// From `a` to `b`, both from onPanel(), at `progress` 0 to 1. All that `b` has
+/// is on the panel at any progress, as it is at both ends: an item that `a`
+/// lacks comes out from behind the one in front of it, and a space starts at the
+/// place on the panel of `a` that is closest to its own.
+function between(a, b, progress) {
+    const mix = (from, to) => from + (to - from) * progress
+    const inside = (x, width) => Math.max(0, Math.min(x, a.length - width))
+    const place = (from, to) => !to ? null
+        : { x: mix(from ? from.x : inside(to.x, to.width), to.x), width: mix(from ? from.width : Math.min(to.width, a.length), to.width) }
+    const result = { size: mix(a.size, b.size), start: mix(a.start, b.start), length: mix(a.length, b.length), x: {}, dividers: {}, zones: {} }
+    let start = NaN // of the item in front; the keys are in the order of the dock
+    for (const key in b.x) {
+        start = key in a.x ? a.x[key] : isNaN(start) ? inside(b.x[key], 1) : start
+        result.x[key] = mix(start, b.x[key])
+    }
+    for (const name in b.dividers) result.dividers[name] = place(a.dividers[name], b.dividers[name])
+    for (const name in b.zones) result.zones[name] = place(a.zones[name], b.zones[name])
+    return result
+}
+
 /// The entry of `candidates` whose `position(candidate)` is closest to `x`.
 function closest(candidates, x, position) {
     let best = null

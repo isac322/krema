@@ -88,6 +88,28 @@ DesktopStage {
         _slide(() => { _scroll = Math.max(0, Math.min(_overflow, _offset + distance)) })
     }
 
+    // What is drawn. All parts of the dock take their place and size from here,
+    // so that none is ahead of another when items come and go, change places or
+    // get smaller. The stage only changes the size of an icon and the start of
+    // the panel: that applies at once.
+    readonly property var drawn: _progress < 1 ? DockItems.between(_from, _to, _progress) : _to
+    readonly property var _target: DockItems.onPanel(layout)
+    property var _from: null
+    property var _to: _target // replaced on the first change
+    property real _progress: 1
+    Glide { id: progressGlide; target: stage; property: "_progress"; to: 1 }
+    on_TargetChanged: {
+        if (_pulled || !_glides) {
+            progressGlide.stop()
+            _progress = 1
+        } else if (!DockItems.isSame(_to, _target)) {
+            _from = drawn
+            _progress = 0
+            progressGlide.restart()
+        }
+        _to = _target
+    }
+
     // The dock moves over the stage as one. What `change` does to its place
     // happens over a moment, by a distance that goes back to 0.
     property real _lag: 0
@@ -316,7 +338,9 @@ DesktopStage {
         exactKey: !DockSettings.dividerMarginsSeparate ? "dividerMargin"
             : divider === "launchers" ? "launchersDividerMargin" : "restDividerMargin"
         suffix: i18nc("@label unit, percent of the icon size", "%")
-        visible: shown && !stage.dragged && !itemBar.visible
+        visible: shown && !stage.dragged
+        // Makes way for the bar of the focused item, but Tab still gets here.
+        opacity: itemBar.visible && !active ? 0 : 1
         value: margin
         minimumValue: 0
         maximumValue: 100
@@ -325,7 +349,8 @@ DesktopStage {
             : value <= 40 ? i18nc("@info space around a divider", "Comfortable") : i18nc("@info space around a divider", "Wide")
         kind: StageHandle.HorizontalGrip
         path: percent => Qt.point(stage.marginEdge(divider, percent, 1), 0)
-        centerX: panel.x + stage.marginEdge(divider, margin, 1) - stage._side - stage.layout.start
+        readonly property var place: stage.drawn.dividers[divider]
+        centerX: panel.x + (place ? place.x + place.width : 0) * stage.drawn.size
         centerY: panel.y - 16
         onMoved: percent => {
             stage.setMargin(divider, Math.round(percent))
@@ -366,26 +391,21 @@ DesktopStage {
         Accessible.role: Accessible.Grouping
         Accessible.name: i18n("Items in the dock")
 
-        // The dock. Its icons, labels and dividers are inside it, so that
-        // nothing the stage does can take them apart. Their places along it
-        // count in icons and glide when the order or a margin changes; the
-        // place on the stage and the size of an icon follow the stage at once.
+        // The dock. Its icons, labels and dividers are inside it, at the places
+        // of `drawn`, so that nothing the stage does can take them apart.
         Rectangle {
             id: panel
-
-            property real length: stage.layout.length / stage.layout.size
-            Behavior on length { enabled: stage._glides && !stage._pulled; Glide {} }
 
             readonly property color base: DockSettings.backgroundStyle === 2 && !DockSettings.useSystemColor ? DockSettings.tintColor
                 : DockSettings.useAccentColor ? SettingsWindow.accentPanelColor : SettingsWindow.systemPanelColor
             readonly property bool isDark: Kirigami.ColorUtils.brightnessForColor(base) === Kirigami.ColorUtils.Dark
             readonly property color ink: isDark ? "white" : "black"
 
-            x: (stage._pulled || stage._overflow > 0 ? stage._side + stage.layout.start : (stage.width - width) / 2) + stage._lag
+            x: stage._side + stage.drawn.start + stage._lag
             y: Math.round(Math.max(dockRow.above, (parent.height - stage.bottomInset - height - dockRow.above - dockRow.below) / 2 + dockRow.above))
-            width: length * stage.layout.size
-            height: Math.round(stage.layout.size * 1.4)
-            radius: Math.min(height / 2, DockSettings.cornerRadius * stage.layout.size / DockSettings.iconSize)
+            width: stage.drawn.length * stage.drawn.size
+            height: Math.round(stage.drawn.size * 1.4)
+            radius: Math.min(height / 2, DockSettings.cornerRadius * stage.drawn.size / DockSettings.iconSize)
             // Never fainter than what is on it needs.
             color: Qt.alpha(base, Math.max(0.75, DockSettings.backgroundOpacity))
             border.width: 1
@@ -403,18 +423,16 @@ DesktopStage {
                     id: caption
 
                     required property var modelData
-                    readonly property var place: stage.layout.zones[modelData.zone]
+                    readonly property var place: stage.drawn.zones[modelData.zone]
 
                     // In the middle of what the stage shows of its zone.
-                    readonly property real _start: (place?.x ?? 0) - stage.layout.start
+                    readonly property real _start: (place?.x ?? 0) * stage.drawn.size
+                    readonly property real _end: _start + (place?.width ?? 0) * stage.drawn.size
                     readonly property real _from: stage._overflow > 0 ? Math.max(stage._side - panel.x, _start) : _start
-                    readonly property real _to: stage._overflow > 0 ? Math.min(stage.width - stage._side - panel.x, _start + (place?.width ?? 0))
-                        : _start + (place?.width ?? 0)
-                    property real centre: (_from + _to) / 2 / stage.layout.size
-                    Behavior on centre { enabled: stage._glides && !stage._pulled && stage._overflow <= 0; Glide {} }
+                    readonly property real _to: stage._overflow > 0 ? Math.min(stage.width - stage._side - panel.x, _end) : _end
 
                     visible: place !== null && _to > _from
-                    x: Math.round(centre * stage.layout.size - width / 2)
+                    x: Math.round((_from + _to) / 2 - width / 2)
                     y: panel.height + Kirigami.Units.smallSpacing * 2
                     width: captionLabel.implicitWidth + Kirigami.Units.largeSpacing * 2
                     height: captionLabel.implicitHeight + Kirigami.Units.smallSpacing
@@ -435,7 +453,7 @@ DesktopStage {
                     id: space
 
                     required property string modelData
-                    readonly property var place: stage.layout.dividers[modelData]
+                    readonly property var place: stage.drawn.dividers[modelData]
                     readonly property bool divided: modelData === "launchers" ? DockSettings.separateLaunchers : DockSettings.separateRest
                     /// Accessible name, also of the card below the stage.
                     readonly property string name: modelData === "launchers" ? i18n("Divider after pinned apps") : i18n("Divider before the end")
@@ -444,13 +462,16 @@ DesktopStage {
                         if (modelData === "launchers") DockSettings.separateLaunchers = !divided
                         else DockSettings.separateRest = !divided
                     }
-                    onActiveFocusChanged: if (activeFocus && place) stage._reveal(stage._side + place.x, place.width)
+                    onActiveFocusChanged: {
+                        const target = stage.layout.dividers[modelData]
+                        if (activeFocus && target) stage._reveal(stage._side + target.x, target.width)
+                    }
 
                     visible: place !== null && !stage.dragged
-                    property real centre: place ? (place.x + place.width / 2 - stage.layout.start) / stage.layout.size : 0
-                    Behavior on centre { enabled: stage._glides && !stage._pulled; Glide {} }
-                    x: centre * stage.layout.size - width / 2
-                    width: Math.max(place?.width ?? 0, 18)
+                    x: (place ? place.x + place.width / 2 : 0) * stage.drawn.size - width / 2
+                    // With little or no margin it takes its part of the icons beside it.
+                    width: Math.max((place?.width ?? 0) * stage.drawn.size, Math.min(18, stage.drawn.size * 0.375))
+                    z: 2
                     height: panel.height
                     activeFocusOnTab: true
 
@@ -484,7 +505,7 @@ DesktopStage {
                         visible: space.divided
                         anchors.centerIn: parent
                         width: 1
-                        height: stage.layout.size
+                        height: stage.drawn.size
                         color: Dividers.ink(panel.isDark)
                     }
                     Column {
@@ -492,7 +513,7 @@ DesktopStage {
                         anchors.centerIn: parent
                         spacing: 3
                         Repeater {
-                            model: Math.max(0, Math.floor(stage.layout.size / 6))
+                            model: Math.max(0, Math.floor(stage.drawn.size / 6))
                             Rectangle { width: 1; height: 3; color: Qt.alpha(panel.ink, 0.35) }
                         }
                     }
@@ -604,14 +625,29 @@ DesktopStage {
                         return ""
                     }
 
-                    width: stage.layout.size
+                    width: stage.drawn.size
                     height: width
-                    // Its place along the dock and off its middle; held, under the pointer.
-                    property real place: held ? (stage.dragPoint.x - panel.x) / width - 0.5
-                        : ((stage.layout.x[key] ?? stage.layout.start) - stage.layout.start) / width
-                    property real lift: held ? (stage.dragPoint.y - panel.y - panel.height / 2) / height : 0
-                    Behavior on place { enabled: stage._glides && !slot.held && !stage._pulled; Glide {} }
-                    Behavior on lift { enabled: stage._glides && !slot.held; Glide {} }
+                    // Held, it is under the pointer; let go, it comes to its place
+                    // from there. `away` is that distance, in icons.
+                    readonly property point _home: Qt.point(stage.drawn.x[key] ?? 0, 0)
+                    readonly property point _pointed: Qt.point((stage.dragPoint.x - panel.x) / width - 0.5,
+                                                               (stage.dragPoint.y - panel.y - panel.height / 2) / height)
+                    property point away: Qt.point(0, 0)
+                    onHeldChanged: {
+                        awayGlide.stop()
+                        away = held ? Qt.point(0, 0) : Qt.point(_pointed.x - _home.x, _pointed.y)
+                        if (!held) awayGlide.start()
+                    }
+                    PropertyAnimation {
+                        id: awayGlide
+                        target: slot
+                        property: "away"
+                        to: Qt.point(0, 0)
+                        duration: Kirigami.Units.shortDuration
+                        easing.type: Easing.OutCubic
+                    }
+                    readonly property real place: held ? _pointed.x : _home.x + away.x
+                    readonly property real lift: held ? _pointed.y : away.y
                     x: place * width
                     y: (panel.height - height) / 2 + lift * height
                     z: held ? 5 : activeFocus ? 1 : 0
@@ -754,7 +790,8 @@ DesktopStage {
             kind: StageHandle.HorizontalGrip
             bubbleBelow: true
             path: count => Qt.point(endAt(count), 0)
-            centerX: panel.x + endAt(DockSettings.recentAppsCount) - stage._side - stage.layout.start
+            // The end of the last one as it is drawn.
+            centerX: panel.x + ((stage.drawn.x["recent:" + (DockSettings.recentAppsCount - 1)] ?? 0) + 1) * stage.drawn.size
             centerY: panel.y + panel.height + 14
             onMoved: count => {
                 DockSettings.recentAppsCount = Math.round(count)

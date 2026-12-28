@@ -26,7 +26,7 @@ Item {
 
         function sample() {
             const origin = panel.mapToItem(stage, 0, 0)
-            const size = stage.layout.size
+            const size = T.findFirst(stage, o => o.dockItem !== undefined).width
             seen.push({ height: stage.height, width: stage.width, y: origin.y, x: origin.x, extent: panel.width, depth: panel.height,
                         parts: parts.map(part => {
                             const p = part.mapToItem(stage, part.width / 2, part.height / 2)
@@ -34,6 +34,32 @@ Item {
                         }) })
         }
         onTriggered: sample()
+    }
+
+    // Whatever stands past an end of the panel, in each frame.
+    FrameAnimation {
+        id: ends
+
+        property var stage: null
+        property var panel: null
+        property int seen: 0
+        property var lengths: []
+        property var strays: []
+
+        onTriggered: {
+            ++seen
+            lengths.push(panel.width)
+            const left = panel.mapToItem(stage, 0, 0).x
+            const check = (what, from, to) => {
+                if (from < left - 0.01 || to > left + panel.width + 0.01)
+                    strays.push(what + " " + from.toFixed(1) + ".." + to.toFixed(1) + " in frame " + seen + ", panel " + left.toFixed(1) + ".." + (left + panel.width).toFixed(1))
+            }
+            for (const o of T.findAll(stage, o => o.visible && (o.dockItem !== undefined || o.divided !== undefined || o.centerX !== undefined))) {
+                const x = o.mapToItem(stage, 0, 0).x
+                if (o.dockItem !== undefined) check(o.dockItem.key, x, x + o.width)
+                else check(o.settingName ?? o.modelData, x + o.width / 2, x + o.width / 2)
+            }
+        }
     }
 
     TestCase {
@@ -139,6 +165,91 @@ Item {
                 if (!middle.has(frame.height)) middle.set(frame.height, frame.y + frame.depth / 2)
                 fuzzyCompare(frame.y + frame.depth / 2, middle.get(frame.height), 1, "one place for each height, frame " + n)
             }
+        }
+
+        function test_partsStayBetweenTheEnds_data() {
+            const rows = []
+            const many = Array.from({ length: 19 }, (_, i) => "applications:app" + i + ".desktop")
+            const change = values => () => Object.assign(DockSettings, values)
+            for (const crowded of [false, true]) {
+                const apps = crowded ? many : urls(pins)
+                for (const [tag, there, back] of [
+                    ["recent apps", { recentAppsCount: 10 }, { recentAppsCount: 1 }],
+                    ["app menu card", { appMenuEnabled: false }, { appMenuEnabled: true }],
+                    ["recent apps card", { showRecentApps: false }, { showRecentApps: true }],
+                    ["Trash card", { showTrash: false }, { showTrash: true }],
+                    ["players card", { backgroundPlayers: false }, { backgroundPlayers: true }],
+                    ["pin and undo", { pinnedLaunchers: apps.concat(["applications:new.desktop"]) }, { pinnedLaunchers: apps }],
+                    ["remove and undo", { pinnedLaunchers: apps.slice(1) }, { pinnedLaunchers: apps }],
+                    ["dividers", { separateLaunchers: false, separateRest: false }, { separateLaunchers: true, separateRest: true }],
+                    ["margin", { dividerMargin: 90 }, { dividerMargin: 0 }],
+                    ["Trash moves", { trashSlot: 0 }, { trashSlot: -1 }],
+                    ["everything goes", { pinnedLaunchers: apps.slice(0, 1), showTrash: false, appMenuEnabled: false, showRecentApps: false },
+                                        { pinnedLaunchers: apps, showTrash: true, appMenuEnabled: true, showRecentApps: true }]
+                ]) rows.push({ tag: tag + (crowded ? ", crowded" : ""), apps: apps, there: change(there), back: change(back) })
+            }
+            return rows
+        }
+
+        // Items come and go, and the icons get smaller when they no longer fit:
+        // in no frame is a part past an end of the panel.
+        function test_partsStayBetweenTheEnds(data) {
+            Object.assign(DockSettings, { showTrash: true, appMenuEnabled: true, showRecentApps: true, recentAppsCount: 1, backgroundPlayers: true,
+                                          separateLaunchers: true, separateRest: true, pinnedLaunchers: data.apps })
+            wait(400)
+            Object.assign(ends, { stage: stage, panel: T.findFirst(stage, o => o.isDark !== undefined), seen: 0, strays: [], lengths: [] })
+            ends.start()
+            data.there()
+            wait(250)
+            data.back()
+            wait(60) // turns back halfway
+            data.there()
+            wait(60)
+            data.back()
+            wait(250)
+            ends.stop()
+            verify(ends.seen > 15, ends.seen + " frames")
+            verify(new Set(ends.lengths).size > 3 || data.tag.startsWith("Trash moves"), "nothing glided: " + ends.lengths)
+            compare(ends.strays, [])
+        }
+
+        // Without a margin the icons beside a divider touch it.
+        function test_dividerWithoutMarginCanBeClicked_data() {
+            return [{ tag: "large icons", count: 5 }, { tag: "small icons", count: 30 }]
+        }
+        function test_dividerWithoutMarginCanBeClicked(data) {
+            Object.assign(DockSettings, { separateLaunchers: true, dividerMargin: 0,
+                                          pinnedLaunchers: Array.from({ length: data.count }, (_, i) => "applications:app" + i + ".desktop") })
+            wait(400)
+            const divider = space("launchers")
+            const size = stage.layout.size
+            verify(divider.width >= 6 && divider.width < size / 2, "takes " + divider.width + " of icons of " + size)
+            mouseClick(divider)
+            compare(DockSettings.separateLaunchers, false)
+            verify(stage._focusedItem === null)
+            // Most of the icon beside it is still the icon's.
+            DockSettings.separateLaunchers = true
+            wait(400)
+            const last = T.findAll(stage, o => o.dockItem?.kind === "pinned").sort((a, b) => b.x - a.x)[0]
+            mouseClick(last)
+            compare(stage._focusedItem, last)
+        }
+
+        // The bar of the focused item takes their place, but not their stop.
+        function test_tabReachesTheMarginHandles() {
+            Object.assign(DockSettings, { showTrash: true, separateLaunchers: true, separateRest: true, dividerMarginsSeparate: true })
+            wait(400)
+            const handles = ["Space around the divider after pinned apps", "Space around the divider before the end"].map(control)
+            verify(handles[0] && handles[1])
+            item("Kate").forceActiveFocus(Qt.TabFocusReason)
+            compare(handles.map(handle => handle.opacity), [0, 0])
+            for (const handle of handles) {
+                keyClick(Qt.Key_Tab)
+                verify(handle.activeFocus, "Tab went to " + root.Window.activeFocusItem)
+                compare(handle.opacity, 1)
+            }
+            keyClick(Qt.Key_Backtab)
+            verify(handles[0].activeFocus)
         }
 
         function test_dragReordersPinnedApps() {
@@ -422,7 +533,7 @@ Item {
             handle.moved(5)
             compare(DockSettings.recentAppsCount, 5)
             compare(recent(), 5)
-            verify(handle.centerX > x)
+            tryVerify(() => handle.centerX > x)
             control("Number of recent apps").moved(2)
             compare(recent(), 2)
 

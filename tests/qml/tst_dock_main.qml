@@ -2438,6 +2438,93 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             compare(dock._heldRestCount, -1)
         }
 
+        function test_lineBelongsToNoIcon_data() {
+            const rows = []
+            for (const edge of dockEdges())
+                for (const zoom of [1, 1.6])
+                    for (const style of [0, 1]) rows.push({ tag: edge.tag + ", zoom " + zoom + ", style " + style, edge: edge.edge, zoom: zoom, style: style })
+            return rows
+        }
+
+        // Without a margin the icons touch the line, and half their spacing
+        // reaches past it.
+        function test_lineBelongsToNoIcon(data) {
+            Object.assign(DockSettings, { dividerMargin: 0, iconSpacing: 4, maxZoomFactor: data.zoom, zoomStyle: data.style, zoomAnimationPreset: 3 })
+            root.width = 800
+            root.height = 600
+            DockView.edge = data.edge
+            const dock = makeSectionedDock()
+            for (const line of [separatorOf(dock), restSeparatorOf(dock)]) {
+                const p = line.mapToItem(stage, 0, 0)
+                const across = line.mapToItem(stage, line.width / 2, line.height / 2)
+                const at = offset => DockView.isVertical ? Qt.point(across.x, Math.round(p.y) + offset) : Qt.point(Math.round(p.x) + offset, across.y)
+                mouseMove(stage, at(0).x, at(0).y)
+                compare(dock.hoveredIndex, -1)
+                mouseClick(stage, at(0).x, at(0).y)
+                compare(DockActions.calls, [])
+                mouseClick(stage, at(0).x, at(0).y, Qt.RightButton)
+                compare(DockContextMenu.callsTo("showForTask").length, 0)
+                for (const [offset, index] of [[-1, line.boundary - 1], [1, line.boundary]]) {
+                    // From outside: an icon magnified in place covers the line.
+                    mouseMove(stage, 400, 300)
+                    tryCompare(dock, "hoveredIndex", -1)
+                    mouseMove(stage, at(offset).x, at(offset).y)
+                    compare(dock.hoveredIndex, index, "beside the line")
+                }
+                mouseMove(stage, 400, 300)
+                tryCompare(dock, "hoveredIndex", -1)
+            }
+        }
+
+        FrameAnimation {
+            id: dividerFrames
+            property var sample: null
+            property var seen: []
+            onTriggered: seen.push(sample())
+        }
+
+        function test_endDividerFollowsTheClosingGap_data() {
+            return [{ tag: "first app", index: 0 }, { tag: "app before the last", index: 2 }]
+        }
+
+        // An app is dragged off the dock, back, off again and let go, which
+        // removes it: the line stays in the middle between the last app and the
+        // app menu button in every frame.
+        function test_endDividerFollowsTheClosingGap(data) {
+            Object.assign(DockSettings, { previewEnabled: false, separateRest: true, appMenuEnabled: true, appMenuPosition: 1, maxZoomFactor: 1 })
+            addSeparatedTasks()
+            const dock = makeDock(4)
+            tryCompare(dock, "restBoundary", 4)
+            const line = restSeparatorOf(dock)
+            let last = items(dock)[3]
+            const button = menuButton(dock)
+            const middle = item => { const b = drawnBounds(item, dock); return b.x + b.width / 2 }
+            wait(400)
+            dividerFrames.seen = []
+            dividerFrames.sample = () => ({ off: middle(line) - (middle(last) + middle(button)) / 2, gap: middle(button) - middle(last) })
+            const start = dividerFrames.sample()
+            verify(Math.abs(start.off) <= 0.6, "at rest off by " + start.off)
+            dock._dragItem = items(dock)[data.index]
+            dividerFrames.start()
+            for (const outside of [true, false, true]) {
+                dock._dragOutside = outside
+                wait(300)
+            }
+            // As _endDrag() does; the mock model keeps what is removed.
+            dock._rearrange(() => {
+                DockModel.tasksModel.removeTask(data.index)
+                return true
+            }, order => order.splice(data.index, 1))
+            last = items(dock)[2]
+            dividerFrames.sample()
+            wait(500)
+            dividerFrames.stop()
+            compare([items(dock).length, dock.restBoundary, dock._dragOutside], [3, 3, false])
+            verify(dividerFrames.seen.length > 20)
+            const worst = Math.max(...dividerFrames.seen.map(frame => Math.abs(frame.off)))
+            verify(worst <= 0.6, "off by up to " + worst + " px")
+        }
+
         // Like any other gap between two icons.
         function test_separatorIsOnlyALine() {
             const dock = makeSectionedDock()

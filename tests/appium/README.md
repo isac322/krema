@@ -441,7 +441,7 @@ Tier 3 runs the Tier 2 Appium scenarios against installed distro packages.
 | CTX-001 | `test_04_context_menu.py::test_ctx001_right_click_opens_native_menu_at_the_item`; native `[context-menu]` integration test checks that Krema Settings... is the only dock-wide action | KWin, native QMenu | pending after #130 |
 | CTX-010 | `test_04_context_menu.py::test_ctx010_quit_krema_is_in_the_dock_menu` (empty/running-app variants), `test_ctx010_about_krema_is_the_second_dock_entry`; native `[context-menu]` test; QML routing tests at all four edges | KWin, native QMenu, QML input | pending after #130 |
 | CTX-011 | `test_04_context_menu.py::test_ctx011_keyboard_opens_dock_settings`; QML `test_keyboardMenus` | Real keyboard input, KWin, QML | Docker E2E pending |
-| CTX-012 | `test_04_context_menu.py::test_ctx012_padding_after_zoom_opens_dock_settings` (all edges, both zoom styles, spacing 0/4/64); `test_context_menu_geometry.py` | Real pointer input, KWin Settings window, unchanged saved pins | Docker E2E pending |
+| CTX-012 | `test_04_context_menu.py::test_ctx012_padding_after_zoom_opens_dock_settings` (all edges, both zoom styles, spacing 0/4/64), `test_ctx012_dock_menu_opens_after_an_open_preview` (all edges), `test_ctx012_dock_menu_opens_after_an_open_preview_on_the_second_output` (two outputs); `test_context_menu_geometry.py` | Real pointer input, KWin Settings window, unchanged saved pins | Docker E2E pending |
 | CTX-013 | `test_04_context_menu.py::test_ctx013_app_menu_opens_settings` (pinned launcher and running app) | Real pointer and keyboard input, KWin Settings window, kremarc | pass |
 | CTX-002 | `test_04_context_menu.py::test_ctx002_pin_keeps_the_app_in_the_dock_after_it_closes` | AT-SPI, kremarc | pass |
 | CTX-003 | `test_04_context_menu.py::test_ctx003_unpin_removes_a_closed_app`, `test_ctx003_unpinned_running_app_stays_until_it_closes` | AT-SPI, kremarc | pass |
@@ -771,7 +771,7 @@ AT-SPI lookup (XPath tags are role names with `_`: `tool_bar`, `button`,
 | `item(name)`, `wait_for_item(name, timeout=10)`, `wait_for_no_item(name, timeout=10)` | One dock item by accessible name. |
 | `focused_item() -> str \| None` | Name of the item with the `focused` state. |
 | `wait_keyboard_focus(surface="dock")` | Wait until KWin gives the surface keyboard focus (its window is KWin's active window). Call it before the first key after entering keyboard navigation: the `focused` state appears before KWin applies the layer surface's keyboard interactivity, and an earlier key goes to the previously active window. |
-| `preview_popup()`, `preview_visible() -> bool`, `thumbnails() -> list` | Preview `[popup menu]` (always in the tree, 0x0 while hidden) and its thumbnail buttons (name = window title). |
+| `preview_popup()`, `preview_visible() -> bool`, `thumbnails() -> list` | Preview `[popup menu]` (always in the tree, 0x0 while hidden) and its thumbnail buttons (name = window title). Each output's dock has its own popup: `preview_popup()` is the first, `preview_visible()` covers all. |
 | `settings() -> Element \| None` | The Settings window frame (`SETTINGS_XPATH`). |
 | `page_source() -> str` | Whole tree as XML. |
 | `has_state(element, state) -> bool` (module function) | `focused`, `showing`, `visible`, `focusable`, `sensitive`, `active`, ... |
@@ -828,7 +828,7 @@ Input and UI flows:
 | `click_item(name, button="left")`, `scroll_item(name, dy=15)` | Real pointer click or wheel on an item. |
 | `move_away(close_preview=True)` | Glide the pointer to the top centre, then wait for the preview popup to be dismissed (the item stays zoomed while the preview is open). `close_preview=False` only moves the pointer. |
 | `open_context_menu(name) -> kwin.Window` | Right-click and wait for the QMenu popup; returns its KWin window (screen geometry). |
-| `open_dock_context_menu() -> kwin.Window` | Right-click dock padding, including an empty dock; the caller must keep the dock visible. Returns its KWin popup. `DOCK_CONTEXT_MENU_ENTRIES` gives Settings..., About Krema, Quit Krema. |
+| `open_dock_context_menu() -> kwin.Window` | Right-click dock padding, including an empty dock; the caller must keep the dock visible. Goes through the output edge opposite the dock first, which no preview reaches, so it works with a preview open or about to open. Returns its KWin popup. `DOCK_CONTEXT_MENU_ENTRIES` gives Settings..., About Krema, Quit Krema. |
 | `open_dock_context_menu_keyboard(timeout=5) -> kwin.Window` | Invoke Focus Dock, wait for KWin compositor keyboard focus, press Shift+F10, and wait for a new native popup. Returns its KWin window. |
 | `choose_context_menu_entry(label, entries)` | Keyboard selection (Down x position, Return) in the open menu. |
 | `context_menu_entries(pinned, is_window, has_notifications=False, desktop_actions=()) -> list[str]` (module function) | Enabled menu entries in order, mirroring `src/models/dockcontextmenu.cpp`; `desktop_actions` are the app's visible .desktop actions, listed first. |

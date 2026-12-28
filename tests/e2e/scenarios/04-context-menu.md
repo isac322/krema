@@ -125,10 +125,11 @@ entries with the keyboard (Down/Return) or by position on a screenshot.
 3. Approach the leading inner padding from the desktop side and right-click.
 4. Select Settings..., then check both the settings window and saved pins.
 5. Repeat for Parabolic and In place zoom, spacing 0/4/64, and all four edges.
+6. Repeat with a running app whose window preview is open, on all four edges and on a second output's dock.
 
 **Expected:** The dock menu opens and Settings appears; application pinning is unchanged. The click remains inside the panel but outside delegate hit spans, including the secondary span when wide spacing expands a primary hit slot. If clearing hover auto-hides the dock, restore visibility without keyboard-selecting an icon before approaching the padding.
 
-**Automated:** tests/appium/test_04_context_menu.py::test_ctx012_padding_after_zoom_opens_dock_settings (24 pointer-interaction cases with an Always Visible fixture; Settings-window and saved-pin checks verify the routing effect); tests/appium/test_context_menu_geometry.py (inner padding and neutral-point constraints). The AutoHide visibility-restoration clause above remains manual. Rerunning the current helper is pending.
+**Automated:** tests/appium/test_04_context_menu.py::test_ctx012_padding_after_zoom_opens_dock_settings (24 pointer-interaction cases with an Always Visible fixture; Settings-window and saved-pin checks verify the routing effect); tests/appium/test_04_context_menu.py::test_ctx012_dock_menu_opens_after_an_open_preview (four edges); tests/appium/test_04_context_menu.py::test_ctx012_dock_menu_opens_after_an_open_preview_on_the_second_output; tests/appium/test_context_menu_geometry.py (inner padding and neutral-point constraints). The AutoHide visibility-restoration clause above remains manual. Rerunning the current helper is pending.
 
 ---
 

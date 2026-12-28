@@ -354,8 +354,9 @@ class Window:
     client_y: int
     client_width: int
     client_height: int
-    #: KWin's "normal window" type. Note: krema's layer-shell surfaces (dock,
-    #: preview) also report True; they have skip_taskbar=True and no desktops.
+    #: KWin's "normal window" type. False for krema's layer-shell surfaces,
+    #: which have skip_taskbar=True and no desktops. ``special_window`` is True
+    #: for its docks but not for its previews, which KWin types as tooltips.
     normal_window: bool
     dock: bool
     special_window: bool

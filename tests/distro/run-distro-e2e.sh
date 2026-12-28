@@ -190,7 +190,7 @@ pkg_dir="$here/.cache/packages/$target"
 shopt -s nullglob
 pkgs=("$pkg_dir"/*.rpm "$pkg_dir"/*.deb "$pkg_dir"/*.pkg.tar.zst)
 shopt -u nullglob
-if [[ "${KREMA_DISTRO_REBUILD_PACKAGE:-0}" == 1 || ${#pkgs[@]} -eq 0 ]]; then
+if [[ "${KREMA_DISTRO_REBUILD_PACKAGE:-0}" == 1 || ${#pkgs[@]} -eq 0 || ! -f "$pkg_dir/build-environment.txt" ]]; then
     t0=$(now)
     rm -rf "$pkg_dir"
     KREMA_DOCKER_PLATFORM="${KREMA_E2E_PLATFORM:-}" \

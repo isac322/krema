@@ -1709,6 +1709,30 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             compare(PreviewController.parentIndex, 1)
         }
 
+        // The preview would cover what the keyboard user reaches next, and only
+        // a hover closes it.
+        function test_windowOpenedDuringKeyboardNavigationOpensNoPreview() {
+            addTasks(["A"])
+            const dock = makeDock(1)
+            dock.startKeyboardNavigation()
+            compare(dock.hoveredIndex, 0)
+            addTasks(["B"])
+            tryVerify(() => items(dock).length === 2)
+            verify(!PreviewController.visible)
+        }
+
+        function test_windowOpenedUnderThePointerOpensPreview() {
+            addTasks(["A"])
+            const dock = makeDock(1)
+            // Before the hover delay, so that only the new window opens it.
+            DockSettings.previewHoverDelay = 60000
+            hoverItem(items(dock)[0])
+            verify(!PreviewController.visible)
+            addTasks(["B"])
+            tryCompare(PreviewController, "visible", true)
+            compare(PreviewController.parentIndex, 0)
+        }
+
         function test_tooltipShowsMarkupAsText() {
             const title = "<img src='x'><b>Bold</b>"
             DockSettings.previewEnabled = false

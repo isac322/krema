@@ -212,7 +212,7 @@ def drag_from_source(krema, path, aim, *, actions="both", key=None, payload="por
         after()
         # A drop on an app may have opened a window: wait for the source alone.
         wait_until(lambda: not any(w.pid == source.pid for w in kwin.windows()), message="drag source gone")
-        wait_stable(krema.item_names)
+        wait_stable(krema.item_names, at_rest=krema.at_rest)
         krema.move_away()
 
 
@@ -259,7 +259,7 @@ def confirm_dialog():
 def test_trash_receives_a_file_and_is_emptied(krema: Krema) -> None:
     # "Do not ask again" chosen in another KDE application.
     (krema.home / "config/kiorc").write_text("[Confirmations]\nConfirmEmptyTrash=false\n")
-    assert wait_stable(krema.item_names) == [*APPS, TRASH]
+    assert wait_stable(krema.item_names, at_rest=krema.at_rest) == [*APPS, TRASH]
     assert state(krema) == "Empty"
     pins = general(krema)["PinnedLaunchers"]
 
@@ -443,7 +443,7 @@ def test_flatpak_does_not_offer_the_trash(krema: Krema) -> None:
     try:
         krema.write_config(CONFIG)
         krema.start()
-        assert wait_stable(krema.item_names) == APPS
+        assert wait_stable(krema.item_names, at_rest=krema.at_rest) == APPS
         assert config.as_bool(general(krema)["ShowTrash"])
         krema.open_settings()
         krema.move_away()
@@ -452,7 +452,7 @@ def test_flatpak_does_not_offer_the_trash(krema: Krema) -> None:
         assert not has_state(switch, "enabled")
         krema.screenshot("flatpak-trash-switch")
         assert not has_state(switch, "checked")
-        assert not any(has_state(handle, "showing") for handle in krema.driver.find_elements("xpath", PLACE))
+        assert not any(has_state(handle, "showing") for handle in krema.find_all(PLACE))
     finally:
         krema.stop()
         info.unlink()
@@ -612,7 +612,7 @@ def test_file_drag_brings_the_dock_to_the_other_output(krema: Krema) -> None:
 
 @pytest.mark.kremarc(CONFIG)
 def test_trash_is_moved_by_drag_and_stays(krema: Krema) -> None:
-    assert wait_stable(krema.item_names) == [*APPS, TRASH]
+    assert wait_stable(krema.item_names, at_rest=krema.at_rest) == [*APPS, TRASH]
     pins = general(krema)["PinnedLaunchers"]
     # No hold: a press that rests for 800 ms, also because KWin stalls, opens the menu.
     inp.drag(krema.settled_item_center(TRASH), krema.settled_item_center(APPS[1]), steps=12, step_ms=30, hold_ms=0)
@@ -621,13 +621,13 @@ def test_trash_is_moved_by_drag_and_stays(krema: Krema) -> None:
     wait_until(lambda: general(krema).get("TrashSlot") == "1", message="TrashSlot saved")
     assert general(krema)["PinnedLaunchers"] == pins
     krema.restart()
-    assert wait_stable(krema.item_names) == moved
+    assert wait_stable(krema.item_names, at_rest=krema.at_rest) == moved
 
 
 @pytest.mark.kremarc(CONFIG)
 def test_trash_pressed_on_a_busy_machine_is_what_moves(krema: Krema) -> None:
     """The pointer is over a neighbor before krema handles the hold timer (DND-008)."""
-    assert wait_stable(krema.item_names) == [*APPS, TRASH]
+    assert wait_stable(krema.item_names, at_rest=krema.at_rest) == [*APPS, TRASH]
     start, end = krema.settled_item_center(TRASH), krema.settled_item_center(APPS[0])
     path = inp.line(start, end, 10)
     inp.move(*start)
@@ -650,7 +650,7 @@ def test_trash_pressed_on_a_busy_machine_is_what_moves(krema: Krema) -> None:
 
 @pytest.mark.kremarc({**CONFIG, "ShowTrash": False})
 def test_show_trash_switch(krema: Krema) -> None:
-    assert wait_stable(krema.item_names) == APPS
+    assert wait_stable(krema.item_names, at_rest=krema.at_rest) == APPS
     krema.open_settings()
     krema.move_away()
     open_page(krema, "Behavior")

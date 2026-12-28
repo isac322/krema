@@ -238,10 +238,10 @@ def test_dnd007_external_launcher_and_document_drops(krema, tmp_path):
     if capture:
         krema.screenshot("external-drop-baseline")
     for label, path in [("unknown", unknown), ("repeated-suffix", repeated)]:
-        before_names = wait_stable(krema.item_names)
+        before_names = wait_stable(krema.item_names, at_rest=krema.at_rest)
         external_drop(krema, path, env.TEST_APP_NAME, label)
         unchanged_for(krema, expected)
-        assert wait_stable(krema.item_names) == before_names
+        assert wait_stable(krema.item_names, at_rest=krema.at_rest) == before_names
         assert not receipt.exists(), "rejected desktop unexpectedly launched the document receiver"
         if capture:
             krema.screenshot(f"external-drop-rejected-{label}")
@@ -270,7 +270,7 @@ def test_dnd007_external_launcher_and_document_drops(krema, tmp_path):
     unchanged_for(krema, expected)
     krema.restart()
     assert pins(krema) == expected
-    assert wait_stable(krema.item_names) == [env.TEST_APP_NAME, "PR137 installed A", "PR137 installed B"]
+    assert wait_stable(krema.item_names, at_rest=krema.at_rest) == [env.TEST_APP_NAME, "PR137 installed A", "PR137 installed B"]
     assert krema.is_running()
 
 

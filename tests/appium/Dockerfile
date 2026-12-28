@@ -40,7 +40,7 @@ RUN --mount=type=cache,target=/var/cache/libdnf5,sharing=locked \
         kf6-kirigami-devel kf6-kirigami-addons kf6-kirigami-addons-devel \
         plasma-workspace-devel kpipewire-devel 'cmake(KF6PulseAudioQt)' \
         layer-shell-qt layer-shell-qt-devel wayland-devel \
-        kwayland-devel plasma-wayland-protocols-devel libxkbcommon-devel \
+        kwayland-devel glib2-devel plasma-wayland-protocols-devel libxkbcommon-devel \
         catch-devel \
         ruby rubygems \
         python3 python3-pip python3-flask python3-lxml python3-gobject python3-numpy \
@@ -64,12 +64,12 @@ FROM base AS swas-build
 # commit (master 2026-06-29, "Fix focus action name with Qt 6.12").
 # From KDE's GitHub mirror: invent.kde.org answers CI runners with 403.
 ARG SWAS_COMMIT=d45a21e8f1b3591dc921f0be85f1ecd834cbe413
-COPY tools/inputsynth-fixes.patch tools/run-output-count.patch tools/run-permission-checks.patch tools/session-attach-probe-first.patch tools/pipelined-tree.patch tools/component-interface-cache.patch tools/lookup-pause.patch tools/bounded-lookup.patch /src/
+COPY tools/inputsynth-fixes.patch tools/run-output-count.patch tools/run-permission-checks.patch tools/component-interface-cache.patch tools/screenshot-area.patch /src/
 RUN git init /src/swas && cd /src/swas \
     && git remote add origin https://github.com/KDE/selenium-webdriver-at-spi.git \
     && git fetch --depth 1 origin "${SWAS_COMMIT}" \
     && git checkout --detach FETCH_HEAD \
-    && git apply /src/inputsynth-fixes.patch /src/run-output-count.patch /src/run-permission-checks.patch /src/session-attach-probe-first.patch /src/pipelined-tree.patch /src/component-interface-cache.patch /src/lookup-pause.patch /src/bounded-lookup.patch \
+    && git apply /src/inputsynth-fixes.patch /src/run-output-count.patch /src/run-permission-checks.patch /src/component-interface-cache.patch /src/screenshot-area.patch \
     && cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DBUILD_TESTING=OFF \
     && cmake --build build \
     && DESTDIR=/out cmake --install build
@@ -88,6 +88,8 @@ FROM base AS ctest-image
 RUN --mount=type=cache,target=/var/cache/libdnf5,sharing=locked \
     dnf -y --setopt=install_weak_deps=False --setopt=keepcache=True install \
         ccache plasma-workspace
+# For containers that run on the files of the image alone (tests/distro/rootfs.sh).
+RUN env | grep -E '^(LANG|LC_ALL)=' >/usr/local/lib/krema-ci.env
 
 FROM base
 RUN --mount=type=cache,target=/var/cache/libdnf5,sharing=locked \

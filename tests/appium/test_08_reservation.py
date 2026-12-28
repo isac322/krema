@@ -145,7 +145,7 @@ def _geometry(krema: Krema, win: TestWindow, edge: int, reserved: bool, stage: s
         # KWin's consumer frame, work area, surface and the slower AT-SPI item
         # query must agree in every stable sample. A second unconstrained
         # observation can otherwise land in the panel-probe handoff.
-        observation = wait_stable(observe, duration=0.3, timeout=8, accept=ready)
+        observation = wait_stable(observe, duration=0.3, timeout=8, accept=ready, at_rest=krema.at_rest)
     except WaitTimeout:
         _record(krema, stage + "-failed", last)
         raise
@@ -700,7 +700,7 @@ def test_prev_reservation_hover_popup_stays_inward_of_resting_dock_item(
         return pv._popup_geometry(krema, current)
 
     wait_until(visible_geometry, timeout=8, message="visible hover popup within its real KWin preview surface")
-    geometry = wait_stable(visible_geometry, duration=pv.GEOMETRY_SETTLE)
+    geometry = wait_stable(visible_geometry, duration=pv.GEOMETRY_SETTLE, at_rest=krema.at_rest)
     assert geometry is not None, "hover preview disappeared instead of presenting valid geometry"
     surface, popup_rect = geometry
     assert has_state(popup, "showing") and has_state(popup, "visible")

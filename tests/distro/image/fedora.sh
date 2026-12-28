@@ -39,7 +39,7 @@ family_build() {
         qt6-qtbase-devel qt6-qtbase-private-devel qt6-qtwayland-devel \
         kf6-kwindowsystem-devel kf6-kcoreaddons-devel \
         kwayland-devel kpipewire-devel 'cmake(KF6PulseAudioQt)' wayland-devel \
-        plasma-wayland-protocols-devel libxkbcommon-devel
+        glib2-devel plasma-wayland-protocols-devel libxkbcommon-devel
 }
 
 family_toolchain() {
@@ -82,4 +82,9 @@ family_krema() {
     fi
     # Shrink the committed diff: no cached packages or metadata.
     dnf clean all
+}
+
+# Every installed package with its version.
+family_installed() {
+    rpm -qa
 }

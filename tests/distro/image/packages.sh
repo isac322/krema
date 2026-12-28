@@ -26,6 +26,7 @@
 #                          cache. It only fills the cache and tolerates
 #                          failures; the install itself still resolves
 #                          every dependency
+#   packages.sh installed  print every installed package with its version
 #   packages.sh builddeps  install the build deps of /pkg/packaging that are
 #                          missing. The check is offline (rpm database,
 #                          dpkg-checkbuilddeps, pacman -T); the package
@@ -44,7 +45,7 @@ set -eu
 
 : "${FAMILY:?}" "${TARGET_ID:?}"
 
-phase=${1:?usage: packages.sh runtime|build|builder|upgrade|builddeps|krema}
+phase=${1:?usage: packages.sh runtime|build|builder|upgrade|depfetch|builddeps|krema|installed}
 
 PACKAGING=/pkg/packaging
 
@@ -183,6 +184,9 @@ depfetch)
         family_depfetch $names || \
             echo "packages.sh: depfetch incomplete on $TARGET_ID, install will download the rest"
     fi
+    ;;
+installed)
+    family_installed
     ;;
 krema)
     family_krema

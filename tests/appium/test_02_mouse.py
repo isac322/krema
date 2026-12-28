@@ -104,10 +104,16 @@ def _install_slow_launcher(krema: Krema) -> None:
 
 
 def _has_description(krema: Krema, name: str, part: str) -> bool:
-    """Whether dock item ``name``'s accessible description contains ``part``.
-    (XPath on @description: the webdriver's get_attribute("description")
-    returns None.)"""
+    """Whether dock item ``name``'s accessible description contains ``part``."""
     return krema.find(f"{ITEMS_XPATH}[@name='{name}'][contains(@description, '{part}')]") is not None
+
+
+def _activate(krema: Krema, window: TestWindow, item: str, message: str) -> None:
+    """Activate ``window`` and wait until dock item ``item`` shows it: what a
+    click on an item does depends on the window the dock takes for active."""
+    kwin.activate(window.internal_id)
+    wait_until(window.is_active, message=message)
+    wait_until(lambda: _has_description(krema, item, "Active"), message=f"the dock to show {item!r} as active")
 
 
 def _icon_lift(rest: np.ndarray, shot: np.ndarray, item: Rect, max_dy: int = 12) -> int:
@@ -172,7 +178,7 @@ def _dot_pixels(krema: Krema, name: str, shot: np.ndarray, baseline: np.ndarray)
 
 
 def _item_rects(krema: Krema) -> list[Rect]:
-    return wait_stable(lambda: [Rect.of(e) for e in krema.items()])
+    return wait_stable(lambda: [Rect.of(e) for e in krema.items()], at_rest=krema.at_rest)
 
 
 def _painted_rects(krema: Krema, rest: list[Rect]) -> list[Rect]:
@@ -181,7 +187,7 @@ def _painted_rects(krema: Krema, rest: list[Rect]) -> list[Rect]:
 
 
 def _settled_painted_rects(krema: Krema, rest: list[Rect]) -> list[Rect]:
-    return wait_stable(lambda: _painted_rects(krema, rest))
+    return wait_stable(lambda: _painted_rects(krema, rest), at_rest=krema.at_rest)
 
 
 def _background_span(krema: Krema, y: int, tag: str) -> tuple[int, int]:
@@ -229,7 +235,7 @@ def test_mouse001_click_without_motion_on_an_item_that_appeared_under_the_pointe
     """A user whose pointer rests on the dock where an app's icon then
     appears clicks without moving: the click must go to that icon."""
     probe = apps.open("Probe", app_id=APP1)
-    spot = wait_stable(lambda: krema.item_center("Probe"), duration=0.5)
+    spot = wait_stable(lambda: krema.item_center("Probe"), duration=0.5, at_rest=krema.at_rest)
     apps.close(probe)
     krema.wait_for_no_item("Probe")
     # The dock is empty: whatever the pointer enters here, no item is under it.
@@ -237,7 +243,7 @@ def test_mouse001_click_without_motion_on_an_item_that_appeared_under_the_pointe
 
     first = apps.open("First", app_id=APP1)
     krema.wait_for_item("First")
-    assert wait_stable(lambda: krema.item_center("First"), duration=0.5) == spot, "item reappears under the pointer"
+    assert wait_stable(lambda: krema.item_center("First"), duration=0.5, at_rest=krema.at_rest) == spot, "item reappears under the pointer"
     kwin.set_minimized(first.internal_id, True)
     wait_until(lambda: (w := first.refresh()) is not None and w.minimized, message="First to be minimized")
     assert kwin.cursor_pos() == spot
@@ -305,11 +311,11 @@ def test_mouse002_pinned_launch_bounces(krema: Krema) -> None:
     _require_capture()
     _install_slow_launcher(krema)
     krema.start()
-    rest = wait_stable(lambda: krema.screen_rect(krema.item(SLOW_NAME)))
+    rest = wait_stable(lambda: krema.screen_rect(krema.item(SLOW_NAME)), at_rest=krema.at_rest)
     krema.hover_item(SLOW_NAME)
     # The hovered icon is zoomed: where it is drawn comes from painted_rect
     # (Qt < 6.9 reports zoomed extents with the unscaled size).
-    item = wait_stable(lambda: painted_rect(krema.screen_rect(krema.item(SLOW_NAME)), rest), duration=0.3)
+    item = wait_stable(lambda: painted_rect(krema.screen_rect(krema.item(SLOW_NAME)), rest), duration=0.3, at_rest=krema.at_rest)
     ref = _pixels(krema.screenshot("hovered", item))
 
     # Click where the pointer already rests: a click at a centre recomputed
@@ -508,7 +514,7 @@ def test_mouse005_scroll_wheel_cycles_grouped_windows(
     # The first read after the item appears can catch the tool bar while it
     # is still regrouping the windows (seen as an empty item list): assert
     # on the settled list.
-    names = wait_stable(krema.item_names)
+    names = wait_stable(krema.item_names, at_rest=krema.at_rest)
     assert names.count(NAME1) == 1, f"grouped windows not one dock item: {names}"
 
     def active_title() -> str | None:
@@ -632,13 +638,13 @@ def test_mouse007_indicator_dots_reflect_running_state(krema: Krema, apps: TestW
     krema.wait_for_item(NAME1)
     krema.wait_for_item(NAME2)
     krema.move_away(close_preview=False)
-    pinned = wait_stable(lambda: krema.screen_rects(krema.items()))
+    pinned = wait_stable(lambda: krema.screen_rects(krema.items()), at_rest=krema.at_rest)
     dock = _dock_area(krema)
     baseline = _pixels(krema.screenshot("pinned-only", dock))
 
     def settle_shot(name: str) -> np.ndarray:
         krema.move_away(close_preview=False)
-        wait_stable(lambda: krema.screen_rects(krema.items()))
+        wait_stable(lambda: krema.screen_rects(krema.items()), at_rest=krema.at_rest)
         return _pixels(krema.screenshot(name, dock))
 
     one = apps.open(NAME1, app_id=APP1)
@@ -717,8 +723,7 @@ def test_mouse010_click_policies_observe_single_and_group_window_state(
 
     # A singleton's active click either preserves activation (the default) or
     # minimizes and, on the next click, restores the actual toplevel.
-    kwin.activate(solo.internal_id)
-    wait_until(solo.is_active, message="singleton to become active")
+    _activate(krema, solo, "Solo", "singleton to become active")
     krema.click_item("Solo")
     if single == 1:
         wait_until(
@@ -739,8 +744,7 @@ def test_mouse010_click_policies_observe_single_and_group_window_state(
     # A background singleton is always activated, never minimized, in either
     # policy.
     krema.move_away(close_preview=False)
-    kwin.activate(grouped_wins[0].internal_id)
-    wait_until(grouped_wins[0].is_active, message="a different window to become active")
+    _activate(krema, grouped_wins[0], NAME1, "a different window to become active")
     krema.click_item("Solo")
     wait_until(
         lambda: (w := solo.refresh()) is not None and w.active and not w.minimized,
@@ -752,8 +756,7 @@ def test_mouse010_click_policies_observe_single_and_group_window_state(
     ), "background singleton remained active without minimizing"
     # The grouped setting has a distinct consumer-visible result for every
     # choice; group 1 is covered further below by the thumbnail oracle.
-    kwin.activate(grouped_wins[0].internal_id)
-    wait_until(grouped_wins[0].is_active, message="first grouped child to become active")
+    _activate(krema, grouped_wins[0], NAME1, "first grouped child to become active")
     before = _window_title(grouped_wins)
     krema.click_item(NAME1)
     if grouped == 0:
@@ -780,8 +783,7 @@ def test_mouse010_click_policies_observe_single_and_group_window_state(
         )
         # A different child now becomes current after the first minimize.
         # The next click must act on this child, not restore/toggle the old one.
-        kwin.activate(grouped_wins[1].internal_id)
-        wait_until(grouped_wins[1].is_active, message="second grouped child to become current")
+        _activate(krema, grouped_wins[1], NAME1, "second grouped child to become current")
         krema.click_item(NAME1)
         wait_until(
             lambda: (w := grouped_wins[1].refresh()) is not None and w.minimized,
@@ -797,8 +799,7 @@ def test_mouse011_membership_change_reselects_single_and_group_actions(krema: Kr
     _configure_click_actions(krema, single=1, grouped=1)
     first = apps.open("First", app_id=APP1)
     krema.wait_for_item("First")
-    kwin.activate(first.internal_id)
-    wait_until(first.is_active, message="single member to become active")
+    _activate(krema, first, "First", "single member to become active")
 
     krema.click_item("First")
     wait_until(
@@ -808,8 +809,7 @@ def test_mouse011_membership_change_reselects_single_and_group_actions(krema: Kr
 
     second = apps.open("Second", app_id=APP1)
     krema.wait_for_item(NAME1)
-    kwin.activate(second.internal_id)
-    wait_until(second.is_active, message="new grouped child to become active")
+    _activate(krema, second, NAME1, "new grouped child to become active")
     krema.click_item(NAME1)
     wait_until(krema.preview_visible, message="grouped action to show a preview")
     assert second.is_active(), "group preview must not activate or minimize its active child"
@@ -820,8 +820,7 @@ def test_mouse011_membership_change_reselects_single_and_group_actions(krema: Kr
     apps.close(second)
     wait_until(lambda: krema.item("First") is not None, message="group to return to a singleton dock item")
     kwin.set_minimized(first.internal_id, False)
-    kwin.activate(first.internal_id)
-    wait_until(first.is_active, message="remaining singleton to become active")
+    _activate(krema, first, "First", "remaining singleton to become active")
     krema.click_item("First")
     wait_until(
         lambda: (w := first.refresh()) is not None and w.minimized,
@@ -837,13 +836,10 @@ def test_mouse012_group2_restores_one_mru_child_when_all_children_are_minimized(
     _configure_click_actions(krema, single=0, grouped=2)
     children = [apps.open(title, app_id=APP1) for title in ("Alpha", "Beta", "Gamma")]
     krema.wait_for_item(NAME1)
-    kwin.activate(children[1].internal_id)
-    wait_until(children[1].is_active, message="known grouped child to become active")
+    _activate(krema, children[1], NAME1, "known grouped child to become active")
     observer = apps.open("Observer", app_id=APP2)
-    kwin.activate(children[1].internal_id)
-    wait_until(children[1].is_active, message="known MRU group child before backgrounding the group")
-    kwin.activate(observer.internal_id)
-    wait_until(observer.is_active, message="unrelated window to become active")
+    _activate(krema, children[1], NAME1, "known MRU group child before backgrounding the group")
+    _activate(krema, observer, "Observer", "unrelated window to become active")
     krema.click_item(NAME1)
     wait_until(children[1].is_active, message="background group2 click to activate the existing MRU child")
     assert all((w := child.refresh()) is not None and not w.minimized for child in children)
@@ -1078,20 +1074,13 @@ def test_mouse015_unconfigured_defaults_keep_single_active_and_group_cycle_mru(
     solo = apps.open("Solo", app_id=APP2)
     krema.wait_for_item(NAME1)
     krema.wait_for_item("Solo")
-    kwin.activate(solo.internal_id)
-    wait_until(solo.is_active, message="single window active under unconfigured defaults")
+    _activate(krema, solo, "Solo", "single window active under unconfigured defaults")
     krema.click_item("Solo")
     assert wait_stable(lambda: (w.active, w.minimized) if (w := solo.refresh()) is not None else None) == (True, False)
     krema.move_away(close_preview=False)
 
-    kwin.activate(alpha.internal_id)
-    wait_until(alpha.is_active, message="known group MRU child")
-    wait_until(
-        lambda: _has_description(krema, NAME1, "Active"),
-        message="dock model to observe the active group child",
-    )
-    kwin.activate(solo.internal_id)
-    wait_until(solo.is_active, message="group becomes background")
+    _activate(krema, alpha, NAME1, "known group MRU child")
+    _activate(krema, solo, "Solo", "group becomes background")
     krema.click_item(NAME1)
     wait_until(alpha.is_active, message="default group click to activate its MRU entry child")
     krema.click_item(NAME1)
@@ -1114,29 +1103,26 @@ def test_mouse016_nonleft_activation_paths_ignore_mouse_click_policies(
     solo = apps.open("Solo", app_id=APP2)
     krema.wait_for_item(NAME1)
     krema.wait_for_item("Solo")
-    names = wait_stable(krema.item_names)
+    names = wait_stable(krema.item_names, at_rest=krema.at_rest)
 
     # WebDriver click() invokes the item's AT-SPI Press action; it is not
     # pointer input and must not route through the mouse-only choices.
-    kwin.activate(beta.internal_id)
-    wait_until(beta.is_active, message="Beta active before accessible group press")
+    _activate(krema, beta, NAME1, "Beta active before accessible group press")
     krema.wait_for_item(NAME1).click()
     wait_until(alpha.is_active, message="accessible group press to cycle to Alpha")
     assert all((w := child.refresh()) is not None and not w.minimized for child in (alpha, beta))
     assert not krema.preview_visible(), "accessible group press must not invoke explicit mouse preview"
 
-    kwin.activate(solo.internal_id)
-    wait_until(solo.is_active, message="Solo active before accessible single press")
+    _activate(krema, solo, "Solo", "Solo active before accessible single press")
     krema.wait_for_item("Solo").click()
     assert wait_stable(lambda: (w.active, w.minimized) if (w := solo.refresh()) is not None else None) == (True, False)
 
     # Real Meta+N uses the current visual entry index, not a fixed incidental
     # ordering of apps. Both group and singleton shortcuts restore activation.
     for name, target in ((NAME1, beta), ("Solo", solo)):
-        kwin.activate(target.internal_id)
-        wait_until(target.is_active, message=f"{target.title} to become the MRU target")
-        kwin.activate(solo.internal_id if target is beta else alpha.internal_id)
-        wait_until(lambda: not target.is_active(), message=f"{target.title} to become background")
+        _activate(krema, target, name, f"{target.title} to become the MRU target")
+        other, other_item = (solo, "Solo") if target is beta else (alpha, NAME1)
+        _activate(krema, other, other_item, f"{target.title} to become background")
         inp.key("Meta", str(names.index(name) + 1))
         wait_until(
             lambda: (w := target.refresh()) is not None and w.active and not w.minimized,
@@ -1161,8 +1147,7 @@ def test_mouse016_nonleft_activation_paths_ignore_mouse_click_policies(
             assert all((w := child.refresh()) is not None and not w.minimized for child in (alpha, beta, solo))
             assert not krema.preview_visible(), f"keyboard {key} must not invoke explicit mouse preview"
 
-    kwin.activate(alpha.internal_id)
-    wait_until(alpha.is_active, message="Alpha active before right-click menu")
+    _activate(krema, alpha, NAME1, "Alpha active before right-click menu")
     menu = krema.open_context_menu(NAME1)
     assert menu.width > 0 and menu.height > 0, "right click opened the native context menu"
     inp.key("Escape")
@@ -1204,7 +1189,7 @@ def test_mouse017_slow_pointer_transfer_between_zoomed_dock_and_preview(
     # The popup can overlap the transparent Right-dock surface; the generic
     # painted-pixel helper treats that whole surface as an occluder. This
     # transfer case needs settled layout rather than thumbnail pixel proof.
-    popup_rect = wait_stable(lambda: preview.screen_rect(krema, popup), duration=0.3)
+    popup_rect = wait_stable(lambda: preview.screen_rect(krema, popup), duration=0.3, at_rest=krema.at_rest)
     assert popup_rect.width > 100 and popup_rect.height > 100
     assert krema.preview_visible()
     start = kwin.cursor_pos()

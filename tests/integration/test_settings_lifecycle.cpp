@@ -31,6 +31,7 @@
 #include <KAboutData>
 #include <KConfig>
 #include <KConfigGroup>
+#include <KLocalizedString>
 
 #include <QAccessible>
 #include <QApplication>
@@ -2024,6 +2025,8 @@ int main(int argc, char *argv[])
     if (QQuickStyle::name().isEmpty()) {
         QQuickStyle::setStyle(QStringLiteral("org.kde.desktop"));
     }
+    // As in main(): without it every i18n() call warns.
+    KLocalizedString::setApplicationDomain(QByteArrayLiteral("krema"));
     KAboutData aboutData(QStringLiteral("krema"), QStringLiteral("Krema"), QStringLiteral("test"));
     KAboutData::setApplicationData(aboutData);
     initResources();

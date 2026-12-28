@@ -7,7 +7,7 @@ AT-SPI ``object:announcement`` listener for ``Accessible.announce``.
 The preview is its own layer-shell surface, anchored above or beside the dock.
 Its depth is at least 400 px and grows from the popup's laid-out extent when a
 grouped thumbnail row needs more room. ``krema.screen_rect(el, "preview")``
-converts its elements to screen coordinates. The webdriver does not support
+converts its elements to screen coordinates. There are no
 element-relative lookups, so everything here is an absolute XPath.
 """
 
@@ -20,11 +20,11 @@ from pathlib import Path
 from typing import Any, Callable
 
 from PIL import Image
-from selenium.webdriver.remote.webelement import WebElement
 
 from . import env, kwin
 from . import input as inp
 from .krema import PREVIEW_XPATH, Krema, Rect, _xpath_str
+from .tree import Element
 from .waits import wait_stable, wait_until
 
 #: KPipeWire's warning for a received frame whose buffer carries no usable
@@ -85,7 +85,7 @@ def thumb_titles(krema: Krema) -> list[str]:
     return [title for _, title in last or []]
 
 
-def screen_rect(krema: Krema, element: WebElement) -> Rect:
+def screen_rect(krema: Krema, element: Element) -> Rect:
     return krema.screen_rect(element, "preview")
 
 
@@ -93,8 +93,8 @@ def fast_pointer_entry(krema: Krema, item: str, timeout: float = 10.0) -> tuple[
     """Enter the current popup as soon as AT-SPI reports it visible.
 
     Cache the in-process Accessible and the already mapped preview surface
-    before hovering. Polling the Accessible avoids serializing the whole
-    webdriver tree during the short visibility-to-input window. Unlike
+    before hovering. Polling the Accessible avoids reading the whole tree
+    during the short visibility-to-input window. Unlike
     :func:`wait_on_screen`, this waits for neither pixels nor settled layout.
     Return the popup rect used for entry and the elapsed time since visibility.
     """
@@ -108,9 +108,9 @@ def fast_pointer_entry(krema: Krema, item: str, timeout: float = 10.0) -> tuple[
         return nodes[0] if len(nodes) == 1 else None
 
     popup = wait_until(accessible, timeout=timeout, message="preview popup over AT-SPI")
-    popup_element = wait_until(krema.preview_popup, timeout=timeout, message="preview popup webdriver element")
-    if popup.get_accessible_id() != popup_element.get_attribute("accessibility-id"):
-        raise AssertionError("AT-SPI and WebDriver resolved different preview popups")
+    popup_element = wait_until(krema.preview_popup, timeout=timeout, message="preview popup element")
+    if not popup.path.endswith(f"/{popup_element.id}"):
+        raise AssertionError("AT-SPI and krema's tree resolved different preview popups")
     surface = wait_until(
         lambda: krema.surface_rect("preview"),
         timeout=timeout,
@@ -164,7 +164,7 @@ def fast_pointer_entry(krema: Krema, item: str, timeout: float = 10.0) -> tuple[
     return rect, time.monotonic() - first_visible
 
 
-def open_by_hover(krema: Krema, item: str, timeout: float = 10.0) -> WebElement:
+def open_by_hover(krema: Krema, item: str, timeout: float = 10.0) -> Element:
     """Real hover on dock item ``item`` until the preview popup shows."""
     krema.hover_item(item)
     wait_until(krema.preview_visible, timeout=timeout, message=f"preview of {item!r} to open on hover")
@@ -193,7 +193,7 @@ DESKTOP_MAX_CHANNEL = 16
 GEOMETRY_SETTLE = 0.3
 
 
-def _popup_geometry(krema: Krema, popup: WebElement) -> tuple[Rect, Rect] | None:
+def _popup_geometry(krema: Krema, popup: Element) -> tuple[Rect, Rect] | None:
     """(preview surface, popup) in screen coordinates, or None unless the
     popup's AT-SPI rect is non-empty and lies inside the KWin window of the
     preview surface. ``krema.surface_rect`` already matches that window by
@@ -217,7 +217,7 @@ def _popup_geometry(krema: Krema, popup: WebElement) -> tuple[Rect, Rect] | None
     return surface, Rect(surface.x + local.x, surface.y + local.y, local.width, local.height)
 
 
-def wait_on_screen(krema: Krema, popup: WebElement, timeout: float = 5.0) -> Rect:
+def wait_on_screen(krema: Krema, popup: Element, timeout: float = 5.0) -> Rect:
     """Wait for settled popup layout and painted pixels; return its screen rect.
 
     Read thumbnail and close-button glide targets only after this returns.
@@ -252,6 +252,7 @@ def wait_on_screen(krema: Krema, popup: WebElement, timeout: float = 5.0) -> Rec
             lambda: _popup_geometry(krema, popup),
             duration=GEOMETRY_SETTLE,
             timeout=max(GEOMETRY_SETTLE, deadline - time.monotonic()),
+            at_rest=krema.at_rest,
         )
 
     surface, rect = wait_until(

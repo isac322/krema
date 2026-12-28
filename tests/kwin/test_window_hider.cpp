@@ -125,6 +125,10 @@ struct Fixture : QObject {
     {
         window->show();
         REQUIRE(QTest::qWaitForWindowExposed(window.get(), kTimeoutMs));
+        // KWin configures the window again to activate it, and Qt draws a frame
+        // for that. While another frame is held it would block the GUI thread
+        // for good. KWin may also leave the window inactive.
+        (void)QTest::qWaitForWindowActive(window.get(), 1000);
         // Let the frames of the new surface pass.
         QTest::qWait(100);
     }

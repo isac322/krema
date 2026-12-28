@@ -37,6 +37,7 @@
 #include <catch2/catch_session.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <QAbstractEventDispatcher>
 #include <QApplication>
 #include <QDir>
 #include <QElapsedTimer>
@@ -53,6 +54,7 @@
 #include <QStandardPaths>
 #include <QTest>
 #include <QThread>
+#include <QTimer>
 #include <QtQml>
 
 #include <algorithm>
@@ -426,7 +428,9 @@ TEST_CASE("A dock that is about to hide does not react to clicks", "[hit-test]")
     QTest::mouseMove(view, position.toPoint());
     REQUIRE(QTest::qWaitFor(
         [&] {
-            return view->rootObject()->property("hoveredIndex").toInt() == 0;
+            // On a busy machine Qt takes a window for hidden while KWin is late
+            // with a frame, and one that is not exposed hides at once.
+            return view->rootObject()->property("hoveredIndex").toInt() == 0 && view->isExposed();
         },
         kTimeoutMs));
 
@@ -1203,12 +1207,16 @@ TEST_CASE("The app menu takes the keys typed as soon as KWin has activated it", 
                     menu,
                     [&swapped] {
                         swapped = true;
+                        QCoreApplication::eventDispatcher()->wakeUp();
                     },
                     Qt::DirectConnection);
-                QElapsedTimer waiting;
-                waiting.start();
-                while (!swapped && waiting.elapsed() < 1000) {
-                    QCoreApplication::processEvents();
+                // Not with qWaitFor(): it sleeps between two looks, and the
+                // focus arrives in that time.
+                QTimer limit;
+                limit.setSingleShot(true);
+                limit.start(1000);
+                while (!swapped && limit.isActive()) {
+                    QCoreApplication::processEvents(QEventLoop::WaitForMoreEvents);
                 }
                 QObject::disconnect(connection);
                 if (swapped && QGuiApplication::focusWindow() != menu) {

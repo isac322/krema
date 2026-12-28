@@ -43,6 +43,7 @@
 #include <QSignalSpy>
 #include <QSize>
 #include <QWindow>
+#include <functional>
 #include <memory>
 #include <sstream>
 #define private public
@@ -683,13 +684,19 @@ std::optional<Placement> measure(krema::MultiDockManager &manager,
 
 /// Waits until @p accept holds for a fresh measurement; reports the last one.
 template<typename Accept>
-void requireSettles(krema::MultiDockManager &manager, const QSet<qint64> &standInPids, const char *what, Accept accept)
+void requireShellSettles(const std::function<krema::DockShell *()> &shell, const QSet<qint64> &standInPids, const char *what, Accept accept)
 {
     std::optional<Placement> last;
     const bool settled = QTest::qWaitFor(
         [&] {
-            last = measure(manager, standInPids);
-            return last && accept(*last);
+            last = measureShell(shell(), standInPids);
+            if (last && accept(*last)) {
+                return true;
+            }
+            // Each measurement loads a script into KWin, which has to move the
+            // dock at the same time.
+            QTest::qWait(30);
+            return false;
         },
         kTimeoutMs);
     INFO(what << ": " << describe(last));
@@ -699,15 +706,25 @@ void requireSettles(krema::MultiDockManager &manager, const QSet<qint64> &standI
 template<typename Accept>
 void requireShellSettles(krema::DockShell *shell, const QSet<qint64> &standInPids, const char *what, Accept accept)
 {
-    std::optional<Placement> last;
-    const bool settled = QTest::qWaitFor(
-        [&] {
-            last = measureShell(shell, standInPids);
-            return last && accept(*last);
+    requireShellSettles(
+        [shell] {
+            return shell;
         },
-        kTimeoutMs);
-    INFO(what << ": " << describe(last));
-    REQUIRE(settled);
+        standInPids,
+        what,
+        accept);
+}
+
+template<typename Accept>
+void requireSettles(krema::MultiDockManager &manager, const QSet<qint64> &standInPids, const char *what, Accept accept)
+{
+    requireShellSettles(
+        [&manager] {
+            return manager.primaryShell();
+        },
+        standInPids,
+        what,
+        accept);
 }
 
 /// Distance from the output edge to the outward side of @p rect.
@@ -1018,24 +1035,23 @@ TEST_CASE("Panels mode uses same-edge panels and screen references across all do
     REQUIRE(platform);
     const QString outputName = view->screen()->name();
 
-    // Independent no-panel controls cover every dock edge before any panel is
-    // mapped, so no other exclusive zone affects the absolute bar geometry.
-    for (const int dockEdge : edges) {
-        for (const bool floating : floatingStates) {
-            for (const int margin : margins) {
-                platform->setEdge(static_cast<krema::DockPlatform::Edge>(dockEdge));
-                view->setEdge(static_cast<krema::DockPlatform::Edge>(dockEdge));
-                app().settings->setFloating(floating);
-                app().settings->setFloatingMargin(margin);
-                app().settings->setFloatingMarginReference(1);
-                const QByteArray label = QStringLiteral("no panel, edge %1, floating %2, margin %3")
-                                             .arg(dockEdge)
-                                             .arg(floating)
-                                             .arg(margin)
-                                             .toLocal8Bit();
-                requireSettles(*manager, {}, label.constData(), [&](const Placement &p) {
-                    return edgeGap(p.output, p.dockBar, dockEdge) == (floating ? margin : 0);
-                });
+    // Independent no-panel controls cover every dock edge without a panel, so no
+    // other exclusive zone affects the absolute bar geometry.
+    SECTION("no panel")
+    {
+        for (const int dockEdge : edges) {
+            for (const bool floating : floatingStates) {
+                for (const int margin : margins) {
+                    platform->setEdge(static_cast<krema::DockPlatform::Edge>(dockEdge));
+                    view->setEdge(static_cast<krema::DockPlatform::Edge>(dockEdge));
+                    app().settings->setFloating(floating);
+                    app().settings->setFloatingMargin(margin);
+                    app().settings->setFloatingMarginReference(1);
+                    const QByteArray label = QStringLiteral("no panel, edge %1, floating %2, margin %3").arg(dockEdge).arg(floating).arg(margin).toLocal8Bit();
+                    requireSettles(*manager, {}, label.constData(), [&](const Placement &p) {
+                        return edgeGap(p.output, p.dockBar, dockEdge) == (floating ? margin : 0);
+                    });
+                }
             }
         }
     }
@@ -2235,7 +2251,16 @@ TEST_CASE("Dock that shrinks away from the crossing pointer hides", "[panel-marg
                 const QRect bar = visibility->panelRect();
                 return vertical ? bar.bottom() : bar.right();
             };
-            const int end = barEnd();
+            // The window's icon may still be sliding into the dock.
+            int end = 0;
+            REQUIRE(QTest::qWaitFor(
+                [&] {
+                    end = barEnd();
+                    return holdsFor(300, [&] {
+                        return barEnd() == end;
+                    });
+                },
+                kTimeoutMs));
             const auto at = [&](int along, int depth) {
                 switch (edge) {
                 case 0:

@@ -134,6 +134,11 @@ if [ "${1:-}" = "--shell" ]; then
     exec bash
 fi
 
+# No key repeat: a client that is busy for longer than the repeat delay between
+# a press and its release repeats the key before it reads the release.
+mkdir -p /etc/xdg
+printf '[Keyboard]\nKeyRepeat=nothing\n' >/etc/xdg/kcminputrc
+
 # PipeWire must be up before kwin starts, otherwise kwin's screencast
 # interface (used by KPipeWire previews) never connects. Started per session
 # attempt, in that attempt's XDG_RUNTIME_DIR.

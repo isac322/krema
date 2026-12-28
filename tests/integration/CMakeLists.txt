@@ -122,61 +122,58 @@ target_link_libraries(krema_notification_config_writer PRIVATE
     KF6::ConfigCore
 )
 
-# Every test case is a CTest test of its own, so that they run in parallel. The
-# prefix keeps "ctest -R <program>" working.
-
 # Starts its own dbus-daemon and plays KWin on it, so it needs neither a session nor a compositor.
 if(DBUS_DAEMON_EXECUTABLE)
-    catch_discover_tests(krema_panel_watcher_tests
-        TEST_PREFIX "krema_panel_watcher_tests: "
-        DISCOVERY_MODE POST_BUILD
+    krema_discover_grouped_tests(krema_panel_watcher_tests
+        PREFIX krema_panel_watcher_tests
         PROPERTIES TIMEOUT 120
     )
 endif()
 
 if(KWIN_WAYLAND_EXECUTABLE AND DBUS_DAEMON_EXECUTABLE)
-    # catch_discover_tests() has no launcher option of its own: this property is
-    # what it puts in front of the program, both to list the test cases after the
-    # build and to run each of them. The programs refuse to do either outside the
-    # private session.
-    set_target_properties(
-        krema_integration_tests
-        krema_launcher_entry_tests
-        krema_app_media_tests
-        krema_recent_apps_tests
-        krema_notification_tracker_tests
-        krema_plain_text_errors_tests
-        krema_trash_undo_tests
-        PROPERTIES CROSSCOMPILING_EMULATOR ${CMAKE_SOURCE_DIR}/tests/run-with-kwin.sh
+    # The programs refuse to list their cases, too, outside the private session.
+    krema_discover_grouped_tests(krema_integration_tests
+        GROUPS 4
+        ALONE
+            "Size & Zoom pictures stay whole and their handles apart at the extremes"
+            "Shadow 3D stage survives page switches, shadow toggles, and window reopens"
+        PREFIX krema_integration_tests
+        LAUNCHER ${KREMA_RUN_WITH_KWIN}
+        PROPERTIES TIMEOUT 300 ENVIRONMENT_MODIFICATION "MALLOC_PERTURB_=set:85"
     )
-    catch_discover_tests(krema_integration_tests
-        TEST_PREFIX "krema_integration_tests: "
-        DISCOVERY_MODE POST_BUILD
-        PROPERTIES
-            TIMEOUT 180
-            ENVIRONMENT_MODIFICATION "MALLOC_PERTURB_=set:85"
+    krema_discover_grouped_tests(krema_app_media_tests
+        ALONE "Metadata updates leave no memory behind"
+        PREFIX krema_app_media_tests
+        LAUNCHER ${KREMA_RUN_WITH_KWIN}
+        PROPERTIES TIMEOUT 300
     )
     foreach(target IN ITEMS
         krema_launcher_entry_tests
-        krema_app_media_tests
         krema_recent_apps_tests
         krema_notification_tracker_tests
         krema_plain_text_errors_tests
-        krema_trash_undo_tests
     )
-        catch_discover_tests(${target}
-            TEST_PREFIX "${target}: "
-            DISCOVERY_MODE POST_BUILD
-            PROPERTIES TIMEOUT 180
+        krema_discover_grouped_tests(${target}
+            PREFIX ${target}
+            LAUNCHER ${KREMA_RUN_WITH_KWIN}
+            PROPERTIES TIMEOUT 300
         )
     endforeach()
+    # Every case needs an empty Trash, and the Trash belongs to the session.
+    # catch_discover_tests() has no launcher option: it uses this property.
+    set_target_properties(krema_trash_undo_tests PROPERTIES CROSSCOMPILING_EMULATOR "${KREMA_RUN_WITH_KWIN}")
+    catch_discover_tests(krema_trash_undo_tests
+        TEST_PREFIX "krema_trash_undo_tests: "
+        DISCOVERY_MODE POST_BUILD
+        PROPERTIES TIMEOUT 180
+    )
     add_test(NAME krema_notification_config_writer
-        COMMAND ${CMAKE_SOURCE_DIR}/tests/run-with-kwin.sh ${CMAKE_SOURCE_DIR}/tests/notification/test-config-writer.sh
+        COMMAND ${KREMA_RUN_WITH_KWIN} ${CMAKE_SOURCE_DIR}/tests/notification/test-config-writer.sh
                 $<TARGET_FILE:krema_notification_config_writer>
     )
     set_tests_properties(krema_notification_config_writer PROPERTIES TIMEOUT 120)
     add_test(NAME krema_integration_test_isolation
-        COMMAND ${CMAKE_SOURCE_DIR}/tests/run-with-kwin.sh ${CMAKE_SOURCE_DIR}/tests/test-isolation.sh
+        COMMAND ${KREMA_RUN_WITH_KWIN} ${KREMA_TEST_ISOLATION}
                 $<TARGET_FILE:krema_integration_tests> $<TARGET_FILE:krema_launcher_entry_tests> $<TARGET_FILE:krema_app_media_tests> $<TARGET_FILE:krema_recent_apps_tests>
                 $<TARGET_FILE:krema_notification_tracker_tests> $<TARGET_FILE:krema_plain_text_errors_tests>
                 $<TARGET_FILE:krema_trash_undo_tests>

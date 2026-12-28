@@ -329,6 +329,21 @@ struct DockZoomLayout {
             layout.offsets[i] -= astray * std::min(1.0, (scale - 1.0) / between);
         }
     }
+    // The slots can be wider than their icons, which would leave the cursor
+    // beside the icon it rests on, or on its neighbor. That icon stays within
+    // half the spacing, and under the cursor if the neighbor would be. The
+    // farther the cursor is from its place, the looser the hold.
+    const auto missOf = [&](std::size_t i) {
+        return std::abs(cursor - restCentre(i) - layout.offsets[i]) - iconSize * layout.scales[i] * 0.5;
+    };
+    for (std::size_t i = 0; i < n; ++i) {
+        const double toCursor = cursor - restCentre(i);
+        const std::size_t next = toCursor < 0.0 ? i - 1 : i + 1; // past the end: none
+        const double beside = std::max(0.0, std::abs(toCursor) - iconSize * 0.5);
+        const double miss = (next < n ? std::clamp(missOf(next), 0.0, hidden) : 0.0) + 1.5 * maxZoomFactor * beside;
+        const double reach = iconSize * layout.scales[i] * 0.5 + miss;
+        layout.offsets[i] = std::clamp(layout.offsets[i], toCursor - reach, toCursor + reach);
+    }
     keepIconsInBounds();
     // With a wide spacing the slots can be much narrower than the icons: the
     // background still covers the ones at its ends.

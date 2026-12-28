@@ -933,7 +933,8 @@ TEST_CASE("Crowded rows give the pinned separator the room that is left", "[zoom
                     REQUIRE(clearance(row, layout) >= row.boundaryGap - 1e-9);
                 }
                 for (std::size_t i = 0; i < layout.offsets.size(); ++i) {
-                    REQUIRE(std::abs(layout.offsets[i] - previous.offsets[i]) < 0.4);
+                    // An icon whose edge the cursor is on follows it.
+                    REQUIRE(std::abs(layout.offsets[i] - previous.offsets[i]) < 0.45);
                 }
                 previous = layout;
             }
@@ -950,27 +951,60 @@ TEST_CASE("The pointer stays on the icon it is on at rest", "[zoom][layout][spre
     const auto at = reported.layout(cursor, 1.8, krema::kDefaultZoomSigmaFactor, krema::ZoomStyle::Parabolic);
     REQUIRE(std::abs(reported.centre(16) + at.offsets[16] - cursor) <= 96.0 * at.scales[16] / 2.0);
 
+    // Six touching icons at the narrowest spread: their slots are wider than
+    // they are. The last pixel of the third one.
+    const ScreenRow wide{6, 96.0, 0.0, 1920.0};
+    const auto narrow = wide.layout(959.0, 8.0, 0.6, krema::ZoomStyle::Parabolic);
+    REQUIRE(std::abs(wide.centre(2) + narrow.offsets[2] - 959.0) <= 96.0 * narrow.scales[2] / 2.0 + 1e-6);
+}
+
+TEST_CASE("The drawn icon under the pointer is the one it is on at rest", "[zoom][layout][spread][separator]")
+{
+    // The icon that _targetIn() in main.qml selects; -1: none. Nothing is
+    // hovered before, so "Icons overlap" holds on to no other icon.
+    const auto selected = [](const ScreenRow &row, const krema::DockZoomLayout &layout, double cursor, krema::ZoomStyle style) {
+        const bool inPlace = style == krema::ZoomStyle::InPlace;
+        int best = -1;
+        bool bestDrawn = false;
+        double bestDistance = kInf;
+        for (int i = 0; i < row.count; ++i) {
+            const auto k = static_cast<std::size_t>(i);
+            const double half = row.iconSize * layout.scales[k] / 2.0;
+            const bool drawn = std::abs(cursor - row.centre(i) - layout.offsets[k]) <= half + 1e-6;
+            const double distance = std::abs(cursor - row.centre(i)) / (inPlace ? half : 1.0);
+            if ((inPlace && !drawn) || drawn < bestDrawn || (drawn == bestDrawn && distance >= bestDistance)) {
+                continue;
+            }
+            best = i;
+            bestDrawn = drawn;
+            bestDistance = distance;
+        }
+        return best;
+    };
+
     for (double screen : {1080.0, 1920.0}) {
-        for (double iconSize : {24.0, 64.0, 96.0}) {
-            for (double spacing : {0.0, 4.0}) {
+        for (double iconSize : {48.0, 96.0, 128.0}) {
+            for (double spacing : {0.0, 1.0, 2.0, 4.0, 8.0}) {
                 const int most = static_cast<int>((screen - 2.0 * kBackgroundMargin - 1.0) / (iconSize + spacing));
-                for (int count : {2, most / 2, most - 1, most}) {
+                for (int count : {2, 6, most - 1, most}) {
                     for (int boundary : {-1, 1, count / 2, count - 1}) {
                         const ScreenRow row{count, iconSize, spacing, screen, boundary, boundary < 0 ? 0.0 : spacing + 1.0};
                         if (row.restStart() < kBackgroundMargin) {
                             continue;
                         }
-                        for (double spread : {0.6, krema::kDefaultZoomSigmaFactor, 2.4}) {
-                            for (double zoom : {1.2, 2.0, 8.0}) {
+                        for (double spread : kSpreads) {
+                            for (double zoom : {1.0, 1.2, 2.0, 3.0, 8.0}) {
                                 for (krema::ZoomStyle style : kStyles) {
                                     for (int i = 0; i < count; ++i) {
-                                        for (double part : {-0.475, -0.3, 0.3, 0.475}) {
-                                            const double x = row.centre(i) + part * iconSize;
-                                            const auto layout = row.layout(x, zoom, spread, style);
-                                            const auto k = static_cast<std::size_t>(i);
-                                            INFO("icon " << i << " of " << count << " part " << part << " boundary " << boundary << " size " << iconSize
-                                                         << " spacing " << spacing << " screen " << screen << " zoom " << zoom << " spread " << spread);
-                                            REQUIRE(std::abs(row.centre(i) + layout.offsets[k] - x) <= (iconSize * layout.scales[k] + spacing) / 2.0 + 1e-6);
+                                        // The first and the last pixel of the icon at rest.
+                                        for (double side : {-0.5, 0.5}) {
+                                            const double cursor = row.centre(i) + side * (iconSize - 1.0);
+                                            const int found = selected(row, row.layout(cursor, zoom, spread, style), cursor, style);
+                                            if (found != i) {
+                                                FAIL("icon " << found << " instead of " << i << " of " << count << " side " << side << " boundary " << boundary
+                                                             << " size " << iconSize << " spacing " << spacing << " screen " << screen << " zoom " << zoom
+                                                             << " spread " << spread << " style " << static_cast<int>(style));
+                                            }
                                         }
                                     }
                                 }

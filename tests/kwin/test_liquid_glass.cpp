@@ -47,6 +47,7 @@
 #include <QProcess>
 #include <QQuickItem>
 #include <QQuickStyle>
+#include <QQuickWindow>
 #include <QRasterWindow>
 #include <QScreen>
 #include <QStandardPaths>
@@ -684,6 +685,37 @@ TEST_CASE("Another version of Krema tries the effect again", "[kwin][glass]")
             return trialState().readEntry("EffectOnTrial").isEmpty();
         },
         kTimeoutMs));
+}
+
+TEST_CASE("One screen with the style is enough for the effect", "[kwin][glass]")
+{
+    startWithoutEffect();
+    auto *manager = krema::GlassManager::instance();
+    const auto isActive = [manager] {
+        return manager->isEffectActive();
+    };
+    // As Krema starts: the style of all screens first, then what each dock has.
+    QQuickWindow first;
+    QQuickWindow second;
+    krema::GlassBackdrop glass(&first);
+    krema::GlassBackdrop other(&second);
+    manager->setWanted(nullptr, GENERATE(true, false));
+    glass.setEnabled(true);
+    other.setEnabled(false);
+    REQUIRE(QTest::qWaitFor(isActive, kTimeoutMs));
+
+    // Nobody wants it any more: an effect that goes stays away.
+    glass.setEnabled(false);
+    glassEffect(u"unloadEffect"_s);
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            return !isActive();
+        },
+        kTimeoutMs));
+    other.setEnabled(true);
+    CHECK(QTest::qWaitFor(isActive, kTimeoutMs));
+    other.setEnabled(false);
+    glassEffect(u"unloadEffect"_s);
 }
 
 TEST_CASE("The dock does without an effect that was loaded before it", "[kwin][glass]")

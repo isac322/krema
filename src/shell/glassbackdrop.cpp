@@ -143,6 +143,10 @@ void GlassManager::giveUp()
 
 void GlassManager::setWanted(const GlassBackdrop *dock, bool wanted)
 {
+    if (dock) {
+        // The docks know better than who asked before there was one.
+        m_docks.remove(nullptr);
+    }
     if (wanted) {
         m_docks.insert(dock);
     } else {

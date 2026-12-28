@@ -49,7 +49,8 @@ public:
     /// Whether KWin draws the glass (the global is bound).
     [[nodiscard]] bool isEffectActive() const;
 
-    /// Whether @p dock uses the style; screens can differ. The effect is not enabled
+    /// Whether @p dock uses the style; screens can differ. Null stands for the docks
+    /// to come, until the first one speaks for itself. The effect is not enabled
     /// by default, so KWin is asked to load it, once each time the first dock wants
     /// it and whenever KWin starts compositing anew. An effect that the user unloads
     /// stays unloaded.

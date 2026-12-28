@@ -1,19 +1,21 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 Krema Contributors
-"""Find COPR chroots whose krema package rejects Fedora's current Qt.
+"""Find COPR chroots whose krema package is behind Fedora's Qt or KWin.
 
 The spec pins krema to the Qt minor it was built against, and COPR never
 rebuilds a package when a dependency moves. Once Fedora ships the next Qt
 minor, dnf can neither install krema nor upgrade Qt next to it until that
-chroot is rebuilt.
+chroot is rebuilt. The KWin effect that krema brings also belongs to one minor
+version of KWin; with another one krema works, but has to draw its glass itself.
 
 Both sides are read from their source of truth: the pin from the published
-repository metadata, the Qt version from Koji's stable tags (mdapi lags behind
+repository metadata, Fedora's versions from Koji's stable tags (mdapi lags behind
 and does not know EOL releases). Read-only; every failure raises ReleaseError.
 """
 
 from __future__ import annotations
 
+import functools
 import gzip
 import http.client
 import re
@@ -35,6 +37,8 @@ HTTP_ATTEMPTS = 3
 
 CHROOT_RE = re.compile(r"fedora-(\d+|rawhide)-\w+")
 QT_PACKAGE_RE = re.compile(r"qt6-qtbase(\(.+\))?")
+# The spec writes the KWin minor of the build root into Release.
+KWIN_RELEASE_RE = re.compile(r"\.kwin(\d+\.\d+)$")
 REPO_NS = "{http://linux.duke.edu/metadata/repo}"
 COMMON_NS = "{http://linux.duke.edu/metadata/common}"
 RPM_NS = "{http://linux.duke.edu/metadata/rpm}"
@@ -43,13 +47,22 @@ Version = tuple[int, ...]
 
 
 @dataclass(frozen=True)
+class Build:
+    """What one published krema package was built for."""
+
+    qt_limit: Version | None  # exclusive upper bound of Qt
+    kwin: Version | None  # KWin minor of its effect
+
+
+@dataclass(frozen=True)
 class StaleChroot:
-    """A chroot whose newest krema needs an older Qt than Fedora ships."""
+    """A chroot whose newest krema was built for an older Qt or KWin than Fedora ships."""
 
     chroot: str  # e.g. "fedora-45-x86_64"
     release: str  # e.g. "45" or "rawhide"
     krema: str  # newest version in any chroot, the one to rebuild, e.g. "0.13.1"
-    qt: str  # Fedora's current Qt minor, e.g. "6.13"
+    minor: str  # Fedora's current minor version, e.g. "6.13"
+    dependency: str = "Qt"  # or "KWin"
 
 
 def _numeric(version: str) -> Version:
@@ -76,13 +89,13 @@ def _fetch(url: str, data: bytes | None = None) -> bytes:
     raise AssertionError("unreachable")
 
 
-def newest_qt_limits(primary: bytes) -> tuple[str, list[Version | None]] | None:
-    """Newest krema version and the exclusive Qt upper bound of each build.
+def newest_builds(primary: bytes) -> tuple[str, list[Build]] | None:
+    """Newest krema version and its builds.
 
-    None stands for a build without an upper bound. Rebuilds of one version
-    are all listed, because dnf picks whichever is installable.
+    Rebuilds of one version are all listed, because dnf picks whichever is
+    installable.
     """
-    builds: dict[Version, list[Version | None]] = {}
+    builds: dict[Version, list[Build]] = {}
     for package in ET.fromstring(primary).iter(f"{COMMON_NS}package"):
         if (
             package.findtext(f"{COMMON_NS}name") != "krema"
@@ -100,14 +113,17 @@ def newest_qt_limits(primary: bytes) -> tuple[str, list[Version | None]] | None:
                 entry.get("name", "")
             ):
                 limit = _numeric(entry.get("ver", ""))
-        builds.setdefault(_numeric(version.get("ver", "")), []).append(limit)
+        kwin = KWIN_RELEASE_RE.search(version.get("rel", ""))
+        builds.setdefault(_numeric(version.get("ver", "")), []).append(
+            Build(limit, _numeric(kwin[1]) if kwin else None)
+        )
     if not builds:
         return None
     newest = max(builds)
     return ".".join(map(str, newest)), builds[newest]
 
 
-def _published_limits(repo_url: str) -> tuple[str, list[Version | None]] | None:
+def _published_builds(repo_url: str) -> tuple[str, list[Build]] | None:
     base = repo_url.rstrip("/")
     try:
         repomd = ET.fromstring(_fetch(f"{base}/repodata/repomd.xml"))
@@ -115,49 +131,54 @@ def _published_limits(repo_url: str) -> tuple[str, list[Version | None]] | None:
         href = location.get("href", "") if location is not None else ""
         if not href.endswith(".xml.gz"):
             raise ReleaseError(f"{base} has no gzip primary metadata: {href!r}")
-        return newest_qt_limits(gzip.decompress(_fetch(f"{base}/{href}")))
+        return newest_builds(gzip.decompress(_fetch(f"{base}/{href}")))
     except (ET.ParseError, OSError, EOFError) as exc:
         raise ReleaseError(f"invalid repository metadata in {base}: {exc}") from None
 
 
-def fedora_qt(release: str) -> Version:
-    """Qt version in the stable repositories of a Fedora release."""
+def fedora_version(release: str, package: str) -> Version:
+    """Version of a source package in the stable repositories of a Fedora release."""
     tag = "rawhide" if release == "rawhide" else f"f{release}-updates"
     call = xmlrpc.client.dumps(
-        (tag, None, "qt6-qtbase"), "getLatestBuilds", allow_none=True
+        (tag, None, package), "getLatestBuilds", allow_none=True
     )
     body = _fetch(KOJI_API, call.encode())
     try:
         (builds,), _ = xmlrpc.client.loads(body)
         version = builds[0]["version"]
     except (xmlrpc.client.Error, ValueError, LookupError, TypeError) as exc:
-        raise ReleaseError(f"no qt6-qtbase build in Koji tag {tag}: {exc}") from None
+        raise ReleaseError(f"no {package} build in Koji tag {tag}: {exc}") from None
     return _numeric(version)
 
 
 def stale_chroots(owner: str, project: str) -> list[StaleChroot]:
-    """Chroots where no build of the newest krema accepts Fedora's Qt."""
+    """Chroots where no build of the newest krema fits Fedora's Qt and KWin."""
     data = http_json(COPR_PROJECT_API.format(owner, project))
     repos = data.get("chroot_repos") if isinstance(data, dict) else None
     if not isinstance(repos, dict):
         raise ReleaseError("unexpected COPR project response")
-    # A chroot without krema is a release gap, not a Qt one.
+    # A chroot without krema is a release gap, not a stale build.
     published = {
-        chroot: limits
+        chroot: builds
         for chroot, repo_url in sorted(repos.items())
         if CHROOT_RE.fullmatch(chroot)
-        and (limits := _published_limits(repo_url)) is not None
+        and (builds := _published_builds(repo_url)) is not None
     }
     newest = max((krema for krema, _ in published.values()), key=_numeric, default="")
-    qt_versions: dict[str, Version] = {}
+    version = functools.cache(fedora_version)
     stale = []
-    for chroot, (_, limits) in published.items():
+    for chroot, (_, builds) in published.items():
         release = chroot.split("-")[1]
-        if release not in qt_versions:
-            qt_versions[release] = fedora_qt(release)
-        qt = qt_versions[release]
-        if all(limit is not None and qt >= limit for limit in limits):
-            stale.append(
-                StaleChroot(chroot, release, newest, ".".join(map(str, qt[:2])))
-            )
+
+        def add(minor: Version, dependency: str) -> None:
+            text = ".".join(map(str, minor[:2]))
+            stale.append(StaleChroot(chroot, release, newest, text, dependency))
+
+        qt = version(release, "qt6-qtbase")
+        if all(b.qt_limit is not None and qt >= b.qt_limit for b in builds):
+            add(qt, "Qt")  # the rebuild takes the new KWin along
+            continue
+        effects = [b.kwin for b in builds if b.kwin is not None]
+        if effects and (kwin := version(release, "kwin"))[:2] > max(effects):
+            add(kwin, "KWin")
     return stale

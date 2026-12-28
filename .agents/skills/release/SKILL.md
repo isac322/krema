@@ -28,7 +28,7 @@ All tools are Python standard-library scripts in `scripts/`. The agent runs them
 | `python3 scripts/release.py status --context DIR/context.json [--channel C]` | Read-only per-channel publication report | No |
 | `python3 scripts/release.py publish --context DIR/context.json --channel C` | Plan only: show what would be published | No |
 | `python3 scripts/release.py publish --context DIR/context.json --channel C --execute` | Publish. `C` is `github`, `aur`, `obs`, `copr`, `ppa` or `all` | Yes |
-| `python3 scripts/release.py publish --context DIR/context.json --channel copr --rebuild-for-qt [--execute]` | Rebuild the published tag on COPR where Fedora moved to a newer Qt minor (section 6) | With `--execute` |
+| `python3 scripts/release.py publish --context DIR/context.json --channel copr --rebuild-for-qt [--execute]` | Rebuild the published tag on COPR where Fedora moved to a newer Qt or KWin minor (section 6) | With `--execute` |
 | `python3 scripts/release_stores.py prepare --context DIR/context.json --output DIR2` | Build this version's KDE Store / AlternativeTo / Launchpad packet in `DIR2/kit`, plus `DIR2/stores.json` and `DIR2/BROWSER-TASKS.md` | No |
 | `python3 scripts/release_stores.py status --context DIR/context.json [--store S]` | Read-only status; `S` is `kde-store`, `alternativeto`, `launchpad`, `github`, `awesome-kde`, `awesome-wayland`, `nixpkgs` or `linuxlinks` | No |
 | `python3 scripts/release_stores.py record --context DIR/context.json [--packet DIR2] --store kde-store\|alternativeto --state start\|pending\|published\|abort [--reference R]` | Take or release the local lock for one browser task and write its receipt in `work_dir/store-receipts/`. `--packet` is required except for `abort` | No |
@@ -221,7 +221,7 @@ To retry one channel, rerun `publish` for the same context with `--channel C`, p
 
 ### Rebuild on COPR for a new Qt
 
-krema packages accept only the Qt minor they were built against. OBS rebuilds on its own when Qt changes; COPR does not. When Fedora moves to a new Qt minor, `distro-release-watch.yml` opens an issue titled "COPR rebuild: Krema x.y.z on Fedora N for Qt X.Y". Rebuild the published tag; no version bump, commit or new tag is needed:
+krema packages accept only the Qt minor they were built against. OBS rebuilds on its own when Qt changes; COPR does not. When Fedora moves to a new Qt minor, `distro-release-watch.yml` opens an issue titled "COPR rebuild: Krema x.y.z on Fedora N for Qt X.Y". Rebuild the published tag; no version bump, commit or new tag is needed. The same goes for "... for KWin X.Y": the Liquid Glass effect in the package covers every patch release of one KWin minor, and with another one Krema draws the glass itself until the rebuild.
 
 ```bash
 OUT=$(mktemp -d)/vx.y.z
@@ -230,7 +230,9 @@ python3 scripts/release.py publish --context "$OUT/context.json" --channel copr 
 python3 scripts/release.py publish --context "$OUT/context.json" --channel copr --rebuild-for-qt --execute
 ```
 
-Only the affected chroots are built. The spec puts the build root's Qt minor into `Release` (`1.fc45.qt6.13`), so dnf sees the rebuild as an upgrade. The usual trust checks and the Distro E2E gate still apply. Tags up to v0.13.1 lack that suffix and report `blocked`: publish a new release instead. If the plan still lists a chroot after its rebuild succeeded, COPR built it before the new Qt reached the Fedora mirrors; run the rebuild again later. If the build fails, krema does not compile against the new Qt and needs a fix and a new release.
+Only the affected chroots are built. The spec puts the build root's Qt and KWin minors into `Release` (`1.fc45.qt6.13.kwin6.8`), so dnf sees the rebuild as an upgrade. The usual trust checks and the Distro E2E gate still apply. Tags up to v0.13.1 lack that suffix and report `blocked`: publish a new release instead. If the plan still lists a chroot after its rebuild succeeded, COPR built it before the new Qt reached the Fedora mirrors; run the rebuild again later. If the build fails, krema does not compile against the new Qt and needs a fix and a new release.
+
+An issue titled "Support KWin X.Y in the Liquid Glass effect" cannot be solved with a rebuild: the effect does not know that KWin yet. Packages build without it meanwhile. Adapt the effect (`docs/kde/kwin-liquid-glass.md`) and publish a new release, which also brings the AUR package up to date.
 
 ### Standalone adapter commands (read-only)
 

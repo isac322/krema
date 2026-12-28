@@ -9,6 +9,7 @@
   status   read-only per-channel publication report
   publish  plan (default) or, with --execute, publish to channels;
            --rebuild-for-qt rebuilds a published tag on COPR for a new Qt
+           or KWin
 
 Every subcommand prints exactly one JSON object on stdout. Exit codes: 0 ok,
 1 a channel or the gate failed, 2 the request itself was rejected.
@@ -927,7 +928,7 @@ def _parser() -> argparse.ArgumentParser:
         "--rebuild-for-qt",
         action="store_true",
         help="with --channel copr: build the published tag again in the chroots "
-        "where Fedora moved to a newer Qt minor",
+        "where Fedora moved to a newer Qt or KWin minor",
     )
     root_arg(p)
     signer_arg(p)

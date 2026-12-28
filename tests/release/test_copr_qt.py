@@ -1,4 +1,4 @@
-"""Tests for COPR rebuilds after a Fedora Qt minor update (stdlib unittest).
+"""Tests for COPR rebuilds after a Fedora Qt or KWin minor update (stdlib unittest).
 
 Run: python3 -m unittest discover -s tests/release -p 'test_copr_qt.py'
 """
@@ -29,14 +29,20 @@ REPOMD = b"""<repomd xmlns="http://linux.duke.edu/metadata/repo">
 <data type="primary"><location href="repodata/p.xml.gz"/></data></repomd>"""
 
 
-def pkg(ver: str, limit: str | None, name: str = "krema", arch: str = "x86_64") -> str:
+def pkg(
+    ver: str,
+    limit: str | None,
+    name: str = "krema",
+    arch: str = "x86_64",
+    rel: str = "1.fc45",
+) -> str:
     bound = (
         f'<rpm:entry name="qt6-qtbase(x86-64)" flags="LT" epoch="0" ver="{limit}"/>'
         if limit
         else ""
     )
     return f"""<package type="rpm"><name>{name}</name><arch>{arch}</arch>
-<version epoch="0" ver="{ver}" rel="1.fc45"/><format><rpm:requires>
+<version epoch="0" ver="{ver}" rel="{rel}"/><format><rpm:requires>
 <rpm:entry name="qt6-qtbase(x86-64)" flags="GE" epoch="0" ver="6.8"/>
 <rpm:entry name="kf6-kirigami(x86-64)" flags="LT" epoch="0" ver="1"/>{bound}
 </rpm:requires></format></package>"""
@@ -52,11 +58,19 @@ def primary(*packages: str) -> bytes:
 
 
 class StaleChroots(unittest.TestCase):
-    def stale(self, qt: dict[str, str], repos: dict[str, bytes]) -> list[StaleChroot]:
+    def stale(
+        self,
+        qt: dict[str, str],
+        repos: dict[str, bytes],
+        kwin: dict[str, str] | None = None,
+    ) -> list[StaleChroot]:
+        versions = {"qt6-qtbase": qt, "kwin": kwin or {}}
+
         def fetch(url: str, data: bytes | None = None) -> bytes:
             if url == copr_qt.KOJI_API:
-                (tag, _, _), _ = xmlrpc.client.loads(data)
-                builds = [{"version": qt[tag]}] if tag in qt else []
+                (tag, _, package), _ = xmlrpc.client.loads(data)
+                known = versions[package]
+                builds = [{"version": known[tag]}] if tag in known else []
                 return xmlrpc.client.dumps((builds,), methodresponse=True).encode()
             if url.endswith("repomd.xml"):
                 return REPOMD
@@ -116,6 +130,25 @@ class StaleChroots(unittest.TestCase):
         repo = {"fedora-45-x86_64": primary(pkg("0.10.0", "6.10"), pkg("0.9.0", None))}
         self.assertEqual(self.stale({"f45-updates": "6.9.3"}, repo), [])
         self.assertEqual(len(self.stale({"f45-updates": "6.10.0"}, repo)), 1)
+
+    def test_a_new_kwin_minor_is_stale_and_a_patch_release_is_not(self) -> None:
+        qt = {"f45-updates": "6.13.0"}
+        old = pkg("0.16.0", "6.14", rel="1.fc45.qt6.13.kwin6.8")
+        chroot = "fedora-45-x86_64"
+
+        def kwin(version: str, *packages: str) -> list[StaleChroot]:
+            repos = {chroot: primary(*packages)}
+            return self.stale(qt, repos, {"f45-updates": version})
+
+        self.assertEqual(kwin("6.8.5", old), [])
+        want = StaleChroot(chroot, "45", "0.16.0", "6.10", "KWin")
+        self.assertEqual(kwin("6.10.0", old), [want])
+        rebuilt = pkg("0.16.0", "6.14", rel="1.fc45.qt6.13.kwin6.10")
+        self.assertEqual(kwin("6.10.0", old, rebuilt), [])
+        # A build without the effect loses nothing. One that Qt blocks is listed once.
+        self.assertEqual(kwin("6.10.0", pkg("0.15.0", "6.14")), [])
+        blocked = pkg("0.16.0", "6.13", rel="1.fc45.qt6.12.kwin6.8")
+        self.assertEqual([s.dependency for s in kwin("6.10.0", blocked)], ["Qt"])
 
     def test_missing_koji_build_is_an_error_not_up_to_date(self) -> None:
         with self.assertRaises(ReleaseError):
@@ -247,16 +280,18 @@ class Rebuild(unittest.TestCase):
 
 class WatchIssues(unittest.TestCase):
     def test_one_issue_per_release_that_reconciles_by_marker(self) -> None:
-        gaps = watch.qt_gaps(
+        gaps = watch.rebuild_gaps(
             [
                 StaleChroot("fedora-45-x86_64", "45", "0.13.1", "6.13"),
                 StaleChroot("fedora-rawhide-x86_64", "rawhide", "0.13.1", "6.14"),
                 StaleChroot("fedora-45-aarch64", "45", "0.13.1", "6.13"),
+                StaleChroot("fedora-44-x86_64", "44", "0.13.1", "6.9", "KWin"),
             ]
         )
         self.assertEqual(
             [(g.release, g.krema, g.chroots) for g in gaps],
             [
+                ("44", "0.13.1", ["fedora-44-x86_64"]),
                 ("45", "0.13.1", ["fedora-45-aarch64", "fedora-45-x86_64"]),
                 ("rawhide", "0.13.1", ["fedora-rawhide-x86_64"]),
             ],
@@ -265,9 +300,22 @@ class WatchIssues(unittest.TestCase):
             match = watch.MARKER_RE.search(gap.body)
             self.assertEqual(":".join(match.groups()), gap.key)
 
+    def test_unsupported_kwin_minor_gets_one_issue(self) -> None:
+        cmake = "find_package(KWin 6.6.4...<6.8.80 CONFIG QUIET)"
+        self.assertEqual(watch.kwin_gaps(cmake, (6, 8, 5)), [])
+        for newest in ((6, 8, 90), (6, 9, 0), (6, 9, 2)):
+            (gap,) = watch.kwin_gaps(cmake, newest)
+            self.assertEqual(gap.minor, "6.9")
+            match = watch.MARKER_RE.search(gap.body)
+            self.assertEqual(":".join(match.groups()), gap.key)
+        # The range that the build really uses.
+        text = (ROOT / "CMakeLists.txt").read_text()
+        self.assertEqual(watch.kwin_gaps(text, (6, 6, 4)), [])
+        self.assertEqual(len(watch.kwin_gaps(text, (99, 0, 0))), 1)
+
     def test_closed_issue_does_not_hide_the_gap_of_a_later_release(self) -> None:
         old, new = (
-            watch.QtGap("45", "6.13", v, ["fedora-45-x86_64"])
+            watch.RebuildGap("45", "6.13", v, ["fedora-45-x86_64"])
             for v in ("0.14.0", "0.15.0")
         )
         closed = {"number": 1, "title": old.title, "state": "CLOSED", "body": old.body}
@@ -282,7 +330,7 @@ class WatchIssues(unittest.TestCase):
 
     def test_resolved_gap_closes_and_open_gap_stays(self) -> None:
         kept, gone = (
-            watch.QtGap(r, "6.13", "0.13.1", [f"fedora-{r}-x86_64"])
+            watch.RebuildGap(r, "6.13", "0.13.1", [f"fedora-{r}-x86_64"])
             for r in ("45", "44")
         )
         issues = [

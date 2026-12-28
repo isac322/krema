@@ -3,6 +3,7 @@
 
 #include "taskbackend.h"
 
+#include <QAbstractProxyModel>
 #include <QCoreApplication>
 #include <QLoggingCategory>
 #include <QMetaEnum>
@@ -407,10 +408,14 @@ void TasksModel::setLauncherList(const QStringList &launchers) const
 {
     const QStringList previous = launcherList();
     setProperty("launcherList", launchers);
-    // Before Plasma 6.7 the rows of launchers that only change their order do
-    // so without a signal: TaskGroupingProxyModel ignored layoutChanged.
-    if (const int rows = rowCount(); rows > 0 && launcherList() != previous) {
-        Q_EMIT m_model->dataChanged(index(0), index(rows - 1));
+    // Before Plasma 6.7 launchers that only change their order do so without a
+    // signal: TaskGroupingProxyModel ignored layoutChanged. The task model has
+    // to hear it from there, as it also hides the launchers of running apps by
+    // their rows; told in its place, it would go on hiding the same rows.
+    const auto *proxy = qobject_cast<QAbstractProxyModel *>(m_model);
+    auto *grouping = proxy ? proxy->sourceModel() : nullptr;
+    if (const int rows = grouping ? grouping->rowCount() : 0; rows > 0 && launcherList() != previous) {
+        Q_EMIT grouping->dataChanged(grouping->index(0, 0), grouping->index(rows - 1, 0));
     }
 }
 

@@ -1445,21 +1445,20 @@ public:
         readAll();
     }
 
-    /// The last letter of each app's ID, T for Trash.
-    [[nodiscard]] QString text() const
-    {
-        return m_shown.join(QLatin1Char(' '));
-    }
-
-    bool await(const QString &expected)
+    /// The items once the rows are settled and the view shows @p expected, or
+    /// what is wrong: the last letter of each app's ID, T for Trash.
+    std::string await(const QString &expected)
     {
         const auto reached = [&] {
-            return m_model.rowsSettled() && text() == expected && actual() == m_shown;
+            return m_model.rowsSettled() && m_shown.join(QLatin1Char(' ')) == expected && actual() == m_shown;
         };
-        const bool settled = QTest::qWaitFor(reached, kTimeoutMs) && settleEvents() && reached();
-        UNSCOPED_INFO("expected " << expected.toStdString() << ", shown " << text().toStdString() << ", in the model "
-                                  << actual().join(QLatin1Char(' ')).toStdString());
-        return settled;
+        if (QTest::qWaitFor(reached, kTimeoutMs) && settleEvents() && reached()) {
+            return expected.toStdString();
+        }
+        return QStringLiteral("shown: %1, in the model: %2, launchers: %3, settled: %4")
+            .arg(m_shown.join(QLatin1Char(' ')), actual().join(QLatin1Char(' ')), m_model.pinnedLaunchers().join(QLatin1Char(' ')))
+            .arg(m_model.rowsSettled())
+            .toStdString();
     }
 
 private:
@@ -1488,7 +1487,9 @@ private:
 };
 
 /// A model whose rows change order as in Plasma before 6.7: the grouping there
-/// does not hear of it, so no signal leaves the task model. Kept like model().
+/// does not hear of it, so no signal leaves the task model. With Plasma 6.7 the
+/// launchers of running apps are hidden as before it too; 6.8 hides them below
+/// the grouping, where it does no harm. Kept like model().
 krema::DockModel &modelBeforePlasma67()
 {
     static auto *instance = [] {
@@ -1535,15 +1536,15 @@ TEST_CASE("The dock shows the order of a launcher list set from outside", "[laun
     dock.setSeparateLaunchers(separate);
     pin(QStringLiteral("abc"));
     ShownItems shown(dock);
-    REQUIRE(shown.await(QStringLiteral("a b c")));
+    REQUIRE(shown.await(QStringLiteral("a b c")) == "a b c");
 
     // A drag in Settings, undo and redo.
     pin(QStringLiteral("cab"));
-    CHECK(shown.await(QStringLiteral("c a b")));
+    CHECK(shown.await(QStringLiteral("c a b")) == "c a b");
     pin(QStringLiteral("abc"));
-    CHECK(shown.await(QStringLiteral("a b c")));
+    CHECK(shown.await(QStringLiteral("a b c")) == "a b c");
     pin(QStringLiteral("cab"));
-    CHECK(shown.await(QStringLiteral("c a b")));
+    CHECK(shown.await(QStringLiteral("c a b")) == "c a b");
 
     // Set while the rows of a window that opened or closed are not settled yet.
     QString order;
@@ -1560,27 +1561,32 @@ TEST_CASE("The dock shows the order of a launcher list set from outside", "[laun
     Children children;
     order = QStringLiteral("bca");
     REQUIRE(children.start(kAppIds[1]));
-    CHECK(shown.await(QStringLiteral("b c a")));
+    CHECK(shown.await(QStringLiteral("b c a")) == "b c a");
     CHECK(order.isEmpty());
     order = QStringLiteral("acb");
     REQUIRE(children.start(QStringLiteral("krema-inplace-unpinned-u")));
-    CHECK(shown.await(QStringLiteral("a c b u")));
+    CHECK(shown.await(QStringLiteral("a c b u")) == "a c b u");
     CHECK(order.isEmpty());
+    // Nothing else changes here: the launcher of the running app stays hidden.
+    pin(QStringLiteral("bac"));
+    CHECK(shown.await(QStringLiteral("b a c u")) == "b a c u");
+    pin(QStringLiteral("cab"));
+    CHECK(shown.await(QStringLiteral("c a b u")) == "c a b u");
     order = QStringLiteral("cba");
     children.close(0);
-    CHECK(shown.await(QStringLiteral("c b a u")));
+    CHECK(shown.await(QStringLiteral("c b a u")) == "c b a u");
     CHECK(order.isEmpty());
 
     // With Trash among them, whose slot Settings sets after the list.
     dock.setTrashVisible(true);
     dock.setTrashSlot(1);
-    REQUIRE(shown.await(QStringLiteral("c T b a u")));
+    REQUIRE(shown.await(QStringLiteral("c T b a u")) == "c T b a u");
     pin(QStringLiteral("abc"));
     dock.setTrashSlot(2);
-    CHECK(shown.await(QStringLiteral("a b T c u")));
+    CHECK(shown.await(QStringLiteral("a b T c u")) == "a b T c u");
     pin(QStringLiteral("cba"));
     dock.setTrashSlot(1);
-    CHECK(shown.await(QStringLiteral("c T b a u")));
+    CHECK(shown.await(QStringLiteral("c T b a u")) == "c T b a u");
 }
 
 TEST_CASE("A running app keeps its side of Trash while another desktop is shown", "[launch-in-place][trash]")

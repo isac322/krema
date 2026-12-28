@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
-- The Transparent material shows only the icons now, without the shadow of a panel that is not there. If you use it with the light on, that shadow is gone after the update; lift the icons in Settings > Light & Shadow to give them shadows of their own. Another material brings the panel's shadow back at the height you had set.
+- The Transparent material shows only the icons now, without the shadow of a panel that is not there. If you use it with the light on, that shadow is gone after the update; lift the icons in Settings > Light & Shadow to give them shadows of their own. A border you turned on stays, but casts no shadow. Another material brings the panel's shadow back at the height you had set.
 - A dock that would come closer than 44 px to the ends of its screen edge now gets smaller icons, so that all of them fit and 44 px stay free on both sides; before, the ends of a dock that was too long left the screen. This also applies to a dock that only just fitted: on a 1920 px wide screen, 36 icons of 48 px with 4 px spacing now have 46 px. After the update such docks look smaller, all others stay as they are. To go back, choose **Settings > Size & Zoom > Too many icons > Keep their size** (#169)
 
 ### Fixed
@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Fixed the keyboard selection in the dock disappearing right after "Focus Dock" when the pointer had just left the dock
 - Fixed the dock covering a panel, and the keyboard selection staying after the pointer moved, once another KWin script had been turned off.
 - Fixed the Trash refusing files, sometimes for minutes, when your home had no trash folder yet (#236)
+- Fixed a dock ignoring a material set for its screen alone (`BackgroundStyle` in a `[Screen-…]` group of `kremarc`) and showing the global one. If you have such an entry, that dock changes its look after the update.
 
 ## [0.15.0] - 2026-12-27
 

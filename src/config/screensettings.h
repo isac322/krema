@@ -63,7 +63,7 @@ public:
     /// Remove all per-screen overrides (revert to global defaults).
     void clearOverrides();
 
-    /// Remove a specific per-screen override.
+    /// Remove a specific per-screen override (revert to the global value).
     void clearOverride(const QString &key);
 
     /// Save changes to disk.

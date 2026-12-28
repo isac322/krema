@@ -942,7 +942,19 @@ FocusScope {
         readonly property real iconMargin: root.shownIconElevation > 0
             ? ShadowGeometry.projectedMargin(root.panelW, root.panelH, root.shownElevation + root.shownIconElevation,
                                              root.shownX, root.shownY, root.shownZ, root.shownRadius) : 0
-        readonly property real margin: ShadowGeometry.steppedMargin(panelMargin, iconMargin)
+        readonly property real neededMargin: ShadowGeometry.steppedMargin(panelMargin, iconMargin)
+        // A new size also changes how fine the shadow is drawn. During a drag
+        // it only grows, so that the shadow does not flicker at a step.
+        property real margin: 0
+        function updateMargin() {
+            margin = root.dragging ? Math.max(margin, neededMargin) : neededMargin
+        }
+        onNeededMarginChanged: updateMargin()
+        Component.onCompleted: updateMargin()
+        Connections {
+            target: root
+            function onDraggingChanged() { shadowSource.updateMargin() }
+        }
         readonly property real worldW: root.panelW + margin * 2
         readonly property real worldH: root.panelH + margin * 2
         readonly property real unit: Math.min(Math.ceil(root.sceneScale * 1.1 * 4) / 4,

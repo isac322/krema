@@ -1320,6 +1320,102 @@ TEST_CASE("A light mood lifts the icons of Transparent and keeps the panel's hei
         kTimeoutMs));
 }
 
+TEST_CASE("The shadow of the light scene keeps its resolution during a drag", "[settings][shadow]")
+{
+    resetTo(MultiDockManager::PrimaryOnly);
+    auto *settings = app().settings.get();
+    const auto restore = qScopeGuard([=,
+                                      enabled = settings->shadowEnabled(),
+                                      style = settings->backgroundStyle(),
+                                      panel = settings->shadowElevation(),
+                                      icons = settings->shadowIconElevation(),
+                                      x = settings->shadowLightX(),
+                                      y = settings->shadowLightY(),
+                                      z = settings->shadowLightZ()] {
+        settings->setShadowEnabled(enabled);
+        settings->setBackgroundStyle(style);
+        settings->setShadowElevation(panel);
+        settings->setShadowIconElevation(icons);
+        settings->setShadowLightX(x);
+        settings->setShadowLightY(y);
+        settings->setShadowLightZ(z);
+    });
+    // Both layers high under the lowest lamp throw the longest shadows.
+    settings->setShadowEnabled(true);
+    settings->setBackgroundStyle(2); // Tinted
+    settings->setShadowElevation(50);
+    settings->setShadowIconElevation(30);
+    settings->setShadowLightX(0);
+    settings->setShadowLightY(-150);
+    settings->setShadowLightZ(100);
+
+    openSettingsFrom(app().manager->primaryShell());
+    const QPointer<QQuickWindow> dialog = settingsWindow();
+    REQUIRE(dialog);
+    QMetaObject::invokeMethod(dialog, "openModule", Q_ARG(QVariant, QStringLiteral("shadow")));
+    QPointer<QQuickItem> scene;
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            scene = findItem(dialog->contentItem(), [](QQuickItem *item) {
+                return item->property("parked").isValid();
+            });
+            return scene && !scene->property("parked").toBool() && settingsShowsAccessible(dialog, QStringLiteral("Icon elevation"));
+        },
+        kTimeoutMs));
+    const QPointer<QQuickItem> shadow = findItem(scene, [](QQuickItem *item) {
+        return item->property("neededMargin").isValid();
+    });
+    REQUIRE(shadow);
+    const auto margin = [&shadow] {
+        return shadow->property("margin").toReal();
+    };
+    const qreal usual = shadow->property("panelMargin").toReal();
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            return margin() > usual && scene->property("power").toReal() == 1;
+        },
+        kTimeoutMs));
+    const qreal large = margin();
+
+    const auto grip = [&] {
+        return scene->mapToScene(scene->property("iconGripCenter").toPointF()).toPoint();
+    };
+    // Down to flat icons: smaller only once the handle is let go.
+    QPoint from = grip();
+    QTest::mouseMove(dialog, from);
+    QTest::mousePress(dialog, Qt::LeftButton, Qt::NoModifier, from);
+    QTest::mouseMove(dialog, from + QPoint(0, 60));
+    QTest::mouseMove(dialog, from + QPoint(0, 150));
+    REQUIRE(scene->property("dragging").toBool());
+    REQUIRE(settings->shadowIconElevation() == 0);
+    CHECK(shadow->property("neededMargin").toReal() < large);
+    CHECK(margin() == large);
+    QTest::mouseRelease(dialog, Qt::LeftButton, Qt::NoModifier, from + QPoint(0, 150));
+    CHECK(QTest::qWaitFor(
+        [&] {
+            return margin() == usual;
+        },
+        kTimeoutMs));
+
+    // Up again: larger at once, so that no shadow is cut off.
+    from = grip();
+    QTest::mouseMove(dialog, from);
+    QTest::mousePress(dialog, Qt::LeftButton, Qt::NoModifier, from);
+    QTest::mouseMove(dialog, from - QPoint(0, 60));
+    QTest::mouseMove(dialog, from - QPoint(0, 150));
+    REQUIRE(settings->shadowIconElevation() == 30);
+    CHECK(scene->property("dragging").toBool());
+    CHECK(margin() == large);
+    QTest::mouseRelease(dialog, Qt::LeftButton, Qt::NoModifier, from - QPoint(0, 150));
+
+    closeSettings();
+    REQUIRE(QTest::qWaitFor(
+        [] {
+            return settingsWindowObjectCount() == 0;
+        },
+        kTimeoutMs));
+}
+
 // Regression for Settings Shadow 3D stage teardown UAF: unloading a QtQuick3D
 // View3D through a QQuickLoader while the QQuickWindow stays open clears
 // window() before ~QQuick3DViewport(), scheduling evaluateEol() on the GUI

@@ -1945,6 +1945,12 @@ TEST_CASE("The material of one screen decides about its panel shadow", "[panel-m
     shows(own);
     CHECK((view->height() > globalHeight) == (own == tinted));
 
+    // One key or all of them: the live dock is back at the global material.
+    screen->clearOverride(QStringLiteral("BackgroundStyle"));
+    shows(global);
+    CHECK(view->height() == globalHeight);
+    screen->setBackgroundStyle(own);
+    shows(own);
     screen->clearOverrides();
     shows(global);
     CHECK(view->height() == globalHeight);
@@ -2126,8 +2132,6 @@ TEST_CASE("Per-screen Floating overrides follow and diverge from the global sett
     firstScreenSettings->setFloating(false);
     requireFloatingState(false, true, "screen override false, global true");
 
-    // clearOverrides() emits the effective-value notification; clearOverride()
-    // alone would leave the live dock with the stale value.
     firstScreenSettings->clearOverrides();
     CHECK_FALSE(firstScreenSettings->hasOverrides());
     requireFloatingState(true, true, "screen overrides cleared, global true");

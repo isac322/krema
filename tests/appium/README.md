@@ -208,6 +208,7 @@ skip `Build & tests`. `CI gate` still reports for them.
 | `krema-build.log`, `cmake-configure.log` | krema build |
 | `kactivitymanagerd.log` | activity manager output, only when the image has it (Tier 3; see below) |
 | `startup-crash/` | logs of a session whose KWin crashed before pytest started (see below) |
+| `crash-<n>-<name>.txt` | CI only: the stacks of a krema or kwin_wayland that crashed (`tests/distro/README.md`, CI) |
 | `[startup-crash-]backtrace-<core>.txt` | gdb backtrace of a KWin core, only when the host's `core_pattern` is a path mounted into the container and the image has gdb |
 
 **KWin startup crash.** `kwin_wayland` occasionally dies from SIGSEGV (in

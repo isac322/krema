@@ -26,7 +26,8 @@
 # (offline check first), and builds with the compilers behind ccache.
 #
 # Output: <outdir>/<target-id>/ contains the produced .rpm / .deb /
-# .pkg.tar.zst binary package. Timing lines: `[distro] <phase>: <s>s`.
+# .pkg.tar.zst binary package, and its debug info in debug/. Timing lines:
+# `[distro] <phase>: <s>s`.
 #
 # Environment:
 #   DOCKER_HOST            docker daemon to use (default: ambient socket)

@@ -169,6 +169,33 @@ def _geometry(krema: Krema, win: TestWindow, edge: int, reserved: bool, stage: s
     return observation
 
 
+def _refit_after_handoff(krema: Krema, win: TestWindow, edge: int) -> None:
+    """Call after the gap reference was switched to Screen edge.
+
+    The reservation then moves from one krema surface to another, and KWin can
+    see the work area without it for a moment. A KWin with bug 459136 can leave
+    the maximized window at that size, so there the window is maximized again
+    once the new reservation is in place. The work area gets no help, and
+    _geometry() still checks all of it and that the window fills it."""
+    if not kwin.loses_resize_back():
+        return
+
+    def probes() -> list[kwin.Window]:
+        return [w for w in krema.windows() if w.dock and w.width <= 2 and w.height <= 2]
+
+    def reserved(observation: dict) -> bool:
+        return _matches({**observation, "frame": observation["workarea"]}, edge, True)
+
+    wait_until(lambda: not probes(), message="the surface that held the reservation to be gone")
+    wait_stable(lambda: _observe(krema, win, with_icon=False), duration=0.3, timeout=8, accept=reserved, at_rest=krema.at_rest)
+    # In one turn: KWin asks the app once, for the size of the work area, even
+    # if an older request is still unanswered.
+    kwin.evaluate(
+        f"const w = workspace.windowList().find(w => w.pid === {win.pid} && w.normalWindow && !w.skipTaskbar);"
+        "w.setMaximize(false, false); w.setMaximize(true, true); report(true);"
+    )
+
+
 def _behavior(krema: Krema, name: str = "Alpha", edge: int = config.EDGE_BOTTOM) -> None:
     krema.wait_for_item(name)
     if edge != config.EDGE_BOTTOM:
@@ -551,6 +578,7 @@ def test_set021_floating_margin_reference_choice_autosaves_live_and_persists(kre
     pick(krema, GAP_REFERENCE, SCREEN_EDGE_REFERENCE)
     wait_until(lambda: config_value(krema, "FloatingMarginReference") == "0", message="gap reference autosaved as Screen edge")
     _park()
+    _refit_after_handoff(krema, win, edge)
     screen_edge = _geometry(krema, win, edge, True, "reference-screen-edge")
     assert _reserved_depth(screen_edge, edge) == _reserved_depth(panels, edge), "with no panel, Panels equals Screen edge"
     assert _visible_gap(screen_edge, edge) == _visible_gap(panels, edge), "reference choice must not change the visible gap without panels"

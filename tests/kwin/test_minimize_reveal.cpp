@@ -14,6 +14,7 @@
 #include "models/launcherentrytracker.h"
 #include "models/notificationtracker.h"
 #include "models/taskbackend.h"
+#include "platform/kwinscript.h"
 #include "shell/attentionreveal.h"
 #include "shell/dockshell.h"
 #include "shell/dockview.h"
@@ -28,7 +29,6 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <QApplication>
-#include <QDBusConnection>
 #include <QDBusInterface>
 #include <QDBusReply>
 #include <QDir>
@@ -43,7 +43,6 @@
 #include <QScopeGuard>
 #include <QScreen>
 #include <QStandardPaths>
-#include <QTemporaryFile>
 #include <QTest>
 #include <QUuid>
 #include <QtQml>
@@ -213,25 +212,19 @@ const krema::tasks::TasksModel &tasks()
 QJsonObject runInKWin(const QString &title, const QString &body)
 {
     const QString token = QUuid::createUuid().toString(QUuid::Id128);
-    QTemporaryFile file;
-    if (!file.open()) {
-        return {};
-    }
-    file.write(QStringLiteral("function report(value) { console.info('%1 ' + JSON.stringify(value)); }\n"
-                              "const w = workspace.windowList().find(window => window.caption === '%2');\n%3\n")
-                   .arg(token, title, body)
-                   .toUtf8());
-    file.flush();
-    QDBusInterface scripting(QStringLiteral("org.kde.KWin"), QStringLiteral("/Scripting"), QStringLiteral("org.kde.kwin.Scripting"));
-    const QDBusReply<int> id = scripting.call(QStringLiteral("loadScript"), file.fileName(), token);
-    if (!id.isValid() || id.value() < 0) {
-        return {};
-    }
-    QDBusInterface(QStringLiteral("org.kde.KWin"), QStringLiteral("/Scripting/Script%1").arg(id.value()), QStringLiteral("org.kde.kwin.Script"))
-        .call(QStringLiteral("run"));
+    // Not by its number alone: Krema's own scripts come and go meanwhile, and
+    // KWin can give a new script the number of one that is still loaded.
+    krema::KWinScript script(QStringLiteral("krema-minimize-test"));
+    script.load(QStringLiteral("org.kde.KWin"),
+                QStringLiteral("function report(value) { console.info('%1 ' + JSON.stringify(value)); }\n"
+                               "const w = workspace.windowList().find(window => window.caption === '%2');\n%3\n")
+                    .arg(token, title, body));
     QJsonObject result;
     QTest::qWaitFor(
         [&] {
+            if (!script.isLoaded()) {
+                return true; // KWin refused it
+            }
             QFile log(qEnvironmentVariable("KREMA_TEST_KWIN_LOG"));
             if (!log.open(QIODevice::ReadOnly)) {
                 return false;
@@ -246,7 +239,7 @@ QJsonObject runInKWin(const QString &title, const QString &body)
             return true;
         },
         kTimeoutMs);
-    scripting.call(QStringLiteral("unloadScript"), token);
+    script.unload(QDBus::Block);
     return result;
 }
 

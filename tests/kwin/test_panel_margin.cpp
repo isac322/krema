@@ -95,6 +95,7 @@
 #include <QQuickItem>
 #include <QQuickStyle>
 #include <QRasterWindow>
+#include <QRegularExpression>
 #include <QScopeGuard>
 #include <QScreen>
 #include <QSet>
@@ -104,6 +105,7 @@
 #include <QTemporaryDir>
 #include <QTemporaryFile>
 #include <QTest>
+#include <QVersionNumber>
 #include <QtQml>
 
 #include <cmath>
@@ -911,6 +913,36 @@ QList<int> sampleMaximizedTop(krema::MultiDockManager &manager, qint64 pid, cons
         QTest::qWait(1);
     }
     return samples;
+}
+
+/// Whether this KWin has bug 459136 (fixed in 6.8.5): a maximized window whose
+/// work area changes and changes back before its app has answered keeps the
+/// size in between. https://bugs.kde.org/show_bug.cgi?id=459136
+/// A distribution can have backported the fix; that is not visible here.
+/// Delete this and what depends on it once no tested KWin is older than 6.8.5.
+bool kwinLosesResizeBack()
+{
+    static const bool loses = [] {
+        const QDBusReply<QString> info = QDBusConnection::sessionBus().call(QDBusMessage::createMethodCall(QStringLiteral("org.kde.KWin"),
+                                                                                                           QStringLiteral("/KWin"),
+                                                                                                           QStringLiteral("org.kde.KWin"),
+                                                                                                           QStringLiteral("supportInformation")));
+        static const QRegularExpression line(QStringLiteral("^KWin version: ([\\d.]+)"), QRegularExpression::MultilineOption);
+        const auto version = QVersionNumber::fromString(line.match(info.value()).captured(1));
+        REQUIRE_FALSE(version.isNull());
+        return version < QVersionNumber(6, 8, 5);
+    }();
+    return loses;
+}
+
+/// KWin script statements: maximize the maximized window of @p pid again. In
+/// one turn, so KWin asks the app once, for the size of the work area.
+QString refitAction(qint64 pid)
+{
+    return QStringLiteral(
+               "var w = workspace.windowList().find(function (c) { return c.pid === %1 && c.normalWindow && !c.deleted; });"
+               "if (w) { w.setMaximize(false, false); w.setMaximize(true, true); }")
+        .arg(pid);
 }
 
 /// The maximized window fills its work area, and the work area holds exactly
@@ -2388,6 +2420,29 @@ TEST_CASE("Maximized windows follow the reservation as it moves between the dock
             return maximizedFitsOneReservation(p, pid, kMargin);
         });
     };
+    // Where the reservation goes and comes back at once, a KWin with bug 459136
+    // can leave the window at the size in between, so there the window is
+    // maximized again while it does not fit. The work area gets no help: it
+    // still has to hold exactly one reservation, and the window to fill it.
+    const auto convergesAfterHandoff = [&](const char *what) {
+        if (!kwinLosesResizeBack()) {
+            converges(what);
+            return;
+        }
+        std::optional<Placement> last;
+        const bool settled = QTest::qWaitFor(
+            [&] {
+                last = measure(*manager, {}, refitAction(pid));
+                if (last && maximizedFitsOneReservation(*last, pid, kMargin)) {
+                    return true;
+                }
+                QTest::qWait(30);
+                return false;
+            },
+            kTimeoutMs);
+        INFO(what << ": " << describe(last));
+        REQUIRE(settled);
+    };
     converges("maximized, Panels");
 
     // Settled switches and quick flip-flops, with varied gaps so the
@@ -2399,14 +2454,14 @@ TEST_CASE("Maximized windows follow the reservation as it moves between the dock
         INFO("round " << round << ", delays " << d << "/" << dBack << " ms");
 
         app().settings->setFloatingMarginReference(0);
-        converges("switched to Screen edge");
+        convergesAfterHandoff("switched to Screen edge");
 
         app().settings->setFloatingMarginReference(1);
         QTest::qWait(d);
         app().settings->setFloatingMarginReference(0);
         QTest::qWait(dBack);
         app().settings->setFloatingMarginReference(1);
-        converges("flip-flopped back to Panels");
+        convergesAfterHandoff("flip-flopped back to Panels");
     }
 
     // Krema starting with the maximized window already present.
@@ -2436,7 +2491,11 @@ TEST_CASE("Maximized windows follow the reservation as it moves between the dock
         }
         app().settings->setFloatingMarginReference(reference);
         manager = startDock();
-        converges(what);
+        if (waitForFullOutput) {
+            converges(what);
+        } else {
+            convergesAfterHandoff(what);
+        }
     };
     restart(1, true, "restarted in Panels mode from a full-output window");
     restart(0, true, "restarted in Screen edge mode from a full-output window");

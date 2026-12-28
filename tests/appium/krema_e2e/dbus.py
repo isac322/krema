@@ -48,6 +48,11 @@ def call(
     return values
 
 
+def is_unknown_object(error: GLib.Error) -> bool:
+    """Whether a call failed because the service has no object at that path (any more)."""
+    return error.matches(Gio.dbus_error_quark(), Gio.DBusError.UNKNOWN_OBJECT)
+
+
 def get_property(service: str, path: str, interface: str, name: str) -> Any:
     """Read one D-Bus property."""
     return call(service, path, "org.freedesktop.DBus.Properties", "Get", "ss", interface, name)

@@ -22,12 +22,12 @@
 #include <QFileInfo>
 #include <QIcon>
 #include <QLoggingCategory>
+#include <QPromise>
 #include <QRegularExpression>
 #include <QSet>
 #include <QStandardPaths>
 
 #include <algorithm>
-#include <memory>
 
 #include <sys/stat.h>
 #include <unistd.h>
@@ -338,28 +338,37 @@ void TrashManager::refresh()
 
 void TrashManager::lookAtOtherVolumes()
 {
-    // Not another thread for a mount that did not answer the last one.
-    if (m_looking || !m_look.expired()) {
+    // One thread at a time, also for a mount that does not answer.
+    if (m_looking) {
         return;
     }
     m_looking = true;
-    auto running = std::make_shared<char>();
-    m_look = running;
+    QPromise<bool> promise;
+    promise.future()
+        .then(this,
+              [this](bool found) {
+                  m_looking = false;
+                  if (std::exchange(m_lookAgain, false)) {
+                      refresh();
+                  } else {
+                      setEmpty(!found);
+                  }
+              })
+        .onCanceled(this, [this] {
+            m_looking = false; // too many threads: it never ran
+        });
     // Not by listing trash:/, which deletes the .trashinfo of a file that is
     // still on its way into the trash.
-    auto look = [running = std::move(running)]() mutable {
-        const bool found = otherTrashHasItems();
-        running.reset();
-        return found;
+    auto look = [promise = std::move(promise)]() mutable {
+        promise.start();
+        promise.addResult(otherTrashHasItems());
+        promise.finish();
+        return true;
     };
-    offThread(this, std::chrono::seconds(3), std::move(look), [this](const std::optional<bool> &found) {
-        m_looking = false;
-        if (std::exchange(m_lookAgain, false)) {
-            refresh();
-        } else if (found) {
-            setEmpty(!*found);
-        } else {
-            qCWarning(lcTrash) << "No answer about the trash of other volumes";
+    // A late answer still counts: a drive may have to wake up first.
+    offThread(this, std::chrono::seconds(3), std::move(look), [](const std::optional<bool> &answered) {
+        if (!answered) {
+            qCWarning(lcTrash) << "No answer yet about the trash of other volumes";
         }
     });
 }

@@ -8,8 +8,6 @@
 #include <QPointer>
 #include <QUrl>
 
-#include <memory>
-
 class KDirWatch;
 class KModifierKeyInfo;
 class KJob;
@@ -84,7 +82,6 @@ private:
     KModifierKeyInfo *m_keys = nullptr;
     OrgKdeKDirNotifyInterface *m_dirNotify = nullptr;
     QPointer<KJob> m_emptyJob;
-    std::weak_ptr<void> m_look; ///< as long as the thread runs, also if given up
     bool m_looking = false;
     bool m_lookAgain = false;
     bool m_empty = true;

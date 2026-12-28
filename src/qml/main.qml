@@ -1390,17 +1390,14 @@ Item {
         _hoverReconciling = false
         // The leave can arrive after the shortcut that started keyboard
         // navigation, whose selection and zoom are not the pointer's.
-        if (keyboardNavigating) {
-            if (!PreviewController.visible)
-                DockVisibility.setHovered(false)
-            return
+        if (!keyboardNavigating) {
+            // Keep zoom state when preview is visible (dock→preview mouse transition)
+            if (!PreviewController.visible) {
+                dockPanel.pointerInZone = false
+                _zoomActive = false
+            }
+            _clearHoveredEntry()
         }
-        // Keep zoom state when preview is visible (dock→preview mouse transition)
-        if (!PreviewController.visible) {
-            dockPanel.pointerInZone = false
-            _zoomActive = false
-        }
-        _clearHoveredEntry()
         // Hide preview with delay (allows mouse to move to preview surface)
         PreviewController.hidePreviewDelayed()
         // preview visible이면 dock hover 상태 유지 (입력 영역 축소 방지)
@@ -2654,8 +2651,10 @@ Item {
             }
             if (!PreviewController.visible && !root._pointerOnDock) {
                 // Preview closed and mouse not on dock → release zoom smoothly
-                dockPanel.pointerInZone = false
-                root._zoomActive = false
+                if (!root.keyboardNavigating) {
+                    dockPanel.pointerInZone = false
+                    root._zoomActive = false
+                }
                 DockVisibility.setHovered(false)
             } else if (!PreviewController.visible && root.hoveredIndex >= 0
                        && !root.keyboardNavigating && !root._dragActive) {

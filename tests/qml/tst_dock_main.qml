@@ -1978,6 +1978,24 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             tryCompare(items(dock)[0], "currentScale", DockSettings.maxZoomFactor)
         }
 
+        // The same with the preview of that item open. Nothing else closes it.
+        function test_latePointerLeaveClosesThePreview() {
+            addTasks(["A", "B"])
+            const dock = makeDock(2)
+            hoverItem(items(dock)[1])
+            tryCompare(PreviewController, "visible", true)
+            dock.startKeyboardNavigation()
+            PreviewController.calls = []
+            mouseMove(stage, -1, -1)
+            verify(!dock._pointerOnDock, "fixture: the leave arrived")
+            compare(PreviewController.callsTo("hidePreviewDelayed").length, 1)
+            PreviewController.hidePreview()
+            verify(!DockVisibility.hovered)
+            compare(dock.hoveredIndex, 1)
+            tryCompare(items(dock)[1], "currentScale", DockSettings.maxZoomFactor)
+            verify(dock._zoomActive)
+        }
+
         function test_keyboardSelectionEndsWithItsTask() {
             addTasks(["A", "B", "C"])
             const dock = makeDock(3)

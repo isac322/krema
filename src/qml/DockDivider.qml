@@ -29,8 +29,10 @@ Rectangle {
     z: -0.5
     antialiasing: false
     readonly property bool _bare: DockView.backgroundStyleType === 1
-    color: _bare ? Dividers.bareInk
-        : Dividers.ink(Kirigami.ColorUtils.brightnessForColor(DockView.backgroundColor) === Kirigami.ColorUtils.Dark)
+    // Liquid Glass has no background color, only a light and a dark tone.
+    readonly property bool _onDark: DockView.backgroundStyleType === 4 ? !DockView.glassLight
+        : Kirigami.ColorUtils.brightnessForColor(DockView.backgroundColor) === Kirigami.ColorUtils.Dark
+    color: _bare ? Dividers.bareInk : Dividers.ink(_onDark)
 
     Rectangle {
         visible: divider._bare

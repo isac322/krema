@@ -967,7 +967,7 @@ def _copr(ctx: ReleaseContext, *, execute: bool, publishing: bool) -> dict:
 
 
 def rebuild_copr_for_qt(ctx: ReleaseContext, *, execute: bool = False) -> dict:
-    """Build the published tag again where Fedora moved to a newer Qt minor."""
+    """Build the published tag again where Fedora moved to a newer Qt or KWin minor."""
     try:
         _check_context(ctx)
         owner, project = _copr_names(ctx)
@@ -999,7 +999,7 @@ def rebuild_copr_for_qt(ctx: ReleaseContext, *, execute: bool = False) -> dict:
             return result(
                 "copr",
                 "already_published",
-                "every chroot's krema accepts the Qt that Fedora ships",
+                "every chroot's krema fits the Qt and KWin that Fedora ships",
                 **extra,
             )
         spec = ctx.source_dir / "packaging" / "obs" / "krema.spec"
@@ -1008,7 +1008,7 @@ def rebuild_copr_for_qt(ctx: ReleaseContext, *, execute: bool = False) -> dict:
                 f"{ctx.tag} predates the Qt suffix in Release, so dnf would ignore "
                 "a rebuild; publish a new release instead"
             )
-        where = ", ".join(f"{s.chroot} (Qt {s.qt})" for s in stale)
+        where = ", ".join(f"{s.chroot} ({s.dependency} {s.minor})" for s in stale)
         if not execute:
             return result(
                 "copr", "planned", f"would rebuild {ctx.tag} in {where}", **extra

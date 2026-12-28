@@ -1,0 +1,86 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 Krema Contributors
+
+#pragma once
+
+#include <QRect>
+#include <QRectF>
+
+#include <functional>
+#include <memory>
+#include <optional>
+
+struct wl_output;
+struct wl_surface;
+
+namespace krema
+{
+
+/// Draws the Liquid Glass of one dock when Krema's KWin effect cannot, because
+/// it is missing or was built for another KWin.
+///
+/// KWin streams the screen behind the dock through PipeWire and leaves out the
+/// windows of the process that asked. The glass goes into a subsurface below the
+/// dock, so that a change behind the dock redraws neither its icons nor the rest
+/// of its surface, which is as wide as the screen. One thread draws the glass of
+/// all docks, straight from KWin's buffers.
+///
+/// All lengths are logical pixels.
+class GlassRenderer
+{
+public:
+    enum class Event {
+        Ready, ///< The first picture of the backdrop since resume() is there.
+        Lost, ///< KWin ended a stream that had worked.
+        Failed, ///< There is no stream.
+    };
+
+    struct Glass {
+        QRect dock; ///< The dock's surface, global.
+        QRect surface; ///< The subsurface in the dock's, on whole device pixels.
+        QRectF panel; ///< In the dock's surface.
+        double radius = 0;
+        double diffusion = 0.5;
+        double opacity = 1;
+        bool light = false;
+        bool operator==(const Glass &) const = default;
+    };
+
+    /// Whether KWin can stream a region without Krema's own windows (6.6 or
+    /// newer). Asks KWin once.
+    [[nodiscard]] static bool isSupported();
+
+    /// @p notify runs in the glass thread or the GUI thread.
+    GlassRenderer(wl_surface *dock, std::function<void(Event)> notify);
+    /// Waits for the glass thread. The dock's surface must still exist.
+    ~GlassRenderer();
+    Q_DISABLE_COPY_MOVE(GlassRenderer)
+
+    // The functions below run while the GUI thread does nothing else: in it, or
+    // in the render thread that it waits for.
+
+    /// Stream @p region of @p screen, both global, which @p output shows. The region
+    /// starts on a whole device pixel. The previous region stays in use until the
+    /// first picture of the new one.
+    void setRegion(const QRect &region, const QRect &screen, double scale, wl_output *output);
+
+    /// Without a dock on the screen, KWin has nothing to stream.
+    void pause();
+    void resume();
+
+    // The rest runs in the thread that commits the dock's surface.
+
+    /// Draw @p glass, or remove it, with the dock's next commit.
+    void setGlass(const std::optional<Glass> &glass);
+    /// Wait until what setGlass() asked for is committed. Call it right before the
+    /// dock's commit.
+    void finish();
+    /// After the dock's commit: changes of the backdrop appear on their own again.
+    void release();
+
+private:
+    class Painter;
+    std::unique_ptr<Painter> m_painter;
+};
+
+} // namespace krema

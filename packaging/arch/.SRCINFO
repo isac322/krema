@@ -6,12 +6,16 @@ pkgbase = krema
 	arch = x86_64
 	arch = aarch64
 	license = GPL-3.0-or-later
+	license = LGPL-2.1-or-later
+	license = MIT
 	license = MIT-CMU
 	makedepends = cmake>=3.22
 	makedepends = ninja
 	makedepends = extra-cmake-modules>=6.0
 	makedepends = gcc>=14
 	makedepends = qt6-shadertools
+	makedepends = kwin>=6.6.4
+	makedepends = vulkan-headers
 	depends = qt6-base>=6.8
 	depends = qt6-declarative>=6.8
 	depends = qt6-wayland
@@ -35,6 +39,8 @@ pkgbase = krema
 	depends = layer-shell-qt>=6.0
 	depends = plasma-workspace
 	depends = kpipewire
+	depends = libepoxy
+	depends = libpipewire
 	depends = pipewire
 	depends = pulseaudio-qt
 	depends = wayland>=1.22

@@ -25,6 +25,8 @@ QtObject {
         { icon: "gwenview", fallback: "image-x-generic", name: "Gwenview", state: "inactive", badge: 3, padding: 1.0, launcher: -1 }
     ])
     property bool trashAvailable: true
+    readonly property bool glassLight: false
+    readonly property bool glassRefracts: false
     readonly property color systemPanelColor: "#31363b"
     readonly property color accentPanelColor: "#3daee9"
     readonly property color customBorderColor: "#80ffffff"

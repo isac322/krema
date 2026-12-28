@@ -9,6 +9,7 @@ import com.bhyoo.krema 1.0
 import ".."
 import "dockapps.js" as DockApps
 import "../dividers.js" as Dividers
+import "../panelshape.js" as PanelShape
 
 // What is in the dock: the stage is the dock to arrange, the cards below turn
 // its kinds of items on and off, and the groups after them hold the options of
@@ -107,7 +108,8 @@ SettingsPage {
             anchors.centerIn: parent
             width: row.width + strip.size * 0.5
             height: strip.size * 1.5
-            radius: Math.min(height / 2, DockSettings.cornerRadius * strip.size / DockSettings.iconSize)
+            radius: Math.min(height / 2, strip.size / DockSettings.iconSize
+                * PanelShape.pictureRadius(DockSettings.backgroundStyle, DockSettings.cornerRadius, DockSettings.iconSize + 2 * Kirigami.Units.largeSpacing))
             color: base
             border.width: 1
             border.color: Qt.alpha(Kirigami.Theme.textColor, 0.15)

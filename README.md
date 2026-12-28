@@ -35,7 +35,7 @@ Krema brings back the beloved dock experience for KDE Plasma users who miss Latt
 - **Your dock is back** — Krema picks up where Latte Dock left off, purpose-built for Plasma 6
 - **A dock that speaks Plasma** — Uses KDE's own frameworks (Kirigami, KConfig, KColorScheme, KGlobalAccel) and respects your theme, shortcuts, and desktop conventions
 - **Lightweight by design** — GPU-accelerated rendering via QRhi, Wayland-native via Layer Shell, lazy resource allocation
-- **Make it yours** — 4 background styles including acrylic frosted glass, configurable zoom, spacing, and position
+- **Make it yours** — 5 background styles including acrylic frosted glass and Liquid Glass *(planned)*, configurable zoom, spacing, and position
 
 ## Screenshots
 
@@ -66,6 +66,7 @@ Krema brings back the beloved dock experience for KDE Plasma users who miss Latt
 - **Transparent** — Fully transparent dock background
 - **Tinted** — Custom color with adjustable opacity
 - **Acrylic / Frosted Glass** — Blur + noise texture effect
+- **Liquid Glass** *(planned)* — The glass of the macOS 27 Dock: what is behind the dock bends at its edges, and Diffusion takes it from clear to frosted. It needs KWin 6.6 or newer
 
 ### Window Previews
 - **PipeWire Thumbnails** — Live GPU-efficient window previews on hover
@@ -218,18 +219,22 @@ sudo apt install krema
 
 ```bash
 sudo pacman -S --needed \
-    cmake extra-cmake-modules ninja ccache just gcc \
+    cmake extra-cmake-modules ninja ccache just gcc pkgconf \
     qt6-base qt6-declarative qt6-wayland qt6-shadertools \
     kwindowsystem kconfig kcoreaddons ki18n \
     kglobalaccel kcolorscheme kguiaddons kiconthemes kcrash kxmlgui kservice kio kjobwidgets \
-    kirigami layer-shell-qt wayland kpipewire pulseaudio-qt plasma-workspace \
-    catch2
+    kirigami layer-shell-qt wayland kpipewire libpipewire libepoxy pulseaudio-qt plasma-workspace \
+    kwin vulkan-headers catch2
 ```
 
 The build also uses private Qt GUI and Wayland client headers (`Qt6::GuiPrivate`, `Qt6::WaylandClientPrivate`). Arch's
 `qt6-base` includes them. On distributions that package them separately,
 install `qt6-base-private-dev` and `qt6-wayland-private-dev` (Debian/Ubuntu), `qt6-qtbase-private-devel`
 (Fedora), or `qt6-gui-private-devel` and `qt6-waylandclient-private-devel` (openSUSE).
+
+The KWin effect behind Liquid Glass *(planned)* is built when the development files of KWin 6.6.4 or newer and the
+Vulkan headers are installed. Otherwise CMake says so and builds Krema without it. `-DKREMA_LIQUID_GLASS=OFF` leaves it out,
+`-DKREMA_LIQUID_GLASS=ON` stops with an error when only the headers of a supported KWin's dependencies are missing.
 
 ### Minimum Versions
 
@@ -255,6 +260,8 @@ just package      # Arch: build and install a package from this checkout
 `just test` also runs the GUI integration tests on a private, headless `kwin_wayland --virtual` compositor when `kwin_wayland`, `dbus-daemon` and `python3` are installed; your session and settings are not touched.
 
 After a system upgrade (Qt, KDE Frameworks, Plasma, the compiler, Catch2, ...), the next build recompiles everything once; ccache keeps that fast. A Krema binary built before a Qt minor upgrade can crash against the new Qt private/QPA libraries, so rebuild it. Plasma upgrades do not require a Krema rebuild: Krema loads Plasma's task manager and notification settings through their QML modules. Installed Krema packages require only the Qt minor release they were built against.
+
+The Liquid Glass effect *(planned)* is the exception: it works in every patch release of the KWin minor version it was built for, such as 6.8.x. After an update to the next minor version Krema draws the glass itself, which looks the same and takes a little more of the GPU and the CPU while something moves behind the dock. The effect takes over again once Krema is rebuilt or its package is updated and you have logged in again. Krema never holds back a KWin update.
 
 </details>
 

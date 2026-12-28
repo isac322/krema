@@ -4,10 +4,12 @@
 #include "settingswindow.h"
 
 #include "config/screensettings.h"
+#include "glassbackdrop.h"
 #include "krema.h"
 #include "models/trashmanager.h"
 #include "multidockmanager.h"
 #include "outputordermonitor.h"
+#include "platform/kwinversion.h"
 #include "settingshistory.h"
 #include "style/backgroundstyle.h"
 #include "style/iconshadow.h"
@@ -19,6 +21,7 @@
 #include <KConfigGroup>
 #include <KLazyLocalizedString>
 #include <KLocalizedQmlContext>
+#include <KLocalizedString>
 #include <KService>
 #include <KSharedConfig>
 
@@ -344,6 +347,8 @@ SettingsWindow::SettingsWindow(KremaSettings *settings, QObject *parent)
 
     connect(SystemColors::instance(), &SystemColors::changed, this, &SettingsWindow::updatePanelColors);
     connect(m_settings, &KremaSettings::BorderColorChanged, this, &SettingsWindow::panelColorsChanged);
+    connect(GlassManager::instance(), &GlassManager::drawerChanged, this, &SettingsWindow::glassRefractsChanged);
+    connect(KWinVersion::instance(), &KWinVersion::answered, this, &SettingsWindow::kwinVersionChanged);
 
     if (qGuiApp) {
         connect(qGuiApp, &QGuiApplication::screenAdded, this, [this](QScreen *screen) {
@@ -552,6 +557,22 @@ void SettingsWindow::updatePreviewApps()
     }
 }
 
+bool SettingsWindow::glassLight() const
+{
+    return m_glassLight;
+}
+
+bool SettingsWindow::glassRefracts() const
+{
+    const auto drawer = GlassManager::instance()->drawer();
+    return drawer == GlassManager::Drawer::KWin || drawer == GlassManager::Drawer::Krema;
+}
+
+QString SettingsWindow::kwinVersion() const
+{
+    return KWinVersion::instance()->version().toString();
+}
+
 QColor SettingsWindow::systemPanelColor() const
 {
     return m_systemPanelColor;
@@ -566,7 +587,9 @@ void SettingsWindow::updatePanelColors()
 {
     const QColor system = computeBackgroundColor(BackgroundStyleType::PanelInherit, QString(), 1.0, false);
     const QColor accent = computeBackgroundColor(BackgroundStyleType::PanelInherit, QString(), 1.0, true);
-    if (system != m_systemPanelColor || accent != m_accentPanelColor) {
+    const bool light = SystemColors::isLight();
+    if (system != m_systemPanelColor || accent != m_accentPanelColor || light != m_glassLight) {
+        m_glassLight = light;
         m_systemPanelColor = system;
         m_accentPanelColor = accent;
         Q_EMIT panelColorsChanged();
@@ -773,6 +796,15 @@ void SettingsWindow::updateZoomOverrides()
 bool SettingsWindow::isStyleAvailable(int styleType) const
 {
     return krema::isStyleAvailable(static_cast<BackgroundStyleType>(styleType));
+}
+
+QString SettingsWindow::unmetKWin(const QString &minimum) const
+{
+    const QVersionNumber current = KWinVersion::instance()->version();
+    if (current.isNull() || current >= QVersionNumber::fromString(minimum)) {
+        return {};
+    }
+    return i18n("Needs KWin %1 or newer. This is KWin %2.", minimum, current.toString());
 }
 
 QVariantMap SettingsWindow::zoomLayout(int count,

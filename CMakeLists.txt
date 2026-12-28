@@ -62,8 +62,11 @@ find_package(KF6Kirigami ${KF6_MIN_VERSION} REQUIRED)
 find_package(KF6KirigamiAddons REQUIRED)
 find_package(LayerShellQt ${LAYER_SHELL_QT_MIN_VERSION} REQUIRED)
 find_package(KPipeWire REQUIRED)
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(PipeWire REQUIRED IMPORTED_TARGET libpipewire-0.3)
+pkg_check_modules(Epoxy REQUIRED IMPORTED_TARGET epoxy)
 find_package(KF6PulseAudioQt REQUIRED)
-find_package(Wayland 1.22 REQUIRED COMPONENTS Client)
+find_package(Wayland 1.22 REQUIRED COMPONENTS Client Egl)
 find_package(WaylandScanner REQUIRED)
 
 ecm_set_disabled_deprecation_versions(
@@ -95,8 +98,33 @@ if(NOT _HAVE_LAYERSHELLQT_SET_SCREEN)
     add_compile_definitions(KREMA_COMPAT_NO_LAYERSHELL_SCREEN)
 endif()
 
+# Before 6.6.4 KWin has no usable API for this effect, and 6.8.80 changes
+# drawWindow(). Krema works without the effect, so an unsupported KWin never fails
+# the build.
+set(KREMA_LIQUID_GLASS AUTO CACHE STRING
+    "Build the KWin effect behind the Liquid Glass background style. ON fails if a supported KWin lacks something that the effect needs")
+set_property(CACHE KREMA_LIQUID_GLASS PROPERTY STRINGS AUTO ON OFF)
+if(KREMA_LIQUID_GLASS)
+    find_package(KWin 6.6.4...<6.8.80 CONFIG QUIET)
+endif()
+
 krema_system_deps_begin()
 add_subdirectory(src)
+if(KREMA_LIQUID_GLASS AND KWin_FOUND)
+    add_subdirectory(src/kwin/liquidglass)
+elseif(KREMA_LIQUID_GLASS)
+    list(REMOVE_DUPLICATES KWin_CONSIDERED_VERSIONS)
+    set(_problem STATUS)
+    if(KREMA_LIQUID_GLASS STREQUAL "ON")
+        foreach(_version IN LISTS KWin_CONSIDERED_VERSIONS)
+            if(_version VERSION_GREATER_EQUAL 6.6.4 AND _version VERSION_LESS 6.8.80)
+                set(_problem FATAL_ERROR)
+            endif()
+        endforeach()
+    endif()
+    message(${_problem} "Liquid Glass effect: not built. It needs the development files of KWin 6.6.4 to 6.8 "
+                        "(found: ${KWin_CONSIDERED_VERSIONS}) and the Vulkan headers. ${KWin_NOT_FOUND_MESSAGE}")
+endif()
 
 option(KREMA_E2E_TESTS "Register the Docker-based AT-SPI E2E suite (tests/appium/run-e2e.sh) with CTest" OFF)
 

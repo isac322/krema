@@ -10,9 +10,10 @@ QtObject {
     property int edge: 1
     property bool floating: true
     property int floatingMargin: 8
-    // 0 = Panel Inherit, 1 = Transparent, 2 = Tinted, 3 = Acrylic
+    // 0 = Panel Inherit, 1 = Transparent, 2 = Tinted, 3 = Acrylic, 4 = Liquid Glass
     property int backgroundStyle: 0
     property real backgroundOpacity: 0.6
+    property real glassDiffusion: 0.5
     property bool useAccentColor: false
     property bool useSystemColor: true
     property string tintColor: "#1e3a5f"
@@ -94,7 +95,7 @@ QtObject {
 
     // Restores every property listed in _resettable to its declared value.
     readonly property var _resettable: ["edge", "visibilityMode", "dodgeActiveOnly", "showDelay", "hideDelay", "revealTriggerLocation",
-        "revealOnMinimize", "revealOnAttention", "attentionRevealDuration", "floating", "floatingMargin", "backgroundStyle", "backgroundOpacity", "useAccentColor", "useSystemColor", "tintColor", "iconNormalization", "iconSize", "iconSpacing", "shrinkToFit", "maxZoomFactor", "zoomStyle", "zoomSpreadFactor", "zoomAnimationPreset", "zoomInDuration", "zoomOutDuration", "zoomInEasing", "zoomOutEasing", "zoomFollowDelay", "iconOpacityActive", "iconOpacityInactive", "iconOpacityMinimized", "iconScale", "cornerRadius", "floatingMarginReference", "reserveScreenSpace", "pinnedLaunchers", "separateLaunchers", "separateRest", "dividerMargin", "dividerMarginsSeparate", "dividerMarginsSet", "launchersDividerMargin", "restDividerMargin", "showRecentApps", "recentAppsCount", "recentAppsExcluded", "showTrash", "trashSlot", "appMenuEnabled", "appMenuPosition", "attentionAnimation", "attentionAnimationDuration", "otherDesktopOpacity", "borderEnabled", "borderWidth", "borderColorSource", "borderColor", "previewEnabled", "previewHoverDelay", "previewHideDelay", "singleWindowClickAction", "groupedWindowClickAction", "previewThumbnailSize", "previewMediaControls", "backgroundPlayers", "shadowEnabled", "shadowElevation", "shadowIconElevation", "shadowLightX", "shadowLightY", "shadowLightZ", "shadowLightRadius", "shadowColor", "shadowIntensity"]
+        "revealOnMinimize", "revealOnAttention", "attentionRevealDuration", "floating", "floatingMargin", "backgroundStyle", "backgroundOpacity", "glassDiffusion", "useAccentColor", "useSystemColor", "tintColor", "iconNormalization", "iconSize", "iconSpacing", "shrinkToFit", "maxZoomFactor", "zoomStyle", "zoomSpreadFactor", "zoomAnimationPreset", "zoomInDuration", "zoomOutDuration", "zoomInEasing", "zoomOutEasing", "zoomFollowDelay", "iconOpacityActive", "iconOpacityInactive", "iconOpacityMinimized", "iconScale", "cornerRadius", "floatingMarginReference", "reserveScreenSpace", "pinnedLaunchers", "separateLaunchers", "separateRest", "dividerMargin", "dividerMarginsSeparate", "dividerMarginsSet", "launchersDividerMargin", "restDividerMargin", "showRecentApps", "recentAppsCount", "recentAppsExcluded", "showTrash", "trashSlot", "appMenuEnabled", "appMenuPosition", "attentionAnimation", "attentionAnimationDuration", "otherDesktopOpacity", "borderEnabled", "borderWidth", "borderColorSource", "borderColor", "previewEnabled", "previewHoverDelay", "previewHideDelay", "singleWindowClickAction", "groupedWindowClickAction", "previewThumbnailSize", "previewMediaControls", "backgroundPlayers", "shadowEnabled", "shadowElevation", "shadowIconElevation", "shadowLightX", "shadowLightY", "shadowLightZ", "shadowLightRadius", "shadowColor", "shadowIntensity"]
     property var _defaults: ({})
     Component.onCompleted: {
         for (const k of _resettable) _defaults[k] = this[k]

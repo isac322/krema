@@ -13,8 +13,27 @@ import com.bhyoo.krema 1.0
 //
 // `borderWidth` is drawn as given. Callers that need a crisp line pass a whole
 // number of device pixels and align the item to the device pixel grid.
+//
+// Liquid Glass (`glassMode`) replaces fill and border: the material has its own
+// tones and rim, and `cornerRadius` is then the radius of continuous corners.
 Rectangle {
     id: panel
+
+    enum GlassMode {
+        NoGlass,
+        Below, // the glass is under the surface, and this item draws nothing
+        Overlay, // the tones and the rim over what KWin shows
+        Preview // the whole glass over `glassBackdrop`
+    }
+    property int glassMode: PanelBackground.NoGlass
+    property bool glassLight: false
+    property real glassDiffusion: DockSettings.glassDiffusion
+    /// Item pixels per dock pixel: a miniature has a smaller lens and rim.
+    property real glassUnit: 1
+    /// What is behind the panel: a mipmapped ShaderEffectSource or layer that
+    /// reaches 24 dock pixels past it on each side.
+    property Item glassBackdrop: null
+    readonly property bool _glass: glassMode !== PanelBackground.NoGlass
 
     /// Panel color including the background opacity (transparent for none).
     property color fillColor: "transparent"
@@ -42,9 +61,9 @@ Rectangle {
     }
 
     // The shader needs a radius that fits for an even border line.
-    radius: borderEnabled ? Math.min(cornerRadius, width / 2, height / 2) : cornerRadius
-    color: acrylic ? "transparent" : fillColor
-    border.width: borderEnabled && !acrylic ? borderWidth : 0
+    radius: borderEnabled && !_glass ? Math.min(cornerRadius, width / 2, height / 2) : cornerRadius
+    color: acrylic || _glass ? "transparent" : fillColor
+    border.width: borderEnabled && !acrylic && !_glass ? borderWidth : 0
     border.color: _over(borderColor, fillColor)
     border.pixelAligned: false
 
@@ -53,7 +72,7 @@ Rectangle {
     // wrapper needed.
     ShaderEffect {
         anchors.fill: parent
-        visible: panel.acrylic
+        visible: panel.acrylic && !panel._glass
 
         property real tintR: panel.fillColor.r
         property real tintG: panel.fillColor.g
@@ -67,5 +86,40 @@ Rectangle {
         property color borderColor: panel.borderColor
 
         fragmentShader: "qrc:/qml/shaders/acrylic_overlay.frag.qsb"
+    }
+
+    Loader {
+        id: glassLoader
+        // Room for the antialiased edge and the dark line beside the panel.
+        readonly property real overhang: 2
+        anchors { fill: parent; margins: -overhang }
+        sourceComponent: panel.glassMode === PanelBackground.Overlay ? glassOverlay
+            : panel.glassMode === PanelBackground.Preview ? glassPreview : null
+    }
+
+    component GlassEffect: ShaderEffect {
+        property real panelWidth: panel.width
+        property real panelHeight: panel.height
+        property real margin: glassLoader.overhang
+        property real cornerRadius: panel.cornerRadius
+        property real unit: panel.glassUnit
+        property real light: panel.glassLight ? 1 : 0
+    }
+
+    Component {
+        id: glassOverlay
+        GlassEffect {
+            fragmentShader: "qrc:/qml/shaders/glass_overlay.frag.qsb"
+        }
+    }
+
+    Component {
+        id: glassPreview
+        GlassEffect {
+            property real diffusion: panel.glassDiffusion
+            property real backdropMargin: 24 * panel.glassUnit
+            property Item backdrop: panel.glassBackdrop
+            fragmentShader: "qrc:/qml/shaders/glass_preview.frag.qsb"
+        }
     }
 }

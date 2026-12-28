@@ -58,6 +58,7 @@ Verified API documentation from actual KDE headers (`/usr/include/`).
 | Document | Description |
 |----------|-------------|
 | [kwindow-effects.md](kwindow-effects.md) | KWindowEffects (blur/contrast/slide), KWindowSystem, KWaylandExtras |
+| [kwin-liquid-glass.md](kwin-liquid-glass.md) | The Liquid Glass style — KWin C++ effect, Krema's own renderer over a PipeWire stream, private protocol, supported versions and shims, exact version match of the loader, optics constants, QA |
 | [attention-animation-reference.md](attention-animation-reference.md) | Attention animation options — wiggle/bounce/glow/badge comparison, Plasma reference |
 | [icon-normalization-reference.md](icon-normalization-reference.md) | Icon size normalization algorithms — alpha bounding box, threshold trim, content-aware scale |
 

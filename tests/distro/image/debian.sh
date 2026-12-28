@@ -70,6 +70,11 @@ family_toolchain() {
 # dpkg-buildpackage runs the same check before building. Missing deps are
 # installed through a generated metapackage (handles virtual packages such as
 # debhelper-compat and arch-qualified deps).
+#
+# The Liquid Glass effect works in the KWin minor version it was built for. The
+# builder and the runtime image of a target therefore need the same one: kwin-dev
+# belongs in the builder image. Installed at job time, it can be newer than the
+# KWin of the runtime image.
 family_builddeps() {
     control="$PACKAGING/obs/debian.control"
     if dpkg-checkbuilddeps "$control"; then

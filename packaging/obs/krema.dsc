@@ -34,8 +34,15 @@ Build-Depends: debhelper-compat (= 13),
                kirigami-addons-dev,
                liblayershellqtinterface-dev (>= 6.0.0),
                libkpipewire-dev,
+               libpipewire-0.3-dev,
+               pkgconf,
                libkf6pulseaudioqt-dev,
-               libwayland-dev (>= 1.22)
+               libwayland-dev (>= 1.22),
+               kwin-dev,
+               libdrm-dev,
+               libepoxy-dev,
+               libvulkan-dev,
+               libxcb1-dev
 DEBTRANSFORM-TAR: krema-0.15.0.tar.gz
 Files:
  00000000000000000000000000000000 0 krema-0.15.0.tar.gz

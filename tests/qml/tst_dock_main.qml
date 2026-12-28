@@ -1482,6 +1482,42 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             compare(resting(), place)
         }
 
+        function test_onlyGlassHidesWithoutFading_data() {
+            return [
+                { tag: "Match Plasma", style: 0, fades: true },
+                { tag: "Liquid Glass", style: 4, fades: false }
+            ]
+        }
+
+        // Half faded glass would show what is behind it twice.
+        function test_onlyGlassHidesWithoutFading(data) {
+            DockView.backgroundStyleType = data.style
+            addTasks(["A"])
+            const panel = T.named(makeDock(1), "dockBackground").parent
+            tryVerify(() => panel.animationsReady)
+            let changes = []
+            panel.opacityChanged.connect(() => changes.push({ opacity: panel.opacity, reveal: panel.revealFraction }))
+
+            DockVisibility.dockVisible = false
+            tryCompare(panel, "revealFraction", 0)
+            tryCompare(panel, "opacity", 0)
+            compare(changes.some(c => c.opacity > 0 && c.opacity < 1), data.fades)
+            if (!data.fades) {
+                compare(changes.length, 1)
+                compare(changes[0].reveal, 0, "gone before the slide ended")
+            }
+
+            changes = []
+            DockVisibility.dockVisible = true
+            tryCompare(panel, "revealFraction", 1)
+            tryCompare(panel, "opacity", 1)
+            compare(changes.some(c => c.opacity > 0 && c.opacity < 1), data.fades)
+            if (!data.fades) {
+                compare(changes.length, 1)
+                verify(changes[0].reveal < 0.5, "missing while it slid in")
+            }
+        }
+
         function test_separatedParabolicHoverPreservesGapAndRestProxy_data() {
             return dockEdges()
         }
@@ -2348,6 +2384,19 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             for (const [line] of lines) {
                 fuzzyCompare(line.primaryCenter - line._start, line._end - line.primaryCenter, 1e-6)
                 fuzzyCompare(line._end - line._start, Dividers.space(DockSettings.iconSize, DockSettings.dividerMargin), 1e-6)
+            }
+        }
+
+        // Liquid Glass reports no background color, which reads as black.
+        function test_dividersOnGlass() {
+            const dock = makeSectionedDock()
+            DockView.backgroundStyleType = 4
+            DockView.backgroundColor = "transparent"
+            for (const light of [true, false]) {
+                DockView.glassLight = light
+                for (const line of [separatorOf(dock), restSeparatorOf(dock)]) {
+                    verify(Qt.colorEqual(line.color, Dividers.ink(!light)), `light ${light}: ${line.color}`)
+                }
             }
         }
 

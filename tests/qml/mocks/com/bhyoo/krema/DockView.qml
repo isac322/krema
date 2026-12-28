@@ -15,6 +15,9 @@ QtObject {
     readonly property real maxZoomFactor: DockSettings.maxZoomFactor
     readonly property bool isVertical: edge === 2 || edge === 3
     property int backgroundStyleType: 0
+    property bool glassLight: false
+    // KWin draws the glass (the effect's global is bound).
+    property bool glassBelow: false
     property color backgroundColor: "#99000000"
     property color borderColor: "#80ffffff"
     property int floatingPadding: 8
@@ -62,7 +65,7 @@ QtObject {
     }
 
     // Restores every property listed in _resettable to its declared value.
-    readonly property var _resettable: ["edge", "fittedIconSize", "backgroundStyleType", "backgroundColor", "borderColor", "floatingPadding", "displayedEdgeDistance", "shadowOverflow", "iconCacheVersion", "displayScale", "fillRect", "fillRadius", "pointerInside", "shown"]
+    readonly property var _resettable: ["edge", "fittedIconSize", "backgroundStyleType", "glassLight", "glassBelow", "backgroundColor", "borderColor", "floatingPadding", "displayedEdgeDistance", "shadowOverflow", "iconCacheVersion", "displayScale", "fillRect", "fillRadius", "pointerInside", "shown"]
     property var _defaults: ({})
     Component.onCompleted: {
         for (const k of _resettable) _defaults[k] = this[k]

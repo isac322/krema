@@ -13,9 +13,11 @@
       integration with KDE Plasma desktop features.
     </p>
     <p>
-      Choose from four background styles — panel inherit, transparent, tinted, and
-      acrylic frosted glass. Full keyboard navigation (Meta+Alt+D) and AT-SPI screen
-      reader support ensure the dock is accessible to all users.
+      Choose from five background styles — panel inherit, transparent, tinted,
+      acrylic frosted glass, and Liquid Glass, which refracts the desktop behind the
+      dock on KWin 6.6 or newer and is frosted elsewhere. Full keyboard navigation
+      (Meta+Alt+D) and AT-SPI screen reader support ensure the dock is accessible to
+      all users.
     </p>
     <p>
       Built from scratch with C++23 and KDE Frameworks 6, Krema is Wayland-native and

@@ -10,6 +10,7 @@ import ".."
 import "dockapps.js" as DockApps
 import "dockitems.js" as DockItems
 import "../dividers.js" as Dividers
+import "../panelshape.js" as PanelShape
 
 // The dock with the user's pinned apps, for the Dock Items page. Items are
 // dragged to their place or off the dock, a click between two zones adds or
@@ -404,7 +405,7 @@ DesktopStage {
             id: panel
 
             readonly property color base: DockSettings.backgroundStyle === 2 && !DockSettings.useSystemColor ? DockSettings.tintColor
-                : DockSettings.useAccentColor ? SettingsWindow.accentPanelColor : SettingsWindow.systemPanelColor
+                : DockSettings.useAccentColor && DockSettings.backgroundStyle !== 4 ? SettingsWindow.accentPanelColor : SettingsWindow.systemPanelColor
             readonly property bool isDark: Kirigami.ColorUtils.brightnessForColor(base) === Kirigami.ColorUtils.Dark
             readonly property color ink: isDark ? "white" : "black"
 
@@ -412,7 +413,8 @@ DesktopStage {
             y: Math.round(Math.max(dockRow.above, (parent.height - stage.bottomInset - height - dockRow.above - dockRow.below) / 2 + dockRow.above))
             width: stage.drawn.length * stage.drawn.size
             height: Math.round(stage.drawn.size * 1.4)
-            radius: Math.min(height / 2, DockSettings.cornerRadius * stage.drawn.size / DockSettings.iconSize)
+            radius: Math.min(height / 2, stage.drawn.size / DockSettings.iconSize
+                * PanelShape.pictureRadius(DockSettings.backgroundStyle, DockSettings.cornerRadius, DockSettings.iconSize + 2 * Kirigami.Units.largeSpacing))
             // Never fainter than what is on it needs.
             color: Qt.alpha(base, Math.max(0.75, DockSettings.backgroundOpacity))
             border.width: 1

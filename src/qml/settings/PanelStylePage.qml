@@ -3,6 +3,7 @@
 
 import QtQuick
 import QtQuick.Controls as QQC2
+import QtQuick.Effects
 import QtQuick.Layouts
 import QtQuick.Shapes
 import org.kde.kirigami as Kirigami
@@ -12,19 +13,24 @@ SettingsPage {
     id: page
     title: i18n("Look")
     subtitle: i18n("Shape the panel and choose what it is made of")
-    hint: DockSettings.borderEnabled ? i18n("Pull the corner to round it, the edge to thicken its border")
+    hint: glassStyle ? i18n("Liquid Glass shapes its own corners and rim")
+        : DockSettings.borderEnabled ? i18n("Pull the corner to round it, the edge to thicken its border")
         : i18n("Pull the corner to round it")
     settingKeys: [
-        "CornerRadius", "BackgroundStyle", "BackgroundOpacity", "UseAccentColor", "UseSystemColor", "TintColor",
+        "CornerRadius", "BackgroundStyle", "BackgroundOpacity", "GlassDiffusion", "UseAccentColor", "UseSystemColor", "TintColor",
         "BorderEnabled", "BorderWidth", "BorderColorSource", "BorderColor",
         "IconOpacityActive", "IconOpacityInactive", "IconOpacityMinimized", "IconScale", "IconNormalization"
     ]
     exactValues: [
-        { key: "cornerRadius", label: i18n("Corner radius"), from: 0, to: 24, step: 1, decimals: 0, scale: 1, suffix: i18n("px") },
+        { key: "cornerRadius", label: i18n("Corner radius"), from: 0, to: 24, step: 1, decimals: 0, scale: 1, suffix: i18n("px"),
+          enabled: !page.glassStyle, disabledReason: page.glassCorners },
         { key: "backgroundOpacity", label: i18n("Opacity"), from: 0, to: 1, step: 0.01, decimals: 0, scale: 100, suffix: i18n("%"),
-          enabled: !page.transparentStyle, disabledReason: i18n("Transparent has no background") },
+          enabled: page.fillShown, disabledReason: page.noFill },
+        { key: "glassDiffusion", label: i18n("Diffusion"), from: 0, to: 1, step: 0.01, decimals: 0, scale: 100, suffix: i18n("%"),
+          enabled: page.glassStyle && !page.effectMissing,
+          disabledReason: page.glassStyle ? i18n("Needs KWin 6.6 or newer") : page.onlyGlass },
         { key: "borderWidth", label: i18n("Border width"), from: 1, to: 6, step: 1, decimals: 0, scale: 1, suffix: i18n("px"),
-          enabled: DockSettings.borderEnabled, disabledReason: i18n("The border is off") },
+          enabled: page.borderShown, disabledReason: page.glassStyle ? page.glassRim : i18n("The border is off") },
         { key: "iconOpacityActive", label: i18n("Active window icon opacity"), from: 0.1, to: 1, step: 0.01, decimals: 0, scale: 100, suffix: i18n("%") },
         { key: "iconOpacityInactive", label: i18n("Inactive window and launcher icon opacity"), from: 0.1, to: 1, step: 0.01, decimals: 0, scale: 100, suffix: i18n("%") },
         { key: "iconOpacityMinimized", label: i18n("Minimized window icon opacity"), from: 0.1, to: 1, step: 0.01, decimals: 0, scale: 100, suffix: i18n("%") },
@@ -32,16 +38,38 @@ SettingsPage {
     ]
 
     hiddenSettingHints: {
-        const whenOn = i18n("Applies to Outline")
-        return {
-            [i18n("Border width")]: { group: i18n("Panel border"), text: whenOn },
-            [i18n("Border color")]: { group: i18n("Panel border"), text: whenOn }
+        const style = i18n("Style")
+        const border = glassStyle ? { group: style, text: glassRim }
+            : { group: i18n("Panel border"), text: i18n("Applies to Outline") }
+        const hints = {
+            [i18n("Corner radius")]: { group: style, text: glassCorners },
+            [i18n("Opacity")]: { group: style, text: noFill },
+            [i18n("Diffusion")]: { group: style, text: onlyGlass },
+            [i18n("Panel border")]: border,
+            [i18n("Border width")]: border,
+            [i18n("Border color")]: border
         }
+        // Tinted shows it under another name.
+        if (!fillShown) {
+            hints[i18n("Panel color")] = { group: style, text: noFill }
+        }
+        return hints
     }
 
-    // BackgroundStyleType: 0 Panel Inherit, 1 Transparent, 2 Tinted, 3 Acrylic.
+    // BackgroundStyleType: 0 Panel Inherit, 1 Transparent, 2 Tinted, 3 Acrylic,
+    // 4 Liquid Glass.
     readonly property bool transparentStyle: DockSettings.backgroundStyle === 1
     readonly property bool tintedStyle: DockSettings.backgroundStyle === 2
+    readonly property bool glassStyle: DockSettings.backgroundStyle === 4
+    /// The panel is filled with a colour of a chosen opacity.
+    readonly property bool fillShown: !transparentStyle && !glassStyle
+    readonly property bool borderShown: DockSettings.borderEnabled && !glassStyle
+    // Why a setting does not apply.
+    readonly property string noFill: glassStyle ? i18n("Liquid Glass takes its color from what is behind")
+        : i18n("Transparent has no background")
+    readonly property string glassCorners: i18n("Liquid Glass brings its own corners")
+    readonly property string glassRim: i18n("Liquid Glass brings its own rim")
+    readonly property string onlyGlass: i18n("Applies to Liquid Glass")
     readonly property bool customTint: tintedStyle && !DockSettings.useSystemColor
     // The user chose the system colour, as opposed to never having chosen
     // one. The settings cannot tell the two apart; an accent colour is always
@@ -64,7 +92,19 @@ SettingsPage {
         if (style === 2 && !tintedStyle && !keepsPanelColor) {
             DockSettings.useSystemColor = false
         }
+        if (style === 4 && !glassStyle) {
+            effectGrace.restart()
+        }
         DockSettings.backgroundStyle = style
+    }
+    /// The dock has only the plain blur that stands in for the glass.
+    readonly property bool effectMissing: glassStyle && !SettingsWindow.glassRefracts && !effectGrace.running
+    // KWin loads the effect only once the style is chosen: the page waits
+    // before it says that it is missing, instead of flickering until it has
+    // arrived.
+    Timer {
+        id: effectGrace
+        interval: Kirigami.Units.toolTipDelay
     }
     // Opaque panel colour, as computeBackgroundColor() resolves it.
     readonly property color panelColor: customTint ? DockSettings.tintColor
@@ -136,6 +176,7 @@ SettingsPage {
 
                 MiniDock {
                     id: dock
+                    glassRefracts: !page.effectMissing
                     unit: scene.unit
                     edge: scene.edge
                     backdrop: scene.backdrop
@@ -180,6 +221,7 @@ SettingsPage {
                 readonly property real handleInset: restInset + DockSettings.cornerRadius * insetPerUnit
 
                 anchors.fill: parent
+                visible: !page.glassStyle
 
                 // Transparent has no panel to see. Only while the corner is
                 // held or pointed at, show the outline it rounds: at rest the
@@ -287,7 +329,7 @@ SettingsPage {
                 readonly property real handleInset: DockSettings.borderWidth * travelPerUnit
 
                 anchors.fill: parent
-                visible: DockSettings.borderEnabled
+                visible: page.borderShown
 
                 // From the edge to the handle.
                 Rectangle {
@@ -341,8 +383,15 @@ SettingsPage {
         // Kept off the extremes, where every material looks alike.
         readonly property real sampleOpacity: Math.max(0.35, Math.min(0.75, DockSettings.backgroundOpacity))
 
-        available: SettingsWindow.isStyleAvailable(styleIndex)
-        unavailableReason: i18n("Unavailable: not supported in this session")
+        /// Oldest KWin with the style, such as "6.6".
+        property string minimumKWin
+        readonly property string unmetKWin: {
+            SettingsWindow.kwinVersion
+            return minimumKWin.length > 0 ? SettingsWindow.unmetKWin(minimumKWin) : ""
+        }
+
+        available: SettingsWindow.isStyleAvailable(styleIndex) && unmetKWin.length === 0
+        unavailableReason: unmetKWin || i18n("Unavailable: not supported in this session")
         previewHeight: Kirigami.Units.gridUnit * (tileDock.vertical ? 7.5 : 5)
         onChosen: page.chooseStyle(styleIndex)
 
@@ -395,6 +444,7 @@ SettingsPage {
             }
             MiniDock {
                 id: tileDock
+                glassRefracts: !page.effectMissing
 
                 // Clears the checkmark in the tile's corner.
                 readonly property real margin: Kirigami.Units.gridUnit * 1.1
@@ -427,13 +477,37 @@ SettingsPage {
         }
     }
 
+    // Ground of a track's scale. Neutral: the wallpaper's colours would read
+    // as part of the scale.
+    component Checkers: Canvas {
+        property real inkStrength: 0.18
+        readonly property color ground: Kirigami.Theme.backgroundColor
+        readonly property color ink: Qt.alpha(Kirigami.Theme.textColor, inkStrength)
+
+        onGroundChanged: requestPaint()
+        onInkChanged: requestPaint()
+        onPaint: {
+            const context = getContext("2d")
+            const cell = Math.max(1, height / 4)
+            context.reset()
+            context.fillStyle = ground
+            context.fillRect(0, 0, width, height)
+            context.fillStyle = ink
+            for (let row = 0; row < 4; ++row) {
+                for (let x = (row % 2) * cell; x < width; x += 2 * cell) {
+                    context.fillRect(x, row * cell, cell, cell)
+                }
+            }
+        }
+    }
+
     SettingsGroup {
         title: i18n("Material")
 
         ChoiceRow {
             Layout.fillWidth: true
             name: i18n("Style")
-            columns: 4
+            columns: 5
 
             StyleCard {
                 styleIndex: 0
@@ -455,11 +529,94 @@ SettingsPage {
                 text: i18n("Acrylic")
                 description: i18n("Frosted blur, fine grain")
             }
+            StyleCard {
+                styleIndex: 4
+                text: i18n("Liquid Glass")
+                minimumKWin: "6.6"
+                description: i18n("Bends what is behind")
+            }
+        }
+
+        Kirigami.InlineMessage {
+            objectName: "glassNotRefracting"
+            Layout.fillWidth: true
+            visible: page.effectMissing
+            type: Kirigami.MessageType.Information
+            text: i18n("Bending and diffusion need KWin 6.6 or newer with OpenGL compositing.")
         }
 
         ColumnLayout {
             Layout.fillWidth: true
-            visible: !page.transparentStyle
+            visible: page.glassStyle
+            enabled: !page.effectMissing
+            spacing: Kirigami.Units.smallSpacing
+
+            QQC2.Label {
+                Layout.fillWidth: true
+                text: i18n("Diffusion")
+                color: Kirigami.Theme.textColor
+                elide: Text.ElideRight
+                Accessible.ignored: true
+            }
+            VisualTrack {
+                Layout.fillWidth: true
+                settingName: i18n("Diffusion")
+                exactKey: "glassDiffusion"
+                from: 0
+                to: 1
+                stepSize: 0.01
+                value: DockSettings.glassDiffusion
+                exactText: i18nc("@label percentage", "%1%", Math.round(value * 100))
+                startLabel: i18nc("@label glass diffusion", "Clear")
+                endLabel: i18nc("@label glass diffusion", "Frosted")
+                onMoved: (value) => DockSettings.glassDiffusion = page.toHundredths(value)
+
+                // One pattern, sharp at one end and melted at the other.
+                track: Component {
+                    Item {
+                        // Reaches past the track, so that the blur does not
+                        // fade out at its edges.
+                        Item {
+                            anchors.fill: parent
+                            anchors.margins: -parent.height / 2
+
+                            Checkers {
+                                id: sharpScale
+                                anchors.fill: parent
+                                inkStrength: 0.35
+                            }
+                            Rectangle {
+                                id: frostShare
+                                anchors.fill: parent
+                                visible: false
+                                layer.enabled: true
+                                gradient: Gradient {
+                                    orientation: Gradient.Horizontal
+                                    GradientStop { position: 0.0; color: Qt.alpha(Kirigami.Theme.textColor, 0) }
+                                    GradientStop { position: 1.0; color: Kirigami.Theme.textColor }
+                                }
+                            }
+                            MultiEffect {
+                                anchors.fill: parent
+                                source: sharpScale
+                                autoPaddingEnabled: false
+                                blurEnabled: true
+                                blur: 1.0
+                                blurMax: 32
+                                maskEnabled: true
+                                maskSource: frostShare
+                                maskThresholdMin: 0.5
+                                maskSpreadAtMin: 1.0
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        ColumnLayout {
+            Layout.fillWidth: true
+            visible: page.fillShown
             spacing: Kirigami.Units.smallSpacing
 
             QQC2.Label {
@@ -484,30 +641,8 @@ SettingsPage {
 
                 track: Component {
                     Item {
-                        // Neutral checkers: the wallpaper's colours would
-                        // read as part of the scale.
-                        Canvas {
-                            id: checkers
-
-                            readonly property color ground: Kirigami.Theme.backgroundColor
-                            readonly property color ink: Qt.alpha(Kirigami.Theme.textColor, 0.18)
-
+                        Checkers {
                             anchors.fill: parent
-                            onGroundChanged: requestPaint()
-                            onInkChanged: requestPaint()
-                            onPaint: {
-                                const context = getContext("2d")
-                                const cell = Math.max(1, height / 4)
-                                context.reset()
-                                context.fillStyle = ground
-                                context.fillRect(0, 0, width, height)
-                                context.fillStyle = ink
-                                for (let row = 0; row < 4; ++row) {
-                                    for (let x = (row % 2) * cell; x < width; x += 2 * cell) {
-                                        context.fillRect(x, row * cell, cell, cell)
-                                    }
-                                }
-                            }
                         }
                         Rectangle {
                             anchors.fill: parent
@@ -524,7 +659,7 @@ SettingsPage {
 
         ColumnLayout {
             Layout.fillWidth: true
-            visible: !page.transparentStyle
+            visible: page.fillShown
             spacing: Kirigami.Units.smallSpacing
 
             QQC2.Label {
@@ -620,6 +755,7 @@ SettingsPage {
 
     SettingsGroup {
         title: i18n("Border")
+        visible: !page.glassStyle
 
         ChoiceRow {
             Layout.fillWidth: true

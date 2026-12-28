@@ -14,8 +14,14 @@ checkout; the host session, network and running dock are out of reach.
     PY
     tools/qa-session/qa-session down light
 
-Needs bwrap, KWin 6, dbus-run-session, at-spi2-core, a C compiler, and Python
-with PyGObject and Pillow; ffmpeg for video().
+``up`` also takes ``--gpu amd|nvidia`` to choose the GPU that KWin and its
+clients render on, ``--scale 1.5`` for the output scale, and ``--kwin-plugins
+DIR`` to load KWin effects from DIR/kwin/effects/plugins. Krema's own effect
+never comes from the system: without the option the session has none. It prints
+KWin's renderer and fails if that is not the GPU asked for.
+
+Needs bwrap, KWin 6, PipeWire with WirePlumber, dbus-run-session, at-spi2-core, a
+C compiler, and Python with PyGObject and Pillow; ffmpeg for video(), kscreen-doctor for --scale.
 """
 
 from __future__ import annotations
@@ -32,37 +38,45 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 STATE = Path(os.environ.get("KREMA_QA_DIR", "/tmp/krema-qa-sessions"))
-NVIDIA = "0x10de"
+GPUS = {"amd": "0x1002", "nvidia": "0x10de"}
 
 
-def render_node() -> str | None:
-    """A GPU node for the sandbox. NVIDIA's needs more devices than one node."""
-    if node := os.environ.get("KREMA_QA_RENDER_NODE"):
+def render_node(gpu: str) -> str | None:
+    """The GPU node for the sandbox; "auto" is the first that is not NVIDIA's."""
+    if gpu == "auto" and (node := os.environ.get("KREMA_QA_RENDER_NODE")):
         return node
     for node in sorted(Path("/dev/dri").glob("renderD*")):
-        vendor = Path("/sys/class/drm") / node.name / "device/vendor"
-        if vendor.exists() and vendor.read_text().strip() != NVIDIA:
+        vendor_file = Path("/sys/class/drm") / node.name / "device/vendor"
+        vendor = vendor_file.read_text().strip() if vendor_file.exists() else None
+        if vendor == GPUS[gpu] if gpu in GPUS else vendor not in (None, GPUS["nvidia"]):
             return str(node)
+    if gpu in GPUS:
+        sys.exit(f"this machine has no {gpu} GPU")
     return None
 
 
-def sandbox(env: dict[str, str], nvenc: bool = False) -> list[str]:
+def sandbox(env: dict[str, str], gpu: str = "auto", nvenc: bool = False) -> list[str]:
     git_dir = subprocess.run(
         ["git", "-C", str(REPO), "rev-parse", "--path-format=absolute", "--git-common-dir"],
         check=True, capture_output=True, text=True,
     ).stdout.strip()
     (STATE / "cache").mkdir(parents=True, exist_ok=True)
-    node = render_node()
+    node = render_node(gpu)
     cmd = ["bwrap", "--ro-bind", "/", "/", "--dev", "/dev"]
     if node:
         cmd += ["--dev-bind", node, node]
-    if nvenc:
+    if nvenc or gpu == "nvidia":
         for device in Path("/dev").glob("nvidia*"):
             cmd += ["--dev-bind", str(device), str(device)]
-        # Only the encoder may use that GPU; everything still renders with Mesa.
-        env = {"__EGL_VENDOR_LIBRARY_FILENAMES": "/usr/share/glvnd/egl_vendor.d/50_mesa.json", **env}
+        # With --nvenc alone only the encoder may use that GPU; everything still renders with Mesa.
+        vendor = "10_nvidia" if gpu == "nvidia" else "50_mesa"
+        env = {"__EGL_VENDOR_LIBRARY_FILENAMES": f"/usr/share/glvnd/egl_vendor.d/{vendor}.json", **env}
     cmd += ["--proc", "/proc", "--tmpfs", "/tmp", "--tmpfs", "/run", "--tmpfs", "/home", "--dir", "/home/qa"]
     cmd += ["--ro-bind", git_dir, git_dir, "--bind", str(REPO), str(REPO)]
+    libraries = {path.resolve() for path in [Path("/usr/lib"), Path("/usr/lib64"), *Path("/usr/lib").glob("*-linux-gnu")]}
+    for library in libraries:
+        for effect in library.glob("qt6/plugins/kwin/effects/plugins/krema_liquidglass*.so"):
+            cmd += ["--ro-bind", "/dev/null", str(effect)]
     cmd += ["--bind", str(STATE), "/home/qa/share", "--bind", str(STATE / "cache"), "/home/qa/.cache"]
     cmd += ["--unshare-pid", "--unshare-ipc", "--unshare-net", "--unshare-uts", "--new-session", "--clearenv"]
     env = {
@@ -73,6 +87,7 @@ def sandbox(env: dict[str, str], nvenc: bool = False) -> list[str]:
         "XDG_RUNTIME_DIR": "/run/user",
         "CCACHE_DIR": "/home/qa/.cache/ccache",
         "KREMA_QA_REPO": str(REPO),
+        "KREMA_QA_RENDER_NODE": node or "",
         **({} if node else {"LIBGL_ALWAYS_SOFTWARE": "1"}),
         **env,
     }
@@ -123,6 +138,9 @@ def cmd_up(args: argparse.Namespace) -> int:
         sys.exit(f"{binary} does not exist; run `qa-session build` first")
     if not binary.is_relative_to(REPO):
         sys.exit(f"{binary} is outside this checkout, so the sandbox cannot see it")
+    plugins = args.kwin_plugins.resolve() if args.kwin_plugins else None
+    if plugins and not (plugins.is_dir() and plugins.is_relative_to(REPO)):
+        sys.exit(f"{plugins} is not a directory in this checkout")
     if is_up(args.name):
         sys.exit(f"session {args.name} is already up")
     out = STATE / args.name
@@ -132,12 +150,13 @@ def cmd_up(args: argparse.Namespace) -> int:
     env = {
         "QA_NAME": args.name, "QA_WIDTH": width, "QA_HEIGHT": height, "QA_OUTPUTS": str(args.outputs),
         "QA_SCHEME": args.scheme, "QA_KREMA": str(binary), "ATSPI_DBUS_IMPLEMENTATION": "dbus-daemon",
+        "QA_GPU": args.gpu, "QA_SCALE": str(args.scale), "QA_KWIN_PLUGINS": str(plugins or ""),
     }
     for extra in args.env:
         key, _, value = extra.partition("=")
         env[key] = value
     read_fd, write_fd = os.pipe()
-    cmd = sandbox(env, args.nvenc)
+    cmd = sandbox(env, args.gpu, args.nvenc)
     cmd[1:1] = ["--info-fd", str(write_fd)]
     with (out / "session.log").open("w") as log:
         proc = subprocess.Popen(
@@ -154,6 +173,7 @@ def cmd_up(args: argparse.Namespace) -> int:
     for _ in range(120):
         if is_up(args.name):
             print(f"{args.name}: ready; files in {out}")
+            print("renderer:", request(args.name, "print(renderer())")[1].strip())
             return 0
         if proc.poll() is not None:
             break
@@ -201,6 +221,10 @@ def main() -> int:
     up.add_argument("name")
     up.add_argument("--size", default="1600x1000", help="size of each output (default %(default)s)")
     up.add_argument("--outputs", type=int, default=1)
+    up.add_argument("--scale", type=float, default=1, help="scale of the outputs (default %(default)s)")
+    up.add_argument("--gpu", choices=["auto", *GPUS], default="auto",
+                    help="GPU to render on (default: the first that is not NVIDIA's)")  # fmt: skip
+    up.add_argument("--kwin-plugins", type=Path, metavar="DIR", help="plugin directory for KWin, before the system's")
     up.add_argument("--scheme", choices=["BreezeLight", "BreezeDark"], default="BreezeLight")
     up.add_argument("--bin", type=Path, help="krema binary (default build/dev/bin/krema)")
     up.add_argument("--nvenc", action="store_true", help="let the session encode video on an NVIDIA GPU")

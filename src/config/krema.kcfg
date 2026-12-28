@@ -208,10 +208,17 @@
     </entry>
 
     <entry name="BackgroundStyle" type="Int">
-      <label>Background style (0=PanelInherit, 1=Transparent, 2=Tinted, 3=Acrylic)</label>
+      <label>Background style (0=PanelInherit, 1=Transparent, 2=Tinted, 3=Acrylic, 4=Liquid Glass)</label>
       <default>0</default>
       <min>0</min>
-      <max>3</max>
+      <max>4</max>
+    </entry>
+
+    <entry name="GlassDiffusion" type="Double">
+      <label>How much Liquid Glass blurs what is behind it (0.0 = clear, 1.0 = frosted)</label>
+      <default>0.5</default>
+      <min>0.0</min>
+      <max>1.0</max>
     </entry>
 
     <entry name="UseAccentColor" type="Bool">

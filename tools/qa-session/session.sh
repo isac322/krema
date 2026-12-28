@@ -37,12 +37,29 @@ kbuildsycoca6 >/dev/null 2>&1
 
 gdbus call --session --dest org.a11y.Bus --object-path /org/a11y/bus --method org.a11y.Bus.GetAddress >/dev/null
 
-QT_LOGGING_RULES="js.info=true;kwin_scripting.info=true" kwin_wayland --virtual --no-lockscreen --socket wl-qa \
+kwin_env=(QT_LOGGING_RULES="js.info=true;kwin_scripting.info=true")
+[ -n "$QA_KWIN_PLUGINS" ] && kwin_env+=(QT_PLUGIN_PATH="$QA_KWIN_PLUGINS${QT_PLUGIN_PATH:+:$QT_PLUGIN_PATH}")
+# KWin streams windows and the screen through it: previews, and Krema's own glass.
+pipewire >"$out/pipewire.log" 2>&1 &
+for _ in $(seq 50); do
+    [ -S "$XDG_RUNTIME_DIR/pipewire-0" ] && break
+    sleep 0.1
+done
+wireplumber >>"$out/pipewire.log" 2>&1 &
+env "${kwin_env[@]}" kwin_wayland --virtual --no-lockscreen --socket wl-qa --scale "$QA_SCALE" \
     --width "$QA_WIDTH" --height "$QA_HEIGHT" --output-count "$QA_OUTPUTS" >"$out/kwin.log" 2>&1 &
 for _ in $(seq 100); do
     [ -S "$XDG_RUNTIME_DIR/wl-qa" ] && break
     sleep 0.1
 done
 export WAYLAND_DISPLAY=wl-qa QT_QPA_PLATFORM=wayland
+if [ "$QA_SCALE" != 1 ]; then
+    # KWin only multiplies the resolution by --scale; its output configuration starts at scale 1.
+    settings=()
+    for ((i = 0; i < QA_OUTPUTS; i++)); do
+        settings+=("output.Virtual-$i.scale.$QA_SCALE" "output.Virtual-$i.position.$((i * QA_WIDTH)),0")
+    done
+    kscreen-doctor "${settings[@]}"
+fi
 dbus-update-activation-environment WAYLAND_DISPLAY QT_QPA_PLATFORM XDG_CURRENT_DESKTOP KDE_FULL_SESSION KDE_SESSION_VERSION
 exec python3 "$here/server.py"

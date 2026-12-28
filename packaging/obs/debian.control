@@ -32,8 +32,15 @@ Build-Depends: debhelper-compat (= 13),
                kirigami-addons-dev,
                liblayershellqtinterface-dev (>= 6.0.0),
                libkpipewire-dev,
+               libpipewire-0.3-dev,
+               pkgconf,
                libkf6pulseaudioqt-dev,
-               libwayland-dev (>= 1.22)
+               libwayland-dev (>= 1.22),
+               kwin-dev,
+               libdrm-dev,
+               libepoxy-dev,
+               libvulkan-dev,
+               libxcb1-dev
 Standards-Version: 4.7.0
 Homepage: https://krema.bhyoo.com/
 
@@ -50,6 +57,7 @@ Depends: ${shlibs:Depends},
          qml6-module-qtquick-effects,
          plasma-workspace,
          ${krema:AbiDepends},
+         libgles2,
          liblayershellqtinterface6
 Description: A lightweight dock for KDE Plasma 6
  Krema is a lightweight dock for KDE Plasma 6, designed as a spiritual

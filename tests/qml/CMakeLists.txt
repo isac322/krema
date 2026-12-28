@@ -51,6 +51,7 @@ set(KREMA_QML_TEST_FILES
     tst_dock_glide=2
     tst_dock_glide_anchors=1
     tst_dock_glide_targets=4
+    tst_liquid_glass=1
     tst_media_controls=1
     tst_panel_background=1
     tst_preview_popup=1

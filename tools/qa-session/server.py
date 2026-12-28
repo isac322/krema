@@ -3,7 +3,9 @@
 """In-sandbox half of qa-session: runs Python snippets in one namespace.
 
 State persists between snippets. Everything public here is a helper for them;
-`help()` lists the helpers. Coordinates are screen pixels unless noted.
+`help()` lists the helpers. Coordinates are logical pixels: at `up --scale S`
+a screenshot has S times as many. `backdrop()` changes what is behind the dock,
+`renderer()`, `effects()` and `gpu_time()` tell what KWin and the GPU do.
 """
 
 import contextlib
@@ -15,6 +17,7 @@ import re
 import shutil
 import socket
 import subprocess
+import sys
 import time
 import traceback
 from pathlib import Path
@@ -23,6 +26,9 @@ REPO = Path(os.environ["KREMA_QA_REPO"])
 OUT = Path.home() / "share" / os.environ["QA_NAME"]
 RC = Path.home() / ".config/kremarc"
 WIDTH, HEIGHT = int(os.environ["QA_WIDTH"]), int(os.environ["QA_HEIGHT"])
+SCALE = float(os.environ["QA_SCALE"])
+_GPU = os.environ["QA_GPU"]
+_NODE = os.environ["KREMA_QA_RENDER_NODE"]
 
 _spec = importlib.util.spec_from_file_location("driver", REPO / "tools/qa-wayland-driver.py")
 _driver = importlib.util.module_from_spec(_spec)
@@ -104,7 +110,7 @@ def shot(name, crop=None, scale=None):
     if crop or scale:
         image = Image.open(path)
         if crop:
-            image = image.crop(crop)
+            image = image.crop([round(edge * SCALE) for edge in crop])
         if scale:
             image = image.resize((round(image.width * scale), round(image.height * scale)))
         image.save(path)
@@ -136,7 +142,93 @@ def video(action, name, interval=0.05):
     return len(frames)
 
 
+# --- KWin and the GPU ------------------------------------------------------
+
+
+def _kwin(path, method, *args):
+    return subprocess.run(
+        ["gdbus", "call", "--session", "--dest", "org.kde.KWin", "--object-path", path, "--method", method, *args],
+        check=True, capture_output=True, text=True,
+    ).stdout  # fmt: skip
+
+
+def renderer():
+    """KWin's OpenGL renderer string; None if it does not render with OpenGL."""
+    found = re.search(r"OpenGL renderer string: (.*?)\\n", _kwin("/KWin", "org.kde.KWin.supportInformation"))
+    return found and found[1]
+
+
+def effects():
+    """Names of the effects KWin has loaded."""
+    reply = _kwin("/Effects", "org.freedesktop.DBus.Properties.Get", "org.kde.kwin.Effects", "loadedEffects")
+    return re.findall(r"'([^']*)'", reply)
+
+
+def gpu_time(seconds):
+    """Mean busy percent of the session's GPU over SECONDS; includes what the host does on it.
+
+    To measure an animation, run it in a threading.Thread meanwhile.
+    """
+    device = Path("/sys/class/drm", Path(_NODE).name, "device").resolve()
+    if (device / "vendor").read_text().strip() == "0x10de":
+        result = subprocess.run(
+            ["timeout", str(seconds), "nvidia-smi", "-i", device.name, "--query-gpu=utilization.gpu",
+             "--format=csv,noheader,nounits", "-lms", "100"],
+            capture_output=True, text=True,
+        )  # fmt: skip
+        samples = [int(line) for line in result.stdout.splitlines() if line.isdigit()]
+        if not samples:
+            raise RuntimeError(f"nvidia-smi gave no sample: {result.stdout}{result.stderr}")
+    else:
+        samples, end = [], time.monotonic() + seconds
+        while not samples or time.monotonic() < end:
+            samples.append(int((device / "gpu_busy_percent").read_text()))
+            time.sleep(0.1)
+    return round(sum(samples) / len(samples), 1)
+
+
+def _check_renderer():
+    for _ in range(100):
+        with contextlib.suppress(subprocess.CalledProcessError):
+            if name := renderer():
+                break
+        time.sleep(0.2)
+    else:
+        sys.exit(f"KWin reports no renderer; see {OUT}/kwin.log")
+    if re.search("llvmpipe|softpipe|swrast", name):
+        sys.exit(f"KWin renders in software: {name}")
+    if not re.search({"amd": "AMD|Radeon", "nvidia": "NVIDIA", "auto": ""}[_GPU], name):
+        sys.exit(f"KWin renders on {name}, not on the {_GPU} GPU")
+
+
 # --- Krema and its windows -------------------------------------------------
+
+
+def backdrop(what="/usr/share/wallpapers/Next/contents/images/5120x2880.png"):
+    """Show an image (a path in the sandbox) or a colour ("#204060", "white") behind the dock."""
+    global _backdrop
+    path = Path(what).absolute()
+    if "/" in str(what) and not path.is_file():
+        raise FileNotFoundError(path)
+    log_file = OUT / "backdrop.log"
+    with log_file.open("w") as out:
+        new = subprocess.Popen(
+            ["qml6", str(REPO / "tools/qa-session/backdrop.qml"), "--", path.as_uri() if path.is_file() else what],
+            stdout=out, stderr=subprocess.STDOUT,
+        )  # fmt: skip
+    for _ in range(150):
+        if "backdrop shown" in log_file.read_text() or new.poll() is not None:
+            break
+        time.sleep(0.1)
+    if new.poll() is not None or "backdrop shown" not in log_file.read_text():
+        new.kill()
+        raise RuntimeError(f"no backdrop {what!r}:\n{log_file.read_text()}")
+    # The old one goes last, so that the screen never turns black.
+    if _backdrop:
+        _backdrop.terminate()
+        _backdrop.wait(10)
+    _backdrop = new
+    time.sleep(0.3)
 
 
 def krema():
@@ -194,22 +286,15 @@ def windows():
     )
     kwin_log = OUT / "kwin.log"
     offset = kwin_log.stat().st_size
-
-    def call(path, method, *args):
-        return subprocess.run(
-            ["gdbus", "call", "--session", "--dest", "org.kde.KWin", "--object-path", path, "--method", method, *args],
-            check=True, capture_output=True, text=True,
-        ).stdout  # fmt: skip
-
     number = re.search(
-        r"\d+", call("/Scripting", "org.kde.kwin.Scripting.loadScript", str(script), f"qa{time.time_ns()}")
+        r"\d+", _kwin("/Scripting", "org.kde.kwin.Scripting.loadScript", str(script), f"qa{time.time_ns()}")
     ).group()
-    call(f"/Scripting/Script{number}", "org.kde.kwin.Script.run")
+    _kwin(f"/Scripting/Script{number}", "org.kde.kwin.Script.run")
     for _ in range(40):
         time.sleep(0.15)
         text = kwin_log.read_bytes()[offset:].decode(errors="replace")
         if "WINEND" in text:
-            call(f"/Scripting/Script{number}", "org.kde.kwin.Script.stop")
+            _kwin(f"/Scripting/Script{number}", "org.kde.kwin.Script.stop")
             return [json.loads(line.split("WIN", 1)[1]) for line in text.splitlines() if "WIN{" in line]
     raise RuntimeError("KWin did not answer the window list script")
 
@@ -247,7 +332,6 @@ def settings():
 
 def fresh(**config):
     """Start over: default settings plus CONFIG (e.g. Edge=2), wallpaper, Krema, settings window."""
-    global _backdrop
     if alive():
         _krema.terminate()
         _krema.wait(10)
@@ -255,10 +339,7 @@ def fresh(**config):
     if config:
         RC.write_text("[General]\n" + "".join(f"{k}={v}\n" for k, v in config.items()))
     if _backdrop is None:
-        with (OUT / "backdrop.log").open("w") as out:
-            _backdrop = subprocess.Popen(
-                ["qml6", str(REPO / "tools/qa-session/backdrop.qml")], stdout=out, stderr=subprocess.STDOUT
-            )
+        backdrop()
     krema()
     return settings()
 
@@ -409,7 +490,7 @@ def sweep(page, skip=()):
 
 def help():  # noqa: A001 - shadowed on purpose for the snippets
     """List these helpers."""
-    print("d: qa-wayland-driver SessionDriver (d.glide, d.wheel, ...); OUT, WIDTH, HEIGHT")
+    print("d: qa-wayland-driver SessionDriver (d.glide, d.wheel, ...); OUT, WIDTH, HEIGHT, SCALE")
     for name, value in globals().items():
         if not name.startswith("_") and getattr(value, "__module__", None) == __name__ and value.__doc__:
             print(f"{name}: {value.__doc__.splitlines()[0]}")
@@ -440,4 +521,5 @@ def _serve():
 
 
 if __name__ == "__main__":
+    _check_renderer()
     _serve()

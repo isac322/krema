@@ -62,6 +62,8 @@ void slideWindow(QWindow *window, SlideFromLocation location, int offset = -1);
 - Do not call `isEffectAvailable()` to decide whether to enable an effect. Since Plasma 6.7 and KDE Frameworks 6.24, KWin
   reports blur with an event (`ext_background_effect_manager_v1.capabilities`) that arrives only when the event loop runs, so
   at startup the answer is "no". `enableBlurBehind()` remembers the region and applies it when the effect becomes available.
+- Blur, contrast and frost are all that KWin offers a client. Bending the backdrop is not: the Liquid Glass style brings its
+  own KWin effect, draws the glass itself from a stream of the screen without it, and uses `enableBlurBehind()` only where neither works. See [kwin-liquid-glass.md](kwin-liquid-glass.md).
 
 ---
 

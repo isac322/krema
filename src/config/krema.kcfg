@@ -499,6 +499,10 @@
       <label>Give each divider a margin of its own</label>
       <default>false</default>
     </entry>
+    <entry name="DividerMarginsSet" type="Bool">
+      <label>The margins of their own have been in use; until then they start as DividerMargin when they are turned on</label>
+      <default>false</default>
+    </entry>
     <entry name="LaunchersDividerMargin" type="Int">
       <label>With DividerMarginsSeparate: margin of the divider between pinned and running applications</label>
       <default>27</default>

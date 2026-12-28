@@ -695,8 +695,10 @@ Item {
     property bool _resizeEnding: false
     property int _resizeFrom: 0
     property real _resizeStart: 0 // distance from the screen edge that stands for _resizeFrom
+    property real _resizeLast: 0 // the last distance
+    property real _knownDepth: 0 // of the surface, as the last position was sent for
     property int _resizeTo: 0
-    property double _resizeSettled: 0 // when positions count again, in ms
+    property double _resizeSettled: 0 // from when positions belong to the new surface, in ms
     on_ResizingChanged: DockVisibility.setDragActive(_dragActive || _resizing)
     // The pictures stay loaded as they are while they have enough pixels.
     readonly property int _loadSize: !_resizing ? _iconSize
@@ -716,13 +718,14 @@ Item {
         _pressConsumed = true
         _dividerPressed = true
         _resizeStart = _edgeDistance(x, y)
+        _resizeLast = _resizeStart
+        _knownDepth = _surfaceDepth
         DockView.resizeIcons(_iconSize) // makes room for larger icons, before the drag
     }
 
-    function _beginResize(x, y) {
+    function _beginResize() {
         _resizeFrom = _iconSize
         _resizeTo = _iconSize
-        _resizeStart = _edgeDistance(x, y)
         _resizing = true
         _clearHoveredEntry()
         tooltipTimer.stop()
@@ -730,23 +733,31 @@ Item {
         PreviewController.hidePreview()
     }
 
-    // The surface grows once when a divider is pressed. Positions sent before the
-    // compositor has seen that belong to the old one: start from later ones.
+    readonly property real _surfaceDepth: DockView.isVertical ? width : height
     function _surfaceResized() {
-        if (_dividerPressed) _resizeSettled = Date.now() + 100
+        if (_dividerPressed) _resizeSettled = Date.now() + 250
+    }
+
+    // The surface grows once when a divider is pressed. Positions sent before the
+    // compositor has seen that are measured on the old one, whose far side they
+    // count from at the bottom and right edges. Nothing tells them apart but
+    // where they are: the pointer does not jump by what the surface grew.
+    function _resizeDistance(x, y) {
+        const distance = _edgeDistance(x, y)
+        const grown = DockView.edge === 1 || DockView.edge === 3 ? _surfaceDepth - _knownDepth : 0
+        const isOld = grown !== 0 && Date.now() < _resizeSettled
+            && Math.abs(distance - grown - _resizeLast) < Math.abs(distance - _resizeLast)
+        if (!isOld) _knownDepth = _surfaceDepth
+        _resizeLast = isOld ? distance - grown : distance
+        return _resizeLast
     }
 
     function _updateResize(x, y) {
-        const distance = _edgeDistance(x, y)
+        const distance = _resizeDistance(x, y)
         if (!_resizing) {
             // A click changes nothing.
-            if (Date.now() < _resizeSettled) _resizeStart = distance
-            else if (Math.abs(distance - _resizeStart) >= Application.styleHints.startDragDistance) _beginResize(x, y)
-            return
-        }
-        if (Date.now() < _resizeSettled) {
-            _resizeStart = distance - (_iconSize - _resizeFrom)
-            return
+            if (Math.abs(distance - _resizeStart) < Application.styleHints.startDragDistance) return
+            _beginResize()
         }
         _resizeTo = Math.round(_resizeFrom + distance - _resizeStart)
         Qt.callLater(_applyResize)
@@ -1365,8 +1376,8 @@ Item {
             return
         }
 
-        _overDivider = launchersDivider.isAt(dockPanel.mouseX, dockPanel.mouseY)
-            || restDivider.isAt(dockPanel.mouseX, dockPanel.mouseY)
+        _overDivider = (launchersDivider.isAt(dockPanel.mouseX, dockPanel.mouseY)
+            || restDivider.isAt(dockPanel.mouseX, dockPanel.mouseY)) && !_isIconDrawnAt(dockPanel.mouseX)
         const target = _overDivider ? null : _targetAt(false)
         if (target) {
             _hoverTarget = target // kept for the way from the icon to its preview
@@ -1382,6 +1393,19 @@ Item {
             // flickering. Zoom deactivates only when mouse leaves the depth zone
             // (rough check above) or the panel zone entirely (pointerInZone).
         }
+    }
+
+    // Whether any icon covers this place along the dock. Of two icons a pixel
+    // apart neither has that pixel.
+    function _isIconDrawnAt(along) {
+        for (let i = _firstEntry; i <= _lastEntry; i++) {
+            const item = _hitEntryItem(i)
+            if (!item) continue
+            const centre = item.itemCenterX + item.currentOffset
+            const half = (_iconSize / 2 + item.drawnSwell) * item.currentScale
+            if (along >= centre - half && along < centre + half) return true
+        }
+        return false
     }
 
     // --- What the pointer is on ---
@@ -1684,7 +1708,7 @@ Item {
         onReleased: function(mouse) {
             if (mouse.button !== Qt.LeftButton) return
             root._releasePress()
-            if (root._resizing) root._updateResize(mouse.x, mouse.y)
+            if (root._dividerPressed) root._updateResize(mouse.x, mouse.y)
             root._endResize(true)
             if (!root._dragActive) return
             root._moveDrag(mouse.x, mouse.y)  // rows may have gone since the last motion

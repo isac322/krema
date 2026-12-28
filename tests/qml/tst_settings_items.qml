@@ -86,6 +86,60 @@ Item {
             compare(DockSettings.showTrash, false)
         }
 
+        // Past an end it takes a whole icon, as in the dock: an item can be
+        // dropped there.
+        function test_dragOffSidewaysRemoves() {
+            const last = centre(item("Gwenview"))
+            const kate = centre(item("Kate"))
+            drag(kate, Qt.point(last.x + stage.layout.size, last.y), false)
+            verify(!stage.dragOutside)
+            mouseMove(root, last.x + stage.layout.size * 3, last.y, -1, Qt.LeftButton)
+            verify(stage.dragOutside)
+            mouseRelease(root, last.x + stage.layout.size * 3, last.y)
+            compare(DockSettings.pinnedLaunchers, urls(["dolphin", "konsole", "firefox", "systemsettings"]))
+        }
+
+        function test_trashPulledPastTheStartStays() {
+            DockSettings.showTrash = true
+            tryVerify(() => item("Trash") !== null)
+            wait(300)
+            const first = centre(item("Dolphin"))
+            drag(centre(item("Trash")), Qt.point(first.x - stage.layout.size * 3, first.y))
+            compare([DockSettings.showTrash, DockSettings.trashSlot], [true, 0])
+        }
+
+        // A config can have them; removing one must leave the other.
+        function test_sameAppTwice() {
+            DockSettings.pinnedLaunchers = urls(["dolphin", "kate", "dolphin"])
+            DockSettings.trashSlot = 1
+            tryVerify(() => T.findAll(stage, o => o.dockItem?.name === "Dolphin").length === 2)
+            stage.step(stage.zones.pinned[2], -1)
+            compare(DockSettings.pinnedLaunchers, urls(["dolphin", "dolphin", "kate"]))
+            compare(DockSettings.trashSlot, 1)
+            stage.remove(stage.zones.pinned.find(entry => entry.name === "Dolphin"))
+            compare(DockSettings.pinnedLaunchers, urls(["dolphin", "kate"]))
+        }
+
+        // More apps than the stage has room for: all can be reached.
+        function test_crowdedStageScrolls() {
+            DockSettings.pinnedLaunchers = Array.from({ length: 120 }, (_, i) => "applications:app" + i + ".desktop")
+            tryVerify(() => item("applications:app119.desktop") !== null)
+            const shown = name => {
+                const at = item(name).mapToItem(stage, item(name).width / 2, 0).x
+                return at > 0 && at < stage.width
+            }
+            const button = text => T.findFirst(stage, o => o.text === text && o.clicked !== undefined && o.visible)
+            tryVerify(() => shown("applications:app0.desktop"))
+            tryVerify(() => !shown("applications:app119.desktop"))
+            verify(!button("Scroll left"))
+            for (let i = 0; i < 20 && button("Scroll right"); ++i) button("Scroll right").clicked()
+            tryVerify(() => shown("applications:app119.desktop"))
+            tryVerify(() => !shown("applications:app0.desktop"))
+
+            item("applications:app60.desktop").forceActiveFocus(Qt.TabFocusReason)
+            tryVerify(() => shown("applications:app60.desktop"))
+        }
+
         function test_escapeCancelsADrag() {
             const kate = centre(item("Kate"))
             drag(kate, Qt.point(kate.x, kate.y - 90), false)
@@ -203,6 +257,18 @@ Item {
             compare(DockSettings.restDividerMargin, 60)
         }
 
+        // The default is a choice like any other.
+        function test_separateMarginsOfTheDefaultAreKept() {
+            Object.assign(DockSettings, { separateLaunchers: true, separateRest: true, showTrash: true, dividerMargin: 40 })
+            const row = T.findFirst(page, o => o.text === "Set each divider separately" && o.toggled !== undefined)
+            row.toggled(true)
+            DockSettings.launchersDividerMargin = 27
+            DockSettings.restDividerMargin = 27
+            row.toggled(false)
+            row.toggled(true)
+            compare([DockSettings.launchersDividerMargin, DockSettings.restDividerMargin], [27, 27])
+        }
+
         function test_cardsTurnItemsOnAndOff_data() {
             return [
                 { tag: "App menu", key: "appMenuEnabled" },
@@ -233,6 +299,16 @@ Item {
             compare(DockSettings.pinnedLaunchers, ["applications:org.kde.dolphin.desktop", "applications:org.kde.konsole.desktop"])
         }
 
+        // Pinned in the dock while the list was open, or for some activities only.
+        function test_noAppIsPinnedTwice() {
+            const konsole = "applications:org.kde.konsole.desktop"
+            for (const pinned of [konsole, "[some-activity]\n" + konsole]) {
+                DockSettings.pinnedLaunchers = [pinned]
+                page.pin(konsole)
+                compare(DockSettings.pinnedLaunchers, [pinned])
+            }
+        }
+
         function test_trashIsNotOfferedInAFlatpak() {
             DockSettings.showTrash = true
             verify(card("Trash").checked)
@@ -259,6 +335,10 @@ Item {
             control("Number of recent apps").moved(2)
             compare(recent(), 2)
 
+            // Also when the usual examples are all pinned.
+            DockSettings.pinnedLaunchers = urls(["dolphin", "konsole", "kate", "firefox", "systemsettings", "gwenview", "okular", "kcalc", "elisa", "ark", "kwrite"])
+            DockSettings.recentAppsCount = 10
+            tryVerify(() => recent() === 10)
             DockSettings.recentAppsExcluded = ["applications:org.kde.kate.desktop"]
             const chip = T.findFirst(excluded, o => o.Accessible.name === "Keep Kate again")
             verify(chip)

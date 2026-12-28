@@ -50,6 +50,7 @@ public:
     void initialize(DockPlatform::Edge edge, DockPlatform::VisibilityMode visibilityMode);
 
     [[nodiscard]] DockView *view() const;
+    [[nodiscard]] ScreenSettings *screenSettings() const;
     [[nodiscard]] DockActions *actions() const;
     [[nodiscard]] DockContextMenu *contextMenu() const;
     [[nodiscard]] PreviewController *previewController() const;

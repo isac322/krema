@@ -378,6 +378,18 @@ void MultiDockManager::reconcileSelectedScreens()
     }
 }
 
+void MultiDockManager::setIconSizeOverride(const QString &screenName, int size)
+{
+    const auto shell = std::ranges::find_if(m_shells, [&screenName](const auto &entry) {
+        return entry.first->name() == screenName;
+    });
+    // The screen may have no dock any more, or a new one.
+    ScreenSettings unused(screenName, m_settings);
+    ScreenSettings *settings = shell != m_shells.end() ? shell->second->screenSettings() : &unused;
+    settings->setIconSize(size);
+    settings->save();
+}
+
 DockShell *MultiDockManager::createShellForScreen(QScreen *screen)
 {
     if (auto it = m_shells.find(screen); it != m_shells.end()) {
@@ -395,6 +407,11 @@ DockShell *MultiDockManager::createShellForScreen(QScreen *screen)
     // Destroy the overlay after its own dock view, not at manager teardown:
     // repeated selection toggles must not retain old settings connections.
     screenSettings->setParent(shell.get());
+    connect(screenSettings, &ScreenSettings::iconSizeOverrideChanged, this, [this, name = screen->name()](int before, int after) {
+        m_settingsWindow->recordChange(QStringLiteral("IconSize"), before, after, [this, name](const QVariant &size) {
+            setIconSizeOverride(name, size.toInt());
+        });
+    });
 
     // Set the QWindow screen AND position before initialization. On QtWayland
     // the platform window re-derives its QScreen from the window geometry at
@@ -419,7 +436,10 @@ DockShell *MultiDockManager::createShellForScreen(QScreen *screen)
 
     // Forward pinned launcher changes from this shell to the manager-level signal
     connect(shell->actions(), &DockActions::pinnedLaunchersChanged, this, [this] {
-        m_settingsWindow->adoptFromDock(QStringLiteral("PinnedLaunchers"), m_model->pinnedLaunchers());
+        // Also sent for every other move, such as that of a running app.
+        if (const QStringList launchers = m_model->pinnedLaunchers(); launchers != m_settings->pinnedLaunchers()) {
+            m_settingsWindow->adoptFromDock(QStringLiteral("PinnedLaunchers"), launchers);
+        }
     });
 
     connect(shell->view()->visibilityController(), &DockVisibilityController::modeChanged, this, &MultiDockManager::updateMinimizeWatcher);

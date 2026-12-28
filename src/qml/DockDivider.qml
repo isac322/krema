@@ -90,13 +90,10 @@ Rectangle {
     }
 
     /// Whether the point, along the dock and across it in panel coordinates, is
-    /// on the line or in the space around it that belongs to no icon.
+    /// on the line or in the space around it. An icon drawn there comes first.
     function isAt(along, across) {
         if (!visible || across < 0 || across > dock._iconSize + 2 * Kirigami.Units.largeSpacing) return false
-        // Icons that magnify in place can cover the line.
-        const covers = item => Math.abs(along - item.itemCenterX - item.currentOffset) <= dock._iconSize * item.currentScale / 2
-        return !covers(itemBefore) && !covers(itemBehind)
-            && Math.abs(along - primaryCenter) <= Math.max(4, Math.min(space / 2, Kirigami.Units.gridUnit))
+        return Math.abs(along - primaryCenter) <= Math.max(4, Math.min(space / 2, Kirigami.Units.gridUnit))
     }
 
     // On whole device pixels: a thin line between two of them would be blurred.

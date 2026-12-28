@@ -648,9 +648,26 @@ QVariantMap SettingsWindow::installedApp(const QString &launcher) const
     };
 }
 
+QStringList SettingsWindow::resolvedLaunchers(const QStringList &launchers) const
+{
+    QStringList resolved;
+    resolved.reserve(launchers.size());
+    for (const QString &launcher : launchers) {
+        const KService::Ptr service = serviceForLauncher(launcher);
+        resolved.append(service && !service->menuId().isEmpty() ? QStringLiteral("applications:") + service->menuId()
+                                                                : launcher.sliced(launcher.lastIndexOf(QLatin1Char('\n')) + 1));
+    }
+    return resolved;
+}
+
 void SettingsWindow::adoptFromDock(const QString &key, const QVariant &value)
 {
     m_history->adopt(key, value);
+}
+
+void SettingsWindow::recordChange(const QString &key, const QVariant &before, const QVariant &after, const std::function<void(const QVariant &)> &write)
+{
+    m_history->record(key, before, after, write);
 }
 
 void SettingsWindow::undo()

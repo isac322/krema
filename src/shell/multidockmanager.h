@@ -106,6 +106,7 @@ private:
     /// of the animation.
     void revealForMinimize(const QRect &window);
 
+    void setIconSizeOverride(const QString &screenName, int size);
     DockShell *createShellForScreen(QScreen *screen);
     void destroyShellForScreen(QScreen *screen);
     void destroyAllShells();

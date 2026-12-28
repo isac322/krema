@@ -48,6 +48,9 @@ QtObject {
         return previewApps.concat([markupApp]).map(app => installedApp("applications:" + app.icon + ".desktop"))
     }
 
+    function resolvedLaunchers(launchers) {
+        return Array.from(launchers).map(launcher => launcher.split("\n").pop())
+    }
     function installedApp(launcher) {
         const app = previewApps.concat([markupApp]).find(app => launcher === "applications:" + app.icon + ".desktop")
         return { launcher: launcher, name: app?.name ?? launcher, icon: app?.icon ?? "" }

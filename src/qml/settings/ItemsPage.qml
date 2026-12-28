@@ -23,7 +23,7 @@ SettingsPage {
     // PinnedLaunchers is not among them: Restore Defaults must not take the
     // user's apps away.
     settingKeys: ["AppMenuEnabled", "AppMenuPosition", "ShowRecentApps", "RecentAppsCount", "RecentAppsExcluded", "BackgroundPlayers",
-                  "ShowTrash", "TrashSlot", "SeparateLaunchers", "SeparateRest", "DividerMargin", "DividerMarginsSeparate",
+                  "ShowTrash", "TrashSlot", "SeparateLaunchers", "SeparateRest", "DividerMargin", "DividerMarginsSeparate", "DividerMarginsSet",
                   "LaunchersDividerMargin", "RestDividerMargin"]
 
     // Settings shown only with some values of others: where a search for them
@@ -55,7 +55,14 @@ SettingsPage {
           unavailableReason: i18n("Not available in the Flatpak package, which has no access to your files.") }
     ]
 
+    /// The pinned apps by the launchers the list of apps has.
+    function pinnedApps() {
+        return SettingsWindow.resolvedLaunchers(DockSettings.pinnedLaunchers)
+    }
+
     function pin(launcher) {
+        // It may have been pinned in the dock since the list was opened.
+        if (pinnedApps().includes(launcher)) return
         DockSettings.pinnedLaunchers = Array.from(DockSettings.pinnedLaunchers).concat([launcher])
     }
 
@@ -230,7 +237,7 @@ SettingsPage {
                 AppPicker {
                     id: picker
                     parent: pinCard
-                    excluded: Array.from(DockSettings.pinnedLaunchers)
+                    excluded: page.pinnedApps()
                     onPicked: launcher => page.pin(launcher)
                 }
 
@@ -367,11 +374,12 @@ SettingsPage {
             description: i18n("Pull at the space around a divider in the picture above to change it")
             checked: DockSettings.dividerMarginsSeparate
             onToggled: checked => {
-                // Start from what is shown, unless they were set before.
-                if (checked && DockSettings.launchersDividerMargin === 27 && DockSettings.restDividerMargin === 27) {
+                // Start from what is shown, unless they were in use before.
+                if (checked && !DockSettings.dividerMarginsSet) {
                     DockSettings.launchersDividerMargin = DockSettings.dividerMargin
                     DockSettings.restDividerMargin = DockSettings.dividerMargin
                 }
+                DockSettings.dividerMarginsSet = true
                 DockSettings.dividerMarginsSeparate = checked
             }
         }

@@ -27,10 +27,15 @@ DesktopStage {
     readonly property var zones: {
         const apps = SettingsWindow.dockApps ?? []
         const urls = DockSettings.pinnedLaunchers
-        const item = (kind, app, key) => ({
-            key: kind + ":" + key, kind: kind, icon: app.icon, fallback: app.fallback, name: app.name ?? "", url: String(key)
+        const item = (kind, app, key, url = "") => ({
+            key: kind + ":" + key, kind: kind, icon: app.icon, fallback: app.fallback, name: app.name ?? "", url: url
         })
-        const pinned = apps.filter(app => app.launcher >= 0).map(app => item("pinned", app, urls[app.launcher] ?? app.launcher))
+        const seen = {}
+        const pinned = apps.filter(app => app.launcher >= 0).map(app => {
+            const url = String(urls[app.launcher] ?? app.launcher)
+            seen[url] = (seen[url] ?? 0) + 1 // a config can have the same app twice
+            return item("pinned", app, seen[url] > 1 ? url + "\n" + seen[url] : url, url)
+        })
         const running = apps.filter(app => app.launcher < 0).map(app => item("running", app, app.icon))
         const recent = DockSettings.showRecentApps
             ? DockApps.recents(apps, DockSettings.recentAppsCount).map((app, index) => item("recent", app, index)) : []
@@ -70,7 +75,27 @@ DesktopStage {
 
     readonly property real _side: Kirigami.Units.largeSpacing * 2
     readonly property real _spacing: Math.max(0.05, Math.min(0.5, DockSettings.iconSpacing / DockSettings.iconSize))
-    readonly property var layout: _arranged(shownZones, {})
+    readonly property var _whole: _measured(shownZones, {})
+    readonly property var layout: _placed(_whole)
+
+    // A dock with more items than fit is scrolled.
+    readonly property real _room: width - 2 * _side
+    readonly property real _overflow: Math.max(0, _whole.length - _room)
+    readonly property real _offset: Math.min(_scroll, _overflow)
+    property real _scroll: 0
+    function _scrollBy(distance) {
+        _scroll = Math.max(0, Math.min(_overflow, _offset + distance))
+    }
+    /// Scrolls until the stage shows all of what is at `x`, beside its buttons.
+    function _reveal(x, extent) {
+        const inset = Kirigami.Units.gridUnit * 2
+        if (_overflow <= 0) return
+        if (x < inset) _scrollBy(x - inset)
+        else if (x + extent > width - inset) _scrollBy(x + extent - width + inset)
+    }
+    function _revealItem(key) {
+        if (layout.x[key] !== undefined) _reveal(_side + layout.x[key], layout.size)
+    }
 
     /// While its margin is pulled, a divider keeps its place, { name, line };
     /// the dock is centered again after it.
@@ -82,12 +107,18 @@ DesktopStage {
 
     /// Layout of `zones`, with other margins than set where given.
     function _arranged(zones, margins) {
-        const layout = DockItems.arrange(zones, {
+        return _placed(_measured(zones, margins))
+    }
+    function _placed(layout) {
+        const space = _pulled ? layout.dividers[_pulled.name] : null
+        const distance = space ? _pulled.line - space.x - space.width / 2 : -_offset
+        return distance !== 0 ? DockItems.shifted(layout, distance) : layout
+    }
+    function _measured(zones, margins) {
+        return DockItems.arrange(zones, {
             launchers: DockSettings.separateLaunchers ? margins.launchers ?? Dividers.launchersMargin(DockSettings) : -1,
             rest: DockSettings.separateRest ? margins.rest ?? Dividers.restMargin(DockSettings) : -1
-        }, width - 2 * _side, Kirigami.Units.iconSizes.large, _spacing)
-        const space = _pulled ? layout.dividers[_pulled.name] : null
-        return space ? DockItems.shifted(layout, _pulled.line - space.x - space.width / 2) : layout
+        }, _room, Kirigami.Units.iconSizes.large, _spacing)
     }
 
     // --- Changes ---
@@ -148,6 +179,7 @@ DesktopStage {
         if (!canStep(item, steps)) return
         const moved = DockItems.withItemAt(zones, item, DockItems.places(zones, item)[DockItems.placeOf(zones, item) + steps])
         _write(moved)
+        _revealItem(item.key)
         _announce(i18n("Moved %1 to position %2", item.name, DockItems.items(moved).findIndex(other => other.key === item.key) + 1))
     }
 
@@ -155,7 +187,13 @@ DesktopStage {
         dragged = item
         dragPoint = point
         const distance = Math.max(panel.y - point.y, point.y - panel.y - panel.height)
-        dragOutside = canRemove(item) && distance > layout.size * (dragOutside ? 0.1 : 0.35)
+        // An app can be dropped at the ends, so it takes more there, as in the
+        // dock. The others belong there, so going past an end keeps them. A dock
+        // longer than the stage scrolls instead.
+        const start = _side + layout.start
+        const aside = item.kind !== "pinned" || _overflow > 0 ? 0 : Math.max(start - point.x, point.x - start - layout.length)
+        dragOutside = canRemove(item)
+            && (distance > layout.size * (dragOutside ? 0.1 : 0.35) || aside > layout.size * (dragOutside ? 0.7 : 1))
         dragPlace = DockItems.closest(DockItems.places(zones, item), point.x - _side, place => {
             const moved = _arranged(DockItems.withItemAt(zones, item, place), {})
             return moved.x[item.key] + moved.size / 2
@@ -270,6 +308,7 @@ DesktopStage {
         centerX: stage.marginEdge(divider, margin, 1)
         centerY: panel.y - 16
         onMoved: percent => stage.setMargin(divider, Math.round(percent))
+        onActiveFocusChanged: if (activeFocus && !pressed) stage._reveal(centerX - width / 2, width)
         // Its own drag; the space between the zones holds the divider itself.
         onPressedChanged: {
             if (!pressed) stage._pulled = null
@@ -339,8 +378,12 @@ DesktopStage {
                 required property var modelData
                 readonly property var place: stage.layout.zones[modelData.zone]
 
-                visible: place !== null
-                x: Math.round(stage._side + (place ? place.x + place.width / 2 : 0) - width / 2)
+                // In the middle of what the stage shows of its zone.
+                readonly property real _from: Math.max(0, place?.x ?? 0)
+                readonly property real _to: Math.min(stage._room, (place?.x ?? 0) + (place?.width ?? 0))
+
+                visible: place !== null && _to > _from
+                x: Math.round(stage._side + (_from + _to) / 2 - width / 2)
                 y: panel.y + panel.height + Kirigami.Units.smallSpacing * 2
                 width: captionLabel.implicitWidth + Kirigami.Units.largeSpacing * 2
                 height: captionLabel.implicitHeight + Kirigami.Units.smallSpacing
@@ -372,6 +415,7 @@ DesktopStage {
                     if (modelData === "launchers") DockSettings.separateLaunchers = !divided
                     else DockSettings.separateRest = !divided
                 }
+                onActiveFocusChanged: if (activeFocus && place) stage._reveal(stage._side + place.x, place.width)
 
                 visible: place !== null && !stage.dragged
                 x: stage._side + (place ? place.x + place.width / 2 : 0) - width / 2
@@ -538,7 +582,11 @@ DesktopStage {
                 z: held ? 5 : activeFocus ? 1 : 0
                 opacity: held && stage.dragOutside ? 0.6 : 1
                 activeFocusOnTab: stage.currentKey === key
-                onActiveFocusChanged: if (activeFocus) stage.currentKey = key
+                onActiveFocusChanged: {
+                    if (!activeFocus) return
+                    stage.currentKey = key
+                    stage._revealItem(key)
+                }
 
                 Behavior on x { enabled: stage._glides && !slot.held && !stage._pulled; Glide {} }
                 Behavior on y { enabled: stage._glides && !slot.held; Glide {} }
@@ -671,6 +719,55 @@ DesktopStage {
             centerX: endAt(DockSettings.recentAppsCount)
             centerY: panel.y + panel.height + 14
             onMoved: count => DockSettings.recentAppsCount = Math.round(count)
+            onActiveFocusChanged: if (activeFocus && !pressed) stage._reveal(centerX - width / 2, width)
+        }
+
+        // --- Scrolling ---
+
+        WheelHandler {
+            enabled: stage._overflow > 0
+            orientation: Qt.Horizontal
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+            onWheel: event => stage._scrollBy(-event.angleDelta.x / 2)
+        }
+        Timer {
+            interval: Kirigami.Units.shortDuration
+            repeat: true
+            readonly property int direction: stage.dragged === null || stage.dragOutside ? 0
+                : stage.dragPoint.x < stage._side + stage.layout.size && stage._offset > 0 ? -1
+                : stage.dragPoint.x > stage.width - stage._side - stage.layout.size && stage._offset < stage._overflow ? 1 : 0
+            running: direction !== 0
+            onTriggered: {
+                stage._scrollBy(direction * stage.layout.size)
+                stage._drag(stage.dragged, stage.dragPoint)
+            }
+        }
+        Repeater {
+            model: [
+                { direction: -1, text: i18nc("@action:button", "Scroll left"), icon: "go-previous-symbolic" },
+                { direction: 1, text: i18nc("@action:button", "Scroll right"), icon: "go-next-symbolic" }
+            ]
+
+            Pill {
+                id: scrollPill
+
+                required property var modelData
+
+                visible: !stage.dragged && (modelData.direction < 0 ? stage._offset > 0.5 : stage._offset < stage._overflow - 0.5)
+                z: 4
+                x: modelData.direction < 0 ? 4 : parent.width - width - 4
+                y: panel.y + (panel.height - height) / 2
+                width: scrollButton.implicitWidth
+                height: width
+
+                BarButton {
+                    id: scrollButton
+                    anchors.fill: parent
+                    text: scrollPill.modelData.text
+                    icon.name: scrollPill.modelData.icon
+                    onClicked: stage._scrollBy(scrollPill.modelData.direction * stage._room * 0.7)
+                }
+            }
         }
 
         // --- What can be done with the focused item ---

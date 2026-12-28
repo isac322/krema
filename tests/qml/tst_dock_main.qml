@@ -2476,26 +2476,25 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             compare(area.cursorShape, DockView.isVertical ? Qt.SizeHorCursor : Qt.SizeVerCursor)
             mousePress(stage, p.x, p.y, Qt.LeftButton)
             verify(!DockVisibility.dragActive)
-            to(-15) // the size follows from where the drag begins
+            to(-15)
             verify(DockVisibility.dragActive)
-            wait(120) // the surface has its new depth
             to(5)
             // Shown at once, saved at the end.
-            tryCompare(DockView, "iconSize", 68)
+            tryCompare(DockView, "iconSize", 53)
             compare(DockSettings.iconSize, 48)
-            compare(items(dock)[0].iconSize, 68)
+            compare(items(dock)[0].iconSize, 53)
             to(-215)
             tryCompare(DockView, "iconSize", 24)
             to(-5)
-            tryCompare(DockView, "iconSize", 58)
+            tryCompare(DockView, "iconSize", 43)
             mouseRelease(stage, p.x - away[0] * 5, p.y - away[1] * 5, Qt.LeftButton)
-            compare(DockSettings.iconSize, 58)
+            compare(DockSettings.iconSize, 43)
             compare(DockActions.callsTo("activate").length, 0)
             compare(DockActions.callsTo("moveTask").length, 0)
             verify(!DockVisibility.dragActive)
             // Nothing left of the drag changes the size again.
             wait(50)
-            compare(DockView.iconSize, 58)
+            compare(DockView.iconSize, 43)
         }
 
         function test_escapeEndsTheResizeWithoutAChange() {
@@ -2506,7 +2505,7 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             mousePress(stage, p.x, p.y, Qt.LeftButton)
             mouseMove(stage, p.x, p.y + 15, -1, Qt.LeftButton)
             mouseMove(stage, p.x, p.y - 5, -1, Qt.LeftButton)
-            tryCompare(DockView, "iconSize", 68)
+            tryCompare(DockView, "iconSize", 53)
             dock.forceActiveFocus()
             keyClick(Qt.Key_Escape)
             compare(DockView.iconSize, 48)
@@ -2533,7 +2532,7 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             mousePress(stage, p.x, p.y, Qt.LeftButton)
             mouseMove(stage, p.x, p.y + 15, -1, Qt.LeftButton)
             mouseMove(stage, p.x, p.y - 5, -1, Qt.LeftButton)
-            tryCompare(DockView, "iconSize", 68)
+            tryCompare(DockView, "iconSize", 53)
             const other = createTemporaryObject(otherWindow, root)
             other.requestActivate()
             tryVerify(() => !dock.Window.window.active)
@@ -2545,6 +2544,65 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             compare(DockActions.callsTo("activate").length, 0)
             dock.Window.window.requestActivate()
             tryVerify(() => dock.Window.window.active)
+        }
+
+        function test_quickPullCountsInFull_data() {
+            return [{ tag: "with the pointer known late", late: true }, { tag: "at once", late: false }]
+        }
+
+        // The surface grows at the press. The compositor sends positions on the
+        // old one until it has seen that, and none of the way is lost.
+        function test_quickPullCountsInFull(data) {
+            const dock = makeSectionedDock()
+            const line = separatorOf(dock)
+            const p = line.mapToItem(stage, line.width / 2, line.height / 2)
+            mouseMove(stage, p.x, p.y)
+            mousePress(stage, p.x, p.y, Qt.LeftButton)
+            const grown = 120
+            dock.anchors.fill = undefined
+            dock.height += grown // its top stays: positions are the old ones
+            if (data.late) {
+                mouseMove(stage, p.x, p.y - 14, -1, Qt.LeftButton)
+                tryCompare(DockView, "iconSize", 62)
+            }
+            dock.y -= grown // now its bottom is where it was
+            mouseMove(stage, p.x, p.y - 30, -1, Qt.LeftButton)
+            tryCompare(DockView, "iconSize", 78)
+            mouseRelease(stage, p.x, p.y - 30, Qt.LeftButton)
+            compare(DockSettings.iconSize, 78)
+        }
+
+        // Magnified in place, an icon that is no neighbor of the line covers it.
+        function test_iconOverTheLineComesFirst() {
+            DockSettings.zoomStyle = 1
+            const dock = makeSectionedDock()
+            const line = separatorOf(dock)
+            const p = line.mapToItem(stage, line.width / 2, line.height / 2)
+            mouseMove(stage, p.x, p.y)
+            verify(dock._overDivider)
+            const other = items(dock)[0]
+            const reach = 2 * (Math.abs(other.itemCenterX - line.primaryCenter) + 10) / DockSettings.iconSize
+            other.zoomScale = reach
+            tryVerify(() => other.currentScale >= reach - 0.01)
+            mouseMove(stage, p.x + 1, p.y)
+            verify(!dock._overDivider)
+            mousePress(stage, p.x + 1, p.y, Qt.LeftButton)
+            verify(!dock._dividerPressed)
+            mouseRelease(stage, p.x + 1, p.y, Qt.LeftButton)
+        }
+
+        function test_lineWithoutMarginCanBeGrabbed() {
+            DockSettings.dividerMargin = 0
+            DockSettings.maxZoomFactor = 1
+            const dock = makeSectionedDock()
+            const line = separatorOf(dock)
+            const p = line.mapToItem(stage, 0, line.height / 2)
+            const found = []
+            for (let x = Math.floor(p.x) - 4; x <= p.x + 4; ++x) {
+                mouseMove(stage, x, p.y)
+                if (dock._overDivider) found.push(x)
+            }
+            compare(found.length, 1)
         }
 
         // --- Items that are no tasks (DockItemSource) ---

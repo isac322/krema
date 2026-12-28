@@ -153,8 +153,10 @@ void ScreenSettings::setIconSize(int size)
 void ScreenSettings::changeIconSize(int size)
 {
     if (m_group.hasKey(QStringLiteral("IconSize"))) {
+        const int before = iconSize();
         setIconSize(size);
         save();
+        Q_EMIT iconSizeOverrideChanged(before, size);
     } else {
         m_fallback->setIconSize(size);
     }

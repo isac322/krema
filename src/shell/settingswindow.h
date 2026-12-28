@@ -14,6 +14,8 @@
 #include <QVariantList>
 #include <QVariantMap>
 
+#include <functional>
+
 class KremaSettings;
 class QQmlComponent;
 class QQmlEngine;
@@ -125,8 +127,13 @@ public:
     Q_INVOKABLE QVariantList installedApps() const;
     /// The same for one launcher URL, also when it is not installed.
     Q_INVOKABLE QVariantMap installedApp(const QString &launcher) const;
+    /// @p launchers (as PinnedLaunchers stores them) in the form installedApps()
+    /// has: different launchers of one app become the same.
+    Q_INVOKABLE QStringList resolvedLaunchers(const QStringList &launchers) const;
     /// Stores a setting changed on the dock itself (see SettingsHistory::adopt).
     void adoptFromDock(const QString &key, const QVariant &value);
+    /// See SettingsHistory::record().
+    void recordChange(const QString &key, const QVariant &before, const QVariant &after, const std::function<void(const QVariant &)> &write);
     Q_INVOKABLE void undo();
     Q_INVOKABLE void redo();
     /// Reset settings (kcfg names) to their defaults as one undo step.

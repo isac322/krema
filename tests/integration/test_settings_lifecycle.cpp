@@ -12,6 +12,7 @@
 
 #include "config/decorations.h"
 #include "krema.h"
+#include "models/dockactions.h"
 #include "models/dockcontextmenu.h"
 #include "models/dockmodel.h"
 #include "models/launcherentrytracker.h"
@@ -25,6 +26,7 @@
 #include "shell/outputordermonitor.h"
 #include "shell/previewcontroller.h"
 #include "shell/settingshistory.h"
+#include "shell/settingswindow.h"
 #include "utils/surfacegeometry.h"
 
 #include "config/screensettings.h"
@@ -35,6 +37,7 @@
 #include <KConfig>
 #include <KConfigGroup>
 #include <KLocalizedString>
+#include <KService>
 #include <KSycoca>
 
 #include <QAccessible>
@@ -2075,6 +2078,85 @@ bool sizeBecomes(const krema::DockView *view, int size)
         kTimeoutMs);
 }
 } // namespace
+
+TEST_CASE("Resizing a dock with its own icon size is one undo step", "[settings][per-screen][undo]")
+{
+    auto *settings = app().settings.get();
+    resetTo(MultiDockManager::PrimaryOnly);
+    QPointer<DockShell> shell = app().manager->primaryShell();
+    REQUIRE(shell);
+    QPointer<krema::ScreenSettings> screen = shell->screenSettings();
+    const int globalSize = settings->iconSize();
+    const auto restore = qScopeGuard([&] {
+        if (screen) {
+            screen->clearOverrides();
+        }
+        settings->setIconSize(globalSize);
+    });
+    screen->setIconSize(40);
+    openSettingsFrom(shell);
+    auto *window = qvariant_cast<krema::SettingsWindow *>(qmlContext(settingsWindow())->contextProperty(QStringLiteral("SettingsWindow")));
+    REQUIRE(window);
+    CHECK_FALSE(window->canUndo());
+
+    auto *view = shell->view();
+    view->resizeIcons(56);
+    view->resizeIcons(64);
+    view->finishIconResize(true);
+    CHECK(screen->iconSize() == 64);
+    CHECK(settings->iconSize() == globalSize);
+    REQUIRE(window->canUndo());
+
+    window->undo();
+    CHECK(screen->iconSize() == 40);
+    CHECK(sizeBecomes(view, 40));
+    CHECK_FALSE(window->canUndo());
+    window->redo();
+    CHECK(screen->iconSize() == 64);
+    CHECK(sizeBecomes(view, 64));
+    closeSettings();
+}
+
+TEST_CASE("A move on the dock that pins nothing keeps the undo steps of the pinned apps", "[settings][undo]")
+{
+    auto *settings = app().settings.get();
+    resetTo(MultiDockManager::PrimaryOnly);
+    auto *shell = app().manager->primaryShell();
+    const QStringList before = settings->pinnedLaunchers();
+    const auto restore = qScopeGuard([&] {
+        settings->setPinnedLaunchers(before);
+    });
+    QTemporaryDir dir;
+    const QStringList launchers = crowd(dir, 3);
+    settings->setPinnedLaunchers(launchers);
+    REQUIRE(app().model->pinnedLaunchers() == launchers);
+    openSettingsFrom(shell);
+    auto *window = qvariant_cast<krema::SettingsWindow *>(qmlContext(settingsWindow())->contextProperty(QStringLiteral("SettingsWindow")));
+    REQUIRE(window);
+
+    settings->setPinnedLaunchers(launchers.first(2));
+    REQUIRE(window->undoKeys() == QStringList{QStringLiteral("PinnedLaunchers")});
+    Q_EMIT shell->actions()->pinnedLaunchersChanged(); // as after a move of the Trash
+    CHECK(window->undoKeys() == QStringList{QStringLiteral("PinnedLaunchers")});
+    window->undo();
+    CHECK(settings->pinnedLaunchers() == launchers);
+    closeSettings();
+}
+
+TEST_CASE("Launchers of one app resolve to the same", "[settings][launchers]")
+{
+    krema::SettingsWindow window(app().settings.get());
+    const QVariantList apps = window.installedApps();
+    if (apps.isEmpty()) {
+        SKIP("no application is installed");
+    }
+    const QString launcher = apps.constFirst().toMap().value(QStringLiteral("launcher")).toString();
+    const QString file = QUrl::fromLocalFile(KService::serviceByMenuId(launcher.section(QLatin1Char(':'), 1))->entryPath()).toString();
+    const QString scoped = QStringLiteral("[0a1b2c3d-0000-0000-0000-000000000000]\n") + launcher;
+    CHECK(window.resolvedLaunchers({launcher, scoped, file}) == QStringList{launcher, launcher, launcher});
+    const QString unknown = QStringLiteral("applications:krema.no.such.app.desktop");
+    CHECK(window.resolvedLaunchers({unknown}) == QStringList{unknown});
+}
 
 // The whole dock follows the fitted size, and a dock that fits keeps the set
 // one.

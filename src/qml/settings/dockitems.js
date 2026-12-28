@@ -66,8 +66,17 @@ function trashSlot(zones, before, slot) {
     if (slot < 0 || zones.end.some(item => item.kind === "trash"))
         return -1
     const kept = before.slice(0, slot)
-    return launchers(zones).reduce((last, url, index) => kept.includes(url) ? index + 1 : last, 0)
+    return launchers(zones).reduce((last, url, index) => {
+        const found = kept.indexOf(url)
+        if (found < 0) return last
+        kept.splice(found, 1) // the same app can be pinned twice
+        return index + 1
+    }, 0)
 }
+
+// Below this an icon can be neither told apart nor grabbed. A longer dock is
+// scrolled instead.
+const smallestSize = 16
 
 /// Places of all items for a picture `width` wide:
 ///   size      of an icon; `spacing` is relative to it
@@ -90,9 +99,9 @@ function arrange(zones, margins, width, largest, spacing) {
     const divided = ["launchers", "rest"].filter(name => isDivided[name])
     const length = count + Math.max(0, count - 1 - divided.length) * spacing + 2 * pad
         + divided.reduce((sum, name) => sum + share(name), 0)
-    const size = Math.max(8, Math.min(largest, Math.floor(width / length)))
+    const size = Math.max(smallestSize, Math.min(largest, Math.floor(width / length)))
 
-    const result = { size: size, length: length * size, start: (width - length * size) / 2, x: {}, dividers: {}, zones: {} }
+    const result = { size: size, length: length * size, start: Math.max(0, (width - length * size) / 2), x: {}, dividers: {}, zones: {} }
     let x = result.start + pad * size
     let isFirst = true
     for (const zone of zoneNames) {

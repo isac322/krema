@@ -167,6 +167,7 @@ void Application::connectSettingsAutoSave(KremaSettings *settings, QObject *cont
     connect(settings, &KremaSettings::SeparateRestChanged, context, saveSettings);
     connect(settings, &KremaSettings::DividerMarginChanged, context, saveSettings);
     connect(settings, &KremaSettings::DividerMarginsSeparateChanged, context, saveSettings);
+    connect(settings, &KremaSettings::DividerMarginsSetChanged, context, saveSettings);
     connect(settings, &KremaSettings::LaunchersDividerMarginChanged, context, saveSettings);
     connect(settings, &KremaSettings::RestDividerMarginChanged, context, saveSettings);
     connect(settings, &KremaSettings::AppMenuEnabledChanged, context, saveSettings);

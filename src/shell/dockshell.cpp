@@ -86,6 +86,11 @@ void DockShell::initialize(DockPlatform::Edge edge, DockPlatform::VisibilityMode
     m_view->applyBackgroundStyle();
 }
 
+ScreenSettings *DockShell::screenSettings() const
+{
+    return m_screenSettings;
+}
+
 DockView *DockShell::view() const
 {
     return m_view.get();

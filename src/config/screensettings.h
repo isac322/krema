@@ -73,6 +73,8 @@ public:
     void save();
 
 Q_SIGNALS:
+    /// changeIconSize() changed the override.
+    void iconSizeOverrideChanged(int before, int after);
     void hasOverridesChanged();
     // Per-property change signals (emitted when the effective value changes)
     void iconSizeChanged();

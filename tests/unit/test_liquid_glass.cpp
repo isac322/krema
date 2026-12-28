@@ -1,0 +1,117 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 Krema Contributors
+
+#include "platform/kwinversion.h"
+#include "shell/glassbackdrop.h"
+#include "style/backgroundstyle.h"
+#include "style/systemcolors.h"
+#include "utils/surfacegeometry.h"
+#include "utils/zoomcalculator.h"
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <QCoreApplication>
+#include <QFile>
+#include <QScopeGuard>
+#include <QTemporaryDir>
+
+#include <memory>
+
+using krema::BackgroundStyleType;
+
+TEST_CASE("Liquid Glass is blurred by KWin only while nobody draws the glass", "[glass]")
+{
+    // With both, the backdrop of the glass would be blurred twice.
+    CHECK(krema::styleUsesBlur(BackgroundStyleType::LiquidGlass, false));
+    CHECK_FALSE(krema::styleUsesBlur(BackgroundStyleType::LiquidGlass, true));
+
+    // The effect draws no other style.
+    for (const bool glassDrawn : {false, true}) {
+        CAPTURE(glassDrawn);
+        CHECK(krema::styleUsesBlur(BackgroundStyleType::PanelInherit, glassDrawn));
+        CHECK(krema::styleUsesBlur(BackgroundStyleType::Acrylic, glassDrawn));
+        CHECK_FALSE(krema::styleUsesBlur(BackgroundStyleType::Transparent, glassDrawn));
+        CHECK_FALSE(krema::styleUsesBlur(BackgroundStyleType::Tinted, glassDrawn));
+    }
+}
+
+TEST_CASE("The effect is named after the version that KWin reports", "[glass]")
+{
+    const auto effectFor = [](const char *line) {
+        const QString text = QStringLiteral("KWin-Informationen:\n\nVersion\n=======\n%1\nQt Version: 6.12.1\n").arg(QString::fromLatin1(line));
+        return krema::GlassManager::effectName(krema::KWinVersion::parse(text));
+    };
+    CHECK(effectFor("KWin version: 6.8.4") == QStringLiteral("krema_liquidglass_6_8_4"));
+    CHECK(effectFor("KWin version: 6.6.12") == QStringLiteral("krema_liquidglass_6_6_12"));
+    // KWin compares only three numbers.
+    CHECK(effectFor("KWin version: 6.3.2.1") == QStringLiteral("krema_liquidglass_6_3_2"));
+
+    CHECK(krema::KWinVersion::parse(QStringLiteral("Qt Version: 6.12.1\n")).isNull());
+    CHECK(krema::KWinVersion::parse(QString()).isNull());
+}
+
+TEST_CASE("The glass has room for every zoom of the panel", "[glass]")
+{
+    // Krema draws its own glass into a surface of this size, which it must not
+    // leave while the pointer moves.
+    constexpr int kIcon = 48;
+    constexpr int kSpacing = 6;
+    for (const double zoom : {1.0, 1.2, 1.6, 2.0, 3.0}) {
+        for (const double spread : {0.6, 1.2, 2.4}) {
+            const int room = krema::maxZoomGrowth(kIcon, zoom, spread);
+            for (const int count : {1, 4, 25}) {
+                const double end = count * (kIcon + kSpacing) - kSpacing;
+                for (double cursor = -kIcon; cursor <= end + kIcon; cursor += 3) {
+                    const auto layout = krema::
+                        computeDockZoom(count, 0, kIcon, kSpacing, -1, 0, -8, end + 8, zoom, krema::ZoomStyle::Parabolic, true, cursor, -1e6, 1e6, spread);
+                    CAPTURE(zoom, spread, count, cursor, room);
+                    CHECK(layout.leadingGrowth <= room);
+                    CHECK(layout.trailingGrowth <= room);
+                }
+            }
+        }
+    }
+}
+
+TEST_CASE("The glass is light or dark like the windows of the color scheme", "[glass]")
+{
+    int argc = 1;
+    char name[] = "krema_unit_tests";
+    char *argv[] = {name, nullptr};
+    std::unique_ptr<QCoreApplication> application;
+    if (!QCoreApplication::instance()) {
+        application = std::make_unique<QCoreApplication>(argc, argv);
+    }
+    const QTemporaryDir dir;
+    REQUIRE(dir.isValid());
+    // What KColorSchemeManager sets for a scheme chosen for one application.
+    constexpr const char *kSchemePath = "KDE_COLOR_SCHEME_PATH";
+    const QVariant previous = qApp->property(kSchemePath);
+    const auto restore = qScopeGuard([&] {
+        qApp->setProperty(kSchemePath, previous);
+    });
+
+    struct Scheme {
+        const char *name;
+        const char *window;
+        const char *header;
+        bool light;
+    };
+    const Scheme schemes[] = {
+        {"Breeze Light", "239,240,241", "222,224,226", true},
+        {"Breeze Dark", "32,35,38", "41,44,48", false},
+        // As Breeze Classic: the title bar does not decide.
+        {"dark header", "239,240,241", "71,80,87", true},
+    };
+    for (const Scheme &scheme : schemes) {
+        CAPTURE(scheme.name);
+        const QString path = dir.filePath(QString::fromLatin1(scheme.name) + QStringLiteral(".colors"));
+        {
+            QFile file(path);
+            REQUIRE(file.open(QIODevice::WriteOnly));
+            file.write(QByteArray("[Colors:Window]\nBackgroundNormal=") + scheme.window + "\n[Colors:Header]\nBackgroundNormal=" + scheme.header + '\n');
+        }
+        qApp->setProperty(kSchemePath, path);
+        CHECK(krema::SystemColors::isLight() == scheme.light);
+    }
+}

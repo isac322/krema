@@ -19,8 +19,10 @@
 #include "shell/dockshell.h"
 #include "shell/dockview.h"
 #include "shell/dockvisibilitycontroller.h"
+#include "shell/glassbackdrop.h"
 #include "shell/multidockmanager.h"
 #include "shell/outputordermonitor.h"
+#include "style/backgroundstyle.h"
 
 #include <KAboutData>
 #include <KActionCollection>
@@ -108,6 +110,7 @@ void Application::connectSettingsAutoSave(KremaSettings *settings, QObject *cont
     connect(settings, &KremaSettings::FloatingMarginReferenceChanged, context, saveSettings);
     connect(settings, &KremaSettings::BackgroundOpacityChanged, context, saveSettings);
     connect(settings, &KremaSettings::BackgroundStyleChanged, context, saveSettings);
+    connect(settings, &KremaSettings::GlassDiffusionChanged, context, saveSettings);
     connect(settings, &KremaSettings::TintColorChanged, context, saveSettings);
     connect(settings, &KremaSettings::BorderEnabledChanged, context, saveSettings);
     connect(settings, &KremaSettings::BorderWidthChanged, context, saveSettings);
@@ -323,6 +326,10 @@ int Application::run(const KAboutData &aboutData)
     m_settings = std::make_unique<KremaSettings>();
     m_settings->load();
     migrateLegacySettings(m_settings.get());
+
+    // KWin loads the effect while the docks are built, so that the first frame
+    // already has the glass.
+    GlassManager::instance()->setWanted(nullptr, m_settings->backgroundStyle() == static_cast<int>(BackgroundStyleType::LiquidGlass));
 
     // Create data model
     if (!tasks::Backend::instance().ensureLoaded()) {

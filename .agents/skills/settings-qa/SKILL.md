@@ -60,6 +60,7 @@ The sweep sees only controls that are present. Repeat it with other `fresh(...)`
 - **Keyboard.** Tab reaches every control in reading order, arrows change it, Escape closes the window.
 - **Search.** The name of a changed or renamed setting finds its page.
 - **Restart.** `krema(); settings()` shows the saved values again.
+- **Version constraints.** On a KWin that is too old for an option, the option is shown but cannot be chosen, hovering it names the needed and the running version, and a value stored earlier survives. The Debian 13 and Ubuntu 25.10 targets of the Distro E2E have such a KWin.
 
 ## 5. Vary the environment
 

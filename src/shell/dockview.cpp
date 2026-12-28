@@ -6,6 +6,7 @@
 #include "config/screensettings.h"
 #include "dockvisibilitycontroller.h"
 #include "draglayer.h"
+#include "glassbackdrop.h"
 #include "krema.h"
 #include "models/taskiconprovider.h"
 #include "platform/dragfiles.h"
@@ -23,6 +24,8 @@
 #include <QEvent>
 #include <QGuiApplication>
 #include <QLoggingCategory>
+#include <QRunnable>
+#include <QSemaphore>
 
 #include <KIconLoader>
 #include <KLocalizedQmlContext>
@@ -39,13 +42,61 @@ Q_LOGGING_CATEGORY(lcDockView, "krema.shell.dockview", QtInfoMsg)
 namespace krema
 {
 
+namespace
+{
+
+/// Wait until the frame in the making is committed. Requests sent afterwards
+/// belong to the next frame, together with what QML changes until then.
+void finishFrame(QQuickWindow *window)
+{
+    // Destroyed after it ran between two frames, or when Qt drops it because
+    // the window does not render.
+    class Job : public QRunnable
+    {
+    public:
+        explicit Job(std::shared_ptr<QSemaphore> done)
+            : m_done(std::move(done))
+        {
+        }
+        ~Job() override
+        {
+            m_done->release();
+        }
+        void run() override
+        {
+        }
+
+    private:
+        std::shared_ptr<QSemaphore> m_done;
+    };
+
+    const auto done = std::make_shared<QSemaphore>();
+    window->scheduleRenderJob(new Job(done), QQuickWindow::NoStage);
+    // Qt waits up to 100 ms for a frame callback.
+    done->tryAcquire(1, 200);
+}
+
+} // namespace
+
 DockView::DockView(std::unique_ptr<DockPlatform> platform, KremaSettings *settings, QWindow *parent)
     : QQuickView(parent)
     , m_platform(std::move(platform))
     , m_hider(new WindowHider(this))
+    , m_glass(new GlassBackdrop(this))
     , m_settings(settings)
 {
     setColor(Qt::transparent);
+    connect(SystemColors::instance(), &SystemColors::changed, this, &DockView::updateGlassMaterial);
+    connect(SystemColors::instance(), &SystemColors::changed, this, &DockView::glassLightChanged);
+    connect(m_glass, &GlassBackdrop::belowChanged, this, &DockView::glassBelowChanged);
+    connect(GlassManager::instance(), &GlassManager::drawerChanged, this, [this] {
+        if (backgroundStyleType() == static_cast<int>(BackgroundStyleType::LiquidGlass)) {
+            updateGlassPlace();
+            updateCompositorEffects();
+        }
+    });
+    connect(this, &QWindow::widthChanged, this, &DockView::updateGlassPlace);
+    connect(this, &QWindow::heightChanged, this, &DockView::updateGlassPlace);
     connect(SystemColors::instance(), &SystemColors::changed, this, &DockView::backgroundColorChanged);
     connect(SystemColors::instance(), &SystemColors::changed, this, &DockView::borderColorChanged);
     setResizeMode(QQuickView::SizeRootObjectToView);
@@ -137,6 +188,7 @@ void DockView::initialize(QAbstractItemModel *tasksModel,
         }
         return;
     }
+    m_glass->setPanelItem(rootObject()->findChild<QQuickItem *>(QStringLiteral("dockBackground")));
 
     // Set initial window size, for the row the QML just reported
     fitIcons();
@@ -239,6 +291,72 @@ int DockView::panelElevation() const
 {
     // Transparent has no panel to cast a shadow: the icons float over the desktop.
     return backgroundStyleType() == static_cast<int>(BackgroundStyleType::Transparent) ? 0 : m_settings->shadowElevation();
+}
+
+bool DockView::glassLight() const
+{
+    return SystemColors::isLight();
+}
+
+bool DockView::glassBelow() const
+{
+    return m_glass->isBelow();
+}
+
+void DockView::updateGlassMaterial()
+{
+    m_glass->setMaterial(glassLight(), m_settings->glassDiffusion());
+}
+
+void DockView::updateGlassPlace()
+{
+    const bool needed = backgroundStyleType() == static_cast<int>(BackgroundStyleType::LiquidGlass)
+        && GlassManager::instance()->drawer() == GlassManager::Drawer::Krema && screen();
+    if (!needed) {
+        if (m_placeWatcher) {
+            disconnect(m_placeWatcher.get(), &KWinPanelWatcher::panelsChanged, this, &DockView::updateGlassPlace);
+            m_placeWatcher.reset();
+        }
+        return;
+    }
+    if (!m_placeWatcher) {
+        m_placeWatcher = KWinPanelWatcher::acquire();
+        connect(m_placeWatcher.get(), &KWinPanelWatcher::panelsChanged, this, &DockView::updateGlassPlace);
+    }
+
+    GlassBackdrop::Place place;
+    const QRect dock = m_placeWatcher->output(screen()->name()).dock;
+    if (dock.size() == size()) {
+        place.origin = dock.topLeft();
+    } else {
+        // Not reported yet. True unless the space that panels reserve moves the dock.
+        const QRect geometry = screen()->geometry();
+        place.origin = geometry.topLeft();
+        if (m_edge == DockPlatform::Edge::Bottom) {
+            place.origin.ry() += geometry.height() - height();
+        } else if (m_edge == DockPlatform::Edge::Right) {
+            place.origin.rx() += geometry.width() - width();
+        }
+    }
+    switch (m_edge) {
+    case DockPlatform::Edge::Top:
+        place.edge = Qt::TopEdge;
+        break;
+    case DockPlatform::Edge::Bottom:
+        place.edge = Qt::BottomEdge;
+        break;
+    case DockPlatform::Edge::Left:
+        place.edge = Qt::LeftEdge;
+        break;
+    case DockPlatform::Edge::Right:
+        place.edge = Qt::RightEdge;
+        break;
+    }
+    place.depth = krema::panelBarHeight(iconSize(), s_padding, std::max(m_surfaceFloatingPadding, 0));
+    if (m_settings->zoomStyle() == static_cast<int>(ZoomStyle::Parabolic)) {
+        place.growth = maxZoomGrowth(iconSize(), maxZoomFactor(), m_settings->zoomSpreadFactor());
+    }
+    m_glass->setPlace(place);
 }
 
 qreal DockView::displayedEdgeDistance() const
@@ -743,6 +861,7 @@ void DockView::updateSize()
     // when the dock is measured past existing panels.
     const int exclusiveZone = krema::screenReserveDepth(iconSize, s_padding, floatingPadding(), m_panelInset.reserved);
     m_platform->setExclusiveZone(m_settings->reserveScreenSpace() ? exclusiveZone : 0);
+    updateGlassPlace();
     Q_EMIT shadowOverflowChanged();
 
     if (m_appliedZoomFactor != maxZoom) {
@@ -884,13 +1003,26 @@ void DockView::setFillRect(const QRectF &rect, qreal cornerRadius)
     }
     m_fillRect = rect;
     m_fillRadius = cornerRadius;
-    if (m_settings->borderEnabled()) {
+    if (blursFill() && blursBehind()) {
         applyBackgroundStyle();
     }
 }
 
+bool DockView::blursFill() const
+{
+    return m_settings->borderEnabled() || backgroundStyleType() == static_cast<int>(BackgroundStyleType::LiquidGlass);
+}
+
+bool DockView::blursBehind() const
+{
+    return styleUsesBlur(static_cast<BackgroundStyleType>(backgroundStyleType()), GlassManager::instance()->drawer() != GlassManager::Drawer::Nobody);
+}
+
 void DockView::applyBackgroundStyle()
 {
+    updateGlassMaterial();
+    updateGlassPlace();
+    m_glass->setEnabled(backgroundStyleType() == static_cast<int>(BackgroundStyleType::LiquidGlass));
     updateCompositorEffects();
     Q_EMIT backgroundColorChanged();
     Q_EMIT backgroundStyleTypeChanged();
@@ -899,42 +1031,45 @@ void DockView::applyBackgroundStyle()
 void DockView::updateBackgroundRegion()
 {
     // Runs on every frame of the zoom animation. The other styles have no
-    // compositor effect that follows the panel.
-    if (styleUsesBlur(static_cast<BackgroundStyleType>(backgroundStyleType()))) {
+    // compositor effect that follows the panel, GlassBackdrop moves the glass,
+    // and setFillRect() has updated a region that is the fill.
+    if (!blursFill() && blursBehind()) {
         updateCompositorEffects();
     }
 }
 
 void DockView::updateCompositorEffects()
 {
-    auto type = static_cast<BackgroundStyleType>(backgroundStyleType());
-    qreal opacity = m_settings->backgroundOpacity();
-
+    const auto type = static_cast<BackgroundStyleType>(backgroundStyleType());
     // When opacity is 0, compositor effects (blur/contrast) must also be disabled.
     // Otherwise KWindowEffects creates a visible frosted layer even with transparent QML color.
-    if (styleUsesBlur(type) && qFuzzyIsNull(opacity)) {
-        removeBackgroundFromWindow(this);
-        return;
-    }
+    // The opacity does not apply to glass.
+    const bool blurs = blursBehind() && (type == BackgroundStyleType::LiquidGlass || !qFuzzyIsNull(m_settings->backgroundOpacity()));
 
     // Restrict blur/contrast to the panel rectangle only.
     // Without a region, KWindowEffects applies effects to the entire layer-shell surface,
     // which covers the full screen width and causes a colored bar across the bottom.
     // The region is rounded like the panel and leaves out its border.
     QRegion region;
-    if (m_settings->borderEnabled()) {
+    if (blurs && blursFill()) {
         region = computeInnerRegion(m_fillRect, m_fillRadius);
-    } else if (m_visibilityController) {
+    } else if (blurs && m_visibilityController) {
         region = computePanelRegion(m_visibilityController->panelRect(), m_settings->cornerRadius());
     }
 
     // An empty region means "whole surface" to KWin, which would blur the entire
     // (mostly transparent) layer-shell surface. Until QML reports the panel rect,
     // keep compositor effects off; panelRectChanged re-applies them.
-    if (region.isEmpty() && styleUsesBlur(type)) {
-        removeBackgroundFromWindow(this);
-    } else {
+    const bool blurred = !region.isEmpty();
+    if (m_blurred != blurred) {
+        m_blurred = blurred;
+        // The blur must come or go with the frame that draws the panel for it.
+        finishFrame(this);
+    }
+    if (blurred) {
         applyBackgroundToWindow(this, type, region);
+    } else {
+        removeBackgroundFromWindow(this);
     }
 }
 

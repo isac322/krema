@@ -1093,6 +1093,7 @@ int runSilentKWin(int argc, char *argv[])
             {QStringLiteral("geometry"), QJsonArray{g.x(), g.y(), g.width(), g.height()}},
             {QStringLiteral("free"), QJsonArray{g.x() + 100, g.y(), g.width() - 100, g.height()}},
             {QStringLiteral("anchor"), QJsonValue::Null},
+            {QStringLiteral("dock"), QJsonValue::Null},
             {QStringLiteral("panels"), QJsonArray{}},
         };
         const auto watcher = krema::KWinPanelWatcher::acquire();
@@ -3540,6 +3541,7 @@ TEST_CASE("A new output geometry re-evaluates the resting pointer for the reveal
             {QStringLiteral("geometry"), QJsonArray{g.x(), g.y(), g.width(), height}},
             {QStringLiteral("free"), QJsonArray{g.x(), g.y(), g.width(), g.height() - kPanelZone}},
             {QStringLiteral("anchor"), QJsonArray{g.x() + 10, g.y() + height - kPanelZone - 1, 2, 1}},
+            {QStringLiteral("dock"), QJsonValue::Null},
             {QStringLiteral("panels"), QJsonArray{QJsonArray{g.x(), g.y() + height - kPanelDepth, kPanelLength, kPanelDepth}}},
         };
         watcher->updatePanels(QString::fromUtf8(QJsonDocument(QJsonObject{{view->screen()->name(), output}}).toJson()), cursor.x(), cursor.y());

@@ -7,6 +7,7 @@ Rules that apply to every agent working on this repository, regardless of harnes
 - Krema is a dock for KDE Plasma 6 on Wayland only. Do not design for other desktop environments.
 - When both a Qt API and a KDE API exist, use the KDE API. Follow the KDE HIG; prefer Kirigami / Kirigami Addons over plain QQC2.
 - Never guess KDE APIs. Verify them against `docs/kde/` and the installed headers before implementing (see `.agents/rules/kde-api-verification.md`).
+- A feature that needs a newer KWin (or Plasma, Qt, ...) than the oldest supported distribution ships stays visible everywhere. Where the version is too old it cannot be chosen, and hovering it says which version it needs and which one is running. Never hide it, and never raise Krema's minimum version for it (see `.agents/rules/kde-ui-and-config.md`).
 - Krema is a dock: visual smoothness and responsiveness are non-negotiable (see `.agents/rules/performance.md`).
 
 ## Code Rules
@@ -69,7 +70,7 @@ Rules that apply to every agent working on this repository, regardless of harnes
   2. the product needs a newer dependency (Qt, KDE Frameworks, LayerShellQt, etc.) that the release cannot provide and this blocks product work.
 - Platform-forced removal is per channel: when a build service stops offering a release (COPR deletes EOL Fedora chroots, Launchpad rejects uploads to Obsolete Ubuntu series, OBS removes a distro project), that channel simply stops serving the release. Other channels that still offer it keep building it — record the platform action, do not remove the release elsewhere.
 - Add new distro releases promptly to every channel that offers them (OBS `packaging/obs/project.meta.xml`, COPR chroots, Launchpad PPA series, README Installation table).
-- The scheduled workflow `.github/workflows/distro-release-watch.yml` opens one tracking issue per channel, labeled `distro-release`, once that channel offers a distro release (including pre-releases) that Krema does not build there yet; those issues drive the additions. Releases a channel does not offer yet are only logged, never filed. The same workflow opens an issue when a Fedora release moves to a Qt minor that the krema build on COPR does not accept; resolve it with the release skill's *Rebuild on COPR for a new Qt*.
+- The scheduled workflow `.github/workflows/distro-release-watch.yml` opens one tracking issue per channel, labeled `distro-release`, once that channel offers a distro release (including pre-releases) that Krema does not build there yet; those issues drive the additions. Releases a channel does not offer yet are only logged, never filed. The same workflow opens an issue when a Fedora release moves to a Qt or KWin minor that the krema build on COPR was not built for; resolve it with the release skill's *Rebuild on COPR for a new Qt*. It also opens one when Fedora Rawhide has a KWin minor that the Liquid Glass effect does not support yet.
 
 ### Agent Rules
 

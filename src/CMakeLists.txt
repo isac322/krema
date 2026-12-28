@@ -17,6 +17,8 @@ add_library(krema_lib STATIC
     platform/dockplatformfactory.cpp
     platform/kwinpanelwatcher.h
     platform/kwinpanelwatcher.cpp
+    platform/kwinversion.h
+    platform/kwinversion.cpp
     platform/kwinpointermotionwatcher.h
     platform/kwinpointermotionwatcher.cpp
     platform/kwinscript.h
@@ -40,6 +42,12 @@ add_library(krema_lib STATIC
     shell/dockview.cpp
     shell/draglayer.h
     shell/draglayer.cpp
+    shell/glassbackdrop.h
+    shell/glassbackdrop.cpp
+    shell/displaycolors.h
+    shell/displaycolors.cpp
+    shell/glassrenderer.h
+    shell/glassrenderer.cpp
     shell/dockvisibilitycontroller.h
     shell/dockvisibilitycontroller.cpp
     shell/edgetrigger.h
@@ -138,14 +146,23 @@ set_source_files_properties(app/application.cpp PROPERTIES COMPILE_DEFINITIONS "
 # vendored because upstream treats the protocol as a DE implementation
 # detail and does not install it. qt6_generate_* emits both the C
 # marshalling layer (wayland-*-protocol.c) and the C++ wrapper.
+# krema_liquid_glass_v1: Krema's own, between the dock and its KWin effect.
+# The others are for GlassRenderer, vendored so that a few files do not take more
+# build dependencies.
 qt6_generate_wayland_protocol_client_sources(krema_lib
     FILES ${CMAKE_CURRENT_SOURCE_DIR}/protocols/kde-output-order-v1.xml
+          ${CMAKE_CURRENT_SOURCE_DIR}/protocols/krema-liquid-glass-v1.xml
+          ${CMAKE_CURRENT_SOURCE_DIR}/protocols/color-management-v1.xml
+          ${CMAKE_CURRENT_SOURCE_DIR}/protocols/viewporter.xml
+          ${CMAKE_CURRENT_SOURCE_DIR}/protocols/zkde-screencast-unstable-v1.xml
 )
 
 qt6_add_shaders(krema_lib "acrylic_shaders"
     BATCHABLE PRECOMPILE OPTIMIZED
     PREFIX "/"
     FILES qml/shaders/acrylic_overlay.frag
+          qml/shaders/glass_overlay.frag
+          qml/shaders/glass_preview.frag
           qml/shaders/outer_shadow.frag
           qml/shaders/icon_shadow.vert
           qml/shaders/icon_shadow.frag
@@ -180,7 +197,11 @@ target_link_libraries(krema_lib PUBLIC
     LayerShellQt::Interface
     Wayland::Client
 )
-target_link_libraries(krema_lib PRIVATE Qt6::GuiPrivate Qt6::WaylandClientPrivate)
+target_link_libraries(krema_lib PRIVATE Qt6::GuiPrivate Qt6::WaylandClientPrivate
+    PkgConfig::PipeWire
+    PkgConfig::Epoxy
+    Wayland::Egl
+)
 
 # qwaylanddatadevice_p.h, among others, includes a sibling header as <qtwaylandclientglobal_p.h>.
 get_target_property(_wayland_client_includes Qt6::WaylandClient INTERFACE_INCLUDE_DIRECTORIES)

@@ -26,7 +26,12 @@ Qt gaps on COPR:
     affected Fedora release gets an issue the same way, titled "COPR rebuild:
     Krema <version> on Fedora <N> for Qt <X.Y>". The Krema version is part of
     it so that a later release with the same gap is not hidden by a closed
-    issue.
+    issue. A build whose KWin effect is for an older KWin minor gets one too.
+
+KWin versions the effect does not support:
+    The effect behind Liquid Glass is written for the KWin minors that
+    CMakeLists.txt accepts. The next one gets an issue as soon as Fedora
+    Rawhide has it, betas included.
 
 Channels:
     Fedora   : OBS (Fedora_<N> in project.meta.xml), COPR (fedora-<N>-* chroots)
@@ -69,7 +74,7 @@ from datetime import date
 from itertools import groupby
 from pathlib import Path
 
-from copr_qt import StaleChroot, stale_chroots
+from copr_qt import StaleChroot, fedora_version, stale_chroots
 from release_common import ReleaseError
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -334,23 +339,27 @@ class Gap:
 
 
 @dataclass
-class QtGap:
-    """A Fedora release whose COPR krema rejects the Qt that Fedora ships."""
+class RebuildGap:
+    """A Fedora release whose COPR krema is for an older Qt or KWin."""
 
     release: str  # e.g. "45" or "rawhide"
-    qt: str  # Fedora's current Qt minor, e.g. "6.13"
+    minor: str  # Fedora's current minor version, e.g. "6.13"
     krema: str  # version to rebuild, e.g. "0.13.1"
     chroots: list[str]
+    dependency: str = "Qt"  # or "KWin"
 
     @property
     def key(self) -> str:
-        return f"fedora-{self.release}-krema-{self.krema}:{self.qt}:copr-qt"
+        return (
+            f"fedora-{self.release}-krema-{self.krema}:{self.minor}"
+            f":copr-{self.dependency.lower()}"
+        )
 
     @property
     def title(self) -> str:
         return (
             f"COPR rebuild: Krema {self.krema} on Fedora {self.release} "
-            f"for Qt {self.qt}"
+            f"for {self.dependency} {self.minor}"
         )
 
     @property
@@ -359,11 +368,17 @@ class QtGap:
 
     @property
     def body(self) -> str:
+        effect = (
+            "does not accept it. Users cannot install krema, and dnf holds "
+            "back their Qt update, until it is rebuilt."
+            if self.dependency == "Qt"
+            else "its Liquid Glass effect does not load there. Krema draws the "
+            "glass itself, which costs more CPU time, until it is rebuilt."
+        )
         lines = [
-            f"Fedora {self.release} now ships **Qt {self.qt}**, but the krema "
-            "package on COPR was built against an older Qt and does not "
-            "accept it. Users cannot install krema, and dnf holds back their "
-            "Qt update, until it is rebuilt.",
+            f"Fedora {self.release} now ships **{self.dependency} {self.minor}**, "
+            "but the krema package on COPR was built against an older "
+            f"{self.dependency} and {effect}",
             "",
             "- Chroots: " + ", ".join(f"`{c}`" for c in self.chroots),
             "- Action: rebuild the published tag (release skill, section "
@@ -379,23 +394,77 @@ class QtGap:
             "```",
             "",
             "This issue closes automatically once COPR serves a build that "
-            f"accepts Qt {self.qt}.",
+            f"fits {self.dependency} {self.minor}.",
             "",
             self.marker,
         ]
         return "\n".join(lines)
 
 
-def qt_gaps(stale: list[StaleChroot]) -> list[QtGap]:
-    """One gap per (Fedora release, Qt minor)."""
+def rebuild_gaps(stale: list[StaleChroot]) -> list[RebuildGap]:
+    """One gap per (Fedora release, dependency, minor)."""
 
-    def group(s: StaleChroot) -> tuple[str, str, str]:
-        return s.release, s.qt, s.krema  # krema is the same for every chroot
+    def group(s: StaleChroot) -> tuple[str, str, str, str]:
+        # krema is the same for every chroot
+        return s.release, s.dependency, s.minor, s.krema
 
     return [
-        QtGap(release, qt, krema, sorted(s.chroot for s in members))
-        for (release, qt, krema), members in groupby(sorted(stale, key=group), group)
+        RebuildGap(release, minor, krema, sorted(s.chroot for s in members), what)
+        for (release, what, minor, krema), members in groupby(
+            sorted(stale, key=group), group
+        )
     ]
+
+
+@dataclass
+class KWinGap:
+    """A KWin minor that the Liquid Glass effect does not support."""
+
+    minor: str  # e.g. "6.9"
+
+    @property
+    def key(self) -> str:
+        return f"kwin:{self.minor}:effect"
+
+    @property
+    def title(self) -> str:
+        return f"Support KWin {self.minor} in the Liquid Glass effect"
+
+    @property
+    def marker(self) -> str:
+        return f"<!-- distro-release:{self.key} -->"
+
+    @property
+    def body(self) -> str:
+        return "\n".join(
+            [
+                f"Fedora Rawhide has **KWin {self.minor}**, which the effect in "
+                "`src/kwin/liquidglass/` does not support. Packages built there "
+                "come without it, and Krema draws the glass itself.",
+                "",
+                "- Action: adapt the effect (`docs/kde/kwin-liquid-glass.md`, "
+                "section *Supported versions*), raise the upper limit in "
+                "`CMakeLists.txt`, then publish a new release.",
+                "- Check that Krema's own renderer still works on this KWin.",
+                "",
+                "This issue closes automatically once `CMakeLists.txt` accepts "
+                f"KWin {self.minor}.",
+                "",
+                self.marker,
+            ]
+        )
+
+
+def kwin_gaps(cmake: str, newest: tuple[int, ...]) -> list[KWinGap]:
+    """The KWin minor of @p newest, unless the effect's version range has it."""
+    limit = re.search(r"find_package\(KWin [\d.]+\.\.\.<([\d.]+)", cmake)
+    if limit is None:
+        raise ReleaseError("CMakeLists.txt has no KWin version range")
+    if newest < version_key(limit[1]):
+        return []
+    major, minor, patch = (*newest, 0, 0)[:3]
+    # 6.8.80 and later are the betas of 6.9.
+    return [KWinGap(f"{major}.{minor + (patch >= 80)}")]
 
 
 # ---------------------------------------------------------------------------
@@ -664,7 +733,7 @@ def gh_write(args: list[str], repo: str) -> bool:
     return True
 
 
-def reconcile(gaps: list[Gap | QtGap], repo: str, dry_run: bool) -> int:
+def reconcile(gaps: list[Gap | RebuildGap | KWinGap], repo: str, dry_run: bool) -> int:
     """Sync issues; return 0 on success, 1 if any gh write failed."""
     existing = list_issues(repo)
     if existing is None:
@@ -691,8 +760,8 @@ def reconcile(gaps: list[Gap | QtGap], repo: str, dry_run: bool) -> int:
         number, title = issue["number"], issue["title"]
         comment = (
             "Nothing left to do here: the channel has a working Krema build "
-            "for this release, stopped offering it, or a newer issue replaced "
-            "this one. Closing."
+            "for this release, stopped offering it, a newer issue replaced this "
+            "one, or Krema supports the version. Closing."
         )
         if dry_run:
             print(f"[dry-run] would comment + close issue #{number} ({title})")
@@ -790,12 +859,16 @@ def main() -> int:
         warn(f"cannot parse tracked targets from {args.meta}: {e}")
         return 1
 
-    gaps: list[Gap | QtGap]
+    gaps: list[Gap | RebuildGap | KWinGap]
     gaps, waiting, had_unknown = detect(repo_names)
     try:
-        gaps += qt_gaps(stale_chroots("isac322", "krema"))
+        gaps += rebuild_gaps(stale_chroots("isac322", "krema"))
+        gaps += kwin_gaps(
+            (ROOT / "CMakeLists.txt").read_text(encoding="utf-8"),
+            fedora_version("rawhide", "kwin"),
+        )
     except ReleaseError as e:
-        warn(f"cannot compare COPR builds with Fedora's Qt: {e}")
+        warn(f"cannot compare with Fedora's Qt and KWin: {e}")
         had_unknown = True
 
     for where in waiting:

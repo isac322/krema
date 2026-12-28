@@ -222,9 +222,12 @@ private:
     FakeScript m_script{&m_scripting};
 };
 
-QString report(const QString &geometry, const QString &anchor = QStringLiteral("null"), const QString &panels = QStringLiteral("[]"))
+QString report(const QString &geometry,
+               const QString &anchor = QStringLiteral("null"),
+               const QString &panels = QStringLiteral("[]"),
+               const QString &dock = QStringLiteral("null"))
 {
-    return QStringLiteral(R"({"A":{"geometry":%1,"free":%1,"anchor":%2,"panels":%3}})").arg(geometry, anchor, panels);
+    return QStringLiteral(R"({"A":{"geometry":%1,"free":%1,"anchor":%2,"dock":%4,"panels":%3}})").arg(geometry, anchor, panels, dock);
 }
 
 } // namespace panelwatcher
@@ -531,13 +534,16 @@ TEST_CASE("A malformed or out of range report changes nothing", "[panel-watcher]
     REQUIRE(kwin.waitForScript());
 
     // Real layouts: an output left of the origin, no probe yet, a hidden panel off screen.
-    const QString good =
-        report(QStringLiteral("[-1920,0,1920,1080]"), QStringLiteral("[-960,1035,2,1]"), QStringLiteral("[[-1920,1036,1920,44],[0,1080,0,0]]"));
+    const QString good = report(QStringLiteral("[-1920,0,1920,1080]"),
+                                QStringLiteral("[-960,1035,2,1]"),
+                                QStringLiteral("[[-1920,1036,1920,44],[0,1080,0,0]]"),
+                                QStringLiteral("[-1920,836,1920,200]"));
     REQUIRE_FALSE(kwin.reportPanels(good, -3, 4).isValid());
     const auto accepted = watcher->output(QStringLiteral("A"));
     REQUIRE(accepted.geometry == QRect(-1920, 0, 1920, 1080));
     REQUIRE(accepted.anchor == QRect(-960, 1035, 2, 1));
     REQUIRE(accepted.panels == QList<QRect>{QRect(-1920, 1036, 1920, 44), QRect(0, 1080, 0, 0)});
+    REQUIRE(accepted.dock == QRect(-1920, 836, 1920, 200));
 
     QSignalSpy panelsChanged(watcher.get(), &krema::KWinPanelWatcher::panelsChanged);
     QSignalSpy cursorMoved(watcher.get(), &krema::KWinPanelWatcher::cursorMoved);
@@ -551,7 +557,7 @@ TEST_CASE("A malformed or out of range report changes nothing", "[panel-watcher]
         QStringLiteral("{\"A\":{\"geometry\":[0,0,800,600]}}"),
         // One bad output spoils the report, whatever the order.
         QStringLiteral(
-            R"({"A":{"geometry":[0,0,8,8],"free":[0,0,8,8],"anchor":null,"panels":[]},"B":{"geometry":[0,0,1e9,8],"free":[0,0,8,8],"anchor":null,"panels":[]}})"),
+            R"({"A":{"geometry":[0,0,8,8],"free":[0,0,8,8],"anchor":null,"dock":null,"panels":[]},"B":{"geometry":[0,0,1e9,8],"free":[0,0,8,8],"anchor":null,"dock":null,"panels":[]}})"),
         report(screen, none, QStringLiteral("{}")),
         report(screen, none, QStringLiteral("[null]")),
     };
@@ -575,13 +581,13 @@ TEST_CASE("A malformed or out of range report changes nothing", "[panel-watcher]
         const QString r = QString::fromLatin1(rect);
         bad << report(r) << report(screen, none, QStringLiteral("[%1]").arg(r));
         if (r != none) {
-            bad << report(screen, r);
+            bad << report(screen, r) << report(screen, none, QStringLiteral("[]"), r);
         }
     }
     const auto unchanged = [&] {
         const auto now = watcher->output(QStringLiteral("A"));
-        return now.geometry == accepted.geometry && now.anchor == accepted.anchor && now.panels == accepted.panels && watcher->cursorPos() == QPoint(-3, 4)
-            && panelsChanged.isEmpty() && cursorMoved.isEmpty();
+        return now.geometry == accepted.geometry && now.anchor == accepted.anchor && now.panels == accepted.panels && now.dock == accepted.dock
+            && watcher->cursorPos() == QPoint(-3, 4) && panelsChanged.isEmpty() && cursorMoved.isEmpty();
     };
     for (const QString &json : std::as_const(bad)) {
         INFO(json.toStdString());

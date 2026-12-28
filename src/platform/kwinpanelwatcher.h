@@ -51,6 +51,8 @@ public:
         /// output. A frame can include transparent floating padding because
         /// KWin exposes no supported painted-surface mask API.
         QList<QRect> panels;
+        /// Frame of Krema's dock surface on this output; null when absent.
+        QRect dock;
     };
 
     /// Shared instance, created on first use and destroyed with its last user.
@@ -86,9 +88,10 @@ public:
 
 public Q_SLOTS:
     /// Called by the KWin script over D-Bus with a JSON object keyed by output
-    /// name: {"geometry": [x,y,w,h], "free": [x,y,w,h], "anchor": [x,y,w,h] | null, "panels":
-    /// [[x,y,w,h], ...]}. Panels are visible frames; the probe-derived
-    /// exclusive-zone depth may still be zero while panels is non-empty.
+    /// name: {"geometry": [x,y,w,h], "free": [x,y,w,h], "anchor": [x,y,w,h] | null,
+    /// "dock": [x,y,w,h] | null, "panels": [[x,y,w,h], ...]}. Panels are visible
+    /// frames; the probe-derived exclusive-zone depth may still be zero while
+    /// panels is non-empty.
     /// A report with anything malformed or out of range is dropped whole.
     /// The cursor position comes along because the pointer can be in another
     /// edge strip of the new geometry without having moved.

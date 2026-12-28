@@ -980,7 +980,7 @@ DockCell {
         fractionalScale: DockView.displayScale % 1 !== 0
         indicatorSpace: dockItem._indicatorSpace
         // The border, and 1 px clear of it.
-        borderReach: DockSettings.borderEnabled ? DockSettings.borderWidth + 1 : 0
+        borderReach: DockSettings.borderEnabled && DockView.backgroundStyleType !== 4 ? DockSettings.borderWidth + 1 : 0
 
         windows: dockItem._isWindow ? dockItem._windowCount : 0
         active: dockItem._isActive

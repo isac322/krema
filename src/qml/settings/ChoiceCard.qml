@@ -79,6 +79,9 @@ QQC2.AbstractButton {
     // An auto-exclusive card cannot be unchecked by clicking it again, which
     // keeps the owner's Binding on `checked` intact.
     checkable: available && !isButton
+    // Checking a card makes it checkable, and the setting can name an option that
+    // is unavailable: a click must not take the mark back to it later.
+    onCheckableChanged: if (checkable && !available) checkable = Qt.binding(() => available && !isButton)
     autoExclusive: !toggle && !isButton
     activeFocusOnTab: true
     focusPolicy: Qt.StrongFocus

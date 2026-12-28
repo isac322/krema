@@ -27,6 +27,8 @@ public:
     [[nodiscard]] static QColor header();
     /// Selection background, which follows the accent color.
     [[nodiscard]] static QColor accent();
+    /// Whether windows have a light background in the color scheme.
+    [[nodiscard]] static bool isLight();
 
 Q_SIGNALS:
     void changed();

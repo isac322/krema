@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<protocol name="krema_liquid_glass_v1">
+  <copyright>
+    SPDX-FileCopyrightText: 2026 Krema Contributors
+    SPDX-License-Identifier: GPL-3.0-or-later
+  </copyright>
+
+  <description summary="glass panel drawn by the compositor behind a surface">
+    Private protocol between Krema and its KWin effect. A Wayland client cannot
+    see what is behind its surface, so the effect draws the glass and the client
+    says where. The global exists while the effect is loaded.
+  </description>
+
+  <interface name="krema_liquid_glass_manager_v1" version="1">
+    <description summary="creates glass panels">
+      The compositor removes this global when the effect is unloaded.
+    </description>
+
+    <enum name="error">
+      <entry name="glass_exists" value="0" summary="the surface already has a glass object"/>
+    </enum>
+
+    <request name="destroy" type="destructor">
+      <description summary="unbind; existing glass objects stay valid"/>
+    </request>
+
+    <request name="get_glass">
+      <description summary="attach a glass panel to a surface">
+        The panel is not drawn before the first set_panel is committed.
+      </description>
+      <arg name="id" type="new_id" interface="krema_liquid_glass_v1"/>
+      <arg name="surface" type="object" interface="wl_surface"/>
+    </request>
+  </interface>
+
+  <interface name="krema_liquid_glass_v1" version="1">
+    <description summary="glass panel of one surface">
+      The state set here is double-buffered: it applies with the next
+      wl_surface.commit, together with the buffer of that commit. Requests on an
+      object whose surface was destroyed are ignored.
+    </description>
+
+    <enum name="appearance">
+      <entry name="dark" value="0"/>
+      <entry name="light" value="1"/>
+    </enum>
+
+    <request name="destroy" type="destructor">
+      <description summary="remove the panel at the next wl_surface.commit"/>
+    </request>
+
+    <request name="set_panel">
+      <description summary="set the panel geometry">
+        In surface-local coordinates. An empty size removes the panel. The part
+        outside the surface is not drawn. The radius is that of a continuous
+        corner, which reaches 1.528665 radii along each side.
+      </description>
+      <arg name="x" type="fixed"/>
+      <arg name="y" type="fixed"/>
+      <arg name="width" type="fixed"/>
+      <arg name="height" type="fixed"/>
+      <arg name="radius" type="fixed"/>
+    </request>
+
+    <request name="set_material">
+      <description summary="set the look of the glass">
+        Diffusion runs from 0 (clear) over 0.5 (default) to 1 (frosted). Opacity
+        fades the whole panel, for a dock that hides. Both are clamped to 0..1.
+      </description>
+      <arg name="appearance" type="uint" enum="appearance"/>
+      <arg name="diffusion" type="fixed"/>
+      <arg name="opacity" type="fixed"/>
+    </request>
+  </interface>
+</protocol>

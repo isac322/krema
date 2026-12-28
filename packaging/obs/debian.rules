@@ -3,11 +3,18 @@
 %:
 	dh $@
 
+# CMake leaves out the Liquid Glass effect where KWin is too old for it (Debian 13,
+# Ubuntu 25.04 and 25.10) or too new.
 override_dh_auto_configure:
-	dh_auto_configure -- -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
+	dh_auto_configure -- -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DKREMA_LIQUID_GLASS=ON
 
 override_dh_auto_build:
 	dh_auto_build
+
+# KWin loads the Liquid Glass effect and has all of its libraries. libkwin6 would
+# add a dependency on the KWin of the build, which must not block an upgrade.
+override_dh_shlibdeps:
+	dh_shlibdeps -Xkrema_liquidglass
 
 # Qt private/QPA ABI is pinned to the build-time minor release because it is
 # not stable across minor upgrades.

@@ -3,7 +3,7 @@
 # All documentation and SEO files derive from this manifest.
 # Increment manifest_version when making deliberate positioning changes.
 
-manifest_version: "1.2.0"
+manifest_version: "1.3.0"
 
 product:
   name: Krema
@@ -21,7 +21,7 @@ product:
     - Qt 6
     - KDE Frameworks 6
     - Kirigami
-  background_style_count: 4
+  background_style_count: 5  # Liquid Glass is planned (unreleased); it needs KWin 6.6+
   attention_animation_count: 6
   visibility_mode_count: 3
 
@@ -158,7 +158,7 @@ value_propositions:
   - audience: "Customizers (r/unixporn)"
     headline: "Make it yours."
     points:
-      - "4 background styles: panel inherit, transparent, tinted, acrylic frosted glass"
+      - "5 background styles: panel inherit, transparent, tinted, acrylic frosted glass, Liquid Glass (planned)"
       - "Configurable icon size, zoom, spacing, and dock position"
       - "Icon size normalization for uniform icons across themes"
   - audience: "Accessibility-minded users"
@@ -181,7 +181,7 @@ differentiators:
   - "Wayland-native from day one — no X11 legacy code"
   - "Deep KDE integration — built WITH KDE libraries, not just running on KDE"
   - "PipeWire-based window previews — modern, efficient, Plasma-native"
-  - "4 background styles including acrylic frosted glass"
+  - "5 background styles including acrylic frosted glass and Liquid Glass (planned)"
   - "Full keyboard accessibility with AT-SPI screen reader support"
 
 tone:

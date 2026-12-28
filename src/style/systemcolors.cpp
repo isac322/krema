@@ -39,4 +39,9 @@ QColor SystemColors::accent()
     return KColorScheme(QPalette::Normal, KColorScheme::Selection).background(KColorScheme::NormalBackground).color();
 }
 
+bool SystemColors::isLight()
+{
+    return KColorScheme(QPalette::Normal, KColorScheme::Window).background(KColorScheme::NormalBackground).color().lightnessF() > 0.5;
+}
+
 } // namespace krema

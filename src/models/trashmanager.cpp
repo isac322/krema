@@ -10,10 +10,11 @@
 #include <KDirNotify>
 #include <KDirWatch>
 #include <KIO/DeleteOrTrashJob>
-#include <KIO/ListJob>
 #include <KIO/OpenUrlJob>
 #include <KModifierKeyInfo>
+#include <KMountPoint>
 #include <KSandbox>
+#include <kio_version.h>
 
 #include <QDBusConnection>
 #include <QDir>
@@ -27,6 +28,9 @@
 
 #include <algorithm>
 #include <memory>
+
+#include <sys/stat.h>
+#include <unistd.h>
 
 Q_LOGGING_CATEGORY(lcTrash, "krema.trash", QtInfoMsg)
 
@@ -42,9 +46,8 @@ QUrl trashRoot()
 }
 
 // An entry is a .trashinfo record together with its file, as in kio_trash.
-bool homeTrashHasItems()
+bool hasItems(const QString &trash)
 {
-    const QString trash = TrashManager::homeTrash();
     QDirIterator records(trash + QLatin1String("/info"), {QStringLiteral("*.trashinfo")}, QDir::Files | QDir::Hidden);
     while (records.hasNext()) {
         records.next();
@@ -54,6 +57,32 @@ bool homeTrashHasItems()
         }
     }
     return false;
+}
+
+// Whether kio_trash looks for a trash on @p mount. Up to 6.23 it asked Solid.
+bool canHaveTrash(const KMountPoint &mount)
+{
+#if KIO_VERSION >= QT_VERSION_CHECK(6, 24, 0)
+    return !mount.isPseudoFs() || mount.isEncryptedFs();
+#else
+    return mount.mountedFrom().startsWith(QLatin1String("/dev/")) || mount.isOnNetwork();
+#endif
+}
+
+// Whether a volume other than that of the home directory has trashed items.
+// Slow on a slow mount.
+bool otherTrashHasItems()
+{
+    const KMountPoint::List mounts = KMountPoint::currentMountPoints();
+    const KMountPoint::Ptr home = mounts.findByPath(QDir::homePath());
+    return std::any_of(mounts.cbegin(), mounts.cend(), [&home](const KMountPoint::Ptr &mount) {
+        // Files on the device of the home directory go to the home trash.
+        if (!canHaveTrash(*mount) || (home && mount->deviceId() == home->deviceId())) {
+            return false;
+        }
+        const QString trash = TrashManager::volumeTrash(mount->mountPoint());
+        return !trash.isEmpty() && hasItems(trash);
+    });
 }
 
 bool isInTrash(const QString &url)
@@ -145,6 +174,8 @@ void TrashManager::setActive(bool active)
     m_watch = new KDirWatch(this);
     // Works for a trash that does not exist yet, too.
     m_watch->addDir(homeTrash() + QLatin1String("/info"));
+    // A file can arrive long after its record.
+    m_watch->addDir(homeTrash() + QLatin1String("/files"));
     connect(m_watch, &KDirWatch::dirty, this, &TrashManager::refresh);
     connect(m_watch, &KDirWatch::created, this, &TrashManager::refresh);
     connect(m_watch, &KDirWatch::deleted, this, &TrashManager::refresh);
@@ -228,6 +259,25 @@ QString TrashManager::homeTrash()
     return QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QLatin1String("/Trash");
 }
 
+QString TrashManager::volumeTrash(const QString &top)
+{
+    const auto isDirectory = [](const QString &path, int access, mode_t bits = 0) {
+        const QByteArray name = QFile::encodeName(path);
+        struct stat info;
+        return ::lstat(name.constData(), &info) == 0 && S_ISDIR(info.st_mode) && (info.st_mode & bits) == bits && ::access(name.constData(), access) == 0;
+    };
+    const QString uid = QString::number(::getuid());
+    const QString shared = QDir(top).filePath(QStringLiteral(".Trash"));
+    if (isDirectory(shared, W_OK, S_ISVTX)) {
+        const QString trash = shared + QLatin1Char('/') + uid;
+        if (isDirectory(trash, W_OK | X_OK)) {
+            return trash;
+        }
+    }
+    const QString trash = shared + QLatin1Char('-') + uid;
+    return isDirectory(trash, W_OK | X_OK) ? trash : QString();
+}
+
 TrashUndo *TrashManager::undo() const
 {
     return m_undo;
@@ -275,39 +325,41 @@ void TrashManager::refresh()
         return;
     }
     m_undo->refresh();
-    // A running listing may have started before this change.
-    m_listAgain = m_listJob;
-    // One record in the home trash answers the question; only an empty home
-    // trash needs KIO to look at the other volumes.
-    if (homeTrashHasItems()) {
+    // A running look may have started before this change.
+    m_lookAgain = m_looking;
+    // One item in the home trash answers the question; only an empty home
+    // trash needs a look at the other volumes.
+    if (hasItems(homeTrash())) {
         setEmpty(false);
     } else {
-        listAllVolumes();
+        lookAtOtherVolumes();
     }
 }
 
-void TrashManager::listAllVolumes()
+void TrashManager::lookAtOtherVolumes()
 {
-    if (m_listJob) {
+    // Not another thread for a mount that did not answer the last one.
+    if (m_looking || !m_look.expired()) {
         return;
     }
-    auto *job = KIO::listDir(trashRoot(), KIO::HideProgressInfo);
-    m_listJob = job;
-    const auto found = std::make_shared<bool>(false);
-    connect(job, &KIO::ListJob::entries, this, [found](KIO::Job *, const KIO::UDSEntryList &entries) {
-        *found = *found || std::any_of(entries.cbegin(), entries.cend(), [](const KIO::UDSEntry &entry) {
-            const QString name = entry.stringValue(KIO::UDSEntry::UDS_NAME);
-            return name != QLatin1String(".") && name != QLatin1String("..");
-        });
-    });
-    connect(job, &KJob::result, this, [this, found](KJob *finished) {
-        m_listJob = nullptr;
-        if (std::exchange(m_listAgain, false)) {
+    m_looking = true;
+    auto running = std::make_shared<char>();
+    m_look = running;
+    // Not by listing trash:/, which deletes the .trashinfo of a file that is
+    // still on its way into the trash.
+    auto look = [running = std::move(running)]() mutable {
+        const bool found = otherTrashHasItems();
+        running.reset();
+        return found;
+    };
+    offThread(this, std::chrono::seconds(3), std::move(look), [this](const std::optional<bool> &found) {
+        m_looking = false;
+        if (std::exchange(m_lookAgain, false)) {
             refresh();
-        } else if (finished->error()) {
-            qCWarning(lcTrash) << "Could not list the trash:" << finished->errorString();
-        } else {
+        } else if (found) {
             setEmpty(!*found);
+        } else {
+            qCWarning(lcTrash) << "No answer about the trash of other volumes";
         }
     });
 }

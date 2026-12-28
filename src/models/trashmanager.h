@@ -8,6 +8,8 @@
 #include <QPointer>
 #include <QUrl>
 
+#include <memory>
+
 class KDirWatch;
 class KModifierKeyInfo;
 class KJob;
@@ -52,6 +54,9 @@ public:
 
     /// Directory of the trash for the volume of the home directory.
     [[nodiscard]] static QString homeTrash();
+    /// Directory of the user's trash on the volume mounted at @p top, by the
+    /// rules of kio_trash, or empty. Slow on a slow mount.
+    [[nodiscard]] static QString volumeTrash(const QString &top);
     /// Whether every one of @p urls is an existing local entry, not a symbolic
     /// link and not in the trash yet.
     /// Slow on a slow mount.
@@ -71,16 +76,17 @@ Q_SIGNALS:
 
 private:
     Q_INVOKABLE void refresh();
-    void listAllVolumes();
+    void lookAtOtherVolumes();
     void setEmpty(bool empty);
 
     TrashUndo *m_undo;
     KDirWatch *m_watch = nullptr;
     KModifierKeyInfo *m_keys = nullptr;
     OrgKdeKDirNotifyInterface *m_dirNotify = nullptr;
-    QPointer<KJob> m_listJob;
     QPointer<KJob> m_emptyJob;
-    bool m_listAgain = false;
+    std::weak_ptr<void> m_look; ///< as long as the thread runs, also if given up
+    bool m_looking = false;
+    bool m_lookAgain = false;
     bool m_empty = true;
 };
 

@@ -32,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Fixed the dock covering a panel, and the keyboard selection staying after the pointer moved, once another KWin script had been turned off.
 - Fixed the Trash refusing files, sometimes for minutes, when your home had no trash folder yet (#236)
 - Fixed a dock ignoring a material set for its screen alone (`BackgroundStyle` in a `[Screen-…]` group of `kremarc`) and showing the global one. If you have such an entry, that dock changes its look after the update.
+- Fixed files and folders sometimes missing from the Trash after they were moved there, by Krema or another program, so that they could not be restored; it happened mostly with very large folders (#248)
 
 ## [0.15.0] - 2026-12-27
 

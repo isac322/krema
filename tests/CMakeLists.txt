@@ -65,7 +65,8 @@ set_tests_properties(krema_cli_license PROPERTIES
 #   advertised --desktopfile option overrides it.
 find_program(KWIN_WAYLAND_EXECUTABLE kwin_wayland)
 find_program(DBUS_DAEMON_EXECUTABLE dbus-daemon)
-if(KWIN_WAYLAND_EXECUTABLE AND DBUS_DAEMON_EXECUTABLE)
+find_program(KREMA_TEST_PYTHON_EXECUTABLE python3)
+if(KWIN_WAYLAND_EXECUTABLE AND DBUS_DAEMON_EXECUTABLE AND KREMA_TEST_PYTHON_EXECUTABLE)
     # For the tests that every program refuses to run outside the session.
     add_library(krema_many_starts MODULE manystarts.c)
     target_link_libraries(krema_many_starts PRIVATE ${CMAKE_DL_LIBS})
@@ -93,6 +94,9 @@ if(KWIN_WAYLAND_EXECUTABLE AND DBUS_DAEMON_EXECUTABLE)
             ${CMAKE_CURRENT_SOURCE_DIR}/desktop-file-name.sh $<TARGET_FILE:krema> org.example.Test
             --desktopfile org.example.Test
     )
+    add_test(NAME krema_session_cleanup
+        COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/test-session-cleanup.sh ${KREMA_RUN_WITH_KWIN}
+    )
     add_test(NAME krema_private_session
         COMMAND ${KREMA_RUN_WITH_KWIN} ${CMAKE_CURRENT_SOURCE_DIR}/appium/test-private-session.sh
     )
@@ -103,7 +107,7 @@ if(KWIN_WAYLAND_EXECUTABLE AND DBUS_DAEMON_EXECUTABLE)
                 ${CMAKE_CURRENT_SOURCE_DIR}/test-isolation.sh ${CMAKE_CURRENT_SOURCE_DIR}/notification/test-config-writer.sh
                 ${CMAKE_CURRENT_SOURCE_DIR}/appium/test-private-session.sh
     )
-    set_tests_properties(krema_private_session krema_script_test_isolation krema_cli_version_while_running krema_cli_unknown_option
+    set_tests_properties(krema_session_cleanup krema_private_session krema_script_test_isolation krema_cli_version_while_running krema_cli_unknown_option
         krema_cli_desktopfile_default krema_cli_desktopfile_option
         PROPERTIES TIMEOUT 120)
 endif()

@@ -9,6 +9,7 @@ import com.bhyoo.krema 1.0
 import ".."
 import "../panelshape.js" as PanelShape
 import "dockapps.js" as DockApps
+import "../dividers.js" as Dividers
 
 // Lifelike miniature of the dock: real theme icons on the panel background,
 // drawn at `unit` preview pixels per real pixel. Every look property defaults
@@ -172,6 +173,12 @@ Item {
     /// none), and how far the divider's gap is open, 0..1.
     property int zoneBoundary: -1
     property real zoneOpening: 0
+    /// The same for the divider in front of what is at the end.
+    property int restBoundary: -1
+    property real restOpening: 0
+    /// Margins of the two in percent of the icon size.
+    property real zoneMargin: Dividers.launchersMargin(DockSettings)
+    property real restMargin: Dividers.restMargin(DockSettings)
 
     /// Zoom transition timing: effective milliseconds and Easing.Type values.
     property int zoomInDuration: zoomProfile.effectiveZoomInDuration
@@ -192,7 +199,7 @@ Item {
 
     /// Length of the resting dock along its edge in real pixels.
     readonly property real restLengthReal: Math.max(
-        count * iconSize + Math.max(0, count - 1) * iconSpacing + _zoneGapReal + 2 * Kirigami.Units.largeSpacing,
+        count * iconSize + Math.max(0, count - 1) * iconSpacing + _gaps.reduce((sum, gap) => sum + gap.extra, 0) + 2 * Kirigami.Units.largeSpacing,
         Kirigami.Units.gridUnit * 6)
 
     /// Bounds of the focus icon at its current zoom.
@@ -226,13 +233,20 @@ Item {
     readonly property real padPx: Kirigami.Units.largeSpacing * unit
     readonly property real floatPx: floating ? floatingMargin * unit : 0
     readonly property real pitch: iconPx + gapPx
-    readonly property bool _zoned: zoneBoundary > 0 && zoneBoundary < count && zoneOpening > 0
-    // Extra gap before the divided apps, as main.qml's taskZoneGap.
-    readonly property real _zoneGapReal: _zoned ? (iconSpacing + 1) * zoneOpening : 0
-    readonly property real zoneGapPx: _zoneGapReal * unit
+    // Extra space in front of the divided icons, as main.qml's taskZoneGap.
+    readonly property var _gaps: [
+        { boundary: zoneBoundary, margin: zoneMargin, opening: zoneOpening },
+        { boundary: restBoundary, margin: restMargin, opening: restOpening },
+    ].filter(gap => gap.boundary > 0 && gap.boundary < count && gap.opening > 0)
+     .map(gap => ({
+        boundary: gap.boundary,
+        opening: gap.opening,
+        extra: gap.opening * (Dividers.space(iconSize, gap.margin) - iconSpacing),
+    }))
     readonly property real thickness: iconPx + 2 * padPx
     readonly property real length: restLengthReal * unit
-    readonly property real restContentLength: count * iconPx + Math.max(0, count - 1) * gapPx + zoneGapPx
+    readonly property real restContentLength: count * iconPx + Math.max(0, count - 1) * gapPx
+        + _gaps.reduce((sum, gap) => sum + gap.extra * unit, 0)
     readonly property real restStart: (length - restContentLength) / 2
     // How far zoomed icons reach past the panel, away from the edge.
     readonly property real zoomOverflow: iconPx * Math.max(0, maxZoomFactor - 1.0)
@@ -314,18 +328,24 @@ Item {
         : _poseSlot + (pointerGlide.position - _poseSlot) * _pointerShare
     readonly property real cursor: _positionOf(cursorSlot)
     function _positionOf(slot) {
-        return slot * pitch + iconPx / 2 + (_zoned ? zoneGapPx * Math.max(0, Math.min(1, slot - zoneBoundary + 1)) : 0)
+        return slot * pitch + iconPx / 2 + zoneGapsBefore(slot)
     }
-    // Inverse of _positionOf(); the divider's gap lies between two slots.
+    /// The dividers' space in front of an icon; part of one between two icons.
+    function zoneGapsBefore(slot) {
+        return _gaps.reduce((sum, gap) => sum + gap.extra * unit * Math.max(0, Math.min(1, slot - gap.boundary + 1)), 0)
+    }
+    // Inverse of _positionOf(); a divider's gap lies between two slots.
     function _slotAt(position) {
         const step = Math.max(1e-6, pitch)
-        const fromFirst = position - iconPx / 2
-        const intoGap = fromFirst - (zoneBoundary - 1) * step
-        if (!_zoned || intoGap <= 0) {
-            return fromFirst / step
+        let fromFirst = position - iconPx / 2
+        for (const gap of _gaps) {
+            const intoGap = fromFirst - (gap.boundary - 1) * step
+            const extra = gap.extra * unit
+            if (intoGap <= 0) break
+            if (intoGap < step + extra) return gap.boundary - 1 + intoGap / (step + extra)
+            fromFirst -= extra
         }
-        return intoGap >= step + zoneGapPx ? (fromFirst - zoneGapPx) / step
-            : zoneBoundary - 1 + intoGap / (step + zoneGapPx)
+        return fromFirst / step
     }
 
     // 0 = rest, 1 = full zoom.
@@ -349,12 +369,13 @@ Item {
         return SettingsWindow.zoomLayout(
             count, 0,
             iconPx, gapPx,
-            _zoned ? zoneBoundary : -1, zoneGapPx,
+            _gaps[0]?.boundary ?? -1, (_gaps[0]?.extra ?? 0) * unit,
             -restStart, restContentLength + restStart,
             1.0 + (maxZoomFactor - 1.0) * amount,
             zoomStyle, zoomSpreadFactor,
             amount > 0,
-            position, -Infinity, Infinity)
+            position, -Infinity, Infinity,
+            _gaps[1]?.boundary ?? -1, (_gaps[1]?.extra ?? 0) * unit)
     }
 
     SequentialAnimation {
@@ -582,7 +603,7 @@ Item {
                 readonly property real slotLength: dock.zoomStyle === 1 ? dock.iconPx : dock.iconPx * zoomScale
                 // Slot centre = rest centre + the layout's centre shift.
                 readonly property real primaryCenter: index * dock.pitch + dock.iconPx / 2 + zoomOffset
-                    + (dock._zoned && index >= dock.zoneBoundary ? dock.zoneGapPx : 0)
+                    + dock.zoneGapsBefore(index)
                 readonly property bool emphasized: dock.opaqueFocus && index === dock.focusIndex
                     && (dock.hoveredIndex >= 0 || dock.pulse)
                 readonly property string windowState: {
@@ -707,24 +728,38 @@ Item {
         }
     }
 
-    // Divider between pinned and running apps, in the middle of their gap.
-    Rectangle {
-        readonly property Item before: dock._zoned && repeater.count > dock.zoneBoundary
-            ? repeater.itemAt(dock.zoneBoundary - 1) : null
-        readonly property Item after: dock._zoned && repeater.count > dock.zoneBoundary
-            ? repeater.itemAt(dock.zoneBoundary) : null
-        readonly property real middle: !before || !after ? 0
-            : dock.vertical ? (before.y + before.height + after.y) / 2
-            : (before.x + before.width + after.x) / 2
-        readonly property real span: Math.min(dock.iconPx, Kirigami.Units.gridUnit * 2 * dock.unit)
+    // Dividers, each in the middle of its gap (DockDivider.qml).
+    Repeater {
+        model: dock._gaps.length
 
-        visible: before !== null && after !== null
-        opacity: dock.zoneOpening
-        x: row.x + (dock.vertical ? (dock.iconPx - width) / 2 : Math.round(middle - 0.5))
-        y: row.y + (dock.vertical ? Math.round(middle - 0.5) : (dock.iconPx - height) / 2)
-        width: dock.vertical ? span : 1
-        height: dock.vertical ? 1 : span
-        color: Qt.alpha(dock._dotColor, 0.5)
+        Rectangle {
+            required property int index
+            readonly property var gap: dock._gaps[index] ?? null
+            readonly property Item before: gap && repeater.count > gap.boundary ? repeater.itemAt(gap.boundary - 1) : null
+            readonly property Item after: gap && repeater.count > gap.boundary ? repeater.itemAt(gap.boundary) : null
+            readonly property real middle: !before || !after ? 0
+                : dock.vertical ? (before.y + before.height + after.y) / 2
+                : (before.x + before.width + after.x) / 2
+
+            visible: before !== null && after !== null
+            opacity: gap?.opening ?? 0
+            x: row.x + (dock.vertical ? 0 : Math.round(middle - 0.5))
+            y: row.y + (dock.vertical ? Math.round(middle - 0.5) : 0)
+            width: dock.vertical ? dock.iconPx : 1
+            height: dock.vertical ? 1 : dock.iconPx
+            color: dock.backgroundStyle === 1 ? Dividers.bareInk
+                : Dividers.ink(dock.glass ? !SettingsWindow.glassLight
+                    : Kirigami.ColorUtils.brightnessForColor(background.baseColor) === Kirigami.ColorUtils.Dark)
+
+            Rectangle {
+                visible: dock.backgroundStyle === 1
+                x: dock.vertical ? 0 : 1
+                y: dock.vertical ? 1 : 0
+                width: parent.width
+                height: parent.height
+                color: Dividers.bareEdge
+            }
+        }
     }
 
     // --- Measurement markers (geometry only, never drawn) ---

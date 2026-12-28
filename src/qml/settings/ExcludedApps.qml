@@ -29,92 +29,10 @@ ColumnLayout {
             down: pressed || picker.visible
             onClicked: picker.visible ? picker.close() : picker.open()
 
-            QQC2.Popup {
+            AppPicker {
                 id: picker
-
-                property var apps: []
-
-                function pick(index) {
-                    const app = list.model[index]
-                    if (app) {
-                        DockSettings.recentAppsExcluded = DockSettings.recentAppsExcluded.concat([app.launcher])
-                        close()
-                    }
-                }
-
-                width: Kirigami.Units.gridUnit * 16
-                height: Kirigami.Units.gridUnit * 18
-                x: parent.width - width
-                y: parent.height
-                margins: Kirigami.Units.largeSpacing
-                padding: Kirigami.Units.smallSpacing
-                focus: true
-                closePolicy: QQC2.Popup.CloseOnEscape | QQC2.Popup.CloseOnPressOutsideParent
-
-                onAboutToShow: {
-                    apps = SettingsWindow.installedApps().filter(app => !DockSettings.recentAppsExcluded.includes(app.launcher))
-                    search.clear()
-                }
-                onOpened: search.forceActiveFocus(Qt.PopupFocusReason)
-                onClosed: apps = []
-
-                contentItem: ColumnLayout {
-                    spacing: Kirigami.Units.smallSpacing
-
-                    Kirigami.SearchField {
-                        id: search
-                        Layout.fillWidth: true
-                        Accessible.name: i18n("Search applications")
-                        autoAccept: false
-                        onAccepted: picker.pick(list.currentIndex)
-                        Keys.onDownPressed: list.incrementCurrentIndex()
-                        Keys.onUpPressed: list.decrementCurrentIndex()
-                    }
-                    ListView {
-                        id: list
-
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        clip: true
-                        model: picker.apps.filter(app => app.name.toLowerCase().includes(search.text.trim().toLowerCase()))
-                        onModelChanged: currentIndex = count > 0 ? 0 : -1
-                        QQC2.ScrollBar.vertical: QuietScrollBar {}
-                        Accessible.role: Accessible.List
-                        Accessible.name: i18n("Applications")
-
-                        delegate: QQC2.ItemDelegate {
-                            id: entry
-
-                            required property var modelData
-                            required property int index
-
-                            width: ListView.view.width
-                            text: modelData.name
-                            highlighted: ListView.isCurrentItem
-                            onClicked: picker.pick(index)
-                            // The style's label and tooltip would read a name as markup.
-                            QQC2.ToolTip.visible: false
-                            contentItem: RowLayout {
-                                spacing: Kirigami.Units.largeSpacing
-
-                                Kirigami.Icon {
-                                    implicitWidth: Kirigami.Units.iconSizes.smallMedium
-                                    implicitHeight: implicitWidth
-                                    source: entry.modelData.icon
-                                    fallback: "application-x-executable"
-                                }
-                                QQC2.Label {
-                                    Layout.fillWidth: true
-                                    text: entry.text
-                                    textFormat: Text.PlainText
-                                    color: entry.highlighted ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
-                                    elide: Text.ElideRight
-                                    Accessible.ignored: true
-                                }
-                            }
-                        }
-                    }
-                }
+                excluded: DockSettings.recentAppsExcluded
+                onPicked: launcher => DockSettings.recentAppsExcluded = DockSettings.recentAppsExcluded.concat([launcher])
             }
         }
     }

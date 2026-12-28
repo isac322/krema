@@ -9,6 +9,7 @@ import QtTest
 import org.kde.kirigami as Kirigami
 import com.bhyoo.krema 1.0
 import "TestUtils.js" as T
+import "../../src/qml/dividers.js" as Dividers
 import "../../src/qml/externaldrop.js" as ExternalDrop
 
 // TestCase is an invisible Item: visual fixtures live under `stage`, a visible
@@ -536,12 +537,11 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             let after = drawnBounds(its[2])
             let separator = drawnBounds(separatorOf(dock))
             fuzzyCompare(primaryExtent(separator), 1, 1e-6)
-            fuzzyCompare(primaryNear(separator) - primaryNear(before) - primaryExtent(before),
-                         DockSettings.iconSpacing, 0.51)
-            fuzzyCompare(primaryNear(after) - primaryNear(separator) - primaryExtent(separator),
-                         DockSettings.iconSpacing, 0.51)
+            // The margins of the rest, whatever the zoom.
+            const margin = Math.round(DockSettings.iconSize * 0.27)
+            fuzzyCompare(primaryNear(separator) - primaryNear(before) - primaryExtent(before), margin, 0.51)
+            fuzzyCompare(primaryNear(after) - primaryNear(separator) - primaryExtent(separator), margin, 0.51)
         }
-
 
         // --- Layout from settings ---
 
@@ -697,93 +697,53 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             }
         }
 
-        function verifySeparatorIconCenter(separator, pinnedIcon, runningIcon, panel) {
-            let expected = (secondaryCenter(drawnBounds(pinnedIcon, panel))
-                + secondaryCenter(drawnBounds(runningIcon, panel))) / 2
-            fuzzyCompare(separator.secondaryCenter, expected, 1e-4)
-            // The painted stroke rounds its position to device-independent pixels.
-            fuzzyCompare(secondaryCenter(drawnBounds(separator, panel)), expected, 0.51)
-        }
-
-        Component {
-            id: separatorCenterProbeComponent
-            Item {
-                id: centerProbe
-                property var panel
-                property var separator
-                property var pinnedIcon
-                property var runningIcon
-                property var samples: []
-                Connections {
-                    target: centerProbe.panel
-                    function onZoomAmountChanged() {
-                        // Capture after the same frame's scale bindings update.
-                        Qt.callLater(function() {
-                            if (centerProbe.panel.zoomAmount <= 0
-                                    || centerProbe.panel.zoomAmount >= 1)
-                                return
-                            let expected = (tc.secondaryCenter(tc.drawnBounds(centerProbe.pinnedIcon, centerProbe.panel))
-                                + tc.secondaryCenter(tc.drawnBounds(centerProbe.runningIcon, centerProbe.panel))) / 2
-                            centerProbe.samples.push({
-                                expected: expected,
-                                actual: centerProbe.separator.secondaryCenter,
-                                painted: tc.secondaryCenter(tc.drawnBounds(centerProbe.separator, centerProbe.panel)),
-                            })
-                        })
-                    }
-                }
-            }
-        }
-
-        function test_separatorSecondaryCenterAlignsWithIconImage_data() {
+        function test_zoomOnlySlidesTheSeparator_data() {
             return dockEdges()
         }
 
-        function test_separatorSecondaryCenterAlignsWithIconImage(data) {
+        function test_zoomOnlySlidesTheSeparator(data) {
             DockView.edge = data.edge
             DockSettings.iconSize = 32
             DockSettings.iconSpacing = 7
+            DockSettings.maxZoomFactor = 2.2
             DockSettings.separateLaunchers = true
             DockSettings.previewEnabled = false
-            DockSettings.zoomAnimationPreset = 4
-            DockSettings.zoomInDuration = 180
-            DockSettings.zoomInEasing = 0
             addSeparatedTasks()
-            let dock = makeDock(4)
-            let its = items(dock)
-            let panel = its[0].parent.parent
-            let separator = separatorOf(dock)
-            verify(separator)
+            const dock = makeDock(4)
+            const its = items(dock)
+            const panel = its[0].parent.parent
+            const separator = separatorOf(dock)
             verify(separator.visible)
-            let pinnedIcon = T.iconImage(its[1])
-            let runningIcon = T.iconImage(its[2])
-            verify(pinnedIcon)
-            verify(runningIcon)
-            verifySeparatorIconCenter(separator, pinnedIcon, runningIcon, panel)
-            let probe = createTemporaryObject(separatorCenterProbeComponent, stage, {
-                panel: panel, separator: separator, pinnedIcon: pinnedIcon, runningIcon: runningIcon,
-            })
-            verify(probe)
-            let point = centerOf(runningIcon)
+            const rest = drawnBounds(separator, dock)
+            const icon = drawnBounds(T.iconImage(its[1]), dock)
+            // As long as the icons are at rest, beside them.
+            const across = DockView.isVertical ? ["x", "width"] : ["y", "height"]
+            for (const key of across) fuzzyCompare(rest[key], icon[key], 0.51)
+
+            const point = centerOf(its[2])
             mouseMove(stage, point.x, point.y)
-            tryCompare(dock, "hoveredIndex", 2)
             tryCompare(panel, "zoomAmount", 1)
-            tryVerify(() => its[2].currentScale > 1)
-            settleDeferredCallbacks()
-            if (Kirigami.Units.shortDuration > 0) {
-                verify(probe.samples.length > 0, "no intermediate hover-zoom frames observed")
-                for (let sample of probe.samples) {
-                    verify(Number.isFinite(sample.actual) && Number.isFinite(sample.expected))
-                    fuzzyCompare(sample.actual, sample.expected, 1e-4)
-                    fuzzyCompare(sample.painted, sample.expected, 0.51)
-                }
-            }
-            verifySeparatorIconCenter(separator, pinnedIcon, runningIcon, panel)
-            mouseMove(stage, -1, -1)
-            tryCompare(panel, "zoomAmount", 0)
-            for (let item of its)
-                tryCompare(item, "currentScale", 1)
-            verifySeparatorIconCenter(separator, pinnedIcon, runningIcon, panel)
+            verify(its[2].currentScale > 2)
+            const zoomed = drawnBounds(separator, dock)
+            verify(Math.abs(primaryNear(zoomed) - primaryNear(rest)) > 5)
+            for (const key of ["width", "height", across[0]]) fuzzyCompare(zoomed[key], rest[key], 1e-6)
+            compare(separator.opacity, 1)
+            verifySeparatorClearance(dock, its)
+        }
+
+        function test_separatorColorFollowsThePanel_data() {
+            return [
+                { tag: "dark", background: "#99101010", white: true },
+                { tag: "light", background: "#99f0f0f0", white: false },
+            ]
+        }
+        function test_separatorColorFollowsThePanel(data) {
+            DockView.backgroundColor = data.background
+            DockSettings.separateLaunchers = true
+            addSeparatedTasks()
+            const color = separatorOf(makeDock(4)).color
+            compare(color.r, data.white ? 1 : 0)
+            fuzzyCompare(color.a, data.white ? 0.29 : 0.17, 0.01)
         }
 
         function test_hoveredIndexHitTestWithSymmetricPadding_data() {
@@ -1003,9 +963,9 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             DockModel.showTrash(3)
             makeDock(4)
             tryVerify(() => DockView.row?.slots === 5)
-            compare(DockView.row, { slots: 5, spacing: 4, separator: 5 })
+            compare(DockView.row, { slots: 5, spacing: 4, dividers: [27] })
             DockSettings.iconSpacing = 10
-            compare(DockView.row, { slots: 5, spacing: 10, separator: 11 })
+            compare(DockView.row, { slots: 5, spacing: 10, dividers: [27] })
         }
 
         // The icons change size at once, so the panel's thickness does too: on
@@ -1393,7 +1353,7 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
                 let after = drawnBounds(its[2])
                 let first = drawnBounds(its[0])
                 let last = drawnBounds(its[3])
-                return Math.abs(primaryNear(after) - primaryNear(before) - primaryExtent(before) - 15) < 1e-6
+                return Math.abs(primaryNear(after) - primaryNear(before) - primaryExtent(before) - 19) < 1e-6
                     && Math.abs((primaryNear(first) + primaryNear(last) + primaryExtent(last)) / 2
                         - (DockView.isVertical ? stage.height : stage.width) / 2) < 1e-6
             }, 3000, "separated row did not settle into its centered stroke slot")
@@ -2375,6 +2335,260 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             verify(items(dock).every(it => !it.isDragSource))
             mouseRelease(stage, p.x + 80, p.y, Qt.LeftButton)
             compare(DockActions.callsTo("moveTask").length, 0)
+        }
+
+        // --- Dividers ---
+
+        // Pinned A, B | running C, D | Trash
+        function makeSectionedDock(count = 5) {
+            DockSettings.previewEnabled = false
+            DockSettings.separateLaunchers = true
+            DockSettings.separateRest = true
+            addSeparatedTasks()
+            DockModel.showTrash(4)
+            return makeDock(count)
+        }
+        function restSeparatorOf(dock) {
+            return T.findFirst(dock, o => o.objectName === "restSeparator")
+        }
+
+        function test_twoDividers_data() {
+            return dockEdges()
+        }
+
+        function test_twoDividers(data) {
+            root.width = 800
+            root.height = 600
+            DockView.edge = data.edge
+            const dock = makeSectionedDock()
+            const its = items(dock)
+            compare([dock.taskZoneBoundary, dock.restBoundary], [2, 4])
+            tryCompare(its[4], "restOffset", 2 * dock.taskZoneGap)
+            compare(its[2].restOffset, dock.taskZoneGap)
+            compare(dock.restGap, dock.taskZoneGap)
+            // Both lines stand in the middle of equal gaps.
+            const lines = [[separatorOf(dock), 1], [restSeparatorOf(dock), 3]]
+            for (const [line, before] of lines) {
+                verify(line.visible)
+                const gap = its[before + 1].itemCenterX - its[before].itemCenterX - DockSettings.iconSize
+                fuzzyCompare(gap, DockSettings.iconSpacing + dock.taskZoneGap, 1e-6)
+                fuzzyCompare(line.primaryCenter, (its[before].itemCenterX + its[before + 1].itemCenterX) / 2, 1e-6)
+            }
+
+            // Magnified neighbours push the lines along the dock, never across it.
+            const across = lines.map(([line]) => line.secondaryCenter)
+            hoverItem(its[4])
+            tryVerify(() => its[4].currentScale > 1.4)
+            compare(lines.map(([line]) => line.secondaryCenter), across)
+            const rest = lines[1][0]
+            for (const [line] of lines) {
+                fuzzyCompare(line.primaryCenter - line._start, line._end - line.primaryCenter, 1e-6)
+                fuzzyCompare(line._end - line._start, Dividers.space(DockSettings.iconSize, DockSettings.dividerMargin), 1e-6)
+            }
+        }
+
+        // Liquid Glass reports no background color, which reads as black.
+        function test_dividersOnGlass() {
+            const dock = makeSectionedDock()
+            DockView.backgroundStyleType = 4
+            DockView.backgroundColor = "transparent"
+            for (const light of [true, false]) {
+                DockView.glassLight = light
+                for (const line of [separatorOf(dock), restSeparatorOf(dock)]) {
+                    verify(Qt.colorEqual(line.color, Dividers.ink(!light)), `light ${light}: ${line.color}`)
+                }
+            }
+        }
+
+        // Each divider can have a margin of its own.
+        function test_marginsOfTheirOwn() {
+            DockSettings.iconSize = 64
+            const dock = makeSectionedDock()
+            compare([dock.taskZoneGap, dock.restGap], [35 - 4, 35 - 4])
+            Object.assign(DockSettings, { dividerMargin: 0, launchersDividerMargin: 50, restDividerMargin: 100 })
+            compare([dock.taskZoneGap, dock.restGap], [1 - 4, 1 - 4])
+            DockSettings.dividerMarginsSeparate = true
+            compare([dock.taskZoneGap, dock.restGap], [65 - 4, 129 - 4])
+            compare(DockView.row.dividers, [50, 100])
+        }
+
+        // The end divider does not need the other one, and an app menu button
+        // at the end counts as being there.
+        function test_endDividerAlone() {
+            DockSettings.previewEnabled = false
+            DockSettings.separateRest = true
+            addSeparatedTasks()
+            DockSettings.appMenuEnabled = true
+            DockSettings.appMenuPosition = 0
+            const dock = makeDock(4)
+            compare([dock.taskZoneBoundary, dock.restBoundary], [-1, -1])
+            DockSettings.appMenuPosition = 1
+            tryCompare(dock, "restBoundary", 4)
+            const line = restSeparatorOf(dock)
+            tryVerify(() => line.visible && line.itemBehind === menuButton(dock))
+            tryVerify(() => Math.abs(line._end - line._start - Dividers.space(DockSettings.iconSize, DockSettings.dividerMargin)) < 1e-6)
+        }
+
+        // A row that moves in the model takes the divider's neighbors along.
+        function test_separatorsFollowAMovedRow() {
+            DockSettings.previewEnabled = false
+            DockSettings.separateLaunchers = true
+            DockSettings.separateRest = true
+            addSeparatedTasks()
+            DockModel.showTrash(1)
+            const dock = makeDock(5)
+            tryCompare(dock, "taskZoneBoundary", 3)
+            compare(dock.restBoundary, -1)
+            DockModel.trashIndex = 4
+            DockModel.restCount = 1
+            DockModel.items.move(1, 4, 1)
+            tryVerify(() => items(dock)[4].isTrash)
+            const its = items(dock)
+            for (const [line, before] of [[separatorOf(dock), 1], [restSeparatorOf(dock), 3]]) {
+                tryVerify(() => line.itemBefore === its[before] && line.itemBehind === its[before + 1], 1000)
+                tryVerify(() => Math.abs(line.primaryCenter - (its[before].itemCenterX + its[before + 1].itemCenterX) / 2) < 0.01)
+            }
+        }
+
+        function test_emptySectionsHaveNoSeparator() {
+            DockSettings.separateLaunchers = true
+            DockSettings.separateRest = true
+            addTasks(["A", "B"], { IsLauncher: true })
+            DockModel.pinnedTaskCount = 2
+            DockModel.showTrash(2)
+            DockModel.restCount = 1
+            const dock = makeDock(3)
+            compare([dock.taskZoneBoundary, dock.restBoundary], [-1, 2])
+            DockModel.pinnedTaskCount = 0
+            compare([dock.taskZoneBoundary, dock.restBoundary], [-1, 2])
+            DockModel.restCount = 0
+            compare([dock.taskZoneBoundary, dock.restBoundary], [-1, -1])
+            compare(dock._zoneGaps, 0)
+        }
+
+        // Trash can leave the end, and its divider goes with it at once; apps
+        // stay in front of the divider.
+        function test_trashDragAcrossTheEndDivider() {
+            const dock = makeSectionedDock()
+            const its = items(dock)
+            const at = i => its[i].mapToItem(dock, its[i].width / 2, 0).x
+            dock._dragItem = its[3]
+            compare([0, 2, 4].map(i => dock.computeDropIndex(at(i))), [2, 2, 3])
+            dock._dragItem = null
+            const to = startDrag(dock, its[4], its[1])
+            tryCompare(dock, "restBoundary", -1)
+            verify(!restSeparatorOf(dock).visible)
+            verify(separatorOf(dock).visible)
+            const back = centerOf(its[4])
+            mouseMove(stage, back.x + 10, to.y, -1, Qt.LeftButton)
+            tryCompare(dock, "restBoundary", 4)
+            mouseRelease(stage, back.x + 10, to.y, Qt.LeftButton)
+            compare(DockActions.callsTo("moveTask").length, 0)
+            compare(dock._heldRestCount, -1)
+        }
+
+        function test_lineBelongsToNoIcon_data() {
+            const rows = []
+            for (const edge of dockEdges())
+                for (const zoom of [1, 1.6])
+                    for (const style of [0, 1]) rows.push({ tag: edge.tag + ", zoom " + zoom + ", style " + style, edge: edge.edge, zoom: zoom, style: style })
+            return rows
+        }
+
+        // Without a margin the icons touch the line, and half their spacing
+        // reaches past it.
+        function test_lineBelongsToNoIcon(data) {
+            Object.assign(DockSettings, { dividerMargin: 0, iconSpacing: 4, maxZoomFactor: data.zoom, zoomStyle: data.style, zoomAnimationPreset: 3 })
+            root.width = 800
+            root.height = 600
+            DockView.edge = data.edge
+            const dock = makeSectionedDock()
+            for (const line of [separatorOf(dock), restSeparatorOf(dock)]) {
+                const p = line.mapToItem(stage, 0, 0)
+                const across = line.mapToItem(stage, line.width / 2, line.height / 2)
+                const at = offset => DockView.isVertical ? Qt.point(across.x, Math.round(p.y) + offset) : Qt.point(Math.round(p.x) + offset, across.y)
+                mouseMove(stage, at(0).x, at(0).y)
+                compare(dock.hoveredIndex, -1)
+                mouseClick(stage, at(0).x, at(0).y)
+                compare(DockActions.calls, [])
+                mouseClick(stage, at(0).x, at(0).y, Qt.RightButton)
+                compare(DockContextMenu.callsTo("showForTask").length, 0)
+                for (const [offset, index] of [[-1, line.boundary - 1], [1, line.boundary]]) {
+                    // From outside: an icon magnified in place covers the line.
+                    mouseMove(stage, 400, 300)
+                    tryCompare(dock, "hoveredIndex", -1)
+                    mouseMove(stage, at(offset).x, at(offset).y)
+                    compare(dock.hoveredIndex, index, "beside the line")
+                }
+                mouseMove(stage, 400, 300)
+                tryCompare(dock, "hoveredIndex", -1)
+            }
+        }
+
+        FrameAnimation {
+            id: dividerFrames
+            property var sample: null
+            property var seen: []
+            onTriggered: seen.push(sample())
+        }
+
+        function test_endDividerFollowsTheClosingGap_data() {
+            return [{ tag: "first app", index: 0 }, { tag: "app before the last", index: 2 }]
+        }
+
+        // An app is dragged off the dock, back, off again and let go, which
+        // removes it: the line stays in the middle between the last app and the
+        // app menu button in every frame.
+        function test_endDividerFollowsTheClosingGap(data) {
+            Object.assign(DockSettings, { previewEnabled: false, separateRest: true, appMenuEnabled: true, appMenuPosition: 1, maxZoomFactor: 1 })
+            addSeparatedTasks()
+            const dock = makeDock(4)
+            tryCompare(dock, "restBoundary", 4)
+            const line = restSeparatorOf(dock)
+            let last = items(dock)[3]
+            const button = menuButton(dock)
+            const middle = item => { const b = drawnBounds(item, dock); return b.x + b.width / 2 }
+            wait(400)
+            dividerFrames.seen = []
+            dividerFrames.sample = () => ({ off: middle(line) - (middle(last) + middle(button)) / 2, gap: middle(button) - middle(last) })
+            const start = dividerFrames.sample()
+            verify(Math.abs(start.off) <= 0.6, "at rest off by " + start.off)
+            dock._dragItem = items(dock)[data.index]
+            dividerFrames.start()
+            for (const outside of [true, false, true]) {
+                dock._dragOutside = outside
+                wait(300)
+            }
+            // As _endDrag() does; the mock model keeps what is removed.
+            dock._rearrange(() => {
+                DockModel.tasksModel.removeTask(data.index)
+                return true
+            }, order => order.splice(data.index, 1))
+            last = items(dock)[2]
+            dividerFrames.sample()
+            wait(500)
+            dividerFrames.stop()
+            compare([items(dock).length, dock.restBoundary, dock._dragOutside], [3, 3, false])
+            verify(dividerFrames.seen.length > 20)
+            const worst = Math.max(...dividerFrames.seen.map(frame => Math.abs(frame.off)))
+            verify(worst <= 0.6, "off by up to " + worst + " px")
+        }
+
+        // Like any other gap between two icons.
+        function test_separatorIsOnlyALine() {
+            const dock = makeSectionedDock()
+            const line = separatorOf(dock)
+            const p = line.mapToItem(stage, line.width / 2, line.height / 2)
+            const area = T.findFirst(dock, o => o.givingUpPress !== undefined)
+            mouseMove(stage, p.x, p.y)
+            compare(dock.hoveredIndex, -1)
+            compare(area.cursorShape, Qt.ArrowCursor)
+            mousePress(stage, p.x, p.y, Qt.LeftButton)
+            mouseMove(stage, p.x, p.y - 40, -1, Qt.LeftButton)
+            verify(!DockVisibility.dragActive)
+            mouseRelease(stage, p.x, p.y - 40, Qt.LeftButton)
+            compare(DockSettings.iconSize, 48)
+            compare(DockActions.calls, [])
         }
 
         // --- Items that are no tasks (DockItemSource) ---

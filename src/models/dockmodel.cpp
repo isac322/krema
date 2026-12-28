@@ -271,6 +271,9 @@ DockModel::DockModel(QObject *parent)
         return;
     }
     connect(m_items, &DockItemsModel::trashIndexChanged, this, &DockModel::trashIndexChanged);
+    connect(m_items, &DockItemsModel::trashIndexChanged, this, &DockModel::updateRestCount);
+    connect(m_items, &QAbstractItemModel::rowsInserted, this, &DockModel::updateRestCount);
+    connect(m_items, &QAbstractItemModel::rowsRemoved, this, &DockModel::updateRestCount);
     // After m_items is connected: a closed app takes the place its window left.
     m_recent = new RecentApps(m_tasksModel, m_background, this);
     m_items->setPlacedSource(m_recent);
@@ -464,6 +467,26 @@ int DockModel::pinnedTaskCount() const
     return m_pinnedTaskCount;
 }
 
+int DockModel::restCount() const
+{
+    return m_restCount;
+}
+
+void DockModel::updateRestCount()
+{
+    int count = 0;
+    for (int row = m_items->rowCount() - 1; row >= 0; --row, ++count) {
+        const Extra extra = extraAt(row);
+        const bool isRest = extra ? extra.source->section() == DockItemSource::Section::Rest : row == trashIndex() && m_trashSlot < 0;
+        if (!isRest) {
+            break;
+        }
+    }
+    if (std::exchange(m_restCount, count) != count) {
+        Q_EMIT restCountChanged();
+    }
+}
+
 int DockModel::trashIndex() const
 {
     return m_items->trashIndex();
@@ -508,6 +531,7 @@ void DockModel::setTrashSlot(int slot)
     rememberTrashPlace();
     m_trashSlot = slot;
     returnTrash();
+    updateRestCount();
 }
 
 void DockModel::rememberTrashPlace()
@@ -621,6 +645,7 @@ void DockModel::storeTrashPosition()
     // Also when the slot is unchanged: whether Trash stays last may differ.
     placeTrash();
     forgetTrashPlace();
+    updateRestCount();
     Q_EMIT trashMoved();
 }
 

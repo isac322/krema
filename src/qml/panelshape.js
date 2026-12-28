@@ -16,3 +16,9 @@ function panelRadius(style, userRadius, thickness) {
 function circleRadius(radius) {
     return 0.89 * radius
 }
+
+// panelRadius() for a picture of the panel that can only draw circles.
+function pictureRadius(style, userRadius, thickness) {
+    const radius = panelRadius(style, userRadius, thickness)
+    return style === 4 ? circleRadius(radius) : radius
+}

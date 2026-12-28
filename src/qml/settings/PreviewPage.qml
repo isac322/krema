@@ -13,7 +13,7 @@ SettingsPage {
 
     title: i18n("Window Previews")
     subtitle: i18n("Rest on an app to see its windows")
-    settingKeys: ["PreviewEnabled", "PreviewThumbnailSize", "PreviewMediaControls", "BackgroundPlayers", "PreviewHoverDelay", "PreviewHideDelay"]
+    settingKeys: ["PreviewEnabled", "PreviewThumbnailSize", "PreviewMediaControls", "PreviewHoverDelay", "PreviewHideDelay"]
     hint: popupInUse ? i18n("Drag the preview's corner to resize it") : i18n("Previews are off")
 
     mainSwitch: Component {
@@ -772,45 +772,6 @@ SettingsPage {
                         media: DockSettings.previewMediaControls
                         appIcon: page.playingApp.icon ?? "org.kde.dolphin"
                         appFallback: page.playingApp.fallback ?? "system-file-manager"
-                    }
-                }
-            }
-
-            ChoiceCard {
-                id: backgroundCard
-                toggle: true
-                text: i18n("Background players")
-                description: i18n("Shows apps that play without a window")
-                previewHeight: mediaCard.previewHeight
-                onChosen: DockSettings.backgroundPlayers = checked
-
-                Binding {
-                    target: backgroundCard
-                    property: "checked"
-                    value: DockSettings.backgroundPlayers
-                }
-
-                // The end of the dock: a pinned app, and the player behind it.
-                Item {
-                    id: backgroundPicture
-                    readonly property var player: ({
-                        icon: "applications-multimedia", fallback: "multimedia-player",
-                        state: "launcher", badge: 0, padding: 1.0
-                    })
-                    readonly property var pinned: (page.stageItem?.apps ?? []).slice(0, 2)
-                        .map(app => Object.assign({}, app, { state: "launcher", badge: 0 }))
-                    anchors.fill: parent
-
-                    MiniDock {
-                        edge: 1
-                        floating: true
-                        floatingMargin: (backgroundPicture.height / unit - iconSize - 2 * Kirigami.Units.largeSpacing) / 2
-                        unit: Math.min(backgroundPicture.height * 0.5 / iconSize,
-                            0.85 * backgroundPicture.width / (3 * iconSize + 2 * iconSpacing + 2 * Kirigami.Units.largeSpacing))
-                        maxZoomFactor: 1
-                        active: page.windowActive
-                        apps: DockSettings.backgroundPlayers ? backgroundPicture.pinned.concat([backgroundPicture.player]) : backgroundPicture.pinned
-                        playingIndex: 2
                     }
                 }
             }

@@ -16,7 +16,14 @@ QtObject {
         { icon: "firefox", fallback: "org.kde.falkon", name: "Firefox", state: "inactive", windows: 2, badge: 0, padding: 1.0, launcher: 3 },
         { icon: "systemsettings", fallback: "preferences-system", name: "System Settings", state: "launcher", badge: 3, padding: 0.88, launcher: 4 }
     ]
-    readonly property var dockApps: previewApps
+    // The pinned ones in the order of DockSettings, and two that only run.
+    readonly property var dockApps: Array.from(DockSettings.pinnedLaunchers).map((launcher, index) => {
+        const app = previewApps.find(app => launcher.includes(app.icon.replace("org.kde.", "")))
+        return Object.assign({}, app ?? { icon: launcher, fallback: "", name: launcher, state: "launcher", badge: 0, padding: 1.0 }, { launcher: index })
+    }).concat([
+        { icon: "okular", fallback: "x-office-document", name: "Okular", state: "inactive", badge: 0, padding: 1.0, launcher: -1 },
+        { icon: "gwenview", fallback: "image-x-generic", name: "Gwenview", state: "inactive", badge: 3, padding: 1.0, launcher: -1 }
+    ])
     property bool trashAvailable: true
     readonly property bool glassLight: false
     readonly property bool glassRefracts: false
@@ -43,6 +50,9 @@ QtObject {
         return previewApps.concat([markupApp]).map(app => installedApp("applications:" + app.icon + ".desktop"))
     }
 
+    function resolvedLaunchers(launchers) {
+        return Array.from(launchers).map(launcher => launcher.split("\n").pop())
+    }
     function installedApp(launcher) {
         const app = previewApps.concat([markupApp]).find(app => launcher === "applications:" + app.icon + ".desktop")
         return { launcher: launcher, name: app?.name ?? launcher, icon: app?.icon ?? "" }
@@ -55,10 +65,10 @@ QtObject {
     // Production SettingsWindow::zoomLayout (krema::computeDockZoom), not a copy.
     function zoomLayout(count, restStart, iconSize, spacing, boundary, boundaryGap,
                         restBackgroundStart, restBackgroundEnd, maxZoomFactor, style, spread,
-                        active, cursor, minEdge, maxEdge) {
+                        active, cursor, minEdge, maxEdge, endBoundary = -1, endGap = 0) {
         return ZoomLayoutEngine.zoomLayout(count, restStart, iconSize, spacing, boundary,
                                            boundaryGap, restBackgroundStart, restBackgroundEnd,
                                            maxZoomFactor, style, spread, active, cursor,
-                                           minEdge, maxEdge)
+                                           minEdge, maxEdge, endBoundary, endGap)
     }
 }

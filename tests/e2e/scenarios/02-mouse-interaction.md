@@ -462,7 +462,7 @@ or Squash rendering; visual verification remains manual.
 
 ## TC MOUSE-018: Boundary Hover, Click, and Zoom Respect Task Zones
 
-**Precondition:** Enable `Separate pinned and running apps` with at least two pinned items and two unpinned running items. Use the existing parabolic zoom style and a visible dock.
+**Precondition:** Turn on `Divider after pinned apps` (Settings, Dock Items) with at least two pinned items and two unpinned running items. Use the existing parabolic zoom style and a visible dock.
 
 **Steps:**
 1. Record the ordered dock buttons and their centres from `accessibility_tree`.
@@ -474,11 +474,12 @@ or Squash rendering; visual verification remains manual.
 **Expected:**
 - Hovering either boundary-adjacent item magnifies that item and reflows its neighbours without changing task membership or creating a duplicate.
 - A click activates the item under the pointer, not the item on the other side of the boundary.
-- Zoomed bounds and current centres remain the hit-test geometry used by the visible dock; the separator does not intercept pointer input.
+- Zoomed bounds and current centres remain the hit-test geometry used by the visible dock; the divider takes no pointer input.
+- The divider keeps its length, its place across the dock and its margins while the icons beside it are magnified; it only slides along the dock.
 - With separation disabled, the existing free layout and click behaviour remain available without a task-zone clamp.
 
 **Verification:** AT-SPI button geometry and names before/during hover, KWin active window after each click, and ordered membership after toggling the option.
-**Automated (native Tier 2; rerunnable 8-case coverage):** `tests/appium/test_10_task_zone_input.py::test_mouse018_separation_modes_and_magnified_boundary_hits` covers all four edges with separation ON/OFF at `MaxZoomFactor=1.6`, including outward-neighbor reflow, magnified bounds, and enlarged-only hit targeting of the exact native PIDs. Pixel/AA, overlap screenshots, and DRM claims are not made.
+**Automated (native Tier 2; rerunnable 8-case coverage):** `tests/qml/tst_dock_main.qml::test_zoomOnlySlidesTheSeparator`, `test_twoDividers` and `tests/unit/test_zoom_calculator.cpp` for the divider; `tests/appium/test_10_task_zone_input.py::test_mouse018_separation_modes_and_magnified_boundary_hits` covers all four edges with separation ON/OFF at `MaxZoomFactor=1.6`, including outward-neighbor reflow, magnified bounds, and enlarged-only hit targeting of the exact native PIDs. Pixel/AA, overlap screenshots, and DRM claims are not made.
 
 ---
 

@@ -267,6 +267,12 @@ class DockSettings : public QObject {
 | `ShowDelay` | int | 200 | Show delay in ms |
 | `ReserveScreenSpace` | bool | true | In Always visible mode, reserve the dock's panel-bar height as the exclusive screen zone so maximized windows avoid the dock; when false, do not reserve that zone |
 | `SeparateLaunchers` | bool | false | Keep pinned applications, including running pinned applications, before unpinned running tasks in the dock |
+| `SeparateRest` | bool | false | Divider in front of what is at the end of the dock: the Trash, unless `TrashSlot` puts it among the apps, or the app menu button |
+| `DividerMargin` | int | 27 | Space on both sides of a divider in percent of the icon size (0-100), instead of `IconSpacing` |
+| `DividerMarginsSeparate` | bool | false | Use `LaunchersDividerMargin` and `RestDividerMargin` instead of `DividerMargin` |
+| `DividerMarginsSet` | bool | false | Set by Krema once the separate margins have been in use; until then they start as `DividerMargin` |
+| `LaunchersDividerMargin` | int | 27 | Margin of the divider between pinned and running apps; kept while `DividerMarginsSeparate` is off |
+| `RestDividerMargin` | int | 27 | Margin of the divider at the end; kept while `DividerMarginsSeparate` is off |
 | `ShowTrash` | bool | false | Show the Trash item in the dock |
 | `TrashSlot` | int | -1 | Number of pinned launchers in front of the Trash item; -1 keeps it at the end of the dock. Written when Trash is dragged on the dock or in Settings |
 | `HideDelay` | int | 500 | Hide delay in ms |
@@ -277,7 +283,7 @@ class DockSettings : public QObject {
 
 `SeparateLaunchers` is also global and optional. When enabled, the dock keeps pinned applications in the first section and unpinned running applications after the boundary. A drag that crosses the boundary is clamped to the source section and does not implicitly pin or unpin an application. When disabled, the existing free-reorder behavior remains in effect.
 
-The corresponding FormCard switches are labeled **Reserve screen space** (shown only for Always visible mode; maximized windows avoid the dock) and **Separate pinned and running apps** (pinned apps, including running ones, stay together; unpinned running apps follow after the divider).
+The switch for the reservation is **Reserve screen space** (shown only for Always visible mode; maximized windows avoid the dock). `SeparateLaunchers` is the card **Divider after pinned apps** on the Dock Items page, and `SeparateRest` the card **Divider before the end**. The two do not depend on each other.
 
 Both click-action keys are global values in the `[General]` group of `~/.config/kremarc`, shared by every monitor's dock through the application's `DockSettings` singleton. Each choice saves independently when changed and loads on startup. Their default value of `0` preserves single-window activation and grouped-window cycling on upgrade.
 

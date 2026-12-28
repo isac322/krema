@@ -57,6 +57,7 @@ set(KREMA_QML_TEST_FILES
     tst_preview_popup=1
     tst_shadow_geometry=1
     tst_settings_behavior=1
+    tst_settings_items=1
     tst_zoom_curve_editor=1
     tst_zoom_preset_tiles=1
 )

@@ -150,8 +150,8 @@ public:
     void holdFit(bool hold);
 
     /// The row that has to fit on the screen: its icons, the spacing between
-    /// them and the extra gap between its zones.
-    Q_INVOKABLE void setRow(int slots, int spacing, int separator);
+    /// them and the margins of its dividers in percent of the icon size.
+    Q_INVOKABLE void setRow(int slots, int spacing, const QList<int> &dividers);
 
     /// Re-apply a changed floating gap (Floating, margin, or panel inset):
     /// resize the surface, reflow the input region and reservation, and emit
@@ -188,7 +188,8 @@ public:
     /// unknown values fall back to Parabolic. @p spread is the Gaussian width
     /// of the zoom curve in icon sizes. @p boundary is the first item
     /// in the second zone, or -1 when no separator is present. @p boundaryGap
-    /// is the fixed extra primary-axis gap inserted before it.
+    /// is the fixed extra primary-axis gap inserted before it, and @p endGap that
+    /// before @p endBoundary, for a second divider.
     /// minEdge/maxEdge bound the grown background (pass -Infinity/Infinity for
     /// no bound).
     /// Returns keys: scales, offsets (QVariantList of double), leadingGrowth
@@ -207,7 +208,9 @@ public:
                                        bool active,
                                        qreal cursor,
                                        qreal minEdge,
-                                       qreal maxEdge) const;
+                                       qreal maxEdge,
+                                       int endBoundary = -1,
+                                       qreal endGap = 0.0) const;
 
     /// Report the panel fill inside the border as drawn (surface frame,
     /// logical pixels). With a border or Liquid Glass it is the blur region.
@@ -319,7 +322,7 @@ private:
     bool m_fitHeld = false;
     int m_rowSlots = 0;
     int m_rowSpacing = 0;
-    int m_rowSeparator = 0;
+    QList<int> m_rowDividers;
     DockPlatform::Edge m_edge = DockPlatform::Edge::Bottom;
     std::shared_ptr<KWinPanelWatcher> m_panelWatcher;
     /// Set while Krema draws the glass, which needs the place of the surface.

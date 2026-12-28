@@ -42,6 +42,9 @@ class DockModel : public QObject
     Q_PROPERTY(krema::AppMedia *media READ media CONSTANT)
     Q_PROPERTY(QStringList pinnedLaunchers READ pinnedLaunchers WRITE setPinnedLaunchers NOTIFY pinnedLaunchersChanged)
     Q_PROPERTY(int pinnedTaskCount READ pinnedTaskCount NOTIFY pinnedTaskCountChanged)
+    /// Number of items behind all applications: those of the sources in
+    /// Section::Rest, and Trash unless the user put it among the applications.
+    Q_PROPERTY(int restCount READ restCount NOTIFY restCountChanged)
     Q_PROPERTY(int chatStateRevision READ chatStateRevision NOTIFY chatStateRevisionChanged)
     Q_PROPERTY(int virtualDesktopMode READ virtualDesktopMode WRITE setVirtualDesktopMode NOTIFY virtualDesktopModeChanged)
     Q_PROPERTY(QVariant currentDesktop READ currentDesktop NOTIFY currentDesktopChanged)
@@ -79,6 +82,7 @@ public:
     [[nodiscard]] bool separateLaunchers() const;
     void setSeparateLaunchers(bool separate);
     [[nodiscard]] int pinnedTaskCount() const;
+    [[nodiscard]] int restCount() const;
     [[nodiscard]] int chatStateRevision() const;
 
     /// Pin the application @p url (a menu id the caller has validated). Launchers
@@ -178,6 +182,7 @@ public:
 Q_SIGNALS:
     void pinnedLaunchersChanged();
     void pinnedTaskCountChanged();
+    void restCountChanged();
     void trashIndexChanged();
     /// Trash was moved on the dock, or its slot counts other launchers now.
     /// Not emitted by setTrashSlot().
@@ -225,6 +230,7 @@ private:
     /// The slot does not say between which running apps Trash is. Remember that
     /// for the slot it leaves, so that a canceled or undone move returns there.
     void rememberTrashPlace();
+    void updateRestCount();
     /// Put Trash back where it was when it left the slot, if it is that one.
     void returnTrash();
     void forgetTrashPlace();
@@ -271,6 +277,7 @@ private:
     bool m_partitionHeld = false;
     bool m_reconcilingPartition = false;
     int m_pinnedTaskCount = 0;
+    int m_restCount = 0;
     int m_chatStateRevision = 0;
     int m_virtualDesktopMode = 0;
     QList<SettledRow> m_settledRows;

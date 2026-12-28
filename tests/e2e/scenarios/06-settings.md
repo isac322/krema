@@ -1,7 +1,7 @@
 # Settings UI
 
 ## Features
-- settings-window: Sidebar of 9 pages (Size & Zoom, Position, Look, Light & Shadow, Attention & Badges, Behavior, Displays & Desktops, Window Previews, About), settings search, Exact Values inspector (Ctrl+E), undo/redo, one window per open
+- settings-window: Sidebar of 10 pages (Dock Items, Size & Zoom, Position, Look, Light & Shadow, Attention & Badges, Behavior, Displays & Desktops, Window Previews, About), settings search, Exact Values inspector (Ctrl+E), undo/redo, one window per open
 - settings-launch-again: Launching Krema while it runs opens or raises Settings
 - settings-icons: Icon size, spacing, zoom factor as dock handles on a live stage (real wallpaper, miniature dock with real theme icons), zoom style cards, zoom animation tiles with a Custom curve editor for zoom-in/zoom-out timing and the follow delay
 - settings-layout: Screen edge picked on the stage, floating, effective per-screen Floating state, floating margin handle, gap reference (screen edge or panels), corner radius
@@ -11,8 +11,9 @@
 - settings-behavior: Visibility mode cards, reservation, dodge and delay controls, reveal trigger (screen edge or dock position), showing the hidden dock when an app calls or a window is minimized
 - settings-monitors: Monitor mode cards, selected display switches and temporary fallback, follow trigger, screen transition, virtual desktop display mode (Displays & Desktops page)
 - settings-reserve-screen-space: Independent Always Visible reservation switch applies to maximized windows live and persists
+- settings-dock-items: One page arranges the pinned apps, the Trash, the app menu button, recent apps, players and dividers
 - settings-separate-launchers: Optional pinned/running sections apply live and persist without duplicating running pinned apps
-- settings-preview: Preview enable/disable, thumbnail size, media controls in previews, background players
+- settings-preview: Preview enable/disable, thumbnail size, media controls in previews
 - settings-persist: Settings saved to KConfig and restored on restart
 - settings-live-preview: Changes apply in real-time without restart
 - settings-open-windows: Dots or number of open windows at the screen edge, applied live and saved
@@ -62,6 +63,11 @@
 - src/qml/settings/MonitorsPage.qml
 - src/qml/settings/BehaviorPage.qml
 - src/qml/settings/ExcludedApps.qml
+- src/qml/settings/ItemsPage.qml
+- src/qml/settings/ItemsStage.qml
+- src/qml/settings/dockitems.js
+- src/qml/settings/AppPicker.qml
+- src/qml/dividers.js
 - src/qml/settings/PreviewPage.qml
 - src/qml/MediaControls.qml
 - src/qml/SettingsDialog.qml
@@ -138,7 +144,7 @@ the migrated Settings and reservation entry paths are pending.
 2. Choose "Settings..."
 3. Wait 1500ms (settings window creation)
 4. Check the window list — krema window count increased
-5. Check the AT-SPI tree: frame "Settings", "Search settings" field, list "Settings pages" whose items are, in order, "Size & Zoom", "Position", "Look", "Light & Shadow", "Attention & Badges", "Behavior", "Displays & Desktops", "Window Previews", "About"; "Size & Zoom" is checked. The Size & Zoom page shows the "Icon size" handle and the "Zoom animation" group: the "Natural" tile is checked
+5. Check the AT-SPI tree: frame "Settings", "Search settings" field, list "Settings pages" whose items are, in order, "Dock Items", "Size & Zoom", "Position", "Look", "Light & Shadow", "Attention & Badges", "Behavior", "Displays & Desktops", "Window Previews", "About"; "Size & Zoom" is checked. The Size & Zoom page shows the "Icon size" handle and the "Zoom animation" group: the "Natural" tile is checked
 6. Screenshot — verify settings dialog
 7. Right-click the dock again → "Settings..." while the dialog is open
 8. Check the window list — there is still exactly one settings window (it is raised, not duplicated). Run this on the oldest supported kirigami-addons (1.7.0, Debian 13 / Ubuntu 25.04) as well
@@ -148,7 +154,7 @@ the migrated Settings and reservation entry paths are pending.
 
 **Expected:**
 - Settings dialog opens as separate window ("Settings" title, localized)
-- Left sidebar: search field, then Size & Zoom, Position, Look, Light & Shadow, Attention & Badges, Behavior, Displays & Desktops, Window Previews, and About (Krema and KDE sections)
+- Left sidebar: search field, then Dock Items, Size & Zoom, Position, Look, Light & Shadow, Attention & Badges, Behavior, Displays & Desktops, Window Previews, and About (Krema and KDE sections)
 - Size & Zoom page shown by default
 - Stage with dock handles above grouped cards of card pickers, switches, and timelines
 - All controls accessible via AT-SPI (labels, sliders with Increase/Decrease, cards as radio buttons)
@@ -537,17 +543,17 @@ maximized geometry and restart checks.
 
 ---
 
-## TC SET-016: Separate pinned and running apps applies live and persists
+## TC SET-016: The divider after pinned apps applies live and persists
 
 **Precondition:** A fresh configuration with two pinned fixture apps and
 two unpinned running fixture apps. At least one pinned app is running.
-Open Settings → Behavior.
+Open Settings → Dock Items.
 
 **Steps:**
-1. Find `Separate pinned and running apps`. Verify the switch is off by
+1. Find the card `Divider after pinned apps`. Verify the card is off by
    default and its description states that pinned apps, including running
    ones, stay together, with unpinned running apps after the divider.
-2. Turn it on using the actual switch. Close Settings and read dock items
+2. Turn it on using the actual card. Close Settings and read dock items
    in visual order from AT-SPI item centres.
 3. Verify pinned apps form the leading section and unpinned running apps
    follow. Verify each running pinned app has one icon in its pinned slot.
@@ -555,9 +561,9 @@ Open Settings → Behavior.
 4. Reopen Settings and turn it off. Verify the separator disappears without
    losing apps or changing their pinned membership.
 5. Turn it on again, close Settings, and restart Krema. Reopen Settings;
-   verify the switch is checked, `[General]` saves `SeparateLaunchers=true`,
+   verify the card is checked, `[General]` saves `SeparateLaunchers=true`,
    and the real dock restores its two sections.
-6. Turn it off and restart again. Verify the switch is unchecked and the
+6. Turn it off and restart again. Verify the card is unchecked and the
    ordinary free-reorder behavior returns. An absent key is valid for the
    default false value.
 7. Run the pin/unpin, launch/close/group, empty-section, and drag-boundary
@@ -570,20 +576,20 @@ Open Settings → Behavior.
   items; the setting does not itself pin an unpinned app.
 - With separation off, existing manual ordering remains available.
 
-**Verification:** AT-SPI switch, ordered app names and separator role/state,
+**Verification:** AT-SPI check box, ordered app names and separator role/state,
 KWin fixture windows, `kremarc` membership and setting, and actual input.
 Divider paint, hover movement, and hit-testing require the additional
-interaction scenarios; a checked switch alone is not their proof.
+interaction scenarios; a checked card alone is not their proof.
 **Automated (Tier 2 native coverage):**
 `tests/appium/test_09_task_zones.py::test_tzone001_live_toggle_orders_visible_tasks_and_persists`
-checks the live switch, ordered sections, saved values, and ON/OFF restarts
+checks the live card, ordered sections, saved values, and ON/OFF restarts
 on top, bottom, left, and right edges.
 `test_tzone002_separator_accessibility_geometry_and_single_zone_visibility`,
 `test_tzone003_grouped_instances_keep_one_pinned_slot_and_close_differently`,
 and `test_tzone004_pin_and_unpin_use_real_context_menu_and_preserve_membership`
 map the separator and app lifecycle checks.
 `test_tzone007_fresh_default_separation_is_off` checks the unchecked native
-switch with a fresh configuration.
+card with a fresh configuration.
 The task-section checks remain geometry- and AT-SPI-focused; divider paint,
 hover movement, hit-testing, preview image/RHI content, installed-package Tier
 3, and drop-ghost appearance require their dedicated environments and remain
@@ -1288,103 +1294,104 @@ is covered by VIS-012.
 
 ---
 
-## TC SET-TRASH: Trash Is Shown and Placed from the Picture of the Dock
+## TC SET-TRASH: Trash Is Shown and Placed on the Stage
 
-**Precondition:** Two pinned launchers, `ShowTrash=false`, Settings open on Behavior, scrolled to "Items in the dock".
+**Precondition:** Two pinned launchers, `ShowTrash=false`, Settings open on Dock Items.
 
 **Steps:**
-1. Turn on **Show Trash in the dock**.
-2. In the picture above it, drag the Trash in front of the first app. Press Ctrl+Z, then Ctrl+Shift+Z.
-3. With the "Trash position" handle focused, press Right.
+1. Click the card **Trash**.
+2. On the stage, drag the Trash in front of the first app. Press Ctrl+Z, then Ctrl+Shift+Z.
+3. With the Trash focused, press Ctrl+Right.
 4. Drag the Trash in the dock itself to another place.
-5. Click "Restore Defaults".
+5. Drag the Trash off the dock on the stage, then press Ctrl+Z.
+6. Click "Restore Defaults".
 
 **Expected:**
-- Step 1: the Trash appears at the end of the dock, in the picture and on the stage at once; `ShowTrash=true` is saved
-- Step 2: the dock follows during the drag and `TrashSlot=0` is saved; the drag is one undo step
-- Step 3: the Trash moves behind the first app, and the handle says "After" and the app's name
-- Step 4: the picture follows; "Undo" does not take the move back, as it was not made in Settings
-- Step 5: the Trash disappears and `TrashSlot` is back to the end
-- Escape during a drag in the picture puts the Trash back and keeps the window open
-- With `A U1 Trash U2` on the dock (only A pinned), Escape and Ctrl+Z bring back exactly this order
+- Step 1: the Trash appears at the end of the dock and on the stage at once; `ShowTrash=true` is saved
+- Step 2: the dock follows on the release, `TrashSlot=0` is saved; the drag is one undo step
+- Step 3: the Trash moves behind the first app
+- Step 4: the stage follows; "Undo" does not take the move back, as it was not made in Settings
+- Step 5: "Remove" shows beside the icon, the card is off, and Ctrl+Z brings the Trash back to its place
+- Step 6: the Trash disappears and `TrashSlot` is back to the end
+- Escape during a drag puts the Trash back and keeps the window open
+- With `A U1 Trash U2` on the dock (only A pinned), Ctrl+Z brings back exactly this order
 - After a move on the dock, Ctrl+Z skips the earlier Trash moves made in Settings
 - The Window Previews stage opens no preview for the Trash
 
-**Verification:** AT-SPI (switch, handle value and description, dock item order), `kremarc` (`ShowTrash`, `TrashSlot`)
-
-**Automated:** `tests/appium/test_13_trash.py::test_show_trash_switch`, `::test_trash_is_placed_in_settings`; `tests/unit/test_settings_history.cpp` (changes made on the dock)
+**Verification:** AT-SPI (card, stage and dock item order), `kremarc` (`ShowTrash`, `TrashSlot`)
+**Automated:** `tests/appium/test_13_trash.py::test_show_trash_switch`, `::test_trash_is_placed_in_settings`; `tests/unit/test_settings_history.cpp` (changes made on the dock); `tests/qml/tst_settings_items.qml`
 
 ---
 
-## TC SET-RECENT: Closed Apps Are Pictured, Limited and Excluded
+## TC SET-RECENT: Recent Apps Are Pictured, Limited and Excluded
 
-**Precondition:** `ShowRecentApps=false`, Settings open on Behavior, scrolled to "Items in the dock".
+**Precondition:** `ShowRecentApps=false`, Settings open on Dock Items.
 
 **Steps:**
-1. Turn on **Keep recently closed apps**.
-2. In the picture above it, drag the end of the closed apps to the right. Press Ctrl+Z, then Ctrl+Shift+Z.
-3. Click **Add App…**, type a part of a name and press Enter.
-4. Click the app's button below **Apps not to keep**.
-5. Click "Restore Defaults".
+1. Click the card **Recent apps**.
+2. On the stage, pull the handle below the last recent app to the right. Press Ctrl+Z, then Ctrl+Shift+Z.
+3. Click on the track beside **How many stay**.
+4. Click **Add App…**, type a part of a name and press Enter.
+5. Click the app's button below **Apps not to keep**.
+6. Click "Restore Defaults".
 
 **Expected:**
-- Step 1: closed apps appear in the picture and on the stage; `ShowRecentApps=true` is saved
-- Step 2: the picture and the dock follow during the drag; `RecentAppsCount` is saved and the drag is one undo step
-- Step 3: the app is listed with its icon and leaves the dock if it was closed; `RecentAppsExcluded` is saved
-- Step 4: the app is no longer listed
-- Step 5: the closed apps leave the dock and `RecentApps` is empty. Ctrl+Z turns the setting on again, but the forgotten apps do not return
+- Step 1: recent apps appear on the stage, and their options below the cards; `ShowRecentApps=true` is saved
+- Step 2: the stage and the dock follow during the drag; `RecentAppsCount` is saved and the drag is one undo step
+- Step 3: the stage follows
+- Step 4: the app is listed with its icon and leaves the dock if it was closed; `RecentAppsExcluded` is saved
+- Step 5: the app is no longer listed
+- Step 6: the closed apps leave the dock and `RecentApps` is empty. Ctrl+Z turns the setting on again, but the forgotten apps do not return
 - An app name with markup such as `<b>` shows as it is written, in the list and on the button
 
-**Automated:** `tests/qml/tst_settings_behavior.qml` (`test_closedAppsArePicturedAndExcluded`)
+**Automated:** `tests/qml/tst_settings_items.qml` (`test_recentAppsArePicturedAndExcluded`, `test_appNamesAreNoMarkup`)
 
 ---
 
 ## TC SET-031: App menu button
 
-**Precondition:** Default configuration, one application window open, Settings open on Position.
+**Precondition:** Default configuration, one application window open, Settings open on Dock Items.
 
 **Steps:**
-1. Verify "App menu button" shows "Off" as selected.
-2. Click "At the end", then press Ctrl+Z, then Ctrl+Shift+Z.
-3. Click "At the start".
-4. Click "At the end", "Off", then "At the end" again.
-5. Close Settings and restart Krema.
-6. Open Settings on Position and click "Restore Defaults".
-7. Turn the button on, assign a key to "Open App Menu" in System Settings, turn the button off and on. Repeat with a restart of Krema while it is off, and with another application taking the key while it is off.
+1. Click the card **App menu**.
+2. On the stage, drag the button to the other end of the dock. Press Ctrl+Z twice, then Ctrl+Shift+Z twice.
+3. Turn the card off and on.
+4. Close Settings and restart Krema.
+5. Open Settings on Dock Items and click "Restore Defaults".
+6. Turn the button on, assign a key to "Open App Menu" in System Settings, turn the button off and on. Repeat with a restart of Krema while it is off, and with another application taking the key while it is off.
 
 **Expected:**
-- The button is absent by default. It appears at the chosen end of the dock and
-  leaves it, live, on the dock and in both pictures of the stage
-- The choice is one undo step although it saves two keys
+- The button is absent by default. It appears at the start of the dock, live, and snaps to either end
+- Each change is one undo step
+- Turned off and on, it is back at the same end
 - `AppMenuEnabled` and `AppMenuPosition` are saved and survive the restart
-- Restore Defaults removes the button and selects "Off"
+- Restore Defaults removes the button
 - While the button is off, "Open App Menu" is not registered and its key is free for other applications
 - Turning the button on brings the key back, also after a restart. If another application took it, that application keeps it; Krema takes it back at a later start or change once it is free
 
-**Verification:** AT-SPI (ordered dock items, checked card), `kremarc`
-
+**Verification:** AT-SPI (ordered dock items, card), `kremarc`
 **Automated:** `tests/appium/test_06_settings.py::test_set031_app_menu_cards_apply_live_as_one_step_and_persist`, `::test_set031_app_menu_shortcut_survives_turning_the_button_off`
 
 ---
 
-## TC SET-032: Media controls and background players on the Window Previews page
+## TC SET-032: Media controls on the Window Previews page
 
 **Precondition:** Fresh configuration, a running app in the dock, Settings open on Window Previews.
 
 **Steps:**
-1. Look at the stage and at the "Media controls" and "Background players" cards.
-2. Click each card, then press Ctrl+Z twice.
-3. Turn off "Show window previews on hover" and click the cards.
+1. Look at the stage and at the "Media controls" card.
+2. Click the card, then press Ctrl+Z.
+3. Turn off "Show window previews on hover" and click the card.
 4. With previews on, drag the preview's corner from its default to the largest size, on each screen edge.
 
 **Expected:**
-- Both cards are checked. The preview on the stage has media controls, and its app carries a speaker badge in the top corner that the notification badge does not use
-- "Media controls" takes the controls off the stage and off the card's picture, and saves `PreviewMediaControls=false`. "Background players" takes the playing app off the end of the dock in its picture and saves `BackgroundPlayers=false`. Each click is one undo step
-- The cards work without hover previews, too: a click or the keyboard still opens previews
+- The card is checked. The preview on the stage has media controls, and its app carries a speaker badge in the top corner that the notification badge does not use
+- "Media controls" takes the controls off the stage and off the card's picture, and saves `PreviewMediaControls=false`. The click is one undo step
+- The card works without hover previews, too: a click or the keyboard still opens previews
 - The corner handle stays under the pointer for the whole drag, and the drag is one undo step
 
 **Verification:** AT-SPI (check box state and description, handle position and value), `kremarc`, screenshots of the stage
-**Automated:** `tests/appium/test_06_settings.py::test_set032_media_cards_apply_persist_and_undo`, `::test_set032_thumbnail_handle_follows_the_pointer`
+**Automated:** `tests/appium/test_06_settings.py::test_set032_media_card_applies_persists_and_undoes`, `::test_set032_thumbnail_handle_follows_the_pointer`
 
 ---
 
@@ -1546,7 +1553,7 @@ a corner radius, an opacity and the "Outline" border.
 - Step 4: hovering changes nothing in the glass. The dock slides out and in
   without fading, the glass with it, and leaves nothing behind when hidden.
 - Step 5: the glass is light or dark after the color scheme, never after the
-  wallpaper.
+  wallpaper. A divider on it is dark on light glass and light on dark glass.
 - Step 6: the result leads to the "Style" group and says that Liquid Glass brings
   its own corners or rim.
 - Step 7: the corner radius, opacity and border from before are back.
@@ -1580,3 +1587,35 @@ same greys by Krema, the switch to the blur when nobody can draw the glass, and
 what Krema remembers for step 13. The
 rest are manual checks; see
 `docs/kde/kwin-liquid-glass.md` for how to run them.
+
+---
+
+## TC SET-038: Dock Items Arranges What Is in the Dock
+
+**Precondition:** Two pinned launchers, otherwise the default configuration, Settings open on Dock Items.
+
+**Steps:**
+1. On the stage, drag the first app behind the second. Press Ctrl+Z.
+2. Drag an app off the dock. Press Ctrl+Z.
+3. Click an app: use the arrows and the remove button beside its name. Then use Left and Right, Ctrl with them, and Delete.
+4. Reorder, pin and unpin apps in the dock itself.
+5. Click **Pin an app…**, type a part of a name and press Enter.
+6. Click between Pinned and Running, and in front of End with the Trash on. Repeat with Tab and Space.
+7. Pull the handle above a divider, and pull at the space around it.
+8. Turn on **Set each divider separately** and pull both. Turn it off and on.
+9. Turn each card off and on, and drag its item off the dock.
+10. Search for "separate pinned", "app menu button", "background players" and "trash position".
+11. Click "Restore Defaults".
+
+**Expected:**
+- Every gesture is one undo step, and the dock follows on the release
+- Step 4: the stage follows and Undo stays as it was
+- Step 5: the app is pinned at the end; apps that are pinned already are not offered
+- Step 6: a "+" says that a click adds a divider; it appears in the dock at once. Without the Trash or the app menu at the end there is nothing to click there
+- Step 7: the edge stays under the pointer, a click without a pull removes the divider. Numbers show only in Exact Values
+- Step 8: both dividers share one margin until the switch is on; the separate ones return with it
+- Step 9: a card stays in its place; only what is on has options below
+- Step 10: each leads to this page
+- Step 11: the pinned apps stay
+
+**Automated:** `tests/appium/test_06_settings.py::test_set038_dock_items_are_arranged_on_the_stage`; `tests/qml/tst_settings_items.qml`; `tests/unit/test_settings_history.cpp`

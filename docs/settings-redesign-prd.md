@@ -25,17 +25,22 @@ the lamp and the shadow answers. You understand a setting by doing it, not by re
 
 | Id | Title | Stage (primary) | Below the stage |
 |---|---|---|---|
+| `items` | Dock Items | The dock with the user's pinned apps in three groups, Pinned, Running and End. Drag an item to its place or off the dock (`PinnedLaunchers`, `TrashSlot`, `AppMenuPosition`), click between two groups for a divider (`SeparateLaunchers`, `SeparateRest`), pull its space apart (`DividerMargin`), pull the last recent app (`RecentAppsCount`) | One toggle card per kind of item (`AppMenuEnabled`, `ShowRecentApps`, `BackgroundPlayers`, `ShowTrash`) and "Pin an app…"; options of the recent apps (`RecentAppsCount`, `RecentAppsExcluded`); divider cards, `DividerMarginsSeparate` |
 | `icons` | Size & Zoom | Drag the dock's corner: `IconSize`. Drag the gap between two icons: `IconSpacing`. Drag the crown of the magnified icon: `MaxZoomFactor`. Pull the zoom curve over the icons wider or narrower, by the handle on its flank or anywhere on the curve: `ZoomSpreadFactor` | `ZoomStyle` tiles; `ShrinkToFit` tiles of a full dock ("Too many icons"); `ZoomAnimationPreset` tiles that play the zoom and how it follows a pointer flick, "Custom" opens a curve editor (`ZoomIn/OutDuration`, `ZoomIn/OutEasing`; on its plateau the zoom's mark is pulled away from the pointer's: `ZoomFollowDelay`) |
-| `layout` | Position | Whole screen: carry the dock to an edge (`Edge`). Close-up: lift the dock off the edge (`Floating`, `FloatingMargin`) | `FloatingMarginReference` tiles, `AppMenuEnabled`/`AppMenuPosition` tiles (one picker) |
+| `layout` | Position | Whole screen: carry the dock to an edge (`Edge`). Close-up: lift the dock off the edge (`Floating`, `FloatingMargin`) | `FloatingMarginReference` tiles |
 | `panelstyle` | Look | Close-up dock; drag the panel corner (`CornerRadius`); while the border is on, pull the panel edge (`BorderWidth`) | `BackgroundStyle` tiles, `BackgroundOpacity` material track (Liquid Glass has a `GlassDiffusion` track instead, and brings its own corners, rim and colour), colour row (`UseSystemColor`, `UseAccentColor`, `TintColor`), None and Outline tiles (`BorderEnabled`), border color swatches (`BorderColorSource`, `BorderColor`), icon presence (`IconOpacityActive/Inactive/Minimized`), icon fit (`IconScale`, `IconNormalization`) |
 | `shadow` | Light & Shadow | 3D scene drawn with the dock's own shadow shader (no shadow maps): lamp position (`ShadowLightX/Y`), stem = height (`ShadowLightZ`), halo = softness (`ShadowLightRadius`), lift the dock (`ShadowElevation`) and its icons off it (`ShadowIconElevation`), wheel = strength (`ShadowIntensity`) | `ShadowEnabled` in the header, light mood presets, `ShadowColor` swatches |
 | `animations` | Attention & Badges | Dock with an app that shows all five decorations; drag one to a slot around the icon or off it to hide it, click one to select it (`BadgeDecoration`, `WindowDecoration`, `StatusDecoration`, `ProgressDecoration`, `AudioDecoration`) | Complete looks; the selected decoration's style, background, colours, size and, behind "More", font, weight and alignment; `AttentionAnimation` tiles, `AttentionAnimationDuration` timeline |
-| `behavior` | Behavior | Playground: a miniature desktop with a window you can drag over the dock and a dock that really hides (`VisibilityMode`) | mode tiles, `ReserveScreenSpace`, `DodgeActiveOnly`, `ShowDelay`/`HideDelay` timeline, `RevealTriggerLocation` tiles, `RevealOnMinimize` and `RevealOnAttention` with the `AttentionRevealDuration` timeline (both acted out on the stage), `SeparateLaunchersSingleWindowClickAction`, `GroupedWindowClickAction` tiles, picture of the whole dock: `SeparateLaunchers`, `ShowTrash`; drag the Trash in it to its place (`TrashSlot`), show closed apps and pull their end for more of them (`ShowRecentApps`, `RecentAppsCount`), apps not to keep (`RecentAppsExcluded`) |
+| `behavior` | Behavior | Playground: a miniature desktop with a window you can drag over the dock and a dock that really hides (`VisibilityMode`) | mode tiles, `ReserveScreenSpace`, `DodgeActiveOnly`, `ShowDelay`/`HideDelay` timeline, `RevealTriggerLocation` tiles, `RevealOnMinimize` and `RevealOnAttention` with the `AttentionRevealDuration` timeline (both acted out on the stage), `SingleWindowClickAction`, `GroupedWindowClickAction` tiles |
 | `monitors` | Displays & Desktops | The user's monitors; click one to put the dock there (`SelectedOutputs`) | `MonitorMode` tiles, `FollowActiveTrigger`, `ScreenTransition`, `VirtualDesktopMode` tiles, `OtherDesktopOpacity` material track |
-| `preview` | Window Previews | Preview popup over the dock, with the real media controls and a speaker badge on the app that plays; drag its corner (`PreviewThumbnailSize`) | `PreviewEnabled` in the header, `PreviewMediaControls` and `BackgroundPlayers` toggle cards, `PreviewHoverDelay`/`PreviewHideDelay` timeline with a live try-it area |
+| `preview` | Window Previews | Preview popup over the dock, with the real media controls and a speaker badge on the app that plays; drag its corner (`PreviewThumbnailSize`) | `PreviewEnabled` in the header, `PreviewMediaControls` toggle card, `PreviewHoverDelay`/`PreviewHideDelay` timeline with a live try-it area |
 | `about` | About | | Krema and KDE |
 
-`PinnedLaunchers` is edited on the dock itself (context menu, drag and drop). `TrashSlot` is changed in both places; a move on the dock is not an undo step in Settings. It is a place among the apps, not a measure, so it has no Exact Values row.
+The Dock Items page alone decides what is in the dock; no other page has a setting for that. Settings still opens on Size & Zoom.
+
+`PinnedLaunchers` and `TrashSlot` are also changed on the dock itself. A pin or a move there shows in the open page and is not an undo step in Settings. Restore Defaults leaves `PinnedLaunchers` alone, as they are the user's apps. The two are places among the apps, not measures, so they have no Exact Values row.
+
+A new kind of item needs an entry in `ItemsPage.kinds` for its card and one in `ItemsStage.zones` for its place; `places()` in `dockitems.js` says where it can be dragged.
 
 ## Component contract (`src/qml/settings/`)
 
@@ -94,7 +99,7 @@ A screen's own `MaxZoomFactor` is named on the zoom stage. While the page's zoom
 
 Existing API (`text`, `description`, `available`, `unavailableReason`, `previewHeight`, `checked`, `chosen()`), restyled. `ChoiceRow { name; columns; ChoiceCard {} ... }`
 lays cards out in equal columns on one line where they fit and is the accessible group called `name`.
-With `toggle: true` a card is a setting of its own: a click turns it on or off, its picture shows the current state, and its accessible role is check box.
+With `toggle: true` a card is a setting of its own: a click turns it on or off, its picture shows the current state, and its accessible role is check box. With `isButton: true` a click only sends `chosen()`, and the role is button.
 
 ### `VisualTrack` (a sweep whose track shows the result)
 
@@ -121,7 +126,7 @@ Leading options without a colour value (system, accent) go in `options: [{ id, t
 
 ### `MiniDock`, `DesktopStage`
 
-Kept. `MiniDock.playingIndex` is the app with the speaker badge. Every MiniDock draws the dock's own `DecorationLayer` through `MiniDockDecorations`; a page that draws its own copy of an icon (`hiddenIconIndex`) places one above it. `MiniDock.apps` defaults to `SettingsWindow.previewApps` (the user's pinned apps, padded with common ones) and exposes `iconItemAt(index)`. `MiniDock.appMenuPosition` adds the app menu button: -1 none (default), 0 at the start, 1 at the end.
+Kept. `MiniDock.playingIndex` is the app with the speaker badge. Every MiniDock draws the dock's own `DecorationLayer` through `MiniDockDecorations`; a page that draws its own copy of an icon (`hiddenIconIndex`) places one above it. `MiniDock.apps` defaults to `SettingsWindow.previewApps` (the user's pinned apps, padded with common ones) and exposes `iconItemAt(index)`. `zoneBoundary` and `restBoundary` place the dividers, with `zoneOpening` and `restOpening` for how far they are open. `MiniDock.appMenuPosition` adds the app menu button: -1 none (default), 0 at the start, 1 at the end.
 `callingIndex` and `callPlaying` make one app call: badge plus one and the configured attention animation (`AttentionIconSample`).
 
 ### Decorations

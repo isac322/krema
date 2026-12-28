@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Krema Contributors
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include "utils/surfacegeometry.h"
 
@@ -193,29 +194,35 @@ TEST_CASE("Surface geometry calculations", "[geometry]")
 
 TEST_CASE("Icons shrink until the whole dock fits on the screen", "[geometry]")
 {
-    // The panel of main.qml: icons, gaps, separator and padding.
-    const auto panel = [](int icon, int slots, int spacing, int separator) {
-        return slots * icon + (slots - 1) * spacing + separator + 2 * 8;
+    // The panel of main.qml: icons, spacings, dividers and padding.
+    const auto panel = [](int icon, int slots, int spacing, const QList<int> &dividers) {
+        int length = slots * icon + (slots - 1 - static_cast<int>(dividers.size())) * spacing + 2 * 8;
+        for (const int percent : dividers) {
+            length += krema::dividerSpace(icon, percent);
+        }
+        return length;
     };
+    REQUIRE(krema::dividerSpace(64, 27) == 2 * 17 + 1);
+    const QList<int> dividers = GENERATE(QList<int>{}, QList<int>{27}, QList<int>{27, 100});
     for (int screen : {1080, 1920, 3840}) {
         for (int spacing : {0, 6}) {
             for (int wanted : {24, 64, 96}) {
                 int previous = wanted;
-                for (int slots = 1; slots <= 40; ++slots) {
+                for (int slots = static_cast<int>(dividers.size()) + 1; slots <= 40; ++slots) {
                     CAPTURE(screen, spacing, wanted, slots);
-                    const int size = krema::fittingIconSize(wanted, slots, spacing, spacing + 1, 8, screen);
+                    const int size = krema::fittingIconSize(wanted, slots, spacing, dividers, 8, screen);
                     // Never larger than set, never larger for one more icon.
                     REQUIRE(size <= previous);
                     REQUIRE(size >= 16);
-                    REQUIRE((size == 16 || panel(size, slots, spacing, spacing + 1) <= screen - 88));
+                    REQUIRE((size == 16 || panel(size, slots, spacing, dividers) <= screen - 88));
                     // As large as fits.
-                    REQUIRE((size == wanted || panel(size + 1, slots, spacing, spacing + 1) > screen - 88));
+                    REQUIRE((size == wanted || panel(size + 1, slots, spacing, dividers) > screen - 88));
                     previous = size;
                 }
             }
         }
     }
     // Before the row or the screen is known the size is the set one.
-    REQUIRE(krema::fittingIconSize(64, 0, 6, 7, 8, 1920) == 64);
-    REQUIRE(krema::fittingIconSize(64, 50, 6, 7, 8, 0) == 64);
+    REQUIRE(krema::fittingIconSize(64, 0, 6, {27}, 8, 1920) == 64);
+    REQUIRE(krema::fittingIconSize(64, 50, 6, {27}, 8, 0) == 64);
 }

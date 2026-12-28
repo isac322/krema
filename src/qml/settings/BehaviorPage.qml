@@ -24,24 +24,19 @@ SettingsPage {
     ][DockSettings.visibilityMode] ?? ""
     settingKeys: ["VisibilityMode", "ReserveScreenSpace", "DodgeActiveOnly", "ShowDelay", "HideDelay",
                   "RevealTriggerLocation", "RevealOnMinimize", "RevealOnAttention", "AttentionRevealDuration",
-                  "SeparateLaunchers", "ShowTrash", "TrashSlot",
-                  "ShowRecentApps", "RecentAppsCount", "RecentAppsExcluded", "SingleWindowClickAction", "GroupedWindowClickAction"]
+                  "SingleWindowClickAction", "GroupedWindowClickAction"]
 
     // Settings shown only with some values of others: where a search for them
     // leads meanwhile, and why.
     hiddenSettingHints: {
         const group = i18n("Visibility")
         const whenHiding = i18n("Applies to Auto hide and Dodge windows")
-        const recent = { group: i18n("Keep recently closed apps"), text: i18n("Applies while closed apps stay in the dock") }
         return {
-            [i18n("Number of closed apps")]: recent,
-            [i18n("Apps not to keep")]: recent,
             [i18n("Show delay")]: { group: group, text: whenHiding },
             [i18n("Hide delay")]: { group: group, text: whenHiding },
             [i18n("Reveal trigger")]: { group: group, text: whenHiding },
             [i18n("Only dodge active window")]: { group: group, text: i18n("Applies to Dodge windows") },
-            [i18n("Reserve screen space")]: { group: group, text: i18n("Applies to Always visible") },
-            [i18n("Trash position")]: { group: i18n("Show Trash in the dock"), text: i18n("Applies while the dock shows the Trash") }
+            [i18n("Reserve screen space")]: { group: group, text: i18n("Applies to Always visible") }
         }
     }
 
@@ -69,8 +64,7 @@ SettingsPage {
         : minimizeSingleCard.previewActive ? "minimize"
         : cycleCard.previewActive ? "cycle"
         : previewsCard.previewActive ? "previews"
-        : minimizeGroupedCard.previewActive ? "minimizeGrouped"
-        : zonesHover.hovered ? "zones" : ""
+        : minimizeGroupedCard.previewActive ? "minimizeGrouped" : ""
     onStageActionChanged: {
         if (stageAction.length > 0) {
             actOut(stageAction)
@@ -95,9 +89,7 @@ SettingsPage {
           from: 0, to: 60, step: 1, decimals: 0, scale: 1, suffix: i18nc("@label unit, seconds", "s"),
           enabled: page.canHide && DockSettings.revealOnAttention,
           disabledReason: page.canHide ? i18n("Turn on Show the dock when an app calls")
-              : i18n("Applies to Auto hide and Dodge windows") },
-        { key: "recentAppsCount", label: i18n("Number of closed apps"), from: 1, to: 10, step: 1, decimals: 0, scale: 1, suffix: "",
-          enabled: DockSettings.showRecentApps, disabledReason: i18n("Turn on Keep recently closed apps") }
+              : i18n("Applies to Auto hide and Dodge windows") }
     ]
 
     // --- Drawing ---
@@ -541,8 +533,7 @@ SettingsPage {
             return running
         }
 
-        /// Length in real pixels with the middle icon magnified and the
-        /// divider, if there can be one, open.
+        /// Length in real pixels with the middle icon magnified.
         readonly property real grownLengthReal: {
             const content = count * iconSize + Math.max(0, count - 1) * iconSpacing
             const padding = Kirigami.Units.largeSpacing
@@ -550,7 +541,7 @@ SettingsPage {
                                                     maxZoomFactor, zoomStyle, zoomSpreadFactor, maxZoomFactor > 1,
                                                     middleIndex * (iconSize + iconSpacing) + iconSize / 2,
                                                     -Infinity, Infinity)
-            return content + 2 * padding + (zoneBoundary > 0 ? iconSpacing + 1 : 0)
+            return content + 2 * padding + _gaps.reduce((sum, gap) => sum + gap.extra, 0)
                 + (grown.leadingGrowth ?? 0) + (grown.trailingGrowth ?? 0)
         }
 
@@ -755,10 +746,6 @@ SettingsPage {
         property int mode: 0
         property bool reserve: true
         property bool activeOnly: false
-        /// Pinned and running apps are apart.
-        property bool separated: false
-        /// Changes when the Trash comes, goes or moves.
-        property int trashPlace: -1
         /// Self-running demonstrations may play.
         property bool live: false
         property bool pointerInside: false
@@ -781,10 +768,9 @@ SettingsPage {
 
         /// The scene played for an option or a delay below the stage: "show",
         /// "hide", "call", "activate", "minimize", "cycle", "previews",
-        /// "minimizeGrouped", "minimizeReveal" (the hidden dock comes out for a
-        /// window being minimized), "zones" (the divider opens) or "itemsSet"
-        /// (the divider and the Trash as set). The dock does not follow the
-        /// pointer meanwhile.
+        /// "minimizeGrouped" or "minimizeReveal" (the hidden dock comes out for
+        /// a window being minimized). The dock does not follow the pointer
+        /// meanwhile.
         property string acting: ""
         /// Scene that starts over when it ends.
         property string repeated: ""
@@ -801,7 +787,7 @@ SettingsPage {
         readonly property int _appIndex: acting === "call" ? _callIndex
             : Math.max(0, (dock?.apps ?? []).findIndex(app => app.state === "active"))
         readonly property real _appAlong: dock ? (along - dock.length) / 2 + dock.restStart + _appIndex * dock.pitch + dock.iconPx / 2
-            + (_appIndex >= dock.zoneBoundary ? dock.zoneGapPx : 0) : 0
+            + dock.zoneGapsBefore(_appIndex) : 0
         readonly property point _appPoint: pointAt(dock ? dock.floatPx + dock.thickness / 2 : 0, _appAlong)
         /// In the "call" scene the dock stays until the ghost pointer answers
         /// the app, not until delayReached().
@@ -829,10 +815,6 @@ SettingsPage {
         // Windows of the app brought to the front by cycling.
         property int _turn: 0
         property bool _previewsOpen: false
-        property bool _zonesOpen: false
-
-        /// 0..1: gap between pinned and running apps.
-        property real zoneOpening: (acting === "zones" ? _zonesOpen : separated) ? 1 : 0
 
         property bool _ready: false
         property bool _demonstrated: false
@@ -920,7 +902,6 @@ SettingsPage {
             approach.stop()
             clickScene.stop()
             minimizeRevealScene.stop()
-            zonesScene.stop()
             callScene.stop()
             answerScene.stop()
             callAnimationTimer.stop()
@@ -951,16 +932,6 @@ SettingsPage {
             acting = scene
             showTimer.stop()
             hideTimer.stop()
-            if (scene === "zones") {
-                dockShown = true
-                zonesScene.restart()
-                return
-            }
-            if (scene === "itemsSet") {
-                dockShown = true
-                epilogue.restart()
-                return
-            }
             _parkWindows()
             const start = pointAt(dockZone + _free * 0.45, along * 0.82)
             _ghostStart = scene === "hide" ? pointAt(dockZone * 0.5, along / 2) : start
@@ -1013,7 +984,7 @@ SettingsPage {
         }
         /// The pointer left the option whose scene is playing.
         function leaveOption() {
-            if (acting.length > 0 && !_delayScene && acting !== "call" && acting !== "minimizeReveal" && acting !== "itemsSet") {
+            if (acting.length > 0 && !_delayScene && acting !== "call" && acting !== "minimizeReveal") {
                 interrupt()
             }
         }
@@ -1166,13 +1137,6 @@ SettingsPage {
                 _parkWindows()
             }
         }
-        onSeparatedChanged: _showItems()
-        onTrashPlaceChanged: _showItems()
-        function _showItems() {
-            if (_ready) {
-                actOut("itemsSet")
-            }
-        }
         onCoveredChanged: judgeTimer.restart()
         onDockTouchedChanged: {
             if (acting.length > 0) {
@@ -1216,9 +1180,6 @@ SettingsPage {
             NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic }
         }
         Behavior on mates {
-            NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic }
-        }
-        Behavior on zoneOpening {
             NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic }
         }
 
@@ -1321,14 +1282,6 @@ SettingsPage {
                 epilogue.restart()
                 ground.callEnded()
             }
-        }
-        SequentialAnimation {
-            id: zonesScene
-            PropertyAction { target: ground; property: "_zonesOpen"; value: false }
-            PauseAnimation { duration: 700 }
-            PropertyAction { target: ground; property: "_zonesOpen"; value: true }
-            PauseAnimation { duration: 1800 }
-            onFinished: ground.interrupt()
         }
         // Leaves the result of a scene to be seen.
         SequentialAnimation {
@@ -1557,8 +1510,6 @@ SettingsPage {
                 mode: DockSettings.visibilityMode
                 reserve: DockSettings.reserveScreenSpace
                 activeOnly: DockSettings.dodgeActiveOnly
-                separated: DockSettings.separateLaunchers
-                trashPlace: stageDock.trashIndex
                 repeated: page.stageAction
                 travelTime: page.ghostTravel
                 live: page.animate
@@ -1639,7 +1590,9 @@ SettingsPage {
                     return pinned === 0 || pinned === ownApps.length ? -1
                         : trashIndex >= 0 && trashIndex <= pinned ? pinned + 1 : pinned
                 }
-                zoneOpening: playground.zoneOpening
+                zoneOpening: DockSettings.separateLaunchers ? 1 : 0
+                restBoundary: page.trashShown && DockSettings.trashSlot < 0 ? ownApps.length : -1
+                restOpening: DockSettings.separateRest ? 1 : 0
                 /// The dock's apps, without the last pinned ones where the
                 /// icons would get too small.
                 readonly property var ownApps: {
@@ -2136,315 +2089,6 @@ SettingsPage {
         }
     }
 
-    // The whole dock at rest: pinned apps, the other running ones, the closed
-    // ones, whose end is pulled for more of them, and the Trash, which is
-    // dragged to its place. The divider opens between pinned and running apps.
-    component DockItems: Item {
-        id: items
-
-        property bool separated: false
-        property bool trashShown: false
-        property bool closedShown: false
-
-        readonly property var apps: SettingsWindow.dockApps ?? []
-        readonly property var closedApps: DockApps.recents(apps, 10)
-        /// Slots the closed apps take up.
-        property real closedLength: closedShown ? DockSettings.recentAppsCount : 0
-        property real closedRoom: closedShown ? 1 : 0
-        readonly property int pinnedCount: DockApps.pinnedCount(apps)
-        /// Apps in front of the Trash.
-        readonly property int trashIndex: DockApps.trashIndex(apps, DockSettings.trashSlot)
-        // Shrinks to fit a long dock. The Trash always has its room, so showing
-        // it moves the icons but does not resize them; so do the closed apps
-        // while they are shown.
-        readonly property real iconSize: Math.floor(Math.min(Kirigami.Units.iconSizes.medium,
-            (width - Kirigami.Units.gridUnit) / ((apps.length + 1 + 10 * closedRoom) * 1.25 + 0.75)))
-        readonly property real gap: Math.min(Kirigami.Units.largeSpacing, iconSize / 4)
-        readonly property real pitch: iconSize + gap
-        readonly property bool divided: pinnedCount > 0 && pinnedCount < apps.length
-        property real opening: separated && divided ? 1 : 0
-        property real trashOpening: trashShown ? 1 : 0
-
-        // Places the Trash can take: before each pinned app, after the last one
-        // and, with running apps there, at the end of the dock.
-        readonly property int lastPlace: Math.max(1, pinnedCount + (pinnedCount < apps.length ? 1 : 0))
-        readonly property int place: trashIndex >= apps.length ? lastPlace : Math.min(trashIndex, lastPlace)
-
-        function indexOfPlace(place) {
-            return place >= lastPlace ? apps.length : place
-        }
-        function putTrash(place) {
-            DockSettings.trashSlot = place >= lastPlace ? -1 : place === 0 ? 0 : apps[place - 1].launcher + 1
-        }
-        function placeName(place) {
-            return place >= lastPlace ? i18nc("@info position in the dock", "At the end")
-                : place === 0 ? i18nc("@info position in the dock", "At the start")
-                : i18nc("@info position in the dock, %1 is an app", "After %1", apps[place - 1].name)
-        }
-        /// Start of the Trash with `index` apps in front of it.
-        function trashStart(index) {
-            return gap + (index + (index < apps.length ? 0 : closedLength)) * pitch + (index > pinnedCount ? opening * gap * 2 : 0)
-        }
-
-        // The handle of the closed apps is below the dock.
-        implicitHeight: panel.y + panel.height + Kirigami.Units.gridUnit * (0.75 + 2 * closedRoom)
-
-        Behavior on closedLength {
-            NumberAnimation { id: closedMotion; duration: Kirigami.Units.shortDuration; easing.type: Easing.OutCubic }
-        }
-        Behavior on closedRoom {
-            NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic }
-        }
-
-        Behavior on opening {
-            NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic }
-        }
-        Behavior on trashOpening {
-            NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic }
-        }
-
-        Rectangle {
-            id: panel
-
-            anchors.horizontalCenter: parent.horizontalCenter
-            // Room for the handle and its bubble.
-            y: Kirigami.Units.gridUnit * 1.75
-            width: items.gap + (items.apps.length + items.closedLength + items.trashOpening) * items.pitch
-                + items.opening * items.gap * 2
-            height: items.iconSize + items.gap * 2
-            radius: Kirigami.Units.cornerRadius * 2
-            color: Kirigami.Theme.backgroundColor
-            border.width: 1
-            border.color: Qt.alpha(Kirigami.Theme.textColor, 0.1)
-
-            Kirigami.Theme.colorSet: Kirigami.Theme.Header
-            Kirigami.Theme.inherit: false
-
-            Repeater {
-                model: items.apps
-                delegate: Item {
-                    id: slot
-
-                    required property int index
-                    required property var modelData
-                    // 1 behind the Trash.
-                    property real behindTrash: index >= items.trashIndex ? 1 : 0
-
-                    Behavior on behindTrash {
-                        NumberAnimation { duration: Kirigami.Units.shortDuration; easing.type: Easing.OutCubic }
-                    }
-
-                    x: items.gap + (index + behindTrash * items.trashOpening) * items.pitch
-                        + (index >= items.pinnedCount ? items.opening * items.gap * 2 : 0)
-                    y: items.gap
-                    width: items.iconSize
-                    height: items.iconSize
-
-                    Kirigami.Icon {
-                        anchors.fill: parent
-                        source: slot.modelData.icon
-                        fallback: slot.modelData.fallback
-                    }
-                    // Some of the pinned apps run too; the others only run.
-                    readonly property bool running: index === 1 || index >= items.pinnedCount
-                    Row {
-                        visible: slot.running && page.dotsWindows
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        anchors.top: parent.bottom
-                        anchors.topMargin: (items.gap - height) / 2
-                        spacing: Kirigami.Units.smallSpacing
-
-                        Repeater {
-                            model: Math.min(slot.modelData.windows ?? 1, 3)
-
-                            Rectangle {
-                                width: Kirigami.Units.smallSpacing
-                                height: width
-                                radius: width / 2
-                                color: Kirigami.Theme.highlightColor
-                            }
-                        }
-                    }
-                    WindowCount {
-                        visible: slot.running && page.countsWindows
-                        x: (parent.width - width) / 2
-                        y: parent.height + items.gap - edgeMargin - height
-                        look: Decorations.windows
-                        iconSize: items.iconSize
-                        indicatorSpace: items.gap
-                        count: slot.modelData.windows ?? 1
-                    }
-                }
-            }
-
-            Repeater {
-                model: items.closedRoom > 0 ? items.closedApps : []
-                delegate: Kirigami.Icon {
-                    id: closedApp
-
-                    required property int index
-                    required property var modelData
-
-                    x: items.gap + (items.apps.length + index + (items.trashIndex < items.apps.length ? items.trashOpening : 0)) * items.pitch
-                        + items.opening * items.gap * 2
-                    y: items.gap
-                    width: items.iconSize
-                    height: items.iconSize
-                    scale: Math.max(0, Math.min(1, items.closedLength - index))
-                    opacity: scale
-                    visible: scale > 0
-                    source: closedApp.modelData.icon
-                    fallback: closedApp.modelData.fallback
-                }
-            }
-
-            StageHandle {
-                settingName: i18n("Number of closed apps")
-                exactKey: "recentAppsCount"
-                visible: items.closedShown
-                value: DockSettings.recentAppsCount
-                minimumValue: 1
-                maximumValue: 10
-                stepSize: 1
-                valueText: value <= 1 ? i18nc("@info how many closed apps stay in the dock", "Only the last one")
-                    : value < 5 ? i18nc("@info how many closed apps stay in the dock", "A few")
-                    : value < 8 ? i18nc("@info how many closed apps stay in the dock", "Several")
-                    : i18nc("@info how many closed apps stay in the dock", "Many")
-                kind: StageHandle.HorizontalGrip
-                // The dock is centered, so its end moves half as far.
-                pixelsPerUnit: items.pitch / 2
-                centerX: items.gap / 2 + (items.apps.length + items.closedLength
-                    + (items.trashIndex < items.apps.length ? items.trashOpening : 0)) * items.pitch + items.opening * items.gap * 2
-                centerY: panel.height + items.gap / 2
-                bubbleBelow: true
-                onMoved: value => DockSettings.recentAppsCount = Math.round(value)
-            }
-
-            Rectangle {
-                // 1 with the Trash in front of the divider.
-                property real trashBefore: items.trashIndex <= items.pinnedCount ? 1 : 0
-
-                Behavior on trashBefore {
-                    NumberAnimation { duration: Kirigami.Units.shortDuration; easing.type: Easing.OutCubic }
-                }
-
-                x: (items.pinnedCount + trashBefore * items.trashOpening) * items.pitch + items.gap / 2
-                    + items.opening * items.gap - width / 2
-                anchors.verticalCenter: parent.verticalCenter
-                width: 1
-                height: items.iconSize * items.opening
-                color: Qt.alpha(Kirigami.Theme.textColor, 0.35)
-                visible: items.opening > 0
-            }
-
-            Kirigami.Icon {
-                id: trash
-
-                /// Start of the icon, under the pointer during a drag.
-                property real start: trashGrab.dragging ? trashGrab.start : items.trashStart(items.trashIndex)
-
-                Behavior on start {
-                    enabled: !trashGrab.dragging && !closedMotion.running
-                    NumberAnimation { duration: Kirigami.Units.shortDuration; easing.type: Easing.OutCubic }
-                }
-
-                x: start
-                y: items.gap
-                z: 1
-                width: items.iconSize
-                height: items.iconSize
-                scale: items.trashOpening
-                visible: scale > 0
-                source: "user-trash"
-            }
-
-            StageHandle {
-                id: trashHandle
-
-                settingName: i18n("Trash position")
-                visible: items.trashShown
-                held: trashGrab.dragging
-                heldPoint: trashGrab.pointer
-                value: items.place
-                minimumValue: 0
-                maximumValue: items.lastPlace
-                stepSize: 1
-                valueText: items.placeName(items.place)
-                exactText: valueText
-                kind: StageHandle.HorizontalGrip
-                centerX: trash.start + items.iconSize / 2
-                centerY: -items.gap / 2
-                onMoved: value => items.putTrash(value)
-
-                // Escape during a drag; otherwise it closes the window.
-                Keys.onShortcutOverride: event => {
-                    event.accepted = trashGrab.dragging && event.key === Qt.Key_Escape
-                }
-                Keys.onEscapePressed: event => {
-                    event.accepted = trashGrab.dragging
-                    trashGrab.cancel()
-                }
-            }
-
-            // The Trash and its handle are one thing to grab. Its places are
-            // not evenly spaced, so the handle's own drag does not fit.
-            MouseArea {
-                id: trashGrab
-
-                property bool dragging: false
-                property point pointer
-                property real start: 0
-                property real _grabOffset: 0
-                property int _pressSlot: -1
-
-                function cancel() {
-                    if (dragging) {
-                        dragging = false
-                        DockSettings.trashSlot = _pressSlot
-                    }
-                }
-
-                x: Math.min(trash.x, trashHandle.x)
-                y: trashHandle.y
-                // StageHandle raises itself up to 2.
-                z: 3
-                width: Math.max(trash.width, trashHandle.width)
-                height: items.gap + items.iconSize - y
-                visible: items.trashShown
-                preventStealing: true
-                cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-
-                onPressed: mouse => {
-                    pointer = mapToItem(panel, mouse.x, mouse.y)
-                    start = trash.start
-                    _grabOffset = pointer.x - start
-                    _pressSlot = DockSettings.trashSlot
-                    trashHandle.forceActiveFocus(Qt.MouseFocusReason)
-                    dragging = true
-                }
-                onPositionChanged: mouse => {
-                    if (!dragging) {
-                        return
-                    }
-                    pointer = mapToItem(panel, mouse.x, mouse.y)
-                    start = Math.max(items.gap, Math.min(items.trashStart(items.apps.length), pointer.x - _grabOffset))
-                    let nearest = items.place
-                    for (let place = 0; place <= items.lastPlace; ++place) {
-                        if (Math.abs(items.trashStart(items.indexOfPlace(place)) - start)
-                                < Math.abs(items.trashStart(items.indexOfPlace(nearest)) - start)) {
-                            nearest = place
-                        }
-                    }
-                    if (nearest !== items.place) {
-                        items.putTrash(nearest)
-                    }
-                }
-                onReleased: dragging = false
-                onCanceled: cancel()
-            }
-        }
-    }
-
     // ChoiceRow under a visible caption, for a group holding several.
     component CaptionedChoices: ColumnLayout {
         id: captioned
@@ -2766,52 +2410,6 @@ SettingsPage {
                     playing: page.windowActive && minimizeGroupedCard.previewActive
                 }
             }
-        }
-    }
-
-    SettingsGroup {
-        title: i18n("Items in the dock")
-
-        // The picture is for the Trash to be dragged in.
-        HoverHandler {
-            id: zonesHover
-            parent: zonesRow
-        }
-
-        DockItems {
-            Layout.fillWidth: true
-            separated: DockSettings.separateLaunchers
-            trashShown: page.trashShown
-            closedShown: DockSettings.showRecentApps
-        }
-
-        SwitchRow {
-            id: zonesRow
-            text: i18n("Separate pinned and running apps")
-            description: i18n("Apps that are only running follow after a divider")
-            checked: DockSettings.separateLaunchers
-            onToggled: (checked) => DockSettings.separateLaunchers = checked
-        }
-
-        SwitchRow {
-            text: i18n("Keep recently closed apps")
-            description: i18n("Apps you did not pin stay a while after you close them. Turning this off forgets them.")
-            checked: DockSettings.showRecentApps
-            onToggled: (checked) => DockSettings.showRecentApps = checked
-        }
-
-        ExcludedApps {
-            visible: DockSettings.showRecentApps
-        }
-
-        SwitchRow {
-            text: i18n("Show Trash in the dock")
-            description: SettingsWindow.trashAvailable
-                    ? i18n("Moves files dropped on it to the Trash. Drag it here or in the dock to place it.")
-                    : i18n("Not available in the Flatpak package, which has no access to your files.")
-            checked: page.trashShown
-                enabled: SettingsWindow.trashAvailable
-            onToggled: (checked) => DockSettings.showTrash = checked
         }
     }
 }

@@ -75,6 +75,7 @@ SETTINGS = "//frame[@name='Settings']"
 SIDEBAR = SETTINGS_PAGES_XPATH
 SETTINGS_TITLE = "Settings — Krema"
 PAGES = [
+    "Dock Items",
     "Size & Zoom",
     "Position",
     "Look",
@@ -1411,10 +1412,11 @@ KEEP_SIZE, SHRINK = "Keep their size - the ends of the dock leave the screen", "
 @pytest.mark.kremarc(
     {
         "PinnedLaunchers": [kcfg.launcher(i) for i in (env.TEST_APP2_ID, "org.kde.kwrite", "org.kde.kfind", "qt6-designer")],
-        # Six icons, five gaps and the one between the zones: 961 px of 1024.
+        # Six icons, four gaps and the divider with its margins: 957 px of 1024.
         "IconSize": 96,
         "IconSpacing": 64,
         "SeparateLaunchers": True,
+        "DividerMargin": 65,
         "PreviewEnabled": False,
     }
 )
@@ -3000,7 +3002,27 @@ def test_set035_minimize_reveal_applies_to_hiding_modes_autosaves_and_persists(k
     close_settings(krema)
 
 
-APP_MENU = "App menu button"
+def item_card(name: str) -> str:
+    """Card of Dock Items that shows a kind of item in the dock."""
+    return f"{SETTINGS}//*[@name='Show in the dock']//check_box[@name='{name}']"
+
+
+def stage_item(name: str) -> str:
+    """Item of the dock on the stage of Dock Items."""
+    return f"{SETTINGS}//*[@name='Items in the dock']//button[@name='{name}']"
+
+
+def stage_order(krema: Krema, names: tuple[str, ...]) -> list[str]:
+    """``names`` as the stage of Dock Items shows them, from left to right."""
+    found = {name: krema.find(stage_item(name)) for name in names}
+    return sorted((name for name, el in found.items() if el is not None), key=lambda name: krema.screen_rect(found[name], "settings").x)
+
+
+def next_undo_step() -> None:
+    time.sleep(0.8)  # changes less than 600 ms apart are one undo step
+
+
+APP_MENU = item_card("App menu")
 
 
 @pytest.mark.kremarc({"PinnedLaunchers": []})
@@ -3019,47 +3041,53 @@ def test_set031_app_menu_cards_apply_live_as_one_step_and_persist(krema: Krema, 
             message=f"kremarc AppMenuEnabled={enabled}, AppMenuPosition={position}",
         )
 
+    def click_card() -> None:
+        click_el(krema, scroll_into_view(krema, APP_MENU))
+
     apps.open("Alpha")
     krema.wait_for_item("Alpha")
     shows("Alpha")
     open_settings(krema)
-    open_page(krema, "Position")
-    assert card_names(krema, APP_MENU) == ["Off", "At the start", "At the end"]
-    assert current_card(krema, APP_MENU) == "Off"
+    open_page(krema, "Dock Items")
+    assert not has_state(krema.wait_for(APP_MENU), "checked")
 
-    pick(krema, APP_MENU, "At the end")
-    shows("Alpha", "App Menu")
-    saved(True, 1)
-    inp.key("ctrl", "z")
-    wait_until(lambda: current_card(krema, APP_MENU) == "Off", message="undo to select Off")
-    shows("Alpha")
-    saved(False, 0)
-    wait_until(lambda: not button_enabled(krema, "Undo"), message="one undo step for both keys")
-    inp.key("ctrl", "shift", "z")
-    wait_until(lambda: current_card(krema, APP_MENU) == "At the end", message="redo to select At the end")
-    shows("Alpha", "App Menu")
-
-    pick(krema, APP_MENU, "At the start")
+    click_card()
     shows("App Menu", "Alpha")
     saved(True, 0)
-    pick(krema, APP_MENU, "At the end")
-    shows("Alpha", "App Menu")
-    pick(krema, APP_MENU, "Off")
-    shows("Alpha")
-    saved(False, 0)
-    pick(krema, APP_MENU, "At the end")
+    next_undo_step()
+
+    # On the stage it snaps to the other end.
+    click_el(krema, krema.wait_for(stage_item("App menu")))
+    inp.key("ctrl", "Right")
     shows("Alpha", "App Menu")
     saved(True, 1)
+    next_undo_step()
+    inp.key("ctrl", "z")
+    shows("App Menu", "Alpha")
+    inp.key("ctrl", "z")
+    shows("Alpha")
+    assert not has_state(krema.wait_for(APP_MENU), "checked")
+    wait_until(lambda: not button_enabled(krema, "Undo"), message="one undo step per change")
+    inp.key("ctrl", "shift", "z")
+    inp.key("ctrl", "shift", "z")
+    shows("Alpha", "App Menu")
+
+    # Its place is kept while it is off.
+    click_card()
+    shows("Alpha")
+    saved(False, 1)
+    click_card()
+    shows("Alpha", "App Menu")
     close_settings(krema)
 
     krema.restart()
     krema.wait_for_item("Alpha")
     shows("Alpha", "App Menu")
     open_settings(krema)
-    open_page(krema, "Position")
-    assert current_card(krema, APP_MENU) == "At the end"
+    open_page(krema, "Dock Items")
+    assert has_state(krema.wait_for(APP_MENU), "checked")
     click_el(krema, scroll_into_view(krema, f"{SETTINGS}//button[@name='Restore Defaults']"))
-    wait_until(lambda: current_card(krema, APP_MENU) == "Off", message="Restore Defaults to select Off")
+    wait_until(lambda: not has_state(krema.wait_for(APP_MENU), "checked"), message="Restore Defaults to turn it off")
     shows("Alpha")
     saved(False, 0)
 
@@ -3072,11 +3100,12 @@ def test_set031_app_menu_shortcut_survives_turning_the_button_off(krema: Krema, 
     def saved_key() -> str | None:
         return krema.read_config().get("Shortcuts", {}).get(action)
 
-    def choose(option: str) -> None:
+    def show_button(shown: bool) -> None:
         open_settings(krema)
-        open_page(krema, "Position")
-        pick(krema, APP_MENU, option)
-        wait_until(lambda: (action in shortcuts.shortcut_names()) == (option != "Off"), message=f"shortcut to follow {option!r}")
+        open_page(krema, "Dock Items")
+        if has_state(krema.wait_for(APP_MENU), "checked") != shown:
+            click_el(krema, scroll_into_view(krema, APP_MENU))
+        wait_until(lambda: (action in shortcuts.shortcut_names()) == shown, message=f"shortcut to follow {shown}")
         close_settings(krema)
 
     def key_toggles_menu() -> None:
@@ -3088,37 +3117,37 @@ def test_set031_app_menu_shortcut_survives_turning_the_button_off(krema: Krema, 
         inp.key("meta", "ctrl", "j")
         wait_until(lambda: not menu(), message="the key to close the menu")
 
-    choose("At the start")
+    show_button(True)
     assert shortcuts.shortcut_keys(action) == []
     shortcuts.set_shortcut_keys(action, [key])
     key_toggles_menu()
 
     # Off: the key does nothing and is free for others.
-    choose("Off")
+    show_button(False)
     assert shortcuts.key_available(key)
     before = {w.internal_id for w in krema.windows()}
     inp.key("meta", "ctrl", "j")
     holds(lambda: {w.internal_id for w in krema.windows()} <= before, 0.5, "the key opened something while the button is off")
 
-    choose("At the start")
+    show_button(True)
     key_toggles_menu()
     assert saved_key() is None
 
     # The same across a restart while off.
-    choose("Off")
+    show_button(False)
     krema.restart()
     assert action not in shortcuts.shortcut_names()
     assert shortcuts.key_available(key)
-    choose("At the end")
+    show_button(True)
     key_toggles_menu()
 
     # Another application takes the key meanwhile: it keeps it.
-    choose("Off")
+    show_button(False)
     with shortcuts.other_application_holding(key):
-        choose("At the start")
+        show_button(True)
         assert shortcuts.shortcut_keys(action) == []
-        choose("Off")
-        choose("At the start")
+        show_button(False)
+        show_button(True)
         assert shortcuts.shortcut_keys(action) == []
     krema.restart()
     wait_until(lambda: shortcuts.shortcut_keys(action) == [key], message="the key to come back once it is free")
@@ -3126,8 +3155,8 @@ def test_set031_app_menu_shortcut_survives_turning_the_button_off(krema: Krema, 
 
     # A key the user removed does not come back.
     shortcuts.set_shortcut_keys(action, [])
-    choose("Off")
-    choose("At the start")
+    show_button(False)
+    show_button(True)
     assert shortcuts.shortcut_keys(action) == []
 
     # Turned off while Krema was not running: no entry is left to hold the key.
@@ -3139,7 +3168,7 @@ def test_set031_app_menu_shortcut_survives_turning_the_button_off(krema: Krema, 
     krema.start()
     wait_until(lambda: action not in shortcuts.shortcut_names(), message="the left-over shortcut to go")
     assert shortcuts.key_available(key)
-    choose("At the start")
+    show_button(True)
     key_toggles_menu()
 
 
@@ -3151,14 +3180,11 @@ def media_card(krema: Krema, name: str):
 
 
 @pytest.mark.kremarc({"PinnedLaunchers": [], "GroupedWindowClickAction": 0})
-def test_set032_media_cards_apply_persist_and_undo(krema: Krema, apps: TestWindows) -> None:
+def test_set032_media_card_applies_persists_and_undoes(krema: Krema, apps: TestWindows) -> None:
     apps.open("Alpha")
     open_settings(krema)
     open_page(krema, "Window Previews")
-    cards = {
-        "Media controls": "PreviewMediaControls",
-        "Background players": "BackgroundPlayers",
-    }
+    cards = {"Media controls": "PreviewMediaControls"}
     for name, key in cards.items():
         assert has_state(media_card(krema, name), "checked"), f"{name} is on by default"
         click_el(krema, scroll_into_view(krema, f"{SETTINGS}//check_box[@name='{name}']"))
@@ -3213,3 +3239,76 @@ def test_set032_thumbnail_handle_follows_the_pointer(krema: Krema, apps: TestWin
         inp.release("left")
     inp.key("ctrl", "z")
     wait_until(lambda: slider_value(krema.wait_for(xpath)) == 200, message="the drag is one undo step")
+
+
+# --------------------------------------------------------------------- SET-038
+
+PINNED = (env.TEST_APP_NAME, env.TEST_APP2_NAME)
+
+
+@pytest.mark.kremarc({"PinnedLaunchers": [kcfg.launcher(env.TEST_APP_ID), kcfg.launcher(env.TEST_APP2_ID)]})
+def test_set038_dock_items_are_arranged_on_the_stage(krema: Krema) -> None:
+    def dock_order() -> list[str]:  # the Settings window's own item aside
+        return [name for name in krema.item_names() if name in (*PINNED, "Trash")]
+
+    def shows(*names: str) -> None:
+        wait_until(lambda: dock_order() == list(names), message=f"dock items {names}")
+        wait_until(lambda: stage_order(krema, (*PINNED, "Trash")) == list(names), message=f"stage items {names}")
+
+    def center(name: str) -> tuple[int, int]:
+        el = krema.wait_for(stage_item(name))
+        return wait_stable(lambda: krema.screen_rect(el, "settings"), duration=0.3).center
+
+    first, second = PINNED
+    krema.open_settings()
+    open_page(krema, "Dock Items")
+    krema.move_away()
+    shows(first, second)
+
+    # A drag is one step, and nothing moves in the dock before the release.
+    x, y = center(first)
+    inp.drag((x, y), (center(second)[0] + 5, y))
+    shows(second, first)
+    next_undo_step()
+    inp.key("ctrl", "z")
+    shows(first, second)
+    wait_until(lambda: not button_enabled(krema, "Undo"), message="one undo step for the drag")
+
+    # Off the dock it is gone, and Undo brings it back.
+    x, y = center(second)
+    inp.drag((x, y), (x, y - 90))
+    shows(first)
+    next_undo_step()
+    inp.key("ctrl", "z")
+    shows(first, second)
+
+    # A change on the dock itself shows here and is no step to undo.
+    inp.drag(krema.settled_item_center(first), krema.settled_item_center(second), steps=12, step_ms=30, hold_ms=0)
+    krema.move_away()
+    shows(second, first)
+    assert not button_enabled(krema, "Undo")
+
+    # The space in front of the end takes a divider.
+    click_el(krema, scroll_into_view(krema, item_card("Trash")))
+    shows(second, first, "Trash")
+    next_undo_step()
+    space = f"{SETTINGS}//*[@name='Items in the dock']//check_box[@name='Divider before the end']"
+    click_el(krema, krema.wait_for(space))
+    krema.wait_for("//separator[@name='Apps and other items separator']")
+    wait_until(lambda: config_value(krema, "SeparateRest") == "true", message="SeparateRest saved")
+    next_undo_step()
+    slider = krema.wait_for(f"{SETTINGS}//slider[@name='Space around dividers'][@width > 0]")
+    x, y = wait_stable(lambda: krema.screen_rect(slider, "settings"), duration=0.3).center
+    inp.drag((x, y), (x + 20, y))
+    wait_until(lambda: int(config_value(krema, "DividerMargin") or 27) > 50, message="a wider margin saved")
+    next_undo_step()
+
+    # Players come and go with their card.
+    assert has_state(krema.wait_for(item_card("Players")), "checked")
+    click_el(krema, scroll_into_view(krema, item_card("Players")))
+    wait_until(lambda: config_value(krema, "BackgroundPlayers") == "false", message="BackgroundPlayers saved")
+
+    close_settings(krema)
+    krema.restart()
+    wait_until(lambda: dock_order() == [second, first, "Trash"], message="the order after a restart")
+    krema.wait_for("//separator[@name='Apps and other items separator']")

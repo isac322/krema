@@ -62,6 +62,14 @@ class SettingsWindow : public QObject
     /// others that are only running.
     Q_PROPERTY(bool trashAvailable READ trashAvailable CONSTANT)
     Q_PROPERTY(QVariantList dockApps READ dockApps NOTIFY previewAppsChanged)
+    /// Whether Liquid Glass is light, after the colour scheme. Current while
+    /// the window is open.
+    Q_PROPERTY(bool glassLight READ glassLight NOTIFY panelColorsChanged)
+    /// Whether the glass bends what is behind it, instead of KWin's plain blur.
+    Q_PROPERTY(bool glassRefracts READ glassRefracts NOTIFY glassRefractsChanged)
+    /// Version of the running KWin, empty while unknown; bind to it to
+    /// re-evaluate unmetKWin().
+    Q_PROPERTY(QString kwinVersion READ kwinVersion NOTIFY kwinVersionChanged)
     /// Opaque base colours of the live dock's panel: the system panel colour
     /// and the accent colour. Current while the window is open.
     Q_PROPERTY(QColor systemPanelColor READ systemPanelColor NOTIFY panelColorsChanged)
@@ -108,6 +116,9 @@ public:
     [[nodiscard]] QVariantList previewApps() const;
     [[nodiscard]] QVariantList dockApps() const;
     [[nodiscard]] bool trashAvailable() const;
+    [[nodiscard]] bool glassLight() const;
+    [[nodiscard]] bool glassRefracts() const;
+    [[nodiscard]] QString kwinVersion() const;
     [[nodiscard]] QColor systemPanelColor() const;
     [[nodiscard]] QColor accentPanelColor() const;
     [[nodiscard]] QColor customBorderColor() const;
@@ -137,6 +148,9 @@ public:
     /// Check if a background style is available on this system (for settings
     /// QML).
     Q_INVOKABLE bool isStyleAvailable(int styleType) const;
+    /// Why an option that needs KWin @p minimum, such as "6.6", cannot be chosen:
+    /// a sentence with both versions. Empty if KWin is new enough or unknown.
+    Q_INVOKABLE QString unmetKWin(const QString &minimum) const;
 
     /// Zoom layout for settings previews (MiniDock), identical to
     /// DockView::zoomLayout (see krema::computeDockZoom).
@@ -173,6 +187,8 @@ Q_SIGNALS:
     void wallpaperUrlChanged();
     void screenGeometryChanged();
     void previewAppsChanged();
+    void glassRefractsChanged();
+    void kwinVersionChanged();
     void panelColorsChanged();
     void recentColorsChanged();
     void canUndoChanged();
@@ -216,6 +232,7 @@ private:
     QUrl m_wallpaperUrl;
     QVariantList m_previewApps;
     QVariantList m_dockApps;
+    bool m_glassLight = false;
     QColor m_systemPanelColor;
     QColor m_accentPanelColor;
     QSizeF m_screenSize;

@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Added the **Liquid Glass** background style, modeled on the macOS 27 Dock: the dock bends what is behind it at its edges, and Diffusion takes the glass from clear to frosted. It needs KWin 6.6 or newer; on an older one the style is shown in Settings but cannot be chosen, and hovering it says which KWin is running. A KWin effect that comes with Krema draws the glass at the lowest cost. Where it is missing, or after an update to a new KWin minor version until Krema is rebuilt, Krema draws the same glass itself.
 - Added **Show the dock when a window is minimized** to the Behavior settings for Auto hide and Dodge windows: the hidden dock comes out while the window flies to its icon, so effects like Magic Lamp no longer end at an empty spot, and hides again. With several docks only the one the window flies to comes out. Off by default (#204).
 - Icons can float above the panel and cast shadows of their own: lift them in Settings > Light & Shadow. The panel can also lie flat there, so that only the icons cast a shadow.
 - Added **Undo** to the right-click menu of the Trash: it names what was dropped last and puts it back where it came from. If a file cannot go back, for example because a new one has its name, nothing is moved and a notification says why.

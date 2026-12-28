@@ -188,7 +188,7 @@ Extensible widget architecture.
 
 - [ ] X11 platform backend (NET_WM hints, strut, input region) — low priority since KDE Plasma 6 is Wayland-first
 - [ ] Plasmoid hosting feasibility study
-- [ ] Liquid Glass background effect (multi-layer refraction)
+- [x] Liquid Glass background style (KWin 6.6 or newer, drawn by a KWin effect or by Krema itself)
 - [x] App menu
 - [x] Trash item
 - [x] CI pipeline (GitHub Actions)
@@ -250,7 +250,7 @@ Extensible widget architecture.
 │     DockView (QQuickView)                │
 │  ┌───────────────┐ ┌────────────────┐   │
 │  │ BackgroundStyle│ │KWindowEffects  │   │
-│  │(4 styles)     │ │(blur/contrast) │   │
+│  │(5 styles)     │ │(blur/contrast) │   │
 │  │               │ │                │   │
 │  └───────────────┘ └────────────────┘   │
 ├─────────────────────────────────────────┤

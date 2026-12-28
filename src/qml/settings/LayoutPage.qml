@@ -423,7 +423,7 @@ SettingsPage {
                             y: carrier.restY - height / 2
                             width: dock.width
                             height: dock.height
-                            radius: Math.min(dock.thickness / 2, Math.max(4, DockSettings.cornerRadius * carrier.dockUnit))
+                            radius: Math.min(dock.thickness / 2, Math.max(4, dock.cornerRadius * carrier.dockUnit))
                             color: Qt.alpha(Kirigami.Theme.highlightColor, 0.2)
                             border.width: 2
                             border.color: Kirigami.Theme.highlightColor

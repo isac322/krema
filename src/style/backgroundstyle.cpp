@@ -36,6 +36,7 @@ void applyBackgroundToWindow(QWindow *window, BackgroundStyleType type, const QR
         KWindowEffects::enableBackgroundContrast(window, true, 1.0, 1.0, 1.0, region);
         break;
     case BackgroundStyleType::Acrylic:
+    case BackgroundStyleType::LiquidGlass:
         KWindowEffects::enableBlurBehind(window, true, region);
         break;
     case BackgroundStyleType::Tinted:
@@ -117,7 +118,8 @@ QColor computeBorderColor(BorderColorSource source, const QString &customColorHe
 
 QColor computeBackgroundColor(BackgroundStyleType type, const QString &tintColorHex, qreal opacity, bool useAccentColor, bool useSystemColor)
 {
-    if (type == BackgroundStyleType::Transparent) {
+    // The glass has colors of its own.
+    if (type == BackgroundStyleType::Transparent || type == BackgroundStyleType::LiquidGlass) {
         return Qt::transparent;
     }
 
@@ -166,9 +168,9 @@ QColor computeBackgroundColor(BackgroundStyleType type, const QString &tintColor
     return color;
 }
 
-bool styleUsesBlur(BackgroundStyleType type)
+bool styleUsesBlur(BackgroundStyleType type, bool glassDrawn)
 {
-    return type == BackgroundStyleType::PanelInherit || type == BackgroundStyleType::Acrylic;
+    return type == BackgroundStyleType::PanelInherit || type == BackgroundStyleType::Acrylic || (type == BackgroundStyleType::LiquidGlass && !glassDrawn);
 }
 
 bool isStyleAvailable(BackgroundStyleType /* type */)

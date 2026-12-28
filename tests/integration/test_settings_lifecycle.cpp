@@ -25,6 +25,7 @@
 #include "shell/outputordermonitor.h"
 #include "shell/previewcontroller.h"
 #include "shell/settingshistory.h"
+#include "style/backgroundstyle.h"
 #include "utils/surfacegeometry.h"
 
 #include "config/screensettings.h"
@@ -923,15 +924,59 @@ TEST_CASE("Background style cards report style availability", "[settings][panel-
     chooseMonitorMode(MultiDockManager::AllScreens);
     showPage(QStringLiteral("Look"), QStringLiteral("Match Plasma"));
 
-    // QA-06: every style is available on this system, so none of the four
-    // style cards is marked unavailable
-    static const QStringList styles{QStringLiteral("Match Plasma"), QStringLiteral("Transparent"), QStringLiteral("Tinted"), QStringLiteral("Acrylic")};
+    // QA-06: every style is available on this system, so none of the five
+    // style cards is marked unavailable. Liquid Glass needs KWin 6.6.
+    static const QStringList styles{QStringLiteral("Match Plasma"),
+                                    QStringLiteral("Transparent"),
+                                    QStringLiteral("Tinted"),
+                                    QStringLiteral("Acrylic"),
+                                    QStringLiteral("Liquid Glass")};
     for (const auto &style : styles) {
         INFO("style " << style.toStdString());
         auto *card = findCard(style);
         REQUIRE(card);
-        CHECK(card->property("available").toBool());
+        CHECK(card->property("available").toBool() == card->property("unmetKWin").toString().isEmpty());
     }
+    CHECK(g_qmlErrors.isEmpty());
+}
+
+TEST_CASE("A style that needs a newer KWin says so and cannot be chosen", "[settings][panel-style]")
+{
+    resetTo(MultiDockManager::PrimaryOnly);
+    const auto glass = static_cast<int>(krema::BackgroundStyleType::LiquidGlass);
+    const auto acrylic = static_cast<int>(krema::BackgroundStyleType::Acrylic);
+    app().settings->setBackgroundStyle(glass);
+    openSettingsFrom(app().manager->primaryShell());
+    showPage(QStringLiteral("Look"), QStringLiteral("Match Plasma"));
+
+    auto *card = findCard(QStringLiteral("Liquid Glass"));
+    REQUIRE(card);
+    card->setProperty("minimumKWin", QStringLiteral("99.0"));
+    REQUIRE(QTest::qWaitFor(
+        [card] {
+            return !card->property("available").toBool();
+        },
+        kTimeoutMs));
+    const QString reason = card->property("unavailableReason").toString();
+    INFO(reason.toStdString());
+    CHECK(reason.startsWith(QStringLiteral("Needs KWin 99.0 or newer. This is KWin 6.")));
+    // The choice from before stays.
+    CHECK(card->property("checked").toBool());
+    CHECK(app().settings->backgroundStyle() == glass);
+
+    auto *other = findCard(QStringLiteral("Acrylic"));
+    REQUIRE(other);
+    const auto press = [](QQuickItem *item) {
+        item->forceActiveFocus(Qt::TabFocusReason);
+        QTest::keyClick(item->window(), Qt::Key_Space);
+    };
+    press(other);
+    CHECK(app().settings->backgroundStyle() == acrylic);
+    press(card);
+    CHECK(app().settings->backgroundStyle() == acrylic);
+    CHECK_FALSE(card->property("checked").toBool());
+    CHECK(other->property("checked").toBool());
+    app().settings->setBackgroundStyle(static_cast<int>(krema::BackgroundStyleType::PanelInherit));
     CHECK(g_qmlErrors.isEmpty());
 }
 

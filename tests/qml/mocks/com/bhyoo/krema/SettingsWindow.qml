@@ -18,6 +18,8 @@ QtObject {
     ]
     readonly property var dockApps: previewApps
     property bool trashAvailable: true
+    readonly property bool glassLight: false
+    readonly property bool glassRefracts: false
     readonly property color systemPanelColor: "#31363b"
     readonly property color accentPanelColor: "#3daee9"
     readonly property color customBorderColor: "#80ffffff"

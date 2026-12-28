@@ -15,6 +15,7 @@ enum class BackgroundStyleType : int {
     Transparent = 1,
     Tinted = 2, // UseSystemColor → Header color; otherwise user tint
     Acrylic = 3,
+    LiquidGlass = 4, // drawn by KWin or Krema, else a toned blur
 };
 
 /// Apply compositor effects (blur, contrast) to @p window for the given style.
@@ -35,8 +36,9 @@ enum class BorderColorSource : int {
 /// Compositor effect region of a rounded panel without a border.
 QRegion computePanelRegion(const QRect &panel, int cornerRadius);
 
-/// Compositor effect region of the @p fill inside a panel border, in logical
-/// pixels. Rounded inward everywhere: nothing under the border is included.
+/// Compositor effect region of the @p fill inside a panel border or of a glass
+/// panel, in logical pixels. Rounded inward everywhere: nothing under the border
+/// or outside the glass is included.
 QRegion computeInnerRegion(const QRectF &fill, qreal cornerRadius);
 
 /// Compute the color of the panel border. It does not depend on the background
@@ -51,8 +53,9 @@ QColor computeBorderColor(BorderColorSource source, const QString &customColorHe
 /// @param useSystemColor If true (Tinted), use system Header color instead of tintColorHex
 QColor computeBackgroundColor(BackgroundStyleType type, const QString &tintColorHex, qreal opacity, bool useAccentColor = false, bool useSystemColor = false);
 
-/// Whether the given style uses blur behind.
-bool styleUsesBlur(BackgroundStyleType type);
+/// Whether the given style uses KWin's blur behind.
+/// @param glassDrawn The glass is drawn, by KWin or by Krema, with a blur of its own
+bool styleUsesBlur(BackgroundStyleType type, bool glassDrawn = false);
 
 /// Whether the given style is available on this system.
 bool isStyleAvailable(BackgroundStyleType type);

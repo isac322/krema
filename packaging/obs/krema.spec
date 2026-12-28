@@ -11,14 +11,30 @@
 %global krema_qt_release %(v='%{krema_qt_version}'; if [ -n "$v" ]; then printf '.qt%%s' "${v#*:}"; fi)
 %endif
 
+# The Liquid Glass effect needs KWin 6.6.4. Leap 16.0 has an older KWin, and so
+# has Fedora 42 on OBS.
+# The effect covers the patch releases of the KWin minor version that it was built
+# for. With another one krema draws the glass itself until the rebuild. The
+# package must never require a KWin version: that would block upgrades of KWin or
+# of krema. The effect needs no requirements of its own, as KWin loads it and
+# has all of its libraries.
+%if 0%{?suse_version} >= 1610 || 0%{?fedora} >= 43
+%global krema_liquid_glass 1
+%global __requires_exclude_from ^%{_libdir}/qt6/plugins/kwin/effects/plugins/.*$
+%endif
+# As for Qt: makes the COPR rebuild for a new KWin minor a newer package.
+%if 0%{?krema_liquid_glass} && ! 0%{?suse_version}
+%global krema_kwin_release %(rpm -q --whatprovides 'cmake(KWin)' --qf '%%{VERSION} ' 2>/dev/null | xargs -n1 | grep -E '^[0-9]+([.][0-9]+)+$' | head -n1 | cut -d. -f1,2 | sed 's/^/.kwin/')
+%endif
+
 %global krema_base_release 1%{?dist}
 
 Name:           krema
 Version:        0.15.0
-Release:        %{krema_base_release}%{?krema_qt_release}
+Release:        %{krema_base_release}%{?krema_qt_release}%{?krema_kwin_release}
 Summary:        A lightweight dock for KDE Plasma 6
 
-License:        GPL-3.0-or-later AND MIT-CMU
+License:        GPL-3.0-or-later AND LGPL-2.1-or-later AND MIT AND MIT-CMU
 URL:            https://krema.bhyoo.com/
 Source0:        https://github.com/isac322/%{name}/archive/v%{version}/%{name}-%{version}.tar.gz
 
@@ -73,8 +89,21 @@ BuildRequires:  cmake(KF6KirigamiAddons)
 # Plasma and system
 BuildRequires:  cmake(LayerShellQt) >= 6.0.0
 BuildRequires:  cmake(KPipeWire)
+BuildRequires:  pkgconfig(libpipewire-0.3)
+BuildRequires:  pkgconfig(epoxy)
+BuildRequires:  pkgconfig(wayland-egl)
 BuildRequires:  cmake(KF6PulseAudioQt)
 BuildRequires:  pkgconfig(wayland-client) >= 1.22
+%if 0%{?krema_liquid_glass}
+# Liquid Glass effect. KWin's headers and CMake files use these libraries, but
+# its development package does not require all of them.
+BuildRequires:  cmake(KWin) >= 6.6.4
+BuildRequires:  pkgconfig(libdrm)
+BuildRequires:  pkgconfig(vulkan)
+BuildRequires:  pkgconfig(wayland-server)
+BuildRequires:  pkgconfig(xcb)
+BuildRequires:  vulkan-headers
+%endif
 # Owns the hicolor icon theme directories used by the installed app icons
 BuildRequires:  hicolor-icon-theme
 Requires:       hicolor-icon-theme
@@ -109,27 +138,37 @@ successor to Latte Dock. It features parabolic zoom animations, window
 previews via PipeWire, and deep integration with KDE Plasma desktop.
 
 %prep
-%if "%{?krema_qt_release}" != ""
-# mock writes a source package before it installs Qt, so without the Qt suffix,
-# and another one after the build. It fails if it finds both. The path is mock's
-# own build directory, so other builds keep their source packages.
+%if "%{?krema_qt_release}%{?krema_kwin_release}" != ""
+# mock writes a source package before it installs Qt and KWin, so without their
+# suffixes, and another one after the build. It fails if it finds both. The path
+# is mock's own build directory, so other builds keep their source packages.
 rm -f /builddir/build/SRPMS/%{name}-%{version}-%{krema_base_release}.src.rpm
+%endif
+%if "%{?krema_kwin_release}" != ""
+# The COPR chroots have Qt from the start, but not KWin.
+rm -f /builddir/build/SRPMS/%{name}-%{version}-%{krema_base_release}%{?krema_qt_release}.src.rpm
 %endif
 %autosetup -p1
 
 %build
 %if 0%{?suse_version}
-%cmake -DBUILD_TESTING=OFF
+%cmake -DBUILD_TESTING=OFF -DKREMA_LIQUID_GLASS=%{?krema_liquid_glass:ON}%{!?krema_liquid_glass:OFF}
 %else
-%cmake -G Ninja -DBUILD_TESTING=OFF
+%cmake -G Ninja -DBUILD_TESTING=OFF -DKREMA_LIQUID_GLASS=%{?krema_liquid_glass:ON}%{!?krema_liquid_glass:OFF}
 %endif
 %cmake_build
 
 %install
 %cmake_install
+%if 0%{?krema_liquid_glass}
+# Stays empty when KWin is too new for the effect of this krema.
+mkdir -p %{buildroot}%{_libdir}/qt6/plugins/kwin/effects/plugins
+%endif
 
 %files
 %license LICENSES/GPL-3.0-or-later.txt
+%license LICENSES/LGPL-2.1-or-later.txt
+%license LICENSES/MIT.txt
 %license LICENSES/MIT-CMU.txt
 %{_bindir}/krema
 %{_datadir}/applications/com.bhyoo.krema.desktop
@@ -144,3 +183,7 @@ rm -f /builddir/build/SRPMS/%{name}-%{version}-%{krema_base_release}.src.rpm
 %{_prefix}/lib/systemd/user/app-com.bhyoo.krema@.service.d/10-restart.conf
 %{_datadir}/metainfo/com.bhyoo.krema.metainfo.xml
 %{_datadir}/icons/hicolor/*/apps/com.bhyoo.krema.*
+%if 0%{?krema_liquid_glass}
+# KWin links its own effects in, so no package owns this directory.
+%{_libdir}/qt6/plugins/kwin/effects/plugins
+%endif

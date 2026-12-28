@@ -3,6 +3,7 @@
         <file>main.qml</file>
         <file>externaldrop.js</file>
         <file>shadowgeometry.js</file>
+        <file>panelshape.js</file>
         <file>DockItem.qml</file>
         <file>DockCell.qml</file>
         <file>DockIcon.qml</file>
@@ -60,5 +61,11 @@
         <file>settings/BehaviorPage.qml</file>
         <file>settings/MonitorsPage.qml</file>
         <file>settings/PreviewPage.qml</file>
+        <!-- For GlassRenderer, which compiles them itself. -->
+        <file>shaders/liquid_glass.glsl</file>
+        <file>shaders/glass_colors.glsl</file>
+        <file>shaders/glass_backdrop.frag</file>
+        <file>shaders/glass_surface.frag</file>
+        <file alias="shaders/glass_pyramid.frag">../kwin/liquidglass/shaders/pyramid.frag</file>
     </qresource>
 </RCC>

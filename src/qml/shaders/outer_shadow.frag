@@ -1,4 +1,5 @@
 #version 440
+#extension GL_GOOGLE_include_directive : require
 
 layout(location = 0) in vec2 qt_TexCoord0;
 layout(location = 0) out vec4 fragColor;
@@ -23,9 +24,19 @@ layout(std140, binding = 0) uniform buf {
     float maskPanel;
 };
 
+// Only the outline of the glass is used here.
+vec3 glassBlurred(vec2 pos, float level) { return vec3(0.0); }
+vec3 glassSharp(vec2 pos) { return vec3(0.0); }
+
+#include "liquid_glass.glsl"
+
 float roundedBoxSDF(vec2 center, vec2 halfSize, float radius) {
     vec2 d = abs(center) - halfSize + vec2(radius);
     return min(max(d.x, d.y), 0.0) + length(max(d, 0.0)) - radius;
+}
+
+float panelSDF(vec2 pos, vec2 halfSize) {
+    return maskPanel > 2.5 ? glassShape(pos, halfSize, cornerRadius).x : roundedBoxSDF(pos, halfSize, cornerRadius);
 }
 
 // erf approximation (Abramowitz & Stegun, max error ~5e-4)
@@ -53,7 +64,7 @@ void main() {
 
     // Evaluate panel SDF at projected point
     vec2 halfSize = vec2(panelWidth, panelHeight) * 0.5;
-    float d = roundedBoxSDF(Q, halfSize, cornerRadius);
+    float d = panelSDF(Q, halfSize);
 
     // lightRadius = Gaussian sigma directly (bigger light = softer shadow)
     float sigma = max(lightRadius, 0.5);
@@ -66,8 +77,12 @@ void main() {
     // maskPanel 0 keeps it, for a panel drawn floating above the ground.
     // maskPanel 2 cuts it exactly at the panel edge, so none of it shows
     // through a panel border.
-    float panelDist = roundedBoxSDF(groundPos, halfSize, cornerRadius);
-    if (maskPanel > 1.5) {
+    // maskPanel 3 is a Liquid Glass panel: cornerRadius is that of continuous
+    // corners, and the shadow takes exactly what the glass leaves of a pixel.
+    float panelDist = panelSDF(groundPos, halfSize);
+    if (maskPanel > 2.5) {
+        shadow *= 1.0 - glassCoverage(panelDist, 1.0 / length(vec2(dFdx(groundPos.x), dFdy(groundPos.x))));
+    } else if (maskPanel > 1.5) {
         float px = max(length(vec2(dFdx(panelDist), dFdy(panelDist))), 1e-4);
         shadow *= clamp(0.5 + panelDist / px, 0.0, 1.0);
     } else if (maskPanel > 0.5) {

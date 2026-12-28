@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 #include <numeric>
 
 namespace krema
@@ -148,6 +149,13 @@ inline int surfaceHeight(int iconSize, int padding, double maxZoomFactor, int to
     const int bottomOverflow = floatingPadding;
 
     return dockHeight + topOverflow + bottomOverflow;
+}
+
+/// At least as much as parabolic zoom can add to either end of the panel: the
+/// Gaussian summed over the icons is below its integral plus its peak.
+inline int maxZoomGrowth(int iconSize, double maxZoomFactor, double spread)
+{
+    return static_cast<int>(std::ceil(iconSize * std::max(maxZoomFactor - 1.0, 0.0) * (std::sqrt(2.0 * std::numbers::pi) * spread + 1.0)));
 }
 
 /// Height of the visible panel bar (icon + padding + floating gap).

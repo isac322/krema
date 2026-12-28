@@ -75,6 +75,14 @@ if [ -n "${KREMA_TEST_KWIN_EFFECTS:-}" ]; then
     cp -R "$KREMA_TEST_KWIN_EFFECTS"/. "$XDG_DATA_HOME/kwin/effects/"
     export KWIN_EFFECTS_FORCE_ANIMATIONS=1
 fi
+
+# Optional plugin directory of the build, for the effect Krema ships
+# (kwin/effects/plugins below it). Its test reads pixels from KWin's screenshots.
+if [ -n "${KREMA_TEST_KWIN_PLUGINS:-}" ]; then
+    export QT_PLUGIN_PATH="$KREMA_TEST_KWIN_PLUGINS${QT_PLUGIN_PATH:+:$QT_PLUGIN_PATH}"
+    export KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1
+fi
+
 # Tests may read what KWin scripts and effects log (console.* -> "js").
 export KREMA_TEST_KWIN_LOG="$scratch/kwin.log"
 output_count=${KREMA_TEST_OUTPUT_COUNT:-2}

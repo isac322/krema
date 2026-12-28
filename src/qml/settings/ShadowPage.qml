@@ -264,7 +264,8 @@ SettingsPage {
                 ShaderEffect {
                     property real panelWidth: tileDock.width / tileDock.unit
                     property real panelHeight: tileDock.height / tileDock.unit
-                    property real cornerRadius: Math.min(DockSettings.cornerRadius, panelWidth / 2, panelHeight / 2)
+                    property real cornerRadius: Math.min(tileDock.glass ? tileDock.glassRadius : tileDock.cornerRadius,
+                                                         panelWidth / 2, panelHeight / 2)
                     visible: elevation > 0
                     property real elevation: tileDock.panelElevation
                     property real lightX: mood.lightX
@@ -278,7 +279,7 @@ SettingsPage {
                     property real shadowA: mood.intensity
                     property real margin: ShadowGeometry.projectedMargin(
                         panelWidth, panelHeight, elevation, lightX, lightY, lightZ, lightRadius)
-                    property real maskPanel: DockSettings.borderEnabled ? 2 : 1
+                    property real maskPanel: tileDock.glass ? 3 : tileDock.borderEnabled ? 2 : 1
 
                     anchors.centerIn: parent
                     width: panelWidth + margin * 2

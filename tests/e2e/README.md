@@ -220,7 +220,9 @@ Quick reference: which scenarios to re-run when a source file changes.
 | `src/qml/SettingsDialog.qml` | 04, 06 |
 | `src/shell/settingshistory.*` | 06 |
 | `src/shell/settingswindow.*` | 04, 06, 07 |
-| `src/qml/PanelBackground.qml` (also the Acrylic preview popup), `src/style/backgroundstyle.*`, `src/style/systemcolors.*` | 06 (SET-004, SET-007, SET-029) |
+| `src/qml/PanelBackground.qml` (also the Acrylic preview popup), `src/style/backgroundstyle.*`, `src/style/systemcolors.*` | 06 (SET-004, SET-007, SET-029, SET-036) |
+| `src/kwin/liquidglass/*`, `src/shell/glassbackdrop.*`, `src/protocols/krema-liquid-glass-v1.xml` | 06 (SET-036), 07 (the glass follows a dock that hides) |
+| `src/qml/panelshape.js`, `src/qml/shaders/liquid_glass.glsl` and the shaders that include it | 06 (SET-004, SET-018, SET-029, SET-036) |
 | `src/shell/dockview.*` | 02, 05, 06 (SET-021), 07 (VIS-004, VIS-009, VIS-010) |
 | `src/shell/draglayer.*` | 05 |
 | `src/models/dockmodel.*` | 01, 02, 03, 04, 05, 06 |

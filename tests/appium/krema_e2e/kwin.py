@@ -472,6 +472,21 @@ def compositing_type() -> str:
     return "unknown"
 
 
+def version() -> tuple[int, ...]:
+    info = dbus.call("org.kde.KWin", "/KWin", "org.kde.KWin", "supportInformation")
+    line = next(line for line in info.splitlines() if line.startswith("KWin version:"))
+    return tuple(int(part) for part in line.split(":", 1)[1].strip().split("."))
+
+
+def effect_supported(name: str) -> bool:
+    """Whether KWin has the effect ``name`` and can run it, loaded or not."""
+    return bool(dbus.call("org.kde.KWin", "/Effects", "org.kde.kwin.Effects", "isEffectSupported", "s", name))
+
+
+def loaded_effects() -> list[str]:
+    return list(dbus.get_property("org.kde.KWin", "/Effects", "org.kde.kwin.Effects", "loadedEffects"))
+
+
 def can_capture() -> bool:
     """Whether ScreenShot2 and screencasting (KPipeWire thumbnails) work."""
     return compositing_type() != "QPainter"

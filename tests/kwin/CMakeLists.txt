@@ -117,6 +117,24 @@ target_link_libraries(krema_background_blur_tests PRIVATE
     krema_lib
 )
 
+add_executable(krema_liquid_glass_tests
+    test_liquid_glass.cpp
+)
+
+kde_target_enable_exceptions(krema_liquid_glass_tests PRIVATE)
+
+target_link_libraries(krema_liquid_glass_tests PRIVATE
+    Catch2::Catch2
+    Qt6::GuiPrivate
+    Qt6::Test
+    krema_lib
+)
+
+# The test loads the plugin into KWin instead of linking it.
+if(TARGET krema_liquidglass)
+    add_dependencies(krema_liquid_glass_tests krema_liquidglass)
+endif()
+
 add_executable(krema_tooltip_tests
     test_tooltip_geometry.cpp
 )
@@ -291,6 +309,14 @@ if(KWIN_WAYLAND_EXECUTABLE AND DBUS_DAEMON_EXECUTABLE AND KREMA_TEST_PYTHON_EXEC
         LAUNCHER ${KREMA_RUN_WITH_KWIN}
         PROPERTIES TIMEOUT 300 ENVIRONMENT "KREMA_TEST_OUTPUT_COUNT=3"
     )
+    # Skipped without the effect or without OpenGL.
+    # Each case needs a KWin and a GlassManager that have not seen the effect.
+    krema_discover_grouped_tests(krema_liquid_glass_tests
+        GROUPS 99
+        PREFIX krema_liquid_glass_tests
+        LAUNCHER ${KREMA_RUN_WITH_KWIN}
+        PROPERTIES TIMEOUT 300 ENVIRONMENT "KREMA_TEST_KWIN_PLUGINS=${CMAKE_BINARY_DIR}/bin"
+    )
 else()
-    message(STATUS "kwin_wayland, dbus-daemon or python3 not found: krema_kwin_tests, krema_selected_output_tests, krema_grouped_activation_tests, krema_task_icons_tests, krema_launch_in_place_tests, krema_showdesktop_tests, krema_minimize_reveal_tests, krema_background_blur_tests, krema_tooltip_tests, krema_hittest_tests, krema_preview_tests, krema_delegate_geometry_tests, krema_panel_margin_tests, krema_icon_shadow_tests, krema_kwin_script_tests and krema_window_hider_tests are built but not registered with CTest")
+    message(STATUS "kwin_wayland, dbus-daemon or python3 not found: krema_kwin_tests, krema_selected_output_tests, krema_grouped_activation_tests, krema_task_icons_tests, krema_launch_in_place_tests, krema_showdesktop_tests, krema_minimize_reveal_tests, krema_background_blur_tests, krema_liquid_glass_tests, krema_tooltip_tests, krema_hittest_tests, krema_preview_tests, krema_delegate_geometry_tests, krema_panel_margin_tests, krema_icon_shadow_tests, krema_kwin_script_tests and krema_window_hider_tests are built but not registered with CTest")
 endif()

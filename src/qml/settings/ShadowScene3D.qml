@@ -185,7 +185,7 @@ FocusScope {
     readonly property real panelThickness: DockSettings.iconSize + 2 * Kirigami.Units.largeSpacing
     readonly property real panelW: dockMiniature.vertical ? panelThickness : dockMiniature.restLengthReal
     readonly property real panelH: dockMiniature.vertical ? dockMiniature.restLengthReal : panelThickness
-    readonly property real panelRadius: Math.min(DockSettings.cornerRadius, panelW / 2, panelH / 2)
+    readonly property real panelRadius: Math.min(dockMiniature.cornerRadius, panelW / 2, panelH / 2)
     // Thinner under the risen camera, for the same reason as liftScale.
     // Without a panel the icons, and a border, lie just above the ground's layers.
     readonly property real bodyThickness: noPanel ? 1.2 : Math.max(3, frameW * 0.009) * (1 - 0.5 * cameraRise)
@@ -1074,7 +1074,7 @@ FocusScope {
             // until the dock is dragged; the grip shows hover and focus.
             Rectangle {
                 anchors.fill: parent
-                visible: !root.noPanel && (!DockSettings.borderEnabled || root.dragMode === "elevation")
+                visible: !root.noPanel && (!dockMiniature.borderEnabled || root.dragMode === "elevation")
                 radius: root.panelRadius * dockSource.unit
                 color: "transparent"
                 border.width: root.activeTarget === "elevation" ? 2.5 : 1.5

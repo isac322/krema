@@ -1,0 +1,18 @@
+<!DOCTYPE RCC>
+<RCC version="1.0">
+    <!-- KWin 6.6 loads NAME_core.frag, later versions NAME.frag. -->
+    <qresource prefix="/effects/krema_liquidglass">
+        <file>shaders/glass.vert</file>
+        <file alias="shaders/glass_core.vert">shaders/glass.vert</file>
+        <file>shaders/glass.frag</file>
+        <file alias="shaders/glass_core.frag">shaders/glass.frag</file>
+        <file>shaders/backdrop.frag</file>
+        <file alias="shaders/backdrop_core.frag">shaders/backdrop.frag</file>
+        <file>shaders/pyramid.frag</file>
+        <file alias="shaders/pyramid_core.frag">shaders/pyramid.frag</file>
+    </qresource>
+    <!-- KWin resolves #include in shaders below this prefix. -->
+    <qresource prefix="/opengl">
+        <file alias="liquid_glass.glsl">../../qml/shaders/liquid_glass.glsl</file>
+    </qresource>
+</RCC>

@@ -1522,6 +1522,42 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             compare(resting(), place)
         }
 
+        function test_onlyGlassHidesWithoutFading_data() {
+            return [
+                { tag: "Match Plasma", style: 0, fades: true },
+                { tag: "Liquid Glass", style: 4, fades: false }
+            ]
+        }
+
+        // Half faded glass would show what is behind it twice.
+        function test_onlyGlassHidesWithoutFading(data) {
+            DockView.backgroundStyleType = data.style
+            addTasks(["A"])
+            const panel = T.named(makeDock(1), "dockBackground").parent
+            tryVerify(() => panel.animationsReady)
+            let changes = []
+            panel.opacityChanged.connect(() => changes.push({ opacity: panel.opacity, reveal: panel.revealFraction }))
+
+            DockVisibility.dockVisible = false
+            tryCompare(panel, "revealFraction", 0)
+            tryCompare(panel, "opacity", 0)
+            compare(changes.some(c => c.opacity > 0 && c.opacity < 1), data.fades)
+            if (!data.fades) {
+                compare(changes.length, 1)
+                compare(changes[0].reveal, 0, "gone before the slide ended")
+            }
+
+            changes = []
+            DockVisibility.dockVisible = true
+            tryCompare(panel, "revealFraction", 1)
+            tryCompare(panel, "opacity", 1)
+            compare(changes.some(c => c.opacity > 0 && c.opacity < 1), data.fades)
+            if (!data.fades) {
+                compare(changes.length, 1)
+                verify(changes[0].reveal < 0.5, "missing while it slid in")
+            }
+        }
+
         function test_separatedParabolicHoverPreservesGapAndRestProxy_data() {
             return dockEdges()
         }

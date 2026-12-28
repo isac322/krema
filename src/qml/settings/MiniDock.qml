@@ -7,6 +7,7 @@ import QtQuick.Effects
 import org.kde.kirigami as Kirigami
 import com.bhyoo.krema 1.0
 import ".."
+import "../panelshape.js" as PanelShape
 import "dockapps.js" as DockApps
 
 // Lifelike miniature of the dock: real theme icons on the panel background,
@@ -45,16 +46,22 @@ Item {
     property real zoomSpreadFactor: DockSettings.zoomSpreadFactor
     property real iconScale: DockSettings.iconScale
     property bool iconNormalization: DockSettings.iconNormalization
-    property real cornerRadius: DockSettings.cornerRadius
+    /// Radius of an outline around the panel, in real pixels. Liquid Glass
+    /// has smoother corners than a Rectangle can draw; this comes closest.
+    property real cornerRadius: glass ? PanelShape.circleRadius(glassRadius) : DockSettings.cornerRadius
+    /// Liquid Glass bends what is behind it. Without KWin's effect the dock
+    /// only has a tone over a plain blur; until the style is chosen, its
+    /// preview shows what it normally becomes, since KWin loads the effect then.
+    property bool glassRefracts: SettingsWindow.glassRefracts || DockSettings.backgroundStyle !== 4
     property bool floating: DockSettings.floating
     property int floatingMargin: DockSettings.floatingMargin
-    /// 0 Panel Inherit, 1 Transparent, 2 Tinted, 3 Acrylic.
+    /// 0 Panel Inherit, 1 Transparent, 2 Tinted, 3 Acrylic, 4 Liquid Glass.
     property int backgroundStyle: DockSettings.backgroundStyle
     property real backgroundOpacity: DockSettings.backgroundOpacity
     property bool useAccentColor: DockSettings.useAccentColor
     property bool useSystemColor: DockSettings.useSystemColor
     property color tintColor: DockSettings.tintColor
-    property bool borderEnabled: DockSettings.borderEnabled
+    property bool borderEnabled: DockSettings.borderEnabled && !glass
     property real borderWidth: DockSettings.borderWidth
     /// 0 System header, 1 Accent, 2 Custom.
     property int borderColorSource: DockSettings.borderColorSource
@@ -73,7 +80,7 @@ Item {
     property real panelElevation: backgroundStyle === 1 ? 0 : DockSettings.shadowElevation
     property real iconElevation: DockSettings.shadowEnabled ? DockSettings.shadowIconElevation : 0
     /// See IconShadowLayer.
-    property bool panelCatches: background.panelColor.a > 0
+    property bool panelCatches: glass || background.panelColor.a > 0
     property bool desktopCatches: true
     property bool footprintShown: true
     property bool shadedUnderPanel: false
@@ -173,6 +180,9 @@ Item {
     property int zoomOutEasing: zoomProfile.zoomOutEasingType
 
     readonly property bool vertical: edge === 2 || edge === 3
+    readonly property bool glass: backgroundStyle === 4
+    /// Radius of the continuous corners of Liquid Glass, in real pixels.
+    readonly property real glassRadius: PanelShape.panelRadius(4, 0, iconSize + 2 * Kirigami.Units.largeSpacing)
     readonly property int count: _icons.length
     readonly property int middleIndex: Math.floor(count / 2)
     /// Icon the measurement markers refer to.
@@ -421,12 +431,16 @@ Item {
         id: background
         opacity: dock.panelShown ? 1 : 0
 
-        readonly property bool blurred: (dock.backgroundStyle === 0 || dock.backgroundStyle === 3) && dock.backdrop !== null
+        readonly property bool refracting: dock.glass && dock.glassRefracts && dock.backdrop !== null
+        readonly property bool blurred: (dock.backgroundStyle === 0 || dock.backgroundStyle === 3 || (dock.glass && !dock.glassRefracts))
+            && dock.backdrop !== null
         readonly property color baseColor: dock.backgroundStyle === 2 && !dock.useSystemColor
             ? dock.tintColor
             : (dock.useAccentColor ? SettingsWindow.accentPanelColor : SettingsWindow.systemPanelColor)
-        readonly property color panelColor: Qt.alpha(baseColor, dock.backgroundStyle === 1 ? 0.0 : dock.backgroundOpacity)
-        readonly property real radius: Math.min(dock.thickness / 2, dock.cornerRadius * dock.unit)
+        readonly property color panelColor: Qt.alpha(baseColor, dock.backgroundStyle === 1 || dock.glass ? 0.0 : dock.backgroundOpacity)
+        readonly property real radius: Math.min(dock.thickness / 2, (dock.glass ? dock.glassRadius : dock.cornerRadius) * dock.unit)
+        // The glass bends in what lies this far around the panel.
+        readonly property real backdropMargin: refracting ? 24 * dock.unit : 0
         // At least one pixel, so the border stays visible in small previews.
         readonly property real strokeWidth: Math.max(1, dock.borderWidth * dock.unit)
 
@@ -443,38 +457,48 @@ Item {
         ShaderEffectSource {
             id: backdropSource
             visible: false
-            sourceItem: background.blurred ? dock.backdrop : null
-            sourceRect: Qt.rect(dock.x + background.x, dock.y + background.y, background.width, background.height)
+            sourceItem: background.blurred || background.refracting ? dock.backdrop : null
+            sourceRect: Qt.rect(dock.x + background.x - background.backdropMargin, dock.y + background.y - background.backdropMargin,
+                                background.width + 2 * background.backdropMargin, background.height + 2 * background.backdropMargin)
+            // The glass takes its blur from the mipmaps.
+            mipmap: background.refracting
         }
 
-        // Blur only the fill, not what shows through a translucent border
-        // (computeBlurRegion() in the dock).
-        Item {
-            id: backgroundMask
+        // Created with the blur: a MultiEffect that exists before its mask
+        // has a layer draws nothing.
+        Loader {
             anchors.fill: parent
-            visible: false
-            layer.enabled: background.blurred
+            active: background.blurred
+            sourceComponent: Item {
+                // Blur only the fill, not what shows through a translucent
+                // border (computeBlurRegion() in the dock).
+                Item {
+                    id: backgroundMask
+                    anchors.fill: parent
+                    visible: false
+                    layer.enabled: true
 
-            Rectangle {
-                anchors.fill: parent
-                anchors.margins: dock.borderEnabled ? background.strokeWidth : 0
-                radius: Math.max(0, background.radius - anchors.margins)
-                color: Kirigami.Theme.textColor
+                    Rectangle {
+                        anchors.fill: parent
+                        anchors.margins: dock.borderEnabled ? background.strokeWidth : 0
+                        radius: Math.max(0, Math.min(dock.thickness / 2, dock.cornerRadius * dock.unit) - anchors.margins)
+                        color: Kirigami.Theme.textColor
+                    }
+                }
+
+                MultiEffect {
+                    anchors.fill: parent
+                    source: backdropSource
+                    autoPaddingEnabled: false
+                    blurEnabled: true
+                    blur: 1.0
+                    blurMax: 32
+                    maskEnabled: true
+                    maskSource: backgroundMask
+                    maskThresholdMin: 0.5
+                    maskSpreadAtMin: 1.0
+                }
             }
-        }
-
-        MultiEffect {
-            anchors.fill: parent
-            visible: background.blurred
-            source: backdropSource
-            autoPaddingEnabled: false
-            blurEnabled: true
-            blur: 1.0
-            blurMax: 32
-            maskEnabled: true
-            maskSource: backgroundMask
-            maskThresholdMin: 0.5
-            maskSpreadAtMin: 1.0
         }
 
         // The dock's own surface.
@@ -482,6 +506,12 @@ Item {
             anchors.fill: parent
             fillColor: background.panelColor
             acrylic: dock.backgroundStyle === 3
+            glassMode: !dock.glass ? PanelBackground.NoGlass
+                : background.refracting ? PanelBackground.Preview : PanelBackground.Overlay
+            glassBackdrop: backdropSource
+            glassLight: SettingsWindow.glassLight
+            glassDiffusion: DockSettings.glassDiffusion
+            glassUnit: dock.unit
             cornerRadius: background.radius
             borderEnabled: dock.borderEnabled
             borderWidth: background.strokeWidth

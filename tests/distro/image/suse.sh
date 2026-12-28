@@ -92,6 +92,11 @@ family_toolchain() {
 # zypper has no builddep: install the spec's missing BuildRequires as
 # capabilities. `rpmspec` evaluates %if suse_version, so the correct
 # ninja/ninja-build alternative is picked.
+#
+# The Liquid Glass effect works in the KWin minor version it was built for. The
+# builder and the runtime image of Leap therefore need the same one: cmake(KWin)
+# belongs in the builder image. Installed at job time, it can be newer than the
+# KWin of the runtime image.
 family_builddeps() {
     missing=$(rpm_missing_buildreqs)
     if [ -z "$missing" ]; then

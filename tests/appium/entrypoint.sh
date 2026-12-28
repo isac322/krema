@@ -77,6 +77,8 @@ stamp() { date +%s.%N; }
 elapsed() { awk -v a="$1" -v b="$(stamp)" 'BEGIN { printf "%.1f", b - a }'; }
 
 mkdir -p /artifacts
+
+kwin_plugins=
 if [ -n "${KREMA_E2E_BINARY:-}" ]; then
     [ -x "$KREMA_E2E_BINARY" ] || { echo "KREMA_E2E_BINARY=$KREMA_E2E_BINARY is not an executable" >&2; exit 1; }
     echo "[e2e] krema under test: $KREMA_E2E_BINARY${KREMA_E2E_DISTRO:+ ($KREMA_E2E_DISTRO)}"
@@ -110,7 +112,16 @@ else
         tail -n 80 /artifacts/krema-build.log
         exit 1
     fi
-    echo "[e2e] krema build: $(elapsed "$t0")s"
+    # Krema's KWin effect, which CMake leaves out when it does not support the
+    # image's KWin. Asked after the build above, which updated the targets.
+    if cmake --build /build --target help | grep -q '^krema_liquidglass:'; then
+        if ! cmake --build /build --target krema_liquidglass >>/artifacts/krema-build.log 2>&1; then
+            tail -n 80 /artifacts/krema-build.log
+            exit 1
+        fi
+        kwin_plugins=/build/bin
+    fi
+    echo "[e2e] krema build: $(elapsed "$t0")s${kwin_plugins:+ (with the KWin effect)}"
 
     KREMA_E2E_BINARY=$(find /build -type f -name krema -perm -u+x -path '*/bin/*' | head -n 1)
     [ -n "$KREMA_E2E_BINARY" ] || { echo "krema binary not found under /build" >&2; exit 1; }
@@ -198,6 +209,9 @@ if [ -n "${KREMA_E2E_DISTRO:-}" ]; then
     export KWIN_WAYLAND_NO_PERMISSION_CHECKS=0
 fi
 export LANGUAGE=C
+if [ -n "$kwin_plugins" ]; then
+    export QT_PLUGIN_PATH="$kwin_plugins${QT_PLUGIN_PATH:+:$QT_PLUGIN_PATH}"
+fi
 
 # run.rb only aborts when the nested kwin_wayland ends, without saying how,
 # and a crashing KWin may print nothing at all (seen on openSUSE). This shim

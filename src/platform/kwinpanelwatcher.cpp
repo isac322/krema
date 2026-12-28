@@ -71,6 +71,7 @@ function report() {
             geometry: rectOf(screens[i].geometry),
             free: rectOf(workspace.clientArea(KWin.MaximizeArea, screens[i], workspace.currentDesktop)),
             anchor: null,
+            dock: null,
             panels: []
         };
     }
@@ -88,6 +89,8 @@ function report() {
         if (w.pid === kremaPid) {
             if (frame[2] <= 3 && frame[3] <= 3) {
                 entry.anchor = frame;
+            } else {
+                entry.dock = frame;
             }
         } else {
             entry.panels.push(frame);
@@ -273,11 +276,13 @@ std::optional<KWinPanelWatcher::OutputPanels> outputFrom(const QJsonValue &value
     const auto free = rectFrom(entry.value(QStringLiteral("free")));
     const QJsonValue anchorValue = entry.value(QStringLiteral("anchor"));
     const auto anchor = anchorValue.isNull() ? QRect() : rectFrom(anchorValue);
+    const QJsonValue dockValue = entry.value(QStringLiteral("dock"));
+    const auto dock = dockValue.isNull() ? QRect() : rectFrom(dockValue);
     const QJsonValue panels = entry.value(QStringLiteral("panels"));
-    if (!geometry || !free || !anchor || !panels.isArray()) {
+    if (!geometry || !free || !anchor || !dock || !panels.isArray()) {
         return std::nullopt;
     }
-    KWinPanelWatcher::OutputPanels output{*geometry, *free, *anchor, {}};
+    KWinPanelWatcher::OutputPanels output{.geometry = *geometry, .free = *free, .anchor = *anchor, .panels = {}, .dock = *dock};
     const QJsonArray list = panels.toArray();
     output.panels.reserve(list.size());
     for (const QJsonValue &v : list) {

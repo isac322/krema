@@ -22,6 +22,7 @@ namespace krema
 class DockVisibilityController;
 class KWinPanelWatcher;
 class DragLayer;
+class GlassBackdrop;
 class PointerFocusTracker;
 class ScreenSettings;
 class TaskIconProvider;
@@ -41,6 +42,11 @@ class DockView : public QQuickView
     Q_PROPERTY(QColor backgroundColor READ backgroundColor NOTIFY backgroundColorChanged)
     Q_PROPERTY(QColor borderColor READ borderColor NOTIFY borderColorChanged)
     Q_PROPERTY(int backgroundStyleType READ backgroundStyleType NOTIFY backgroundStyleTypeChanged)
+    /// Whether Liquid Glass is light, after the color scheme.
+    Q_PROPERTY(bool glassLight READ glassLight NOTIFY glassLightChanged)
+    /// Whether Liquid Glass is below the surface, drawn by KWin or by Krema (see
+    /// GlassBackdrop). Else QML draws its tones.
+    Q_PROPERTY(bool glassBelow READ glassBelow NOTIFY glassBelowChanged)
     Q_PROPERTY(int floatingPadding READ floatingPadding NOTIFY floatingPaddingChanged)
     Q_PROPERTY(qreal displayedEdgeDistance READ displayedEdgeDistance WRITE setDisplayedEdgeDistance NOTIFY displayedEdgeDistanceChanged)
     Q_PROPERTY(int shadowOverflow READ shadowOverflow NOTIFY shadowOverflowChanged)
@@ -90,6 +96,8 @@ public:
     [[nodiscard]] int backgroundStyleType() const;
     /// Height of the panel above the desktop as its shadow shows it: 0 for Transparent.
     [[nodiscard]] int panelElevation() const;
+    [[nodiscard]] bool glassLight() const;
+    [[nodiscard]] bool glassBelow() const;
     [[nodiscard]] int floatingPadding() const;
     [[nodiscard]] qreal displayedEdgeDistance() const;
     void setDisplayedEdgeDistance(qreal distance);
@@ -202,7 +210,7 @@ public:
                                        qreal maxEdge) const;
 
     /// Report the panel fill inside the border as drawn (surface frame,
-    /// logical pixels). With a border it is the blur region.
+    /// logical pixels). With a border or Liquid Glass it is the blur region.
     Q_INVOKABLE void setFillRect(const QRectF &rect, qreal cornerRadius);
 
     /// See the pointerInside property.
@@ -217,12 +225,17 @@ public Q_SLOTS:
     void applyBackgroundStyle();
     /// Move the blur behind the panel after the panel rect changed.
     void updateBackgroundRegion();
+    void updateGlassMaterial();
+    /// Tell the glass where the panel can go.
+    void updateGlassPlace();
     void bumpIconCacheVersion();
 
 Q_SIGNALS:
     void backgroundColorChanged();
     void borderColorChanged();
     void backgroundStyleTypeChanged();
+    void glassLightChanged();
+    void glassBelowChanged();
     void floatingPaddingChanged();
     void shadowOverflowChanged();
     void iconCacheVersionChanged();
@@ -244,6 +257,10 @@ protected:
 
 private:
     void updateCompositorEffects();
+    /// Whether the blur region is the reported fill rather than the panel rect.
+    [[nodiscard]] bool blursFill() const;
+    /// Whether the background style needs KWin's blur.
+    [[nodiscard]] bool blursBehind() const;
     /// Depth the in-scene tooltip needs past the panel.
     [[nodiscard]] int tooltipReserve() const;
     /// Never let a drag end as Move: its source may then delete the files.
@@ -267,6 +284,7 @@ private Q_SLOTS:
 private:
     std::unique_ptr<DockPlatform> m_platform;
     WindowHider *m_hider;
+    GlassBackdrop *m_glass;
     bool m_shown = true;
     bool m_recreating = false;
     bool m_awaitingPanels = false; // not shown yet, see initialize()
@@ -304,6 +322,8 @@ private:
     int m_rowSeparator = 0;
     DockPlatform::Edge m_edge = DockPlatform::Edge::Bottom;
     std::shared_ptr<KWinPanelWatcher> m_panelWatcher;
+    /// Set while Krema draws the glass, which needs the place of the surface.
+    std::shared_ptr<KWinPanelWatcher> m_placeWatcher;
     QMetaObject::Connection m_screenGeometryConnection;
     PanelInset m_panelInset;
     int m_surfaceFloatingPadding = -1;
@@ -311,6 +331,7 @@ private:
     std::unique_ptr<DragLayer> m_dragLayer;
     QRectF m_fillRect;
     qreal m_fillRadius = 0;
+    bool m_blurred = false;
 
     static constexpr int s_padding = 8;
     /// Minimum tooltip reserve; covers the tooltip height above/below a horizontal panel.

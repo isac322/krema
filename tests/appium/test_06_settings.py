@@ -679,7 +679,7 @@ def test_set004_acrylic_background_applies_live(krema: Krema, apps: TestWindows)
 
     open_settings(krema)
     open_page(krema, "Look")
-    assert card_names(krema, "Style") == ["Match Plasma", "Transparent", "Tinted", "Acrylic"]
+    assert card_names(krema, "Style") == ["Match Plasma", "Transparent", "Tinted", "Acrylic", "Liquid Glass"]
     assert current_card(krema, "Style") == "Match Plasma"
     pick(krema, "Style", "Acrylic")
     wait_until(lambda: config_value(krema, "BackgroundStyle") == "3", message="kremarc BackgroundStyle=3")
@@ -698,6 +698,130 @@ def test_set004_acrylic_background_applies_live(krema: Krema, apps: TestWindows)
     m0, m1 = mean(before), mean(after)
     assert max(abs(a - b) for a, b in zip(m0, m1)) < 16, f"acrylic tint should keep the panel colour: {m0} -> {m1}"
     assert settings_windows(krema), "style change must not close Settings"
+
+
+# --------------------------------------------------------------- Liquid Glass
+def look_controls(krema: Krema, controls: dict[str, str]) -> set[str]:
+    """Which of ``controls`` (name: xpath) the Look page shows from its top to
+    the icon opacities. AT-SPI reports a hidden control like one that is
+    scrolled away, so the page is scrolled past all of them."""
+    view = page_viewport(krema)
+    # The page's left margin is empty for its whole height.
+    wheel_at = krema.to_screen(Rect(view.x + 8, view.y + view.height // 2, 1, 1), "settings")[:2]
+    end = krema.wait_for(f"{SETTINGS}//slider[@name='Active window icon opacity']")
+    elements = {name: krema.find_all(xpath) for name, xpath in controls.items()}
+    seen: set[str] = set()
+
+    # A control its page hides has no AT-SPI Component, so no rect to read.
+    def shown() -> dict[str, list[Rect]]:
+        return {name: [Rect.of(el) for el in found if has_state(el, "showing")] for name, found in elements.items()}
+
+    inp.scroll(*wheel_at, dy=-15 * 40)
+    for _ in range(40):
+        seen |= {name for name, rects in wait_stable(shown, duration=0.3).items() if rects}
+        if has_state(end, "showing"):
+            return seen
+        inp.scroll(*wheel_at, dy=15)
+    raise AssertionError("the end of the panel settings is out of reach")
+
+
+@pytest.mark.kremarc({"PinnedLaunchers": [], "BackgroundStyle": 4})
+def test_set_liquid_glass_needs_kwin_6_6(krema: Krema, apps: TestWindows) -> None:
+    """On an older KWin the card is there, says why it is of no use and cannot be
+    chosen. A choice from before stays saved, with the blur in its place."""
+    if kwin.version() >= (6, 6):
+        pytest.skip("KWin is new enough for Liquid Glass")
+    apps.open("Alpha")
+    open_settings(krema)
+    open_page(krema, "Look")
+    card = card_xpath("Style", "Liquid Glass")
+    running = ".".join(map(str, kwin.version()))
+    krema.wait_for(f"{card}[@description='Needs KWin 6.6 or newer. This is KWin {running}.']")
+    assert current_card(krema, "Style") == "Liquid Glass"
+    scroll_into_view(krema, f"{SETTINGS}//*[contains(@name, 'Bending and diffusion need KWin')]")
+    assert config_value(krema, "BackgroundStyle") == "4"
+
+    pick(krema, "Style", "Acrylic")
+    wait_until(lambda: config_value(krema, "BackgroundStyle") == "3", message="kremarc BackgroundStyle=3")
+    click_el(krema, scroll_into_view(krema, card))
+    holds(lambda: config_value(krema, "BackgroundStyle") == "3", 1.0, "the unavailable style was saved")
+    assert current_card(krema, "Style") == "Acrylic"
+    close_settings(krema)
+
+
+@pytest.mark.kremarc({"PinnedLaunchers": [], "BorderEnabled": True})
+def test_set_liquid_glass_applies_live(krema: Krema, apps: TestWindows) -> None:
+    """The material brings its own colour, corners and rim: it replaces their
+    controls with Diffusion, and the other styles get them back unchanged.
+    KWin's effect draws the glass, or else Krema from a stream of the screen in
+    buffers of the GPU. Diffusion needs one of them; a note says so without."""
+    if kwin.version() < (6, 6):
+        pytest.skip("Liquid Glass needs KWin 6.6")
+    requires_capture()
+    apps.open("Alpha")
+    krema.move_away()
+    before = mean(panel_band(krema, "glass-before"))
+    open_settings(krema)
+    open_page(krema, "Look")
+
+    diffusion = f"{SETTINGS}//slider[@name='Diffusion']"
+    others = {"opacity", "panel colour", "border", "border width", "corner radius"}
+    controls = {
+        "diffusion": diffusion,
+        "opacity": f"{SETTINGS}//slider[@name='Opacity']",
+        "panel colour": card_xpath("Panel color"),
+        "border": card_xpath("Panel border"),
+        "border width": f"{SETTINGS}//slider[@name='Border width']",
+        "corner radius": f"{SETTINGS}//slider[@name='Corner radius']",
+    }
+
+    assert look_controls(krema, controls) == others
+
+    effect = "krema_liquidglass_" + "_".join(map(str, kwin.version()[:3]))
+    supported = kwin.effect_supported(effect)
+    pick(krema, "Style", "Liquid Glass")
+    wait_until(lambda: config_value(krema, "BackgroundStyle") == "4", message="kremarc BackgroundStyle=4")
+    if supported:
+        wait_until(lambda: effect in kwin.loaded_effects(), message="Krema to load its KWin effect")
+    assert look_controls(krema, controls) == {"diffusion"}
+
+    # Black shows through as 13 (dark) or 38 (light glass), whoever draws it, and
+    # with the blur that stands in for it.
+    inp.move(W - 20, H // 3)
+
+    def glassy():
+        color = mean(panel_band(krema, "glass"))
+        return color if max(color) < 60 else None
+
+    after = wait_until(glassy, timeout=5, message="the black desktop shows through the glass")
+    assert max(before) - max(after) > 60, f"the panel kept its colour: {before} -> {after}"
+
+    note = f"{SETTINGS}//*[contains(@name, 'Bending and diffusion need KWin')]"
+    bends = has_state(scroll_into_view(krema, diffusion), "enabled")
+    if effect in kwin.loaded_effects():
+        assert bends, "Diffusion is disabled although KWin draws the glass"
+    if bends:
+        slider = focus_slider(krema, diffusion)
+        assert slider_value(slider) == 0.5
+        assert not any(has_state(el, "showing") for el in krema.find_all(note))
+        inp.key("right")
+        wait_until(lambda: float(config_value(krema, "GlassDiffusion") or 0.5) == 0.51, message="diffusion saved")
+    else:
+        scroll_into_view(krema, note)
+        slider = scroll_into_view(krema, diffusion)
+        assert not has_state(slider, "enabled")
+        # Beside the knob, where a click on an enabled track sets a value.
+        r = krema.screen_rect(slider, "settings")
+        inp.click(r.x + r.width // 4, r.center[1])
+        holds(lambda: config_value(krema, "GlassDiffusion") is None, 1.0, "a disabled Diffusion was saved")
+        assert slider_value(krema.wait_for(diffusion)) == 0.5
+
+    pick(krema, "Style", "Acrylic")
+    wait_until(lambda: config_value(krema, "BackgroundStyle") == "3", message="kremarc BackgroundStyle=3")
+    assert look_controls(krema, controls) == others
+    assert current_card(krema, "Panel border") == "Outline"
+    assert config_value(krema, "BorderEnabled") == "true"
+    close_settings(krema)
 
 
 # ------------------------------------------------------------------- SET-005

@@ -8,6 +8,7 @@ import org.kde.taskmanager as TaskManager
 import com.bhyoo.krema 1.0
 import "shadowgeometry.js" as ShadowGeometry
 import "externaldrop.js" as ExternalDrop
+import "panelshape.js" as PanelShape
 
 /**
  * Main dock container.
@@ -1688,7 +1689,7 @@ Item {
         property real shadowB: _shadowColor.b
         property real shadowA: DockSettings.shadowIntensity
         property real margin: _margin
-        property real maskPanel: DockSettings.borderEnabled ? 2 : 1
+        property real maskPanel: dockBackground.glass ? 3 : DockSettings.borderEnabled ? 2 : 1
 
         // Compute shadow margin: how far the shadow can extend beyond the panel
         // The panel dimensions are part of the projective overhang, so this
@@ -1783,7 +1784,9 @@ Item {
         // already smoothed by dockPanel.zoomAmount.
         PanelBackground {
             id: dockBackground
+            objectName: "dockBackground" // DockView looks it up
             z: -1
+            readonly property bool glass: DockView.backgroundStyleType === 4
             readonly property real leadingGrowth: (dockPanel.zoomLayout.leadingGrowth ?? 0)
                 - dockPanel.closedGap / 2
             readonly property real trailingGrowth: (dockPanel.zoomLayout.trailingGrowth ?? 0)
@@ -1814,9 +1817,13 @@ Item {
             y: _top - dockPanel.y
             width: _right - _left
             height: _bottom - _top
-            cornerRadius: DockSettings.cornerRadius
+            cornerRadius: PanelShape.panelRadius(DockView.backgroundStyleType, DockSettings.cornerRadius, dockPanel.restThickness)
             fillColor: DockView.backgroundColor
             acrylic: DockView.backgroundStyleType === 3
+            glassMode: !glass ? PanelBackground.NoGlass
+                : DockView.glassBelow ? PanelBackground.Below : PanelBackground.Overlay
+            glassLight: DockView.glassLight
+            borderEnabled: DockSettings.borderEnabled && !glass
             borderColor: DockView.borderColor
             // At least one device pixel, never a fraction of one.
             borderWidth: Math.max(1, Math.round(DockSettings.borderWidth * DockView.displayScale)) / DockView.displayScale
@@ -1858,10 +1865,13 @@ Item {
         }
 
 
-        // Fade animation
-        opacity: DockVisibility.dockVisible ? 1.0 : 0.0
+        // Fade animation. Glass only slides: half faded it would show what is
+        // behind it twice, sharp and blurred. The shadow reaches farther than
+        // the slide, so the panel still disappears at its end.
+        opacity: (dockBackground.glass ? revealFraction > 0 : DockVisibility.dockVisible) ? 1.0 : 0.0
 
         Behavior on opacity {
+            enabled: !dockBackground.glass
             NumberAnimation { duration: Kirigami.Units.longDuration }
         }
 
@@ -2047,7 +2057,8 @@ Item {
             let stroke = dockBackground.borderEnabled ? dockBackground.borderWidth : 0
             DockView.setFillRect(Qt.rect(x + dockBackground.x + stroke, y + dockBackground.y + stroke,
                                          dockBackground.width - 2 * stroke, dockBackground.height - 2 * stroke),
-                                 Math.max(0, dockBackground.radius - stroke))
+                                 dockBackground.glass ? PanelShape.circleRadius(dockBackground.radius)
+                                                      : Math.max(0, dockBackground.radius - stroke))
             DockVisibility.setPanelRect(left, top, right - left, bottom - top,
                     root._magnifiedRects().concat(root._previewCorridor))
         }
@@ -2103,7 +2114,7 @@ Item {
                 panel: Qt.rect(dockBackground.x - dockRow.x, dockBackground.y - dockRow.y,
                                dockBackground.width, dockBackground.height)
                 cornerRadius: dockBackground.radius
-                panelCatches: dockBackground.fillColor.a > 0
+                panelCatches: dockBackground.glass || dockBackground.fillColor.a > 0
                 lightX: DockSettings.shadowLightX
                 lightY: DockSettings.shadowLightY
                 lightZ: DockSettings.shadowLightZ

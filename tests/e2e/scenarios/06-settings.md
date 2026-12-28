@@ -17,7 +17,8 @@
 - settings-live-preview: Changes apply in real-time without restart
 - settings-open-windows: Dots or number of open windows at the screen edge, applied live and saved
 - settings-tint-color: Custom tint color selection through the Tint color swatch row
-- settings-background-style: Style cards (Match Plasma, Transparent, Tinted, Acrylic) with live previews
+- settings-background-style: Style cards (Match Plasma, Transparent, Tinted, Acrylic, Liquid Glass) with live previews
+- settings-liquid-glass: Liquid Glass card, Diffusion track, note where the glass cannot refract
 - settings-border: Optional panel border: None and Outline tiles, width handle on the stage, color swatches with opacity
 - settings-shadow: 3D light-source scene (drag lamp, wheel height, Shift+wheel softness, drag dock elevation), real shadow on the live dock, Exact Values for every number, shadow color
 
@@ -66,6 +67,12 @@
 - src/qml/SettingsDialog.qml
 - src/qml/main.qml
 - src/qml/PanelBackground.qml
+- src/qml/panelshape.js
+- src/qml/shaders/liquid_glass.glsl
+- src/protocols/krema-liquid-glass-v1.xml
+- src/shell/glassbackdrop.h
+- src/shell/glassbackdrop.cpp
+- src/kwin/liquidglass/*
 - src/qml/ZoomAnimationProfile.qml
 - src/app/application.cpp
 - src/models/dockactions.h
@@ -1497,3 +1504,79 @@ covers steps 1 and 4 to 7 in `Auto hide`.
 `tests/qml/tst_settings_behavior.qml` covers the scene of step 2 and switching
 off in step 3, also by undo. The other edges are manual checks.
 The real dock is covered by VIS-013.
+
+---
+
+## TC SET-036: Liquid Glass
+
+**Precondition:** A fresh configuration, one output, windows or a wallpaper with
+detail behind the dock. KWin 6.6.4 to 6.8.x that composites with OpenGL, and
+Krema's effect built for its minor version. Open Settings → Look and set
+a corner radius, an opacity and the "Outline" border.
+
+**Steps:**
+1. Click the "Liquid Glass" card in the "Style" group.
+2. Look at the page, then open Exact Values (Ctrl+E).
+3. Drag the "Diffusion" track to "Clear", then to "Frosted".
+4. Move the pointer over the dock. Then select "Auto hide" on the Behavior page,
+   close Settings and let the dock hide and come back.
+5. Switch between a light and a dark color scheme, and change the wallpaper.
+6. Search for "corner radius" and "border width".
+7. Choose "Tinted" again.
+8. Choose "Liquid Glass", set Diffusion to 80% and restart Krema.
+9. Repeat steps 1 to 5 on KWin 6.6 or newer without the effect: not installed, or
+   built for another KWin minor version.
+10. While the dock is glass, unload the effect and load it again (D-Bus method
+    `unloadEffect` and `loadEffect` of `org.kde.kwin.Effects`).
+11. Repeat step 1 in a session that composites with QPainter.
+12. On a KWin older than 6.6, once with `BackgroundStyle=4` in `kremarc` from
+    before and once without: hover the "Liquid Glass" card, then click it.
+13. Choose "Liquid Glass" and kill KWin with SIGSEGV within ten seconds. Log in
+    again, then once more with another version of Krema.
+
+**Expected:**
+- Step 1: only the "Liquid Glass" card is checked, and `BackgroundStyle=4` is
+  saved. The dock turns to glass at once: straight lines behind it bend at its
+  edges, and the top and bottom edges carry a bright line. No note is shown.
+- Step 2: the "Diffusion" track is there, at 50%. Opacity, the panel color, the
+  "Border" group and the "Corner radius" and "Border width" handles are hidden.
+  Exact Values disables their rows and says why.
+- Step 3: only the blur changes, not the bend, the colors or the rim.
+  `GlassDiffusion` is saved; a drag is one undo step.
+- Step 4: hovering changes nothing in the glass. The dock slides out and in
+  without fading, the glass with it, and leaves nothing behind when hidden.
+- Step 5: the glass is light or dark after the color scheme, never after the
+  wallpaper.
+- Step 6: the result leads to the "Style" group and says that Liquid Glass brings
+  its own corners or rim.
+- Step 7: the corner radius, opacity and border from before are back.
+- Step 8: style and Diffusion are restored.
+- Step 9: everything is as with the effect. Krema draws the glass itself.
+- Step 10: the glass looks the same before and after. It goes for a moment at
+  most when the effect is unloaded, and not at all when it comes back.
+- Step 11: the panel is frosted, with the same colors and rim but no bend. A note
+  below the cards says "Bending and diffusion need KWin 6.6 or newer with OpenGL
+  compositing." The "Diffusion" track is disabled and a click on it saves
+  nothing; Exact Values disables its row with "Needs KWin 6.6 or newer". The dock
+  works as usual.
+- Step 12: the card is dimmed and hovering it says "Needs KWin 6.6 or newer. This
+  is KWin 6.3.6." with the version that runs. A click changes nothing. A style
+  from before stays saved and its card checked, and the panel is as in step 11.
+- Step 13: after the first login KWin does not load the effect again and Krema
+  draws the glass itself. The other version of Krema loads the effect.
+
+**Verification:** AT-SPI (cards, slider, hidden rows, note), `kremarc`
+(`BackgroundStyle`, `GlassDiffusion`), dock screenshots over a striped backdrop,
+loaded effects of KWin.
+**Automated:** `tests/appium/test_06_settings.py::test_set_liquid_glass_applies_live`
+covers the card, the hidden controls and the return of the other controls. When
+the glass bends, it also checks one keyboard step of Diffusion and that there is
+no note; otherwise the note and the disabled track of step 11.
+`test_set_liquid_glass_needs_kwin_6_6` covers step 12 without the tooltip, on the
+distributions with an older KWin.
+`tests/qml/tst_dock_main.qml` covers the slide without a fade of step 4.
+`tests/kwin/test_liquid_glass.cpp` covers the greys of the effect, step 10 with the
+same greys by Krema, the switch to the blur when nobody can draw the glass, and
+what Krema remembers for step 13. The
+rest are manual checks; see
+`docs/kde/kwin-liquid-glass.md` for how to run them.

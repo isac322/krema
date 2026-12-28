@@ -1388,12 +1388,16 @@ Item {
         _previewTransferActive = false
         _pointerOnDock = false
         _hoverReconciling = false
-        // Keep zoom state when preview is visible (dock→preview mouse transition)
-        if (!PreviewController.visible) {
-            dockPanel.pointerInZone = false
-            _zoomActive = false
+        // The leave can arrive after the shortcut that started keyboard
+        // navigation, whose selection and zoom are not the pointer's.
+        if (!keyboardNavigating) {
+            // Keep zoom state when preview is visible (dock→preview mouse transition)
+            if (!PreviewController.visible) {
+                dockPanel.pointerInZone = false
+                _zoomActive = false
+            }
+            _clearHoveredEntry()
         }
-        _clearHoveredEntry()
         // Hide preview with delay (allows mouse to move to preview surface)
         PreviewController.hidePreviewDelayed()
         // preview visible이면 dock hover 상태 유지 (입력 영역 축소 방지)
@@ -1418,11 +1422,8 @@ Item {
                 // pointer hover a mouse-opened preview was keeping: the menu
                 // hid that preview while hover was held, so nothing else
                 // releases it and the dock could never auto-hide again.
-                if (!DockView.pointerInside) {
-                    root._pointerOnDock = false
-                    if (!PreviewController.visible)
-                        DockVisibility.setHovered(false)
-                }
+                if (!DockView.pointerInside)
+                    root._pointerLeft()
                 return
             }
             if (DockView.pointerInside) {
@@ -2650,8 +2651,10 @@ Item {
             }
             if (!PreviewController.visible && !root._pointerOnDock) {
                 // Preview closed and mouse not on dock → release zoom smoothly
-                dockPanel.pointerInZone = false
-                root._zoomActive = false
+                if (!root.keyboardNavigating) {
+                    dockPanel.pointerInZone = false
+                    root._zoomActive = false
+                }
                 DockVisibility.setHovered(false)
             } else if (!PreviewController.visible && root.hoveredIndex >= 0
                        && !root.keyboardNavigating && !root._dragActive) {

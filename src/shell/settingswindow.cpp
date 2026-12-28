@@ -10,6 +10,7 @@
 #include "outputordermonitor.h"
 #include "settingshistory.h"
 #include "style/backgroundstyle.h"
+#include "style/iconshadow.h"
 #include "style/systemcolors.h"
 #include "utils/pointerglide.h"
 #include "utils/zoomlayoutvariant.h"
@@ -851,6 +852,7 @@ QQuickWindow *SettingsWindow::createWindow(const QString &defaultModule)
         m_engine->rootContext()->setContextProperty(QStringLiteral("SettingsWindow"), this);
 
         PointerGlide::registerType();
+        IconShadowLayer::registerTypes();
         m_component = new QQmlComponent(m_engine, QUrl(QStringLiteral("qrc:/qml/SettingsDialog.qml")), QQmlComponent::PreferSynchronous, m_engine);
     }
 

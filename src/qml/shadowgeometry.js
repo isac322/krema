@@ -16,3 +16,9 @@ function projectedMargin(panelWidth, panelHeight, elevation, lightX, lightY, lig
     const softness = 3 * Math.max(lightRadius, 0.5) * lightZ / denominator
     return Math.ceil(panelOverhang + softness + 10)
 }
+
+// `smallest`, doubled until `needed` fits: a texture that must follow a drag is
+// resized only a few times.
+function steppedMargin(smallest, needed) {
+    return smallest * Math.pow(2, Math.max(0, Math.ceil(Math.log2(needed / smallest))))
+}

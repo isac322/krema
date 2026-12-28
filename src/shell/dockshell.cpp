@@ -181,10 +181,15 @@ void DockShell::connectSettingsSignals()
     connect(s, &KremaSettings::ShadowLightZChanged, m_view.get(), &DockView::updateSize);
     connect(s, &KremaSettings::ShadowLightRadiusChanged, m_view.get(), &DockView::updateSize);
     connect(s, &KremaSettings::ShadowElevationChanged, m_view.get(), &DockView::updateSize);
+    connect(s, &KremaSettings::ShadowIconElevationChanged, m_view.get(), &DockView::updateSize);
+    // Only from or to no shadow at all, not at every step of the slider.
+    connect(s, &KremaSettings::ShadowIntensityChanged, m_view.get(), &DockView::updateIconShadowRoom);
 
     // Background style changes — per-screen overrideable: backgroundOpacity, backgroundStyle, cornerRadius
     connect(ss, &ScreenSettings::backgroundOpacityChanged, m_view.get(), &DockView::applyBackgroundStyle);
     connect(ss, &ScreenSettings::backgroundStyleChanged, m_view.get(), &DockView::applyBackgroundStyle);
+    // Transparent casts no panel shadow, which needs less room.
+    connect(ss, &ScreenSettings::backgroundStyleChanged, m_view.get(), &DockView::updateSize);
     // Tint/accent/system colors are global-only (not per-screen overrideable)
     connect(s, &KremaSettings::TintColorChanged, m_view.get(), &DockView::applyBackgroundStyle);
     connect(s, &KremaSettings::UseAccentColorChanged, m_view.get(), &DockView::applyBackgroundStyle);

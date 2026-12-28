@@ -89,6 +89,35 @@ Item {
                         (point.y - cell.y - (DockView.isVertical ? along : 0) - originY) / scale + originY)
     }
 
+    /// IconShadowLayer under all icons of the dock; null while they cast none.
+    property IconShadowLayer shadowLayer: null
+    /// The icon (a DockIcon) and how solid it is as drawn.
+    property Item shadowedIcon: null
+    property real shadowOpacity: 1
+    /// Shift of the icon within the cell, its own scale and angle (degrees).
+    property real iconShiftX: 0
+    property real iconShiftY: 0
+    property real iconSwell: 1
+    property real iconAngle: 0
+
+    Loader {
+        parent: cell.shadowLayer
+        active: cell.shadowLayer !== null && cell.shadowedIcon !== null
+        sourceComponent: IconShadow {
+            lighting: cell.shadowLayer
+            icon: Qt.vector4d(cell.x + cell.shadowedIcon.x + cell.shadowedIcon.width / 2 + cell.iconShiftX,
+                              cell.y + cell.shadowedIcon.y + cell.shadowedIcon.height / 2 + cell.iconShiftY,
+                              cell.shadowedIcon.width * cell.iconSwell, cell.iconAngle * Math.PI / 180)
+            origin: Qt.point(cell.x + cell._originX, cell.y + cell._originY)
+            vertical: DockView.isVertical
+            zoom: cell.currentScale
+            shift: cell.primaryTranslate
+            source: cell.shadowedIcon.source
+            pixels: cell.shadowedIcon.pixels
+            iconOpacity: cell.shadowOpacity
+        }
+    }
+
     width: DockView.isVertical ? iconSize + _indicatorSpace : iconSize
     height: DockView.isVertical ? iconSize : iconSize + _indicatorSpace
 

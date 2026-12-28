@@ -26,6 +26,8 @@ DockCell {
     signal activated()
 
     primaryTranslate: currentOffset + restOffset
+    shadowedIcon: icon
+    shadowOpacity: shadowLayer ? opacity * icon.opacity : 1
 
     Accessible.role: Accessible.Button
     Accessible.name: displayName

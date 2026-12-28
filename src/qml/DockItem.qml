@@ -552,6 +552,14 @@ DockCell {
     readonly property real currentOffset: zoomOffset
     primaryTranslate: currentOffset + restOffset + dragShift + settleShift
 
+    shadowedIcon: iconImage
+    // Without a shadow these must not follow the animations.
+    shadowOpacity: shadowLayer ? opacity * iconImage.opacity : 1
+    iconShiftX: shadowLayer ? bounceTranslate.x + attentionBounceT.x : 0
+    iconShiftY: shadowLayer ? bounceTranslate.y + attentionBounceT.y : 0
+    iconSwell: shadowLayer ? attentionScaleT.xScale : 1
+    iconAngle: shadowLayer ? attentionRotateT.angle : 0
+
     Component.onCompleted: {
         _prevChildCount = _childCount
         _delegateGeometryReady = true

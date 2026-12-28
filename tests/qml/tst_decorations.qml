@@ -917,5 +917,15 @@ Item {
                 compare(kinds.map(kind => layer.decorationRect(kind).toString()), before)
             }
         }
+
+        function test_previewShadowsHaveTheOutlineOfTheirIcon() {
+            DockSettings.shadowEnabled = true
+            DockSettings.shadowIconElevation = 10
+            const dock = createTemporaryObject(miniDockComponent, stage)
+            const shadows = T.findAll(dock, item => item.lighting !== undefined && item.outline !== undefined)
+            compare(shadows.length, dock.count)
+            // An outline outside the window has no texture: a box would show.
+            verify(shadows.every(shadow => shadow.outline.parent !== null && shadow.outline.sourceItem !== null))
+        }
     }
 }

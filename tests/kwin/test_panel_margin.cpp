@@ -63,6 +63,7 @@
 #include "shell/dockvisibilitycontroller.h"
 #include "shell/multidockmanager.h"
 #include "shell/outputordermonitor.h"
+#include "style/backgroundstyle.h"
 #include "utils/inputregion.h"
 #include "utils/surfacegeometry.h"
 
@@ -1795,6 +1796,166 @@ TEST_CASE("Floating margin animates the native dock bar on every edge", "[panel-
     }
 }
 
+TEST_CASE("The shadow strength resizes the dock only from and to zero", "[panel-margin][shadow]")
+{
+    auto *settings = app().settings.get();
+    configure(0, 8, 0, true, false);
+    const auto restore =
+        qScopeGuard([=, enabled = settings->shadowEnabled(), icons = settings->shadowIconElevation(), intensity = settings->shadowIntensity()] {
+            settings->setShadowEnabled(enabled);
+            settings->setShadowIconElevation(icons);
+            settings->setShadowIntensity(intensity);
+        });
+    settings->setShadowEnabled(true);
+    settings->setShadowIconElevation(20);
+    settings->setShadowIntensity(0.3);
+
+    auto manager = startDock();
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            auto *shell = manager->primaryShell();
+            return shell && shell->view()->isExposed();
+        },
+        kTimeoutMs));
+    // Emitted by every updateSize().
+    QSignalSpy resized(manager->primaryShell()->view(), &krema::DockView::shadowOverflowChanged);
+    settings->setShadowIntensity(0.4);
+    settings->setShadowIntensity(0.5);
+    CHECK(resized.count() == 0);
+    settings->setShadowIntensity(0.0);
+    CHECK(resized.count() == 1);
+    settings->setShadowIntensity(0.5);
+    CHECK(resized.count() == 2);
+
+    settings->setShadowIconElevation(0);
+    resized.clear();
+    settings->setShadowIntensity(0.0);
+    settings->setShadowIntensity(0.5);
+    CHECK(resized.count() == 0);
+}
+
+TEST_CASE("Transparent keeps no room for a panel shadow", "[panel-margin][shadow]")
+{
+    auto *settings = app().settings.get();
+    configure(0, 8, kEdgeBottom, true, false);
+    const auto restore = qScopeGuard([=,
+                                      enabled = settings->shadowEnabled(),
+                                      style = settings->backgroundStyle(),
+                                      panel = settings->shadowElevation(),
+                                      icons = settings->shadowIconElevation(),
+                                      lightY = settings->shadowLightY(),
+                                      lightZ = settings->shadowLightZ()] {
+        settings->setShadowEnabled(enabled);
+        settings->setBackgroundStyle(style);
+        settings->setShadowElevation(panel);
+        settings->setShadowIconElevation(icons);
+        settings->setShadowLightY(lightY);
+        settings->setShadowLightZ(lightZ);
+    });
+    // A low lamp below the dock throws the panel's shadow far up the screen.
+    settings->setShadowEnabled(true);
+    settings->setBackgroundStyle(static_cast<int>(krema::BackgroundStyleType::Tinted));
+    settings->setShadowElevation(50);
+    settings->setShadowIconElevation(0);
+    settings->setShadowLightY(300);
+    settings->setShadowLightZ(100);
+
+    auto manager = startDock();
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            auto *shell = manager->primaryShell();
+            return shell && shell->view()->isExposed();
+        },
+        kTimeoutMs));
+    auto *view = manager->primaryShell()->view();
+    const int room = view->shadowOverflow();
+    const int height = view->height();
+    REQUIRE(room > 0);
+
+    settings->setBackgroundStyle(static_cast<int>(krema::BackgroundStyleType::Transparent));
+    CHECK(view->shadowOverflow() == 0);
+    CHECK(view->height() < height);
+    CHECK(settings->shadowElevation() == 50);
+    // The icons' shadows fall as if the panel lay on the desktop.
+    settings->setShadowIconElevation(20);
+    const int overTransparent = view->iconShadowOverflow();
+    CHECK(overTransparent > 0);
+    settings->setShadowElevation(10);
+    CHECK(view->iconShadowOverflow() == overTransparent);
+    settings->setShadowElevation(50);
+    settings->setShadowIconElevation(0);
+
+    settings->setBackgroundStyle(static_cast<int>(krema::BackgroundStyleType::Tinted));
+    CHECK(view->shadowOverflow() == room);
+    CHECK(view->height() == height);
+}
+
+TEST_CASE("The material of one screen decides about its panel shadow", "[panel-margin][shadow]")
+{
+    static constexpr int transparent = static_cast<int>(krema::BackgroundStyleType::Transparent);
+    static constexpr int tinted = static_cast<int>(krema::BackgroundStyleType::Tinted);
+    const int global = GENERATE(transparent, tinted);
+    const int own = global == transparent ? tinted : transparent;
+    CAPTURE(global, own);
+
+    auto *settings = app().settings.get();
+    configure(0, 8, kEdgeBottom, true, false);
+    const auto restore = qScopeGuard([=,
+                                      enabled = settings->shadowEnabled(),
+                                      style = settings->backgroundStyle(),
+                                      panel = settings->shadowElevation(),
+                                      lightY = settings->shadowLightY(),
+                                      lightZ = settings->shadowLightZ()] {
+        settings->setShadowEnabled(enabled);
+        settings->setBackgroundStyle(style);
+        settings->setShadowElevation(panel);
+        settings->setShadowLightY(lightY);
+        settings->setShadowLightZ(lightZ);
+    });
+    settings->setShadowEnabled(true);
+    settings->setBackgroundStyle(global);
+    settings->setShadowElevation(50);
+    settings->setShadowLightY(300);
+    settings->setShadowLightZ(100);
+
+    auto manager = startDock();
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            auto *shell = manager->primaryShell();
+            return shell && shell->view()->isExposed();
+        },
+        kTimeoutMs));
+    auto *view = manager->primaryShell()->view();
+    auto *screen = manager->primaryShell()->findChild<krema::ScreenSettings *>();
+    REQUIRE(screen);
+    const auto clear = qScopeGuard([screen] {
+        screen->clearOverrides();
+        screen->save();
+    });
+    const auto shows = [view](int style) {
+        const bool panel = style == tinted;
+        CHECK(view->backgroundStyleType() == style);
+        CHECK((view->backgroundColor().alpha() > 0) == panel);
+        CHECK((view->shadowOverflow() > 0) == panel);
+    };
+    shows(global);
+    const int globalHeight = view->height();
+
+    screen->setBackgroundStyle(own);
+    shows(own);
+    CHECK((view->height() > globalHeight) == (own == tinted));
+
+    // One key or all of them: the live dock is back at the global material.
+    screen->clearOverride(QStringLiteral("BackgroundStyle"));
+    shows(global);
+    CHECK(view->height() == globalHeight);
+    screen->setBackgroundStyle(own);
+    shows(own);
+    screen->clearOverrides();
+    shows(global);
+    CHECK(view->height() == globalHeight);
+}
+
 TEST_CASE("Screen-edge zone-0 panel shifts the shadow boundary without changing the visible gap", "[panel-margin][shadow]")
 {
     auto *settings = app().settings.get();
@@ -1971,8 +2132,6 @@ TEST_CASE("Per-screen Floating overrides follow and diverge from the global sett
     firstScreenSettings->setFloating(false);
     requireFloatingState(false, true, "screen override false, global true");
 
-    // clearOverrides() emits the effective-value notification; clearOverride()
-    // alone would leave the live dock with the stale value.
     firstScreenSettings->clearOverrides();
     CHECK_FALSE(firstScreenSettings->hasOverrides());
     requireFloatingState(true, true, "screen overrides cleared, global true");

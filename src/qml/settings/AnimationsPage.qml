@@ -418,6 +418,7 @@ SettingsPage {
                         // Drawn by `attentionIcon` and `decorations`, so a
                         // bounce or blink leaves nothing behind.
                         hiddenIconIndex: dock.focusIndex
+                        standIn: attentionIcon
                     }
                 }
 

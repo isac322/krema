@@ -181,18 +181,19 @@ SettingsPage {
 
                 anchors.fill: parent
 
-                // Transparent has no panel to see; its shadow still follows
-                // the corner, so show where the panel is.
+                // Transparent has no panel to see. Only while the corner is
+                // held or pointed at, show the outline it rounds: at rest the
+                // stage looks like the dock.
                 Rectangle {
                     x: corner.panelX
                     y: corner.panelY
                     width: dock.panelItem.width
                     height: dock.panelItem.height
-                    visible: page.transparentStyle && !DockSettings.borderEnabled
+                    visible: page.transparentStyle && !DockSettings.borderEnabled && cornerHandle.active
                     radius: corner.arc
                     color: "transparent"
                     border.width: 1
-                    border.color: Qt.alpha(Kirigami.Theme.backgroundColor, 0.5)
+                    border.color: Kirigami.Theme.highlightColor
                 }
 
                 // Radius from the handle to the arc.

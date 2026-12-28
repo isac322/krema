@@ -172,6 +172,7 @@ Quick reference: which scenarios to re-run when a source file changes.
 | `src/qml/DragGhost.qml` | 05 |
 | `src/qml/ZoomAnimationProfile.qml` | 02, 06 |
 | `src/qml/shadowgeometry.js` | 06 |
+| `src/qml/IconShadow.qml`, `src/style/iconshadow.*`, `src/qml/shaders/icon_shadow.*` | 02, 05, 06 (SET-018) |
 | `src/utils/zoomcalculator.h` | 01, 02, 05, 06, 07 |
 | `src/utils/pointerglide.h/cpp` | 02, 06 |
 | `src/qml/AppMenuButton.qml`, `AppMenuPopup.qml` | 08 |

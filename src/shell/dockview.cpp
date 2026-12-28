@@ -11,6 +11,7 @@
 #include "platform/dragfiles.h"
 #include "platform/kwinpanelwatcher.h"
 #include "platform/pointerfocustracker.h"
+#include "style/iconshadow.h"
 #include "style/systemcolors.h"
 #include "utils/pointerglide.h"
 #include "utils/qmlenginesingleton.h"
@@ -126,6 +127,7 @@ void DockView::initialize(QAbstractItemModel *tasksModel,
 
     // Load the QML UI
     PointerGlide::registerType();
+    IconShadowLayer::registerTypes();
     setSource(QUrl(QStringLiteral("qrc:/qml/main.qml")));
 
     if (status() == QQuickView::Error) {
@@ -186,7 +188,7 @@ void DockView::endPanelWait()
 
 QColor DockView::backgroundColor() const
 {
-    auto type = static_cast<BackgroundStyleType>(m_settings->backgroundStyle());
+    auto type = static_cast<BackgroundStyleType>(backgroundStyleType());
     qreal opacity = m_settings->backgroundOpacity();
 
     return computeBackgroundColor(type, m_settings->tintColor(), opacity, m_settings->useAccentColor(), m_settings->useSystemColor());
@@ -230,7 +232,13 @@ QColor DockView::borderColor() const
 
 int DockView::backgroundStyleType() const
 {
-    return m_settings->backgroundStyle();
+    return m_screenSettings ? m_screenSettings->backgroundStyle() : m_settings->backgroundStyle();
+}
+
+int DockView::panelElevation() const
+{
+    // Transparent has no panel to cast a shadow: the icons float over the desktop.
+    return backgroundStyleType() == static_cast<int>(BackgroundStyleType::Transparent) ? 0 : m_settings->shadowElevation();
 }
 
 qreal DockView::displayedEdgeDistance() const
@@ -266,8 +274,32 @@ int DockView::shadowOverflow() const
     return krema::shadowOverflowHeight(iconSize() + s_padding * 2,
                                        isVertical() ? m_settings->shadowLightX() : m_settings->shadowLightY(),
                                        m_settings->shadowLightZ(),
-                                       m_settings->shadowElevation(),
+                                       panelElevation(),
                                        m_settings->shadowLightRadius());
+}
+
+int DockView::iconShadowOverflow() const
+{
+    if (!m_settings->shadowEnabled() || m_settings->shadowIntensity() <= 0) {
+        return 0;
+    }
+    // Screen coordinates grow to the right and down.
+    const int light = isVertical() ? m_settings->shadowLightX() : m_settings->shadowLightY();
+    const bool towardsOrigin = m_edge == DockPlatform::Edge::Bottom || m_edge == DockPlatform::Edge::Right;
+    return krema::iconShadowOverflowHeight(iconSize() + s_padding * 2,
+                                           animationOverflowHeight(),
+                                           towardsOrigin ? -light : light,
+                                           m_settings->shadowLightZ(),
+                                           panelElevation(),
+                                           m_settings->shadowIconElevation(),
+                                           m_settings->shadowLightRadius());
+}
+
+void DockView::updateIconShadowRoom()
+{
+    if (iconShadowOverflow() != m_appliedIconShadow) {
+        updateSize();
+    }
 }
 
 int DockView::reservedPanelInset() const
@@ -529,6 +561,9 @@ bool DockView::event(QEvent *event)
         break;
     case QEvent::DevicePixelRatioChange:
         Q_EMIT displayScaleChanged();
+        if (iconShadowOverflow() > 0) {
+            updateSize();
+        }
         break;
     case QEvent::ApplicationPaletteChange:
         Q_EMIT SystemColors::instance()->changed();
@@ -677,6 +712,11 @@ void DockView::updateSize()
     }
     const QRect screenGeo = screen() ? screen()->geometry() : QRect();
     int h = krema::surfaceHeight(iconSize, s_padding, maxZoom, tooltipReserve(), m_surfaceFloatingPadding, shadowOverflow());
+    m_appliedIconShadow = iconShadowOverflow();
+    if (m_appliedIconShadow > 0) {
+        const int needed = iconSize + s_padding * 2 + m_appliedIconShadow + m_surfaceFloatingPadding;
+        h += krema::wholeDevicePixels(std::max(0, needed - h), displayScale());
+    }
     // What the reserve for bouncing icons and the shadow adds past the screen
     // is never seen, but would cost graphics memory.
     if (const int screenDepth = isVertical() ? screenGeo.width() : screenGeo.height(); screenDepth > 0) {
@@ -856,14 +896,14 @@ void DockView::updateBackgroundRegion()
 {
     // Runs on every frame of the zoom animation. The other styles have no
     // compositor effect that follows the panel.
-    if (styleUsesBlur(static_cast<BackgroundStyleType>(m_settings->backgroundStyle()))) {
+    if (styleUsesBlur(static_cast<BackgroundStyleType>(backgroundStyleType()))) {
         updateCompositorEffects();
     }
 }
 
 void DockView::updateCompositorEffects()
 {
-    auto type = static_cast<BackgroundStyleType>(m_settings->backgroundStyle());
+    auto type = static_cast<BackgroundStyleType>(backgroundStyleType());
     qreal opacity = m_settings->backgroundOpacity();
 
     // When opacity is 0, compositor effects (blur/contrast) must also be disabled.

@@ -2278,6 +2278,7 @@ SHADOW_DEFAULTS = {
     "ShadowLightZ": 500.0,
     "ShadowLightRadius": 5.0,
     "ShadowElevation": 15.0,
+    "ShadowIconElevation": 0.0,
     "ShadowIntensity": 0.3,
 }
 
@@ -2342,6 +2343,15 @@ def test_set018_light_scene_gestures_shape_the_shadow(krema: Krema, apps: TestWi
     inp.drag((x, y), (x, y - 25))
     assert changed("ShadowElevation")["ShadowElevation"] > start["ShadowElevation"]
 
+    x, y = light_center(krema, "Icon elevation")
+    inp.drag((x, y), (x, y - 15))
+    assert changed("ShadowIconElevation")["ShadowIconElevation"] > 0
+
+    # Down past the end of the range: the dock lies flat, the icons stay up.
+    x, y = light_center(krema, "Panel elevation")
+    inp.drag((x, y), (x, y + 120))
+    assert changed("ShadowElevation")["ShadowElevation"] == 0
+
     # The wheel over the scene is the light's strength, not page scrolling.
     x, y = light_center(krema, "Light X")
     inp.scroll(x, y, dy=-15)
@@ -2369,6 +2379,7 @@ def test_set018_light_mood_and_switch_apply_live_and_persist(krema: Krema, apps:
         "ShadowLightZ": 200.0,
         "ShadowLightRadius": 9.0,
         "ShadowElevation": 28.0,
+        "ShadowIconElevation": 0.0,
         "ShadowIntensity": 0.4,
     }
     wait_until(lambda: shadow_values(krema) == evening, message="Evening light saved")
@@ -2383,6 +2394,18 @@ def test_set018_light_mood_and_switch_apply_live_and_persist(krema: Krema, apps:
     open_page(krema, "Light & Shadow")
     assert current_card(krema, LIGHT_MOOD) == "Evening"
     assert has_state(krema.wait_for(f"{SETTINGS}//check_box[@name='Enable shadow']"), "checked")
+
+
+@pytest.mark.kremarc({"PinnedLaunchers": [], "ShadowEnabled": True, "ShadowElevation": 0, "ShadowIconElevation": 5})
+def test_set018_light_mood_keeps_a_flat_layer_flat(krema: Krema, apps: TestWindows) -> None:
+    """Icons that cast a shadow without the panel still do after picking a mood."""
+    apps.open("Alpha")
+    open_settings(krema)
+    open_page(krema, "Light & Shadow")
+    pick(krema, LIGHT_MOOD, "Studio")
+    wait_until(lambda: shadow_value(krema, "ShadowIconElevation") == 12, message="the mood's icon height")
+    assert shadow_value(krema, "ShadowElevation") == 0
+    assert current_card(krema, LIGHT_MOOD) == "Studio"
 
 
 # --------------------------------------------------------------------- SET-019

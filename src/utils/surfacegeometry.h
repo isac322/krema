@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numeric>
 
 namespace krema
 {
@@ -18,11 +19,48 @@ inline int zoomOverflowHeight(int iconSize, double maxZoomFactor)
 /// Ground-space shadow overflow along the dock's secondary axis.
 inline int shadowOverflowHeight(int panelExtent, int lightOffset, int lightZ, int elevation, double lightRadius)
 {
+    // A panel that lies flat casts none.
+    if (elevation <= 0) {
+        return 0;
+    }
     const double denominator = std::max(lightZ - elevation, 1);
     const double projection = static_cast<double>(elevation) / denominator;
     const double panelOverhang = (std::max(panelExtent, 0) / 2.0 + std::abs(lightOffset)) * projection;
     const double softness = 3.0 * std::max(lightRadius, 0.5) * lightZ / denominator;
     return static_cast<int>(std::ceil(panelOverhang + softness + 10.0));
+}
+
+/// How much larger than itself the shadow of something @p height above a surface
+/// is there, and how much farther from the foot of the lamp, which hangs
+/// @p lampHeight above that surface.
+inline double shadowEnlargement(double lampHeight, double height)
+{
+    return lampHeight / std::max(lampHeight - height, 1.0);
+}
+
+/// How far the shadow of an icon falls past the panel, away from the screen
+/// edge: @p iconReach is how far the icon itself gets there, @p lightOffset how
+/// far the lamp stands on that side of the panel's centre (negative: behind it).
+/// Matches IconShadowItem.
+inline int iconShadowOverflowHeight(int panelExtent, int iconReach, int lightOffset, int lightZ, int panelElevation, int iconElevation, double lightRadius)
+{
+    if (iconElevation <= 0) {
+        return 0;
+    }
+    const double enlargement = shadowEnlargement(lightZ, panelElevation + iconElevation);
+    const double iconEnd = panelExtent / 2.0 + iconReach;
+    const double shadowEnd = lightOffset + (iconEnd - lightOffset + 3.0 * std::max(lightRadius, 0.5)) * enlargement;
+    return std::max(0, static_cast<int>(std::ceil(shadowEnd - panelExtent / 2.0)));
+}
+
+/// @p extent rounded up to whole device pixels at @p displayScale. A surface
+/// that grows by a fraction of one shifts its content off the pixel grid.
+inline int wholeDevicePixels(int extent, double displayScale)
+{
+    // Wayland counts scales in steps of 1/120.
+    constexpr int unit = 120;
+    const int step = unit / std::gcd(unit, static_cast<int>(std::lround(displayScale * unit)));
+    return (extent + step - 1) / step * step;
 }
 
 /// How far a magnified DockItem reaches past its rest cell, away from the

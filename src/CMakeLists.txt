@@ -68,6 +68,8 @@ add_library(krema_lib STATIC
     style/backgroundstyle.h
     style/backgroundstyle.cpp
     style/systemcolors.h
+    style/iconshadow.h
+    style/iconshadow.cpp
     style/systemcolors.cpp
 
     models/attentiontracker.h
@@ -145,6 +147,8 @@ qt6_add_shaders(krema_lib "acrylic_shaders"
     PREFIX "/"
     FILES qml/shaders/acrylic_overlay.frag
           qml/shaders/outer_shadow.frag
+          qml/shaders/icon_shadow.vert
+          qml/shaders/icon_shadow.frag
 )
 
 target_link_libraries(krema_lib PUBLIC

@@ -13,6 +13,8 @@ add_executable(krema_qml_tests
     qmltestmocks.h
     ${CMAKE_SOURCE_DIR}/src/utils/pointerglide.h
     ${CMAKE_SOURCE_DIR}/src/utils/pointerglide.cpp
+    ${CMAKE_SOURCE_DIR}/src/style/iconshadow.h
+    ${CMAKE_SOURCE_DIR}/src/style/iconshadow.cpp
     ${CMAKE_SOURCE_DIR}/src/config/decorations.h
     ${CMAKE_SOURCE_DIR}/src/config/decorations.cpp
 )

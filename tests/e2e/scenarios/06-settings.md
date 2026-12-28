@@ -54,6 +54,9 @@
 - src/qml/settings/PanelStylePage.qml
 - src/qml/settings/ShadowPage.qml
 - src/qml/shadowgeometry.js
+- src/qml/IconShadow.qml
+- src/style/iconshadow.h
+- src/style/iconshadow.cpp
 - src/qml/settings/AnimationsPage.qml
 - src/qml/settings/MonitorsPage.qml
 - src/qml/settings/BehaviorPage.qml
@@ -645,17 +648,31 @@ on, dock visible.
    stronger. Hold Shift and scroll up: the light rises. Drag the grip on the
    lamp's stem for the same, and the ring around the lamp for softness.
 4. Drag the dock's grip upward. Verify the panel elevation increases (up to 50)
-   and the cast shadow moves farther from the dock.
+   and the cast shadow moves farther from the dock. Drag it down to the end:
+   the dock lies flat (0) and neither it nor the real panel casts a shadow.
+   Drag the icons, or the grip at the dock's other end, upward: the icons
+   leave the dock (up to 30) and cast shadows of their own shape on it, in the
+   scene and on the real dock. Press Escape during a drag: the height is back.
+   Choose "Transparent" on the Look page: the panel's shadow is gone from the
+   real dock, the scene and the mood tiles, also with a border; the icons'
+   shadows stay. The dock's grip and the "Panel elevation" field are disabled
+   and say "Transparent has no panel". Choose "Tinted": the shadow is back at
+   the same height.
 5. Drag empty space in the scene: the view orbits within a limited angle.
    Double-click the scene: the view returns to its default angle. No shadow
    setting changes.
 6. Press Ctrl+E (Exact Values). Verify the inspector lists the "Light X",
-   "Light Y", "Light height", "Light radius", and "Panel elevation" fields with
+   "Light Y", "Light height", "Light radius", "Panel elevation", and "Icon
+   elevation" fields with
    the values set above. Change "Light X" in its field and verify the lamp
    moves in the scene.
 7. Pick the "Evening" light mood: the whole light changes as one undo step.
+   A panel or icons that lie flat (0) stay flat; raised ones get the mood's
+   height.
    Turn "Enable shadow" off: the lamp goes out, the controls are disabled and
    the dock shadow disappears. Click the lamp: the shadow is back.
+   With "Transparent" a mood lifts the icons, also from 0, and leaves the
+   panel's saved height alone.
 8. Enter Light X=0, Light Y=-150, Light height=100, Panel elevation=15, and
    Light radius=5 in Exact Values. Verify the dock has continuous shadow edges.
    Repeat with high light height as a control.
@@ -677,7 +694,7 @@ on, dock visible.
   in sync live.
 - Values persist in `kremarc` (`ShadowLightX`, `ShadowLightY`,
   `ShadowLightZ`, `ShadowLightRadius`, `ShadowElevation`,
-  `ShadowIntensity`).
+  `ShadowIconElevation`, `ShadowIntensity`).
 - Low light heights retain projected shadow edges on every dock edge.
 - Preview positioning stays aligned with the visible panel and requested animation reserve during shadow changes. Shadow-only changes do not move the preview or change its mask; native layer-shell surface resizes still update the preview mask and content.
   The visible gap and reservation use the requested floating padding; shadow
@@ -695,9 +712,14 @@ edge" and "Visible preview input follows shadow and native surface resizes"
 cover live preview geometry and input masks.
 `tests/appium/test_06_settings.py::test_set018_light_scene_gestures_shape_the_shadow`
 covers steps 2-4 (without softness and Shift+scroll) and
-`::test_set018_light_mood_and_switch_apply_live_and_persist` step 7's mood and
-lamp. The ring, Shift+scroll, orbiting, and the look of the scene remain manual
-checks.
+`::test_set018_light_mood_and_switch_apply_live_and_persist` and
+`::test_set018_light_mood_keeps_a_flat_layer_flat` step 7's moods and lamp.
+`krema_icon_shadow_tests` compares the drawn icon shadows with the panel's, and
+`qml_tst_dock_main` covers that they follow zoom and drag. Transparent in step 4:
+`qml_tst_dock_main` (`test_transparentCastsNoPanelShadow`), `krema_panel_margin_tests`
+"Transparent keeps no room for a panel shadow" and `krema_integration_tests`
+"Transparent disables the panel's height handle and keeps the height". The ring,
+Shift+scroll, orbiting, and the look of the scene remain manual checks.
 
 ---
 

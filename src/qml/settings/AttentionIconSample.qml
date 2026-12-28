@@ -28,6 +28,8 @@ Item {
     // DockItem bounces a 48 px icon by 14 px.
     readonly property real bounceDistance: width * 14 / 48
     readonly property bool verticalBounce: edge <= 1
+    /// The icon, without the glow.
+    readonly property alias icon: iconImage
     /// Where the bounce has taken the icon.
     readonly property real bounceX: bounceT.x
     readonly property real bounceY: bounceT.y

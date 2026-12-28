@@ -4,6 +4,7 @@
 import QtQuick
 import QtQuick.Controls as QQC2
 import org.kde.kirigami as Kirigami
+import com.bhyoo.krema 1.0
 
 /**
  * The icon picked up from the dock: it lifts out of its slot, follows the
@@ -24,6 +25,10 @@ Item {
     /// Position of this item's parent on the overlay.
     property point overlayOffset: Qt.point(0, 0)
 
+    /// IconShadowLayer of the dock; null while icons cast no shadow.
+    property IconShadowLayer shadowLayer: null
+    /// Its place in this item's parent.
+    property point shadowOrigin: Qt.point(0, 0)
     /// Icon size at rest.
     property real iconSize: 48
     property point pointer: Qt.point(0, 0)
@@ -240,6 +245,29 @@ Item {
         }
     }
 
+    // The slot casts the shadow from the moment the icon has landed in it.
+    readonly property bool _castsShadow: shown && shadowLayer !== null && !(_landingItem && _landed)
+
+    component PictureShadow: IconShadow {
+        property var drag
+
+        icon: Qt.vector4d(drag.centre.x - drag.shadowOrigin.x, drag.centre.y - drag.shadowOrigin.y,
+                          drag.iconSize * drag.iconScale * (1 - 0.5 * drag._vanish), 0)
+        source: drag._source
+        pixels: drag._pixels
+        iconOpacity: drag.iconOpacity * (1 - drag._vanish)
+    }
+
+    // With the shadows of the other icons, under all of them.
+    Loader {
+        parent: ghost.shadowLayer
+        active: ghost._castsShadow
+        sourceComponent: PictureShadow {
+            lighting: ghost.shadowLayer
+            drag: ghost
+        }
+    }
+
     Picture {
         objectName: "dragGhostInDock"
         drag: ghost
@@ -254,6 +282,33 @@ Item {
         Picture {
             drag: ghost
             visible: ghost.shown && ghost.overlayShown
+        }
+    }
+
+    // The part of the shadow past the dock surface, which draws the rest.
+    Loader {
+        id: outerShadow
+
+        // Under the picture and its label, which share the overlay.
+        z: -1
+
+        readonly property int _edge: DockView.edge
+
+        parent: ghost.overlay
+        active: ghost._castsShadow && ghost.overlayShown && ghost.overlay !== null
+        clip: true
+        x: _edge === 2 ? ghost.parent.width : 0
+        y: _edge === 0 ? ghost.parent.height : 0
+        width: (ghost.overlay?.width ?? 0) - (DockView.isVertical ? ghost.parent.width : 0)
+        height: (ghost.overlay?.height ?? 0) - (DockView.isVertical ? 0 : ghost.parent.height)
+        sourceComponent: Item {
+            PictureShadow {
+                // The coordinates of the shadow layer.
+                x: ghost.overlayOffset.x + ghost.shadowOrigin.x - outerShadow.x
+                y: ghost.overlayOffset.y + ghost.shadowOrigin.y - outerShadow.y
+                lighting: ghost.shadowLayer
+                drag: ghost
+            }
         }
     }
 }

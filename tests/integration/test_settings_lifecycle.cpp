@@ -61,6 +61,7 @@
 #include <functional>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <utility>
 
 #include <sys/inotify.h>
@@ -1184,6 +1185,24 @@ bool hasAccessibleNamed(QAccessibleInterface *iface, const QString &name, bool r
     return false;
 }
 
+/// Whether every shown control called @p name can be used, or nothing if there is none.
+std::optional<bool> accessibleEnabled(QAccessibleInterface *iface, const QString &name)
+{
+    if (!iface || !iface->isValid()) {
+        return std::nullopt;
+    }
+    std::optional<bool> enabled;
+    if (iface->text(QAccessible::Name) == name && !iface->state().invisible) {
+        enabled = !iface->state().disabled;
+    }
+    for (int i = 0; i < iface->childCount(); ++i) {
+        if (const auto below = accessibleEnabled(iface->child(i), name)) {
+            enabled = enabled.value_or(true) && *below;
+        }
+    }
+    return enabled;
+}
+
 bool settingsExposesAccessible(QQuickWindow *dialog, const QString &name)
 {
     return dialog && hasAccessibleNamed(QAccessible::queryAccessibleInterface(dialog), name, false);
@@ -1195,6 +1214,207 @@ bool settingsShowsAccessible(QQuickWindow *dialog, const QString &name)
 }
 
 } // namespace
+
+TEST_CASE("Transparent disables the panel's height handle and keeps the height", "[settings][shadow]")
+{
+    resetTo(MultiDockManager::PrimaryOnly);
+    auto *settings = app().settings.get();
+    const auto restore = qScopeGuard([=, enabled = settings->shadowEnabled(), style = settings->backgroundStyle(), elevation = settings->shadowElevation()] {
+        settings->setShadowEnabled(enabled);
+        settings->setBackgroundStyle(style);
+        settings->setShadowElevation(elevation);
+    });
+    settings->setShadowEnabled(true);
+    settings->setShadowElevation(4);
+    settings->setBackgroundStyle(2); // Tinted
+    g_settingsQmlWarnings.clear();
+    g_qmlErrors.clear();
+
+    openSettingsFrom(app().manager->primaryShell());
+    const QPointer<QQuickWindow> dialog = settingsWindow();
+    REQUIRE(dialog);
+    QMetaObject::invokeMethod(dialog, "openModule", Q_ARG(QVariant, QStringLiteral("shadow")));
+    const auto usable = [&dialog](const QString &name) {
+        return dialog ? accessibleEnabled(QAccessible::queryAccessibleInterface(dialog), name) : std::nullopt;
+    };
+    const QString panel = QStringLiteral("Panel elevation");
+    const QString icons = QStringLiteral("Icon elevation");
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            return usable(panel) == true;
+        },
+        kTimeoutMs));
+
+    settings->setBackgroundStyle(1); // Transparent
+    CHECK(usable(panel) == false);
+    CHECK(usable(icons) == true);
+    CHECK(settings->shadowElevation() == 4);
+
+    settings->setBackgroundStyle(2);
+    CHECK(usable(panel) == true);
+    CHECK(g_settingsQmlWarnings.isEmpty());
+    CHECK(g_qmlErrors.isEmpty());
+
+    closeSettings();
+    REQUIRE(QTest::qWaitFor(
+        [] {
+            return settingsWindowObjectCount() == 0;
+        },
+        kTimeoutMs));
+}
+
+TEST_CASE("A light mood lifts the icons of Transparent and keeps the panel's height", "[settings][shadow]")
+{
+    resetTo(MultiDockManager::PrimaryOnly);
+    auto *settings = app().settings.get();
+    const auto restore = qScopeGuard([=,
+                                      enabled = settings->shadowEnabled(),
+                                      style = settings->backgroundStyle(),
+                                      panel = settings->shadowElevation(),
+                                      icons = settings->shadowIconElevation(),
+                                      x = settings->shadowLightX(),
+                                      y = settings->shadowLightY(),
+                                      z = settings->shadowLightZ(),
+                                      radius = settings->shadowLightRadius(),
+                                      intensity = settings->shadowIntensity()] {
+        settings->setShadowEnabled(enabled);
+        settings->setBackgroundStyle(style);
+        settings->setShadowElevation(panel);
+        settings->setShadowIconElevation(icons);
+        settings->setShadowLightX(x);
+        settings->setShadowLightY(y);
+        settings->setShadowLightZ(z);
+        settings->setShadowLightRadius(radius);
+        settings->setShadowIntensity(intensity);
+    });
+    settings->setShadowEnabled(true);
+    settings->setShadowElevation(4);
+    settings->setShadowIconElevation(0);
+    settings->setBackgroundStyle(1); // Transparent
+
+    openSettingsFrom(app().manager->primaryShell());
+    const QPointer<QQuickWindow> dialog = settingsWindow();
+    REQUIRE(dialog);
+    QMetaObject::invokeMethod(dialog, "openModule", Q_ARG(QVariant, QStringLiteral("shadow")));
+    QPointer<QQuickItem> evening;
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            evening = findCard(QStringLiteral("Evening"));
+            return !evening.isNull();
+        },
+        kTimeoutMs));
+
+    QMetaObject::invokeMethod(evening, "chosen");
+    CHECK(settings->shadowIconElevation() > 0);
+    CHECK(settings->shadowElevation() == 4);
+    CHECK(evening->property("checked").toBool());
+
+    settings->setBackgroundStyle(2); // Tinted
+    CHECK(settings->shadowElevation() == 4);
+
+    closeSettings();
+    REQUIRE(QTest::qWaitFor(
+        [] {
+            return settingsWindowObjectCount() == 0;
+        },
+        kTimeoutMs));
+}
+
+TEST_CASE("The shadow of the light scene keeps its resolution during a drag", "[settings][shadow]")
+{
+    resetTo(MultiDockManager::PrimaryOnly);
+    auto *settings = app().settings.get();
+    const auto restore = qScopeGuard([=,
+                                      enabled = settings->shadowEnabled(),
+                                      style = settings->backgroundStyle(),
+                                      panel = settings->shadowElevation(),
+                                      icons = settings->shadowIconElevation(),
+                                      x = settings->shadowLightX(),
+                                      y = settings->shadowLightY(),
+                                      z = settings->shadowLightZ()] {
+        settings->setShadowEnabled(enabled);
+        settings->setBackgroundStyle(style);
+        settings->setShadowElevation(panel);
+        settings->setShadowIconElevation(icons);
+        settings->setShadowLightX(x);
+        settings->setShadowLightY(y);
+        settings->setShadowLightZ(z);
+    });
+    // Both layers high under the lowest lamp throw the longest shadows.
+    settings->setShadowEnabled(true);
+    settings->setBackgroundStyle(2); // Tinted
+    settings->setShadowElevation(50);
+    settings->setShadowIconElevation(30);
+    settings->setShadowLightX(0);
+    settings->setShadowLightY(-150);
+    settings->setShadowLightZ(100);
+
+    openSettingsFrom(app().manager->primaryShell());
+    const QPointer<QQuickWindow> dialog = settingsWindow();
+    REQUIRE(dialog);
+    QMetaObject::invokeMethod(dialog, "openModule", Q_ARG(QVariant, QStringLiteral("shadow")));
+    QPointer<QQuickItem> scene;
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            scene = findItem(dialog->contentItem(), [](QQuickItem *item) {
+                return item->property("parked").isValid();
+            });
+            return scene && !scene->property("parked").toBool() && settingsShowsAccessible(dialog, QStringLiteral("Icon elevation"));
+        },
+        kTimeoutMs));
+    const QPointer<QQuickItem> shadow = findItem(scene, [](QQuickItem *item) {
+        return item->property("neededMargin").isValid();
+    });
+    REQUIRE(shadow);
+    const auto margin = [&shadow] {
+        return shadow->property("margin").toReal();
+    };
+    const qreal usual = shadow->property("panelMargin").toReal();
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            return margin() > usual && scene->property("power").toReal() == 1;
+        },
+        kTimeoutMs));
+    const qreal large = margin();
+
+    const auto grip = [&] {
+        return scene->mapToScene(scene->property("iconGripCenter").toPointF()).toPoint();
+    };
+    // Down to flat icons: smaller only once the handle is let go.
+    QPoint from = grip();
+    QTest::mouseMove(dialog, from);
+    QTest::mousePress(dialog, Qt::LeftButton, Qt::NoModifier, from);
+    QTest::mouseMove(dialog, from + QPoint(0, 60));
+    QTest::mouseMove(dialog, from + QPoint(0, 150));
+    REQUIRE(scene->property("dragging").toBool());
+    REQUIRE(settings->shadowIconElevation() == 0);
+    CHECK(shadow->property("neededMargin").toReal() < large);
+    CHECK(margin() == large);
+    QTest::mouseRelease(dialog, Qt::LeftButton, Qt::NoModifier, from + QPoint(0, 150));
+    CHECK(QTest::qWaitFor(
+        [&] {
+            return margin() == usual;
+        },
+        kTimeoutMs));
+
+    // Up again: larger at once, so that no shadow is cut off.
+    from = grip();
+    QTest::mouseMove(dialog, from);
+    QTest::mousePress(dialog, Qt::LeftButton, Qt::NoModifier, from);
+    QTest::mouseMove(dialog, from - QPoint(0, 60));
+    QTest::mouseMove(dialog, from - QPoint(0, 150));
+    REQUIRE(settings->shadowIconElevation() == 30);
+    CHECK(scene->property("dragging").toBool());
+    CHECK(margin() == large);
+    QTest::mouseRelease(dialog, Qt::LeftButton, Qt::NoModifier, from - QPoint(0, 150));
+
+    closeSettings();
+    REQUIRE(QTest::qWaitFor(
+        [] {
+            return settingsWindowObjectCount() == 0;
+        },
+        kTimeoutMs));
+}
 
 // Regression for Settings Shadow 3D stage teardown UAF: unloading a QtQuick3D
 // View3D through a QQuickLoader while the QQuickWindow stays open clears

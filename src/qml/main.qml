@@ -1668,7 +1668,7 @@ Item {
     // The surface reserves enough interior space for the projected shadow.
     ShaderEffect {
         id: dockShadow
-        visible: DockSettings.shadowEnabled
+        visible: DockSettings.shadowEnabled && elevation > 0
         z: dockPanel.z - 1
         Accessible.ignored: true
 
@@ -1676,7 +1676,8 @@ Item {
         property real panelWidth: dockBackground.width
         property real panelHeight: dockBackground.height
         property real cornerRadius: dockBackground.radius
-        property real elevation: DockSettings.shadowElevation
+        // Transparent has no panel to cast a shadow (DockView::panelElevation()).
+        property real elevation: DockView.backgroundStyleType === 1 ? 0 : DockSettings.shadowElevation
         property real lightX: DockSettings.shadowLightX
         property real lightY: DockSettings.shadowLightY
         property real lightZ: DockSettings.shadowLightZ
@@ -2091,6 +2092,29 @@ Item {
             root.scheduleDelegateGeometryRefresh()
         }
 
+        // Shadows of the icons: over the background, under everything else.
+        Loader {
+            id: iconShadows
+            active: DockSettings.shadowEnabled && DockSettings.shadowIconElevation > 0 && DockSettings.shadowIntensity > 0
+            z: -0.75
+            x: dockRow.x
+            y: dockRow.y
+            sourceComponent: IconShadowLayer {
+                panel: Qt.rect(dockBackground.x - dockRow.x, dockBackground.y - dockRow.y,
+                               dockBackground.width, dockBackground.height)
+                cornerRadius: dockBackground.radius
+                panelCatches: dockBackground.fillColor.a > 0
+                lightX: DockSettings.shadowLightX
+                lightY: DockSettings.shadowLightY
+                lightZ: DockSettings.shadowLightZ
+                lightRadius: DockSettings.shadowLightRadius
+                shadowColor: DockSettings.shadowColor
+                intensity: DockSettings.shadowIntensity
+                panelElevation: dockShadow.elevation
+                iconElevation: DockSettings.shadowIconElevation
+            }
+        }
+
         // Main icon layout (Flow switches between horizontal/vertical)
         Flow {
             id: dockRow
@@ -2201,6 +2225,7 @@ Item {
                     z: root._stackingOrder(taskDelegate, root.hoveredIndex === index || dropScale > 1)
                     isKeyboardFocused: root.keyboardNavigating && root.hoveredIndex === index
                     iconSize: root._iconSize
+                    shadowLayer: iconShadows.item
                     maxZoomFactor: root._maxZoomFactor
                     spacing: DockSettings.iconSpacing
                     restOffset: taskZoneBoundary >= 0 && index >= taskZoneBoundary
@@ -2255,6 +2280,7 @@ Item {
                 z: root._stackingOrder(menuButton, root.appMenuHovered)
                 isKeyboardFocused: root.keyboardNavigating && root.appMenuHovered
                 iconSize: root._iconSize
+                shadowLayer: iconShadows.item
                 maxZoomFactor: root._maxZoomFactor
                 restOffset: root._appMenuLeads ? 0 : root.taskZoneGap
                 currentScale: dockPanel.zoomLayout.scales?.[zoomSlot] ?? 1.0
@@ -2574,6 +2600,8 @@ Item {
         id: dragGhost
         z: 200
         iconSize: root._iconSize
+        shadowLayer: iconShadows.item
+        shadowOrigin: Qt.point(dockPanel.x + dockRow.x, dockPanel.y + dockRow.y)
         overlay: DockView.dragLayer
         // The layer shares the dock's screen edge, not its origin.
         overlayOffset: overlay

@@ -132,6 +132,7 @@ void Application::connectSettingsAutoSave(KremaSettings *settings, QObject *cont
     connect(settings, &KremaSettings::ShadowColorChanged, context, saveSettings);
     connect(settings, &KremaSettings::ShadowIntensityChanged, context, saveSettings);
     connect(settings, &KremaSettings::ShadowElevationChanged, context, saveSettings);
+    connect(settings, &KremaSettings::ShadowIconElevationChanged, context, saveSettings);
     connect(settings, &KremaSettings::IconNormalizationChanged, context, saveSettings);
     connect(settings, &KremaSettings::AttentionAnimationChanged, context, saveSettings);
     connect(settings, &KremaSettings::VirtualDesktopModeChanged, context, saveSettings);

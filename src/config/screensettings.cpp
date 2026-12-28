@@ -8,11 +8,34 @@
 #include <QLoggingCategory>
 
 #include <algorithm>
+#include <iterator>
 
 Q_LOGGING_CATEGORY(lcScreenSettings, "krema.config.screen", QtInfoMsg)
 
 namespace krema
 {
+
+namespace
+{
+
+struct Override {
+    QLatin1StringView key;
+    void (ScreenSettings::*changed)();
+};
+
+constexpr Override kOverrides[] = {
+    {QLatin1StringView("IconSize"), &ScreenSettings::iconSizeChanged},
+    {QLatin1StringView("Edge"), &ScreenSettings::edgeChanged},
+    {QLatin1StringView("VisibilityMode"), &ScreenSettings::visibilityModeChanged},
+    {QLatin1StringView("BackgroundStyle"), &ScreenSettings::backgroundStyleChanged},
+    {QLatin1StringView("BackgroundOpacity"), &ScreenSettings::backgroundOpacityChanged},
+    {QLatin1StringView("MaxZoomFactor"), &ScreenSettings::maxZoomFactorChanged},
+    {QLatin1StringView("Floating"), &ScreenSettings::floatingChanged},
+    {QLatin1StringView("CornerRadius"), &ScreenSettings::cornerRadiusChanged},
+    {QLatin1StringView("PinnedLaunchers"), &ScreenSettings::pinnedLaunchersChanged},
+};
+
+} // namespace
 
 ScreenSettings::ScreenSettings(const QString &screenName, KremaSettings *fallback, QObject *parent)
     : QObject(parent)
@@ -181,20 +204,24 @@ void ScreenSettings::clearOverrides()
     qCInfo(lcScreenSettings) << "Cleared all overrides for screen:" << m_screenName;
     Q_EMIT hasOverridesChanged();
     // Re-emit all signals so DockShell picks up global defaults
-    Q_EMIT iconSizeChanged();
-    Q_EMIT edgeChanged();
-    Q_EMIT visibilityModeChanged();
-    Q_EMIT backgroundStyleChanged();
-    Q_EMIT backgroundOpacityChanged();
-    Q_EMIT maxZoomFactorChanged();
-    Q_EMIT floatingChanged();
-    Q_EMIT cornerRadiusChanged();
-    Q_EMIT pinnedLaunchersChanged();
+    for (const Override &setting : kOverrides) {
+        Q_EMIT(this->*setting.changed)();
+    }
 }
 
 void ScreenSettings::clearOverride(const QString &key)
 {
+    if (!m_group.hasKey(key)) {
+        return;
+    }
     m_group.deleteEntry(key);
+    if (!hasOverrides()) {
+        Q_EMIT hasOverridesChanged();
+    }
+    const auto setting = std::ranges::find(kOverrides, key, &Override::key);
+    if (setting != std::end(kOverrides)) {
+        Q_EMIT(this->*setting->changed)();
+    }
 }
 
 void ScreenSettings::save()

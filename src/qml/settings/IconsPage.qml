@@ -20,7 +20,7 @@ SettingsPage {
     hint: sideDock ? i18n("Drag the corner, gap, curve or icon edge")
         : DockSettings.edge === 0 ? i18n("Drag the corner, the gap, the curve or the bottom of the big icon")
         : i18n("Drag the corner, the gap, the curve or the top of the big icon")
-    settingKeys: ["IconSize", "IconSpacing", "MaxZoomFactor", "ZoomStyle", "ZoomSpreadFactor", "ZoomAnimationPreset",
+    settingKeys: ["IconSize", "IconSpacing", "ShrinkToFit", "MaxZoomFactor", "ZoomStyle", "ZoomSpreadFactor", "ZoomAnimationPreset",
         "ZoomInDuration", "ZoomOutDuration", "ZoomInEasing", "ZoomOutEasing", "ZoomFollowDelay"]
 
     hiddenSettingHints: ({ [i18n("Zoom spread")]: { group: i18n("Zoom factor"), text: i18n("Turn on zoom to edit") } })
@@ -880,6 +880,43 @@ SettingsPage {
         }
     }
 
+    // A dock with more icons than its screen edge has room for, at their set
+    // size or shrunk to fit.
+    component FullTile: DesktopStage {
+        id: fullTile
+
+        property bool shrunk: false
+
+        anchors.fill: parent
+        framed: false
+        active: page.windowActive
+        Accessible.ignored: true
+
+        MiniDock {
+            id: fullDock
+
+            // The edge has room for two thirds of the icons at their set size.
+            readonly property int shown: page.sideDock ? 9 : 15
+            readonly property real edgeLength: shown * 2 / 3 * (48 + iconSpacing)
+            readonly property real sideCentre: page.sideDockCentre(fullTile.width)
+            readonly property var sample: page.sampleApps(shown, Math.floor(shown / 2))
+
+            apps: Array.from({ length: sample.length > 0 ? shown : 0 }, (_, i) => sample[i % sample.length])
+            floating: false
+            iconSpacing: 4
+            iconSize: fullTile.shrunk
+                ? (0.92 * edgeLength - 2 * Kirigami.Units.largeSpacing - (shown - 1) * iconSpacing) / shown : 48
+            badges: false
+            followsPointer: false
+            unit: (vertical ? fullTile.height : fullTile.width) / edgeLength
+            x: (vertical
+                ? (edge === 2 ? sideCentre : fullTile.width - sideCentre) - fullTile.desktop.x
+                : fullTile.desktop.width / 2) - width / 2
+            backdrop: fullTile.backdrop
+            active: fullTile.active
+        }
+    }
+
     // A zoom animation as its curve, all drawn on one time scale. Plays while
     // the card is hovered or focused in the active window.
     component MotionCard: ChoiceCard {
@@ -1066,6 +1103,45 @@ SettingsPage {
                 onInEasingPicked: index => DockSettings.zoomInEasing = index
                 onOutEasingPicked: index => DockSettings.zoomOutEasing = index
                 onFollowDelayPicked: value => DockSettings.zoomFollowDelay = value
+            }
+        }
+    }
+
+    SettingsGroup {
+        title: i18n("Too many icons")
+
+        ChoiceRow {
+            Layout.fillWidth: true
+            name: i18n("Too many icons")
+            columns: 2
+
+            ChoiceCard {
+                id: shrinkCard
+                text: i18n("Shrink to fit the screen")
+                previewHeight: page.styleTileHeight
+                badgeCorner: page.styleBadgeCorner
+                Binding {
+                    target: shrinkCard
+                    property: "checked"
+                    value: DockSettings.shrinkToFit
+                }
+                onChosen: DockSettings.shrinkToFit = true
+                FullTile { shrunk: true }
+            }
+
+            ChoiceCard {
+                id: keepSizeCard
+                text: i18n("Keep their size")
+                Accessible.name: i18n("Keep their size - the ends of the dock leave the screen")
+                previewHeight: page.styleTileHeight
+                badgeCorner: page.styleBadgeCorner
+                Binding {
+                    target: keepSizeCard
+                    property: "checked"
+                    value: !DockSettings.shrinkToFit
+                }
+                onChosen: DockSettings.shrinkToFit = false
+                FullTile {}
             }
         }
     }

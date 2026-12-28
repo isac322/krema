@@ -16,6 +16,7 @@
 #include "models/dockmodel.h"
 #include "models/launcherentrytracker.h"
 #include "models/notificationtracker.h"
+#include "models/recentapps.h"
 #include "shell/dockshell.h"
 #include "shell/dockview.h"
 #include "shell/dockvisibilitycontroller.h"
@@ -23,6 +24,8 @@
 #include "shell/multidockmanager.h"
 #include "shell/outputordermonitor.h"
 #include "shell/previewcontroller.h"
+#include "shell/settingshistory.h"
+#include "utils/surfacegeometry.h"
 
 #include "config/screensettings.h"
 #include <catch2/catch_session.hpp>
@@ -32,6 +35,7 @@
 #include <KConfig>
 #include <KConfigGroup>
 #include <KLocalizedString>
+#include <KSycoca>
 
 #include <QAccessible>
 #include <QApplication>
@@ -40,6 +44,7 @@
 #include <QImage>
 #include <QMenu>
 #include <QPointer>
+#include <QProcess>
 #include <QQuickItem>
 #include <QQuickStyle>
 #include <QQuickWindow>
@@ -56,6 +61,7 @@
 #include <functional>
 #include <limits>
 #include <memory>
+#include <utility>
 
 #include <sys/inotify.h>
 #include <unistd.h>
@@ -1608,6 +1614,9 @@ TEST_CASE("Size & Zoom pictures stay whole and their handles apart at the extrem
                     if (!std::isnan(item->property("playedSlot").toReal())) {
                         continue; // plays on a zoom animation tile, which is no card tile
                     }
+                    if (item->property("count").toInt() > 5) {
+                        continue; // the full dock, which may leave its tile
+                    }
                     // The stage, or the card tile that clips the miniature.
                     const bool onStage = stage->isAncestorOf(item);
                     auto *frame = onStage ? stage : item->parentItem();
@@ -1685,7 +1694,9 @@ TEST_CASE("Per-screen icon size and zoom apply to the whole dock and to Settings
     const int globalDepth = view->height();
     screen->setIconSize(96);
     screen->setMaxZoomFactor(4.0);
-    CHECK(view->iconSize() == 96);
+    REQUIRE(QTest::qWaitFor([&] {
+        return view->iconSize() == 96;
+    }));
     CHECK(view->maxZoomFactor() == 4.0);
     CHECK(view->height() > globalDepth + 288);
 
@@ -1755,6 +1766,225 @@ TEST_CASE("Per-screen icon size and zoom apply to the whole dock and to Settings
         }
     }
     closeSettings();
+}
+
+namespace
+{
+/// Launchers for @p count apps, in @p dir.
+QStringList crowd(const QTemporaryDir &dir, int count)
+{
+    QStringList launchers;
+    for (int i = 0; i < count; ++i) {
+        QFile entry(dir.filePath(QStringLiteral("krema-crowd-%1.desktop").arg(i)));
+        REQUIRE(entry.open(QIODevice::WriteOnly));
+        entry.write(QStringLiteral("[Desktop Entry]\nType=Application\nName=Crowd %1\nExec=/bin/true %1\nIcon=folder\n").arg(i).toUtf8());
+        launchers.append(QUrl::fromLocalFile(entry.fileName()).toString());
+    }
+    return launchers;
+}
+
+/// Waits until the row of @p view has exactly @p slots icons: the settings
+/// window of the previous test leaves it only a moment later.
+bool rowBecomes(const krema::DockView *view, int slots)
+{
+    return QTest::qWaitFor(
+        [&] {
+            return view->rootObject()->property("_slotCount").toInt() == slots;
+        },
+        kTimeoutMs);
+}
+
+/// Waits until the icons of @p view have @p size: a fit follows its cause in a
+/// later turn of the event loop, and one turn can take long on a busy machine.
+bool sizeBecomes(const krema::DockView *view, int size)
+{
+    return QTest::qWaitFor(
+        [&] {
+            return view->iconSize() == size;
+        },
+        kTimeoutMs);
+}
+} // namespace
+
+// The whole dock follows the fitted size, and a dock that fits keeps the set
+// one.
+TEST_CASE("A dock too long for its screen shrinks its icons unless they keep their size", "[settings][shrink-to-fit]")
+{
+    auto *settings = app().settings.get();
+    const auto restore = qScopeGuard([settings, size = settings->iconSize(), shrink = settings->shrinkToFit(), launchers = app().model->pinnedLaunchers()] {
+        settings->setIconSize(size);
+        settings->setShrinkToFit(shrink);
+        app().model->setPinnedLaunchers(launchers);
+    });
+    QTemporaryDir dir;
+    settings->setShrinkToFit(false);
+    settings->setIconSize(64);
+    resetTo(MultiDockManager::PrimaryOnly);
+    QPointer<DockShell> shell = app().manager->primaryShell();
+    REQUIRE(shell);
+    auto *view = shell->view();
+    REQUIRE(sizeBecomes(view, 64));
+    const int slots = view->screen()->geometry().width() / 40;
+    // KWin's answer to the size before can come after the new one is set.
+    int depth = 0;
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            const int before = std::exchange(depth, view->height());
+            QTest::qWait(300);
+            return before == depth && view->height() == depth;
+        },
+        kTimeoutMs));
+    CAPTURE(depth);
+    QSignalSpy resized(view, &krema::DockView::iconSizeChanged);
+
+    app().model->setPinnedLaunchers(crowd(dir, slots));
+    REQUIRE(rowBecomes(view, slots));
+    QTest::qWait(200);
+    CHECK(view->iconSize() == 64);
+    CHECK(resized.isEmpty());
+
+    settings->setShrinkToFit(true);
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            return resized.count() == 1;
+        },
+        kTimeoutMs));
+    const int fitted = view->iconSize();
+    CHECK(fitted < 40);
+    CHECK(slots * fitted + (slots - 1) * settings->iconSpacing() < view->screen()->geometry().width());
+    CHECK(view->rootObject()->property("_iconSize").toInt() == fitted);
+    CHECK(QTest::qWaitFor(
+        [&] {
+            return view->height() < depth;
+        },
+        kTimeoutMs));
+
+    // Fewer icons grow back, up to the set size.
+    app().model->setPinnedLaunchers(crowd(dir, 3));
+    REQUIRE(sizeBecomes(view, 64));
+    QTest::qWaitFor(
+        [&] {
+            return view->height() == depth;
+        },
+        kTimeoutMs);
+    CHECK(view->height() == depth);
+}
+
+// Restore Defaults and its undo change the icon size, the spacing and the
+// option one after the other. A maximized window beside the dock must not
+// follow every step.
+TEST_CASE("Restoring and undoing several settings resizes a crowded dock once", "[settings][shrink-to-fit]")
+{
+    auto *settings = app().settings.get();
+    const auto restore = qScopeGuard([settings, size = settings->iconSize(), spacing = settings->iconSpacing(), launchers = app().model->pinnedLaunchers()] {
+        settings->setIconSize(size);
+        settings->setIconSpacing(spacing);
+        settings->setShrinkToFit(settings->defaultShrinkToFitValue());
+        app().model->setPinnedLaunchers(launchers);
+    });
+    QTemporaryDir dir;
+    app().model->setPinnedLaunchers(crowd(dir, 30));
+    settings->setIconSize(96);
+    settings->setIconSpacing(20);
+    settings->setShrinkToFit(false);
+    resetTo(MultiDockManager::PrimaryOnly);
+    QPointer<DockShell> shell = app().manager->primaryShell();
+    REQUIRE(shell);
+    auto *view = shell->view();
+    REQUIRE(rowBecomes(view, 30));
+    REQUIRE(sizeBecomes(view, 96));
+    QTest::qWait(200);
+
+    krema::SettingsHistory history(settings);
+    history.start();
+    QList<int> sizes;
+    QObject::connect(view, &krema::DockView::iconSizeChanged, &history, [&] {
+        sizes.append(view->iconSize());
+    });
+    history.restoreDefaults({QStringLiteral("IconSize"), QStringLiteral("IconSpacing"), QStringLiteral("ShrinkToFit")});
+    CHECK(settings->shrinkToFit());
+    const int fitted = krema::fittingIconSize(settings->iconSize(), 30, settings->iconSpacing(), 0, 8, view->screen()->geometry().width());
+    REQUIRE(fitted < settings->iconSize());
+    CHECK(sizeBecomes(view, fitted));
+    QTest::qWait(200); // for a second change
+    CHECK(sizes == QList<int>{fitted});
+
+    sizes.clear();
+    history.undo();
+    CHECK(sizeBecomes(view, 96));
+    QTest::qWait(200);
+    CHECK(sizes == QList<int>{96});
+}
+
+// The Trash and the closed apps that the dock keeps need room like any other
+// icon, and all closed apps that come or go together are one change.
+TEST_CASE("Closed apps and the Trash count in a crowded dock", "[settings][shrink-to-fit]")
+{
+    const QString folder = QStandardPaths::writableLocation(QStandardPaths::ApplicationsLocation);
+    REQUIRE(QDir().mkpath(folder));
+    QStringList closed;
+    for (int i = 0; i < 10; ++i) {
+        const QString name = QStringLiteral("krema-closed-%1.desktop").arg(i);
+        QFile entry(folder + QLatin1Char('/') + name);
+        REQUIRE(entry.open(QIODevice::WriteOnly));
+        entry.write(QStringLiteral("[Desktop Entry]\nType=Application\nName=Closed %1\nExec=/bin/true %1\nIcon=folder\n").arg(i).toUtf8());
+        closed.append(QStringLiteral("applications:") + name);
+    }
+    REQUIRE(QProcess::execute(QStringLiteral("kbuildsycoca6"), {}) == 0);
+    KSycoca::self()->ensureCacheValid();
+
+    auto *settings = app().settings.get();
+    auto *recent = app().model->recentApps();
+    REQUIRE(recent);
+    const auto restore = qScopeGuard([settings, recent, size = settings->iconSize()] {
+        settings->setIconSize(size);
+        settings->setShrinkToFit(settings->defaultShrinkToFitValue());
+        app().model->setTrashVisible(false);
+        recent->setEnabled(false);
+        recent->setLimit(3);
+    });
+    recent->setApps(closed);
+    recent->setEnabled(true);
+    recent->setLimit(10);
+    settings->setIconSize(96);
+    settings->setShrinkToFit(true);
+    resetTo(MultiDockManager::PrimaryOnly);
+    QPointer<DockShell> shell = app().manager->primaryShell();
+    REQUIRE(shell);
+    auto *view = shell->view();
+    const auto slots = [view] {
+        return view->rootObject()->property("_slotCount").toInt();
+    };
+    const int others = app().model->pinnedLaunchers().size();
+    REQUIRE(rowBecomes(view, others + 10));
+    const auto sizeFor = [&](int icons) {
+        return krema::fittingIconSize(96, icons, settings->iconSpacing(), 0, 8, view->screen()->geometry().width());
+    };
+    REQUIRE(sizeBecomes(view, sizeFor(others + 10)));
+
+    QList<int> sizes;
+    QObject::connect(view, &krema::DockView::iconSizeChanged, recent, [&] {
+        sizes.append(view->iconSize());
+    });
+    app().model->setTrashVisible(true);
+    CHECK(sizeBecomes(view, sizeFor(others + 11)));
+    QTest::qWait(200); // for a second change
+    CHECK(slots() == others + 11);
+    CHECK(sizes == QList<int>{sizeFor(others + 11)});
+
+    sizes.clear();
+    recent->setLimit(6);
+    CHECK(sizeBecomes(view, sizeFor(others + 7)));
+    QTest::qWait(200);
+    CHECK(slots() == others + 7);
+    CHECK(sizes == QList<int>{sizeFor(others + 7)});
+
+    sizes.clear();
+    recent->setLimit(10);
+    CHECK(sizeBecomes(view, sizeFor(others + 11)));
+    QTest::qWait(200);
+    CHECK(sizes == QList<int>{sizeFor(others + 11)});
+    QObject::disconnect(view, &krema::DockView::iconSizeChanged, recent, nullptr);
 }
 
 TEST_CASE("Shutting down with the settings dialog open", "[settings][shutdown]")

@@ -320,6 +320,9 @@ public:
     void setPanelRelative(bool) override
     {
     }
+    void setLengthProbed(bool) override
+    {
+    }
     void setMargin(int) override
     {
     }

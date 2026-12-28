@@ -38,6 +38,16 @@ namespace
 class ProbeWindow : public QRasterWindow
 {
 public:
+    ProbeWindow()
+    {
+        QSurfaceFormat surfaceFormat = format();
+        surfaceFormat.setAlphaBufferSize(8);
+        setFormat(surfaceFormat);
+        // No input at all: QtWayland sends an empty input region for this flag
+        // (an empty mask would accept everything).
+        setFlags(Qt::FramelessWindowHint | Qt::WindowTransparentForInput | Qt::WindowDoesNotAcceptFocus);
+    }
+
     /// Called when the surface is mapped (first buffer committed) or unmapped.
     std::function<void(bool)> mappedChanged;
     /// Called when the probe is genuinely hidden or its native surface is torn down.
@@ -236,6 +246,15 @@ LayerShellQt::Window::Anchors edgeAnchor(DockPlatform::Edge edge)
     return LayerShellQt::Window::AnchorBottom;
 }
 
+/// Anchored to @p edge and stretched between the two beside it.
+LayerShellQt::Window::Anchors stretchedAnchors(DockPlatform::Edge edge)
+{
+    const auto sides = edge == DockPlatform::Edge::Left || edge == DockPlatform::Edge::Right
+        ? LayerShellQt::Window::Anchors(LayerShellQt::Window::AnchorTop | LayerShellQt::Window::AnchorBottom)
+        : LayerShellQt::Window::Anchors(LayerShellQt::Window::AnchorLeft | LayerShellQt::Window::AnchorRight);
+    return sides | edgeAnchor(edge);
+}
+
 /// The probe lies along its edge (2x1 on a horizontal edge, 1x2 on a
 /// vertical one), so a report shows which edge it was placed for.
 QSize probeSize(DockPlatform::Edge edge)
@@ -384,6 +403,9 @@ void WaylandDockPlatform::setEdge(Edge edge)
     if (m_layerWindow) {
         applyAnchors();
     }
+    if (m_lengthProbing) {
+        placeLengthProbe();
+    }
 }
 
 void WaylandDockPlatform::setExclusiveZone(int zone)
@@ -424,12 +446,6 @@ void WaylandDockPlatform::setPanelRelative(bool enabled)
         return;
     }
     auto probe = std::make_unique<ProbeWindow>();
-    QSurfaceFormat format = probe->format();
-    format.setAlphaBufferSize(8);
-    probe->setFormat(format);
-    // No input at all: QtWayland sends an empty input region for this flag
-    // (an empty mask would accept everything).
-    probe->setFlags(Qt::FramelessWindowHint | Qt::WindowTransparentForInput | Qt::WindowDoesNotAcceptFocus);
     probe->resize(probeSize(m_edge));
     // The dock surface keeps the reservation until the probe is mapped and
     // placed; then both change in one flush (see applyExclusiveZone).
@@ -534,6 +550,59 @@ void WaylandDockPlatform::showProbe()
 #endif
     }
     m_probe->show();
+}
+
+void WaylandDockPlatform::setLengthProbed(bool enabled)
+{
+    if (enabled == bool(m_lengthProbing) || !m_window) {
+        return;
+    }
+    if (enabled) {
+        m_lengthProbing = std::make_unique<QObject>();
+        QObject::connect(m_window, &QWindow::visibleChanged, m_lengthProbing.get(), [this] {
+            placeLengthProbe();
+        });
+    } else {
+        m_lengthProbing.reset();
+    }
+    placeLengthProbe();
+}
+
+void WaylandDockPlatform::placeLengthProbe()
+{
+    m_lengthProbe.reset();
+    if (!m_lengthProbing || !m_window->isVisible()) {
+        return;
+    }
+    QScreen *screen = m_screen ? m_screen.data() : m_window->screen();
+    auto probe = std::make_unique<ProbeWindow>();
+    probe->resize(1, 1);
+    probe->setScreen(screen);
+    if (screen) {
+        probe->setPosition(screen->geometry().topLeft());
+    }
+    auto *layer = LayerShellQt::Window::get(probe.get());
+    if (!layer) {
+        return;
+    }
+    // KWin places the surfaces that reserve nothing after all that do.
+    layer->setLayer(LayerShellQt::Window::LayerBottom);
+    // KWinPanelWatcher only looks at dock windows.
+    layer->setScope(QStringLiteral("dock"));
+    layer->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityNone);
+    layer->setCloseOnDismissed(false);
+    layer->setAnchors(stretchedAnchors(m_edge));
+    layer->setExclusiveZone(0);
+#ifndef KREMA_COMPAT_NO_LAYERSHELL_DESIRED_SIZE
+    layer->setDesiredSize(m_edge == Edge::Left || m_edge == Edge::Right ? QSize(1, 0) : QSize(0, 1));
+#endif
+#ifdef KREMA_COMPAT_NO_LAYERSHELL_SCREEN
+    layer->setScreenConfiguration(LayerShellQt::Window::ScreenFromQWindow);
+#else
+    layer->setScreen(screen);
+#endif
+    m_lengthProbe = std::move(probe);
+    m_lengthProbe->show();
 }
 
 void WaylandDockPlatform::setMargin(int margin)
@@ -661,32 +730,7 @@ void WaylandDockPlatform::applyAnchors()
         return;
     }
 
-    LayerShellQt::Window::Anchors anchors;
-
-    switch (m_edge) {
-    case Edge::Bottom:
-        anchors.setFlag(LayerShellQt::Window::AnchorBottom);
-        anchors.setFlag(LayerShellQt::Window::AnchorLeft);
-        anchors.setFlag(LayerShellQt::Window::AnchorRight);
-        break;
-    case Edge::Top:
-        anchors.setFlag(LayerShellQt::Window::AnchorTop);
-        anchors.setFlag(LayerShellQt::Window::AnchorLeft);
-        anchors.setFlag(LayerShellQt::Window::AnchorRight);
-        break;
-    case Edge::Left:
-        anchors.setFlag(LayerShellQt::Window::AnchorLeft);
-        anchors.setFlag(LayerShellQt::Window::AnchorTop);
-        anchors.setFlag(LayerShellQt::Window::AnchorBottom);
-        break;
-    case Edge::Right:
-        anchors.setFlag(LayerShellQt::Window::AnchorRight);
-        anchors.setFlag(LayerShellQt::Window::AnchorTop);
-        anchors.setFlag(LayerShellQt::Window::AnchorBottom);
-        break;
-    }
-
-    m_layerWindow->setAnchors(anchors);
+    m_layerWindow->setAnchors(stretchedAnchors(m_edge));
 
     // Reapply margin after anchor change
     setMargin(m_margin);

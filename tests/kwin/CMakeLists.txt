@@ -261,6 +261,9 @@ if(KWIN_WAYLAND_EXECUTABLE AND DBUS_DAEMON_EXECUTABLE AND KREMA_TEST_PYTHON_EXEC
         ALONE
             "Panels mode uses same-edge panels and screen references across all dock edges"
             "Leaving the path across the panels always lets the dock hide"
+            # Once a case has fitted a long dock, the panels are known at once.
+            "A long dock starts at its final icon size"
+            "The panels stay known while there is no dock"
         PREFIX krema_panel_margin_tests
         LAUNCHER ${KREMA_RUN_WITH_KWIN}
         PROPERTIES TIMEOUT 300

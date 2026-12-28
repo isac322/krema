@@ -94,6 +94,9 @@ public:
     /// Do a waiting repair now: before the drop that ended the drag is applied,
     /// or before a frame shows a new task out of its place.
     Q_INVOKABLE void settleRows();
+    /// No repair is waiting: every task is in its place, and an app that was
+    /// opened again is no longer there twice.
+    [[nodiscard]] bool rowsSettled() const;
     [[nodiscard]] int trashIndex() const;
     void setTrashVisible(bool visible);
     /// Persistent Trash position: the number of pinned launchers in front of
@@ -181,6 +184,7 @@ Q_SIGNALS:
     void trashMoved();
     void chatStateRevisionChanged();
     void virtualDesktopModeChanged();
+    void rowsSettledChanged();
     void currentDesktopChanged();
 
 private:

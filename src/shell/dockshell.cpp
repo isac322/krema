@@ -142,10 +142,14 @@ void DockShell::connectSettingsSignals()
     auto *ss = m_screenSettings;
 
     // Per-screen overrideable: iconSize, maxZoomFactor, floating → use ScreenSettings signals
-    connect(ss, &ScreenSettings::iconSizeChanged, m_view.get(), &DockView::updateSize);
-    connect(ss, &ScreenSettings::iconSizeChanged, m_view.get(), &DockView::iconSizeChanged);
+    connect(ss, &ScreenSettings::iconSizeChanged, m_view.get(), &DockView::scheduleFit);
+    connect(s, &KremaSettings::ShrinkToFitChanged, m_view.get(), &DockView::scheduleFit);
+    connect(m_model, &DockModel::rowsSettledChanged, m_view.get(), [this] {
+        m_view->holdFit(!m_model->rowsSettled());
+    });
+    m_view->holdFit(!m_model->rowsSettled());
     connect(ss, &ScreenSettings::maxZoomFactorChanged, m_view.get(), &DockView::updateSize);
-    connect(ss, &ScreenSettings::iconSizeChanged, m_previewController.get(), &PreviewController::updateEdge);
+    connect(m_view.get(), &DockView::iconSizeChanged, m_previewController.get(), &PreviewController::updateEdge);
     connect(m_view.get(), &DockView::maxZoomFactorChanged, m_previewController.get(), &PreviewController::updateEdge);
     // The preview shares the displayed dock depth, not only its target inset.
     connect(m_view.get(), &DockView::displayedEdgeDistanceChanged, m_previewController.get(), [this]() {
@@ -206,6 +210,7 @@ void DockShell::connectSettingsSignals()
     });
     connect(ss, &ScreenSettings::visibilityModeChanged, this, [this]() {
         m_view->visibilityController()->setMode(static_cast<DockPlatform::VisibilityMode>(m_screenSettings->visibilityMode()));
+        m_view->scheduleFit();
         // Publish the double-buffered zone while interaction keeps the dock visible.
         m_view->update();
     });

@@ -16,6 +16,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLoggingCategory>
+#include <QPointer>
 
 #include <array>
 #include <cmath>
@@ -45,6 +46,8 @@ const char kScript[] = R"JS(
 var kremaPid = %1;
 var lastReport = "";
 var stripDepth = %5;
+// Whether Krema follows the pointer (see KWinPanelWatcher::trackCursor()).
+var trackCursor = %6;
 // Output geometries of the last report: Krema tests the pointer against the same ones.
 var outputRects = [];
 // Edge strips holding the pointer, as four bits per entry of outputRects.
@@ -100,7 +103,9 @@ function report() {
     // The path across the panels changed with them. Only this call returns the
     // new rectangle, once Krema has placed the dock for the new panels.
     lastStrips = [];
-    reportCursor();
+    if (trackCursor) {
+        reportCursor();
+    }
 }
 
 // Updates lastStrips for (x, y) in place and returns whether it changed.
@@ -206,7 +211,10 @@ for (var k = 0; k < existing.length; ++k) {
     track(existing[k]);
 }
 report();
-workspace.cursorPosChanged.connect(reportCursor);
+// KWin runs the handler for every movement anywhere on the screens.
+if (trackCursor) {
+    workspace.cursorPosChanged.connect(reportCursor);
+}
 )JS";
 
 // The answer normally takes well under a millisecond.
@@ -365,7 +373,35 @@ KWinPanelWatcher::OutputPanels KWinPanelWatcher::output(const QString &outputNam
 
 std::optional<QPoint> KWinPanelWatcher::cursorPos() const
 {
-    return m_cursorPos;
+    return m_tracking.expired() ? std::nullopt : m_cursorPos;
+}
+
+std::shared_ptr<void> KWinPanelWatcher::trackCursor()
+{
+    if (auto existing = m_tracking.lock()) {
+        return existing;
+    }
+    // Later: docks that are rebuilt take a new token in the same turn, and with
+    // its last user this watcher goes anyway.
+    std::shared_ptr<void> token(this, [watcher = QPointer(this)](void *) {
+        if (watcher) {
+            QMetaObject::invokeMethod(watcher, &KWinPanelWatcher::updateTracking, Qt::QueuedConnection);
+        }
+    });
+    m_tracking = token;
+    updateTracking();
+    return token;
+}
+
+void KWinPanelWatcher::updateTracking()
+{
+    if (m_scriptTracks == !m_tracking.expired() || !m_script.isLoaded()) {
+        return;
+    }
+    // The position of the last report may be outdated by now. The panels stay
+    // valid until the new script sends its first report.
+    m_cursorPos.reset();
+    load();
 }
 
 void KWinPanelWatcher::load()
@@ -383,12 +419,15 @@ void KWinPanelWatcher::load()
             return;
         }
     }
+    m_scriptTracks = !m_tracking.expired();
+    m_leaveRect = QRect();
     m_script.load(m_kwinOwner,
                   QString::fromLatin1(kScript).arg(QString::number(QCoreApplication::applicationPid()),
                                                    bus.baseService(),
                                                    kObjectPath,
                                                    kWatcherInterface,
-                                                   QString::number(kEdgeTriggerThickness)));
+                                                   QString::number(kEdgeTriggerThickness),
+                                                   m_scriptTracks ? QStringLiteral("true") : QStringLiteral("false")));
 }
 
 void KWinPanelWatcher::setAvailable(bool available)

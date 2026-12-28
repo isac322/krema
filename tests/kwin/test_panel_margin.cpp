@@ -2549,6 +2549,22 @@ TEST_CASE("KWin reports the pointer only when it enters or leaves an edge strip"
         },
         kTimeoutMs));
     const QSignalSpy reports(watcher.get(), &krema::KWinPanelWatcher::cursorMoved);
+    {
+        // Not at all for docks that do not wait for it.
+        const QRect screen = QGuiApplication::screens().first()->geometry();
+        pointer.moveTo(screen.center());
+        pointer.moveTo(QPoint(screen.center().x(), screen.y()));
+        pointer.moveTo(screen.center());
+        REQUIRE(holdsFor(300, [&] {
+            return reports.isEmpty() && !watcher->cursorPos();
+        }));
+    }
+    const auto tracking = watcher->trackCursor();
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            return watcher->cursorPos().has_value();
+        },
+        kTimeoutMs));
     qsizetype expected = 0;
     // The latest motion was reported, and it is the only one since the last call.
     const auto reported = [&](const QPoint &pos) {
@@ -2620,6 +2636,114 @@ TEST_CASE("KWin reports the pointer only when it enters or leaves an edge strip"
     REQUIRE(reported(from));
     pointer.moveTo(to);
     REQUIRE(reported(to));
+}
+
+// KWin runs a handler for every movement while anyone follows the pointer. That
+// ends with the last dock that waits for it, and comes back with the next one.
+TEST_CASE("KWin stops following the pointer with the last dock that waits for it", "[panel-margin][reveal]")
+{
+    auto &pointer = fakePointer();
+    REQUIRE(pointer.isValid());
+    auto *s = app().settings.get();
+    const auto restore = qScopeGuard([s, show = s->showDelay(), hide = s->hideDelay()] {
+        configure(1, 8);
+        s->setShowDelay(show);
+        s->setHideDelay(hide);
+    });
+    s->setShowDelay(20);
+    s->setHideDelay(50);
+    const int edge = GENERATE(0, 1, 2, 3);
+    CAPTURE(edge);
+    configure(1, 8, edge);
+    parkPointer();
+    // Outlives the docks' use of it.
+    const auto watcher = krema::KWinPanelWatcher::acquire();
+    auto manager = startDock();
+    restingBar(*manager, edge);
+    auto *view = manager->primaryShell()->view();
+    const auto *visibility = view->visibilityController();
+    const QString outputName = view->screen()->name();
+    const QRect screen = view->screen()->geometry();
+    StandInPanel panel(kPanelZone, outputName, QString(), edge);
+    REQUIRE(panel.waitForStarted());
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            return view->floatingPadding() == kPanelDepth + 8;
+        },
+        kTimeoutMs));
+
+    const QPoint inside = screen.center();
+    const QPoint outermost = edge == 0 ? QPoint(inside.x(), screen.top())
+        : edge == 1                    ? QPoint(inside.x(), screen.bottom())
+        : edge == 2                    ? QPoint(screen.left(), inside.y())
+                                       : QPoint(screen.right(), inside.y());
+    const QSignalSpy reports(watcher.get(), &krema::KWinPanelWatcher::cursorMoved);
+    const auto reveals = [&] {
+        pointer.moveTo(inside);
+        if (!QTest::qWaitFor(
+                [&] {
+                    return watcher->cursorPos() && !visibility->isDockVisible();
+                },
+                kTimeoutMs)) {
+            return false;
+        }
+        pointer.moveTo(outermost);
+        const bool shown = QTest::qWaitFor(
+            [&] {
+                return visibility->isDockVisible();
+            },
+            kTimeoutMs);
+        pointer.moveTo(inside);
+        return shown;
+    };
+    const auto reported = [&] {
+        const auto before = reports.count();
+        pointer.moveTo(outermost);
+        QTest::qWait(150);
+        pointer.moveTo(inside);
+        QTest::qWait(150);
+        return reports.count() > before;
+    };
+    const auto setMode = [s](krema::DockPlatform::VisibilityMode mode) {
+        s->setVisibilityMode(static_cast<int>(mode));
+    };
+    setMode(krema::DockPlatform::VisibilityMode::AutoHide);
+    REQUIRE(reveals());
+
+    // Another dock still waits.
+    auto other = watcher->trackCursor();
+    setMode(krema::DockPlatform::VisibilityMode::AlwaysVisible);
+    QTest::qWait(200);
+    CHECK(reported());
+
+    other.reset();
+    CHECK_FALSE(watcher->cursorPos());
+    QTest::qWait(200);
+    CHECK_FALSE(reported());
+    CHECK_FALSE(watcher->cursorPos());
+    {
+        // The panels are still followed.
+        const auto panels = [&] {
+            return watcher->output(outputName).panels.size();
+        };
+        const auto before = panels();
+        StandInPanel second(kPanelZone, outputName, QString(), edge < 2 ? 2 : 0);
+        REQUIRE(second.waitForStarted());
+        CHECK(QTest::qWaitFor(
+            [&] {
+                return panels() == before + 1;
+            },
+            kTimeoutMs));
+        CHECK_FALSE(reported());
+    }
+
+    setMode(krema::DockPlatform::VisibilityMode::AutoHide);
+    CHECK(reveals());
+
+    // The dock goes, as with its monitor.
+    manager.reset();
+    QTest::qWait(200);
+    CHECK_FALSE(reported());
 }
 
 // An output can be resized or moved under a resting pointer: the new geometry

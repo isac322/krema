@@ -1,6 +1,6 @@
 # Trash (KIO)
 
-Verified against the KF6 KIO headers (`KIOCore/KDirNotify`, `KIOCore/KIO/ListJob`,
+Verified against the KF6 KIO headers (`KIOCore/KDirNotify`, `KIOCore/KMountPoint`,
 `KIOWidgets/KIO/DeleteOrTrashJob`, `KIOGui/KIO/OpenUrlJob`), KCoreAddons
 (`KDirWatch`) and KJobWidgets (`KNotificationJobUiDelegate`). The implementation
 is `src/models/trashmanager.{h,cpp}`; `src/models/dockitemsmodel.{h,cpp}` puts the
@@ -13,15 +13,21 @@ mounted volume. The dock needs a yes/no answer, not the items, so it does not ke
 a `KCoreDirLister` (which holds a `KFileItem` per trashed file):
 
 1. One `info/*.trashinfo` record with its file in the home trash means "not empty".
-2. Otherwise `KIO::listDir(QUrl("trash:/"), KIO::HideProgressInfo)` looks at every
-   volume. The listing contains a `.` entry, which is not an item.
+2. Otherwise the same question for the trash of every other mounted volume,
+   read directly in a thread (`TrashManager::volumeTrash()`). Which directories
+   count follows `TrashImpl::trashForMountPoint()`.
+
+Never list `trash:/` for this. A program writes the `.trashinfo` first and moves
+the file afterwards, for a large folder more than a second later. A listing in
+between finds no file and deletes the `.trashinfo` (`createUDSEntry()`, KIO 6.0
+to 6.33): the Trash does not show the file, and emptying it deletes the file.
 
 Refreshes are signal driven:
 
 | Source | Covers |
 |--------|--------|
 | `OrgKdeKDirNotifyInterface` `FilesAdded`, `FilesRemoved`, `FileMoved` with `trash:` URLs | every KIO client, every volume |
-| `KDirWatch::addDir()` on the home trash's `info` directory (it may not exist yet) | programs that do not use KIO (`gio trash`, browsers) |
+| `KDirWatch::addDir()` on the home trash's `info` and `files` directories | programs that do not use KIO (`gio trash`, browsers) |
 
 ## Flatpak
 

@@ -18,6 +18,9 @@
 #include <QStringListModel>
 #include <QTemporaryDir>
 
+#include <sys/stat.h>
+#include <unistd.h>
+
 using krema::DockItemsModel;
 using krema::TrashManager;
 
@@ -297,6 +300,102 @@ TEST_CASE("The home trash exists before KIO is asked about it", "[trash]")
         CHECK_FALSE(folder.permission(QFile::ReadOther));
     }
     CHECK(QFileInfo(data + QStringLiteral("/Trash")).isSymLink() == (trashDir != data + QStringLiteral("/Trash")));
+}
+
+TEST_CASE("The record of a file on its way into the trash stays", "[trash][kio]")
+{
+    guiApplication();
+    const QTemporaryDir data;
+    REQUIRE(data.isValid());
+    const QByteArray previous = qgetenv("XDG_DATA_HOME");
+    qputenv("XDG_DATA_HOME", data.path().toLocal8Bit());
+    const auto restore = qScopeGuard([&previous] {
+        previous.isNull() ? qunsetenv("XDG_DATA_HOME") : qputenv("XDG_DATA_HOME", previous);
+    });
+    const auto write = [&data](const QString &path, const QByteArray &text) {
+        QFile file(data.filePath(path));
+        REQUIRE(file.open(QIODevice::WriteOnly));
+        file.write(text);
+    };
+    REQUIRE(QDir(data.path()).mkpath(QStringLiteral("Trash/info")));
+    REQUIRE(QDir(data.path()).mkpath(QStringLiteral("Trash/files")));
+    const QString record = QStringLiteral("Trash/info/a.txt.trashinfo");
+    write(record, "[Trash Info]\nPath=/home/me/a.txt\nDeletionDate=2026-12-01T00:00:00\n");
+
+    TrashManager trash;
+    QSignalSpy changed(&trash, &TrashManager::emptyChanged);
+    trash.setActive(true);
+    // Long enough for KIO to start a worker and list the trash.
+    CHECK_FALSE(changed.wait(3000));
+    CHECK(trash.isEmpty());
+    CHECK(QFile::exists(data.filePath(record)));
+
+    write(QStringLiteral("Trash/files/a.txt"), "a");
+    CHECK((changed.count() == 1 || changed.wait(5000)));
+    CHECK_FALSE(trash.isEmpty());
+    CHECK(QFile::exists(data.filePath(record)));
+}
+
+TEST_CASE("The trash of a volume follows the rules of KIO", "[trash]")
+{
+    const QTemporaryDir volume;
+    REQUIRE(volume.isValid());
+    const QString uid = QString::number(::getuid());
+    const QString own = volume.filePath(QStringLiteral(".Trash-") + uid);
+    const QString shared = volume.filePath(QStringLiteral(".Trash"));
+    const QString ownInShared = shared + QLatin1Char('/') + uid;
+    const auto sticky = [&shared](bool on) {
+        REQUIRE(::chmod(QFile::encodeName(shared).constData(), on ? 01777 : 0777) == 0);
+    };
+    const auto found = [&volume] {
+        return TrashManager::volumeTrash(volume.path());
+    };
+    CHECK(found().isEmpty());
+
+    SECTION("a trash of the user")
+    {
+        REQUIRE(QDir().mkpath(own));
+        CHECK(found() == own);
+        if (::geteuid() != 0) { // root may write everywhere
+            REQUIRE(QFile::setPermissions(own, QFile::ReadOwner | QFile::ExeOwner));
+            CHECK(found().isEmpty());
+        }
+    }
+    SECTION("a shared trash comes first, but only with the sticky bit")
+    {
+        REQUIRE(QDir().mkpath(ownInShared));
+        sticky(true);
+        CHECK(found() == ownInShared);
+        REQUIRE(QDir().mkpath(own));
+        CHECK(found() == ownInShared);
+        sticky(false);
+        CHECK(found() == own);
+        REQUIRE(QDir().rmdir(own));
+        CHECK(found().isEmpty());
+    }
+    SECTION("a shared trash without a directory of the user")
+    {
+        REQUIRE(QDir().mkpath(shared));
+        sticky(true);
+        CHECK(found().isEmpty());
+        REQUIRE(QDir().mkpath(own));
+        CHECK(found() == own);
+    }
+    SECTION("no links")
+    {
+        const QString target = volume.filePath(QStringLiteral("elsewhere"));
+        REQUIRE(QDir().mkpath(target + QLatin1Char('/') + uid));
+        REQUIRE(QFile::link(target, own));
+        CHECK(found().isEmpty());
+        REQUIRE(QFile::link(target, shared));
+        REQUIRE(::chmod(QFile::encodeName(target).constData(), 01777) == 0);
+        CHECK(found().isEmpty());
+        REQUIRE(QFile::remove(shared));
+        REQUIRE(QDir().mkpath(shared));
+        sticky(true);
+        REQUIRE(QFile::link(target, ownInShared));
+        CHECK(found().isEmpty());
+    }
 }
 
 TEST_CASE("Trash state follows files written by other programs", "[trash]")

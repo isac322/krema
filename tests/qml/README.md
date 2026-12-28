@@ -97,6 +97,11 @@ properties they expose (for example, the indicator `Flow` or the badge's
 - Assertions use `tryCompare`/`tryVerify`, not fixed sleeps. Timers under test
   (hover delay, launch safety net, attention duration) are shortened through
   settings where the QML allows it.
+- Do not compare two things while an animation moves them. The input region and
+  the hovered item follow it through `Qt.callLater`, one turn of the event loop
+  late, and during a glide the dock counts an icon where it comes to rest, not
+  where it is drawn. Hold the bounce (`holdBounce()`), use the Instant preset
+  (`zoomAnimationPreset = 3`), or wait for the end (`glideArrived()`).
 - A test only runs QML from `src/qml` plus the mocks. Do not copy application
   QML into this directory.
 - Add a new suite by creating `tst_<name>.qml` and listing it in

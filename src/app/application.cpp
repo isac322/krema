@@ -163,6 +163,11 @@ void Application::connectSettingsAutoSave(KremaSettings *settings, QObject *cont
     connect(settings, &KremaSettings::ShowTrashChanged, context, saveSettings);
     connect(settings, &KremaSettings::TrashSlotChanged, context, saveSettings);
     connect(settings, &KremaSettings::SeparateLaunchersChanged, context, saveSettings);
+    connect(settings, &KremaSettings::SeparateRestChanged, context, saveSettings);
+    connect(settings, &KremaSettings::DividerMarginChanged, context, saveSettings);
+    connect(settings, &KremaSettings::DividerMarginsSeparateChanged, context, saveSettings);
+    connect(settings, &KremaSettings::LaunchersDividerMarginChanged, context, saveSettings);
+    connect(settings, &KremaSettings::RestDividerMarginChanged, context, saveSettings);
     connect(settings, &KremaSettings::AppMenuEnabledChanged, context, saveSettings);
     connect(settings, &KremaSettings::AppMenuPositionChanged, context, saveSettings);
 }

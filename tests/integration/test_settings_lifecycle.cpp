@@ -2173,7 +2173,7 @@ TEST_CASE("Restoring and undoing several settings resizes a crowded dock once", 
     });
     history.restoreDefaults({QStringLiteral("IconSize"), QStringLiteral("IconSpacing"), QStringLiteral("ShrinkToFit")});
     CHECK(settings->shrinkToFit());
-    const int fitted = krema::fittingIconSize(settings->iconSize(), 30, settings->iconSpacing(), 0, 8, view->screen()->geometry().width());
+    const int fitted = krema::fittingIconSize(settings->iconSize(), 30, settings->iconSpacing(), {}, 8, view->screen()->geometry().width());
     REQUIRE(fitted < settings->iconSize());
     CHECK(sizeBecomes(view, fitted));
     QTest::qWait(200); // for a second change
@@ -2228,7 +2228,7 @@ TEST_CASE("Closed apps and the Trash count in a crowded dock", "[settings][shrin
     const int others = app().model->pinnedLaunchers().size();
     REQUIRE(rowBecomes(view, others + 10));
     const auto sizeFor = [&](int icons) {
-        return krema::fittingIconSize(96, icons, settings->iconSpacing(), 0, 8, view->screen()->geometry().width());
+        return krema::fittingIconSize(96, icons, settings->iconSpacing(), {}, 8, view->screen()->geometry().width());
     };
     REQUIRE(sizeBecomes(view, sizeFor(others + 10)));
 

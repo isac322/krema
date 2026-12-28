@@ -801,7 +801,7 @@ SettingsPage {
         readonly property int _appIndex: acting === "call" ? _callIndex
             : Math.max(0, (dock?.apps ?? []).findIndex(app => app.state === "active"))
         readonly property real _appAlong: dock ? (along - dock.length) / 2 + dock.restStart + _appIndex * dock.pitch + dock.iconPx / 2
-            + (_appIndex >= dock.zoneBoundary ? dock.zoneGapPx : 0) : 0
+            + dock.zoneGapsBefore(_appIndex) : 0
         readonly property point _appPoint: pointAt(dock ? dock.floatPx + dock.thickness / 2 : 0, _appAlong)
         /// In the "call" scene the dock stays until the ghost pointer answers
         /// the app, not until delayReached().

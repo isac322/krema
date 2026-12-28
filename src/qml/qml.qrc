@@ -1,10 +1,12 @@
 <RCC>
     <qresource prefix="/qml">
         <file>main.qml</file>
+        <file>dividers.js</file>
         <file>externaldrop.js</file>
         <file>shadowgeometry.js</file>
         <file>DockItem.qml</file>
         <file>DockCell.qml</file>
+        <file>DockDivider.qml</file>
         <file>DockIcon.qml</file>
         <file>IconShadow.qml</file>
         <file>DragGhost.qml</file>

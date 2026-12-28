@@ -1073,3 +1073,75 @@ int main(int argc, char *argv[])
 
     return Catch::Session().run(argc, argv);
 }
+
+TEST_CASE("The dock surface keeps its depth while the icons are resized", "[dock][resize]")
+{
+    struct Look {
+        const char *name;
+        int lightX, lightY, lightZ, elevation;
+        double radius, zoom;
+    };
+    // The shadow outgrows the zoom, stays below it, or the zoom has to fit the screen.
+    const Look look = GENERATE(Look{"strong shadow", -300, -300, 100, 50, 20.0, 1.6},
+                               Look{"soft shadow", 0, -265, 270, 4, 8.5, 1.8},
+                               Look{"8x zoom", 0, -150, 500, 15, 5.0, 8.0});
+    const int edge = GENERATE(1, 2);
+    INFO(look.name << ", edge " << edge);
+    auto *settings = app().settings.get();
+    const auto restore = qScopeGuard([settings,
+                                      oldEdge = settings->edge(),
+                                      size = settings->iconSize(),
+                                      zoom = settings->maxZoomFactor(),
+                                      shadow = settings->shadowEnabled(),
+                                      lightX = settings->shadowLightX(),
+                                      lightY = settings->shadowLightY(),
+                                      lightZ = settings->shadowLightZ(),
+                                      elevation = settings->shadowElevation(),
+                                      radius = settings->shadowLightRadius()] {
+        settings->setEdge(oldEdge);
+        settings->setIconSize(size);
+        settings->setMaxZoomFactor(zoom);
+        settings->setShadowEnabled(shadow);
+        settings->setShadowLightX(lightX);
+        settings->setShadowLightY(lightY);
+        settings->setShadowLightZ(lightZ);
+        settings->setShadowElevation(elevation);
+        settings->setShadowLightRadius(radius);
+    });
+    settings->setEdge(edge);
+    settings->setIconSize(48);
+    settings->setMaxZoomFactor(look.zoom);
+    settings->setShadowEnabled(true);
+    settings->setShadowLightX(look.lightX);
+    settings->setShadowLightY(look.lightY);
+    settings->setShadowLightZ(look.lightZ);
+    settings->setShadowElevation(look.elevation);
+    settings->setShadowLightRadius(look.radius);
+
+    auto *outputOrder = krema::OutputOrderMonitor::instance();
+    REQUIRE(QTest::qWaitFor(
+        [outputOrder] {
+            return outputOrder->orderReady();
+        },
+        kTimeoutMs));
+    krema::MultiDockManager manager(settings, app().model.get(), app().tracker.get());
+    manager.initialize();
+    REQUIRE(manager.primaryShell());
+    auto *dock = manager.primaryShell()->view();
+    const auto depth = [dock, edge] {
+        return edge == 2 ? dock->width() : dock->height();
+    };
+    const int before = depth();
+    dock->resizeIcons(48);
+    const int during = depth();
+    CHECK(during >= before);
+    for (const int size : {24, 40, 64, 96, 50}) {
+        INFO("icons of " << size);
+        dock->resizeIcons(size);
+        CHECK(dock->iconSize() == size);
+        CHECK(depth() == during);
+    }
+    dock->finishIconResize(false);
+    CHECK(depth() == before);
+    CHECK(settings->iconSize() == 48);
+}

@@ -142,8 +142,8 @@ public:
     void holdFit(bool hold);
 
     /// The row that has to fit on the screen: its icons, the spacing between
-    /// them and the extra gap between its zones.
-    Q_INVOKABLE void setRow(int slots, int spacing, int separator);
+    /// them and the margins of its dividers in percent of the icon size.
+    Q_INVOKABLE void setRow(int slots, int spacing, const QList<int> &dividers);
 
     /// Re-apply a changed floating gap (Floating, margin, or panel inset):
     /// resize the surface, reflow the input region and reservation, and emit
@@ -180,7 +180,8 @@ public:
     /// unknown values fall back to Parabolic. @p spread is the Gaussian width
     /// of the zoom curve in icon sizes. @p boundary is the first item
     /// in the second zone, or -1 when no separator is present. @p boundaryGap
-    /// is the fixed extra primary-axis gap inserted before it.
+    /// is the fixed extra primary-axis gap inserted before it, and @p endGap that
+    /// before @p endBoundary, for a second divider.
     /// minEdge/maxEdge bound the grown background (pass -Infinity/Infinity for
     /// no bound).
     /// Returns keys: scales, offsets (QVariantList of double), leadingGrowth
@@ -199,7 +200,17 @@ public:
                                        bool active,
                                        qreal cursor,
                                        qreal minEdge,
-                                       qreal maxEdge) const;
+                                       qreal maxEdge,
+                                       int endBoundary = -1,
+                                       qreal endGap = 0.0) const;
+
+    /// Show the icons at @p size, within the range of the setting and what fits,
+    /// while the user resizes the dock. Meanwhile the surface has room for the
+    /// largest size, so that it does not move under the pointer, and windows
+    /// keep their place.
+    Q_INVOKABLE void resizeIcons(int size);
+    /// End that and save the size shown, or return to the one from before.
+    Q_INVOKABLE void finishIconResize(bool keep);
 
     /// Report the panel fill inside the border as drawn (surface frame,
     /// logical pixels). With a border it is the blur region.
@@ -244,6 +255,13 @@ protected:
 
 private:
     void updateCompositorEffects();
+    /// Depth of the surface for icons of @p iconSize, whatever they are now.
+    [[nodiscard]] int surfaceDepth(int iconSize) const;
+    [[nodiscard]] int iconShadowOverflow(int iconSize) const;
+    [[nodiscard]] int shadowOverflow(int iconSize) const;
+    [[nodiscard]] qreal maxZoomFactor(int iconSize) const;
+    /// The size to show if it fits: that of the settings, or of a resize.
+    [[nodiscard]] int wantedIconSize() const;
     /// Depth the in-scene tooltip needs past the panel.
     [[nodiscard]] int tooltipReserve() const;
     /// Never let a drag end as Move: its source may then delete the files.
@@ -272,6 +290,7 @@ private:
     bool m_awaitingPanels = false; // not shown yet, see initialize()
     KremaSettings *m_settings = nullptr;
     ScreenSettings *m_screenSettings = nullptr;
+    int m_resizedIconSize = 0; ///< while the user resizes the icons, else 0
     DockVisibilityController *m_visibilityController = nullptr;
     std::unique_ptr<PointerFocusTracker> m_pointerFocusTracker;
     TaskIconProvider *m_iconProvider = nullptr;
@@ -301,7 +320,7 @@ private:
     bool m_fitHeld = false;
     int m_rowSlots = 0;
     int m_rowSpacing = 0;
-    int m_rowSeparator = 0;
+    QList<int> m_rowDividers;
     DockPlatform::Edge m_edge = DockPlatform::Edge::Bottom;
     std::shared_ptr<KWinPanelWatcher> m_panelWatcher;
     QMetaObject::Connection m_screenGeometryConnection;

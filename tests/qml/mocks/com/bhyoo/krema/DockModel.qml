@@ -16,6 +16,8 @@ QtObject {
     // a background player one with IsBackground.
     readonly property QtObject items: trashIndex >= 0 ? _itemsWithTrash : tasksModel
     property int trashIndex: -1
+    // Items behind all apps: Trash, unless it was put among them.
+    property int restCount: 0
     readonly property QtObject trash: QtObject {
         property bool empty: true
         property int heldModifiers: 0
@@ -35,6 +37,7 @@ QtObject {
                                          ExtraKind: String(tasksModel.get(i, "ExtraKind")) })
         }
         trashIndex = index
+        restCount = index === count ? 1 : 0
     }
     function taskRow(i) { return i === trashIndex ? -1 : trashIndex >= 0 && i > trashIndex ? i - 1 : i }
     function taskModelIndex(i) { return tasksModel.index(taskRow(i), 0) }
@@ -141,6 +144,7 @@ QtObject {
 
     function reset() {
         trashIndex = -1
+        restCount = 0
         rowHolds = 0
         onSettle = null
         trash.empty = true

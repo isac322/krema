@@ -150,6 +150,16 @@ void ScreenSettings::setIconSize(int size)
     Q_EMIT iconSizeChanged();
 }
 
+void ScreenSettings::changeIconSize(int size)
+{
+    if (m_group.hasKey(QStringLiteral("IconSize"))) {
+        setIconSize(size);
+        save();
+    } else {
+        m_fallback->setIconSize(size);
+    }
+}
+
 void ScreenSettings::setEdge(int edge)
 {
     writeOverride(QStringLiteral("Edge"), edge);

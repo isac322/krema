@@ -485,5 +485,31 @@
       <label>Separate pinned and running applications</label>
       <default>false</default>
     </entry>
+    <entry name="SeparateRest" type="Bool">
+      <label>Divider between the applications and what is at the end of the dock, such as the Trash</label>
+      <default>false</default>
+    </entry>
+    <entry name="DividerMargin" type="Int">
+      <label>Space on both sides of a divider, in percent of the icon size</label>
+      <default>27</default>
+      <min>0</min>
+      <max>100</max>
+    </entry>
+    <entry name="DividerMarginsSeparate" type="Bool">
+      <label>Give each divider a margin of its own</label>
+      <default>false</default>
+    </entry>
+    <entry name="LaunchersDividerMargin" type="Int">
+      <label>With DividerMarginsSeparate: margin of the divider between pinned and running applications</label>
+      <default>27</default>
+      <min>0</min>
+      <max>100</max>
+    </entry>
+    <entry name="RestDividerMargin" type="Int">
+      <label>With DividerMarginsSeparate: margin of the divider in front of what is at the end</label>
+      <default>27</default>
+      <min>0</min>
+      <max>100</max>
+    </entry>
   </group>
 </kcfg>

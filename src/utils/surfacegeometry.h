@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include <QList>
+
 #include <algorithm>
 #include <cmath>
 #include <numeric>
@@ -96,20 +98,40 @@ inline double fittingZoomFactor(double maxZoomFactor, int iconSize, int padding,
     return std::clamp(std::min<double>(depth, screenLength) / iconSize, 2.0, maxZoomFactor);
 }
 
+/// Space between the icons beside a divider: its 1 px line and a margin of
+/// @p percent of the icon size on both sides, in whole pixels.
+inline int dividerSpace(int iconSize, int percent)
+{
+    return 1 + 2 * static_cast<int>(std::lround(iconSize * percent / 100.0));
+}
+
 /// The icon size, up to @p iconSize, at which a row of @p slots icons and its
 /// panel leave 44 px free at both ends of an edge of @p screenLength, as the
 /// macOS Dock does, so that zoomed icons can still push their neighbours aside.
 /// A row that would come closer shrinks too, although it would fit: on 1920 px,
-/// 36 icons of 48 px with 4 px between them get 46 px. Below 16 px it stops. @p separator is the extra gap between two zones.
-inline int fittingIconSize(int iconSize, int slots, int spacing, int separator, int padding, int screenLength)
+/// 36 icons of 48 px with 4 px between them get 46 px. Below 16 px it stops.
+/// @p dividers are the margins of the dividers in the row (see dividerSpace()),
+/// each of which takes the place of a spacing.
+inline int fittingIconSize(int iconSize, int slots, int spacing, const QList<int> &dividers, int padding, int screenLength)
 {
     constexpr int margin = 44;
     constexpr int smallest = 16;
     if (slots <= 0 || screenLength <= 0) {
         return iconSize;
     }
-    const int room = screenLength - 2 * (margin + padding) - separator - (slots - 1) * spacing;
-    return std::min(iconSize, std::max(smallest, room / slots));
+    const int room = screenLength - 2 * (margin + padding) - (slots - 1 - static_cast<int>(dividers.size())) * spacing;
+    int size = std::min(iconSize, std::max(smallest, room / slots));
+    const auto length = [&] {
+        int sum = slots * size;
+        for (const int percent : dividers) {
+            sum += dividerSpace(size, percent);
+        }
+        return sum;
+    };
+    while (size > smallest && length() > room) {
+        --size;
+    }
+    return size;
 }
 
 /// Extra reserve needed while a zoomed icon performs its largest bounce.

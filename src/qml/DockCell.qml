@@ -13,6 +13,8 @@ Item {
     id: cell
 
     property int iconSize: 48
+    /// Icon size the pictures are loaded for; the same, but for a resize.
+    property int loadSize: iconSize
     property real maxZoomFactor: 1.6
     /// Magnification as drawn.
     property real currentScale: 1.0
@@ -29,7 +31,7 @@ Item {
     /// Size to load icons at: sharp at the highest zoom. Past double size in
     /// half steps, so that pulling the zoom does not reload every icon at every
     /// step.
-    readonly property int iconPixels: Math.ceil(iconSize
+    readonly property int iconPixels: Math.ceil(loadSize
         * (maxZoomFactor <= 2 ? maxZoomFactor : Math.ceil(maxZoomFactor * 2) / 2))
 
     // Always reserved (max dot size + spacing), so the icon stays in place when

@@ -51,6 +51,9 @@ public:
     // --- Write per-screen overrides ---
 
     void setIconSize(int size);
+    /// Change the icon size where this screen reads it: in its override, which
+    /// is saved, or else in the global setting.
+    void changeIconSize(int size);
     void setEdge(int edge);
     void setVisibilityMode(int mode);
     void setBackgroundStyle(int style);

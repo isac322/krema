@@ -483,6 +483,11 @@ def effect_supported(name: str) -> bool:
     return bool(dbus.call("org.kde.KWin", "/Effects", "org.kde.kwin.Effects", "isEffectSupported", "s", name))
 
 
+def known_effects() -> list[str]:
+    """Every effect that is installed, whether or not KWin accepts it."""
+    return list(dbus.get_property("org.kde.KWin", "/Effects", "org.kde.kwin.Effects", "listOfEffects"))
+
+
 def loaded_effects() -> list[str]:
     return list(dbus.get_property("org.kde.KWin", "/Effects", "org.kde.kwin.Effects", "loadedEffects"))
 

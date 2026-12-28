@@ -779,6 +779,9 @@ def test_set_liquid_glass_applies_live(krema: Krema, apps: TestWindows) -> None:
 
     effect = "krema_liquidglass_" + "_".join(map(str, kwin.version()[:3]))
     supported = kwin.effect_supported(effect)
+    # Else Krema draws the glass, and nobody would notice that KWin refuses the effect.
+    installed = [name for name in kwin.known_effects() if name.startswith("krema_liquidglass_")]
+    assert supported or not installed, f"KWin {kwin.version()} refuses {installed}"
     pick(krema, "Style", "Liquid Glass")
     wait_until(lambda: config_value(krema, "BackgroundStyle") == "4", message="kremarc BackgroundStyle=4")
     if supported:

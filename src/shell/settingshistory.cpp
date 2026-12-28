@@ -123,16 +123,6 @@ void SettingsHistory::adopt(const QString &key, const QVariant &value)
     updateKeys();
 }
 
-void SettingsHistory::record(const QString &key, const QVariant &before, const QVariant &after, const std::function<void(const QVariant &)> &write)
-{
-    if (!m_recording) {
-        return;
-    }
-    commitPending();
-    append({Change{-1, before, after, key, write}});
-    updateKeys();
-}
-
 QStringList SettingsHistory::undoKeys() const
 {
     return m_undoKeys;
@@ -212,11 +202,6 @@ void SettingsHistory::commitPending()
     for (const Change &change : step) {
         m_entries[change.entry].committed = change.after;
     }
-    append(step);
-}
-
-void SettingsHistory::append(const Step &step)
-{
     m_redo.clear();
     m_undo.append(step);
     if (m_undo.size() > kMaxSteps) {
@@ -228,11 +213,7 @@ void SettingsHistory::apply(const Step &step, QVariant Change::*value)
 {
     m_applying = true;
     for (const Change &change : step) {
-        if (change.write) {
-            change.write(change.*value);
-        } else {
-            m_entries.at(change.entry).property.write(m_settings, change.*value);
-        }
+        m_entries.at(change.entry).property.write(m_settings, change.*value);
     }
     m_applying = false;
     takeSnapshot();
@@ -243,7 +224,7 @@ QStringList SettingsHistory::keysOf(const Step &step) const
     QStringList keys;
     keys.reserve(step.size());
     for (const Change &change : step) {
-        keys.append(change.write ? change.key : m_entries.at(change.entry).item->name());
+        keys.append(m_entries.at(change.entry).item->name());
     }
     return keys;
 }

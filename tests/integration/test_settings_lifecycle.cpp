@@ -2079,44 +2079,6 @@ bool sizeBecomes(const krema::DockView *view, int size)
 }
 } // namespace
 
-TEST_CASE("Resizing a dock with its own icon size is one undo step", "[settings][per-screen][undo]")
-{
-    auto *settings = app().settings.get();
-    resetTo(MultiDockManager::PrimaryOnly);
-    QPointer<DockShell> shell = app().manager->primaryShell();
-    REQUIRE(shell);
-    QPointer<krema::ScreenSettings> screen = shell->screenSettings();
-    const int globalSize = settings->iconSize();
-    const auto restore = qScopeGuard([&] {
-        if (screen) {
-            screen->clearOverrides();
-        }
-        settings->setIconSize(globalSize);
-    });
-    screen->setIconSize(40);
-    openSettingsFrom(shell);
-    auto *window = qvariant_cast<krema::SettingsWindow *>(qmlContext(settingsWindow())->contextProperty(QStringLiteral("SettingsWindow")));
-    REQUIRE(window);
-    CHECK_FALSE(window->canUndo());
-
-    auto *view = shell->view();
-    view->resizeIcons(56);
-    view->resizeIcons(64);
-    view->finishIconResize(true);
-    CHECK(screen->iconSize() == 64);
-    CHECK(settings->iconSize() == globalSize);
-    REQUIRE(window->canUndo());
-
-    window->undo();
-    CHECK(screen->iconSize() == 40);
-    CHECK(sizeBecomes(view, 40));
-    CHECK_FALSE(window->canUndo());
-    window->redo();
-    CHECK(screen->iconSize() == 64);
-    CHECK(sizeBecomes(view, 64));
-    closeSettings();
-}
-
 TEST_CASE("A move on the dock that pins nothing keeps the undo steps of the pinned apps", "[settings][undo]")
 {
     auto *settings = app().settings.get();

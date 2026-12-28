@@ -10,8 +10,6 @@
 #include <QTimer>
 #include <QVariant>
 
-#include <functional>
-
 class KConfigSkeletonItem;
 class KremaSettings;
 
@@ -47,11 +45,6 @@ public:
     /// steps no longer change this setting.
     void adopt(const QString &key, const QVariant &value);
 
-    /// Add a step for a change already made to a value that KremaSettings does
-    /// not hold, such as the override of a screen: @p write sets it, and
-    /// @p key is the setting it stands for.
-    void record(const QString &key, const QVariant &before, const QVariant &after, const std::function<void(const QVariant &)> &write);
-
     /// Settings changed by the next undo/redo step (empty: nothing to do).
     [[nodiscard]] QStringList undoKeys() const;
     [[nodiscard]] QStringList redoKeys() const;
@@ -79,18 +72,15 @@ private:
         QVariant committed;
     };
     struct Change {
-        qsizetype entry; ///< -1: a value set by write()
+        qsizetype entry;
         QVariant before;
         QVariant after;
-        QString key = {}; ///< with write only
-        std::function<void(const QVariant &)> write = {};
     };
     using Step = QList<Change>;
 
     void takeSnapshot();
     [[nodiscard]] Step pendingStep() const;
     void commitPending();
-    void append(const Step &step);
     void apply(const Step &step, QVariant Change::*value);
     [[nodiscard]] QStringList keysOf(const Step &step) const;
     void updateKeys();

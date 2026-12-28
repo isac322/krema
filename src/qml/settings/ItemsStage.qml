@@ -85,7 +85,19 @@ DesktopStage {
     readonly property real _offset: Math.min(_scroll, _overflow)
     property real _scroll: 0
     function _scrollBy(distance) {
-        _scroll = Math.max(0, Math.min(_overflow, _offset + distance))
+        _slide(() => { _scroll = Math.max(0, Math.min(_overflow, _offset + distance)) })
+    }
+
+    // The dock moves over the stage as one. What `change` does to its place
+    // happens over a moment, by a distance that goes back to 0.
+    property real _lag: 0
+    Glide { id: lagGlide; target: stage; property: "_lag"; to: 0 }
+    function _slide(change) {
+        const from = panel.x
+        change()
+        if (!_glides || panel.x === from) return
+        _lag += from - panel.x
+        lagGlide.restart()
     }
     /// Scrolls until the stage shows all of what is at `x`, beside its buttons.
     function _reveal(x, extent) {
@@ -104,6 +116,9 @@ DesktopStage {
     function _holdDivider(name) {
         const space = layout.dividers[name]
         _pulled = { name: name, line: space.x + space.width / 2 }
+    }
+    function _releaseDivider() {
+        if (_pulled) _slide(() => { _pulled = null })
     }
 
     /// Layout of `zones`, with other margins than set where given.
@@ -310,17 +325,17 @@ DesktopStage {
             : value <= 40 ? i18nc("@info space around a divider", "Comfortable") : i18nc("@info space around a divider", "Wide")
         kind: StageHandle.HorizontalGrip
         path: percent => Qt.point(stage.marginEdge(divider, percent, 1), 0)
-        centerX: stage.marginEdge(divider, margin, 1)
+        centerX: panel.x + stage.marginEdge(divider, margin, 1) - stage._side - stage.layout.start
         centerY: panel.y - 16
         onMoved: percent => {
             stage.setMargin(divider, Math.round(percent))
             keepVisible()
         }
         onActiveFocusChanged: keepVisible()
-        function keepVisible() { if (activeFocus && !pressed) stage._reveal(centerX - width / 2, width) }
+        function keepVisible() { if (activeFocus && !pressed) stage._reveal(stage.marginEdge(divider, margin, 1) - width / 2, width) }
         // Its own drag; the space between the zones holds the divider itself.
         onPressedChanged: {
-            if (!pressed) stage._pulled = null
+            if (!pressed) stage._releaseDivider()
             else if (!stage._pulled) stage._holdDivider(divider)
         }
     }
@@ -351,17 +366,24 @@ DesktopStage {
         Accessible.role: Accessible.Grouping
         Accessible.name: i18n("Items in the dock")
 
+        // The dock. Its icons, labels and dividers are inside it, so that
+        // nothing the stage does can take them apart. Their places along it
+        // count in icons and glide when the order or a margin changes; the
+        // place on the stage and the size of an icon follow the stage at once.
         Rectangle {
             id: panel
+
+            property real length: stage.layout.length / stage.layout.size
+            Behavior on length { enabled: stage._glides && !stage._pulled; Glide {} }
 
             readonly property color base: DockSettings.backgroundStyle === 2 && !DockSettings.useSystemColor ? DockSettings.tintColor
                 : DockSettings.useAccentColor ? SettingsWindow.accentPanelColor : SettingsWindow.systemPanelColor
             readonly property bool isDark: Kirigami.ColorUtils.brightnessForColor(base) === Kirigami.ColorUtils.Dark
             readonly property color ink: isDark ? "white" : "black"
 
-            x: stage._side + stage.layout.start
+            x: (stage._pulled || stage._overflow > 0 ? stage._side + stage.layout.start : (stage.width - width) / 2) + stage._lag
             y: Math.round(Math.max(dockRow.above, (parent.height - stage.bottomInset - height - dockRow.above - dockRow.below) / 2 + dockRow.above))
-            width: stage.layout.length
+            width: length * stage.layout.size
             height: Math.round(stage.layout.size * 1.4)
             radius: Math.min(height / 2, DockSettings.cornerRadius * stage.layout.size / DockSettings.iconSize)
             // Never fainter than what is on it needs.
@@ -369,321 +391,328 @@ DesktopStage {
             border.width: 1
             border.color: Qt.alpha(ink, 0.15)
 
-            Behavior on x { enabled: stage._glides && !stage._pulled; Glide {} }
-            Behavior on width { enabled: stage._glides && !stage._pulled; Glide {} }
-        }
+            // --- Captions ---
+            Repeater {
+                model: [
+                    { zone: "pinned", text: i18nc("@label part of the dock", "Pinned") },
+                    { zone: "running", text: i18nc("@label part of the dock", "Running") },
+                    { zone: "end", text: i18nc("@label part of the dock", "End") }
+                ]
 
-        // --- Captions ---
-        Repeater {
-            model: [
-                { zone: "pinned", text: i18nc("@label part of the dock", "Pinned") },
-                { zone: "running", text: i18nc("@label part of the dock", "Running") },
-                { zone: "end", text: i18nc("@label part of the dock", "End") }
-            ]
+                Pill {
+                    id: caption
 
-            Pill {
-                id: caption
+                    required property var modelData
+                    readonly property var place: stage.layout.zones[modelData.zone]
 
-                required property var modelData
-                readonly property var place: stage.layout.zones[modelData.zone]
+                    // In the middle of what the stage shows of its zone.
+                    readonly property real _start: (place?.x ?? 0) - stage.layout.start
+                    readonly property real _from: stage._overflow > 0 ? Math.max(stage._side - panel.x, _start) : _start
+                    readonly property real _to: stage._overflow > 0 ? Math.min(stage.width - stage._side - panel.x, _start + (place?.width ?? 0))
+                        : _start + (place?.width ?? 0)
+                    property real centre: (_from + _to) / 2 / stage.layout.size
+                    Behavior on centre { enabled: stage._glides && !stage._pulled && stage._overflow <= 0; Glide {} }
 
-                // In the middle of what the stage shows of its zone.
-                readonly property real _from: Math.max(0, place?.x ?? 0)
-                readonly property real _to: Math.min(stage._room, (place?.x ?? 0) + (place?.width ?? 0))
-
-                visible: place !== null && _to > _from
-                x: Math.round(stage._side + (_from + _to) / 2 - width / 2)
-                y: panel.y + panel.height + Kirigami.Units.smallSpacing * 2
-                width: captionLabel.implicitWidth + Kirigami.Units.largeSpacing * 2
-                height: captionLabel.implicitHeight + Kirigami.Units.smallSpacing
-                Behavior on x { enabled: stage._glides; Glide {} }
-
-                QQC2.Label {
-                    id: captionLabel
-                    anchors.centerIn: parent
-                    text: caption.modelData.text
-                    font: Kirigami.Theme.smallFont
+                    visible: place !== null && _to > _from
+                    x: Math.round(centre * stage.layout.size - width / 2)
+                    y: panel.height + Kirigami.Units.smallSpacing * 2
+                    width: captionLabel.implicitWidth + Kirigami.Units.largeSpacing * 2
+                    height: captionLabel.implicitHeight + Kirigami.Units.smallSpacing
+                    QQC2.Label {
+                        id: captionLabel
+                        anchors.centerIn: parent
+                        text: caption.modelData.text
+                        font: Kirigami.Theme.smallFont
+                    }
                 }
             }
-        }
 
-        // --- Spaces between the zones ---
-        Repeater {
-            model: ["launchers", "rest"]
+            // --- Spaces between the zones ---
+            Repeater {
+                model: ["launchers", "rest"]
 
-            Item {
-                id: space
+                Item {
+                    id: space
 
-                required property string modelData
-                readonly property var place: stage.layout.dividers[modelData]
-                readonly property bool divided: modelData === "launchers" ? DockSettings.separateLaunchers : DockSettings.separateRest
-                /// Accessible name, also of the card below the stage.
-                readonly property string name: modelData === "launchers" ? i18n("Divider after pinned apps") : i18n("Divider before the end")
+                    required property string modelData
+                    readonly property var place: stage.layout.dividers[modelData]
+                    readonly property bool divided: modelData === "launchers" ? DockSettings.separateLaunchers : DockSettings.separateRest
+                    /// Accessible name, also of the card below the stage.
+                    readonly property string name: modelData === "launchers" ? i18n("Divider after pinned apps") : i18n("Divider before the end")
 
-                function toggle() {
-                    if (modelData === "launchers") DockSettings.separateLaunchers = !divided
-                    else DockSettings.separateRest = !divided
-                }
-                onActiveFocusChanged: if (activeFocus && place) stage._reveal(stage._side + place.x, place.width)
-
-                visible: place !== null && !stage.dragged
-                x: stage._side + (place ? place.x + place.width / 2 : 0) - width / 2
-                y: panel.y
-                width: Math.max(place?.width ?? 0, 18)
-                height: panel.height
-                activeFocusOnTab: true
-                Behavior on x { enabled: stage._glides && !stage._pulled; Glide {} }
-
-                Accessible.role: Accessible.CheckBox
-                Accessible.name: name
-                Accessible.description: divided ? i18n("Press to remove the divider") : i18n("Press to add a divider")
-                Accessible.checkable: true
-                Accessible.checked: divided
-                Accessible.focusable: true
-                Accessible.onPressAction: toggle()
-                Accessible.onToggleAction: toggle()
-                Keys.onPressed: event => {
-                    if (event.key !== Qt.Key_Space && event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter) return
-                    toggle()
-                    event.accepted = true
-                }
-
-                readonly property bool hot: spaceMouse.containsMouse || spaceMouse.pulling || activeFocus
-
-                Rectangle {
-                    anchors.fill: parent
-                    anchors.topMargin: 3
-                    anchors.bottomMargin: 3
-                    radius: 4
-                    color: Qt.alpha(Kirigami.Theme.highlightColor, space.hot ? 0.3 : 0)
-                    border.width: space.activeFocus ? 2 : 0
-                    border.color: Kirigami.Theme.focusColor
-                }
-                // The divider, or where one would be.
-                Rectangle {
-                    visible: space.divided
-                    anchors.centerIn: parent
-                    width: 1
-                    height: stage.layout.size
-                    color: Dividers.ink(panel.isDark)
-                }
-                Column {
-                    visible: !space.divided
-                    anchors.centerIn: parent
-                    spacing: 3
-                    Repeater {
-                        model: Math.max(0, Math.floor(stage.layout.size / 6))
-                        Rectangle { width: 1; height: 3; color: Qt.alpha(panel.ink, 0.35) }
+                    function toggle() {
+                        if (modelData === "launchers") DockSettings.separateLaunchers = !divided
+                        else DockSettings.separateRest = !divided
                     }
-                }
-                // Says that a click does something, also before the pointer is there.
-                Pill {
-                    visible: !space.divided || spaceMouse.containsMouse && !spaceMouse.pulling
-                    anchors.centerIn: parent
-                    width: 16
-                    height: 16
-                    color: space.hot ? Kirigami.Theme.highlightColor : Kirigami.Theme.backgroundColor
-                    border.color: Qt.alpha(Kirigami.Theme.textColor, 0.35)
+                    onActiveFocusChanged: if (activeFocus && place) stage._reveal(stage._side + place.x, place.width)
+
+                    visible: place !== null && !stage.dragged
+                    property real centre: place ? (place.x + place.width / 2 - stage.layout.start) / stage.layout.size : 0
+                    Behavior on centre { enabled: stage._glides && !stage._pulled; Glide {} }
+                    x: centre * stage.layout.size - width / 2
+                    width: Math.max(place?.width ?? 0, 18)
+                    height: panel.height
+                    activeFocusOnTab: true
+
+                    Accessible.role: Accessible.CheckBox
+                    Accessible.name: name
+                    Accessible.description: divided ? i18n("Press to remove the divider") : i18n("Press to add a divider")
+                    Accessible.checkable: true
+                    Accessible.checked: divided
+                    Accessible.focusable: true
+                    Accessible.onPressAction: toggle()
+                    Accessible.onToggleAction: toggle()
+                    Keys.onPressed: event => {
+                        if (event.key !== Qt.Key_Space && event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter) return
+                        toggle()
+                        event.accepted = true
+                    }
+
+                    readonly property bool hot: spaceMouse.containsMouse || spaceMouse.pulling || activeFocus
 
                     Rectangle {
+                        anchors.fill: parent
+                        anchors.topMargin: 3
+                        anchors.bottomMargin: 3
+                        radius: 4
+                        color: Qt.alpha(Kirigami.Theme.highlightColor, space.hot ? 0.3 : 0)
+                        border.width: space.activeFocus ? 2 : 0
+                        border.color: Kirigami.Theme.focusColor
+                    }
+                    // The divider, or where one would be.
+                    Rectangle {
+                        visible: space.divided
                         anchors.centerIn: parent
-                        width: 8
-                        height: 2
-                        color: space.hot ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
+                        width: 1
+                        height: stage.layout.size
+                        color: Dividers.ink(panel.isDark)
                     }
-                    Rectangle {
+                    Column {
                         visible: !space.divided
                         anchors.centerIn: parent
-                        width: 2
-                        height: 8
-                        color: space.hot ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
-                    }
-                }
-
-                // A click adds or removes the divider. Pulling it apart sets the
-                // margin; the end next to the pointer follows it.
-                MouseArea {
-                    id: spaceMouse
-
-                    property bool pulling: false
-                    property real pressX: 0
-                    property real pressMargin: 0
-                    property real pressEdge: 0
-                    property int side: 1
-                    readonly property StageHandle handle: DockSettings.dividerMarginsSeparate && space.modelData === "rest"
-                        || !launchersHandle.shown ? restHandle : launchersHandle
-
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    preventStealing: true
-                    cursorShape: space.divided && pulling ? Qt.SizeHorCursor : Qt.PointingHandCursor
-                    onPressed: mouse => {
-                        pressX = mapToItem(dockRow, mouse.x, 0).x
-                        side = mouse.x < width / 2 ? -1 : 1
-                        pressMargin = space.modelData === "launchers" ? Dividers.launchersMargin(DockSettings) : Dividers.restMargin(DockSettings)
-                        pressEdge = stage.marginEdge(space.modelData, pressMargin, side)
-                    }
-                    onPositionChanged: mouse => {
-                        const x = mapToItem(dockRow, mouse.x, 0).x
-                        if (!pressed || !space.divided) return
-                        if (!pulling) {
-                            if (Math.abs(x - pressX) < Application.styleHints.startDragDistance) return
-                            pulling = true
-                            stage._holdDivider(space.modelData)
-                            handle.grab()
+                        spacing: 3
+                        Repeater {
+                            model: Math.max(0, Math.floor(stage.layout.size / 6))
+                            Rectangle { width: 1; height: 3; color: Qt.alpha(panel.ink, 0.35) }
                         }
-                        if (!handle.pressed) return // Escape
-                        const percents = Array.from({ length: 101 }, (_, percent) => percent)
-                        stage.setMargin(space.modelData, DockItems.closest(percents, pressEdge + x - pressX,
-                            percent => stage.marginEdge(space.modelData, percent, side)))
                     }
-                    onReleased: {
-                        if (!pulling) {
-                            space.toggle()
-                            return
+                    // Says that a click does something, also before the pointer is there.
+                    Pill {
+                        visible: !space.divided || spaceMouse.containsMouse && !spaceMouse.pulling
+                        anchors.centerIn: parent
+                        width: 16
+                        height: 16
+                        color: space.hot ? Kirigami.Theme.highlightColor : Kirigami.Theme.backgroundColor
+                        border.color: Qt.alpha(Kirigami.Theme.textColor, 0.35)
+
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: 8
+                            height: 2
+                            color: space.hot ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
                         }
-                        pulling = false
-                        handle.release()
-                        stage._pulled = null
+                        Rectangle {
+                            visible: !space.divided
+                            anchors.centerIn: parent
+                            width: 2
+                            height: 8
+                            color: space.hot ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
+                        }
                     }
-                    onCanceled: {
-                        if (pulling) handle.release()
-                        pulling = false
-                        stage._pulled = null
+
+                    // A click adds or removes the divider. Pulling it apart sets the
+                    // margin; the end next to the pointer follows it.
+                    MouseArea {
+                        id: spaceMouse
+
+                        property bool pulling: false
+                        property real pressX: 0
+                        property real pressMargin: 0
+                        property real pressEdge: 0
+                        property int side: 1
+                        readonly property StageHandle handle: DockSettings.dividerMarginsSeparate && space.modelData === "rest"
+                            || !launchersHandle.shown ? restHandle : launchersHandle
+
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        preventStealing: true
+                        cursorShape: space.divided && pulling ? Qt.SizeHorCursor : Qt.PointingHandCursor
+                        onPressed: mouse => {
+                            pressX = mapToItem(dockRow, mouse.x, 0).x
+                            side = mouse.x < width / 2 ? -1 : 1
+                            pressMargin = space.modelData === "launchers" ? Dividers.launchersMargin(DockSettings) : Dividers.restMargin(DockSettings)
+                            pressEdge = stage.marginEdge(space.modelData, pressMargin, side)
+                        }
+                        onPositionChanged: mouse => {
+                            const x = mapToItem(dockRow, mouse.x, 0).x
+                            if (!pressed || !space.divided) return
+                            if (!pulling) {
+                                if (Math.abs(x - pressX) < Application.styleHints.startDragDistance) return
+                                pulling = true
+                                stage._holdDivider(space.modelData)
+                                handle.grab()
+                            }
+                            if (!handle.pressed) return // Escape
+                            const percents = Array.from({ length: 101 }, (_, percent) => percent)
+                            stage.setMargin(space.modelData, DockItems.closest(percents, pressEdge + x - pressX,
+                                percent => stage.marginEdge(space.modelData, percent, side)))
+                        }
+                        onReleased: {
+                            if (!pulling) {
+                                space.toggle()
+                                return
+                            }
+                            pulling = false
+                            handle.release()
+                            stage._releaseDivider()
+                        }
+                        onCanceled: {
+                            if (pulling) handle.release()
+                            pulling = false
+                            stage._releaseDivider()
+                        }
+                        QQC2.ToolTip.text: space.divided ? i18n("Click to remove the divider, pull to change the space around it") : i18n("Click to add a divider")
+                        QQC2.ToolTip.visible: containsMouse && !pressed
+                        QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
                     }
-                    QQC2.ToolTip.text: space.divided ? i18n("Click to remove the divider, pull to change the space around it") : i18n("Click to add a divider")
-                    QQC2.ToolTip.visible: containsMouse && !pressed
-                    QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
                 }
             }
-        }
 
-        // --- Items ---
-        Repeater {
-            id: repeater
-            model: keys
+            // --- Items ---
+            Repeater {
+                id: repeater
+                model: keys
 
-            Item {
-                id: slot
+                Item {
+                    id: slot
 
-                required property string key
-                readonly property Item itemsStage: stage
-                /// The item, kept while its delegate goes away.
-                readonly property var dockItem: _kept.item = stage._byKey[key] ?? _kept.item
-                readonly property var _kept: ({})
-                readonly property bool held: stage.dragged?.key === key
-                readonly property bool isMovable: DockItems.places(stage.zones, dockItem).length > 0
-                readonly property string label: dockItem.name || (dockItem.kind === "recent" ? i18n("Recent app")
-                    : dockItem.kind === "player" ? i18n("Player") : "")
-                readonly property string note: {
-                    switch (dockItem.kind) {
-                    case "running": return i18n("An example. Running apps come and go here.")
-                    case "recent": return i18n("Always behind the running apps")
-                    case "player": return i18n("Always behind the other apps")
-                    }
-                    return ""
-                }
-
-                width: stage.layout.size
-                height: width
-                x: held ? stage.dragPoint.x - width / 2 : stage._side + (stage.layout.x[key] ?? 0)
-                y: held ? stage.dragPoint.y - height / 2 : panel.y + (panel.height - height) / 2
-                z: held ? 5 : activeFocus ? 1 : 0
-                opacity: held && stage.dragOutside ? 0.6 : 1
-                activeFocusOnTab: stage.currentKey === key
-                onActiveFocusChanged: {
-                    if (!activeFocus) return
-                    stage.currentKey = key
-                    stage._revealItem(key)
-                }
-
-                Behavior on x { enabled: stage._glides && !slot.held && !stage._pulled; Glide {} }
-                Behavior on y { enabled: stage._glides && !slot.held; Glide {} }
-
-                Accessible.role: Accessible.Button
-                Accessible.name: label
-                Accessible.description: note.length > 0 ? note
-                    : dockItem.kind === "pinned" ? i18n("Pinned app. Ctrl with an arrow key moves it, Delete removes it.")
-                    : i18n("Ctrl with an arrow key moves it, Delete removes it.")
-                Accessible.focusable: true
-                Accessible.onPressAction: forceActiveFocus(Qt.OtherFocusReason)
-
-                Keys.onShortcutOverride: event => event.accepted = held && event.key === Qt.Key_Escape
-                Keys.onPressed: event => {
-                    const steps = event.key === Qt.Key_Right ? 1 : event.key === Qt.Key_Left ? -1 : 0
-                    if (event.key === Qt.Key_Escape && held) stage.cancelDrag()
-                    else if (steps !== 0 && event.modifiers & (Qt.ControlModifier | Qt.ShiftModifier)) stage.step(dockItem, steps)
-                    else if (steps !== 0) stage._focusNext(key, steps)
-                    else if ((event.key === Qt.Key_Delete || event.key === Qt.Key_Backspace) && stage.canRemove(dockItem)) stage.remove(dockItem)
-                    else return
-                    event.accepted = true
-                }
-
-                Rectangle {
-                    anchors.fill: parent
-                    anchors.margins: -3
-                    radius: 6
-                    color: Qt.alpha(panel.ink, slotMouse.containsMouse && !stage.dragged ? 0.1 : 0)
-                    border.width: slot.activeFocus && !slot.held ? 2 : 0
-                    border.color: Kirigami.Theme.focusColor
-                }
-                Kirigami.Icon {
-                    anchors.fill: parent
-                    source: slot.dockItem.icon ?? ""
-                    fallback: slot.dockItem.fallback ?? "application-x-executable"
-                    opacity: slot.dockItem.kind === "running" || slot.dockItem.kind === "recent" ? 0.75 : 1
-                }
-                Rectangle {
-                    visible: slot.dockItem.kind === "running"
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    y: parent.height + 2
-                    width: 4
-                    height: 4
-                    radius: 2
-                    color: Qt.alpha(panel.ink, 0.8)
-                }
-                SpeakerBadge {
-                    visible: slot.dockItem.kind === "player"
-                    look: Decorations.audio
-                    iconWidth: slot.width
-                    x: parent.width - width
-                }
-
-                MouseArea {
-                    id: slotMouse
-
-                    property point grab // from the icon's centre
-                    property point pressPoint
-                    property bool dragging: false
-
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    preventStealing: true
-                    enabled: !stage.dragged || slot.held
-                    cursorShape: slot.held ? Qt.ClosedHandCursor : stage.canRemove(slot.dockItem) ? Qt.OpenHandCursor : Qt.ArrowCursor
-                    onPressed: mouse => {
-                        slot.forceActiveFocus(Qt.MouseFocusReason)
-                        pressPoint = mapToItem(dockRow, mouse.x, mouse.y)
-                        grab = Qt.point(mouse.x - width / 2, mouse.y - height / 2)
-                        dragging = false
-                    }
-                    onPositionChanged: mouse => {
-                        if (!pressed) return
-                        const point = mapToItem(dockRow, mouse.x, mouse.y)
-                        if (!dragging) {
-                            if (!stage.canRemove(slot.dockItem)
-                                    || Math.hypot(point.x - pressPoint.x, point.y - pressPoint.y) < Application.styleHints.startDragDistance) return
-                            dragging = true
-                        } else if (!slot.held) {
-                            return // canceled
+                    required property string key
+                    readonly property Item itemsStage: stage
+                    /// The item, kept while its delegate goes away.
+                    readonly property var dockItem: _kept.item = stage._byKey[key] ?? _kept.item
+                    readonly property var _kept: ({})
+                    readonly property bool held: stage.dragged?.key === key
+                    readonly property bool isMovable: DockItems.places(stage.zones, dockItem).length > 0
+                    readonly property string label: dockItem.name || (dockItem.kind === "recent" ? i18n("Recent app")
+                        : dockItem.kind === "player" ? i18n("Player") : "")
+                    readonly property string note: {
+                        switch (dockItem.kind) {
+                        case "running": return i18n("An example. Running apps come and go here.")
+                        case "recent": return i18n("Always behind the running apps")
+                        case "player": return i18n("Always behind the other apps")
                         }
-                        stage._drag(slot.dockItem, Qt.point(point.x - grab.x, point.y - grab.y))
+                        return ""
                     }
-                    onReleased: if (slot.held) stage._drop()
-                    onCanceled: if (slot.held) stage.cancelDrag()
+
+                    width: stage.layout.size
+                    height: width
+                    // Its place along the dock and off its middle; held, under the pointer.
+                    property real place: held ? (stage.dragPoint.x - panel.x) / width - 0.5
+                        : ((stage.layout.x[key] ?? stage.layout.start) - stage.layout.start) / width
+                    property real lift: held ? (stage.dragPoint.y - panel.y - panel.height / 2) / height : 0
+                    Behavior on place { enabled: stage._glides && !slot.held && !stage._pulled; Glide {} }
+                    Behavior on lift { enabled: stage._glides && !slot.held; Glide {} }
+                    x: place * width
+                    y: (panel.height - height) / 2 + lift * height
+                    z: held ? 5 : activeFocus ? 1 : 0
+                    opacity: held && stage.dragOutside ? 0.6 : 1
+                    activeFocusOnTab: stage.currentKey === key
+                    onActiveFocusChanged: {
+                        if (!activeFocus) return
+                        stage.currentKey = key
+                        stage._revealItem(key)
+                    }
+
+
+                    Accessible.role: Accessible.Button
+                    Accessible.name: label
+                    Accessible.description: note.length > 0 ? note
+                        : dockItem.kind === "pinned" ? i18n("Pinned app. Ctrl with an arrow key moves it, Delete removes it.")
+                        : i18n("Ctrl with an arrow key moves it, Delete removes it.")
+                    Accessible.focusable: true
+                    Accessible.onPressAction: forceActiveFocus(Qt.OtherFocusReason)
+
+                    Keys.onShortcutOverride: event => event.accepted = held && event.key === Qt.Key_Escape
+                    Keys.onPressed: event => {
+                        const steps = event.key === Qt.Key_Right ? 1 : event.key === Qt.Key_Left ? -1 : 0
+                        if (event.key === Qt.Key_Escape && held) stage.cancelDrag()
+                        else if (steps !== 0 && event.modifiers & (Qt.ControlModifier | Qt.ShiftModifier)) stage.step(dockItem, steps)
+                        else if (steps !== 0) stage._focusNext(key, steps)
+                        else if ((event.key === Qt.Key_Delete || event.key === Qt.Key_Backspace) && stage.canRemove(dockItem)) stage.remove(dockItem)
+                        else return
+                        event.accepted = true
+                    }
+
+                    Rectangle {
+                        anchors.fill: parent
+                        anchors.margins: -3
+                        radius: 6
+                        color: Qt.alpha(panel.ink, slotMouse.containsMouse && !stage.dragged ? 0.1 : 0)
+                        border.width: slot.activeFocus && !slot.held ? 2 : 0
+                        border.color: Kirigami.Theme.focusColor
+                    }
+                    Kirigami.Icon {
+                        anchors.fill: parent
+                        source: slot.dockItem.icon ?? ""
+                        fallback: slot.dockItem.fallback ?? "application-x-executable"
+                        opacity: slot.dockItem.kind === "running" || slot.dockItem.kind === "recent" ? 0.75 : 1
+                    }
+                    Rectangle {
+                        visible: slot.dockItem.kind === "running"
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        y: parent.height + 2
+                        width: 4
+                        height: 4
+                        radius: 2
+                        color: Qt.alpha(panel.ink, 0.8)
+                    }
+                    SpeakerBadge {
+                        visible: slot.dockItem.kind === "player"
+                        look: Decorations.audio
+                        iconWidth: slot.width
+                        x: parent.width - width
+                    }
+
+                    MouseArea {
+                        id: slotMouse
+
+                        property point grab // from the icon's centre
+                        property point pressPoint
+                        property bool dragging: false
+
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        preventStealing: true
+                        enabled: !stage.dragged || slot.held
+                        cursorShape: slot.held ? Qt.ClosedHandCursor : stage.canRemove(slot.dockItem) ? Qt.OpenHandCursor : Qt.ArrowCursor
+                        onPressed: mouse => {
+                            slot.forceActiveFocus(Qt.MouseFocusReason)
+                            pressPoint = mapToItem(dockRow, mouse.x, mouse.y)
+                            grab = Qt.point(mouse.x - width / 2, mouse.y - height / 2)
+                            dragging = false
+                        }
+                        onPositionChanged: mouse => {
+                            if (!pressed) return
+                            const point = mapToItem(dockRow, mouse.x, mouse.y)
+                            if (!dragging) {
+                                if (!stage.canRemove(slot.dockItem)
+                                        || Math.hypot(point.x - pressPoint.x, point.y - pressPoint.y) < Application.styleHints.startDragDistance) return
+                                dragging = true
+                            } else if (!slot.held) {
+                                return // canceled
+                            }
+                            stage._drag(slot.dockItem, Qt.point(point.x - grab.x, point.y - grab.y))
+                        }
+                        onReleased: if (slot.held) stage._drop()
+                        onCanceled: if (slot.held) stage.cancelDrag()
+                    }
                 }
             }
+
         }
+
+        // The handles stay out of the dock, as it moves under them during a
+        // drag, but have their place from it.
 
         // --- Margins ---
         MarginHandle {
@@ -725,7 +754,7 @@ DesktopStage {
             kind: StageHandle.HorizontalGrip
             bubbleBelow: true
             path: count => Qt.point(endAt(count), 0)
-            centerX: endAt(DockSettings.recentAppsCount)
+            centerX: panel.x + endAt(DockSettings.recentAppsCount) - stage._side - stage.layout.start
             centerY: panel.y + panel.height + 14
             onMoved: count => {
                 DockSettings.recentAppsCount = Math.round(count)
@@ -733,7 +762,7 @@ DesktopStage {
             }
             onActiveFocusChanged: keepVisible()
             // Not under the pointer, which would lose it.
-            function keepVisible() { if (activeFocus && !pressed) stage._reveal(centerX - width / 2, width) }
+            function keepVisible() { if (activeFocus && !pressed) stage._reveal(endAt(DockSettings.recentAppsCount) - width / 2, width) }
         }
 
         // --- Scrolling ---
@@ -792,7 +821,7 @@ DesktopStage {
 
             visible: item !== null && !stage.dragged
             z: 6
-            x: Math.max(4, Math.min(parent.width - width - 4, (stage._focusedItem ? stage._focusedItem.x + stage._focusedItem.width / 2 : 0) - width / 2))
+            x: Math.max(4, Math.min(parent.width - width - 4, (stage._focusedItem ? panel.x + stage._focusedItem.x + stage._focusedItem.width / 2 : 0) - width / 2))
             y: panel.y - height - 5
             width: barRow.implicitWidth + Kirigami.Units.largeSpacing * 1.5
             height: Math.max(barRow.implicitHeight, Kirigami.Units.gridUnit * 1.5) + 2

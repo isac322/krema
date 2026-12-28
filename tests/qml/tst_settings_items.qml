@@ -13,6 +13,29 @@ Item {
     width: 900
     height: 760
 
+    // Where every part of the dock is on the panel, in icon sizes, and where
+    // the panel is on the stage: in each frame.
+    FrameAnimation {
+        id: frames
+
+        property var page: null
+        property var parts: []
+        property var panel: null
+        property var seen: []
+        readonly property Item stage: page?.stageItem ?? null
+
+        function sample() {
+            const origin = panel.mapToItem(stage, 0, 0)
+            const size = stage.layout.size
+            seen.push({ height: stage.height, width: stage.width, y: origin.y, x: origin.x, extent: panel.width, depth: panel.height,
+                        parts: parts.map(part => {
+                            const p = part.mapToItem(stage, part.width / 2, part.height / 2)
+                            return Qt.point((p.x - origin.x) / size, (p.y - origin.y) / size)
+                        }) })
+        }
+        onTriggered: sample()
+    }
+
     TestCase {
         name: "SettingsItems"
         when: windowShown
@@ -59,6 +82,63 @@ Item {
         }
         function order() {
             return T.findAll(stage, o => o.dockItem !== undefined).sort((a, b) => a.x - b.x).map(o => o.dockItem.name || o.dockItem.kind)
+        }
+
+        function test_dockMovesAsOne_data() {
+            const rows = []
+            for (const crowded of [false, true]) {
+                const where = crowded ? ", crowded" : ""
+                rows.push({ tag: "wheel" + where, crowded: crowded, change: () => mouseWheel(page, 450, 700, 0, -120) },
+                          { tag: "touchpad" + where, crowded: crowded, change: flick => { flick.contentY += 7 } },
+                          { tag: "scroll bar" + where, crowded: crowded, change: flick => { flick.contentY = flick.contentY > 0 ? 0 : 150 } },
+                          { tag: "keyboard" + where, crowded: crowded, change: () => keyClick(Qt.Key_Tab) },
+                          { tag: "window height" + where, crowded: crowded, change: () => { page.height -= 25 } },
+                          { tag: "window width" + where, crowded: crowded, change: () => { page.width -= 17 } })
+            }
+            return rows
+        }
+
+        // Scrolling makes the stage smaller, as does the window. The dock is one
+        // thing: its parts keep their places on the panel in every frame.
+        function test_dockMovesAsOne(data) {
+            Object.assign(DockSettings, { showTrash: true, appMenuEnabled: true, showRecentApps: true, backgroundPlayers: true,
+                                          separateLaunchers: true, separateRest: true })
+            if (data.crowded)
+                DockSettings.pinnedLaunchers = Array.from({ length: 16 }, (_, i) => "applications:app" + i + ".desktop")
+            wait(400)
+            const flick = T.findFirst(page, o => o.contentY !== undefined && o.contentHeight > o.height)
+            verify(flick)
+            const panel = T.findFirst(stage, o => o.isDark !== undefined)
+            const isPart = o => o.visible && (o.dockItem !== undefined || o.place !== undefined || o.centerX !== undefined)
+            Object.assign(frames, { page: page, panel: panel, parts: T.findAll(stage, isPart), seen: [] })
+            verify(frames.parts.length > 15, frames.parts.length + " parts")
+            if (data.tag.startsWith("keyboard")) card("App menu").forceActiveFocus(Qt.TabFocusReason)
+            frames.sample()
+            const first = frames.seen[0]
+            frames.start()
+            for (let i = 0; i < 8; ++i) {
+                data.change(flick)
+                wait(40)
+            }
+            wait(300)
+            frames.stop()
+
+            verify(frames.seen.length > 20, frames.seen.length + " frames")
+            verify(frames.seen.some(frame => frame.height !== first.height || frame.width !== first.width), "the stage kept its size")
+            const middle = new Map() // of the panel, by stage height
+            for (const [n, frame] of frames.seen.entries()) {
+                for (const [i, p] of frame.parts.entries()) {
+                    // Handles and labels keep their distance from the panel when a
+                    // narrower window makes the icons smaller, in whole pixels.
+                    const isScaled = frames.parts[i].dockItem !== undefined || !data.tag.startsWith("window width")
+                    const off = Math.max(Math.abs(p.x - first.parts[i].x), isScaled ? Math.abs(p.y - first.parts[i].y) : 0)
+                    verify(off < (isScaled ? 0.02 : 0.06), "frame " + n + ": part " + i + " " + (frames.parts[i].dockItem?.key ?? frames.parts[i]) + " is off by " + off + " icons")
+                }
+                fuzzyCompare(frame.x + frame.extent / 2, frame.width / 2, 1, "centred in frame " + n)
+                // The place comes in whole pixels.
+                if (!middle.has(frame.height)) middle.set(frame.height, frame.y + frame.depth / 2)
+                fuzzyCompare(frame.y + frame.depth / 2, middle.get(frame.height), 1, "one place for each height, frame " + n)
+            }
         }
 
         function test_dragReordersPinnedApps() {
@@ -144,7 +224,7 @@ Item {
             for (const [key, count] of [[Qt.Key_End, 10], [Qt.Key_Home, 1]]) {
                 keyClick(key)
                 compare(DockSettings.recentAppsCount, count)
-                verify(handle.centerX > 0 && handle.centerX < stage.width, "at " + count)
+                tryVerify(() => handle.centerX > 0 && handle.centerX < stage.width, 1000, "at " + count)
             }
 
             item("applications:app60.desktop").forceActiveFocus(Qt.TabFocusReason)

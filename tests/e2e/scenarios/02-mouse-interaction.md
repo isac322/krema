@@ -474,7 +474,7 @@ or Squash rendering; visual verification remains manual.
 **Expected:**
 - Hovering either boundary-adjacent item magnifies that item and reflows its neighbours without changing task membership or creating a duplicate.
 - A click activates the item under the pointer, not the item on the other side of the boundary.
-- Zoomed bounds and current centres remain the hit-test geometry used by the visible dock; the divider only takes the pointer in the space around it that belongs to no icon.
+- Zoomed bounds and current centres remain the hit-test geometry used by the visible dock; the divider takes no pointer input.
 - The divider keeps its length, its place across the dock and its margins while the icons beside it are magnified; it only slides along the dock.
 - With separation disabled, the existing free layout and click behaviour remain available without a task-zone clamp.
 

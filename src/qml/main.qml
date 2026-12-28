@@ -338,11 +338,8 @@ Item {
         function onScreenChanged() { root.scheduleDelegateGeometryRefresh() }
         function onVisibleChanged() { root.scheduleDelegateGeometryRefresh() }
         function onActiveChanged() {
-            if (!root.Window.window) return
-            if (!root.Window.window.active) {
-                // Escape would no longer arrive: do not go on without it.
-                root._endResize(false)
-            } else if ((root.keyboardNavigating || root._dragActive || root._resizing) && !root.activeFocus) {
+            if (root.Window.window && root.Window.window.active
+                    && (root.keyboardNavigating || root._dragActive) && !root.activeFocus) {
                 root.forceActiveFocus()
             }
         }
@@ -483,11 +480,10 @@ Item {
     }
 
     Keys.onPressed: function(event) {
-        // Escape cancels a reorder drag or a resize (the dock grabs keyboard
+        // Escape cancels an internal reorder drag (the dock grabs keyboard
         // interactivity while dragging, see DockVisibility.setDragActive)
-        if ((_dragActive || _resizing) && event.key === Qt.Key_Escape) {
+        if (_dragActive && event.key === Qt.Key_Escape) {
             cancelDrag()
-            _endResize(false)
             event.accepted = true
             return
         }
@@ -667,7 +663,7 @@ Item {
 
     // Holds the dock open and grabs the keyboard for Escape.
     on_DragActiveChanged: {
-        DockVisibility.setDragActive(_dragActive || _resizing)
+        DockVisibility.setDragActive(_dragActive)
         if (_dragActive) return
         if (!_dropping) _heldRestCount = -1
         _dragOutside = false
@@ -676,80 +672,6 @@ Item {
         if (dragGhost.shown && !dragGhost.hiddenItem && !_dropping) dragGhost.vanish()
     }
     on_DragOutsideChanged: if (!_dragOutside) dragGhost.removing = false
-
-    // --- Resizing from a divider ---
-    // Dragging a divider away from the screen edge enlarges the icons by as
-    // much, and towards it shrinks them. DockView shows the size at once and
-    // saves it when the button is let go.
-    property bool _overDivider: false
-    property bool _dividerPressed: false
-    property bool _resizing: false
-    // Every part of the layout follows the size without an animation.
-    readonly property bool _snapping: _dropping || _resizing || _resizeEnding
-    property bool _resizeEnding: false
-    property int _resizeFrom: 0
-    property real _resizeStart: 0 // distance from the screen edge that stands for _resizeFrom
-    property int _resizeTo: 0
-    on_ResizingChanged: DockVisibility.setDragActive(_dragActive || _resizing)
-    // The pictures stay loaded as they are while they have enough pixels.
-    readonly property int _loadSize: !_resizing ? _iconSize
-        : _iconSize <= _resizeFrom * Math.max(1, _maxZoomFactor) ? _resizeFrom : 96 // the largest size
-
-    // The surface keeps its size while a divider is pressed (DockView::updateSize()),
-    // so all positions of a pull count from the same place.
-    function _edgeDistance(x, y) {
-        switch (DockView.edge) {
-        case 0: return y
-        case 1: return height - y
-        case 2: return x
-        default: return width - x
-        }
-    }
-
-    function _pressDivider(x, y) {
-        _pressConsumed = true
-        _dividerPressed = true
-        _resizeStart = _edgeDistance(x, y)
-    }
-
-    function _beginResize() {
-        _resizeFrom = _iconSize
-        _resizeTo = _iconSize
-        _resizing = true
-        _clearHoveredEntry()
-        tooltipTimer.stop()
-        tooltipItem.show = false
-        PreviewController.hidePreview()
-    }
-
-    function _updateResize(x, y) {
-        const distance = _edgeDistance(x, y)
-        if (!_resizing) {
-            // A click changes nothing.
-            if (Math.abs(distance - _resizeStart) < Application.styleHints.startDragDistance) return
-            _beginResize()
-        }
-        _resizeTo = Math.round(_resizeFrom + distance - _resizeStart)
-        Qt.callLater(_applyResize)
-    }
-
-    function _applyResize() {
-        if (_resizing) DockView.resizeIcons(_resizeTo)
-    }
-
-    function _endResize(keep) {
-        if (!_dividerPressed) return
-        _dividerPressed = false
-        if (!_resizing) return
-        if (keep) _applyResize()
-        _resizeEnding = true // the last change of the layout does not animate either
-        _resizing = false
-        // Nothing is hovered on a divider: the next motion starts the zoom.
-        dockPanel.pointerInZone = false
-        _zoomActive = false
-        DockView.finishIconResize(keep)
-        Qt.callLater(() => { _resizeEnding = false })
-    }
 
     Timer {
         id: holdMenuTimer
@@ -1305,8 +1227,7 @@ Item {
 
     function updateHoveredItem() {
         // Geometry/scale callbacks must not move the held hover.
-        if (_hoverHeld || _previewTransferActive || _resizing) return
-        _overDivider = false
+        if (_hoverHeld || _previewTransferActive) return
         if (!dockPanel.pointerInZone) {
             _clearHoveredEntry()
             _zoomActive = false
@@ -1343,9 +1264,7 @@ Item {
             return
         }
 
-        _overDivider = (launchersDivider.isAt(dockPanel.mouseX, dockPanel.mouseY)
-            || restDivider.isAt(dockPanel.mouseX, dockPanel.mouseY)) && !_isIconDrawnAt(dockPanel.mouseX)
-        const target = _overDivider ? null : _targetAt(false)
+        const target = _targetAt(false)
         if (target) {
             _hoverTarget = target // kept for the way from the icon to its preview
             _zoomActive = true  // Activate zoom; stays until mouse leaves panel
@@ -1360,19 +1279,6 @@ Item {
             // flickering. Zoom deactivates only when mouse leaves the depth zone
             // (rough check above) or the panel zone entirely (pointerInZone).
         }
-    }
-
-    // Whether any icon covers this place along the dock. Of two icons a pixel
-    // apart neither has that pixel.
-    function _isIconDrawnAt(along) {
-        for (let i = _firstEntry; i <= _lastEntry; i++) {
-            const item = _hitEntryItem(i)
-            if (!item) continue
-            const centre = item.itemCenterX + item.currentOffset
-            const half = (_iconSize / 2 + item.drawnSwell) * item.currentScale
-            if (along >= centre - half && along < centre + half) return true
-        }
-        return false
     }
 
     // --- What the pointer is on ---
@@ -1522,7 +1428,6 @@ Item {
         _previewTransferActive = false
         _pointerOnDock = false
         _hoverReconciling = false
-        _overDivider = false
         // The leave can arrive after the shortcut that started keyboard
         // navigation, whose selection and zoom are not the pointer's.
         if (!keyboardNavigating) {
@@ -1623,9 +1528,8 @@ Item {
             if (mouse.buttons === mouse.button)
                 root._pressConsumed = false
             // Another button leaves a drag alone, but ends a pending press.
-            if (root._dragActive || root._resizing) return
+            if (root._dragActive) return
             root._releasePress()
-            root._endResize(false)
             // MouseArea fills root: mouse.x/y are root coordinates.
             if (!root._menuHeld) {
                 root._pointerRootX = mouse.x
@@ -1635,12 +1539,6 @@ Item {
                 root._reconcileAt(mouse.x, mouse.y)
             else if (!root.keyboardNavigating || mouse.button === Qt.RightButton)
                 root.trackPointer(mouse.x, mouse.y)
-            if (root._overDivider && mouse.button === Qt.LeftButton) {
-                AppMenu.closeAny()
-                root._pressed = null
-                root._pressDivider(mouse.x, mouse.y)
-                return
-            }
             const target = root._pointerTarget()
             const lifted = (target?.item ?? null) !== root.hoveredItem
             root._aimed = lifted || dockPanel.zoomCursor !== dockPanel.mouseX
@@ -1675,8 +1573,6 @@ Item {
         onReleased: function(mouse) {
             if (mouse.button !== Qt.LeftButton) return
             root._releasePress()
-            if (root._resizing) root._updateResize(mouse.x, mouse.y)
-            root._endResize(true)
             if (!root._dragActive) return
             root._moveDrag(mouse.x, mouse.y)  // rows may have gone since the last motion
             root._endDrag()
@@ -1689,12 +1585,7 @@ Item {
             }
         }
         // The compositor or a popup took the pointer away.
-        onCanceled: {
-            root.cancelDrag()
-            root._endResize(false)
-        }
-        cursorShape: !root._overDivider && !root._dividerPressed ? Qt.ArrowCursor
-            : DockView.isVertical ? Qt.SizeHorCursor : Qt.SizeVerCursor
+        onCanceled: root.cancelDrag()
 
         // Click handling: uses hoveredIndex from scaled hit testing
         // so clicks work correctly on zoomed icons
@@ -1777,10 +1668,6 @@ Item {
             root._pointerRootX = mouse.x
             root._pointerRootY = mouse.y
 
-            if (root._dividerPressed) {
-                root._updateResize(mouse.x, mouse.y)
-                return
-            }
             if (root._pressedItem
                     && Math.hypot(mouse.x - root._pressPoint.x, mouse.y - root._pressPoint.y)
                         >= Application.styleHints.startDragDistance) {
@@ -1987,7 +1874,7 @@ Item {
         // Only the length glides. The icons take their size at once, and the
         // thickness with them, or they would leave their edge for a moment.
         Behavior on width {
-            enabled: dockPanel.animationsReady && !root._snapping && !DockView.isVertical
+            enabled: dockPanel.animationsReady && !root._dropping && !DockView.isVertical
             NumberAnimation {
                 duration: Kirigami.Units.longDuration
                 easing.type: Easing.InOutQuad
@@ -1995,7 +1882,7 @@ Item {
         }
 
         Behavior on height {
-            enabled: dockPanel.animationsReady && !root._snapping && DockView.isVertical
+            enabled: dockPanel.animationsReady && !root._dropping && DockView.isVertical
             NumberAnimation {
                 duration: Kirigami.Units.longDuration
                 easing.type: Easing.InOutQuad
@@ -2021,7 +1908,7 @@ Item {
         // active until mouse leaves the panel zone (pointerInZone). This hysteresis
         // prevents zoom flickering when crossing tiny gaps between icons.
         // Zoom eases out during a drag: the gap and its neighbours are rest-sized.
-        property bool mouseInside: pointerInZone && root._zoomActive && !root._dragActive && !root._resizing
+        property bool mouseInside: pointerInZone && root._zoomActive && !root._dragActive
             && !AppMenu.open
 
         // --- Hover zoom ---
@@ -2277,14 +2164,14 @@ Item {
             property real animatedContentWidth: implicitWidth + (DockView.isVertical ? 0 : root._zoneGaps)
             property real animatedContentHeight: implicitHeight + (DockView.isVertical ? root._zoneGaps : 0)
             Behavior on animatedContentWidth {
-                enabled: dockPanel.animationsReady && !root._snapping && !DockView.isVertical
+                enabled: dockPanel.animationsReady && !root._dropping && !DockView.isVertical
                 NumberAnimation {
                     duration: Kirigami.Units.longDuration
                     easing.type: Easing.InOutQuad
                 }
             }
             Behavior on animatedContentHeight {
-                enabled: dockPanel.animationsReady && !root._snapping && DockView.isVertical
+                enabled: dockPanel.animationsReady && !root._dropping && DockView.isVertical
                 NumberAnimation {
                     duration: Kirigami.Units.longDuration
                     easing.type: Easing.InOutQuad
@@ -2313,7 +2200,7 @@ Item {
             // Disabled during hover zoom (mouseInside) to avoid lagging sibling
             // repositioning — zoom needs immediate response.
             move: Transition {
-                enabled: dockPanel.animationsReady && !root._snapping && !dockPanel.mouseInside
+                enabled: dockPanel.animationsReady && !root._dropping && !dockPanel.mouseInside
                 NumberAnimation {
                     properties: "x,y"
                     duration: Kirigami.Units.longDuration
@@ -2373,12 +2260,11 @@ Item {
                     isKeyboardFocused: root.keyboardNavigating && root.hoveredIndex === index
                     iconSize: root._iconSize
                     shadowLayer: iconShadows.item
-                    loadSize: root._loadSize
                     maxZoomFactor: root._maxZoomFactor
                     spacing: DockSettings.iconSpacing
                     restOffset: root._zoneGapsBefore(index)
                     restOffsetAnimationEnabled: dockPanel.animationsReady
-                        && !dockPanel.mouseInside && !root._snapping
+                        && !dockPanel.mouseInside && !root._dropping
                     zoomScale: dockPanel.zoomLayout.scales?.[index + root._leadingSlots] ?? 1.0
                     zoomOffset: dockPanel.zoomLayout.offsets?.[index + root._leadingSlots] ?? 0.0
                     indicatorPitch: _windowCount > 0 ? dockPanel.indicatorPitch(index + root._leadingSlots) : 0
@@ -2430,7 +2316,6 @@ Item {
                 isKeyboardFocused: root.keyboardNavigating && root.appMenuHovered
                 iconSize: root._iconSize
                 shadowLayer: iconShadows.item
-                loadSize: root._loadSize
                 maxZoomFactor: root._maxZoomFactor
                 restOffset: root._appMenuLeads ? 0 : root._zoneGaps
                 currentScale: dockPanel.zoomLayout.scales?.[zoomSlot] ?? 1.0
@@ -2461,7 +2346,6 @@ Item {
             dock: root
             items: dockRepeater
             boundary: root.taskZoneBoundary
-            space: root.taskZoneGap + DockSettings.iconSpacing
             origin: Qt.point(dockPanel.x, dockPanel.y)
             pixels: Qt.size(dockBackground._scaleX, dockBackground._scaleY)
             Accessible.name: i18n("Pinned and running apps separator")
@@ -2473,7 +2357,6 @@ Item {
             items: dockRepeater
             boundary: root.restBoundary
             atEnd: true
-            space: root.restGap + DockSettings.iconSpacing
             origin: Qt.point(dockPanel.x, dockPanel.y)
             pixels: Qt.size(dockBackground._scaleX, dockBackground._scaleY)
             Accessible.name: i18n("Apps and other items separator")

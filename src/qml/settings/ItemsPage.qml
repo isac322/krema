@@ -322,7 +322,6 @@ SettingsPage {
 
     SettingsGroup {
         title: i18n("Dividers")
-        description: i18n("Drag a divider in the dock to resize it")
 
         ChoiceRow {
             Layout.fillWidth: true

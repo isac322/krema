@@ -267,16 +267,11 @@ int DockView::floatingPadding() const
 
 int DockView::shadowOverflow() const
 {
-    return shadowOverflow(iconSize());
-}
-
-int DockView::shadowOverflow(int iconSize) const
-{
     if (!m_settings->shadowEnabled()) {
         return 0;
     }
 
-    return krema::shadowOverflowHeight(iconSize + s_padding * 2,
+    return krema::shadowOverflowHeight(iconSize() + s_padding * 2,
                                        isVertical() ? m_settings->shadowLightX() : m_settings->shadowLightY(),
                                        m_settings->shadowLightZ(),
                                        panelElevation(),
@@ -285,19 +280,14 @@ int DockView::shadowOverflow(int iconSize) const
 
 int DockView::iconShadowOverflow() const
 {
-    return iconShadowOverflow(iconSize(), animationOverflowHeight());
-}
-
-int DockView::iconShadowOverflow(int iconSize, int iconReach) const
-{
     if (!m_settings->shadowEnabled() || m_settings->shadowIntensity() <= 0) {
         return 0;
     }
     // Screen coordinates grow to the right and down.
     const int light = isVertical() ? m_settings->shadowLightX() : m_settings->shadowLightY();
     const bool towardsOrigin = m_edge == DockPlatform::Edge::Bottom || m_edge == DockPlatform::Edge::Right;
-    return krema::iconShadowOverflowHeight(iconSize + s_padding * 2,
-                                           iconReach,
+    return krema::iconShadowOverflowHeight(iconSize() + s_padding * 2,
+                                           animationOverflowHeight(),
                                            towardsOrigin ? -light : light,
                                            m_settings->shadowLightZ(),
                                            panelElevation(),
@@ -409,18 +399,13 @@ int DockView::iconCacheVersion() const
 
 qreal DockView::maxZoomFactor() const
 {
-    return maxZoomFactor(iconSize());
-}
-
-qreal DockView::maxZoomFactor(int iconSize) const
-{
     const qreal wanted = m_screenSettings ? m_screenSettings->maxZoomFactor() : m_settings->maxZoomFactor();
     if (!screen()) {
         return wanted;
     }
     const QSize size = screen()->geometry().size();
     return krema::fittingZoomFactor(wanted,
-                                    iconSize,
+                                    iconSize(),
                                     s_padding,
                                     tooltipReserve(),
                                     floatingPadding(),
@@ -462,17 +447,9 @@ int DockView::clearLength() const
     return length - 2 * (isVertical() ? std::max(reserved.top(), reserved.bottom()) : std::max(reserved.left(), reserved.right()));
 }
 
-int DockView::wantedIconSize() const
-{
-    if (m_resizedIconSize > 0) {
-        return m_resizedIconSize;
-    }
-    return m_screenSettings ? m_screenSettings->iconSize() : m_settings->iconSize();
-}
-
 int DockView::fittedIconSize() const
 {
-    const int wanted = wantedIconSize();
+    const int wanted = m_screenSettings ? m_screenSettings->iconSize() : m_settings->iconSize();
     if (!m_settings->shrinkToFit() || m_rowSlots == 0) {
         return wanted;
     }
@@ -488,7 +465,7 @@ void DockView::watchPanelsForFit()
 {
     // A dock over no more than half of its edge has room beside panels up to a
     // quarter of the screen thick.
-    const int wantedSize = wantedIconSize();
+    const int wantedSize = m_screenSettings ? m_screenSettings->iconSize() : m_settings->iconSize();
     const bool wanted = m_settings->shrinkToFit() && ignoresPanels() && m_rowSlots > 0
         && krema::fittingIconSize(wantedSize, m_rowSlots, m_rowSpacing, m_rowDividers, s_padding, surfaceLength() / 2) < wantedSize;
     if (wanted && !m_fitWatcher) {
@@ -548,11 +525,7 @@ void DockView::setRow(int slots, int spacing, const QList<int> &dividers)
 {
     m_rowSlots = slots;
     m_rowSpacing = spacing;
-    const bool hadDividers = !m_rowDividers.isEmpty();
     m_rowDividers = dividers;
-    if (hadDividers == dividers.isEmpty() && m_resizedIconSize == 0 && m_surfaceFloatingPadding >= 0) {
-        updateSize();
-    }
     scheduleFit();
 }
 
@@ -588,7 +561,7 @@ bool DockView::event(QEvent *event)
         break;
     case QEvent::DevicePixelRatioChange:
         Q_EMIT displayScaleChanged();
-        if (iconShadowOverflow() > 0 || !m_rowDividers.isEmpty()) {
+        if (iconShadowOverflow() > 0) {
             updateSize();
         }
         break;
@@ -731,56 +704,6 @@ QVariantMap DockView::zoomLayout(int count,
                              endGap);
 }
 
-void DockView::resizeIcons(int size)
-{
-    const KConfigSkeletonItem *item = m_settings->findItem(QStringLiteral("IconSize"));
-    size = std::clamp(size, item->minValue().toInt(), item->maxValue().toInt());
-    m_resizedIconSize = size;
-    fitIcons();
-}
-
-void DockView::finishIconResize(bool keep)
-{
-    if (std::exchange(m_resizedIconSize, 0) == 0) {
-        return;
-    }
-    const int shown = m_iconSize;
-    // The set size may be larger than fits and show the same.
-    if (keep && shown != fittedIconSize()) {
-        if (m_screenSettings) {
-            m_screenSettings->changeIconSize(shown);
-        } else {
-            m_settings->setIconSize(shown);
-        }
-    }
-    fitIcons();
-    updateSize();
-}
-
-int DockView::resizeDepth() const
-{
-    if (m_rowDividers.isEmpty()) {
-        return 0;
-    }
-    const int largest = m_settings->findItem(QStringLiteral("IconSize"))->maxValue().toInt();
-    // Nothing magnifies or has a tooltip meanwhile.
-    const int bounce = krema::animationOverflowHeight(largest, s_padding, 1.0);
-    return largest + s_padding * 2 + m_surfaceFloatingPadding + std::max({bounce, shadowOverflow(largest), iconShadowOverflow(largest, bounce)});
-}
-
-int DockView::surfaceDepth() const
-{
-    const int iconSize = m_iconSize;
-    int depth = krema::surfaceHeight(iconSize, s_padding, maxZoomFactor(), tooltipReserve(), m_surfaceFloatingPadding, shadowOverflow());
-    const int needed = std::max(iconSize + s_padding * 2 + iconShadowOverflow() + m_surfaceFloatingPadding, resizeDepth());
-    depth += krema::wholeDevicePixels(std::max(0, needed - depth), displayScale());
-    // What the reserve for bouncing icons and the shadow adds past the screen
-    // is never seen, but would cost graphics memory.
-    const QSize screenSize = screen() ? screen()->geometry().size() : QSize();
-    const int screenDepth = isVertical() ? screenSize.width() : screenSize.height();
-    return screenDepth > 0 ? std::min(depth, screenDepth) : depth;
-}
-
 void DockView::updateSize()
 {
     const int iconSize = m_iconSize;
@@ -791,12 +714,19 @@ void DockView::updateSize()
     if (m_surfaceFloatingPadding < 0) {
         m_surfaceFloatingPadding = targetPadding;
     }
+    const QRect screenGeo = screen() ? screen()->geometry() : QRect();
+    int h = krema::surfaceHeight(iconSize, s_padding, maxZoom, tooltipReserve(), m_surfaceFloatingPadding, shadowOverflow());
     m_appliedIconShadow = iconShadowOverflow();
-    const bool resizing = m_resizedIconSize > 0;
-    // The pointer's positions count from the far side of the surface at the
-    // bottom and right edges, and nothing tells which size they were sent for.
-    // So it keeps its depth while they set the icon size; resizeDepth() is there.
-    const int h = resizing ? (isVertical() ? width() : height()) : surfaceDepth();
+    if (m_appliedIconShadow > 0) {
+        const int needed = iconSize + s_padding * 2 + m_appliedIconShadow + m_surfaceFloatingPadding;
+        h += krema::wholeDevicePixels(std::max(0, needed - h), displayScale());
+    }
+    // What the reserve for bouncing icons and the shadow adds past the screen
+    // is never seen, but would cost graphics memory.
+    if (const int screenDepth = isVertical() ? screenGeo.width() : screenGeo.height(); screenDepth > 0) {
+        h = std::min(h, screenDepth);
+    }
+
     if (isVertical()) {
         // Vertical dock: h becomes width
         resize(h, surfaceLength());
@@ -811,10 +741,8 @@ void DockView::updateSize()
 
     // Reserve only the visible panel bar; panel-relative insets are subtracted
     // when the dock is measured past existing panels.
-    if (!resizing) {
-        const int exclusiveZone = krema::screenReserveDepth(iconSize, s_padding, floatingPadding(), m_panelInset.reserved);
-        m_platform->setExclusiveZone(m_settings->reserveScreenSpace() ? exclusiveZone : 0);
-    }
+    const int exclusiveZone = krema::screenReserveDepth(iconSize, s_padding, floatingPadding(), m_panelInset.reserved);
+    m_platform->setExclusiveZone(m_settings->reserveScreenSpace() ? exclusiveZone : 0);
     Q_EMIT shadowOverflowChanged();
 
     if (m_appliedZoomFactor != maxZoom) {

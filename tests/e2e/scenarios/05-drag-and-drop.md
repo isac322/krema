@@ -9,7 +9,6 @@
 - dnd-hold-menu: Press and hold an icon to open its menu
 - dnd-file-drop: Drop file onto app icon to open with that app
 - dnd-task-zones: Separation constrains drags to the source zone and preserves free reorder when disabled
-- dnd-resize: Dragging a divider resizes the dock
 - dnd-trash: Files dropped on the Trash item are trashed; the item itself can be dragged anywhere
 
 ## Affected Files
@@ -389,32 +388,3 @@ and video capture were not verified.
 **Verification:** screenshot, AT-SPI (order after step 3)
 **Automated (Tier 1):** `tests/qml/tst_dock_main.qml::test_heldPressOpensMenu` (steps 1-2; the menu's pointer grab needs a real session)
 
----
-
-## TC DND-012: Resize the Dock from a Divider
-
-**Precondition:** A divider in the dock: pinned and unpinned apps with
-`SeparateLaunchers`, or the Trash at the end with `SeparateRest`.
-**Steps:**
-1. Move the pointer onto a divider: the resize cursor appears and no app is
-   hovered
-2. Click it, and press and release it with a movement of a few pixels
-3. Press and move away from the screen edge, then back towards it
-4. Release, and restart Krema
-5. Repeat and press Escape before the release
-6. Repeat with Settings open and press Ctrl+Z there
-
-**Expected:**
-- Step 2 changes nothing and opens nothing
-- The icons follow the pointer at once, without zoom, between 24 and 96 px or
-  the size at which the dock still fits on the screen
-- The release saves `IconSize` once; it survives the restart
-- Escape brings the old size back and saves nothing; so does another window
-  taking the keyboard focus, as Escape would no longer arrive
-- The whole drag is one undo step
-
-**Automated:** `tests/appium/test_09_task_zones.py::test_tzone008_end_divider_stands_alone_and_resizes_the_dock`
-(four edges, restart), `tests/qml/tst_dock_main.qml` (`test_dragSeparatorToResize`,
-`test_clickOnASeparatorChangesNothing`, `test_escapeEndsTheResizeWithoutAChange`,
-`test_focusLossEndsTheResizeWithoutAChange`),
-`tests/kwin/test_preview_setting.cpp` (the surface keeps its depth)

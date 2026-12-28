@@ -21,8 +21,6 @@ Rectangle {
     property int boundary: -1
     /// In front of what is at the end of the dock, instead of the running apps.
     property bool atEnd: false
-    /// Space it takes between its neighbors.
-    property real space: 0
     /// Place of the panel, and device pixels per logical pixel along and
     /// across the dock.
     property point origin: Qt.point(0, 0)
@@ -87,13 +85,6 @@ Rectangle {
         // Half an icon inside the end away from the screen edge.
         const span = dock._secondarySpan(itemBefore, 1)
         return DockView.edge === 1 || DockView.edge === 3 ? span.near + dock._iconSize / 2 : span.far - dock._iconSize / 2
-    }
-
-    /// Whether the point, along the dock and across it in panel coordinates, is
-    /// on the line or in the space around it. An icon drawn there comes first.
-    function isAt(along, across) {
-        if (!visible || across < 0 || across > dock._iconSize + 2 * Kirigami.Units.largeSpacing) return false
-        return Math.abs(along - primaryCenter) <= Math.max(4, Math.min(space / 2, Kirigami.Units.gridUnit))
     }
 
     // On whole device pixels: a thin line between two of them would be blurred.

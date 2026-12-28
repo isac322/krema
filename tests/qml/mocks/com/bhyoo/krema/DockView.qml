@@ -11,14 +11,7 @@ QtObject {
     property int edge: 1
     // Production shrinks the icons of a dock that is too long; 0: it fits.
     property int fittedIconSize: 0
-    readonly property int iconSize: _resized || fittedIconSize || DockSettings.iconSize
-    property int _resized: 0
-    function resizeIcons(size) { _resized = Math.max(24, Math.min(96, size)) }
-    function finishIconResize(keep) {
-        const size = _resized
-        _resized = 0
-        if (keep && size > 0) DockSettings.iconSize = size
-    }
+    readonly property int iconSize: fittedIconSize || DockSettings.iconSize
     readonly property real maxZoomFactor: DockSettings.maxZoomFactor
     readonly property bool isVertical: edge === 2 || edge === 3
     property int backgroundStyleType: 0
@@ -69,7 +62,7 @@ QtObject {
     }
 
     // Restores every property listed in _resettable to its declared value.
-    readonly property var _resettable: ["edge", "fittedIconSize", "_resized", "backgroundStyleType", "backgroundColor", "borderColor", "floatingPadding", "displayedEdgeDistance", "shadowOverflow", "iconCacheVersion", "displayScale", "fillRect", "fillRadius", "pointerInside", "shown"]
+    readonly property var _resettable: ["edge", "fittedIconSize", "backgroundStyleType", "backgroundColor", "borderColor", "floatingPadding", "displayedEdgeDistance", "shadowOverflow", "iconCacheVersion", "displayScale", "fillRect", "fillRadius", "pointerInside", "shown"]
     property var _defaults: ({})
     Component.onCompleted: {
         for (const k of _resettable) _defaults[k] = this[k]

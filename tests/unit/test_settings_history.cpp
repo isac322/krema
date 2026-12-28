@@ -214,30 +214,6 @@ TEST_CASE("Apps pinned in Settings are undone, those pinned on the dock are not"
     CHECK(f.settings.pinnedLaunchers().isEmpty());
 }
 
-TEST_CASE("A value outside the settings has undo steps of its own", "[settings][history]")
-{
-    Fixture f;
-    int size = 40;
-    const auto write = [&size](const QVariant &value) {
-        size = value.toInt();
-    };
-    f.settings.setCornerRadius(20); // still pending
-    size = 70;
-    f.history.record(QStringLiteral("IconSize"), 40, 70, write);
-    CHECK(f.history.undoKeys() == QStringList{QStringLiteral("IconSize")});
-
-    f.history.undo();
-    CHECK(size == 40);
-    CHECK(f.settings.cornerRadius() == 20);
-    f.history.redo();
-    CHECK(size == 70);
-
-    f.history.undo();
-    f.history.undo();
-    CHECK(f.settings.cornerRadius() == 12);
-    CHECK(f.history.undoKeys().isEmpty());
-}
-
 TEST_CASE("Closing the settings window forgets the history", "[settings][history]")
 {
     Fixture f;

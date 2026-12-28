@@ -665,11 +665,6 @@ void SettingsWindow::adoptFromDock(const QString &key, const QVariant &value)
     m_history->adopt(key, value);
 }
 
-void SettingsWindow::recordChange(const QString &key, const QVariant &before, const QVariant &after, const std::function<void(const QVariant &)> &write)
-{
-    m_history->record(key, before, after, write);
-}
-
 void SettingsWindow::undo()
 {
     m_history->undo();

@@ -38,7 +38,7 @@ the lamp and the shadow answers. You understand a setting by doing it, not by re
 
 The Dock Items page alone decides what is in the dock; no other page has a setting for that. Settings still opens on Size & Zoom.
 
-`PinnedLaunchers`, `TrashSlot` and `IconSize` are also changed on the dock itself. A pin or a move there shows in the open page and is not an undo step in Settings; resizing from a divider is one. Restore Defaults leaves `PinnedLaunchers` alone, as they are the user's apps. The two are places among the apps, not measures, so they have no Exact Values row.
+`PinnedLaunchers` and `TrashSlot` are also changed on the dock itself. A pin or a move there shows in the open page and is not an undo step in Settings. Restore Defaults leaves `PinnedLaunchers` alone, as they are the user's apps. The two are places among the apps, not measures, so they have no Exact Values row.
 
 A new kind of item needs an entry in `ItemsPage.kinds` for its card and one in `ItemsStage.zones` for its place; `places()` in `dockitems.js` says where it can be dragged.
 

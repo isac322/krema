@@ -204,14 +204,6 @@ public:
                                        int endBoundary = -1,
                                        qreal endGap = 0.0) const;
 
-    /// Show the icons at @p size, within the range of the setting and what fits,
-    /// while the user resizes the dock. Meanwhile the surface has room for the
-    /// largest size, so that it does not move under the pointer, and windows
-    /// keep their place.
-    Q_INVOKABLE void resizeIcons(int size);
-    /// End that and save the size shown, or return to the one from before.
-    Q_INVOKABLE void finishIconResize(bool keep);
-
     /// Report the panel fill inside the border as drawn (surface frame,
     /// logical pixels). With a border it is the blur region.
     Q_INVOKABLE void setFillRect(const QRectF &rect, qreal cornerRadius);
@@ -255,15 +247,6 @@ protected:
 
 private:
     void updateCompositorEffects();
-    [[nodiscard]] int surfaceDepth() const;
-    /// What a dock that is resized from a divider needs at most; 0 without one.
-    [[nodiscard]] int resizeDepth() const;
-    /// @p iconReach: how far an icon gets past the panel.
-    [[nodiscard]] int iconShadowOverflow(int iconSize, int iconReach) const;
-    [[nodiscard]] int shadowOverflow(int iconSize) const;
-    [[nodiscard]] qreal maxZoomFactor(int iconSize) const;
-    /// The size to show if it fits: that of the settings, or of a resize.
-    [[nodiscard]] int wantedIconSize() const;
     /// Depth the in-scene tooltip needs past the panel.
     [[nodiscard]] int tooltipReserve() const;
     /// Never let a drag end as Move: its source may then delete the files.
@@ -292,7 +275,6 @@ private:
     bool m_awaitingPanels = false; // not shown yet, see initialize()
     KremaSettings *m_settings = nullptr;
     ScreenSettings *m_screenSettings = nullptr;
-    int m_resizedIconSize = 0; ///< while the user resizes the icons, else 0
     DockVisibilityController *m_visibilityController = nullptr;
     std::unique_ptr<PointerFocusTracker> m_pointerFocusTracker;
     TaskIconProvider *m_iconProvider = nullptr;

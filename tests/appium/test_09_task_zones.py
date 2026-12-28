@@ -472,21 +472,13 @@ def test_tzone007_fresh_default_separation_is_off(krema: Krema, apps: TestWindow
     close_settings(krema)
 
 
-@pytest.mark.parametrize(
-    "edge",
-    [config.EDGE_TOP, config.EDGE_BOTTOM, config.EDGE_LEFT, config.EDGE_RIGHT],
-    ids=["top", "bottom", "left", "right"],
-)
-def test_tzone008_end_divider_stands_alone_and_resizes_the_dock(
-    krema: Krema, apps: TestWindows, edge: int
-) -> None:
-    """The divider before Trash needs no other one, and dragging it saves IconSize once."""
+def test_tzone008_end_divider_stands_alone(krema: Krema, apps: TestWindows) -> None:
+    """The divider before Trash needs no other one."""
     krema.write_config(
         {
             "PinnedLaunchers": [config.launcher(app_id) for app_id in PINNED_IDS],
             "SeparateRest": True,
             "ShowTrash": True,
-            "Edge": edge,
             "VisibilityMode": config.ALWAYS_VISIBLE,
             "PreviewHoverDelay": 60000,
         }
@@ -498,36 +490,6 @@ def test_tzone008_end_divider_stands_alone_and_resizes_the_dock(
         krema.wait_for_item(name)
     wait_until(lambda: krema.item_names()[-1] == "Trash", message="Trash behind the running apps")
 
-    park = (env.SCREEN_WIDTH // 2, env.SCREEN_HEIGHT // 2)
-    inp.move(*park)
     rest_separator = "//separator[@name='Apps and other items separator']"
     krema.wait_for(rest_separator)
     assert _separator(krema) is None
-
-    def line():
-        return krema.screen_rect(krema.find(rest_separator), "dock")
-
-    start = wait_stable(line, duration=0.6).center
-    away = {
-        config.EDGE_TOP: (0, 1),
-        config.EDGE_BOTTOM: (0, -1),
-        config.EDGE_LEFT: (1, 0),
-        config.EDGE_RIGHT: (-1, 0),
-    }[edge]
-    saved = lambda: int(krema.read_config().get("General", {}).get("IconSize", "48"))
-    inp.click(*start)
-    assert saved() == 48, "a click on the divider changed the icon size"
-    drag(start, [(start[0] + away[0] * 30, start[1] + away[1] * 30)])
-    size = wait_stable(saved, duration=0.6)
-    # What tells the drag from a click does not count.
-    assert 62 <= size <= 78, f"dragging by 30 px made the icons {size} px"
-    inp.move(*park)
-    vertical = edge in (config.EDGE_LEFT, config.EDGE_RIGHT)
-    wait_until(
-        lambda: all((r.height if vertical else r.width) == size for r in krema.screen_rects(krema.items())),
-        message="icons at the saved size",
-    )
-    krema.restart()
-    krema.wait_for_item("Trash")
-    assert saved() == size
-    assert krema.item_names()[-1] == "Trash"

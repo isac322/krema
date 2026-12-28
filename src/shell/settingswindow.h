@@ -14,8 +14,6 @@
 #include <QVariantList>
 #include <QVariantMap>
 
-#include <functional>
-
 class KremaSettings;
 class QQmlComponent;
 class QQmlEngine;
@@ -132,8 +130,6 @@ public:
     Q_INVOKABLE QStringList resolvedLaunchers(const QStringList &launchers) const;
     /// Stores a setting changed on the dock itself (see SettingsHistory::adopt).
     void adoptFromDock(const QString &key, const QVariant &value);
-    /// See SettingsHistory::record().
-    void recordChange(const QString &key, const QVariant &before, const QVariant &after, const std::function<void(const QVariant &)> &write);
     Q_INVOKABLE void undo();
     Q_INVOKABLE void redo();
     /// Reset settings (kcfg names) to their defaults as one undo step.

@@ -3,12 +3,10 @@
 
 #pragma once
 
+#include "kwinscript.h"
+
 #include <QObject>
 #include <QString>
-
-#include <memory>
-
-class QTemporaryFile;
 
 namespace krema
 {
@@ -18,7 +16,7 @@ namespace krema
  *
  * Wayland delivers pointer events only to the surface under the pointer, so
  * the dock cannot see the pointer moving over other windows. While armed,
- * this loads a small KWin script (org.kde.kwin.Scripting) that waits for
+ * this runs a small script inside KWin (see KWinScript) that waits for
  * KWin's `workspace.cursorPosChanged` and reports the first change back over
  * D-Bus; the script is unloaded when disarmed. Without KWin scripting the
  * watcher does nothing.
@@ -45,13 +43,9 @@ Q_SIGNALS:
     void pointerMoved();
 
 private:
-    [[nodiscard]] bool ensureScriptFile();
-
-    int m_instance;
     QString m_objectPath;
-    std::unique_ptr<QTemporaryFile> m_scriptFile;
-    QString m_pluginName; // non-empty while armed
-    quint64 m_generation = 0;
+    bool m_registered = false;
+    KWinScript m_script; // loaded while armed
 };
 
 } // namespace krema

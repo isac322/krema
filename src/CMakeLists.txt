@@ -19,6 +19,8 @@ add_library(krema_lib STATIC
     platform/kwinpanelwatcher.cpp
     platform/kwinpointermotionwatcher.h
     platform/kwinpointermotionwatcher.cpp
+    platform/kwinscript.h
+    platform/kwinscript.cpp
     platform/kwinshowdesktopwatcher.h
     platform/kwinshowdesktopwatcher.cpp
     platform/pointerfocustracker.h

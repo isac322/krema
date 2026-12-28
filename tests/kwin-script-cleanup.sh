@@ -45,19 +45,25 @@ script_file() {
     [ -n "$script" ]
 }
 
+# Only a script that runs can unload itself.
+script_started() {
+    grep -q "\"$plugin\" started" "$TMPDIR/krema.log"
+}
+
 dock_shown() {
     busctl --user list 2>/dev/null | grep -q 'com\.bhyoo\.krema'
 }
 
 for signal in TERM INT KILL; do
-    "$bin" >/dev/null 2>&1 &
+    QT_LOGGING_RULES="krema.platform.kwinscript.debug=true" "$bin" >"$TMPDIR/krema.log" 2>&1 &
     pid=$!
     wait_for "krema on the session bus" dock_shown
     wait_for "the KWin script file" script_file
     # The plugin is named after its file.
     plugin=$(basename "$script" .js)
     wait_for "KWin to load $plugin" loaded "$plugin" true
-    sleep 1 # let the script run and the dock map
+    wait_for "$plugin to start" script_started
+    sleep 1 # let the dock map
 
     kill -"$signal" "$pid"
     status=0

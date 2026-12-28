@@ -152,7 +152,6 @@ if(KWIN_WAYLAND_EXECUTABLE AND DBUS_DAEMON_EXECUTABLE)
         krema_recent_apps_tests
         krema_notification_tracker_tests
         krema_plain_text_errors_tests
-        krema_trash_undo_tests
     )
         krema_discover_grouped_tests(${target}
             PREFIX ${target}
@@ -160,6 +159,14 @@ if(KWIN_WAYLAND_EXECUTABLE AND DBUS_DAEMON_EXECUTABLE)
             PROPERTIES TIMEOUT 300
         )
     endforeach()
+    # Every case needs an empty Trash, and the Trash belongs to the session.
+    # catch_discover_tests() has no launcher option: it uses this property.
+    set_target_properties(krema_trash_undo_tests PROPERTIES CROSSCOMPILING_EMULATOR "${KREMA_RUN_WITH_KWIN}")
+    catch_discover_tests(krema_trash_undo_tests
+        TEST_PREFIX "krema_trash_undo_tests: "
+        DISCOVERY_MODE POST_BUILD
+        PROPERTIES TIMEOUT 180
+    )
     add_test(NAME krema_notification_config_writer
         COMMAND ${KREMA_RUN_WITH_KWIN} ${CMAKE_SOURCE_DIR}/tests/notification/test-config-writer.sh
                 $<TARGET_FILE:krema_notification_config_writer>

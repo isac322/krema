@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Kept the dock in "Follow active display" where it is when the focus moved to another monitor and right back.
 - Fixed a window preview opening by itself, and sometimes staying open, when a window opened while the dock was used with the keyboard
 - Fixed the keyboard selection in the dock disappearing right after "Focus Dock" when the pointer had just left the dock
+- Fixed the dock covering a panel, and the keyboard selection staying after the pointer moved, once another KWin script had been turned off.
 
 ## [0.15.0] - 2026-12-27
 

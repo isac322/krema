@@ -13,6 +13,7 @@
 
 #include <catch2/catch_session.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <QCoreApplication>
 #include <QDBusConnection>
@@ -24,7 +25,9 @@
 #include <QDBusReply>
 #include <QDBusServiceWatcher>
 #include <QElapsedTimer>
+#include <QFile>
 #include <QProcess>
+#include <QRegularExpression>
 #include <QScopeGuard>
 #include <QSignalSpy>
 #include <QTest>
@@ -110,19 +113,6 @@ private:
     QDBusConnection m_bus;
 };
 
-class FakeScript : public QObject
-{
-    Q_OBJECT
-    Q_CLASSINFO("D-Bus Interface", "org.kde.kwin.Script")
-public:
-    bool running = false;
-public Q_SLOTS:
-    Q_SCRIPTABLE void run()
-    {
-        running = true;
-    }
-};
-
 class FakeScripting : public QObject, protected QDBusContext
 {
     Q_OBJECT
@@ -130,21 +120,69 @@ class FakeScripting : public QObject, protected QDBusContext
 public:
     bool hold = false; // answer loadScript only with answerHeld()
     std::optional<QDBusMessage> held;
+    int others = 0; // scripts that were loaded before
     int loads = 0;
+    QStringList files;
+    QStringList plugins;
+    QStringList unloaded;
     void answerHeld(QDBusConnection &bus)
     {
         REQUIRE(bus.send(held->createReply(0)));
     }
-public Q_SLOTS:
-    Q_SCRIPTABLE int loadScript(const QString & /*file*/, const QString & /*plugin*/)
+    /// Does what the script does first.
+    void start(QDBusConnection bus, int script)
     {
-        ++loads;
+        QFile file(files.at(script));
+        CHECK(file.open(QIODevice::ReadOnly));
+        static const QRegularExpression report(QStringLiteral(R"re(^var pluginName = "(.+)";\ncallDBus\("(.+)", "(.+)", "(.+)", "(.+)", pluginName\);\n)re"));
+        const auto call = report.match(QString::fromUtf8(file.readAll()));
+        CHECK(call.captured(1) == plugins.at(script));
+        auto started = QDBusMessage::createMethodCall(call.captured(2), call.captured(3), call.captured(4), call.captured(5));
+        started << call.captured(1);
+        CHECK(bus.send(started));
+    }
+public Q_SLOTS:
+    Q_SCRIPTABLE int loadScript(const QString &file, const QString &plugin)
+    {
+        files << file;
+        plugins << plugin;
         if (hold) {
             setDelayedReply(true);
             held = message();
         }
-        return 0;
+        return others + loads++;
     }
+    Q_SCRIPTABLE bool unloadScript(const QString &plugin)
+    {
+        unloaded << plugin;
+        return true;
+    }
+};
+
+/// What KWin exports as a script; run() starts one of Krema's, if any.
+class FakeScript : public QObject, protected QDBusContext
+{
+    Q_OBJECT
+    Q_CLASSINFO("D-Bus Interface", "org.kde.kwin.Script")
+public:
+    explicit FakeScript(FakeScripting *scripting, int script = 0)
+        : m_scripting(scripting)
+        , m_script(script)
+    {
+    }
+    bool running = false;
+public Q_SLOTS:
+    Q_SCRIPTABLE void run()
+    {
+        running = true;
+        if (m_scripting) {
+            m_scripting->start(connection(), m_script);
+        }
+    }
+
+private:
+    FakeScripting *m_scripting;
+    int m_script;
 };
 
 /// Owns org.kde.KWin until destroyed; the bus then reports the name as free.
@@ -181,7 +219,7 @@ public:
 
 private:
     FakeScripting m_scripting;
-    FakeScript m_script;
+    FakeScript m_script{&m_scripting};
 };
 
 QString report(const QString &geometry, const QString &anchor = QStringLiteral("null"), const QString &panels = QStringLiteral("[]"))
@@ -244,7 +282,7 @@ TEST_CASE("Only the KWin that runs the script can report the pointer and panels"
     // KWin that lost the name is a foreign process, without a gap in ownership.
     auto next = std::make_unique<Peer>(QStringLiteral("kwin-3"));
     FakeScripting scripting;
-    FakeScript script;
+    FakeScript script(&scripting);
     REQUIRE(next->bus().registerObject(QStringLiteral("/Scripting"), &scripting, QDBusConnection::ExportScriptableSlots));
     REQUIRE(next->bus().registerObject(QStringLiteral("/Scripting/Script0"), &script, QDBusConnection::ExportScriptableSlots));
     REQUIRE(next->bus().interface()->registerService(kKWinService, QDBusConnectionInterface::QueueService).value() == QDBusConnectionInterface::ServiceQueued);
@@ -372,6 +410,48 @@ TEST_CASE("A KWin that lost its name is refused before the new owner is known", 
         kTimeoutMs));
     CHECK(late.error().type() == QDBusError::AccessDenied);
     CHECK(cursorMoved.isEmpty());
+}
+
+TEST_CASE("A script that KWin starts by itself is kept", "[panel-watcher]")
+{
+    // A KWin that has just started runs all loaded scripts, and answers run()
+    // before ours has started. That looks like a number that was taken.
+    Peer kwin(QStringLiteral("kwin-11"));
+    FakeScripting scripting;
+    FakeScript numbered(nullptr);
+    FakeScript last(nullptr);
+    scripting.others = GENERATE(0, 1);
+    const int copies = scripting.others + 1;
+    INFO(scripting.others << " other scripts");
+    REQUIRE(kwin.bus().registerObject(QStringLiteral("/Scripting"), &scripting, QDBusConnection::ExportScriptableSlots));
+    if (scripting.others > 0) {
+        REQUIRE(kwin.bus().registerObject(QStringLiteral("/Scripting/Script1"), &numbered, QDBusConnection::ExportScriptableSlots));
+    }
+    REQUIRE(kwin.bus().registerObject(QStringLiteral("/Scripting/Script%1").arg(2 * scripting.others), &last, QDBusConnection::ExportScriptableSlots));
+    REQUIRE(kwin.bus().registerService(kKWinService));
+
+    const auto watcher = krema::KWinPanelWatcher::acquire();
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            return last.running;
+        },
+        kTimeoutMs));
+    // Long enough for another try, which must not come.
+    QTest::qWait(200);
+    CHECK(scripting.loads == copies);
+    CHECK(scripting.unloaded.isEmpty());
+    CHECK(watcher->isAvailable());
+
+    for (int script = 0; script < copies; ++script) {
+        scripting.start(kwin.bus(), script);
+    }
+    CHECK(QTest::qWaitFor(
+        [&] {
+            return scripting.unloaded == scripting.plugins.mid(1);
+        },
+        kTimeoutMs));
+    CHECK_FALSE(kwin.reportPanels(report(QStringLiteral("[0,0,800,600]"))).isValid());
+    CHECK(watcher->isAvailable());
 }
 
 TEST_CASE("A stalled bus neither blocks Krema nor loses KWin", "[panel-watcher]")

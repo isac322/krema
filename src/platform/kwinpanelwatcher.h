@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "kwinscript.h"
+
 #include <QDBusContext>
 #include <QHash>
 #include <QList>
@@ -14,7 +16,6 @@
 #include <optional>
 
 class QDBusServiceWatcher;
-class QTemporaryFile;
 
 namespace krema
 {
@@ -24,8 +25,8 @@ namespace krema
  *
  * Wayland gives clients no way to read other surfaces' geometry, and the
  * work area (QScreen::availableGeometry, KX11Extras::workArea) is X11-only.
- * KWin's scripting API sees every layer-shell surface, so this loads a KWin
- * script (org.kde.kwin.Scripting) that reports, for each output, the frame
+ * KWin's scripting API sees every layer-shell surface, so this runs a script
+ * inside KWin (see KWinScript) that reports, for each output, the frame
  * of Krema's probe surface (see WaylandDockPlatform) and of every other
  * visible dock-type surface, whenever one of them is added, removed, shown,
  * hidden or moves.
@@ -95,24 +96,20 @@ Q_SIGNALS:
 private:
     KWinPanelWatcher();
 
-    [[nodiscard]] bool ensureScriptFile();
     /// Asks who owns org.kde.KWin now and starts over when that changed.
     void queryOwner();
     void load();
-    void unload();
     void setAvailable(bool available);
     /// Any process on the session bus can call the slots above. Replies with
     /// an error and returns true unless the caller is KWin (or in-process).
     [[nodiscard]] bool refuseForeignCall() const;
 
-    QString m_objectPath;
-    std::unique_ptr<QTemporaryFile> m_scriptFile;
+    bool m_registered = false;
+    KWinScript m_script;
     std::unique_ptr<QDBusServiceWatcher> m_kwinWatcher;
     QString m_kwinOwner; // unique bus name behind org.kde.KWin
     bool m_ownerConfirmed = true; // false from its loss until the bus has answered
     quint64 m_ownerQuery = 0;
-    QString m_pluginName; // non-empty while loaded
-    quint64 m_generation = 0;
     bool m_available = true;
     std::optional<QPoint> m_cursorPos;
     QRect m_leaveRect;

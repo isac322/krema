@@ -1890,6 +1890,66 @@ TEST_CASE("Transparent keeps no room for a panel shadow", "[panel-margin][shadow
     CHECK(view->height() == height);
 }
 
+TEST_CASE("The material of one screen decides about its panel shadow", "[panel-margin][shadow]")
+{
+    static constexpr int transparent = static_cast<int>(krema::BackgroundStyleType::Transparent);
+    static constexpr int tinted = static_cast<int>(krema::BackgroundStyleType::Tinted);
+    const int global = GENERATE(transparent, tinted);
+    const int own = global == transparent ? tinted : transparent;
+    CAPTURE(global, own);
+
+    auto *settings = app().settings.get();
+    configure(0, 8, kEdgeBottom, true, false);
+    const auto restore = qScopeGuard([=,
+                                      enabled = settings->shadowEnabled(),
+                                      style = settings->backgroundStyle(),
+                                      panel = settings->shadowElevation(),
+                                      lightY = settings->shadowLightY(),
+                                      lightZ = settings->shadowLightZ()] {
+        settings->setShadowEnabled(enabled);
+        settings->setBackgroundStyle(style);
+        settings->setShadowElevation(panel);
+        settings->setShadowLightY(lightY);
+        settings->setShadowLightZ(lightZ);
+    });
+    settings->setShadowEnabled(true);
+    settings->setBackgroundStyle(global);
+    settings->setShadowElevation(50);
+    settings->setShadowLightY(300);
+    settings->setShadowLightZ(100);
+
+    auto manager = startDock();
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            auto *shell = manager->primaryShell();
+            return shell && shell->view()->isExposed();
+        },
+        kTimeoutMs));
+    auto *view = manager->primaryShell()->view();
+    auto *screen = manager->primaryShell()->findChild<krema::ScreenSettings *>();
+    REQUIRE(screen);
+    const auto clear = qScopeGuard([screen] {
+        screen->clearOverrides();
+        screen->save();
+    });
+    const auto shows = [view](int style) {
+        const bool panel = style == tinted;
+        CHECK(view->backgroundStyleType() == style);
+        CHECK((view->backgroundColor().alpha() > 0) == panel);
+        CHECK((view->shadowOverflow() > 0) == panel);
+    };
+    shows(global);
+    const int globalHeight = view->height();
+
+    screen->setBackgroundStyle(own);
+    shows(own);
+    CHECK((view->height() > globalHeight) == (own == tinted));
+
+    screen->clearOverrides();
+    shows(global);
+    CHECK(view->height() == globalHeight);
+}
+
 TEST_CASE("Screen-edge zone-0 panel shifts the shadow boundary without changing the visible gap", "[panel-margin][shadow]")
 {
     auto *settings = app().settings.get();

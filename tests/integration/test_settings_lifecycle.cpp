@@ -1263,6 +1263,63 @@ TEST_CASE("Transparent disables the panel's height handle and keeps the height",
         kTimeoutMs));
 }
 
+TEST_CASE("A light mood lifts the icons of Transparent and keeps the panel's height", "[settings][shadow]")
+{
+    resetTo(MultiDockManager::PrimaryOnly);
+    auto *settings = app().settings.get();
+    const auto restore = qScopeGuard([=,
+                                      enabled = settings->shadowEnabled(),
+                                      style = settings->backgroundStyle(),
+                                      panel = settings->shadowElevation(),
+                                      icons = settings->shadowIconElevation(),
+                                      x = settings->shadowLightX(),
+                                      y = settings->shadowLightY(),
+                                      z = settings->shadowLightZ(),
+                                      radius = settings->shadowLightRadius(),
+                                      intensity = settings->shadowIntensity()] {
+        settings->setShadowEnabled(enabled);
+        settings->setBackgroundStyle(style);
+        settings->setShadowElevation(panel);
+        settings->setShadowIconElevation(icons);
+        settings->setShadowLightX(x);
+        settings->setShadowLightY(y);
+        settings->setShadowLightZ(z);
+        settings->setShadowLightRadius(radius);
+        settings->setShadowIntensity(intensity);
+    });
+    settings->setShadowEnabled(true);
+    settings->setShadowElevation(4);
+    settings->setShadowIconElevation(0);
+    settings->setBackgroundStyle(1); // Transparent
+
+    openSettingsFrom(app().manager->primaryShell());
+    const QPointer<QQuickWindow> dialog = settingsWindow();
+    REQUIRE(dialog);
+    QMetaObject::invokeMethod(dialog, "openModule", Q_ARG(QVariant, QStringLiteral("shadow")));
+    QPointer<QQuickItem> evening;
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            evening = findCard(QStringLiteral("Evening"));
+            return !evening.isNull();
+        },
+        kTimeoutMs));
+
+    QMetaObject::invokeMethod(evening, "chosen");
+    CHECK(settings->shadowIconElevation() > 0);
+    CHECK(settings->shadowElevation() == 4);
+    CHECK(evening->property("checked").toBool());
+
+    settings->setBackgroundStyle(2); // Tinted
+    CHECK(settings->shadowElevation() == 4);
+
+    closeSettings();
+    REQUIRE(QTest::qWaitFor(
+        [] {
+            return settingsWindowObjectCount() == 0;
+        },
+        kTimeoutMs));
+}
+
 // Regression for Settings Shadow 3D stage teardown UAF: unloading a QtQuick3D
 // View3D through a QQuickLoader while the QQuickWindow stays open clears
 // window() before ~QQuick3DViewport(), scheduling evaluateEol() on the GUI

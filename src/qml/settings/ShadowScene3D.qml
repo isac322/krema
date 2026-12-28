@@ -934,11 +934,17 @@ FocusScope {
     Item {
         id: shadowSource
 
-        // Room for the largest shadow the settings allow, so the texture
-        // keeps its size while the light moves.
-        readonly property real largestMargin: ShadowGeometry.projectedMargin(root.panelW, root.panelH, 50, 300, 300, 100, 20)
-        readonly property real worldW: root.panelW + largestMargin * 2
-        readonly property real worldH: root.panelH + largestMargin * 2
+        // Room for the largest shadow of the panel, so the texture keeps its
+        // size while the light moves. Icons high above a high panel can throw
+        // theirs several times as far under a low lamp. Room for that at all
+        // times would make every shadow coarse, so it is added when needed.
+        readonly property real panelMargin: ShadowGeometry.projectedMargin(root.panelW, root.panelH, 50, 300, 300, 100, 20)
+        readonly property real iconMargin: root.shownIconElevation > 0
+            ? ShadowGeometry.projectedMargin(root.panelW, root.panelH, root.shownElevation + root.shownIconElevation,
+                                             root.shownX, root.shownY, root.shownZ, root.shownRadius) : 0
+        readonly property real margin: ShadowGeometry.steppedMargin(panelMargin, iconMargin)
+        readonly property real worldW: root.panelW + margin * 2
+        readonly property real worldH: root.panelH + margin * 2
         readonly property real unit: Math.min(Math.ceil(root.sceneScale * 1.1 * 4) / 4,
                                               4096 / Screen.devicePixelRatio / Math.max(worldW, worldH))
         x: -width - 16

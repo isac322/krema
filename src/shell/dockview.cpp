@@ -188,7 +188,7 @@ void DockView::endPanelWait()
 
 QColor DockView::backgroundColor() const
 {
-    auto type = static_cast<BackgroundStyleType>(m_settings->backgroundStyle());
+    auto type = static_cast<BackgroundStyleType>(backgroundStyleType());
     qreal opacity = m_settings->backgroundOpacity();
 
     return computeBackgroundColor(type, m_settings->tintColor(), opacity, m_settings->useAccentColor(), m_settings->useSystemColor());
@@ -232,7 +232,7 @@ QColor DockView::borderColor() const
 
 int DockView::backgroundStyleType() const
 {
-    return m_settings->backgroundStyle();
+    return m_screenSettings ? m_screenSettings->backgroundStyle() : m_settings->backgroundStyle();
 }
 
 int DockView::panelElevation() const
@@ -896,14 +896,14 @@ void DockView::updateBackgroundRegion()
 {
     // Runs on every frame of the zoom animation. The other styles have no
     // compositor effect that follows the panel.
-    if (styleUsesBlur(static_cast<BackgroundStyleType>(m_settings->backgroundStyle()))) {
+    if (styleUsesBlur(static_cast<BackgroundStyleType>(backgroundStyleType()))) {
         updateCompositorEffects();
     }
 }
 
 void DockView::updateCompositorEffects()
 {
-    auto type = static_cast<BackgroundStyleType>(m_settings->backgroundStyle());
+    auto type = static_cast<BackgroundStyleType>(backgroundStyleType());
     qreal opacity = m_settings->backgroundOpacity();
 
     // When opacity is 0, compositor effects (blur/contrast) must also be disabled.

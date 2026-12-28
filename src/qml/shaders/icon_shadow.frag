@@ -101,7 +101,14 @@ void main() {
 
     // The ray from the lamp through this pixel meets the icons' plane here.
     vec2 hit = lamp.xy + (pos - lamp.xy) / mix(spread.y, spread.x, onPanel);
-    float shadow = shown * blurredIcon(inIcon(hit));
+    vec2 hitIcon = inIcon(hit);
+    // The area drawn spans the shadow on the panel and the one on the desktop.
+    // Between them is nothing to blur. 2.6 sigma as in iconshadow.cpp.
+    if (any(greaterThan(abs(hitIcon - 0.5), vec2(0.5 + 2.6 * lamp.z / icon.z)))) {
+        fragColor = vec4(0.0);
+        return;
+    }
+    float shadow = shown * blurredIcon(hitIcon);
 
     // Light the panel already blocks is not blocked again: together they are
     // as dark as one shadow.

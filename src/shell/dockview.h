@@ -86,6 +86,7 @@ public:
     // --- Properties ---
     [[nodiscard]] QColor backgroundColor() const;
     [[nodiscard]] QColor borderColor() const;
+    /// BackgroundStyleType of this screen, which may override the global one.
     [[nodiscard]] int backgroundStyleType() const;
     /// Height of the panel above the desktop as its shadow shows it: 0 for Transparent.
     [[nodiscard]] int panelElevation() const;

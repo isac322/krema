@@ -289,6 +289,9 @@ Item {
     Loader {
         id: outerShadow
 
+        // Under the picture and its label, which share the overlay.
+        z: -1
+
         readonly property int _edge: DockView.edge
 
         parent: ghost.overlay

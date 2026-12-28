@@ -4456,6 +4456,18 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             compare(panelShadow.elevation, 4)
         }
 
+        function test_animationsReachOnlyIconsWithAShadow() {
+            addTasks(["A"])
+            let dock = makeDock(1)
+            let item = items(dock)[0]
+            item.opacity = 0.5
+            compare(item.shadowOpacity, 1)
+            DockSettings.shadowEnabled = true
+            DockSettings.shadowIconElevation = 10
+            tryVerify(() => iconShadows(dock).length === 1)
+            verify(item.shadowOpacity <= 0.5)
+        }
+
         function test_iconShadowsFollowTheZoom_data() { return dockEdges() }
         function test_iconShadowsFollowTheZoom(data) {
             DockView.edge = data.edge

@@ -671,6 +671,8 @@ on, dock visible.
    height.
    Turn "Enable shadow" off: the lamp goes out, the controls are disabled and
    the dock shadow disappears. Click the lamp: the shadow is back.
+   With "Transparent" a mood lifts the icons, also from 0, and leaves the
+   panel's saved height alone.
 8. Enter Light X=0, Light Y=-150, Light height=100, Panel elevation=15, and
    Light radius=5 in Exact Values. Verify the dock has continuous shadow edges.
    Repeat with high light height as a control.

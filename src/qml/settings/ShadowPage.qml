@@ -173,8 +173,11 @@ SettingsPage {
 
         // A mood sets how high things float, not which: what lies flat stays
         // flat. With both flat there would be no shadow, so the panel rises.
-        readonly property int iconHeight: DockSettings.shadowIconElevation > 0 ? iconElevation : 0
-        readonly property int panelHeight: DockSettings.shadowElevation > 0 || iconHeight === 0 ? elevation : 0
+        // Transparent has no panel: there the icons rise, and the panel's
+        // saved height is left alone.
+        readonly property bool noPanel: DockSettings.backgroundStyle === 1
+        readonly property int iconHeight: noPanel || DockSettings.shadowIconElevation > 0 ? iconElevation : 0
+        readonly property int panelHeight: !noPanel && (DockSettings.shadowElevation > 0 || iconHeight === 0) ? elevation : 0
 
         previewHeight: Kirigami.Units.gridUnit * 5
 
@@ -185,7 +188,9 @@ SettingsPage {
             DockSettings.shadowLightRadius = lightRadius
             // Both heights follow from the old ones.
             const heights = [panelHeight, iconHeight]
-            DockSettings.shadowElevation = heights[0]
+            if (!noPanel) {
+                DockSettings.shadowElevation = heights[0]
+            }
             DockSettings.shadowIconElevation = heights[1]
             DockSettings.shadowIntensity = intensity
             DockSettings.shadowEnabled = true
@@ -198,7 +203,7 @@ SettingsPage {
                 && DockSettings.shadowLightX === mood.lightX
                 && DockSettings.shadowLightY === mood.lightY
                 && DockSettings.shadowLightZ === mood.lightZ
-                && DockSettings.shadowElevation === mood.panelHeight
+                && (mood.noPanel || DockSettings.shadowElevation === mood.panelHeight)
                 && DockSettings.shadowIconElevation === mood.iconHeight
                 && Math.abs(DockSettings.shadowLightRadius - mood.lightRadius) < 0.01
                 && Math.abs(DockSettings.shadowIntensity - mood.intensity) < 0.001
@@ -299,7 +304,7 @@ SettingsPage {
                     lightRadius: mood.lightRadius
                     shadowIntensity: mood.intensity
                     panelCasts: true
-                    panelElevation: backgroundStyle === 1 ? 0 : mood.panelHeight
+                    panelElevation: mood.panelHeight
                     iconElevation: mood.iconHeight
                 }
             }

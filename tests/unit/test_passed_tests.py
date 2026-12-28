@@ -55,6 +55,20 @@ class PassedTests(unittest.TestCase):
     def known(self) -> list[str]:
         return known(self.file, self.inputs())
 
+    def test_the_lists_of_two_jobs(self) -> None:
+        # What .github/actions/distro-e2e does with the halves of a target.
+        other = self.file.read_text()
+        self.file.unlink()
+        self.passed([C])
+        self.write("test_a.py", "x = 2\n")
+        self.passed([C])
+        self.file.write_text(self.file.read_text() + other)
+        self.assertEqual(self.known(), [C])
+        self.write("test_a.py", "x = 1\n")
+        self.assertEqual(sorted(self.known()), [A, B, C])
+        self.passed([A])
+        self.assertEqual(self.known(), [A, B, C])
+
     def test_same_inputs(self) -> None:
         self.assertEqual(self.known(), [A, B, C])
         self.write("README.md", "other")

@@ -5,11 +5,13 @@
 
     plan.py TARGET...
 
-Prints a JSON list of jobs, {"name", "scope", "targets", "versions"}, for the
-matrix of .github/workflows/distro-e2e.yml. Most of the suite tests Krema's own logic,
-which is the same everywhere. What differs is the Plasma and the Qt below it:
+Prints a JSON list of jobs, {"name", "scope", "part", "targets", "versions"},
+for the matrix of .github/workflows/distro-e2e.yml. Most of the suite tests
+Krema's own logic, which is the same everywhere. What differs is the Plasma and
+the Qt below it:
 
-full      The main target has the newest KWin and Qt and runs every test.
+full      The main target has the newest KWin and Qt and runs every test, half
+          of them in each of two jobs (--part).
 one-case  The representatives: as few targets as possible that have, together
           with the main one, every KWin and every Qt minor version of all
           targets. They run one case of each parametrized test (--one-case).
@@ -43,6 +45,10 @@ PREFERRED = ("fedora-rawhide", "debian-13", "opensuse-leap-16.0", "ubuntu-26.04"
 #: Building and installing the package takes most of a smoke test, about three
 #: minutes. Three of them take about as long as the whole suite on one target.
 SMOKE_TARGETS_PER_JOB = 3
+
+#: So many jobs share the tests of the main target, which alone would take the
+#: longest. .github/actions/distro-e2e is made for two.
+MAIN_PARTS = 2
 
 REGISTRY = os.environ.get("KREMA_CI_REGISTRY", "ghcr.io/isac322/krema-ci")
 
@@ -106,19 +112,28 @@ def jobs(scopes: dict[str, str], versions: Versions) -> list[dict]:
     """One job per target that runs more than the smoke test. The names of full
     jobs are those of a full run (scripts/release.py reads them there)."""
     names = {"full": "Distro E2E", "one-case": "Distro E2E, one case per test", "smoke": "Distro smoke test"}
+    #: The main target is the only one with versions that runs every test.
+    main = [target for target, scope in scopes.items() if scope == "full" and target in versions]
     smoke = [target for target, scope in scopes.items() if scope == "smoke"]
     count = -(-len(smoke) // SMOKE_TARGETS_PER_JOB)
-    groups = [(scope, [target]) for wanted in ("full", "one-case") for target, scope in scopes.items() if scope == wanted]
+    groups = [("full", main, f"{part}/{MAIN_PARTS}") for part in range(1, MAIN_PARTS + 1) if main]
+    groups += [
+        (scope, [target], "")
+        for wanted in ("full", "one-case")
+        for target, scope in scopes.items()
+        if scope == wanted and target not in main
+    ]
     # Neighbours in targets.tsv take about the same time: spread them.
-    groups += [("smoke", smoke[first::count]) for first in range(count)]
+    groups += [("smoke", smoke[first::count], "") for first in range(count)]
     return [
         {
-            "name": names[scope],
+            "name": names[scope] + (", part {} of {}".format(*part.split("/")) if part else ""),
             "scope": scope,
+            "part": part,
             "targets": targets,
             "versions": {target: "6.{} 6.{}".format(*versions[target]) for target in targets if target in versions},
         }
-        for scope, targets in groups
+        for scope, targets, part in groups
     ]
 
 

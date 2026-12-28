@@ -154,6 +154,7 @@ Environment:
 | `KREMA_E2E_MULTI_OUTPUTS` | when `1`, discovers every `@pytest.mark.outputs(n)` count (`n >= 2`) in the filtered collection and runs the matching tests in `n`-output sessions of the same workers, writing to `<artifacts>-<n>out/shard-<i>/` |
 | `KREMA_E2E_SCOPE` | `full` (default), `one-case` or `smoke` (see [What a pull request runs](#what-a-pull-request-runs)) |
 | `KREMA_E2E_PLANNED` | the KWin and Qt minor versions that scope was chosen for, e.g. `6.8 6.12`; with others, the scope becomes `full` |
+| `KREMA_E2E_PART` | `<i>/<N>`: only the `i`-th (1-based) of `N` parts of the tests that scope selects; together the parts are all of them |
 | `KREMA_E2E_DURATIONS` | measured duration of each test, read and updated by the pool (default `tests/distro/.cache/durations/<target>.tsv`) |
 | `KREMA_E2E_PASSED` | file that remembers which tests passed with which inputs; those are not run again (see [Tests that already passed](#tests-that-already-passed)). Unset: every test runs |
 | `KREMA_CI_ROOTFS` | directory for the root filesystems of the target: podman runs in them instead of docker in images (see [Images](#images)) |
@@ -389,7 +390,7 @@ one of three scopes:
 
 | Scope | Targets | What runs |
 | --- | --- | --- |
-| `full` | the main target: the newest KWin and Qt, `fedora-rawhide` among equals | every test, with 1, 2 and 3 outputs |
+| `full` | the main target: the newest KWin and Qt, `fedora-rawhide` among equals | every test, with 1, 2 and 3 outputs, in two jobs |
 | `one-case` | the fewest targets that have, together with the main one, every KWin and every Qt minor version | every test function with one of its parameter sets (`--one-case`) |
 | `smoke` | the others, three per job | package build and installation, `test_smoke.py` |
 
@@ -402,6 +403,14 @@ the pull request changes its image. Until the versions are published again, the
 next morning, the version it had can be left with a smoke test in pull requests;
 the nightly run tests it in full. `python3 tests/distro/plan.py <target>...` prints
 the versions, the scopes and the jobs; so does the `Resolve targets` job.
+
+The two jobs of the main target build and install the package on their own and
+then each run every second test in the order of their names (`--part 1/2` and
+`--part 2/2`). Nothing else decides, neither measured durations nor what passed
+before, because both jobs have to come to the same split without knowing of
+each other. The halves take about the same time, since the many cases of a slow
+test follow each other. Their artifacts are `distro-e2e-<target>-1of2` and
+`-2of2`. The other scopes and a full run do not split a target.
 
 `--one-case` picks a case by target and test function. A target always runs
 the same one, and the targets do not all run the same. Mark a test
@@ -434,8 +443,10 @@ test last passed in this pull request:
 So a push that changes one test module runs the tests of that module, and a
 second attempt after a failure, or a merge of `master` that only changed other
 things, runs what has not passed yet. `passed_tests.py` keeps the list in an
-Actions cache, which is only visible to the same pull request. A test counts
-as passed only when its whole session ended well; skipped tests do not count.
+Actions cache, which is only visible to the same pull request. The two jobs of
+the main target read each other's list, because a new test changes which half
+others are in. A test counts as passed only when its whole session ended well;
+skipped tests do not count.
 The nightly run and the run before a release never leave out a test.
 
 ## Cleanup

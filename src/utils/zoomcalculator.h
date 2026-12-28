@@ -4,10 +4,12 @@
 #pragma once
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <limits>
 #include <numbers>
+#include <ranges>
 #include <vector>
 
 namespace krema
@@ -42,6 +44,13 @@ enum class ZoomStyle : int {
 };
 
 /// Zoomed layout of a row of dock items along the dock's primary axis.
+/// A divider between two zones: the space in front of item @p first beyond the
+/// spacing, or less than it when negative. No divider when @p first is -1.
+struct ZoneGap {
+    int first = -1;
+    double extra = 0.0;
+};
+
 struct DockZoomLayout {
     std::vector<double> scales; ///< Per-item visual zoom factor, each >= 1
     std::vector<double> offsets; ///< Per-item translation of the icon centre from its rest centre
@@ -63,7 +72,7 @@ struct DockZoomLayout {
 /// The optional-looking boundary is deliberately required: pass -1 and 0 when
 /// no pinned/running boundary is present. When boundary >= 0, boundaryGap is a
 /// fixed, unscaled increment inserted before item boundary and included in the
-/// row extent.
+/// row extent. @p endGap is the same for a second divider.
 ///
 /// Both styles scale item i by z_i = parabolicZoomFactor(c_i - cursor,
 /// iconSize, M) (Gaussian, sigma = sigmaFactor * iconSize).
@@ -100,9 +109,9 @@ struct DockZoomLayout {
 ///
 /// Slots may be narrower than the icons, for lack of room or because of the
 /// blend:
-/// - The gap at the boundary is widened so that the icons beside it do
-///   not cover the separator, as far as the bounds leave room. It opens away
-///   from the cursor.
+/// - The icons beside a divider keep the space between them that they have at
+///   rest, so its margins never change. What their slots lack for that opens
+///   away from the cursor, out of the same room; the other icons overlap more.
 /// - With a wide spacing the background still covers the icons at its ends.
 ///
 /// A magnified icon at the end of a row that nearly fills [minEdge, maxEdge]
@@ -138,7 +147,8 @@ struct DockZoomLayout {
                                                     double cursor,
                                                     double minEdge,
                                                     double maxEdge,
-                                                    double sigmaFactor = kDefaultZoomSigmaFactor)
+                                                    double sigmaFactor = kDefaultZoomSigmaFactor,
+                                                    ZoneGap endGap = {})
 {
     DockZoomLayout layout;
     if (count <= 0) {
@@ -155,12 +165,28 @@ struct DockZoomLayout {
         return layout;
     }
 
-    const bool hasBoundary = boundary >= 0 && boundary < count && boundaryGap > 0.0;
-    const auto restCentre = [restStart, pitch, iconSize, boundary, boundaryGap, hasBoundary](std::size_t i) {
-        const double extra = hasBoundary && static_cast<int>(i) >= boundary ? boundaryGap : 0.0;
-        return restStart + static_cast<double>(i) * pitch + extra + iconSize * 0.5;
+    const std::array<ZoneGap, 2> gaps{ZoneGap{boundary, boundaryGap}, endGap};
+    const auto isDivided = [count](const ZoneGap &gap) {
+        return gap.first >= 0 && gap.first < count;
     };
-
+    const auto restCentre = [&](std::size_t i) {
+        double centre = restStart + static_cast<double>(i) * pitch + iconSize * 0.5;
+        for (const ZoneGap &gap : gaps) {
+            if (isDivided(gap) && static_cast<int>(i) >= gap.first) {
+                centre += gap.extra;
+            }
+        }
+        return centre;
+    };
+    // Whether a divider with an icon on both sides is in front of item i.
+    const auto isJoined = [&](std::size_t i) {
+        return i > 0 && i < n
+            && std::ranges::any_of(
+                   gaps,
+                   [i](const ZoneGap &gap) {
+                       return gap.first == static_cast<int>(i);
+                   });
+    };
     for (std::size_t i = 0; i < n; ++i) {
         layout.scales[i] = parabolicZoomFactor(restCentre(i) - cursor, iconSize, maxZoomFactor, sigmaFactor);
     }
@@ -168,6 +194,11 @@ struct DockZoomLayout {
     // An overfull row already rests past the bounds: moving its zoomed icons
     // inwards would bring hidden icons in front of the visible ones.
     const bool rowFits = restCentre(0) - iconSize * 0.5 >= minEdge && restCentre(n - 1) + iconSize * 0.5 <= maxEdge;
+    // What the two icons around the divider in front of item i need beyond
+    // their distance at rest.
+    const auto joinedGrowth = [&](std::size_t i) {
+        return iconSize * (layout.scales[i - 1] + layout.scales[i] - 2.0) * 0.5;
+    };
     const auto keepIconsInBounds = [&] {
         if (!rowFits) {
             return;
@@ -176,24 +207,48 @@ struct DockZoomLayout {
             return iconSize * layout.scales[i] * 0.5;
         };
         // Several icons may be held at one bound: this distance keeps their
-        // centres, and with them the hit test, in order.
-        const double room = maxEdge - minEdge - half(0) - half(n - 1);
-        const double step = n > 1 ? std::clamp(room / static_cast<double>(n - 1), 0.0, pitch * 0.5) : 0.0;
-        double limit = -std::numeric_limits<double>::infinity();
+        // centres, and with them the hit test, in order. Neighbours of a divider
+        // keep theirs.
+        const auto joinedDistance = [&](std::size_t i) {
+            return restCentre(i) + layout.offsets[i] - restCentre(i - 1) - layout.offsets[i - 1];
+        };
+        const bool keepsMargins = style == ZoomStyle::Parabolic;
+        const double room = std::max(0.0, maxEdge - minEdge - half(0) - half(n - 1));
+        double joinedRoom = 0.0;
+        std::size_t loose = n - 1;
+        for (std::size_t i = 1; keepsMargins && i < n; ++i) {
+            if (isJoined(i)) {
+                joinedRoom += joinedDistance(i);
+                --loose;
+            }
+        }
+        std::vector<double> distances(n);
+        for (std::size_t i = 1; i < n; ++i) {
+            distances[i] = joinedDistance(i);
+        }
+        const double joinedShare = joinedRoom > room ? room / joinedRoom : 1.0;
+        const double step = loose > 0 ? std::clamp((room - joinedRoom) / static_cast<double>(loose), 0.0, pitch * 0.5) : 0.0;
+        const auto distanceBefore = [&](std::size_t i) { // from the icon in front of it
+            return keepsMargins && isJoined(i) ? distances[i] * joinedShare : step;
+        };
+        double previous = -std::numeric_limits<double>::infinity();
         for (std::size_t i = 0; i < n; ++i) {
             const double rest = restCentre(i);
-            const double centre = std::max({limit, minEdge + half(i), std::min(rest + layout.offsets[i], maxEdge - half(i))});
-            layout.offsets[i] = centre - rest;
-            limit = centre + step;
+            const double limit = i > 0 ? previous + distanceBefore(i) : previous;
+            previous = std::max({limit, minEdge + half(i), std::min(rest + layout.offsets[i], maxEdge - half(i))});
+            layout.offsets[i] = previous - rest;
         }
-        limit = maxEdge - half(n - 1);
+        double limit = maxEdge - half(n - 1);
         for (std::size_t i = n; i-- > 0;) {
             const double rest = restCentre(i);
             const double centre = std::min({limit, rest + layout.offsets[i], maxEdge - half(i)});
             layout.offsets[i] = centre - rest;
-            limit = centre - step;
+            if (i > 0) {
+                limit = centre - distanceBefore(i);
+            }
         }
     };
+
     if (style == ZoomStyle::InPlace) {
         keepIconsInBounds();
         return layout;
@@ -207,24 +262,34 @@ struct DockZoomLayout {
 
     const double sigma = iconSize * sigmaFactor;
     const double rowStart = restStart - spacing * 0.5;
-    const double rowEnd = rowStart + static_cast<double>(n) * pitch + (hasBoundary ? boundaryGap : 0.0);
+    double rowEnd = rowStart + static_cast<double>(n) * pitch;
+    for (const ZoneGap &gap : gaps) {
+        rowEnd += isDivided(gap) ? gap.extra : 0.0;
+    }
     // 0 keeps the sampled sum, 1 takes the integral.
     const double smoothing = std::max(std::clamp(maxZoomFactor - 2.0, 0.0, 1.0), std::clamp(std::abs(sigmaFactor - kDefaultZoomSigmaFactor) * 10.0, 0.0, 1.0));
+    const auto bumpOver = [cursor, sigma](double from, double to) {
+        return std::erf((to - cursor) / sigma) - std::erf((from - cursor) / sigma);
+    };
+    // The part of the bump over the dividers, where no icon grows.
+    double emptyL = 0.0;
+    double emptyR = 0.0;
+    for (const ZoneGap &gap : gaps) {
+        if (isDivided(gap)) {
+            const double gapEnd = restCentre(static_cast<std::size_t>(gap.first)) - pitch * 0.5;
+            const double gapStart = gapEnd - gap.extra;
+            emptyL += bumpOver(std::min(gapStart, cursor), std::min(gapEnd, cursor));
+            emptyR += bumpOver(std::max(gapStart, cursor), std::max(gapEnd, cursor));
+        }
+    }
     double growth = sampledGrowth;
     if (smoothing > 0.0) {
-        const auto bumpOver = [cursor, sigma](double from, double to) {
-            return std::erf((to - cursor) / sigma) - std::erf((from - cursor) / sigma);
-        };
-        double covered = bumpOver(rowStart, rowEnd);
-        if (hasBoundary) {
-            const double gapStart = rowStart + boundary * pitch;
-            covered -= bumpOver(gapStart, gapStart + boundaryGap);
-        }
+        const double covered = bumpOver(rowStart, rowEnd) - emptyL - emptyR;
         const double integral = std::max(0.0, iconSize * (maxZoomFactor - 1.0) * sigma / (2.0 * std::numbers::inv_sqrtpi * pitch) * covered);
         growth += (integral - sampledGrowth) * smoothing;
     }
-    const double shareL = std::erf(std::max(0.0, cursor - rowStart) / sigma);
-    const double shareR = std::erf(std::max(0.0, rowEnd - cursor) / sigma);
+    const double shareL = std::max(0.0, std::erf(std::max(0.0, cursor - rowStart) / sigma) - emptyL);
+    const double shareR = std::max(0.0, std::erf(std::max(0.0, rowEnd - cursor) / sigma) - emptyR);
     // Growth before and after the cursor, and that of one item.
     const double before = shareL + shareR > 0.0 ? growth * shareL / (shareL + shareR) : growth * 0.5;
     const double after = growth - before;
@@ -238,94 +303,114 @@ struct DockZoomLayout {
     // which stays where it is; each side of it is fitted to its own room.
     const double roomL = std::max(0.0, restBackgroundStart - minEdge);
     const double roomR = std::max(0.0, maxEdge - restBackgroundEnd);
-    double clearance = 0.0; // extra gap at the boundary
-    double leadingPart = 0.0; // the part of it that opens before the boundary
-    const auto leadingShare = [&] {
-        return before > 0.0 ? std::clamp((roomL - leadingPart * clearance) / before, 0.0, 1.0) : 1.0;
-    };
-    const auto trailingShare = [&] {
-        return after > 0.0 ? std::clamp((roomR - (1.0 - leadingPart) * clearance) / after, 0.0, 1.0) : 1.0;
-    };
+    double leadingShare = 1.0;
+    double trailingShare = 1.0;
     const auto fitted = [&](double push) {
-        return push * (push < 0.0 ? leadingShare() : trailingShare());
+        return push * (push < 0.0 ? leadingShare : trailingShare);
     };
-    if (hasBoundary && boundary > 0) {
-        // What the slots beside the boundary lack to keep their icons off the
-        // separator is opened there first, out of the same room. It opens away
-        // from the cursor: all of it on the other side of the separator. While
-        // the cursor is on it, each side opens as far as its icon is wider than
-        // its slot, so either still reaches the cursor.
-        const auto first = static_cast<std::size_t>(boundary);
-        const double growthL = layout.scales[first - 1] - 1.0;
-        const double growthR = layout.scales[first] - 1.0;
-        const double overhang = iconSize * (growthL + growthR) * 0.5 - spacing;
-        double pushL = -before;
-        for (std::size_t i = 0; i + 1 < first; ++i) {
-            pushL += itemGrowth(i);
+    std::vector<double> starts(n + 1, -before); // unfitted push of each slot's start
+    for (std::size_t i = 0; i < n; ++i) {
+        starts[i + 1] = starts[i] + itemGrowth(i);
+    }
+    const auto slotOffset = [&](std::size_t i) {
+        return (fitted(starts[i]) + fitted(starts[i + 1])) * 0.5;
+    };
+    // What the slots beside a divider lack, or have too much, to keep its
+    // margins. It opens away from the cursor; while the cursor is between the
+    // two icons, both make way. Shares and openings depend on each other: a
+    // smaller share needs wider openings, which leave less to share.
+    struct Opening {
+        double leading = 0.0;
+        double trailing = 0.0;
+    };
+    std::array<Opening, 2> openings;
+    double openedL = 0.0;
+    double openedR = 0.0;
+    for (int pass = 0; pass < 256; ++pass) {
+        openedL = 0.0;
+        openedR = 0.0;
+        for (std::size_t k = 0; k < gaps.size(); ++k) {
+            const auto first = static_cast<std::size_t>(gaps[k].first);
+            if (gaps[k].first <= 0 || !isDivided(gaps[k])) {
+                continue;
+            }
+            const double lack = joinedGrowth(first) - (slotOffset(first) - slotOffset(first - 1));
+            const double across = std::clamp((cursor - restCentre(first - 1)) / (restCentre(first) - restCentre(first - 1)), 0.0, 1.0);
+            openings[k] = {across * lack, (1.0 - across) * lack};
+            openedL += openings[k].leading;
+            openedR += openings[k].trailing;
         }
-        const double pushR = pushL + itemGrowth(first - 1) + itemGrowth(first);
-        const double across = std::clamp((cursor - restCentre(first - 1)) / (restCentre(first) - restCentre(first - 1)), 0.0, 1.0);
-        const auto lacks = [&] {
-            return overhang - (fitted(pushR) - fitted(pushL)) * 0.5 > clearance + 1e-10;
-        };
-        // The gap and its split depend on each other; this settles fast.
-        for (int pass = 0; pass < 3; ++pass) {
-            const double wideL = growthL * (1.0 - leadingShare());
-            const double wideR = growthR * (1.0 - trailingShare());
-            const double atBoundary = wideL + wideR > 0.0 ? wideL / (wideL + wideR) : 0.5;
-            leadingPart = across < 0.5 ? 2.0 * across * atBoundary : std::lerp(atBoundary, 1.0, 2.0 * across - 1.0);
-            clearance = 0.0;
-            if (!lacks()) {
-                break;
-            }
-            double enough = overhang;
-            if (leadingPart > 0.0) {
-                enough = std::min(enough, roomL / leadingPart);
-            }
-            if (leadingPart < 1.0) {
-                enough = std::min(enough, roomR / (1.0 - leadingPart));
-            }
-            clearance = enough;
-            if (!lacks()) {
-                // A wider gap leaves the slots less room, but always less than
-                // it adds: halving finds the narrowest one.
-                double narrow = 0.0;
-                for (int step = 0; step < 40; ++step) {
-                    clearance = (narrow + enough) * 0.5;
-                    (lacks() ? narrow : enough) = clearance;
-                }
-                clearance = enough;
-            }
+        // Openings alone can need more than one end has: the other gives way.
+        const double freeL = roomL - openedL - std::max(0.0, openedR - roomR);
+        const double freeR = roomR - openedR - std::max(0.0, openedL - roomL);
+        const double leading = before > 0.0 ? std::clamp(freeL / before, 0.0, 1.0) : 1.0;
+        const double trailing = after > 0.0 ? std::clamp(freeR / after, 0.0, 1.0) : 1.0;
+        const bool isSettled = std::abs(leading - leadingShare) + std::abs(trailing - trailingShare) < 1e-12;
+        leadingShare = leading;
+        trailingShare = trailing;
+        if (isSettled) {
+            break;
         }
     }
 
-    const double openedL = leadingPart * clearance;
-    const double openedR = clearance - openedL;
-    double push = -before;
-    double start = fitted(push);
     // The growth that lies before the cursor is only close to that of the slots
     // before it, so their ends pass the cursor a pixel or two off. The spacing
     // hides that; without it the magnified icons make up for the rest.
+    // The margins only shrink when both together have too little.
+    if (const double opened = openedL + openedR; opened > roomL + roomR) {
+        const double share = (roomL + roomR) / opened;
+        for (Opening &opening : openings) {
+            opening.leading *= share;
+            opening.trailing *= share;
+        }
+        openedL *= share;
+        openedR *= share;
+    }
+    const double shift = std::max(0.0, openedL - roomL) - std::max(0.0, openedR - roomR);
+    const double usedL = before * leadingShare + openedL - shift;
+    const double usedR = after * trailingShare + openedR + shift;
+
     double astray = 0.0;
     for (std::size_t i = 0; i < n; ++i) {
-        push += itemGrowth(i);
-        const double end = fitted(push);
-        layout.offsets[i] = (start + end) * 0.5 + (static_cast<int>(i) < boundary ? -openedL : openedR);
+        const double start = fitted(starts[i]);
+        const double end = fitted(starts[i + 1]);
+        layout.offsets[i] = (start + end) * 0.5 + shift;
+        for (std::size_t k = 0; k < gaps.size(); ++k) {
+            layout.offsets[i] += static_cast<int>(i) < gaps[k].first ? -openings[k].leading : openings[k].trailing;
+        }
         const double across = std::clamp((cursor - restCentre(i)) / pitch + 0.5, 0.0, 1.0);
         if (across > 0.0) {
-            // Only near the ends of the slot can it miss the icon.
-            astray = std::lerp(start, end, across) * std::pow(2.0 * across - 1.0, 8);
+            // Only near the ends of the slot can it miss the icon. Beside a
+            // divider the openings take care of that.
+            astray = isJoined(across < 0.5 ? i : i + 1) ? 0.0 : std::lerp(start, end, across) * std::pow(2.0 * across - 1.0, 8);
         }
-        start = end;
     }
+    // The icons beside a divider move as one from here on.
+    const auto firstJoined = [&](std::size_t i) {
+        while (isJoined(i)) {
+            --i;
+        }
+        return i;
+    };
+    const auto lastJoined = [&](std::size_t i) {
+        while (isJoined(i + 1)) {
+            ++i;
+        }
+        return i;
+    };
+    const auto moveBy = [&](std::size_t i, double distance) {
+        for (std::size_t j = firstJoined(i), last = lastJoined(i); j <= last; ++j) {
+            layout.offsets[j] += distance;
+        }
+    };
     const double hidden = spacing * 0.5;
     astray -= std::clamp(astray, -hidden, hidden);
     if (astray != 0.0) {
         const double between = parabolicZoomFactor(pitch * 0.5, iconSize, maxZoomFactor, sigmaFactor) - 1.0;
         for (std::size_t i = 0; i < n; ++i) {
-            // The icons beside the separator move as one.
-            const bool beside = hasBoundary && boundary > 0 && (static_cast<int>(i) == boundary || static_cast<int>(i) == boundary - 1);
-            const double scale = beside ? std::max(layout.scales[boundary - 1], layout.scales[boundary]) : layout.scales[i];
+            const auto joined = std::ranges::subrange(layout.scales.begin() + static_cast<std::ptrdiff_t>(firstJoined(i)),
+                                                      layout.scales.begin() + static_cast<std::ptrdiff_t>(lastJoined(i)) + 1);
+            const double scale = std::ranges::max(joined);
             layout.offsets[i] -= astray * std::min(1.0, (scale - 1.0) / between);
         }
     }
@@ -338,14 +423,14 @@ struct DockZoomLayout {
     for (std::size_t i = 0; i + 1 < n; ++i) {
         const double fromStart = cursor - restCentre(i);
         const double toEnd = restCentre(i + 1) - cursor;
-        if (fromStart < 0.0 || toEnd < 0.0 || (hasBoundary && static_cast<int>(i) + 1 == boundary)) {
+        if (fromStart < 0.0 || toEnd < 0.0 || (isJoined(i + 1))) {
             continue;
         }
         const double halves = iconSize * (layout.scales[i] + layout.scales[i + 1]) * 0.5;
         const double excess = std::max(0.0, fromStart + toEnd - layout.offsets[i] + layout.offsets[i + 1] - halves - spacing);
         const double part = std::min(1.0, std::min(fromStart, toEnd) / (iconSize * 0.5));
-        layout.offsets[i] += excess * 0.5 * part;
-        layout.offsets[i + 1] -= excess * 0.5 * part;
+        moveBy(i, excess * 0.5 * part);
+        moveBy(i + 1, -excess * 0.5 * part);
     }
     // The icon that the cursor rests on stays within half the spacing, and under
     // the cursor if the neighbor would be. The farther the cursor is from its
@@ -353,21 +438,41 @@ struct DockZoomLayout {
     const auto missOf = [&](std::size_t i) {
         return std::abs(cursor - restCentre(i) - layout.offsets[i]) - iconSize * layout.scales[i] * 0.5;
     };
-    for (std::size_t i = 0; i < n; ++i) {
+    const auto missing = [&](std::size_t i) { // what brings it back
         const double toCursor = cursor - restCentre(i);
         const std::size_t next = toCursor < 0.0 ? i - 1 : i + 1; // past the end: none
         const double beside = std::max(0.0, std::abs(toCursor) - iconSize * 0.5);
-        const double miss = (next < n ? std::clamp(missOf(next), 0.0, hidden) : 0.0) + 1.5 * maxZoomFactor * beside;
+        double nextMiss = next < n ? hidden : 0.0;
+        if (next < n) {
+            for (std::size_t j = firstJoined(next), last = lastJoined(next); j <= last; ++j) {
+                nextMiss = j == i ? nextMiss : std::clamp(missOf(j), 0.0, nextMiss);
+            }
+        }
+        double miss = nextMiss + 1.5 * maxZoomFactor * beside;
+        // An icon behind a divider does not take the cursor from the one in front.
+        for (std::size_t j = firstJoined(i), last = lastJoined(i); j <= last; ++j) {
+            if (j != i && (toCursor < 0.0 ? j > i : j < i)) {
+                miss = std::min(miss, std::max(0.0, missOf(j)));
+            }
+        }
         const double reach = iconSize * layout.scales[i] * 0.5 + miss;
-        layout.offsets[i] = std::clamp(layout.offsets[i], toCursor - reach, toCursor + reach);
+        return std::clamp(layout.offsets[i], toCursor - reach, toCursor + reach) - layout.offsets[i];
+    };
+    for (std::size_t i = 0; i < n; ++i) {
+        moveBy(i, missing(i));
     }
     keepIconsInBounds();
+    // At a bound that comes before a margin.
+    for (std::size_t i = 0; i < n; ++i) {
+        layout.offsets[i] += missing(i);
+    }
+
     // With a wide spacing the slots can be much narrower than the icons: the
     // background still covers the ones at its ends.
     const double firstStart = restCentre(0) + layout.offsets.front() - iconSize * layout.scales.front() * 0.5;
     const double lastEnd = restCentre(n - 1) + layout.offsets.back() + iconSize * layout.scales.back() * 0.5;
-    layout.leadingGrowth = std::max(before * leadingShare() + openedL, std::min(restBackgroundStart - firstStart, roomL));
-    layout.trailingGrowth = std::max(after * trailingShare() + openedR, std::min(lastEnd - restBackgroundEnd, roomR));
+    layout.leadingGrowth = std::max({0.0, std::min(usedL, roomL), std::min(restBackgroundStart - firstStart, roomL)});
+    layout.trailingGrowth = std::max({0.0, std::min(usedR, roomR), std::min(lastEnd - restBackgroundEnd, roomR)});
     return layout;
 }
 

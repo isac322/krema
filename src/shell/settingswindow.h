@@ -125,6 +125,9 @@ public:
     Q_INVOKABLE QVariantList installedApps() const;
     /// The same for one launcher URL, also when it is not installed.
     Q_INVOKABLE QVariantMap installedApp(const QString &launcher) const;
+    /// @p launchers (as PinnedLaunchers stores them) in the form installedApps()
+    /// has: different launchers of one app become the same.
+    Q_INVOKABLE QStringList resolvedLaunchers(const QStringList &launchers) const;
     /// Stores a setting changed on the dock itself (see SettingsHistory::adopt).
     void adoptFromDock(const QString &key, const QVariant &value);
     Q_INVOKABLE void undo();
@@ -144,7 +147,8 @@ public:
     /// unknown values fall back to Parabolic. @p spread is the Gaussian width
     /// of the zoom curve in icon sizes. @p boundary is the first item
     /// in the second zone, or -1 when no separator is present. @p boundaryGap
-    /// is the fixed extra primary-axis gap inserted before it.
+    /// is the fixed extra primary-axis gap inserted before it, and @p endGap that
+    /// before @p endBoundary, for a second divider.
     /// minEdge/maxEdge bound the grown background (pass -Infinity/Infinity for
     /// no bound).
     /// Returns keys: scales, offsets (QVariantList of double), leadingGrowth
@@ -163,7 +167,9 @@ public:
                                        bool active,
                                        qreal cursor,
                                        qreal minEdge,
-                                       qreal maxEdge) const;
+                                       qreal maxEdge,
+                                       int endBoundary = -1,
+                                       qreal endGap = 0.0) const;
 
 Q_SIGNALS:
     void visibleChanged(bool visible);

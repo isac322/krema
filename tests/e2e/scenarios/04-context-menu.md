@@ -250,7 +250,7 @@ entries with the keyboard (Down/Return) or by position on a screenshot.
 
 ## TC CTX-007: Pin and Unpin Reconciles the Task Zone
 
-**Precondition:** Enable `Separate pinned and running apps`. Start one unpinned running app and keep at least one pinned running app in the dock.
+**Precondition:** Turn on `Divider after pinned apps` (Settings, Dock Items). Start one unpinned running app and keep at least one pinned running app in the dock.
 
 **Steps:**
 1. Record the ordered dock buttons and identify the pinned/running boundary.

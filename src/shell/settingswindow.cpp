@@ -648,6 +648,18 @@ QVariantMap SettingsWindow::installedApp(const QString &launcher) const
     };
 }
 
+QStringList SettingsWindow::resolvedLaunchers(const QStringList &launchers) const
+{
+    QStringList resolved;
+    resolved.reserve(launchers.size());
+    for (const QString &launcher : launchers) {
+        const KService::Ptr service = serviceForLauncher(launcher);
+        resolved.append(service && !service->menuId().isEmpty() ? QStringLiteral("applications:") + service->menuId()
+                                                                : launcher.sliced(launcher.lastIndexOf(QLatin1Char('\n')) + 1));
+    }
+    return resolved;
+}
+
 void SettingsWindow::adoptFromDock(const QString &key, const QVariant &value)
 {
     m_history->adopt(key, value);
@@ -777,7 +789,9 @@ QVariantMap SettingsWindow::zoomLayout(int count,
                                        bool active,
                                        qreal cursor,
                                        qreal minEdge,
-                                       qreal maxEdge) const
+                                       qreal maxEdge,
+                                       int endBoundary,
+                                       qreal endGap) const
 {
     return zoomLayoutVariant(count,
                              restStart,
@@ -793,7 +807,9 @@ QVariantMap SettingsWindow::zoomLayout(int count,
                              active,
                              cursor,
                              minEdge,
-                             maxEdge);
+                             maxEdge,
+                             endBoundary,
+                             endGap);
 }
 
 void SettingsWindow::show()

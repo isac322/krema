@@ -453,7 +453,7 @@ int DockView::fittedIconSize() const
     if (!m_settings->shrinkToFit() || m_rowSlots == 0) {
         return wanted;
     }
-    return krema::fittingIconSize(wanted, m_rowSlots, m_rowSpacing, m_rowSeparator, s_padding, clearLength());
+    return krema::fittingIconSize(wanted, m_rowSlots, m_rowSpacing, m_rowDividers, s_padding, clearLength());
 }
 
 bool DockView::ignoresPanels() const
@@ -467,7 +467,7 @@ void DockView::watchPanelsForFit()
     // quarter of the screen thick.
     const int wantedSize = m_screenSettings ? m_screenSettings->iconSize() : m_settings->iconSize();
     const bool wanted = m_settings->shrinkToFit() && ignoresPanels() && m_rowSlots > 0
-        && krema::fittingIconSize(wantedSize, m_rowSlots, m_rowSpacing, m_rowSeparator, s_padding, surfaceLength() / 2) < wantedSize;
+        && krema::fittingIconSize(wantedSize, m_rowSlots, m_rowSpacing, m_rowDividers, s_padding, surfaceLength() / 2) < wantedSize;
     if (wanted && !m_fitWatcher) {
         m_fitWatcher = KWinPanelWatcher::acquire();
         KWinPanelWatcher::keepUntilQuit();
@@ -521,11 +521,11 @@ void DockView::resizeEvent(QResizeEvent *event)
     }
 }
 
-void DockView::setRow(int slots, int spacing, int separator)
+void DockView::setRow(int slots, int spacing, const QList<int> &dividers)
 {
     m_rowSlots = slots;
     m_rowSpacing = spacing;
-    m_rowSeparator = separator;
+    m_rowDividers = dividers;
     scheduleFit();
 }
 
@@ -681,7 +681,9 @@ QVariantMap DockView::zoomLayout(int count,
                                  bool active,
                                  qreal cursor,
                                  qreal minEdge,
-                                 qreal maxEdge) const
+                                 qreal maxEdge,
+                                 int endBoundary,
+                                 qreal endGap) const
 {
     return zoomLayoutVariant(count,
                              restStart,
@@ -697,7 +699,9 @@ QVariantMap DockView::zoomLayout(int count,
                              active,
                              cursor,
                              minEdge,
-                             maxEdge);
+                             maxEdge,
+                             endBoundary,
+                             endGap);
 }
 
 void DockView::updateSize()

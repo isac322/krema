@@ -84,10 +84,6 @@ public:
     /// Return all active shells.
     [[nodiscard]] QList<DockShell *> shells() const;
 
-Q_SIGNALS:
-    /// Emitted when pinned launchers change on any shell.
-    void pinnedLaunchersChanged();
-
 private:
     friend class MultiDockManagerTestAccess;
 
@@ -158,6 +154,7 @@ private:
     QTimer m_topologyDebounce;
     QTimer m_followActiveDebounce;
     bool m_initialized = false;
+    bool m_applyingLaunchers = false; ///< the change comes from the settings
 };
 
 } // namespace krema

@@ -21,6 +21,7 @@
 
 #include <catch2/catch_session.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <QApplication>
 #include <QDBusInterface>
@@ -52,6 +53,7 @@
 #include <sys/un.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <functional>
 #include <memory>
 #include <utility>
@@ -1412,6 +1414,179 @@ TEST_CASE("Trash keeps its place among launchers, windows and restarts", "[launc
     model().setTrashSlot(2);
     model().setTrashVisible(true);
     CHECK(awaitItems(QStringLiteral("L0 L1 T L2")));
+}
+
+namespace
+{
+
+/// The dock's items as a view has them: read again only where the model says so.
+class ShownItems : public QObject
+{
+public:
+    explicit ShownItems(krema::DockModel &model)
+        : m_model(model)
+        , m_items(model.items())
+    {
+        const auto readAll = [this] {
+            m_shown = actual();
+        };
+        connect(m_items, &QAbstractItemModel::rowsInserted, this, readAll);
+        connect(m_items, &QAbstractItemModel::rowsRemoved, this, readAll);
+        connect(m_items, &QAbstractItemModel::rowsMoved, this, readAll);
+        connect(m_items, &QAbstractItemModel::layoutChanged, this, readAll);
+        connect(m_items, &QAbstractItemModel::modelReset, this, readAll);
+        connect(m_items, &QAbstractItemModel::dataChanged, this, [this](const QModelIndex &first, const QModelIndex &last, const QList<int> &roles) {
+            if (roles.isEmpty() || roles.contains(krema::tasks::roles().LauncherUrlWithoutIcon)) {
+                for (int row = first.row(); row <= last.row(); ++row) {
+                    m_shown[row] = item(row);
+                }
+            }
+        });
+        readAll();
+    }
+
+    /// The items once the rows are settled and the view shows @p expected, or
+    /// what is wrong: the last letter of each app's ID, T for Trash.
+    std::string await(const QString &expected)
+    {
+        const auto reached = [&] {
+            return m_model.rowsSettled() && m_shown.join(QLatin1Char(' ')) == expected && actual() == m_shown;
+        };
+        if (QTest::qWaitFor(reached, kTimeoutMs) && settleEvents() && reached()) {
+            return expected.toStdString();
+        }
+        return QStringLiteral("shown: %1, in the model: %2, launchers: %3, settled: %4")
+            .arg(m_shown.join(QLatin1Char(' ')), actual().join(QLatin1Char(' ')), m_model.pinnedLaunchers().join(QLatin1Char(' ')))
+            .arg(m_model.rowsSettled())
+            .toStdString();
+    }
+
+private:
+    [[nodiscard]] QString item(int row) const
+    {
+        const int task = m_model.taskRow(row);
+        if (task < 0) {
+            return QStringLiteral("T");
+        }
+        const QUrl url = m_model.tasksModel()->index(task, 0).data(krema::tasks::roles().LauncherUrlWithoutIcon).toUrl();
+        return url.path().chopped(QLatin1String(".desktop").size()).right(1);
+    }
+
+    [[nodiscard]] QStringList actual() const
+    {
+        QStringList items;
+        for (int row = 0; row < m_items->rowCount(); ++row) {
+            items.append(item(row));
+        }
+        return items;
+    }
+
+    krema::DockModel &m_model;
+    QAbstractItemModel *m_items;
+    QStringList m_shown;
+};
+
+/// A model whose rows change order as in Plasma before 6.7: the grouping there
+/// does not hear of it, so no signal leaves the task model. With Plasma 6.7 the
+/// launchers of running apps are hidden as before it too; 6.8 hides them below
+/// the grouping, where it does no harm. Kept like model().
+krema::DockModel &modelBeforePlasma67()
+{
+    static auto *instance = [] {
+        auto *dock = new krema::DockModel;
+        const QObjectList parts = dock->tasksModel()->children();
+        const auto part = [&parts](const char *className) {
+            const auto found = std::ranges::find_if(parts, [className](const QObject *object) {
+                return qstrcmp(object->metaObject()->className(), className) == 0;
+            });
+            REQUIRE(found != parts.end());
+            return qobject_cast<QAbstractItemModel *>(*found);
+        };
+        auto *filter = part("TaskManager::TaskFilterProxyModel");
+        auto *grouping = part("TaskManager::TaskGroupingProxyModel");
+        QObject::disconnect(filter, &QAbstractItemModel::layoutAboutToBeChanged, grouping, nullptr);
+        QObject::disconnect(filter, &QAbstractItemModel::layoutChanged, grouping, nullptr);
+        return dock;
+    }();
+    return *instance;
+}
+
+} // namespace
+
+TEST_CASE("The dock shows the order of a launcher list set from outside", "[launch-in-place][trash]")
+{
+    REQUIRE(installDesktopEntries());
+    const bool old = GENERATE(false, true);
+    const bool separate = GENERATE(false, true);
+    CAPTURE(old, separate);
+    krema::DockModel &dock = old ? modelBeforePlasma67() : model();
+    const auto pin = [&dock](const QString &order) {
+        QStringList launchers;
+        for (const QChar app : order) {
+            launchers.append(launcher(QStringLiteral("krema-inplace-") + app));
+        }
+        dock.setPinnedLaunchers(launchers);
+    };
+    const auto cleanup = qScopeGuard([&] {
+        dock.setTrashVisible(false);
+        dock.setTrashSlot(-1);
+        dock.setSeparateLaunchers(false);
+        pin(QStringLiteral("abc"));
+    });
+    dock.setSeparateLaunchers(separate);
+    pin(QStringLiteral("abc"));
+    ShownItems shown(dock);
+    REQUIRE(shown.await(QStringLiteral("a b c")) == "a b c");
+
+    // A drag in Settings, undo and redo.
+    pin(QStringLiteral("cab"));
+    CHECK(shown.await(QStringLiteral("c a b")) == "c a b");
+    pin(QStringLiteral("abc"));
+    CHECK(shown.await(QStringLiteral("a b c")) == "a b c");
+    pin(QStringLiteral("cab"));
+    CHECK(shown.await(QStringLiteral("c a b")) == "c a b");
+
+    // Set while the rows of a window that opened or closed are not settled yet.
+    QString order;
+    PostedMove setter([&] {
+        if (!order.isEmpty()) {
+            pin(std::exchange(order, {}));
+        }
+    });
+    const auto post = [&] {
+        setter.post();
+    };
+    QObject::connect(dock.tasksModel(), &QAbstractItemModel::rowsInserted, &setter, post);
+    QObject::connect(dock.tasksModel(), &QAbstractItemModel::rowsRemoved, &setter, post);
+    Children children;
+    order = QStringLiteral("bca");
+    REQUIRE(children.start(kAppIds[1]));
+    CHECK(shown.await(QStringLiteral("b c a")) == "b c a");
+    CHECK(order.isEmpty());
+    order = QStringLiteral("acb");
+    REQUIRE(children.start(QStringLiteral("krema-inplace-unpinned-u")));
+    CHECK(shown.await(QStringLiteral("a c b u")) == "a c b u");
+    CHECK(order.isEmpty());
+    // Nothing else changes here: the launcher of the running app stays hidden.
+    pin(QStringLiteral("bac"));
+    CHECK(shown.await(QStringLiteral("b a c u")) == "b a c u");
+    pin(QStringLiteral("cab"));
+    CHECK(shown.await(QStringLiteral("c a b u")) == "c a b u");
+    order = QStringLiteral("cba");
+    children.close(0);
+    CHECK(shown.await(QStringLiteral("c b a u")) == "c b a u");
+    CHECK(order.isEmpty());
+
+    // With Trash among them, whose slot Settings sets after the list.
+    dock.setTrashVisible(true);
+    dock.setTrashSlot(1);
+    REQUIRE(shown.await(QStringLiteral("c T b a u")) == "c T b a u");
+    pin(QStringLiteral("abc"));
+    dock.setTrashSlot(2);
+    CHECK(shown.await(QStringLiteral("a b T c u")) == "a b T c u");
+    pin(QStringLiteral("cba"));
+    dock.setTrashSlot(1);
+    CHECK(shown.await(QStringLiteral("c T b a u")) == "c T b a u");
 }
 
 TEST_CASE("A running app keeps its side of Trash while another desktop is shown", "[launch-in-place][trash]")

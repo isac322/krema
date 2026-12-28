@@ -170,6 +170,8 @@ Quick reference: which scenarios to re-run when a source file changes.
 | `src/qml/DockCell.qml` | 01, 02, 05, 06, 08 |
 | `src/qml/DockIcon.qml` | 01, 02, 05, 06, 08 |
 | `src/qml/DragGhost.qml` | 05 |
+| `src/qml/DockDivider.qml` | 02, 05 |
+| `src/qml/dividers.js` | 02, 05, 06 |
 | `src/qml/ZoomAnimationProfile.qml` | 02, 06 |
 | `src/qml/shadowgeometry.js` | 06 |
 | `src/qml/IconShadow.qml`, `src/style/iconshadow.*`, `src/qml/shaders/icon_shadow.*` | 02, 05, 06 (SET-018) |
@@ -207,6 +209,7 @@ Quick reference: which scenarios to re-run when a source file changes.
 | `src/qml/settings/LayoutPage.qml` | 06, 07 |
 | `src/qml/settings/BehaviorPage.qml` | 06, 07 |
 | `src/qml/settings/ExcludedApps.qml` | 06 (SET-RECENT) |
+| `src/qml/settings/ItemsPage.qml`, `ItemsStage.qml`, `dockitems.js`, `AppPicker.qml` | 05, 06 |
 | `src/models/recentapps.*` | 05 (DND-RECENT), 06 (SET-RECENT) |
 | `src/qml/settings/PanelStylePage.qml`, `ShadowPage.qml`, `AnimationsPage.qml`, `MonitorsPage.qml`, `PreviewPage.qml` | 06 |
 | `src/config/krema.kcfg` | 02, 03, 05, 06, 07, 08 |

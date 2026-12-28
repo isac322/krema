@@ -61,6 +61,42 @@ Kirigami.AbstractApplicationWindow {
     //   and synonyms; one text may hold several, separated by commas
     readonly property var modules: [
         {
+            moduleId: "items",
+            text: i18n("Dock Items"),
+            iconName: "view-list-icons-symbolic",
+            iconFallback: "view-list-icons",
+            tile: "yellow",
+            settings: [
+                { name: i18n("Pinned apps"), control: i18n("Pin an app…"), keys: ["PinnedLaunchers"],
+                  words: [i18nc("search keywords", "add app, pin, unpin, remove, reorder, launchers, favorites, order")] },
+                { name: i18n("App menu"), keys: ["AppMenuEnabled", "AppMenuPosition"],
+                  words: [i18n("App menu button"), i18n("Off"), i18n("At the start"), i18n("At the end"),
+                          i18nc("search keywords", "launcher, start menu, application launcher, app drawer, search apps")] },
+                { name: i18n("Recent apps"), keys: ["ShowRecentApps"],
+                  words: [i18n("Keep recently closed apps"), i18n("Items in the dock"),
+                          i18nc("search keywords", "recent, history, closed, quit, reopen")] },
+                { name: i18n("Number of recent apps"), keys: ["RecentAppsCount"],
+                  words: [i18n("Number of closed apps"), i18nc("search keywords", "recent, how many, count, limit")] },
+                { name: i18n("Apps not to keep"), keys: ["RecentAppsExcluded"],
+                  words: [i18n("Items in the dock"), i18nc("search keywords", "recent, exclude, ignore, never, blacklist")] },
+                { name: i18n("Players"), keys: ["BackgroundPlayers"],
+                  words: [i18n("Background players"),
+                          i18nc("search keywords", "sound, audio, music, tray, closed, minimized, window, playing, temporary icon")] },
+                { name: i18n("Trash"), keys: ["ShowTrash", "TrashSlot"],
+                  words: [i18n("Show Trash in the dock"), i18n("Trash position"), i18n("Items in the dock"),
+                          i18nc("search keywords", "recycle bin, wastebasket, rubbish, delete files, drop, move, order, place")] },
+                { name: i18n("Divider after pinned apps"), keys: ["SeparateLaunchers"],
+                  words: [i18n("Separate pinned and running apps"), i18n("Apps that are only running follow after a divider"), i18n("Dividers"),
+                          i18nc("search keywords", "launchers, favorites, separator, line, section")] },
+                { name: i18n("Divider before the end"), keys: ["SeparateRest"],
+                  words: [i18n("Dividers"), i18nc("search keywords", "trash, separator, line, section")] },
+                { name: i18n("Space around dividers"), keys: ["DividerMargin", "LaunchersDividerMargin", "RestDividerMargin"],
+                  words: [i18n("Dividers"), i18nc("search keywords", "separator, margin, gap, distance, padding")] },
+                { name: i18n("Set each divider separately"), keys: ["DividerMarginsSeparate", "DividerMarginsSet"],
+                  words: [i18n("Dividers"), i18nc("search keywords", "separator, margin, gap, individual")] }
+            ]
+        },
+        {
             moduleId: "icons",
             text: i18n("Size & Zoom"),
             iconName: "zoom-in-symbolic",
@@ -96,10 +132,7 @@ Kirigami.AbstractApplicationWindow {
                 { name: i18n("Floating margin"), keys: ["FloatingMargin"], words: [i18nc("search keywords", "gap, distance, offset, lift")] },
                 { name: i18n("Measure gap from"), keys: ["FloatingMarginReference"],
                     words: [i18n("Ignores panels"), i18n("Shares the edge with panels"), i18n("Keeps clear of an always-visible panel"),
-                        i18nc("search keywords", "taskbar, margin")] },
-                { name: i18n("App menu button"), keys: ["AppMenuEnabled", "AppMenuPosition"],
-                    words: [i18n("Off"), i18n("At the start"), i18n("At the end"),
-                        i18nc("search keywords", "launcher, start menu, application launcher, app drawer, search apps")] }
+                        i18nc("search keywords", "taskbar, margin")] }
             ]
         },
         {
@@ -215,19 +248,7 @@ Kirigami.AbstractApplicationWindow {
                     words: [i18n("Clicking an app"), i18n("Activate window"), i18n("Minimize active window"), i18nc("search keywords", "mouse, focus")] },
                 { name: i18n("Grouped window click action"), keys: ["GroupedWindowClickAction"],
                     words: [i18n("Clicking an app"), i18n("Cycle through windows"), i18n("Show window previews"), i18n("Minimize active window"),
-                        i18nc("search keywords", "mouse, several windows, group")] },
-                { name: i18n("Keep recently closed apps"), keys: ["ShowRecentApps"],
-                    words: [i18n("Items in the dock"), i18nc("search keywords", "recent, history, closed, quit, reopen")] },
-                { name: i18n("Number of closed apps"), keys: ["RecentAppsCount"],
-                    words: [i18n("Items in the dock"), i18nc("search keywords", "recent, how many, count, limit")] },
-                { name: i18n("Apps not to keep"), keys: ["RecentAppsExcluded"],
-                    words: [i18n("Items in the dock"), i18nc("search keywords", "recent, exclude, ignore, never, blacklist")] },
-                { name: i18n("Show Trash in the dock"), keys: ["ShowTrash"],
-                    words: [i18n("Items in the dock"), i18nc("search keywords", "recycle bin, wastebasket, rubbish, delete files, drop")] },
-                { name: i18n("Trash position"), keys: ["TrashSlot"],
-                    words: [i18n("Items in the dock"), i18nc("search keywords", "recycle bin, wastebasket, move, order, place")] },
-                { name: i18n("Separate pinned and running apps"), keys: ["SeparateLaunchers"],
-                    words: [i18n("Apps that are only running follow after a divider"), i18nc("search keywords", "launchers, favorites, separator, line")] }
+                        i18nc("search keywords", "mouse, several windows, group")] }
             ]
         },
         {
@@ -262,8 +283,6 @@ Kirigami.AbstractApplicationWindow {
                 { name: i18n("Thumbnail width"), keys: ["PreviewThumbnailSize"], words: [i18nc("search keywords", "preview size, bigger, smaller, large")] },
                 { name: i18n("Media controls"), keys: ["PreviewMediaControls"],
                     words: [i18nc("search keywords", "sound, audio, music, video, player, play, pause, skip, seek, volume")] },
-                { name: i18n("Background players"), keys: ["BackgroundPlayers"],
-                    words: [i18nc("search keywords", "sound, audio, music, tray, closed, minimized, window, playing, temporary icon")] },
                 { name: i18n("Hover delay"), keys: ["PreviewHoverDelay"], words: [i18n("Timing"), i18nc("search keywords", "time, speed, wait, open")] },
                 { name: i18n("Hide delay"), keys: ["PreviewHideDelay"], words: [i18n("Timing"), i18nc("search keywords", "time, speed, wait, close")] }
             ]
@@ -283,6 +302,7 @@ Kirigami.AbstractApplicationWindow {
     ]
 
     readonly property var pageUrls: ({
+        "items": "settings/ItemsPage.qml",
         "icons": "settings/IconsPage.qml",
         "layout": "settings/LayoutPage.qml",
         "panelstyle": "settings/PanelStylePage.qml",
@@ -311,6 +331,8 @@ Kirigami.AbstractApplicationWindow {
         case "red":
             return Kirigami.Theme.negativeTextColor;
         // The theme has no more hues of its own: blends of two.
+        case "yellow":
+            return Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.neutralTextColor, Kirigami.Theme.positiveTextColor, 0.4);
         case "pink":
             return Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.negativeTextColor, Kirigami.Theme.visitedLinkColor, 0.5);
         case "indigo":
@@ -442,7 +464,7 @@ Kirigami.AbstractApplicationWindow {
     }
 
     // "aboutkde" is part of the About page; unknown ids (e.g. the former
-    // "appearance" module) open the first page.
+    // "appearance" module) open Size & Zoom.
     function resolveModule(moduleId) {
         if (moduleId === "aboutkde") {
             return "about";
@@ -680,7 +702,17 @@ Kirigami.AbstractApplicationWindow {
 
                         clip: true
                         model: root.visibleModules
-                        currentIndex: root.moduleIndex(root.currentModule)
+                        // Only once the entries are there: the view creates the
+                        // current one first, and assistive technology reads them
+                        // in the order they were created.
+                        property bool listed: false
+                        onHeightChanged: if (!listed) Qt.callLater(list)
+                        function list() {
+                            if (height <= 0) return
+                            forceLayout()
+                            listed = true
+                        }
+                        currentIndex: listed ? root.moduleIndex(root.currentModule) : -1
                         activeFocusOnTab: true
                         keyNavigationEnabled: false
                         leftMargin: Kirigami.Units.largeSpacing

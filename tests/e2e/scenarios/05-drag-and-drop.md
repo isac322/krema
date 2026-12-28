@@ -18,6 +18,7 @@
 - src/qml/DockCell.qml
 - src/qml/DockIcon.qml
 - src/qml/DragGhost.qml
+- src/qml/DockDivider.qml
 - src/shell/draglayer.h
 - src/shell/draglayer.cpp
 - src/shell/dockview.h
@@ -179,7 +180,7 @@ release-order controls).
 
 ## TC DND-006: Task-Zone Drag Boundaries
 
-**Precondition:** Populate both zones with at least two pinned tasks and two unpinned running tasks. Run the check once with `Separate pinned and running apps` enabled and once with it disabled.
+**Precondition:** Populate both zones with at least two pinned tasks and two unpinned running tasks. Run the check once with `Divider after pinned apps` enabled and once with it disabled.
 
 **Steps:**
 1. With separation enabled, drag a pinned task to another position within the pinned zone and release.
@@ -386,3 +387,4 @@ and video capture were not verified.
 
 **Verification:** screenshot, AT-SPI (order after step 3)
 **Automated (Tier 1):** `tests/qml/tst_dock_main.qml::test_heldPressOpensMenu` (steps 1-2; the menu's pointer grab needs a real session)
+

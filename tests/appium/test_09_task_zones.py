@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 Krema Contributors
-"""TZONE-001..TZONE-007: real pinned/running task-zone behavior.
+"""TZONE-001..TZONE-008: real pinned/running task-zone behavior.
 
 These scenarios exercise KWin-mapped fixture windows and the dock's AT-SPI
 surface. The image-free geometry checks use actual accessible bounds; there is
@@ -33,8 +33,8 @@ PINNED_A, PINNED_B = "Pinned A", "Pinned B"
 UNPINNED_A, UNPINNED_B = "Unpinned A", "Unpinned B"
 PINNED_IDS = (env.TEST_APP_ID, env.TEST_APP2_ID)
 ALL_NAMES = (PINNED_A, PINNED_B, UNPINNED_A, UNPINNED_B)
-REST_ICON_SPACING = 4  # default DockSettings.iconSpacing in the fixture
-SEPARATE_SWITCH = "//frame[@name='Settings']//check_box[@name='Separate pinned and running apps']"
+DIVIDER_MARGIN = 13  # default DividerMargin, 27% of the 48 px icons in the fixture
+SEPARATE_SWITCH = "//frame[@name='Settings']//*[@name='Dividers']//check_box[@name='Divider after pinned apps']"
 SEPARATOR = "//separator[@name='Pinned and running apps separator']"
 
 
@@ -90,17 +90,17 @@ def _wait_no_separator(krema: Krema) -> None:
     wait_until(lambda: _separator(krema) is None, message="separator to be absent")
 
 
-def _open_behavior_switch(krema: Krema):
+def _open_divider_card(krema: Krema):
     krema.open_settings()
     # Move off the dock to end keyboard navigation and dismiss any hover
     # preview before driving the Settings sidebar.
     krema.move_away()
-    open_page(krema, "Behavior")
+    open_page(krema, "Dock Items")
     return scroll_into_view(krema, SEPARATE_SWITCH)
 
 
 def _toggle_separation(krema: Krema, expected: bool) -> None:
-    switch = _open_behavior_switch(krema)
+    switch = _open_divider_card(krema)
     assert has_state(switch, "checked") is not expected
     inp.click(*krema.screen_rect(switch, "settings").center)
     wait_until(
@@ -195,7 +195,7 @@ def test_tzone001_live_toggle_orders_visible_tasks_and_persists(
     )
     off_restart_order = wait_stable(krema.item_names, at_rest=krema.at_rest)
     assert len(off_restart_order) == 4 and set(off_restart_order) == set(ALL_NAMES)
-    switch = _open_behavior_switch(krema)
+    switch = _open_divider_card(krema)
     wait_until(
         lambda: [name for name in krema.item_names() if name in ALL_NAMES] == off_restart_order,
         message="opening Settings preserves existing OFF-mode fixture order",
@@ -250,15 +250,15 @@ def test_tzone002_separator_accessibility_geometry_and_single_zone_visibility(
         assert rect.height > rect.width
         left_gap = rect.x - (before.x + before.width)
         right_gap = after.x - (rect.x + rect.width)
-        assert abs(left_gap - REST_ICON_SPACING) <= 1, f"pinned/separator gap was {left_gap}px: {before} {rect}"
-        assert abs(right_gap - REST_ICON_SPACING) <= 1, f"separator/running gap was {right_gap}px: {rect} {after}"
+        assert abs(left_gap - DIVIDER_MARGIN) <= 1, f"pinned/separator gap was {left_gap}px: {before} {rect}"
+        assert abs(right_gap - DIVIDER_MARGIN) <= 1, f"separator/running gap was {right_gap}px: {rect} {after}"
         assert before.x + before.width <= rect.center[0] <= after.x
     else:
         assert rect.width > rect.height
         top_gap = rect.y - (before.y + before.height)
         bottom_gap = after.y - (rect.y + rect.height)
-        assert abs(top_gap - REST_ICON_SPACING) <= 1, f"pinned/separator gap was {top_gap}px: {before} {rect}"
-        assert abs(bottom_gap - REST_ICON_SPACING) <= 1, f"separator/running gap was {bottom_gap}px: {rect} {after}"
+        assert abs(top_gap - DIVIDER_MARGIN) <= 1, f"pinned/separator gap was {top_gap}px: {before} {rect}"
+        assert abs(bottom_gap - DIVIDER_MARGIN) <= 1, f"separator/running gap was {bottom_gap}px: {rect} {after}"
         assert before.y + before.height <= rect.center[1] <= after.y
 
     # At maximum zoom the two adjacent delegates remain real hit targets; the
@@ -466,7 +466,30 @@ def test_tzone007_fresh_default_separation_is_off(krema: Krema, apps: TestWindow
     """A fresh config keeps the new preference at its documented false default."""
     apps.open("Default", app_id=env.TEST_APP_ID)
     krema.wait_for_item("Default")
-    switch = _open_behavior_switch(krema)
+    switch = _open_divider_card(krema)
     assert not has_state(switch, "checked")
     assert not config.as_bool(krema.read_config().get("General", {}).get("SeparateLaunchers", "false"))
     close_settings(krema)
+
+
+def test_tzone008_end_divider_stands_alone(krema: Krema, apps: TestWindows) -> None:
+    """The divider before Trash needs no other one."""
+    krema.write_config(
+        {
+            "PinnedLaunchers": [config.launcher(app_id) for app_id in PINNED_IDS],
+            "SeparateRest": True,
+            "ShowTrash": True,
+            "VisibilityMode": config.ALWAYS_VISIBLE,
+            "PreviewHoverDelay": 60000,
+        }
+    )
+    krema.restart()
+    apps.open("Pinned A", app_id=env.TEST_APP_ID)
+    apps.open("Unpinned A", app_id=KWRITE_ID)
+    for name in (PINNED_A, UNPINNED_A, "Trash"):
+        krema.wait_for_item(name)
+    wait_until(lambda: krema.item_names()[-1] == "Trash", message="Trash behind the running apps")
+
+    rest_separator = "//separator[@name='Apps and other items separator']"
+    krema.wait_for(rest_separator)
+    assert _separator(krema) is None

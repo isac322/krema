@@ -39,17 +39,17 @@ QtObject {
     function releaseFloatingPaddingEnvelope() {}
 
     property var row: null
-    function setRow(slots, spacing, separator) { row = { slots: slots, spacing: spacing, separator: separator } }
+    function setRow(slots, spacing, dividers) { row = { slots: slots, spacing: spacing, dividers: dividers } }
     function readDrag() { return null }
 
     // Production DockView::zoomLayout (krema::computeDockZoom), not a copy.
     function zoomLayout(count, restStart, iconSize, spacing, boundary, boundaryGap,
                         restBackgroundStart, restBackgroundEnd, maxZoomFactor, style, spread,
-                        active, cursor, minEdge, maxEdge) {
+                        active, cursor, minEdge, maxEdge, endBoundary = -1, endGap = 0) {
         return ZoomLayoutEngine.zoomLayout(count, restStart, iconSize, spacing, boundary,
                                            boundaryGap, restBackgroundStart, restBackgroundEnd,
                                            maxZoomFactor, style, spread, active, cursor,
-                                           minEdge, maxEdge)
+                                           minEdge, maxEdge, endBoundary, endGap)
     }
 
     function surfaceHeight(iconSize, padding, maxZoomFactor, tooltipReserve, floatingPadding) {

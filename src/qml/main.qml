@@ -8,6 +8,7 @@ import org.kde.taskmanager as TaskManager
 import com.bhyoo.krema 1.0
 import "shadowgeometry.js" as ShadowGeometry
 import "externaldrop.js" as ExternalDrop
+import "dividers.js" as Dividers
 
 /**
  * Main dock container.
@@ -50,32 +51,59 @@ Item {
 
     // Hovered item tracking (for custom tooltip and click targeting)
     property int hoveredIndex: -1
-    // A separator is a real primary-axis slot, not an overlay in the normal
+    // A divider is a real primary-axis slot, not an overlay in the normal
     // inter-icon gap. The boundary remains a model-free index so task and
     // keyboard indices are unchanged.
-    // Trash is no task: it joins the zone it sits in or next to. Background
-    // players join the running apps.
+    // Trash among the apps is no task: it joins the zone it sits in or next to.
+    // Background players join the running apps.
     readonly property int taskZoneBoundary: {
         const pinned = DockModel.pinnedTaskCount
-        const trash = DockModel.trashIndex
-        const tasks = dockRepeater.count - (trash >= 0 ? 1 : 0)
+        const appsEnd = dockRepeater.count - _restCount
+        const trash = DockModel.trashIndex < appsEnd ? DockModel.trashIndex : -1
+        const tasks = appsEnd - (trash >= 0 ? 1 : 0)
         if (!DockSettings.separateLaunchers || pinned <= 0 || pinned >= tasks)
             return -1
         return trash >= 0 && trash <= pinned ? pinned + 1 : pinned
     }
-    readonly property real taskZoneSeparatorThickness: 1
-    readonly property real taskZoneGap: taskZoneBoundary >= 0
-        ? DockSettings.iconSpacing + taskZoneSeparatorThickness : 0
+    // The entry that starts what is at the end: Trash, unless it is among the
+    // apps, or the app menu button.
+    readonly property int restBoundary: DockSettings.separateRest && dockRepeater.count > _restCount
+        && (_restCount > 0 || (appMenuButton && !_appMenuLeads)) ? dockRepeater.count - _restCount : -1
+    // While Trash is dragged, the divider shows where it would be dropped; it
+    // opens after the drop. -1: nothing is held.
+    readonly property int _restCount: _heldRestCount >= 0 ? _heldRestCount : DockModel.restCount
+    property int _heldRestCount: -1
+    // What the dividers add to the row: each takes the place of a spacing.
+    readonly property int _launchersMargin: Dividers.launchersMargin(DockSettings)
+    readonly property int _restMargin: Dividers.restMargin(DockSettings)
+    readonly property real taskZoneGap: taskZoneBoundary < 0 ? 0
+        : Dividers.space(_iconSize, _launchersMargin) - DockSettings.iconSpacing
+    readonly property real restGap: restBoundary < 0 ? 0
+        : Dividers.space(_iconSize, _restMargin) - DockSettings.iconSpacing
+    readonly property real _zoneGaps: taskZoneGap + restGap
+    // Added in front of the entry at @p index.
+    function _zoneGapsBefore(index) {
+        return (taskZoneBoundary >= 0 && index >= taskZoneBoundary ? taskZoneGap : 0)
+            + (restBoundary >= 0 && index >= restBoundary ? restGap : 0)
+    }
+    // Space between an icon and the divider in front of the entry at @p index;
+    // -1 without one.
+    function _dividerMarginBefore(index) {
+        const percent = index === taskZoneBoundary ? _launchersMargin : index === restBoundary ? _restMargin : -1
+        return index < 0 || percent < 0 ? -1 : (Dividers.space(_iconSize, percent) - 1) / 2
+    }
     property string hoveredName: ""
 
     // The row for DockView to fit the icon size to.
     readonly property int _slotCount: dockRepeater.count + (appMenuButton ? 1 : 0)
     on_SlotCountChanged: _reportRow()
-    onTaskZoneGapChanged: _reportRow()
+    readonly property var _rowMargins: (taskZoneBoundary < 0 ? [] : [_launchersMargin])
+        .concat(restBoundary < 0 ? [] : [_restMargin])
+    on_RowMarginsChanged: _reportRow()
     readonly property int _iconSpacing: DockSettings.iconSpacing
     on_IconSpacingChanged: _reportRow()
     function _reportRow() {
-        DockView.setRow(_slotCount, _iconSpacing, taskZoneGap)
+        DockView.setRow(_slotCount, _iconSpacing, _rowMargins)
     }
 
     // --- App menu button ---
@@ -643,6 +671,7 @@ Item {
     on_DragActiveChanged: {
         DockVisibility.setDragActive(_dragActive)
         if (_dragActive) return
+        if (!_dropping) _heldRestCount = -1
         _dragOutside = false
         _dragTargetIndex = -1
         // The app went away while its icon was held.
@@ -729,6 +758,11 @@ Item {
         }
         _dragOutside = distance > root._iconSize * (_dragOutside ? 0.7 : 1.0)
         _dragTargetIndex = computeDropIndex(primary)
+        if (_dragItem?.isTrash) {
+            const appsEnd = dockRepeater.count - DockModel.restCount
+            const leaves = !_dragOutside && _dragItem.index >= appsEnd && _dragTargetIndex < appsEnd
+            _heldRestCount = DockModel.restCount - (leaves ? 1 : 0)
+        }
     }
 
     // The button was let go.
@@ -824,6 +858,7 @@ Item {
                 item.settleFrom(start - (_drawnSlotStart(item) - item.settleShift))
         }
         _dropping = false
+        _heldRestCount = -1
         return slot
     }
 
@@ -876,6 +911,9 @@ Item {
     // a task stays among its own kind; Trash can go anywhere.
     function _acceptsReorder(i) {
         const source = root._dragSourceIndex
+        const appsEnd = dockRepeater.count - DockModel.restCount
+        if (DockSettings.separateRest && source < appsEnd && i >= appsEnd && source !== DockModel.trashIndex)
+            return false
         if (!DockSettings.separateLaunchers || source === DockModel.trashIndex)
             return true
         const sourcePinned = DockModel.isPinned(source)
@@ -1317,11 +1355,17 @@ Item {
             const centre = item.itemCenterX
             const { scale, offset } = _geometryIn(layout, item)
             const drawnDist = Math.abs(cursor - centre - offset)
+            const isBehind = cursor > centre + offset
             const half = (halfIcon + item.drawnSwell) * scale
             const sticky = inPlace && item === current
-            let rank = drawnDist <= half ? 2 : 0
-            if (rank < bestRank
-                    || (rank === 0 && drawnDist > (!inPlace ? half + halfSpacing : sticky ? half * (1 + hysteresis) : half)))
+            let reach = !inPlace ? half + halfSpacing : sticky ? half * (1 + hysteresis) : half
+            // The line of a divider belongs to no icon: its pixel starts where
+            // the margin of the icon in front of it ends.
+            const margin = _dividerMarginBefore(isBehind ? i + 1 : i)
+            if (margin >= 0) reach = Math.min(reach, half + margin)
+            const reaches = distance => margin >= 0 && isBehind ? drawnDist < distance : drawnDist <= distance
+            let rank = reaches(half) ? 2 : 0
+            if (rank < bestRank || (rank === 0 && !reaches(reach)))
                 continue
             let dist = Math.abs(cursor - centre)
             if (inPlace)
@@ -1713,7 +1757,7 @@ Item {
         // Panel size: primary axis stretches to content, secondary axis = icon + padding
         // Without the animations of width and height and the zoom growth.
         readonly property real restLength: Math.max((DockView.isVertical ? dockRow.implicitHeight : dockRow.implicitWidth)
-            + root.taskZoneGap + Kirigami.Units.largeSpacing * 2, Kirigami.Units.gridUnit * 6)
+            + root._zoneGaps + Kirigami.Units.largeSpacing * 2, Kirigami.Units.gridUnit * 6)
         readonly property real restThickness: root._iconSize + Kirigami.Units.largeSpacing * 2
         width: DockView.isVertical ? restThickness : restLength
         height: DockView.isVertical ? restLength : restThickness
@@ -1979,7 +2023,8 @@ Item {
                 1.0 + (root._maxZoomFactor - 1.0) * amount,
                 zoomStyle, DockSettings.zoomSpreadFactor,
                 amount > 0,
-                cursor, _minZoomEdge, _maxZoomEdge)
+                cursor, _minZoomEdge, _maxZoomEdge,
+                root.restBoundary < 0 ? -1 : root.restBoundary + root._leadingSlots, root.restGap)
         }
         // Neighbours make room for all of an icon's growth, which is below
         // 1 + spread * sqrt(pi) icons at full zoom (see computeDockZoom). Tells
@@ -1994,11 +2039,11 @@ Item {
             const pitch = root._iconSize + DockSettings.iconSpacing
             if (_zoomMakesRoom || zoomAmount <= 0) return pitch - 1
             const { scales, offsets } = zoomLayout
-            const boundary = root.taskZoneBoundary < 0 ? -1 : root.taskZoneBoundary + root._leadingSlots
+            const gapBefore = at => root._zoneGapsBefore(at - root._leadingSlots) - root._zoneGapsBefore(at - 1 - root._leadingSlots)
             const drawn = at => Math.min(scales[at] ?? 1, 2) // DockCell.maxIndicatorScale
             let room = Infinity
             for (let second = Math.max(1, slot); second <= slot + 1 && second < scales.length; ++second) {
-                const distance = pitch + (second === boundary ? root.taskZoneGap : 0) + offsets[second] - offsets[second - 1]
+                const distance = pitch + gapBefore(second) + offsets[second] - offsets[second - 1]
                 room = Math.min(room, 2 * distance / (drawn(second) + drawn(second - 1)))
             }
             return Math.max(1, room - 1)
@@ -2128,8 +2173,8 @@ Item {
             onPositioningComplete: root.scheduleDelegateGeometryRefresh()
 
             // Animate content extent to sync centering with panel size animation.
-            property real animatedContentWidth: implicitWidth + (DockView.isVertical ? 0 : root.taskZoneGap)
-            property real animatedContentHeight: implicitHeight + (DockView.isVertical ? root.taskZoneGap : 0)
+            property real animatedContentWidth: implicitWidth + (DockView.isVertical ? 0 : root._zoneGaps)
+            property real animatedContentHeight: implicitHeight + (DockView.isVertical ? root._zoneGaps : 0)
             Behavior on animatedContentWidth {
                 enabled: dockPanel.animationsReady && !root._dropping && !DockView.isVertical
                 NumberAnimation {
@@ -2184,6 +2229,7 @@ Item {
                 id: dockRepeater
                 model: DockModel.items
                 property int layoutRevision: 0
+                function relaidOut() { layoutRevision++ }
                 onCountChanged: root.scheduleDelegateGeometryRefresh()
                 onItemAdded: {
                     layoutRevision++
@@ -2228,8 +2274,7 @@ Item {
                     shadowLayer: iconShadows.item
                     maxZoomFactor: root._maxZoomFactor
                     spacing: DockSettings.iconSpacing
-                    restOffset: taskZoneBoundary >= 0 && index >= taskZoneBoundary
-                        ? taskZoneGap : 0
+                    restOffset: root._zoneGapsBefore(index)
                     restOffsetAnimationEnabled: dockPanel.animationsReady
                         && !dockPanel.mouseInside && !root._dropping
                     zoomScale: dockPanel.zoomLayout.scales?.[index + root._leadingSlots] ?? 1.0
@@ -2247,6 +2292,8 @@ Item {
                             dockPanel.scheduleHoverUpdate()
                         }
                     }
+                    // The Repeater can move its items after the model has told of it.
+                    onIndexChanged: Qt.callLater(dockRepeater.relaidOut)
                     onDelegateGeometryChanged: root.scheduleDelegateGeometryRefresh()
 
 
@@ -2282,7 +2329,7 @@ Item {
                 iconSize: root._iconSize
                 shadowLayer: iconShadows.item
                 maxZoomFactor: root._maxZoomFactor
-                restOffset: root._appMenuLeads ? 0 : root.taskZoneGap
+                restOffset: root._appMenuLeads ? 0 : root._zoneGaps
                 currentScale: dockPanel.zoomLayout.scales?.[zoomSlot] ?? 1.0
                 // Follows the panel's end while an icon is off the dock.
                 currentOffset: (dockPanel.zoomLayout.offsets?.[zoomSlot] ?? 0.0)
@@ -2305,84 +2352,32 @@ Item {
                 }
             }
         }
-        // Allocate a dedicated separator slot outside the Flow. The native
-        // separator is centered between transformed visual edges below, cannot
-        // become a task or keyboard stop, and contributes its thickness to
-        // root.taskZoneGap for normal spacing on both sides.
-        Kirigami.Separator {
-            id: taskZonesSeparator
+        DockDivider {
+            id: launchersDivider
             objectName: "taskZonesSeparator"
-            z: -0.5
-            readonly property int boundary: root.taskZoneBoundary
-            readonly property bool hasBoundary: boundary >= 0
-            readonly property var pinnedItem: {
-                let revision = dockRepeater.layoutRevision
-                let count = dockRepeater.count
-                return hasBoundary ? dockRepeater.itemAt(boundary - 1) : null
-            }
-            readonly property var runningItem: {
-                let revision = dockRepeater.layoutRevision
-                let count = dockRepeater.count
-                return hasBoundary ? dockRepeater.itemAt(boundary) : null
-            }
-            readonly property real primaryCenter: {
-                if (!pinnedItem || !runningItem) return 0
-                let pinnedExtent = DockView.isVertical ? pinnedItem.height : pinnedItem.width
-                let runningExtent = DockView.isVertical ? runningItem.height : runningItem.width
-                let pinnedEdge = pinnedItem.itemCenterX + pinnedItem.currentOffset
-                    + pinnedExtent * pinnedItem.currentScale / 2
-                let runningEdge = runningItem.itemCenterX + runningItem.currentOffset
-                    - runningExtent * runningItem.currentScale / 2
-                return (pinnedEdge + runningEdge) / 2 + gapShift
-            }
-            // Moves with the icons that make room for the dragged one, or that
-            // close its gap toward the middle once it is off the dock.
-            property real gapShift: {
-                let source = root._dragSourceIndex
-                if (root._dragOutside) return source < boundary ? -root._slotPitch / 2 : root._slotPitch / 2
-                // Only Trash changes sides. Dropped right at the boundary, it
-                // joins the pinned apps.
-                if (source < 0 || source !== DockModel.trashIndex) return 0
-                if (source < boundary) return root._dragTargetIndex >= boundary ? -root._slotPitch : 0
-                return root._dragTargetIndex <= boundary ? root._slotPitch : 0
-            }
-            Behavior on gapShift {
-                enabled: !root._dropping
-                NumberAnimation {
-                    duration: Kirigami.Units.longDuration
-                    easing.type: Easing.OutCubic
-                }
-            }
-            readonly property real secondaryCenter: {
-                if (!pinnedItem || !runningItem) return 0
-                let pinnedSpan = root._secondarySpan(pinnedItem, pinnedItem.currentScale)
-                let runningSpan = root._secondarySpan(runningItem, runningItem.currentScale)
-                let farPinned = DockView.edge === 1 || DockView.edge === 3
-                // Half an icon inside the end away from the screen edge.
-                let pinnedHalf = root._iconSize * pinnedItem.currentScale / 2
-                let runningHalf = root._iconSize * runningItem.currentScale / 2
-                let pinnedIconCenter = farPinned ? pinnedSpan.near + pinnedHalf : pinnedSpan.far - pinnedHalf
-                let runningIconCenter = farPinned ? runningSpan.near + runningHalf : runningSpan.far - runningHalf
-                return (pinnedIconCenter + runningIconCenter) / 2
-            }
-            readonly property real thickness: root.taskZoneSeparatorThickness
-            readonly property real length: Math.min(root._iconSize, Kirigami.Units.gridUnit * 2)
-            visible: hasBoundary && pinnedItem !== null && runningItem !== null
-            width: DockView.isVertical ? length : thickness
-            height: DockView.isVertical ? thickness : length
-            x: Math.round((DockView.isVertical ? secondaryCenter : primaryCenter) - width / 2)
-            y: Math.round((DockView.isVertical ? primaryCenter : secondaryCenter) - height / 2)
-            Accessible.role: Accessible.Separator
+            dock: root
+            items: dockRepeater
+            boundary: root.taskZoneBoundary
+            origin: Qt.point(dockPanel.x, dockPanel.y)
+            pixels: Qt.size(dockBackground._scaleX, dockBackground._scaleY)
             Accessible.name: i18n("Pinned and running apps separator")
-            Accessible.focusable: false
-            Accessible.ignored: !visible
-
-            Connections {
-                target: DockModel.items
-                function onLayoutChanged() { dockRepeater.layoutRevision++ }
-                function onRowsMoved() { dockRepeater.layoutRevision++ }
-                function onModelReset() { dockRepeater.layoutRevision++ }
-            }
+        }
+        DockDivider {
+            id: restDivider
+            objectName: "restSeparator"
+            dock: root
+            items: dockRepeater
+            boundary: root.restBoundary
+            atEnd: true
+            origin: Qt.point(dockPanel.x, dockPanel.y)
+            pixels: Qt.size(dockBackground._scaleX, dockBackground._scaleY)
+            Accessible.name: i18n("Apps and other items separator")
+        }
+        Connections {
+            target: DockModel.items
+            function onLayoutChanged() { dockRepeater.layoutRevision++ }
+            function onRowsMoved() { dockRepeater.layoutRevision++ }
+            function onModelReset() { dockRepeater.layoutRevision++ }
         }
     }
 

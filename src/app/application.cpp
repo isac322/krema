@@ -160,9 +160,16 @@ void Application::connectSettingsAutoSave(KremaSettings *settings, QObject *cont
     connect(settings, &KremaSettings::ShowRecentAppsChanged, context, saveSettings);
     connect(settings, &KremaSettings::RecentAppsCountChanged, context, saveSettings);
     connect(settings, &KremaSettings::RecentAppsExcludedChanged, context, saveSettings);
+    connect(settings, &KremaSettings::PinnedLaunchersChanged, context, saveSettings);
     connect(settings, &KremaSettings::ShowTrashChanged, context, saveSettings);
     connect(settings, &KremaSettings::TrashSlotChanged, context, saveSettings);
     connect(settings, &KremaSettings::SeparateLaunchersChanged, context, saveSettings);
+    connect(settings, &KremaSettings::SeparateRestChanged, context, saveSettings);
+    connect(settings, &KremaSettings::DividerMarginChanged, context, saveSettings);
+    connect(settings, &KremaSettings::DividerMarginsSeparateChanged, context, saveSettings);
+    connect(settings, &KremaSettings::DividerMarginsSetChanged, context, saveSettings);
+    connect(settings, &KremaSettings::LaunchersDividerMarginChanged, context, saveSettings);
+    connect(settings, &KremaSettings::RestDividerMarginChanged, context, saveSettings);
     connect(settings, &KremaSettings::AppMenuEnabledChanged, context, saveSettings);
     connect(settings, &KremaSettings::AppMenuPositionChanged, context, saveSettings);
 }
@@ -379,12 +386,6 @@ int Application::run(const KAboutData &aboutData)
 
     // Apply initial virtual desktop display mode
     m_dockModel->setVirtualDesktopMode(m_settings->virtualDesktopMode());
-
-    // Auto-save pinned launchers when they change on any shell
-    connect(m_dockManager.get(), &MultiDockManager::pinnedLaunchersChanged, this, [this]() {
-        m_settings->setPinnedLaunchers(m_dockModel->pinnedLaunchers());
-        m_settings->save();
-    });
 
     // Auto-save on any setting change
     auto *s = m_settings.get();

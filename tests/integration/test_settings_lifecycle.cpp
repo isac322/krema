@@ -12,6 +12,7 @@
 
 #include "config/decorations.h"
 #include "krema.h"
+#include "models/dockactions.h"
 #include "models/dockcontextmenu.h"
 #include "models/dockmodel.h"
 #include "models/launcherentrytracker.h"
@@ -25,6 +26,7 @@
 #include "shell/outputordermonitor.h"
 #include "shell/previewcontroller.h"
 #include "shell/settingshistory.h"
+#include "shell/settingswindow.h"
 #include "utils/surfacegeometry.h"
 
 #include "config/screensettings.h"
@@ -35,6 +37,7 @@
 #include <KConfig>
 #include <KConfigGroup>
 #include <KLocalizedString>
+#include <KService>
 #include <KSycoca>
 
 #include <QAccessible>
@@ -1085,7 +1088,7 @@ TEST_CASE("Every settings page loads without QML warnings", "[settings][pages]")
     REQUIRE(loader);
 
     const auto modules = dialog->property("modules").toList();
-    REQUIRE(modules.size() == 9);
+    REQUIRE(modules.size() == 10);
     for (const auto &entry : modules) {
         const QString moduleId = entry.toMap().value(QStringLiteral("moduleId")).toString();
         INFO("module " << moduleId.toStdString());
@@ -1160,7 +1163,7 @@ TEST_CASE("Opening settings and visiting every page reads the wallpaper file onc
                         })
             != nullptr;
     };
-    for (const char *moduleId : {"icons", "layout", "panelstyle", "shadow", "animations", "behavior", "monitors", "preview"}) {
+    for (const char *moduleId : {"items", "icons", "layout", "panelstyle", "shadow", "animations", "behavior", "monitors", "preview"}) {
         CAPTURE(moduleId);
         QMetaObject::invokeMethod(dialog, "openModule", Q_ARG(QVariant, QString::fromLatin1(moduleId)));
         CHECK(QTest::qWaitFor(wallpaperShown, kTimeoutMs));
@@ -2076,6 +2079,47 @@ bool sizeBecomes(const krema::DockView *view, int size)
 }
 } // namespace
 
+TEST_CASE("A move on the dock that pins nothing keeps the undo steps of the pinned apps", "[settings][undo]")
+{
+    auto *settings = app().settings.get();
+    resetTo(MultiDockManager::PrimaryOnly);
+    auto *shell = app().manager->primaryShell();
+    const QStringList before = settings->pinnedLaunchers();
+    const auto restore = qScopeGuard([&] {
+        settings->setPinnedLaunchers(before);
+    });
+    QTemporaryDir dir;
+    const QStringList launchers = crowd(dir, 3);
+    settings->setPinnedLaunchers(launchers);
+    REQUIRE(app().model->pinnedLaunchers() == launchers);
+    openSettingsFrom(shell);
+    auto *window = qvariant_cast<krema::SettingsWindow *>(qmlContext(settingsWindow())->contextProperty(QStringLiteral("SettingsWindow")));
+    REQUIRE(window);
+
+    settings->setPinnedLaunchers(launchers.first(2));
+    REQUIRE(window->undoKeys() == QStringList{QStringLiteral("PinnedLaunchers")});
+    Q_EMIT shell->actions()->pinnedLaunchersChanged(); // as after a move of the Trash
+    CHECK(window->undoKeys() == QStringList{QStringLiteral("PinnedLaunchers")});
+    window->undo();
+    CHECK(settings->pinnedLaunchers() == launchers);
+    closeSettings();
+}
+
+TEST_CASE("Launchers of one app resolve to the same", "[settings][launchers]")
+{
+    krema::SettingsWindow window(app().settings.get());
+    const QVariantList apps = window.installedApps();
+    if (apps.isEmpty()) {
+        SKIP("no application is installed");
+    }
+    const QString launcher = apps.constFirst().toMap().value(QStringLiteral("launcher")).toString();
+    const QString file = QUrl::fromLocalFile(KService::serviceByMenuId(launcher.section(QLatin1Char(':'), 1))->entryPath()).toString();
+    const QString scoped = QStringLiteral("[0a1b2c3d-0000-0000-0000-000000000000]\n") + launcher;
+    CHECK(window.resolvedLaunchers({launcher, scoped, file}) == QStringList{launcher, launcher, launcher});
+    const QString unknown = QStringLiteral("applications:krema.no.such.app.desktop");
+    CHECK(window.resolvedLaunchers({unknown}) == QStringList{unknown});
+}
+
 // The whole dock follows the fitted size, and a dock that fits keeps the set
 // one.
 TEST_CASE("A dock too long for its screen shrinks its icons unless they keep their size", "[settings][shrink-to-fit]")
@@ -2173,7 +2217,7 @@ TEST_CASE("Restoring and undoing several settings resizes a crowded dock once", 
     });
     history.restoreDefaults({QStringLiteral("IconSize"), QStringLiteral("IconSpacing"), QStringLiteral("ShrinkToFit")});
     CHECK(settings->shrinkToFit());
-    const int fitted = krema::fittingIconSize(settings->iconSize(), 30, settings->iconSpacing(), 0, 8, view->screen()->geometry().width());
+    const int fitted = krema::fittingIconSize(settings->iconSize(), 30, settings->iconSpacing(), {}, 8, view->screen()->geometry().width());
     REQUIRE(fitted < settings->iconSize());
     CHECK(sizeBecomes(view, fitted));
     QTest::qWait(200); // for a second change
@@ -2228,7 +2272,7 @@ TEST_CASE("Closed apps and the Trash count in a crowded dock", "[settings][shrin
     const int others = app().model->pinnedLaunchers().size();
     REQUIRE(rowBecomes(view, others + 10));
     const auto sizeFor = [&](int icons) {
-        return krema::fittingIconSize(96, icons, settings->iconSpacing(), 0, 8, view->screen()->geometry().width());
+        return krema::fittingIconSize(96, icons, settings->iconSpacing(), {}, 8, view->screen()->geometry().width());
     };
     REQUIRE(sizeBecomes(view, sizeFor(others + 10)));
 

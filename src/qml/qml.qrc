@@ -1,10 +1,12 @@
 <RCC>
     <qresource prefix="/qml">
         <file>main.qml</file>
+        <file>dividers.js</file>
         <file>externaldrop.js</file>
         <file>shadowgeometry.js</file>
         <file>DockItem.qml</file>
         <file>DockCell.qml</file>
+        <file>DockDivider.qml</file>
         <file>DockIcon.qml</file>
         <file>IconShadow.qml</file>
         <file>DragGhost.qml</file>
@@ -35,6 +37,10 @@
         <file>settings/SwatchRow.qml</file>
         <file>settings/ColorPopover.qml</file>
         <file>settings/dockapps.js</file>
+        <file>settings/dockitems.js</file>
+        <file>settings/AppPicker.qml</file>
+        <file>settings/ItemsPage.qml</file>
+        <file>settings/ItemsStage.qml</file>
         <file>settings/SettingsGroup.qml</file>
         <file>settings/SettingRow.qml</file>
         <file>settings/SwitchRow.qml</file>

@@ -187,7 +187,9 @@ public:
                                        bool active,
                                        qreal cursor,
                                        qreal minEdge,
-                                       qreal maxEdge) const;
+                                       qreal maxEdge,
+                                       int endBoundary = -1,
+                                       qreal endGap = 0.0) const;
 };
 
 // Plasma's animation speed: writes the durations of Kirigami.Units, which are

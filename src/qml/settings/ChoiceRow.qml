@@ -28,7 +28,12 @@ Item {
     property real minimumCardWidth: Kirigami.Units.gridUnit * 7
     property real maximumCardWidth: Kirigami.Units.gridUnit * 24
 
+    // A Repeater puts its cards in their place after it has added them.
+    property int _revision: 0
+    onChildrenChanged: Qt.callLater(() => { ++_revision })
+
     readonly property var _cards: {
+        const revision = _revision
         const result = []
         for (let i = 0; i < children.length; ++i) {
             const child = children[i]

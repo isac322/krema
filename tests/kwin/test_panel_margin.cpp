@@ -1480,7 +1480,7 @@ TEST_CASE("A long dock starts at its final icon size", "[panel-margin][shrink-to
     CHECK(sizes.isEmpty());
     const int slots = view->rootObject()->property("_slotCount").toInt();
     const int clear = view->screen()->geometry().width() - 2 * kPanelZone;
-    CHECK(view->iconSize() == krema::fittingIconSize(96, slots, settings->iconSpacing(), 0, kDockPadding, clear));
+    CHECK(view->iconSize() == krema::fittingIconSize(96, slots, settings->iconSpacing(), {}, kDockPadding, clear));
 }
 
 // An app that is opened again is in the dock twice for a moment: its window came
@@ -1527,7 +1527,7 @@ TEST_CASE("Opening a closed app again leaves a long dock alone", "[panel-margin]
         },
         kTimeoutMs));
     const int before = slots();
-    const int size = krema::fittingIconSize(96, before, settings->iconSpacing(), 0, kDockPadding, view->screen()->geometry().width());
+    const int size = krema::fittingIconSize(96, before, settings->iconSpacing(), {}, kDockPadding, view->screen()->geometry().width());
     REQUIRE(size < 96);
     REQUIRE(QTest::qWaitFor(
         [&] {

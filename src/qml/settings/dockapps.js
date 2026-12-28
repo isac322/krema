@@ -28,7 +28,7 @@ function withTrash(apps, slot) {
 
 /// `count` closed apps for the picture of a dock with `apps`.
 function recents(apps, count) {
-    return [
+    const closed = [
         ["org.kde.gwenview", "image-x-generic"], ["okular", "x-office-document"], ["org.kde.kcalc", "accessories-calculator"],
         ["org.kde.elisa", "audio-x-generic"], ["org.kde.ark", "package-x-generic"], ["org.kde.kwrite", "accessories-text-editor"],
         ["org.kde.spectacle", "spectacle"], ["org.kde.discover", "system-software-install"], ["org.kde.konsole", "utilities-terminal"],
@@ -38,4 +38,8 @@ function recents(apps, count) {
     ].filter(icon => !apps.some(app => app.icon === icon[0])).slice(0, count).map(([icon, fallback]) => ({
         icon: icon, fallback: fallback, name: "", state: "launcher", badge: 0, padding: 1.0, launcher: -1
     }))
+    // Most of them are among `apps`: the picture still has to show how many stay.
+    while (closed.length < count)
+        closed.push({ icon: "application-x-executable", fallback: "application-x-executable", name: "", state: "launcher", badge: 0, padding: 1.0, launcher: -1 })
+    return closed
 }

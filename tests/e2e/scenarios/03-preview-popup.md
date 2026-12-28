@@ -367,7 +367,7 @@ state. PipeWire/Screenshot2 checks require DRM/vgem.
 
 ## TC PREV-010: Grouped Preview Order and Native Targets Survive Partitioning
 
-**Precondition:** Enable `Separate pinned and running apps`. Use a grouped app with three uniquely titled open windows for the bottom dock, or two for the left dock. Keep another pinned running app and another unpinned running app present so both task zones are populated.
+**Precondition:** Turn on `Divider after pinned apps` (Settings, Dock Items). Use a grouped app with three uniquely titled open windows for the bottom dock, or two for the left dock. Keep another pinned running app and another unpinned running app present so both task zones are populated.
 
 **Steps:**
 1. Use `list_windows` and the fixture records to identify the grouped app's exact window count and unique `(PID, internal_id, title)` identities. KWin enumeration supplies the identity set, not the preview order; its stacking order and fixture creation order are not a TasksModel child-order oracle.

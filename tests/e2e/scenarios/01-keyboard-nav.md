@@ -244,7 +244,7 @@ existing keyboard assertions remain the consumer contract for those paths.
 
 ## TC KBD-010: Keyboard Traversal Crosses Task Zones
 
-**Precondition:** Enable `Separate pinned and running apps`. Provide at least two pinned apps (including one running app) and two unpinned running apps. The dock is visible and no dock item currently has keyboard focus.
+**Precondition:** Turn on `Divider after pinned apps` (Settings, Dock Items). Provide at least two pinned apps (including one running app) and two unpinned running apps. The dock is visible and no dock item currently has keyboard focus.
 
 **Steps:**
 1. Invoke the existing focus-dock shortcut and record the dock item names in visual order from `accessibility_tree`.

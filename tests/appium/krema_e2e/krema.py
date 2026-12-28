@@ -285,7 +285,10 @@ class Krema:
         return self.wait_for(TOOLBAR_XPATH)
 
     def items(self) -> list[Element]:
-        """Dock item buttons in visual order."""
+        """Dock item buttons in visual order.
+
+        An app that starts first has a launch placeholder, which bears the app's
+        name. The item of its window, which bears the title, replaces it."""
         return self.find_all(ITEMS_XPATH)
 
     def item_names(self) -> list[str]:

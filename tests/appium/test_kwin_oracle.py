@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 import re
 from pathlib import Path
+from typing import Any
 from uuid import uuid4
 
 import pytest
@@ -22,53 +23,34 @@ def test_evaluate_returns_json_values(value: object) -> None:
 
 
 def test_evaluate_reports_after_lower_script_id_is_unloaded(tmp_path: Path) -> None:
-    """A live higher ID must not swallow a subsequent query's callback."""
+    """A live higher ID must not swallow a subsequent query's callback, not even
+    when KWin gives that ID to a new oracle too."""
     nonce = uuid4().hex
-    before = {"query": nonce, "phase": "before"}
-    after = {"query": nonce, "phase": "after"}
-    # Initialize any long-lived oracle before creating the allocator gap.
-    assert kwin.evaluate(f"report({json.dumps(before)});") == before
-    plugin_a, plugin_b = (f"krema_e2e_oracle_{nonce}_{name}" for name in ("a", "b"))
-    paths = [tmp_path / "a.js", tmp_path / "b.js"]
-    for path in paths:
-        path.write_text("void 0;\n", encoding="utf-8")
+    other = f"krema_e2e_other_{nonce}"
+    path = tmp_path / "other.js"
+    path.write_text("void 0;\n", encoding="utf-8")
 
-    def load_both() -> list[int]:
-        for plugin in (plugin_a, plugin_b):
-            dbus.call("org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting", "unloadScript", "s", plugin)
-        script_ids = []
-        for path, plugin in zip(paths, (plugin_a, plugin_b)):
-            script_id = dbus.call("org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting", "loadScript", "ss", str(path), plugin)
-            script_ids.append(script_id)
-        return script_ids
+    def scripting(method: str, *args: str) -> Any:
+        return dbus.call("org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting", method, "s" * len(args), *args)
 
-    def increasing() -> list[int] | None:
-        script_ids = load_both()
-        return script_ids if 0 <= script_ids[0] < script_ids[1] else None
+    def query(phase: str) -> None:
+        value = {"query": nonce, "phase": phase}
+        assert kwin.evaluate(f"report({json.dumps(value)});", timeout=5) == value
 
+    query("before")
     try:
-        # The ID is the number of scripts that are loaded. Those of a krema
-        # that has just quit can go in between.
-        for script_id in wait_until(increasing, message="two owned scripts with increasing IDs"):
-            dbus.call("org.kde.KWin", f"/Scripting/Script{script_id}", "org.kde.kwin.Script", "run")
-        assert dbus.call("org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting", "isScriptLoaded", "s", plugin_b)
+        assert scripting("loadScript", str(path), other) >= 0
+        # The ID is the number of scripts that are loaded: with the old oracle
+        # gone, the new one gets that of the script loaded after the old one.
+        kwin._close_oracle()
+        query("restarted")
+        assert scripting("isScriptLoaded", other)
 
-        assert dbus.call("org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting", "unloadScript", "s", plugin_a)
-        wait_until(
-            lambda: not dbus.call("org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting", "isScriptLoaded", "s", plugin_a),
-            timeout=5,
-            message="owned lower-ID KWin script to be unloaded",
-        )
-        assert dbus.call("org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting", "isScriptLoaded", "s", plugin_b)
-
-        assert kwin.evaluate(f"report({json.dumps(after)});", timeout=5) == after
-        assert dbus.call("org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting", "isScriptLoaded", "s", plugin_b)
+        assert scripting("unloadScript", other)
+        wait_until(lambda: not scripting("isScriptLoaded", other), timeout=5, message="owned lower-ID KWin script to be unloaded")
+        query("after")
     finally:
-        # Both names are ours, even if loading or running either script failed.
-        try:
-            dbus.call("org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting", "unloadScript", "s", plugin_b)
-        finally:
-            dbus.call("org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting", "unloadScript", "s", plugin_a)
+        scripting("unloadScript", other)
 
 
 def test_evaluate_isolates_query_const_declarations() -> None:

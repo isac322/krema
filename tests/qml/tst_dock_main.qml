@@ -431,6 +431,44 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             mouseMove(stage, c.x, c.y)
             return c
         }
+
+        // Zooms @p item with the pointer on its speaker @p badge and returns a
+        // function that tells where the badge is. Without the glide: during one,
+        // the dock takes a click by where the icon comes to rest, and the badge is
+        // still drawn elsewhere (tst_dock_glide_targets.qml covers that).
+        function hoverSpeakerBadge(item, badge) {
+            DockSettings.zoomAnimationPreset = 3
+            hoverItem(item)
+            compare(item.currentScale, DockSettings.maxZoomFactor)
+            const centre = () => badge.mapToItem(stage, badge.width / 2, badge.height / 2)
+            // The badge moves against the pointer, less each time.
+            for (let i = 0; i < 3; ++i) mouseMove(stage, centre().x, centre().y)
+            return centre
+        }
+
+        // Stops the bounce of @p item once it has reached its top, and returns a
+        // function that puts the icon at a height instead. The input region follows
+        // a running bounce one turn of the event loop late, so the two cannot be
+        // compared.
+        function holdBounce(item) {
+            let highest = 0
+            const follow = () => { highest = Math.max(highest, item.drawnReach) }
+            item.drawnReachChanged.connect(follow)
+            // Several bounces: a late frame can skip the top of one.
+            tryVerify(() => highest > item.animationReach * 0.9, 5000, "the icon does not bounce to its full height")
+            item.drawnReachChanged.disconnect(follow)
+            const bounce = Array.from(item.resources).find(o => o.running && o.loops !== undefined)
+            verify(bounce, "no running animation")
+            bounce.pause()
+            const place = T.iconImage(item).transform[item.launching ? 0 : 1]
+            const away = DockView.edge === 1 || DockView.edge === 3 ? -1 : 1
+            return height => {
+                place[DockView.isVertical ? "x" : "y"] = away * height
+                compare(item.drawnReach, height, "fixture: the icon is where it was put")
+                settleDeferredCallbacks()
+            }
+        }
+
         function dockEdges() {
             return [
                 { tag: "top", edge: 0 },
@@ -1114,7 +1152,7 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             DockSettings.zoomAnimationPreset = 3
             DockSettings.previewEnabled = false
             DockSettings.attentionAnimation = 1
-            DockSettings.attentionAnimationDuration = 5
+            DockSettings.attentionAnimationDuration = 0
             addTasks(["A", "B", "C"])
             const dock = makeDock(3)
             const item = items(dock)[1]
@@ -1135,8 +1173,8 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
 
             const before = DockVisibility.panelReports
             NotificationTracker.setUnread("b", 1)
-            tryVerify(() => item.drawnReach > reach * 0.8, 1000)
-            settleDeferredCallbacks()
+            const lift = holdBounce(item)
+            lift(reach)
             compare(DockVisibility.extraInputRects.length, 0)
             compare(DockVisibility.panelReports, before, "region updates for a dock at rest")
 
@@ -1144,20 +1182,13 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             const inside = past(3 - item.secondaryExtent(1))
             mouseMove(stage, inside.x, inside.y)
             tryVerify(() => item.currentScale > zoom - 0.1, 1000)
-            let lowest = Infinity
-            let highest = 0
-            for (let i = 0; i < 90 && (lowest >= 5 || highest < reach * zoom * 0.8); ++i) {
-                wait(16)
+            for (const height of [reach, 6, 0, 6, reach, 0]) {
+                lift(height)
                 compare(dock.hoveredIndex, 1)
-                const lift = item.drawnReach * item.currentScale
-                lowest = Math.min(lowest, lift)
-                highest = Math.max(highest, lift)
-                if (lift < 1)
-                    verify(!takesInput(past(10).x, past(10).y), "empty space above a resting icon takes input")
-                else if (lift > 40)
-                    verify(takesInput(past(20).x, past(20).y), "the risen icon takes no input")
+                const top = height * item.currentScale
+                verify(!takesInput(past(top + 10).x, past(top + 10).y), "empty space above an icon at height " + height + " takes input")
+                verify(height === 0 || takesInput(past(top - 10).x, past(top - 10).y), "the icon risen to " + height + " takes no input")
             }
-            verify(highest >= reach * zoom * 0.8 && lowest < 5, "fixture: whole bounce seen, " + lowest + " to " + highest)
 
             // Where the icon was, 30 px past the panel.
             const depthOf = p => vertical ? p.x - panel.x : p.y - panel.y
@@ -1165,8 +1196,7 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             let out = 0
             const beyond = p => data.edge === 1 || data.edge === 3 ? -depthOf(p) : depthOf(p) - thickness
             while (beyond(above(out)) < 30) ++out
-            tryVerify(() => item.drawnReach > 13, 2000)
-            settleDeferredCallbacks()
+            lift(reach)
             // The speaker badge rises along, so it stays clickable.
             const speaker = badge.mapToItem(stage, badge.width / 2, badge.height / 2)
             verify(item.badgeAt(item.mapFromItem(stage, speaker.x, speaker.y)) && takesInput(speaker.x, speaker.y), "the badge was left behind")
@@ -1189,7 +1219,7 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             }
 
             // A click above the resting icon is not one on it either.
-            tryVerify(() => item.drawnReach < 0.1, 2000)
+            lift(0)
             dock.trackPointer(past(30).x, past(30).y)
             compare(dock.hoveredIndex, -1)
         }
@@ -2036,15 +2066,8 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             tryCompare(badge, "opacity", 1)
 
             // Zoomed: the badge moves with the icon.
-            hoverItem(item)
-            tryVerify(() => item.currentScale > 1.5)
-            for (let i = 0; i < 3; ++i) {
-                let p = badge.mapToItem(stage, badge.width / 2, badge.height / 2)
-                mouseMove(stage, p.x, p.y)
-                wait(20)
-            }
+            let p = hoverSpeakerBadge(item, badge)()
             compare(dock.hoveredIndex, 1)
-            let p = badge.mapToItem(stage, badge.width / 2, badge.height / 2)
             mouseClick(stage, p.x, p.y, Qt.LeftButton)
             compare(DockModel.media.muteToggles, ["w-B"])
             compare(DockActions.callsTo("activate").length, 0)
@@ -2171,13 +2194,7 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             const badge = T.findFirst(item, o => o.objectName === "audioBadge")
             DockModel.media.setIndicator(1, 1)
             tryCompare(badge, "opacity", 1)
-            hoverItem(item)
-            tryCompare(item, "currentScale", DockSettings.maxZoomFactor)
-            const onBadge = () => badge.mapToItem(stage, badge.width / 2, badge.height / 2)
-            for (let i = 0; i < 3; ++i) {
-                mouseMove(stage, onBadge().x, onBadge().y)
-                wait(20)
-            }
+            const onBadge = hoverSpeakerBadge(item, badge)
             const from = data.press === "badge" ? onBadge() : item.mapToItem(stage, item.width / 2, item.height / 2)
             mousePress(stage, from.x, from.y, Qt.LeftButton)
             if (data.replaced)
@@ -2269,7 +2286,8 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             const depth = DockView.surfaceHeight(96, 8, zoom, 36, 0)
             root.width = data.edge > 1 ? depth : 1200
             root.height = data.edge > 1 ? 1200 : depth
-            Object.assign(DockSettings, { iconSize: 96, maxZoomFactor: zoom, floating: false, previewEnabled: false, attentionAnimation: data.launch ? 0 : 1 })
+            Object.assign(DockSettings, { iconSize: 96, maxZoomFactor: zoom, floating: false, previewEnabled: false,
+                attentionAnimation: data.launch ? 0 : 1, attentionAnimationDuration: 0 })
             // The corners away from the screen edge.
             const slots = [[Decoration.BottomLeft, Decoration.BottomRight], [Decoration.TopLeft, Decoration.TopRight],
                            [Decoration.TopRight, Decoration.BottomRight], [Decoration.TopLeft, Decoration.BottomLeft]][data.edge]
@@ -2287,19 +2305,19 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             tryVerify(() => item.currentScale > zoom - 0.01, 3000, "not magnified")
             if (data.launch) item.manualLaunching = true
             else item._animationActive = true
-            const lift = () => Math.abs(layer.liftX + layer.liftY)
-            let highest = 0
-            for (let i = 0; i < 80; ++i) {
-                wait(8)
-                highest = Math.max(highest, lift())
+            const lift = holdBounce(item)
+            const reach = item.animationReach
+            verify(reach > (data.launch ? 7 : 13), "bounces only by " + reach)
+            for (const height of [0, reach / 2, reach]) {
+                lift(height)
+                compare(Math.abs(layer.liftX + layer.liftY), height)
                 for (const kind of kinds) {
                     const inner = layer.decorationRect(kind)
                     const r = layer.mapToItem(dock, inner.x, inner.y, inner.width, inner.height)
                     verify(r.x >= -0.5 && r.y >= -0.5 && r.x + r.width <= dock.width + 0.5 && r.y + r.height <= dock.height + 0.5,
-                           "kind " + kind + " at lift " + lift() + ": " + r + " of " + dock.width + "x" + dock.height)
+                           "kind " + kind + " at lift " + height + ": " + r + " of " + dock.width + "x" + dock.height)
                 }
             }
-            verify(highest > (data.launch ? 7 : 13), "bounced only by " + highest)
             item.manualLaunching = false
             item._animationActive = false
         }
@@ -2311,14 +2329,7 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             const badge = T.findFirst(item, o => o.objectName === "audioBadge")
             DockModel.media.setIndicator(1, 1)
             tryCompare(badge, "opacity", 1)
-            hoverItem(item)
-            tryCompare(item, "currentScale", DockSettings.maxZoomFactor)
-            const onBadge = () => badge.mapToItem(stage, badge.width / 2, badge.height / 2)
-            for (let i = 0; i < 3; ++i) {
-                mouseMove(stage, onBadge().x, onBadge().y)
-                wait(20)
-            }
-            const p = onBadge()
+            const p = hoverSpeakerBadge(item, badge)()
             mousePress(stage, p.x, p.y, Qt.LeftButton)
             wait(400)
             for (let i = 1; i <= 8; ++i) {

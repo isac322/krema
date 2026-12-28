@@ -164,6 +164,11 @@ def focus_search(krema: Krema) -> None:
     """Click into the search field and wait for its focus: see inp.click()
     about keys after a click."""
     search = krema.wait_for(f"{SETTINGS}//text[@name='Search settings']")
+    # Not while krema still draws a page or window that has just opened. Qt
+    # Quick times a press on a text field by its own clock: if the field gets
+    # the press before a frame that takes 0.8 s and the release after it, that
+    # is a long press, which does not focus the field.
+    settled_rect(krema, search)
     click_el(krema, search)
     wait_until(lambda: has_state(search, "focused"), message="the click to reach the search field")
 

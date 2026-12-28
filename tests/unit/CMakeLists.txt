@@ -73,7 +73,11 @@ if(KREMA_TEST_PYTHON_EXECUTABLE)
         COMMAND ${KREMA_TEST_PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_passed_tests.py
     )
     set_tests_properties(krema_e2e_passed_tests PROPERTIES TIMEOUT 30)
-    foreach(case MultiOutputDiscoveryAndFilterTests DynamicWorkqueueTests WorkerPoolTests PrivateSessionTests EventDrivenOraclePumpTests)
+    add_test(NAME krema_e2e_distro_plan
+        COMMAND ${KREMA_TEST_PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_distro_plan.py
+    )
+    set_tests_properties(krema_e2e_distro_plan PROPERTIES TIMEOUT 30)
+    foreach(case MultiOutputDiscoveryAndFilterTests OneCaseTests DynamicWorkqueueTests WorkerPoolTests PrivateSessionTests EventDrivenOraclePumpTests)
         add_test(NAME krema_e2e_scheduling:${case}
             COMMAND ${KREMA_TEST_PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_e2e_scheduling.py ${case}
         )

@@ -329,6 +329,7 @@ def test_trash_menu_undoes_the_last_drop(krema: Krema) -> None:
     wait_until(lambda: path.exists() and path.read_text() == "old", timeout=15, message="old file restored")
 
 
+@pytest.mark.every_case
 @pytest.mark.kremarc(CONFIG)
 @pytest.mark.parametrize("actions,key", [("copy", None), ("move", None), ("both", "Ctrl"), ("both", "Shift")])
 def test_trash_refuses_drags_that_do_not_give_the_file_away(krema: Krema, actions: str, key: str | None) -> None:
@@ -373,16 +374,15 @@ KEYS = [(), ("Shift",), ("Ctrl",), ("Alt",), ("Ctrl", "Shift"), ("Shift", "Alt")
 
 
 @pytest.mark.kremarc(CONFIG)
-@pytest.mark.parametrize("trash", [True, False], ids=["with-trash", "without-trash"])
-@pytest.mark.parametrize("target", ["trash", "app"])
+@pytest.mark.parametrize(
+    "trash,target", [(True, "trash"), (True, "app"), (False, "app")], ids=["trash", "app", "app-without-trash"]
+)
 @pytest.mark.parametrize("when", ["held", "just-before", "tapped"])
 def test_no_key_over_a_resting_pointer_ends_a_drag_as_move(
     krema: Krema, close_opened_apps, trash: bool, target: str, when: str
 ) -> None:
     """The pointer rests on an accepted target, which gets no event for a key."""
     if not trash:
-        if target == "trash":
-            pytest.skip("no Trash to drop on")
         krema.stop()
         krema.write_config({**CONFIG, "ShowTrash": False})
         krema.start()
@@ -582,6 +582,7 @@ def test_trash_slipping_away_before_the_release_takes_nothing(krema: Krema, apps
     assert trashed(krema) == []
 
 
+@pytest.mark.every_case
 @pytest.mark.kremarc(CONFIG)
 @pytest.mark.parametrize("target", [on_app, on_background])
 @pytest.mark.parametrize("actions,key", [("both", None), ("both", "Shift"), ("move", None)])

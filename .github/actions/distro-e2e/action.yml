@@ -9,9 +9,12 @@ inputs:
   target:
     description: Target id from tests/distro/targets.tsv, or arch
     required: true
-  multi-outputs:
-    description: "1 to run the tests of every output count too"
+  scope:
+    description: "What to run (tests/distro/plan.py): full, one-case or smoke"
     required: true
+  versions:
+    description: "The minor versions of KWin and Qt the scope was chosen for; the target runs in full if it has others"
+    required: false
 runs:
   using: composite
   steps:
@@ -64,8 +67,10 @@ runs:
       shell: bash
       env:
         TARGET: ${{ inputs.target }}
+        KREMA_E2E_SCOPE: ${{ inputs.scope }}
+        KREMA_E2E_PLANNED: ${{ inputs.versions }}
         KREMA_E2E_SHARDS: auto
-        KREMA_E2E_MULTI_OUTPUTS: ${{ inputs.multi-outputs }}
+        KREMA_E2E_MULTI_OUTPUTS: "1"
         KREMA_CCACHE_DIR: ${{ runner.temp }}/ccache
         KREMA_CI_ROOTFS: ${{ runner.temp }}/rootfs
         KREMA_E2E_DURATIONS: ${{ runner.temp }}/suite-cache/durations.tsv
@@ -120,10 +125,11 @@ runs:
         if-no-files-found: ignore
 
     - name: JUnit summary (multi-output)
-      if: always() && inputs.multi-outputs == '1'
+      if: always()
       shell: bash
       env:
         TARGET: ${{ inputs.target }}
+        SCOPE: ${{ inputs.scope }}
       run: |
         shopt -s nullglob
         rc=0
@@ -134,7 +140,7 @@ runs:
             [[ "$n" =~ ^[0-9]+$ ]] && printf '%d\t%s\n' "$n" "$d"
           done | sort -n | cut -f2-
         )
-        if (( ${#out_dirs[@]} == 0 )); then
+        if [[ $SCOPE != smoke ]] && (( ${#out_dirs[@]} == 0 )); then
           echo "::error::no multi-output reports for $TARGET"
           rc=1
         fi
@@ -155,7 +161,7 @@ runs:
         exit "$rc"
 
     - uses: actions/upload-artifact@v7
-      if: always() && inputs.multi-outputs == '1'
+      if: always()
       with:
         name: distro-e2e-${{ inputs.target }}-multi-output
         path: tests/appium/artifacts-distro-${{ inputs.target }}-*out

@@ -10,6 +10,7 @@ import os
 import re
 import time
 import uuid
+import zlib
 from collections import Counter
 from dataclasses import asdict
 from pathlib import Path
@@ -45,6 +46,15 @@ def pytest_addoption(parser: pytest.Parser) -> None:
             "line, and exit without running tests."
         ),
     )
+    group.addoption(
+        "--one-case",
+        action="store_true",
+        default=False,
+        help=(
+            "Run one case of each parametrized test, not the same one on every "
+            "distro (KREMA_E2E_DISTRO), and all cases of @pytest.mark.every_case tests."
+        ),
+    )
 
 
 def pytest_configure(config: pytest.Config) -> None:
@@ -58,6 +68,10 @@ def pytest_configure(config: pytest.Config) -> None:
         "markers",
         "outputs(n): needs a session with n virtual outputs (KREMA_E2E_OUTPUT_COUNT=n); "
         "unmarked tests need exactly one",
+    )
+    config.addinivalue_line(
+        "markers",
+        "every_case: --one-case keeps all cases, because they ask different things of KWin or Qt",
     )
 
 
@@ -87,10 +101,26 @@ def _wanted_outputs(item: pytest.Item) -> int:
     return int(marker.args[0]) if marker is not None else 1
 
 
+def _one_case(items: list[pytest.Item]) -> list[pytest.Item]:
+    """One case of each test function and output count, and every case of the
+    ``every_case`` ones. Only the function and the distro decide which, so that
+    all sessions of a target agree."""
+    cases: dict[tuple[str, int], list[pytest.Item]] = {}
+    for item in items:
+        cases.setdefault((item.nodeid.split("[", 1)[0], _wanted_outputs(item)), []).append(item)
+    distro = os.environ.get("KREMA_E2E_DISTRO", "")
+    chosen = {id(group[zlib.crc32(f"{distro} {test}".encode()) % len(group)]) for (test, _), group in cases.items()}
+    return [item for item in items if id(item) in chosen or item.get_closest_marker("every_case")]
+
+
 @pytest.hookimpl(trylast=True)
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
     """Filter or shard collected tests, then skip tests whose output count
     differs from this session's when ``--only-matching-outputs`` is not set."""
+    if config.getoption("--one-case"):
+        kept = _one_case(items)
+        config.hook.pytest_deselected(items=[item for item in items if item not in kept])
+        items[:] = kept
     list_path = config.getoption("--list-multi-outputs")
     if list_path:
         counts = sorted(Counter(map(_wanted_outputs, items)).items())

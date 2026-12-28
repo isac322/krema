@@ -386,6 +386,24 @@ class GateTests(unittest.TestCase):
         for target in self.EXPECTED[:2]:
             self.assertIn(target, " ".join(decision["runs"][0]["problems"]))
 
+    def test_what_a_pull_request_runs_is_not_a_full_run(self) -> None:
+        path = str(ROOT / "tests" / "distro")
+        with mock.patch.object(sys, "path", [path, *sys.path]):
+            import plan
+        scopes = {"fedora-42": "full", "debian-13": "one-case", "arch": "smoke"}
+        run = self.run_(1)
+        run["jobs"][1:] = [
+            {
+                "name": f"{job['name']} ({', '.join(job['targets'])})",
+                "status": "completed",
+                "conclusion": "success",
+            }
+            for job in plan.jobs(scopes, {})
+        ]
+        decision = release.classify_runs([run], self.EXPECTED, COMMIT)
+        self.assertNotEqual(decision["status"], "ready")
+        self.assertIn("arch, debian-13", str(decision["runs"]))
+
     def test_targets_follow_the_tagged_file(self) -> None:
         tsv = (
             "# header\n\n"

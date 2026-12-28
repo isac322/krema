@@ -53,6 +53,11 @@
 #                            N = 1), writing to <artifacts>-<n>out/shard-<i>/
 #                            with an [<n>out shard i] log prefix.
 #   --shell cannot be used with sharding or KREMA_E2E_MULTI_OUTPUTS=1.
+#   KREMA_E2E_SCOPE         what to run (plan.py): full (default), one-case
+#                           (--one-case) or smoke (test_smoke.py in one session)
+#   KREMA_E2E_PLANNED       "<KWin> <Qt>", the minor versions that scope was
+#                           chosen for, e.g. "6.8 6.12". A target that turns out
+#                           to have others once krema is installed runs in full.
 #   KREMA_E2E_PASSED        file that remembers which tests passed with which
 #                           inputs (passed_tests.py). Tests with the same inputs
 #                           are not run again. Default: every test runs.
@@ -93,6 +98,12 @@ platform_args=()
 
 now() { date +%s; }
 run_start=$(now)
+
+scope="${KREMA_E2E_SCOPE:-full}"
+[[ "$scope" =~ ^(full|one-case|smoke)$ ]] || {
+    echo "error: KREMA_E2E_SCOPE must be full, one-case or smoke (got '$scope')" >&2
+    exit 64
+}
 
 packages=/usr/local/lib/krema-distro/packages.sh
 image="krema-e2e-distro:$target"
@@ -232,6 +243,16 @@ if [[ "$skip_image" != 1 ]]; then
         "${docker[@]}" exec "$prep_ctr" sh "$packages" installed | grep -v '^krema' | LC_ALL=C sort >>"$inputs"
     fi
 
+    if [[ "$scope" != full && -n "${KREMA_E2E_PLANNED:-}" ]]; then
+        # The distro may have moved on since its versions were published, and a
+        # rolling one was upgraded above.
+        versions="$("${docker[@]}" exec -i "$prep_ctr" sh <"$here/pkg/versions.sh" || echo unknown)"
+        if [[ "$(sed -E 's/([0-9]+\.[0-9]+)[^ ]*/\1/g' <<<"$versions")" != "$KREMA_E2E_PLANNED" ]]; then
+            echo "::warning::$target has KWin and Qt $versions, not $KREMA_E2E_PLANNED: running every test"
+            scope=full
+        fi
+    fi
+
     # The container runs `sleep infinity`; give the image back the runtime
     # image's CMD (run-e2e.sh passes its own command anyway).
     t0=$(now)
@@ -280,6 +301,15 @@ auto_workers() {
     fi
     echo $(( cpus * 3 ))
 }
+
+case "$scope" in
+one-case) set -- --one-case "$@" ;;
+smoke)
+    set -- test_smoke.py "$@"
+    KREMA_E2E_SHARDS=1
+    KREMA_E2E_MULTI_OUTPUTS=0
+    ;;
+esac
 
 shards="${KREMA_E2E_SHARDS:-1}"
 if [[ "$shards" == auto ]]; then

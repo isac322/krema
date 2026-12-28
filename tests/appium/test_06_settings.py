@@ -1025,6 +1025,12 @@ def test_set008_follow_active_shortcuts_act_on_the_shown_dock(krema: Krema, apps
     focused = wait_until(lambda: krema.find(TOOLBAR_XPATH + "/button[contains(@states, 'focused')]"), message="focused dock button")
     assert Rect.of(focused).x >= W, f"Focus Dock focused the hidden primary dock: {Rect.of(focused)}"
     wait_until(lambda: (r := shown_alpha(krema)) is not None and r.x >= W, timeout=5, message="focused dock shown")
+    # The item has focus before KWin gives the dock the keyboard; a key sent in between goes to Beta.
+    wait_until(
+        lambda: (w := kwin.active_window()) is not None and w.pid == krema.pid and w.client_x >= W,
+        timeout=5,
+        message="KWin keyboard focus on the second output's dock",
+    )
     inp.key("escape")
     wait_until(lambda: krema.focused_item() is None, message="Escape ends keyboard navigation")
     assert mapped_dock_xs(krema) == [W]

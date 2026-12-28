@@ -249,6 +249,7 @@ def _reserve(krema: Krema, reserved: bool) -> None:
     _park()
 
 
+@pytest.mark.every_case
 @pytest.mark.parametrize("edge", _edge_cases(False))
 def test_vis009_reservation_off_maximized_window_uses_full_output(krema: Krema, apps: TestWindows, edge: int) -> None:
     """Negative control: pre-feature AlwaysVisible reserves despite OFF."""
@@ -259,6 +260,7 @@ def test_vis009_reservation_off_maximized_window_uses_full_output(krema: Krema, 
     _geometry(krema, win, edge, False, "startup-off")
 
 
+@pytest.mark.every_case
 @pytest.mark.parametrize("edge", _edge_cases(True))
 def test_vis009_already_maximized_window_reflows_on_live_reservation_toggle(
     krema: Krema, apps: TestWindows, edge: int
@@ -311,6 +313,7 @@ def test_vis009_reservation_off_and_on_persist_and_reflow_existing_window_after_
         _park()
 
 
+@pytest.mark.every_case
 @pytest.mark.parametrize("edge", _edge_cases(True))
 def test_vis009_live_icon_size_and_floating_update_maximized_consumer(krema: Krema, apps: TestWindows, edge: int) -> None:
     win = apps.open("Alpha", width=400, height=300)
@@ -429,6 +432,7 @@ def _set_shadow(krema: Krema, enabled: bool) -> None:
     _park()
 
 
+@pytest.mark.every_case
 @pytest.mark.parametrize("edge", _floating_margin_cases())
 def test_vis009_live_floating_margin_update_maximized_consumer(krema: Krema, apps: TestWindows, edge: int) -> None:
     """The Floating margin slider moves an already-maximized consumer by

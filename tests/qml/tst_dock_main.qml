@@ -446,11 +446,17 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             return centre
         }
 
-        // Stops the bounce of @p item and returns a function that puts the icon at
-        // a height instead. The input region follows a running bounce one turn of
-        // the event loop late, so the two cannot be compared.
+        // Stops the bounce of @p item once it has reached its top, and returns a
+        // function that puts the icon at a height instead. The input region follows
+        // a running bounce one turn of the event loop late, so the two cannot be
+        // compared.
         function holdBounce(item) {
-            tryVerify(() => item.drawnReach > 0, 5000, "the icon does not bounce")
+            let highest = 0
+            const follow = () => { highest = Math.max(highest, item.drawnReach) }
+            item.drawnReachChanged.connect(follow)
+            // Several bounces: a late frame can skip the top of one.
+            tryVerify(() => highest > item.animationReach * 0.9, 5000, "the icon does not bounce to its full height")
+            item.drawnReachChanged.disconnect(follow)
             const bounce = Array.from(item.resources).find(o => o.running && o.loops !== undefined)
             verify(bounce, "no running animation")
             bounce.pause()

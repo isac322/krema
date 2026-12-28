@@ -463,6 +463,20 @@ void setOutputSelected(const QString &name, bool selected)
     CHECK(control->property("checked").toBool() == selected);
 }
 
+// Waits until the items of @p window are laid out after what changed before the
+// call. One turn of the event loop can take long on a busy machine.
+bool laidOut(QQuickWindow *window)
+{
+    // Emitted on this thread, after the items are polished.
+    QSignalSpy frame(window, &QQuickWindow::afterAnimating);
+    window->update();
+    return QTest::qWaitFor(
+        [&frame] {
+            return !frame.isEmpty();
+        },
+        kTimeoutMs);
+}
+
 DockShell *shellForOutput(const QString &name)
 {
     for (auto *shell : app().manager->shells()) {
@@ -1576,7 +1590,15 @@ TEST_CASE("Parabolic zoom in a settings preview keeps the panel still under a mo
             return loader->property("status").toInt() == 1 /* Loader.Ready */ && loader->property("item").value<QQuickItem *>();
         },
         kTimeoutMs));
-    QTest::qWait(300);
+    // KWin fits a new window to the screen, and activates it last.
+    REQUIRE(QTest::qWaitForWindowActive(dialog, kTimeoutMs));
+    // The page fades in while it slides to its place.
+    REQUIRE(QTest::qWaitFor(
+        [loader] {
+            return loader->opacity() == 1.0;
+        },
+        kTimeoutMs));
+    REQUIRE(laidOut(dialog));
 
     // The stage's miniature: the largest visible MiniDock in the page's
     // visual tree that zooms. The one on the "Background players" card does not.
@@ -1766,6 +1788,29 @@ TEST_CASE("The preview falls back like the dock for an invalid border color", "[
     CHECK(g_qmlErrors.isEmpty());
 }
 
+// Waits until every miniature of @p page that poses with a magnified icon shows
+// the zoom on that icon. The zoom glides there when another screen edge
+// magnifies another icon.
+static bool posesAtRest(QQuickItem *page)
+{
+    return QTest::qWaitFor(
+        [page] {
+            QList<QQuickItem *> items{page};
+            for (qsizetype i = 0; i < items.size(); ++i) {
+                const auto *item = items.at(i);
+                items.append(item->childItems());
+                if (item->metaObject()->indexOfProperty("cursorSlot") < 0 || item->property("hoveredIndex").toInt() < 0) {
+                    continue;
+                }
+                if (item->property("cursorSlot").toReal() != item->property("focusIndex").toReal() || item->property("zoomAmount").toReal() != 1.0) {
+                    return false;
+                }
+            }
+            return true;
+        },
+        kTimeoutMs);
+}
+
 // The narrowest and widest spread at the smallest and highest zoom: the
 // pictures fit their tiles, the hero dock and its handles fit the stage, the
 // handles touch the dock as it is drawn and none covers another.
@@ -1812,10 +1857,11 @@ TEST_CASE("Size & Zoom pictures stay whole and their handles apart at the extrem
                 settings->setZoomSpreadFactor(spread);
                 settings->setIconSize(iconSize);
                 settings->setIconSpacing(spacing);
-                QTest::qWait(500);
                 CAPTURE(edge, zoom, spread, iconSize, spacing);
 
                 auto *page = loader->property("item").value<QQuickItem *>();
+                REQUIRE(laidOut(dialog));
+                REQUIRE(posesAtRest(page));
                 auto *stage = page->property("stageItem").value<QQuickItem *>();
                 REQUIRE(stage);
                 int tiles = 0;
@@ -1960,12 +2006,16 @@ TEST_CASE("Per-screen icon size and zoom apply to the whole dock and to Settings
         settings->setEdge(edge);
         settings->setZoomSpreadFactor(spread);
     });
+    // KWin activates a new window with an event that also sets its size: later
+    // than the resize, that would undo it.
+    REQUIRE(QTest::qWaitForWindowActive(dialog, kTimeoutMs));
     dialog->resize(dialog->minimumSize());
     for (int side : {0, 1, 2, 3}) {
         for (double width : {0.6, 2.4}) {
             settings->setEdge(side);
             settings->setZoomSpreadFactor(width);
-            QTest::qWait(500);
+            REQUIRE(laidOut(dialog));
+            REQUIRE(dialog->size() == dialog->minimumSize());
             QList<QPointF> centres;
             QList<QQuickItem *> parts{loader->property("item").value<QQuickItem *>()};
             for (qsizetype i = 0; i < parts.size(); ++i) {

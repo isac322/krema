@@ -405,7 +405,13 @@ QStringList TasksModel::launcherList() const
 
 void TasksModel::setLauncherList(const QStringList &launchers) const
 {
+    const QStringList previous = launcherList();
     setProperty("launcherList", launchers);
+    // Before Plasma 6.7 the rows of launchers that only change their order do
+    // so without a signal: TaskGroupingProxyModel ignored layoutChanged.
+    if (const int rows = rowCount(); rows > 0 && launcherList() != previous) {
+        Q_EMIT m_model->dataChanged(index(0), index(rows - 1));
+    }
 }
 
 int TasksModel::launcherPosition(const QUrl &url) const

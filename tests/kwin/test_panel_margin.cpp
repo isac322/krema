@@ -432,9 +432,9 @@ public:
         return m_process.processId();
     }
     /// Exit code once it has ended by itself, or -1.
-    int result()
+    int result(int timeoutMs = kTimeoutMs)
     {
-        return m_process.waitForFinished(kTimeoutMs) && m_process.exitStatus() == QProcess::NormalExit ? m_process.exitCode() : -1;
+        return m_process.waitForFinished(timeoutMs) && m_process.exitStatus() == QProcess::NormalExit ? m_process.exitCode() : -1;
     }
     void stop()
     {
@@ -1034,13 +1034,25 @@ int runSilentKWin(int argc, char *argv[])
         if (view->isVisible()) {
             return 5;
         }
-        QTest::qWait(1500);
-        if (view->isVisible() != wanted || scripting.loads != 1) {
+        const auto appears = [view] {
+            return QTest::qWaitFor(
+                [&] {
+                    return view->isVisible();
+                },
+                kTimeoutMs);
+        };
+        if (!wanted) {
+            QTest::qWait(1500);
+        }
+        if (wanted ? !appears() : view->isVisible()) {
             return 6;
+        }
+        if (scripting.loads != 1) {
+            return 10;
         }
         if (!wanted) {
             view->setShown(true);
-            return view->isVisible() ? 0 : 7;
+            return appears() ? 0 : 7;
         }
         const int size = view->iconSize();
         const QRect g = view->screen()->geometry();
@@ -1054,8 +1066,11 @@ int runSilentKWin(int argc, char *argv[])
         // The gap is measured from the screen edge while nothing is known.
         app().settings->setVisibilityMode(static_cast<int>(krema::DockPlatform::VisibilityMode::DodgeWindows));
         watcher->updatePanels(QString::fromUtf8(QJsonDocument(QJsonObject{{view->screen()->name(), output}}).toJson()), 0, 0);
-        QTest::qWait(300);
-        if (view->iconSize() >= size) {
+        if (!QTest::qWaitFor(
+                [&] {
+                    return view->iconSize() < size;
+                },
+                kTimeoutMs)) {
             return 8;
         }
         // As at the start, for the second round.
@@ -1394,6 +1409,10 @@ TEST_CASE("A long dock starts at its final icon size", "[panel-margin][shrink-to
         settings->setFloatingMarginReference(0);
         app().model->setPinnedLaunchers(launchers);
     });
+    // The dock may give up waiting for the panels, which is another test.
+    const auto patience = qScopeGuard([timeout = std::exchange(krema::DockView::firstReportTimeoutMs, 4 * kTimeoutMs)] {
+        krema::DockView::firstReportTimeoutMs = timeout;
+    });
     QTemporaryDir dir;
     app().model->setPinnedLaunchers(crowd(dir, 20));
     settings->setIconSize(96);
@@ -1471,13 +1490,17 @@ TEST_CASE("Opening a closed app again leaves a long dock alone", "[panel-margin]
     };
     REQUIRE(QTest::qWaitFor(
         [&] {
-            return view->isExposed() && recent->rowCount() == 1;
+            return view->isExposed() && recent->rowCount() == 1 && slots() == 21;
         },
         kTimeoutMs));
-    QTest::qWait(300);
     const int before = slots();
-    const int size = view->iconSize();
+    const int size = krema::fittingIconSize(96, before, settings->iconSpacing(), 0, kDockPadding, view->screen()->geometry().width());
     REQUIRE(size < 96);
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            return view->iconSize() == size;
+        },
+        kTimeoutMs));
 
     int most = before;
     QList<int> sizes;
@@ -1539,7 +1562,7 @@ TEST_CASE("A long dock appears although KWin does not answer", "[panel-margin][s
 {
     HelperProcess dock({QLatin1String(kSilentArg)}, QProcessEnvironment::systemEnvironment());
     REQUIRE(dock.waitForStarted());
-    CHECK(dock.result() == 0);
+    CHECK(dock.result(4 * kTimeoutMs) == 0);
 }
 
 // The docks go when the monitor mode changes, and new ones come.
@@ -3197,13 +3220,23 @@ TEST_CASE("KWin stops following the pointer with the last dock that waits for it
         pointer.moveTo(inside);
         return shown;
     };
+    // KWin answers a query after it has sent what the movements before caused.
     const auto reported = [&] {
         const auto before = reports.count();
-        pointer.moveTo(outermost);
-        QTest::qWait(150);
-        pointer.moveTo(inside);
-        QTest::qWait(150);
+        for (const QPoint &place : {outermost, inside}) {
+            pointer.moveTo(place);
+            REQUIRE(KWinQuery::instance().snapshot());
+        }
         return reports.count() > before;
+    };
+    // The script that follows the pointer may still run for a moment.
+    const auto fallsSilent = [&] {
+        return QTest::qWaitFor(
+                   [&] {
+                       return !reported();
+                   },
+                   kTimeoutMs)
+            && !reported();
     };
     const auto setMode = [s](krema::DockPlatform::VisibilityMode mode) {
         s->setVisibilityMode(static_cast<int>(mode));
@@ -3219,8 +3252,7 @@ TEST_CASE("KWin stops following the pointer with the last dock that waits for it
 
     other.reset();
     CHECK_FALSE(watcher->cursorPos());
-    QTest::qWait(200);
-    CHECK_FALSE(reported());
+    CHECK(fallsSilent());
     CHECK_FALSE(watcher->cursorPos());
     {
         // The panels are still followed.
@@ -3243,8 +3275,7 @@ TEST_CASE("KWin stops following the pointer with the last dock that waits for it
 
     // The dock goes, as with its monitor.
     manager.reset();
-    QTest::qWait(200);
-    CHECK_FALSE(reported());
+    CHECK(fallsSilent());
 }
 
 // An output can be resized or moved under a resting pointer: the new geometry

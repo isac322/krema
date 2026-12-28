@@ -1787,9 +1787,22 @@ QStringList crowd(const QTemporaryDir &dir, int count)
 /// window of the previous test leaves it only a moment later.
 bool rowBecomes(const krema::DockView *view, int slots)
 {
-    return QTest::qWaitFor([&] {
-        return view->rootObject()->property("_slotCount").toInt() == slots;
-    });
+    return QTest::qWaitFor(
+        [&] {
+            return view->rootObject()->property("_slotCount").toInt() == slots;
+        },
+        kTimeoutMs);
+}
+
+/// Waits until the icons of @p view have @p size: a fit follows its cause in a
+/// later turn of the event loop, and one turn can take long on a busy machine.
+bool sizeBecomes(const krema::DockView *view, int size)
+{
+    return QTest::qWaitFor(
+        [&] {
+            return view->iconSize() == size;
+        },
+        kTimeoutMs);
 }
 } // namespace
 
@@ -1810,17 +1823,17 @@ TEST_CASE("A dock too long for its screen shrinks its icons unless they keep the
     QPointer<DockShell> shell = app().manager->primaryShell();
     REQUIRE(shell);
     auto *view = shell->view();
-    REQUIRE(QTest::qWaitFor([&] {
-        return view->iconSize() == 64;
-    }));
+    REQUIRE(sizeBecomes(view, 64));
     const int slots = view->screen()->geometry().width() / 40;
     // KWin's answer to the size before can come after the new one is set.
     int depth = 0;
-    REQUIRE(QTest::qWaitFor([&] {
-        const int before = std::exchange(depth, view->height());
-        QTest::qWait(300);
-        return before == depth && view->height() == depth;
-    }));
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            const int before = std::exchange(depth, view->height());
+            QTest::qWait(300);
+            return before == depth && view->height() == depth;
+        },
+        kTimeoutMs));
     CAPTURE(depth);
     QSignalSpy resized(view, &krema::DockView::iconSizeChanged);
 
@@ -1831,25 +1844,29 @@ TEST_CASE("A dock too long for its screen shrinks its icons unless they keep the
     CHECK(resized.isEmpty());
 
     settings->setShrinkToFit(true);
-    REQUIRE(QTest::qWaitFor([&] {
-        return resized.count() == 1;
-    }));
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            return resized.count() == 1;
+        },
+        kTimeoutMs));
     const int fitted = view->iconSize();
     CHECK(fitted < 40);
     CHECK(slots * fitted + (slots - 1) * settings->iconSpacing() < view->screen()->geometry().width());
     CHECK(view->rootObject()->property("_iconSize").toInt() == fitted);
-    CHECK(QTest::qWaitFor([&] {
-        return view->height() < depth;
-    }));
+    CHECK(QTest::qWaitFor(
+        [&] {
+            return view->height() < depth;
+        },
+        kTimeoutMs));
 
     // Fewer icons grow back, up to the set size.
     app().model->setPinnedLaunchers(crowd(dir, 3));
-    REQUIRE(QTest::qWaitFor([&] {
-        return view->iconSize() == 64;
-    }));
-    QTest::qWaitFor([&] {
-        return view->height() == depth;
-    });
+    REQUIRE(sizeBecomes(view, 64));
+    QTest::qWaitFor(
+        [&] {
+            return view->height() == depth;
+        },
+        kTimeoutMs);
     CHECK(view->height() == depth);
 }
 
@@ -1875,9 +1892,7 @@ TEST_CASE("Restoring and undoing several settings resizes a crowded dock once", 
     REQUIRE(shell);
     auto *view = shell->view();
     REQUIRE(rowBecomes(view, 30));
-    REQUIRE(QTest::qWaitFor([&] {
-        return view->iconSize() == 96;
-    }));
+    REQUIRE(sizeBecomes(view, 96));
     QTest::qWait(200);
 
     krema::SettingsHistory history(settings);
@@ -1887,13 +1902,16 @@ TEST_CASE("Restoring and undoing several settings resizes a crowded dock once", 
         sizes.append(view->iconSize());
     });
     history.restoreDefaults({QStringLiteral("IconSize"), QStringLiteral("IconSpacing"), QStringLiteral("ShrinkToFit")});
-    QTest::qWait(200);
     CHECK(settings->shrinkToFit());
-    CHECK(sizes.size() == 1);
-    CHECK(view->iconSize() < settings->iconSize());
+    const int fitted = krema::fittingIconSize(settings->iconSize(), 30, settings->iconSpacing(), 0, 8, view->screen()->geometry().width());
+    REQUIRE(fitted < settings->iconSize());
+    CHECK(sizeBecomes(view, fitted));
+    QTest::qWait(200); // for a second change
+    CHECK(sizes == QList<int>{fitted});
 
     sizes.clear();
     history.undo();
+    CHECK(sizeBecomes(view, 96));
     QTest::qWait(200);
     CHECK(sizes == QList<int>{96});
 }
@@ -1942,26 +1960,28 @@ TEST_CASE("Closed apps and the Trash count in a crowded dock", "[settings][shrin
     const auto sizeFor = [&](int icons) {
         return krema::fittingIconSize(96, icons, settings->iconSpacing(), 0, 8, view->screen()->geometry().width());
     };
-    QTest::qWait(200);
-    REQUIRE(view->iconSize() == sizeFor(others + 10));
+    REQUIRE(sizeBecomes(view, sizeFor(others + 10)));
 
     QList<int> sizes;
     QObject::connect(view, &krema::DockView::iconSizeChanged, recent, [&] {
         sizes.append(view->iconSize());
     });
     app().model->setTrashVisible(true);
-    QTest::qWait(200);
+    CHECK(sizeBecomes(view, sizeFor(others + 11)));
+    QTest::qWait(200); // for a second change
     CHECK(slots() == others + 11);
     CHECK(sizes == QList<int>{sizeFor(others + 11)});
 
     sizes.clear();
     recent->setLimit(6);
+    CHECK(sizeBecomes(view, sizeFor(others + 7)));
     QTest::qWait(200);
     CHECK(slots() == others + 7);
     CHECK(sizes == QList<int>{sizeFor(others + 7)});
 
     sizes.clear();
     recent->setLimit(10);
+    CHECK(sizeBecomes(view, sizeFor(others + 11)));
     QTest::qWait(200);
     CHECK(sizes == QList<int>{sizeFor(others + 11)});
     QObject::disconnect(view, &krema::DockView::iconSizeChanged, recent, nullptr);

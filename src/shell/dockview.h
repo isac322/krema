@@ -69,6 +69,10 @@ class DockView : public QQuickView
     Q_PROPERTY(QQuickItem *dragLayer READ dragLayer NOTIFY dragLayerChanged)
 
 public:
+    /// How long the first show of a long dock waits for KWin's report of the
+    /// panels. Tests set it where they depend on that report.
+    static inline int firstReportTimeoutMs = 300;
+
     explicit DockView(std::unique_ptr<DockPlatform> platform, KremaSettings *settings, QWindow *parent = nullptr);
     ~DockView() override;
 

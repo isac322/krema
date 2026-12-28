@@ -167,11 +167,10 @@ void DockView::initialize(QAbstractItemModel *tasksModel,
     // A long dock comes up once the panels beside it are known, or its icons
     // would change their size right after. KWin answers within a few
     // milliseconds; one that does not must not keep the dock away.
-    constexpr int kFirstReportMs = 300;
     m_awaitingPanels = true;
     connect(m_fitWatcher.get(), &KWinPanelWatcher::panelsChanged, this, &DockView::endPanelWait);
     connect(m_fitWatcher.get(), &KWinPanelWatcher::availableChanged, this, &DockView::endPanelWait);
-    QTimer::singleShot(kFirstReportMs, this, &DockView::endPanelWait);
+    QTimer::singleShot(firstReportTimeoutMs, this, &DockView::endPanelWait);
 }
 
 void DockView::endPanelWait()

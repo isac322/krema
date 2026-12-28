@@ -165,14 +165,18 @@ function isSame(a, b) {
 /// place on the panel of `a` that is closest to its own.
 function between(a, b, progress) {
     const mix = (from, to) => from + (to - from) * progress
+    // Lengths change evenly in pixels. Counted in icons that change size too,
+    // the panel would be longer on the way than at both ends.
+    const size = mix(a.size, b.size)
+    const along = (from, to) => mix(from * a.size, to * b.size) / size
     const inside = (x, width) => Math.max(0, Math.min(x, a.length - width))
     const place = (from, to) => !to ? null
-        : { x: mix(from ? from.x : inside(to.x, to.width), to.x), width: mix(from ? from.width : Math.min(to.width, a.length), to.width) }
-    const result = { size: mix(a.size, b.size), start: mix(a.start, b.start), length: mix(a.length, b.length), x: {}, dividers: {}, zones: {} }
+        : { x: along(from ? from.x : inside(to.x, to.width), to.x), width: along(from ? from.width : Math.min(to.width, a.length), to.width) }
+    const result = { size: size, start: mix(a.start, b.start), length: along(a.length, b.length), x: {}, dividers: {}, zones: {} }
     let start = NaN // of the item in front; the keys are in the order of the dock
     for (const key in b.x) {
         start = key in a.x ? a.x[key] : isNaN(start) ? inside(b.x[key], 1) : start
-        result.x[key] = mix(start, b.x[key])
+        result.x[key] = along(start, b.x[key])
     }
     for (const name in b.dividers) result.dividers[name] = place(a.dividers[name], b.dividers[name])
     for (const name in b.zones) result.zones[name] = place(a.zones[name], b.zones[name])

@@ -98,10 +98,13 @@ DesktopStage {
     property var _to: _target // replaced on the first change
     property real _progress: 1
     Glide { id: progressGlide; target: stage; property: "_progress"; to: 1 }
+    function _settle() {
+        progressGlide.stop()
+        _progress = 1
+    }
     on_TargetChanged: {
         if (_pulled || !_glides) {
-            progressGlide.stop()
-            _progress = 1
+            _settle()
         } else if (!DockItems.isSame(_to, _target)) {
             _from = drawn
             _progress = 0
@@ -223,6 +226,10 @@ DesktopStage {
 
     function _drag(item, point) {
         if (!dragged) {
+            // The places are those of the icons at rest.
+            _settle()
+            lagGlide.stop()
+            _lag = 0
             // Nothing but the scrolling changes them before the item is let go.
             _dragPlaces = DockItems.places(zones, item).map(place => {
                 const moved = _measured(DockItems.withItemAt(zones, item, place), {})

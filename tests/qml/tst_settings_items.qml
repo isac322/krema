@@ -50,6 +50,8 @@ Item {
             ++seen
             lengths.push(panel.width)
             const left = panel.mapToItem(stage, 0, 0).x
+            if (stage._overflow <= 0 && (left < stage._side - 0.01 || left + panel.width > stage.width - stage._side + 0.01))
+                strays.push("panel " + left.toFixed(1) + ".." + (left + panel.width).toFixed(1) + " in frame " + seen + ", stage " + stage.width)
             const check = (what, from, to) => {
                 if (from < left - 0.01 || to > left + panel.width + 0.01)
                     strays.push(what + " " + from.toFixed(1) + ".." + to.toFixed(1) + " in frame " + seen + ", panel " + left.toFixed(1) + ".." + (left + panel.width).toFixed(1))
@@ -188,6 +190,10 @@ Item {
                                         { pinnedLaunchers: apps, showTrash: true, appMenuEnabled: true, showRecentApps: true }]
                 ]) rows.push({ tag: tag + (crowded ? ", crowded" : ""), apps: apps, there: change(there), back: change(back) })
             }
+            // As long before as after, with icons of another size.
+            rows.push({ tag: "full stage", apps: many.slice(0, 8), there: change({ recentAppsCount: 10 }), back: change({ recentAppsCount: 1 }), room: 600,
+                        values: { iconSize: 50, iconSpacing: 5, showTrash: false, appMenuEnabled: false, backgroundPlayers: false,
+                                  separateLaunchers: false, separateRest: false } })
             return rows
         }
 
@@ -195,7 +201,14 @@ Item {
         // in no frame is a part past an end of the panel.
         function test_partsStayBetweenTheEnds(data) {
             Object.assign(DockSettings, { showTrash: true, appMenuEnabled: true, showRecentApps: true, recentAppsCount: 1, backgroundPlayers: true,
-                                          separateLaunchers: true, separateRest: true, pinnedLaunchers: data.apps })
+                                          separateLaunchers: true, separateRest: true, pinnedLaunchers: data.apps }, data.values)
+            if (data.room) {
+                // The margins of the page depend on its width.
+                tryVerify(() => {
+                    page.width -= stage._room - data.room
+                    return stage._room === data.room
+                })
+            }
             wait(400)
             Object.assign(ends, { stage: stage, panel: T.findFirst(stage, o => o.isDark !== undefined), seen: 0, strays: [], lengths: [] })
             ends.start()
@@ -250,6 +263,30 @@ Item {
             }
             keyClick(Qt.Key_Backtab)
             verify(handles[0].activeFocus)
+        }
+
+        // The icons still glide to a smaller size when one is picked up: from
+        // then on they stand where it can be dropped.
+        function test_dragDuringAGlide() {
+            DockSettings.showRecentApps = true
+            DockSettings.recentAppsCount = 1
+            wait(400)
+            const large = stage.layout.size
+            const from = centre(item("Konsole"))
+            DockSettings.recentAppsCount = 10
+            verify(stage.layout.size < large && stage.drawn.size > stage.layout.size, "no glide")
+            mousePress(root, from.x, from.y)
+            mouseMove(root, from.x + 15, from.y, -1, Qt.LeftButton)
+            verify(stage.dragged)
+            compare(stage.drawn.size, stage.layout.size)
+
+            // Dropped on Firefox, it gets the place where Firefox is.
+            const place = Object.keys(stage.layout.x).indexOf("pinned:applications:firefox.desktop")
+            const x = stage._side + stage.layout.x["pinned:applications:firefox.desktop"] + stage.layout.size / 2
+            const target = stage.mapToItem(root, x, 0).x
+            mouseMove(root, target, from.y, -1, Qt.LeftButton)
+            mouseRelease(root, target, from.y)
+            compare(DockSettings.pinnedLaunchers.indexOf("applications:konsole.desktop"), place)
         }
 
         function test_dragReordersPinnedApps() {

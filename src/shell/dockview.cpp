@@ -285,10 +285,10 @@ int DockView::shadowOverflow(int iconSize) const
 
 int DockView::iconShadowOverflow() const
 {
-    return iconShadowOverflow(iconSize());
+    return iconShadowOverflow(iconSize(), animationOverflowHeight());
 }
 
-int DockView::iconShadowOverflow(int iconSize) const
+int DockView::iconShadowOverflow(int iconSize, int iconReach) const
 {
     if (!m_settings->shadowEnabled() || m_settings->shadowIntensity() <= 0) {
         return 0;
@@ -297,7 +297,7 @@ int DockView::iconShadowOverflow(int iconSize) const
     const int light = isVertical() ? m_settings->shadowLightX() : m_settings->shadowLightY();
     const bool towardsOrigin = m_edge == DockPlatform::Edge::Bottom || m_edge == DockPlatform::Edge::Right;
     return krema::iconShadowOverflowHeight(iconSize + s_padding * 2,
-                                           krema::animationOverflowHeight(iconSize, s_padding, maxZoomFactor(iconSize)),
+                                           iconReach,
                                            towardsOrigin ? -light : light,
                                            m_settings->shadowLightZ(),
                                            panelElevation(),
@@ -548,7 +548,11 @@ void DockView::setRow(int slots, int spacing, const QList<int> &dividers)
 {
     m_rowSlots = slots;
     m_rowSpacing = spacing;
+    const bool hadDividers = !m_rowDividers.isEmpty();
     m_rowDividers = dividers;
+    if (hadDividers == dividers.isEmpty() && m_resizedIconSize == 0 && m_surfaceFloatingPadding >= 0) {
+        updateSize();
+    }
     scheduleFit();
 }
 
@@ -584,7 +588,7 @@ bool DockView::event(QEvent *event)
         break;
     case QEvent::DevicePixelRatioChange:
         Q_EMIT displayScaleChanged();
-        if (iconShadowOverflow() > 0) {
+        if (iconShadowOverflow() > 0 || !m_rowDividers.isEmpty()) {
             updateSize();
         }
         break;
@@ -731,9 +735,7 @@ void DockView::resizeIcons(int size)
 {
     const KConfigSkeletonItem *item = m_settings->findItem(QStringLiteral("IconSize"));
     size = std::clamp(size, item->minValue().toInt(), item->maxValue().toInt());
-    if (std::exchange(m_resizedIconSize, size) == 0) {
-        updateSize();
-    }
+    m_resizedIconSize = size;
     fitIcons();
 }
 
@@ -755,13 +757,23 @@ void DockView::finishIconResize(bool keep)
     updateSize();
 }
 
-int DockView::surfaceDepth(int iconSize) const
+int DockView::resizeDepth() const
 {
-    int depth = krema::surfaceHeight(iconSize, s_padding, maxZoomFactor(iconSize), tooltipReserve(), m_surfaceFloatingPadding, shadowOverflow(iconSize));
-    if (const int iconShadow = iconShadowOverflow(iconSize); iconShadow > 0) {
-        const int needed = iconSize + s_padding * 2 + iconShadow + m_surfaceFloatingPadding;
-        depth += krema::wholeDevicePixels(std::max(0, needed - depth), displayScale());
+    if (m_rowDividers.isEmpty()) {
+        return 0;
     }
+    const int largest = m_settings->findItem(QStringLiteral("IconSize"))->maxValue().toInt();
+    // Nothing magnifies or has a tooltip meanwhile.
+    const int bounce = krema::animationOverflowHeight(largest, s_padding, 1.0);
+    return largest + s_padding * 2 + m_surfaceFloatingPadding + std::max({bounce, shadowOverflow(largest), iconShadowOverflow(largest, bounce)});
+}
+
+int DockView::surfaceDepth() const
+{
+    const int iconSize = m_iconSize;
+    int depth = krema::surfaceHeight(iconSize, s_padding, maxZoomFactor(), tooltipReserve(), m_surfaceFloatingPadding, shadowOverflow());
+    const int needed = std::max(iconSize + s_padding * 2 + iconShadowOverflow() + m_surfaceFloatingPadding, resizeDepth());
+    depth += krema::wholeDevicePixels(std::max(0, needed - depth), displayScale());
     // What the reserve for bouncing icons and the shadow adds past the screen
     // is never seen, but would cost graphics memory.
     const QSize screenSize = screen() ? screen()->geometry().size() : QSize();
@@ -781,8 +793,10 @@ void DockView::updateSize()
     }
     m_appliedIconShadow = iconShadowOverflow();
     const bool resizing = m_resizedIconSize > 0;
-    // One depth for the whole gesture: that of the largest icons.
-    const int h = surfaceDepth(resizing ? m_settings->findItem(QStringLiteral("IconSize"))->maxValue().toInt() : iconSize);
+    // The pointer's positions count from the far side of the surface at the
+    // bottom and right edges, and nothing tells which size they were sent for.
+    // So it keeps its depth while they set the icon size; resizeDepth() is there.
+    const int h = resizing ? (isVertical() ? width() : height()) : surfaceDepth();
     if (isVertical()) {
         // Vertical dock: h becomes width
         resize(h, surfaceLength());

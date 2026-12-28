@@ -255,9 +255,11 @@ protected:
 
 private:
     void updateCompositorEffects();
-    /// Depth of the surface for icons of @p iconSize, whatever they are now.
-    [[nodiscard]] int surfaceDepth(int iconSize) const;
-    [[nodiscard]] int iconShadowOverflow(int iconSize) const;
+    [[nodiscard]] int surfaceDepth() const;
+    /// What a dock that is resized from a divider needs at most; 0 without one.
+    [[nodiscard]] int resizeDepth() const;
+    /// @p iconReach: how far an icon gets past the panel.
+    [[nodiscard]] int iconShadowOverflow(int iconSize, int iconReach) const;
     [[nodiscard]] int shadowOverflow(int iconSize) const;
     [[nodiscard]] qreal maxZoomFactor(int iconSize) const;
     /// The size to show if it fits: that of the settings, or of a resize.

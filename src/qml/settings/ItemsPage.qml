@@ -232,12 +232,18 @@ SettingsPage {
                 text: i18n("Pin an app…")
                 description: i18n("Always in the dock, running or not")
                 previewHeight: page._tileHeight
-                onChosen: picker.visible ? picker.close() : picker.open()
+                onChosen: {
+                    if (picker.visible) {
+                        picker.close()
+                        return
+                    }
+                    picker.excluded = page.pinnedApps()
+                    picker.open()
+                }
 
                 AppPicker {
                     id: picker
                     parent: pinCard
-                    excluded: page.pinnedApps()
                     onPicked: launcher => page.pin(launcher)
                 }
 

@@ -2546,30 +2546,18 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             tryVerify(() => dock.Window.window.active)
         }
 
-        function test_quickPullCountsInFull_data() {
-            return [{ tag: "with the pointer known late", late: true }, { tag: "at once", late: false }]
-        }
-
-        // The surface grows at the press. The compositor sends positions on the
-        // old one until it has seen that, and none of the way is lost.
-        function test_quickPullCountsInFull(data) {
+        // Only motion starts a pull: a release repeats the last position, which
+        // may be one of before the surface changed.
+        function test_releaseStartsNoResize() {
             const dock = makeSectionedDock()
             const line = separatorOf(dock)
             const p = line.mapToItem(stage, line.width / 2, line.height / 2)
             mouseMove(stage, p.x, p.y)
             mousePress(stage, p.x, p.y, Qt.LeftButton)
-            const grown = 120
-            dock.anchors.fill = undefined
-            dock.height += grown // its top stays: positions are the old ones
-            if (data.late) {
-                mouseMove(stage, p.x, p.y - 14, -1, Qt.LeftButton)
-                tryCompare(DockView, "iconSize", 62)
-            }
-            dock.y -= grown // now its bottom is where it was
-            mouseMove(stage, p.x, p.y - 30, -1, Qt.LeftButton)
-            tryCompare(DockView, "iconSize", 78)
-            mouseRelease(stage, p.x, p.y - 30, Qt.LeftButton)
-            compare(DockSettings.iconSize, 78)
+            compare(DockView._resized, 0, "the surface may depend on it")
+            mouseRelease(stage, p.x, p.y - 28, Qt.LeftButton)
+            compare(DockView.iconSize, 48)
+            compare(DockSettings.iconSize, 48)
         }
 
         // Magnified in place, an icon that is no neighbor of the line covers it.

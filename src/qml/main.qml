@@ -295,14 +295,8 @@ Item {
 
     onXChanged: scheduleDelegateGeometryRefresh()
     onYChanged: scheduleDelegateGeometryRefresh()
-    onWidthChanged: {
-        _surfaceResized()
-        scheduleDelegateGeometryRefresh()
-    }
-    onHeightChanged: {
-        _surfaceResized()
-        scheduleDelegateGeometryRefresh()
-    }
+    onWidthChanged: scheduleDelegateGeometryRefresh()
+    onHeightChanged: scheduleDelegateGeometryRefresh()
     Component.onCompleted: scheduleDelegateGeometryRefresh()
 
     function announceLaunch(name) {
@@ -695,16 +689,14 @@ Item {
     property bool _resizeEnding: false
     property int _resizeFrom: 0
     property real _resizeStart: 0 // distance from the screen edge that stands for _resizeFrom
-    property real _resizeLast: 0 // the last distance
-    property real _knownDepth: 0 // of the surface, as the last position was sent for
     property int _resizeTo: 0
-    property double _resizeSettled: 0 // from when positions belong to the new surface, in ms
     on_ResizingChanged: DockVisibility.setDragActive(_dragActive || _resizing)
     // The pictures stay loaded as they are while they have enough pixels.
     readonly property int _loadSize: !_resizing ? _iconSize
         : _iconSize <= _resizeFrom * Math.max(1, _maxZoomFactor) ? _resizeFrom : 96 // the largest size
 
-    // The surface is anchored to the screen edge, so this holds at any depth.
+    // The surface keeps its size while a divider is pressed (DockView::updateSize()),
+    // so all positions of a pull count from the same place.
     function _edgeDistance(x, y) {
         switch (DockView.edge) {
         case 0: return y
@@ -718,9 +710,6 @@ Item {
         _pressConsumed = true
         _dividerPressed = true
         _resizeStart = _edgeDistance(x, y)
-        _resizeLast = _resizeStart
-        _knownDepth = _surfaceDepth
-        DockView.resizeIcons(_iconSize) // makes room for larger icons, before the drag
     }
 
     function _beginResize() {
@@ -733,27 +722,8 @@ Item {
         PreviewController.hidePreview()
     }
 
-    readonly property real _surfaceDepth: DockView.isVertical ? width : height
-    function _surfaceResized() {
-        if (_dividerPressed) _resizeSettled = Date.now() + 250
-    }
-
-    // The surface grows once when a divider is pressed. Positions sent before the
-    // compositor has seen that are measured on the old one, whose far side they
-    // count from at the bottom and right edges. Nothing tells them apart but
-    // where they are: the pointer does not jump by what the surface grew.
-    function _resizeDistance(x, y) {
-        const distance = _edgeDistance(x, y)
-        const grown = DockView.edge === 1 || DockView.edge === 3 ? _surfaceDepth - _knownDepth : 0
-        const isOld = grown !== 0 && Date.now() < _resizeSettled
-            && Math.abs(distance - grown - _resizeLast) < Math.abs(distance - _resizeLast)
-        if (!isOld) _knownDepth = _surfaceDepth
-        _resizeLast = isOld ? distance - grown : distance
-        return _resizeLast
-    }
-
     function _updateResize(x, y) {
-        const distance = _resizeDistance(x, y)
+        const distance = _edgeDistance(x, y)
         if (!_resizing) {
             // A click changes nothing.
             if (Math.abs(distance - _resizeStart) < Application.styleHints.startDragDistance) return
@@ -770,10 +740,7 @@ Item {
     function _endResize(keep) {
         if (!_dividerPressed) return
         _dividerPressed = false
-        if (!_resizing) {
-            DockView.finishIconResize(false)
-            return
-        }
+        if (!_resizing) return
         if (keep) _applyResize()
         _resizeEnding = true // the last change of the layout does not animate either
         _resizing = false
@@ -1708,7 +1675,7 @@ Item {
         onReleased: function(mouse) {
             if (mouse.button !== Qt.LeftButton) return
             root._releasePress()
-            if (root._dividerPressed) root._updateResize(mouse.x, mouse.y)
+            if (root._resizing) root._updateResize(mouse.x, mouse.y)
             root._endResize(true)
             if (!root._dragActive) return
             root._moveDrag(mouse.x, mouse.y)  // rows may have gone since the last motion

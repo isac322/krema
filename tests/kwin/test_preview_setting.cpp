@@ -1131,15 +1131,14 @@ TEST_CASE("The dock surface keeps its depth while the icons are resized", "[dock
     const auto depth = [dock, edge] {
         return edge == 2 ? dock->width() : dock->height();
     };
+    dock->setRow(2, settings->iconSpacing(), {27});
     const int before = depth();
-    dock->resizeIcons(48);
-    const int during = depth();
-    CHECK(during >= before);
+    CHECK(before >= 96 + 2 * 8 + dock->floatingPadding() + dock->shadowOverflow());
     for (const int size : {24, 40, 64, 96, 50}) {
         INFO("icons of " << size);
         dock->resizeIcons(size);
         CHECK(dock->iconSize() == size);
-        CHECK(depth() == during);
+        CHECK(depth() == before);
     }
     dock->finishIconResize(false);
     CHECK(depth() == before);

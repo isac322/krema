@@ -61,6 +61,7 @@ DesktopStage {
 
     property var dragged: null
     property var dragPlace: null
+    property var _dragPlaces: [] // { place, x: centre of the item there, before scrolling }
     property bool dragOutside: false
     property point dragPoint // centre of the dragged icon
     onZonesChanged: {
@@ -184,6 +185,13 @@ DesktopStage {
     }
 
     function _drag(item, point) {
+        if (!dragged) {
+            // Nothing but the scrolling changes them before the item is let go.
+            _dragPlaces = DockItems.places(zones, item).map(place => {
+                const moved = _measured(DockItems.withItemAt(zones, item, place), {})
+                return { place: place, x: moved.x[item.key] + moved.size / 2 }
+            })
+        }
         dragged = item
         dragPoint = point
         const distance = Math.max(panel.y - point.y, point.y - panel.y - panel.height)
@@ -194,10 +202,7 @@ DesktopStage {
         const aside = item.kind !== "pinned" || _overflow > 0 ? 0 : Math.max(start - point.x, point.x - start - layout.length)
         dragOutside = canRemove(item)
             && (distance > layout.size * (dragOutside ? 0.1 : 0.35) || aside > layout.size * (dragOutside ? 0.7 : 1))
-        dragPlace = DockItems.closest(DockItems.places(zones, item), point.x - _side, place => {
-            const moved = _arranged(DockItems.withItemAt(zones, item, place), {})
-            return moved.x[item.key] + moved.size / 2
-        })
+        dragPlace = DockItems.closest(_dragPlaces, point.x - _side + _offset, candidate => candidate.x)?.place ?? null
     }
 
     function cancelDrag() {
@@ -307,8 +312,12 @@ DesktopStage {
         path: percent => Qt.point(stage.marginEdge(divider, percent, 1), 0)
         centerX: stage.marginEdge(divider, margin, 1)
         centerY: panel.y - 16
-        onMoved: percent => stage.setMargin(divider, Math.round(percent))
-        onActiveFocusChanged: if (activeFocus && !pressed) stage._reveal(centerX - width / 2, width)
+        onMoved: percent => {
+            stage.setMargin(divider, Math.round(percent))
+            keepVisible()
+        }
+        onActiveFocusChanged: keepVisible()
+        function keepVisible() { if (activeFocus && !pressed) stage._reveal(centerX - width / 2, width) }
         // Its own drag; the space between the zones holds the divider itself.
         onPressedChanged: {
             if (!pressed) stage._pulled = null
@@ -718,8 +727,13 @@ DesktopStage {
             path: count => Qt.point(endAt(count), 0)
             centerX: endAt(DockSettings.recentAppsCount)
             centerY: panel.y + panel.height + 14
-            onMoved: count => DockSettings.recentAppsCount = Math.round(count)
-            onActiveFocusChanged: if (activeFocus && !pressed) stage._reveal(centerX - width / 2, width)
+            onMoved: count => {
+                DockSettings.recentAppsCount = Math.round(count)
+                keepVisible()
+            }
+            onActiveFocusChanged: keepVisible()
+            // Not under the pointer, which would lose it.
+            function keepVisible() { if (activeFocus && !pressed) stage._reveal(centerX - width / 2, width) }
         }
 
         // --- Scrolling ---

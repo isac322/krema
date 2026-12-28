@@ -136,6 +136,17 @@ Item {
             tryVerify(() => shown("applications:app119.desktop"))
             tryVerify(() => !shown("applications:app0.desktop"))
 
+            // Also for a handle that the keys move away.
+            DockSettings.recentAppsCount = 1
+            DockSettings.showRecentApps = true
+            const handle = control("Recent apps to keep")
+            handle.forceActiveFocus(Qt.TabFocusReason)
+            for (const [key, count] of [[Qt.Key_End, 10], [Qt.Key_Home, 1]]) {
+                keyClick(key)
+                compare(DockSettings.recentAppsCount, count)
+                verify(handle.centerX > 0 && handle.centerX < stage.width, "at " + count)
+            }
+
             item("applications:app60.desktop").forceActiveFocus(Qt.TabFocusReason)
             tryVerify(() => shown("applications:app60.desktop"))
         }

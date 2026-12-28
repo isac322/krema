@@ -89,6 +89,17 @@ QString localEntry(const QUrl &url)
     return path;
 }
 
+/// Two KIO workers that create the home trash at once break one of them: it then
+/// refuses everything until KIO ends it, minutes later.
+void createHomeTrash()
+{
+    const QString trash = TrashManager::homeTrash();
+    QDir().mkpath(QFileInfo(trash).path());
+    for (const char *folder : {"", "/info", "/files"}) {
+        QDir().mkdir(trash + QLatin1String(folder), QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
+    }
+}
+
 void startWithNotifiedErrors(KJob *job)
 {
     job->setUiDelegate(new PlainTextErrors);
@@ -119,6 +130,10 @@ void TrashManager::setActive(bool active)
         delete std::exchange(m_keys, nullptr);
         return;
     }
+
+    // Before any worker of ours can start. Not again later: the directory that
+    // holds the trash may be on a drive that is away.
+    createHomeTrash();
 
     m_keys = new KModifierKeyInfo(this);
     connect(m_keys, &KModifierKeyInfo::keyPressed, this, [this](Qt::Key key) {

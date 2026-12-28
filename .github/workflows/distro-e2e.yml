@@ -22,8 +22,9 @@
 # @pytest.mark.outputs(n) topology (n >= 2) and runs the matching tests in
 # n-output sessions of the same worker pool.
 #
-# Scope: a pull request runs the whole suite on one target, one case of each
-# test on a few more, and the smoke test on the others (tests/distro/plan.py).
+# Scope: a pull request runs the whole suite on one target, half of it in each
+# of two jobs, one case of each test on a few more, and the smoke test on the
+# others (tests/distro/plan.py).
 # Every other event runs the whole suite on every target.
 #
 # ccache: the package build compiles through ccache (KREMA_CCACHE_DIR),
@@ -186,6 +187,7 @@ jobs:
         with:
           target: ${{ matrix.targets[0] }}
           scope: ${{ matrix.scope }}
+          part: ${{ matrix.part }}
           versions: ${{ matrix.versions[matrix.targets[0]] }}
 
       - name: ${{ matrix.targets[1] || 'No second target' }}

@@ -89,11 +89,25 @@ class Jobs(unittest.TestCase):
         for versions in (VERSIONS, {}, {"arch": (8, 12)}):
             with self.subTest(versions):
                 jobs = plan.jobs(plan.roles(list(VERSIONS), versions), versions)
-                self.assertEqual(Counter(target for job in jobs for target in job["targets"]), Counter(list(VERSIONS)))
+                whole = [job for job in jobs if job["part"] in ("", "1/2")]
+                self.assertEqual(Counter(target for job in whole for target in job["targets"]), Counter(list(VERSIONS)))
                 self.assertLessEqual(max(len(job["targets"]) for job in jobs), 3)
                 self.assertTrue(all(len(job["targets"]) == 1 for job in jobs if job["scope"] != "smoke"))
                 planned = {target: text for job in jobs for target, text in job["versions"].items()}
                 self.assertEqual(planned, {target: f"6.{kwin} 6.{qt}" for target, (kwin, qt) in versions.items()})
+
+    def test_only_the_main_target_runs_in_two_jobs(self) -> None:
+        unknown = {target: versions for target, versions in VERSIONS.items() if target != "debian-13"}
+        for versions, main in ((VERSIONS, "fedora-rawhide"), (VERSIONS | {"arch": (9, 12)}, "arch"), (unknown, "fedora-rawhide"), ({}, None)):
+            with self.subTest(main):
+                jobs = plan.jobs(plan.roles(list(VERSIONS), versions), versions)
+                parts = [(job["name"], job["scope"], job["part"], job["targets"]) for job in jobs if job["part"]]
+                expected = [(f"Distro E2E, part {n} of 2", "full", f"{n}/2", [main]) for n in (1, 2)] if main else []
+                self.assertEqual(parts, expected)
+                # Nothing else runs a target of theirs, and no two jobs have the same name.
+                self.assertEqual(sum(main in job["targets"] for job in jobs), len(expected))
+                names = [(job["name"], *job["targets"]) for job in jobs]
+                self.assertEqual(len(set(names)), len(names))
 
 
 class Published(unittest.TestCase):

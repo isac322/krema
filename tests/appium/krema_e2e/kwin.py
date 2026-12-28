@@ -17,6 +17,7 @@ import itertools
 import json
 import math
 import os
+import re
 import subprocess
 import tempfile
 import threading
@@ -453,6 +454,19 @@ def compositing_type() -> str:
 def can_capture() -> bool:
     """Whether ScreenShot2 and screencasting (KPipeWire thumbnails) work."""
     return compositing_type() != "QPainter"
+
+
+def loses_resize_back() -> bool:
+    """Whether this KWin has bug 459136 (fixed in 6.8.5): a maximized window
+    whose work area changes and changes back before its app has answered keeps
+    the size in between. https://bugs.kde.org/show_bug.cgi?id=459136
+
+    A distribution can have backported the fix; that is not visible here.
+    Delete this and what depends on it once no tested KWin is older than 6.8.5."""
+    info = dbus.call("org.kde.KWin", "/KWin", "org.kde.KWin", "supportInformation")
+    version = re.search(r"^KWin version: (\d+)\.(\d+)\.(\d+)", info, re.MULTILINE)
+    assert version, "supportInformation without a KWin version"
+    return tuple(map(int, version.groups())) < (6, 8, 5)
 
 
 def bounds(*rects: tuple[int, int, int, int]) -> tuple[int, int, int, int]:

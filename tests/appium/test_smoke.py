@@ -64,6 +64,9 @@ def test_tree_is_what_atspi_exposes(krema: Krema, apps: TestWindows) -> None:
                     for e in ElementTree.fromstring(krema.page_source()).iter()]
             return ours, list(over_atspi(krema))
 
+        # On a busy runner one walk over AT-SPI takes seconds: do not spend the
+        # timeout on a page that is still opening.
+        wait_stable(krema.page_source, at_rest=krema.at_rest)
         nodes, _ = wait_until(
             lambda: pair if (pair := both())[0] == pair[1] else None,
             message=lambda: "\n".join(f"{ours} over AT-SPI: {theirs}" for ours, theirs in zip(*both()) if ours != theirs),

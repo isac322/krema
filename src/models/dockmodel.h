@@ -247,8 +247,8 @@ private:
     /// The same for rows of tasksModel, leaving Trash alone.
     bool moveTaskRow(int from, int to);
     /// Put the tasks of recently closed apps that run or are pinned again in
-    /// their place.
-    void replaceRecentApps();
+    /// their place. Returns whether there were any.
+    bool replaceRecentApps();
     void scheduleTaskPartition();
     void reconcileTaskPartition();
     bool placeStartedTasksInLauncherSlots();

@@ -1927,6 +1927,63 @@ TEST_CASE("A closed app keeps its place and gives it to its next window", "[laun
     }
 }
 
+TEST_CASE("Closed apps are pinned while the task model hides their launchers for a moment", "[launch-in-place][recent]")
+{
+    const QString u = QStringLiteral("krema-inplace-unpinned-u");
+    const QString v = QStringLiteral("krema-inplace-unpinned-v");
+    bool hide = false;
+    bool hidden = false;
+    QObject watcher;
+    const auto cleanup = qScopeGuard([&] {
+        hide = false;
+        model().recentApps()->setEnabled(false);
+        model().recentApps()->setApps({});
+        configure(false);
+        CHECK(awaitLayout({QStringLiteral("L0"), QStringLiteral("L1"), QStringLiteral("L2")}));
+    });
+    REQUIRE(installDesktopEntries());
+    configure(false);
+    model().setPinnedLaunchers({launcher(kAppIds[0]), launcher(kAppIds[1])});
+    Children children;
+    // Before Plasma 6.7 a running pinned app is enough for that, inside
+    // syncLaunchers(). Later versions need help at the same point.
+    REQUIRE(children.start(kAppIds[0]));
+    REQUIRE(QTest::qWaitFor([] {
+        return windowRows() == 1;
+    }));
+    model().recentApps()->setApps({launcher(u), launcher(v)});
+    model().recentApps()->setEnabled(true);
+    REQUIRE(awaitOrder(QStringLiteral("AB(u)(v)")));
+
+    hide = GENERATE(false, true);
+    CAPTURE(hide);
+    krema::tasks::connectSignal(model().tasksModel(), "launcherListChanged", &watcher, [&] {
+        // Not for the launcher that is only added, at the end.
+        if (hide && model().pinnedLaunchers().constLast() == launcher(kAppIds[1])) {
+            hidden = true;
+            model().tasks().setProperty("filterNotMinimized", true);
+            model().tasks().setProperty("filterNotMinimized", false);
+        }
+    });
+
+    SECTION("One that is dropped on a running pinned app")
+    {
+        REQUIRE(model().moveTask(2, 0));
+        CHECK(awaitOrder(QStringLiteral("UAB(v)")));
+        CHECK(model().pinnedLaunchers() == QStringList{launcher(u), launcher(kAppIds[0]), launcher(kAppIds[1])});
+        CHECK(model().recentApps()->apps() == QStringList{launcher(v)});
+    }
+    SECTION("One after the other")
+    {
+        REQUIRE(model().moveTask(3, 0));
+        REQUIRE(model().moveTask(3, 1));
+        CHECK(awaitOrder(QStringLiteral("VUAB")));
+        CHECK(model().pinnedLaunchers() == QStringList{launcher(v), launcher(u), launcher(kAppIds[0]), launcher(kAppIds[1])});
+        CHECK(model().recentApps()->apps().isEmpty());
+    }
+    CHECK(hidden == hide);
+}
+
 TEST_CASE("A web app keeps its place under its own name", "[launch-in-place][recent]")
 {
     const auto cleanup = qScopeGuard([] {

@@ -25,17 +25,36 @@ fi
 scratch=$(mktemp -d)
 kwin_pid=
 bus_pid=
-# Must not fail: under set -e a failing kill/wait (KWin already gone) would
-# end the trap before the scratch directory is removed.
+# Prints the PIDs of what KWin and the bus leave behind: services, and KIO
+# workers, which programs start detached. All they share is the environment.
+# Looks at every thread: one can still write a file after the first has ended.
+leftovers() {
+    grep -lsFxz "KREMA_TEST_SESSION=$scratch" /proc/[0-9]*/task/*/environ | cut -d/ -f3 | sort -u
+}
+# The whole session has to end before its directory is removed: rm, and with it
+# a passed test, fails when something still writes there.
 cleanup() {
-    if [ -n "$kwin_pid" ]; then
-        kill "$kwin_pid" 2>/dev/null || true
-        wait "$kwin_pid" 2>/dev/null || true
-    fi
-    if [ -n "$bus_pid" ]; then
-        kill "$bus_pid" 2>/dev/null || true
-        wait "$bus_pid" 2>/dev/null || true
-    fi
+    trap '' INT TERM # a second one must not stop this half-way
+    # These two have nothing to save. Must not fail: under set -e a failing
+    # kill/wait (KWin already gone) would end the trap here.
+    for pid in $kwin_pid $bus_pid; do
+        kill -KILL "$pid" 2>/dev/null || true
+        wait "$pid" 2>/dev/null || true
+    done
+    # The others get SIGTERM and 5 s: xdg-document-portal has to unmount
+    # runtime/doc, and rm fails on what a killed one leaves mounted.
+    unset KREMA_TEST_SESSION # or grep finds itself
+    tries=0
+    while pids=$(leftovers) && [ -n "$pids" ]; do
+        # shellcheck disable=SC2086 # one word per PID
+        if [ "$tries" -eq 0 ]; then
+            kill $pids 2>/dev/null || true
+        elif [ "$tries" -ge 100 ]; then
+            kill -KILL $pids 2>/dev/null || true
+        fi
+        tries=$((tries + 1))
+        sleep 0.05
+    done
     rm -rf "$scratch"
 }
 trap cleanup EXIT
@@ -46,6 +65,8 @@ export XDG_CONFIG_HOME="$scratch/config"
 export XDG_DATA_HOME="$scratch/data"
 export XDG_CACHE_HOME="$scratch/cache"
 export XDG_STATE_HOME="$scratch/state"
+# Everything in the session inherits this (see leftovers).
+export KREMA_TEST_SESSION="$scratch"
 mkdir -p "$XDG_RUNTIME_DIR" "$XDG_CONFIG_HOME" "$XDG_DATA_HOME" "$XDG_CACHE_HOME" "$XDG_STATE_HOME"
 chmod 700 "$XDG_RUNTIME_DIR"
 # WAYLAND_SOCKET is an open connection and wins over WAYLAND_DISPLAY.
@@ -104,7 +125,7 @@ while [ ! -S "$XDG_RUNTIME_DIR/$socket" ]; do
 done
 
 test_status=0
-KREMA_TEST_SESSION="$scratch" WAYLAND_DISPLAY="$socket" QT_QPA_PLATFORM=wayland "$@" || test_status=$?
+WAYLAND_DISPLAY="$socket" QT_QPA_PLATFORM=wayland "$@" || test_status=$?
 if [ "$test_status" -ne 0 ]; then
     {
         printf 'Test failed (exit %s); last 200 lines of kwin_wayland log:\n' "$test_status"

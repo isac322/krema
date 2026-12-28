@@ -93,6 +93,9 @@ if(KWIN_WAYLAND_EXECUTABLE AND DBUS_DAEMON_EXECUTABLE)
             ${CMAKE_CURRENT_SOURCE_DIR}/desktop-file-name.sh $<TARGET_FILE:krema> org.example.Test
             --desktopfile org.example.Test
     )
+    add_test(NAME krema_session_cleanup
+        COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/test-session-cleanup.sh ${KREMA_RUN_WITH_KWIN}
+    )
     add_test(NAME krema_private_session
         COMMAND ${KREMA_RUN_WITH_KWIN} ${CMAKE_CURRENT_SOURCE_DIR}/appium/test-private-session.sh
     )
@@ -103,7 +106,7 @@ if(KWIN_WAYLAND_EXECUTABLE AND DBUS_DAEMON_EXECUTABLE)
                 ${CMAKE_CURRENT_SOURCE_DIR}/test-isolation.sh ${CMAKE_CURRENT_SOURCE_DIR}/notification/test-config-writer.sh
                 ${CMAKE_CURRENT_SOURCE_DIR}/appium/test-private-session.sh
     )
-    set_tests_properties(krema_private_session krema_script_test_isolation krema_cli_version_while_running krema_cli_unknown_option
+    set_tests_properties(krema_session_cleanup krema_private_session krema_script_test_isolation krema_cli_version_while_running krema_cli_unknown_option
         krema_cli_desktopfile_default krema_cli_desktopfile_option
         PROPERTIES TIMEOUT 120)
 endif()

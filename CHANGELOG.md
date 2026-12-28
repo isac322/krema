@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Fixed a window preview opening by itself, and sometimes staying open, when a window opened while the dock was used with the keyboard
 - Fixed the keyboard selection in the dock disappearing right after "Focus Dock" when the pointer had just left the dock
 - Fixed the dock covering a panel, and the keyboard selection staying after the pointer moved, once another KWin script had been turned off.
+- Fixed the Trash refusing files, sometimes for minutes, when your home had no trash folder yet (#236)
 
 ## [0.15.0] - 2026-12-27
 

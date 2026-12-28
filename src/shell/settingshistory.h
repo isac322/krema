@@ -17,9 +17,9 @@ namespace krema
 {
 
 /**
- * Undo history and defaults of all settings except PinnedLaunchers and
- * RecentApps, which change on the dock itself. Of a setting that can be changed in both places
- * it records only the changes made in Settings.
+ * Undo history and defaults of all settings except RecentApps, which changes on
+ * the dock itself. Of a setting that can be changed in both places it records
+ * only the changes made in Settings.
  *
  * Changes that follow each other quickly (a drag, a click that sets several
  * settings) form one undo step. Values are written through the KremaSettings

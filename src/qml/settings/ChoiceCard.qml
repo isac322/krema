@@ -38,8 +38,10 @@ QQC2.AbstractButton {
     /// exposed as a check box, instead of one of several options. `checked`
     /// is the requested state in onChosen.
     property bool toggle: false
+    /// The card does something instead, and is exposed as a button.
+    property bool isButton: false
     /// Name of the setting for SettingsPage.highlightSetting().
-    readonly property string settingName: toggle ? text : ""
+    readonly property string settingName: toggle || isButton ? text : ""
     property string unavailableReason
     /// Height of the thumbnail tile; children of the card fill it.
     property real previewHeight: Kirigami.Units.gridUnit * 4
@@ -76,8 +78,8 @@ QQC2.AbstractButton {
 
     // An auto-exclusive card cannot be unchecked by clicking it again, which
     // keeps the owner's Binding on `checked` intact.
-    checkable: available
-    autoExclusive: !toggle
+    checkable: available && !isButton
+    autoExclusive: !toggle && !isButton
     activeFocusOnTab: true
     focusPolicy: Qt.StrongFocus
     hoverEnabled: true
@@ -90,17 +92,17 @@ QQC2.AbstractButton {
     Layout.fillWidth: true
     Layout.fillHeight: true
 
-    Accessible.role: toggle ? Accessible.CheckBox : Accessible.RadioButton
+    Accessible.role: isButton ? Accessible.Button : toggle ? Accessible.CheckBox : Accessible.RadioButton
     Accessible.name: text
     Accessible.description: available ? description : unavailableReason
-    Accessible.checkable: true
+    Accessible.checkable: !isButton
     Accessible.checked: checked
     Accessible.onPressAction: card.activate()
     Accessible.onToggleAction: card.activate()
 
     function activate() {
         if (card.available) {
-            card.checked = !toggle || !card.checked
+            if (!isButton) card.checked = !toggle || !card.checked
             card.chosen()
         }
     }

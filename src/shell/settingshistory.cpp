@@ -46,7 +46,7 @@ SettingsHistory::SettingsHistory(KremaSettings *settings, QObject *parent)
     const auto items = m_settings->items();
     m_entries.reserve(items.size());
     for (KConfigSkeletonItem *item : items) {
-        if (item->name() == QLatin1String("PinnedLaunchers") || item->name() == QLatin1String("RecentApps")) {
+        if (item->name() == QLatin1String("RecentApps")) {
             continue;
         }
         // KConfigXT names the property after the entry, first letter lowercase.

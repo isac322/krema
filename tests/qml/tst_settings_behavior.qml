@@ -43,63 +43,6 @@ Item {
             })
         }
 
-        function test_trashIsNotOfferedInAFlatpak() {
-            DockSettings.showTrash = true
-            const row = T.findFirst(page, o => o.text === "Show Trash in the dock" && o.toggled !== undefined)
-            verify(row)
-            verify(row.enabled && row.checked)
-            verify(page.trashShown)
-            SettingsWindow.trashAvailable = false
-            verify(!row.enabled && !row.checked)
-            verify(!page.trashShown)
-            verify(row.description.indexOf("Flatpak") >= 0)
-            SettingsWindow.trashAvailable = true
-        }
-
-        function test_closedAppsArePicturedAndExcluded() {
-            const handle = T.findFirst(page, o => o.settingName === "Number of closed apps" && o.pixelsPerUnit !== undefined)
-            const excluded = T.findFirst(page, o => o.settingName === "Apps not to keep")
-            const stageApps = () => T.findFirst(page.stageItem, o => o.ownApps !== undefined).ownApps.length
-            verify(handle && excluded)
-            verify(!handle.visible && !excluded.visible)
-            const apps = stageApps()
-            DockSettings.showRecentApps = true
-            verify(handle.visible && excluded.visible)
-            compare(stageApps(), apps + 3)
-            const x = handle.centerX
-            handle.moved(5)
-            compare(DockSettings.recentAppsCount, 5)
-            compare(stageApps(), apps + 5)
-            tryVerify(() => handle.centerX > x)
-
-            const picker = T.findFirst(excluded, o => o.text === "Add App…")
-            verify(picker)
-            DockSettings.recentAppsExcluded = ["applications:org.kde.kate.desktop"]
-            const chip = T.findFirst(excluded, o => o.Accessible.name === "Keep Kate again")
-            verify(chip)
-            chip.clicked()
-            compare(DockSettings.recentAppsExcluded.length, 0)
-        }
-
-        function test_appNamesAreNoMarkup() {
-            DockSettings.showRecentApps = true
-            const excluded = T.findFirst(page, o => o.settingName === "Apps not to keep")
-            const app = SettingsWindow.markupApp
-            const button = T.findFirst(excluded, o => o.text === "Add App…")
-            button.clicked()
-            const labels = () => T.findAll(root.Window.window.contentItem, o => o.text === app.name && o.textFormat !== undefined)
-            tryVerify(() => labels().length > 0)
-            for (const label of labels()) compare(label.textFormat, Text.PlainText)
-            button.clicked()
-
-            DockSettings.recentAppsExcluded = ["applications:" + app.icon + ".desktop"]
-            const chip = T.findFirst(excluded, o => o.Accessible.name === "Keep " + app.name + " again")
-            verify(chip)
-            const texts = T.findAll(chip, o => o.textFormat !== undefined && o.text.includes("<"))
-            compare(texts.map(text => text.textFormat), [Text.PlainText])
-            verify(!chip.QQC2.ToolTip.text.includes("<"))
-        }
-
         // The ghost pointer's way to the app is measured for one stage size.
         function test_resizeEndsTheCallScene_data() {
             return [

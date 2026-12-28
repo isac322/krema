@@ -1,0 +1,288 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: 2026 Krema Contributors
+
+import QtQuick
+import QtQuick.Controls as QQC2
+import QtTest
+import com.bhyoo.krema 1.0
+import "TestUtils.js" as T
+
+// The Dock Items page: the dock on its stage, and the cards below.
+Item {
+    id: root
+    width: 900
+    height: 760
+
+    TestCase {
+        name: "SettingsItems"
+        when: windowShown
+
+        property var page: null
+        property var stage: null
+        readonly property var pins: ["dolphin", "konsole", "kate", "firefox", "systemsettings"]
+
+        function init() {
+            KremaMocks.resetAll()
+            DockSettings.backgroundPlayers = false
+            SettingsWindow.trashAvailable = true
+            const component = Qt.createComponent(Qt.resolvedUrl("../../src/qml/settings/ItemsPage.qml"))
+            compare(component.status, Component.Ready, component.errorString())
+            page = createTemporaryObject(component, root, { width: 900, height: 760 })
+            verify(page)
+            tryVerify(() => page.stageItem !== null)
+            stage = page.stageItem
+            // The first frames still lay the page out.
+            tryVerify(() => stage._glides && waitForRendering(page, 200) === false)
+        }
+
+        function urls(names) { return names.map(name => "applications:" + name + ".desktop") }
+        function item(name) {
+            return T.findFirst(stage, o => o.dockItem !== undefined && (o.dockItem.name === name || o.dockItem.kind === name))
+        }
+        function control(name) {
+            return T.findFirst(page, o => o.settingName === name && o.visible)
+        }
+        function space(name) {
+            return T.findFirst(stage, o => o.divided !== undefined && o.modelData === name)
+        }
+        function card(text) {
+            return T.findFirst(page, o => o.text === text && o.chosen !== undefined)
+        }
+        function centre(object) { return object.mapToItem(root, object.width / 2, object.height / 2) }
+        // In steps, as a hand does.
+        function drag(from, to, release = true) {
+            mouseMove(root, from.x, from.y)
+            mousePress(root, from.x, from.y)
+            for (let i = 1; i <= 8; ++i)
+                mouseMove(root, from.x + (to.x - from.x) * i / 8, from.y + (to.y - from.y) * i / 8, -1, Qt.LeftButton)
+            if (release) mouseRelease(root, to.x, to.y)
+        }
+        function order() {
+            return T.findAll(stage, o => o.dockItem !== undefined).sort((a, b) => a.x - b.x).map(o => o.dockItem.name || o.dockItem.kind)
+        }
+
+        function test_dragReordersPinnedApps() {
+            const konsole = centre(item("Konsole"))
+            const firefox = centre(item("Firefox"))
+            drag(firefox, Qt.point(konsole.x - 5, konsole.y), false)
+            compare(DockSettings.pinnedLaunchers, urls(pins), "written before the release")
+            mouseRelease(root, konsole.x - 5, konsole.y)
+            compare(DockSettings.pinnedLaunchers, urls(["dolphin", "firefox", "konsole", "kate", "systemsettings"]))
+            tryVerify(() => order().indexOf("Firefox") === 1)
+        }
+
+        function test_dragOffTheDockRemoves() {
+            const kate = centre(item("Kate"))
+            drag(kate, Qt.point(kate.x, kate.y - 90), false)
+            verify(stage.dragOutside)
+            mouseRelease(root, kate.x, kate.y - 90)
+            compare(DockSettings.pinnedLaunchers, urls(["dolphin", "konsole", "firefox", "systemsettings"]))
+
+            DockSettings.showTrash = true
+            tryVerify(() => item("Trash") !== null)
+            wait(300)
+            const trash = centre(item("Trash"))
+            drag(trash, Qt.point(trash.x, trash.y - 90))
+            compare(DockSettings.showTrash, false)
+        }
+
+        function test_escapeCancelsADrag() {
+            const kate = centre(item("Kate"))
+            drag(kate, Qt.point(kate.x, kate.y - 90), false)
+            keyClick(Qt.Key_Escape)
+            compare(stage.dragged, null)
+            mouseRelease(root, kate.x, kate.y - 90)
+            compare(DockSettings.pinnedLaunchers, urls(pins))
+        }
+
+        function test_trashGoesAmongPinnedAppsAndBack() {
+            DockSettings.showTrash = true
+            tryVerify(() => item("Trash") !== null)
+            wait(300)
+            const kate = centre(item("Kate"))
+            drag(centre(item("Trash")), kate)
+            compare(DockSettings.trashSlot, 2)
+            wait(300)
+            const end = centre(item("Gwenview"))
+            drag(centre(item("Trash")), Qt.point(end.x + 60, end.y))
+            compare(DockSettings.trashSlot, -1)
+        }
+
+        // Shown or not, the Trash keeps behind the same apps.
+        function test_trashSlotFollowsPins_data() {
+            return [{ tag: "shown", shown: true }, { tag: "hidden", shown: false }]
+        }
+        function test_trashSlotFollowsPins(data) {
+            DockSettings.showTrash = data.shown
+            DockSettings.trashSlot = 2
+            stage.remove(item("Dolphin").dockItem)
+            compare(DockSettings.trashSlot, 1)
+            compare(DockSettings.pinnedLaunchers, urls(["konsole", "kate", "firefox", "systemsettings"]))
+        }
+
+        function test_menuSnapsToTheEnds() {
+            DockSettings.appMenuEnabled = true
+            tryVerify(() => item("App menu") !== null)
+            wait(300)
+            compare(order()[0], "App menu")
+            const end = centre(item("Gwenview"))
+            drag(centre(item("App menu")), Qt.point(end.x + 20, end.y))
+            compare(DockSettings.appMenuPosition, 1)
+            tryVerify(() => order().indexOf("App menu") === order().length - 1)
+        }
+
+        // Nothing needs a drag.
+        function test_keysAndButtonsMoveAndRemove() {
+            const konsole = item("Konsole")
+            mouseClick(konsole)
+            verify(konsole.activeFocus)
+            keyClick(Qt.Key_Right, Qt.ControlModifier)
+            compare(DockSettings.pinnedLaunchers, urls(["dolphin", "kate", "konsole", "firefox", "systemsettings"]))
+            const button = text => T.findFirst(stage, o => o.text === text && o.clicked !== undefined && o.visible)
+            tryVerify(() => button("Move left") !== null)
+            button("Move left").clicked()
+            compare(DockSettings.pinnedLaunchers, urls(pins))
+            keyClick(Qt.Key_Right)
+            verify(item("Kate").activeFocus)
+            keyClick(Qt.Key_Delete)
+            compare(DockSettings.pinnedLaunchers, urls(["dolphin", "konsole", "firefox", "systemsettings"]))
+        }
+
+        function test_clickBetweenZonesTogglesTheDivider() {
+            compare(space("rest").visible, false) // nothing at the end
+            DockSettings.showTrash = true
+            tryVerify(() => space("rest").visible)
+            for (const [name, key] of [["launchers", "separateLaunchers"], ["rest", "separateRest"]]) {
+                wait(300)
+                const between = space(name)
+                verify(!between.Accessible.checked)
+                mouseClick(between)
+                compare(DockSettings[key], true)
+                verify(between.Accessible.checked)
+                between.forceActiveFocus(Qt.TabFocusReason)
+                keyClick(Qt.Key_Space)
+                compare(DockSettings[key], false)
+            }
+            // With the Trash among the apps nothing is at the end.
+            DockSettings.trashSlot = 0
+            verify(!space("rest").visible)
+        }
+
+        // The end of the space stays under the pointer.
+        function test_pullingTheSpaceSetsTheMargin_data() {
+            return [
+                { tag: "one, by its handle", rest: false, handle: true },
+                { tag: "one, by its space", rest: false, handle: false },
+                { tag: "both, by the handle", rest: true, handle: true },
+                { tag: "both, by the space", rest: true, handle: false },
+            ]
+        }
+        function test_pullingTheSpaceSetsTheMargin(data) {
+            DockSettings.showTrash = data.rest
+            DockSettings.separateRest = data.rest
+            DockSettings.separateLaunchers = true
+            wait(300)
+            const size = stage.layout.size
+            const from = data.handle ? centre(control("Space around dividers"))
+                : space("launchers").mapToItem(root, space("launchers").width / 2 + 8, 20)
+            drag(from, Qt.point(from.x + 15, from.y))
+            fuzzyCompare(DockSettings.dividerMargin, 27 + 15 / size * 100, 2)
+            verify(DockSettings.separateLaunchers, "the pull counted as a click")
+        }
+
+        function test_separateMarginsAreKept() {
+            Object.assign(DockSettings, { separateLaunchers: true, separateRest: true, showTrash: true, dividerMargin: 40 })
+            const row = T.findFirst(page, o => o.text === "Set each divider separately" && o.toggled !== undefined)
+            row.toggled(true)
+            compare([DockSettings.launchersDividerMargin, DockSettings.restDividerMargin], [40, 40])
+            control("Space around the divider before the end").moved(60)
+            compare([DockSettings.dividerMargin, DockSettings.launchersDividerMargin, DockSettings.restDividerMargin], [40, 40, 60])
+            row.toggled(false)
+            verify(control("Space around dividers"))
+            row.toggled(true)
+            compare(DockSettings.restDividerMargin, 60)
+        }
+
+        function test_cardsTurnItemsOnAndOff_data() {
+            return [
+                { tag: "App menu", key: "appMenuEnabled" },
+                { tag: "Recent apps", key: "showRecentApps", item: "recent" },
+                { tag: "Players", key: "backgroundPlayers", item: "player" },
+                { tag: "Trash", key: "showTrash" },
+            ]
+        }
+        function test_cardsTurnItemsOnAndOff(data) {
+            const shown = () => item(data.item ?? data.tag) !== null
+            verify(!shown())
+            card(data.tag).activate()
+            compare(DockSettings[data.key], true)
+            tryVerify(shown)
+            verify(card(data.tag).checked)
+            stage.remove(item(data.item ?? data.tag).dockItem)
+            compare(DockSettings[data.key], false)
+            verify(!card(data.tag).checked)
+        }
+
+        function test_pickerPinsAnApp() {
+            DockSettings.pinnedLaunchers = ["applications:org.kde.dolphin.desktop"]
+            card("Pin an app…").activate()
+            const entries = () => T.findAll(root.Window.window.contentItem, o => o.clicked !== undefined && o.modelData?.launcher !== undefined && o.visible)
+            tryVerify(() => entries().length > 0)
+            verify(!entries().some(entry => entry.text === "Dolphin")) // pinned already
+            entries().find(entry => entry.text === "Konsole").clicked()
+            compare(DockSettings.pinnedLaunchers, ["applications:org.kde.dolphin.desktop", "applications:org.kde.konsole.desktop"])
+        }
+
+        function test_trashIsNotOfferedInAFlatpak() {
+            DockSettings.showTrash = true
+            verify(card("Trash").checked)
+            SettingsWindow.trashAvailable = false
+            verify(!card("Trash").available && !card("Trash").checked)
+            verify(card("Trash").unavailableReason.includes("Flatpak"))
+            tryVerify(() => item("Trash") === null)
+        }
+
+        function test_recentAppsArePicturedAndExcluded() {
+            const excluded = T.findFirst(page, o => o.settingName === "Apps not to keep")
+            const recent = () => T.findAll(stage, o => o.dockItem?.kind === "recent").length
+            verify(!control("Recent apps to keep") && !excluded.visible)
+            compare(recent(), 0)
+            DockSettings.showRecentApps = true
+            const handle = control("Recent apps to keep")
+            verify(handle && excluded.visible)
+            tryVerify(() => recent() === 3)
+            const x = handle.centerX
+            handle.moved(5)
+            compare(DockSettings.recentAppsCount, 5)
+            compare(recent(), 5)
+            verify(handle.centerX > x)
+            control("Number of recent apps").moved(2)
+            compare(recent(), 2)
+
+            DockSettings.recentAppsExcluded = ["applications:org.kde.kate.desktop"]
+            const chip = T.findFirst(excluded, o => o.Accessible.name === "Keep Kate again")
+            verify(chip)
+            chip.clicked()
+            compare(DockSettings.recentAppsExcluded.length, 0)
+        }
+
+        function test_appNamesAreNoMarkup() {
+            DockSettings.showRecentApps = true
+            const excluded = T.findFirst(page, o => o.settingName === "Apps not to keep")
+            const app = SettingsWindow.markupApp
+            const button = T.findFirst(excluded, o => o.text === "Add App…")
+            button.clicked()
+            const labels = () => T.findAll(root.Window.window.contentItem, o => o.text === app.name && o.textFormat !== undefined)
+            tryVerify(() => labels().length > 0)
+            for (const label of labels()) compare(label.textFormat, Text.PlainText)
+            button.clicked()
+
+            DockSettings.recentAppsExcluded = ["applications:" + app.icon + ".desktop"]
+            const chip = T.findFirst(excluded, o => o.Accessible.name === "Keep " + app.name + " again")
+            verify(chip)
+            const texts = T.findAll(chip, o => o.textFormat !== undefined && o.text.includes("<"))
+            compare(texts.map(text => text.textFormat), [Text.PlainText])
+            verify(!chip.QQC2.ToolTip.text.includes("<"))
+        }
+    }
+}

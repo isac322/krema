@@ -1085,7 +1085,7 @@ TEST_CASE("Every settings page loads without QML warnings", "[settings][pages]")
     REQUIRE(loader);
 
     const auto modules = dialog->property("modules").toList();
-    REQUIRE(modules.size() == 9);
+    REQUIRE(modules.size() == 10);
     for (const auto &entry : modules) {
         const QString moduleId = entry.toMap().value(QStringLiteral("moduleId")).toString();
         INFO("module " << moduleId.toStdString());
@@ -1160,7 +1160,7 @@ TEST_CASE("Opening settings and visiting every page reads the wallpaper file onc
                         })
             != nullptr;
     };
-    for (const char *moduleId : {"icons", "layout", "panelstyle", "shadow", "animations", "behavior", "monitors", "preview"}) {
+    for (const char *moduleId : {"items", "icons", "layout", "panelstyle", "shadow", "animations", "behavior", "monitors", "preview"}) {
         CAPTURE(moduleId);
         QMetaObject::invokeMethod(dialog, "openModule", Q_ARG(QVariant, QString::fromLatin1(moduleId)));
         CHECK(QTest::qWaitFor(wallpaperShown, kTimeoutMs));

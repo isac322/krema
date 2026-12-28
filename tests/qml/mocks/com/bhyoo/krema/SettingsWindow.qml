@@ -16,7 +16,14 @@ QtObject {
         { icon: "firefox", fallback: "org.kde.falkon", name: "Firefox", state: "inactive", windows: 2, badge: 0, padding: 1.0, launcher: 3 },
         { icon: "systemsettings", fallback: "preferences-system", name: "System Settings", state: "launcher", badge: 3, padding: 0.88, launcher: 4 }
     ]
-    readonly property var dockApps: previewApps
+    // The pinned ones in the order of DockSettings, and two that only run.
+    readonly property var dockApps: Array.from(DockSettings.pinnedLaunchers).map((launcher, index) => {
+        const app = previewApps.find(app => launcher.includes(app.icon.replace("org.kde.", "")))
+        return Object.assign({}, app ?? { icon: launcher, fallback: "", name: launcher, state: "launcher", badge: 0, padding: 1.0 }, { launcher: index })
+    }).concat([
+        { icon: "okular", fallback: "x-office-document", name: "Okular", state: "inactive", badge: 0, padding: 1.0, launcher: -1 },
+        { icon: "gwenview", fallback: "image-x-generic", name: "Gwenview", state: "inactive", badge: 3, padding: 1.0, launcher: -1 }
+    ])
     property bool trashAvailable: true
     readonly property color systemPanelColor: "#31363b"
     readonly property color accentPanelColor: "#3daee9"

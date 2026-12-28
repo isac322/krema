@@ -20,7 +20,7 @@ namespace
 {
 
 // Saved by handlers in Application::run(), not by connectSettingsAutoSave().
-const QStringList kSeparatelySaved{QStringLiteral("PinnedLaunchers"), QStringLiteral("RecentApps")};
+const QStringList kSeparatelySaved{QStringLiteral("RecentApps")};
 
 QMetaProperty propertyFor(const KremaSettings &settings, const QString &itemName)
 {

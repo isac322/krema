@@ -12,7 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Added **Show the dock when a window is minimized** to the Behavior settings for Auto hide and Dodge windows: the hidden dock comes out while the window flies to its icon, so effects like Magic Lamp no longer end at an empty spot, and hides again. With several docks only the one the window flies to comes out. Off by default (#204).
 - Icons can float above the panel and cast shadows of their own: lift them in Settings > Light & Shadow. The panel can also lie flat there, so that only the icons cast a shadow.
 - Added **Undo** to the right-click menu of the Trash: it names what was dropped last and puts it back where it came from. If a file cannot go back, for example because a new one has its name, nothing is moved and a notification says why.
-- Added **Keep recently closed apps** to the Behavior settings: an app you did not pin keeps its icon after you close it. Click the icon to open the app again in the same place, drag it among the pinned apps to pin it, or drag it off to remove it. You choose how many stay and which apps never do. Off by default.
+- Added the **Dock Items** page to Settings. It shows your dock with the apps you pinned: drag them, the Trash and the app menu button into place, or off the dock to remove them. Cards below turn each kind of item on and off, and **Pin an app** adds one. The settings for the app menu button, the Trash, separate pinned and running apps, and background players moved there from other pages (#169)
+- Added a second divider in front of the Trash or the app menu button at the end of the dock. Each divider is turned on by itself, with a click between two groups on the Dock Items page, and you can change the space around them, together or separately. Off by default (#169)
+- Added **Recent apps** to the new Dock Items page: an app you did not pin keeps its icon after you close it. Click the icon to open the app again in the same place, drag it among the pinned apps to pin it, or drag it off to remove it. You choose how many stay and which apps never do. Off by default.
 
 ### Changed
 

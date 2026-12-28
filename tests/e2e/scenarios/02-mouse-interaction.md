@@ -462,7 +462,7 @@ or Squash rendering; visual verification remains manual.
 
 ## TC MOUSE-018: Boundary Hover, Click, and Zoom Respect Task Zones
 
-**Precondition:** Enable `Separate pinned and running apps` with at least two pinned items and two unpinned running items. Use the existing parabolic zoom style and a visible dock.
+**Precondition:** Turn on `Divider after pinned apps` (Settings, Dock Items) with at least two pinned items and two unpinned running items. Use the existing parabolic zoom style and a visible dock.
 
 **Steps:**
 1. Record the ordered dock buttons and their centres from `accessibility_tree`.

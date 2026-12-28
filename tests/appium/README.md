@@ -515,7 +515,8 @@ Tier 3 runs the Tier 2 Appium scenarios against installed distro packages.
 | MENU-003 | `test_13_app_menu.py::test_menu003_keyboard_only_pin` | AT-SPI focus, `kremarc` | native Tier 2 coverage; installed Tier 3 unverified |
 | MENU-004 | `test_13_app_menu.py::test_menu004_opens_beside_the_dock_on_every_edge` | KWin and AT-SPI geometry | native Tier 2 coverage; installed Tier 3 unverified |
 | MENU-005 | `test_13_app_menu.py::test_menu005_auto_hidden_dock_stays_while_open` | AT-SPI geometry | native Tier 2 coverage; installed Tier 3 unverified |
-| SET-032 | `test_06_settings.py::test_set032_media_cards_apply_persist_and_undo`, `::test_set032_thumbnail_handle_follows_the_pointer` (each edge) | AT-SPI controls, `kremarc` | pass |
+| SET-038 | `test_06_settings.py::test_set038_dock_items_are_arranged_on_the_stage` | Real drags and clicks on the stage, AT-SPI order of stage and dock, separator, `kremarc`, undo, restart | pass |
+| SET-032 | `test_06_settings.py::test_set032_media_card_applies_persists_and_undoes`, `::test_set032_thumbnail_handle_follows_the_pointer` (each edge) | AT-SPI controls, `kremarc` | pass |
 | SET-033 | `test_06_settings.py::test_set033_pulling_the_curve_changes_the_spread_live_and_persists`; pictures and stage handles at the extremes in `krema_integration_tests` | AT-SPI, kremarc | pass |
 | SET-034 | `test_06_settings.py::test_set034_open_windows_number_is_live_and_persists`, `tests/qml/tst_dockitem_indicators.qml` | AT-SPI card selection, item description window count, `kremarc` `WindowDecoration`, undo, Restore Defaults, restart persistence, QML rendering | pass |
 | SET-035 | `test_06_settings.py::test_set035_minimize_reveal_applies_to_hiding_modes_autosaves_and_persists`; stage scene in `tests/qml/tst_settings_behavior.qml` | AT-SPI switch state, `kremarc`, undo/redo, real dock, restart | pass |

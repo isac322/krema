@@ -37,6 +37,10 @@
         <file>settings/SwatchRow.qml</file>
         <file>settings/ColorPopover.qml</file>
         <file>settings/dockapps.js</file>
+        <file>settings/dockitems.js</file>
+        <file>settings/AppPicker.qml</file>
+        <file>settings/ItemsPage.qml</file>
+        <file>settings/ItemsStage.qml</file>
         <file>settings/SettingsGroup.qml</file>
         <file>settings/SettingRow.qml</file>
         <file>settings/SwitchRow.qml</file>

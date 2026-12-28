@@ -26,6 +26,7 @@
 #include <QCursor>
 #include <QGuiApplication>
 #include <QLoggingCategory>
+#include <QScopedValueRollback>
 #include <QScreen>
 
 #include <algorithm>
@@ -89,9 +90,20 @@ MultiDockManager::MultiDockManager(KremaSettings *settings, DockModel *model, No
 
     connect(m_settings, &KremaSettings::RevealOnMinimizeChanged, this, &MultiDockManager::updateMinimizeWatcher);
 
-    // The Trash is moved on the dock and in Settings.
+    // Apps are pinned, and the Trash is moved, on the dock and in Settings.
     connect(m_model, &DockModel::trashMoved, this, [this] {
-        m_settingsWindow->adoptFromDock(QStringLiteral("TrashSlot"), m_model->trashSlot());
+        if (!m_applyingLaunchers) {
+            m_settingsWindow->adoptFromDock(QStringLiteral("TrashSlot"), m_model->trashSlot());
+        }
+    });
+    connect(m_settings, &KremaSettings::PinnedLaunchersChanged, this, [this] {
+        if (m_model->pinnedLaunchers() == m_settings->pinnedLaunchers()) {
+            return;
+        }
+        // Settings has written the slot that belongs to its list, or will.
+        const QScopedValueRollback applying(m_applyingLaunchers, true);
+        m_model->setPinnedLaunchers(m_settings->pinnedLaunchers());
+        m_model->setTrashSlot(m_settings->trashSlot());
     });
     // Closed apps are excluded in their menu and in Settings.
     if (const auto *recentApps = m_model->recentApps()) {
@@ -406,7 +418,9 @@ DockShell *MultiDockManager::createShellForScreen(QScreen *screen)
     }
 
     // Forward pinned launcher changes from this shell to the manager-level signal
-    connect(shell->actions(), &DockActions::pinnedLaunchersChanged, this, &MultiDockManager::pinnedLaunchersChanged);
+    connect(shell->actions(), &DockActions::pinnedLaunchersChanged, this, [this] {
+        m_settingsWindow->adoptFromDock(QStringLiteral("PinnedLaunchers"), m_model->pinnedLaunchers());
+    });
 
     connect(shell->view()->visibilityController(), &DockVisibilityController::modeChanged, this, &MultiDockManager::updateMinimizeWatcher);
     connect(shell->view()->visibilityController(), &DockVisibilityController::minimizeRevealEnded, this, [this] {

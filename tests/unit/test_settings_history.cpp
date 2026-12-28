@@ -192,18 +192,26 @@ TEST_CASE("Restoring defaults is one undoable step of its own", "[settings][hist
     CHECK(f.settings.cornerRadius() == 12);
 }
 
-TEST_CASE("Pinned launchers are never recorded, undone or restored", "[settings][history]")
+TEST_CASE("Apps pinned in Settings are undone, those pinned on the dock are not", "[settings][history]")
 {
     Fixture f;
+    const QStringList before = f.settings.pinnedLaunchers();
     const QStringList pinned{QStringLiteral("applications:org.example.app.desktop")};
-
-    f.settings.setIconSize(60);
+    // One gesture can also move the Trash.
     f.settings.setPinnedLaunchers(pinned);
-    CHECK(f.history.undoKeys() == QStringList{QStringLiteral("IconSize")});
+    f.settings.setTrashSlot(1);
+    pauseEditing();
+    CHECK(f.history.undoKeys().size() == 2);
     f.history.undo();
+    CHECK(f.settings.pinnedLaunchers() == before);
+    CHECK(f.settings.trashSlot() == -1);
+    f.history.redo();
     CHECK(f.settings.pinnedLaunchers() == pinned);
-    f.history.restoreDefaults({QStringLiteral("PinnedLaunchers")});
-    CHECK(f.settings.pinnedLaunchers() == pinned);
+
+    f.history.adopt(QStringLiteral("PinnedLaunchers"), QStringList{});
+    CHECK(f.history.undoKeys() == QStringList{QStringLiteral("TrashSlot")});
+    f.history.undo();
+    CHECK(f.settings.pinnedLaunchers().isEmpty());
 }
 
 TEST_CASE("Closing the settings window forgets the history", "[settings][history]")

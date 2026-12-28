@@ -282,7 +282,7 @@ class DockSettings : public QObject {
 
 `SeparateLaunchers` is also global and optional. When enabled, the dock keeps pinned applications in the first section and unpinned running applications after the boundary. A drag that crosses the boundary is clamped to the source section and does not implicitly pin or unpin an application. When disabled, the existing free-reorder behavior remains in effect.
 
-The corresponding FormCard switches are labeled **Reserve screen space** (shown only for Always visible mode; maximized windows avoid the dock) and **Separate pinned and running apps** (pinned apps, including running ones, stay together; unpinned running apps follow after the divider).
+The switch for the reservation is **Reserve screen space** (shown only for Always visible mode; maximized windows avoid the dock). `SeparateLaunchers` is the card **Divider after pinned apps** on the Dock Items page, and `SeparateRest` the card **Divider before the end**. The two do not depend on each other.
 
 Both click-action keys are global values in the `[General]` group of `~/.config/kremarc`, shared by every monitor's dock through the application's `DockSettings` singleton. Each choice saves independently when changed and loads on startup. Their default value of `0` preserves single-window activation and grouped-window cycling on upgrade.
 

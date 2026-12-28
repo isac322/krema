@@ -34,7 +34,7 @@ UNPINNED_A, UNPINNED_B = "Unpinned A", "Unpinned B"
 PINNED_IDS = (env.TEST_APP_ID, env.TEST_APP2_ID)
 ALL_NAMES = (PINNED_A, PINNED_B, UNPINNED_A, UNPINNED_B)
 DIVIDER_MARGIN = 13  # default DividerMargin, 27% of the 48 px icons in the fixture
-SEPARATE_SWITCH = "//frame[@name='Settings']//check_box[@name='Separate pinned and running apps']"
+SEPARATE_SWITCH = "//frame[@name='Settings']//*[@name='Dividers']//check_box[@name='Divider after pinned apps']"
 SEPARATOR = "//separator[@name='Pinned and running apps separator']"
 
 
@@ -90,17 +90,17 @@ def _wait_no_separator(krema: Krema) -> None:
     wait_until(lambda: _separator(krema) is None, message="separator to be absent")
 
 
-def _open_behavior_switch(krema: Krema):
+def _open_divider_card(krema: Krema):
     krema.open_settings()
     # Move off the dock to end keyboard navigation and dismiss any hover
     # preview before driving the Settings sidebar.
     krema.move_away()
-    open_page(krema, "Behavior")
+    open_page(krema, "Dock Items")
     return scroll_into_view(krema, SEPARATE_SWITCH)
 
 
 def _toggle_separation(krema: Krema, expected: bool) -> None:
-    switch = _open_behavior_switch(krema)
+    switch = _open_divider_card(krema)
     assert has_state(switch, "checked") is not expected
     inp.click(*krema.screen_rect(switch, "settings").center)
     wait_until(
@@ -195,7 +195,7 @@ def test_tzone001_live_toggle_orders_visible_tasks_and_persists(
     )
     off_restart_order = wait_stable(krema.item_names, at_rest=krema.at_rest)
     assert len(off_restart_order) == 4 and set(off_restart_order) == set(ALL_NAMES)
-    switch = _open_behavior_switch(krema)
+    switch = _open_divider_card(krema)
     wait_until(
         lambda: [name for name in krema.item_names() if name in ALL_NAMES] == off_restart_order,
         message="opening Settings preserves existing OFF-mode fixture order",
@@ -466,7 +466,7 @@ def test_tzone007_fresh_default_separation_is_off(krema: Krema, apps: TestWindow
     """A fresh config keeps the new preference at its documented false default."""
     apps.open("Default", app_id=env.TEST_APP_ID)
     krema.wait_for_item("Default")
-    switch = _open_behavior_switch(krema)
+    switch = _open_divider_card(krema)
     assert not has_state(switch, "checked")
     assert not config.as_bool(krema.read_config().get("General", {}).get("SeparateLaunchers", "false"))
     close_settings(krema)

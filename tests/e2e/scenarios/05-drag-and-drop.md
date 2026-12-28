@@ -181,7 +181,7 @@ release-order controls).
 
 ## TC DND-006: Task-Zone Drag Boundaries
 
-**Precondition:** Populate both zones with at least two pinned tasks and two unpinned running tasks. Run the check once with `Separate pinned and running apps` enabled and once with it disabled.
+**Precondition:** Populate both zones with at least two pinned tasks and two unpinned running tasks. Run the check once with `Divider after pinned apps` enabled and once with it disabled.
 
 **Steps:**
 1. With separation enabled, drag a pinned task to another position within the pinned zone and release.

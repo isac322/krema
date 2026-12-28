@@ -173,6 +173,9 @@ int runControlWindow(int argc, char *argv[])
     if (state == "maximized") {
         window.showMaximized();
     } else if (state == "minimized") {
+        // Qt asks KWin to activate a window it shows (QWaylandShellSurface::
+        // requestActivateOnShow()), which restores one that is mapped by then.
+        window.setProperty("_q_showWithoutActivating", true);
         window.showMinimized();
     } else {
         window.show();

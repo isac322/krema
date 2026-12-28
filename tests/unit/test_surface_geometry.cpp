@@ -190,3 +190,32 @@ TEST_CASE("Surface geometry calculations", "[geometry]")
         REQUIRE(krema::panelBarHeight(48, 8, 32) == 96); // maximum margin
     }
 }
+
+TEST_CASE("Icons shrink until the whole dock fits on the screen", "[geometry]")
+{
+    // The panel of main.qml: icons, gaps, separator and padding.
+    const auto panel = [](int icon, int slots, int spacing, int separator) {
+        return slots * icon + (slots - 1) * spacing + separator + 2 * 8;
+    };
+    for (int screen : {1080, 1920, 3840}) {
+        for (int spacing : {0, 6}) {
+            for (int wanted : {24, 64, 96}) {
+                int previous = wanted;
+                for (int slots = 1; slots <= 40; ++slots) {
+                    CAPTURE(screen, spacing, wanted, slots);
+                    const int size = krema::fittingIconSize(wanted, slots, spacing, spacing + 1, 8, screen);
+                    // Never larger than set, never larger for one more icon.
+                    REQUIRE(size <= previous);
+                    REQUIRE(size >= 16);
+                    REQUIRE((size == 16 || panel(size, slots, spacing, spacing + 1) <= screen - 88));
+                    // As large as fits.
+                    REQUIRE((size == wanted || panel(size + 1, slots, spacing, spacing + 1) > screen - 88));
+                    previous = size;
+                }
+            }
+        }
+    }
+    // Before the row or the screen is known the size is the set one.
+    REQUIRE(krema::fittingIconSize(64, 0, 6, 7, 8, 1920) == 64);
+    REQUIRE(krema::fittingIconSize(64, 50, 6, 7, 8, 0) == 64);
+}

@@ -16,6 +16,8 @@ class OrgKdeKDirNotifyInterface;
 namespace krema
 {
 
+class TrashUndo;
+
 /**
  * State of trash:/ and the operations of the dock's Trash item.
  *
@@ -43,9 +45,13 @@ public:
     [[nodiscard]] static bool isAvailable();
     [[nodiscard]] bool isEmpty() const;
     [[nodiscard]] int heldModifiers() const;
+    /// Takes back drops of trashUrls().
+    [[nodiscard]] TrashUndo *undo() const;
     /// Full-color theme icon for the current state.
     [[nodiscard]] QString iconName() const;
 
+    /// Directory of the trash for the volume of the home directory.
+    [[nodiscard]] static QString homeTrash();
     /// Whether every one of @p urls is an existing local entry, not a symbolic
     /// link and not in the trash yet.
     /// Slow on a slow mount.
@@ -68,6 +74,7 @@ private:
     void listAllVolumes();
     void setEmpty(bool empty);
 
+    TrashUndo *m_undo;
     KDirWatch *m_watch = nullptr;
     KModifierKeyInfo *m_keys = nullptr;
     OrgKdeKDirNotifyInterface *m_dirNotify = nullptr;

@@ -145,7 +145,7 @@ def _geometry(krema: Krema, win: TestWindow, edge: int, reserved: bool, stage: s
         # KWin's consumer frame, work area, surface and the slower AT-SPI item
         # query must agree in every stable sample. A second unconstrained
         # observation can otherwise land in the panel-probe handoff.
-        observation = wait_stable(observe, duration=0.3, timeout=8, accept=ready)
+        observation = wait_stable(observe, duration=0.3, timeout=8, accept=ready, at_rest=krema.at_rest)
     except WaitTimeout:
         _record(krema, stage + "-failed", last)
         raise
@@ -249,6 +249,7 @@ def _reserve(krema: Krema, reserved: bool) -> None:
     _park()
 
 
+@pytest.mark.every_case
 @pytest.mark.parametrize("edge", _edge_cases(False))
 def test_vis009_reservation_off_maximized_window_uses_full_output(krema: Krema, apps: TestWindows, edge: int) -> None:
     """Negative control: pre-feature AlwaysVisible reserves despite OFF."""
@@ -259,6 +260,7 @@ def test_vis009_reservation_off_maximized_window_uses_full_output(krema: Krema, 
     _geometry(krema, win, edge, False, "startup-off")
 
 
+@pytest.mark.every_case
 @pytest.mark.parametrize("edge", _edge_cases(True))
 def test_vis009_already_maximized_window_reflows_on_live_reservation_toggle(
     krema: Krema, apps: TestWindows, edge: int
@@ -311,6 +313,7 @@ def test_vis009_reservation_off_and_on_persist_and_reflow_existing_window_after_
         _park()
 
 
+@pytest.mark.every_case
 @pytest.mark.parametrize("edge", _edge_cases(True))
 def test_vis009_live_icon_size_and_floating_update_maximized_consumer(krema: Krema, apps: TestWindows, edge: int) -> None:
     win = apps.open("Alpha", width=400, height=300)
@@ -429,6 +432,7 @@ def _set_shadow(krema: Krema, enabled: bool) -> None:
     _park()
 
 
+@pytest.mark.every_case
 @pytest.mark.parametrize("edge", _floating_margin_cases())
 def test_vis009_live_floating_margin_update_maximized_consumer(krema: Krema, apps: TestWindows, edge: int) -> None:
     """The Floating margin slider moves an already-maximized consumer by
@@ -700,7 +704,7 @@ def test_prev_reservation_hover_popup_stays_inward_of_resting_dock_item(
         return pv._popup_geometry(krema, current)
 
     wait_until(visible_geometry, timeout=8, message="visible hover popup within its real KWin preview surface")
-    geometry = wait_stable(visible_geometry, duration=pv.GEOMETRY_SETTLE)
+    geometry = wait_stable(visible_geometry, duration=pv.GEOMETRY_SETTLE, at_rest=krema.at_rest)
     assert geometry is not None, "hover preview disappeared instead of presenting valid geometry"
     surface, popup_rect = geometry
     assert has_state(popup, "showing") and has_state(popup, "visible")

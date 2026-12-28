@@ -19,6 +19,9 @@
 #   KREMA_E2E_SKIP_BUILD=1   do not (re)build the image
 #   KREMA_E2E_VOLUME         build volume (default krema-e2e-build-<arch>)
 #   KREMA_E2E_ARTIFACTS      artifacts directory (default tests/appium/artifacts)
+#   KREMA_E2E_ROOTFS       directory with the files of the image, run with podman
+#                          instead of docker and KREMA_E2E_IMAGE
+#                          (tests/distro/rootfs.sh)
 #   KREMA_E2E_PLATFORM       e.g. linux/amd64 (default: native)
 #   KREMA_E2E_SCREEN_WIDTH, KREMA_E2E_SCREEN_HEIGHT   virtual output size
 #   KREMA_E2E_OUTPUT_COUNT   number of outputs (default 1); tests marked
@@ -127,8 +130,21 @@ if [ -n "${KREMA_E2E_PYCACHE:-}" ]; then
     pycache_args="-v $(cd "$KREMA_E2E_PYCACHE" && pwd -P):/pycache"
 fi
 
+# By value: sudo does not hand on the environment.
+env_args=
+for name in KREMA_E2E_SCREEN_WIDTH KREMA_E2E_SCREEN_HEIGHT KREMA_E2E_OUTPUT_COUNT \
+    KREMA_E2E_BINARY KREMA_E2E_DISTRO KREMA_E2E_SHARD KREMA_E2E_LIST_MULTI_OUTPUTS LP_NUM_THREADS; do
+    ! value=$(printenv "$name") || env_args="$env_args -e $name=$value"
+done
+
+docker=docker
+if [ -n "${KREMA_E2E_ROOTFS:-}" ]; then
+    docker="sudo podman"
+    image="--pids-limit=-1 --env-file $KREMA_E2E_ROOTFS/usr/local/lib/krema-ci.env --rootfs $KREMA_E2E_ROOTFS:O"
+fi
+
 # shellcheck disable=SC2086
-docker run --rm --init $tty_args $platform_args \
+$docker run --rm --init $tty_args $platform_args \
     --shm-size=512m \
     -v "$repo:/src:ro" \
     $build_args \
@@ -136,8 +152,6 @@ docker run --rm --init $tty_args $platform_args \
     $workqueue_args \
     $pycache_args \
     -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" \
-    -e KREMA_E2E_SCREEN_WIDTH -e KREMA_E2E_SCREEN_HEIGHT -e KREMA_E2E_OUTPUT_COUNT \
-    -e KREMA_E2E_BINARY -e KREMA_E2E_DISTRO -e KREMA_E2E_SHARD \
-    -e KREMA_E2E_LIST_MULTI_OUTPUTS -e LP_NUM_THREADS \
+    $env_args \
     $dri_args ${KREMA_E2E_DOCKER_ARGS:-} \
-    "$image" sh /src/tests/appium/entrypoint.sh "$@"
+    $image sh /src/tests/appium/entrypoint.sh "$@"

@@ -38,7 +38,7 @@ status.
 
 ### Selected monitor reproduction
 
-Run the installed-package multi-output cases on both targets:
+Run the installed-package multi-output cases, here on two targets:
 
 ```sh
 for TARGET in fedora-43 ubuntu-26.04; do
@@ -124,7 +124,7 @@ What it does (each phase prints `[distro] <phase>: <seconds>s`):
    without it krema cannot raise its own Settings window from the dock.
    Tier 2 keeps the checks off: a krema built from source has no installed
 
-   With `KREMA_E2E_SHARDS=N` (or `auto`: two sessions per CPU, because a
+   With `KREMA_E2E_SHARDS=N` (or `auto`: three sessions per CPU, because a
    session mostly waits) `N` workers (`e2e-pool.sh`) each run one `run-e2e.sh`
    container at a time. Every output count has a claim queue
    (`KREMA_E2E_WORKQUEUE`) that the sessions take tests from; a worker whose
@@ -150,9 +150,14 @@ Environment:
 | `KREMA_CI_REGISTRY` | image repository (default `ghcr.io/isac322/krema-ci`) |
 | `KREMA_E2E_ARTIFACTS` | artifacts directory (default `tests/appium/artifacts-distro-<target>`) |
 | `KREMA_E2E_PLATFORM` | container platform; defaults to `linux/amd64` for `arch` and `opensuse-slowroll` |
-| `KREMA_E2E_SHARDS` | number of concurrent sessions (default `1`; `auto`: two per CPU, about 250 MB each) |
+| `KREMA_E2E_SHARDS` | number of concurrent sessions (default `1`; `auto`: three per CPU, about 250 MB each) |
 | `KREMA_E2E_MULTI_OUTPUTS` | when `1`, discovers every `@pytest.mark.outputs(n)` count (`n >= 2`) in the filtered collection and runs the matching tests in `n`-output sessions of the same workers, writing to `<artifacts>-<n>out/shard-<i>/` |
+| `KREMA_E2E_SCOPE` | `full` (default), `one-case` or `smoke` (see [What a pull request runs](#what-a-pull-request-runs)) |
+| `KREMA_E2E_PLANNED` | the KWin and Qt minor versions that scope was chosen for, e.g. `6.8 6.12`; with others, the scope becomes `full` |
+| `KREMA_E2E_PART` | `<i>/<N>`: only the `i`-th (1-based) of `N` parts of the tests that scope selects; together the parts are all of them |
 | `KREMA_E2E_DURATIONS` | measured duration of each test, read and updated by the pool (default `tests/distro/.cache/durations/<target>.tsv`) |
+| `KREMA_E2E_PASSED` | file that remembers which tests passed with which inputs; those are not run again (see [Tests that already passed](#tests-that-already-passed)). Unset: every test runs |
+| `KREMA_CI_ROOTFS` | directory for the root filesystems of the target: podman runs in them instead of docker in images (see [Images](#images)) |
 | `KREMA_E2E_PYCACHE` | compiled test files, kept between sessions (default `tests/distro/.cache/pycache/<target>/`) |
 | other `KREMA_E2E_*` | as in `tests/appium/run-e2e.sh` (screen size, output count, docker args) |
 
@@ -169,10 +174,21 @@ build).
 | `runtime-<target>-<hash>` | `image/Dockerfile --target runtime`: base image, `kwin_wayland` (file capabilities dropped, as in Tier 2), PipeWire + WirePlumber, AT-SPI, the suite's python modules, kwrite/kfind fixtures, Breeze icons/style and fonts, `XDG_MENU_PREFIX=plasma-`; KDE's selenium-webdriver-at-spi (same pinned commit and `tests/appium/tools/*.patch`) and `krema-test-window`, both built on the same distro | `image/Dockerfile`, `image/packages.sh`, `image/<family>.sh`, every file under `tests/appium/tools/` (patches and `krema-test-window/`), target id, family and base image with its digest |
 | `builder-<target>-<hash>` | `image/Dockerfile --target builder`: base image, packaging toolchain (`rpm-build`, `devscripts`/`equivs`, `base-devel`), ccache, and krema's build dependencies from `packaging/` at image build time | same as runtime (one hash per target) |
 | `ctest-fedora-43-<hash>` | `tests/appium/Dockerfile --target ctest-image` (Build & tests) | `tests/appium/Dockerfile` |
+| `rootfs-<target>-<hash>`, `rootfs-ctest-fedora-43-<hash>` | not an image: a squashfs of the files of the images above, in 8 parts (`rootfs.sh`) | same as the images |
 | `vgem-<kernel release>-<hash>` | `FROM scratch` with `/vgem.ko` built by `tests/appium/setup-vgem.sh` for that runner kernel | `tests/appium/setup-vgem.sh` |
 
-Every job pulls a builder and a runtime image, so their size is on the
-critical path. Installs run without weak dependencies/recommends and
+**CI mounts the images instead of pulling them.** Unpacking a target's two
+images took a 4-vCPU runner 40 s and 55 s of CPU time; downloading the same
+layers takes 10 s. `rootfs-<target>-<hash>` holds the files of both images in
+one compressed read-only filesystem, where a file that is in both is stored
+once. `rootfs.sh pull` downloads and mounts it, and `sudo podman run --rootfs`
+runs containers in `<dir>/builder` and `<dir>/runtime` under a writable layer.
+The package is installed into such a layer, which then takes the place of the
+committed image. The runners have podman; the docker images do the same work
+everywhere else, and `KREMA_CI_ROOTFS` chooses. When nothing is published for
+the current inputs, `rootfs.sh build` builds both trees with docker first.
+
+The size of the images is on the critical path. Installs run without weak dependencies/recommends and
 without docs in every family (Fedora's `dnf builddep` included). The
 publisher pushes zstd-compressed layers (`KREMA_CI_PUSH=1` in
 `build-ci-image.sh`, docker-container buildx builder), which are smaller
@@ -205,11 +221,10 @@ What deliberately stays out of the images:
   into.
 
 Freshness: the hash does not change when a distro's repositories move on.
-`.github/workflows/ci-images.yml` rebuilds and re-pushes the images of the
-rolling targets (`fedora-rawhide`, `opensuse-tumbleweed`,
-`opensuse-slowroll`, `arch`) daily and the others weekly. Because krema
-links Qt private API, a day-old rolling image plus today's repositories
-would be a partial upgrade, so on those four targets both the builder and
+`.github/workflows/ci-images.yml` rebuilds and re-pushes all images daily.
+Because krema links Qt private API, a day-old image plus today's repositories
+would be a partial upgrade on the rolling targets (the Fedora ones,
+`opensuse-tumbleweed`, `opensuse-slowroll`, `arch`), so there both the builder and
 the runtime container run the full upgrade (`dnf distro-sync`,
 `zypper dup`, `pacman -Syu`) at job time, the runtime one while the package
 builds; the images are upgraded at build time too, which keeps that delta
@@ -285,17 +300,20 @@ reported and only then pinned with a `xfail(strict=True)` conditioned on
 
 ## CI
 
-`.github/workflows/distro-e2e.yml` runs the targets two per job on a
-GitHub-hosted `ubuntu-latest` (amd64) runner, so `arch` and
-`opensuse-slowroll` run natively there. It triggers on pull requests touching
+`.github/workflows/distro-e2e.yml` runs on GitHub-hosted `ubuntu-latest`
+(amd64) runners, so `arch` and `opensuse-slowroll` run natively there. What a
+pull request runs on which target is in
+[What a pull request runs](#what-a-pull-request-runs); every other run is the
+whole suite on every target, two targets per job. It triggers on pull requests touching
 the product (`src/`, `packaging/`, `CMakeLists.txt`, `LICENSES/`), the
 harness (`tests/distro/`, `tests/appium/` except its Dockerfile and
-CMakeLists.txt; not Markdown) or the workflow, weekly on a schedule (to
-catch drift in the rolling distros), and on demand (`workflow_dispatch`,
+CMakeLists.txt; not Markdown) or the workflow, every night on `master` (for
+what pull requests leave out, and to catch drift in the distros), and on
+demand (`workflow_dispatch`,
 optional `targets` input: comma/space separated ids, default `all`). The
 release procedure (`.agents/skills/release/SKILL.md`) dispatches it on `master`
 and waits for it to pass before tagging. A newer push to a pull request
-cancels its running jobs; `fail-fast` is off and a job goes on to its second
+cancels its running jobs; `fail-fast` is off and a job goes on to its next
 target, so one distro's failure does not hide another's. The steps of one
 target are in `.github/actions/distro-e2e/`.
 
@@ -307,7 +325,7 @@ headers and builds it. The job restores the target's ccache
 (`KREMA_CCACHE_DIR`, keyed on the builder reference; saved only by
 default-branch runs, which is where Actions caches are shared with every
 pull request). It then runs `tests/distro/run-distro-e2e.sh <target> -rs`
-with `KREMA_E2E_SHARDS=auto` (6 workers on 4-vCPU
+with `KREMA_E2E_SHARDS=auto` (12 workers on 4-vCPU
 runners; the test durations and compiled test files of the default branch are
 restored from the Actions cache): concurrent `kwin_wayland --virtual` sessions compositing with OpenGL
 through llvmpipe on the vgem device (all targets, including `ubuntu-25.04`; its old
@@ -318,15 +336,29 @@ skip caused by QPainter compositing or a missing render node fails it) and
 uploads `tests/appium/artifacts-distro-<target>/` as
 `distro-e2e-<target>`.
 
+**Crashes.** When Krema or KWin dies from a signal that dumps core, the job
+log shows the stack of the thread that crashed, and
+`crash-<n>-<name>.txt` in the artifact has it with all other threads
+(`crashes.sh`). The runner's kernel hands the core to `crashes.sh`; after the
+suite, gdb on the runner reads it against the target's root filesystem. The
+symbols of Krema come from the debug package of the same build, those of the
+libraries in the stack from the distros' debuginfod servers. (Ubuntu's server
+cuts large files off, so the Qt frames there have no line numbers.) A job
+without a crash does none of this. Only the first crashes of a target are kept: a
+Krema that crashes in every test must not fill the disk. The handler is a
+command on purpose: with a file name in `core_pattern`, KCrash ends Krema
+with status 255 instead of the signal.
+
 `.github/workflows/ci-images.yml` is the only workflow with `packages:
 write`. It builds every image with `build-ci-image.sh`, pushes it, and seeds
 each target's ccache with `build-package.sh <target>`: on pushes to
-`master` that change an image input (missing references only), daily for
-the rolling targets, weekly for the others and `ctest`, and on demand.
+`master` that change an image input (missing references only), daily for all
+of them, and on demand. With the images of a target it publishes which KWin
+and Qt they have (`versions.sh`).
 Pull requests never push; a pull request that changes an image input builds
 the new image in its own jobs.
 
-On `fedora-43` and `ubuntu-26.04`, `distro-e2e.yml` also sets
+Except for a smoke test, `distro-e2e.yml` also sets
 `KREMA_E2E_MULTI_OUTPUTS=1` so the multi-output sessions discovered from
 `@pytest.mark.outputs(n)` (`n >= 2`) run in the same
 worker pool, reusing each job's installed package image. Each discovered output
@@ -335,8 +367,7 @@ count writes its own report and summary section and uploads under
 
 | Target | Discovered outputs (current suite) | JUnit report | Artifact |
 |---|---|---|---|
-| `fedora-43` | 2, 3 | `tests/appium/artifacts-distro-fedora-43-<n>out/shard-<i>/junit.xml` | `distro-e2e-fedora-43-multi-output` |
-| `ubuntu-26.04` | 2, 3 | `tests/appium/artifacts-distro-ubuntu-26.04-<n>out/shard-<i>/junit.xml` | `distro-e2e-ubuntu-26.04-multi-output` |
+| `<target>` | 2, 3 | `tests/appium/artifacts-distro-<target>-<n>out/shard-<i>/junit.xml` | `distro-e2e-<target>-multi-output` |
 
 The main one-output run intentionally skips SET-008's two-output cases,
 SET-012's two- and three-output cases, and the SET-013 and VIS-008
@@ -354,20 +385,82 @@ is warm (4-vCPU runner; the runtime phases overlap the package phases):
 
 | Phase | Stable target | Rolling target |
 | --- | --- | --- |
-| `builder-image` (pull) | ~20–40 s | ~20–40 s |
+| `rootfs-pull` (both images) | ~10–25 s | ~10–25 s |
 | `builder-upgrade` | 0 s | ~10–60 s (one day of updates) |
 | `build-deps` (offline check) | ~1 s | ~1 s |
 | `package-build` (ccache hits + packaging) | ~20–40 s | ~20–40 s, more after a toolchain update |
-| `runtime-image` + `runtime-upgrade` + `dep-fetch` (background) | ~40–90 s | ~40–120 s |
-| `package-install` (deps prefetched; txn only) | ~20–35 s | ~20–35 s |
-| `image-commit` | ~5 s | ~5 s |
+| `runtime-upgrade` + `dep-fetch` (background) | ~5–25 s | ~10–80 s |
+| `package-install` (deps prefetched; txn only) | ~10–25 s | ~10–25 s |
 
 A pull request that changes an image input pays the local image build
 instead of the pull (a few minutes, like before the images were published).
-The job switches docker from the containerd image store to `overlay2` first:
-the containerd store gzips every layer it builds or commits and unpacks it
-again, about 50 s per image that never leaves the runner. Pulls get 5-9 s
-slower, about what the faster commit saves.
+
+### What a pull request runs
+
+Most of the suite tests Krema's own logic, which is the same on every distro.
+What differs is the Plasma and the Qt below it. `plan.py` gives every target
+one of three scopes:
+
+| Scope | Targets | What runs |
+| --- | --- | --- |
+| `full` | the main target: the newest KWin and Qt, `fedora-rawhide` among equals | every test, with 1, 2 and 3 outputs, in two jobs |
+| `one-case` | the fewest targets that have, together with the main one, every KWin and every Qt minor version | every test function with one of its parameter sets (`--one-case`) |
+| `smoke` | the others, three per job | package build and installation, `test_smoke.py` |
+
+Patch versions do not count, and KWin stands for all of Plasma. The versions
+are the ones `ci-images.yml` last found in the images, so the roles change by
+themselves when a distro moves on. A target without published versions, like a
+new one, runs every test. So does one that has other minor versions than the
+published ones once krema is installed, because the distro moved on since or
+the pull request changes its image. Until the versions are published again, the
+next morning, the version it had can be left with a smoke test in pull requests;
+the nightly run tests it in full. `python3 tests/distro/plan.py <target>...` prints
+the versions, the scopes and the jobs; so does the `Resolve targets` job.
+
+The two jobs of the main target build and install the package on their own and
+then each run every second test in the order of their names (`--part 1/2` and
+`--part 2/2`). Nothing else decides, neither measured durations nor what passed
+before, because both jobs have to come to the same split without knowing of
+each other. The halves take about the same time, since the many cases of a slow
+test follow each other. Their artifacts are `distro-e2e-<target>-1of2` and
+`-2of2`. The other scopes and a full run do not split a target.
+
+`--one-case` picks a case by target and test function. A target always runs
+the same one, and the targets do not all run the same. Mark a test
+`@pytest.mark.every_case` when its cases differ in what they ask of KWin or Qt
+(drag actions, reserved screen edges) and not in Krema's own logic: it then
+keeps all of them. Do this too when the nightly run finds a bug that `one-case`
+left out.
+
+To run everything on a branch before it is merged, for example after a change
+to the platform layer:
+
+```sh
+gh workflow run distro-e2e.yml --ref <branch>                       # all targets
+gh workflow run distro-e2e.yml --ref <branch> -f targets=debian-13  # some
+```
+
+### Tests that already passed
+
+A pull request runs a test again only if one of its inputs changed since the
+test last passed in this pull request:
+
+* Krema's sources and packaging, i.e. every tracked file outside `tests/`,
+  `docs/`, `website/`, `marketing/`, `.github/` and `.agents/`, and the
+  scripts of this directory;
+* the distro packages that Krema is built with and those in the test container,
+  with their versions;
+* the test's own module, the test modules it imports, and everything else in
+  `tests/appium/`.
+
+So a push that changes one test module runs the tests of that module, and a
+second attempt after a failure, or a merge of `master` that only changed other
+things, runs what has not passed yet. `passed_tests.py` keeps the list in an
+Actions cache, which is only visible to the same pull request. The two jobs of
+the main target read each other's list, because a new test changes which half
+others are in. A test counts as passed only when its whole session ended well;
+skipped tests do not count.
+The nightly run and the run before a release never leave out a test.
 
 ## Cleanup
 

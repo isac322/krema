@@ -25,14 +25,17 @@ SettingsPage {
     settingKeys: ["VisibilityMode", "ReserveScreenSpace", "DodgeActiveOnly", "ShowDelay", "HideDelay",
                   "RevealTriggerLocation", "RevealOnMinimize", "RevealOnAttention", "AttentionRevealDuration",
                   "SeparateLaunchers", "ShowTrash", "TrashSlot",
-                  "SingleWindowClickAction", "GroupedWindowClickAction"]
+                  "ShowRecentApps", "RecentAppsCount", "RecentAppsExcluded", "SingleWindowClickAction", "GroupedWindowClickAction"]
 
     // Settings shown only with some values of others: where a search for them
     // leads meanwhile, and why.
     hiddenSettingHints: {
         const group = i18n("Visibility")
         const whenHiding = i18n("Applies to Auto hide and Dodge windows")
+        const recent = { group: i18n("Keep recently closed apps"), text: i18n("Applies while closed apps stay in the dock") }
         return {
+            [i18n("Number of closed apps")]: recent,
+            [i18n("Apps not to keep")]: recent,
             [i18n("Show delay")]: { group: group, text: whenHiding },
             [i18n("Hide delay")]: { group: group, text: whenHiding },
             [i18n("Reveal trigger")]: { group: group, text: whenHiding },
@@ -92,7 +95,9 @@ SettingsPage {
           from: 0, to: 60, step: 1, decimals: 0, scale: 1, suffix: i18nc("@label unit, seconds", "s"),
           enabled: page.canHide && DockSettings.revealOnAttention,
           disabledReason: page.canHide ? i18n("Turn on Show the dock when an app calls")
-              : i18n("Applies to Auto hide and Dodge windows") }
+              : i18n("Applies to Auto hide and Dodge windows") },
+        { key: "recentAppsCount", label: i18n("Number of closed apps"), from: 1, to: 10, step: 1, decimals: 0, scale: 1, suffix: "",
+          enabled: DockSettings.showRecentApps, disabledReason: i18n("Turn on Keep recently closed apps") }
     ]
 
     // --- Drawing ---
@@ -1637,8 +1642,11 @@ SettingsPage {
                 zoneOpening: playground.zoneOpening
                 /// The dock's apps, without the last pinned ones where the
                 /// icons would get too small.
-                readonly property var ownApps:
-                    SettingsWindow.dockApps.filter(app => app.launcher < (stage.sideways ? 4 : 10))
+                readonly property var ownApps: {
+                    const apps = SettingsWindow.dockApps.filter(app => app.launcher < (stage.sideways ? 4 : 10))
+                    const closed = DockSettings.showRecentApps ? Math.min(DockSettings.recentAppsCount, stage.sideways ? 2 : 6) : 0
+                    return apps.concat(DockApps.recents(SettingsWindow.dockApps, closed))
+                }
                 /// Apps in front of the Trash; -1 without it.
                 readonly property int trashIndex: page.trashShown
                     ? DockApps.trashIndex(ownApps, DockSettings.trashSlot) : -1
@@ -2128,23 +2136,29 @@ SettingsPage {
         }
     }
 
-    // The whole dock at rest: pinned apps, the other running ones and the
-    // Trash, which is dragged to its place. The divider opens between pinned
-    // and running apps.
+    // The whole dock at rest: pinned apps, the other running ones, the closed
+    // ones, whose end is pulled for more of them, and the Trash, which is
+    // dragged to its place. The divider opens between pinned and running apps.
     component DockItems: Item {
         id: items
 
         property bool separated: false
         property bool trashShown: false
+        property bool closedShown: false
 
         readonly property var apps: SettingsWindow.dockApps ?? []
+        readonly property var closedApps: DockApps.recents(apps, 10)
+        /// Slots the closed apps take up.
+        property real closedLength: closedShown ? DockSettings.recentAppsCount : 0
+        property real closedRoom: closedShown ? 1 : 0
         readonly property int pinnedCount: DockApps.pinnedCount(apps)
         /// Apps in front of the Trash.
         readonly property int trashIndex: DockApps.trashIndex(apps, DockSettings.trashSlot)
         // Shrinks to fit a long dock. The Trash always has its room, so showing
-        // it moves the icons but does not resize them.
+        // it moves the icons but does not resize them; so do the closed apps
+        // while they are shown.
         readonly property real iconSize: Math.floor(Math.min(Kirigami.Units.iconSizes.medium,
-            (width - Kirigami.Units.gridUnit) / ((apps.length + 1) * 1.25 + 0.75)))
+            (width - Kirigami.Units.gridUnit) / ((apps.length + 1 + 10 * closedRoom) * 1.25 + 0.75)))
         readonly property real gap: Math.min(Kirigami.Units.largeSpacing, iconSize / 4)
         readonly property real pitch: iconSize + gap
         readonly property bool divided: pinnedCount > 0 && pinnedCount < apps.length
@@ -2169,10 +2183,18 @@ SettingsPage {
         }
         /// Start of the Trash with `index` apps in front of it.
         function trashStart(index) {
-            return gap + index * pitch + (index > pinnedCount ? opening * gap * 2 : 0)
+            return gap + (index + (index < apps.length ? 0 : closedLength)) * pitch + (index > pinnedCount ? opening * gap * 2 : 0)
         }
 
-        implicitHeight: panel.y + panel.height + Kirigami.Units.gridUnit * 0.75
+        // The handle of the closed apps is below the dock.
+        implicitHeight: panel.y + panel.height + Kirigami.Units.gridUnit * (0.75 + 2 * closedRoom)
+
+        Behavior on closedLength {
+            NumberAnimation { id: closedMotion; duration: Kirigami.Units.shortDuration; easing.type: Easing.OutCubic }
+        }
+        Behavior on closedRoom {
+            NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic }
+        }
 
         Behavior on opening {
             NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic }
@@ -2187,7 +2209,8 @@ SettingsPage {
             anchors.horizontalCenter: parent.horizontalCenter
             // Room for the handle and its bubble.
             y: Kirigami.Units.gridUnit * 1.75
-            width: items.gap + (items.apps.length + items.trashOpening) * items.pitch + items.opening * items.gap * 2
+            width: items.gap + (items.apps.length + items.closedLength + items.trashOpening) * items.pitch
+                + items.opening * items.gap * 2
             height: items.iconSize + items.gap * 2
             radius: Kirigami.Units.cornerRadius * 2
             color: Kirigami.Theme.backgroundColor
@@ -2254,6 +2277,49 @@ SettingsPage {
                 }
             }
 
+            Repeater {
+                model: items.closedRoom > 0 ? items.closedApps : []
+                delegate: Kirigami.Icon {
+                    id: closedApp
+
+                    required property int index
+                    required property var modelData
+
+                    x: items.gap + (items.apps.length + index + (items.trashIndex < items.apps.length ? items.trashOpening : 0)) * items.pitch
+                        + items.opening * items.gap * 2
+                    y: items.gap
+                    width: items.iconSize
+                    height: items.iconSize
+                    scale: Math.max(0, Math.min(1, items.closedLength - index))
+                    opacity: scale
+                    visible: scale > 0
+                    source: closedApp.modelData.icon
+                    fallback: closedApp.modelData.fallback
+                }
+            }
+
+            StageHandle {
+                settingName: i18n("Number of closed apps")
+                exactKey: "recentAppsCount"
+                visible: items.closedShown
+                value: DockSettings.recentAppsCount
+                minimumValue: 1
+                maximumValue: 10
+                stepSize: 1
+                valueText: value <= 1 ? i18nc("@info how many closed apps stay in the dock", "Only the last one")
+                    : value < 5 ? i18nc("@info how many closed apps stay in the dock", "A few")
+                    : value < 8 ? i18nc("@info how many closed apps stay in the dock", "Several")
+                    : i18nc("@info how many closed apps stay in the dock", "Many")
+                kind: StageHandle.HorizontalGrip
+                // The dock is centered, so its end moves half as far.
+                pixelsPerUnit: items.pitch / 2
+                centerX: items.gap / 2 + (items.apps.length + items.closedLength
+                    + (items.trashIndex < items.apps.length ? items.trashOpening : 0)) * items.pitch + items.opening * items.gap * 2
+                centerY: panel.height + items.gap / 2
+                bubbleBelow: true
+                onMoved: value => DockSettings.recentAppsCount = Math.round(value)
+            }
+
             Rectangle {
                 // 1 with the Trash in front of the divider.
                 property real trashBefore: items.trashIndex <= items.pinnedCount ? 1 : 0
@@ -2278,7 +2344,7 @@ SettingsPage {
                 property real start: trashGrab.dragging ? trashGrab.start : items.trashStart(items.trashIndex)
 
                 Behavior on start {
-                    enabled: !trashGrab.dragging
+                    enabled: !trashGrab.dragging && !closedMotion.running
                     NumberAnimation { duration: Kirigami.Units.shortDuration; easing.type: Easing.OutCubic }
                 }
 
@@ -2716,6 +2782,7 @@ SettingsPage {
             Layout.fillWidth: true
             separated: DockSettings.separateLaunchers
             trashShown: page.trashShown
+            closedShown: DockSettings.showRecentApps
         }
 
         SwitchRow {
@@ -2724,6 +2791,17 @@ SettingsPage {
             description: i18n("Apps that are only running follow after a divider")
             checked: DockSettings.separateLaunchers
             onToggled: (checked) => DockSettings.separateLaunchers = checked
+        }
+
+        SwitchRow {
+            text: i18n("Keep recently closed apps")
+            description: i18n("Apps you did not pin stay a while after you close them. Turning this off forgets them.")
+            checked: DockSettings.showRecentApps
+            onToggled: (checked) => DockSettings.showRecentApps = checked
+        }
+
+        ExcludedApps {
+            visible: DockSettings.showRecentApps
         }
 
         SwitchRow {

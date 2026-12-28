@@ -37,6 +37,8 @@ ENV LANG=C.UTF-8 \
     XDG_MENU_PREFIX=plasma- \
     FAMILY=${FAMILY} \
     TARGET_ID=${TARGET_ID}
+# For containers that run on the files of the image alone (tests/distro/rootfs.sh).
+RUN env | grep -E '^(LANG|LC_ALL|XDG_MENU_PREFIX|FAMILY|TARGET_ID)=' >/usr/local/lib/krema-ci.env
 COPY packages.sh ${FAMILY}.sh /usr/local/lib/krema-distro/
 
 FROM os AS runtime-base
@@ -51,12 +53,12 @@ FROM runtime-base AS swas-build
 RUN sh /usr/local/lib/krema-distro/packages.sh build
 # From KDE's GitHub mirror: invent.kde.org answers CI runners with 403.
 ARG SWAS_COMMIT=d45a21e8f1b3591dc921f0be85f1ecd834cbe413
-COPY --from=appium-tools inputsynth-fixes.patch run-output-count.patch run-permission-checks.patch session-attach-probe-first.patch pipelined-tree.patch component-interface-cache.patch lookup-pause.patch bounded-lookup.patch /src/
+COPY --from=appium-tools inputsynth-fixes.patch run-output-count.patch run-permission-checks.patch component-interface-cache.patch screenshot-area.patch /src/
 RUN git init /src/swas && cd /src/swas \
     && git remote add origin https://github.com/KDE/selenium-webdriver-at-spi.git \
     && git fetch --depth 1 origin "${SWAS_COMMIT}" \
     && git checkout --detach FETCH_HEAD \
-    && git apply /src/inputsynth-fixes.patch /src/run-output-count.patch /src/run-permission-checks.patch /src/session-attach-probe-first.patch /src/pipelined-tree.patch /src/component-interface-cache.patch /src/lookup-pause.patch /src/bounded-lookup.patch \
+    && git apply /src/inputsynth-fixes.patch /src/run-output-count.patch /src/run-permission-checks.patch /src/component-interface-cache.patch /src/screenshot-area.patch \
     && sed -i '/add_subdirectory(videorecorder)/d' CMakeLists.txt \
     && cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DBUILD_TESTING=OFF \
     && cmake --build build \

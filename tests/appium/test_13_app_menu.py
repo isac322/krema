@@ -51,6 +51,7 @@ def shown_apps(krema: Krema) -> list[str]:
 
 def search(krema: Krema, text: str, expected: list[str]) -> None:
     inp.type_text(text)
+    krema.at_rest()  # answers after the last key; the first few can find the app
     wait_until(lambda: shown_apps(krema) == expected, message=lambda: f"{expected} found (have {shown_apps(krema)})")
 
 
@@ -226,6 +227,7 @@ def test_menu002_zoom_area_is_free_while_the_menu_is_open(krema: Krema, apps: Te
         lambda: next((Rect.of(e) for e in krema.find_all(MENU_XPATH) if has_state(e, "showing")), None),
         duration=0.4,
         accept=lambda rect: rect is not None,
+        at_rest=krema.at_rest,
     )
     x, y = krema.screen_rect(krema.item(BUTTON)).center[0], window.client_y + popup.y + popup.height + 3
     inp.move_path(inp.line(kwin.cursor_pos(), (x, y), 10), 15)
@@ -354,6 +356,7 @@ def test_menu004_opens_beside_the_dock_on_every_edge(krema: Krema, edge: int, po
         lambda: next((Rect.of(e) for e in krema.find_all(MENU_XPATH) if has_state(e, "showing")), None),
         duration=0.4,
         accept=lambda rect: rect is not None,
+        at_rest=krema.at_rest,
     )
     window = menu_window(krema)
     assert window is not None

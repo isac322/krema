@@ -60,6 +60,7 @@
 - src/qml/settings/AnimationsPage.qml
 - src/qml/settings/MonitorsPage.qml
 - src/qml/settings/BehaviorPage.qml
+- src/qml/settings/ExcludedApps.qml
 - src/qml/settings/PreviewPage.qml
 - src/qml/MediaControls.qml
 - src/qml/SettingsDialog.qml
@@ -1298,6 +1299,29 @@ is covered by VIS-012.
 
 ---
 
+## TC SET-RECENT: Closed Apps Are Pictured, Limited and Excluded
+
+**Precondition:** `ShowRecentApps=false`, Settings open on Behavior, scrolled to "Items in the dock".
+
+**Steps:**
+1. Turn on **Keep recently closed apps**.
+2. In the picture above it, drag the end of the closed apps to the right. Press Ctrl+Z, then Ctrl+Shift+Z.
+3. Click **Add App…**, type a part of a name and press Enter.
+4. Click the app's button below **Apps not to keep**.
+5. Click "Restore Defaults".
+
+**Expected:**
+- Step 1: closed apps appear in the picture and on the stage; `ShowRecentApps=true` is saved
+- Step 2: the picture and the dock follow during the drag; `RecentAppsCount` is saved and the drag is one undo step
+- Step 3: the app is listed with its icon and leaves the dock if it was closed; `RecentAppsExcluded` is saved
+- Step 4: the app is no longer listed
+- Step 5: the closed apps leave the dock and `RecentApps` is empty. Ctrl+Z turns the setting on again, but the forgotten apps do not return
+- An app name with markup such as `<b>` shows as it is written, in the list and on the button
+
+**Automated:** `tests/qml/tst_settings_behavior.qml` (`test_closedAppsArePicturedAndExcluded`)
+
+---
+
 ## TC SET-031: App menu button
 
 **Precondition:** Default configuration, one application window open, Settings open on Position.
@@ -1373,6 +1397,34 @@ is covered by VIS-012.
 **Verification:** AT-SPI (handle values, button states, item bounding boxes), kremarc (`ZoomSpreadFactor`, `MaxZoomFactor`)
 
 **Automated:** `tests/appium/test_06_settings.py::test_set033_pulling_the_curve_changes_the_spread_live_and_persists`; `tests/integration/test_settings_lifecycle.cpp` ("Size & Zoom pictures stay whole and their handles apart at the extremes", "Per-screen icon size and zoom apply to the whole dock and to Settings")
+
+---
+
+## TC SET-037: A dock too long for its screen
+
+**Precondition:** Default configuration, more icons in the dock than the screen edge has room for at their size, Settings open on Size & Zoom.
+
+**Steps:**
+1. Find the "Too many icons" group. Verify "Shrink to fit the screen" comes first and is selected.
+2. Select "Keep their size", restart Krema, and select "Shrink to fit the screen" again.
+3. Open and close an app that is not in the dock.
+4. Show the Trash, then turn on "Keep recently closed apps" and change their number. Close apps until the dock fits at the set size.
+5. Press Ctrl+Z.
+6. With the option on, add always-visible Plasma panels on both neighboring edges, switch one to "Windows Go Below" and back, then remove them. Repeat with Gap measured from the screen edge and with Auto hide.
+7. Maximize a window beside the dock, press Restore Defaults, then Ctrl+Z.
+
+**Expected:**
+- Step 1: every icon is smaller than its set size, all alike; the whole dock is on the screen with 44 px free at both ends. A dock that would fit but come closer than that shrinks too
+- Step 2: the icons have their set size and the ends of the dock leave the screen, also after the restart (`ShrinkToFit=false` is saved); then the dock fits again
+- Step 3 (and when a recently closed app that is still in the dock is opened again, without any change of size): the icons shrink and grow by what the new icon needs; the smallest size is 16 px
+- Step 4: the Trash and the closed apps need room like any other icon; the icons are never larger than the set size, and `IconSize` does not change
+- Step 5: one step back
+- Step 6: the dock stays clear of the panels, and takes the room back as soon as a panel reserves nothing or is gone
+- Step 7: the window is resized once each time
+
+**Verification:** AT-SPI (card state, item bounding boxes), kremarc (`ShrinkToFit`)
+
+**Automated:** `tests/appium/test_06_settings.py::test_set037_a_dock_too_long_for_its_screen_shrinks_live`; `tests/integration/test_settings_lifecycle.cpp` ("A dock too long for its screen shrinks its icons unless they keep their size", "Restoring and undoing several settings resizes a crowded dock once", "Closed apps and the Trash count in a crowded dock"); `tests/kwin/test_panel_margin.cpp` ("Icons shrink to the length that the panels leave", "Only a long dock watches the panels to fit"); `tests/unit/test_surface_geometry.cpp` ("Icons shrink until the whole dock fits on the screen")
 
 ---
 

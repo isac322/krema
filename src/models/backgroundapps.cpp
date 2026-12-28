@@ -20,7 +20,7 @@ namespace krema
 {
 
 BackgroundApps::BackgroundApps(AppMedia *media, QObject *parent)
-    : QAbstractListModel(parent)
+    : DockItemSource(parent)
     , m_media(media)
 {
     m_timer.setSingleShot(true);
@@ -178,16 +178,25 @@ QVariant BackgroundApps::data(const QModelIndex &index, int role) const
     if (role == Qt::DecorationRole) {
         return QIcon::fromTheme(app.icon);
     }
-    if (role == roles.AppId) {
-        return app.id;
-    }
-    if (role == roles.LauncherUrlWithoutIcon || role == roles.LauncherUrl) {
-        return app.launcher;
-    }
     if (role == IsBackgroundRole) {
         return true;
     }
     return {};
+}
+
+QString BackgroundApps::kind() const
+{
+    return u"background"_s;
+}
+
+DockItemSource::Section BackgroundApps::section() const
+{
+    return Section::Running;
+}
+
+QString BackgroundApps::key(int row) const
+{
+    return appId(row);
 }
 
 QUrl BackgroundApps::launcherUrl(int row) const
@@ -198,11 +207,6 @@ QUrl BackgroundApps::launcherUrl(int row) const
 QString BackgroundApps::appId(int row) const
 {
     return row >= 0 && row < m_apps.size() ? m_apps.at(row).id : QString();
-}
-
-QString BackgroundApps::name(int row) const
-{
-    return row >= 0 && row < m_apps.size() ? m_apps.at(row).name : QString();
 }
 
 QString BackgroundApps::iconName(int row) const
@@ -237,11 +241,6 @@ bool BackgroundApps::open(int row)
     });
     mpris->raise(player);
     return false;
-}
-
-void BackgroundApps::launch(int row) const
-{
-    launchApplication(launcherUrl(row));
 }
 
 } // namespace krema

@@ -22,6 +22,12 @@ Image {
     /// Press feedback: 0 = as is, 1 = black.
     property real darkness: 0
 
+    /// QML file of an Item drawn over the icon, which may then have no source.
+    /// It fills the icon at rest size and gets its dock item as `dockItem`, a
+    /// property it has to declare; null once that item is gone.
+    property url face
+    property Item faceOwner: null
+
     sourceSize: Qt.size(pixels, pixels)
     smooth: true
     // Drawn at less than half the size of its image, linear filtering alone
@@ -43,7 +49,7 @@ Image {
         anchors.fill: parent
         radius: Kirigami.Units.largeSpacing
         color: Kirigami.Theme.highlightColor
-        visible: icon.status !== Image.Ready
+        visible: icon.status !== Image.Ready && !faceLoader.item
         Accessible.ignored: true
 
         QQC2.Label {
@@ -59,5 +65,13 @@ Image {
                 value: Text.CurveRendering
             }
         }
+    }
+
+    Loader {
+        id: faceLoader
+        anchors.fill: parent
+        active: icon.face.toString() !== ""
+        source: icon.face
+        onLoaded: item.dockItem = Qt.binding(() => icon.faceOwner)
     }
 }

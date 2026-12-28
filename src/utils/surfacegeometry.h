@@ -96,6 +96,22 @@ inline double fittingZoomFactor(double maxZoomFactor, int iconSize, int padding,
     return std::clamp(std::min<double>(depth, screenLength) / iconSize, 2.0, maxZoomFactor);
 }
 
+/// The icon size, up to @p iconSize, at which a row of @p slots icons and its
+/// panel leave 44 px free at both ends of an edge of @p screenLength, as the
+/// macOS Dock does, so that zoomed icons can still push their neighbours aside.
+/// A row that would come closer shrinks too, although it would fit: on 1920 px,
+/// 36 icons of 48 px with 4 px between them get 46 px. Below 16 px it stops. @p separator is the extra gap between two zones.
+inline int fittingIconSize(int iconSize, int slots, int spacing, int separator, int padding, int screenLength)
+{
+    constexpr int margin = 44;
+    constexpr int smallest = 16;
+    if (slots <= 0 || screenLength <= 0) {
+        return iconSize;
+    }
+    const int room = screenLength - 2 * (margin + padding) - separator - (slots - 1) * spacing;
+    return std::min(iconSize, std::max(smallest, room / slots));
+}
+
 /// Extra reserve needed while a zoomed icon performs its largest bounce.
 ///
 /// DockItem scales its complete icon cell (the icon plus the fixed indicator

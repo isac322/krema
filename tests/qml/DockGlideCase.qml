@@ -161,6 +161,7 @@ TestCase {
         const panel = panelOf(dock)
         for (let i = 0; i < 400 && !panel.settledLayout; ++i) wait(5)
         verify(panel.settledLayout, "the glide does not come to its end")
+        dock.updateHoveredItem() // else done in the next pass of the event loop
     }
 
     // Stage point on the dock's rest row, over slot `i`.

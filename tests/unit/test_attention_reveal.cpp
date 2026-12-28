@@ -9,9 +9,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <QCoreApplication>
-#include <QDeadlineTimer>
-#include <QElapsedTimer>
-#include <QEventLoop>
+#include <QTest>
 
 #include <functional>
 #include <memory>
@@ -47,20 +45,16 @@ struct Fixture {
 
     static void spin(int ms)
     {
-        QElapsedTimer timer;
-        timer.start();
-        while (timer.elapsed() < ms) {
-            QCoreApplication::processEvents(QEventLoop::AllEvents | QEventLoop::WaitForMoreEvents, QDeadlineTimer(ms - timer.elapsed()));
-        }
+        QTest::qWait(ms);
     }
 
     bool endsWithin(int ms) const
     {
-        const QDeadlineTimer deadline(ms);
-        while (reveal.isRevealing() && !deadline.hasExpired()) {
-            QCoreApplication::processEvents(QEventLoop::AllEvents | QEventLoop::WaitForMoreEvents, deadline);
-        }
-        return !reveal.isRevealing();
+        return QTest::qWaitFor(
+            [this] {
+                return !reveal.isRevealing();
+            },
+            ms);
     }
 
     std::unique_ptr<QCoreApplication> app;

@@ -18,9 +18,14 @@
 # Azure runner kernel ships none), compositing with OpenGL through llvmpipe.
 # The module for the runner's kernel comes from ghcr.io (ci-images.yml
 # builds it on the runner kernel); on a kernel it has not seen yet, it is
-# built here. fedora-43 and ubuntu-26.04 also discover every
-# @pytest.mark.outputs(n) topology (n >= 2) and run the matching tests in
-# n-output sessions of the same worker pool; other targets skip them.
+# built here. Beside the smoke test, a target also discovers every
+# @pytest.mark.outputs(n) topology (n >= 2) and runs the matching tests in
+# n-output sessions of the same worker pool.
+#
+# Scope: a pull request runs the whole suite on one target, half of it in each
+# of two jobs, one case of each test on a few more, and the smoke test on the
+# others (tests/distro/plan.py).
+# Every other event runs the whole suite on every target.
 #
 # ccache: the package build compiles through ccache (KREMA_CCACHE_DIR),
 # restored per target from the default branch's seed (ci-images.yml runs the
@@ -31,9 +36,10 @@
 # Triggers: pull requests touching what this workflow builds or runs
 # (through ci.yml, workflow_call; its DISTRO_PATHS hold the path filter
 # below and its required `CI gate` check reports even when this suite does
-# not apply), a weekly schedule to catch rolling-distro drift (arch,
-# opensuse-tumbleweed/slowroll, ...), and manual dispatch, which the release
-# procedure (.agents/skills/release/SKILL.md) runs on master before tagging.
+# not apply), every night on master, for what pull requests leave out and for
+# drift in the distros, after ci-images.yml has refreshed the images, and
+# manual dispatch, which the release procedure
+# (.agents/skills/release/SKILL.md) runs on master before tagging.
 # Path filter: the package is built with BUILD_TESTING=OFF from src/,
 # CMakeLists.txt and packaging/ (plus LICENSES/, which the packages ship);
 # the suite is tests/appium (not its Dockerfile, which only e2e.yml
@@ -45,8 +51,8 @@
 # output count (KREMA_E2E_SHARDS=auto; auto_workers in
 # tests/distro/run-distro-e2e.sh), and the JUnit files of all sessions feed
 # the summaries.
-# A job runs two targets, one after the other, through the composite action
-# .github/actions/distro-e2e.
+# A job runs up to three targets, one after the other, through the composite
+# action .github/actions/distro-e2e.
 # A thumbnail whose PipeWire buffer set arrives untyped (an upstream
 # PipeWire/KWin race that load makes likelier; see tests/appium/krema_e2e/
 # preview.py) is renegotiated once by the preview oracle and reported as a
@@ -69,7 +75,7 @@ on:
         required: false
         default: all
   schedule:
-    - cron: "41 2 * * 3"
+    - cron: "41 4 * * *"
   workflow_dispatch:
     inputs:
       targets:
@@ -88,6 +94,7 @@ jobs:
     name: Resolve targets
     runs-on: ubuntu-latest
     permissions:
+      actions: read
       contents: read
     timeout-minutes: 5
     outputs:
@@ -97,14 +104,20 @@ jobs:
         with:
           persist-credentials: false
           lfs: false
-          sparse-checkout: tests/distro/targets.tsv
+          sparse-checkout: |
+            tests/distro/targets.tsv
+            tests/distro/plan.py
+            .github/scripts/pair-targets.py
           sparse-checkout-cone-mode: false
 
       - name: Resolve target list
         id: resolve
         env:
           REQUESTED: ${{ inputs.targets || 'all' }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
+          set -euo pipefail
           known="$(awk -F '\t' '/^[[:space:]]*#/ || NF < 4 { next } { print $1 }' tests/distro/targets.tsv; echo arch)"
           if [[ -z ${REQUESTED// } || $REQUESTED == all ]]; then
             selected="$known"
@@ -114,20 +127,20 @@ jobs:
               grep -qxF -- "$t" <<<"$known" || { echo "::error::unknown target '$t' (known: $(tr '\n' ' ' <<<"$known"))"; exit 1; }
             done
           fi
-          # Two targets per job, the first with the last: the list is grouped by
-          # distro family, and suites of one family take about the same time.
-          matrix="$(python3 -c '
-          import json, sys
-          targets = sys.stdin.read().split()
-          half = (len(targets) + 1) // 2
-          print(json.dumps([[a, b] if a != b else [a] for a, b in zip(targets[:half], reversed(targets))]))
-          ' <<<"$selected")"
+          # shellcheck disable=SC2086 # one argument per target
+          if [[ $GITHUB_EVENT_NAME == pull_request ]]; then
+            matrix="$(python3 tests/distro/plan.py $selected)"
+          else
+            # Two targets per job, a slow one with a fast one.
+            matrix="$(python3 .github/scripts/pair-targets.py $selected |
+              jq -c 'map({name: "Distro E2E", scope: "full", targets: .})')"
+          fi
           echo "matrix=$matrix" >>"$GITHUB_OUTPUT"
-          echo "targets: $matrix"
+          jq . <<<"$matrix"
 
   distro-e2e:
-    # scripts/release.py reads the targets of a job from this name.
-    name: Distro E2E (${{ join(matrix.targets, ', ') }})
+    # scripts/release.py reads the targets of a full run from this name.
+    name: ${{ matrix.name }} (${{ join(matrix.targets, ', ') }})
     needs: targets
     runs-on: ubuntu-latest
     permissions:
@@ -137,23 +150,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        targets: ${{ fromJSON(needs.targets.outputs.matrix) }}
+        include: ${{ fromJSON(needs.targets.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
           lfs: false
-
-      # The runner's containerd image store gzips every layer that is built or
-      # committed and unpacks it again; the images made here never leave the
-      # runner. overlay2 stores them as they are.
-      - name: Use docker's overlay2 store
-        run: |
-          config=/etc/docker/daemon.json
-          [[ -s $config ]] || echo '{}' | sudo tee "$config" >/dev/null
-          jq '.features["containerd-snapshotter"] = false' "$config" >"$RUNNER_TEMP/daemon.json"
-          sudo cp "$RUNNER_TEMP/daemon.json" "$config"
-          sudo systemctl restart docker
 
       # Public package: pulls also work anonymously, so a failed login (a
       # fork's token) only costs the rate limit, never the run.
@@ -179,16 +181,30 @@ jobs:
             sudo apt-get install -y -qq "linux-headers-$(uname -r)" build-essential
           fi
           sudo VGEM_KO="$ko" tests/appium/setup-vgem.sh
+      # run-distro-e2e.sh writes the stack of each crash to the artifacts.
+      - name: Keep the cores of Krema and KWin
+        run: sudo tests/distro/crashes.sh install
 
       - name: ${{ matrix.targets[0] }}
         uses: ./.github/actions/distro-e2e
         with:
           target: ${{ matrix.targets[0] }}
-          multi-outputs: ${{ contains(fromJSON('["fedora-43", "ubuntu-26.04"]'), matrix.targets[0]) && '1' || '0' }}
+          scope: ${{ matrix.scope }}
+          part: ${{ matrix.part }}
+          versions: ${{ matrix.versions[matrix.targets[0]] }}
 
       - name: ${{ matrix.targets[1] || 'No second target' }}
         if: ${{ !cancelled() && matrix.targets[1] }}
         uses: ./.github/actions/distro-e2e
         with:
           target: ${{ matrix.targets[1] }}
-          multi-outputs: ${{ contains(fromJSON('["fedora-43", "ubuntu-26.04"]'), matrix.targets[1]) && '1' || '0' }}
+          scope: ${{ matrix.scope }}
+          versions: ${{ matrix.versions[matrix.targets[1]] }}
+
+      - name: ${{ matrix.targets[2] || 'No third target' }}
+        if: ${{ !cancelled() && matrix.targets[2] }}
+        uses: ./.github/actions/distro-e2e
+        with:
+          target: ${{ matrix.targets[2] }}
+          scope: ${{ matrix.scope }}
+          versions: ${{ matrix.versions[matrix.targets[2]] }}

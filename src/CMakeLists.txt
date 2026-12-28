@@ -19,6 +19,8 @@ add_library(krema_lib STATIC
     platform/kwinpanelwatcher.cpp
     platform/kwinpointermotionwatcher.h
     platform/kwinpointermotionwatcher.cpp
+    platform/kwinscript.h
+    platform/kwinscript.cpp
     platform/kwinshowdesktopwatcher.h
     platform/kwinshowdesktopwatcher.cpp
     platform/pointerfocustracker.h
@@ -74,10 +76,13 @@ add_library(krema_lib STATIC
     models/attentiontracker.cpp
     models/dockmodel.h
     models/dockmodel.cpp
+    models/dockitemsource.h
     models/dockitemsmodel.h
     models/dockitemsmodel.cpp
     models/backgroundapps.h
     models/backgroundapps.cpp
+    models/recentapps.h
+    models/recentapps.cpp
     models/appmedia.h
     models/appmedia.cpp
     models/mediasession.h
@@ -88,6 +93,8 @@ add_library(krema_lib STATIC
     models/taskbackend.cpp
     models/trashmanager.h
     models/trashmanager.cpp
+    models/trashundo.h
+    models/trashundo.cpp
     models/appmenumodel.h
     models/appmenumodel.cpp
     models/dockactions.h

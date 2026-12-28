@@ -6,7 +6,9 @@
 # two outputs by default, a private session bus and throwaway XDG directories,
 # so the test never touches the user's session, config or running dock.
 #
-# Usage: run-with-kwin.sh <test-binary> [args...]
+# Usage: run-with-kwin.sh [--cache <directory>] <test-binary> [args...]
+# --cache keeps what Qt and Mesa compile, QML and shaders, in a directory that
+# all tests share.
 # Set KREMA_TEST_OUTPUT_COUNT=3 for selected-monitor subset coverage.
 #
 # Test programs refuse to run without this script (tests/isolatedsession.h and
@@ -14,24 +16,20 @@
 
 set -eu
 
-scratch=$(mktemp -d)
-kwin_pid=
-bus_pid=
-# Must not fail: under set -e a failing kill/wait (KWin already gone) would
-# end the trap before the scratch directory is removed.
-cleanup() {
-    if [ -n "$kwin_pid" ]; then
-        kill "$kwin_pid" 2>/dev/null || true
-        wait "$kwin_pid" 2>/dev/null || true
-    fi
-    if [ -n "$bus_pid" ]; then
-        kill "$bus_pid" 2>/dev/null || true
-        wait "$bus_pid" 2>/dev/null || true
-    fi
-    rm -rf "$scratch"
-}
-trap cleanup EXIT
-trap 'exit 1' INT TERM
+if [ "$1" = --cache ]; then
+    export QML_DISK_CACHE_PATH="$2/qml" MESA_SHADER_CACHE_DIR="$2/shaders"
+    mkdir -p "$QML_DISK_CACHE_PATH" "$MESA_SHADER_CACHE_DIR"
+    shift 2
+fi
+
+# subreaper.py makes the directory of the session, runs the rest of this script,
+# ends everything that it started and removes the directory.
+if [ "$1" != --inner ]; then
+    command -v python3 >/dev/null || { echo "$0 needs python3 (tests/subreaper.py)" >&2; exit 1; }
+    exec python3 "$(dirname "$0")/subreaper.py" sh "$0" --inner "$@"
+fi
+shift
+scratch=$KREMA_TEST_SESSION
 
 export XDG_RUNTIME_DIR="$scratch/runtime"
 export XDG_CONFIG_HOME="$scratch/config"
@@ -52,8 +50,7 @@ export QT_FORCE_STDERR_LOGGING=1
 export KWIN_WAYLAND_NO_PERMISSION_CHECKS=1
 
 # The address is written once the bus accepts connections. Services the bus
-# starts inherit its output and can outlive it (plasma_waitforname, 60 s):
-# with the output of this script, CTest would wait for them.
+# starts inherit its output, which is shown only when the test fails.
 export DBUS_SESSION_BUS_ADDRESS="unix:path=$scratch/bus"
 dbus-daemon --session --nofork --address="$DBUS_SESSION_BUS_ADDRESS" --print-address=3 3>"$scratch/bus-address" >"$scratch/bus.log" 2>&1 &
 bus_pid=$!
@@ -96,7 +93,7 @@ while [ ! -S "$XDG_RUNTIME_DIR/$socket" ]; do
 done
 
 test_status=0
-KREMA_TEST_SESSION="$scratch" WAYLAND_DISPLAY="$socket" QT_QPA_PLATFORM=wayland "$@" || test_status=$?
+WAYLAND_DISPLAY="$socket" QT_QPA_PLATFORM=wayland "$@" || test_status=$?
 if [ "$test_status" -ne 0 ]; then
     {
         printf 'Test failed (exit %s); last 200 lines of kwin_wayland log:\n' "$test_status"
@@ -105,4 +102,6 @@ if [ "$test_status" -ne 0 ]; then
         tail -n 50 "$scratch/bus.log"
     } >&2 || true
 fi
+# Before the bus: KWin can hang if the bus goes away while it ends.
+kill -KILL "$kwin_pid" 2>/dev/null || true
 exit "$test_status"

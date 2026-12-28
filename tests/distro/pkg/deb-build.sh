@@ -29,7 +29,9 @@ export DPKG_DEB_COMPRESSOR_TYPE=zstd DPKG_DEB_COMPRESSOR_LEVEL=1
 dpkg-buildpackage -b -us -uc
 
 # Artifacts land in the parent of the source tree (/work). Ship the binary
-# .deb only; the dbgsym package (krema-dbgsym_*.ddeb/.deb) is never installed.
+# .deb only; the dbgsym package (.ddeb on Ubuntu) is never installed, but
+# unpacked for the stack of a crash (crashes.sh).
+dpkg-deb -x /work/krema-dbgsym_*.*deb /out/debug
 shopt -s nullglob
 artifacts=(/work/krema_*.deb)
 if (( ${#artifacts[@]} == 0 )); then

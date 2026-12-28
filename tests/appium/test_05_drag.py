@@ -653,6 +653,7 @@ def test_dnd005_release_inside_outside_and_exit_reenter_preserves_window_state(
         start = wait_stable(
             lambda: painted_rect(krema.screen_rect(krema.item(source)), scene.rects[source]).center,
             duration=0.3,  # hover zoom
+            at_rest=krema.at_rest,
         )
         current = painted_rect(krema.screen_rect(krema.item(source)), scene.rects[source])
         assert current.contains(*start), f"zoomed hit point {start} outside current {source!r} bounds {current}"
@@ -740,6 +741,7 @@ def test_dnd005_chord_release_order_preserves_window_state(
         start = wait_stable(
             lambda: painted_rect(krema.screen_rect(krema.item(source)), scene.rects[source]).center,
             duration=0.3,  # hover zoom
+            at_rest=krema.at_rest,
         )
         current = painted_rect(krema.screen_rect(krema.item(source)), scene.rects[source])
         assert current.contains(*start), f"chord start {start} outside current {source!r} bounds {current}"

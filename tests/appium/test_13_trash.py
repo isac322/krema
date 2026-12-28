@@ -28,6 +28,7 @@ from test_06_settings import SETTINGS, button_enabled, mapped_dock_xs, open_page
 TRASH = "Trash"
 IGNORED, COPY, MOVE = 0, 1, 2  # Qt::DropAction
 MENU = ["Open", "Empty Trash", "Krema Settings..."]
+MENU_AFTER_DROP = ["Open", "Empty Trash", "Undo", "Krema Settings..."]
 SWITCH = f"{SETTINGS}//check_box[@name='Show Trash in the dock']"
 PLACE = f"{SETTINGS}//slider[@name='Trash position']"
 APPS = [env.TEST_APP_NAME, env.TEST_APP2_NAME]
@@ -211,7 +212,7 @@ def drag_from_source(krema, path, aim, *, actions="both", key=None, payload="por
         after()
         # A drop on an app may have opened a window: wait for the source alone.
         wait_until(lambda: not any(w.pid == source.pid for w in kwin.windows()), message="drag source gone")
-        wait_stable(krema.item_names)
+        wait_stable(krema.item_names, at_rest=krema.at_rest)
         krema.move_away()
 
 
@@ -258,7 +259,7 @@ def confirm_dialog():
 def test_trash_receives_a_file_and_is_emptied(krema: Krema) -> None:
     # "Do not ask again" chosen in another KDE application.
     (krema.home / "config/kiorc").write_text("[Confirmations]\nConfirmEmptyTrash=false\n")
-    assert wait_stable(krema.item_names) == [*APPS, TRASH]
+    assert wait_stable(krema.item_names, at_rest=krema.at_rest) == [*APPS, TRASH]
     assert state(krema) == "Empty"
     pins = general(krema)["PinnedLaunchers"]
 
@@ -288,6 +289,47 @@ def test_trash_receives_a_file_and_is_emptied(krema: Krema) -> None:
     wait_until(lambda: state(krema) == "Empty", message="empty state")
 
 
+@pytest.mark.kremarc(CONFIG)
+def test_trash_menu_undoes_the_last_drop(krema: Krema) -> None:
+    """The menu's texts are not in the AT-SPI tree; its height tells whether Undo is there."""
+
+    def menu_height() -> int:
+        menu = krema.open_context_menu(TRASH)
+        krema.screenshot(f"trash-menu-{len(trashed(krema))}")
+        inp.key("Escape")
+        wait_until(lambda: all(w.internal_id != menu.internal_id for w in krema.windows()), message="menu closed")
+        return menu.height
+
+    def undo() -> None:
+        krema.open_context_menu(TRASH)
+        krema.choose_context_menu_entry("Undo", MENU_AFTER_DROP)
+
+    without_undo = menu_height()
+
+    paths = [home_file("undo-a.txt"), home_file("undo-b.txt")]
+    assert drag_from_source(krema, paths, on_trash, accepted=True) == COPY
+    wait_until(lambda: len(trashed(krema)) == 2, timeout=15, message="files trashed")
+    wait_until(lambda: menu_height() > without_undo, message="Undo in the menu")
+    undo()
+    wait_until(lambda: trashed(krema) == [] and all(p.exists() for p in paths), timeout=15, message="both files restored")
+    wait_until(lambda: menu_height() == without_undo, message="nothing left to undo")
+
+    path = paths[0]
+    path.write_text("old")
+    assert drag_from_source(krema, path, on_trash, accepted=True) == COPY
+    wait_until(lambda: trashed(krema) == [path.name], timeout=15, message="file trashed")
+    wait_until(lambda: menu_height() > without_undo, message="Undo in the menu")
+    path.write_text("new")
+    undo()
+    time.sleep(1)
+    assert path.read_text() == "new"
+    assert trashed(krema) == [path.name]
+    path.unlink()
+    undo()
+    wait_until(lambda: path.exists() and path.read_text() == "old", timeout=15, message="old file restored")
+
+
+@pytest.mark.every_case
 @pytest.mark.kremarc(CONFIG)
 @pytest.mark.parametrize("actions,key", [("copy", None), ("move", None), ("both", "Ctrl"), ("both", "Shift")])
 def test_trash_refuses_drags_that_do_not_give_the_file_away(krema: Krema, actions: str, key: str | None) -> None:
@@ -332,16 +374,15 @@ KEYS = [(), ("Shift",), ("Ctrl",), ("Alt",), ("Ctrl", "Shift"), ("Shift", "Alt")
 
 
 @pytest.mark.kremarc(CONFIG)
-@pytest.mark.parametrize("trash", [True, False], ids=["with-trash", "without-trash"])
-@pytest.mark.parametrize("target", ["trash", "app"])
+@pytest.mark.parametrize(
+    "trash,target", [(True, "trash"), (True, "app"), (False, "app")], ids=["trash", "app", "app-without-trash"]
+)
 @pytest.mark.parametrize("when", ["held", "just-before", "tapped"])
 def test_no_key_over_a_resting_pointer_ends_a_drag_as_move(
     krema: Krema, close_opened_apps, trash: bool, target: str, when: str
 ) -> None:
     """The pointer rests on an accepted target, which gets no event for a key."""
     if not trash:
-        if target == "trash":
-            pytest.skip("no Trash to drop on")
         krema.stop()
         krema.write_config({**CONFIG, "ShowTrash": False})
         krema.start()
@@ -402,7 +443,7 @@ def test_flatpak_does_not_offer_the_trash(krema: Krema) -> None:
     try:
         krema.write_config(CONFIG)
         krema.start()
-        assert wait_stable(krema.item_names) == APPS
+        assert wait_stable(krema.item_names, at_rest=krema.at_rest) == APPS
         assert config.as_bool(general(krema)["ShowTrash"])
         krema.open_settings()
         krema.move_away()
@@ -411,7 +452,7 @@ def test_flatpak_does_not_offer_the_trash(krema: Krema) -> None:
         assert not has_state(switch, "enabled")
         krema.screenshot("flatpak-trash-switch")
         assert not has_state(switch, "checked")
-        assert not any(has_state(handle, "showing") for handle in krema.driver.find_elements("xpath", PLACE))
+        assert not any(has_state(handle, "showing") for handle in krema.find_all(PLACE))
     finally:
         krema.stop()
         info.unlink()
@@ -541,6 +582,7 @@ def test_trash_slipping_away_before_the_release_takes_nothing(krema: Krema, apps
     assert trashed(krema) == []
 
 
+@pytest.mark.every_case
 @pytest.mark.kremarc(CONFIG)
 @pytest.mark.parametrize("target", [on_app, on_background])
 @pytest.mark.parametrize("actions,key", [("both", None), ("both", "Shift"), ("move", None)])
@@ -571,7 +613,7 @@ def test_file_drag_brings_the_dock_to_the_other_output(krema: Krema) -> None:
 
 @pytest.mark.kremarc(CONFIG)
 def test_trash_is_moved_by_drag_and_stays(krema: Krema) -> None:
-    assert wait_stable(krema.item_names) == [*APPS, TRASH]
+    assert wait_stable(krema.item_names, at_rest=krema.at_rest) == [*APPS, TRASH]
     pins = general(krema)["PinnedLaunchers"]
     # No hold: a press that rests for 800 ms, also because KWin stalls, opens the menu.
     inp.drag(krema.settled_item_center(TRASH), krema.settled_item_center(APPS[1]), steps=12, step_ms=30, hold_ms=0)
@@ -580,13 +622,13 @@ def test_trash_is_moved_by_drag_and_stays(krema: Krema) -> None:
     wait_until(lambda: general(krema).get("TrashSlot") == "1", message="TrashSlot saved")
     assert general(krema)["PinnedLaunchers"] == pins
     krema.restart()
-    assert wait_stable(krema.item_names) == moved
+    assert wait_stable(krema.item_names, at_rest=krema.at_rest) == moved
 
 
 @pytest.mark.kremarc(CONFIG)
 def test_trash_pressed_on_a_busy_machine_is_what_moves(krema: Krema) -> None:
     """The pointer is over a neighbor before krema handles the hold timer (DND-008)."""
-    assert wait_stable(krema.item_names) == [*APPS, TRASH]
+    assert wait_stable(krema.item_names, at_rest=krema.at_rest) == [*APPS, TRASH]
     start, end = krema.settled_item_center(TRASH), krema.settled_item_center(APPS[0])
     path = inp.line(start, end, 10)
     inp.move(*start)
@@ -609,7 +651,7 @@ def test_trash_pressed_on_a_busy_machine_is_what_moves(krema: Krema) -> None:
 
 @pytest.mark.kremarc({**CONFIG, "ShowTrash": False})
 def test_show_trash_switch(krema: Krema) -> None:
-    assert wait_stable(krema.item_names) == APPS
+    assert wait_stable(krema.item_names, at_rest=krema.at_rest) == APPS
     krema.open_settings()
     krema.move_away()
     open_page(krema, "Behavior")

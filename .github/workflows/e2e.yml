@@ -7,18 +7,19 @@
 # `e2e` label: Catch2 unit tests, the KWin integration tests
 # (tests/integration, tests/kwin; each on a private `kwin_wayland --virtual`
 # via tests/run-with-kwin.sh), the Qt Quick QML tests and the desktop-entry
-# check. ctest runs two tests per CPU, because the tests mostly wait (settling,
-# hold and hide delays) and leave CPUs idle otherwise; every test is parallel-safe by
-# construction (private kwin session, private session bus,
-# per-test mktemp XDG dirs).
+# check. Most tests run in groups that share a process and a session
+# (tests/GroupedTests.cmake). ctest runs four of them per CPU, because they
+# mostly wait (settling, hold and hide delays) and leave CPUs idle otherwise;
+# they are parallel-safe by construction (private kwin session, private session
+# bus, mktemp XDG dirs).
 #
 # The AT-SPI E2E suite (tests/appium) runs in distro-e2e.yml, against the
 # packaged krema on every supported distro including fedora-43.
 #
-# Image: the ctest ref of tests/distro/image-ref.sh, pulled from
-# ghcr.io/isac322/krema-ci (published by ci-images.yml); when it is not
-# there (a pull request changing tests/appium/Dockerfile) or the pull fails,
-# tests/distro/build-ci-image.sh builds it locally.
+# Image: the files of the ctest image, downloaded from
+# ghcr.io/isac322/krema-ci (published by ci-images.yml) and mounted
+# (tests/distro/rootfs.sh); when they are not there (a pull request changing
+# tests/appium/Dockerfile) or the download fails, they are built here.
 #
 # ccache: persisted with actions/cache, keyed on the image ref and the
 # sources. Caches saved by a pull request are visible only to that pull
@@ -31,7 +32,8 @@
 # which must match it): the build is src/ and CMakeLists.txt, BUILD_TESTING=ON adds
 # tests/ (tests/CMakeLists.txt), which adds tests/appium only with
 # KREMA_E2E_TESTS=ON (off here). Of tests/appium only the Dockerfile (the
-# image) is used; tests/distro contributes the two image scripts; tests/e2e
+# image) is used; tests/distro contributes the image scripts and what
+# tests/unit tests; tests/e2e
 # holds scenario docs. packaging/ is not built here.
 #
 # Pull requests run this workflow through ci.yml (workflow_call), whose
@@ -52,7 +54,10 @@ on:
       - "!tests/distro/**"
       - "tests/distro/image-ref.sh"
       - "tests/distro/build-ci-image.sh"
+      - "tests/distro/rootfs.sh"
       - "tests/distro/e2e-pool.sh"
+      - "tests/distro/passed_tests.py"
+      - "tests/distro/plan.py"
       - "!tests/e2e/**"
       - "!**/*.md"
       - ".github/workflows/e2e.yml"
@@ -93,12 +98,11 @@ jobs:
         id: image
         run: |
           t0=$SECONDS
-          ref="$(tests/distro/build-ci-image.sh --pull ctest)"
+          tests/distro/rootfs.sh pull ctest "$RUNNER_TEMP/rootfs" ||
+            tests/distro/rootfs.sh build ctest "" "$RUNNER_TEMP/rootfs"
+          ref="$(tests/distro/image-ref.sh ctest)"
           echo "[e2e] image $ref: $((SECONDS - t0))s"
-          {
-            echo "ref=$ref"
-            echo "tag=${ref##*:}"
-          } >>"$GITHUB_OUTPUT"
+          echo "tag=${ref##*:}" >>"$GITHUB_OUTPUT"
 
       - name: ccache cache
         uses: actions/cache@v6
@@ -113,14 +117,16 @@ jobs:
             ccache-${{ runner.arch }}-
 
       - name: Build and run ctest
-        env:
-          IMAGE: ${{ steps.image.outputs.ref }}
         run: |
           mkdir -p test-results .ccache
-          docker run --rm -v "$PWD:/src:ro" -v "$PWD/test-results:/results" \
+          . tests/distro/rootfs.sh
+          rootfs_args "$RUNNER_TEMP/rootfs/ctest"
+          # The compiler by its content: time stamps differ between the image
+          # and its mounted files.
+          rootfs_podman run --rm --init -v "$PWD:/src:ro" -v "$PWD/test-results:/results" \
             -v "$PWD/.ccache:/ccache" \
-            -e HOST_UID="$(id -u)" -e CCACHE_DIR=/ccache -e CCACHE_MAXSIZE=500M \
-            "$IMAGE" sh -euc '
+            -e HOST_UID="$(id -u)" -e CCACHE_DIR=/ccache -e CCACHE_MAXSIZE=500M -e CCACHE_COMPILERCHECK=content \
+            "${ROOTFS_ARGS[@]}" sh -euc '
               umask 022  # container runs as root; keep cache/results readable by the runner
               trap "chown -R $HOST_UID /results /ccache" EXIT
               # Writable copy without .git: configuring a git checkout
@@ -132,9 +138,14 @@ jobs:
                 >/results/cmake-configure.log 2>&1 || { tail -n 80 /results/cmake-configure.log; exit 1; }
               cmake --build /tmp/build >/results/build.log 2>&1 \
                 || { tail -n 80 /results/build.log; exit 1; }
+              # The durations of the last run let CTest start the longest tests first.
+              costs=Testing/Temporary/CTestCostData.txt
+              mkdir -p /tmp/build/Testing/Temporary
+              cp /ccache/ctest-costs.txt /tmp/build/$costs 2>/dev/null || true
               rc=0
               ctest --test-dir /tmp/build -LE e2e --output-on-failure --no-tests=error \
-                -j"$((2 * $(nproc)))" --output-junit /results/junit.xml || rc=$?
+                -j"$((4 * $(nproc)))" --output-junit /results/junit.xml || rc=$?
+              cp /tmp/build/$costs /ccache/ctest-costs.txt || true
               ccache -s
               exit $rc'
 

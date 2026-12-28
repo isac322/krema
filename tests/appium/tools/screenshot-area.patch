@@ -1,0 +1,72 @@
+screenshotter: capture an area
+
+The helper always captured the active screen and started a Wayland connection
+that it does not need. With "x y width height" (global logical coordinates) as
+arguments it now captures that area through ScreenShot2.CaptureArea, which
+costs KWin and the PNG encoder only those pixels. Without them, or with the
+webdriver's "0 0 0 0", it captures the active screen as before.
+
+diff --git a/screenshotter/main.cpp b/screenshotter/main.cpp
+--- a/screenshotter/main.cpp
++++ b/screenshotter/main.cpp
+@@ -13,7 +13,7 @@
+ #include <QDBusUnixFileDescriptor>
+ #include <QDebug>
+ #include <QFile>
+-#include <QGuiApplication>
++#include <QCoreApplication>
+ #include <QImage>
+ #include <qplatformdefs.h>
+ 
+@@ -103,22 +103,15 @@ static QImage readImage(int pipeFd, const QVariantMap &metadata)
+ 
+ int main(int argc, char **argv)
+ {
+-    const QGuiApplication app(argc, argv);
+-
+-    // Unfortunately since the geometries are not including the DPR we can only look at one screen
+-    // and hope that they are all the same :(
+-    //
+-    // Also since the position is entirely wrong on wayland (always 0,0) we currently ignore all of this
+-    // and instead make full screen shots.
+-    //
+-    // const auto dpr = app.primaryScreen()->devicePixelRatio();
+-    //
+-    // auto args const = app.arguments().mid(1);
+-    // const auto positionX = int(args.takeFirst().toInt() * dpr);
+-    // const auto positionY = int(args.takeFirst().toInt() * dpr);
+-    // const auto width = int(args.takeFirst().toInt() * dpr);
+-    // const auto height = int(args.takeFirst().toInt() * dpr);
+-    // Q_ASSERT(args.isEmpty());
++    // No platform plugin (Wayland connection) is needed to talk D-Bus and
++    // encode a QImage.
++    const QCoreApplication app(argc, argv);
++
++    // Optional area in global logical coordinates: x y width height. A zero
++    // width or height (the webdriver passes "0 0 0 0") captures the active
++    // screen, as before.
++    const QStringList args = app.arguments().mid(1);
++    const bool area = args.size() == 4 && args.at(2).toInt() > 0 && args.at(3).toInt() > 0;
+ 
+     const auto service = kwinService();
+     if (!service.has_value()) {
+@@ -132,15 +125,14 @@ int main(int argc, char **argv)
+         return 1;
+     }
+ 
+-    QVariantList arguments;
+-    arguments.append(QVariantMap());
+-    arguments.append(QVariant::fromValue(QDBusUnixFileDescriptor(pipeFds.at(1))));
+-
+     auto bus = QDBusConnection::sessionBus();
+     QDBusMessage message = QDBusMessage::createMethodCall(service.value(),
+                                                           QStringLiteral("/org/kde/KWin/ScreenShot2"),
+                                                           QStringLiteral("org.kde.KWin.ScreenShot2"),
+-                                                          QStringLiteral("CaptureActiveScreen")); // CaptureWorkspace is nicer but only available in plasma6
++                                                          area ? QStringLiteral("CaptureArea") : QStringLiteral("CaptureActiveScreen"));
++    if (area) {
++        message << args.at(0).toInt() << args.at(1).toInt() << args.at(2).toUInt() << args.at(3).toUInt();
++    }
+     message << QVariantMap() << QVariant::fromValue(QDBusUnixFileDescriptor(pipeFds.at(1)));
+ 
+     QDBusPendingCall msg = bus.asyncCall(message);

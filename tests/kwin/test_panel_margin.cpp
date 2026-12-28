@@ -43,6 +43,7 @@
 #include <QSignalSpy>
 #include <QSize>
 #include <QWindow>
+#include <functional>
 #include <memory>
 #include <sstream>
 #define private public
@@ -55,6 +56,7 @@
 #include "models/dockmodel.h"
 #include "models/launcherentrytracker.h"
 #include "models/notificationtracker.h"
+#include "models/recentapps.h"
 #include "platform/kwinpanelwatcher.h"
 #include "shell/dockshell.h"
 #include "shell/dockview.h"
@@ -65,6 +67,7 @@
 #include "utils/surfacegeometry.h"
 
 #include <KAboutData>
+#include <KSycoca>
 #include <Kirigami/Platform/Units>
 #include <LayerShellQt/Window>
 #include <catch2/catch_session.hpp>
@@ -73,6 +76,7 @@
 
 #include <QApplication>
 #include <QDBusConnection>
+#include <QDBusContext>
 #include <QDBusMessage>
 #include <QDBusReply>
 #include <QDir>
@@ -94,6 +98,8 @@
 #include <QScreen>
 #include <QSet>
 #include <QSignalSpy>
+#include <QSocketNotifier>
+#include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTemporaryFile>
 #include <QTest>
@@ -101,8 +107,10 @@
 
 #include <cmath>
 #include <csignal>
+
 #include <memory>
 #include <optional>
+#include <sys/prctl.h>
 #include <vector>
 
 static void initResources()
@@ -119,6 +127,7 @@ constexpr int kQueryTimeoutMs = 5000;
 constexpr auto kPanelArg = "--stand-in-panel";
 constexpr auto kMaximizedArg = "--maximized-window";
 constexpr auto kWatcherArg = "--panel-watcher";
+constexpr auto kSilentArg = "--silent-kwin";
 constexpr auto kMaximizedTitle = "krema-panel-margin-maximized";
 
 // DockView::s_padding (src/shell/dockview.h), private there.
@@ -325,10 +334,11 @@ public:
             message << plugin;
             bus.call(message, QDBus::Block, kQueryTimeoutMs);
         });
+        // Not run() of the script: another one can have the same number.
         auto run = QDBusMessage::createMethodCall(QStringLiteral("org.kde.KWin"),
-                                                  QStringLiteral("/Scripting/Script%1").arg(id.value()),
-                                                  QStringLiteral("org.kde.kwin.Script"),
-                                                  QStringLiteral("run"));
+                                                  QStringLiteral("/Scripting"),
+                                                  QStringLiteral("org.kde.kwin.Scripting"),
+                                                  QStringLiteral("start"));
         m_reply.reset();
         bus.call(run, QDBus::Block, kQueryTimeoutMs);
 
@@ -421,6 +431,11 @@ public:
     {
         return m_process.processId();
     }
+    /// Exit code once it has ended by itself, or -1.
+    int result(int timeoutMs = kTimeoutMs)
+    {
+        return m_process.waitForFinished(timeoutMs) && m_process.exitStatus() == QProcess::NormalExit ? m_process.exitCode() : -1;
+    }
     void stop()
     {
         if (m_process.state() != QProcess::NotRunning) {
@@ -429,7 +444,7 @@ public:
         }
     }
 
-private:
+protected:
     QProcess m_process;
 };
 
@@ -443,14 +458,22 @@ public:
                         QProcessEnvironment::systemEnvironment())
     {
     }
+
+    /// Change the reservation and nothing else, as a Plasma panel does between
+    /// Always visible and Windows go below.
+    void reserve(int zone)
+    {
+        m_process.write(QByteArray::number(zone) + '\n');
+    }
 };
 
 /// An ordinary application window (xdg toplevel).
 class OrdinaryWindow : public HelperProcess
 {
 public:
-    OrdinaryWindow()
-        : HelperProcess({QLatin1String(kMaximizedArg)}, environment())
+    /// @p app is the desktop file name of its application.
+    explicit OrdinaryWindow(const QString &app = QLatin1String(kMaximizedTitle))
+        : HelperProcess({QLatin1String(kMaximizedArg), app}, environment())
     {
     }
 
@@ -469,7 +492,7 @@ int runOrdinaryWindow(int argc, char *argv[])
 {
     qunsetenv("QT_WAYLAND_SHELL_INTEGRATION");
     QGuiApplication application(argc, argv);
-    QGuiApplication::setDesktopFileName(QLatin1String(kMaximizedTitle));
+    QGuiApplication::setDesktopFileName(QCoreApplication::arguments().at(2));
     class Window : public QRasterWindow
     {
     protected:
@@ -569,6 +592,20 @@ int runStandInPanel(int argc, char *argv[])
 #else
     layer->setScreen(screen);
 #endif
+    QFile input;
+    if (!input.open(stdin, QIODevice::ReadOnly | QIODevice::Unbuffered)) {
+        return 4;
+    }
+    QSocketNotifier zoneRequests(input.handle(), QSocketNotifier::Read);
+    QObject::connect(&zoneRequests, &QSocketNotifier::activated, &window, [&] {
+        const QByteArray line = input.readLine();
+        if (line.isEmpty()) {
+            zoneRequests.setEnabled(false);
+            return;
+        }
+        layer->setExclusiveZone(line.toInt());
+        window.update();
+    });
     window.show();
     return application.exec();
 }
@@ -683,13 +720,19 @@ std::optional<Placement> measure(krema::MultiDockManager &manager,
 
 /// Waits until @p accept holds for a fresh measurement; reports the last one.
 template<typename Accept>
-void requireSettles(krema::MultiDockManager &manager, const QSet<qint64> &standInPids, const char *what, Accept accept)
+void requireShellSettles(const std::function<krema::DockShell *()> &shell, const QSet<qint64> &standInPids, const char *what, Accept accept)
 {
     std::optional<Placement> last;
     const bool settled = QTest::qWaitFor(
         [&] {
-            last = measure(manager, standInPids);
-            return last && accept(*last);
+            last = measureShell(shell(), standInPids);
+            if (last && accept(*last)) {
+                return true;
+            }
+            // Each measurement loads a script into KWin, which has to move the
+            // dock at the same time.
+            QTest::qWait(30);
+            return false;
         },
         kTimeoutMs);
     INFO(what << ": " << describe(last));
@@ -699,15 +742,25 @@ void requireSettles(krema::MultiDockManager &manager, const QSet<qint64> &standI
 template<typename Accept>
 void requireShellSettles(krema::DockShell *shell, const QSet<qint64> &standInPids, const char *what, Accept accept)
 {
-    std::optional<Placement> last;
-    const bool settled = QTest::qWaitFor(
-        [&] {
-            last = measureShell(shell, standInPids);
-            return last && accept(*last);
+    requireShellSettles(
+        [shell] {
+            return shell;
         },
-        kTimeoutMs);
-    INFO(what << ": " << describe(last));
-    REQUIRE(settled);
+        standInPids,
+        what,
+        accept);
+}
+
+template<typename Accept>
+void requireSettles(krema::MultiDockManager &manager, const QSet<qint64> &standInPids, const char *what, Accept accept)
+{
+    requireShellSettles(
+        [&manager] {
+            return manager.primaryShell();
+        },
+        standInPids,
+        what,
+        accept);
 }
 
 /// Distance from the output edge to the outward side of @p rect.
@@ -901,6 +954,130 @@ bool holdsFor(int ms, Condition condition)
     return condition();
 }
 
+/// Launchers for @p count apps, in @p dir.
+QStringList crowd(const QTemporaryDir &dir, int count)
+{
+    QStringList launchers;
+    for (int i = 0; i < count; ++i) {
+        QFile entry(dir.filePath(QStringLiteral("krema-long-%1.desktop").arg(i)));
+        if (entry.open(QIODevice::WriteOnly)) {
+            entry.write(QStringLiteral("[Desktop Entry]\nType=Application\nName=Long %1\nExec=/bin/true %1\nIcon=folder\n").arg(i).toUtf8());
+            launchers.append(QUrl::fromLocalFile(entry.fileName()).toString());
+        }
+    }
+    return launchers;
+}
+
+/// Has the name of KWin and never answers.
+class SilentScripting : public QObject, protected QDBusContext
+{
+    Q_OBJECT
+    Q_CLASSINFO("D-Bus Interface", "org.kde.kwin.Scripting")
+public:
+    int loads = 0;
+public Q_SLOTS:
+    Q_SCRIPTABLE int loadScript(const QString & /*file*/, const QString & /*plugin*/)
+    {
+        ++loads;
+        setDelayedReply(true);
+        return 0;
+    }
+};
+
+/// A long dock on this compositor, but on a bus where KWin does not answer.
+/// Returns 0 if it appears in time, stays hidden while it is meant to, and
+/// follows a report that comes late.
+int runSilentKWin(int argc, char *argv[])
+{
+    QProcess daemon;
+    daemon.setChildProcessModifier([] {
+        ::prctl(PR_SET_PDEATHSIG, SIGKILL);
+    });
+    daemon.start(QStringLiteral("dbus-daemon"), {QStringLiteral("--session"), QStringLiteral("--nofork"), QStringLiteral("--print-address")});
+    if (!daemon.waitForReadyRead(kTimeoutMs)) {
+        return 1;
+    }
+    qputenv("DBUS_SESSION_BUS_ADDRESS", daemon.readLine().trimmed());
+    qputenv("QT_WAYLAND_SHELL_INTEGRATION", "layer-shell");
+    QApplication application(argc, argv);
+    QQuickStyle::setStyle(QStringLiteral("org.kde.desktop"));
+    KAboutData::setApplicationData(KAboutData(QStringLiteral("krema"), QStringLiteral("Krema"), QStringLiteral("test")));
+    initResources();
+
+    SilentScripting scripting;
+    auto bus = QDBusConnection::connectToBus(QDBusConnection::SessionBus, QStringLiteral("silent-kwin"));
+    if (!bus.registerObject(QStringLiteral("/Scripting"), &scripting, QDBusConnection::ExportScriptableSlots)
+        || !bus.registerService(QStringLiteral("org.kde.KWin"))) {
+        return 2;
+    }
+
+    QTemporaryDir dir;
+    app().model->setPinnedLaunchers(crowd(dir, 20));
+    app().settings->setIconSize(96);
+    configure(1, 8);
+    if (!QTest::qWaitFor(
+            [] {
+                return krema::OutputOrderMonitor::instance()->orderReady();
+            },
+            kTimeoutMs)) {
+        return 3;
+    }
+    for (const bool wanted : {true, false}) {
+        krema::MultiDockManager manager(app().settings.get(), app().model.get(), app().tracker.get());
+        manager.initialize();
+        auto *view = manager.primaryShell()->view();
+        if (view->isVisible()) {
+            return 4;
+        }
+        view->setShown(wanted);
+        // Not at once either, and far below the 25 s of a D-Bus call.
+        if (view->isVisible()) {
+            return 5;
+        }
+        const auto appears = [view] {
+            return QTest::qWaitFor(
+                [&] {
+                    return view->isVisible();
+                },
+                kTimeoutMs);
+        };
+        if (!wanted) {
+            QTest::qWait(1500);
+        }
+        if (wanted ? !appears() : view->isVisible()) {
+            return 6;
+        }
+        if (scripting.loads != 1) {
+            return 10;
+        }
+        if (!wanted) {
+            view->setShown(true);
+            return appears() ? 0 : 7;
+        }
+        const int size = view->iconSize();
+        const QRect g = view->screen()->geometry();
+        const QJsonObject output{
+            {QStringLiteral("geometry"), QJsonArray{g.x(), g.y(), g.width(), g.height()}},
+            {QStringLiteral("free"), QJsonArray{g.x() + 100, g.y(), g.width() - 100, g.height()}},
+            {QStringLiteral("anchor"), QJsonValue::Null},
+            {QStringLiteral("panels"), QJsonArray{}},
+        };
+        const auto watcher = krema::KWinPanelWatcher::acquire();
+        // The gap is measured from the screen edge while nothing is known.
+        app().settings->setVisibilityMode(static_cast<int>(krema::DockPlatform::VisibilityMode::DodgeWindows));
+        watcher->updatePanels(QString::fromUtf8(QJsonDocument(QJsonObject{{view->screen()->name(), output}}).toJson()), 0, 0);
+        if (!QTest::qWaitFor(
+                [&] {
+                    return view->iconSize() < size;
+                },
+                kTimeoutMs)) {
+            return 8;
+        }
+        // As at the start, for the second round.
+        watcher->updatePanels(QStringLiteral("{}"), 0, 0);
+    }
+    return 9;
+}
 } // namespace panelmargin
 
 using namespace panelmargin;
@@ -1018,24 +1195,23 @@ TEST_CASE("Panels mode uses same-edge panels and screen references across all do
     REQUIRE(platform);
     const QString outputName = view->screen()->name();
 
-    // Independent no-panel controls cover every dock edge before any panel is
-    // mapped, so no other exclusive zone affects the absolute bar geometry.
-    for (const int dockEdge : edges) {
-        for (const bool floating : floatingStates) {
-            for (const int margin : margins) {
-                platform->setEdge(static_cast<krema::DockPlatform::Edge>(dockEdge));
-                view->setEdge(static_cast<krema::DockPlatform::Edge>(dockEdge));
-                app().settings->setFloating(floating);
-                app().settings->setFloatingMargin(margin);
-                app().settings->setFloatingMarginReference(1);
-                const QByteArray label = QStringLiteral("no panel, edge %1, floating %2, margin %3")
-                                             .arg(dockEdge)
-                                             .arg(floating)
-                                             .arg(margin)
-                                             .toLocal8Bit();
-                requireSettles(*manager, {}, label.constData(), [&](const Placement &p) {
-                    return edgeGap(p.output, p.dockBar, dockEdge) == (floating ? margin : 0);
-                });
+    // Independent no-panel controls cover every dock edge without a panel, so no
+    // other exclusive zone affects the absolute bar geometry.
+    SECTION("no panel")
+    {
+        for (const int dockEdge : edges) {
+            for (const bool floating : floatingStates) {
+                for (const int margin : margins) {
+                    platform->setEdge(static_cast<krema::DockPlatform::Edge>(dockEdge));
+                    view->setEdge(static_cast<krema::DockPlatform::Edge>(dockEdge));
+                    app().settings->setFloating(floating);
+                    app().settings->setFloatingMargin(margin);
+                    app().settings->setFloatingMarginReference(1);
+                    const QByteArray label = QStringLiteral("no panel, edge %1, floating %2, margin %3").arg(dockEdge).arg(floating).arg(margin).toLocal8Bit();
+                    requireSettles(*manager, {}, label.constData(), [&](const Placement &p) {
+                        return edgeGap(p.output, p.dockBar, dockEdge) == (floating ? margin : 0);
+                    });
+                }
             }
         }
     }
@@ -1101,6 +1277,370 @@ TEST_CASE("Panels mode uses same-edge panels and screen references across all do
     requireSettles(*manager, {}, "reserved-on, no panel, bottom, Screen edge, floating, margin 40", [](const Placement &p) {
         return edgeGap(p.output, p.dockBar, kEdgeBottom) == 40 && p.maximizeArea != p.output && reservationCoversDock(p);
     });
+}
+
+// The icons fit between the panels on the neighbouring edges, and take the room
+// back when a panel goes.
+TEST_CASE("Icons shrink to the length that the panels leave", "[panel-margin][shrink-to-fit]")
+{
+    enum Kind {
+        Shortened, // KWin shortens the surface beside every reserving panel
+        Reserving, // KWin shortens it beside those from before the dock
+        PanelRelative, // the surface ignores reservations
+        AutoHide, // the same
+    };
+    const int kind = GENERATE(Shortened, Reserving, PanelRelative, AutoHide);
+    const int dockEdge = GENERATE(1, 2, 3);
+    const bool vertical = dockEdge >= 2;
+    CAPTURE(kind, dockEdge);
+    auto *settings = app().settings.get();
+    const auto restore = qScopeGuard([settings,
+                                      edge = settings->edge(),
+                                      mode = settings->visibilityMode(),
+                                      reserve = settings->reserveScreenSpace(),
+                                      floating = settings->floating(),
+                                      margin = settings->floatingMargin(),
+                                      reference = settings->floatingMarginReference(),
+                                      shadow = settings->shadowEnabled(),
+                                      launchers = app().model->pinnedLaunchers()] {
+        app().model->setPinnedLaunchers(launchers);
+        settings->setShrinkToFit(settings->defaultShrinkToFitValue());
+        settings->setEdge(edge);
+        settings->setVisibilityMode(mode);
+        settings->setReserveScreenSpace(reserve);
+        settings->setFloating(floating);
+        settings->setFloatingMargin(margin);
+        settings->setFloatingMarginReference(reference);
+        settings->setShadowEnabled(shadow);
+    });
+    configure(kind == PanelRelative ? 1 : 0, 8, dockEdge, true, kind != Shortened);
+    if (kind == AutoHide) {
+        settings->setVisibilityMode(static_cast<int>(krema::DockPlatform::VisibilityMode::AutoHide));
+    }
+    settings->setShrinkToFit(true);
+    const QString outputName = QGuiApplication::primaryScreen()->name();
+    const auto startPanel = [&](int edge) {
+        auto panel = std::make_unique<StandInPanel>(kPanelZone, outputName, QString(), edge);
+        REQUIRE(panel->waitForStarted());
+        REQUIRE(QTest::qWaitFor(
+            [&] {
+                const auto snapshot = KWinQuery::instance().snapshot();
+                return snapshot && std::ranges::any_of(snapshot->docks, [&](const DockWindow &w) {
+                           return w.pid == panel->pid();
+                       });
+            },
+            kTimeoutMs));
+        return panel;
+    };
+    std::unique_ptr<StandInPanel> first;
+    std::unique_ptr<StandInPanel> second;
+    if (kind == Reserving) {
+        first = startPanel(vertical ? 0 : 2);
+        second = startPanel(vertical ? 1 : 3);
+    }
+    auto manager = startDock();
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            auto *shell = manager->primaryShell();
+            return shell && shell->view()->isExposed() && shell->view()->screen();
+        },
+        kTimeoutMs));
+    auto *view = manager->primaryShell()->view();
+    const QSize screen = view->screen()->geometry().size();
+    const int screenLength = vertical ? screen.height() : screen.width();
+
+    constexpr int slots = 22;
+    REQUIRE(settings->iconSpacing() == 4);
+    QTemporaryDir dir;
+    app().model->setPinnedLaunchers(crowd(dir, slots));
+    // KWin places a reserving surface along a horizontal edge before those
+    // along the vertical ones: it keeps the whole width.
+    const bool ignoresPanels = kind == PanelRelative || kind == AutoHide;
+    const bool keepsLength = ignoresPanels || (kind == Reserving && !vertical);
+    const auto fits = [&](int panels) {
+        const int length = keepsLength ? screenLength : screenLength - panels * kPanelZone;
+        // In the middle of the screen, one panel takes as much as two.
+        const int clear = ignoresPanels ? screenLength - (panels > 0 ? 2 * kPanelZone : 0) : length;
+        return (vertical ? view->height() : view->width()) == length && view->iconSize() == (clear - 2 * (44 + kDockPadding) - (slots - 1) * 4) / slots;
+    };
+    const auto fitsSoon = [&](int panels) {
+        return QTest::qWaitFor(
+            [&] {
+                return fits(panels);
+            },
+            kTimeoutMs);
+    };
+    if (kind != Reserving) {
+        REQUIRE(fitsSoon(0));
+        first = startPanel(vertical ? 0 : 2);
+        REQUIRE(fitsSoon(1));
+        second = startPanel(vertical ? 1 : 3);
+    }
+    REQUIRE(fitsSoon(2));
+
+    // A change of the depth alone does not bring the screen's length back.
+    settings->setFloatingMargin(24);
+    QTest::qWait(500);
+    CHECK(fits(2));
+
+    // The panels stay where they are and let the windows go below.
+    second->reserve(0);
+    CHECK(fitsSoon(1));
+    first->reserve(0);
+    CHECK(fitsSoon(0));
+    second->reserve(kPanelZone);
+    CHECK(fitsSoon(1));
+    first->reserve(kPanelZone);
+    CHECK(fitsSoon(2));
+
+    second.reset();
+    CHECK(fitsSoon(1));
+    first.reset();
+    CHECK(fitsSoon(0));
+}
+
+// A long dock appears at the size that fits beside the panels, not at one that
+// fits the whole screen first.
+TEST_CASE("A long dock starts at its final icon size", "[panel-margin][shrink-to-fit]")
+{
+    auto *settings = app().settings.get();
+    const auto restore = qScopeGuard([settings, size = settings->iconSize(), launchers = app().model->pinnedLaunchers()] {
+        settings->setIconSize(size);
+        settings->setFloatingMarginReference(0);
+        app().model->setPinnedLaunchers(launchers);
+    });
+    // The dock may give up waiting for the panels, which is another test.
+    const auto patience = qScopeGuard([timeout = std::exchange(krema::DockView::firstReportTimeoutMs, 4 * kTimeoutMs)] {
+        krema::DockView::firstReportTimeoutMs = timeout;
+    });
+    QTemporaryDir dir;
+    app().model->setPinnedLaunchers(crowd(dir, 20));
+    settings->setIconSize(96);
+    configure(1, 8, kEdgeBottom);
+
+    StandInPanel panel(kPanelZone, QGuiApplication::primaryScreen()->name(), QString(), 2);
+    REQUIRE(panel.waitForStarted());
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            const auto snapshot = KWinQuery::instance().snapshot();
+            return snapshot && std::ranges::any_of(snapshot->docks, [&](const DockWindow &w) {
+                       return w.pid == panel.pid();
+                   });
+        },
+        kTimeoutMs));
+
+    auto manager = startDock();
+    auto *view = manager->primaryShell()->view();
+    REQUIRE_FALSE(view->isVisible());
+    QList<int> sizes;
+    QObject::connect(view, &krema::DockView::iconSizeChanged, view, [&] {
+        if (view->isVisible()) {
+            sizes.append(view->iconSize());
+        }
+    });
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            return view->isExposed();
+        },
+        kTimeoutMs));
+    QTest::qWait(500);
+    CHECK(sizes.isEmpty());
+    const int slots = view->rootObject()->property("_slotCount").toInt();
+    const int clear = view->screen()->geometry().width() - 2 * kPanelZone;
+    CHECK(view->iconSize() == krema::fittingIconSize(96, slots, settings->iconSpacing(), 0, kDockPadding, clear));
+}
+
+// An app that is opened again is in the dock twice for a moment: its window came
+// and its icon is not yet gone. Nothing changes its size for that, also not
+// during a drag, which keeps both until it ends.
+TEST_CASE("Opening a closed app again leaves a long dock alone", "[panel-margin][shrink-to-fit]")
+{
+    const QString folder = QStandardPaths::writableLocation(QStandardPaths::ApplicationsLocation);
+    REQUIRE(QDir().mkpath(folder));
+    const QString app = QStringLiteral("krema-reopened");
+    {
+        QFile entry(folder + QStringLiteral("/%1.desktop").arg(app));
+        REQUIRE(entry.open(QIODevice::WriteOnly));
+        entry.write("[Desktop Entry]\nType=Application\nName=Reopened\nExec=/bin/true\nIcon=folder\n");
+    }
+    REQUIRE(QProcess::execute(QStringLiteral("kbuildsycoca6"), {}) == 0);
+    KSycoca::self()->ensureCacheValid();
+
+    auto *settings = panelmargin::app().settings.get();
+    auto *model = panelmargin::app().model.get();
+    auto *recent = model->recentApps();
+    REQUIRE(recent);
+    const auto restore = qScopeGuard([&, size = settings->iconSize(), launchers = model->pinnedLaunchers()] {
+        settings->setIconSize(size);
+        settings->setShowRecentApps(false);
+        recent->setEnabled(false);
+        model->setPinnedLaunchers(launchers);
+    });
+    QTemporaryDir dir;
+    model->setPinnedLaunchers(crowd(dir, 20));
+    settings->setIconSize(96);
+    settings->setShowRecentApps(true);
+    recent->setApps({QStringLiteral("applications:%1.desktop").arg(app)});
+    recent->setEnabled(true);
+    configure(0, 8);
+    auto manager = startDock();
+    auto *view = manager->primaryShell()->view();
+    const auto slots = [&] {
+        return view->rootObject()->property("_slotCount").toInt();
+    };
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            return view->isExposed() && recent->rowCount() == 1 && slots() == 21;
+        },
+        kTimeoutMs));
+    const int before = slots();
+    const int size = krema::fittingIconSize(96, before, settings->iconSpacing(), 0, kDockPadding, view->screen()->geometry().width());
+    REQUIRE(size < 96);
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            return view->iconSize() == size;
+        },
+        kTimeoutMs));
+
+    int most = before;
+    QList<int> sizes;
+    QObject::connect(view, &krema::DockView::iconSizeChanged, view, [&] {
+        sizes.append(view->iconSize());
+    });
+    QObject::connect(model->items(), &QAbstractItemModel::rowsInserted, view, [&] {
+        most = std::max(most, model->items()->rowCount());
+    });
+    const bool dragging = GENERATE(false, true);
+    CAPTURE(dragging);
+    {
+        if (dragging) {
+            model->holdRows(true);
+        }
+        auto drop = qScopeGuard([&] {
+            if (dragging) {
+                model->holdRows(false);
+            }
+        });
+        OrdinaryWindow window(app);
+        REQUIRE(window.waitForStarted());
+        if (dragging) {
+            REQUIRE(QTest::qWaitFor(
+                [&] {
+                    return slots() > before;
+                },
+                kTimeoutMs));
+            QTest::qWait(300);
+            CHECK(sizes.isEmpty());
+        }
+        drop.dismiss();
+        if (dragging) {
+            model->holdRows(false);
+        }
+        REQUIRE(QTest::qWaitFor(
+            [&] {
+                return recent->rowCount() == 0;
+            },
+            kTimeoutMs));
+        QTest::qWait(300);
+        CHECK(slots() == before);
+        CHECK(sizes.isEmpty());
+        // The premise.
+        CHECK(most > before);
+    }
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            return recent->rowCount() == 1;
+        },
+        kTimeoutMs));
+    QTest::qWait(300);
+    CHECK(slots() == before);
+    CHECK(sizes.isEmpty());
+}
+
+// The dock waits for KWin's first panel report, but not for long.
+TEST_CASE("A long dock appears although KWin does not answer", "[panel-margin][shrink-to-fit]")
+{
+    HelperProcess dock({QLatin1String(kSilentArg)}, QProcessEnvironment::systemEnvironment());
+    REQUIRE(dock.waitForStarted());
+    CHECK(dock.result(4 * kTimeoutMs) == 0);
+}
+
+// The docks go when the monitor mode changes, and new ones come.
+TEST_CASE("The panels stay known while there is no dock", "[panel-margin][shrink-to-fit]")
+{
+    auto *settings = app().settings.get();
+    const auto restore = qScopeGuard([settings, size = settings->iconSize(), launchers = app().model->pinnedLaunchers()] {
+        settings->setIconSize(size);
+        app().model->setPinnedLaunchers(launchers);
+    });
+    QTemporaryDir dir;
+    app().model->setPinnedLaunchers(crowd(dir, 20));
+    settings->setIconSize(96);
+    configure(1, 8);
+    auto manager = startDock();
+    const QString outputName = manager->primaryShell()->view()->screen()->name();
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            return manager->primaryShell()->view()->isExposed();
+        },
+        kTimeoutMs));
+    manager.reset();
+    // A new watcher would know nothing yet.
+    CHECK_FALSE(krema::KWinPanelWatcher::acquire()->output(outputName).geometry.isEmpty());
+}
+
+// The strip that notices reservations is only there for a dock that panels
+// could make too long.
+TEST_CASE("Only a long dock watches the panels to fit", "[panel-margin][shrink-to-fit]")
+{
+    auto *settings = app().settings.get();
+    const auto restore =
+        qScopeGuard([settings, mode = settings->visibilityMode(), reference = settings->floatingMarginReference(), launchers = app().model->pinnedLaunchers()] {
+            app().model->setPinnedLaunchers(launchers);
+            settings->setVisibilityMode(mode);
+            settings->setFloatingMarginReference(reference);
+            settings->setShrinkToFit(settings->defaultShrinkToFitValue());
+        });
+    QTemporaryDir dir;
+    configure(0, 8, kEdgeBottom);
+    settings->setVisibilityMode(static_cast<int>(krema::DockPlatform::VisibilityMode::AutoHide));
+    auto manager = startDock();
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            auto *shell = manager->primaryShell();
+            return shell && shell->view()->isExposed();
+        },
+        kTimeoutMs));
+    auto *view = manager->primaryShell()->view();
+    const auto strips = [] {
+        const auto snapshot = KWinQuery::instance().snapshot();
+        return snapshot ? std::ranges::count_if(snapshot->docks,
+                                                [](const DockWindow &w) {
+                                                    return w.pid == QCoreApplication::applicationPid() && w.frame.height() == 1 && w.frame.width() > 100;
+                                                })
+                        : -1;
+    };
+    const auto becomes = [&](int count) {
+        return QTest::qWaitFor(
+            [&] {
+                return strips() == count;
+            },
+            kTimeoutMs);
+    };
+    // The icons of the default size take 52 px each of the 1024.
+    app().model->setPinnedLaunchers(crowd(dir, 6));
+    QTest::qWait(500);
+    CHECK(strips() == 0);
+    app().model->setPinnedLaunchers(crowd(dir, 12));
+    CHECK(becomes(1));
+    CHECK(view->iconSize() == settings->iconSize());
+    settings->setShrinkToFit(false);
+    CHECK(becomes(0));
+    settings->setShrinkToFit(true);
+    CHECK(becomes(1));
+    // The compositor shortens the surface of this one itself.
+    settings->setVisibilityMode(static_cast<int>(krema::DockPlatform::VisibilityMode::AlwaysVisible));
+    CHECK(becomes(0));
 }
 
 TEST_CASE("Floating margin animates the native dock bar on every edge", "[panel-margin][motion]")
@@ -2273,7 +2813,16 @@ TEST_CASE("Dock that shrinks away from the crossing pointer hides", "[panel-marg
                 const QRect bar = visibility->panelRect();
                 return vertical ? bar.bottom() : bar.right();
             };
-            const int end = barEnd();
+            // The window's icon may still be sliding into the dock.
+            int end = 0;
+            REQUIRE(QTest::qWaitFor(
+                [&] {
+                    end = barEnd();
+                    return holdsFor(300, [&] {
+                        return barEnd() == end;
+                    });
+                },
+                kTimeoutMs));
             const auto at = [&](int along, int depth) {
                 switch (edge) {
                 case 0:
@@ -2562,6 +3111,22 @@ TEST_CASE("KWin reports the pointer only when it enters or leaves an edge strip"
         },
         kTimeoutMs));
     const QSignalSpy reports(watcher.get(), &krema::KWinPanelWatcher::cursorMoved);
+    {
+        // Not at all for docks that do not wait for it.
+        const QRect screen = QGuiApplication::screens().first()->geometry();
+        pointer.moveTo(screen.center());
+        pointer.moveTo(QPoint(screen.center().x(), screen.y()));
+        pointer.moveTo(screen.center());
+        REQUIRE(holdsFor(300, [&] {
+            return reports.isEmpty() && !watcher->cursorPos();
+        }));
+    }
+    const auto tracking = watcher->trackCursor();
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            return watcher->cursorPos().has_value();
+        },
+        kTimeoutMs));
     qsizetype expected = 0;
     // The latest motion was reported, and it is the only one since the last call.
     const auto reported = [&](const QPoint &pos) {
@@ -2635,6 +3200,122 @@ TEST_CASE("KWin reports the pointer only when it enters or leaves an edge strip"
     REQUIRE(reported(to));
 }
 
+// KWin runs a handler for every movement while anyone follows the pointer. That
+// ends with the last dock that waits for it, and comes back with the next one.
+TEST_CASE("KWin stops following the pointer with the last dock that waits for it", "[panel-margin][reveal]")
+{
+    auto &pointer = fakePointer();
+    REQUIRE(pointer.isValid());
+    auto *s = app().settings.get();
+    const auto restore = qScopeGuard([s, show = s->showDelay(), hide = s->hideDelay()] {
+        configure(1, 8);
+        s->setShowDelay(show);
+        s->setHideDelay(hide);
+    });
+    s->setShowDelay(20);
+    s->setHideDelay(50);
+    const int edge = GENERATE(0, 1, 2, 3);
+    CAPTURE(edge);
+    configure(1, 8, edge);
+    parkPointer();
+    // Outlives the docks' use of it.
+    const auto watcher = krema::KWinPanelWatcher::acquire();
+    auto manager = startDock();
+    restingBar(*manager, edge);
+    auto *view = manager->primaryShell()->view();
+    const auto *visibility = view->visibilityController();
+    const QString outputName = view->screen()->name();
+    const QRect screen = view->screen()->geometry();
+    StandInPanel panel(kPanelZone, outputName, QString(), edge);
+    REQUIRE(panel.waitForStarted());
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            return view->floatingPadding() == kPanelDepth + 8;
+        },
+        kTimeoutMs));
+
+    const QPoint inside = screen.center();
+    const QPoint outermost = edge == 0 ? QPoint(inside.x(), screen.top())
+        : edge == 1                    ? QPoint(inside.x(), screen.bottom())
+        : edge == 2                    ? QPoint(screen.left(), inside.y())
+                                       : QPoint(screen.right(), inside.y());
+    const QSignalSpy reports(watcher.get(), &krema::KWinPanelWatcher::cursorMoved);
+    const auto reveals = [&] {
+        pointer.moveTo(inside);
+        if (!QTest::qWaitFor(
+                [&] {
+                    return watcher->cursorPos() && !visibility->isDockVisible();
+                },
+                kTimeoutMs)) {
+            return false;
+        }
+        pointer.moveTo(outermost);
+        const bool shown = QTest::qWaitFor(
+            [&] {
+                return visibility->isDockVisible();
+            },
+            kTimeoutMs);
+        pointer.moveTo(inside);
+        return shown;
+    };
+    // KWin answers a query after it has sent what the movements before caused.
+    const auto reported = [&] {
+        const auto before = reports.count();
+        for (const QPoint &place : {outermost, inside}) {
+            pointer.moveTo(place);
+            REQUIRE(KWinQuery::instance().snapshot());
+        }
+        return reports.count() > before;
+    };
+    // The script that follows the pointer may still run for a moment.
+    const auto fallsSilent = [&] {
+        return QTest::qWaitFor(
+                   [&] {
+                       return !reported();
+                   },
+                   kTimeoutMs)
+            && !reported();
+    };
+    const auto setMode = [s](krema::DockPlatform::VisibilityMode mode) {
+        s->setVisibilityMode(static_cast<int>(mode));
+    };
+    setMode(krema::DockPlatform::VisibilityMode::AutoHide);
+    REQUIRE(reveals());
+
+    // Another dock still waits.
+    auto other = watcher->trackCursor();
+    setMode(krema::DockPlatform::VisibilityMode::AlwaysVisible);
+    QTest::qWait(200);
+    CHECK(reported());
+
+    other.reset();
+    CHECK_FALSE(watcher->cursorPos());
+    CHECK(fallsSilent());
+    CHECK_FALSE(watcher->cursorPos());
+    {
+        // The panels are still followed.
+        const auto panels = [&] {
+            return watcher->output(outputName).panels.size();
+        };
+        const auto before = panels();
+        StandInPanel second(kPanelZone, outputName, QString(), edge < 2 ? 2 : 0);
+        REQUIRE(second.waitForStarted());
+        CHECK(QTest::qWaitFor(
+            [&] {
+                return panels() == before + 1;
+            },
+            kTimeoutMs));
+        CHECK_FALSE(reported());
+    }
+
+    setMode(krema::DockPlatform::VisibilityMode::AutoHide);
+    CHECK(reveals());
+
+    // The dock goes, as with its monitor.
+    manager.reset();
+    CHECK(fallsSilent());
+}
+
 // An output can be resized or moved under a resting pointer: the new geometry
 // and the pointer position arrive together, so no motion is needed to reveal
 // the dock, and a position from the old layout cannot.
@@ -2677,6 +3358,7 @@ TEST_CASE("A new output geometry re-evaluates the resting pointer for the reveal
         const QRect g = view->screen()->geometry();
         const QJsonObject output{
             {QStringLiteral("geometry"), QJsonArray{g.x(), g.y(), g.width(), height}},
+            {QStringLiteral("free"), QJsonArray{g.x(), g.y(), g.width(), g.height() - kPanelZone}},
             {QStringLiteral("anchor"), QJsonArray{g.x() + 10, g.y() + height - kPanelZone - 1, 2, 1}},
             {QStringLiteral("panels"), QJsonArray{QJsonArray{g.x(), g.y() + height - kPanelDepth, kPanelLength, kPanelDepth}}},
         };
@@ -2799,6 +3481,9 @@ int main(int argc, char *argv[])
 
     if (argc > 1 && qstrcmp(argv[1], kWatcherArg) == 0) {
         return runPanelWatcher(argc, argv);
+    }
+    if (argc > 1 && qstrcmp(argv[1], kSilentArg) == 0) {
+        return runSilentKWin(argc, argv);
     }
     if (argc > 1 && qstrcmp(argv[1], kPanelArg) == 0) {
         return runStandInPanel(argc, argv);

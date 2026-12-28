@@ -354,8 +354,9 @@ class Window:
     client_y: int
     client_width: int
     client_height: int
-    #: KWin's "normal window" type. Note: krema's layer-shell surfaces (dock,
-    #: preview) also report True; they have skip_taskbar=True and no desktops.
+    #: KWin's "normal window" type. False for krema's layer-shell surfaces,
+    #: which have skip_taskbar=True and no desktops. ``special_window`` is True
+    #: for its docks but not for its previews, which KWin types as tooltips.
     normal_window: bool
     dock: bool
     special_window: bool
@@ -474,7 +475,7 @@ def screenshot(path: str | Path, area: tuple[int, int, int, int] | None = None) 
     Without ``area`` this is the whole active output (CaptureActiveScreen).
     With ``area`` (x, y, width, height, e.g. a Rect) KWin renders and reads
     back only that part of the screen (CaptureArea; the helper takes the area
-    through tools/pipelined-tree.patch), several times cheaper on llvmpipe.
+    through tools/screenshot-area.patch), several times cheaper on llvmpipe.
     The result is still a full-screen image, black outside ``area``, so
     callers index it with screen coordinates. The PNG then holds only
     ``area``. Inside ``area`` the pixels equal a full capture's for the

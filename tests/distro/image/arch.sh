@@ -43,7 +43,7 @@ family_build() {
     arch_install \
         extra-cmake-modules cmake ninja gcc git pkgconf \
         qt6-base qt6-wayland kwindowsystem kcoreaddons \
-        kwayland kpipewire pulseaudio-qt wayland plasma-wayland-protocols libxkbcommon
+        glib2 kwayland kpipewire pulseaudio-qt wayland plasma-wayland-protocols libxkbcommon
 }
 
 # makepkg refuses to run as root: tests/distro/pkg/arch-build.sh builds as
@@ -90,4 +90,9 @@ family_krema() {
     pacman -U --noconfirm --needed /pkgs/*.pkg.tar.zst
     # Shrink the committed diff: no cached packages.
     rm -rf /var/cache/pacman/pkg/*
+}
+
+# Every installed package with its version.
+family_installed() {
+    pacman -Q
 }

@@ -7,20 +7,22 @@ from __future__ import annotations
 
 import json
 import os
+import signal
 import subprocess
 import sys
 import tempfile
 import textwrap
 import time
+import traceback
 import unittest
 import xml.etree.ElementTree as ET
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 APPIUM_DIR = Path(__file__).resolve().parents[1] / "appium"
 if str(APPIUM_DIR) not in sys.path:
     sys.path.insert(0, str(APPIUM_DIR))
 
+import pytest  # noqa: E402
 from gi.repository import GLib  # noqa: E402
 from krema_e2e import kwin  # noqa: E402
 
@@ -156,15 +158,59 @@ def _pytest_env(extra_env: dict[str, str]) -> dict[str, str]:
     return env
 
 
+class _Pytest:
+    """``python -m pytest`` in a forked child. It has pytest and the libraries of
+    krema_e2e already, whose imports take far longer than these suites."""
+
+    def __init__(self, suite: Path, args: list[str], extra_env: dict[str, str]) -> None:
+        self._args = args
+        self._out = tempfile.TemporaryFile("w+", encoding="utf-8")
+        self._err = tempfile.TemporaryFile("w+", encoding="utf-8")
+        env = _pytest_env(extra_env)
+        sys.stdout.flush()
+        sys.stderr.flush()
+        self._pid = os.fork()
+        if self._pid == 0:
+            status = 99
+            try:
+                status = self._main(suite, env)
+            except BaseException:
+                traceback.print_exc()
+            finally:
+                sys.stdout.flush()
+                sys.stderr.flush()
+                os._exit(status)
+
+    def _main(self, suite: Path, env: dict[str, str]) -> int:
+        signal.alarm(30)
+        os.dup2(os.open(os.devnull, os.O_RDONLY), 0)
+        os.dup2(self._out.fileno(), 1)
+        os.dup2(self._err.fileno(), 2)
+        sys.stdout = open(1, "w", encoding="utf-8", closefd=False)
+        sys.stderr = open(2, "w", encoding="utf-8", closefd=False)
+        os.chdir(suite)
+        os.environ.clear()
+        os.environ.update(env)
+        # These read the environment when they are imported.
+        for name in list(sys.modules):
+            if name.partition(".")[0] in ("krema_e2e", "e2e_session"):
+                del sys.modules[name]
+        sys.path.insert(0, str(suite))
+        sys.dont_write_bytecode = True
+        return int(pytest.main(self._args))
+
+    def wait(self) -> subprocess.CompletedProcess[str]:
+        status = os.waitstatus_to_exitcode(os.waitpid(self._pid, 0)[1])
+        texts = []
+        for file in (self._out, self._err):
+            with file:
+                file.seek(0)
+                texts.append(file.read())
+        return subprocess.CompletedProcess(self._args, status, *texts)
+
+
 def _run_pytest(suite: Path, args: list[str], extra_env: dict[str, str]) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        [sys.executable, "-m", "pytest", *args],
-        cwd=suite,
-        env=_pytest_env(extra_env),
-        capture_output=True,
-        text=True,
-        timeout=30,
-    )
+    return _Pytest(suite, args, extra_env).wait()
 
 
 def _run_pool(
@@ -236,6 +282,151 @@ class MultiOutputDiscoveryAndFilterTests(unittest.TestCase):
                 self.assertTrue(next(iter(cases)).endswith(f"::{expected_name}"))
 
 
+class OneCaseTests(unittest.TestCase):
+    SUITE = textwrap.dedent(
+        """\
+        import pytest
+
+        @pytest.mark.parametrize("n", range(5))
+        @pytest.mark.parametrize("edge", ["top", "left"])
+        def test_param(n, edge):
+            pass
+
+        @pytest.mark.parametrize("n", [1, pytest.param(2, marks=pytest.mark.outputs(2)), pytest.param(3, marks=pytest.mark.outputs(2))])
+        def test_outputs(n):
+            pass
+
+        @pytest.mark.every_case
+        @pytest.mark.parametrize("n", range(3))
+        def test_every(n):
+            pass
+
+        def test_plain():
+            pass
+        """
+    )
+
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.suite = _write_suite(self.root)
+        for module in self.suite.glob("test_*.py"):
+            module.unlink()
+        (self.suite / "test_cases.py").write_text(self.SUITE, encoding="utf-8")
+
+    def collect(self, distro: str, *args: str) -> list[str]:
+        res = _run_pytest(self.suite, ["--one-case", "--collect-only", "-q", *args], {"KREMA_E2E_DISTRO": distro})
+        self.assertEqual(res.returncode, 0, res.stderr + res.stdout)
+        return [line.partition("::")[2] for line in res.stdout.splitlines() if "::" in line]
+
+    def test_one_case_per_function_and_output_count(self) -> None:
+        tests = self.collect("debian-13")
+        self.assertEqual([test.partition("[")[0] for test in tests], ["test_param", "test_outputs", "test_outputs", *["test_every"] * 3, "test_plain"])
+        self.assertIn("test_outputs[1]", tests)
+        self.assertEqual(self.collect("debian-13"), tests)
+        self.assertEqual(len(self.collect("debian-13", "-k", "left and test_param")), 1)
+        self.assertEqual(self.collect("debian-13", "test_cases.py::test_param[left-3]"), ["test_param[left-3]"])
+
+    def test_distros_run_different_cases(self) -> None:
+        cases = {self.collect(distro, "-k", "test_param")[0] for distro in ("debian-13", "opensuse-leap-16.0", "ubuntu-26.04", "ubuntu-26.10")}
+        self.assertGreater(len(cases), 1)
+
+    def test_discovery_counts_what_is_left(self) -> None:
+        out = self.root / "outputs.txt"
+        self.assertEqual(_run_pytest(self.suite, ["--one-case", "--list-multi-outputs", str(out)], {}).returncode, 0)
+        self.assertEqual(out.read_text(encoding="utf-8"), "1\t6\n2\t1\n")
+
+    def test_the_sessions_of_a_queue_agree(self) -> None:
+        queue = self.root / "queue"
+        queue.mkdir()
+        sessions = [
+            _Pytest(self.suite, ["--one-case"], {"KREMA_E2E_DISTRO": "arch", "KREMA_E2E_WORKQUEUE": str(queue), "KREMA_E2E_SHARD": f"{n}/2"})
+            for n in range(2)
+        ]
+        for session in sessions:
+            res = session.wait()
+            self.assertIn(res.returncode, (0, 5), res.stderr + res.stdout)
+        self.assertEqual(len((queue / "collected").read_text(encoding="utf-8").splitlines()), 7)
+        self.assertEqual(len((queue / "timings").read_text(encoding="utf-8").splitlines()), 7)
+
+
+class PartTests(unittest.TestCase):
+    """--part, whose parts run in jobs that know nothing of each other."""
+
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.suite = _write_suite(self.root)
+
+    def collect(self, *args: str, **extra_env: str) -> list[str]:
+        res = _run_pytest(self.suite, ["--collect-only", "-q", *args], extra_env)
+        self.assertIn(res.returncode, (0, 5), res.stderr + res.stdout)  # 5: no tests
+        return [line for line in res.stdout.splitlines() if "::" in line]
+
+    def test_the_parts_are_the_whole_suite(self) -> None:
+        for args in ([], ["--one-case"], ["-k", "b_param"]):
+            whole = self.collect(*args)
+            for count in (1, 2, 3):
+                with self.subTest(args, count=count):
+                    parts = [self.collect(*args, "--part", f"{n}/{count}") for n in range(1, count + 1)]
+                    self.assertEqual(sorted(test for part in parts for test in part), sorted(whole))
+                    self.assertLessEqual(max(map(len, parts)) - min(map(len, parts)), 1)
+
+    def test_only_the_names_decide(self) -> None:
+        part = self.collect("--part", "1/2")
+        self.assertEqual(sorted(self.collect("test_beta.py", "test_alpha.py", "--part", "1/2")), sorted(part))
+        # Not the tests that do not match the outputs of the session either.
+        counts = [self.collect("--only-matching-outputs", "--part", "1/2", KREMA_E2E_OUTPUT_COUNT=str(n)) for n in (1, 2, 3, 4)]
+        self.assertEqual(sorted(test for tests in counts for test in tests), sorted(part))
+
+    def test_the_pool_runs_a_part(self) -> None:
+        """With 1 and more outputs, and tests that passed before."""
+        session = textwrap.dedent(
+            """\
+            local outputs=1
+            local -a args=()
+            if [[ "$1" != main ]]; then
+                outputs="$1"
+                args=(--only-matching-outputs)
+            fi
+            (cd suite && KREMA_E2E_OUTPUT_COUNT="$outputs" \\
+                "$PYTHON" -m pytest --part "$PART" --junitxml="$REPORTS/$1-$2.xml" "${args[@]}")
+            """
+        )
+        known = self.root / "known"
+        known.write_text("test_beta.py::test_b_param[0]\ntest_beta.py::test_b_param[1]\n", encoding="utf-8")
+        ran: list[str] = []
+        for n in (1, 2):
+            reports = self.root / f"reports-{n}"
+            reports.mkdir()
+            out = self.root / "outputs.txt"
+            self.assertEqual(_run_pytest(self.suite, ["--part", f"{n}/2", "--list-multi-outputs", str(out)], {}).returncode, 0)
+            counts = [line.split("\t") for line in out.read_text(encoding="utf-8").splitlines()]
+            queues = [f"{outputs}:{tests}" for outputs, tests in counts if outputs != "1"] + ["main:1"]
+            res = _run_pool(
+                self.root,
+                2,
+                session,
+                queues,
+                {"PYTHON": sys.executable, "REPORTS": str(reports), "PART": f"{n}/2", "KREMA_E2E_KNOWN": str(known)},
+            )
+            self.assertEqual(res.returncode, 0, res.stderr + res.stdout)
+            (self.root / "state").rename(self.root / f"state-{n}")
+            for report in reports.glob("*.xml"):
+                ran += [case for case, status in _junit_cases(report).items() if status == "passed"]
+        # Names as in the reports: test_alpha.TestGrouped::test_g1.
+        whole = {test.replace(".py", "").replace("::TestGrouped", ".TestGrouped") for test in self.collect()}
+        self.assertEqual(sorted(ran), sorted(whole - {"test_beta::test_b_param[0]", "test_beta::test_b_param[1]"}))
+
+    def test_refuses_a_part_that_does_not_exist(self) -> None:
+        for spec in ("0/2", "3/2", "1", "1/0"):
+            with self.subTest(spec):
+                res = _run_pytest(self.suite, ["--collect-only", "--part", spec], {})
+                self.assertEqual(res.returncode, 4, res.stderr + res.stdout)
+
+
 class DynamicWorkqueueTests(unittest.TestCase):
     def test_workqueue_partitions_items_bijectively_and_balances_fixture_teardowns(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -252,34 +443,21 @@ class DynamicWorkqueueTests(unittest.TestCase):
             queue_dir.mkdir()
             log_dir.mkdir()
 
-            base_env = os.environ.copy()
-            base_env.pop("WAYLAND_SOCKET", None)
-            base_env.update(SESSION_ENV)
-            base_env["KREMA_E2E_OUTPUT_COUNT"] = "1"
-            base_env["KREMA_E2E_WORKQUEUE"] = str(queue_dir)
-            base_env["SCHED_TEST_LOG_DIR"] = str(log_dir)
-            base_env["PYTHONPATH"] = str(APPIUM_DIR) + (
-                os.pathsep + base_env["PYTHONPATH"] if base_env.get("PYTHONPATH") else ""
-            )
-            base_env["PYTHONDONTWRITEBYTECODE"] = "1"
-
-            procs: list[tuple[int, subprocess.Popen[str], Path]] = []
-            for idx in range(3):
-                junit = root / f"shard-{idx}.xml"
-                w_env = dict(base_env, KREMA_E2E_SHARD=f"{idx}/4", SCHED_TEST_WORKER=f"w{idx}")
-                proc = subprocess.Popen(
-                    [sys.executable, "-m", "pytest", f"--junitxml={junit}"],
-                    cwd=suite,
-                    env=w_env,
-                    stdout=subprocess.PIPE,
-                    stderr=subprocess.PIPE,
-                    text=True,
+            workers = [
+                _Pytest(
+                    suite,
+                    [f"--junitxml={root / f'shard-{idx}.xml'}"],
+                    {
+                        "KREMA_E2E_WORKQUEUE": str(queue_dir),
+                        "KREMA_E2E_SHARD": f"{idx}/4",
+                        "SCHED_TEST_LOG_DIR": str(log_dir),
+                        "SCHED_TEST_WORKER": f"w{idx}",
+                    },
                 )
-                procs.append((idx, proc, junit))
-
-            for _, proc, _ in procs:
-                out, err = proc.communicate(timeout=30)
-                self.assertEqual(proc.returncode, 0, err + out)
+                for idx in range(3)
+            ]
+            for res in [worker.wait() for worker in workers]:
+                self.assertEqual(res.returncode, 0, res.stderr + res.stdout)
 
             # Worker 3 joins after the queue is already drained (0 claimed items).
             late_junit = root / "shard-3.xml"
@@ -437,6 +615,26 @@ class WorkerPoolTests(unittest.TestCase):
             self.assertEqual(float(saved["test_gone.py::test_old"]), 3.0)
             self.assertLess(float(saved["test_beta.py::test_b_param[3]"]), 9.0)
 
+    def test_known_passes_are_not_run_and_new_ones_are_recorded(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            _write_suite(root)
+            (root / "suite/test_fails.py").write_text(
+                "import pytest\n\ndef test_fails():\n    assert False\n\n@pytest.mark.skip\ndef test_skipped():\n    pass\n", encoding="utf-8"
+            )
+            known = root / "known"
+            known.write_text("test_beta.py::test_b_param[1]\ntest_gone.py::test_old\n", encoding="utf-8")
+            junit = root / "junit.xml"
+            session = f'"{sys.executable}" -m pytest suite --rootdir suite -q -k "b_param or fails or skipped" --junitxml "{junit}"'
+            res = _run_pool(root, 1, session, ["main:8"], {"KREMA_E2E_KNOWN": str(known)})
+            self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
+            self.assertNotIn("that no session ran", res.stderr)
+            ran = _junit_cases(junit)
+            self.assertIn("test_beta::test_b_param[0]", ran)
+            self.assertNotIn("test_beta::test_b_param[1]", ran)
+            passed = (root / "state/queue-main/passed").read_text(encoding="utf-8").splitlines()
+            self.assertEqual(sorted(passed), [f"test_beta.py::test_b_param[{i}]" for i in (0, 2, 3, 4, 5)])
+
     def test_worker_joins_a_queue_with_unclaimed_tests(self) -> None:
         # Worker 1 only ends once worker 0, done with x, has claimed y's second test.
         session = textwrap.dedent(
@@ -521,26 +719,24 @@ class PrivateSessionTests(unittest.TestCase):
             "another config home": {"XDG_CONFIG_HOME": "/nonexistent/host"},
         }
 
-        def refused(case: tuple[bool, dict[str, str]]) -> tuple[subprocess.CompletedProcess[str], list[Path]]:
-            workqueue, env = case
-            with tempfile.TemporaryDirectory() as tmp:
-                root = Path(tmp)
-                suite = _write_suite(root)
-                if workqueue:
-                    (root / "queue").mkdir()
-                    env = {**env, "KREMA_E2E_WORKQUEUE": str(root / "queue")}
-                res = _run_pytest(suite, [], {**env, "SCHED_TEST_LOG_DIR": str(root)})
-                return res, list(root.glob("*.jsonl"))
-
-        runs = [(workqueue, what) for workqueue in (False, True) for what in cases]
-        # Independent pytest processes, which mostly import.
-        with ThreadPoolExecutor(os.cpu_count()) as pool:
-            results = pool.map(refused, [(workqueue, cases[what]) for workqueue, what in runs])
-            for (workqueue, what), (res, logs) in zip(runs, results, strict=True):
+        with tempfile.TemporaryDirectory() as tmp:
+            runs = []
+            for workqueue in (False, True):
+                for what, env in cases.items():
+                    root = Path(tmp) / f"{len(runs)}"
+                    root.mkdir()
+                    suite = _write_suite(root)
+                    if workqueue:
+                        (root / "queue").mkdir()
+                        env = {**env, "KREMA_E2E_WORKQUEUE": str(root / "queue")}
+                    run = _Pytest(suite, [], {**env, "SCHED_TEST_LOG_DIR": str(root)})
+                    runs.append((what, workqueue, root, run))
+            results = [(what, workqueue, root, run.wait()) for what, workqueue, root, run in runs]
+            for what, workqueue, root, res in results:
                 with self.subTest(what, workqueue=workqueue):
                     self.assertEqual(res.returncode, 4, res.stderr + res.stdout)
                     self.assertIn("run-e2e.sh", res.stderr + res.stdout)
-                    self.assertEqual(logs, [], "a fixture ran")
+                    self.assertEqual(list(root.glob("*.jsonl")), [], "a fixture ran")
 
     def test_helpers_refuse_another_session(self) -> None:
         tests = APPIUM_DIR.parent

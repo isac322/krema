@@ -159,6 +159,15 @@ def click_el(krema: Krema, el, surface: str = "settings", button: str = "left") 
     else:
         inp.click(*target, button=button)
 
+
+def focus_search(krema: Krema) -> None:
+    """Click into the search field and wait for its focus: see inp.click()
+    about keys after a click."""
+    search = krema.wait_for(f"{SETTINGS}//text[@name='Search settings']")
+    click_el(krema, search)
+    wait_until(lambda: has_state(search, "focused"), message="the click to reach the search field")
+
+
 def holds(predicate: Callable[[], bool], duration: float, message: str) -> None:
     """Assert ``predicate`` stays true for ``duration`` seconds (polled)."""
     deadline = time.monotonic() + duration
@@ -205,36 +214,50 @@ def pinned_bottom(krema: Krema, view: Rect) -> int:
 
 
 def scroll_into_view(krema: Krema, xpath: str):
-    """Wheel-scroll the settings page until ``xpath`` is fully visible, clear
-    of the pinned stage and at rest."""
+    """Bring ``xpath`` of the settings page fully into view, clear of the
+    pinned stage and at rest, as keyboard navigation does: a page shows the
+    control that gets the focus. Else, and in the tests of the wheel, with
+    :func:`wheel_into_view`."""
+    view = page_viewport(krema)
+    top = pinned_bottom(krema, view)
+    el = krema.wait_for(xpath)
+    for focus in (lambda: True, el.focus):
+        if focus():
+            r = settled_rect(krema, el)
+            if in_view(el, r, top, view.y + view.height):
+                return el
+    return wheel_into_view(krema, xpath)
+
+
+def settled_rect(krema: Krema, el) -> Rect:
+    # Decide on the settled position only: each wheel step animates and a new
+    # step during the animation adds to its end value, so acting on a
+    # mid-animation rect overshoots and can oscillate around the target forever.
+    return wait_stable(lambda: Rect.of(el), duration=0.3, at_rest=krema.at_rest)
+
+
+def in_view(el, r: Rect, top: int, bottom: int) -> bool:
+    return has_state(el, "showing") and bool(r.width) and r.y >= top and r.y + r.height <= bottom
+
+
+def wheel_into_view(krema: Krema, xpath: str):
+    """Wheel-scroll the settings page until ``xpath`` is fully visible, clear of
+    the pinned stage and at rest."""
     view = page_viewport(krema)
     bottom = view.y + view.height
     # The page's left margin is empty for its whole height, so a wheel there
     # never reaches a focused slider, which would step.
     wheel_at = krema.to_screen(Rect(view.x + 8, view.y + view.height // 2, 1, 1), "settings")[:2]
-
     el = krema.wait_for(xpath)
-    first = (Rect.of(el), time.monotonic())
-
-    def settled(first: tuple[Rect, float] | None = None) -> Rect:
-        # Decide on the settled position only: each wheel step animates and
-        # a new step during the animation adds to its end value, so acting
-        # on a mid-animation rect overshoots and can oscillate around the
-        # target forever.
-        return wait_stable(lambda: Rect.of(el), duration=0.3, first=first)
-
-    def in_view(r: Rect, top: int) -> bool:
-        return has_state(el, "showing") and bool(r.width) and r.y >= top and r.y + r.height <= bottom
-
     top = pinned_bottom(krema, view)
-    r = settled(first)
-    if in_view(r, top):
+    r = settled_rect(krema, el)
+    if in_view(el, r, top, bottom):
         return el
     if r.width == 0 or r.y + r.height <= bottom:
         # Unscrolled, the stage covers nothing: header, stage and first groups.
         inp.scroll(*wheel_at, dy=-15 * 40)
-        r = settled()
-        if in_view(r, view.y):
+        r = settled_rect(krema, el)
+        if in_view(el, r, view.y, bottom):
             return el
     notch = 0.0  # how far one notch scrolls the page, once a step has shown it
     for _ in range(60):
@@ -250,8 +273,8 @@ def scroll_into_view(krema: Krema, xpath: str):
             notches = 1 if r.width and gap < view.height // 2 else 4
         before = r
         inp.scroll(*wheel_at, dy=15 * notches if below else -15 * notches)
-        r = settled()
-        if in_view(r, top):
+        r = settled_rect(krema, el)
+        if in_view(el, r, top, bottom):
             return el
         if before.width and r.width:
             # The largest: a step that the end of the page cut short is no measure.
@@ -274,7 +297,7 @@ def open_page(krema: Krema, name: str) -> None:
             return None
         return rect if surface.contains(*rect.center) else None
 
-    wait_stable(ready, duration=0.2, timeout=10, accept=lambda rect: rect is not None, interval=0.05)
+    wait_stable(ready, duration=0.2, timeout=10, accept=lambda rect: rect is not None, interval=0.05, at_rest=krema.at_rest)
     for attempt in range(2):
         click_el(krema, item)
         try:
@@ -341,7 +364,7 @@ def focus_slider(krema: Krema, xpath: str, knob: Callable[[float, Rect], int] | 
     r = krema.screen_rect(el, "settings")
     inp.click(knob(before, r) if knob else r.center[0], r.center[1])
     wait_until(lambda: has_state(krema.wait_for(xpath), "focused"), message=f"{xpath} focused")
-    after = wait_stable(lambda: slider_value(krema.wait_for(xpath)), duration=0.2)
+    after = wait_stable(lambda: slider_value(krema.wait_for(xpath)), duration=0.2, at_rest=krema.at_rest)
     assert after == before, f"{xpath}: a click on the knob changed {before} to {after}"
     return krema.wait_for(xpath)
 
@@ -405,7 +428,7 @@ def reveal_dock(krema: Krema, name: str) -> None:
         timeout=5,
         message="dock item inside its surface",
     )
-    wait_stable(lambda: Rect.of(krema.item(name)))
+    wait_stable(lambda: Rect.of(krema.item(name)), at_rest=krema.at_rest)
 
 
 def pointer_to_center() -> None:
@@ -442,7 +465,7 @@ def hover_ready(k: Krema, name: str = "Alpha") -> None:
         # size (painted_rect), so it cannot serve as ``rest``: move away until
         # the preview is gone first.
         k.move_away()
-    rest = wait_stable(lambda: Rect.of(k.wait_for_item(name)))
+    rest = wait_stable(lambda: Rect.of(k.wait_for_item(name)), at_rest=k.at_rest)
     k.hover_item(name)
     wait_until(lambda: zoomed_width(k, name, rest) > icon, timeout=5, message=f"dock item {name} hovered (zoomed)")
 
@@ -584,11 +607,11 @@ def test_set002_icon_size_slider_resizes_dock_live_and_keeps_zoom_proportion(kre
         krema.hover_item("Alpha")  # enter with a glide, not a teleport
         for _ in range(8):
             inp.move(*centre())
-            if wait_stable(centre, duration=0.3) == inp.pointer_position():
+            if wait_stable(centre, duration=0.3, at_rest=krema.at_rest) == inp.pointer_position():
                 break
-        return wait_stable(lambda: zoomed_width(krema, "Alpha", rest), duration=0.3)
+        return wait_stable(lambda: zoomed_width(krema, "Alpha", rest), duration=0.3, at_rest=krema.at_rest)
 
-    rest = wait_stable(lambda: Rect.of(krema.item("Alpha")), duration=0.3)
+    rest = wait_stable(lambda: Rect.of(krema.item("Alpha")), duration=0.3, at_rest=krema.at_rest)
     assert rest.width == 48
     zoomed_before = peak_width(rest)
     krema.move_away()
@@ -604,7 +627,7 @@ def test_set002_icon_size_slider_resizes_dock_live_and_keeps_zoom_proportion(kre
 
     wait_until(lambda: config_value(krema, "IconSize") == "69", message="icon size saved")
     assert krema.pid == pid and krema.is_running(), "icon size change must not restart krema"
-    zoomed_after = peak_width(wait_stable(lambda: Rect.of(krema.item("Alpha")), duration=0.3))
+    zoomed_after = peak_width(wait_stable(lambda: Rect.of(krema.item("Alpha")), duration=0.3, at_rest=krema.at_rest))
     # The item width is an integer, so the ratio is off by at most ~0.5/base;
     # a residual pointer offset of <=1 px lowers it by <0.03. 0.05 is safe.
     for base, zoomed in ((48, zoomed_before), (69, zoomed_after)):
@@ -706,7 +729,7 @@ def test_set005_changed_settings_persist_across_restart(krema: Krema, apps: Test
     pointer_to_center()
     wait_until(lambda: not has_state(krema.wait_for_item("Alpha"), "showing"), timeout=5, message="restored auto-hide")
     reveal_dock(krema, "Alpha")
-    assert wait_stable(lambda: item_width(krema, "Alpha")) == 64
+    assert wait_stable(lambda: item_width(krema, "Alpha"), at_rest=krema.at_rest) == 64
     band = panel_band(krema, "restored-acrylic")
     assert len(set(band)) >= 8, "restored panel should show the acrylic grain"
 
@@ -1002,6 +1025,12 @@ def test_set008_follow_active_shortcuts_act_on_the_shown_dock(krema: Krema, apps
     focused = wait_until(lambda: krema.find(TOOLBAR_XPATH + "/button[contains(@states, 'focused')]"), message="focused dock button")
     assert Rect.of(focused).x >= W, f"Focus Dock focused the hidden primary dock: {Rect.of(focused)}"
     wait_until(lambda: (r := shown_alpha(krema)) is not None and r.x >= W, timeout=5, message="focused dock shown")
+    # The item has focus before KWin gives the dock the keyboard; a key sent in between goes to Beta.
+    wait_until(
+        lambda: (w := kwin.active_window()) is not None and w.pid == krema.pid and w.client_x >= W,
+        timeout=5,
+        message="KWin keyboard focus on the second output's dock",
+    )
     inp.key("escape")
     wait_until(lambda: krema.focused_item() is None, message="Escape ends keyboard navigation")
     assert mapped_dock_xs(krema) == [W]
@@ -1060,10 +1089,10 @@ def hovered_middle_layout(krema: Krema) -> tuple[int, int, list[Rect], list[Rect
     """Hover the middle dock item from rest; returns (index, base size, rest
     rects, drawn rects once the zoom settled)."""
     krema.move_away()
-    rest = wait_stable(lambda: [Rect.of(e) for e in krema.items()])
+    rest = wait_stable(lambda: [Rect.of(e) for e in krema.items()], at_rest=krema.at_rest)
     mid = len(rest) // 2
     krema.hover_item(krema.item_names()[mid])
-    drawn = wait_stable(lambda: [painted_rect(Rect.of(e), r0) for e, r0 in zip(krema.items(), rest, strict=True)], duration=0.3)
+    drawn = wait_stable(lambda: [painted_rect(Rect.of(e), r0) for e, r0 in zip(krema.items(), rest, strict=True)], duration=0.3, at_rest=krema.at_rest)
     return mid, rest[mid].width, rest, drawn
 
 
@@ -1158,10 +1187,10 @@ ZOOM_SPREAD_SLIDER = f"{SETTINGS}//slider[@name='Zoom spread']"
 
 def drag_slider(krema: Krema, xpath: str, dx: int, dy: int) -> float:
     """Drag the stage handle at ``xpath``; returns its value at rest."""
-    r = wait_stable(lambda: krema.screen_rect(scroll_into_view(krema, xpath), "settings"), duration=0.5)
+    r = wait_stable(lambda: krema.screen_rect(scroll_into_view(krema, xpath), "settings"), duration=0.5, at_rest=krema.at_rest)
     x, y = r.center
     inp.drag((x, y), (x + dx, y + dy))
-    return wait_stable(lambda: slider_value(krema.wait_for(xpath)))
+    return wait_stable(lambda: slider_value(krema.wait_for(xpath)), at_rest=krema.at_rest)
 
 
 @pytest.mark.kremarc(
@@ -1230,6 +1259,56 @@ def test_set033_pulling_the_curve_changes_the_spread_live_and_persists(krema: Kr
     assert slider_value(krema.wait_for(ZOOM_FACTOR_SLIDER)) == pytest.approx(8.0)
     mid, base, _rest, drawn = hovered_middle_layout(krema)
     assert drawn[mid].width >= base * 7.6, f"eight times the size: {drawn[mid]} (rest {base})"
+
+
+# ------------------------------------------------------------------- SET-037
+
+FULL_DOCK = "Too many icons"
+KEEP_SIZE, SHRINK = "Keep their size - the ends of the dock leave the screen", "Shrink to fit the screen"
+
+
+@pytest.mark.kremarc(
+    {
+        "PinnedLaunchers": [kcfg.launcher(i) for i in (env.TEST_APP2_ID, "org.kde.kwrite", "org.kde.kfind", "qt6-designer")],
+        # Six icons, five gaps and the one between the zones: 961 px of 1024.
+        "IconSize": 96,
+        "IconSpacing": 64,
+        "SeparateLaunchers": True,
+        "PreviewEnabled": False,
+    }
+)
+def test_set037_a_dock_too_long_for_its_screen_shrinks_live(krema: Krema, apps: TestWindows) -> None:
+    apps.open("Alpha")
+    krema.wait_for_item("Alpha")
+    open_settings(krema)
+    open_page(krema, "Size & Zoom")
+
+    def config() -> str | None:
+        return config_value(krema, "ShrinkToFit")
+
+    def dock_length() -> tuple[int, int]:
+        """Icon size and length of the row along the dock."""
+        krema.move_away()
+        rects = wait_stable(lambda: [Rect.of(e) for e in krema.items()], duration=0.3)
+        return rects[0].width, rects[-1].x + rects[-1].width - rects[0].x
+
+    # On by default.
+    assert card_names(krema, FULL_DOCK) == [SHRINK, KEEP_SIZE]
+    assert current_card(krema, FULL_DOCK) == SHRINK
+    assert config() is None
+    fitted, fitted_length = dock_length()
+    room = W - 2 * 44 - 16
+    assert fitted < 96 and fitted_length <= room, f"{fitted} px icons over {fitted_length} px do not fit into {room} px"
+
+    pick(krema, FULL_DOCK, KEEP_SIZE)
+    wait_until(lambda: config() == "false", message="kremarc ShrinkToFit=false")
+    size, length = dock_length()
+    assert size == 96
+    assert length > room, f"fixture: {length} px"
+
+    inp.key("ctrl", "z")
+    wait_until(lambda: current_card(krema, FULL_DOCK) == SHRINK and config() in ("true", None), message="undo")
+    assert dock_length() == (fitted, fitted_length)
 
 
 # ------------------------------------------------------------------- SET-011
@@ -1376,7 +1455,7 @@ def click_item_on_output(krema: Krema, name: str, output_x: int = 0) -> None:
     )
     rect = wait_until(item_rect, message=f"{name} on output at {output_x}")
     inp.move(rect.center[0], dock.client_y + rect.center[1])
-    rect = wait_stable(item_rect, duration=0.3)
+    rect = wait_stable(item_rect, duration=0.3, at_rest=krema.at_rest)
     inp.click(rect.center[0], dock.client_y + rect.center[1])
 
 
@@ -1651,7 +1730,7 @@ def test_clk011_preview_controls_follow_hover_and_explicit_group_choice(
         krema.click_item(env.TEST_APP_NAME)
     wait_until(krema.preview_visible, message="preview opens through the enabled interaction")
     wait_until(lambda: set(pv.thumb_titles(krema)) == {"Alpha", "Beta"}, message="group preview children")
-    width = wait_stable(lambda: Rect.of(krema.wait_for(pv.thumb_xpath("Alpha") + "/label")).width)
+    width = wait_stable(lambda: Rect.of(krema.wait_for(pv.thumb_xpath("Alpha") + "/label")).width, at_rest=krema.at_rest)
     assert width == 220, f"UI-selected thumbnail width was not applied to the real popup: {width}"
     started = time.monotonic()
     inp.move(W // 2, 20)
@@ -2039,12 +2118,26 @@ def drag_badge(krema: Krema, name: str, dx: int, dy: int) -> None:
     inp.release("left")
 
 
+@pytest.mark.parametrize("page", [page for page in PAGES if page != "About"])
+def test_wheel_scrolls_the_page_to_its_last_control_and_back(krema: Krema, apps: TestWindows, page: str) -> None:
+    """The other tests move through a page by focus, see scroll_into_view()."""
+    apps.open("Alpha")
+    open_settings(krema)
+    open_page(krema, page)
+    controls = f"({SETTINGS}//{PAGE_ROLE}[@name='{page}']//*[contains(@states, 'focusable')][@width > 0][not(self::scroll_bar)])"
+    last = f"{controls}[last()]"
+    at_top = settled_rect(krema, krema.wait_for(last))
+    wheel_into_view(krema, last)
+    view = page_viewport(krema)
+    inp.scroll(*krema.to_screen(Rect(view.x + 8, view.y + view.height // 2, 1, 1), "settings")[:2], dy=-15 * 40)
+    assert settled_rect(krema, krema.wait_for(last)) == at_top
+
+
 @pytest.mark.kremarc({"PinnedLaunchers": []})
 def test_set022_badges_move_hide_and_come_back(krema: Krema, apps: TestWindows) -> None:
     apps.open("Alpha")
     open_settings(krema)
-    search = krema.wait_for(f"{SETTINGS}//text[@name='Search settings']")
-    click_el(krema, search)
+    focus_search(krema)
     # Also by the names that badge settings had in earlier releases.
     for query in ("badge position", "badge display", "auto edge aware", "speaker", "running indicator", "percent"):
         inp.key("ctrl", "a")
@@ -2061,8 +2154,10 @@ def test_set022_badges_move_hide_and_come_back(krema: Krema, apps: TestWindows) 
     open_page(krema, "Attention & Badges")
     assert card_names(krema, ICON_BADGES) == list(DECORATIONS)
     pick(krema, ICON_BADGES, "Open windows")
-    click_el(krema, search)
+    focus_search(krema)
     inp.type_text("use accent color")
+    # Every letter filters the sidebar again, with new entries.
+    wait_stable(lambda: [entry.id for entry in krema.find_all(SIDEBAR)], duration=0.2, at_rest=krema.at_rest)
     click_el(krema, krema.wait_for(f"{SIDEBAR}[@name='Attention & Badges']"))
     wait_until(lambda: current_card(krema, ICON_BADGES) == "Notification badge", message="the result selects its badge")
     # Selects the text by keys alone: see inp.click() about keys after a click.
@@ -2081,8 +2176,13 @@ def test_set022_badges_move_hide_and_come_back(krema: Krema, apps: TestWindows) 
     drag_badge(krema, "Notification badge", 250, -20)
     wait_until(lambda: "shown=false" in badge_spec(krema), message="badge hidden")
     time.sleep(0.8)
-    show = f"{SETTINGS}//button[@name='Show Notification badge']"
-    click_el(krema, krema.wait_for(show))
+
+    def bring_back() -> None:
+        button = krema.wait_for(f"{SETTINGS}//button[@name='Show Notification badge']")
+        settled_rect(krema, button)  # the page can still scroll
+        click_el(krema, button)
+
+    bring_back()
     wait_until(lambda: badge_spec(krema) == "slot=bottom-right", message="badge back in its place")
     time.sleep(0.8)
     inp.key("ctrl", "z")
@@ -2100,7 +2200,7 @@ def test_set022_badges_move_hide_and_come_back(krema: Krema, apps: TestWindows) 
     wait_until(lambda: badge_spec(krema) == "slot=auto", message="Home follows the screen edge")
     inp.key("Delete")
     wait_until(lambda: "shown=false" in badge_spec(krema), message="Delete hides the badge")
-    click_el(krema, krema.wait_for(show))
+    bring_back()
     wait_until(lambda: badge_spec(krema) == "slot=auto", message="badge shown again")
 
 
@@ -2197,7 +2297,7 @@ def light_slider(name: str) -> str:
 
 def light_center(krema: Krema, name: str) -> tuple[int, int]:
     """Screen centre of a handle of the 3D scene once the scene is at rest."""
-    r = wait_stable(lambda: krema.screen_rect(krema.wait_for(light_slider(name)), "settings"), duration=0.5)
+    r = wait_stable(lambda: krema.screen_rect(krema.wait_for(light_slider(name)), "settings"), duration=0.5, at_rest=krema.at_rest)
     assert r.width > 0, f"{name} has no place in the scene"
     return r.center
 
@@ -2225,12 +2325,12 @@ def test_set018_light_scene_gestures_shape_the_shadow(krema: Krema, apps: TestWi
     start = dict(before)
     x, y = light_center(krema, "Light X")
     inp.drag((x, y), (x - 80, y))
-    moved = wait_stable(lambda: shadow_values(krema), duration=0.5)
+    lamp = light_center(krema, "Light X")  # once krema has handled the drag
+    handle = slider_value(krema.wait_for(light_slider("Light X")))
+    moved = wait_until(lambda: values if (values := shadow_values(krema))["ShadowLightX"] == handle else None, message="handle value saved")
     assert moved["ShadowLightX"] < -20, f"the light must follow the pointer to the left: {moved}"
     assert {k for k in moved if moved[k] != before[k]} <= {"ShadowLightX", "ShadowLightY"}
-    lamp = light_center(krema, "Light X")
     assert abs(lamp[0] - (x - 80)) <= 12, f"the lamp must stay under the pointer: {lamp} vs {(x - 80, y)}"
-    wait_until(lambda: slider_value(krema.wait_for(light_slider("Light X"))) == moved["ShadowLightX"], message="handle value")
     inp.key("ctrl", "z")
     wait_until(lambda: shadow_values(krema) == start, message="one undo step for the lamp drag")
     before = dict(start)
@@ -2267,7 +2367,7 @@ def test_set018_light_mood_and_switch_apply_live_and_persist(krema: Krema, apps:
     assert config_value(krema, "ShadowEnabled") in (None, "false")
 
     lamp = f"{SETTINGS}//button[@name='Turn on the light']"
-    wait_stable(lambda: krema.screen_rect(krema.wait_for(lamp), "settings"), duration=0.5)
+    wait_stable(lambda: krema.screen_rect(krema.wait_for(lamp), "settings"), duration=0.5, at_rest=krema.at_rest)
     click_el(krema, krema.wait_for(lamp))
     wait_until(lambda: config_value(krema, "ShadowEnabled") == "true", message="shadow on")
 
@@ -2418,7 +2518,7 @@ def test_set025_exact_value_entry_applies_live(krema: Krema, apps: TestWindows) 
     inp.key("ctrl", "e")
     wait_until(lambda: has_state(krema.wait_for(field_xpath), "showing"), message="Exact Values to open")
     # The inspector slides in, or the window widens for it.
-    wait_stable(lambda: krema.screen_rect(krema.wait_for(field_xpath), "settings"))
+    wait_stable(lambda: krema.screen_rect(krema.wait_for(field_xpath), "settings"), at_rest=krema.at_rest)
     click_el(krema, krema.wait_for(field_xpath))
     wait_until(lambda: has_state(krema.wait_for(f"{field_xpath}/text"), "focused"), message="the click to reach the field")
     inp.key("ctrl", "a")
@@ -2442,7 +2542,7 @@ def test_set026_stage_drag_is_one_undo_step(krema: Krema, apps: TestWindows) -> 
     # Up and to the right: away from the bottom dock's middle, icons grow.
     x, y = krema.screen_rect(scroll_into_view(krema, ICON_SIZE_SLIDER), "settings").center
     inp.drag((x, y), (x + 60, y - 20))
-    dragged = int(wait_stable(lambda: slider_value(krema.wait_for(ICON_SIZE_SLIDER))))
+    dragged = int(wait_stable(lambda: slider_value(krema.wait_for(ICON_SIZE_SLIDER)), at_rest=krema.at_rest))
     assert dragged > 49, f"the drag must pass several values, got {dragged}"
     wait_icon_size(krema, dragged)
     assert button_enabled(krema, "Undo")
@@ -2485,8 +2585,7 @@ def test_set027_restore_defaults_resets_only_the_shown_page(krema: Krema, apps: 
 def test_set034_open_windows_number_is_live_and_persists(krema: Krema, apps: TestWindows) -> None:
     apps.open("Alpha")
     others = [apps.open("Beta"), apps.open("Gamma")]
-    wait_until(lambda: len(krema.item_names()) == 1, message="windows grouped into one item")
-    name = krema.item_names()[0]
+    name = env.TEST_APP_NAME
     wait_until(lambda: _item_has_description(krema, name, "3 windows"), message="group of three windows")
 
     open_settings(krema, name)
@@ -2512,8 +2611,6 @@ def test_set034_open_windows_number_is_live_and_persists(krema: Krema, apps: Tes
     krema.restart()
     assert krema.pid != old_pid
     assert badge_spec(krema, "Open windows") == "style=number"
-    wait_until(lambda: len(krema.item_names()) == 1, message="item restored")
-    name = krema.item_names()[0]
     wait_until(lambda: _item_has_description(krema, name, "2 windows"), message="count restored")
     apps.close(others.pop())
     wait_until(lambda: any(_item_has_description(krema, n, "1 window") for n in krema.item_names()), message="single window counted")
@@ -2726,7 +2823,7 @@ def test_set035_minimize_reveal_applies_to_hiding_modes_autosaves_and_persists(k
 
     # The search leads from another page to the switch.
     open_page(krema, "Look")
-    click_el(krema, krema.wait_for(f"{SETTINGS}//text[@name='Search settings']"))
+    focus_search(krema)
     inp.type_text("magic lamp")
     wait_until(lambda: [e.get_attribute("name") for e in krema.find_all(SIDEBAR)] == ["Behavior"], message="only Behavior found")
     inp.key("Return")
@@ -2954,21 +3051,21 @@ def test_set032_thumbnail_handle_follows_the_pointer(krema: Krema, apps: TestWin
     def handle() -> tuple[int, int]:
         return krema.screen_rect(krema.wait_for(xpath), "settings").center
 
-    start = wait_stable(handle)
+    start = wait_stable(handle, at_rest=krema.at_rest)
     assert slider_value(krema.wait_for(xpath)) == 200
     focus_slider(krema, xpath)
     inp.key("End")
     wait_until(lambda: slider_value(krema.wait_for(xpath)) == 320, message="largest preview")
-    end = wait_stable(handle)
+    end = wait_stable(handle, at_rest=krema.at_rest)
     inp.key("ctrl", "z")
     wait_until(lambda: slider_value(krema.wait_for(xpath)) == 200, message="back at the start")
-    wait_stable(handle)
+    wait_stable(handle, at_rest=krema.at_rest)
 
     inp.press("left", *start)
     try:
         inp.move_path(inp.line(start, end, 12), 40)
         wait_until(lambda: slider_value(krema.wait_for(xpath)) == 320, message="the drag to reach the largest size")
-        x, y = wait_stable(handle)
+        x, y = wait_stable(handle, at_rest=krema.at_rest)
         assert math.hypot(x - end[0], y - end[1]) <= 3, "the handle is under the pointer"
     finally:
         inp.release("left")

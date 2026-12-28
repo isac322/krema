@@ -15,14 +15,11 @@
 namespace krema
 {
 
-namespace
-{
-
 // Same resolution as Plasma's task manager (Backend::jumpListActions):
 // `applications:` URLs by menu id, desktop file URLs by path. A desktop file
 // unknown to KSycoca (outside the XDG applications directories) is read
 // directly.
-KService::Ptr serviceForLauncherUrl(const QUrl &launcherUrl)
+KService::Ptr launcherService(const QUrl &launcherUrl)
 {
     if (!launcherUrl.isValid()) {
         return {};
@@ -45,6 +42,9 @@ KService::Ptr serviceForLauncherUrl(const QUrl &launcherUrl)
     return service->isValid() ? service : KService::Ptr();
 }
 
+namespace
+{
+
 void startLauncherJob(KIO::ApplicationLauncherJob *job)
 {
     // KIO requests the Wayland XDG activation token itself and the
@@ -57,7 +57,7 @@ void startLauncherJob(KIO::ApplicationLauncherJob *job)
 
 QList<KServiceAction> desktopActions(const QUrl &launcherUrl)
 {
-    const KService::Ptr service = serviceForLauncherUrl(launcherUrl);
+    const KService::Ptr service = launcherService(launcherUrl);
     if (!service) {
         return {};
     }
@@ -97,7 +97,7 @@ void launchApplication(const KService::Ptr &service)
 
 void launchApplication(const QUrl &launcherUrl)
 {
-    if (const KService::Ptr service = serviceForLauncherUrl(launcherUrl)) {
+    if (const KService::Ptr service = launcherService(launcherUrl)) {
         launchApplication(service);
     }
 }

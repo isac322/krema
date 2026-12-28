@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 Krema Contributors
-"""The krema process under test: isolated start/stop/restart, AT-SPI lookup
-through selenium-webdriver-at-spi, surface-local -> screen coordinates, and
-input sugar for dock items."""
+"""The krema process under test: isolated start/stop/restart, lookup in its
+accessibility tree (:mod:`krema_e2e.tree`), surface-local -> screen
+coordinates, and input sugar for dock items."""
 
 from __future__ import annotations
 
@@ -16,20 +16,18 @@ from typing import Any, Iterable, Mapping, NamedTuple, Sequence
 
 from appium import webdriver
 from appium.options.common.base import AppiumOptions
-from appium.webdriver.common.appiumby import AppiumBy
-from appium.webdriver.webelement import WebElement
 from PIL import Image
-from selenium.common.exceptions import WebDriverException
 
 from . import config as kcfg
 from . import dbus, env, kwin
 from . import input as inp
 from .shortcuts import invoke_shortcut
+from .tree import PLUGIN_PATH, Element, Tree
 from .waits import wait_stable, wait_until
 
 #: XPath of the dock tool bar and its items (see tests/e2e/README.md).
 #: From the root in child steps only, so that a lookup does not read the levels
-#: below, e.g. the controls of an open Settings window (tools/bounded-lookup.patch).
+#: below, e.g. the controls of an open Settings window.
 DOCK_FRAMES_XPATH = "/*/frame"
 _TOOLBAR = "tool_bar[@name='Krema Dock']"
 TOOLBAR_XPATH = f"{DOCK_FRAMES_XPATH}/{_TOOLBAR}"
@@ -70,7 +68,7 @@ class Rect(NamedTuple):
         return self.x <= px < self.x + self.width and self.y <= py < self.y + self.height
 
     @staticmethod
-    def of(element: WebElement) -> "Rect":
+    def of(element: Element) -> "Rect":
         r = element.rect
         return Rect(int(r["x"]), int(r["y"]), int(r["width"]), int(r["height"]))
 
@@ -120,7 +118,8 @@ class Krema:
         self.home = Path(home)
         self.name = name
         self.process: subprocess.Popen | None = None
-        self.driver: webdriver.Remote | None = None
+        self.tree: Tree | None = None
+        self._driver: webdriver.Remote | None = None
         self._starts = 0
         for d in ("config", "data", "cache", "state"):
             (self.home / d).mkdir(parents=True, exist_ok=True)
@@ -162,26 +161,25 @@ class Krema:
         return e
 
     def start(self, timeout: float = 30.0) -> None:
-        """Launch krema, attach a webdriver session to its AT-SPI tree and
-        wait until the dock tool bar exists and KWin has mapped the dock."""
+        """Launch krema, connect to its accessibility tree and wait until the
+        dock tool bar exists and KWin has mapped the dock."""
         assert self.process is None, "already running"
         # KDBusService(Unique): a previous instance must be gone first.
         wait_until(lambda: not dbus.has_name("org.kde.krema"), timeout=timeout, message="previous krema to release org.kde.krema")
         self._starts += 1
         log = open(self.log_path, "wb")
-        self.process = subprocess.Popen([env.KREMA_BINARY], env=self.environment(), stdout=log, stderr=subprocess.STDOUT)
+        socket = self.home / "tree.sock"
+        plugin = {"QT_PLUGIN_PATH": PLUGIN_PATH, "QT_QPA_GENERIC_PLUGINS": f"kremaaccessibletree:{socket}"}
+        self.process = subprocess.Popen([env.KREMA_BINARY], env={**self.environment(), **plugin}, stdout=log, stderr=subprocess.STDOUT)
         log.close()
-        options = AppiumOptions()
-        options.set_capability("app", str(self.process.pid))
-        # Also the window in which the webdriver looks for the pid on the bus.
-        options.set_capability("timeouts", {"implicit": int(timeout * 500)})
-        try:
-            self.driver = webdriver.Remote(command_executor=env.WEBDRIVER_URL, options=options)
-        except WebDriverException:
-            self._dump_failure()
-            raise
-        # One lookup pass per request; helpers poll with wait_until instead.
-        self._set_implicit_wait(50)
+
+        def connected() -> bool:
+            if self.is_running():
+                self.tree = Tree(self.pid, socket)
+            return True
+
+        wait_until(connected, timeout=timeout, interval=0.02, message="krema's accessibility tree")
+        self._assert_running()
         # One poll for both conditions: the dock frame XPath in surface_rect
         # matches only a frame whose child is the dock tool bar, so a surface
         # rect means the tool bar is in the tree too. The budget is the two
@@ -189,20 +187,28 @@ class Krema:
         wait_until(
             lambda: self.surface_rect("dock"),
             timeout=2 * timeout,
-            message=lambda: "dock surface mapped by KWin" if self.find(TOOLBAR_XPATH) is not None else "dock tool bar in AT-SPI",
+            message=lambda: "dock surface mapped by KWin" if self.find(TOOLBAR_XPATH) is not None else "dock tool bar",
         )
+        # KWin tells a new surface about the pointer that rests on it, and to
+        # krema that is a pointer that moves: it would end a keyboard
+        # navigation that a test starts before.
+        wait_stable(lambda: self.surface_rect("dock"), duration=0.3, timeout=timeout, at_rest=self.at_rest)
 
-    def stop(self, timeout: float = 10.0) -> None:
-        """Quit the webdriver session and terminate krema (SIGTERM, then SIGKILL)."""
-        if self.driver is not None:
+    def stop(self, timeout: float = 10.0, kill: bool = False) -> None:
+        """Quit the webdriver session and terminate krema (SIGTERM, then
+        SIGKILL). ``kill``: at once, when nobody reads what it would save."""
+        if self._driver is not None:
             try:
-                self.driver.quit()
+                self._driver.quit()
             except Exception:  # noqa: BLE001 - teardown
                 pass
-            self.driver = None
+            self._driver = None
+        if self.tree is not None:
+            self.tree.close()
+            self.tree = None
         if self.process is not None:
             if self.process.poll() is None:
-                self.process.send_signal(signal.SIGTERM)
+                self.process.send_signal(signal.SIGKILL if kill else signal.SIGTERM)
                 try:
                     self.process.wait(timeout)
                 except subprocess.TimeoutExpired:
@@ -218,19 +224,37 @@ class Krema:
     def is_running(self) -> bool:
         return self.process is not None and self.process.poll() is None
 
-    def _set_implicit_wait(self, ms: int) -> None:
-        assert self.driver is not None
-        req = urllib.request.Request(
-            f"{env.WEBDRIVER_URL}/session/{self.driver.session_id}/timeouts/implicit_wait",
-            data=json.dumps({"ms": ms}).encode(),
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        urllib.request.urlopen(req, timeout=10).read()
+    @property
+    def driver(self) -> webdriver.Remote:
+        """A webdriver session on krema's real AT-SPI tree, attached on first
+        use. A lookup there takes tens of ms: only for what :attr:`tree` does
+        not do, such as AT-SPI actions."""
+        if self._driver is None:
+            self._assert_running()
+            options = AppiumOptions()
+            options.set_capability("app", str(self.pid))
+            # Also the window in which the webdriver looks for the pid on the bus.
+            options.set_capability("timeouts", {"implicit": 15000})
+            self._driver = webdriver.Remote(command_executor=env.WEBDRIVER_URL, options=options)
+            # One lookup pass per request; helpers poll with wait_until instead.
+            request = urllib.request.Request(
+                f"{env.WEBDRIVER_URL}/session/{self._driver.session_id}/timeouts/implicit_wait",
+                data=json.dumps({"ms": 50}).encode(),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            urllib.request.urlopen(request, timeout=10).read()
+        return self._driver
 
-    def _dump_failure(self) -> None:
-        if self.process is not None and self.process.poll() is not None:
-            raise RuntimeError(f"krema exited with {self.process.returncode}; see {self.log_path}")
+    def at_rest(self) -> bool:
+        """See :meth:`Tree.at_rest`; for ``wait_stable(at_rest=...)``."""
+        assert self.tree is not None, "krema is not running"
+        return self.tree.at_rest()
+
+    def _assert_running(self) -> None:
+        if not self.is_running():
+            code = None if self.process is None else self.process.returncode
+            raise RuntimeError(f"krema is not running (exit code {code}); see {self.log_path}")
 
     # ------------------------------------------------------------------ config
     def write_config(self, settings: Mapping[str, Any]) -> None:
@@ -242,26 +266,25 @@ class Krema:
         return kcfg.read_kremarc(self.config_path)
 
     # ------------------------------------------------------------------ lookup
-    def find(self, xpath: str) -> WebElement | None:
-        """First element matching ``xpath`` in krema's AT-SPI tree, or None.
-        Tag names are AT-SPI role names with '_' for ' ' (tool_bar, button,
-        popup_menu, frame, label, ...); attributes: name, description,
-        states, accessibility-id."""
-        assert self.driver is not None
-        found = self.driver.find_elements(AppiumBy.XPATH, xpath)
+    def find(self, xpath: str) -> Element | None:
+        """First element matching ``xpath`` in krema's accessibility tree, or
+        None. Tag names are AT-SPI role names with '_' for ' ' (tool_bar,
+        button, popup_menu, frame, label, ...); attributes: name, description,
+        states."""
+        found = self.find_all(xpath)
         return found[0] if found else None
 
-    def find_all(self, xpath: str) -> list[WebElement]:
-        assert self.driver is not None
-        return self.driver.find_elements(AppiumBy.XPATH, xpath)
+    def find_all(self, xpath: str) -> list[Element]:
+        assert self.tree is not None, "krema is not running"
+        return self.tree.find_all(xpath)
 
-    def wait_for(self, xpath: str, timeout: float = 10.0) -> WebElement:
-        return wait_until(lambda: self.find(xpath), timeout=timeout, message=f"{xpath} in krema's AT-SPI tree")
+    def wait_for(self, xpath: str, timeout: float = 10.0) -> Element:
+        return wait_until(lambda: self.find(xpath), timeout=timeout, message=f"{xpath} in krema's accessibility tree")
 
-    def toolbar(self) -> WebElement:
+    def toolbar(self) -> Element:
         return self.wait_for(TOOLBAR_XPATH)
 
-    def items(self) -> list[WebElement]:
+    def items(self) -> list[Element]:
         """Dock item buttons in visual order."""
         return self.find_all(ITEMS_XPATH)
 
@@ -269,23 +292,18 @@ class Krema:
         """Accessible names of the dock items in order. Resolved apps use the
         .desktop Name (``Krema Test Window``); pinned launchers whose desktop
         file is missing show the desktop id (``org.kde.dolphin.desktop``)."""
-        return [e.get_attribute("name") for e in self.items()]
+        return [item.found.get("name") for item in self.items()]
 
-    def item(self, name: str) -> WebElement | None:
+    def item(self, name: str) -> Element | None:
         return self.find(f"{ITEMS_XPATH}[@name={_xpath_str(name)}]")
 
-    def wait_for_item(self, name: str, timeout: float = 10.0) -> WebElement:
+    def wait_for_item(self, name: str, timeout: float = 10.0) -> Element:
         return wait_until(lambda: self.item(name), timeout=timeout, message=lambda: f"dock item {name!r} (have {self.item_names()})")
 
     def item_accessible(self, name: str) -> Any | None:
-        """Dock item ``name`` as an in-process pyatspi Accessible (the node
-        :meth:`item` finds through the webdriver), or None.
-
-        For tight sampling loops: once looked up, each read on it is one
-        D-Bus call to krema (~1 ms) instead of a webdriver request that
-        serializes krema's whole AT-SPI tree for the XPath. Call
-        ``clear_cache()`` on it before reading states (libatspi may cache
-        them)."""
+        """Dock item ``name`` as a pyatspi Accessible (the node :meth:`item`
+        finds), or None. Call ``clear_cache()`` on it before reading states
+        (libatspi may cache them)."""
         import pyatspi  # noqa: PLC0415 - only in-process readers need it
 
         app = next((a for a in pyatspi.Registry.getDesktop(0) if a is not None and a.get_process_id() == self.pid), None)
@@ -326,26 +344,26 @@ class Krema:
 
         wait_until(has_focus, timeout=5, message=f"KWin keyboard focus on krema's {surface} surface")
 
-    def preview_popup(self) -> WebElement | None:
+    def preview_popup(self) -> Element | None:
         """The preview ``[popup menu]`` (exists while hidden, with 0x0 size)."""
         return self.find(PREVIEW_XPATH)
 
     def preview_visible(self) -> bool:
-        el = self.preview_popup()
-        return bool(el is not None and has_state(el, "showing") and el.rect["width"] > 0)
+        """Whether a preview is open on any output: each dock has its own."""
+        return any(has_state(el, "showing") and el.rect["width"] > 0 for el in self.find_all(PREVIEW_XPATH))
 
-    def thumbnails(self) -> list[WebElement]:
+    def thumbnails(self) -> list[Element]:
         """Thumbnail buttons of the preview popup (name = window title)."""
         return self.find_all(THUMBNAILS_XPATH)
 
-    def settings(self) -> WebElement | None:
+    def settings(self) -> Element | None:
         """The Settings window's AT-SPI frame (None until opened)."""
         return self.find(SETTINGS_XPATH)
 
     def page_source(self) -> str:
-        """Whole AT-SPI tree of krema as XML (for debugging/diagnostics)."""
-        assert self.driver is not None
-        return self.driver.page_source
+        """Krema's whole accessibility tree as XML."""
+        assert self.tree is not None, "krema is not running"
+        return self.tree.xml().decode()
 
     # ---------------------------------------------------------------- geometry
     def windows(self) -> list[kwin.Window]:
@@ -366,7 +384,7 @@ class Krema:
         frame = self.find(self._frame_xpath(surface))
         if frame is None:
             return None
-        fr = Rect.of(frame)
+        fr = Rect(**frame.found_rect)
         for w in self.windows():
             if (w.client_width, w.client_height) == (fr.width, fr.height):
                 return Rect(w.client_x, w.client_y, w.client_width, w.client_height)
@@ -388,10 +406,10 @@ class Krema:
             Rect(origin.x + r.x - (shift if r.x >= shift else 0), origin.y + r.y, r.width, r.height) for r in rects
         ]
 
-    def screen_rect(self, element: WebElement, surface: str = "dock") -> Rect:
+    def screen_rect(self, element: Element, surface: str = "dock") -> Rect:
         return self.to_screen(Rect.of(element), surface)
 
-    def screen_rects(self, elements: Iterable[WebElement], surface: str = "dock") -> list[Rect]:
+    def screen_rects(self, elements: Iterable[Element], surface: str = "dock") -> list[Rect]:
         """``screen_rect`` of several elements of one surface, whose own
         geometry is looked up once for all of them."""
         return self._to_screen([Rect.of(e) for e in elements], surface)
@@ -399,15 +417,17 @@ class Krema:
     def item_rects(self, names: Iterable[str] | None = None) -> dict[str, Rect]:
         """Screen rect of every dock item by name, in dock order; with
         ``names``, of those items, waiting for each to exist."""
-        if names is None:
-            names, items = [], []
-            for item in self.items():
-                names.append(item.get_attribute("name"))
-                items.append(item)
-        else:
-            names = list(names)
-            items = [self.wait_for_item(name) for name in names]
-        return dict(zip(names, self.screen_rects(items), strict=True))
+        wanted = None if names is None else list(names)
+
+        def lookup() -> dict[str, Rect]:
+            return {item.found.get("name"): Rect(**item.found_rect) for item in self.items()}
+
+        def complete() -> dict[str, Rect] | None:
+            found = lookup()
+            return {name: found[name] for name in wanted} if all(name in found for name in wanted) else None
+
+        rects = lookup() if wanted is None else wait_until(complete, message=lambda: f"dock items {wanted} (have {self.item_names()})")
+        return dict(zip(rects, self._to_screen(rects.values(), "dock"), strict=True))
 
     def item_center(self, name: str) -> tuple[int, int]:
         """Screen coordinates of the centre of dock item ``name``."""
@@ -419,7 +439,7 @@ class Krema:
         its neighbours; pointer input aimed at a moving centre lands on the
         wrong item. That animation starts with the change, so 0.3 s is enough
         (tests/appium/README.md)."""
-        return wait_stable(lambda: self.item_center(name), duration=0.3)
+        return wait_stable(lambda: self.item_center(name), duration=0.3, at_rest=self.at_rest)
 
     # ------------------------------------------------------------------- input
     def hover_item(self, name: str, steps: int = 5, step_ms: int = 40, *, at: tuple[int, int] | None = None) -> None:
@@ -473,7 +493,7 @@ class Krema:
             inp.key("Down")
         inp.key("Return")
 
-    def open_dock_context_menu(self, timeout: float = 5.0, *, surface: Rect | None = None, items: Sequence[WebElement] | None = None) -> kwin.Window:
+    def open_dock_context_menu(self, timeout: float = 5.0, *, surface: Rect | None = None, items: Sequence[Element] | None = None) -> kwin.Window:
         """Clear hover zoom, then approach the visible row's inner padding.
 
         The caller must keep the dock visible throughout this pointer route.
@@ -495,22 +515,7 @@ class Krema:
         if dock_items:
             # Leave the whole surface, not just a resting icon slot: an
             # InPlace icon can cover the resting panel while magnified.
-            # Use mapped non-dock layer geometry on the target output, rather
-            # than matching AT-SPI frame dimensions across several outputs.
-            # KWin's 2px input helpers are special surfaces too.
-            previews = [
-                w.client_geometry
-                for w in self.windows()
-                if w.special_window
-                and not w.dock
-                and not w.desktops
-                and w.client_width > 2
-                and w.client_height > 2
-                and output.contains(w.client_x + w.client_width // 2, w.client_y + w.client_height // 2)
-            ]
-            preview = Rect(*kwin.bounds(*previews)) if previews else None
-            neutral = dock_menu_neutral_point(area, edge, preview, output)
-            inp.move_path(inp.line(kwin.cursor_pos(), neutral, 12), 15)
+            inp.move_path(inp.line(kwin.cursor_pos(), dock_menu_neutral_point(edge, output), 12), 15)
             wait_until(lambda: not self.preview_visible(), timeout=timeout, message="preview to close before dock menu")
             icon = int(settings.get("IconSize", 48))
 
@@ -534,7 +539,7 @@ class Krema:
                     and output.contains(rect.x + rect.width - 1, rect.y + rect.height - 1)
                 ), f"dock item {rect} is hidden or outside area/output; caller must keep the dock visible: area={area}, output={output}"
                 return rect if extent == icon else None
-            first = wait_stable(stable_visible_rest, duration=0.15, timeout=timeout, accept=lambda rect: rect is not None)
+            first = wait_stable(stable_visible_rest, duration=0.15, timeout=timeout, accept=lambda rect: rect is not None, at_rest=self.at_rest)
         target = dock_padding_target(area, settings, first)
         assert area.contains(*target) and output.contains(*target), (
             f"dock padding target {target} outside area/output: area={area}, output={output}, first={first}, edge={edge}"
@@ -590,10 +595,9 @@ class Krema:
         return kwin.screenshot(env.artifact_path(f"{self.name}/{name}.png"), area)
 
 
-def has_state(element: WebElement, state: str) -> bool:
-    """Whether an AT-SPI element currently has ``state`` (``focused``,
-    ``showing``, ``visible``, ``focusable``, ``sensitive``, ``active``...).
-    Appium returns boolean attributes as the strings "true"/"false"."""
+def has_state(element: Element, state: str) -> bool:
+    """Whether ``element`` currently has the AT-SPI ``state`` (``focused``,
+    ``showing``, ``visible``, ``focusable``, ``sensitive``, ``active``...)."""
     return str(element.get_attribute(state)).lower() == "true"
 
 
@@ -646,26 +650,24 @@ def context_menu_entries(pinned: bool, is_window: bool, has_notifications: bool 
 DOCK_CONTEXT_MENU_ENTRIES = ["Settings...", "About Krema", "Quit Krema"]
 
 
-def dock_menu_neutral_point(area: Rect, edge: int, preview: Rect | None, output: Rect) -> tuple[int, int]:
-    """Return a 32 px desktop-side point outside the dock and mapped preview."""
+def dock_menu_neutral_point(edge: int, output: Rect) -> tuple[int, int]:
+    """Middle of the output edge opposite the dock.
+
+    A pointer that rests on an open preview keeps it open and the dock zoomed.
+    No preview reaches this point, whatever its size and whether or not it is
+    open yet: PreviewController::applyEdgeLayout keeps kScreenPadding (8 px)
+    free there.
+    """
+    x, y = output.center
     if edge == kcfg.EDGE_TOP:
-        depth = max(area.y + area.height, preview.y + preview.height if preview is not None else area.y + area.height)
-        point = (area.center[0], depth + 32)
-    elif edge == kcfg.EDGE_BOTTOM:
-        depth = min(area.y, preview.y if preview is not None else area.y)
-        point = (area.center[0], depth - 32)
-    elif edge == kcfg.EDGE_LEFT:
-        depth = max(area.x + area.width, preview.x + preview.width if preview is not None else area.x + area.width)
-        point = (depth + 32, area.center[1])
-    elif edge == kcfg.EDGE_RIGHT:
-        depth = min(area.x, preview.x if preview is not None else area.x)
-        point = (depth - 32, area.center[1])
-    else:
-        raise ValueError(f"unknown dock edge {edge}")
-    assert output.contains(*point) and not area.contains(*point) and (preview is None or not preview.contains(*point)), (
-        f"dock menu neutral point {point} escapes geometry: area={area}, preview={preview}, output={output}, edge={edge}"
-    )
-    return point
+        return x, output.y + output.height - 1
+    if edge == kcfg.EDGE_BOTTOM:
+        return x, output.y
+    if edge == kcfg.EDGE_LEFT:
+        return output.x + output.width - 1, y
+    if edge == kcfg.EDGE_RIGHT:
+        return output.x, y
+    raise ValueError(f"unknown dock edge {edge}")
 
 
 def dock_padding_target(area: Rect, settings: Mapping[str, Any], first: Rect | None = None) -> tuple[int, int]:

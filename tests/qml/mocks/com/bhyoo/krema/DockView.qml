@@ -9,7 +9,9 @@ import krema.test
 QtObject {
     // 0=Top, 1=Bottom, 2=Left, 3=Right
     property int edge: 1
-    readonly property int iconSize: DockSettings.iconSize
+    // Production shrinks the icons of a dock that is too long; 0: it fits.
+    property int fittedIconSize: 0
+    readonly property int iconSize: fittedIconSize || DockSettings.iconSize
     readonly property real maxZoomFactor: DockSettings.maxZoomFactor
     readonly property bool isVertical: edge === 2 || edge === 3
     property int backgroundStyleType: 0
@@ -36,6 +38,8 @@ QtObject {
     function beginFloatingPaddingTransition() {}
     function releaseFloatingPaddingEnvelope() {}
 
+    property var row: null
+    function setRow(slots, spacing, separator) { row = { slots: slots, spacing: spacing, separator: separator } }
     function readDrag() { return null }
 
     // Production DockView::zoomLayout (krema::computeDockZoom), not a copy.
@@ -58,7 +62,7 @@ QtObject {
     }
 
     // Restores every property listed in _resettable to its declared value.
-    readonly property var _resettable: ["edge", "backgroundStyleType", "backgroundColor", "borderColor", "floatingPadding", "displayedEdgeDistance", "shadowOverflow", "iconCacheVersion", "displayScale", "fillRect", "fillRadius", "pointerInside", "shown"]
+    readonly property var _resettable: ["edge", "fittedIconSize", "backgroundStyleType", "backgroundColor", "borderColor", "floatingPadding", "displayedEdgeDistance", "shadowOverflow", "iconCacheVersion", "displayScale", "fillRect", "fillRadius", "pointerInside", "shown"]
     property var _defaults: ({})
     Component.onCompleted: {
         for (const k of _resettable) _defaults[k] = this[k]

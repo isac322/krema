@@ -18,9 +18,13 @@ DockCell {
     // Properties set by the Repeater delegate
     required property int index
     required property var model
-    /// Shows a background player (BackgroundApps), not a task.
-    readonly property bool isBackground: model.IsBackground ?? false
-
+    /// DockItemSource.kind() of an item that is neither a task nor Trash, else empty.
+    readonly property string extraKind: model.ExtraKind ?? ""
+    /// A closed app: stands anywhere among the running ones.
+    readonly property bool isRecent: extraKind === "recent"
+    readonly property bool movable: extraKind === "" || (model.CanReorder ?? false)
+    /// Drawn in place of the icon, see DockIcon.face.
+    readonly property url face: model.Face ?? ""
     readonly property bool isTrash: model.IsTrash ?? false
 
     // Display name for tooltip (readable by parent)
@@ -31,6 +35,7 @@ DockCell {
         let parts = []
         if (isTrash) parts.push(DockModel.trash.empty ? i18nc("@info trash state", "Empty") : i18nc("@info trash state", "Contains items"))
         if (DockModel.isPinned(index)) parts.push(i18n("Pinned"))
+        if (isRecent) parts.push(i18nc("@info state of an app in the dock", "Recently closed"))
         if (model.IsActive) parts.push(i18n("Active"))
         if (model.IsMinimized) parts.push(i18n("Minimized"))
         // A lone window is announced only where the dock shows its count.
@@ -591,6 +596,8 @@ DockCell {
     DockIcon {
         id: iconImage
         name: dockItem.displayName
+        face: dockItem.face
+        faceOwner: dockItem
         darkness: dockItem.isPressed ? 0.4 : 0
         Behavior on darkness { NumberAnimation { duration: Kirigami.Units.shortDuration } }
         // Anchors set via states below (iconAnchorStates)

@@ -47,6 +47,7 @@ from krema_e2e import input as inp
 from krema_e2e.krema import DOCK_CONTEXT_MENU_ENTRIES, PAGE_ROLE, SETTINGS_PAGES_XPATH, SETTINGS_XPATH, DescriptionChanges, Krema, Rect, context_menu_entries, has_state, painted_rect
 from krema_e2e.waits import KWIN_POLL_INTERVAL, wait_stable, wait_until
 from krema_e2e.shortcuts import invoke_shortcut
+from krema_e2e.tree import Element
 from krema_e2e.windows import TestWindows
 from test_02_mouse import ZOOM_KREMARC, _require_capture
 
@@ -81,16 +82,63 @@ def test_ctx012_padding_after_zoom_opens_dock_settings(krema: Krema, edge: int, 
         return items if len(items) == 2 else None
 
     items = wait_until(two_items, message="two pinned launchers")
-    rest = wait_stable(lambda: krema.screen_rect(items[0]), duration=0.2)
+    rest = wait_stable(lambda: krema.screen_rect(items[0]), duration=0.2, at_rest=krema.at_rest)
     inp.move_path(inp.line(kwin.cursor_pos(), rest.center, 12), 20)
     wait_until(lambda: krema.screen_rect(items[0]) != rest, message="first launcher to magnify")
-    zoomed = wait_stable(lambda: krema.screen_rect(items[0]), duration=0.2)
+    zoomed = wait_stable(lambda: krema.screen_rect(items[0]), duration=0.2, at_rest=krema.at_rest)
     assert zoomed != rest, "hover must be fully established before testing the padding route"
     before = pinned_launchers(krema)
     krema.open_dock_context_menu()
     krema.choose_context_menu_entry("Settings...", DOCK_CONTEXT_MENU_ENTRIES)
     wait_until(lambda: settings_window(krema), timeout=15, message="Settings from padding after zoom")
     assert pinned_launchers(krema) == before, "padding opened the app menu and changed pinning"
+
+
+def _dock_menu_settings_after_preview(krema: Krema, item: Element, surface: Rect) -> None:
+    """Hover ``item`` until its preview is open, then use the dock menu."""
+    center = wait_stable(lambda: krema.screen_rect(item).center, duration=0.3, at_rest=krema.at_rest)
+    inp.move_path(inp.line(kwin.cursor_pos(), center, 12), 20)
+    wait_until(krema.preview_visible, message="preview to open on hover")
+    menu = krema.open_dock_context_menu(surface=surface, items=[item])
+    assert not krema.preview_visible(), "the preview is still open beside the dock menu"
+    assert surface.x <= menu.client_x < surface.x + env.SCREEN_WIDTH, f"menu opened on the wrong output: {menu}"
+    krema.choose_context_menu_entry("Settings...", DOCK_CONTEXT_MENU_ENTRIES)
+    wait_until(lambda: settings_window(krema), timeout=15, message="Settings from padding after a preview")
+
+
+def _open_preview_cases():
+    for name, edge in (("top", config.EDGE_TOP), ("bottom", config.EDGE_BOTTOM), ("left", config.EDGE_LEFT), ("right", config.EDGE_RIGHT)):
+        yield pytest.param(edge, marks=pytest.mark.kremarc({
+            "PinnedLaunchers": [],
+            "VisibilityMode": config.ALWAYS_VISIBLE,
+            "Edge": edge,
+            # The largest: beside a vertical dock, a default preview does not
+            # reach past the dock's surface.
+            "PreviewThumbnailSize": 320,
+        }), id=name)
+
+
+@pytest.mark.parametrize("edge", list(_open_preview_cases()))
+def test_ctx012_dock_menu_opens_after_an_open_preview(krema: Krema, apps: TestWindows, edge: int) -> None:
+    apps.open("Alpha")
+    item = krema.wait_for_item("Alpha")
+    surface = wait_until(lambda: krema.surface_rect("dock"), message="dock geometry")
+    _dock_menu_settings_after_preview(krema, item, surface)
+
+
+@pytest.mark.outputs(2)
+@pytest.mark.kremarc({"PinnedLaunchers": [], "VisibilityMode": config.ALWAYS_VISIBLE, "MonitorMode": 1})
+def test_ctx012_dock_menu_opens_after_an_open_preview_on_the_second_output(krema: Krema, apps: TestWindows) -> None:
+    apps.open("Alpha")
+    item = wait_until(
+        lambda: next((i for i in krema.items() if Rect.of(i).x >= env.SCREEN_WIDTH), None),
+        message="Alpha on the second output's dock",
+    )
+    surface = wait_until(
+        lambda: next((Rect(*w.client_geometry) for w in krema.windows() if w.dock and w.client_width == env.SCREEN_WIDTH and w.client_x == env.SCREEN_WIDTH), None),
+        message="the second output's dock surface",
+    )
+    _dock_menu_settings_after_preview(krema, item, surface)
 
 
 @pytest.mark.parametrize("with_app", [False, True], ids=["empty", "populated"])
@@ -272,7 +320,7 @@ def test_ctx002_pin_keeps_the_app_in_the_dock_after_it_closes(krema: Krema, apps
     assert LAUNCHER not in pinned_launchers(krema)
     krema.move_away()
     shot = settled_capture(krema, "running", krema.surface_rect("dock"))
-    running_strip = indicator_contrast(shot, wait_stable(lambda: krema.screen_rect(krema.item("Alpha"))))
+    running_strip = indicator_contrast(shot, wait_stable(lambda: krema.screen_rect(krema.item("Alpha")), at_rest=krema.at_rest))
 
     krema.open_context_menu("Alpha")
     krema.choose_context_menu_entry("Pin to Dock", UNPINNED_WINDOW)
@@ -286,7 +334,7 @@ def test_ctx002_pin_keeps_the_app_in_the_dock_after_it_closes(krema: Krema, apps
 
     # No running indicator: the dot drawn under the icon while running is gone.
     krema.move_away()
-    rect = wait_stable(lambda: krema.screen_rect(krema.item(APP_NAME)))
+    rect = wait_stable(lambda: krema.screen_rect(krema.item(APP_NAME)), at_rest=krema.at_rest)
     closed_strip = indicator_contrast(settled_capture(krema, "closed", rect), rect)
     assert running_strip >= 120, f"oracle cannot see the running dot (contrast {running_strip})"
     assert closed_strip <= 40, f"indicator strip still shows a dot (contrast {closed_strip})"
@@ -375,8 +423,8 @@ def test_ctx005_close_closes_every_window_of_an_unpinned_app(krema: Krema, apps:
     krema.choose_context_menu_entry("Close", UNPINNED_WINDOW)
 
     wait_until(lambda: app_windows() == [], timeout=10, message="all app windows to close")
-    krema.wait_for_no_item(APP_NAME, timeout=5)
-    assert krema.item_names() == []
+    # With one of its windows left, the item has the name of that window.
+    wait_until(lambda: krema.item_names() == [], timeout=5, message="the item to leave the dock")
 
 
 @pytest.mark.kremarc({"PinnedLaunchers": [LAUNCHER]})
@@ -393,7 +441,7 @@ def test_ctx005_close_keeps_a_pinned_app_without_indicator(krema: Krema, apps: T
     assert wait_stable(krema.item_names, duration=1.0) == [APP_NAME]
     wait_until(lambda: "windows" not in description(krema, APP_NAME), timeout=5, message="window count to clear")
     krema.move_away()
-    rect = wait_stable(lambda: krema.screen_rect(krema.item(APP_NAME)))
+    rect = wait_stable(lambda: krema.screen_rect(krema.item(APP_NAME)), at_rest=krema.at_rest)
     strip = indicator_contrast(settled_capture(krema, "closed", rect), rect)
     assert strip <= 40, f"indicator strip still shows a dot (contrast {strip})"
     assert pinned_launchers(krema) == [LAUNCHER]
@@ -605,7 +653,7 @@ def hover_zoomed_with_preview(krema: Krema, apps: TestWindows) -> tuple[dict[str
     )
 
     krema.move_away(close_preview=False)
-    rest = wait_stable(lambda: {e.get_attribute("name"): Rect.of(e) for e in krema.items()})
+    rest = wait_stable(lambda: {e.get_attribute("name"): Rect.of(e) for e in krema.items()}, at_rest=krema.at_rest)
     assert sorted(rest) == sorted(expected), f"dock items changed while settling: {sorted(rest)} vs {sorted(expected)}"
     widths = {r.width for r in rest.values()}
     assert len(widths) == 1, f"all items at base size before hover: {rest}"
@@ -614,7 +662,7 @@ def hover_zoomed_with_preview(krema: Krema, apps: TestWindows) -> tuple[dict[str
 
     krema.hover_item(HOLD_TARGET)
     wait_until(krema.preview_visible, timeout=8, message=f"preview of {HOLD_TARGET!r} (a window item) to open on hover")
-    zoomed = wait_stable(lambda: hold_painted(krema, rest))
+    zoomed = wait_stable(lambda: hold_painted(krema, rest), at_rest=krema.at_rest)
     assert zoomed.width >= base * 1.5, f"hovered item zoomed to {zoomed.width}px, base {base}px"
     return rest, base, zoomed, dock
 
@@ -668,7 +716,7 @@ def test_ctx009_zoom_and_hover_hold_while_menu_is_open(krema: Krema, apps: TestW
         # stays and the preview comes back after the normal hover delay.
         inp.key("Escape")
         wait_menu_closed(menu)
-        held = wait_stable(lambda: hold_painted(krema, rest))
+        held = wait_stable(lambda: hold_painted(krema, rest), at_rest=krema.at_rest)
         assert abs(held.width - zoomed.width) <= 2, f"zoom released after the menu closed over the item: {zoomed.width}px -> {held.width}px"
         wait_until(
             krema.preview_visible,
@@ -759,10 +807,10 @@ def test_ctx009_zoom_holds_on_the_first_menu_after_starting_without_a_mouse(
     try:
         krema.wait_for_item(target, timeout=15)
         krema.move_away(close_preview=False)
-        rest = wait_stable(lambda: {e.get_attribute("name"): Rect.of(e) for e in krema.items()})
+        rest = wait_stable(lambda: {e.get_attribute("name"): Rect.of(e) for e in krema.items()}, at_rest=krema.at_rest)
         for attempt in ("first", "second"):
             krema.hover_item(target)
-            zoomed = wait_stable(lambda: painted_rect(Rect.of(krema.wait_for_item(target)), rest[target]).width)
+            zoomed = wait_stable(lambda: painted_rect(Rect.of(krema.wait_for_item(target)), rest[target]).width, at_rest=krema.at_rest)
             assert zoomed >= rest[target].width * 1.4, f"{attempt} hover zoomed to {zoomed}px, base {rest[target].width}px"
             menu = right_click_in_place(krema)
             inp.key("Escape")
@@ -775,6 +823,6 @@ def test_ctx009_zoom_holds_on_the_first_menu_after_starting_without_a_mouse(
             assert len(widths) >= 3, f"too few samples after the {attempt} menu closed: {widths}"
             assert all(abs(w - zoomed) <= 2 for w in widths), f"{attempt} menu closed over the item released the zoom: {zoomed}px -> {widths}"
             krema.move_away(close_preview=False)
-            wait_stable(lambda: painted_rect(Rect.of(krema.wait_for_item(target)), rest[target]).width)
+            wait_stable(lambda: painted_rect(Rect.of(krema.wait_for_item(target)), rest[target]).width, at_rest=krema.at_rest)
     finally:
         krema.move_away(close_preview=False)

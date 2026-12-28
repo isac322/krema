@@ -272,6 +272,7 @@ private:
 
     // Shared KWin script when watching the outer screen edge past panels
     std::shared_ptr<KWinPanelWatcher> m_edgeWatcher;
+    std::shared_ptr<void> m_cursorTracking; // while the dock can be revealed at the edge
     // Where the pointer left the edge strip while it crosses the panels' band
     // toward the revealed dock (see crossingRect()).
     std::optional<QPoint> m_crossingFrom;

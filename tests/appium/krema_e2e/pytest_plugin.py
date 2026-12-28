@@ -5,11 +5,13 @@ artifacts (screenshot, AT-SPI tree, kremarc, KWin window list)."""
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import re
 import time
 import uuid
+import zlib
 from collections import Counter
 from dataclasses import asdict
 from pathlib import Path
@@ -22,6 +24,14 @@ from . import env, kwin
 from . import input as inp
 from .krema import Krema
 from .windows import TestWindows
+
+
+def _part(spec: str) -> tuple[int, int]:
+    """``<part>/<parts>``, both 1-based."""
+    match = re.fullmatch(r"(\d+)/(\d+)", spec)
+    if match is None or not 1 <= int(match[1]) <= int(match[2]):
+        raise argparse.ArgumentTypeError(f"must be <part>/<parts>, e.g. 1/2 (got {spec!r})")
+    return int(match[1]), int(match[2])
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
@@ -45,6 +55,25 @@ def pytest_addoption(parser: pytest.Parser) -> None:
             "line, and exit without running tests."
         ),
     )
+    group.addoption(
+        "--one-case",
+        action="store_true",
+        default=False,
+        help=(
+            "Run one case of each parametrized test, not the same one on every "
+            "distro (KREMA_E2E_DISTRO), and all cases of @pytest.mark.every_case tests."
+        ),
+    )
+    group.addoption(
+        "--part",
+        type=_part,
+        default=None,
+        metavar="PART/PARTS",
+        help=(
+            "Run every PARTS-th test in the order of their names, starting with the "
+            "PART-th (1-based). The parts together are the whole collection."
+        ),
+    )
 
 
 def pytest_configure(config: pytest.Config) -> None:
@@ -58,6 +87,10 @@ def pytest_configure(config: pytest.Config) -> None:
         "markers",
         "outputs(n): needs a session with n virtual outputs (KREMA_E2E_OUTPUT_COUNT=n); "
         "unmarked tests need exactly one",
+    )
+    config.addinivalue_line(
+        "markers",
+        "every_case: --one-case keeps all cases, because they ask different things of KWin or Qt",
     )
 
 
@@ -87,10 +120,33 @@ def _wanted_outputs(item: pytest.Item) -> int:
     return int(marker.args[0]) if marker is not None else 1
 
 
+def _one_case(items: list[pytest.Item]) -> list[pytest.Item]:
+    """One case of each test function and output count, and every case of the
+    ``every_case`` ones. Only the function and the distro decide which, so that
+    all sessions of a target agree."""
+    cases: dict[tuple[str, int], list[pytest.Item]] = {}
+    for item in items:
+        cases.setdefault((item.nodeid.split("[", 1)[0], _wanted_outputs(item)), []).append(item)
+    distro = os.environ.get("KREMA_E2E_DISTRO", "")
+    chosen = {id(group[zlib.crc32(f"{distro} {test}".encode()) % len(group)]) for (test, _), group in cases.items()}
+    return [item for item in items if id(item) in chosen or item.get_closest_marker("every_case")]
+
+
 @pytest.hookimpl(trylast=True)
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
     """Filter or shard collected tests, then skip tests whose output count
     differs from this session's when ``--only-matching-outputs`` is not set."""
+    if config.getoption("--one-case"):
+        kept = _one_case(items)
+        config.hook.pytest_deselected(items=[item for item in items if item not in kept])
+        items[:] = kept
+    if part := config.getoption("--part"):
+        # Other jobs run the other parts. All they have in common is the names of
+        # the collected tests, so nothing else may decide, not even their order.
+        index, count = part
+        mine = set(sorted(item.nodeid for item in items)[index - 1 :: count])
+        config.hook.pytest_deselected(items=[item for item in items if item.nodeid not in mine])
+        items[:] = [item for item in items if item.nodeid in mine]
     list_path = config.getoption("--list-multi-outputs")
     if list_path:
         counts = sorted(Counter(map(_wanted_outputs, items)).items())
@@ -177,6 +233,15 @@ def _longest_first(queue_dir: Path, items: list[pytest.Item]) -> list[pytest.Ite
     return sorted(items, key=lambda item: -durations.get(item.nodeid, float("inf")))
 
 
+def _known_passes(queue_dir: Path) -> set[str]:
+    """Tests that passed before with the same inputs (``<queue>/known``, from
+    tests/distro/passed_tests.py). They are claimed and not run."""
+    try:
+        return set((queue_dir / "known").read_text(encoding="utf-8").splitlines())
+    except FileNotFoundError:
+        return set()
+
+
 @pytest.hookimpl(tryfirst=True)
 def pytest_runtestloop(session: pytest.Session) -> bool | None:
     if session.config.getoption("--list-multi-outputs"):
@@ -204,7 +269,9 @@ def pytest_runtestloop(session: pytest.Session) -> bool | None:
     shard_label = os.environ.get("KREMA_E2E_SHARD", "0/1")
     all_items = _longest_first(queue_dir, list(session.items))
     _publish_collection(queue_dir, [item.nodeid for item in all_items])
+    known = _known_passes(queue_dir)
     claimed: list[pytest.Item] = []
+    passed: list[str] = []
     keep_session = _SessionKeepAlive(session)
     scan_from = 0
     total = len(all_items)
@@ -228,12 +295,16 @@ def pytest_runtestloop(session: pytest.Session) -> bool | None:
             if claimed_idx is None:
                 break
             item = all_items[claimed_idx]
+            if item.nodeid in known:
+                continue
             claimed.append(item)
             started = time.monotonic()
             item.config.hook.pytest_runtest_protocol(item=item, nextitem=keep_session)
             # One short append per test: lines of concurrent workers do not mix.
             with (queue_dir / "timings").open("a", encoding="utf-8") as timings:
                 timings.write(f"{time.monotonic() - started:.2f}\t{item.nodeid}\n")
+            if all((rep := getattr(item, f"rep_{when}", None)) and rep.passed for when in ("setup", "call", "teardown")):
+                passed.append(item.nodeid)
             if session.shouldfail:
                 raise session.Failed(session.shouldfail)
             if session.shouldstop:
@@ -241,6 +312,9 @@ def pytest_runtestloop(session: pytest.Session) -> bool | None:
     finally:
         session._setupstate.teardown_exact(None)
         session.items[:] = claimed
+        # Only now: a session that broke down vouches for nothing.
+        with (queue_dir / "passed").open("a", encoding="utf-8") as file:
+            file.write("".join(f"{nodeid}\n" for nodeid in passed))
     return True
 
 @pytest.hookimpl(tryfirst=True, hookwrapper=True)
@@ -305,7 +379,7 @@ def krema(request: pytest.FixtureRequest, tmp_path_factory: pytest.TempPathFacto
         _collect_failure_artifacts(instance, name)
     crashed = instance.process is not None and instance.process.poll() is not None
     code = instance.process.returncode if crashed else None
-    instance.stop()
+    instance.stop(kill=True)
     if crashed:
         pytest.fail(f"krema exited during the test (code {code}); log: {instance.log_path}")
 
@@ -316,7 +390,7 @@ def _collect_failure_artifacts(instance: Krema, name: str) -> None:
     except Exception as e:  # noqa: BLE001 - best effort
         env.artifact_path(f"{name}/failure-screenshot-error.txt").write_text(repr(e))
     try:
-        if instance.driver is not None:
+        if instance.tree is not None:
             env.artifact_path(f"{name}/atspi-tree.xml").write_text(instance.page_source())
     except Exception as e:  # noqa: BLE001
         env.artifact_path(f"{name}/atspi-tree-error.txt").write_text(repr(e))

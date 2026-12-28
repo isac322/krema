@@ -134,6 +134,15 @@ if [ "${1:-}" = "--shell" ]; then
     exec bash
 fi
 
+# No key repeat: a client that is busy for longer than the repeat delay between
+# a press and its release repeats the key before it reads the release.
+mkdir -p /etc/xdg
+printf '[Keyboard]\nKeyRepeat=nothing\n' >/etc/xdg/kcminputrc
+
+# No resistance between outputs. Up to 6.5, KWin also applies it to the
+# absolute motion of the tests, whose pointer then stops 100 px short.
+printf '\n[EdgeBarrier]\nEdgeBarrier=0\nCornerBarrier=false\n' >>/etc/xdg/kwinrc
+
 # PipeWire must be up before kwin starts, otherwise kwin's screencast
 # interface (used by KPipeWire previews) never connects. Started per session
 # attempt, in that attempt's XDG_RUNTIME_DIR.

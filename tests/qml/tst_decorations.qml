@@ -23,6 +23,13 @@ Item {
         anchors.fill: parent
     }
 
+    // Shows nothing. A layer that draws it is not arranged again for each of
+    // the changes that prepare the next case.
+    DecorationSet {
+        id: nothing
+        Component.onCompleted: { for (let kind = 0; kind < 5; ++kind) at(kind).shown = false }
+    }
+
     TestCase {
         id: tc
         name: "Decorations"
@@ -86,6 +93,11 @@ Item {
             return layer
         }
 
+        // verify() with a message that is made only for a failure: the strings
+        // of thousands of checks keep the garbage collector busy.
+        function check(ok, message) {
+            if (!ok) verify(false, message())
+        }
         function overlap(a, b) {
             return Math.min(Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x),
                             Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y))
@@ -168,9 +180,11 @@ Item {
             const middle = [0.5, 0, 0, 0, 0.5, 0.5, 1, 1, 1]
             for (const kind of kinds) {
                 for (let slot = Decoration.TopLeft; slot <= Decoration.BottomRight; ++slot) {
+                    layer.look = nothing
                     KremaMocks.resetAll()
                     // The defaults have always touched on small icons.
                     kinds.forEach(other => { if (other !== kind) Decorations.at(other).shown = false })
+                    layer.look = Decorations
                     Decorations.at(kind).slot = slot
                     const r = layer.decorationRect(kind)
                     const message = kindNames[kind] + " in slot " + slot + ": " + r
@@ -210,8 +224,10 @@ Item {
             const layer = makeLayer({ edge: data.edge, iconSize: data.size, spacing: 4, maxZoom: 1.6 })
             for (const style of [Decoration.Dots, Decoration.Number]) {
                 for (let slot = Decoration.TopLeft; slot <= Decoration.BottomRight; ++slot) {
+                    layer.look = nothing
                     Decorations.windows.style = style
                     for (const kind of kinds) Decorations.at(kind).slot = slot
+                    layer.look = Decorations
                     const message = "slot " + slot + " style " + style
                     verifyApart(layer, message)
                     for (const kind of kinds) {
@@ -257,6 +273,8 @@ Item {
             const backgrounds = [Decoration.NoBackground, Decoration.Pill, Decoration.Circle]
             const layer = makeLayer({ statusUrgent: true, urgent: true })
             for (let n = 0; n < 250; ++n) {
+                // Every eleventh from the look before it, one change at a time.
+                if (n % 11 > 0) layer.look = nothing
                 // Every fifth: dots on small icons that grow over their neighbours.
                 const smallDots = n % 5 === 0
                 const cell = smallDots ? 24 : pick([24, 28, 32, 40, 48, 64, 96, 128])
@@ -284,12 +302,13 @@ Item {
                 const room = [(pick([0, 8]) + 8 * Math.min(zoom, 2)) / zoom, pick([0, 2, 30, Infinity])]
                 layer.edgeRoom = room[0]
                 layer.awayRoom = room[1]
+                layer.look = Decorations
                 for (const current of zoom > 2.5 ? [1, 2.5, zoom] : [1, zoom]) {
                     // As DockItem: only in place the neighbours stay where they are.
                     const drawn = Math.min(current, 2)
                     layer.indicatorScale = drawn / current
                     layer.pitch = inPlace ? (cell + spacing) / drawn - 1 : cell + spacing - 1
-                    const context = "case " + n + ": edge " + edge + " icon " + cell + " spacing " + spacing + " zoom " + current
+                    const context = () => "case " + n + ": edge " + edge + " icon " + cell + " spacing " + spacing + " zoom " + current
                         + (inPlace ? " in place" : "") + " " + kinds.map(kind => kindNames[kind] + "[" + Decorations.at(kind).spec + "]").join(" ")
                     const beside = 1 + (current - 1) * Math.exp(-Math.pow((cell + spacing) / (cell * 1.2), 2))
                     const distance = inPlace ? cell + spacing : cell * (current + beside) / 2 + spacing
@@ -297,22 +316,22 @@ Item {
                     // Indicators of neighbours, both at this zoom at most.
                     if (inPlace && layer._place(Decoration.Windows).atEdge) {
                         const length = side ? rects[0].height : rects[0].width
-                        verify(length * current <= cell + spacing, context + ": windows " + length * current + " of " + (cell + spacing))
+                        check(length * current <= cell + spacing, () => context() + ": windows " + length * current + " of " + (cell + spacing))
                     }
                     for (const kind of kinds) {
                         const rect = rects[kind]
-                        verify(rect !== null, context + ": no " + kindNames[kind])
+                        check(rect !== null, () => context() + ": no " + kindNames[kind])
                         // On the surface; the open windows inside the panel.
                         const start = side ? rect.x - layer.cellX : rect.y - layer.cellY
                         const end = start + (side ? rect.width : rect.height)
                         const outer = kind === Decoration.Windows && layer._place(kind).atEdge ? layer.indicatorSpace : room[0]
                         const [before, behind] = edge === 0 || edge === 2 ? [outer, room[1]] : [room[1], outer]
-                        verify(start >= -before - 0.01 && end <= cell + behind + 0.01,
-                               context + ": " + kindNames[kind] + " " + rect + " leaves the surface: " + before + ", " + behind)
+                        check(start >= -before - 0.01 && end <= cell + behind + 0.01,
+                              () => context() + ": " + kindNames[kind] + " " + rect + " leaves the surface: " + before + ", " + behind)
                         // Only the icon takes clicks beyond the panel.
                         if (kind === Decoration.Audio)
-                            verify(rect.x >= layer.cellX - 0.01 && rect.y >= layer.cellY - 0.01 && rect.x + rect.width <= layer.cellX + cell + 0.01
-                                   && rect.y + rect.height <= layer.cellY + cell + 0.01, context + ": the speaker " + rect + " leaves the icon")
+                            check(rect.x >= layer.cellX - 0.01 && rect.y >= layer.cellY - 0.01 && rect.x + rect.width <= layer.cellX + cell + 0.01
+                                  && rect.y + rect.height <= layer.cellY + cell + 0.01, () => context() + ": the speaker " + rect + " leaves the icon")
                         const item = layer.decorationItem(kind)
                         // A lone digit is narrow; its height tells.
                         const thin = (item.naturalWidth !== undefined && !(item.simpleSize > 0) ? rect.height : Math.min(rect.width, rect.height)) * current
@@ -320,7 +339,7 @@ Item {
                             : kind === Decoration.Badge ? (item.isDot || item.simpleSize > 0 ? 3.45 : Math.min(10.9, Math.round(cell * 0.38) - 0.1))
                             : kind === Decoration.Progress ? (item.thickness !== undefined ? 1.9 : Math.min(10.9, Math.round(cell * 0.3) - 0.1))
                             : 6.9
-                        verify(thin >= least, context + ": " + kindNames[kind] + " only " + thin + " of " + least)
+                        check(thin >= least, () => context() + ": " + kindNames[kind] + " only " + thin + " of " + least)
                         // The middle of either neighbour, seen from this icon,
                         // which grows from the screen edge. An icon in place
                         // may cover it all by itself; badge and tray icon have
@@ -334,13 +353,13 @@ Item {
                                 const y = side ? along : across
                                 const offX = side ? 0 : layer.cellX
                                 const offY = side ? layer.cellY : 0
-                                verify(!(x + offX > rect.x && x + offX < rect.x + rect.width && y + offY > rect.y && y + offY < rect.y + rect.height),
-                                       context + ": " + kindNames[kind] + " " + rect + " covers the next icon's middle")
+                                check(!(x + offX > rect.x && x + offX < rect.x + rect.width && y + offY > rect.y && y + offY < rect.y + rect.height),
+                                      () => context() + ": " + kindNames[kind] + " " + rect + " covers the next icon's middle")
                             }
                         }
                         for (const other of kinds) {
-                            if (other < kind) verify(overlap(rect, rects[other]) * Math.max(1, zoom / 2) <= 0.6,
-                                                     context + ": " + kindNames[kind] + " " + rect + " on " + kindNames[other] + " " + rects[other])
+                            if (other < kind) check(overlap(rect, rects[other]) * Math.max(1, zoom / 2) <= 0.6,
+                                                    () => context() + ": " + kindNames[kind] + " " + rect + " on " + kindNames[other] + " " + rects[other])
                         }
                     }
                     verifyAtTheEnds(layer, context)
@@ -358,19 +377,19 @@ Item {
                     const [start, end] = atStart ? [-margin, Infinity] : [-Infinity, cell + margin]
                     layer.visibleStart = start
                     layer.visibleEnd = end
-                    const where = context + (atStart ? ": first" : ": last") + ", margin " + margin + ": "
+                    const where = () => context() + (atStart ? ": first" : ": last") + ", margin " + margin + ": "
                     const moving = kinds.filter(kind => !layer._place(kind).atEdge)
                     const rects = moving.map(kind => layer.decorationRect(kind))
                     moving.forEach((kind, i) => {
                         const r = rects[i]
                         const [from, to] = side ? [r.y, r.y + r.height] : [r.x, r.x + r.width]
-                        verify(from >= start - 0.01 && to <= end + 0.01, where + kindNames[kind] + " " + r + " leaves the surface")
+                        check(from >= start - 0.01 && to <= end + 0.01, () => where() + kindNames[kind] + " " + r + " leaves the surface")
                         if (kind === Decoration.Audio)
-                            verify(r.x >= layer.cellX - 0.01 && r.y >= layer.cellY - 0.01 && r.x + r.width <= layer.cellX + cell + 0.01
-                                   && r.y + r.height <= layer.cellY + cell + 0.01, where + "the speaker " + r + " leaves the icon")
+                            check(r.x >= layer.cellX - 0.01 && r.y >= layer.cellY - 0.01 && r.x + r.width <= layer.cellX + cell + 0.01
+                                  && r.y + r.height <= layer.cellY + cell + 0.01, () => where() + "the speaker " + r + " leaves the icon")
                         for (let k = 0; k < i; ++k)
-                            verify(overlap(r, rects[k]) * Math.max(1, layer.maxZoom / 2) <= 0.6,
-                                   where + kindNames[kind] + " " + r + " on " + kindNames[moving[k]] + " " + rects[k])
+                            check(overlap(r, rects[k]) * Math.max(1, layer.maxZoom / 2) <= 0.6,
+                                  () => where() + kindNames[kind] + " " + r + " on " + kindNames[moving[k]] + " " + rects[k])
                     })
                 }
             }

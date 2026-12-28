@@ -8,6 +8,7 @@
 #   tests/distro/build-ci-image.sh [--pull] runtime <target>
 #   tests/distro/build-ci-image.sh [--pull] builder <target>
 #   tests/distro/build-ci-image.sh [--pull] ctest
+#   tests/distro/build-ci-image.sh --tar <same arguments>
 #
 # Without --pull it always builds (`docker buildx build --load`): the
 # publisher (.github/workflows/ci-images.yml) builds and then pushes the ref.
@@ -17,6 +18,8 @@
 # never depends on the registry.
 #
 # Prints the reference on stdout; build and pull output goes to stderr.
+# With --tar it writes the files of the image to stdout instead of storing the
+# image (rootfs.sh).
 #
 #   runtime   tests/distro/image/Dockerfile --target runtime: the target's
 #             Tier 2 runtime (kwin_wayland, PipeWire, AT-SPI, fixtures,
@@ -46,10 +49,11 @@ usage() {
 }
 
 pull=0
-if [[ "${1:-}" == --pull ]]; then
-    pull=1
-    shift
-fi
+tar=0
+case "${1:-}" in
+    --pull) pull=1; shift ;;
+    --tar) tar=1; shift ;;
+esac
 kind="${1:-}"
 target="${2:-}"
 case "$kind" in
@@ -100,7 +104,11 @@ label=(--label "org.opencontainers.image.source=https://github.com/isac322/krema
 # docker driver cannot choose the compression); the image is still loaded
 # locally for the publisher's later steps.
 outputs=(--load)
-if [[ "${KREMA_CI_PUSH:-0}" == 1 ]]; then
+out=2
+if ((tar)); then
+    outputs=(--output "type=tar,dest=-")
+    out=1
+elif [[ "${KREMA_CI_PUSH:-0}" == 1 ]]; then
     outputs=(--output type=docker
         --output "type=image,name=$ref,push=true,compression=zstd,compression-level=3,force-compression=true,oci-mediatypes=true")
 fi
@@ -114,12 +122,12 @@ case "$kind" in
             --build-arg "FAMILY=$DISTRO_FAMILY" \
             --build-context "appium-tools=$repo/tests/appium/tools" \
             --build-context "packaging=$repo/packaging" \
-            -t "$ref" "$here/image" >&2
+            -t "$ref" "$here/image" >&"$out"
         ;;
     ctest)
         docker buildx build "${outputs[@]}" "${platform_args[@]}" "${label[@]}" \
             --target ctest-image \
-            -t "$ref" "$repo/tests/appium" >&2
+            -t "$ref" "$repo/tests/appium" >&"$out"
         ;;
 esac
-echo "$ref"
+((tar)) || echo "$ref"

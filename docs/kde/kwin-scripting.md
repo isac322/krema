@@ -61,6 +61,17 @@ Caveat: the id is `scripts.size()` at load time, so after an unload a new
 script can get the id (and object path) of a script that is still loaded;
 `registerObject` then fails for the new one. Waiting for the lower script's
 deferred deletion does not prevent a collision with the surviving higher id.
+`run()` on that id succeeds, but reaches the other script.
+
+`KWinScript` (`src/platform/kwinscript.cpp`) therefore loads every script of
+Krema. The script's first statement is a `callDBus` that says it has started.
+KWin evaluates a script before it answers `run()`, so an answer without that
+report means that the id was taken. Krema then loads another copy, which gets
+the next id, and unloads the copies that did not start. With n other scripts at
+most n ids are taken, so n + 1 copies are enough. There is one exception: a KWin
+that has just started calls `run()` on every loaded script itself, and answers
+a second `run()` at once. So a copy that starts late is as good as the last one.
+(KWin 6.0, 6.3, 6.4 and 6.8 sources; ids and order seen on KWin 6.8.4.)
 
 The file is read by KWin's process with `QFile`: it must be a real file
 (no `qrc:`), readable by the session user.
@@ -121,8 +132,7 @@ An object exported for a script is open to every process on the session bus.
 
 - The owner is asked for before loading, with a call that blocks for 100 ms at
   most and that the bus daemon answers. If the bus stalls longer, an asynchronous
-  query takes over. Always asking asynchronously let other scripts load first, which ran
-  into the script id collision above. `loadScript`, `run` and `unloadScript` go
+  query takes over. `loadScript`, `run` and `unloadScript` go
   to that unique name, so a script id is never used on another KWin.
   `QDBusServiceWatcher::serviceOwnerChanged` keeps it current. Notifications
   queued before the blocking answer are older than it, so each one only triggers

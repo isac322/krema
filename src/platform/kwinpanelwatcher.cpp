@@ -12,13 +12,11 @@
 #include <QDBusPendingReply>
 #include <QDBusReply>
 #include <QDBusServiceWatcher>
-#include <QDir>
-#include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLoggingCategory>
-#include <QTemporaryFile>
+#include <QPointer>
 
 #include <array>
 #include <cmath>
@@ -33,9 +31,6 @@ namespace
 {
 const QString kKWinService = QStringLiteral("org.kde.KWin");
 const QString kNameHasNoOwner = QStringLiteral("org.freedesktop.DBus.Error.NameHasNoOwner");
-const QString kScriptingPath = QStringLiteral("/Scripting");
-const QString kScriptingInterface = QStringLiteral("org.kde.kwin.Scripting");
-const QString kScriptInterface = QStringLiteral("org.kde.kwin.Script");
 const QString kWatcherInterface = QStringLiteral("com.bhyoo.krema.PanelWatcher");
 const QString kObjectPath = QStringLiteral("/com/bhyoo/krema/PanelWatcher");
 
@@ -51,6 +46,8 @@ const char kScript[] = R"JS(
 var kremaPid = %1;
 var lastReport = "";
 var stripDepth = %5;
+// Whether Krema follows the pointer (see KWinPanelWatcher::trackCursor()).
+var trackCursor = %6;
 // Output geometries of the last report: Krema tests the pointer against the same ones.
 var outputRects = [];
 // Edge strips holding the pointer, as four bits per entry of outputRects.
@@ -70,7 +67,12 @@ function report() {
     var outputs = {};
     var screens = workspace.screens;
     for (var i = 0; i < screens.length; ++i) {
-        outputs[screens[i].name] = { geometry: rectOf(screens[i].geometry), anchor: null, panels: [] };
+        outputs[screens[i].name] = {
+            geometry: rectOf(screens[i].geometry),
+            free: rectOf(workspace.clientArea(KWin.MaximizeArea, screens[i], workspace.currentDesktop)),
+            anchor: null,
+            panels: []
+        };
     }
     var windows = workspace.windowList();
     for (var j = 0; j < windows.length; ++j) {
@@ -106,7 +108,9 @@ function report() {
     // The path across the panels changed with them. Only this call returns the
     // new rectangle, once Krema has placed the dock for the new panels.
     lastStrips = [];
-    reportCursor();
+    if (trackCursor) {
+        reportCursor();
+    }
 }
 
 // Updates lastStrips for (x, y) in place and returns whether it changed.
@@ -183,7 +187,7 @@ function hasSurface() {
 farewell.timeout.connect(function () {
     callDBus("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameHasOwner", "%2", function (alive) {
         if (!alive) {
-            callDBus("org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting", "unloadScript", "%6");
+            callDBus("org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting", "unloadScript", pluginName);
         } else if (!hasSurface()) {
             farewell.interval = 1000;
             farewell.start();
@@ -212,13 +216,11 @@ for (var k = 0; k < existing.length; ++k) {
     track(existing[k]);
 }
 report();
-workspace.cursorPosChanged.connect(reportCursor);
-)JS";
-
-QDBusMessage scriptingCall(const QString &owner, const QString &method)
-{
-    return QDBusMessage::createMethodCall(owner, kScriptingPath, kScriptingInterface, method);
+// KWin runs the handler for every movement anywhere on the screens.
+if (trackCursor) {
+    workspace.cursorPosChanged.connect(reportCursor);
 }
+)JS";
 
 // The answer normally takes well under a millisecond.
 constexpr int kOwnerTimeoutMs = 100;
@@ -268,13 +270,14 @@ std::optional<KWinPanelWatcher::OutputPanels> outputFrom(const QJsonValue &value
 {
     const QJsonObject entry = value.toObject();
     const auto geometry = rectFrom(entry.value(QStringLiteral("geometry")));
+    const auto free = rectFrom(entry.value(QStringLiteral("free")));
     const QJsonValue anchorValue = entry.value(QStringLiteral("anchor"));
     const auto anchor = anchorValue.isNull() ? QRect() : rectFrom(anchorValue);
     const QJsonValue panels = entry.value(QStringLiteral("panels"));
-    if (!geometry || !anchor || !panels.isArray()) {
+    if (!geometry || !free || !anchor || !panels.isArray()) {
         return std::nullopt;
     }
-    KWinPanelWatcher::OutputPanels output{*geometry, *anchor, {}};
+    KWinPanelWatcher::OutputPanels output{*geometry, *free, *anchor, {}};
     const QJsonArray list = panels.toArray();
     output.panels.reserve(list.size());
     for (const QJsonValue &v : list) {
@@ -301,8 +304,13 @@ std::shared_ptr<KWinPanelWatcher> KWinPanelWatcher::acquire()
 }
 
 KWinPanelWatcher::KWinPanelWatcher()
-    : m_objectPath(kObjectPath)
+    : m_script(QStringLiteral("krema-panels"))
 {
+    connect(&m_script, &KWinScript::failed, this, [this](const QString &reason) {
+        qCWarning(lcPanelWatcher) << "KWin scripting unavailable; measuring the dock gap from the screen edge:" << reason;
+        setAvailable(false);
+    });
+
     // Reload the script when KWin (and with it every loaded script) restarts.
     // A notification may be older than the owner already bound, so it only says
     // when to ask again.
@@ -314,8 +322,7 @@ KWinPanelWatcher::KWinPanelWatcher()
         queryOwner();
     });
 
-    // The bus daemon answers this, not KWin. Waiting for it keeps loadScript
-    // ahead of anything the caller does next: script ids depend on that order.
+    // The bus daemon answers this, not KWin.
     const QDBusReply<QString> owner = QDBusConnection::sessionBus().call(ownerCall(), QDBus::Block, kOwnerTimeoutMs);
     m_kwinOwner = owner.value();
     load();
@@ -342,9 +349,8 @@ void KWinPanelWatcher::queryOwner()
         }
         // The script, its reports and a pending load went with the old KWin.
         // Docks fall back to the screen edge until the new script reports.
-        ++m_generation;
+        m_script.unload();
         m_kwinOwner = owner;
-        m_pluginName.clear();
         m_cursorPos.reset();
         m_outputs.clear();
         setAvailable(false);
@@ -354,15 +360,30 @@ void KWinPanelWatcher::queryOwner()
 
 KWinPanelWatcher::~KWinPanelWatcher()
 {
-    unload();
-    if (m_scriptFile) {
-        QDBusConnection::sessionBus().unregisterObject(m_objectPath);
+    // Wait briefly so the script does not outlive Krema when it quits.
+    m_script.unload(QDBus::Block);
+    if (m_registered) {
+        QDBusConnection::sessionBus().unregisterObject(kObjectPath);
     }
 }
 
 bool KWinPanelWatcher::isAvailable() const
 {
     return m_available;
+}
+
+void KWinPanelWatcher::keepUntilQuit()
+{
+    // Never destroyed: without aboutToQuit() it lives until the process ends,
+    // when Qt is gone. The script then notices that itself.
+    static std::shared_ptr<KWinPanelWatcher> *kept = nullptr;
+    if (kept) {
+        return;
+    }
+    kept = new std::shared_ptr<KWinPanelWatcher>(acquire());
+    connect(qApp, &QCoreApplication::aboutToQuit, qApp, [] {
+        kept->reset();
+    });
 }
 
 KWinPanelWatcher::OutputPanels KWinPanelWatcher::output(const QString &outputName) const
@@ -372,91 +393,61 @@ KWinPanelWatcher::OutputPanels KWinPanelWatcher::output(const QString &outputNam
 
 std::optional<QPoint> KWinPanelWatcher::cursorPos() const
 {
-    return m_cursorPos;
+    return m_tracking.expired() ? std::nullopt : m_cursorPos;
 }
 
-bool KWinPanelWatcher::ensureScriptFile()
+std::shared_ptr<void> KWinPanelWatcher::trackCursor()
 {
-    if (m_scriptFile) {
-        return true;
+    if (auto existing = m_tracking.lock()) {
+        return existing;
     }
+    // Later: docks that are rebuilt take a new token in the same turn, and with
+    // its last user this watcher goes anyway.
+    std::shared_ptr<void> token(this, [watcher = QPointer(this)](void *) {
+        if (watcher) {
+            QMetaObject::invokeMethod(watcher, &KWinPanelWatcher::updateTracking, Qt::QueuedConnection);
+        }
+    });
+    m_tracking = token;
+    updateTracking();
+    return token;
+}
 
-    auto bus = QDBusConnection::sessionBus();
-    if (!bus.isConnected()) {
-        return false;
+void KWinPanelWatcher::updateTracking()
+{
+    if (m_scriptTracks == !m_tracking.expired() || !m_script.isLoaded()) {
+        return;
     }
-    if (!bus.registerObject(m_objectPath, this, QDBusConnection::ExportScriptableSlots)) {
-        qCWarning(lcPanelWatcher) << "Failed to register" << m_objectPath << bus.lastError().message();
-        return false;
-    }
-
-    auto file = std::make_unique<QTemporaryFile>(QDir::tempPath() + QStringLiteral("/krema-panels-XXXXXX.js"));
-    if (!file->open()) {
-        qCWarning(lcPanelWatcher) << "Failed to create the KWin script file:" << file->errorString();
-        bus.unregisterObject(m_objectPath);
-        return false;
-    }
-    const QString script = QString::fromLatin1(kScript).arg(QString::number(QCoreApplication::applicationPid()),
-                                                            bus.baseService(),
-                                                            m_objectPath,
-                                                            kWatcherInterface,
-                                                            QString::number(kEdgeTriggerThickness),
-                                                            QFileInfo(file->fileName()).completeBaseName());
-    file->write(script.toUtf8());
-    file->flush();
-    m_scriptFile = std::move(file);
-    return true;
+    // The position of the last report may be outdated by now. The panels stay
+    // valid until the new script sends its first report.
+    m_cursorPos.reset();
+    load();
 }
 
 void KWinPanelWatcher::load()
 {
-    if (!m_pluginName.isEmpty()) {
-        return;
-    }
-    if (m_kwinOwner.isEmpty() || !ensureScriptFile()) {
+    auto bus = QDBusConnection::sessionBus();
+    if (m_kwinOwner.isEmpty() || !bus.isConnected()) {
         setAvailable(false);
         return;
     }
-
-    // Named after the file, so that the script knows its own name. The name is
-    // new for every watcher: KWin unloads scripts with deleteLater(), so a
-    // previous one may still be taken.
-    const quint64 generation = ++m_generation;
-    m_pluginName = QFileInfo(m_scriptFile->fileName()).completeBaseName();
-
-    auto loadCall = scriptingCall(m_kwinOwner, QStringLiteral("loadScript"));
-    loadCall << m_scriptFile->fileName() << m_pluginName;
-    auto *call = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(loadCall), this);
-    connect(call, &QDBusPendingCallWatcher::finished, this, [this, generation](QDBusPendingCallWatcher *w) {
-        w->deleteLater();
-        if (generation != m_generation) {
-            return; // that KWin is gone
-        }
-        const QDBusPendingReply<int> reply = *w;
-        if (reply.isError() || reply.value() < 0) {
-            qCWarning(lcPanelWatcher) << "KWin scripting unavailable; measuring the dock gap from the screen edge:"
-                                      << (reply.isError() ? reply.error().message() : QStringLiteral("script refused"));
-            m_pluginName.clear();
+    if (!m_registered) {
+        m_registered = bus.registerObject(kObjectPath, this, QDBusConnection::ExportScriptableSlots);
+        if (!m_registered) {
+            qCWarning(lcPanelWatcher) << "Failed to register" << kObjectPath << bus.lastError().message();
             setAvailable(false);
             return;
         }
-        auto run =
-            QDBusMessage::createMethodCall(m_kwinOwner, QStringLiteral("/Scripting/Script%1").arg(reply.value()), kScriptInterface, QStringLiteral("run"));
-        QDBusConnection::sessionBus().call(run, QDBus::NoBlock);
-        qCDebug(lcPanelWatcher) << "Watching panels with KWin script" << reply.value();
-    });
-}
-
-void KWinPanelWatcher::unload()
-{
-    if (m_pluginName.isEmpty()) {
-        return;
     }
-    auto unloadCall = scriptingCall(m_kwinOwner, QStringLiteral("unloadScript"));
-    unloadCall << m_pluginName;
-    // Wait briefly so the script does not outlive Krema when it quits.
-    QDBusConnection::sessionBus().call(unloadCall, QDBus::Block, 1000);
-    m_pluginName.clear();
+    m_scriptTracks = !m_tracking.expired();
+    m_leaveRect = QRect();
+    m_script.load(m_kwinOwner,
+                  QString::fromLatin1(kScript).arg(QString::number(QCoreApplication::applicationPid()),
+                                                   bus.baseService(),
+                                                   kObjectPath,
+                                                   kWatcherInterface,
+                                                   QString::number(kEdgeTriggerThickness),
+                                                   m_scriptTracks ? QStringLiteral("true") : QStringLiteral("false")));
 }
 
 void KWinPanelWatcher::setAvailable(bool available)
@@ -482,7 +473,7 @@ void KWinPanelWatcher::updatePanels(const QString &json, int cursorX, int cursor
     if (refuseForeignCall()) {
         return;
     }
-    if (m_pluginName.isEmpty()) {
+    if (!m_script.isLoaded()) {
         return; // stale report from a script being unloaded
     }
     const QJsonDocument doc = QJsonDocument::fromJson(json.toUtf8());
@@ -510,7 +501,7 @@ void KWinPanelWatcher::updatePanels(const QString &json, int cursorX, int cursor
 
 QString KWinPanelWatcher::notifyCursorMoved(int x, int y)
 {
-    if (refuseForeignCall() || m_pluginName.isEmpty() || !isSaneCursor(x, y)) {
+    if (refuseForeignCall() || !m_script.isLoaded() || !isSaneCursor(x, y)) {
         return {};
     }
     m_leaveRect = QRect();

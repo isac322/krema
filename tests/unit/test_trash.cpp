@@ -9,6 +9,7 @@
 #include <QAbstractItemModelTester>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QGuiApplication>
 #include <QPersistentModelIndex>
 #include <QScopeGuard>
@@ -257,6 +258,45 @@ TEST_CASE("Background players stand behind the tasks and in front of a last Tras
         CHECK(f.order() == QStringLiteral("ABx"));
     }
     CHECK(resets.isEmpty());
+}
+
+TEST_CASE("The home trash exists before KIO is asked about it", "[trash]")
+{
+    guiApplication();
+    const QTemporaryDir root;
+    REQUIRE(root.isValid());
+    const QString data = root.filePath(QStringLiteral("not/there/yet"));
+    const QByteArray previous = qgetenv("XDG_DATA_HOME");
+    qputenv("XDG_DATA_HOME", data.toLocal8Bit());
+    const auto restore = qScopeGuard([&previous] {
+        previous.isNull() ? qunsetenv("XDG_DATA_HOME") : qputenv("XDG_DATA_HOME", previous);
+    });
+    QString trashDir = data + QStringLiteral("/Trash");
+
+    SECTION("no data directory yet")
+    {
+    }
+    SECTION("a link to a directory")
+    {
+        const QString target = root.filePath(QStringLiteral("elsewhere"));
+        REQUIRE(QDir().mkpath(data));
+        REQUIRE(QDir().mkpath(target));
+        REQUIRE(QFile::link(target, trashDir));
+        trashDir = target;
+    }
+
+    TrashManager trash;
+    trash.setActive(true);
+
+    // Without events: no KIO worker has done anything yet.
+    for (const char *name : {"/info", "/files"}) {
+        const QFileInfo folder(trashDir + QLatin1String(name));
+        INFO(folder.filePath().toStdString());
+        CHECK(folder.isDir());
+        CHECK_FALSE(folder.permission(QFile::ReadGroup));
+        CHECK_FALSE(folder.permission(QFile::ReadOther));
+    }
+    CHECK(QFileInfo(data + QStringLiteral("/Trash")).isSymLink() == (trashDir != data + QStringLiteral("/Trash")));
 }
 
 TEST_CASE("Trash state follows files written by other programs", "[trash]")

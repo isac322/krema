@@ -58,7 +58,7 @@ family_build() {
         qt6-base-dev qt6-base-private-dev qt6-base-dev-tools qt6-wayland-dev qt6-wayland-private-dev \
         $(debian_available qt6-wayland-dev-tools) \
         libkf6windowsystem-dev libkf6coreaddons-dev kwayland-dev libkpipewire-dev libkf6pulseaudioqt-dev \
-        libwayland-dev plasma-wayland-protocols libxkbcommon-dev
+        libglib2.0-dev libwayland-dev plasma-wayland-protocols libxkbcommon-dev
 }
 
 family_toolchain() {
@@ -106,4 +106,9 @@ family_krema() {
     # Shrink the committed diff: no .deb files or lists.
     apt-get clean
     rm -rf /var/lib/apt/lists/*
+}
+
+# Every installed package with its version.
+family_installed() {
+    dpkg-query -W
 }

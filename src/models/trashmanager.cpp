@@ -3,6 +3,7 @@
 
 #include "trashmanager.h"
 
+#include "trashundo.h"
 #include "utils/offthread.h"
 #include "utils/plaintexterrors.h"
 
@@ -40,15 +41,10 @@ QUrl trashRoot()
     return QUrl(QStringLiteral("trash:/"));
 }
 
-QString homeTrash()
-{
-    return QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QLatin1String("/Trash");
-}
-
 // An entry is a .trashinfo record together with its file, as in kio_trash.
 bool homeTrashHasItems()
 {
-    const QString trash = homeTrash();
+    const QString trash = TrashManager::homeTrash();
     QDirIterator records(trash + QLatin1String("/info"), {QStringLiteral("*.trashinfo")}, QDir::Files | QDir::Hidden);
     while (records.hasNext()) {
         records.next();
@@ -93,6 +89,17 @@ QString localEntry(const QUrl &url)
     return path;
 }
 
+/// Two KIO workers that create the home trash at once break one of them: it then
+/// refuses everything until KIO ends it, minutes later.
+void createHomeTrash()
+{
+    const QString trash = TrashManager::homeTrash();
+    QDir().mkpath(QFileInfo(trash).path());
+    for (const char *folder : {"", "/info", "/files"}) {
+        QDir().mkdir(trash + QLatin1String(folder), QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
+    }
+}
+
 void startWithNotifiedErrors(KJob *job)
 {
     job->setUiDelegate(new PlainTextErrors);
@@ -103,6 +110,7 @@ void startWithNotifiedErrors(KJob *job)
 
 TrashManager::TrashManager(QObject *parent)
     : QObject(parent)
+    , m_undo(new TrashUndo(this))
 {
 }
 
@@ -122,6 +130,10 @@ void TrashManager::setActive(bool active)
         delete std::exchange(m_keys, nullptr);
         return;
     }
+
+    // Before any worker of ours can start. Not again later: the directory that
+    // holds the trash may be on a drive that is away.
+    createHomeTrash();
 
     m_keys = new KModifierKeyInfo(this);
     connect(m_keys, &KModifierKeyInfo::keyPressed, this, [this](Qt::Key key) {
@@ -211,6 +223,16 @@ bool TrashManager::canTrash(const QList<QUrl> &urls)
     });
 }
 
+QString TrashManager::homeTrash()
+{
+    return QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QLatin1String("/Trash");
+}
+
+TrashUndo *TrashManager::undo() const
+{
+    return m_undo;
+}
+
 void TrashManager::openTrash()
 {
     startWithNotifiedErrors(new KIO::OpenUrlJob(trashRoot(), QStringLiteral("inode/directory")));
@@ -218,17 +240,19 @@ void TrashManager::openTrash()
 
 void TrashManager::trashUrls(const QList<QUrl> &urls)
 {
+    // Nothing if they cannot go to the trash.
     const auto look = [urls]() {
-        return canTrash(urls);
+        return canTrash(urls) ? TrashUndo::look(urls) : QList<TrashUndo::Source>();
     };
     // The files may be on a mount that does not answer.
-    offThread(this, std::chrono::seconds(3), look, [this, urls](const std::optional<bool> &possible) {
-        if (!possible.value_or(false)) {
+    offThread(this, std::chrono::seconds(3), look, [this, urls](const std::optional<QList<TrashUndo::Source>> &sources) {
+        if (!sources || sources->isEmpty()) {
             qCWarning(lcTrash) << "Drop refused: not everything in it can go to the trash";
             return;
         }
         auto *job = new KIO::DeleteOrTrashJob(urls, KIO::AskUserActionInterface::Trash, KIO::AskUserActionInterface::DefaultConfirmation, this);
         connect(job, &KJob::result, this, &TrashManager::refresh);
+        m_undo->follow(job, *sources);
         startWithNotifiedErrors(job);
     });
 }
@@ -250,6 +274,7 @@ void TrashManager::refresh()
     if (!m_watch) {
         return;
     }
+    m_undo->refresh();
     // A running listing may have started before this change.
     m_listAgain = m_listJob;
     // One record in the home trash answers the question; only an empty home

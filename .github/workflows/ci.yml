@@ -64,7 +64,10 @@ jobs:
             !tests/distro/**
             tests/distro/image-ref.sh
             tests/distro/build-ci-image.sh
+            tests/distro/rootfs.sh
             tests/distro/e2e-pool.sh
+            tests/distro/passed_tests.py
+            tests/distro/plan.py
             !tests/e2e/**
             !**/*.md
             .github/workflows/e2e.yml
@@ -84,6 +87,7 @@ jobs:
             .github/workflows/distro-e2e.yml
             .github/actions/distro-e2e/**
             .github/scripts/junit-summary.py
+            .github/scripts/pair-targets.py
             .github/workflows/ci.yml
         run: |
           set -euo pipefail
@@ -168,6 +172,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.distro == 'true'
     permissions:
+      actions: read
       contents: read
       packages: read
     uses: ./.github/workflows/distro-e2e.yml

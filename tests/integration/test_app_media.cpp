@@ -11,6 +11,7 @@
 #include "models/appmedia.h"
 #include "models/backgroundapps.h"
 #include "models/dockitemsmodel.h"
+#include "models/dockitemsource.h"
 #include "models/mediasession.h"
 #include "models/taskbackend.h"
 #include "models/trashmanager.h"
@@ -1065,6 +1066,68 @@ TEST_CASE("A player whose window closed stays with its launcher", "[media][backg
     f.session->setItem({}, Fixture::launcher(u"org.kde.dolphin"_s));
     f.session->next();
     WAIT_FOR(player.calls.contains(u"Next"_s));
+}
+
+namespace
+{
+// Answers no role of the task model itself.
+class OneApp : public krema::DockItemSource
+{
+public:
+    int rowCount(const QModelIndex &parent = {}) const override
+    {
+        return parent.isValid() ? 0 : 1;
+    }
+    QVariant data(const QModelIndex &, int role) const override
+    {
+        return role == Qt::DisplayRole ? u"One"_s : QVariant();
+    }
+    QString kind() const override
+    {
+        return u"one"_s;
+    }
+    Section section() const override
+    {
+        return Section::Running;
+    }
+    QString key(int) const override
+    {
+        return u"one"_s;
+    }
+    QString iconName(int) const override
+    {
+        return {};
+    }
+    QUrl launcherUrl(int) const override
+    {
+        return QUrl(u"applications:one.desktop"_s);
+    }
+    QString appId(int) const override
+    {
+        return u"one"_s;
+    }
+    bool open(int) override
+    {
+        return false;
+    }
+};
+}
+
+TEST_CASE("The dock knows the application of a source's item", "[background]")
+{
+    Fixture f;
+    krema::BackgroundApps apps(f.media.get());
+    const krema::TrashManager trash;
+    krema::DockItemsModel items(&f.tasks, &apps, &trash);
+    OneApp source;
+    items.addSource(&source);
+    const auto &roles = krema::tasks::roles();
+    const QModelIndex item = items.index(0);
+    // Read by the dock item, for its badges, and by its menu.
+    CHECK(item.data(roles.LauncherUrlWithoutIcon).toUrl() == source.launcherUrl(0));
+    CHECK(item.data(roles.LauncherUrl).toUrl() == source.launcherUrl(0));
+    CHECK(item.data(roles.AppId).toString() == source.appId(0));
+    CHECK(item.data().toString() == u"One"_s);
 }
 
 TEST_CASE("An unpinned background player gets a dock item for a while", "[media][background]")

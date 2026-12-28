@@ -10,7 +10,8 @@
 #   /stage           read-only, contains krema-<version>.tar.gz
 #   /pkg/packaging   read-only copy of the repo's packaging/ directory
 #   /pkg/bin         this helper directory
-#   /out             writable output directory for built packages
+#   /out             writable output directory for built packages, with the
+#                    unpacked debug info of krema in /out/debug
 #   /ccache          ccache directory (host KREMA_CCACHE_DIR)
 #
 # Environment: TARGET_ID, FAMILY, KREMA_VERSION; HOST_UID/HOST_GID (owner
@@ -58,6 +59,8 @@ phase() {
 
 phase builder-upgrade sh "$packages" upgrade
 phase build-deps sh "$packages" builddeps
+# What the package is built with (KREMA_E2E_PASSED in run-distro-e2e.sh).
+sh "$packages" installed | LC_ALL=C sort >/out/build-environment.txt
 
 # CMake (>= 3.17) initialises CMAKE_<LANG>_COMPILER_LAUNCHER from these
 # variables, and rpmbuild, dpkg-buildpackage/debhelper and makepkg pass the
@@ -66,6 +69,9 @@ phase build-deps sh "$packages" builddeps
 # independent of the versioned source directory too (it only affects the
 # DW_AT_comp_dir of a cache hit's debug info).
 if [[ -d /ccache ]] && command -v ccache >/dev/null; then
+    # The compiler by its content: its time stamp differs between the image and
+    # its mounted files (rootfs.sh).
+    export CCACHE_COMPILERCHECK=content
     export CCACHE_DIR=/ccache CCACHE_BASEDIR=/work CCACHE_NOHASHDIR=1
     export CCACHE_MAXSIZE="${CCACHE_MAXSIZE:-500M}"
     export CMAKE_C_COMPILER_LAUNCHER=ccache CMAKE_CXX_COMPILER_LAUNCHER=ccache

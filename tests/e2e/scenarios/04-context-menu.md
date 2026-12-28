@@ -13,7 +13,7 @@
 - ctx-task-zones: Pin and unpin live tasks between zones without duplicate dock items
 - ctx-desktop-actions: The app's .desktop file actions (e.g. "New Private Window") launch from the menu
 - ctx-hover-hold: Hovered item keeps its zoom and its window preview stays closed while the menu is open
-- ctx-trash: Open and Empty Trash from the menu of the Trash item
+- ctx-trash: Open and Empty Trash from the menu of the Trash item, and undo the last drop on it
 - ctx-keyboard-dock: Shift+F10 or Shift+Menu opens dock actions during keyboard navigation
 
 ## Affected Files
@@ -32,6 +32,8 @@
 - src/models/dockmodel.h
 - src/models/trashmanager.h
 - src/models/trashmanager.cpp
+- src/models/trashundo.h
+- src/models/trashundo.cpp
 - src/models/dockmodel.cpp
 - src/shell/previewcontroller.h
 - src/shell/previewcontroller.cpp
@@ -123,10 +125,11 @@ entries with the keyboard (Down/Return) or by position on a screenshot.
 3. Approach the leading inner padding from the desktop side and right-click.
 4. Select Settings..., then check both the settings window and saved pins.
 5. Repeat for Parabolic and In place zoom, spacing 0/4/64, and all four edges.
+6. Repeat with a running app whose window preview is open, on all four edges and on a second output's dock.
 
 **Expected:** The dock menu opens and Settings appears; application pinning is unchanged. The click remains inside the panel but outside delegate hit spans, including the secondary span when wide spacing expands a primary hit slot. If clearing hover auto-hides the dock, restore visibility without keyboard-selecting an icon before approaching the padding.
 
-**Automated:** tests/appium/test_04_context_menu.py::test_ctx012_padding_after_zoom_opens_dock_settings (24 pointer-interaction cases with an Always Visible fixture; Settings-window and saved-pin checks verify the routing effect); tests/appium/test_context_menu_geometry.py (inner padding and neutral-point constraints). The AutoHide visibility-restoration clause above remains manual. Rerunning the current helper is pending.
+**Automated:** tests/appium/test_04_context_menu.py::test_ctx012_padding_after_zoom_opens_dock_settings (24 pointer-interaction cases with an Always Visible fixture; Settings-window and saved-pin checks verify the routing effect); tests/appium/test_04_context_menu.py::test_ctx012_dock_menu_opens_after_an_open_preview (four edges); tests/appium/test_04_context_menu.py::test_ctx012_dock_menu_opens_after_an_open_preview_on_the_second_output; tests/appium/test_context_menu_geometry.py (inner padding and neutral-point constraints). The AutoHide visibility-restoration clause above remains manual. Rerunning the current helper is pending.
 
 ---
 
@@ -386,3 +389,26 @@ widths through `painted_rect`), screenshot (menu entry highlight), krema's
 **Verification:** Home trash directory, KWin (menu and dialog windows), AT-SPI description of the item
 
 **Automated:** tests/appium/test_13_trash.py::test_trash_receives_a_file_and_is_emptied, ::test_trash_menu_opens_settings
+
+---
+
+## TC CTX-TRASH-UNDO: Trash Menu Undoes the Last Drop
+
+**Precondition:** `ShowTrash=true`; an empty Trash; two disposable files outside the Trash.
+
+**Steps:**
+1. Right-click the Trash item.
+2. Drag both files together onto the Trash item, then right-click it and choose **Undo: Move 2 Items to Trash**.
+3. Drop one of them again. Create a new file with its name in the old place, then choose **Undo: Move "NAME" to Trash**.
+4. Remove the new file and choose Undo again.
+5. Right-click the Trash item.
+
+**Expected:**
+- Steps 1 and 5: the menu has no Undo entry.
+- Step 2: both files are back in their folder and the Trash is empty.
+- Step 3: a notification says that nothing was restored. The new file is unchanged, the old one stays in the Trash, and Undo is still in the menu.
+- Step 4: the old file is back.
+
+**Verification:** Home trash directory and file contents; the menu entries by keyboard navigation
+
+**Automated:** tests/appium/test_13_trash.py::test_trash_menu_undoes_the_last_drop; tests/integration/test_trash_undo.cpp (several drops, replaced files, missing or replaced folder, permissions, unreachable volume, menu texts)

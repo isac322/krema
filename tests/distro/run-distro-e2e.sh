@@ -31,6 +31,10 @@
 #                                    (steps 1 and 3 are skipped)
 #   KREMA_CCACHE_DIR, CCACHE_MAXSIZE, KREMA_CI_REGISTRY, KREMA_ARCH_IMAGE
 #                         see build-package.sh and image-ref.sh
+#   KREMA_CI_ROOTFS               directory for the root filesystems of the target:
+#                                 podman runs in them instead of docker in images
+#                                 (rootfs.sh). Emptied first, unless
+#                                 KREMA_DISTRO_SKIP_IMAGE_BUILD=1.
 #   KREMA_E2E_ARTIFACTS   default tests/appium/artifacts-distro-<target>
 #   KREMA_E2E_PLATFORM    default linux/amd64 for arch and opensuse-slowroll
 #                         (their repositories are amd64-only), else native
@@ -49,6 +53,18 @@
 #                            N = 1), writing to <artifacts>-<n>out/shard-<i>/
 #                            with an [<n>out shard i] log prefix.
 #   --shell cannot be used with sharding or KREMA_E2E_MULTI_OUTPUTS=1.
+#   KREMA_E2E_SCOPE         what to run (plan.py): full (default), one-case
+#                           (--one-case) or smoke (test_smoke.py in one session)
+#   KREMA_E2E_PLANNED       "<KWin> <Qt>", the minor versions that scope was
+#                           chosen for, e.g. "6.8 6.12". A target that turns out
+#                           to have others once krema is installed runs in full.
+#   KREMA_E2E_PART=<i>/<N>  run only the i-th (1-based) of N parts of what the
+#                           scope selects (--part). Each test is in one part.
+#                           Default, and for a target that runs in full instead
+#                           of its scope: everything.
+#   KREMA_E2E_PASSED        file that remembers which tests passed with which
+#                           inputs (passed_tests.py). Tests with the same inputs
+#                           are not run again. Default: every test runs.
 #   KREMA_E2E_DURATIONS     file with the measured duration of each test, read
 #                           and updated by the pool to start long tests first
 #                           (default tests/distro/.cache/durations/<target>.tsv)
@@ -58,8 +74,8 @@ set -euo pipefail
 
 here="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd -- "$here/../.." && pwd)"
-# shellcheck source=tests/distro/image-ref.sh
-. "$here/image-ref.sh"
+# shellcheck source=tests/distro/rootfs.sh
+. "$here/rootfs.sh"
 # shellcheck source=tests/distro/e2e-pool.sh
 . "$here/e2e-pool.sh"
 
@@ -87,6 +103,18 @@ platform_args=()
 now() { date +%s; }
 run_start=$(now)
 
+scope="${KREMA_E2E_SCOPE:-full}"
+[[ "$scope" =~ ^(full|one-case|smoke)$ ]] || {
+    echo "error: KREMA_E2E_SCOPE must be full, one-case or smoke (got '$scope')" >&2
+    exit 64
+}
+
+part="${KREMA_E2E_PART:-}"
+[[ -z "$part" || "$part" =~ ^[1-9][0-9]*/[1-9][0-9]*$ ]] || {
+    echo "error: KREMA_E2E_PART must be <part>/<parts>, e.g. 1/2 (got '$part')" >&2
+    exit 64
+}
+
 packages=/usr/local/lib/krema-distro/packages.sh
 image="krema-e2e-distro:$target"
 skip_image="${KREMA_DISTRO_SKIP_IMAGE_BUILD:-0}"
@@ -94,6 +122,22 @@ skip_image="${KREMA_DISTRO_SKIP_IMAGE_BUILD:-0}"
 # ---------------------------------------------------------------------------
 # Runtime container (background) overlapped with the package build
 # ---------------------------------------------------------------------------
+
+# With KREMA_CI_ROOTFS the container's root is the runtime tree under a
+# writable layer, and what the install leaves there is the image of the suite.
+rootfs="${KREMA_CI_ROOTFS:-}"
+docker=(docker)
+if [[ -n "$rootfs" ]]; then
+    docker=(rootfs_podman)
+    platform_args=()
+    if [[ "$skip_image" != 1 ]]; then
+        t0=$(now)
+        rootfs_release "$rootfs"
+        rootfs_release "$rootfs.installed"
+        rootfs_pull "$target" "$rootfs" || echo "[distro] no published root filesystems, building them"
+        echo "[distro] rootfs-pull: $(($(now) - t0))s"
+    fi
+fi
 
 # The runtime image pull (or local build) and a rolling target's upgrade do
 # not need the package: they run in the background while it builds, in the
@@ -109,20 +153,27 @@ start_prep() {
     prep_log="$(mktemp -t krema-distro-prep.XXXXXX)"
     (
         t0=$(now)
-        KREMA_DOCKER_PLATFORM="${KREMA_E2E_PLATFORM:-}" \
-            "$here/build-ci-image.sh" --pull runtime "$target" >/dev/null
+        if [[ -n "$rootfs" ]]; then
+            [[ -d "$rootfs/runtime" ]] || rootfs_build runtime "$target" "$rootfs"
+            rootfs_layer "$rootfs/runtime" "$rootfs.installed"
+            tree=(--rm "${ROOTFS_ARGS[@]}")
+        else
+            KREMA_DOCKER_PLATFORM="${KREMA_E2E_PLATFORM:-}" \
+                "$here/build-ci-image.sh" --pull runtime "$target" >/dev/null
+            tree=("$ref")
+        fi
         echo "[distro] runtime-image: $(($(now) - t0))s"
         t0=$(now)
-        docker run -d --init --name "$prep_ctr" "${platform_args[@]}" "$ref" sleep infinity >/dev/null
-        docker exec "$prep_ctr" sh "$packages" upgrade
+        "${docker[@]}" run -d --init --name "$prep_ctr" "${platform_args[@]}" "${tree[@]}" sleep infinity >/dev/null
+        "${docker[@]}" exec "$prep_ctr" sh "$packages" upgrade
         echo "[distro] runtime-upgrade: $(($(now) - t0))s"
         # While the package builds, prefetch the deps the packaging declares
         # (metadata refresh + downloads, no install) so `packages.sh krema`
         # finds them in the package-manager cache.
         t0=$(now)
-        docker exec "$prep_ctr" mkdir -p /tmp/krema-pkgdefs
-        docker cp "$repo/packaging/." "$prep_ctr:/tmp/krema-pkgdefs"
-        docker exec -e PKGDEFS=/tmp/krema-pkgdefs "$prep_ctr" sh "$packages" depfetch
+        "${docker[@]}" exec "$prep_ctr" mkdir -p /tmp/krema-pkgdefs
+        "${docker[@]}" cp "$repo/packaging/." "$prep_ctr:/tmp/krema-pkgdefs"
+        "${docker[@]}" exec -e PKGDEFS=/tmp/krema-pkgdefs "$prep_ctr" sh "$packages" depfetch
         echo "[distro] dep-fetch: $(($(now) - t0))s"
     ) >"$prep_log" 2>&1 &
     prep_pid=$!
@@ -135,7 +186,7 @@ cleanup() {
         wait "$prep_pid" 2>/dev/null || true
         prep_pid=
     fi
-    docker rm -f "$prep_ctr" >/dev/null 2>&1 || true
+    "${docker[@]}" rm -f "$prep_ctr" >/dev/null 2>&1 || true
     rm -f "${prep_log:-}"
     rm -rf "${shard_state:-}"
 }
@@ -154,13 +205,13 @@ await_prep() {
     grep -E '^\[(distro|ci-image)\]' "$prep_log" || true
 }
 
+pkg_dir="$here/.cache/packages/$target"
 [[ "$skip_image" == 1 ]] || start_prep
 
-pkg_dir="$here/.cache/packages/$target"
 shopt -s nullglob
 pkgs=("$pkg_dir"/*.rpm "$pkg_dir"/*.deb "$pkg_dir"/*.pkg.tar.zst)
 shopt -u nullglob
-if [[ "${KREMA_DISTRO_REBUILD_PACKAGE:-0}" == 1 || ${#pkgs[@]} -eq 0 ]]; then
+if [[ "${KREMA_DISTRO_REBUILD_PACKAGE:-0}" == 1 || ${#pkgs[@]} -eq 0 || ! -f "$pkg_dir/build-environment.txt" ]]; then
     t0=$(now)
     rm -rf "$pkg_dir"
     KREMA_DOCKER_PLATFORM="${KREMA_E2E_PLATFORM:-}" \
@@ -180,8 +231,8 @@ if [[ "$skip_image" != 1 ]]; then
     t0=$(now)
     install_log="$(mktemp -t krema-distro-install.XXXXXX)"
     if ! {
-        docker cp "$pkg_dir/." "$prep_ctr:/pkgs" &&
-            docker exec "$prep_ctr" sh -c "sh $packages krema && rm -rf /pkgs"
+        "${docker[@]}" cp "$pkg_dir/." "$prep_ctr:/pkgs" &&
+            "${docker[@]}" exec "$prep_ctr" sh -c "sh $packages krema && rm -rf /pkgs"
     } >"$install_log" 2>&1; then
         cat "$install_log" >&2
         rm -f "$install_log"
@@ -190,20 +241,48 @@ if [[ "$skip_image" != 1 ]]; then
     rm -f "$install_log"
     echo "[distro] package-install: $(($(now) - t0))s"
 
+    if [[ -n "${KREMA_E2E_PASSED:-}" ]]; then
+        # What a test can depend on besides tests/appium: Krema's sources and
+        # packaging, the packages it is built with, and those of the system.
+        inputs="$(mktemp -t krema-distro-inputs.XXXXXX)"
+        (cd "$repo" && {
+            git ls-files -z -- . ':!tests' ':!docs' ':!website' ':!marketing' ':!.github' ':!.agents' ':!*.md'
+            git ls-files -z -- tests/distro ':!*.md'
+        } | LC_ALL=C sort -z | xargs -0 sha256sum) >"$inputs"
+        cat "$pkg_dir/build-environment.txt" >>"$inputs"
+        "${docker[@]}" exec "$prep_ctr" sh "$packages" installed | grep -v '^krema' | LC_ALL=C sort >>"$inputs"
+    fi
+
+    if [[ "$scope" != full && -n "${KREMA_E2E_PLANNED:-}" ]]; then
+        # The distro may have moved on since its versions were published, and a
+        # rolling one was upgraded above.
+        versions="$("${docker[@]}" exec -i "$prep_ctr" sh <"$here/pkg/versions.sh" || echo unknown)"
+        if [[ "$(sed -E 's/([0-9]+\.[0-9]+)[^ ]*/\1/g' <<<"$versions")" != "$KREMA_E2E_PLANNED" ]]; then
+            echo "::warning::$target has KWin and Qt $versions, not $KREMA_E2E_PLANNED: running every test"
+            scope=full
+            part=
+        fi
+    fi
+
     # The container runs `sleep infinity`; give the image back the runtime
     # image's CMD (run-e2e.sh passes its own command anyway).
     t0=$(now)
-    changes=(--change 'WORKDIR /work')
-    cmd="$(docker image inspect --format '{{json .Config.Cmd}}' "$runtime_ref")"
-    [[ "$cmd" == null ]] || changes+=(--change "CMD $cmd")
-    docker commit "${changes[@]}" "$prep_ctr" "$image" >/dev/null
-    docker rm -f "$prep_ctr" >/dev/null
+    if [[ -z "$rootfs" ]]; then
+        changes=(--change 'WORKDIR /work')
+        cmd="$(docker image inspect --format '{{json .Config.Cmd}}' "$runtime_ref")"
+        [[ "$cmd" == null ]] || changes+=(--change "CMD $cmd")
+        docker commit "${changes[@]}" "$prep_ctr" "$image" >/dev/null
+    fi
+    "${docker[@]}" rm -f "$prep_ctr" >/dev/null
     echo "[distro] image-commit: $(($(now) - t0))s"
-elif ! docker image inspect "$image" >/dev/null 2>&1; then
+elif [[ -z "$rootfs" ]] && ! docker image inspect "$image" >/dev/null 2>&1; then
     echo "error: KREMA_DISTRO_SKIP_IMAGE_BUILD=1 but there is no image $image" >&2
     exit 1
 fi
 
+if [[ -n "$rootfs" ]]; then
+    export KREMA_E2E_ROOTFS="$rootfs.installed/root"
+fi
 export KREMA_E2E_IMAGE="$image"
 export KREMA_E2E_SKIP_BUILD=1
 export KREMA_E2E_BINARY=/usr/bin/krema
@@ -220,19 +299,29 @@ export KREMA_E2E_ARTIFACTS="${KREMA_E2E_ARTIFACTS:-$repo/tests/appium/artifacts-
 # The meaning of KREMA_E2E_SHARDS=auto: how many concurrent sessions this
 # host gets, computed from its online CPUs. Tune it here and nowhere else.
 #
-# A session mostly waits (settling, hover and hide delays, paced input) and
-# needs about 0.4 CPU and 250 MB, so there are 2 sessions per CPU. Measured on
-# 4-vCPU runners: 8 sessions take 9% less time than 6. Short of CPU, tests of
-# real-time windows (a 190 ms pointer entry) miss them waiting for their turn,
-# as they did with 8 while KWin was slowed down by vgem (setup-vgem.sh).
+# A session mostly waits (hover and hide delays, paced input, animations) and
+# needs about 0.3 CPU and 250 MB, so there are 3 sessions per CPU. Measured on
+# 4-vCPU runners with openSUSE Leap 16.0 and Debian 13, whose KWin draws the
+# whole screen for every frame: 12 sessions take 10% less time than 8 and leave
+# no CPU idle; with 16 nothing gets faster and calls start to time out.
 auto_workers() {
     local cpus
     cpus="$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)"
     if ! [[ "$cpus" =~ ^[0-9]+$ ]] || (( cpus < 1 )); then
         cpus=1
     fi
-    echo $(( cpus * 2 ))
+    echo $(( cpus * 3 ))
 }
+
+[[ -z "$part" ]] || set -- --part "$part" "$@"
+case "$scope" in
+one-case) set -- --one-case "$@" ;;
+smoke)
+    set -- test_smoke.py "$@"
+    KREMA_E2E_SHARDS=1
+    KREMA_E2E_MULTI_OUTPUTS=0
+    ;;
+esac
 
 shards="${KREMA_E2E_SHARDS:-1}"
 if [[ "$shards" == auto ]]; then
@@ -256,6 +345,10 @@ fi
 suite_start=$(now)
 finish() {
     echo "[distro] suite: $(($(now) - suite_start))s"
+    if [[ -n "$rootfs" ]]; then
+        "$here/crashes.sh" report "$KREMA_E2E_ARTIFACTS" "$rootfs.installed/root" "$pkg_dir/debug" ||
+            echo "::warning::no stacks of the crashes on $target"
+    fi
     echo "[distro] total: $(($(now) - run_start))s"
     exit "$1"
 }
@@ -339,7 +432,17 @@ run_session() {
         awk -v label="$label" '{ print "[" label "] " $0; fflush() }'
 }
 
+if [[ -n "${inputs:-}" ]]; then
+    export KREMA_E2E_KNOWN="$shard_dir/known"
+    "$here/passed_tests.py" known "$KREMA_E2E_PASSED" "$inputs" >"$KREMA_E2E_KNOWN"
+    echo "[distro] not run again, passed before with the same inputs: $(wc -l <"$KREMA_E2E_KNOWN") tests"
+fi
+
 rc=0
 e2e_pool "$shards" "$shard_dir" "$durations" run_session "${queues[@]}" || rc=$?
+if [[ -n "${inputs:-}" ]]; then
+    "$here/passed_tests.py" add "$KREMA_E2E_PASSED" "$inputs" "$shard_dir"/queue-*
+    rm -f "$inputs"
+fi
 rm -rf "$shard_dir"
 finish "$rc"

@@ -20,6 +20,11 @@
       <max>64</max>
     </entry>
 
+    <entry name="ShrinkToFit" type="Bool">
+      <label>Draw smaller icons while the dock would come closer than 44 px to the ends of its screen edge</label>
+      <default>true</default>
+    </entry>
+
     <entry name="IconOpacityActive" type="Double">
       <label>Icon opacity for the active window</label>
       <default>1.0</default>
@@ -433,6 +438,26 @@
     <entry name="PinnedLaunchers" type="StringList">
       <label>Pinned launcher URLs</label>
       <default>applications:org.kde.dolphin.desktop,applications:org.kde.konsole.desktop,applications:org.kde.kate.desktop,applications:systemsettings.desktop</default>
+    </entry>
+
+    <entry name="ShowRecentApps" type="Bool">
+      <label>Keep recently closed applications in the dock</label>
+      <default>false</default>
+    </entry>
+
+    <entry name="RecentAppsCount" type="Int">
+      <label>Most recently closed applications in the dock</label>
+      <default>3</default>
+      <min>1</min>
+      <max>10</max>
+    </entry>
+
+    <entry name="RecentAppsExcluded" type="StringList">
+      <label>Launcher URLs of applications not to keep after they are closed</label>
+    </entry>
+
+    <entry name="RecentApps" type="StringList">
+      <label>Launcher URLs of the recently closed applications, oldest first</label>
     </entry>
 
     <entry name="ShowTrash" type="Bool">

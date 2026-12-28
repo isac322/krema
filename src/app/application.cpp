@@ -12,6 +12,7 @@
 #include "models/dockmodel.h"
 #include "models/launcherentrytracker.h"
 #include "models/notificationtracker.h"
+#include "models/recentapps.h"
 #include "models/taskbackend.h"
 #include "models/taskiconprovider.h"
 #include "shell/attentionreveal.h"
@@ -88,6 +89,7 @@ void Application::connectSettingsAutoSave(KremaSettings *settings, QObject *cont
     };
     connect(settings, &KremaSettings::IconSizeChanged, context, saveSettings);
     connect(settings, &KremaSettings::IconSpacingChanged, context, saveSettings);
+    connect(settings, &KremaSettings::ShrinkToFitChanged, context, saveSettings);
     connect(settings, &KremaSettings::IconOpacityActiveChanged, context, saveSettings);
     connect(settings, &KremaSettings::IconOpacityInactiveChanged, context, saveSettings);
     connect(settings, &KremaSettings::IconOpacityMinimizedChanged, context, saveSettings);
@@ -155,6 +157,9 @@ void Application::connectSettingsAutoSave(KremaSettings *settings, QObject *cont
     connect(settings, &KremaSettings::AttentionRevealDurationChanged, context, saveSettings);
     connect(settings, &KremaSettings::RevealOnMinimizeChanged, context, saveSettings);
     connect(settings, &KremaSettings::ReserveScreenSpaceChanged, context, saveSettings);
+    connect(settings, &KremaSettings::ShowRecentAppsChanged, context, saveSettings);
+    connect(settings, &KremaSettings::RecentAppsCountChanged, context, saveSettings);
+    connect(settings, &KremaSettings::RecentAppsExcludedChanged, context, saveSettings);
     connect(settings, &KremaSettings::ShowTrashChanged, context, saveSettings);
     connect(settings, &KremaSettings::TrashSlotChanged, context, saveSettings);
     connect(settings, &KremaSettings::SeparateLaunchersChanged, context, saveSettings);
@@ -321,6 +326,7 @@ int Application::run(const KAboutData &aboutData)
     m_dockModel = std::make_unique<DockModel>();
     m_dockModel->setPinnedLaunchers(m_settings->pinnedLaunchers());
     m_dockModel->setSeparateLaunchers(m_settings->separateLaunchers());
+    setupRecentApps();
     m_dockModel->setTrashSlot(m_settings->trashSlot());
     m_dockModel->setTrashVisible(m_settings->showTrash());
 
@@ -432,6 +438,42 @@ int Application::run(const KAboutData &aboutData)
     });
 
     return exec();
+}
+
+void Application::setupRecentApps()
+{
+    auto *recentApps = m_dockModel->recentApps();
+    if (!recentApps) {
+        return; // no task model, which was logged
+    }
+    auto *s = m_settings.get();
+    recentApps->setExcluded(s->recentAppsExcluded());
+    recentApps->setLimit(s->recentAppsCount());
+    connect(recentApps, &RecentApps::appsChanged, s, [s, recentApps] {
+        s->setRecentApps(recentApps->apps());
+        s->save();
+    });
+    if (s->showRecentApps()) {
+        recentApps->setApps(s->recentApps());
+        recentApps->setEnabled(true);
+    } else if (!s->recentApps().isEmpty()) {
+        // Switched off in the file.
+        s->setRecentApps({});
+        s->save();
+    }
+    connect(s, &KremaSettings::ShowRecentAppsChanged, recentApps, [s, recentApps] {
+        recentApps->setEnabled(s->showRecentApps());
+    });
+    connect(s, &KremaSettings::RecentAppsCountChanged, recentApps, [s, recentApps] {
+        recentApps->setLimit(s->recentAppsCount());
+    });
+    connect(s, &KremaSettings::RecentAppsExcludedChanged, recentApps, [s, recentApps] {
+        recentApps->setExcluded(s->recentAppsExcluded());
+    });
+    // The task model empties as Krema quits; the apps go on running.
+    connect(this, &QCoreApplication::aboutToQuit, recentApps, [s, recentApps] {
+        disconnect(recentApps, nullptr, s, nullptr);
+    });
 }
 
 void Application::setupAttentionReveal()

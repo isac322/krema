@@ -25,6 +25,7 @@ add_executable(krema_unit_tests
     test_drag_files.cpp
     test_offthread.cpp
     test_trash.cpp
+    test_dock_item_sources.cpp
     test_popup_placement.cpp
     test_app_menu_model.cpp
     test_media_owner.cpp
@@ -48,8 +49,14 @@ target_include_directories(krema_unit_tests PRIVATE
     ${CMAKE_SOURCE_DIR}/tests
 )
 
+krema_discover_grouped_tests(krema_unit_tests
+    GROUPS 3
+    SPEC "~[catch2-cleanup]~[sycoca]~[i18n]"
+    PROPERTIES TIMEOUT 120
+)
+# The application database and the language are read once per process.
+catch_discover_tests(krema_unit_tests TEST_SPEC "[sycoca],[i18n]")
 # The fatal-assertion regression needs both cases in the same process.
-catch_discover_tests(krema_unit_tests TEST_SPEC "~[catch2-cleanup]")
 add_test(NAME krema_catch2_cleanup
     COMMAND krema_unit_tests "[catch2-cleanup]" --order lex --rng-seed 1564808301
 )
@@ -62,7 +69,15 @@ if(KREMA_TEST_PYTHON_EXECUTABLE)
         COMMAND ${KREMA_TEST_PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_e2e_waits.py
     )
     set_tests_properties(krema_e2e_waits PROPERTIES TIMEOUT 30)
-    foreach(case MultiOutputDiscoveryAndFilterTests DynamicWorkqueueTests WorkerPoolTests PrivateSessionTests EventDrivenOraclePumpTests)
+    add_test(NAME krema_e2e_passed_tests
+        COMMAND ${KREMA_TEST_PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_passed_tests.py
+    )
+    set_tests_properties(krema_e2e_passed_tests PROPERTIES TIMEOUT 30)
+    add_test(NAME krema_e2e_distro_plan
+        COMMAND ${KREMA_TEST_PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_distro_plan.py
+    )
+    set_tests_properties(krema_e2e_distro_plan PROPERTIES TIMEOUT 30)
+    foreach(case MultiOutputDiscoveryAndFilterTests OneCaseTests PartTests DynamicWorkqueueTests WorkerPoolTests PrivateSessionTests EventDrivenOraclePumpTests)
         add_test(NAME krema_e2e_scheduling:${case}
             COMMAND ${KREMA_TEST_PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_e2e_scheduling.py ${case}
         )

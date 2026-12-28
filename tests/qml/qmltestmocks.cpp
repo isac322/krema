@@ -18,11 +18,23 @@
 namespace KremaQmlTest
 {
 
+namespace
+{
+constexpr int IsBackgroundRole = Qt::UserRole + 0x1100;
+// As in krema::DockItemsModel.
+constexpr int ExtraKindRole = Qt::UserRole + 0x1001;
+constexpr int FaceRole = Qt::UserRole + 0x1002;
+constexpr int CanReorderRole = Qt::UserRole + 0x1003;
+}
+
 MockTasksModel::MockTasksModel(QObject *parent)
     : QStandardItemModel(parent)
 {
     m_roleNames.insert(Qt::DisplayRole, QByteArrayLiteral("display"));
-    m_roleNames.insert(Qt::UserRole + 0x1100, QByteArrayLiteral("IsBackground"));
+    m_roleNames.insert(IsBackgroundRole, QByteArrayLiteral("IsBackground"));
+    m_roleNames.insert(ExtraKindRole, QByteArrayLiteral("ExtraKind"));
+    m_roleNames.insert(FaceRole, QByteArrayLiteral("Face"));
+    m_roleNames.insert(CanReorderRole, QByteArrayLiteral("CanReorder"));
     const QMetaEnum roles = QMetaEnum::fromType<MockAbstractTasksModel::AdditionalRoles>();
     for (int i = 0; i < roles.keyCount(); ++i) {
         m_roleNames.insert(roles.value(i), QByteArray(roles.key(i)));
@@ -38,7 +50,12 @@ QHash<int, QByteArray> MockTasksModel::roleNames() const
 
 QVariant MockTasksModel::data(const QModelIndex &index, int role) const
 {
-    return QStandardItemModel::data(index.isValid() ? index : this->index(0, 0), role);
+    const QModelIndex row = index.isValid() ? index : this->index(0, 0);
+    const QVariant value = QStandardItemModel::data(row, role);
+    if (role == ExtraKindRole && !value.isValid()) {
+        return QStandardItemModel::data(row, IsBackgroundRole).toBool() ? QStringLiteral("background") : QString();
+    }
+    return value;
 }
 
 int MockTasksModel::count() const

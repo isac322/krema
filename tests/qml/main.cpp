@@ -15,6 +15,7 @@
 #include "qmltestmocks.h"
 
 #include <KLocalizedQmlContext>
+#include <KLocalizedString>
 #include <QQmlEngine>
 #include <QtQuickTest>
 
@@ -25,6 +26,8 @@ class KremaQmlTestSetup : public QObject
 public Q_SLOTS:
     void applicationAvailable()
     {
+        // As in main(): without it every i18n() call warns.
+        KLocalizedString::setApplicationDomain(QByteArrayLiteral("krema"));
         KremaQmlTest::registerMockTypes();
     }
 

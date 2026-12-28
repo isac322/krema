@@ -9,9 +9,31 @@
 namespace krema
 {
 
-/// Shows a job's error as a notification, with file names in it as plain text.
+/// Shows an error as a notification, with file names in it as plain text.
 /// The body of a notification is markup, and KNotificationJobUiDelegate does
 /// not escape: a file called "<a href=...>" would show up as a link.
+inline void showPlainTextError(const QString &text, int code = KJob::UserDefinedError)
+{
+    // The delegate takes the text from its job, so give it one with the escaped text.
+    class EscapedJob : public KJob
+    {
+    public:
+        EscapedJob(const QString &text, int code)
+        {
+            setError(code);
+            setErrorText(text.toHtmlEscaped());
+        }
+        void start() override
+        {
+        }
+    };
+    EscapedJob escaped(text, code);
+    auto *delegate = new KNotificationJobUiDelegate;
+    escaped.setUiDelegate(delegate); // owns it
+    delegate->showErrorMessage();
+}
+
+/// Shows a job's error with showPlainTextError().
 class PlainTextErrors : public KNotificationJobUiDelegate
 {
 public:
@@ -22,23 +44,7 @@ public:
 
     void showErrorMessage() override
     {
-        // The delegate takes the text from its job, so give it one with the escaped text.
-        class EscapedJob : public KJob
-        {
-        public:
-            explicit EscapedJob(const KJob &failed)
-            {
-                setError(failed.error());
-                setErrorText(failed.errorString().toHtmlEscaped());
-            }
-            void start() override
-            {
-            }
-        };
-        EscapedJob escaped(*job());
-        auto *delegate = new KNotificationJobUiDelegate;
-        escaped.setUiDelegate(delegate); // owns it
-        delegate->showErrorMessage();
+        showPlainTextError(job()->errorString(), job()->error());
     }
 };
 

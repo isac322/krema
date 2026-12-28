@@ -26,7 +26,7 @@ from selenium.webdriver.remote.command import Command
 from krema_e2e import config, env, kwin
 from krema_e2e import input as inp
 from krema_e2e import preview as pv
-from krema_e2e.krema import Krema, Rect, has_state
+from krema_e2e.krema import PREVIEW_XPATH, Krema, Rect, has_state
 from krema_e2e.shortcuts import invoke_shortcut
 from krema_e2e.waits import wait_stable, wait_until
 from krema_e2e.windows import TestWindow, TestWindows
@@ -663,7 +663,7 @@ def test_qa_prev02_popup_geometry_after_a_hidden_first_read(krema: Krema, apps: 
     _open_group(apps, ["Alpha", "Beta"])
     krema.wait_for_item(APP)
     krema.move_away()
-    popup = krema.preview_popup()
+    popup = next(iter(krema.driver.find_elements("xpath", PREVIEW_XPATH)), None)
     assert popup is not None, "popup element must exist before its first show"
     assert not has_state(popup, "showing")
     # Setup, not an oracle: the first geometry read of the hidden popup. The
@@ -676,7 +676,7 @@ def test_qa_prev02_popup_geometry_after_a_hidden_first_read(krema: Krema, apps: 
     krema.hover_item(APP)
     wait_until(lambda: has_state(popup, "showing"), timeout=8, message="preview popup to show on hover")
     wait_until(lambda: len(krema.thumbnails()) == 2, timeout=8, message="two thumbnails")
-    surface = wait_stable(lambda: krema.surface_rect("preview"), duration=0.3)
+    surface = wait_stable(lambda: krema.surface_rect("preview"), duration=0.3, at_rest=krema.at_rest)
     assert surface is not None, f"preview surface in KWin: {krema.windows()}"
 
     if consumer == "element-origin":

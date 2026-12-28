@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Added **Undo** to the right-click menu of the Trash: it names what was dropped last and puts it back where it came from. If a file cannot go back, for example because a new one has its name, nothing is moved and a notification says why.
 - Added **Keep recently closed apps** to the Behavior settings: an app you did not pin keeps its icon after you close it. Click the icon to open the app again in the same place, drag it among the pinned apps to pin it, or drag it off to remove it. You choose how many stay and which apps never do. Off by default.
 
+### Changed
+
+- A dock that would come closer than 44 px to the ends of its screen edge now gets smaller icons, so that all of them fit and 44 px stay free on both sides; before, the ends of a dock that was too long left the screen. This also applies to a dock that only just fitted: on a 1920 px wide screen, 36 icons of 48 px with 4 px spacing now have 46 px. After the update such docks look smaller, all others stay as they are. To go back, choose **Settings > Size & Zoom > Too many icons > Keep their size** (#169)
+
 ### Fixed
 
 - Fixed a neighbor being picked instead of the app under the pointer, near the divider and in a dock that nearly fills its screen

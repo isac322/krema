@@ -28,7 +28,10 @@
 
 #include <QQmlEngine>
 #include <QScreen>
+#include <QTimer>
 #include <QtQml>
+
+#include <utility>
 
 Q_LOGGING_CATEGORY(lcDockView, "krema.shell.dockview", QtInfoMsg)
 
@@ -84,6 +87,7 @@ void DockView::initialize(QAbstractItemModel *tasksModel,
 
     // Store edge for QML access (must be set before QML loading)
     m_edge = edge;
+    m_iconSize = fittedIconSize();
 
     // Create visibility controller (manages show/hide logic for all modes)
     m_visibilityController = new DockVisibilityController(m_platform.get(), tasksModel, virtualDesktopInfo, activityInfo, this, this);
@@ -132,7 +136,8 @@ void DockView::initialize(QAbstractItemModel *tasksModel,
         return;
     }
 
-    // Set initial window size
+    // Set initial window size, for the row the QML just reported
+    fitIcons();
     updateSize();
 
     // React to screen changes (e.g. DPMS off/on replaces QScreen objects)
@@ -154,7 +159,29 @@ void DockView::initialize(QAbstractItemModel *tasksModel,
     // own (the probe carries it; it follows the dock surface onto the screen).
     applyMarginReference();
 
-    show();
+    fitIcons();
+    if (!m_fitWatcher || !m_fitWatcher->isAvailable() || !m_fitWatcher->output(targetScreen ? targetScreen->name() : QString()).geometry.isEmpty()) {
+        show();
+        return;
+    }
+    // A long dock comes up once the panels beside it are known, or its icons
+    // would change their size right after. KWin answers within a few
+    // milliseconds; one that does not must not keep the dock away.
+    m_awaitingPanels = true;
+    connect(m_fitWatcher.get(), &KWinPanelWatcher::panelsChanged, this, &DockView::endPanelWait);
+    connect(m_fitWatcher.get(), &KWinPanelWatcher::availableChanged, this, &DockView::endPanelWait);
+    QTimer::singleShot(firstReportTimeoutMs, this, &DockView::endPanelWait);
+}
+
+void DockView::endPanelWait()
+{
+    if (!std::exchange(m_awaitingPanels, false)) {
+        return;
+    }
+    fitIcons();
+    if (m_shown) {
+        show();
+    }
 }
 
 QColor DockView::backgroundColor() const
@@ -261,7 +288,8 @@ void DockView::applyMarginReference()
         connect(m_panelWatcher.get(), &KWinPanelWatcher::panelsChanged, this, &DockView::refreshPanelInset);
         connect(m_panelWatcher.get(), &KWinPanelWatcher::availableChanged, this, &DockView::applyMarginReference);
     } else if (!wanted && m_panelWatcher) {
-        disconnect(m_panelWatcher.get(), nullptr, this, nullptr);
+        disconnect(m_panelWatcher.get(), &KWinPanelWatcher::panelsChanged, this, &DockView::refreshPanelInset);
+        disconnect(m_panelWatcher.get(), &KWinPanelWatcher::availableChanged, this, &DockView::applyMarginReference);
         m_panelWatcher.reset();
     }
 
@@ -271,6 +299,7 @@ void DockView::applyMarginReference()
     // The reservation moved between the dock surface and the probe even
     // when the inset did not change.
     refreshFloatingPadding();
+    scheduleFit();
 }
 
 void DockView::refreshPanelInset()
@@ -359,7 +388,113 @@ int DockView::tooltipReserve() const
 
 int DockView::iconSize() const
 {
-    return m_screenSettings ? m_screenSettings->iconSize() : m_settings->iconSize();
+    return m_iconSize;
+}
+
+int DockView::surfaceLength() const
+{
+    const QSize size = screen() ? screen()->geometry().size() : QSize();
+    const int screenLength = isVertical() ? size.height() : size.width();
+    return m_grantedLength > 0 ? std::min(m_grantedLength, screenLength) : screenLength;
+}
+
+int DockView::clearLength() const
+{
+    const int length = surfaceLength();
+    if (!m_fitWatcher || !ignoresPanels() || !screen()) {
+        return length;
+    }
+    const auto panels = m_fitWatcher->output(screen()->name());
+    if (panels.free.isEmpty()) {
+        return length;
+    }
+    const QMargins reserved(panels.free.left() - panels.geometry.left(),
+                            panels.free.top() - panels.geometry.top(),
+                            panels.geometry.right() - panels.free.right(),
+                            panels.geometry.bottom() - panels.free.bottom());
+    return length - 2 * (isVertical() ? std::max(reserved.top(), reserved.bottom()) : std::max(reserved.left(), reserved.right()));
+}
+
+int DockView::fittedIconSize() const
+{
+    const int wanted = m_screenSettings ? m_screenSettings->iconSize() : m_settings->iconSize();
+    if (!m_settings->shrinkToFit() || m_rowSlots == 0) {
+        return wanted;
+    }
+    return krema::fittingIconSize(wanted, m_rowSlots, m_rowSpacing, m_rowSeparator, s_padding, clearLength());
+}
+
+bool DockView::ignoresPanels() const
+{
+    return isPanelRelative() || m_visibilityController->mode() != static_cast<int>(DockPlatform::VisibilityMode::AlwaysVisible);
+}
+
+void DockView::watchPanelsForFit()
+{
+    // A dock over no more than half of its edge has room beside panels up to a
+    // quarter of the screen thick.
+    const int wantedSize = m_screenSettings ? m_screenSettings->iconSize() : m_settings->iconSize();
+    const bool wanted = m_settings->shrinkToFit() && ignoresPanels() && m_rowSlots > 0
+        && krema::fittingIconSize(wantedSize, m_rowSlots, m_rowSpacing, m_rowSeparator, s_padding, surfaceLength() / 2) < wantedSize;
+    if (wanted && !m_fitWatcher) {
+        m_fitWatcher = KWinPanelWatcher::acquire();
+        KWinPanelWatcher::keepUntilQuit();
+        connect(m_fitWatcher.get(), &KWinPanelWatcher::panelsChanged, this, &DockView::scheduleFit);
+    }
+    m_platform->setLengthProbed(wanted);
+}
+
+void DockView::fitIcons()
+{
+    watchPanelsForFit();
+    const int size = fittedIconSize();
+    if (m_iconSize != size) {
+        m_iconSize = size;
+        updateSize();
+        Q_EMIT iconSizeChanged();
+    }
+}
+
+void DockView::scheduleFit()
+{
+    if (!m_fitScheduled) {
+        m_fitScheduled = true;
+        QMetaObject::invokeMethod(
+            this,
+            [this] {
+                m_fitScheduled = false;
+                if (!m_fitHeld) {
+                    fitIcons();
+                }
+            },
+            Qt::QueuedConnection);
+    }
+}
+
+void DockView::holdFit(bool hold)
+{
+    m_fitHeld = hold;
+    if (!hold) {
+        scheduleFit();
+    }
+}
+
+void DockView::resizeEvent(QResizeEvent *event)
+{
+    QQuickView::resizeEvent(event);
+    // The depth is Krema's own choice; the length is the compositor's.
+    if (const int length = isVertical() ? height() : width(); m_grantedLength != length) {
+        m_grantedLength = length;
+        scheduleFit();
+    }
+}
+
+void DockView::setRow(int slots, int spacing, int separator)
+{
+    m_rowSlots = slots;
+    m_rowSpacing = spacing;
+    m_rowSeparator = separator;
+    scheduleFit();
 }
 
 int DockView::edge() const
@@ -449,7 +584,12 @@ void DockView::setEdge(DockPlatform::Edge edge)
     if (m_edge == edge) {
         return;
     }
+    const bool wasVertical = isVertical();
     m_edge = edge;
+    if (isVertical() != wasVertical) {
+        m_grantedLength = 0;
+    }
+    fitIcons();
     updateSize();
     // The inset is per edge; this may resize again and emit floatingPaddingChanged.
     refreshPanelInset();
@@ -527,7 +667,7 @@ QVariantMap DockView::zoomLayout(int count,
 
 void DockView::updateSize()
 {
-    const int iconSize = this->iconSize();
+    const int iconSize = m_iconSize;
     const double maxZoom = maxZoomFactor();
     // Allocate the largest edge distance seen during a displayed transition;
     // the QML panel itself follows displayedEdgeDistance independently.
@@ -544,15 +684,13 @@ void DockView::updateSize()
     }
 
     if (isVertical()) {
-        // Vertical dock: h becomes width, screen height becomes height
-        setWidth(h);
-        setHeight(screenGeo.height());
+        // Vertical dock: h becomes width
+        resize(h, surfaceLength());
         // Layer-shell: 0 on double-anchored axis (Top+Bottom) lets compositor decide
         m_platform->setSize(QSize(h, 0));
     } else {
-        // Horizontal dock: screen width becomes width, h becomes height
-        setWidth(screenGeo.width());
-        setHeight(h);
+        // Horizontal dock: h becomes height
+        resize(surfaceLength(), h);
         // Layer-shell: 0 on double-anchored axis (Left+Right) lets compositor decide
         m_platform->setSize(QSize(0, h));
     }
@@ -623,7 +761,7 @@ void DockView::setShown(bool shown)
         if (!m_hider->isPending()) {
             m_hider->hide();
         }
-    } else if (!m_recreating) { // else shown once that is done
+    } else if (!m_recreating && !m_awaitingPanels) { // else shown once that is done
         m_hider->cancel();
         show();
     }
@@ -640,6 +778,10 @@ void DockView::recreateSurface()
     m_recreating = true;
     m_hider->hide([this]() {
         m_recreating = false;
+        m_awaitingPanels = false;
+        // The new surface gets a length of its own.
+        m_grantedLength = 0;
+        fitIcons();
         updateSize();
         refreshPanelInset();
         applyBackgroundStyle();
@@ -666,6 +808,11 @@ void DockView::handleScreenGeometryChanged()
         return;
     }
 
+    if (!isVisible()) {
+        // Nobody resizes a hidden dock along with its screen.
+        m_grantedLength = 0;
+    }
+    fitIcons();
     updateSize();
     refreshPanelInset();
     applyBackgroundStyle();

@@ -224,7 +224,7 @@ private:
 
 QString report(const QString &geometry, const QString &anchor = QStringLiteral("null"), const QString &panels = QStringLiteral("[]"))
 {
-    return QStringLiteral(R"({"A":{"geometry":%1,"anchor":%2,"panels":%3}})").arg(geometry, anchor, panels);
+    return QStringLiteral(R"({"A":{"geometry":%1,"free":%1,"anchor":%2,"panels":%3}})").arg(geometry, anchor, panels);
 }
 
 } // namespace panelwatcher
@@ -236,12 +236,22 @@ TEST_CASE("Only the KWin that runs the script can report the pointer and panels"
     auto kwin = std::make_unique<FakeKWin>(QStringLiteral("kwin-1"));
     Peer other(QStringLiteral("other"));
     const auto watcher = krema::KWinPanelWatcher::acquire();
+    // Replaces the script that is still loading.
+    FakeScript tracking(&kwin->scripting(), 1);
+    REQUIRE(kwin->bus().registerObject(QStringLiteral("/Scripting/Script1"), &tracking, QDBusConnection::ExportScriptableSlots));
+    const auto cursorTracking = watcher->trackCursor();
     QSignalSpy panelsChanged(watcher.get(), &krema::KWinPanelWatcher::panelsChanged);
     QSignalSpy cursorMoved(watcher.get(), &krema::KWinPanelWatcher::cursorMoved);
 
     // Not before KWin has accepted the script either.
     CHECK(other.moveCursor(1, 1).type() == QDBusError::AccessDenied);
-    REQUIRE(kwin->waitForScript());
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            return tracking.running;
+        },
+        kTimeoutMs));
+    CHECK_FALSE(kwin->scriptRunning());
+    CHECK(kwin->scripting().unloaded == kwin->scripting().plugins.first(1));
 
     const QString good = report(QStringLiteral("[0,0,800,600]"));
     const QString forged = report(QStringLiteral("[0,0,100,100]"));
@@ -300,6 +310,7 @@ TEST_CASE("Only the KWin that runs the script can report the pointer and panels"
 TEST_CASE("Docks fall back while KWin is gone and until its new script reports", "[panel-watcher]")
 {
     const auto watcher = krema::KWinPanelWatcher::acquire();
+    const auto cursorTracking = watcher->trackCursor();
     auto kwin = std::make_unique<FakeKWin>(QStringLiteral("kwin-5"));
     REQUIRE(kwin->waitForScript());
     const QString good = report(QStringLiteral("[0,0,800,600]"));
@@ -348,6 +359,38 @@ TEST_CASE("Docks fall back while KWin is gone and until its new script reports",
     REQUIRE(waitForTold({false, true}));
 }
 
+TEST_CASE("The script follows the pointer only for those that hold a token", "[panel-watcher]")
+{
+    const auto follows = [](FakeKWin &kwin) {
+        QFile file(kwin.scripting().files.last());
+        REQUIRE(file.open(QIODevice::ReadOnly));
+        return file.readAll().contains("var trackCursor = true;");
+    };
+    const auto watcher = krema::KWinPanelWatcher::acquire();
+    auto token = watcher->trackCursor();
+    auto kwin = std::make_unique<FakeKWin>(QStringLiteral("kwin-11"));
+    REQUIRE(kwin->waitForScript());
+    CHECK(follows(*kwin));
+
+    // Docks that are rebuilt: no reload.
+    token.reset();
+    token = watcher->trackCursor();
+    QTest::qWait(100);
+    CHECK(kwin->scripting().loads == 1);
+
+    // KWin restarts after the last one left.
+    kwin.reset();
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            return !watcher->isAvailable();
+        },
+        kTimeoutMs));
+    token.reset();
+    kwin = std::make_unique<FakeKWin>(QStringLiteral("kwin-12"));
+    REQUIRE(kwin->waitForScript());
+    CHECK_FALSE(follows(*kwin));
+}
+
 TEST_CASE("Outdated owner notifications do not load the script again", "[panel-watcher]")
 {
     // The same position as after changes queued during construction: KWin is
@@ -387,8 +430,9 @@ TEST_CASE("Outdated owner notifications do not load the script again", "[panel-w
 
 TEST_CASE("A KWin that lost its name is refused before the new owner is known", "[panel-watcher]")
 {
-    FakeKWin kwin(QStringLiteral("kwin-10"));
     const auto watcher = krema::KWinPanelWatcher::acquire();
+    const auto cursorTracking = watcher->trackCursor();
+    FakeKWin kwin(QStringLiteral("kwin-10"));
     REQUIRE(kwin.waitForScript());
     REQUIRE_FALSE(kwin.moveCursor(10, 20).isValid());
     QSignalSpy cursorMoved(watcher.get(), &krema::KWinPanelWatcher::cursorMoved);
@@ -482,6 +526,7 @@ TEST_CASE("A malformed or out of range report changes nothing", "[panel-watcher]
     // Krema first, then KWin. Also lets KWin go first at the end: unloading
     // waits for an answer that this thread could not give.
     const auto watcher = krema::KWinPanelWatcher::acquire();
+    const auto cursorTracking = watcher->trackCursor();
     FakeKWin kwin(QStringLiteral("kwin-4"));
     REQUIRE(kwin.waitForScript());
 
@@ -505,7 +550,8 @@ TEST_CASE("A malformed or out of range report changes nothing", "[panel-watcher]
         QStringLiteral("{\"A\":null}"),
         QStringLiteral("{\"A\":{\"geometry\":[0,0,800,600]}}"),
         // One bad output spoils the report, whatever the order.
-        QStringLiteral(R"({"A":{"geometry":[0,0,8,8],"anchor":null,"panels":[]},"B":{"geometry":[0,0,1e9,8],"anchor":null,"panels":[]}})"),
+        QStringLiteral(
+            R"({"A":{"geometry":[0,0,8,8],"free":[0,0,8,8],"anchor":null,"panels":[]},"B":{"geometry":[0,0,1e9,8],"free":[0,0,8,8],"anchor":null,"panels":[]}})"),
         report(screen, none, QStringLiteral("{}")),
         report(screen, none, QStringLiteral("[null]")),
     };
@@ -552,6 +598,7 @@ TEST_CASE("A malformed or out of range report changes nothing", "[panel-watcher]
 TEST_CASE("Only KWin gets the rectangle to watch, and only as the answer to its latest report", "[panel-watcher]")
 {
     const auto watcher = krema::KWinPanelWatcher::acquire();
+    const auto cursorTracking = watcher->trackCursor();
     FakeKWin kwin(QStringLiteral("kwin-5"));
     Peer other(QStringLiteral("other-5"));
     REQUIRE(kwin.waitForScript());

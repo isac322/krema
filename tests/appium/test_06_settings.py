@@ -1261,6 +1261,56 @@ def test_set033_pulling_the_curve_changes_the_spread_live_and_persists(krema: Kr
     assert drawn[mid].width >= base * 7.6, f"eight times the size: {drawn[mid]} (rest {base})"
 
 
+# ------------------------------------------------------------------- SET-037
+
+FULL_DOCK = "Too many icons"
+KEEP_SIZE, SHRINK = "Keep their size - the ends of the dock leave the screen", "Shrink to fit the screen"
+
+
+@pytest.mark.kremarc(
+    {
+        "PinnedLaunchers": [kcfg.launcher(i) for i in (env.TEST_APP2_ID, "org.kde.kwrite", "org.kde.kfind", "qt6-designer")],
+        # Six icons, five gaps and the one between the zones: 961 px of 1024.
+        "IconSize": 96,
+        "IconSpacing": 64,
+        "SeparateLaunchers": True,
+        "PreviewEnabled": False,
+    }
+)
+def test_set037_a_dock_too_long_for_its_screen_shrinks_live(krema: Krema, apps: TestWindows) -> None:
+    apps.open("Alpha")
+    krema.wait_for_item("Alpha")
+    open_settings(krema)
+    open_page(krema, "Size & Zoom")
+
+    def config() -> str | None:
+        return config_value(krema, "ShrinkToFit")
+
+    def dock_length() -> tuple[int, int]:
+        """Icon size and length of the row along the dock."""
+        krema.move_away()
+        rects = wait_stable(lambda: [Rect.of(e) for e in krema.items()], duration=0.3)
+        return rects[0].width, rects[-1].x + rects[-1].width - rects[0].x
+
+    # On by default.
+    assert card_names(krema, FULL_DOCK) == [SHRINK, KEEP_SIZE]
+    assert current_card(krema, FULL_DOCK) == SHRINK
+    assert config() is None
+    fitted, fitted_length = dock_length()
+    room = W - 2 * 44 - 16
+    assert fitted < 96 and fitted_length <= room, f"{fitted} px icons over {fitted_length} px do not fit into {room} px"
+
+    pick(krema, FULL_DOCK, KEEP_SIZE)
+    wait_until(lambda: config() == "false", message="kremarc ShrinkToFit=false")
+    size, length = dock_length()
+    assert size == 96
+    assert length > room, f"fixture: {length} px"
+
+    inp.key("ctrl", "z")
+    wait_until(lambda: current_card(krema, FULL_DOCK) == SHRINK and config() in ("true", None), message="undo")
+    assert dock_length() == (fitted, fitted_length)
+
+
 # ------------------------------------------------------------------- SET-011
 ZOOM_IN_DURATION = f"{SETTINGS}//slider[@name='Zoom-in duration']"
 ZOOM_OUT_EASING = "Zoom-out easing"

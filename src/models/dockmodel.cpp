@@ -829,7 +829,11 @@ void DockModel::scheduleTaskPartition()
     if (m_partitionPending || m_reconcilingPartition) {
         return;
     }
+    const bool settled = rowsSettled();
     m_partitionPending = true;
+    if (settled) {
+        Q_EMIT rowsSettledChanged();
+    }
     QMetaObject::invokeMethod(
         this,
         [this] {
@@ -842,6 +846,7 @@ void DockModel::scheduleTaskPartition()
                 return;
             }
             reconcileTaskPartition();
+            Q_EMIT rowsSettledChanged();
         },
         Qt::QueuedConnection);
 }
@@ -858,7 +863,13 @@ void DockModel::settleRows()
 {
     if (m_rowHolds == 0 && std::exchange(m_partitionPending, false)) {
         reconcileTaskPartition();
+        Q_EMIT rowsSettledChanged();
     }
+}
+
+bool DockModel::rowsSettled() const
+{
+    return !m_partitionPending && !m_partitionHeld;
 }
 
 void DockModel::reconcileTaskPartition()

@@ -69,6 +69,9 @@ Kirigami.AbstractApplicationWindow {
             settings: [
                 { name: i18n("Icon size"), keys: ["IconSize"], words: [i18nc("search keywords", "bigger, smaller, large, small, dock size, height")] },
                 { name: i18n("Icon spacing"), keys: ["IconSpacing"], words: [i18nc("search keywords", "gap, distance, padding, between icons")] },
+                { name: i18n("Too many icons"), keys: ["ShrinkToFit"],
+                    words: [i18n("Keep their size"), i18n("Shrink to fit the screen"),
+                        i18nc("search keywords", "full, crowded, long, overflow, cut off, automatic icon size")] },
                 { name: i18n("Zoom factor"), keys: ["MaxZoomFactor"], words: [i18nc("search keywords", "magnification, magnify, hover, enlarge")] },
                 { name: i18n("Zoom style"), keys: ["ZoomStyle"],
                     words: [i18n("Neighbors move aside"), i18n("Icons overlap"), i18nc("search keywords", "parabolic, in place, magnification")] },

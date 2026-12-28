@@ -68,6 +68,16 @@ Item {
         ? DockSettings.iconSpacing + taskZoneSeparatorThickness : 0
     property string hoveredName: ""
 
+    // The row for DockView to fit the icon size to.
+    readonly property int _slotCount: dockRepeater.count + (appMenuButton ? 1 : 0)
+    on_SlotCountChanged: _reportRow()
+    onTaskZoneGapChanged: _reportRow()
+    readonly property int _iconSpacing: DockSettings.iconSpacing
+    on_IconSpacingChanged: _reportRow()
+    function _reportRow() {
+        DockView.setRow(_slotCount, _iconSpacing, taskZoneGap)
+    }
+
     // --- App menu button ---
     // Not a task: it lives beside the task repeater, never in the task index
     // space (hoveredIndex stays -1 on it), and only takes a zoom slot.
@@ -1828,8 +1838,10 @@ Item {
             Qt.callLater(function() { animationsReady = true })
         }
 
+        // Only the length glides. The icons take their size at once, and the
+        // thickness with them, or they would leave their edge for a moment.
         Behavior on width {
-            enabled: dockPanel.animationsReady && !root._dropping
+            enabled: dockPanel.animationsReady && !root._dropping && !DockView.isVertical
             NumberAnimation {
                 duration: Kirigami.Units.longDuration
                 easing.type: Easing.InOutQuad
@@ -1959,7 +1971,7 @@ Item {
         readonly property var zoomLayout: zoomLayoutAt(zoomCursor, zoomAmount)
         function zoomLayoutAt(cursor, amount) {
             return DockView.zoomLayout(
-                dockRepeater.count + (root.appMenuButton ? 1 : 0), _restStart,
+                root._slotCount, _restStart,
                 root._iconSize, DockSettings.iconSpacing,
                 root.taskZoneBoundary < 0 ? -1 : root.taskZoneBoundary + root._leadingSlots, root.taskZoneGap,
                 0, DockView.isVertical ? height : width,

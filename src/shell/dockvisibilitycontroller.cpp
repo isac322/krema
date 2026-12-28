@@ -602,8 +602,14 @@ void DockVisibilityController::updateEdgeTriggerWatcher()
         connect(m_edgeWatcher.get(), &KWinPanelWatcher::panelsChanged, this, &DockVisibilityController::checkCursorAtEdge);
         connect(m_edgeWatcher.get(), &KWinPanelWatcher::availableChanged, this, &DockVisibilityController::updateEdgeTriggerWatcher);
     }
-    const bool want = m_mode != DockPlatform::VisibilityMode::AlwaysVisible && m_edgeInset > 0 && m_revealTriggerLocation == 0 && m_edgeWatcher
-        && m_edgeWatcher->isAvailable() && m_dockWindow && m_dockWindow->isVisible();
+    const bool reveals = m_mode != DockPlatform::VisibilityMode::AlwaysVisible && m_edgeInset > 0 && m_revealTriggerLocation == 0 && m_edgeWatcher
+        && m_dockWindow && m_dockWindow->isVisible();
+    if (!reveals) {
+        m_cursorTracking.reset();
+    } else if (!m_cursorTracking) {
+        m_cursorTracking = m_edgeWatcher->trackCursor();
+    }
+    const bool want = reveals && m_edgeWatcher->isAvailable();
     const bool wasActive = isExternalEdgeTriggerActive();
     if (want && !m_watchingEdge) {
         m_watchingEdge = true;

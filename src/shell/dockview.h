@@ -45,7 +45,8 @@ class DockView : public QQuickView
     Q_PROPERTY(qreal displayedEdgeDistance READ displayedEdgeDistance WRITE setDisplayedEdgeDistance NOTIFY displayedEdgeDistanceChanged)
     Q_PROPERTY(int shadowOverflow READ shadowOverflow NOTIFY shadowOverflowChanged)
     Q_PROPERTY(int iconCacheVersion READ iconCacheVersion NOTIFY iconCacheVersionChanged)
-    /// The icon size of this dock's screen (per-screen override or global).
+    /// The icon size of this dock's screen (per-screen override or global), or
+    /// with ShrinkToFit as much of it as fits (krema::fittingIconSize()).
     Q_PROPERTY(int iconSize READ iconSize NOTIFY iconSizeChanged)
     /// The zoom factor of this dock's screen (per-screen override or global),
     /// or as much of it as fits on the screen (krema::fittingZoomFactor()).
@@ -68,6 +69,10 @@ class DockView : public QQuickView
     Q_PROPERTY(QQuickItem *dragLayer READ dragLayer NOTIFY dragLayerChanged)
 
 public:
+    /// How long the first show of a long dock waits for KWin's report of the
+    /// panels. Tests set it where they depend on that report.
+    static inline int firstReportTimeoutMs = 300;
+
     explicit DockView(std::unique_ptr<DockPlatform> platform, KremaSettings *settings, QWindow *parent = nullptr);
     ~DockView() override;
 
@@ -119,6 +124,19 @@ public:
 
     /// Recalculate surface size (called when iconSize/maxZoomFactor change).
     void updateSize();
+
+    /// Follow a change of what the icon size depends on, once per event-loop
+    /// turn: undo changes several settings, and a window takes the place of its
+    /// launcher in two steps. Every resize moves the maximized windows beside a
+    /// dock that reserves its space.
+    void scheduleFit();
+    /// Wait while the row is about to change again: a reopened app is there
+    /// twice until its window has taken the place of its icon.
+    void holdFit(bool hold);
+
+    /// The row that has to fit on the screen: its icons, the spacing between
+    /// them and the extra gap between its zones.
+    Q_INVOKABLE void setRow(int slots, int spacing, int separator);
 
     /// Re-apply a changed floating gap (Floating, margin, or panel inset):
     /// resize the surface, reflow the input region and reservation, and emit
@@ -215,6 +233,7 @@ Q_SIGNALS:
 
 protected:
     bool event(QEvent *event) override;
+    void resizeEvent(QResizeEvent *event) override;
 
 private:
     void updateCompositorEffects();
@@ -243,6 +262,7 @@ private:
     WindowHider *m_hider;
     bool m_shown = true;
     bool m_recreating = false;
+    bool m_awaitingPanels = false; // not shown yet, see initialize()
     KremaSettings *m_settings = nullptr;
     ScreenSettings *m_screenSettings = nullptr;
     DockVisibilityController *m_visibilityController = nullptr;
@@ -251,6 +271,29 @@ private:
     int m_iconCacheVersion = 0;
     int m_sideTooltipReserve = 0;
     qreal m_appliedZoomFactor = 0; // maxZoomFactor() at the last updateSize()
+    /// Length of the dock's surface: what the compositor granted beside the
+    /// panels on the other edges, or until then the length of the screen.
+    [[nodiscard]] int surfaceLength() const;
+    /// The part of it, around its middle, that is clear of those panels: a dock
+    /// that ignores their reservations reaches under them.
+    [[nodiscard]] int clearLength() const;
+    /// The surface keeps the whole length and reaches under those panels.
+    [[nodiscard]] bool ignoresPanels() const;
+    /// Watch those panels only for a dock that they could make too long.
+    void watchPanelsForFit();
+    [[nodiscard]] int fittedIconSize() const;
+    void fitIcons();
+    void endPanelWait();
+
+    // Set once it was needed, see watchPanelsForFit().
+    std::shared_ptr<KWinPanelWatcher> m_fitWatcher;
+    int m_iconSize = 0;
+    int m_grantedLength = 0; // 0: not known yet
+    bool m_fitScheduled = false;
+    bool m_fitHeld = false;
+    int m_rowSlots = 0;
+    int m_rowSpacing = 0;
+    int m_rowSeparator = 0;
     DockPlatform::Edge m_edge = DockPlatform::Edge::Bottom;
     std::shared_ptr<KWinPanelWatcher> m_panelWatcher;
     QMetaObject::Connection m_screenGeometryConnection;

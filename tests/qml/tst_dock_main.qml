@@ -895,7 +895,11 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             const rows = []
             for (const e of dockEdges())
                 for (const [zoom, full, icon, spread, spacing] of [[1.8, true, 48, 1.2, 4], [2.2, false, 48, 1.2, 4], [8, true, 48, 1.2, 4], [2, true, 96, 2.4, 4], [8, false, 96, 0.6, 0]])
-                    rows.push({ tag: e.tag + "-" + icon + "px-" + zoom + "x" + (full ? "-full" : ""), edge: e.edge, zoom: zoom, full: full, icon: icon, spread: spread, spacing: spacing })
+                    rows.push({ tag: e.tag + "-" + icon + "px-" + zoom + "x" + (full ? "-full" : ""), edge: e.edge, zoom: zoom, icon: icon, set: icon, spread: spread, spacing: spacing, room: full ? 30 : 0 })
+            // Too long for the screen with the set size: smaller icons, and 44 px
+            // free at both ends.
+            for (const e of dockEdges())
+                rows.push({ tag: e.tag + "-shrunk", edge: e.edge, zoom: 2, icon: 80, set: 96, spread: 2.4, spacing: 4, room: 88 })
             return rows
         }
 
@@ -906,11 +910,11 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             const depth = DockView.surfaceHeight(data.icon, 8, data.zoom, vertical ? 278 : 36, 8)
             const count = 10
             // Icons, spacing, separator and padding of the panel, and some room.
-            const length = data.full ? (count + 2) * (data.icon + data.spacing) + 1 + 16 + 30 : 1600
+            const length = data.room ? (count + 2) * (data.icon + data.spacing) + 1 + 16 + data.room : 1600
             root.width = vertical ? depth : length
             root.height = vertical ? length : depth
             DockView.edge = data.edge
-            Object.assign(DockSettings, { iconSize: data.icon, iconSpacing: data.spacing, maxZoomFactor: data.zoom, zoomSpreadFactor: data.spread, zoomAnimationPreset: 3,
+            Object.assign(DockSettings, { iconSize: data.set, iconSpacing: data.spacing, maxZoomFactor: data.zoom, zoomSpreadFactor: data.spread, zoomAnimationPreset: 3,
                 previewEnabled: false, separateLaunchers: true, appMenuEnabled: true, appMenuPosition: 0 })
             for (let i = 0; i < count; ++i)
                 addTasks(["App" + i], { IsWindow: i >= 4, IsLauncher: i < 4 })
@@ -919,6 +923,7 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             const dock = makeDock(count + 1)
             tryVerify(() => dock.appMenuButton !== null && !dock.appMenuButton.appearing, 2000)
             compare(dock.taskZoneBoundary, 4)
+            DockView.fittedIconSize = data.icon
             wait(Kirigami.Units.longDuration + 50)
 
             const entries = [dock.appMenuButton].concat(items(dock))
@@ -948,6 +953,42 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
                 settleDeferredCallbacks()
                 compare(entries.indexOf(dock.hoveredItem), expected, "at rest at " + position)
             }
+        }
+
+        // What DockView fits the icon size to: every icon with the app menu
+        // button and the Trash, and the separator.
+        function test_reportsTheRowThatHasToFit() {
+            Object.assign(DockSettings, { iconSpacing: 4, separateLaunchers: true, appMenuEnabled: true, previewEnabled: false })
+            addTasks(["A", "B"], { IsWindow: false, IsLauncher: true })
+            addTasks(["C"])
+            DockModel.pinnedTaskCount = 2
+            DockModel.showTrash(3)
+            makeDock(4)
+            tryVerify(() => DockView.row?.slots === 5)
+            compare(DockView.row, { slots: 5, spacing: 4, separator: 5 })
+            DockSettings.iconSpacing = 10
+            compare(DockView.row, { slots: 5, spacing: 10, separator: 11 })
+        }
+
+        // The icons change size at once, so the panel's thickness does too: on
+        // the right and bottom edges they hang on its inner side.
+        function test_thicknessFollowsTheIconsAtOnce_data() {
+            return dockEdges()
+        }
+
+        function test_thicknessFollowsTheIconsAtOnce(data) {
+            DockView.edge = data.edge
+            Object.assign(DockSettings, { iconSize: 64, previewEnabled: false })
+            addTasks(["A", "B", "C"])
+            const dock = makeDock(3)
+            const panel = items(dock)[1].parent.parent
+            verify(panel.zoomAmount !== undefined)
+            wait(Kirigami.Units.longDuration + 50)
+            const vertical = data.edge >= 2
+            const thickness = () => vertical ? panel.width : panel.height
+            const before = thickness()
+            DockSettings.iconSize = 40
+            compare(thickness(), before - 24)
         }
 
         // The whole magnified icon takes the pointer, out to its far end, and

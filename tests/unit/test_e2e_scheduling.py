@@ -351,6 +351,82 @@ class OneCaseTests(unittest.TestCase):
         self.assertEqual(len((queue / "timings").read_text(encoding="utf-8").splitlines()), 7)
 
 
+class PartTests(unittest.TestCase):
+    """--part, whose parts run in jobs that know nothing of each other."""
+
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.suite = _write_suite(self.root)
+
+    def collect(self, *args: str, **extra_env: str) -> list[str]:
+        res = _run_pytest(self.suite, ["--collect-only", "-q", *args], extra_env)
+        self.assertIn(res.returncode, (0, 5), res.stderr + res.stdout)  # 5: no tests
+        return [line for line in res.stdout.splitlines() if "::" in line]
+
+    def test_the_parts_are_the_whole_suite(self) -> None:
+        for args in ([], ["--one-case"], ["-k", "b_param"]):
+            whole = self.collect(*args)
+            for count in (1, 2, 3):
+                with self.subTest(args, count=count):
+                    parts = [self.collect(*args, "--part", f"{n}/{count}") for n in range(1, count + 1)]
+                    self.assertEqual(sorted(test for part in parts for test in part), sorted(whole))
+                    self.assertLessEqual(max(map(len, parts)) - min(map(len, parts)), 1)
+
+    def test_only_the_names_decide(self) -> None:
+        part = self.collect("--part", "1/2")
+        self.assertEqual(sorted(self.collect("test_beta.py", "test_alpha.py", "--part", "1/2")), sorted(part))
+        # Not the tests that do not match the outputs of the session either.
+        counts = [self.collect("--only-matching-outputs", "--part", "1/2", KREMA_E2E_OUTPUT_COUNT=str(n)) for n in (1, 2, 3, 4)]
+        self.assertEqual(sorted(test for tests in counts for test in tests), sorted(part))
+
+    def test_the_pool_runs_a_part(self) -> None:
+        """With 1 and more outputs, and tests that passed before."""
+        session = textwrap.dedent(
+            """\
+            local outputs=1
+            local -a args=()
+            if [[ "$1" != main ]]; then
+                outputs="$1"
+                args=(--only-matching-outputs)
+            fi
+            (cd suite && KREMA_E2E_OUTPUT_COUNT="$outputs" \\
+                "$PYTHON" -m pytest --part "$PART" --junitxml="$REPORTS/$1-$2.xml" "${args[@]}")
+            """
+        )
+        known = self.root / "known"
+        known.write_text("test_beta.py::test_b_param[0]\ntest_beta.py::test_b_param[1]\n", encoding="utf-8")
+        ran: list[str] = []
+        for n in (1, 2):
+            reports = self.root / f"reports-{n}"
+            reports.mkdir()
+            out = self.root / "outputs.txt"
+            self.assertEqual(_run_pytest(self.suite, ["--part", f"{n}/2", "--list-multi-outputs", str(out)], {}).returncode, 0)
+            counts = [line.split("\t") for line in out.read_text(encoding="utf-8").splitlines()]
+            queues = [f"{outputs}:{tests}" for outputs, tests in counts if outputs != "1"] + ["main:1"]
+            res = _run_pool(
+                self.root,
+                2,
+                session,
+                queues,
+                {"PYTHON": sys.executable, "REPORTS": str(reports), "PART": f"{n}/2", "KREMA_E2E_KNOWN": str(known)},
+            )
+            self.assertEqual(res.returncode, 0, res.stderr + res.stdout)
+            (self.root / "state").rename(self.root / f"state-{n}")
+            for report in reports.glob("*.xml"):
+                ran += [case for case, status in _junit_cases(report).items() if status == "passed"]
+        # Names as in the reports: test_alpha.TestGrouped::test_g1.
+        whole = {test.replace(".py", "").replace("::TestGrouped", ".TestGrouped") for test in self.collect()}
+        self.assertEqual(sorted(ran), sorted(whole - {"test_beta::test_b_param[0]", "test_beta::test_b_param[1]"}))
+
+    def test_refuses_a_part_that_does_not_exist(self) -> None:
+        for spec in ("0/2", "3/2", "1", "1/0"):
+            with self.subTest(spec):
+                res = _run_pytest(self.suite, ["--collect-only", "--part", spec], {})
+                self.assertEqual(res.returncode, 4, res.stderr + res.stdout)
+
+
 class DynamicWorkqueueTests(unittest.TestCase):
     def test_workqueue_partitions_items_bijectively_and_balances_fixture_teardowns(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

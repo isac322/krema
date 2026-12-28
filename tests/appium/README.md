@@ -170,7 +170,7 @@ source-built krema. Four workflows are involved:
   test function is a CTest test of its own.
 * `.github/workflows/distro-e2e.yml`: runs this suite against the packaged
   krema on each distro target, every night and before a release; a pull
-  request runs all of it on one target, one case of each test on a few and
+  request runs all of it on one target (in two jobs), one case of each test on a few and
   `test_smoke.py` on the others
   ([What a pull request runs](../distro/README.md#what-a-pull-request-runs)). It runs on
   `kwin_wayland --virtual` with an out-of-tree vgem (`setup-vgem.sh`;

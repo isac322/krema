@@ -63,10 +63,11 @@ class Inputs:
 
 
 def known(file: Path, inputs: Inputs) -> list[str]:
+    """``file`` may be several of them, one after the other."""
     if not file.is_file():
         return []
     lines = (line.split("\t", 1) for line in file.read_text(encoding="utf-8").splitlines())
-    return [test for digest, test in lines if digest == inputs.of(test.split("::", 1)[0])]
+    return list(dict.fromkeys(test for digest, test in lines if digest == inputs.of(test.split("::", 1)[0])))
 
 
 def add(file: Path, inputs: Inputs, queues: list[Path]) -> None:

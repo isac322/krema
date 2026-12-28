@@ -12,12 +12,30 @@ inputs:
   scope:
     description: "What to run (tests/distro/plan.py): full, one-case or smoke"
     required: true
+  part:
+    description: "Which half of the tests of the scope to run, 1/2 or 2/2; all of them by default"
+    required: false
   versions:
     description: "The minor versions of KWin and Qt the scope was chosen for; the target runs in full if it has others"
     required: false
 runs:
   using: composite
   steps:
+    # The two jobs of a target that runs in halves need names of their own.
+    - name: Name the results
+      id: names
+      shell: bash
+      env:
+        TARGET: ${{ inputs.target }}
+        PART: ${{ inputs.part }}
+      run: |
+        if [[ -z $PART ]]; then
+          printf '%s\n' "id=$TARGET" "title=$TARGET"
+        else
+          printf '%s\n' "id=$TARGET-${PART/\//of}" "title=$TARGET, part ${PART/\// of }" \
+            "other=$TARGET-$((3 - ${PART%/*}))of2"
+        fi >>"$GITHUB_OUTPUT"
+
     - name: Resolve ccache key
       id: ccache
       shell: bash
@@ -54,13 +72,41 @@ runs:
     # installed packages, its own files) is not run again: a push to the tests,
     # a merge of master that changed other things or a second attempt runs only
     # the rest. Every other event runs all.
+    # A new or renamed test moves others to the other half, so each half also
+    # needs the list of the other one. Both lists have the same path, which is
+    # part of a cache's identity.
+    - name: Restore passed tests of the other half
+      if: github.event_name == 'pull_request' && inputs.part
+      uses: actions/cache/restore@v6
+      with:
+        path: ${{ runner.temp }}/passed
+        key: distro-passed-${{ steps.names.outputs.other }}-${{ github.run_id }}-${{ github.run_attempt }}
+        restore-keys: distro-passed-${{ steps.names.outputs.other }}-
+
+    - name: Set them aside
+      if: github.event_name == 'pull_request' && inputs.part
+      shell: bash
+      run: |
+        mkdir -p "$RUNNER_TEMP/passed"
+        mv "$RUNNER_TEMP/passed" "$RUNNER_TEMP/passed-other"
+
     - name: Restore passed tests
       if: github.event_name == 'pull_request'
       uses: actions/cache/restore@v6
       with:
         path: ${{ runner.temp }}/passed
-        key: distro-passed-${{ inputs.target }}-${{ github.run_id }}-${{ github.run_attempt }}
-        restore-keys: distro-passed-${{ inputs.target }}-
+        key: distro-passed-${{ steps.names.outputs.id }}-${{ github.run_id }}-${{ github.run_attempt }}
+        # The second one: from when the target did not run in halves.
+        restore-keys: |
+          distro-passed-${{ steps.names.outputs.id }}-
+          distro-passed-${{ inputs.target }}-
+
+    - name: Add those of the other half
+      if: github.event_name == 'pull_request' && inputs.part
+      shell: bash
+      run: |
+        mkdir -p "$RUNNER_TEMP/passed"
+        find "$RUNNER_TEMP/passed-other" -type f -exec cat {} + >>"$RUNNER_TEMP/passed/tests.tsv"
 
     - name: Run tests/distro/run-distro-e2e.sh
       id: main
@@ -68,6 +114,7 @@ runs:
       env:
         TARGET: ${{ inputs.target }}
         KREMA_E2E_SCOPE: ${{ inputs.scope }}
+        KREMA_E2E_PART: ${{ inputs.part }}
         KREMA_E2E_PLANNED: ${{ inputs.versions }}
         KREMA_E2E_SHARDS: auto
         KREMA_E2E_MULTI_OUTPUTS: "1"
@@ -84,7 +131,7 @@ runs:
       uses: actions/cache/save@v6
       with:
         path: ${{ runner.temp }}/passed
-        key: distro-passed-${{ inputs.target }}-${{ github.run_id }}-${{ github.run_attempt }}
+        key: distro-passed-${{ steps.names.outputs.id }}-${{ github.run_id }}-${{ github.run_attempt }}
 
     - name: Save ccache
       # Pull requests only restore (see the header). Saving is an
@@ -109,18 +156,19 @@ runs:
       shell: bash
       env:
         TARGET: ${{ inputs.target }}
+        TITLE: ${{ steps.names.outputs.title }}
       run: |
         shopt -s nullglob
         dir=tests/appium/artifacts-distro-"$TARGET"
         reports=("$dir"/junit.xml "$dir"/shard-*/junit.xml)
-        python3 .github/scripts/junit-summary.py "Distro E2E: $TARGET" \
+        python3 .github/scripts/junit-summary.py "Distro E2E: $TITLE" \
           "${reports[@]:-$dir/junit.xml}" \
           --forbid-skip 'QPainter|render node' >>"$GITHUB_STEP_SUMMARY"
 
     - uses: actions/upload-artifact@v7
       if: always()
       with:
-        name: distro-e2e-${{ inputs.target }}
+        name: distro-e2e-${{ steps.names.outputs.id }}
         path: tests/appium/artifacts-distro-${{ inputs.target }}
         if-no-files-found: ignore
 
@@ -129,7 +177,9 @@ runs:
       shell: bash
       env:
         TARGET: ${{ inputs.target }}
+        TITLE: ${{ steps.names.outputs.title }}
         SCOPE: ${{ inputs.scope }}
+        PART: ${{ inputs.part }}
       run: |
         shopt -s nullglob
         rc=0
@@ -140,7 +190,8 @@ runs:
             [[ "$n" =~ ^[0-9]+$ ]] && printf '%d\t%s\n' "$n" "$d"
           done | sort -n | cut -f2-
         )
-        if [[ $SCOPE != smoke ]] && (( ${#out_dirs[@]} == 0 )); then
+        # All tests with several outputs may be in the other half.
+        if [[ $SCOPE != smoke && -z $PART ]] && (( ${#out_dirs[@]} == 0 )); then
           echo "::error::no multi-output reports for $TARGET"
           rc=1
         fi
@@ -154,7 +205,7 @@ runs:
             rc=1
             continue
           fi
-          python3 .github/scripts/junit-summary.py "Distro E2E: $TARGET ($n outputs)" \
+          python3 .github/scripts/junit-summary.py "Distro E2E: $TITLE ($n outputs)" \
             "${reports[@]}" \
             --forbid-skip 'QPainter|render node' >>"$GITHUB_STEP_SUMMARY" || rc=1
         done
@@ -163,7 +214,7 @@ runs:
     - uses: actions/upload-artifact@v7
       if: always()
       with:
-        name: distro-e2e-${{ inputs.target }}-multi-output
+        name: distro-e2e-${{ steps.names.outputs.id }}-multi-output
         path: tests/appium/artifacts-distro-${{ inputs.target }}-*out
         if-no-files-found: ignore
 
@@ -173,7 +224,7 @@ runs:
       if: always()
       shell: bash
       run: |
-        sudo rm -rf "$RUNNER_TEMP/ccache" "$RUNNER_TEMP/suite-cache" "$RUNNER_TEMP/passed"
+        sudo rm -rf "$RUNNER_TEMP/ccache" "$RUNNER_TEMP/suite-cache" "$RUNNER_TEMP/passed" "$RUNNER_TEMP/passed-other"
         tests/distro/rootfs.sh release "$RUNNER_TEMP/rootfs.installed"
         tests/distro/rootfs.sh release "$RUNNER_TEMP/rootfs"
         docker buildx prune -af >/dev/null

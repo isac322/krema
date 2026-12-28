@@ -5,6 +5,7 @@ artifacts (screenshot, AT-SPI tree, kremarc, KWin window list)."""
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import re
@@ -23,6 +24,14 @@ from . import env, kwin
 from . import input as inp
 from .krema import Krema
 from .windows import TestWindows
+
+
+def _part(spec: str) -> tuple[int, int]:
+    """``<part>/<parts>``, both 1-based."""
+    match = re.fullmatch(r"(\d+)/(\d+)", spec)
+    if match is None or not 1 <= int(match[1]) <= int(match[2]):
+        raise argparse.ArgumentTypeError(f"must be <part>/<parts>, e.g. 1/2 (got {spec!r})")
+    return int(match[1]), int(match[2])
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
@@ -53,6 +62,16 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         help=(
             "Run one case of each parametrized test, not the same one on every "
             "distro (KREMA_E2E_DISTRO), and all cases of @pytest.mark.every_case tests."
+        ),
+    )
+    group.addoption(
+        "--part",
+        type=_part,
+        default=None,
+        metavar="PART/PARTS",
+        help=(
+            "Run every PARTS-th test in the order of their names, starting with the "
+            "PART-th (1-based). The parts together are the whole collection."
         ),
     )
 
@@ -121,6 +140,13 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
         kept = _one_case(items)
         config.hook.pytest_deselected(items=[item for item in items if item not in kept])
         items[:] = kept
+    if part := config.getoption("--part"):
+        # Other jobs run the other parts. All they have in common is the names of
+        # the collected tests, so nothing else may decide, not even their order.
+        index, count = part
+        mine = set(sorted(item.nodeid for item in items)[index - 1 :: count])
+        config.hook.pytest_deselected(items=[item for item in items if item.nodeid not in mine])
+        items[:] = [item for item in items if item.nodeid in mine]
     list_path = config.getoption("--list-multi-outputs")
     if list_path:
         counts = sorted(Counter(map(_wanted_outputs, items)).items())

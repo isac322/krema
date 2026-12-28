@@ -58,6 +58,10 @@
 #   KREMA_E2E_PLANNED       "<KWin> <Qt>", the minor versions that scope was
 #                           chosen for, e.g. "6.8 6.12". A target that turns out
 #                           to have others once krema is installed runs in full.
+#   KREMA_E2E_PART=<i>/<N>  run only the i-th (1-based) of N parts of what the
+#                           scope selects (--part). Each test is in one part.
+#                           Default, and for a target that runs in full instead
+#                           of its scope: everything.
 #   KREMA_E2E_PASSED        file that remembers which tests passed with which
 #                           inputs (passed_tests.py). Tests with the same inputs
 #                           are not run again. Default: every test runs.
@@ -102,6 +106,12 @@ run_start=$(now)
 scope="${KREMA_E2E_SCOPE:-full}"
 [[ "$scope" =~ ^(full|one-case|smoke)$ ]] || {
     echo "error: KREMA_E2E_SCOPE must be full, one-case or smoke (got '$scope')" >&2
+    exit 64
+}
+
+part="${KREMA_E2E_PART:-}"
+[[ -z "$part" || "$part" =~ ^[1-9][0-9]*/[1-9][0-9]*$ ]] || {
+    echo "error: KREMA_E2E_PART must be <part>/<parts>, e.g. 1/2 (got '$part')" >&2
     exit 64
 }
 
@@ -250,6 +260,7 @@ if [[ "$skip_image" != 1 ]]; then
         if [[ "$(sed -E 's/([0-9]+\.[0-9]+)[^ ]*/\1/g' <<<"$versions")" != "$KREMA_E2E_PLANNED" ]]; then
             echo "::warning::$target has KWin and Qt $versions, not $KREMA_E2E_PLANNED: running every test"
             scope=full
+            part=
         fi
     fi
 
@@ -302,6 +313,7 @@ auto_workers() {
     echo $(( cpus * 3 ))
 }
 
+[[ -z "$part" ]] || set -- --part "$part" "$@"
 case "$scope" in
 one-case) set -- --one-case "$@" ;;
 smoke)

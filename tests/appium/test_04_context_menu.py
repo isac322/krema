@@ -44,7 +44,7 @@ from PIL import Image, ImageChops
 
 from krema_e2e import config, dbus, env, kwin
 from krema_e2e import input as inp
-from krema_e2e.krema import DOCK_CONTEXT_MENU_ENTRIES, PAGE_ROLE, SETTINGS_PAGES_XPATH, SETTINGS_XPATH, DescriptionChanges, Krema, Rect, context_menu_entries, has_state, painted_rect
+from krema_e2e.krema import DOCK_CONTEXT_MENU_ENTRIES, ITEMS_XPATH, PAGE_ROLE, SETTINGS_PAGES_XPATH, SETTINGS_XPATH, DescriptionChanges, Krema, Rect, context_menu_entries, has_state, painted_rect
 from krema_e2e.waits import KWIN_POLL_INTERVAL, wait_stable, wait_until
 from krema_e2e.shortcuts import invoke_shortcut
 from krema_e2e.tree import Element
@@ -130,10 +130,8 @@ def test_ctx012_dock_menu_opens_after_an_open_preview(krema: Krema, apps: TestWi
 @pytest.mark.kremarc({"PinnedLaunchers": [], "VisibilityMode": config.ALWAYS_VISIBLE, "MonitorMode": 1})
 def test_ctx012_dock_menu_opens_after_an_open_preview_on_the_second_output(krema: Krema, apps: TestWindows) -> None:
     apps.open("Alpha")
-    item = wait_until(
-        lambda: next((i for i in krema.items() if Rect.of(i).x >= env.SCREEN_WIDTH), None),
-        message="Alpha on the second output's dock",
-    )
+    # By name: the launch placeholder that the window replaces is at that place too.
+    item = krema.wait_for(f"{ITEMS_XPATH}[@name='Alpha'][@x >= {env.SCREEN_WIDTH}]")
     surface = wait_until(
         lambda: next((Rect(*w.client_geometry) for w in krema.windows() if w.dock and w.client_width == env.SCREEN_WIDTH and w.client_x == env.SCREEN_WIDTH), None),
         message="the second output's dock surface",

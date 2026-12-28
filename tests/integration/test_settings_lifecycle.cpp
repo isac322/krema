@@ -2051,16 +2051,19 @@ TEST_CASE("Per-screen icon size and zoom apply to the whole dock and to Settings
         settings->setEdge(edge);
         settings->setZoomSpreadFactor(spread);
     });
-    // KWin activates a new window with an event that also sets its size: later
-    // than the resize, that would undo it.
     REQUIRE(QTest::qWaitForWindowActive(dialog, kTimeoutMs));
-    dialog->resize(dialog->minimumSize());
     for (int side : {0, 1, 2, 3}) {
         for (double width : {0.6, 2.4}) {
             settings->setEdge(side);
             settings->setZoomSpreadFactor(width);
-            REQUIRE(laidOut(dialog));
-            REQUIRE(dialog->size() == dialog->minimumSize());
+            // Every state that KWin sends to a new window also sets its size. One
+            // from before the resize undoes it, however late it comes.
+            REQUIRE(QTest::qWaitFor(
+                [&dialog] {
+                    dialog->resize(dialog->minimumSize());
+                    return laidOut(dialog) && dialog->size() == dialog->minimumSize();
+                },
+                kTimeoutMs));
             QList<QPointF> centres;
             QList<QQuickItem *> parts{loader->property("item").value<QQuickItem *>()};
             for (qsizetype i = 0; i < parts.size(); ++i) {

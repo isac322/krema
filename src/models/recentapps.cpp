@@ -153,15 +153,15 @@ void RecentApps::setApps(const QStringList &launchers)
 
 void RecentApps::holdRows(bool hold)
 {
-    m_held = hold;
-    if (!hold && std::exchange(m_updateHeld, false)) {
+    m_holds += hold ? 1 : -1;
+    if (m_holds == 0 && std::exchange(m_updateHeld, false)) {
         update();
     }
 }
 
 void RecentApps::update()
 {
-    if (m_held) {
+    if (m_holds > 0) {
         m_updateHeld = true;
         return;
     }

@@ -674,6 +674,13 @@ void DockModel::followLauncherChanges()
 
 bool DockModel::addLauncher(const QUrl &url)
 {
+    // Also while a file that is dropped here still holds the rows.
+    repairRows();
+    return pinLauncher(url);
+}
+
+bool DockModel::pinLauncher(const QUrl &url)
+{
     {
         const QScopedValueRollback moving(m_movingItem, true);
         if (!tasks().requestAddLauncher(url)) {
@@ -740,7 +747,7 @@ bool DockModel::moveTask(int from, int to)
         const QUrl launcher = launcherUrl(from);
         const bool pin = isPinned(to);
         m_items->movePlaced(from, to);
-        return !pin || addLauncher(launcher);
+        return !pin || pinLauncher(launcher);
     }
     // Items of the other sources keep to themselves, behind the tasks.
     if (extra && extra.source == target.source) {
@@ -800,8 +807,8 @@ bool DockModel::placeTask(int from, int to)
 {
     const auto taskModel = tasks();
     // Before Plasma 6.7 syncLaunchers() removes the launchers behind a running
-    // pinned app for a moment. The closed apps have to keep their rows then:
-    // they are counted below, and by replaceRecentApps().
+    // pinned app for a moment. The closed apps, which are counted below, have to
+    // keep their rows then.
     m_recent->holdRows(true);
     const auto release = qScopeGuard([this] {
         m_recent->holdRows(false);
@@ -845,6 +852,11 @@ bool DockModel::replaceRecentApps()
     if (!m_recent) {
         return false;
     }
+    // Until every row found here has been released.
+    m_recent->holdRows(true);
+    const auto release = qScopeGuard([this] {
+        m_recent->holdRows(false);
+    });
     const auto taskModel = tasks();
     bool replaced = false;
     for (int row = 0; m_recent->rowCount() > 0 && row < taskModel.rowCount(); ++row) {
@@ -900,7 +912,16 @@ void DockModel::holdRows(bool hold)
 
 void DockModel::settleRows()
 {
-    if (m_rowHolds == 0 && std::exchange(m_partitionPending, false)) {
+    if (m_rowHolds == 0) {
+        repairRows();
+    }
+}
+
+void DockModel::repairRows()
+{
+    if (!rowsSettled()) {
+        m_partitionPending = false;
+        m_partitionHeld = false;
         reconcileTaskPartition();
         Q_EMIT rowsSettledChanged();
     }

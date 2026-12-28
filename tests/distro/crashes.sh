@@ -46,9 +46,12 @@ keep() {
     name="${exe##*/}"
     [[ "$name" == krema || "$name" == kwin_wayland ]] || return 0
     shopt -s nullglob
+    exec 9>"$cores.lock"
+    flock 9
     kept=("$cores"/*)
     ((${#kept[@]} < max_cores)) || return 0
     mkdir "$cores/$pid"
+    exec 9>&-
     # stdout of krema is the log in the artifacts of its test.
     printf '%s\n' "$name" "SIG$(kill -l "$signal")" "$(readlink "/proc/$pid/fd/1")" >"$cores/$pid/info"
     cat >"$cores/$pid/core"

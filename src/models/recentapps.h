@@ -53,6 +53,9 @@ public:
     void release(int row, bool isStarting);
     /// Compare with the tasks again.
     void update();
+    /// While the tasks are being moved they can be incomplete for a moment, and
+    /// the rows here have to stay: changes wait for the last hold to end.
+    void holdRows(bool hold);
 
     [[nodiscard]] int rowCount(const QModelIndex &parent = {}) const override;
     [[nodiscard]] QVariant data(const QModelIndex &index, int role = Qt::DisplayRole) const override;
@@ -100,6 +103,8 @@ private:
     const DockItemSource *m_background;
     QAbstractItemModel *m_allTasks = nullptr;
     bool m_enabled = false;
+    int m_holds = 0;
+    bool m_updateHeld = false;
     int m_limit = 3;
     QStringList m_excluded;
     QStringList m_apps; ///< launchers, newest last

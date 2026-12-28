@@ -21,6 +21,7 @@
 #include <QLoggingCategory>
 #include <QRect>
 #include <QRegularExpression>
+#include <QScopeGuard>
 #include <QScopedValueRollback>
 #include <QScreen>
 #include <QSet>
@@ -673,12 +674,22 @@ void DockModel::followLauncherChanges()
 
 bool DockModel::addLauncher(const QUrl &url)
 {
+    // Also while a file that is dropped here still holds the rows.
+    repairRows();
+    return pinLauncher(url);
+}
+
+bool DockModel::pinLauncher(const QUrl &url)
+{
     {
         const QScopedValueRollback moving(m_movingItem, true);
         if (!tasks().requestAddLauncher(url)) {
             return false;
         }
-        replaceRecentApps();
+        if (replaceRecentApps()) {
+            // As in moveTask(): the next pass must not undo this order.
+            snapshotSettledRows();
+        }
         m_knownLaunchers = pinnedLaunchers();
         if (!m_trashVisible || m_trashSlot < 0) {
             return true;
@@ -736,7 +747,7 @@ bool DockModel::moveTask(int from, int to)
         const QUrl launcher = launcherUrl(from);
         const bool pin = isPinned(to);
         m_items->movePlaced(from, to);
-        return !pin || addLauncher(launcher);
+        return !pin || pinLauncher(launcher);
     }
     // Items of the other sources keep to themselves, behind the tasks.
     if (extra && extra.source == target.source) {
@@ -795,6 +806,13 @@ int DockModel::tasksBefore(int from, int to) const
 bool DockModel::placeTask(int from, int to)
 {
     const auto taskModel = tasks();
+    // Before Plasma 6.7 syncLaunchers() removes the launchers behind a running
+    // pinned app for a moment. The closed apps, which are counted below, have to
+    // keep their rows then.
+    m_recent->holdRows(true);
+    const auto release = qScopeGuard([this] {
+        m_recent->holdRows(false);
+    });
     const QList<int> placed = m_items->placedRowsAfterMove(from, to);
     const int trash = trashIndex();
     // Trash row once the task has been taken out and put back at @p to.
@@ -829,12 +847,18 @@ bool DockModel::moveTaskRow(int from, int to)
     return true;
 }
 
-void DockModel::replaceRecentApps()
+bool DockModel::replaceRecentApps()
 {
     if (!m_recent) {
-        return;
+        return false;
     }
+    // Until every row found here has been released.
+    m_recent->holdRows(true);
+    const auto release = qScopeGuard([this] {
+        m_recent->holdRows(false);
+    });
     const auto taskModel = tasks();
+    bool replaced = false;
     for (int row = 0; m_recent->rowCount() > 0 && row < taskModel.rowCount(); ++row) {
         const QModelIndex task = taskModel.index(row, 0);
         const int recent = m_recent->rowForTask(task);
@@ -844,9 +868,11 @@ void DockModel::replaceRecentApps()
         const bool isStarting = task.data(tasks::roles().IsStartup).toBool();
         placeTask(m_items->itemRow(row), m_items->placedRow(recent));
         m_recent->release(recent, isStarting);
+        replaced = true;
         row = -1; // the rows have moved
     }
     m_recent->update();
+    return replaced;
 }
 
 void DockModel::scheduleTaskPartition()
@@ -886,7 +912,16 @@ void DockModel::holdRows(bool hold)
 
 void DockModel::settleRows()
 {
-    if (m_rowHolds == 0 && std::exchange(m_partitionPending, false)) {
+    if (m_rowHolds == 0) {
+        repairRows();
+    }
+}
+
+void DockModel::repairRows()
+{
+    if (!rowsSettled()) {
+        m_partitionPending = false;
+        m_partitionHeld = false;
         reconcileTaskPartition();
         Q_EMIT rowsSettledChanged();
     }

@@ -181,6 +181,9 @@ jobs:
             sudo apt-get install -y -qq "linux-headers-$(uname -r)" build-essential
           fi
           sudo VGEM_KO="$ko" tests/appium/setup-vgem.sh
+      # run-distro-e2e.sh writes the stack of each crash to the artifacts.
+      - name: Keep the cores of Krema and KWin
+        run: sudo tests/distro/crashes.sh install
 
       - name: ${{ matrix.targets[0] }}
         uses: ./.github/actions/distro-e2e

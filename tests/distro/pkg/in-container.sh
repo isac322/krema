@@ -10,7 +10,8 @@
 #   /stage           read-only, contains krema-<version>.tar.gz
 #   /pkg/packaging   read-only copy of the repo's packaging/ directory
 #   /pkg/bin         this helper directory
-#   /out             writable output directory for built packages
+#   /out             writable output directory for built packages, with the
+#                    unpacked debug info of krema in /out/debug
 #   /ccache          ccache directory (host KREMA_CCACHE_DIR)
 #
 # Environment: TARGET_ID, FAMILY, KREMA_VERSION; HOST_UID/HOST_GID (owner

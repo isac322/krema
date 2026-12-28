@@ -26,6 +26,10 @@ cp "$tarball" "$topdir/SOURCES/krema-${KREMA_VERSION}.tar.gz"
 rpmbuild -bb --define "_topdir $topdir" --define '_binary_payload w3.zstdio' \
     "$topdir/SPECS/krema.spec"
 
+# For the stack of a crash (crashes.sh); never installed.
+mkdir -p /out/debug
+rpm2cpio "$(find "$topdir/RPMS" -name 'krema-debuginfo-*.rpm')" | (cd /out/debug && cpio -idm --quiet)
+
 # Ship the binary rpm(s): krema-<version>-*.rpm, excluding debuginfo/debugsource
 # (krema-debug*) and .src.rpm.
 found=0

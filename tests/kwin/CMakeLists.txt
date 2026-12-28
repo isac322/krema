@@ -5,6 +5,7 @@
 # Tests use two outputs by default; selected-monitor coverage uses three.
 find_program(KWIN_WAYLAND_EXECUTABLE kwin_wayland)
 find_program(DBUS_DAEMON_EXECUTABLE dbus-daemon)
+find_program(KREMA_TEST_PYTHON_EXECUTABLE python3)
 find_package(Qt6 REQUIRED COMPONENTS Test)
 
 add_executable(krema_kwin_tests
@@ -204,7 +205,7 @@ target_link_libraries(krema_kwin_script_tests PRIVATE
     krema_lib
 )
 
-if(KWIN_WAYLAND_EXECUTABLE AND DBUS_DAEMON_EXECUTABLE)
+if(KWIN_WAYLAND_EXECUTABLE AND DBUS_DAEMON_EXECUTABLE AND KREMA_TEST_PYTHON_EXECUTABLE)
     # Each executable of this directory, so that a new one cannot be forgotten.
     set(guarded_tests)
     get_property(targets DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
@@ -277,5 +278,5 @@ if(KWIN_WAYLAND_EXECUTABLE AND DBUS_DAEMON_EXECUTABLE)
         PROPERTIES TIMEOUT 300 ENVIRONMENT "KREMA_TEST_OUTPUT_COUNT=3"
     )
 else()
-    message(STATUS "kwin_wayland or dbus-daemon not found: krema_kwin_tests, krema_selected_output_tests, krema_grouped_activation_tests, krema_task_icons_tests, krema_launch_in_place_tests, krema_showdesktop_tests, krema_minimize_reveal_tests, krema_background_blur_tests, krema_tooltip_tests, krema_hittest_tests, krema_preview_tests, krema_delegate_geometry_tests, krema_panel_margin_tests, krema_kwin_script_tests and krema_window_hider_tests are built but not registered with CTest")
+    message(STATUS "kwin_wayland, dbus-daemon or python3 not found: krema_kwin_tests, krema_selected_output_tests, krema_grouped_activation_tests, krema_task_icons_tests, krema_launch_in_place_tests, krema_showdesktop_tests, krema_minimize_reveal_tests, krema_background_blur_tests, krema_tooltip_tests, krema_hittest_tests, krema_preview_tests, krema_delegate_geometry_tests, krema_panel_margin_tests, krema_kwin_script_tests and krema_window_hider_tests are built but not registered with CTest")
 endif()

@@ -39,7 +39,10 @@ makepkg --noconfirm
 
 shopt -s nullglob
 # Ship the binary package only; krema-debug-* is the automatic debug split
-# (kept on: it is what adds .gnu_debuglink to the shipped binary).
+# (kept on: it is what adds .gnu_debuglink to the shipped binary). It is never
+# installed, but unpacked for the stack of a crash (crashes.sh).
+mkdir -p /out/debug
+tar -xf /work/krema-debug-[0-9]*.pkg.tar.zst -C /out/debug usr/lib/debug
 artifacts=(/work/krema-[0-9]*.pkg.tar.zst)
 if (( ${#artifacts[@]} == 0 )); then
     echo "error: makepkg finished but produced no package" >&2

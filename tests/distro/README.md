@@ -336,6 +336,19 @@ skip caused by QPainter compositing or a missing render node fails it) and
 uploads `tests/appium/artifacts-distro-<target>/` as
 `distro-e2e-<target>`.
 
+**Crashes.** When Krema or KWin dies from a signal that dumps core, the job
+log shows the stack of the thread that crashed, and
+`crash-<n>-<name>.txt` in the artifact has it with all other threads
+(`crashes.sh`). The runner's kernel hands the core to `crashes.sh`; after the
+suite, gdb on the runner reads it against the target's root filesystem. The
+symbols of Krema come from the debug package of the same build, those of the
+libraries in the stack from the distros' debuginfod servers. (Ubuntu's server
+cuts large files off, so the Qt frames there have no line numbers.) A job
+without a crash does none of this. Only the first crashes of a target are kept: a
+Krema that crashes in every test must not fill the disk. The handler is a
+command on purpose: with a file name in `core_pattern`, KCrash ends Krema
+with status 255 instead of the signal.
+
 `.github/workflows/ci-images.yml` is the only workflow with `packages:
 write`. It builds every image with `build-ci-image.sh`, pushes it, and seeds
 each target's ccache with `build-package.sh <target>`: on pushes to

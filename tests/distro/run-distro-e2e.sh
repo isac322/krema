@@ -345,6 +345,10 @@ fi
 suite_start=$(now)
 finish() {
     echo "[distro] suite: $(($(now) - suite_start))s"
+    if [[ -n "$rootfs" ]]; then
+        "$here/crashes.sh" report "$KREMA_E2E_ARTIFACTS" "$rootfs.installed/root" "$pkg_dir/debug" ||
+            echo "::warning::no stacks of the crashes on $target"
+    fi
     echo "[distro] total: $(($(now) - run_start))s"
     exit "$1"
 }

@@ -414,30 +414,41 @@ TEST_CASE("Show Desktop keeps the dock visible", "[show-desktop]")
     const auto isDock = [&](const ProbeWindow &w) {
         return !isControl(w) && w.size == dockSize;
     };
+    // Krema's other surfaces: the 2x1 probe, which carries the reservation while
+    // the gap is measured from panels (the default), and the preview.
+    const auto isProbe = [&](const ProbeWindow &w) {
+        return !isControl(w) && !isDock(w) && w.size.width() <= 2 && w.size.height() <= 2;
+    };
+    const auto isPreview = [&](const ProbeWindow &w) {
+        return !isControl(w) && !isDock(w) && !isProbe(w);
+    };
 
     const auto restore = qScopeGuard([] {
         setShowingDesktop(false);
     });
 
-    // The control maps asynchronously in its own process, so toggle until a
-    // Show Desktop pass reports it.
+    // The control maps in its own process and each Krema surface with its own
+    // first frame, in any order, so toggle until a Show Desktop pass reports
+    // all of them.
     QList<ProbeWindow> windows;
-    REQUIRE(QTest::qWaitFor(
+    const bool allListed = QTest::qWaitFor(
         [&] {
             if (!setShowingDesktop(true)) {
                 return false;
             }
             QTest::qWait(500);
             windows = latestShowingWindows();
-            if (std::ranges::any_of(windows, isControl)) {
+            if (std::ranges::any_of(windows, isControl) && std::ranges::any_of(windows, isDock) && std::ranges::any_of(windows, isProbe)
+                && std::ranges::any_of(windows, isPreview)) {
                 return true;
             }
             setShowingDesktop(false);
             QTest::qWait(200);
             return false;
         },
-        kTimeoutMs));
+        kTimeoutMs);
     INFO("windows while showing the desktop: " << describe(windows));
+    REQUIRE(allListed);
 
     bool controlHidden = true;
     int docks = 0;
@@ -461,10 +472,8 @@ TEST_CASE("Show Desktop keeps the dock visible", "[show-desktop]")
     CHECK(dockKept);
 
     // Slide Back: no Krema surface may be a usable window (normal or dialog).
-    // Krema surfaces share the dock's window class; besides the dock there is
-    // the preview and, while the gap is measured from panels (the default),
-    // the 2x1 probe surface. Requiring the preview to be present keeps the
-    // check from passing vacuously.
+    // Krema surfaces share the dock's window class. Requiring the preview to be
+    // present keeps the check from passing vacuously.
     REQUIRE_FALSE(kremaClass.isEmpty());
     int previews = 0;
     int probes = 0;
@@ -474,11 +483,11 @@ TEST_CASE("Show Desktop keeps the dock visible", "[show-desktop]")
         if (isControl(w) || w.windowClass != kremaClass) {
             continue;
         }
-        if (w.size.width() <= 2 && w.size.height() <= 2) {
+        if (isProbe(w)) {
             // It carries the dock's reservation: Show Desktop must keep it.
             ++probes;
             probeKept = probeKept && w.dock && !w.hiddenByShowDesktop;
-        } else if (!isDock(w)) {
+        } else if (isPreview(w)) {
             ++previews;
         }
         kremaUnusable = kremaUnusable && !w.normal && !w.dialog;

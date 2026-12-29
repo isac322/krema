@@ -31,7 +31,6 @@
 #include "shell/settingshistory.h"
 #include "shell/settingswindow.h"
 #include "style/backgroundstyle.h"
-#include "utils/dragmovefilter.h"
 #include "utils/surfacegeometry.h"
 
 #include "config/screensettings.h"
@@ -1474,11 +1473,7 @@ TEST_CASE("The shadow of the light scene keeps its resolution during a drag", "[
     QTest::mouseMove(dialog, from + QPoint(0, 60));
     QTest::mouseMove(dialog, from + QPoint(0, 150));
     REQUIRE(scene->property("dragging").toBool());
-    REQUIRE(QTest::qWaitFor(
-        [settings] {
-            return settings->shadowIconElevation() == 0; // the moves arrive with the next frame
-        },
-        kTimeoutMs));
+    REQUIRE(settings->shadowIconElevation() == 0);
     CHECK(shadow->property("neededMargin").toReal() < large);
     CHECK(margin() == large);
     QTest::mouseRelease(dialog, Qt::LeftButton, Qt::NoModifier, from + QPoint(0, 150));
@@ -1494,11 +1489,7 @@ TEST_CASE("The shadow of the light scene keeps its resolution during a drag", "[
     QTest::mousePress(dialog, Qt::LeftButton, Qt::NoModifier, from);
     QTest::mouseMove(dialog, from - QPoint(0, 60));
     QTest::mouseMove(dialog, from - QPoint(0, 150));
-    REQUIRE(QTest::qWaitFor(
-        [settings] {
-            return settings->shadowIconElevation() == 30; // the moves arrive with the next frame
-        },
-        kTimeoutMs));
+    REQUIRE(settings->shadowIconElevation() == 30);
     CHECK(scene->property("dragging").toBool());
     CHECK(margin() == large);
     QTest::mouseRelease(dialog, Qt::LeftButton, Qt::NoModifier, from - QPoint(0, 150));
@@ -2104,58 +2095,6 @@ TEST_CASE("The fine-tuning of the zoom unfolds when something in it matters", "[
     QMetaObject::invokeMethod(dialog, "undoChange");
     CHECK(QTest::qWaitFor(isOpen, kTimeoutMs));
     closeSettings();
-}
-
-namespace
-{
-
-/// The moves and releases that reach a window.
-class PointerRecorder : public QWindow
-{
-public:
-    QList<QPair<QEvent::Type, QPoint>> seen;
-
-protected:
-    bool event(QEvent *event) override
-    {
-        if (event->type() == QEvent::MouseMove || event->type() == QEvent::MouseButtonRelease) {
-            seen.append({event->type(), static_cast<QMouseEvent *>(event)->position().toPoint()});
-        }
-        return QWindow::event(event);
-    }
-};
-
-} // namespace
-
-// A mouse reports up to 1000 moves a second; a drag changes a setting once a
-// frame, and ends where the pointer was.
-TEST_CASE("Settings takes one drag move per frame and loses none at the end", "[settings][drag]")
-{
-    PointerRecorder window;
-    new krema::DragMoveFilter(&window);
-    const auto send = [&window](QEvent::Type type, int x, Qt::MouseButton button, Qt::MouseButtons buttons) {
-        QMouseEvent event(type, QPointF(x, 1), QPointF(x, 1), button, buttons, Qt::NoModifier);
-        QCoreApplication::sendEvent(&window, &event);
-    };
-
-    // Without a button every move arrives.
-    send(QEvent::MouseMove, 1, Qt::NoButton, Qt::NoButton);
-    REQUIRE(window.seen.size() == 1);
-    window.seen.clear();
-
-    for (int x = 2; x <= 9; ++x) {
-        send(QEvent::MouseMove, x, Qt::NoButton, Qt::LeftButton);
-    }
-    CHECK(window.seen.isEmpty());
-    QEvent frame(QEvent::UpdateRequest);
-    QCoreApplication::sendEvent(&window, &frame);
-    CHECK(window.seen == QList<QPair<QEvent::Type, QPoint>>{{QEvent::MouseMove, {9, 1}}});
-    window.seen.clear();
-
-    send(QEvent::MouseMove, 10, Qt::NoButton, Qt::LeftButton);
-    send(QEvent::MouseMove, 11, Qt::NoButton, Qt::LeftButton);
-    send(QEvent::MouseButtonRelease, 11, Qt::LeftButton, Qt::NoButton);
-    CHECK(window.seen == QList<QPair<QEvent::Type, QPoint>>{{QEvent::MouseMove, {11, 1}}, {QEvent::MouseButtonRelease, {11, 1}}});
 }
 
 // Saving waits for the disk, so a drag does not save its steps. Nothing it

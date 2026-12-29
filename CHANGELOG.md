@@ -25,7 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
-- Dragging the handles in Settings is smoother: they no longer wait for the disk at every step, and a mouse with a high polling rate no longer makes Krema do work that no frame shows.
+- Dragging the handles in Settings is smoother, because they no longer wait for the disk at every step. On Size & Zoom, a mouse with a high polling rate no longer slows them down either.
 - The Transparent material shows only the icons now, without the shadow of a panel that is not there. If you use it with the light on, that shadow is gone after the update; lift the icons in Settings > Light & Shadow to give them shadows of their own. A border you turned on stays, but casts no shadow. Another material brings the panel's shadow back at the height you had set.
 - A dock that would come closer than 44 px to the ends of its screen edge now gets smaller icons, so that all of them fit and 44 px stay free on both sides; before, the ends of a dock that was too long left the screen. This also applies to a dock that only just fitted: on a 1920 px wide screen, 36 icons of 48 px with 4 px spacing now have 46 px. After the update such docks look smaller, all others stay as they are. To go back, choose **Settings > Size & Zoom > Too many icons > Keep their size** (#169)
 - The divider between pinned and running apps now looks like that of the macOS Dock: it is as long as the icons, easier to see on every panel color, and has more space on both sides, so a dock with a divider gets a little longer. Zooming moves it aside and changes nothing else about it (#169)

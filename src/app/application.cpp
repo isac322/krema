@@ -96,8 +96,8 @@ namespace
 
 /// Saves every change at once, except while a button is held: saving waits for
 /// the disk, which would hold up each step of a drag. Such a change is saved
-/// when the value has rested for a moment, whether the button was let go or its
-/// release never came, and at the latest when Krema quits.
+/// when the button is let go or the value has rested for a moment, because a
+/// release may never come, and at the latest when Krema quits.
 class SettingsSaver : public QObject
 {
 public:
@@ -106,7 +106,6 @@ public:
         , m_settings(settings)
     {
         m_timer.setSingleShot(true);
-        m_timer.setInterval(300ms);
         connect(&m_timer, &QTimer::timeout, this, &SettingsSaver::flush);
         if (auto *app = QCoreApplication::instance()) {
             connect(app, &QCoreApplication::aboutToQuit, this, &SettingsSaver::flush);
@@ -124,14 +123,27 @@ public:
         if (QGuiApplication::mouseButtons() == Qt::NoButton) {
             flush();
         } else {
-            m_timer.start();
+            m_timer.start(300ms);
+            qApp->installEventFilter(this);
         }
+    }
+
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override
+    {
+        if (event->type() == QEvent::MouseButtonRelease && QGuiApplication::mouseButtons() == Qt::NoButton) {
+            m_timer.start(0ms); // after the controls have handled it
+        }
+        return QObject::eventFilter(watched, event);
     }
 
 private:
     void flush()
     {
         m_timer.stop();
+        if (qApp) {
+            qApp->removeEventFilter(this);
+        }
         if (std::exchange(m_isPending, false) && m_settings) {
             m_settings->save();
         }

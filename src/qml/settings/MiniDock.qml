@@ -810,8 +810,8 @@ Item {
 
         readonly property var pose: dock.posesZoomed && dock.maxZoomFactor > 1.0
             ? dock._layoutAt(dock.middleIndex, 1) : null
-        readonly property real leading: pose?.leadingGrowth ?? 0
-        readonly property real trailing: pose?.trailingGrowth ?? 0
+        readonly property real leading: (pose?.leadingGrowth ?? 0) * dock.unit
+        readonly property real trailing: (pose?.trailingGrowth ?? 0) * dock.unit
 
         x: dock.vertical ? (dock.edge === 3 ? -dock.zoomOverflow : 0) : -leading
         y: dock.vertical ? -leading : (dock.edge === 1 ? -dock.zoomOverflow : 0)

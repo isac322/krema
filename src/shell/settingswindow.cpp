@@ -14,7 +14,6 @@
 #include "style/backgroundstyle.h"
 #include "style/iconshadow.h"
 #include "style/systemcolors.h"
-#include "utils/dragmovefilter.h"
 #include "utils/pointerglide.h"
 #include "utils/wholegc.h"
 #include "utils/zoomlayoutvariant.h"
@@ -988,7 +987,6 @@ void SettingsWindow::open(const QString &defaultModule)
             return;
         }
         qGuiApp->installEventFilter(this);
-        new DragMoveFilter(m_configWindow);
         m_history->start();
     }
 

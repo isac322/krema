@@ -384,7 +384,8 @@ SettingsPage {
             function shapeFor(icon, gap, zoom, spread) {
                 const layout = layoutFor(icon, gap, zoom, spread)
                 const zoomed = layout.zoomed
-                const unit = heldUnit > 0 ? heldUnit : fittingUnit(layout, icon, gap, zoom, spread)
+                const fitting = fittingUnit(layout, icon, gap, zoom, spread)
+                const unit = heldUnit > 0 ? Math.min(heldUnit, fitting) : fitting
                 const inset = vertical ? page.sideDockCentre(width) - (icon / 2 + pad) * unit
                     : Math.max(floatReal * unit, lift)
                 const along = distance => (vertical ? layout.corner - distance : distance - layout.corner) * unit
@@ -435,8 +436,9 @@ SettingsPage {
                 }
             }
 
-            // The stage keeps its scale while a point of the curve is dragged
-            // below it: rescaling everything costs more than a frame has.
+            // While a point of the curve is dragged below it, the stage only
+            // gets smaller, when the dock would not fit any more: rescaling
+            // everything takes most of a frame.
             property real heldUnit: 0
             readonly property bool holdsUnit: page.pointsDragged
             onHoldsUnitChanged: heldUnit = holdsUnit ? shape.unit : 0
@@ -496,6 +498,7 @@ SettingsPage {
             function beginDrag(handle, axis, measure, write, slack = 0, detent = NaN) {
                 const slackened = value => measure(value) + slack * (value - handle.minimumValue)
                 relax.stop()
+                _pendingMove = null
                 strain = 0
                 drag = {
                     handle: handle, axis: axis, measure: slackened, write: write, slack: slack,
@@ -524,6 +527,7 @@ SettingsPage {
                 target: hero.drag?.handle ?? null
                 function onPressedChanged() {
                     if (!hero.drag.handle.pressed) {
+                        hero.followPending()
                         relax.restart()
                     }
                 }
@@ -545,12 +549,29 @@ SettingsPage {
                 return low
             }
 
+            // A held handle follows the pointer once a frame. A mouse can
+            // report 1000 moves a second, and each value rescales the stage and
+            // the dock. Letting go takes the last position.
+            property var _pendingMove: null
             function followPointer() {
-                if (!drag || !drag.handle.pressed) {
+                if (drag?.handle.pressed) {
+                    _pendingMove = { from: pointer.point.scenePressPosition, to: pointer.point.scenePosition }
+                    Window.window?.update()
+                }
+            }
+            Connections {
+                target: hero._pendingMove !== null ? hero.Window.window : null
+                function onAfterAnimating() { hero.followPending() }
+            }
+
+            function followPending() {
+                const move = _pendingMove
+                if (move === null) {
                     return
                 }
-                const from = mapFromItem(null, pointer.point.scenePressPosition)
-                const to = mapFromItem(null, pointer.point.scenePosition)
+                _pendingMove = null
+                const from = mapFromItem(null, move.from)
+                const to = mapFromItem(null, move.to)
                 const distance = drag.start + (to.x - from.x) * drag.axis.x + (to.y - from.y) * drag.axis.y
                 const atDetent = Math.abs(distance - drag.detentAt) < Kirigami.Units.gridUnit / 3
                 const step = atDetent ? Math.round((drag.detent - drag.handle.minimumValue) / drag.handle.stepSize) : stepAt(distance)

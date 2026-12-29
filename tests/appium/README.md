@@ -727,6 +727,10 @@ Rules:
   time, press and hold). Set the delay longer than any wait, read what krema drew
   (`krema.watch`), or measure from before the event, so that a stall only makes
   the time longer.
+* The dock's order is the order in which krema learned of the apps, and the
+  launch feedback of an app counts: it can arrive before the window that was
+  opened earlier. If a test needs an order, call `krema.wait_for_settled_item`
+  for each window before opening the next one.
 * Each test gets its own krema, XDG directories, and fixture windows; nothing
   leaks between tests. Tests run serially: they share one KWin, one pointer,
   and one keyboard.

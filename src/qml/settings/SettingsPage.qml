@@ -25,6 +25,10 @@ QQC2.Page {
     /// Optional switch turning the page's feature on and off.
     property Component mainSwitch: null
     property real stageHeight: Kirigami.Units.gridUnit * 20
+    /// The most of the page that the stage takes, and its height once the
+    /// groups are scrolled.
+    property real stageShare: 0.55
+    property real compactStageHeight: Kirigami.Units.gridUnit * 11
     property Component stage: null
     /// Rows of the inspector: { key, label, from, to, step, decimals, scale,
     /// suffix, enabled, disabledReason, description }.
@@ -50,9 +54,10 @@ QQC2.Page {
     readonly property Item _focusItem: Window.activeFocusItem
 
     readonly property real _columnWidth: Math.max(0, Math.min(Kirigami.Units.gridUnit * 46, body.width - Kirigami.Units.gridUnit * 3))
-    readonly property real _fullStageHeight: stage === null ? 0
-        : Math.round(Math.min(stageHeight, Math.max(Kirigami.Units.gridUnit * 13, flick.height * 0.55)))
-    readonly property real _compactStageHeight: Math.min(_fullStageHeight, Kirigami.Units.gridUnit * 11)
+    /// Height of the stage while the page is not scrolled.
+    readonly property real fullStageHeight: stage === null ? 0
+        : Math.round(Math.min(stageHeight, Math.max(Kirigami.Units.gridUnit * 13, flick.height * stageShare)))
+    readonly property real _compactStageHeight: Math.min(fullStageHeight, compactStageHeight)
 
     readonly property bool _inspectorOpen: exactValuesShown && exactValues.length > 0
     /// Width of the Exact Values inspector.
@@ -397,7 +402,7 @@ QQC2.Page {
                 anchors.bottom: parent.bottom
                 height: 1
                 color: Qt.alpha(Kirigami.Theme.textColor, 0.1)
-                opacity: flick.contentY > page._fullStageHeight - page._compactStageHeight ? 1 : 0
+                opacity: flick.contentY > page.fullStageHeight - page._compactStageHeight ? 1 : 0
                 Behavior on opacity {
                     NumberAnimation { duration: Kirigami.Units.shortDuration }
                 }
@@ -414,7 +419,7 @@ QQC2.Page {
             anchors.top: flick.top
             anchors.horizontalCenter: parent.horizontalCenter
             width: page._columnWidth
-            height: Math.max(page._compactStageHeight, page._fullStageHeight - Math.max(0, Math.round(flick.contentY)))
+            height: Math.max(page._compactStageHeight, page.fullStageHeight - Math.max(0, Math.round(flick.contentY)))
             visible: page.stage !== null
 
             Kirigami.ShadowedRectangle {
@@ -519,7 +524,7 @@ QQC2.Page {
             ColumnLayout {
                 id: groups
                 x: Math.round((flick.width - width) / 2)
-                y: page.stage === null ? 0 : page._fullStageHeight + Kirigami.Units.gridUnit
+                y: page.stage === null ? 0 : page.fullStageHeight + Kirigami.Units.gridUnit
                 width: page._columnWidth
                 spacing: Math.round(Kirigami.Units.gridUnit * 1.25)
             }

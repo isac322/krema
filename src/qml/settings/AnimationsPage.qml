@@ -371,8 +371,8 @@ SettingsPage {
             id: scene
 
             // 0 on the full stage, 1 on the small one above scrolled controls.
-            readonly property real closeUp: page._fullStageHeight > page._compactStageHeight
-                ? Math.max(0, Math.min(1, (page._fullStageHeight - height) / (page._fullStageHeight - page._compactStageHeight))) : 0
+            readonly property real closeUp: page.fullStageHeight > page._compactStageHeight
+                ? Math.max(0, Math.min(1, (page.fullStageHeight - height) / (page.fullStageHeight - page._compactStageHeight))) : 0
 
 
             DesktopStage {

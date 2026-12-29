@@ -53,6 +53,9 @@ target_link_libraries(krema_unit_tests PRIVATE
     krema_lib
 )
 
+# test_recent_files.cpp holds up the file checks of krema_lib.
+target_link_options(krema_unit_tests PRIVATE -Wl,--wrap=stat)
+
 target_include_directories(krema_unit_tests PRIVATE
     ${CMAKE_SOURCE_DIR}/src
     ${CMAKE_SOURCE_DIR}/tests

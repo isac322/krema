@@ -64,13 +64,14 @@ Item {
                         reached[name + "Back"] = curve.held
                 }
             }
-            icons.waveSlotChanged.connect(record)
-            icons.pointerSlotChanged.connect(record)
-
+            const steps = T.followHold(curve)
             const at = card.mapToItem(root, card.width / 2, card.height / 3)
             mouseMove(root, at.x, at.y)
             tryVerify(() => curve.running, T.hangLimit, "the tile does not play")
-            T.playHold(curve, 2)
+            tryVerify(() => steps.length === 3, T.hangLimit)
+            compare(steps, ["reached", "held", "left"])
+
+            T.playHold(curve, 2, record)
             verify(reached.waveSlot !== undefined, "the zoom never reached the last icon")
             verify(reached.waveSlotBack !== undefined, "the zoom was not back when the hold ended")
             fuzzyCompare(reached.waveSlot - reached.pointerSlot, 1000 * data.speed, 5)

@@ -142,11 +142,11 @@ Item {
                         arrivals[name] = graph.held * 100 / Kirigami.Units.shortDuration
                 }
             }
-            icons.waveSlotChanged.connect(record)
-            icons.pointerSlotChanged.connect(record)
+            const steps = T.followHold(graph)
             editor.active = true
-            verify(graph.running)
-            T.playHold(graph, 2)
+            tryVerify(() => steps.length === 3, T.hangLimit)
+            compare(steps, ["reached", "held", "left"])
+            T.playHold(graph, 2, record)
             verify(arrivals.pointerSlot !== undefined && arrivals.waveSlot !== undefined)
             fuzzyCompare(arrivals.waveSlot - arrivals.pointerSlot, data.delay, 5)
         }

@@ -104,12 +104,28 @@ function atRest(dock, vertical) {
         && panel.x === panel.restX && panel.y === panel.restY
 }
 
-// Plays the hold of a zoom curve (ZoomCurveEditor.Curve) in steps of @p step ms
-// instead of in frames, which can be far apart.
-function playHold(curve, step) {
+// Notes in the returned list, in their order, that a playing zoom curve reaches
+// its hold, gets to the end of it and leaves it. A late frame skips none.
+function followHold(curve) {
+    const steps = []
+    const note = step => { if (!steps.includes(step)) steps.push(step) }
+    curve._progressHoldChanged.connect(() => {
+        if (curve._progressHold > 0) note("reached")
+        if (curve._progressHold === 1) note("held")
+    })
+    curve._progressOutChanged.connect(() => { if (curve._progressOut > 0) note("left") })
+    return steps
+}
+
+// Plays the hold of a zoom curve (ZoomCurveEditor.Curve) from its start in steps
+// of @p step ms and calls @p look at each: frames can be far apart.
+function playHold(curve, step, look) {
     Array.from(curve.resources).find(o => o.speed !== undefined).pause()
-    for (let held = 0; held < curve.holdDuration; held += step) curve._progressHold = held / curve.holdDuration
-    curve._progressHold = 1
+    curve._progressOut = 0
+    for (let held = 0; held <= curve.holdDuration; held += step) {
+        curve._progressHold = held / curve.holdDuration
+        look()
+    }
 }
 
 function isFitLabel(o) {

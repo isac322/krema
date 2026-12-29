@@ -316,12 +316,10 @@ QStringList resourcesOfKind(const QString &agent, const QString &activity, Recen
 void forgetRecentFiles(const QString &agent, const QString &activity, RecentKind kind)
 {
 #ifdef KREMA_HAVE_ACTIVITIES_STATS
-    if (kind == RecentKind::Files) {
-        Stats::forgetResources(historyOf(agent, activity)); // the call Plasma makes
-        return;
-    }
-    // Plasma forgets everything here, too. The list shows only the last few
-    // entries, so older ones may be of another kind than the title says.
+    // Not Stats::forgetResources(), the call Plasma makes: it also deletes the
+    // titles and types in the history of every other app. And it forgets all
+    // kinds, though the list shows only the last few entries and older ones may
+    // be of another kind than the title says.
     QMetaObject::invokeMethod(historyReader(), [agent, activity, kind] {
         const QStringList resources = resourcesOfKind(agent, activity, kind);
         for (const QString &resource : resources) {

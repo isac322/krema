@@ -25,8 +25,10 @@
 
 #include <catch2/catch_session.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <QApplication>
+#include <QDebug>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
@@ -45,6 +47,7 @@
 #include <cstdio>
 #include <functional>
 #include <memory>
+#include <string>
 
 static void initResources()
 {
@@ -184,32 +187,81 @@ public:
                 return menu->isRevealed() && window && window != dock && !menu->mayMissSearch();
             },
             kTimeoutMs));
+        QObject::connect(qGuiApp, &QGuiApplication::focusWindowChanged, &m_context, [this](const QWindow *focus) {
+            m_focusMoved = m_focusMoved || focus != window;
+        });
     }
+
+    /// What Qt will hear of once it handles events again.
+    struct Order {
+        const char *name;
+        bool focusQueued = false; ///< QtWayland has told Qt that the context menu has the focus
+    };
 
     /// Opens and closes the context menu while Qt handles no events, then runs
     /// @p then. KWin has given the keyboard back to the app menu by then, but
     /// QtWayland did not tell Qt: for Qt, the app menu has never lost it.
-    void useContextMenuWhileBusy(const std::function<void()> &then = {})
+    void useContextMenuWhileBusy(const Order &order, const std::function<void()> &then = {})
     {
+        QElapsedTimer timer;
+        timer.start();
+        // On a slow machine, Qt can handle the focus of the context menu before
+        // it is closed. Then the order was another one.
+        while (!tryContextMenuWhileBusy(order, then)) {
+            REQUIRE_FALSE(timer.hasExpired(kTimeoutMs));
+        }
+    }
+
+    /// The app menu has the focus again, after Qt has heard of the change.
+    bool hasFocusBack() const
+    {
+        return m_focusMoved && QGuiApplication::focusWindow() == window;
+    }
+
+    std::string describe() const
+    {
+        QString text;
+        QDebug(&text) << "open:" << menu->isOpen() << "focus moved:" << m_focusMoved << "focus window:" << QGuiApplication::focusWindow()
+                      << "app menu:" << window << "has the keyboard:" << hasKeyboard(window);
+        return text.toStdString();
+    }
+
+    krema::AppMenuController *menu = nullptr;
+    QWindow *window = nullptr;
+
+private:
+    bool tryContextMenuWhileBusy(const Order &order, const std::function<void()> &then)
+    {
+        REQUIRE(QTest::qWaitFor(
+            [this] {
+                return QGuiApplication::focusWindow() == window;
+            },
+            kTimeoutMs));
         menu->showContextMenu(0, 50, 50);
         auto *contextMenu = qobject_cast<QMenu *>(QApplication::activePopupWidget());
         REQUIRE(contextMenu);
         bool done = false;
+        bool read = false;
         bool inOrder = false;
         new AfterFirstPaint(contextMenu, [&] {
             auto *display = static_cast<QtWaylandClient::QWaylandWindow *>(window->handle())->display();
-            inOrder = readUntil(display, [&] {
+            read = readUntil(display, [&] {
                 return hasKeyboard(contextMenu->windowHandle());
             });
-            contextMenu->close();
-            inOrder = inOrder && readUntil(display, [&] {
-                          return hasKeyboard(window);
-                      });
             // QtWayland tells Qt after one more answer of KWin.
+            if (order.focusQueued) {
+                display->forceRoundTrip();
+                display->forceRoundTrip();
+            }
+            contextMenu->close();
+            read = read && readUntil(display, [&] {
+                       return hasKeyboard(window);
+                   });
             display->forceRoundTrip();
             display->forceRoundTrip();
-            inOrder = inOrder && QGuiApplication::focusWindow() == window;
-            if (then) {
+            inOrder = QGuiApplication::focusWindow() == window;
+            m_focusMoved = false;
+            if (inOrder && then) {
                 then();
             }
             done = true;
@@ -219,33 +271,32 @@ public:
                 return done;
             },
             kTimeoutMs));
-        REQUIRE(inOrder);
+        REQUIRE(read);
+        return inOrder;
     }
 
-    krema::AppMenuController *menu = nullptr;
-    QWindow *window = nullptr;
-
-private:
     std::unique_ptr<krema::MultiDockManager> m_manager;
+    bool m_focusMoved = false;
+    QObject m_context;
 };
 } // namespace
 
 TEST_CASE("The app menu keeps the keyboard when its context menu closes before Qt handled the focus", "[app-menu]")
 {
+    const auto order = GENERATE(OpenAppMenu::Order{.name = "Qt hears only that the focus is gone"},
+                                OpenAppMenu::Order{.name = "Qt hears only of the context menu", .focusQueued = true});
+    INFO(order.name);
     OpenAppMenu open;
-    bool lost = false;
-    const QObject context;
-    QObject::connect(qGuiApp, &QGuiApplication::focusWindowChanged, &context, [&](const QWindow *focus) {
-        lost = lost || !focus;
-    });
-    open.useContextMenuWhileBusy();
+    open.useContextMenuWhileBusy(order);
 
-    // Qt now hears that the focus was gone. The menu gets it back, or closes.
-    CHECK(QTest::qWaitFor(
+    // Qt now hears that the focus moved. The menu gets it back, or closes.
+    const bool settled = QTest::qWaitFor(
         [&] {
-            return !open.menu->isOpen() || (lost && QGuiApplication::focusWindow() == open.window);
+            return !open.menu->isOpen() || open.hasFocusBack();
         },
-        kTimeoutMs));
+        kTimeoutMs);
+    INFO(open.describe());
+    CHECK(settled);
     CHECK(open.menu->isOpen());
 }
 
@@ -264,7 +315,7 @@ TEST_CASE("The app menu closes for another window although Qt missed that it had
         kTimeoutMs));
 
     OpenAppMenu open;
-    open.useContextMenuWhileBusy([&open] {
+    open.useContextMenuWhileBusy({.name = "the other window follows"}, [&open] {
         // The other window fills the screen; the menu is at the bottom left.
         const QRect screen = open.window->screen()->geometry();
         g_input->moveTo(screen.topRight() + QPoint(-20, 100));

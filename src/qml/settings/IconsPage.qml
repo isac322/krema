@@ -249,9 +249,8 @@ SettingsPage {
                 const largest = cornerHandle.maximumValue * crownHandle.maximumValue
                 const room = Math.min(crownRoom * largest / (pad + largest + floatReal), (crownRoom - lift) * largest / (pad + largest))
                 const limits = [eased(cornerRoom, layout.corner, largestLayout.corner, 110), eased(room, icon * zoom, largest, 110)]
-                // Only a Custom curve can hold on to the full zoom for longer
-                // than the dock is.
-                if (dock.zoomShape === 3) {
+                // Of a Bell the flank is always closer than the corner.
+                if (dock.zoomShape !== 0) {
                     limits.push(eased(cornerRoom, layout.flank, largestLayout.flank, 110))
                 }
                 return limits

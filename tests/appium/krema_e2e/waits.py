@@ -129,3 +129,5 @@ def wait_stable(
         elif time.monotonic() - since >= duration:
             return value
     raise WaitTimeout(f"value did not settle for {duration}s within {timeout}s (last: {value!r})")
+
+# Measuring CI; not for merging.

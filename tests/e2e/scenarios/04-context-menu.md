@@ -10,6 +10,7 @@
 - ctx-window-list: The windows of a group, to switch to one
 - ctx-recent-files: Recent files of the app from KDE's activity history
 - ctx-mute: Mute an app that has an audio stream, unless both the speaker badge and the media controls of previews are off: Krema does not connect to the audio server then
+- ctx-layout: Groups and entries off, moved, out of More, and entries of the user's own (Settings > Right-Click Menu)
 - ctx-close: Close all windows of the app
 - ctx-settings: Open settings dialog from the dock menu and from every app menu
 - ctx-quit: Quit Krema from the empty-area dock menu only
@@ -22,6 +23,8 @@
 
 ## Affected Files
 - src/shell/dockshell.cpp
+- src/config/menulayout.h
+- src/config/menulayout.cpp
 - src/models/dockcontextmenu.h
 - src/models/dockcontextmenu.cpp
 - src/models/dockactions.h
@@ -484,3 +487,25 @@ widths through `painted_rect`), screenshot (menu entry highlight), krema's
 
 **Verification:** screenshot, KWin window list
 **Automated:** tests/unit/test_recent_files.cpp (order, limit, deleted files, privacy setting); the rest is manual.
+
+---
+
+## TC CTX-017: The Menu Follows Its Settings
+**Precondition:** Kate runs with two windows and has recent files. Set the menu in Settings > Right-Click Menu.
+
+**Steps:**
+1. Turn each group off in turn and open the menu of Kate.
+2. Move a group to the top; put Maximize into the menu itself; list two recent files.
+3. Add an entry with the command `sh -c 'echo "$0 $1" > /tmp/ids' {app} {pid}`, one that starts an app, and one with a program that does not exist. Choose each. Open the menu of an app without a window.
+4. Choose each card of "Start from".
+5. Turn every group off.
+
+**Expected:**
+- The menu has what the page shows, with the same titles and separators; never two separators in a row, none first or last.
+- Without the Recent Files group the activity history is not read; without Sound the audio streams are not looked up.
+- The first entry writes `org.kde.kate` and the process ID; it is missing for an app without a window. The missing program is reported by a notification.
+- With every group off the menu still has the name of the app and Krema Settings....
+- The menus of the Trash and of empty dock space do not change.
+
+**Verification:** screenshot, content of the file
+**Automated:** tests/unit/test_menu_layout.cpp (order, presets, storage, tokens); tests/integration/test_launcher_entry.cpp [menu-layout] (real menu, own entry); the rest is manual.

@@ -94,9 +94,10 @@ KAboutData Application::makeAboutData()
 namespace
 {
 
-/// Saves the settings once they have not changed for a moment and no button is
-/// held, and at the latest when Krema quits. Saving waits for the disk, which
-/// would hold up a drag.
+/// Saves every change at once, except while a button is held: saving waits for
+/// the disk, which would hold up each step of a drag. Such a change is saved
+/// when the value has rested for a moment, whether the button was let go or its
+/// release never came, and at the latest when Krema quits.
 class SettingsSaver : public QObject
 {
 public:
@@ -106,13 +107,7 @@ public:
     {
         m_timer.setSingleShot(true);
         m_timer.setInterval(300ms);
-        connect(&m_timer, &QTimer::timeout, this, [this] {
-            if (QGuiApplication::mouseButtons() != Qt::NoButton) {
-                m_timer.start(); // not while a drag may go on
-                return;
-            }
-            flush();
-        });
+        connect(&m_timer, &QTimer::timeout, this, &SettingsSaver::flush);
         if (auto *app = QCoreApplication::instance()) {
             connect(app, &QCoreApplication::aboutToQuit, this, &SettingsSaver::flush);
         }
@@ -126,7 +121,9 @@ public:
     void schedule()
     {
         m_isPending = true;
-        if (QCoreApplication::instance()) {
+        if (QGuiApplication::mouseButtons() == Qt::NoButton) {
+            flush();
+        } else {
             m_timer.start();
         }
     }

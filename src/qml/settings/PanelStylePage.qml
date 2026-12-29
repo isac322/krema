@@ -22,7 +22,7 @@ SettingsPage {
         "IconOpacityActive", "IconOpacityInactive", "IconOpacityMinimized", "IconScale", "IconNormalization"
     ]
     exactValues: [
-        { key: page.cornerKey, value: page.cornerRadius, label: i18n("Corner radius"), from: 0, to: PanelShape.maxRadius, step: 1,
+        { key: page.cornerKey, value: page.cornerRadius, label: i18n("Corner radius"), from: 0, to: page.maxCornerRadius, step: 1,
           decimals: 0, scale: 1, suffix: i18n("px") },
         { key: "backgroundOpacity", label: i18n("Opacity"), from: 0, to: 1, step: 0.01, decimals: 0, scale: 100, suffix: i18n("%"),
           enabled: page.fillShown, disabledReason: page.noFill },
@@ -71,8 +71,9 @@ SettingsPage {
     // Liquid Glass has corners of its own: until others are chosen they are those
     // of the macOS Dock.
     readonly property string cornerKey: glassStyle ? "glassCornerRadius" : "cornerRadius"
-    readonly property real cornerRadius: PanelShape.panelRadius(DockSettings, DockSettings.backgroundStyle,
-                                                                DockSettings.iconSize + 2 * Kirigami.Units.largeSpacing)
+    readonly property real panelThickness: DockSettings.iconSize + 2 * Kirigami.Units.largeSpacing
+    readonly property real cornerRadius: PanelShape.panelRadius(DockSettings, DockSettings.backgroundStyle, panelThickness)
+    readonly property real maxCornerRadius: PanelShape.maxRadius(panelThickness)
     readonly property string cornerShapeKey: glassStyle ? "glassCornerShape" : "cornerShape"
     // Why a setting does not apply.
     readonly property string noFill: glassStyle ? i18n("Liquid Glass takes its color from what is behind")
@@ -131,7 +132,8 @@ SettingsPage {
         return radius < 2 ? i18nc("@label corner shape", "Square")
             : radius < 9 ? i18nc("@label corner shape", "Slightly rounded")
             : radius < 17 ? i18nc("@label corner shape", "Rounded")
-            : i18nc("@label corner shape", "Very round")
+            : radius < maxCornerRadius ? i18nc("@label corner shape", "Very round")
+            : i18nc("@label corner shape", "Half circle")
     }
 
     function widthWords(width) {
@@ -171,6 +173,10 @@ SettingsPage {
                 // The page draws its hint over the bottom of the stage.
                 readonly property real freeHeight: height - page.hintInset
                 readonly property real dockThickness: dock.iconSize + 2 * Kirigami.Units.largeSpacing
+                // With the roundest ends, so that pulling the corner does not
+                // change the scale.
+                readonly property real dockLength: dock.restLengthReal
+                    + 2 * (PanelShape.endPadding(page.maxCornerRadius, Kirigami.Units.largeSpacing) - dock.endPadding)
 
                 anchors.fill: parent
                 elevated: false
@@ -180,7 +186,7 @@ SettingsPage {
                 // out of the stage, which is too low to show it whole.
                 unit: Math.max(coverUnit, dock.vertical
                     ? Math.min(4, 0.55 * freeHeight / dockThickness, 0.3 * width / dockThickness)
-                    : Math.min(4, (width - 2 * margin) / dock.restLengthReal,
+                    : Math.min(4, (width - 2 * margin) / dockLength,
                         (freeHeight - 2 * margin) / dockThickness))
 
                 Accessible.role: Accessible.Graphic
@@ -229,9 +235,13 @@ SettingsPage {
                 // stays exactly under the pointer.
                 readonly property real arcInset: arc * (1 - Math.SQRT1_2)
                 readonly property real restInset: Kirigami.Units.gridUnit * 0.6
-                readonly property real fullArc: dock.smoothCorners ? PanelShape.circleRadius(PanelShape.maxRadius) : PanelShape.maxRadius
-                readonly property real insetPerUnit: (fullArc * dock.unit - restInset) / PanelShape.maxRadius
+                readonly property real fullArc: dock.smoothCorners ? PanelShape.circleRadius(page.maxCornerRadius) : page.maxCornerRadius
+                readonly property real insetPerUnit: (fullArc * dock.unit - restInset) / page.maxCornerRadius
                 readonly property real handleInset: restInset + page.cornerRadius * insetPerUnit
+                // Very round ends make a centered dock longer. The handle does
+                // not go along.
+                readonly property real endGrowth: dock.vertical ? 0 : (dock.endPadding - Kirigami.Units.largeSpacing) * dock.unit
+                readonly property real handleX: tipX - outX * (handleInset + endGrowth)
 
                 anchors.fill: parent
 
@@ -259,7 +269,7 @@ SettingsPage {
                         strokeColor: Kirigami.Theme.highlightColor
                         strokeWidth: 1.5
                         fillColor: "transparent"
-                        startX: corner.tipX - corner.outX * corner.handleInset
+                        startX: corner.handleX
                         startY: corner.tipY - corner.outY * corner.handleInset
 
                         PathLine {
@@ -305,11 +315,11 @@ SettingsPage {
                     kind: StageHandle.Dot
                     value: page.cornerRadius
                     minimumValue: 0
-                    maximumValue: PanelShape.maxRadius
+                    maximumValue: page.maxCornerRadius
                     stepSize: 1
                     valueText: page.cornerWords(value)
                     suffix: i18n("px")
-                    centerX: corner.tipX - corner.outX * corner.handleInset
+                    centerX: corner.handleX
                     centerY: corner.tipY - corner.outY * corner.handleInset
                     axis: Qt.vector2d(-corner.outX, -corner.outY)
                     // Diagonal travel of the handle per radius unit.
@@ -881,8 +891,9 @@ SettingsPage {
             anchors.fill: parent
             dock.unit: 3
             dock.smoothCorners: shapeCard.shape === 1
-            // Small corners look alike in both shapes.
-            dock.panelRadius: Math.max(24, page.cornerRadius)
+            // Both shapes look alike with small corners, and nearly so with the
+            // largest ones.
+            dock.panelRadius: 28
             // Transparent has nothing else to show corners on.
             dock.borderEnabled: page.borderShown || page.transparentStyle
         }

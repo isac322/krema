@@ -103,8 +103,13 @@ Item {
     on_RowMarginsChanged: _reportRow()
     readonly property int _iconSpacing: DockSettings.iconSpacing
     on_IconSpacingChanged: _reportRow()
+    // At the size the icons would like to have, or the size would depend on itself.
+    readonly property int _endPadding: PanelShape.endPadding(
+        PanelShape.panelRadius(DockSettings, DockView.backgroundStyleType, DockSettings.iconSize + 2 * Kirigami.Units.largeSpacing),
+        Kirigami.Units.largeSpacing)
+    on_EndPaddingChanged: _reportRow()
     function _reportRow() {
-        DockView.setRow(_slotCount, _iconSpacing, _rowMargins)
+        DockView.setRow(_slotCount, _iconSpacing, _rowMargins, _endPadding)
     }
 
     // --- App menu button ---
@@ -1759,7 +1764,7 @@ Item {
         // Panel size: primary axis stretches to content, secondary axis = icon + padding
         // Without the animations of width and height and the zoom growth.
         readonly property real restLength: Math.max((DockView.isVertical ? dockRow.implicitHeight : dockRow.implicitWidth)
-            + root._zoneGaps + Kirigami.Units.largeSpacing * 2, Kirigami.Units.gridUnit * 6)
+            + root._zoneGaps + 2 * PanelShape.endPadding(dockBackground.cornerRadius, Kirigami.Units.largeSpacing), Kirigami.Units.gridUnit * 6)
         readonly property real restThickness: root._iconSize + Kirigami.Units.largeSpacing * 2
         width: DockView.isVertical ? restThickness : restLength
         height: DockView.isVertical ? restLength : restThickness

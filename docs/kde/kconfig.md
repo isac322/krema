@@ -262,7 +262,7 @@ class DockSettings : public QObject {
 | `ZoomInEasing` | int | 3 | Custom preset: zoom-in easing (0 to 4): 0 = Linear, 1 = Ease in (`InCubic`), 2 = Ease out (`OutCubic`), 3 = Ease in and out (`InOutCubic`), 4 = Gentle ease in and out (`InOutSine`) |
 | `ZoomOutEasing` | int | 3 | Custom preset: zoom-out easing, same values as `ZoomInEasing` |
 | `ZoomFollowDelay` | int | 70 | Custom preset: time in milliseconds the zoom takes to catch up with the pointer, at normal animation speed (0 to 1000; 0 = stays on the pointer). On the first start with this entry, a configuration that already has a Custom animation gets 0; `ZoomFollowDelayMigrated` records that this was done |
-| `CornerRadius` | int | 12 | Panel corner radius (0 to 28) |
+| `CornerRadius` | int | 12 | Panel corner radius (0 to 56). The panel is drawn with at most half of its thickness, which makes its ends half circles |
 | `CornerShape` | int | 0 | Corners of the panel: 0 = Round (part of a circle), 1 = Smooth (continuous, as on macOS). Liquid Glass has `GlassCornerRadius` and `GlassCornerShape` (default 1) instead |
 | `Floating` | bool | true | Floating panel mode |
 | `VisibilityMode` | int | 0 | Dock visibility behavior |

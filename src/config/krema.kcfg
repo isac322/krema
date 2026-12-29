@@ -133,10 +133,10 @@
     </entry>
 
     <entry name="CornerRadius" type="Int">
-      <label>Panel corner radius</label>
+      <label>Panel corner radius, at most half of the panel's thickness</label>
       <default>12</default>
       <min>0</min>
-      <max>28</max>
+      <max>56</max>
     </entry>
 
     <entry name="CornerShape" type="Int">
@@ -250,7 +250,7 @@
       <label>Corner radius of Liquid Glass (-1 = that of the macOS Dock at the size of the panel)</label>
       <default>-1</default>
       <min>-1</min>
-      <max>28</max>
+      <max>56</max>
     </entry>
 
     <entry name="GlassCornerShape" type="Int">

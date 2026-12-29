@@ -595,7 +595,7 @@ int DockView::fittedIconSize() const
     if (!m_settings->shrinkToFit() || m_rowSlots == 0) {
         return wanted;
     }
-    return krema::fittingIconSize(wanted, m_rowSlots, m_rowSpacing, m_rowDividers, s_padding, clearLength());
+    return krema::fittingIconSize(wanted, m_rowSlots, m_rowSpacing, m_rowDividers, m_rowEndPadding, clearLength());
 }
 
 bool DockView::ignoresPanels() const
@@ -609,7 +609,7 @@ void DockView::watchPanelsForFit()
     // quarter of the screen thick.
     const int wantedSize = m_screenSettings ? m_screenSettings->iconSize() : m_settings->iconSize();
     const bool wanted = m_settings->shrinkToFit() && ignoresPanels() && m_rowSlots > 0
-        && krema::fittingIconSize(wantedSize, m_rowSlots, m_rowSpacing, m_rowDividers, s_padding, surfaceLength() / 2) < wantedSize;
+        && krema::fittingIconSize(wantedSize, m_rowSlots, m_rowSpacing, m_rowDividers, m_rowEndPadding, surfaceLength() / 2) < wantedSize;
     if (wanted && !m_fitWatcher) {
         m_fitWatcher = KWinPanelWatcher::acquire();
         KWinPanelWatcher::keepUntilQuit();
@@ -689,11 +689,12 @@ void DockView::checkDepth()
     });
 }
 
-void DockView::setRow(int slots, int spacing, const QList<int> &dividers)
+void DockView::setRow(int slots, int spacing, const QList<int> &dividers, int endPadding)
 {
     m_rowSlots = slots;
     m_rowSpacing = spacing;
     m_rowDividers = dividers;
+    m_rowEndPadding = endPadding;
     scheduleFit();
 }
 

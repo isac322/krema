@@ -1569,7 +1569,7 @@ a corner radius, an opacity and the "Outline" border.
   radius of the macOS Dock: 22 px for icons of 48 px, 28 px for 64 px.
 - Step 3: only the blur changes, not the bend, the colors or the rim.
   `GlassDiffusion` is saved; a drag is one undo step. The corner's handle stays
-  under the pointer, the dock's corners follow it from square to 28 px, and
+  under the pointer, the dock's corners follow it from square to half circles, and
   `GlassCornerRadius` is saved. Undo brings the macOS radius back.
 - Step 4: hovering changes nothing in the glass. The dock slides out and in
   without fading, the glass with it, and leaves nothing behind when hidden.
@@ -1721,7 +1721,9 @@ Settings open on Look with the corner radius at its largest.
 - Step 1: dock and stage change at once. Smooth corners start earlier on the sides,
   without a visible begin. Border, blur, tint and shadow follow the same line, and
   nothing of the blur shows outside it.
-- Step 2: the handle stays under the pointer.
+- Step 2: the handle stays under the pointer. At its end the ends of the dock are
+  half circles, with more space beside the outer icons, so that square ones stay on
+  the panel.
 - Step 3: `GlassCornerShape` and `CornerShape` are saved apart, and each style has
   its own after the restart.
 - Step 4: the same pictures as with the effect.

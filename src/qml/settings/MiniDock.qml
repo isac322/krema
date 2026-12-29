@@ -207,9 +207,12 @@ Item {
     /// The pointer is over the miniature.
     readonly property bool hovered: hoverArea.containsMouse
 
+    /// Space between the icons and each end of the panel, in real pixels.
+    readonly property real endPadding: PanelShape.endPadding(
+        Math.min(panelRadius, iconSize / 2 + Kirigami.Units.largeSpacing), Kirigami.Units.largeSpacing)
     /// Length of the resting dock along its edge in real pixels.
     readonly property real restLengthReal: Math.max(
-        count * iconSize + Math.max(0, count - 1) * iconSpacing + _gaps.reduce((sum, gap) => sum + gap.extra, 0) + 2 * Kirigami.Units.largeSpacing,
+        count * iconSize + Math.max(0, count - 1) * iconSpacing + _gaps.reduce((sum, gap) => sum + gap.extra, 0) + 2 * endPadding,
         Kirigami.Units.gridUnit * 6)
 
     /// Bounds of the focus icon at its current zoom.

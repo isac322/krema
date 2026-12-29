@@ -153,8 +153,9 @@ public:
     void holdFit(bool hold);
 
     /// The row that has to fit on the screen: its icons, the spacing between
-    /// them and the margins of its dividers in percent of the icon size.
-    Q_INVOKABLE void setRow(int slots, int spacing, const QList<int> &dividers);
+    /// them, the margins of its dividers in percent of the icon size and the
+    /// space between its ends and those of the panel.
+    Q_INVOKABLE void setRow(int slots, int spacing, const QList<int> &dividers, int endPadding);
 
     /// Re-apply a changed floating gap (Floating, margin, or panel inset):
     /// resize the surface, reflow the input region and reservation, and emit
@@ -336,6 +337,7 @@ private:
     int m_rowSlots = 0;
     int m_rowSpacing = 0;
     QList<int> m_rowDividers;
+    int m_rowEndPadding = s_padding;
     DockPlatform::Edge m_edge = DockPlatform::Edge::Bottom;
     std::shared_ptr<KWinPanelWatcher> m_panelWatcher;
     /// Set while Krema draws the material, which needs the place of the surface.

@@ -997,7 +997,6 @@ QVariantList MenuLayout::picture(const State &state, QStringList groups, const Q
         } else {
             QVariantMap map = standard(group, entry);
             map.insert(u"checkable"_s, entry == u"mute"_s);
-            map.insert(u"closedApp"_s, isForClosedApp(entry));
             map.insert(u"submenu"_s, entry == u"move-to-desktop"_s || entry == u"activities"_s);
             rows.append(map);
         }
@@ -1014,6 +1013,8 @@ QVariantList MenuLayout::picture(const State &state, QStringList groups, const Q
         }
         QVariantList rows;
         QVariantList more;
+        // With nothing else in it, the group shows them: it has to have a row.
+        const bool hasOthers = !std::ranges::all_of(entries, isForClosedApp);
         int last = cluster(entries.constFirst());
         bool lastClosed = false;
         for (const QString &entry : entries) {
@@ -1021,13 +1022,21 @@ QVariantList MenuLayout::picture(const State &state, QStringList groups, const Q
                 more.append(standard(group, entry));
                 continue;
             }
-            const bool closed = isForClosedApp(entry);
+            const bool closed = hasOthers && isForClosedApp(entry);
             if (cluster(entry) != last) {
                 last = cluster(entry);
                 rows.append(separator(entry, closed || lastClosed));
             }
             lastClosed = closed;
-            rows += rowsOf(group, entry);
+            QVariantList added = rowsOf(group, entry);
+            if (closed) {
+                for (QVariant &value : added) {
+                    QVariantMap map = value.toMap();
+                    map.insert(u"closedApp"_s, true);
+                    value = map;
+                }
+            }
+            rows += added;
         }
         if (!more.isEmpty()) {
             QVariantMap map = row(u"more"_s, u"entry"_s, group, {}, moreText(), moreIcon());

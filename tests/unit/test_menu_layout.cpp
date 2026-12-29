@@ -116,6 +116,9 @@ TEST_CASE_METHOD(Fixture, "Without what is for closed apps, the picture is the m
     // No separator stays behind when they come first either.
     layout.moveEntry(u"pin"_s, 2);
     CHECK(running() == all);
+    // A group never loses its last row, by which it is selected.
+    layout.setEnabled(u"pin"_s, false);
+    CHECK(running().contains(u"remove-recent"_s));
 }
 
 TEST_CASE_METHOD(Fixture, "The picture says what the menu of that app says", "[menu-layout]")

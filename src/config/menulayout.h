@@ -147,7 +147,8 @@ public:
      * "separator" or "entry"; more holds the rows of the submenu "More". A row
      * keeps its key in every order. Separators between groups and the section
      * "Actions" belong to none. sample marks a row that is one of several alike,
-     * closedApp one that never shows together with a window.
+     * closedApp one that never shows together with a window, unless its group has
+     * nothing else to show.
      */
     Q_INVOKABLE [[nodiscard]] QVariantList picture(const QStringList &groups = {}, const QVariantMap &app = {}) const;
     /// The same for a preset, without own entries.

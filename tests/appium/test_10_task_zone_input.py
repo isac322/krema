@@ -425,7 +425,9 @@ def test_prev010_last_thumbnail_and_other_app_pin_transitions(krema: Krema, apps
     # test_prev011_grouped_preview_surface_tracks_two_three_and_single_layouts.
     group_titles = GROUP_TITLES if edge == config.EDGE_BOTTOM else GROUP_TITLES[:2]
     group = [apps.open(title, app_id=env.TEST_APP_ID, accessible=True) for title in group_titles]
+    krema.wait_for_settled_item(env.TEST_APP_NAME)
     apps.open(PINNED_B, app_id=env.TEST_APP2_ID, accessible=True)
+    krema.wait_for_settled_item(PINNED_B)
     unpinned = apps.open(UNPINNED_A, app_id=KWRITE_ID, accessible=True)
     name = env.TEST_APP_NAME
     original = (name, PINNED_B, UNPINNED_A)

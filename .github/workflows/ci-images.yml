@@ -33,15 +33,11 @@
 # rebuilt and pushed together, so a package is never built against an older Qt
 # (krema uses Qt private API) than the runtime it is installed into.
 #
-# ccache seeding: each target job then runs the real package build once
-# (tests/distro/build-package.sh, reusing the builder it just built or
-# pulled) and saves the ccache dir with actions/cache. Caches saved by a
-# pull request are visible only to that pull request; these runs on the
-# default branch are what every pull request's distro-e2e.yml job restores
-# from. Doing it here costs one ~1-2 min package build per target per day;
-# seeding from distro-e2e.yml on every push to master would run all twelve
-# ~8 min suites per merge. Build & tests seeds its own ccache (e2e.yml runs
-# on pushes to master), since that job is the build.
+# ccache: a target job that built its images then builds the package with
+# them, which refreshes the ccache for the new compiler and headers
+# (.github/actions/distro-ccache). distro-ccache.yml does the same after a
+# merge that changes the sources. Build & tests refreshes its own (e2e.yml
+# runs on pushes to master), since that job is the build.
 #
 # Retention (job `prune`, schedule and dispatch only): daily rebuilds move
 # tags and leave the previous versions untagged, and a changed image input
@@ -143,6 +139,8 @@ jobs:
     if: needs.resolve.outputs.matrix != '[]'
     runs-on: ubuntu-latest
     permissions:
+      # Deletes the ccaches it replaces.
+      actions: write
       contents: read
       packages: write
     timeout-minutes: 60
@@ -178,15 +176,7 @@ jobs:
           elif [[ $EVENT == schedule ]]; then reason="daily refresh"
           else reason=
           fi
-          builder_tag="${builder##*:}"
-          {
-            echo "runtime=$runtime"
-            echo "builder=$builder"
-            echo "build=$([[ -n $reason ]] && echo true || echo false)"
-            # ccache keys: exact builder, then any builder of this target.
-            echo "ccache_prefix=ccache-distro-$builder_tag-"
-            echo "ccache_target_prefix=ccache-distro-${builder_tag%-*}-"
-          } >>"$GITHUB_OUTPUT"
+          echo "build=$([[ -n $reason ]] && echo true || echo false)" >>"$GITHUB_OUTPUT"
           echo "$TARGET: ${reason:-up to date, not rebuilt}"
 
       # docker-container driver: the default docker driver cannot push zstd
@@ -210,28 +200,11 @@ jobs:
           echo "[ci-images] rootfs built and pushed: $((SECONDS - t0))s"
           tests/distro/versions.sh publish "$TARGET"
 
-      - name: Restore ccache
-        uses: actions/cache/restore@v6
+      - name: Refresh the ccache
+        if: steps.decide.outputs.build == 'true'
+        uses: ./.github/actions/distro-ccache
         with:
-          path: ${{ runner.temp }}/ccache
-          key: ${{ steps.decide.outputs.ccache_prefix }}${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: |
-            ${{ steps.decide.outputs.ccache_prefix }}
-            ${{ steps.decide.outputs.ccache_target_prefix }}
-
-      - name: Seed ccache (package build)
-        env:
-          KREMA_CCACHE_DIR: ${{ runner.temp }}/ccache
-        run: |
-          t0=$SECONDS
-          tests/distro/build-package.sh "$TARGET" "$RUNNER_TEMP/packages"
-          echo "[ci-images] package build: $((SECONDS - t0))s"
-
-      - name: Save ccache
-        uses: actions/cache/save@v6
-        with:
-          path: ${{ runner.temp }}/ccache
-          key: ${{ steps.decide.outputs.ccache_prefix }}${{ github.run_id }}-${{ github.run_attempt }}
+          target: ${{ matrix.target }}
 
   ctest:
     name: ctest image

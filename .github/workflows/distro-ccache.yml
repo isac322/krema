@@ -1,0 +1,96 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 Krema Contributors
+#
+# Distro ccache: after a merge that changes what the packages are built from,
+# builds the package of every distro target once and saves its ccache
+# (.github/actions/distro-ccache). The jobs of distro-e2e.yml in pull requests
+# restore it. They cannot share their own: a cache saved by a pull request is
+# visible only to that pull request.
+#
+# Without this, the ccache is as old as the last daily run of ci-images.yml,
+# and every pull request compiles again what was merged since then.
+#
+# ci-images.yml refreshes the ccache of a target too, whenever it builds its
+# images: daily, because compilers and headers of the distro change, and when
+# a merge changes an image input. A target whose image is not published yet is
+# left to it.
+
+name: Distro ccache
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - "src/**"
+      - "CMakeLists.txt"
+      - "packaging/**"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: distro-ccache-${{ github.ref }}
+  # Merges in a row: the running one finishes, then only the newest runs.
+  cancel-in-progress: false
+
+jobs:
+  ccache:
+    name: Distro ccache (${{ matrix.job }} of ${{ strategy.job-total }})
+    if: github.repository == 'isac322/krema'
+    runs-on: ubuntu-latest
+    permissions:
+      # Deletes the ccaches it replaces.
+      actions: write
+      contents: read
+      packages: read
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        # Three targets per job, one after the other.
+        job: [1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          lfs: false
+
+      # Public package: pulls also work anonymously, so a failed login only
+      # costs the rate limit.
+      - name: Log in to ghcr.io
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin <<<"$GH_TOKEN"
+
+      - name: Choose the targets
+        id: targets
+        env:
+          INDEX: ${{ strategy.job-index }}
+          JOBS: ${{ strategy.job-total }}
+        run: |
+          targets="$( (awk -F '\t' '/^[[:space:]]*#/ || NF < 4 { next } { print $1 }' tests/distro/targets.tsv; echo arch) |
+            awk -v i="$INDEX" -v n="$JOBS" 'NR % n == i' | jq -Rnc '[inputs]')"
+          echo "$targets"
+          if (( $(jq length <<<"$targets") > 3 )); then
+            echo "::error::more than three targets per job: add a job to the matrix"
+            exit 1
+          fi
+          echo "targets=$targets" >>"$GITHUB_OUTPUT"
+
+      - name: ${{ fromJSON(steps.targets.outputs.targets)[0] }}
+        uses: ./.github/actions/distro-ccache
+        with:
+          target: ${{ fromJSON(steps.targets.outputs.targets)[0] }}
+
+      - name: ${{ fromJSON(steps.targets.outputs.targets)[1] || 'No second target' }}
+        if: ${{ !cancelled() && fromJSON(steps.targets.outputs.targets)[1] }}
+        uses: ./.github/actions/distro-ccache
+        with:
+          target: ${{ fromJSON(steps.targets.outputs.targets)[1] }}
+
+      - name: ${{ fromJSON(steps.targets.outputs.targets)[2] || 'No third target' }}
+        if: ${{ !cancelled() && fromJSON(steps.targets.outputs.targets)[2] }}
+        uses: ./.github/actions/distro-ccache
+        with:
+          target: ${{ fromJSON(steps.targets.outputs.targets)[2] }}

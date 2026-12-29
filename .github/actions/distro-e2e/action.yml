@@ -133,16 +133,7 @@ runs:
         path: ${{ runner.temp }}/passed
         key: distro-passed-${{ steps.names.outputs.id }}-${{ github.run_id }}-${{ github.run_attempt }}
 
-    - name: Save ccache
-      # Pull requests only restore (see the header). Saving is an
-      # optimisation: it never fails the job.
-      if: always() && github.event_name != 'pull_request' && (steps.main.outcome == 'success' || steps.main.outcome == 'failure')
-      continue-on-error: true
-      uses: actions/cache/save@v6
-      with:
-        path: ${{ runner.temp }}/ccache
-        key: ${{ steps.ccache.outputs.prefix }}${{ github.run_id }}-${{ github.run_attempt }}
-
+    # Saving is an optimisation: it never fails the job.
     - name: Save suite cache
       if: always() && github.event_name != 'pull_request' && (steps.main.outcome == 'success' || steps.main.outcome == 'failure')
       continue-on-error: true

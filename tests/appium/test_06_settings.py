@@ -758,8 +758,9 @@ def test_set_liquid_glass_needs_kwin_6_6(krema: Krema, apps: TestWindows) -> Non
 
 @pytest.mark.kremarc({"PinnedLaunchers": [], "BorderEnabled": True})
 def test_set_liquid_glass_applies_live(krema: Krema, apps: TestWindows) -> None:
-    """The material brings its own colour, corners and rim: it replaces their
-    controls with Diffusion, and the other styles get them back unchanged.
+    """The material brings its own colour and rim: it replaces their controls with
+    Diffusion, and the other styles get them back unchanged. Its corners are those
+    of the macOS Dock until the handle gives them a radius of their own.
     KWin's effect draws the glass, or else Krema from a stream of the screen in
     buffers of the GPU. Diffusion needs one of them; a note says so without."""
     if kwin.version() < (6, 6):
@@ -825,6 +826,13 @@ def test_set_liquid_glass_applies_live(krema: Krema, apps: TestWindows) -> None:
         inp.click(r.x + r.width // 4, r.center[1])
         holds(lambda: config_value(krema, "GlassDiffusion") is None, 1.0, "a disabled Diffusion was saved")
         assert slider_value(krema.wait_for(diffusion)) == 0.5
+
+    # The default icon size makes a panel of 64 px.
+    corner = focus_slider(krema, controls["corner radius"])
+    assert slider_value(corner) == 22
+    inp.key("left")
+    wait_until(lambda: config_value(krema, "GlassCornerRadius") == "21", message="the corner radius of the glass saved")
+    assert config_value(krema, "CornerRadius") is None
 
     if effect in kwin.loaded_effects():
         # What a KWin update does to the effect: Krema draws the glass by itself, with

@@ -173,7 +173,7 @@ Kirigami.AbstractApplicationWindow {
                         i18nc("search keywords", "refraction, refract, lens, macOS")] },
                 { name: i18n("Diffusion"), keys: ["GlassDiffusion"],
                     words: [i18n("Liquid Glass"), i18nc("search keywords", "blur, diffuse, frost, frosted, clear, glass")] },
-                { name: i18n("Corner radius"), keys: ["CornerRadius"], words: [i18nc("search keywords", "rounded, round, square, shape")] },
+                { name: i18n("Corner radius"), keys: ["CornerRadius", "GlassCornerRadius"], words: [i18nc("search keywords", "rounded, round, square, shape")] },
                 { name: i18n("Opacity"), keys: ["BackgroundOpacity"],
                     words: [i18nc("search keywords", "transparent, transparency, translucent, see-through, alpha, solid, clear")] },
                 { name: i18n("Panel color"), keys: ["UseSystemColor", "UseAccentColor", "TintColor"],

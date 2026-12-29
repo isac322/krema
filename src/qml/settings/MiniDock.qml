@@ -189,7 +189,7 @@ Item {
     readonly property bool vertical: edge === 2 || edge === 3
     readonly property bool glass: backgroundStyle === 4
     /// Radius of the continuous corners of Liquid Glass, in real pixels.
-    readonly property real glassRadius: PanelShape.panelRadius(4, 0, iconSize + 2 * Kirigami.Units.largeSpacing)
+    readonly property real glassRadius: PanelShape.glassRadius(DockSettings.glassCornerRadius, iconSize + 2 * Kirigami.Units.largeSpacing)
     readonly property int count: _icons.length
     readonly property int middleIndex: Math.floor(count / 2)
     /// Icon the measurement markers refer to.

@@ -225,9 +225,10 @@ the migrated Settings and reservation entry paths are pending.
   of it covers what is behind
 - Change applies in real-time
 - Only the "Acrylic" card is checked; each card's mini dock previews its own style
+- At 0 % Opacity the panel has no color left and still blurs what is behind it, as at 1 %
 
 **Verification:** screenshot comparison (background style changed), AT-SPI (card checked state)
-**Automated:** tests/appium/test_06_settings.py::test_set004_acrylic_background_applies_live (pixel oracle: the Match Plasma panel is flat, the Acrylic panel shows the acrylic shader's per-pixel noise grain over the same black background)
+**Automated:** tests/appium/test_06_settings.py::test_set004_acrylic_background_applies_live (pixel oracle: the Match Plasma panel is flat, the Acrylic panel shows the acrylic shader's per-pixel noise grain over the same black background); tests/kwin/test_liquid_glass.cpp for the blur at 0 %
 
 ---
 
@@ -1526,7 +1527,8 @@ a corner radius, an opacity and the "Outline" border.
 **Steps:**
 1. Click the "Liquid Glass" card in the "Style" group.
 2. Look at the page, then open Exact Values (Ctrl+E).
-3. Drag the "Diffusion" track to "Clear", then to "Frosted".
+3. Drag the "Diffusion" track to "Clear", then to "Frosted". Pull the panel's
+   corner on the stage to both ends, then undo with Ctrl+Z.
 4. Move the pointer over the dock. Then select "Auto hide" on the Behavior page,
    close Settings and let the dock hide and come back.
 5. Switch between a light and a dark color scheme, and change the wallpaper.
@@ -1548,18 +1550,21 @@ a corner radius, an opacity and the "Outline" border.
   saved. The dock turns to glass at once: straight lines behind it bend at its
   edges, and the top and bottom edges carry a bright line. No note is shown.
 - Step 2: the "Diffusion" track is there, at 50%. Opacity, the panel color, the
-  "Border" group and the "Corner radius" and "Border width" handles are hidden.
-  Exact Values disables their rows and says why.
+  "Border" group and the "Border width" handle are hidden, and Exact Values
+  disables their rows and says why. The "Corner radius" handle is there, at the
+  radius of the macOS Dock: 22 px for icons of 48 px, 28 px for 64 px.
 - Step 3: only the blur changes, not the bend, the colors or the rim.
-  `GlassDiffusion` is saved; a drag is one undo step.
+  `GlassDiffusion` is saved; a drag is one undo step. The corner's handle stays
+  under the pointer, the dock's corners follow it from square to 28 px, and
+  `GlassCornerRadius` is saved. Undo brings the macOS radius back.
 - Step 4: hovering changes nothing in the glass. The dock slides out and in
   without fading, the glass with it, and leaves nothing behind when hidden.
 - Step 5: the glass is light or dark after the color scheme, never after the
   wallpaper. A divider on it is dark on light glass and light on dark glass.
-- Step 6: the result leads to the "Style" group and says that Liquid Glass brings
-  its own corners or rim.
+- Step 6: "corner radius" leads to the handle on the stage, "border width" to the
+  "Style" group, which says that Liquid Glass brings its own rim.
 - Step 7: the corner radius, opacity and border from before are back.
-- Step 8: style and Diffusion are restored.
+- Step 8: style, corner radius and Diffusion are restored.
 - Step 9: everything is as with the effect. Krema draws the glass itself.
 - Step 10: the glass looks the same before and after. It goes for a moment at
   most when the effect is unloaded, and not at all when it comes back.

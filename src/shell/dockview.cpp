@@ -1080,10 +1080,8 @@ void DockView::updateBackgroundRegion()
 void DockView::updateCompositorEffects()
 {
     const auto type = static_cast<BackgroundStyleType>(backgroundStyleType());
-    // When opacity is 0, compositor effects (blur/contrast) must also be disabled.
-    // Otherwise KWindowEffects creates a visible frosted layer even with transparent QML color.
-    // The opacity does not apply to glass.
-    const bool blurs = blursBehind() && (type == BackgroundStyleType::LiquidGlass || !qFuzzyIsNull(m_settings->backgroundOpacity()));
+    // Also at opacity 0: the opacity is that of the color over the blur.
+    const bool blurs = blursBehind();
 
     // Restrict blur/contrast to the panel rectangle only.
     // Without a region, KWindowEffects applies effects to the entire layer-shell surface,

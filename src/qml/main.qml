@@ -1861,7 +1861,7 @@ Item {
             y: _top - dockPanel.y
             width: _right - _left
             height: _bottom - _top
-            cornerRadius: PanelShape.panelRadius(DockView.backgroundStyleType, DockSettings.cornerRadius, dockPanel.restThickness)
+            cornerRadius: PanelShape.panelRadius(DockSettings, DockView.backgroundStyleType, dockPanel.restThickness)
             fillColor: DockView.backgroundColor
             acrylic: DockView.backgroundStyleType === 3
             glassMode: !glass ? PanelBackground.NoGlass

@@ -221,6 +221,13 @@
       <max>1.0</max>
     </entry>
 
+    <entry name="GlassCornerRadius" type="Int">
+      <label>Corner radius of Liquid Glass (-1 = that of the macOS Dock at the size of the panel)</label>
+      <default>-1</default>
+      <min>-1</min>
+      <max>28</max>
+    </entry>
+
     <entry name="UseAccentColor" type="Bool">
       <label>Use accent/selection color instead of header color for background</label>
       <default>false</default>

@@ -50,6 +50,7 @@
 #include <QQuickStyle>
 #include <QQuickWindow>
 #include <QRasterWindow>
+#include <QScopeGuard>
 #include <QScreen>
 #include <QStandardPaths>
 #include <QTest>
@@ -738,6 +739,33 @@ TEST_CASE("The dock does without an effect that was loaded before it", "[kwin][g
             return drawer == krema::GlassManager::Drawer::Krema || drawer == krema::GlassManager::Drawer::Nobody;
         },
         kTimeoutMs));
+}
+
+TEST_CASE("The dock blurs what is behind it down to opacity 0", "[kwin][blur]")
+{
+    if (!krema::test::kwinEffect(u"isEffectSupported"_s, u"blur"_s)) {
+        SKIP("KWin cannot blur with this renderer");
+    }
+    auto *settings = app().settings.get();
+    settings->setVisibilityMode(static_cast<int>(krema::DockPlatform::VisibilityMode::AlwaysVisible));
+    settings->setBackgroundStyle(static_cast<int>(GENERATE(krema::BackgroundStyleType::PanelInherit, krema::BackgroundStyleType::Acrylic)));
+    settings->setBackgroundOpacity(0.01);
+    const auto restore = qScopeGuard([settings] {
+        settings->setBackgroundOpacity(settings->defaultBackgroundOpacityValue());
+    });
+    pinLauncher();
+    qsizetype before = blurRequests();
+    krema::MultiDockManager manager(settings, app().model.get(), app().tracker.get());
+    manager.initialize();
+    const auto blursAgain = [&before] {
+        return blurRequests() > before;
+    };
+    REQUIRE(QTest::qWaitFor(blursAgain, kTimeoutMs));
+    // The panel's place has settled: only the opacity asks for the blur now.
+    QTest::qWait(500);
+    before = blurRequests();
+    settings->setBackgroundOpacity(0);
+    CHECK(QTest::qWaitFor(blursAgain, kTimeoutMs));
 }
 
 TEST_CASE("The dock has glass while KWin has the effect and blur when nobody can draw it", "[kwin][glass]")

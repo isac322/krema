@@ -8,22 +8,22 @@ import QtQuick.Layouts
 import QtQuick.Shapes
 import org.kde.kirigami as Kirigami
 import com.bhyoo.krema 1.0
+import "../panelshape.js" as PanelShape
 
 SettingsPage {
     id: page
     title: i18n("Look")
     subtitle: i18n("Shape the panel and choose what it is made of")
-    hint: glassStyle ? i18n("Liquid Glass shapes its own corners and rim")
-        : DockSettings.borderEnabled ? i18n("Pull the corner to round it, the edge to thicken its border")
+    hint: borderShown ? i18n("Pull the corner to round it, the edge to thicken its border")
         : i18n("Pull the corner to round it")
     settingKeys: [
-        "CornerRadius", "BackgroundStyle", "BackgroundOpacity", "GlassDiffusion", "UseAccentColor", "UseSystemColor", "TintColor",
+        "CornerRadius", "GlassCornerRadius", "BackgroundStyle", "BackgroundOpacity", "GlassDiffusion", "UseAccentColor", "UseSystemColor", "TintColor",
         "BorderEnabled", "BorderWidth", "BorderColorSource", "BorderColor",
         "IconOpacityActive", "IconOpacityInactive", "IconOpacityMinimized", "IconScale", "IconNormalization"
     ]
     exactValues: [
-        { key: "cornerRadius", label: i18n("Corner radius"), from: 0, to: 24, step: 1, decimals: 0, scale: 1, suffix: i18n("px"),
-          enabled: !page.glassStyle, disabledReason: page.glassCorners },
+        { key: page.cornerKey, value: page.cornerRadius, label: i18n("Corner radius"), from: 0, to: page.maxCornerRadius, step: 1,
+          decimals: 0, scale: 1, suffix: i18n("px") },
         { key: "backgroundOpacity", label: i18n("Opacity"), from: 0, to: 1, step: 0.01, decimals: 0, scale: 100, suffix: i18n("%"),
           enabled: page.fillShown, disabledReason: page.noFill },
         { key: "glassDiffusion", label: i18n("Diffusion"), from: 0, to: 1, step: 0.01, decimals: 0, scale: 100, suffix: i18n("%"),
@@ -42,7 +42,6 @@ SettingsPage {
         const border = glassStyle ? { group: style, text: glassRim }
             : { group: i18n("Panel border"), text: i18n("Applies to Outline") }
         const hints = {
-            [i18n("Corner radius")]: { group: style, text: glassCorners },
             [i18n("Opacity")]: { group: style, text: noFill },
             [i18n("Diffusion")]: { group: style, text: onlyGlass },
             [i18n("Panel border")]: border,
@@ -64,10 +63,15 @@ SettingsPage {
     /// The panel is filled with a colour of a chosen opacity.
     readonly property bool fillShown: !transparentStyle && !glassStyle
     readonly property bool borderShown: DockSettings.borderEnabled && !glassStyle
+    // Liquid Glass has a radius of its own: its corners are of another shape, and
+    // until one is chosen they are those of the macOS Dock.
+    readonly property string cornerKey: glassStyle ? "glassCornerRadius" : "cornerRadius"
+    readonly property real cornerRadius: PanelShape.panelRadius(DockSettings, DockSettings.backgroundStyle,
+                                                                DockSettings.iconSize + 2 * Kirigami.Units.largeSpacing)
+    readonly property int maxCornerRadius: glassStyle ? PanelShape.maxGlassRadius : 24
     // Why a setting does not apply.
     readonly property string noFill: glassStyle ? i18n("Liquid Glass takes its color from what is behind")
         : i18n("Transparent has no background")
-    readonly property string glassCorners: i18n("Liquid Glass brings its own corners")
     readonly property string glassRim: i18n("Liquid Glass brings its own rim")
     readonly property string onlyGlass: i18n("Applies to Liquid Glass")
     readonly property bool customTint: tintedStyle && !DockSettings.useSystemColor
@@ -212,18 +216,18 @@ SettingsPage {
                 readonly property real tipX: panelX + (outX > 0 ? dock.panelItem.width : 0)
                 readonly property real tipY: panelY + (outY > 0 ? dock.panelItem.height : 0)
                 // Drawn radius; the panel is never rounder than a pill.
-                readonly property real arc: Math.min(dock.thickness / 2, DockSettings.cornerRadius * dock.unit)
+                readonly property real arc: Math.min(dock.thickness / 2, dock.cornerRadius * dock.unit)
                 // Insets, per axis, from the sharp corner: the arc's middle
                 // and the handle. The handle runs linearly from a small rest
                 // inset to the circle's centre at the full radius, so it
                 // stays exactly under the pointer.
                 readonly property real arcInset: arc * (1 - Math.SQRT1_2)
                 readonly property real restInset: Kirigami.Units.gridUnit * 0.6
-                readonly property real insetPerUnit: (24 * dock.unit - restInset) / 24
-                readonly property real handleInset: restInset + DockSettings.cornerRadius * insetPerUnit
+                readonly property real fullArc: page.glassStyle ? PanelShape.circleRadius(page.maxCornerRadius) : page.maxCornerRadius
+                readonly property real insetPerUnit: (fullArc * dock.unit - restInset) / page.maxCornerRadius
+                readonly property real handleInset: restInset + page.cornerRadius * insetPerUnit
 
                 anchors.fill: parent
-                visible: !page.glassStyle
 
                 // Transparent has no panel to see. Only while the corner is
                 // held or pointed at, show the outline it rounds: at rest the
@@ -291,11 +295,11 @@ SettingsPage {
                 StageHandle {
                     id: cornerHandle
                     settingName: i18n("Corner radius")
-                    exactKey: "cornerRadius"
+                    exactKey: page.cornerKey
                     kind: StageHandle.Dot
-                    value: DockSettings.cornerRadius
+                    value: page.cornerRadius
                     minimumValue: 0
-                    maximumValue: 24
+                    maximumValue: page.maxCornerRadius
                     stepSize: 1
                     valueText: page.cornerWords(value)
                     suffix: i18n("px")
@@ -305,7 +309,7 @@ SettingsPage {
                     // Diagonal travel of the handle per radius unit.
                     pixelsPerUnit: corner.insetPerUnit * Math.SQRT2
                     bubbleBelow: DockSettings.edge === 0
-                    onMoved: (value) => DockSettings.cornerRadius = Math.round(value)
+                    onMoved: (value) => DockSettings[page.cornerKey] = Math.round(value)
                 }
             }
             // The border on the panel's inner edge: pull it into the panel.

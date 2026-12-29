@@ -397,7 +397,7 @@ DesktopStage {
             width: stage.drawn.length * stage.drawn.size
             height: Math.round(stage.drawn.size * 1.4)
             radius: Math.min(height / 2, stage.drawn.size / DockSettings.iconSize
-                * PanelShape.pictureRadius(DockSettings.backgroundStyle, DockSettings.cornerRadius, DockSettings.iconSize + 2 * Kirigami.Units.largeSpacing))
+                * PanelShape.pictureRadius(DockSettings, DockSettings.iconSize + 2 * Kirigami.Units.largeSpacing))
             // Never fainter than what is on it needs.
             color: Qt.alpha(base, Math.max(0.75, DockSettings.backgroundOpacity))
             border.width: 1

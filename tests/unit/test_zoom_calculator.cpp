@@ -16,67 +16,74 @@
 
 using Catch::Matchers::WithinAbs;
 
+/// Zoom factor of an icon on the default curve.
+static double bellZoom(double distance, double iconSize, double maxZoomFactor, double spread = krema::kDefaultZoomSpread)
+{
+    const krema::ZoomCurve bell;
+    return 1.0 + std::max(0.0, maxZoomFactor - 1.0) * bell.height(distance / bell.widthFor(spread, iconSize, 0.0));
+}
+
 TEST_CASE("Parabolic zoom factor", "[zoom]")
 {
     SECTION("Distance 0 gives maximum zoom")
     {
-        double f = krema::parabolicZoomFactor(0.0, 48.0, 1.6);
+        double f = bellZoom(0.0, 48.0, 1.6);
         REQUIRE_THAT(f, WithinAbs(1.6, 0.001));
     }
 
     SECTION("Large distance gives zoom near 1.0")
     {
-        double f = krema::parabolicZoomFactor(500.0, 48.0, 1.6);
+        double f = bellZoom(500.0, 48.0, 1.6);
         REQUIRE_THAT(f, WithinAbs(1.0, 0.01));
     }
 
     SECTION("maxZoomFactor 1.0 always returns 1.0")
     {
-        double f = krema::parabolicZoomFactor(0.0, 48.0, 1.0);
+        double f = bellZoom(0.0, 48.0, 1.0);
         REQUIRE_THAT(f, WithinAbs(1.0, 0.001));
     }
 
     SECTION("maxZoomFactor below 1.0 returns 1.0")
     {
-        double f = krema::parabolicZoomFactor(0.0, 48.0, 0.5);
+        double f = bellZoom(0.0, 48.0, 0.5);
         REQUIRE_THAT(f, WithinAbs(1.0, 0.001));
     }
 
     SECTION("Zoom decreases with distance")
     {
-        double f10 = krema::parabolicZoomFactor(10.0, 48.0, 1.6);
-        double f30 = krema::parabolicZoomFactor(30.0, 48.0, 1.6);
-        double f60 = krema::parabolicZoomFactor(60.0, 48.0, 1.6);
+        double f10 = bellZoom(10.0, 48.0, 1.6);
+        double f30 = bellZoom(30.0, 48.0, 1.6);
+        double f60 = bellZoom(60.0, 48.0, 1.6);
         REQUIRE(f10 > f30);
         REQUIRE(f30 > f60);
     }
 
     SECTION("Symmetry: positive and negative distance give same result")
     {
-        double fPos = krema::parabolicZoomFactor(25.0, 48.0, 1.6);
-        double fNeg = krema::parabolicZoomFactor(-25.0, 48.0, 1.6);
+        double fPos = bellZoom(25.0, 48.0, 1.6);
+        double fNeg = bellZoom(-25.0, 48.0, 1.6);
         REQUIRE_THAT(fPos, WithinAbs(fNeg, 0.0001));
     }
 
     SECTION("Different icon sizes scale the curve")
     {
         // Larger icon → wider Gaussian → less falloff at same distance
-        double fSmall = krema::parabolicZoomFactor(30.0, 32.0, 1.6);
-        double fLarge = krema::parabolicZoomFactor(30.0, 64.0, 1.6);
+        double fSmall = bellZoom(30.0, 32.0, 1.6);
+        double fLarge = bellZoom(30.0, 64.0, 1.6);
         REQUIRE(fLarge > fSmall);
     }
 
     SECTION("Curve at one sigma matches the dock's exp(-(d/sigma)^2) Gaussian")
     {
         // sigma = 48 * 1.2 = 57.6 → factor at d = sigma is 1 + 0.6 / e
-        double f = krema::parabolicZoomFactor(57.6, 48.0, 1.6);
+        double f = bellZoom(57.6, 48.0, 1.6);
         REQUIRE_THAT(f, WithinAbs(1.0 + 0.6 * std::exp(-1.0), 1e-9));
     }
 
     SECTION("Wider sigma factor spreads the zoom to farther icons")
     {
-        double fTight = krema::parabolicZoomFactor(52.0, 48.0, 1.6, 0.8);
-        double fWide = krema::parabolicZoomFactor(52.0, 48.0, 1.6, 1.8);
+        double fTight = bellZoom(52.0, 48.0, 1.6, 0.8);
+        double fWide = bellZoom(52.0, 48.0, 1.6, 1.8);
         REQUIRE(fWide > fTight);
     }
 }
@@ -278,8 +285,7 @@ TEST_CASE("Separated parabolic zoom keeps its fixed boundary gap and bounded mot
         const auto inPlace = calculate(centre(boundary), kBgStart, backgroundEnd, true, krema::ZoomStyle::InPlace);
         for (int i = 0; i < count; ++i) {
             REQUIRE(inPlace.offsets[static_cast<std::size_t>(i)] == 0.0);
-            REQUIRE_THAT(inPlace.scales[static_cast<std::size_t>(i)],
-                         WithinAbs(krema::parabolicZoomFactor(centre(i) - centre(boundary), kIconSize, 1.6), 1e-12));
+            REQUIRE_THAT(inPlace.scales[static_cast<std::size_t>(i)], WithinAbs(bellZoom(centre(i) - centre(boundary), kIconSize, 1.6), 1e-12));
         }
     }
 
@@ -418,7 +424,7 @@ TEST_CASE("Parabolic zoom scales along the Gaussian curve", "[zoom][layout]")
         for (double cursor : sweepPositions()) {
             const auto layout = zoomAt(cursor, maxZoom);
             for (int i = 0; i < kCount; ++i) {
-                const double expected = krema::parabolicZoomFactor(restCentre(i) - cursor, kIconSize, maxZoom);
+                const double expected = bellZoom(restCentre(i) - cursor, kIconSize, maxZoom);
                 REQUIRE_THAT(layout.scales[static_cast<std::size_t>(i)], WithinAbs(expected, 1e-12));
             }
         }
@@ -654,7 +660,7 @@ TEST_CASE("In-place dock zoom scales without moving anything", "[zoom][layout]")
             const auto layout = zoomAt(cursor, maxZoom, krema::ZoomStyle::InPlace);
             const auto bounded = zoomAt(cursor, maxZoom, krema::ZoomStyle::InPlace, true, kBgStart, kBgEnd);
             for (int i = 0; i < kCount; ++i) {
-                const double expected = krema::parabolicZoomFactor(restCentre(i) - cursor, kIconSize, maxZoom);
+                const double expected = bellZoom(restCentre(i) - cursor, kIconSize, maxZoom);
                 REQUIRE_THAT(layout.scales[static_cast<std::size_t>(i)], WithinAbs(expected, 1e-12));
                 REQUIRE(layout.offsets[static_cast<std::size_t>(i)] == 0.0);
             }
@@ -668,7 +674,7 @@ TEST_CASE("In-place dock zoom scales without moving anything", "[zoom][layout]")
 namespace
 {
 // The ends of the ZoomSpreadFactor range, its default and two in between.
-constexpr double kSpreads[] = {0.6, 0.8, krema::kDefaultZoomSigmaFactor, 1.6, 2.4};
+constexpr double kSpreads[] = {0.6, 0.8, krema::kDefaultZoomSpread, 1.6, 2.4};
 
 // A row centred on a screen, laid out the way main.qml does.
 struct ScreenRow {
@@ -717,7 +723,7 @@ TEST_CASE("The zoom spread sets how far the magnification reaches", "[zoom][layo
     const ScreenRow row{12, 48.0, 4.0, 1600.0};
     for (krema::ZoomStyle style : kStyles) {
         const auto narrow = row.layout(row.centre(5), 2.0, 0.8, style);
-        const auto normal = row.layout(row.centre(5), 2.0, krema::kDefaultZoomSigmaFactor, style);
+        const auto normal = row.layout(row.centre(5), 2.0, krema::kDefaultZoomSpread, style);
         const auto wide = row.layout(row.centre(5), 2.0, 1.6, style);
         // Same peak, increasing reach.
         for (const auto &layout : {narrow, normal, wide}) {
@@ -766,7 +772,7 @@ TEST_CASE("The default zoom spread keeps the released layout", "[zoom][layout][s
                                                    r.cursor,
                                                    -kInf,
                                                    kInf,
-                                                   krema::kDefaultZoomSigmaFactor);
+                                                   krema::kDefaultZoomSpread);
         REQUIRE_THAT(layout.scales[0], WithinAbs(r.scale0, 1e-9));
         REQUIRE_THAT(layout.offsets[0], WithinAbs(r.offset0, 1e-9));
         REQUIRE_THAT(layout.offsets[5], WithinAbs(r.offset5, 1e-9));
@@ -782,7 +788,7 @@ TEST_CASE("Up to double size the default spread adds up to exactly the icons' gr
             for (double zoom : {1.2, 1.6, 2.0}) {
                 const ScreenRow row{9, iconSize, spacing, 10000.0};
                 for (double cursor : positions(row.centre(0), row.centre(8))) {
-                    const auto layout = row.layout(cursor, zoom, krema::kDefaultZoomSigmaFactor, krema::ZoomStyle::Parabolic);
+                    const auto layout = row.layout(cursor, zoom, krema::kDefaultZoomSpread, krema::ZoomStyle::Parabolic);
                     double growth = 0.0;
                     for (std::size_t i = 0; i < layout.scales.size(); ++i) {
                         growth += iconSize * (layout.scales[i] - 1.0);
@@ -804,9 +810,9 @@ TEST_CASE("Up to double size the default spread adds up to exactly the icons' gr
 TEST_CASE("The layout does not jump while the zoom passes double size", "[zoom][layout][spread]")
 {
     const ScreenRow row{9, 24.0, 64.0, 10000.0};
-    auto previous = row.layout(row.centre(4), 1.0, krema::kDefaultZoomSigmaFactor, krema::ZoomStyle::Parabolic);
+    auto previous = row.layout(row.centre(4), 1.0, krema::kDefaultZoomSpread, krema::ZoomStyle::Parabolic);
     for (int step = 1; step <= 300; ++step) {
-        const auto layout = row.layout(row.centre(4), 1.0 + step * 0.01, krema::kDefaultZoomSigmaFactor, krema::ZoomStyle::Parabolic);
+        const auto layout = row.layout(row.centre(4), 1.0 + step * 0.01, krema::kDefaultZoomSpread, krema::ZoomStyle::Parabolic);
         for (std::size_t i = 0; i < layout.offsets.size(); ++i) {
             REQUIRE(std::abs(layout.offsets[i] - previous.offsets[i]) < 0.4);
         }
@@ -1016,7 +1022,7 @@ TEST_CASE("The pointer stays on the icon it is on at rest", "[zoom][layout][spre
     // separator needs must not push the last pinned one away.
     const ScreenRow reported{18, 96.0, 4.0, 1920.0, 17, 5.0};
     const double cursor = reported.centre(16) + 46.0;
-    const auto at = reported.layout(cursor, 1.8, krema::kDefaultZoomSigmaFactor, krema::ZoomStyle::Parabolic);
+    const auto at = reported.layout(cursor, 1.8, krema::kDefaultZoomSpread, krema::ZoomStyle::Parabolic);
     REQUIRE(std::abs(reported.centre(16) + at.offsets[16] - cursor) <= 96.0 * at.scales[16] / 2.0);
 
     // Six touching icons at the narrowest spread: their slots are wider than
@@ -1100,5 +1106,148 @@ TEST_CASE("Lengths of a preview that is not laid out yet leave the row at rest",
     for (const auto &[iconSize, spacing] : {std::pair{-20.0, 30.0}, std::pair{30.0, -20.0}, std::pair{0.0, 4.0}}) {
         const auto layout = krema::computeDockZoom(3, 0.0, iconSize, spacing, -1, 0.0, 0.0, 90.0, 2.0, krema::ZoomStyle::Parabolic, true, 10.0, -kInf, kInf);
         REQUIRE(layout.scales == std::vector<double>(3, 1.0));
+    }
+}
+
+namespace
+{
+
+using Curve = krema::ZoomCurve;
+
+/// Every shape, and Custom curves with their points in the corners.
+const std::vector<Curve> &curves()
+{
+    static const std::vector<Curve> all = [] {
+        std::vector<Curve> result{Curve(Curve::Shape::Bell), Curve(Curve::Shape::Dome), Curve(Curve::Shape::Straight)};
+        for (const double x1 : {0.0, 0.5, 1.0}) {
+            for (const double x2 : {0.0, 0.5, 1.0}) {
+                for (const auto &[y1, y2] : {std::pair{0.0, 0.0}, std::pair{0.5, 0.5}, std::pair{1.0, 0.0}, std::pair{1.0, 1.0}}) {
+                    result.emplace_back(Curve::Points{x1, y1, x2, y2});
+                }
+            }
+        }
+        return result;
+    }();
+    return all;
+}
+
+} // namespace
+
+TEST_CASE("Every zoom curve falls from full zoom at the pointer", "[zoom][curve]")
+{
+    for (const Curve &curve : curves()) {
+        const auto &p = curve.points();
+        CAPTURE(static_cast<int>(curve.shape()), p.x1, p.y1, p.x2, p.y2);
+        REQUIRE_THAT(curve.height(0.0), WithinAbs(1.0, 1e-9));
+        REQUIRE(curve.height(6.0) < 1e-9);
+        double area = 0.0;
+        for (int i = 0; i < 3000; ++i) {
+            const double from = i * 0.002;
+            const double to = from + 0.002;
+            REQUIRE(curve.height(to) <= curve.height(from) + 1e-12);
+            REQUIRE(curve.areaShare(to) >= curve.areaShare(from) - 1e-12);
+            REQUIRE_THAT(curve.height(-to), WithinAbs(curve.height(to), 1e-12));
+            REQUIRE_THAT(curve.areaShare(-to), WithinAbs(-curve.areaShare(to), 1e-12));
+            area += curve.height((from + to) * 0.5) * 0.002;
+            REQUIRE_THAT(curve.areaShare(to) * curve.sideArea(), WithinAbs(area, 2e-3));
+        }
+    }
+}
+
+TEST_CASE("Every zoom curve reaches equally far at one spread", "[zoom][curve]")
+{
+    for (const Curve &curve : curves()) {
+        REQUIRE(curve.height(2.0) < 0.02);
+    }
+    // At 1.5 a Dome reaches 3 icons to each side, whatever the spacing.
+    const Curve dome(Curve::Shape::Dome);
+    const double width = dome.widthFor(1.5, 48.0, 20.0);
+    REQUIRE(dome.height(2.99 * 68.0 / width) > 0.0);
+    REQUIRE(dome.height(3.0 * 68.0 / width) == 0.0);
+    // The shapes differ in the size of the neighbours.
+    const auto neighbour = [](Curve::Shape shape) {
+        const Curve curve(shape);
+        return curve.height(52.0 / curve.widthFor(1.2, 48.0, 4.0));
+    };
+    REQUIRE(neighbour(Curve::Shape::Dome) > neighbour(Curve::Shape::Straight) + 0.1);
+    REQUIRE(neighbour(Curve::Shape::Straight) > neighbour(Curve::Shape::Bell) + 0.1);
+}
+
+TEST_CASE("Custom control points never make the curve rise", "[zoom][curve]")
+{
+    REQUIRE(Curve::Points{-1.0, 0.4, 3.0, 0.9}.valid() == Curve::Points{0.0, 0.4, 1.0, 0.4});
+    REQUIRE(Curve::Points{0.2, 2.0, 0.3, -1.0}.valid() == Curve::Points{0.2, 1.0, 0.3, 0.0});
+}
+
+TEST_CASE("Custom starts close to the shape it replaces", "[zoom][curve]")
+{
+    for (const auto shape : {Curve::Shape::Bell, Curve::Shape::Dome, Curve::Shape::Straight}) {
+        for (const double spacing : {0.0, 4.0, 12.0}) {
+            const Curve from(shape);
+            const Curve custom(from.fittedPoints(48.0, spacing));
+            for (double x = 0.0; x < 250.0; x += 1.0) {
+                CAPTURE(static_cast<int>(shape), spacing, x);
+                REQUIRE_THAT(custom.height(x / custom.widthFor(1.2, 48.0, spacing)), WithinAbs(from.height(x / from.widthFor(1.2, 48.0, spacing)), 0.03));
+            }
+        }
+    }
+}
+
+TEST_CASE("Every zoom curve keeps the pointer on its icon and the ends still", "[zoom][curve][layout]")
+{
+    constexpr int count = 14;
+    constexpr double icon = 48.0;
+    const double zoom = GENERATE(1.05, 1.6, 8.0);
+    const double spread = GENERATE(0.6, 1.2, 2.4);
+    const double spacing = GENERATE(0.0, 4.0, 16.0);
+    const double room = GENERATE(30.0, 1e6);
+    const double end = count * (icon + spacing) - spacing;
+    const auto centre = [&](int i) {
+        return i * (icon + spacing) + icon / 2.0;
+    };
+    // The two shapes that Bell's own tests do not cover, and the steepest and
+    // flattest Custom curves.
+    const std::vector<Curve> tested{Curve(Curve::Shape::Dome),
+                                    Curve(Curve::Shape::Straight),
+                                    Curve(Curve::Points{0.0, 0.0, 0.0, 0.0}),
+                                    Curve(Curve::Points{1.0, 1.0, 1.0, 1.0}),
+                                    Curve(Curve::Points{0.0, 0.5, 1.0, 0.5}),
+                                    Curve(Curve::Points{1.0, 1.0, 1.0, 0.0})};
+    for (const Curve &curve : tested) {
+        CAPTURE(zoom, spread, spacing, room, static_cast<int>(curve.shape()), curve.points().x1, curve.points().y1, curve.points().x2);
+        double still = -1.0;
+        for (double cursor = 0.0; cursor <= end; cursor += 1.0) {
+            const auto layout = krema::computeDockZoom(count,
+                                                       0.0,
+                                                       icon,
+                                                       spacing,
+                                                       -1,
+                                                       0.0,
+                                                       -8.0,
+                                                       end + 8.0,
+                                                       zoom,
+                                                       krema::ZoomStyle::Parabolic,
+                                                       true,
+                                                       cursor,
+                                                       -8.0 - room,
+                                                       end + 8.0 + room,
+                                                       spread,
+                                                       {},
+                                                       curve);
+            CAPTURE(cursor);
+            const int under = std::clamp(static_cast<int>((cursor + spacing / 2.0) / (icon + spacing)), 0, count - 1);
+            const auto k = static_cast<std::size_t>(under);
+            REQUIRE(std::abs(centre(under) + layout.offsets[k] - cursor) <= icon * layout.scales[k] / 2.0 + spacing / 2.0 + 0.5);
+            for (int i = 1; i < count; ++i) {
+                const auto at = static_cast<std::size_t>(i);
+                REQUIRE(centre(i) + layout.offsets[at] > centre(i - 1) + layout.offsets[at - 1]);
+            }
+            REQUIRE(layout.leadingGrowth <= room + 1e-9);
+            // Around the middle the curve ends before the row does.
+            if (cursor > centre(6) && cursor < centre(7)) {
+                still = still < 0.0 ? layout.leadingGrowth : still;
+                REQUIRE_THAT(layout.leadingGrowth, WithinAbs(still, 0.05));
+            }
+        }
     }
 }

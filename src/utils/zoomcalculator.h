@@ -3,43 +3,25 @@
 
 #pragma once
 
+#include "zoomcurve.h"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
 #include <limits>
-#include <numbers>
 #include <ranges>
 #include <vector>
 
 namespace krema
 {
 
-/// Default Gaussian spread of the zoom curve, as a multiple of the icon size.
-inline constexpr double kDefaultZoomSigmaFactor = 1.2;
-
-/// Compute the parabolic zoom factor of one icon using a Gaussian curve:
-/// 1 + (maxZoomFactor - 1) * exp(-(distance / sigma)^2), sigma = iconSize * sigmaFactor.
-/// @param distance Distance from mouse to icon center (pixels)
-/// @param iconSize Base icon size (pixels)
-/// @param maxZoomFactor Maximum zoom multiplier (e.g. 1.6)
-/// @param sigmaFactor Gaussian spread as a multiple of @p iconSize
-/// @return Zoom factor in range [1.0, maxZoomFactor]
-[[nodiscard]] inline double parabolicZoomFactor(double distance, double iconSize, double maxZoomFactor, double sigmaFactor = kDefaultZoomSigmaFactor)
-{
-    const double sigma = iconSize * sigmaFactor;
-    if (maxZoomFactor <= 1.0 || sigma <= 0.0) {
-        return 1.0;
-    }
-    return 1.0 + (maxZoomFactor - 1.0) * std::exp(-(distance * distance) / (sigma * sigma));
-}
-
 /// How magnified dock icons make room.
 enum class ZoomStyle : int {
-    /// macOS-style: icons magnify along the Gaussian curve and push their
+    /// macOS-style: icons magnify along the zoom curve and push their
     /// neighbours aside; the background grows by the total extra width.
     Parabolic = 0,
-    /// Icons scale in place with the Gaussian curve; nothing moves.
+    /// Icons scale in place with the zoom curve; nothing moves.
     InPlace = 1,
 };
 
@@ -74,8 +56,8 @@ struct DockZoomLayout {
 /// fixed, unscaled increment inserted before item boundary and included in the
 /// row extent. @p endGap is the same for a second divider.
 ///
-/// Both styles scale item i by z_i = parabolicZoomFactor(c_i - cursor,
-/// iconSize, M) (Gaussian, sigma = sigmaFactor * iconSize).
+/// Both styles scale item i by z_i = 1 + (M - 1) * height((c_i - cursor) / w),
+/// the height of the ZoomCurve, whose width w depends on the spread.
 ///
 /// InPlace: nothing moves, except at the bounds (see below); growth stays 0.
 ///
@@ -86,10 +68,12 @@ struct DockZoomLayout {
 /// past double size, G therefore blends into the integral of the bump over the
 /// item slots, and the positional widths are scaled to add up to it. The blend
 /// is continuous because the zoom animation passes through every factor.
+/// The other shapes always take the integral, and each slot its own part of it:
+/// the cursor then never leaves its slot, however steep the curve is.
 ///
 /// That growth is split between the two ends in proportion to how much of the
-/// Gaussian bump lies over the row on each side of the cursor:
-///   a = erf(max(0, cursor - rowStart) / sigma), b = erf(max(0, rowEnd - cursor) / sigma)
+/// curve's area lies over the row on each side of the cursor:
+///   a = areaShare(max(0, cursor - rowStart) / w), b = areaShare(max(0, rowEnd - cursor) / w)
 ///   leadingGrowth = G * a / (a + b), trailingGrowth = G - leadingGrowth
 /// where [rowStart, rowEnd) spans every item's slot (icon plus half a gap on
 /// each side), including the fixed boundary gap. Away from the ends a = b = 1,
@@ -132,7 +116,8 @@ struct DockZoomLayout {
 /// @param cursor Cursor position in the rest frame
 /// @param minEdge Lowest allowed leading edge of the grown background
 /// @param maxEdge Highest allowed trailing edge of the grown background
-/// @param sigmaFactor Gaussian spread as a multiple of @p iconSize
+/// @param spread Width of the zoom curve, see ZoomCurve
+/// @param curve Shape of the zoom curve
 [[nodiscard]] inline DockZoomLayout computeDockZoom(int count,
                                                     double restStart,
                                                     double iconSize,
@@ -147,8 +132,9 @@ struct DockZoomLayout {
                                                     double cursor,
                                                     double minEdge,
                                                     double maxEdge,
-                                                    double sigmaFactor = kDefaultZoomSigmaFactor,
-                                                    ZoneGap endGap = {})
+                                                    double spread = kDefaultZoomSpread,
+                                                    ZoneGap endGap = {},
+                                                    const ZoomCurve &curve = ZoomCurve())
 {
     DockZoomLayout layout;
     if (count <= 0) {
@@ -161,7 +147,7 @@ struct DockZoomLayout {
 
     const double pitch = iconSize + spacing;
     // A preview passes negative lengths for a moment while it is laid out.
-    if (!active || maxZoomFactor <= 1.0 || iconSize <= 0.0 || spacing < 0.0) {
+    if (!active || maxZoomFactor <= 1.0 || iconSize <= 0.0 || spacing < 0.0 || spread <= 0.0) {
         return layout;
     }
 
@@ -187,8 +173,9 @@ struct DockZoomLayout {
                        return gap.first == static_cast<int>(i);
                    });
     };
+    const double curveWidth = curve.widthFor(spread, iconSize, spacing);
     for (std::size_t i = 0; i < n; ++i) {
-        layout.scales[i] = parabolicZoomFactor(restCentre(i) - cursor, iconSize, maxZoomFactor, sigmaFactor);
+        layout.scales[i] = 1.0 + (maxZoomFactor - 1.0) * curve.height((restCentre(i) - cursor) / curveWidth);
     }
 
     // An overfull row already rests past the bounds: moving its zoomed icons
@@ -260,16 +247,17 @@ struct DockZoomLayout {
         sampledGrowth += iconSize * (scale - 1.0);
     }
 
-    const double sigma = iconSize * sigmaFactor;
     const double rowStart = restStart - spacing * 0.5;
     double rowEnd = rowStart + static_cast<double>(n) * pitch;
     for (const ZoneGap &gap : gaps) {
         rowEnd += isDivided(gap) ? gap.extra : 0.0;
     }
     // 0 keeps the sampled sum, 1 takes the integral.
-    const double smoothing = std::max(std::clamp(maxZoomFactor - 2.0, 0.0, 1.0), std::clamp(std::abs(sigmaFactor - kDefaultZoomSigmaFactor) * 10.0, 0.0, 1.0));
-    const auto bumpOver = [cursor, sigma](double from, double to) {
-        return std::erf((to - cursor) / sigma) - std::erf((from - cursor) / sigma);
+    const bool isBell = curve.shape() == ZoomCurve::Shape::Bell;
+    const double smoothing =
+        !isBell ? 1.0 : std::max(std::clamp(maxZoomFactor - 2.0, 0.0, 1.0), std::clamp(std::abs(spread - kDefaultZoomSpread) * 10.0, 0.0, 1.0));
+    const auto bumpOver = [&](double from, double to) {
+        return curve.areaShare((to - cursor) / curveWidth) - curve.areaShare((from - cursor) / curveWidth);
     };
     // The part of the bump over the dividers, where no icon grows.
     double emptyL = 0.0;
@@ -282,19 +270,25 @@ struct DockZoomLayout {
             emptyR += bumpOver(std::max(gapStart, cursor), std::max(gapEnd, cursor));
         }
     }
+    // Growth of one icon per share of the curve's area that lies over it.
+    const double areaGrowth = iconSize * (maxZoomFactor - 1.0) * curveWidth * curve.sideArea() / pitch;
     double growth = sampledGrowth;
     if (smoothing > 0.0) {
         const double covered = bumpOver(rowStart, rowEnd) - emptyL - emptyR;
-        const double integral = std::max(0.0, iconSize * (maxZoomFactor - 1.0) * sigma / (2.0 * std::numbers::inv_sqrtpi * pitch) * covered);
+        const double integral = std::max(0.0, areaGrowth * covered);
         growth += (integral - sampledGrowth) * smoothing;
     }
-    const double shareL = std::max(0.0, std::erf(std::max(0.0, cursor - rowStart) / sigma) - emptyL);
-    const double shareR = std::max(0.0, std::erf(std::max(0.0, rowEnd - cursor) / sigma) - emptyR);
+    const double shareL = std::max(0.0, curve.areaShare(std::max(0.0, cursor - rowStart) / curveWidth) - emptyL);
+    const double shareR = std::max(0.0, curve.areaShare(std::max(0.0, rowEnd - cursor) / curveWidth) - emptyR);
     // Growth before and after the cursor, and that of one item.
     const double before = shareL + shareR > 0.0 ? growth * shareL / (shareL + shareR) : growth * 0.5;
     const double after = growth - before;
     const double positionalShare = sampledGrowth > 0.0 ? growth / sampledGrowth : 0.0;
     const auto itemGrowth = [&](std::size_t i) {
+        if (!isBell) {
+            const double centre = restCentre(i);
+            return areaGrowth * bumpOver(centre - pitch * 0.5, centre + pitch * 0.5);
+        }
         return iconSize * (layout.scales[i] - 1.0) * positionalShare;
     };
 
@@ -406,7 +400,7 @@ struct DockZoomLayout {
     const double hidden = spacing * 0.5;
     astray -= std::clamp(astray, -hidden, hidden);
     if (astray != 0.0) {
-        const double between = parabolicZoomFactor(pitch * 0.5, iconSize, maxZoomFactor, sigmaFactor) - 1.0;
+        const double between = (maxZoomFactor - 1.0) * curve.height(pitch * 0.5 / curveWidth);
         for (std::size_t i = 0; i < n; ++i) {
             const auto joined = std::ranges::subrange(layout.scales.begin() + static_cast<std::ptrdiff_t>(firstJoined(i)),
                                                       layout.scales.begin() + static_cast<std::ptrdiff_t>(lastJoined(i)) + 1);

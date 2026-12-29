@@ -297,7 +297,8 @@ Item {
         function test_rightClickBetweenIconsDuringTheGlide() {
             const dock = glidingDock(1)
             DockSettings.iconSpacing = 64
-            wait(Kirigami.Units.longDuration + 100)
+            awaitRest(dock)
+            settle(dock)
             const last = centerOf(items(dock)[6])
             mouseMove(stage, last.x + 48, last.y)
             mouseClick(stage, last.x + 48, last.y, Qt.RightButton)

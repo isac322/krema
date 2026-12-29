@@ -107,8 +107,7 @@ Item {
                 }
                 check("at once")
                 const scale = last.currentScale
-                // By the glide's clock: a late frame would end a short glide.
-                glideOf(dock).currentTime += 10
+                glideOf(panel).currentTime += 10
                 dock.updateHoveredItem()
                 verify(last.currentScale !== scale, "fixture: the icon does not change")
                 check("later")

@@ -162,27 +162,31 @@ bool callHistory(const QString &path, const QString &interface, const QString &m
 }
 
 /// Put back what is gone from @p before and an app still has in its history.
+/// One failure does not keep the rest from coming back.
 bool restoreDetails(const QHash<QString, Details> &before)
 {
-    const auto put = [](const QString &method, const QString &resource, const QString &value) {
-        return callHistory(QStringLiteral("/ActivityManager/Resources"), QStringLiteral("org.kde.ActivityManager.Resources"), method, {resource, value});
+    bool complete = true;
+    const auto put = [&complete](const QString &method, const QString &resource, const QString &value) {
+        if (!callHistory(QStringLiteral("/ActivityManager/Resources"), QStringLiteral("org.kde.ActivityManager.Resources"), method, {resource, value})) {
+            complete = false;
+        }
     };
     const auto left = allDetails();
     for (const auto &[resource, details] : left.asKeyValueRange()) {
         const Details old = before.value(resource);
-        if (details.mimeType.isEmpty() && !old.mimeType.isEmpty() && !put(QStringLiteral("RegisterResourceMimetype"), resource, old.mimeType)) {
-            return false;
+        if (details.mimeType.isEmpty() && !old.mimeType.isEmpty()) {
+            put(QStringLiteral("RegisterResourceMimetype"), resource, old.mimeType);
         }
         // Without a title the address stands in for it.
-        if (details.title == resource && !old.title.isEmpty() && old.title != resource && !put(QStringLiteral("RegisterResourceTitle"), resource, old.title)) {
-            return false;
+        if (details.title == resource && !old.title.isEmpty() && old.title != resource) {
+            put(QStringLiteral("RegisterResourceTitle"), resource, old.title);
         }
     }
-    return true;
+    return complete;
 }
 
-/// Forgotten entries whose details are not back yet.
-std::atomic<bool> s_forgetting = false;
+/// Calls of forgetRecentFiles() that are not done.
+std::atomic<int> s_forgetting = 0;
 
 /// Lives in the thread that reads the database. Always the same one: the
 /// library keeps a connection per thread ID, which no other thread can use.
@@ -195,7 +199,7 @@ QObject *historyReader()
         object->moveToThread(thread);
         QObject::connect(qApp, &QCoreApplication::aboutToQuit, thread, [thread] {
             thread->quit();
-            thread->wait(s_forgetting ? 2s : 200ms); // not deleted: it may be stuck
+            thread->wait(s_forgetting > 0 ? 2s : 200ms); // not deleted: it may be stuck
         });
         thread->start();
         return object;
@@ -370,7 +374,7 @@ void forgetRecentFiles(const QString &agent, const QString &activity, RecentKind
     // titles and types in the history of every other app. And it forgets all
     // kinds, though the list shows only the last few entries and older ones may
     // be of another kind than the title says.
-    s_forgetting = true;
+    ++s_forgetting;
     QMetaObject::invokeMethod(historyReader(), [agent, activity, kind] {
         const auto before = allDetails();
         const QStringList resources = resourcesOfKind(agent, activity, kind);
@@ -389,7 +393,7 @@ void forgetRecentFiles(const QString &agent, const QString &activity, RecentKind
         });
         // Deleting an entry takes the details of the file from the other apps.
         const bool restored = restoreDetails(before);
-        s_forgetting = false;
+        --s_forgetting;
         if (!forgotten || !restored) {
             QMetaObject::invokeMethod(qApp, [] {
                 showPlainTextError(i18nc("@info:status", "The history was only partly changed: the service that keeps it does not answer."));

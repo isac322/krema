@@ -54,7 +54,7 @@ Item {
     /// is not possible the dock only has a tone over KWin's blur; until the
     /// style is chosen, its preview shows what it normally becomes, since KWin
     /// loads the effect then.
-    property bool glassRefracts: SettingsWindow.glassRefracts || DockSettings.backgroundStyle !== backgroundStyle
+    property bool materialDrawn: SettingsWindow.materialDrawn || DockSettings.backgroundStyle !== backgroundStyle
     property bool floating: DockSettings.floating
     property int floatingMargin: DockSettings.floatingMargin
     /// 0 Panel Inherit, 1 Transparent, 2 Tinted, 3 Acrylic, 4 Liquid Glass.
@@ -487,10 +487,10 @@ Item {
         id: background
         opacity: dock.panelShown ? 1 : 0
 
-        readonly property bool refracting: dock.glass && dock.glassRefracts && dock.backdrop !== null
-        readonly property bool acrylicDrawn: dock.backgroundStyle === 3 && dock.glassRefracts && dock.backdrop !== null
+        readonly property bool refracting: dock.glass && dock.materialDrawn && dock.backdrop !== null
+        readonly property bool acrylicDrawn: dock.backgroundStyle === 3 && dock.materialDrawn && dock.backdrop !== null
         /// KWin's blur is behind the panel.
-        readonly property bool blurred: (dock.backgroundStyle === 0 || ((dock.backgroundStyle === 3 || dock.glass) && !dock.glassRefracts))
+        readonly property bool blurred: (dock.backgroundStyle === 0 || ((dock.backgroundStyle === 3 || dock.glass) && !dock.materialDrawn))
             && dock.backdrop !== null
         readonly property color baseColor: dock.backgroundStyle === 2 && !dock.useSystemColor
             ? dock.tintColor
@@ -528,7 +528,7 @@ Item {
         }
 
         Loader {
-            // Like the inset of DockView::updateGlassMaterial().
+            // Like the inset of DockView::updateMaterial().
             readonly property real inset: dock.borderEnabled ? 0.5 / Screen.devicePixelRatio : 0
             anchors.fill: parent
             anchors.margins: inset

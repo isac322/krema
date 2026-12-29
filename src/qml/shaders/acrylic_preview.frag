@@ -5,7 +5,7 @@
 // SPDX-FileCopyrightText: 2026 Krema Contributors
 
 // Acrylic over a picture that Krema has itself, for the settings previews. The KWin
-// effect (src/kwin/liquidglass) or GlassRenderer draws the real one.
+// effect (src/kwin/material) or MaterialRenderer draws the real one.
 
 layout(location = 0) in vec2 qt_TexCoord0;
 layout(location = 0) out vec4 fragColor;

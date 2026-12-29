@@ -76,7 +76,7 @@ class SettingsWindow : public QObject
     Q_PROPERTY(qreal blurSaturation READ blurSaturation NOTIFY blurChanged)
     /// Whether Liquid Glass and Acrylic are drawn from what is behind them,
     /// instead of over KWin's plain blur.
-    Q_PROPERTY(bool glassRefracts READ glassRefracts NOTIFY glassRefractsChanged)
+    Q_PROPERTY(bool materialDrawn READ materialDrawn NOTIFY materialDrawnChanged)
     /// Version of the running KWin, empty while unknown; bind to it to
     /// re-evaluate unmetKWin().
     Q_PROPERTY(QString kwinVersion READ kwinVersion NOTIFY kwinVersionChanged)
@@ -133,7 +133,7 @@ public:
     [[nodiscard]] bool glassLight() const;
     [[nodiscard]] qreal blurRadius() const;
     [[nodiscard]] qreal blurSaturation() const;
-    [[nodiscard]] bool glassRefracts() const;
+    [[nodiscard]] bool materialDrawn() const;
     [[nodiscard]] QString kwinVersion() const;
     [[nodiscard]] QColor systemPanelColor() const;
     [[nodiscard]] QColor acrylicPanelColor() const;
@@ -212,7 +212,7 @@ Q_SIGNALS:
     void screenGeometryChanged();
     void previewAppsChanged();
     void blurChanged();
-    void glassRefractsChanged();
+    void materialDrawnChanged();
     void kwinVersionChanged();
     void panelColorsChanged();
     void recentColorsChanged();

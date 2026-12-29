@@ -3,7 +3,7 @@
 
 // The dock panel while its style is Liquid Glass: its corners, and that the
 // panel's own fill and border stay away. The glass itself needs a GPU; see
-// tests/kwin/test_liquid_glass.cpp.
+// tests/kwin/test_material.cpp.
 
 import QtQuick
 import QtTest

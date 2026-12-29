@@ -47,7 +47,7 @@ TEST_CASE("Blur that KWin announces late still reaches the dock", "[kwin][blur]"
     if (!blurEffect(u"isEffectSupported"_s)) {
         SKIP("KWin cannot blur with this renderer");
     }
-    // Liquid Glass is blurred by KWin while its own effect is missing.
+    // KWin blurs Acrylic and Liquid Glass while nobody draws them.
     const auto style = GENERATE(krema::BackgroundStyleType::PanelInherit, krema::BackgroundStyleType::Acrylic, krema::BackgroundStyleType::LiquidGlass);
     blurEffect(u"unloadEffect"_s);
     REQUIRE_FALSE(blurEffect(u"isEffectLoaded"_s));

@@ -6,7 +6,7 @@ The spec pins krema to the Qt minor it was built against, and COPR never
 rebuilds a package when a dependency moves. Once Fedora ships the next Qt
 minor, dnf can neither install krema nor upgrade Qt next to it until that
 chroot is rebuilt. The KWin effect that krema brings also belongs to one minor
-version of KWin; with another one krema works, but has to draw its glass itself.
+version of KWin; with another one krema works, but has to draw Acrylic and Liquid Glass itself.
 
 Both sides are read from their source of truth: the pin from the published
 repository metadata, Fedora's versions from Koji's stable tags (mdapi lags behind

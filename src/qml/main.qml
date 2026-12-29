@@ -1831,7 +1831,7 @@ Item {
             objectName: "dockBackground" // DockView looks it up
             z: -1
             readonly property bool glass: DockView.backgroundStyleType === 4
-            readonly property bool acrylicBelow: DockView.backgroundStyleType === 3 && DockView.glassBelow
+            readonly property bool acrylicBelow: DockView.backgroundStyleType === 3 && DockView.materialBelow
             readonly property real leadingGrowth: (dockPanel.zoomLayout.leadingGrowth ?? 0)
                 - dockPanel.closedGap / 2
             readonly property real trailingGrowth: (dockPanel.zoomLayout.trailingGrowth ?? 0)
@@ -1866,7 +1866,7 @@ Item {
             fillColor: acrylicBelow ? "transparent" : DockView.backgroundColor
             acrylic: DockView.backgroundStyleType === 3 && !acrylicBelow
             glassMode: !glass ? PanelBackground.NoGlass
-                : DockView.glassBelow ? PanelBackground.Below : PanelBackground.Overlay
+                : DockView.materialBelow ? PanelBackground.Below : PanelBackground.Overlay
             glassLight: DockView.glassLight
             borderEnabled: DockSettings.borderEnabled && !glass
             borderColor: DockView.borderColor

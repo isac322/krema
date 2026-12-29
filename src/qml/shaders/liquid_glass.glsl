@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Krema Contributors
 
 // Optics of the Liquid Glass panel, after the Dock of macOS 27. Shared by the
-// KWin effect (src/kwin/liquidglass) and Krema's own shaders, so it uses only
+// KWin effect (src/kwin/material) and Krema's own shaders, so it uses only
 // GLSL that both 1.40 / ES 3.00 and qsb accept.
 //
 // Lengths are logical pixels (points on a Mac). The colour maths runs on
@@ -11,9 +11,9 @@
 //
 // glassColor() reads what is behind the panel through two functions that the
 // including shader defines first:
-//   vec3 glassBlurred(vec2 pos, float level);  // blur pyramid, trilinear. Level
+//   vec3 backdropBlurred(vec2 pos, float level);  // blur pyramid, trilinear. Level
 //                                              // 0 has a texel per logical pixel
-//   vec3 glassSharp(vec2 pos);                 // unblurred, device resolution
+//   vec3 backdropSharp(vec2 pos);                 // unblurred, device resolution
 
 const float GLASS_LENS_HEIGHT = 13.28;
 const float GLASS_LENS_AMOUNT = -29.88;
@@ -137,7 +137,7 @@ vec4 glassFrost(vec2 pos, float diffusion)
     }
     float level = glassLevel(8.0);
     vec2 offset = vec2(0.25 * level);
-    return vec4(0.5 * (glassBlurred(pos - offset, level) + glassBlurred(pos + offset, level)), 2.0 * diffusion - 1.0);
+    return vec4(0.5 * (backdropBlurred(pos - offset, level) + backdropBlurred(pos + offset, level)), 2.0 * diffusion - 1.0);
 }
 
 // Premultiplied colour of the glass at `pos`, for source-over blending.
@@ -151,12 +151,12 @@ vec4 glassColor(vec2 pos, GlassPanel panel)
 
     if (cover > 0.0) {
         float shift = glassShift(dist);
-        vec3 c = glassBlurred(pos + normal * shift, glassLevel(glassBlurRadius(dist + shift, panel.diffusion)));
+        vec3 c = backdropBlurred(pos + normal * shift, glassLevel(glassBlurRadius(dist + shift, panel.diffusion)));
         vec4 frost = glassFrost(pos, panel.diffusion);
         c = mix(c, frost.rgb, frost.a);
         float outer = 0.2 * glassSaturate(dist + 1.0);
         if (outer > 0.0) {
-            c = mix(c, glassBlurred(pos, glassLevel(glassBlurRadius(dist, panel.diffusion))), outer);
+            c = mix(c, backdropBlurred(pos, glassLevel(glassBlurRadius(dist, panel.diffusion))), outer);
         }
         vec3 face = clamp(glassFace(c, panel.light), 0.0, 1.0);
         vec3 lit = clamp(glassTone(face, glassRimCurve(panel.light)), -0.75, 1.0);
@@ -166,7 +166,7 @@ vec4 glassColor(vec2 pos, GlassPanel panel)
 
     float line = cover < 1.0 ? glassSideLine(dist, normal, panel.scale) : 0.0;
     if (line > 0.0) {
-        vec3 behind = glassSharp(pos);
+        vec3 behind = backdropSharp(pos);
         vec3 dark = mix(behind, min(glassFace(behind, panel.light), behind), line);
         dark *= 1.0 - 0.25 * line * (3.0 - 2.0 * dark);
         result += vec4(dark, 1.0) * (1.0 - cover);
@@ -177,7 +177,7 @@ vec4 glassColor(vec2 pos, GlassPanel panel)
 // The body of the glass where it is flat.
 vec3 glassFlat(vec2 pos, float level, vec4 frost, float light)
 {
-    return clamp(glassFace(mix(glassBlurred(pos, level), frost.rgb, frost.a), light), 0.0, 1.0);
+    return clamp(glassFace(mix(backdropBlurred(pos, level), frost.rgb, frost.a), light), 0.0, 1.0);
 }
 
 // What a device pixel shows. A Mac at scale 1 blurs twice as far and draws the

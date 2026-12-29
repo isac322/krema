@@ -62,8 +62,9 @@ void slideWindow(QWindow *window, SlideFromLocation location, int offset = -1);
 - Do not call `isEffectAvailable()` to decide whether to enable an effect. Since Plasma 6.7 and KDE Frameworks 6.24, KWin
   reports blur with an event (`ext_background_effect_manager_v1.capabilities`) that arrives only when the event loop runs, so
   at startup the answer is "no". `enableBlurBehind()` remembers the region and applies it when the effect becomes available.
-- Blur, contrast and frost are all that KWin offers a client. Bending the backdrop is not: the Liquid Glass style brings its
-  own KWin effect, draws the glass itself from a stream of the screen without it, and uses `enableBlurBehind()` only where neither works. See [kwin-liquid-glass.md](kwin-liquid-glass.md).
+- Blur, contrast and frost are all that KWin offers a client. Bending the backdrop is not, nor is a blur of a chosen
+  width: Krema brings its own KWin effect for Liquid Glass and Acrylic, draws them itself from a stream of the screen without it,
+  and uses `enableBlurBehind()` only where neither works. See [kwin-material-effect.md](kwin-material-effect.md).
 
 ---
 
@@ -191,7 +192,7 @@ saturation, and noise.
 | Noise | 0.02 | 0.02 |
 
 **Acrylic does not follow KWin's blur settings**; Match Plasma is the style that does. Like Liquid Glass it is drawn from what
-is behind the dock, by Krema's KWin effect or else by Krema itself ([kwin-liquid-glass.md](kwin-liquid-glass.md)), with
+is behind the dock, by Krema's KWin effect or else by Krema itself ([kwin-material-effect.md](kwin-material-effect.md)), with
 `src/qml/shaders/acrylic.glsl`. The Blur setting is the standard deviation, from 0 to the 30 px of Windows.
 The Opacity setting is the opacity of the lightness blend. The color blend has the same share
 of it as on Windows: 0.15 / 0.96 in dark, nothing in light. With the accent color as the tint it has all of it, as the accent

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Krema Contributors
 
-// Base of the blur pyramid of GlassRenderer: the average of the backdrop over
+// Base of the blur pyramid of MaterialRenderer: the average of the backdrop over
 // each logical pixel. Fills the whole texture by repeating the edge of the
 // captured area. backdrop.frag of the KWin effect does this with KWin's colour
 // management.
@@ -14,7 +14,7 @@ uniform float deviceScale;
 
 out vec4 fragColor;
 
-#include "glass_colors.glsl"
+#include "material_colors.glsl"
 #include "mirror.glsl"
 
 void main()
@@ -30,7 +30,7 @@ void main()
         for (int x = first.x; x < end.x; ++x) {
             vec2 overlap = min(vec2(x + 1, y + 1), to) - max(vec2(x, y), from);
             ivec2 pos = mirrorEdge ? ivec2(mirrored(vec2(x, y) + 0.5, captured.xy, captured.zw + 1.0)) : clamp(ivec2(x, y), low, high);
-            sum += overlap.x * overlap.y * vec4(glassFromStream(texelFetch(backdrop, pos, 0).rgb), 1.0);
+            sum += overlap.x * overlap.y * vec4(materialFromStream(texelFetch(backdrop, pos, 0).rgb), 1.0);
         }
     }
     fragColor = vec4(sum.rgb / sum.a, 1.0);

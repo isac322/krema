@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Krema Contributors
 
-#include "glassrenderer.h"
+#include "materialrenderer.h"
 
 #include "displaycolors.h"
 #include "wayland-color-management-v1-client-protocol.h"
@@ -32,7 +32,7 @@
 #include <wayland-client.h>
 #include <wayland-egl.h>
 
-Q_LOGGING_CATEGORY(lcGlassRenderer, "krema.shell.glassrenderer", QtInfoMsg)
+Q_LOGGING_CATEGORY(lcMaterialRenderer, "krema.shell.materialrenderer", QtInfoMsg)
 
 using namespace Qt::StringLiterals;
 
@@ -51,7 +51,7 @@ constexpr int s_mirroredAfter = 3;
 /// 30 pixels away, and the widest blur reaches about as far.
 constexpr int s_spread = 64;
 constexpr int s_sizeStep = 128;
-/// Texels around the captured area that a pyramid step or the glass can read.
+/// Texels around the captured area that a pyramid step or the material can read.
 constexpr int s_pyramidPadding = 8;
 constexpr int s_maxLevels = 7;
 
@@ -150,7 +150,7 @@ QSize scaled(const QSize &size, double scale)
 }
 
 /// See pyramidLevels() of the KWin effect.
-int pyramidLevels(const GlassLook &look)
+int pyramidLevels(const MaterialLook &look)
 {
     if (look.acrylic) {
         return std::max(int(std::floor(0.5 * std::log2((look.acrylic->blur * look.acrylic->blur + 1.2) / 1.619))) + 2, 1);
@@ -181,7 +181,7 @@ GLuint compile(GLenum type, const QByteArray &body)
     if (!done) {
         std::array<char, 1024> log{};
         glGetShaderInfoLog(shader, log.size(), nullptr, log.data());
-        qCWarning(lcGlassRenderer) << "Cannot compile a glass shader:" << log.data();
+        qCWarning(lcMaterialRenderer) << "Cannot compile a material shader:" << log.data();
     }
     return shader;
 }
@@ -207,7 +207,7 @@ QByteArray shaderFile(const QString &name)
 
 struct Program {
     GLuint id = 0;
-    /// Of glass_colors.glsl.
+    /// Of material_colors.glsl.
     GLint wide = -1, srgbToBlending = -1, blendingToDisplay = -1, displayToBlending = -1;
 
     void findColors()
@@ -256,16 +256,16 @@ struct Program {
 
 /// The thread of all renderers, with their connection to PipeWire and their
 /// OpenGL context.
-class GlassThread
+class MaterialThread
 {
 public:
     /// Null without PipeWire or a usable OpenGL.
-    static std::shared_ptr<GlassThread> acquire()
+    static std::shared_ptr<MaterialThread> acquire()
     {
-        static std::weak_ptr<GlassThread> shared;
+        static std::weak_ptr<MaterialThread> shared;
         auto thread = shared.lock();
         if (!thread || thread->m_disconnected) {
-            thread = std::make_shared<GlassThread>();
+            thread = std::make_shared<MaterialThread>();
             if (!thread->start()) {
                 return nullptr;
             }
@@ -274,8 +274,8 @@ public:
         return thread;
     }
 
-    GlassThread() = default;
-    ~GlassThread()
+    MaterialThread() = default;
+    ~MaterialThread()
     {
         if (m_running) {
             run([this] {
@@ -299,7 +299,7 @@ public:
             pw_thread_loop_destroy(m_loop);
         }
     }
-    Q_DISABLE_COPY_MOVE(GlassThread)
+    Q_DISABLE_COPY_MOVE(MaterialThread)
 
     /// Run @p job in the thread and wait for it. pw_loop_invoke() would also do
     /// that, but it can return early when two docks call it at once, and it runs the
@@ -328,7 +328,7 @@ public:
     class Lock
     {
     public:
-        explicit Lock(const GlassThread &thread)
+        explicit Lock(const MaterialThread &thread)
             : m_loop(thread.m_loop)
         {
             pw_thread_loop_lock(m_loop);
@@ -368,20 +368,20 @@ public:
     struct : Program {
         GLint backdropSize, pyramidSize, pyramidOrigin, surface, panelBox, panelRadius, deviceScale, diffusion, light, opacity, isAcrylic, acrylicTint,
             acrylicBlend, acrylicBlur;
-    } glassPass;
+    } materialPass;
 
 private:
     bool start()
     {
         pw_init(nullptr, nullptr);
-        m_loop = pw_thread_loop_new("krema-glass", nullptr);
+        m_loop = pw_thread_loop_new("krema-material", nullptr);
         if (!m_loop) {
             return false;
         }
         m_jobEvent = pw_loop_add_event(
             loop(),
             [](void *data, uint64_t) {
-                auto *thread = static_cast<GlassThread *>(data);
+                auto *thread = static_cast<MaterialThread *>(data);
                 for (Job *job : std::exchange(thread->m_jobs, {})) {
                     (*job->run)();
                     job->done = true;
@@ -405,7 +405,7 @@ private:
         m_context = pw_context_new(loop(), nullptr, 0);
         m_core = m_context ? pw_context_connect(m_context, nullptr, 0) : nullptr;
         if (!m_core) {
-            qCWarning(lcGlassRenderer) << "Cannot connect to PipeWire:" << std::strerror(errno);
+            qCWarning(lcMaterialRenderer) << "Cannot connect to PipeWire:" << std::strerror(errno);
             return false;
         }
         static constexpr pw_core_events events = [] {
@@ -413,7 +413,7 @@ private:
             callbacks.version = PW_VERSION_CORE_EVENTS;
             callbacks.error = [](void *data, uint32_t id, int, int result, const char *) {
                 if (id == PW_ID_CORE && result == -EPIPE) {
-                    static_cast<GlassThread *>(data)->m_disconnected = true;
+                    static_cast<MaterialThread *>(data)->m_disconnected = true;
                 }
             };
             return callbacks;
@@ -427,7 +427,7 @@ private:
         // epoxy ends the process when a function or this library is missing, so ask
         // first. It opens the library by itself: nothing else says that it is needed.
         if (!dlopen("libGLESv2.so.2", RTLD_LAZY | RTLD_LOCAL)) {
-            qCWarning(lcGlassRenderer) << "OpenGL ES is not installed:" << dlerror();
+            qCWarning(lcMaterialRenderer) << "OpenGL ES is not installed:" << dlerror();
             return false;
         }
         if (!epoxy_has_egl_extension(EGL_NO_DISPLAY, "EGL_EXT_platform_base")) {
@@ -439,7 +439,7 @@ private:
         }
         for (const char *extension : {"EGL_KHR_surfaceless_context", "EGL_EXT_image_dma_buf_import_modifiers"}) {
             if (!epoxy_has_egl_extension(display, extension)) {
-                qCInfo(lcGlassRenderer) << "EGL has no" << extension;
+                qCInfo(lcMaterialRenderer) << "EGL has no" << extension;
                 return false;
             }
         }
@@ -494,11 +494,12 @@ private:
         }
         modifiers.push_back(s_implicitModifier);
 
-        if (!backdropPass.load(u"glass_backdrop.frag"_s) || !pyramidPass.load(u"glass_pyramid.frag"_s) || !glassPass.load(u"glass_surface.frag"_s)) {
+        if (!backdropPass.load(u"material_backdrop.frag"_s) || !pyramidPass.load(u"material_pyramid.frag"_s)
+            || !materialPass.load(u"material_surface.frag"_s)) {
             return false;
         }
         backdropPass.findColors();
-        glassPass.findColors();
+        materialPass.findColors();
         backdropPass.captured = backdropPass["captured"];
         backdropPass.mirrorEdge = backdropPass["mirrorEdge"];
         backdropPass.pyramidOrigin = backdropPass["pyramidOrigin"];
@@ -506,23 +507,23 @@ private:
         pyramidPass.texel = pyramidPass["texel"];
         pyramidPass.content = pyramidPass["content"];
         pyramidPass.mirrorEdge = pyramidPass["mirrorEdge"];
-        glassPass.backdropSize = glassPass["backdropSize"];
-        glassPass.pyramidSize = glassPass["pyramidSize"];
-        glassPass.pyramidOrigin = glassPass["pyramidOrigin"];
-        glassPass.surface = glassPass["surface"];
-        glassPass.panelBox = glassPass["panelBox"];
-        glassPass.panelRadius = glassPass["panelRadius"];
-        glassPass.deviceScale = glassPass["deviceScale"];
-        glassPass.diffusion = glassPass["diffusion"];
-        glassPass.light = glassPass["light"];
-        glassPass.opacity = glassPass["opacity"];
-        glassPass.isAcrylic = glassPass["isAcrylic"];
-        glassPass.acrylicTint = glassPass["acrylicTint"];
-        glassPass.acrylicBlend = glassPass["acrylicBlend"];
-        glassPass.acrylicBlur = glassPass["acrylicBlur"];
+        materialPass.backdropSize = materialPass["backdropSize"];
+        materialPass.pyramidSize = materialPass["pyramidSize"];
+        materialPass.pyramidOrigin = materialPass["pyramidOrigin"];
+        materialPass.surface = materialPass["surface"];
+        materialPass.panelBox = materialPass["panelBox"];
+        materialPass.panelRadius = materialPass["panelRadius"];
+        materialPass.deviceScale = materialPass["deviceScale"];
+        materialPass.diffusion = materialPass["diffusion"];
+        materialPass.light = materialPass["light"];
+        materialPass.opacity = materialPass["opacity"];
+        materialPass.isAcrylic = materialPass["isAcrylic"];
+        materialPass.acrylicTint = materialPass["acrylicTint"];
+        materialPass.acrylicBlend = materialPass["acrylicBlend"];
+        materialPass.acrylicBlur = materialPass["acrylicBlur"];
         // The backdrop is always unit 0 and the pyramid unit 1.
-        glUseProgram(glassPass.id);
-        glUniform1i(glassPass["pyramid"], 1);
+        glUseProgram(materialPass.id);
+        glUniform1i(materialPass["pyramid"], 1);
         glUseProgram(pyramidPass.id);
         glUniform1i(pyramidPass["source"], 1);
         return true;
@@ -546,13 +547,13 @@ private:
 } // namespace
 
 /// Everything of one dock. Its streams change only while neither the GUI thread
-/// nor the glass thread uses them.
-class GlassRenderer::Painter
+/// nor the material thread uses them.
+class MaterialRenderer::Painter
 {
 public:
     Painter(wl_surface *dock, std::function<void(Event)> notify)
         : m_notify(std::move(notify))
-        , m_thread(GlassThread::acquire())
+        , m_thread(MaterialThread::acquire())
     {
         if (!m_thread) {
             m_notify(Event::Failed);
@@ -567,7 +568,7 @@ public:
         m_subsurface = wl_subcompositor_get_subsurface(wayland.subcompositor, m_surface, dock);
         wl_subsurface_place_below(m_subsurface, dock);
 
-        const GlassThread::Lock lock(*m_thread);
+        const MaterialThread::Lock lock(*m_thread);
         m_paintEvent = pw_loop_add_event(
             m_thread->loop(),
             [](void *data, uint64_t) {
@@ -647,7 +648,7 @@ public:
                 },
             .failed =
                 [](void *data, zkde_screencast_stream_unstable_v1 *, const char *error) {
-                    qCInfo(lcGlassRenderer) << "KWin does not stream the backdrop:" << error;
+                    qCInfo(lcMaterialRenderer) << "KWin does not stream the backdrop:" << error;
                     static_cast<Stream *>(data)->painter->end(Event::Failed);
                 },
             .serial =
@@ -663,7 +664,7 @@ public:
         if (!conversion && !m_conversion) {
             return;
         }
-        const GlassThread::Lock lock(*m_thread);
+        const MaterialThread::Lock lock(*m_thread);
         // Applies with the next picture, which has the new colours.
         if (surface) {
             if (!m_colorSurface) {
@@ -684,7 +685,7 @@ public:
         if (!m_thread || m_active == active) {
             return;
         }
-        const GlassThread::Lock lock(*m_thread);
+        const MaterialThread::Lock lock(*m_thread);
         m_active = active;
         for (Stream *stream : {m_stream.get(), m_next.get()}) {
             if (stream && stream->stream) {
@@ -694,22 +695,22 @@ public:
         }
     }
 
-    void setGlass(const std::optional<Glass> &glass)
+    void setMaterial(const std::optional<Material> &material)
     {
         if (!m_thread) {
             return;
         }
-        GlassThread::Lock lock(*m_thread);
-        if (m_glass == glass) {
+        MaterialThread::Lock lock(*m_thread);
+        if (m_material == material) {
             return;
         }
         wl_subsurface_set_sync(m_subsurface);
         m_synchronized = true;
-        if (glass && m_position != glass->surface.topLeft()) {
-            m_position = glass->surface.topLeft();
+        if (material && m_position != material->surface.topLeft()) {
+            m_position = material->surface.topLeft();
             wl_subsurface_set_position(m_subsurface, m_position.x(), m_position.y());
         }
-        m_glass = glass;
+        m_material = material;
         m_painted = false;
         pw_loop_signal_event(m_thread->loop(), m_paintEvent);
     }
@@ -717,7 +718,7 @@ public:
     void finish()
     {
         if (m_synchronized) {
-            GlassThread::Lock lock(*m_thread);
+            MaterialThread::Lock lock(*m_thread);
             while (!m_painted) {
                 lock.wait();
             }
@@ -744,7 +745,7 @@ private:
     };
 
     /// One region that KWin streams. The request belongs to the GUI thread, the
-    /// rest to the glass thread.
+    /// rest to the material thread.
     struct Stream {
         Stream(Painter *painter, const QRect &region, const QRect &screen, double scale)
             : painter(painter)
@@ -786,7 +787,7 @@ private:
         QSize size;
         uint64_t modifier = s_implicitModifier;
         std::vector<pw_buffer *> imported;
-        /// The newest picture. The glass is drawn right from it.
+        /// The newest picture. The material is drawn right from it.
         pw_buffer *current = nullptr;
         uint64_t sequence = 0;
     };
@@ -802,19 +803,19 @@ private:
 
     void connectStream(Stream *stream, uint32_t node)
     {
-        const GlassThread::Lock lock(*m_thread);
-        auto *properties = pw_properties_new(PW_KEY_MEDIA_TYPE, "Video", PW_KEY_MEDIA_CATEGORY, "Capture", PW_KEY_MEDIA_NAME, "Krema glass", nullptr);
+        const MaterialThread::Lock lock(*m_thread);
+        auto *properties = pw_properties_new(PW_KEY_MEDIA_TYPE, "Video", PW_KEY_MEDIA_CATEGORY, "Capture", PW_KEY_MEDIA_NAME, "Krema dock background", nullptr);
         if (stream->serial) {
             pw_properties_setf(properties, PW_KEY_TARGET_OBJECT, "%" PRIu64, stream->serial);
             node = PW_ID_ANY;
         }
-        stream->stream = pw_stream_new(m_thread->core(), "krema-glass", properties);
+        stream->stream = pw_stream_new(m_thread->core(), "krema-material", properties);
         static constexpr pw_stream_events events = [] {
             pw_stream_events callbacks{};
             callbacks.version = PW_VERSION_STREAM_EVENTS;
             callbacks.state_changed = [](void *data, pw_stream_state old, pw_stream_state state, const char *error) {
                 if (state == PW_STREAM_STATE_ERROR || (state == PW_STREAM_STATE_UNCONNECTED && old != PW_STREAM_STATE_UNCONNECTED)) {
-                    qCInfo(lcGlassRenderer) << "The stream of the backdrop ended:" << error;
+                    qCInfo(lcMaterialRenderer) << "The stream of the backdrop ended:" << error;
                     static_cast<Stream *>(data)->painter->post([](Painter *painter) {
                         painter->end(painter->m_worked ? Event::Lost : Event::Failed);
                     });
@@ -848,7 +849,7 @@ private:
     }
 
     /// Only buffers of the GPU: a copy through the CPU for every frame costs more
-    /// than the glass is worth.
+    /// than the material is worth.
     static const spa_pod *offeredFormat(spa_pod_builder *builder, const QSize &size, const std::vector<uint64_t> &modifiers)
     {
         const spa_rectangle usual(size.width(), size.height());
@@ -871,7 +872,7 @@ private:
                             SPA_POD_Fraction(&variable),
                             // 0 lets KWin send a picture right after a change. At the
                             // refresh rate it would wait for its next tick, and the
-                            // glass would be a frame late.
+                            // material would be a frame late.
                             SPA_FORMAT_VIDEO_maxFramerate,
                             SPA_POD_CHOICE_RANGE_Fraction(&variable, &variable, &fastest),
                             0);
@@ -926,7 +927,7 @@ private:
             Qt::QueuedConnection);
     }
 
-    // --- Glass thread ---
+    // --- Material thread ---
 
     static void useFormat(Stream *stream, const spa_pod *param)
     {
@@ -1067,12 +1068,12 @@ private:
         }
         if (!everything && changed.isEmpty()) {
             // KWin also sends a picture when the dock itself changes, which the
-            // picture does not show. Drawing the glass for it would never end.
+            // picture does not show. Drawing the material for it would never end.
             pw_stream_queue_buffer(stream->stream, newest);
             return;
         }
         if (!texture(stream, newest)) {
-            qCWarning(lcGlassRenderer) << "Cannot read the buffers of KWin";
+            qCWarning(lcMaterialRenderer) << "Cannot read the buffers of KWin";
             pw_stream_queue_buffer(stream->stream, newest);
             post([](Painter *painter) {
                 painter->end(Event::Failed);
@@ -1095,7 +1096,7 @@ private:
             m_pyramidKey.reset();
             m_notify(Event::Ready);
         }
-        if (!m_glass) {
+        if (!m_material) {
             m_pyramidKey.reset();
         } else if (everything || changed.intersects(m_reads)) {
             paint(everything ? nullptr : &changed);
@@ -1138,11 +1139,11 @@ private:
         return true;
     }
 
-    /// Draw the glass and commit it. @p changed is the part of the backdrop that
+    /// Draw the material and commit it. @p changed is the part of the backdrop that
     /// is new, in device pixels of the region; null means that anything can be.
     void paint(const QRegion *changed)
     {
-        const bool done = m_glass && m_stream && m_stream->current && paintGlass(changed);
+        const bool done = m_material && m_stream && m_stream->current && paintMaterial(changed);
         if (!done) {
             detach();
         }
@@ -1150,35 +1151,35 @@ private:
         m_thread->wakeWaiting();
     }
 
-    bool paintGlass(const QRegion *changed)
+    bool paintMaterial(const QRegion *changed)
     {
-        const Glass &glass = *m_glass;
+        const Material &material = *m_material;
         const Stream &stream = *m_stream;
         const double scale = stream.scale;
 
         // Device pixels, counted from the top left of the screen. KWin rounds the
         // position of a window and that of a subsurface in it separately.
         const QPoint regionPos = scaled(stream.region.topLeft() - stream.screen.topLeft(), scale);
-        const QPoint dock = scaled(glass.dock.topLeft() - stream.screen.topLeft(), scale);
-        const QRect surface(dock + scaled(glass.surface.topLeft(), scale), scaled(glass.surface.size(), scale));
-        const QRectF panel(dock + glass.panel.topLeft() * scale, glass.panel.size() * scale);
-        const bool mirrorEdge = glass.look.acrylic.has_value();
+        const QPoint dock = scaled(material.dock.topLeft() - stream.screen.topLeft(), scale);
+        const QRect surface(dock + scaled(material.surface.topLeft(), scale), scaled(material.surface.size(), scale));
+        const QRectF panel(dock + material.panel.topLeft() * scale, material.panel.size() * scale);
+        const bool mirrorEdge = material.look.acrylic.has_value();
         const double margin = mirrorEdge ? 0 : s_backdropMargin * scale;
         // KWin limits an effect behind a window to the window, and the blur repeats
         // the edge of that.
-        const QRectF reach = panel.adjusted(-margin, -margin, margin, margin) & QRectF(dock, QSizeF(glass.dock.size()) * scale);
+        const QRectF reach = panel.adjusted(-margin, -margin, margin, margin) & QRectF(dock, QSizeF(material.dock.size()) * scale);
         const QRect area(QPoint(qRound(reach.left()), qRound(reach.top())), QPoint(qRound(reach.right()) - 1, qRound(reach.bottom()) - 1));
         const QRect captured = area & QRect(regionPos, stream.size);
         // The outermost pixel is the dark line beside the panel.
         const QRect visible = panel.adjusted(-1, -1, 1, 1).toAlignedRect() & surface;
-        if (captured.isEmpty() || visible.isEmpty() || !prepareTarget(surface.size(), glass.surface.size())) {
+        if (captured.isEmpty() || visible.isEmpty() || !prepareTarget(surface.size(), material.surface.size())) {
             return false;
         }
         m_reads = captured.translated(-regionPos);
 
         // The pyramid is that of the KWin effect. Its texels keep their place on
         // the screen while the panel grows.
-        const int levels = pyramidLevels(glass.look);
+        const int levels = pyramidLevels(material.look);
         const double grid = 1 << (levels - 1);
         const int before = mirrorEdge ? s_mirroredBefore : 0;
         const QPointF firstTexel((std::floor(area.x() / scale / grid) - before) * grid, (std::floor(area.y() / scale / grid) - before) * grid);
@@ -1206,7 +1207,7 @@ private:
         glEnable(GL_SCISSOR_TEST);
         glScissor(scissor[0], scissor[1], scissor[2], scissor[3]);
 
-        const auto &pass = m_thread->glassPass;
+        const auto &pass = m_thread->materialPass;
         glUseProgram(pass.id);
         glActiveTexture(GL_TEXTURE1);
         glBindTexture(GL_TEXTURE_2D, m_pyramid);
@@ -1218,13 +1219,13 @@ private:
         glUniform2f(pass.pyramidSize, float(m_pyramidSize.width()), float(m_pyramidSize.height()));
         glUniform2f(pass.pyramidOrigin, float(pyramidOrigin.x()), float(pyramidOrigin.y()));
         glUniform3f(pass.surface, float(origin.x()), float(origin.y()), float(surface.height()));
-        glUniform4f(pass.panelBox, float(center.x()), float(center.y()), float(glass.panel.width() / 2), float(glass.panel.height() / 2));
-        glUniform1f(pass.panelRadius, float(glass.radius));
+        glUniform4f(pass.panelBox, float(center.x()), float(center.y()), float(material.panel.width() / 2), float(material.panel.height() / 2));
+        glUniform1f(pass.panelRadius, float(material.radius));
         glUniform1f(pass.deviceScale, float(scale));
-        glUniform1f(pass.diffusion, float(glass.look.diffusion));
-        glUniform1f(pass.light, glass.look.light ? 1.0F : 0.0F);
-        glUniform1f(pass.opacity, float(glass.opacity));
-        const auto &acrylic = glass.look.acrylic;
+        glUniform1f(pass.diffusion, float(material.look.diffusion));
+        glUniform1f(pass.light, material.look.light ? 1.0F : 0.0F);
+        glUniform1f(pass.opacity, float(material.opacity));
+        const auto &acrylic = material.look.acrylic;
         glUniform1i(pass.isAcrylic, acrylic ? 1 : 0);
         if (acrylic) {
             glUniform3f(pass.acrylicTint, float(qRed(acrylic->tint)) / 255, float(qGreen(acrylic->tint)) / 255, float(qBlue(acrylic->tint)) / 255);
@@ -1234,7 +1235,7 @@ private:
         pass.setColors(m_conversion);
         glDrawArrays(GL_TRIANGLES, 0, 3);
 
-        // KWin repaints the screen only where the glass is different. The blur of
+        // KWin repaints the screen only where the material is different. The blur of
         // Acrylic reaches farther than most panels are thick.
         QRect damage = visible | m_visible;
         if (changed && m_attached && m_visible == visible && !acrylic) {
@@ -1242,7 +1243,7 @@ private:
             damage &= changed->boundingRect().translated(regionPos).adjusted(-spread, -spread, spread, spread);
         }
         m_visible = visible;
-        updateOpaqueRegion(glass);
+        updateOpaqueRegion(material);
         m_attached = true;
         if (m_thread->swapWithDamage) {
             auto rect = flipped(damage & surface);
@@ -1253,7 +1254,7 @@ private:
         return true;
     }
 
-    /// See drawGlass() of the KWin effect. Here the first row of every texture is
+    /// See drawMaterial() of the KWin effect. Here the first row of every texture is
     /// the topmost.
     bool buildPyramid(GLuint backdrop, const QRect &captured, const QRectF &content, const QPointF &origin, double scale, int levels, bool mirrorEdge)
     {
@@ -1329,18 +1330,18 @@ private:
         return true;
     }
 
-    /// The middle of the glass hides what is below, so KWin need not paint that.
-    void updateOpaqueRegion(const Glass &glass)
+    /// The middle of the material hides what is below, so KWin need not paint that.
+    void updateOpaqueRegion(const Material &material)
     {
-        const double corner = 1.53 * glass.radius;
-        const QRectF panel = glass.panel.translated(-glass.surface.topLeft());
+        const double corner = 1.53 * material.radius;
+        const QRectF panel = material.panel.translated(-material.surface.topLeft());
         const auto inside = [&panel](double x, double y) {
             const QRectF rect = panel.adjusted(x, y, -x, -y);
             const QPoint topLeft(int(std::ceil(rect.left())), int(std::ceil(rect.top())));
             const QPoint bottomRight(int(std::floor(rect.right())) - 1, int(std::floor(rect.bottom())) - 1);
             return QRect(topLeft, bottomRight);
         };
-        const std::array rects = glass.opacity < 1 ? std::array{QRect(), QRect()} : std::array{inside(corner, 1), inside(1, corner)};
+        const std::array rects = material.opacity < 1 ? std::array{QRect(), QRect()} : std::array{inside(corner, 1), inside(1, corner)};
         if (m_opaque == rects) {
             return;
         }
@@ -1362,7 +1363,7 @@ private:
     };
 
     const std::function<void(Event)> m_notify;
-    const std::shared_ptr<GlassThread> m_thread;
+    const std::shared_ptr<MaterialThread> m_thread;
     /// Lives as long as this, for post().
     const std::shared_ptr<Painter *> m_self = std::make_shared<Painter *>(this);
 
@@ -1382,7 +1383,7 @@ private:
 
     // Shared under the lock of the thread.
     spa_source *m_paintEvent = nullptr;
-    std::optional<Glass> m_glass;
+    std::optional<Material> m_material;
     std::optional<DisplayColors::Conversion> m_conversion;
     QPoint m_position;
     bool m_painted = true;
@@ -1390,7 +1391,7 @@ private:
     /// Belongs to the thread that commits the dock's surface.
     bool m_synchronized = false;
 
-    // Glass thread
+    // Material thread
     wl_egl_window *m_window = nullptr;
     EGLSurface m_target = EGL_NO_SURFACE;
     QSize m_size;
@@ -1398,7 +1399,7 @@ private:
     bool m_attached = false;
     QRect m_visible;
     std::array<QRect, 2> m_opaque;
-    /// What the glass shows of the region, in device pixels.
+    /// What the material shows of the region, in device pixels.
     QRect m_reads;
     GLuint m_pyramid = 0;
     GLuint m_framebuffer = 0;
@@ -1407,45 +1408,45 @@ private:
     std::optional<PyramidKey> m_pyramidKey;
 };
 
-bool GlassRenderer::isSupported()
+bool MaterialRenderer::isSupported()
 {
     const Globals &wayland = globals();
     return wayland.compositor && wayland.subcompositor && wayland.viewporter && wayland.screencast && wayland.hidesOwnWindows;
 }
 
-GlassRenderer::GlassRenderer(wl_surface *dock, std::function<void(Event)> notify)
+MaterialRenderer::MaterialRenderer(wl_surface *dock, std::function<void(Event)> notify)
     : m_painter(std::make_unique<Painter>(dock, std::move(notify)))
 {
 }
 
-GlassRenderer::~GlassRenderer() = default;
+MaterialRenderer::~MaterialRenderer() = default;
 
-void GlassRenderer::setRegion(const QRect &region, const QRect &screen, double scale, wl_output *output)
+void MaterialRenderer::setRegion(const QRect &region, const QRect &screen, double scale, wl_output *output)
 {
     m_painter->setRegion(region, screen, scale, output);
 }
 
-void GlassRenderer::pause()
+void MaterialRenderer::pause()
 {
     m_painter->setActive(false);
 }
 
-void GlassRenderer::resume()
+void MaterialRenderer::resume()
 {
     m_painter->setActive(true);
 }
 
-void GlassRenderer::setGlass(const std::optional<Glass> &glass)
+void MaterialRenderer::setMaterial(const std::optional<Material> &material)
 {
-    m_painter->setGlass(glass);
+    m_painter->setMaterial(material);
 }
 
-void GlassRenderer::finish()
+void MaterialRenderer::finish()
 {
     m_painter->finish();
 }
 
-void GlassRenderer::release()
+void MaterialRenderer::release()
 {
     m_painter->release();
 }

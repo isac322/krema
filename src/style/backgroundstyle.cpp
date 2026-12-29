@@ -117,7 +117,7 @@ QColor computeBorderColor(BorderColorSource source, const QString &customColorHe
 
 QColor computeBackgroundColor(BackgroundStyleType type, const QString &tintColorHex, qreal opacity, bool useAccentColor, bool useSystemColor)
 {
-    // The glass has colors of its own.
+    // Liquid Glass has colors of its own.
     if (type == BackgroundStyleType::Transparent || type == BackgroundStyleType::LiquidGlass) {
         return Qt::transparent;
     }
@@ -148,9 +148,9 @@ qreal acrylicColorRatio(bool useAccentColor)
     return useAccentColor ? 1 : SystemColors::isLight() ? 0 : 0.15 / 0.96;
 }
 
-bool styleUsesBlur(BackgroundStyleType type, bool glassDrawn)
+bool styleUsesBlur(BackgroundStyleType type, bool materialDrawn)
 {
-    return type == BackgroundStyleType::PanelInherit || (styleReadsBackdrop(type) && !glassDrawn);
+    return type == BackgroundStyleType::PanelInherit || (styleReadsBackdrop(type) && !materialDrawn);
 }
 
 bool isStyleAvailable(BackgroundStyleType /* type */)

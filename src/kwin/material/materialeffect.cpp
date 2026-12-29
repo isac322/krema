@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Krema Contributors
 
-#include "liquidglass.h"
+#include "materialeffect.h"
 
 #include <core/rendertarget.h>
 #include <core/renderviewport.h>
@@ -24,7 +24,7 @@
 
 using namespace KWin;
 
-Q_LOGGING_CATEGORY(KREMA_GLASS, "krema.kwin.liquidglass", QtWarningMsg)
+Q_LOGGING_CATEGORY(KREMA_MATERIAL, "krema.kwin.material", QtWarningMsg)
 
 namespace krema
 {
@@ -50,7 +50,7 @@ constexpr int s_mirroredAfter = 3;
 
 /// Pyramid levels that the material reads: for glassColor() glassLevel() of the
 /// widest blur it asks for, rounded up.
-int pyramidLevels(const GlassMaterial &material)
+int pyramidLevels(const Material &material)
 {
     if (material.acrylic) {
         // Up to the wider of the two that acrylicBlurred() mixes.
@@ -64,7 +64,7 @@ int pyramidLevels(const GlassMaterial &material)
 
 /// Texture size for a needed one. Has slack in both directions, so that a
 /// panel that changes its size in every frame soon stops reallocating.
-QSize textureSize(const GlassTexture *current, const QSize &needed)
+QSize textureSize(const MaterialTexture *current, const QSize &needed)
 {
     const auto length = [](int now, int wanted) {
         if (now >= wanted && now <= wanted + 4 * s_sizeStep) {
@@ -125,7 +125,7 @@ GLVertex2D *appendQuad(GLVertex2D *out, const RectF &rect, const QPointF &textur
 
 } // namespace
 
-GlassTexture::GlassTexture(GLenum format, const QSize &size, int levels)
+MaterialTexture::MaterialTexture(GLenum format, const QSize &size, int levels)
     : m_format(format)
     , m_size(size)
     , m_levels(levels)
@@ -142,37 +142,37 @@ GlassTexture::GlassTexture(GLenum format, const QSize &size, int levels)
     m_framebuffer = makeRoomy<GLFramebuffer>(m_attachment.get());
 }
 
-GlassTexture::~GlassTexture()
+MaterialTexture::~MaterialTexture()
 {
     glDeleteTextures(1, &m_id);
 }
 
-void GlassTexture::bind() const
+void MaterialTexture::bind() const
 {
     glBindTexture(GL_TEXTURE_2D, m_id);
 }
 
-LiquidGlassEffect::LiquidGlassEffect()
+MaterialEffect::MaterialEffect()
 {
     if (!loadShaders()) {
         // Without the global, clients keep drawing their own background.
-        qCWarning(KREMA_GLASS) << "Failed to load the shaders";
+        qCWarning(KREMA_MATERIAL) << "Failed to load the shaders";
         return;
     }
 
-    m_manager = new GlassManager;
-    connect(m_manager, &GlassManager::changed, this, [this](SurfaceInterface *surface) {
+    m_manager = new MaterialManager;
+    connect(m_manager, &MaterialManager::changed, this, [this](SurfaceInterface *surface) {
         if (EffectWindow *w = effects->findWindow(surface)) {
             updateWindow(w);
         }
     });
-    // A surface can get its glass before KWin makes a window of it.
-    connect(effects, &EffectsHandler::windowAdded, this, &LiquidGlassEffect::updateWindow);
-    connect(effects, &EffectsHandler::windowDeleted, this, &LiquidGlassEffect::removeWindow);
-    connect(effects, &EffectsHandler::viewRemoved, this, &LiquidGlassEffect::removeView);
+    // A surface can get its material before KWin makes a window of it.
+    connect(effects, &EffectsHandler::windowAdded, this, &MaterialEffect::updateWindow);
+    connect(effects, &EffectsHandler::windowDeleted, this, &MaterialEffect::removeWindow);
+    connect(effects, &EffectsHandler::viewRemoved, this, &MaterialEffect::removeView);
 }
 
-LiquidGlassEffect::~LiquidGlassEffect()
+MaterialEffect::~MaterialEffect()
 {
     if (m_manager) {
         m_manager->disconnect(this);
@@ -182,7 +182,7 @@ LiquidGlassEffect::~LiquidGlassEffect()
     m_windows.clear();
 }
 
-bool LiquidGlassEffect::supported()
+bool MaterialEffect::supported()
 {
     if (!effects->isOpenGLCompositing()) {
         return false;
@@ -192,9 +192,9 @@ bool LiquidGlassEffect::supported()
     return context && context->hasVersion(Version(3, 0)) && context->glslVersion() >= Version(1, 40) && context->supportsTextureStorage();
 }
 
-bool LiquidGlassEffect::loadShaders()
+bool MaterialEffect::loadShaders()
 {
-    const QByteArray vertex = shaderSource(QStringLiteral("glass.vert"));
+    const QByteArray vertex = shaderSource(QStringLiteral("material.vert"));
     const auto load = [&vertex](const QString &fragment) -> std::unique_ptr<GLShader> {
         auto shader = ShaderManager::instance()->generateCustomShader(ShaderTrait::MapTexture, vertex, shaderSource(fragment));
         // KWin 6.6 returns a broken shader instead of null.
@@ -206,8 +206,8 @@ bool LiquidGlassEffect::loadShaders()
 
     m_backdropPass.shader = load(QStringLiteral("backdrop.frag"));
     m_pyramidPass.shader = load(QStringLiteral("pyramid.frag"));
-    m_glassPass.shader = load(QStringLiteral("glass.frag"));
-    if (!m_backdropPass.shader || !m_pyramidPass.shader || !m_glassPass.shader) {
+    m_materialPass.shader = load(QStringLiteral("material.frag"));
+    if (!m_backdropPass.shader || !m_pyramidPass.shader || !m_materialPass.shader) {
         return false;
     }
 
@@ -222,32 +222,32 @@ bool LiquidGlassEffect::loadShaders()
     m_pyramidPass.content = m_pyramidPass.shader->uniformLocation("content");
     m_pyramidPass.mirrorEdge = m_pyramidPass.shader->uniformLocation("mirrorEdge");
 
-    GLShader *glass = m_glassPass.shader.get();
-    m_glassPass.backdropTransform = glass->uniformLocation("backdropTransform");
-    m_glassPass.whiteLevel = glass->uniformLocation("whiteLevel");
-    m_glassPass.backdropSize = glass->uniformLocation("backdropSize");
-    m_glassPass.pyramidSize = glass->uniformLocation("pyramidSize");
-    m_glassPass.pyramidOrigin = glass->uniformLocation("pyramidOrigin");
-    m_glassPass.panelBox = glass->uniformLocation("panelBox");
-    m_glassPass.panelRadius = glass->uniformLocation("panelRadius");
-    m_glassPass.deviceScale = glass->uniformLocation("deviceScale");
-    m_glassPass.diffusion = glass->uniformLocation("diffusion");
-    m_glassPass.light = glass->uniformLocation("light");
-    m_glassPass.opacity = glass->uniformLocation("opacity");
-    m_glassPass.isAcrylic = glass->uniformLocation("isAcrylic");
-    m_glassPass.acrylicTint = glass->uniformLocation("acrylicTint");
-    m_glassPass.acrylicBlend = glass->uniformLocation("acrylicBlend");
-    m_glassPass.acrylicBlur = glass->uniformLocation("acrylicBlur");
+    GLShader *material = m_materialPass.shader.get();
+    m_materialPass.backdropTransform = material->uniformLocation("backdropTransform");
+    m_materialPass.whiteLevel = material->uniformLocation("whiteLevel");
+    m_materialPass.backdropSize = material->uniformLocation("backdropSize");
+    m_materialPass.pyramidSize = material->uniformLocation("pyramidSize");
+    m_materialPass.pyramidOrigin = material->uniformLocation("pyramidOrigin");
+    m_materialPass.panelBox = material->uniformLocation("panelBox");
+    m_materialPass.panelRadius = material->uniformLocation("panelRadius");
+    m_materialPass.deviceScale = material->uniformLocation("deviceScale");
+    m_materialPass.diffusion = material->uniformLocation("diffusion");
+    m_materialPass.light = material->uniformLocation("light");
+    m_materialPass.opacity = material->uniformLocation("opacity");
+    m_materialPass.isAcrylic = material->uniformLocation("isAcrylic");
+    m_materialPass.acrylicTint = material->uniformLocation("acrylicTint");
+    m_materialPass.acrylicBlend = material->uniformLocation("acrylicBlend");
+    m_materialPass.acrylicBlur = material->uniformLocation("acrylicBlur");
 
-    const ShaderBinder binder(glass);
-    glass->setUniform("backdrop", 0);
-    glass->setUniform("pyramid", 1);
+    const ShaderBinder binder(material);
+    material->setUniform("backdrop", 0);
+    material->setUniform("pyramid", 1);
     return true;
 }
 
-void LiquidGlassEffect::updateWindow(EffectWindow *w)
+void MaterialEffect::updateWindow(EffectWindow *w)
 {
-    const GlassState *state = m_manager && w->surface() ? m_manager->state(w->surface()) : nullptr;
+    const MaterialState *state = m_manager && w->surface() ? m_manager->state(w->surface()) : nullptr;
     if (!state || state->shape.rect.isEmpty() || state->material.opacity <= 0.0) {
         removeWindow(w);
         return;
@@ -259,7 +259,7 @@ void LiquidGlassEffect::updateWindow(EffectWindow *w)
         window.item = makeRoomy<BackgroundEffectItem>(w->windowItem());
         // The scene repaints the whole item when something changes below it.
         // Being above zero, this also makes it paint a changed area that an
-        // opaque window hides: the glass next to that window shows it.
+        // opaque window hides: the material next to that window shows it.
         window.item->setPixelsToExpandRepaintsBelowOpaqueRegions(1);
     }
 
@@ -270,7 +270,7 @@ void LiquidGlassEffect::updateWindow(EffectWindow *w)
     window.item->scheduleRepaint(window.item->rect());
 }
 
-void LiquidGlassEffect::removeWindow(EffectWindow *w)
+void MaterialEffect::removeWindow(EffectWindow *w)
 {
     if (const auto it = m_windows.find(w); it != m_windows.end()) {
         effects->makeOpenGLContextCurrent();
@@ -278,7 +278,7 @@ void LiquidGlassEffect::removeWindow(EffectWindow *w)
     }
 }
 
-void LiquidGlassEffect::removeView(RenderView *view)
+void MaterialEffect::removeView(RenderView *view)
 {
     effects->makeOpenGLContextCurrent();
     for (auto &[w, window] : m_windows) {
@@ -290,36 +290,36 @@ void LiquidGlassEffect::removeView(RenderView *view)
 }
 
 #if KREMA_KWIN_VERSION < 60680
-void LiquidGlassEffect::prePaintScreen(ScreenPrePaintData &data, std::chrono::milliseconds presentTime)
+void MaterialEffect::prePaintScreen(ScreenPrePaintData &data, std::chrono::milliseconds presentTime)
 {
     m_currentView = data.view;
     m_newBackdrop = RectF();
     effects->prePaintScreen(data, presentTime);
 }
 
-void LiquidGlassEffect::prePaintWindow(RenderView *view, EffectWindow *w, WindowPrePaintData &data, std::chrono::milliseconds presentTime)
+void MaterialEffect::prePaintWindow(RenderView *view, EffectWindow *w, WindowPrePaintData &data, std::chrono::milliseconds presentTime)
 {
     uncoverNewBackdrop(w, data);
     effects->prePaintWindow(view, w, data, presentTime);
 }
 #else
-void LiquidGlassEffect::prePaintScreen(ScreenPrePaintData &data)
+void MaterialEffect::prePaintScreen(ScreenPrePaintData &data)
 {
     m_currentView = data.view;
     m_newBackdrop = RectF();
     effects->prePaintScreen(data);
 }
 
-void LiquidGlassEffect::prePaintWindow(RenderView *view, EffectWindow *w, WindowPrePaintData &data)
+void MaterialEffect::prePaintWindow(RenderView *view, EffectWindow *w, WindowPrePaintData &data)
 {
     uncoverNewBackdrop(w, data);
     effects->prePaintWindow(view, w, data);
 }
 #endif
 
-void LiquidGlassEffect::uncoverNewBackdrop(EffectWindow *w, WindowPrePaintData &data)
+void MaterialEffect::uncoverNewBackdrop(EffectWindow *w, WindowPrePaintData &data)
 {
-    // KWin does not paint what an opaque window hides, but the glass next to
+    // KWin does not paint what an opaque window hides, but the material next to
     // that window reads it. On the first frame of a view, which every screenshot
     // is, there is no earlier copy to fall back on. Windows come bottom to top.
     if (!m_newBackdrop.isEmpty() && m_newBackdrop.intersects(w->frameGeometry())) {
@@ -331,48 +331,48 @@ void LiquidGlassEffect::uncoverNewBackdrop(EffectWindow *w, WindowPrePaintData &
     }
 }
 
-DrawResult LiquidGlassEffect::drawWindow(const RenderTarget &renderTarget,
-                                         const RenderViewport &viewport,
-                                         EffectWindow *w,
-                                         int mask,
-                                         const Region &deviceRegion,
-                                         WindowPaintData &data)
+DrawResult MaterialEffect::drawWindow(const RenderTarget &renderTarget,
+                                      const RenderViewport &viewport,
+                                      EffectWindow *w,
+                                      int mask,
+                                      const Region &deviceRegion,
+                                      WindowPaintData &data)
 {
-    drawGlass(renderTarget, viewport, w, mask, deviceRegion, data);
+    drawMaterial(renderTarget, viewport, w, mask, deviceRegion, data);
     return effects->drawWindow(renderTarget, viewport, w, mask, deviceRegion, data);
 }
 
-bool LiquidGlassEffect::isActive() const
+bool MaterialEffect::isActive() const
 {
     return !m_windows.empty() && !effects->isScreenLocked();
 }
 
-bool LiquidGlassEffect::blocksDirectScanout() const
+bool MaterialEffect::blocksDirectScanout() const
 {
     return false;
 }
 
-int LiquidGlassEffect::requestedEffectChainPosition() const
+int MaterialEffect::requestedEffectChainPosition() const
 {
     // Next to blur, which has 20.
     return 21;
 }
 
-bool LiquidGlassEffect::allocate(View &view, GLenum format, const QSize &backdrop, const QSize &pyramid, int levels)
+bool MaterialEffect::allocate(View &view, GLenum format, const QSize &backdrop, const QSize &pyramid, int levels)
 {
     const QSize backdropSize = textureSize(view.backdrop.get(), backdrop);
     if (!view.backdrop || view.backdrop->size() != backdropSize || view.backdrop->format() != format) {
-        view.backdrop = std::make_unique<GlassTexture>(format, backdropSize, 1);
+        view.backdrop = std::make_unique<MaterialTexture>(format, backdropSize, 1);
     }
     const QSize pyramidSize = textureSize(view.pyramid.get(), pyramid);
     if (!view.pyramid || view.pyramid->size() != pyramidSize || view.pyramid->levels() != levels) {
-        // Glass colours are opaque and at most 1, so ten bits are enough.
-        view.pyramid = std::make_unique<GlassTexture>(GL_RGB10_A2, pyramidSize, levels);
+        // Material colours are opaque and at most 1, so ten bits are enough.
+        view.pyramid = std::make_unique<MaterialTexture>(GL_RGB10_A2, pyramidSize, levels);
     }
     return view.backdrop->framebuffer()->valid() && view.pyramid->framebuffer()->valid();
 }
 
-void LiquidGlassEffect::updateColors(View &view, const std::shared_ptr<ColorDescription> &target)
+void MaterialEffect::updateColors(View &view, const std::shared_ptr<ColorDescription> &target)
 {
     if (view.renderColor == target) {
         return;
@@ -397,13 +397,13 @@ void LiquidGlassEffect::updateColors(View &view, const std::shared_ptr<ColorDesc
         view.whiteLevel = transfer.nitsToEncoded(QVector3D(white, white, white)).x();
         view.targetColor = makeRoomy<ColorDescription>(target->containerColorimetry(), TransferFunction(curve, black, white), white, black, white, white);
     }
-    view.glassColor = makeRoomy<ColorDescription>(target->masteringColorimetry(), TransferFunction(curve, black, white), white, black, white, white);
-    view.targetToGlass = view.targetColor->toOther(*view.glassColor, RenderingIntent::RelativeColorimetric);
+    view.materialColor = makeRoomy<ColorDescription>(target->masteringColorimetry(), TransferFunction(curve, black, white), white, black, white, white);
+    view.targetToMaterial = view.targetColor->toOther(*view.materialColor, RenderingIntent::RelativeColorimetric);
     const TransferFunction srgbCurve(TransferFunction::sRGB, black, white);
     view.tintColor = makeRoomy<ColorDescription>(ColorDescription::sRGB->containerColorimetry(), srgbCurve, white, black, white, white);
 }
 
-void LiquidGlassEffect::drawGlass(const RenderTarget &renderTarget,
+void MaterialEffect::drawMaterial(const RenderTarget &renderTarget,
                                   const RenderViewport &viewport,
                                   EffectWindow *w,
                                   int mask,
@@ -478,7 +478,7 @@ void LiquidGlassEffect::drawGlass(const RenderTarget &renderTarget,
     View &view = window.views[m_currentView];
     const GLenum format = renderTarget.texture() ? renderTarget.texture()->internalFormat() : GL_RGBA8;
     if (!allocate(view, format, captured.size(), QSize(int(std::ceil(content.right() + after)), int(std::ceil(content.bottom() + after))), levels)) {
-        qCWarning(KREMA_GLASS) << "Failed to allocate the backdrop textures";
+        qCWarning(KREMA_MATERIAL) << "Failed to allocate the backdrop textures";
         window.views.erase(m_currentView);
         return;
     }
@@ -505,7 +505,7 @@ void LiquidGlassEffect::drawGlass(const RenderTarget &renderTarget,
     const int vertexCount = drawn.rects().size() * 6;
     const auto vertices = vbo->map<GLVertex2D>(s_fullQuad + vertexCount);
     if (!vertices) {
-        qCWarning(KREMA_GLASS) << "Failed to map the vertex buffer";
+        qCWarning(KREMA_MATERIAL) << "Failed to map the vertex buffer";
         return;
     }
     GLVertex2D *out = appendQuad(vertices->data(), RectF(-1, -1, 2, 2), QPointF());
@@ -522,7 +522,7 @@ void LiquidGlassEffect::drawGlass(const RenderTarget &renderTarget,
         GLShader *shader = m_backdropPass.shader.get();
         const ShaderBinder binder(shader);
         shader->setUniform(GLShader::Mat4Uniform::ModelViewProjectionMatrix, QMatrix4x4());
-        shader->setColorspaceUniforms(view.targetColor, view.glassColor, RenderingIntent::RelativeColorimetric);
+        shader->setColorspaceUniforms(view.targetColor, view.materialColor, RenderingIntent::RelativeColorimetric);
         shader->setUniform(m_backdropPass.whiteLevel, view.whiteLevel);
         const Rect used = sampled.translated(-origin);
         shader->setUniform(m_backdropPass.captured, QVector4D(used.left(), used.top(), used.right() - 1, used.bottom() - 1));
@@ -564,30 +564,30 @@ void LiquidGlassEffect::drawGlass(const RenderTarget &renderTarget,
     GLFramebuffer::popFramebuffer();
 
     {
-        GLShader *shader = m_glassPass.shader.get();
+        GLShader *shader = m_materialPass.shader.get();
         const ShaderBinder binder(shader);
         QMatrix4x4 projection = viewport.projectionMatrix();
         projection.translate(projectionOrigin.x(), projectionOrigin.y());
         const QPointF center = (panel.center() - pyramidPos) / scale;
         shader->setUniform(GLShader::Mat4Uniform::ModelViewProjectionMatrix, projection);
-        shader->setColorspaceUniforms(view.glassColor, view.targetColor, RenderingIntent::RelativeColorimetric);
-        shader->setUniform(m_glassPass.backdropTransform, view.targetToGlass);
-        shader->setUniform(m_glassPass.whiteLevel, view.whiteLevel);
-        shader->setUniform(m_glassPass.backdropSize, backdropSize);
-        shader->setUniform(m_glassPass.pyramidSize, pyramidSize);
-        shader->setUniform(m_glassPass.pyramidOrigin, pyramidOrigin);
-        shader->setUniform(m_glassPass.panelBox, QVector4D(center.x(), center.y(), panel.width() / scale / 2, panel.height() / scale / 2));
-        shader->setUniform(m_glassPass.panelRadius, float(shape.radius * std::min(data.xScale(), data.yScale())));
-        shader->setUniform(m_glassPass.deviceScale, float(scale));
-        shader->setUniform(m_glassPass.diffusion, float(material.diffusion));
-        shader->setUniform(m_glassPass.light, material.light ? 1.0f : 0.0f);
-        shader->setUniform(m_glassPass.opacity, float(opacity));
-        shader->setUniform(m_glassPass.isAcrylic, material.acrylic ? 1 : 0);
+        shader->setColorspaceUniforms(view.materialColor, view.targetColor, RenderingIntent::RelativeColorimetric);
+        shader->setUniform(m_materialPass.backdropTransform, view.targetToMaterial);
+        shader->setUniform(m_materialPass.whiteLevel, view.whiteLevel);
+        shader->setUniform(m_materialPass.backdropSize, backdropSize);
+        shader->setUniform(m_materialPass.pyramidSize, pyramidSize);
+        shader->setUniform(m_materialPass.pyramidOrigin, pyramidOrigin);
+        shader->setUniform(m_materialPass.panelBox, QVector4D(center.x(), center.y(), panel.width() / scale / 2, panel.height() / scale / 2));
+        shader->setUniform(m_materialPass.panelRadius, float(shape.radius * std::min(data.xScale(), data.yScale())));
+        shader->setUniform(m_materialPass.deviceScale, float(scale));
+        shader->setUniform(m_materialPass.diffusion, float(material.diffusion));
+        shader->setUniform(m_materialPass.light, material.light ? 1.0f : 0.0f);
+        shader->setUniform(m_materialPass.opacity, float(opacity));
+        shader->setUniform(m_materialPass.isAcrylic, material.acrylic ? 1 : 0);
         if (material.acrylic) {
             const QVector3D tint = QVector3D(material.tint >> 16 & 0xff, material.tint >> 8 & 0xff, material.tint & 0xff) / 255.0f;
-            shader->setUniform(m_glassPass.acrylicTint, view.tintColor->mapTo(tint, *view.glassColor, RenderingIntent::RelativeColorimetric));
-            shader->setUniform(m_glassPass.acrylicBlend, QVector2D(material.luminosity, material.color));
-            shader->setUniform(m_glassPass.acrylicBlur, float(material.blur));
+            shader->setUniform(m_materialPass.acrylicTint, view.tintColor->mapTo(tint, *view.materialColor, RenderingIntent::RelativeColorimetric));
+            shader->setUniform(m_materialPass.acrylicBlend, QVector2D(material.luminosity, material.color));
+            shader->setUniform(m_materialPass.acrylicBlur, float(material.blur));
         }
 
         glActiveTexture(GL_TEXTURE1);

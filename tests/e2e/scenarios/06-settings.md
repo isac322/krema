@@ -75,10 +75,10 @@
 - src/qml/PanelBackground.qml
 - src/qml/panelshape.js
 - src/qml/shaders/liquid_glass.glsl
-- src/protocols/krema-liquid-glass-v1.xml
-- src/shell/glassbackdrop.h
-- src/shell/glassbackdrop.cpp
-- src/kwin/liquidglass/*
+- src/protocols/krema-material-v1.xml
+- src/shell/materialbackdrop.h
+- src/shell/materialbackdrop.cpp
+- src/kwin/material/*
 - src/qml/ZoomAnimationProfile.qml
 - src/app/application.cpp
 - src/models/dockactions.h
@@ -237,7 +237,7 @@ the migrated Settings and reservation entry paths are pending.
   again
 
 **Verification:** screenshot comparison (background style changed), AT-SPI (card checked state)
-**Automated:** tests/appium/test_06_settings.py::test_set004_acrylic_background_applies_live (pixel oracle: the Match Plasma panel is flat, the Acrylic panel shows the acrylic shader's per-pixel noise grain over the same black background); tests/kwin/test_liquid_glass.cpp for the blur at 0 %
+**Automated:** tests/appium/test_06_settings.py::test_set004_acrylic_background_applies_live (pixel oracle: the Match Plasma panel is flat, the Acrylic panel shows the acrylic shader's per-pixel noise grain over the same black background); tests/kwin/test_material.cpp for the blur at 0 %
 
 ---
 
@@ -1598,11 +1598,11 @@ no note; otherwise the note and the disabled track of step 11.
 `test_set_liquid_glass_needs_kwin_6_6` covers step 12 without the tooltip, on the
 distributions with an older KWin.
 `tests/qml/tst_dock_main.qml` covers the slide without a fade of step 4.
-`tests/kwin/test_liquid_glass.cpp` covers the greys of the effect, step 10 with the
+`tests/kwin/test_material.cpp` covers the greys of the effect, step 10 with the
 same greys by Krema, the switch to the blur when nobody can draw the glass, and
 what Krema remembers for step 13. The
 rest are manual checks; see
-`docs/kde/kwin-liquid-glass.md` for how to run them.
+`docs/kde/kwin-material-effect.md` for how to run them.
 
 ---
 

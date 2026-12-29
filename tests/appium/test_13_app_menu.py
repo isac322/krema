@@ -123,8 +123,14 @@ def test_menu002_a_held_click_on_a_task_still_activates_it(krema: Krema, apps: T
     krema.wait_for_item("Alpha")
     krema.wait_for_item("Beta")
     open_with_mouse(krema)
+    menu = menu_window(krema)
+    assert menu is not None
     krema.hover_item("Alpha")
-    inp.click(hold_ms=400)
+    inp.press("left")
+    try:
+        wait_until(lambda: menu.internal_id not in {w.internal_id for w in krema.windows()}, message="the menu's surface to go")
+    finally:
+        inp.release("left")
     wait_until(alpha.is_active, message="Alpha active after the held click")
     wait_closed(krema)
 

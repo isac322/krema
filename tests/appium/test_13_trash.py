@@ -618,8 +618,7 @@ def test_file_drag_brings_the_dock_to_the_other_output(krema: Krema) -> None:
 def test_trash_is_moved_by_drag_and_stays(krema: Krema) -> None:
     assert wait_stable(krema.item_names, at_rest=krema.at_rest) == [*APPS, TRASH]
     pins = general(krema)["PinnedLaunchers"]
-    # No hold: a press that rests for 800 ms, also because KWin stalls, opens the menu.
-    inp.drag(krema.settled_item_center(TRASH), krema.settled_item_center(APPS[1]), steps=12, step_ms=30, hold_ms=0)
+    inp.drag(krema.settled_item_center(TRASH), krema.settled_item_center(APPS[1]), steps=12, step_ms=30)
     moved = [APPS[0], TRASH, APPS[1]]
     wait_until(lambda: krema.item_names() == moved, message="Trash between the launchers")
     wait_until(lambda: general(krema).get("TrashSlot") == "1", message="TrashSlot saved")
@@ -634,13 +633,14 @@ def test_trash_pressed_on_a_busy_machine_is_what_moves(krema: Krema) -> None:
     assert wait_stable(krema.item_names, at_rest=krema.at_rest) == [*APPS, TRASH]
     start, end = krema.settled_item_center(TRASH), krema.settled_item_center(APPS[0])
     path = inp.line(start, end, 10)
+    krema.set_press_and_hold(4000)
     inp.move(*start)
     inp.press("left", *start)
     try:
-        time.sleep(0.1)  # krema handles the press, not yet the hold
+        krema.at_rest()  # answers after the press, long before the hold
         os.kill(krema.pid, signal.SIGSTOP)
         try:
-            time.sleep(0.45)
+            time.sleep(4.2)
             inp.move_path(path[:7], step_ms=30)
         finally:
             os.kill(krema.pid, signal.SIGCONT)

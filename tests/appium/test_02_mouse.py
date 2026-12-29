@@ -20,7 +20,7 @@ from krema_e2e import config, env, kwin, preview
 from krema_e2e import input as inp
 from krema_e2e.krema import ITEMS_XPATH, DescriptionChanges, Krema, Rect, painted_rect
 from krema_e2e.shortcuts import invoke_shortcut
-from krema_e2e.waits import WAIT_LIMIT, wait_stable, wait_until
+from krema_e2e.waits import wait_stable, wait_until
 from krema_e2e.windows import TestWindow, TestWindows
 
 APP1, APP2 = env.TEST_APP_ID, env.TEST_APP2_ID
@@ -89,14 +89,14 @@ SLOW_NAME = "Krema Slow Launch"
 SLOW_DELAY_S = 3
 
 
-def _install_slow_launcher(krema: Krema) -> None:
+def _install_slow_launcher(krema: Krema, wait: str = f"sleep {SLOW_DELAY_S}") -> None:
     apps_dir = krema.home / "data" / "applications"
     apps_dir.mkdir(parents=True, exist_ok=True)
     (apps_dir / f"{SLOW_ID}.desktop").write_text(
         "[Desktop Entry]\n"
         "Type=Application\n"
         f"Name={SLOW_NAME}\n"
-        f'Exec=sh -c "sleep {SLOW_DELAY_S}; exec {env.TEST_WINDOW_BINARY} --app-id {SLOW_ID}"\n'
+        f'Exec=sh -c "{wait}; exec {env.TEST_WINDOW_BINARY} --app-id {SLOW_ID}"\n'
         "Icon=utilities-terminal\n"
         f"StartupWMClass={SLOW_ID}\n"
         "StartupNotify=true\n"
@@ -125,20 +125,6 @@ def _icon_lift(rest: np.ndarray, shot: np.ndarray, item: Rect, max_dy: int = 12)
     ref = rest[y0:y1, xs]
     errs = [np.abs(shot[y0 - dy : y1 - dy, xs] - ref).mean() for dy in range(max_dy + 1)]
     return int(np.argmin(errs))
-
-
-def _max_lift_while_launching(krema: Krema, ref: np.ndarray, item: Rect, app_id: str, windows_before: int, tag: str) -> int:
-    """Screenshot the dock right after a launch click until the new window is
-    mapped plus 1 s; return the largest icon lift seen (the launch bounce
-    moves the icon up to 8 px, scaled by zoom, away from the dock edge)."""
-    lift, i, mapped_at = 0, 0, None
-    deadline = time.monotonic() + WAIT_LIMIT
-    while time.monotonic() < deadline and (mapped_at is None or time.monotonic() < mapped_at + 1):
-        lift = max(lift, _icon_lift(ref, _pixels(krema.screenshot(f"{tag}-{i}", item)), item))
-        i += 1
-        if mapped_at is None and len(_app_windows(app_id)) > windows_before:
-            mapped_at = time.monotonic()
-    return lift
 
 
 def _pixels(image: Image.Image) -> np.ndarray:
@@ -308,7 +294,11 @@ def test_mouse002_left_click_launches_pinned_app(krema: Krema, single: int, grou
 @pytest.mark.kremarc({"PinnedLaunchers": [config.launcher(SLOW_ID)], **QUIET_HOVER})
 def test_mouse002_pinned_launch_bounces(krema: Krema) -> None:
     _require_capture()
-    _install_slow_launcher(krema)
+    # The app starts when the test has seen the bounce, and Plasma's launch
+    # feedback (5 s by default) lasts until then.
+    seen = krema.home / "bounce-seen"
+    _install_slow_launcher(krema, wait=f"until test -e {seen}; do sleep 0.1; done")
+    (krema.home / "config" / "klaunchrc").write_text("[TaskbarButtonSettings]\nTimeout=600\n")
     krema.start()
     rest = wait_stable(lambda: krema.screen_rect(krema.item(SLOW_NAME)), at_rest=krema.at_rest)
     krema.hover_item(SLOW_NAME)
@@ -321,9 +311,18 @@ def test_mouse002_pinned_launch_bounces(krema: Krema) -> None:
     # from the zoomed extents would move the pointer and the zoom layout.
     inp.click()
 
-    lift = _max_lift_while_launching(krema, ref, item, SLOW_ID, 0, "launch")
-    assert len(_app_windows(SLOW_ID)) == 1, "the app launched"
-    assert lift >= 3, f"icon bounced while the app was starting (max lift {lift}px)"
+    # The launch bounce moves the icon up to 8 px, scaled by zoom, away from
+    # the dock edge.
+    lifts: list[int] = []
+
+    def bounced() -> bool:
+        lifts.append(_icon_lift(ref, _pixels(krema.screenshot(f"launch-{len(lifts)}", item)), item))
+        return lifts[-1] >= 3
+
+    wait_until(bounced, message=lambda: f"icon to bounce while the app is starting (lifts {lifts})")
+    assert _app_windows(SLOW_ID) == []
+    seen.touch()
+    wait_until(lambda: len(_app_windows(SLOW_ID)) == 1, message="the app to launch")
 
 
 # ------------------------------------------------------ MOUSE-003 / MOUSE-009
@@ -604,12 +603,17 @@ class LaunchFeedbackEndedEarly(AssertionError):
     """The launch feedback ended while the new instance had no window yet."""
 
 
+#: DockItem.noOpDetectionTimer: without a new window the feedback ends then.
+FEEDBACK_LIMIT_S = 5
+
+
 @pytest.mark.no_krema_autostart
 @pytest.mark.kremarc({"PinnedLaunchers": [], **QUIET_HOVER})
 def test_mouse006_launch_bounce_lasts_until_the_new_window_maps(krema: Krema, apps: TestWindows) -> None:
     _open_slow_original(krema, apps)
     changes = DescriptionChanges()
     try:
+        clicked = time.monotonic()
         krema.click_item("Original", button="middle")
 
         wait_until(
@@ -618,8 +622,10 @@ def test_mouse006_launch_bounce_lasts_until_the_new_window_maps(krema: Krema, ap
         )
         # krema ends the feedback when the task gains the window, which KWin
         # has mapped by then: queried after the end event, it must be there.
+        # A busy machine can take longer than the feedback's own limit to start
+        # the app; an end after that is right.
         wins = _app_windows(SLOW_ID)
-        if len(wins) != 2:
+        if len(wins) != 2 and time.monotonic() - clicked < FEEDBACK_LIMIT_S * 0.95:
             raise LaunchFeedbackEndedEarly(f"launch feedback ended before the new instance's window mapped: {wins}")
     finally:
         changes.close()
@@ -991,7 +997,7 @@ def test_mouse013_group_preview_clears_tooltip_and_restores_it_after_close(
     # starts as soon as the pointer leaves the dock item.
     target_x, target_y = krema.item_center(target)
     edge_y = env.SCREEN_HEIGHT - 1
-    reentry_started = time.monotonic()
+    left = time.monotonic()
     inp.move_path(
         [
             *inp.line((env.SCREEN_WIDTH // 2, edge_y), (target_x, edge_y), 3),
@@ -999,9 +1005,6 @@ def test_mouse013_group_preview_clears_tooltip_and_restores_it_after_close(
         ],
         step_ms=40,
     )
-    reentry_elapsed = time.monotonic() - reentry_started
-    assert reentry_elapsed < 1.0, f"re-entry path exceeded the configured 1000 ms hide delay ({reentry_elapsed:.3f}s)"
-    assert krema.preview_visible(), "popup did not retain its configured hide delay"
     # The popup can occlude the lower-layer tooltip while it remains visible;
     # verify the hidden state and the cropped glyph oracle separately.
     overlap_counts: list[int] = []
@@ -1021,6 +1024,10 @@ def test_mouse013_group_preview_clears_tooltip_and_restores_it_after_close(
         closed_without_tooltip_overlap,
         message="pending explicit popup to close without tooltip overlap",
     )
+    # Counted from before the pointer left: a slow machine only makes it longer.
+    # The hide timer may fire 5% early (Qt::CoarseTimer).
+    kept = time.monotonic() - left
+    assert kept >= 0.95, f"popup closed {kept:.2f}s after the pointer left, before its 1 s hide delay"
     assert not overlap_counts, f"text tooltip overlapped the still-visible preview ({overlap_counts})"
     wait_until(
         lambda: _tooltip_glyph_count(_pixels(krema.screenshot("qa011-tooltip-after-close", band)), target_tip, target_glyphs) >= 40,

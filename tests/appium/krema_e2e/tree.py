@@ -150,6 +150,15 @@ class Tree:
             self._bus_name, f"/org/a11y/atspi/accessible/{node_id}", interface, method,
             args, GLib.VariantType(reply), Gio.DBusCallFlags.NONE, int(TIMEOUT * 1000), None).unpack()
 
+    def watch(self, node_id: str) -> None:
+        """Record the element at every frame krema draws from now on."""
+        self.ask(f"watch {node_id}")
+
+    def watched(self) -> list[tuple[int, etree._Element]]:
+        """What :meth:`watch` recorded: (ms since then, element), without
+        frames that did not change the element."""
+        return [(int(frame.get("ms")), frame[0]) for frame in etree.fromstring(self.ask("watched"))]
+
     def _learn_tag(self, role: int, node_id: str) -> None:
         """Ask AT-SPI for the role of a node that has QAccessible role ``role``."""
         (atspi_role,) = self.at_spi(node_id, "org.a11y.atspi.Accessible", "GetRole", None, "(u)")

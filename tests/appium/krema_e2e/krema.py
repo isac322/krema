@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import signal
 import subprocess
 import urllib.request
@@ -106,6 +107,14 @@ def painted_rect(rect: Rect, rest: Rect) -> Rect:
 
 
 
+class Frame(NamedTuple):
+    """An element as krema drew it, ``ms`` after :meth:`Krema.watch`."""
+
+    ms: int
+    showing: bool
+    rect: Rect
+
+
 class Krema:
     """One krema instance with private XDG dirs under ``home``.
 
@@ -191,6 +200,8 @@ class Krema:
         # krema that is a pointer that moves: it would end a keyboard
         # navigation that a test starts before.
         wait_stable(lambda: self.surface_rect("dock"), duration=0.3, at_rest=self.at_rest)
+        # With 800 ms a stall after the press of a click or drag opens the menu.
+        self.set_press_and_hold(600_000)
 
     def stop(self, kill: bool = False) -> None:
         """Quit the webdriver session and terminate krema (SIGTERM, then
@@ -248,6 +259,28 @@ class Krema:
         """See :meth:`Tree.at_rest`; for ``wait_stable(at_rest=...)``."""
         assert self.tree is not None, "krema is not running"
         return self.tree.at_rest()
+
+    def watch(self, element: Element) -> None:
+        """Record ``element`` at every frame krema draws from now on, for
+        :meth:`frames`. For what is on screen only for a moment: a busy
+        machine looks too late."""
+        assert self.tree is not None
+        self.tree.watch(element.id)
+
+    def frames(self) -> list[Frame]:
+        """Different states of the watched element so far, oldest first."""
+        assert self.tree is not None
+        return [
+            Frame(ms, "showing" in node.get("states").split(", "), Rect(*(int(node.get(k)) for k in ("x", "y", "width", "height"))))
+            for ms, node in self.tree.watched()
+        ]
+
+    def set_press_and_hold(self, ms: int) -> None:
+        """How long the left button has to rest on an item to open its menu
+        (Qt's mousePressAndHoldInterval, 800 ms). :meth:`start` makes it 10
+        minutes; tst_dock_main.qml tests the menu."""
+        assert self.tree is not None
+        self.tree.ask(f"hold {ms}")
 
     def _assert_running(self) -> None:
         if not self.is_running():
@@ -434,12 +467,29 @@ class Krema:
         """Screen coordinates of the centre of dock item ``name``."""
         return self.screen_rect(self.wait_for_item(name)).center
 
+    def wait_for_windows(self) -> None:
+        """Wait until the dock shows every window that KWin lists. An item that
+        arrives later moves the others, or takes the middle of an empty dock,
+        between the choice of a place and the click there."""
+
+        def missing() -> list[str]:
+            items = self.items()
+            names = {item.found.get("name") for item in items}
+            # The item of several windows bears the app's name and their number.
+            counts = (re.search(r"\b(\d+) windows?\b", item.found.get("description") or "") for item in items)
+            titles = [w.title for w in kwin.app_windows() if w.title not in names]
+            docks = len(self.find_all(TOOLBAR_XPATH))  # each shows every window
+            return titles if len(titles) * docks > sum(int(c[1]) for c in counts if c) else []
+
+        wait_until(lambda: not missing(), message=lambda: f"an item for every window (without: {missing()}, items: {self.item_names()})")
+
     def settled_item_center(self, name: str) -> tuple[int, int]:
         """``item_center`` once it stops moving. Adding or removing an item
         animates the panel width (main.qml ``Behavior on width``) and shifts
         its neighbours; pointer input aimed at a moving centre lands on the
         wrong item. That animation starts with the change, so 0.3 s is enough
         (tests/appium/README.md)."""
+        self.wait_for_windows()
         return wait_stable(lambda: self.item_center(name), duration=0.3, at_rest=self.at_rest)
 
     # ------------------------------------------------------------------- input
@@ -500,6 +550,7 @@ class Krema:
         This works with an empty dock too. Pass the surface and its items when
         targeting another output.
         """
+        self.wait_for_windows()
         before = {w.internal_id for w in self.windows()}
         area = surface or wait_until(lambda: self.surface_rect(), message="dock geometry")
         settings = self.read_config().get("General", {})

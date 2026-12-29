@@ -322,9 +322,15 @@ def _vertical_preview_hover(krema: Krema, names: tuple[str, ...], item: str, ini
         assert krema.preview_visible(), "retarget must begin with the real popup open"
         assert cursor[0] == target.center[0]
         path = inp.line(cursor, target.center, 5)
-        for point in path:
-            inp.move_path([point], step_ms=40)
-            assert krema.preview_visible(), "popup must stay open throughout primary-axis retarget"
+        popup = krema.preview_popup()
+        assert popup is not None
+        krema.watch(popup)
+        # At once: a pointer that rests between two items closes the popup.
+        inp.move_path(path, step_ms=0)
+        krema.at_rest()  # answers after the last motion
+        assert krema.preview_visible() and all(f.showing for f in krema.frames()), (
+            f"popup must stay open throughout primary-axis retarget: {krema.frames()}"
+        )
     after = _physical(krema, names, item, "vertical-after-single-action", path)
     assert kwin.cursor_pos() == target.center
     assert after == before

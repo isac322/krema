@@ -24,7 +24,6 @@ from __future__ import annotations
 import time
 from typing import Callable, Iterator
 
-import pyatspi
 import pytest
 from PIL import Image, ImageChops, ImageStat
 
@@ -32,7 +31,7 @@ from krema_e2e import config, dbus, env, kwin, shortcuts
 from krema_e2e import input as inp
 from krema_e2e import preview as pv
 from krema_e2e.krema import ITEMS_XPATH, PREVIEW_XPATH, Krema, Rect, _xpath_str, has_state
-from krema_e2e.waits import WAIT_LIMIT, WaitTimeout, wait_stable, wait_until
+from krema_e2e.waits import WaitTimeout, wait_stable, wait_until
 from krema_e2e.windows import TestWindow, TestWindows
 
 #: Pointer positions: screen centre (away from the dock) and the bottom-edge
@@ -93,42 +92,29 @@ def dock_hidden(krema: Krema, name: str) -> bool:
     return not showing and r.y >= surface.height
 
 
-#: Pause between slide samples: Kirigami longDuration slides take 200 ms, so
-#: this still yields dozens of samples per slide without keeping krema's GUI
-#: thread busy answering AT-SPI calls.
-SLIDE_SAMPLE_INTERVAL = 0.005
-
-
-def _slide_samples(krema: Krema, name: str, surface: Rect, until_shown: bool, trigger: Callable[[], None]) -> list[int]:
-    """Run ``trigger`` (the pointer input that starts the slide), then sample
-    the item's y while the panel slides until it is fully shown (or hidden).
-    Reads the same AT-SPI extents and ``showing`` state as
-    :func:`_item_state`, but of one accessible looked up before ``trigger``:
-    a lookup reads krema's whole tree per call. The samples
-    (with their times) go to ``slide-samples.txt`` in the test's artifacts."""
-    item = wait_until(lambda: krema.item_accessible(name), message=f"dock item {name!r} over AT-SPI")
-    component = item.queryComponent()
+def _slide_frames(krema: Krema, name: str, until_shown: bool, trigger: Callable[[], None]) -> list[int]:
+    """Run ``trigger`` (the pointer input that starts the slide) and wait until
+    the dock is fully shown (or hidden). Returns the item's y in every frame
+    that krema drew meanwhile; they go to ``slide-frames.txt`` in the test's
+    artifacts."""
+    krema.watch(krema.wait_for_item(name))
     trigger()
-    samples: list[tuple[float, int]] = []
-    start = time.monotonic()
-    deadline = start + WAIT_LIMIT
-    while time.monotonic() < deadline:
-        item.clear_cache()
-        showing = item.getState().contains(pyatspi.STATE_SHOWING)
-        r = component.getExtents(pyatspi.XY_SCREEN)
-        if until_shown:
-            done = showing and r.y >= 0 and r.y + r.height <= surface.height
-        else:
-            done = not showing and r.y >= surface.height
-        if done:
-            break
-        samples.append((time.monotonic() - start, r.y))
-        time.sleep(SLIDE_SAMPLE_INTERVAL)
-    env.artifact_path(f"{krema.name}/slide-samples.txt").write_text(
-        f"{'show' if until_shown else 'hide'}: {len(samples)} samples in {time.monotonic() - start:.3f}s until done\n"
-        + "".join(f"{t:.3f} {y}\n" for t, y in samples)
-    )
-    return [y for _t, y in samples]
+    (wait_shown if until_shown else wait_hidden)(krema, name)
+    frames = krema.frames()
+    env.artifact_path(f"{krema.name}/slide-frames.txt").write_text("".join(f"{f.ms} {f.rect.y}\n" for f in frames))
+    return [f.rect.y for f in frames]
+
+
+def wait_was_shown(krema: Krema, why: str) -> None:
+    """The dock was fully slid in at some time since ``krema.watch`` of one of
+    its items, also if it has hidden again."""
+    surface = krema.surface_rect("dock")
+    assert surface is not None
+
+    def shown() -> bool:
+        return any(f.showing and f.rect.y >= 0 and f.rect.y + f.rect.height <= surface.height for f in krema.frames())
+
+    wait_until(shown, message=lambda: f"a frame with the dock shown{why} (have {krema.frames()})")
 
 
 def wait_shown(krema: Krema, name: str, why: str = "") -> None:
@@ -288,12 +274,11 @@ def test_vis002_auto_hide_hides_after_timeout_and_frees_the_screen(krema: Krema,
     surface = krema.surface_rect("dock")
 
     # Pointer away: after the hide delay the panel slides out.
-    samples = _slide_samples(krema, "Hider", surface, until_shown=False, trigger=lambda: inp.move(*CENTRE))
-    assert dock_hidden(krema, "Hider"), f"dock did not hide within {WAIT_LIMIT}s (y samples {samples})"
+    slide = _slide_frames(krema, "Hider", until_shown=False, trigger=lambda: inp.move(*CENTRE))
     hidden_y = Rect.of(krema.item("Hider")).y
     assert hidden_y >= surface.height
     # Slide animation: the item passed through intermediate positions.
-    assert any(shown_y < y < hidden_y for y in samples), f"no intermediate slide positions between {shown_y} and {hidden_y}: {samples}"
+    assert any(shown_y < y < hidden_y for y in slide), f"no intermediate slide positions between {shown_y} and {hidden_y}: {slide}"
     assert_stays(lambda: dock_hidden(krema, "Hider"), 1.0, "dock hidden with the pointer away")
 
     # Dock area reclaimed: a maximized window uses the full screen height.
@@ -311,17 +296,12 @@ def test_vis003_auto_hide_shows_on_screen_edge_approach(krema: Krema, apps: Test
     inp.move(*CENTRE)
     wait_hidden(krema, "Edge", why=" at start with the pointer away")
     hidden_y = Rect.of(krema.item("Edge")).y
-    surface = krema.surface_rect("dock")
-    assert surface is not None
 
     # Real pointer approach from above down to the last pixel row: the
     # trigger strip at the bottom edge catches it and the dock slides in.
-    samples = _slide_samples(
-        krema, "Edge", surface, until_shown=True, trigger=lambda: inp.move_path(inp.line(CENTRE, EDGE, 10), step_ms=50)
-    )
-    assert dock_shown(krema, "Edge"), f"dock did not show on edge approach within {WAIT_LIMIT}s (y samples {samples})"
+    slide = _slide_frames(krema, "Edge", until_shown=True, trigger=lambda: inp.move_path(inp.line(CENTRE, EDGE, 10), step_ms=50))
     shown_y = Rect.of(krema.item("Edge")).y
-    assert any(shown_y < y < hidden_y for y in samples), f"no intermediate slide positions between {hidden_y} and {shown_y}: {samples}"
+    assert any(shown_y < y < hidden_y for y in slide), f"no intermediate slide positions between {hidden_y} and {shown_y}: {slide}"
 
     # It stays visible while the pointer remains in the dock area, well
     # past the 400 ms hide delay.
@@ -836,9 +816,10 @@ def test_vis012_attention_reveals_the_hidden_dock_for_the_set_time(krema: Krema,
     asking, front = _open_attention_pair(krema, apps)
     duration = ATTENTION_REVEAL["AttentionRevealDuration"]
 
+    krema.watch(krema.wait_for_item("Asking"))
     demanded = time.monotonic()
     demand_attention(asking)
-    wait_shown(krema, "Asking", why=" for the window demanding attention")
+    wait_was_shown(krema, why=" for the window demanding attention")
     assert front.is_active(), "revealing the dock must not move focus"
     wait_hidden(krema, "Asking", why=" after the reveal duration")
     # Counted from the demand: a slow machine shows and hides the dock late, or
@@ -886,8 +867,9 @@ def test_vis012_attention_leaves_the_dock_hidden_by_default(krema: Krema, apps: 
 def test_vis013_minimizing_a_window_shows_the_hidden_dock_for_a_moment(krema: Krema, apps: TestWindows, mode: int) -> None:
     leaving, front = _open_attention_pair(krema, apps)
 
+    krema.watch(krema.wait_for_item("Asking"))
     kwin.set_minimized(leaving.internal_id, True)
-    wait_shown(krema, "Asking", why=" for the minimized window")
+    wait_was_shown(krema, why=" for the minimized window")
     assert front.is_active(), "revealing the dock must not move focus"
     wait_hidden(krema, "Asking", why=" after the animation")
     kwin.set_minimized(leaving.internal_id, False)

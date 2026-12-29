@@ -166,10 +166,8 @@ def focus_search(krema: Krema) -> None:
     """Click into the search field and wait for its focus: see inp.click()
     about keys after a click."""
     search = krema.wait_for(f"{SETTINGS}//text[@name='Search settings']")
-    # Not while krema still draws a page or window that has just opened. Qt
-    # Quick times a press on a text field by its own clock: if the field gets
-    # the press before a frame that takes 0.8 s and the release after it, that
-    # is a long press, which does not focus the field.
+    # Not while krema still lays out a page or window that has just opened: the
+    # field may move away from the click.
     settled_rect(krema, search)
     click_el(krema, search)
     wait_until(lambda: has_state(search, "focused"), message="the click to reach the search field")
@@ -2985,8 +2983,9 @@ def test_set035_minimize_reveal_applies_to_hiding_modes_autosaves_and_persists(k
         return has_state(krema.wait_for_item("Alpha"), "showing")
 
     wait_until(lambda: not showing(), message="dock hidden without Settings")
+    krema.watch(krema.wait_for_item("Alpha"))
     kwin.set_minimized(alpha.internal_id, True)
-    wait_until(showing, message="dock out for the minimized window")
+    wait_until(lambda: any(f.showing for f in krema.frames()), message="a frame with the dock out for the minimized window")
     wait_until(lambda: not showing(), message="dock hidden again")
 
     krema.restart()

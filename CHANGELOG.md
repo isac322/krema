@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - A dock that would come closer than 44 px to the ends of its screen edge now gets smaller icons, so that all of them fit and 44 px stay free on both sides; before, the ends of a dock that was too long left the screen. This also applies to a dock that only just fitted: on a 1920 px wide screen, 36 icons of 48 px with 4 px spacing now have 46 px. After the update such docks look smaller, all others stay as they are. To go back, choose **Settings > Size & Zoom > Too many icons > Keep their size** (#169)
 - The divider between pinned and running apps now looks like that of the macOS Dock: it is as long as the icons, easier to see on every panel color, and has more space on both sides, so a dock with a divider gets a little longer. Zooming moves it aside and changes nothing else about it (#169)
 - The right-click menu of an app follows the order and wording of Plasma's task manager: "New Instance" is now "Open New Window", which is left out for an app that cannot open another one, and "Close" is the last entry, or "Close All" for several windows (#169)
+- Settings opens with your wallpaper already in its pictures instead of fading it in over a plain gradient, which also takes less work: about a fifth less CPU time without a GPU. A very large picture may still fade in.
 
 ### Fixed
 

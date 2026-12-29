@@ -16,18 +16,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Added the **Dock Items** page to Settings. It shows your dock with the apps you pinned: drag them, the Trash and the app menu button into place, or off the dock to remove them. Cards below turn each kind of item on and off, and **Pin an app** adds one. The settings for the app menu button, the Trash, separate pinned and running apps, and background players moved there from other pages (#169)
 - Added a second divider in front of the Trash or the app menu button at the end of the dock. Each divider is turned on by itself, with a click between two groups on the Dock Items page, and you can change the space around them, together or separately. Off by default (#169)
 - Added **Recent apps** to the new Dock Items page: an app you did not pin keeps its icon after you close it. Click the icon to open the app again in the same place, drag it among the pinned apps to pin it, or drag it off to remove it. You choose how many stay and which apps never do. Off by default.
-- Added the **Right-Click Menu** page to Settings: it shows the menu of an app and lets you turn groups or single entries off, change their order, bring window actions out of "More", choose how many recent files are listed, and add entries of your own that start an app or a command (#169)
-- The right-click menu of an app lists the files it opened last and opens or forgets them. It follows System Settings > Recent Files and leaves out files that no longer exist
-- The right-click menu of an app has the window actions of Plasma's task manager: move to another desktop or activity, move, resize, maximize, minimize, keep above or below others, fullscreen, no titlebar and hide from screencast
-- The right-click menu of an app with several windows lists them, to switch to one
-- The right-click menu of an app that plays sound can mute it, as long as the speaker badge or the media controls of previews are on
+- Added the **Right-Click Menu** page to Settings: it shows the menu of an app and lets you turn groups or single entries off, change their order, bring window actions out of "More", choose how many recent files are listed, and add entries of your own that start an app or a command. Three complete menus to start from: Krema, Short and Like Plasma (#169)
+- The right-click menu of an app lists the files it opened last and opens or forgets them. It follows System Settings > Recent Files and leaves out files that no longer exist. Packagers: this needs the new optional build dependency PlasmaActivitiesStats (#169)
+- The right-click menu of an app has the window actions of Plasma's task manager: move to another desktop or activity, move, resize, maximize, minimize, keep above or below others, fullscreen, no titlebar and hide from screencast (#169)
+- The right-click menu of an app with several windows lists them, to switch to one (#169)
+- The right-click menu of an app that plays sound can mute it, as long as the speaker badge or the media controls of previews are on (#169)
 
 ### Changed
 
 - The Transparent material shows only the icons now, without the shadow of a panel that is not there. If you use it with the light on, that shadow is gone after the update; lift the icons in Settings > Light & Shadow to give them shadows of their own. A border you turned on stays, but casts no shadow. Another material brings the panel's shadow back at the height you had set.
 - A dock that would come closer than 44 px to the ends of its screen edge now gets smaller icons, so that all of them fit and 44 px stay free on both sides; before, the ends of a dock that was too long left the screen. This also applies to a dock that only just fitted: on a 1920 px wide screen, 36 icons of 48 px with 4 px spacing now have 46 px. After the update such docks look smaller, all others stay as they are. To go back, choose **Settings > Size & Zoom > Too many icons > Keep their size** (#169)
 - The divider between pinned and running apps now looks like that of the macOS Dock: it is as long as the icons, easier to see on every panel color, and has more space on both sides, so a dock with a divider gets a little longer. Zooming moves it aside and changes nothing else about it (#169)
-- The right-click menu of an app follows the order and wording of Plasma's task manager: "New Instance" is now "Open New Window", and "Close" is the last entry, or "Close All" for several windows
+- The right-click menu of an app follows the order and wording of Plasma's task manager: "New Instance" is now "Open New Window", which is left out for an app that cannot open another one, and "Close" is the last entry, or "Close All" for several windows (#169)
 
 ### Fixed
 

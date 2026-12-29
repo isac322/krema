@@ -104,6 +104,29 @@ class StableWaitTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "invalid observation"):
             waits.wait_stable(lambda: 1, accept=broken)
 
+    def test_shared_deadline_allows_a_slow_settings_window(self):
+        deadline = self.clock.now + waits.WAIT_LIMIT
+        ready_at = 16.0  # Reproduces the former 15-second Settings limit.
+
+        self.assertTrue(
+            waits.wait_until(
+                lambda: self.clock.now >= ready_at,
+                deadline=deadline,
+                message="Settings window",
+            )
+        )
+        self.assertLessEqual(self.clock.now, deadline)
+
+    def test_shared_deadline_bounds_mapping_and_activation(self):
+        deadline = self.clock.now + waits.WAIT_LIMIT
+
+        # The mapping stage succeeds late, while activation never does. Both
+        # stages must share the one budget used by Krema.open_settings().
+        self.assertTrue(waits.wait_until(lambda: self.clock.now >= 16.0, deadline=deadline))
+        with self.assertRaisesRegex(waits.WaitTimeout, "Settings window"):
+            waits.wait_until(lambda: False, deadline=deadline, message="Settings window activation")
+        self.assertAlmostEqual(self.clock.now, deadline)
+
 
 if __name__ == "__main__":
     unittest.main()

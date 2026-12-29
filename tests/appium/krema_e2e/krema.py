@@ -11,6 +11,7 @@ import os
 import re
 import signal
 import subprocess
+import time
 import urllib.request
 from pathlib import Path
 from typing import Any, Iterable, Mapping, NamedTuple, Sequence
@@ -628,9 +629,14 @@ class Krema:
         """Open Settings through the keyboard dock menu and await activation."""
         self.open_dock_context_menu_keyboard()
         self.choose_context_menu_entry("Settings...", DOCK_CONTEXT_MENU_ENTRIES)
+        # Mapping and activation are separate compositor steps. Keep one
+        # budget for both so a missing window still fails promptly instead of
+        # allowing two independent 60-second waits.
+        deadline = time.monotonic() + WAIT_LIMIT
         win = wait_until(
             lambda: next((w for w in self.windows() if w.normal_window and not w.skip_taskbar and w.title.startswith("Settings")), None),
             message="Settings window",
+            deadline=deadline,
         )
         # Post-restart Wayland activation can leave Settings mapped but inactive; use
         # the existing KWin test setup to activate it before input.
@@ -639,6 +645,7 @@ class Krema:
         wait_until(
             lambda: (active := kwin.active_window()) is not None and active.internal_id == win.internal_id,
             message="Settings window to become active",
+            deadline=deadline,
         )
         return win
 

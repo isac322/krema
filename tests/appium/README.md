@@ -991,9 +991,11 @@ names are the entries in `src/config/krema.kcfg`.
   `timeout` to a wait that ends as soon as its condition holds. Pass one only
   where the time is part of what the test checks, or where something is
   expected not to happen.
-* `wait_until(predicate, timeout=WAIT_LIMIT, interval=0.05, message=None)` returns the
-  first truthy value. Exceptions count as "not yet". On timeout it raises
-  `WaitTimeout`, an `AssertionError`, with the last value.
+* `wait_until(predicate, timeout=WAIT_LIMIT, interval=0.05, message=None,
+  *, deadline=None)` returns the first truthy value. Exceptions count as "not
+  yet". On timeout it raises `WaitTimeout`, an `AssertionError`, with the last
+  value. Staged waits can share an absolute monotonic `deadline` so their
+  combined time stays bounded.
 * `wait_stable(getter, duration=0.5, timeout=WAIT_LIMIT, interval=0.05)` waits until a
   value stops changing, for example after zoom animations. `first=(value,
   time.monotonic())` passes a sample taken before other lookups, which then

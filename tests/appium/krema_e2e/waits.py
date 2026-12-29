@@ -42,15 +42,19 @@ def wait_until(
     timeout: float = WAIT_LIMIT,
     interval: float = 0.05,
     message: str | Callable[[], str] | None = None,
+    *,
+    deadline: float | None = None,
 ) -> T:
     """Poll ``predicate`` until it returns a truthy value and return that value.
 
     Exceptions raised by the predicate count as "not yet" (the element may not
     exist yet, D-Bus may be starting); the last one is chained into the
     WaitTimeout raised after ``timeout`` seconds. The first pauses are shorter
-    than ``interval``: most conditions come true within a few ms.
+    than ``interval``: most conditions come true within a few ms. When
+    ``deadline`` is provided, it is the absolute monotonic time shared with
+    another staged wait, and ``timeout`` remains the label in a failure.
     """
-    deadline = time.monotonic() + timeout
+    end = time.monotonic() + timeout if deadline is None else deadline
     pause = min(interval, 0.005)
     last_value: object = None
     last_error: BaseException | None = None
@@ -62,9 +66,9 @@ def wait_until(
                 return last_value  # type: ignore[return-value]
         except Exception as e:  # noqa: BLE001 - "not yet" by contract
             last_error = e
-        if time.monotonic() >= deadline:
+        if time.monotonic() >= end:
             break
-        time.sleep(pause)
+        time.sleep(min(pause, end - time.monotonic()))
         pause = min(interval, 2 * pause)
     text = message() if callable(message) else message
     detail = f"last value: {last_value!r}"

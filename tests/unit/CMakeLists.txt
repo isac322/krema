@@ -18,6 +18,7 @@ add_executable(krema_unit_tests
     test_border_color.cpp
     test_liquid_glass.cpp
     test_decorations.cpp
+    test_menu_layout.cpp
     test_settings_autosave.cpp
     test_settings_history.cpp
     test_settings_migration.cpp

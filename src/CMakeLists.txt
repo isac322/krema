@@ -72,6 +72,8 @@ add_library(krema_lib STATIC
     config/decorations.h
     config/decorations.cpp
     config/decorationsettings.cpp
+    config/menulayout.h
+    config/menulayout.cpp
 
     style/backgroundstyle.h
     style/backgroundstyle.cpp
@@ -190,6 +192,7 @@ target_link_libraries(krema_lib PUBLIC
     KF6::GlobalAccel
     KF6::ColorScheme
     KF6::IconThemes
+    KF6::IconWidgets
     KF6::Crash
     KF6::XmlGui
     KF6::Service

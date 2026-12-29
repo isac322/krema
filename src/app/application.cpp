@@ -4,6 +4,7 @@
 #include "application.h"
 
 #include "config/decorations.h"
+#include "config/menulayout.h"
 #include "krema.h"
 #include "models/appmedia.h"
 #include "models/attentiontracker.h"
@@ -362,6 +363,7 @@ int Application::run(const KAboutData &aboutData)
         return settings;
     });
     const auto *decorations = registerDecorations(settings);
+    registerMenuLayout(settings);
     auto *tracker = m_notificationTracker.get();
     qmlRegisterSingletonType<NotificationTracker>("com.bhyoo.krema", 1, 0, "NotificationTracker", [tracker](QQmlEngine *, QJSEngine *) -> QObject * {
         QQmlEngine::setObjectOwnership(tracker, QQmlEngine::CppOwnership);

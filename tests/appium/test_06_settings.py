@@ -425,6 +425,13 @@ def close_settings(krema: Krema) -> None:
     wait_until(lambda: not settings_windows(krema), message="settings window to close")
 
 
+def raise_settings(krema: Krema) -> None:
+    """Bring the open settings window to the front again."""
+    (win,) = settings_windows(krema)
+    kwin.activate(win.internal_id)
+    wait_until(lambda: (w := kwin.active_window()) is not None and w.internal_id == win.internal_id, message="Settings window in front")
+
+
 def reveal_dock(krema: Krema, name: str) -> None:
     """Show an auto-hidden dock with a real bottom-edge hover (x far from items)."""
     inp.move(60, H - 1)
@@ -861,6 +868,37 @@ def test_set_liquid_glass_applies_live(krema: Krema, apps: TestWindows) -> None:
 
 
 # ------------------------------------------------------------------- SET-005
+#: kremarc entries that the tests named here see Krema save. Whether Settings
+#: shows them after a restart is checked by test_set005 for all of them at once:
+#: a restart and a new Settings window for each take seconds of CPU.
+EVENING = {  # test_set018_light_mood_and_switch_apply_live_and_persist
+    "ShadowLightX": 300,
+    "ShadowLightY": -150,
+    "ShadowLightZ": 200,
+    "ShadowLightRadius": 9.0,
+    "ShadowElevation": 28,
+    "ShadowIconElevation": 0,
+    "ShadowIntensity": 0.4,
+}
+SAVED = {
+    "ShadowEnabled": "true",
+    **{key: str(value) for key, value in EVENING.items()},
+    "FloatingMarginReference": "0",  # test_set021_floating_margin_reference_choice_autosaves_live_and_persists
+    "BadgeDecoration": "background=pill;background-color=#1080ff",  # test_set022_badge_look_applies_and_persists
+    "RevealTriggerLocation": "1",  # test_set023_reveal_trigger_choice_is_conditional_autosaves_live_and_persists
+    "RevealOnAttention": "true",  # test_set030_attention_reveal_applies_to_hiding_modes_autosaves_and_persists
+    "AttentionRevealDuration": "0",
+    "WindowDecoration": "style=number",  # test_set034_open_windows_number_is_live_and_persists
+    "RevealOnMinimize": "true",  # test_set035_minimize_reveal_applies_to_hiding_modes_autosaves_and_persists
+}
+
+
+def assert_kept_at_exit(krema: Krema, *keys: str) -> None:
+    """End Krema and check that it leaves in kremarc what it has saved there."""
+    krema.stop()
+    assert {key: config_value(krema, key) for key in keys} == {key: SAVED[key] for key in keys}
+
+
 def test_set005_changed_settings_persist_across_restart(krema: Krema, apps: TestWindows) -> None:
     requires_capture()
     apps.open("Alpha")
@@ -886,7 +924,11 @@ def test_set005_changed_settings_persist_across_restart(krema: Krema, apps: Test
     close_settings(krema)
 
     old_pid = krema.pid
-    krema.restart()
+    krema.stop()
+    text = krema.config_path.read_text()
+    assert text.count("[General]\n") == 1 and not any(f"\n{key}=" in text for key in SAVED), text
+    krema.config_path.write_text(text.replace("[General]\n", "[General]\n" + "".join(f"{k}={v}\n" for k, v in SAVED.items())))
+    krema.start()
     assert krema.pid != old_pid
     assert {k: config_value(krema, k) for k in saved} == saved
 
@@ -907,6 +949,20 @@ def test_set005_changed_settings_persist_across_restart(krema: Krema, apps: Test
     assert current_card(krema, "Icon size normalization") == "As shipped"
     open_page(krema, "Behavior")
     assert current_card(krema, "Visibility mode") == "Auto hide"
+    assert has_state(scroll_into_view(krema, card_xpath(REVEAL_TRIGGER, "Dock position")), "checked"), "reveal trigger"
+    assert has_state(scroll_into_view(krema, MINIMIZE_SWITCH), "checked"), "reveal for a minimized window"
+    assert has_state(scroll_into_view(krema, ATTENTION_SWITCH), "checked"), "reveal for an app that calls"
+    assert slider_value(krema.wait_for(ATTENTION_DURATION)) == 0, "until answered"
+    open_page(krema, "Position")
+    assert current_card(krema, "Measure gap from") == "Screen edge"
+    open_page(krema, "Light & Shadow")
+    assert current_card(krema, LIGHT_MOOD) == "Evening"
+    assert has_state(krema.wait_for(f"{SETTINGS}//check_box[@name='Enable shadow']"), "checked")
+    open_page(krema, "Attention & Badges")
+    assert current_card(krema, "Background") == "Pill"
+    assert custom_color_selected(krema, "Background color")
+    pick(krema, ICON_BADGES, "Open windows")
+    assert current_card(krema, "Style") == "Number"
 
 
 # ------------------------------------------------------------------- SET-006
@@ -1873,12 +1929,10 @@ def test_clk002_click_action_combinations_apply_live_persist_and_restore(
     assert_click_action_effects(krema, single_action, grouped_action, solo, alpha, beta)
     assert krema.pid == pid, "both choices must take effect without restarting the dock"
 
+    # That Settings shows these choices after a start is checked above, by the
+    # case that starts with them.
     krema.restart()
-    open_settings(krema, "Solo")
-    open_page(krema, "Behavior")
-    assert current_card(krema, SINGLE_CLICK_ROW) == SINGLE_CLICK_CHOICES[single_action]
-    assert current_card(krema, GROUPED_CLICK_ROW) == GROUPED_CLICK_CHOICES[grouped_action]
-    close_settings(krema)
+    krema.wait_for_item("Solo")
     assert_click_action_effects(krema, single_action, grouped_action, solo, alpha, beta)
 
 
@@ -1897,7 +1951,7 @@ def test_clk002_all_screens_share_live_click_choices_and_recreated_dock_restores
     open_page(krema, "Displays & Desktops")
     pick(krema, "Monitor mode", "All monitors")
     wait_until(lambda: mapped_dock_xs(krema) == [0, W], message="both All monitors docks mapped")
-    close_settings(krema)
+    close_settings(krema)  # it would be in front of the previews
     for output_x in (0, W):
         assert_click_action_effects(krema, 1, 1, solo, alpha, beta, output_x)
 
@@ -1909,11 +1963,10 @@ def test_clk002_all_screens_share_live_click_choices_and_recreated_dock_restores
         lambda: config_value(krema, "SingleWindowClickAction") == "1" and config_value(krema, "GroupedWindowClickAction") == "2",
         message="shared independent settings saved",
     )
-    close_settings(krema)
     for output_x in (0, W):
         assert_click_action_effects(krema, 1, 2, solo, alpha, beta, output_x)
 
-    open_settings(krema, "Solo")
+    raise_settings(krema)
     open_page(krema, "Displays & Desktops")
     pick(krema, "Monitor mode", "Primary monitor only")
     wait_until(lambda: mapped_dock_xs(krema) == [0], message="secondary dock removed")
@@ -2362,6 +2415,9 @@ def test_set015_reservation_switch_is_native_conditional_and_autosaves(
         assert kcfg.as_bool(config_value(krema, "ReserveScreenSpace") or "true") == (not reserved)
     pick(krema, "Visibility mode", "Always visible")
     assert has_state(scroll_into_view(krema, RESERVE_SWITCH), "checked") == (not reserved)
+    close_settings(krema)
+    pointer_to_center()
+    holds(lambda: has_state(krema.wait_for_item("Alpha"), "showing"), 1.0, "the dock hid in Always visible once Settings closed")
     assert krema.pid == pid, "changing visibility policy must not restart Krema or discard the reservation preference"
 
 
@@ -2383,19 +2439,25 @@ def drag_badge(krema: Krema, name: str, dx: int, dy: int) -> None:
     inp.release("left")
 
 
-@pytest.mark.parametrize("page", [page for page in PAGES if page != "About"])
-def test_wheel_scrolls_the_page_to_its_last_control_and_back(krema: Krema, apps: TestWindows, page: str) -> None:
+#: The pages in three tests: one Settings window for a few of them, and short
+#: enough to run beside the others.
+WHEEL_PAGES = [[page for page in PAGES if page != "About"][first::3] for first in range(3)]
+
+
+@pytest.mark.parametrize("pages", WHEEL_PAGES, ids=[f"{pages[0]} and others" for pages in WHEEL_PAGES])
+def test_wheel_scrolls_the_page_to_its_last_control_and_back(krema: Krema, apps: TestWindows, pages: list[str]) -> None:
     """The other tests move through a page by focus, see scroll_into_view()."""
     apps.open("Alpha")
     open_settings(krema)
-    open_page(krema, page)
-    controls = f"({SETTINGS}//{PAGE_ROLE}[@name='{page}']//*[contains(@states, 'focusable')][@width > 0][not(self::scroll_bar)])"
-    last = f"{controls}[last()]"
-    at_top = settled_rect(krema, krema.wait_for(last))
-    wheel_into_view(krema, last)
-    view = page_viewport(krema)
-    inp.scroll(*krema.to_screen(Rect(view.x + 8, view.y + view.height // 2, 1, 1), "settings")[:2], dy=-15 * 40)
-    assert settled_rect(krema, krema.wait_for(last)) == at_top
+    for page in pages:
+        open_page(krema, page)
+        controls = f"({SETTINGS}//{PAGE_ROLE}[@name='{page}']//*[contains(@states, 'focusable')][@width > 0][not(self::scroll_bar)])"
+        last = f"{controls}[last()]"
+        at_top = settled_rect(krema, krema.wait_for(last))
+        wheel_into_view(krema, last)
+        view = page_viewport(krema)
+        inp.scroll(*krema.to_screen(Rect(view.x + 8, view.y + view.height // 2, 1, 1), "settings")[:2], dy=-15 * 40)
+        assert settled_rect(krema, krema.wait_for(last)) == at_top, page
 
 
 @pytest.mark.kremarc({"PinnedLaunchers": []})
@@ -2496,19 +2558,8 @@ def test_set022_badge_look_applies_and_persists(krema: Krema, apps: TestWindows)
     inp.key("enter")
     wait_until(lambda: custom_color_selected(krema, "Background color"), message="custom colour selected")
     close_color_popover(krema, popover)
-    saved = "background=pill;background-color=#1080ff"
-    wait_until(lambda: badge_spec(krema) == saved, message="custom colour saved")
-
-    close_settings(krema)
-    old_pid = krema.pid
-    krema.restart()
-    assert krema.pid != old_pid
-    assert badge_spec(krema) == saved
-
-    open_settings(krema, krema.item_names()[0])
-    open_page(krema, "Attention & Badges")
-    assert current_card(krema, "Background") == "Pill"
-    assert custom_color_selected(krema, "Background color")
+    wait_until(lambda: badge_spec(krema) == SAVED["BadgeDecoration"], message="custom colour saved")
+    assert_kept_at_exit(krema, "BadgeDecoration")
 
 
 @pytest.mark.kremarc(
@@ -2626,7 +2677,7 @@ def test_set018_light_scene_gestures_shape_the_shadow(krema: Krema, apps: TestWi
 
 def test_set018_light_mood_and_switch_apply_live_and_persist(krema: Krema, apps: TestWindows) -> None:
     """The lamp turns the shadow on, a mood sets the whole light as one undo
-    step, and both survive a restart."""
+    step, and both are saved. test_set005 starts with them."""
     apps.open("Alpha")
     open_settings(krema)
     open_page(krema, "Light & Shadow")
@@ -2639,27 +2690,13 @@ def test_set018_light_mood_and_switch_apply_live_and_persist(krema: Krema, apps:
 
     before = wait_stable(lambda: shadow_values(krema), duration=0.5)
     pick(krema, LIGHT_MOOD, "Evening")
-    evening = {
-        "ShadowLightX": 300.0,
-        "ShadowLightY": -150.0,
-        "ShadowLightZ": 200.0,
-        "ShadowLightRadius": 9.0,
-        "ShadowElevation": 28.0,
-        "ShadowIconElevation": 0.0,
-        "ShadowIntensity": 0.4,
-    }
-    wait_until(lambda: shadow_values(krema) == evening, message="Evening light saved")
+    wait_until(lambda: shadow_values(krema) == EVENING, message="Evening light saved")
     inp.key("ctrl", "z")
     wait_until(lambda: shadow_values(krema) == before, message="a mood is one undo step")
     inp.key("ctrl", "shift", "z")
-    wait_until(lambda: shadow_values(krema) == evening, message="redo")
-
-    close_settings(krema)
-    krema.restart()
-    open_settings(krema)
-    open_page(krema, "Light & Shadow")
-    assert current_card(krema, LIGHT_MOOD) == "Evening"
-    assert has_state(krema.wait_for(f"{SETTINGS}//check_box[@name='Enable shadow']"), "checked")
+    wait_until(lambda: shadow_values(krema) == EVENING, message="redo")
+    assert_kept_at_exit(krema, "ShadowEnabled")
+    assert shadow_values(krema) == EVENING
 
 
 @pytest.mark.kremarc({"PinnedLaunchers": [], "ShadowEnabled": True, "ShadowElevation": 0, "ShadowIconElevation": 5})
@@ -2727,9 +2764,8 @@ def reveal_trigger_shown(krema: Krema) -> bool:
 @pytest.mark.kremarc({"PinnedLaunchers": [], "VisibilityMode": kcfg.ALWAYS_VISIBLE})
 def test_set023_reveal_trigger_choice_is_conditional_autosaves_live_and_persists(krema: Krema, apps: TestWindows) -> None:
     """The "Reveal trigger" picker exists only in hide-capable modes, offers
-    Screen edge (the default) and Dock position, autosaves the choice live,
-    keeps it while Always visible hides the picker, and restores it after a
-    restart."""
+    Screen edge (the default) and Dock position, autosaves the choice live and
+    keeps it while Always visible hides the picker. test_set005 starts with it."""
     apps.open("Alpha")
     krema.wait_for_item("Alpha")
     open_settings(krema)
@@ -2751,18 +2787,10 @@ def test_set023_reveal_trigger_choice_is_conditional_autosaves_live_and_persists
     pick(krema, "Visibility mode", "Always visible")
     assert not reveal_trigger_shown(krema), "the reveal trigger hides again in Always visible"
     assert config_value(krema, "RevealTriggerLocation") == "1", "Always visible keeps the saved reveal trigger"
-    assert krema.pid == pid, "the reveal trigger must apply without restarting Krema"
-    close_settings(krema)
-
-    krema.restart()
-    assert krema.pid != pid
-    krema.wait_for_item("Alpha")
-    open_settings(krema)
-    open_page(krema, "Behavior")
     pick(krema, "Visibility mode", "Auto hide")
-    assert has_state(scroll_into_view(krema, card_xpath(REVEAL_TRIGGER, "Dock position")), "checked"), "the reveal trigger survives restart"
-    assert config_value(krema, "RevealTriggerLocation") == "1"
-    close_settings(krema)
+    assert has_state(scroll_into_view(krema, card_xpath(REVEAL_TRIGGER, "Dock position")), "checked"), "the picker comes back with its choice"
+    assert krema.pid == pid, "the reveal trigger must apply without restarting Krema"
+    assert_kept_at_exit(krema, "RevealTriggerLocation")
 
 
 # ------------------------------------------------------------------- SET-025
@@ -2893,15 +2921,10 @@ def test_set034_open_windows_number_is_live_and_persists(krema: Krema, apps: Tes
     old_pid = krema.pid
     krema.restart()
     assert krema.pid != old_pid
-    assert badge_spec(krema, "Open windows") == "style=number"
+    assert badge_spec(krema, "Open windows") == SAVED["WindowDecoration"]
     wait_until(lambda: _item_has_description(krema, name, "2 windows"), message="count restored")
     apps.close(others.pop())
     wait_until(lambda: any(_item_has_description(krema, n, "1 window") for n in krema.item_names()), message="single window counted")
-
-    open_settings(krema, krema.item_names()[0])
-    open_page(krema, "Attention & Badges")
-    pick(krema, ICON_BADGES, "Open windows")
-    assert current_card(krema, "Style") == "Number"
 
 
 def launch_again(krema: Krema) -> None:
@@ -2984,6 +3007,17 @@ def test_set029_panel_border_applies_live_and_persists(krema: Krema, apps: TestW
     inp.move(W - 20, H // 3)
     wait_until(lambda: border_run(krema, "border-1px", gold) == 1, message="1 px border on the dock")
 
+    # The popover's opacity makes the border translucent.
+    next_undo_step()
+    popover = open_color_popover(krema, "Border color", "Choose border color")
+    tab_to(krema, f"{popover}//slider[@name='Opacity']")
+    inp.key("home")
+    wait_until(lambda: config_value(krema, "BorderColor") == "#00d9a441", message="opacity saved with the colour")
+    close_color_popover(krema, popover)
+    assert custom_color_selected(krema, "Border color")
+    inp.key("ctrl", "z")
+    wait_until(lambda: config_value(krema, "BorderColor") == "#d9a441", message="opaque again")
+
     # Into the panel of the bottom dock: thicker, and one undo step.
     x, y = krema.screen_rect(krema.wait_for(width), "settings").center
     inp.drag((x, y), (x, y + 90))
@@ -3007,17 +3041,6 @@ def test_set029_panel_border_applies_live_and_persists(krema: Krema, apps: TestW
     krema.move_away()
     wait_until(lambda: border_run(krema, "border-restart", gold) == 6, message="border restored after restart")
 
-    # The popover's opacity makes the border translucent.
-    open_settings(krema)
-    open_page(krema, "Look")
-    popover = open_color_popover(krema, "Border color", "Choose border color")
-    tab_to(krema, f"{popover}//slider[@name='Opacity']")
-    inp.key("home")
-    wait_until(lambda: config_value(krema, "BorderColor") == "#00d9a441", message="opacity saved with the colour")
-    close_color_popover(krema, popover)
-    assert custom_color_selected(krema, "Border color")
-    close_settings(krema)
-
 
 # ------------------------------------------------------------------- SET-030
 ATTENTION_SWITCH = f"{SETTINGS}//check_box[@name='Show the dock when an app calls']"
@@ -3027,8 +3050,8 @@ ATTENTION_DURATION = f"{SETTINGS}//slider[@name='Reveal duration']"
 @pytest.mark.kremarc({"PinnedLaunchers": [], "VisibilityMode": kcfg.ALWAYS_VISIBLE})
 def test_set030_attention_reveal_applies_to_hiding_modes_autosaves_and_persists(krema: Krema, apps: TestWindows) -> None:
     """The attention reveal is disabled in Always visible and off by default.
-    Its timeline follows the switch, saves live, ends at "Once I answer"
-    (stored as 0) and survives a restart."""
+    Its timeline follows the switch, saves live and ends at "Once I answer"
+    (stored as 0). test_set005 starts with both."""
 
     def enabled(xpath: str) -> bool:
         return has_state(krema.wait_for(xpath), "enabled")
@@ -3057,15 +3080,7 @@ def test_set030_attention_reveal_applies_to_hiding_modes_autosaves_and_persists(
     inp.key("end")
     wait_until(lambda: config_value(krema, "AttentionRevealDuration") == "0", message="until answered autosaved as 0")
     krema.wait_for(f"{ATTENTION_DURATION}[contains(@description, 'Once I answer')]")
-
-    close_settings(krema)
-    krema.restart()
-    krema.wait_for_item("Alpha")
-    open_settings(krema)
-    open_page(krema, "Behavior")
-    assert has_state(scroll_into_view(krema, ATTENTION_SWITCH), "checked"), "the switch survives a restart"
-    assert slider_value(krema.wait_for(ATTENTION_DURATION)) == 0, "the infinite stop survives a restart"
-    close_settings(krema)
+    assert_kept_at_exit(krema, "RevealOnAttention", "AttentionRevealDuration")
 
 
 # ------------------------------------------------------------------- SET-035
@@ -3075,7 +3090,7 @@ MINIMIZE_SWITCH = f"{SETTINGS}//check_box[@name='Show the dock when a window is 
 @pytest.mark.kremarc({"PinnedLaunchers": [], "VisibilityMode": kcfg.ALWAYS_VISIBLE})
 def test_set035_minimize_reveal_applies_to_hiding_modes_autosaves_and_persists(krema: Krema, apps: TestWindows) -> None:
     """The minimize reveal is disabled in Always visible and off by default. It
-    is one undo step, reaches the real dock at once and survives a restart."""
+    is one undo step and reaches the real dock at once. test_set005 starts with it."""
 
     def state(name: str) -> bool:
         return has_state(krema.wait_for(MINIMIZE_SWITCH), name)
@@ -3103,6 +3118,7 @@ def test_set035_minimize_reveal_applies_to_hiding_modes_autosaves_and_persists(k
     inp.key("ctrl", "z")
     wait_until(lambda: state("checked"), message="Restore Defaults undone")
     wait_until(lambda: config_value(krema, "VisibilityMode") == str(kcfg.AUTO_HIDE), message="mode restored with it")
+    wait_until(lambda: config_value(krema, "RevealOnMinimize") == SAVED["RevealOnMinimize"], message="switch saved again")
 
     # The search leads from another page to the switch.
     open_page(krema, "Look")
@@ -3132,14 +3148,7 @@ def test_set035_minimize_reveal_applies_to_hiding_modes_autosaves_and_persists(k
     kwin.set_minimized(alpha.internal_id, True)
     wait_until(lambda: any(f.showing for f in krema.frames()), message="a frame with the dock out for the minimized window")
     wait_until(lambda: not showing(), message="dock hidden again")
-
-    krema.restart()
-    krema.wait_for_item("Alpha")
-    open_settings(krema)
-    open_page(krema, "Behavior")
-    scroll_into_view(krema, MINIMIZE_SWITCH)
-    assert state("checked"), "the switch survives a restart"
-    close_settings(krema)
+    assert_kept_at_exit(krema, "RevealOnMinimize")
 
 
 def item_card(name: str) -> str:
@@ -3241,16 +3250,19 @@ def test_set031_app_menu_shortcut_survives_turning_the_button_off(krema: Krema, 
         return krema.read_config().get("Shortcuts", {}).get(action)
 
     def show_button(shown: bool) -> None:
-        open_settings(krema)
-        open_page(krema, "Dock Items")
+        if settings_windows(krema):
+            raise_settings(krema)
+        else:
+            open_settings(krema)
+            open_page(krema, "Dock Items")
         if has_state(krema.wait_for(APP_MENU), "checked") != shown:
             click_el(krema, scroll_into_view(krema, APP_MENU))
         wait_until(lambda: (action in shortcuts.shortcut_names()) == shown, message=f"shortcut to follow {shown}")
-        close_settings(krema)
+        krema.at_rest()  # answers after the key of the new action, which krema sets next
 
     def key_toggles_menu() -> None:
         def menu() -> bool:
-            return any(w.active and not w.dock for w in krema.windows())
+            return any(w.active and not w.dock and w.title != SETTINGS_TITLE for w in krema.windows())
 
         inp.key("meta", "ctrl", "j")
         wait_until(menu, message="the key to open the menu")

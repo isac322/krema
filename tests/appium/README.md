@@ -468,7 +468,7 @@ Tier 3 runs the Tier 2 Appium scenarios against installed distro packages.
 | SET-002 | `test_06_settings.py::test_set002_icon_size_slider_resizes_dock_live_and_keeps_zoom_proportion` | AT-SPI, kremarc | pass |
 | SET-003 | `test_06_settings.py::test_set003_auto_hide_applies_immediately_and_persists` | AT-SPI, kremarc | pass |
 | SET-004 | `test_06_settings.py::test_set004_acrylic_background_applies_live` | screenshot, kremarc | pass |
-| SET-005 | `test_06_settings.py::test_set005_changed_settings_persist_across_restart` | AT-SPI, kremarc, screenshot | pass |
+| SET-005 | `test_06_settings.py::test_set005_changed_settings_persist_across_restart` (also what the tests of SET-018, SET-021, SET-022, SET-023, SET-030, SET-034 and SET-035 see Krema save) | AT-SPI, kremarc, screenshot | pass |
 | SET-006 | `test_06_settings.py::test_set006_screen_edge_top_moves_dock_to_top` | KWin, kremarc, screenshot | pass |
 | SET-007 | `test_06_settings.py::test_set007_custom_tint_color_is_applied_and_saved` | AT-SPI, kremarc, screenshot | pass |
 | SET-008 | `test_06_settings.py::test_set008_monitor_mode_all_monitors_from_open_settings`, `test_set008_follow_active_mouse_opening_settings_keeps_dock_on_its_screen`, `test_set008_follow_active_shortcuts_act_on_the_shown_dock`, `test_set008_follow_active_mouse_trigger_moves_dock_to_the_pointer_screen`, `test_set008_follow_active_unlock_brings_back_only_the_shown_dock` | KWin, AT-SPI, kremarc | pass |

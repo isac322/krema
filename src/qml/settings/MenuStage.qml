@@ -72,11 +72,12 @@ DesktopStage {
         const rows = MenuRows.shortened(_rows, _alike, "")
         return Math.max(_smallest, Math.min(_largest, Math.floor(_room / MenuRows.place(rows).height)))
     }
-    readonly property int _pixelSize: Math.max(smallInfo.pixelSize, Math.round(fontInfo.pixelSize * _rowSize / Math.max(1, _largest)))
+    readonly property int _pixelSize: Math.max(smallText.fontInfo.pixelSize, Math.round(defaultText.fontInfo.pixelSize * _rowSize / Math.max(1, _largest)))
     FontMetrics { id: metrics; font: Kirigami.Theme.defaultFont }
     FontMetrics { id: smallMetrics; font: Kirigami.Theme.smallFont }
-    FontInfo { id: fontInfo; font: Kirigami.Theme.defaultFont }
-    FontInfo { id: smallInfo; font: Kirigami.Theme.smallFont }
+    // For their sizes in pixels only: the type FontInfo needs Qt 6.9.
+    Text { id: defaultText; visible: false; font: Kirigami.Theme.defaultFont }
+    Text { id: smallText; visible: false; font: Kirigami.Theme.smallFont }
 
     readonly property real _iconSize: Kirigami.Units.iconSizes.large * 0.75
     readonly property real _dockHeight: Math.round(_iconSize * 1.4) + Kirigami.Units.smallSpacing * 1.5

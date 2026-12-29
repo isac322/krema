@@ -25,7 +25,7 @@ uniform float whiteLevel; // encoded SDR white of the backdrop
 
 out vec4 fragColor;
 
-vec3 glassTexel(ivec2 pos)
+vec3 materialTexel(ivec2 pos)
 {
     pos = mirrorEdge ? ivec2(mirrored(vec2(pos) + 0.5, captured.xy, captured.zw + 1.0)) : clamp(pos, ivec2(captured.xy), ivec2(captured.zw));
     vec4 color = vec4(texelFetch(backdrop, ivec2(pos.x, int(backdropSize.y) - 1 - pos.y), 0).rgb / whiteLevel, 1.0);
@@ -46,7 +46,7 @@ void main()
     for (int y = first.y; y < end.y; ++y) {
         for (int x = first.x; x < end.x; ++x) {
             vec2 overlap = min(vec2(x + 1, y + 1), to) - max(vec2(x, y), from);
-            sum += overlap.x * overlap.y * vec4(glassTexel(ivec2(x, y)), 1.0);
+            sum += overlap.x * overlap.y * vec4(materialTexel(ivec2(x, y)), 1.0);
         }
     }
     fragColor = vec4(sum.rgb / sum.a, 1.0);

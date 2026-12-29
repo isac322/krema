@@ -235,8 +235,8 @@ install `qt6-base-private-dev` and `qt6-wayland-private-dev` (Debian/Ubuntu), `q
 (Fedora), or `qt6-gui-private-devel` and `qt6-waylandclient-private-devel` (openSUSE).
 
 The KWin effect behind Liquid Glass and Acrylic *(planned)* is built when the development files of KWin 6.6.4 or newer and the
-Vulkan headers are installed. Otherwise CMake says so and builds Krema without it. `-DKREMA_LIQUID_GLASS=OFF` leaves it out,
-`-DKREMA_LIQUID_GLASS=ON` stops with an error when only the headers of a supported KWin's dependencies are missing.
+Vulkan headers are installed. Otherwise CMake says so and builds Krema without it. `-DKREMA_MATERIAL_EFFECT=OFF` leaves it out,
+`-DKREMA_MATERIAL_EFFECT=ON` stops with an error when only the headers of a supported KWin's dependencies are missing.
 
 ### Minimum Versions
 

@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "glassrenderer.h"
+#include "materialrenderer.h"
 
 #include <QObject>
 #include <QPointer>
@@ -15,21 +15,21 @@
 #include <memory>
 #include <optional>
 
-struct krema_liquid_glass_v1;
+struct krema_material_v1;
 struct wl_surface;
 class QQuickWindow;
 
 namespace krema
 {
 
-class GlassBackdrop;
-class GlassExtension;
+class MaterialBackdrop;
+class MaterialExtension;
 
 /// Who draws the panels that take a view of what is behind them, Liquid Glass and
 /// Acrylic: KWin with Krema's effect, which announces itself as
-/// krema_liquid_glass_manager_v1 while it is loaded, else Krema itself
-/// (GlassRenderer). One object for all docks.
-class GlassManager : public QObject
+/// krema_material_manager_v1 while it is loaded, else Krema itself
+/// (MaterialRenderer). One object for all docks.
+class MaterialManager : public QObject
 {
     Q_OBJECT
 
@@ -43,11 +43,11 @@ public:
 
     /// Deliberately leaked, like OutputOrderMonitor: its Wayland proxy must not
     /// be destroyed after the Qt Wayland platform.
-    static GlassManager *instance();
+    static MaterialManager *instance();
 
     [[nodiscard]] Drawer drawer() const;
 
-    /// Whether KWin draws the glass: the global is bound. Not if it is from an
+    /// Whether KWin draws the material: the global is bound. Not if it is from an
     /// earlier Krema, which KWin keeps loaded until the next login after an update.
     [[nodiscard]] bool isEffectActive() const;
 
@@ -57,18 +57,18 @@ public:
     /// it and whenever KWin starts compositing anew. An effect that the user unloads
     /// stays unloaded.
     /// Not again after a crash of KWin, until KWin or Krema has another version.
-    void setWanted(const GlassBackdrop *dock, bool wanted);
-    /// @p dock is gone. If its successors want the glass too, nothing happens.
-    void forget(const GlassBackdrop *dock);
+    void setWanted(const MaterialBackdrop *dock, bool wanted);
+    /// @p dock is gone. If its successors want the material too, nothing happens.
+    void forget(const MaterialBackdrop *dock);
 
     /// Name of the effect built for this version of KWin, installed or not.
     [[nodiscard]] static QString effectName(const QVersionNumber &kwin);
 
-    /// Krema cannot draw the glass here. Holds until the style is chosen again.
+    /// Krema cannot draw the material here. Holds until the style is chosen again.
     void giveUp();
 
     /// Null while the effect is not active.
-    [[nodiscard]] krema_liquid_glass_v1 *createGlass(wl_surface *surface) const;
+    [[nodiscard]] krema_material_v1 *createMaterial(wl_surface *surface) const;
 
 Q_SIGNALS:
     void drawerChanged();
@@ -77,8 +77,8 @@ private Q_SLOTS:
     void onCompositingToggled(bool active);
 
 private:
-    GlassManager();
-    ~GlassManager() override;
+    MaterialManager();
+    ~MaterialManager() override;
 
     void loadEffect();
     /// The effect has not crashed KWin.
@@ -86,8 +86,8 @@ private:
     /// Settle on a drawer once a global of the effect would have arrived.
     void decide();
 
-    std::unique_ptr<GlassExtension> m_extension;
-    QSet<const GlassBackdrop *> m_docks; ///< that use the style
+    std::unique_ptr<MaterialExtension> m_extension;
+    QSet<const MaterialBackdrop *> m_docks; ///< that use the style
     bool m_wanted = false;
     bool m_watchingKWin = false;
     bool m_decided = false;
@@ -98,32 +98,32 @@ private:
     QTimer m_trial;
 };
 
-/// The glass panel of one dock window.
+/// The panel of one dock window, if it is made of such a material.
 ///
-/// The glass is below the surface of the dock, drawn by KWin or by Krema. This
-/// object says where, while the scene graph synchronizes. That makes the glass
+/// The material is below the surface of the dock, drawn by KWin or by Krema. This
+/// object says where, while the scene graph synchronizes. That makes the material
 /// part of the commit that shows the same frame: it never lags behind the icons.
-class GlassBackdrop : public QObject
+class MaterialBackdrop : public QObject
 {
     Q_OBJECT
 
 public:
-    explicit GlassBackdrop(QQuickWindow *window);
-    ~GlassBackdrop() override;
+    explicit MaterialBackdrop(QQuickWindow *window);
+    ~MaterialBackdrop() override;
 
-    /// Whether there is glass below the surface. If not, the scene has to draw
-    /// what it can: Krema's own glass needs a moment when the dock appears.
+    /// Whether there is material below the surface. If not, the scene has to draw
+    /// what it can: Krema's own material needs a moment when the dock appears.
     [[nodiscard]] bool isBelow() const;
 
     /// Whether the panel is Liquid Glass or Acrylic.
     void setEnabled(bool enabled);
 
-    /// The item whose place the glass takes. Its `cornerRadius` property is the
+    /// The item whose place the material takes. Its `cornerRadius` property is the
     /// radius of the corners, which are continuous ones with Liquid Glass.
     void setPanelItem(QQuickItem *panel);
 
-    /// The edge of the glass is @p inset inside that of the panel item.
-    void setLook(const GlassLook &look, qreal inset);
+    /// The edge of the material is @p inset inside that of the panel item.
+    void setLook(const MaterialLook &look, qreal inset);
 
     /// Where the panel can go.
     struct Place {
@@ -151,7 +151,7 @@ private:
         bool operator==(const Panel &) const = default;
     };
     struct Material {
-        GlassLook look;
+        MaterialLook look;
         int opacity;
         bool operator==(const Material &) const = default;
     };
@@ -162,24 +162,24 @@ private:
     void publishToRenderer(const QRectF &panel, qreal opacity);
     /// Choose the area of the renderer around @p panel, if the panel left it.
     void placeRenderer(const QRectF &panel);
-    void onRendererEvent(GlassRenderer::Event event);
+    void onRendererEvent(MaterialRenderer::Event event);
     void setNotReady();
-    void dropGlass();
+    void dropMaterial();
     /// Render even if the scene has no changes, so that the state is committed.
     void requestFrame();
 
     QQuickWindow *m_window;
     QPointer<QQuickItem> m_panel;
-    krema_liquid_glass_v1 *m_glass = nullptr;
+    krema_material_v1 *m_material = nullptr;
     std::optional<Panel> m_sentPanel;
     std::optional<Material> m_sentMaterial;
     qreal m_radius = 0;
     qreal m_inset = 0;
-    GlassLook m_look;
+    MaterialLook m_look;
     bool m_enabled = false;
 
     /// Changes only in publish() and while the window does not render.
-    std::unique_ptr<GlassRenderer> m_renderer;
+    std::unique_ptr<MaterialRenderer> m_renderer;
     /// Tells the events of the renderer from those of earlier ones.
     int m_rendererId = 0;
     bool m_replaceRenderer = false;

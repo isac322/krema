@@ -25,8 +25,8 @@ layout(std140, binding = 0) uniform buf {
 };
 
 // Only the outline of the glass is used here.
-vec3 glassBlurred(vec2 pos, float level) { return vec3(0.0); }
-vec3 glassSharp(vec2 pos) { return vec3(0.0); }
+vec3 backdropBlurred(vec2 pos, float level) { return vec3(0.0); }
+vec3 backdropSharp(vec2 pos) { return vec3(0.0); }
 
 #include "liquid_glass.glsl"
 

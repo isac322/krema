@@ -106,28 +106,28 @@ endif()
 # Before 6.6.4 KWin has no usable API for this effect, and 6.8.80 changes
 # drawWindow(). Krema works without the effect, so an unsupported KWin never fails
 # the build.
-set(KREMA_LIQUID_GLASS AUTO CACHE STRING
-    "Build the KWin effect behind the Liquid Glass background style. ON fails if a supported KWin lacks something that the effect needs")
-set_property(CACHE KREMA_LIQUID_GLASS PROPERTY STRINGS AUTO ON OFF)
-if(KREMA_LIQUID_GLASS)
+set(KREMA_MATERIAL_EFFECT AUTO CACHE STRING
+    "Build the KWin effect that draws the Acrylic and Liquid Glass background styles. ON fails if a supported KWin lacks something that the effect needs")
+set_property(CACHE KREMA_MATERIAL_EFFECT PROPERTY STRINGS AUTO ON OFF)
+if(KREMA_MATERIAL_EFFECT)
     find_package(KWin 6.6.4...<6.8.80 CONFIG QUIET)
 endif()
 
 krema_system_deps_begin()
 add_subdirectory(src)
-if(KREMA_LIQUID_GLASS AND KWin_FOUND)
-    add_subdirectory(src/kwin/liquidglass)
-elseif(KREMA_LIQUID_GLASS)
+if(KREMA_MATERIAL_EFFECT AND KWin_FOUND)
+    add_subdirectory(src/kwin/material)
+elseif(KREMA_MATERIAL_EFFECT)
     list(REMOVE_DUPLICATES KWin_CONSIDERED_VERSIONS)
     set(_problem STATUS)
-    if(KREMA_LIQUID_GLASS STREQUAL "ON")
+    if(KREMA_MATERIAL_EFFECT STREQUAL "ON")
         foreach(_version IN LISTS KWin_CONSIDERED_VERSIONS)
             if(_version VERSION_GREATER_EQUAL 6.6.4 AND _version VERSION_LESS 6.8.80)
                 set(_problem FATAL_ERROR)
             endif()
         endforeach()
     endif()
-    message(${_problem} "Liquid Glass effect: not built. It needs the development files of KWin 6.6.4 to 6.8 "
+    message(${_problem} "KWin effect for Acrylic and Liquid Glass: not built. It needs the development files of KWin 6.6.4 to 6.8 "
                         "(found: ${KWin_CONSIDERED_VERSIONS}) and the Vulkan headers. ${KWin_NOT_FOUND_MESSAGE}")
 endif()
 

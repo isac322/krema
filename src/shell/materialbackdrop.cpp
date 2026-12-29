@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Krema Contributors
 
-#include "glassbackdrop.h"
+#include "materialbackdrop.h"
 
 #include "platform/kwinversion.h"
-#include "qwayland-krema-liquid-glass-v1.h"
+#include "qwayland-krema-material-v1.h"
 
 #include <KConfigGroup>
 #include <KSharedConfig>
@@ -30,7 +30,7 @@
 #include <cmath>
 #include <numeric>
 
-Q_LOGGING_CATEGORY(lcGlass, "krema.shell.glass", QtInfoMsg)
+Q_LOGGING_CATEGORY(lcMaterial, "krema.shell.material", QtInfoMsg)
 
 using namespace std::chrono_literals;
 using namespace Qt::StringLiterals;
@@ -43,7 +43,7 @@ using WaylandWindow = QNativeInterface::Private::QWaylandWindow;
 namespace
 {
 
-/// The glass reads this far around the panel (see GlassRenderer).
+/// The material reads this far around the panel (see MaterialRenderer).
 constexpr int s_backdropMargin = 14;
 /// Around the panel, for the dark line beside it.
 constexpr int s_overhang = 2;
@@ -57,7 +57,7 @@ constexpr auto s_trialKey = "EffectOnTrial";
 
 KConfigGroup trialState()
 {
-    return KSharedConfig::openStateConfig()->group(u"LiquidGlass"_s);
+    return KSharedConfig::openStateConfig()->group(u"Material"_s);
 }
 
 /// Logical pixels between two that are on whole device pixels. Wayland scales are
@@ -82,14 +82,14 @@ QRect alignedOut(const QRectF &rect, const QPoint &origin, int step)
 
 } // namespace
 
-class GlassExtension : public QWaylandClientExtensionTemplate<GlassExtension, &QtWayland::krema_liquid_glass_manager_v1::destroy>,
-                       public QtWayland::krema_liquid_glass_manager_v1
+class MaterialExtension : public QWaylandClientExtensionTemplate<MaterialExtension, &QtWayland::krema_material_manager_v1::destroy>,
+                          public QtWayland::krema_material_manager_v1
 {
 public:
     /// The first version that has every request Krema sends.
-    static constexpr int s_neededVersion = 2;
+    static constexpr int s_neededVersion = 1;
 
-    GlassExtension()
+    MaterialExtension()
         : QWaylandClientExtensionTemplate(s_neededVersion)
     {
         connect(this, &QWaylandClientExtension::activeChanged, this, [this] {
@@ -102,36 +102,36 @@ public:
     }
 };
 
-GlassManager *GlassManager::instance()
+MaterialManager *MaterialManager::instance()
 {
-    static auto *manager = new GlassManager;
+    static auto *manager = new MaterialManager;
     return manager;
 }
 
-GlassManager::GlassManager()
+MaterialManager::MaterialManager()
 {
     if (!KWindowSystem::isPlatformWayland()) {
         return;
     }
     m_trial.setSingleShot(true);
     m_trial.setInterval(s_trialTime);
-    connect(&m_trial, &QTimer::timeout, this, &GlassManager::endTrial);
+    connect(&m_trial, &QTimer::timeout, this, &MaterialManager::endTrial);
 
-    m_extension = std::make_unique<GlassExtension>();
+    m_extension = std::make_unique<MaterialExtension>();
     connect(m_extension.get(), &QWaylandClientExtension::activeChanged, this, [this] {
-        qCDebug(lcGlass) << "KWin draws the glass:" << isEffectActive();
+        qCDebug(lcMaterial) << "KWin draws the material:" << isEffectActive();
         Q_EMIT drawerChanged();
     });
 }
 
-GlassManager::~GlassManager() = default;
+MaterialManager::~MaterialManager() = default;
 
-bool GlassManager::isEffectActive() const
+bool MaterialManager::isEffectActive() const
 {
-    return m_extension && m_extension->isActive() && m_extension->QWaylandClientExtension::version() >= GlassExtension::s_neededVersion;
+    return m_extension && m_extension->isActive() && m_extension->QWaylandClientExtension::version() >= MaterialExtension::s_neededVersion;
 }
 
-GlassManager::Drawer GlassManager::drawer() const
+MaterialManager::Drawer MaterialManager::drawer() const
 {
     if (isEffectActive()) {
         return Drawer::KWin;
@@ -139,19 +139,19 @@ GlassManager::Drawer GlassManager::drawer() const
     if (m_extension && !m_decided) {
         return Drawer::Undecided;
     }
-    return !m_gaveUp && GlassRenderer::isSupported() ? Drawer::Krema : Drawer::Nobody;
+    return !m_gaveUp && MaterialRenderer::isSupported() ? Drawer::Krema : Drawer::Nobody;
 }
 
-void GlassManager::giveUp()
+void MaterialManager::giveUp()
 {
     if (!m_gaveUp) {
         m_gaveUp = true;
-        qCInfo(lcGlass) << "Krema cannot draw Liquid Glass here either; using KWin's blur";
+        qCInfo(lcMaterial) << "Krema cannot draw Acrylic and Liquid Glass here either; using KWin's blur";
         Q_EMIT drawerChanged();
     }
 }
 
-void GlassManager::setWanted(const GlassBackdrop *dock, bool wanted)
+void MaterialManager::setWanted(const MaterialBackdrop *dock, bool wanted)
 {
     if (dock) {
         // The docks know better than who asked before there was one.
@@ -171,7 +171,7 @@ void GlassManager::setWanted(const GlassBackdrop *dock, bool wanted)
     }
     if (!m_watchingKWin) {
         m_watchingKWin = true;
-        connect(KWinVersion::instance(), &KWinVersion::answered, this, &GlassManager::loadEffect);
+        connect(KWinVersion::instance(), &KWinVersion::answered, this, &MaterialManager::loadEffect);
         connect(KWinVersion::instance(), &KWinVersion::lost, this, [this] {
             // The state file keeps a trial that KWin did not survive.
             m_onTrial = false;
@@ -195,19 +195,19 @@ void GlassManager::setWanted(const GlassBackdrop *dock, bool wanted)
     }
 }
 
-void GlassManager::forget(const GlassBackdrop *dock)
+void MaterialManager::forget(const MaterialBackdrop *dock)
 {
     m_docks.remove(dock);
 }
 
-void GlassManager::onCompositingToggled(bool active)
+void MaterialManager::onCompositingToggled(bool active)
 {
     if (active) {
         loadEffect();
     }
 }
 
-void GlassManager::loadEffect()
+void MaterialManager::loadEffect()
 {
     // The answer of KWin leads here again.
     if (!m_wanted || KWinVersion::instance()->isPending()) {
@@ -222,7 +222,7 @@ void GlassManager::loadEffect()
     const QString trial = QCoreApplication::applicationVersion() + u' ' + kwin.toString();
     auto state = trialState();
     if (!m_onTrial && state.readEntry(s_trialKey, QString()) == trial) {
-        qCWarning(lcGlass) << "KWin" << kwin.toString() << "ended soon after it had loaded the Liquid Glass effect; not loading it again";
+        qCWarning(lcMaterial) << "KWin" << kwin.toString() << "ended soon after it had loaded Krema's effect; not loading it again";
         decide();
         return;
     }
@@ -239,18 +239,18 @@ void GlassManager::loadEffect()
         const QDBusPendingReply<bool> reply = *finished;
         if (reply.isError()) {
             // KWin may have crashed: the trial goes on.
-            qCInfo(lcGlass) << "KWin cannot load the Liquid Glass effect:" << reply.error().message();
+            qCInfo(lcMaterial) << "KWin cannot load Krema's effect:" << reply.error().message();
         } else if (reply.value()) {
             m_trial.start();
         } else {
-            qCInfo(lcGlass) << "KWin did not load the Liquid Glass effect, unless it was loaded already";
+            qCInfo(lcMaterial) << "KWin did not load Krema's effect, unless it was loaded already";
             endTrial();
         }
         decide();
     });
 }
 
-void GlassManager::endTrial()
+void MaterialManager::endTrial()
 {
     m_onTrial = false;
     m_trial.stop();
@@ -259,12 +259,12 @@ void GlassManager::endTrial()
     state.sync();
 }
 
-QString GlassManager::effectName(const QVersionNumber &kwin)
+QString MaterialManager::effectName(const QVersionNumber &kwin)
 {
-    return u"krema_liquidglass_%1_%2_%3"_s.arg(kwin.majorVersion()).arg(kwin.minorVersion()).arg(kwin.microVersion());
+    return u"krema_material_%1_%2_%3"_s.arg(kwin.majorVersion()).arg(kwin.minorVersion()).arg(kwin.microVersion());
 }
 
-void GlassManager::decide()
+void MaterialManager::decide()
 {
     // The global of an effect that KWin has loaded comes before the answer to a
     // request that is sent now.
@@ -272,13 +272,13 @@ void GlassManager::decide()
         .done =
             [](void *data, wl_callback *callback, uint32_t) {
                 wl_callback_destroy(callback);
-                auto *manager = static_cast<GlassManager *>(data);
+                auto *manager = static_cast<MaterialManager *>(data);
                 // Qt also dispatches Wayland events while it shows a window.
                 QMetaObject::invokeMethod(
                     manager,
                     [manager] {
                         if (!std::exchange(manager->m_decided, true)) {
-                            qCDebug(lcGlass) << "Liquid Glass is drawn by" << int(manager->drawer());
+                            qCDebug(lcMaterial) << "The material is drawn by" << int(manager->drawer());
                             Q_EMIT manager->drawerChanged();
                         }
                     },
@@ -289,17 +289,17 @@ void GlassManager::decide()
     wl_callback_add_listener(wl_display_sync(display), &listener, this);
 }
 
-krema_liquid_glass_v1 *GlassManager::createGlass(wl_surface *surface) const
+krema_material_v1 *MaterialManager::createMaterial(wl_surface *surface) const
 {
-    return isEffectActive() ? m_extension->get_glass(surface) : nullptr;
+    return isEffectActive() ? m_extension->get_material(surface) : nullptr;
 }
 
-GlassBackdrop::GlassBackdrop(QQuickWindow *window)
+MaterialBackdrop::MaterialBackdrop(QQuickWindow *window)
     : QObject(window)
     , m_window(window)
 {
     window->installEventFilter(this);
-    connect(window, &QQuickWindow::afterSynchronizing, this, &GlassBackdrop::publish, Qt::DirectConnection);
+    connect(window, &QQuickWindow::afterSynchronizing, this, &MaterialBackdrop::publish, Qt::DirectConnection);
     connect(
         window,
         &QQuickWindow::afterRendering,
@@ -320,38 +320,38 @@ GlassBackdrop::GlassBackdrop(QQuickWindow *window)
             }
         },
         Qt::DirectConnection);
-    connect(GlassManager::instance(), &GlassManager::drawerChanged, this, [this] {
-        if (!GlassManager::instance()->isEffectActive() && m_glass) {
-            // The glass is gone with the effect, and the next one needs a new object.
-            krema_liquid_glass_v1_destroy(std::exchange(m_glass, nullptr));
+    connect(MaterialManager::instance(), &MaterialManager::drawerChanged, this, [this] {
+        if (!MaterialManager::instance()->isEffectActive() && m_material) {
+            // The material is gone with the effect, and the next one needs a new object.
+            krema_material_v1_destroy(std::exchange(m_material, nullptr));
         }
         Q_EMIT belowChanged();
         requestFrame();
     });
 }
 
-GlassBackdrop::~GlassBackdrop()
+MaterialBackdrop::~MaterialBackdrop()
 {
-    GlassManager::instance()->forget(this);
-    dropGlass();
+    MaterialManager::instance()->forget(this);
+    dropMaterial();
 }
 
-bool GlassBackdrop::isBelow() const
+bool MaterialBackdrop::isBelow() const
 {
-    return m_ready || GlassManager::instance()->isEffectActive();
+    return m_ready || MaterialManager::instance()->isEffectActive();
 }
 
-void GlassBackdrop::setEnabled(bool enabled)
+void MaterialBackdrop::setEnabled(bool enabled)
 {
-    GlassManager::instance()->setWanted(this, enabled);
+    MaterialManager::instance()->setWanted(this, enabled);
     if (m_enabled != enabled) {
         m_enabled = enabled;
-        // publish() removes the glass with the frame that draws the other style.
+        // publish() removes the material with the frame that draws the other style.
         m_window->update();
     }
 }
 
-void GlassBackdrop::setPlace(const Place &place)
+void MaterialBackdrop::setPlace(const Place &place)
 {
     if (m_place != place) {
         m_place = place;
@@ -359,7 +359,7 @@ void GlassBackdrop::setPlace(const Place &place)
     }
 }
 
-void GlassBackdrop::setPanelItem(QQuickItem *panel)
+void MaterialBackdrop::setPanelItem(QQuickItem *panel)
 {
     if (m_panel) {
         disconnect(m_panel, nullptr, this, nullptr);
@@ -370,19 +370,19 @@ void GlassBackdrop::setPanelItem(QQuickItem *panel)
     }
     // Moving or fading an item changes the scene. Its size and radius do not
     // while it draws nothing.
-    connect(panel, &QQuickItem::widthChanged, this, &GlassBackdrop::requestFrame);
-    connect(panel, &QQuickItem::heightChanged, this, &GlassBackdrop::requestFrame);
+    connect(panel, &QQuickItem::widthChanged, this, &MaterialBackdrop::requestFrame);
+    connect(panel, &QQuickItem::heightChanged, this, &MaterialBackdrop::requestFrame);
     QQmlProperty(panel, u"cornerRadius"_s).connectNotifySignal(this, SLOT(updateRadius()));
     updateRadius();
 }
 
-void GlassBackdrop::updateRadius()
+void MaterialBackdrop::updateRadius()
 {
     m_radius = m_panel->property("cornerRadius").toReal();
     requestFrame();
 }
 
-void GlassBackdrop::setLook(const GlassLook &look, qreal inset)
+void MaterialBackdrop::setLook(const MaterialLook &look, qreal inset)
 {
     if (m_look == look && m_inset == inset) {
         return;
@@ -392,45 +392,45 @@ void GlassBackdrop::setLook(const GlassLook &look, qreal inset)
     requestFrame();
 }
 
-void GlassBackdrop::requestFrame()
+void MaterialBackdrop::requestFrame()
 {
     if (m_enabled) {
         m_window->update();
     }
 }
 
-bool GlassBackdrop::eventFilter(QObject *watched, QEvent *event)
+bool MaterialBackdrop::eventFilter(QObject *watched, QEvent *event)
 {
     if (event->type() == QEvent::PlatformSurface) {
         if (static_cast<QPlatformSurfaceEvent *>(event)->surfaceEventType() == QPlatformSurfaceEvent::SurfaceAboutToBeDestroyed) {
-            dropGlass();
+            dropMaterial();
         } else if (auto *native = m_window->nativeInterface<WaylandWindow>()) {
             // Hiding the window destroys the wl_surface but not the platform window.
-            connect(native, &WaylandWindow::surfaceDestroyed, this, &GlassBackdrop::dropGlass);
+            connect(native, &WaylandWindow::surfaceDestroyed, this, &MaterialBackdrop::dropMaterial);
         }
     }
     return QObject::eventFilter(watched, event);
 }
 
-void GlassBackdrop::dropGlass()
+void MaterialBackdrop::dropMaterial()
 {
-    if (m_glass) {
-        krema_liquid_glass_v1_destroy(std::exchange(m_glass, nullptr));
+    if (m_material) {
+        krema_material_v1_destroy(std::exchange(m_material, nullptr));
     }
     m_renderer.reset();
     setNotReady();
 }
 
-void GlassBackdrop::setNotReady()
+void MaterialBackdrop::setNotReady()
 {
     if (m_ready) {
         m_ready = false;
         // Not at once: publish() comes here in the middle of a frame.
-        QMetaObject::invokeMethod(this, &GlassBackdrop::belowChanged, Qt::QueuedConnection);
+        QMetaObject::invokeMethod(this, &MaterialBackdrop::belowChanged, Qt::QueuedConnection);
     }
 }
 
-void GlassBackdrop::publish()
+void MaterialBackdrop::publish()
 {
     QRectF rect;
     qreal opacity = 0;
@@ -445,22 +445,22 @@ void GlassBackdrop::publish()
     publishToRenderer(rect, opacity);
 }
 
-void GlassBackdrop::publishToKWin(const QRectF &rect, qreal opacity)
+void MaterialBackdrop::publishToKWin(const QRectF &rect, qreal opacity)
 {
     if (!m_enabled) {
-        if (m_glass) {
-            krema_liquid_glass_v1_destroy(std::exchange(m_glass, nullptr));
+        if (m_material) {
+            krema_material_v1_destroy(std::exchange(m_material, nullptr));
         }
         return;
     }
     if (!m_panel) {
         return;
     }
-    if (!m_glass) {
+    if (!m_material) {
         const auto *native = m_window->nativeInterface<WaylandWindow>();
         wl_surface *surface = native ? native->surface() : nullptr;
-        m_glass = surface ? GlassManager::instance()->createGlass(surface) : nullptr;
-        if (!m_glass) {
+        m_material = surface ? MaterialManager::instance()->createMaterial(surface) : nullptr;
+        if (!m_material) {
             return;
         }
         m_sentPanel.reset();
@@ -476,37 +476,37 @@ void GlassBackdrop::publishToKWin(const QRectF &rect, qreal opacity)
     };
     if (m_sentPanel != panel) {
         m_sentPanel = panel;
-        krema_liquid_glass_v1_set_panel(m_glass, panel.x, panel.y, panel.width, panel.height, panel.radius);
+        krema_material_v1_set_panel(m_material, panel.x, panel.y, panel.width, panel.height, panel.radius);
     }
     const Material material{.look = m_look, .opacity = wl_fixed_from_double(opacity)};
     if (m_sentMaterial != material) {
         m_sentMaterial = material;
         if (const auto &acrylic = m_look.acrylic) {
-            krema_liquid_glass_v1_set_acrylic(m_glass,
-                                              acrylic->tint & RGB_MASK,
-                                              wl_fixed_from_double(acrylic->luminosity),
-                                              wl_fixed_from_double(acrylic->color),
-                                              wl_fixed_from_double(acrylic->blur),
-                                              material.opacity);
+            krema_material_v1_set_acrylic(m_material,
+                                          acrylic->tint & RGB_MASK,
+                                          wl_fixed_from_double(acrylic->luminosity),
+                                          wl_fixed_from_double(acrylic->color),
+                                          wl_fixed_from_double(acrylic->blur),
+                                          material.opacity);
         } else {
-            krema_liquid_glass_v1_set_material(m_glass,
-                                               m_look.light ? KREMA_LIQUID_GLASS_V1_APPEARANCE_LIGHT : KREMA_LIQUID_GLASS_V1_APPEARANCE_DARK,
+            krema_material_v1_set_liquid_glass(m_material,
+                                               m_look.light ? KREMA_MATERIAL_V1_APPEARANCE_LIGHT : KREMA_MATERIAL_V1_APPEARANCE_DARK,
                                                wl_fixed_from_double(m_look.diffusion),
                                                material.opacity);
         }
     }
 }
 
-void GlassBackdrop::publishToRenderer(const QRectF &rect, qreal opacity)
+void MaterialBackdrop::publishToRenderer(const QRectF &rect, qreal opacity)
 {
-    if (!m_enabled || !m_panel || GlassManager::instance()->drawer() != GlassManager::Drawer::Krema) {
+    if (!m_enabled || !m_panel || MaterialManager::instance()->drawer() != MaterialManager::Drawer::Krema) {
         if (m_renderer) {
             if (std::exchange(m_replaceRenderer, true)) {
                 m_renderer.reset();
                 m_replaceRenderer = false;
             } else {
-                // Its glass goes with this frame, and the renderer with the next.
-                m_renderer->setGlass(std::nullopt);
+                // Its material goes with this frame, and the renderer with the next.
+                m_renderer->setMaterial(std::nullopt);
                 QMetaObject::invokeMethod(m_window, &QQuickWindow::update, Qt::QueuedConnection);
             }
         }
@@ -521,7 +521,7 @@ void GlassBackdrop::publishToRenderer(const QRectF &rect, qreal opacity)
     const QRectF window(QPointF(), m_window->size());
     if (opacity <= 0 || !rect.intersects(window)) {
         if (m_renderer) {
-            m_renderer->setGlass(std::nullopt);
+            m_renderer->setMaterial(std::nullopt);
             m_renderer->pause();
         }
         setNotReady();
@@ -534,7 +534,7 @@ void GlassBackdrop::publishToRenderer(const QRectF &rect, qreal opacity)
         if (!surface || !m_window->screen()) {
             return;
         }
-        m_renderer = std::make_unique<GlassRenderer>(surface, [this, id = ++m_rendererId](GlassRenderer::Event event) {
+        m_renderer = std::make_unique<MaterialRenderer>(surface, [this, id = ++m_rendererId](MaterialRenderer::Event event) {
             QMetaObject::invokeMethod(
                 this,
                 [this, id, event] {
@@ -549,7 +549,7 @@ void GlassBackdrop::publishToRenderer(const QRectF &rect, qreal opacity)
     placeRenderer(rect);
     m_renderer->resume();
     if (m_ready) {
-        m_renderer->setGlass(GlassRenderer::Glass{
+        m_renderer->setMaterial(MaterialRenderer::Material{
             .dock = QRect(m_place.origin, m_window->size()),
             .surface = m_area.surface,
             .panel = rect,
@@ -560,7 +560,7 @@ void GlassBackdrop::publishToRenderer(const QRectF &rect, qreal opacity)
     }
 }
 
-void GlassBackdrop::placeRenderer(const QRectF &rect)
+void MaterialBackdrop::placeRenderer(const QRectF &rect)
 {
     const QRect screen = m_window->screen()->geometry();
     const qreal scale = m_window->devicePixelRatio();
@@ -601,21 +601,21 @@ void GlassBackdrop::placeRenderer(const QRectF &rect)
     m_renderer->setRegion(alignedOut(reads, screen.topLeft(), step) & screen, screen, scale, output);
 }
 
-void GlassBackdrop::onRendererEvent(GlassRenderer::Event event)
+void MaterialBackdrop::onRendererEvent(MaterialRenderer::Event event)
 {
     switch (event) {
-    case GlassRenderer::Event::Ready:
+    case MaterialRenderer::Event::Ready:
         if (!m_ready) {
             // The scene and publish() change over in the same frame.
             m_ready = true;
             Q_EMIT belowChanged();
         }
         break;
-    case GlassRenderer::Event::Lost:
+    case MaterialRenderer::Event::Lost:
         m_replaceRenderer = true;
         break;
-    case GlassRenderer::Event::Failed:
-        GlassManager::instance()->giveUp();
+    case MaterialRenderer::Event::Failed:
+        MaterialManager::instance()->giveUp();
         break;
     }
     requestFrame();

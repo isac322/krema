@@ -1,10 +1,10 @@
 {
     "KPlugin": {
         "Category": "Appearance",
-        "Description": "Draws the Liquid Glass background of the Krema dock",
+        "Description": "Draws the Acrylic and Liquid Glass backgrounds of the Krema dock",
         "EnabledByDefault": false,
         "License": "GPL",
-        "Name": "Krema Liquid Glass"
+        "Name": "Krema Material"
     },
     "X-KWin-Internal": true
 }

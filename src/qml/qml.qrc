@@ -78,13 +78,13 @@
         <file>settings/BehaviorPage.qml</file>
         <file>settings/MonitorsPage.qml</file>
         <file>settings/PreviewPage.qml</file>
-        <!-- For GlassRenderer, which compiles them itself. -->
+        <!-- For MaterialRenderer, which compiles them itself. -->
         <file>shaders/liquid_glass.glsl</file>
         <file>shaders/acrylic.glsl</file>
         <file>shaders/mirror.glsl</file>
-        <file>shaders/glass_colors.glsl</file>
-        <file>shaders/glass_backdrop.frag</file>
-        <file>shaders/glass_surface.frag</file>
-        <file alias="shaders/glass_pyramid.frag">../kwin/liquidglass/shaders/pyramid.frag</file>
+        <file>shaders/material_colors.glsl</file>
+        <file>shaders/material_backdrop.frag</file>
+        <file>shaders/material_surface.frag</file>
+        <file alias="shaders/material_pyramid.frag">../kwin/material/shaders/pyramid.frag</file>
     </qresource>
 </RCC>

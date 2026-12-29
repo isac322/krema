@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Krema Contributors
 
 #include "platform/kwinversion.h"
-#include "shell/glassbackdrop.h"
+#include "shell/materialbackdrop.h"
 #include "style/backgroundstyle.h"
 #include "style/systemcolors.h"
 #include "utils/surfacegeometry.h"
@@ -19,7 +19,7 @@
 
 using krema::BackgroundStyleType;
 
-TEST_CASE("Acrylic and Liquid Glass are blurred by KWin only while nobody draws them", "[glass]")
+TEST_CASE("Acrylic and Liquid Glass are blurred by KWin only while nobody draws them", "[material]")
 {
     // With both, the backdrop would be blurred twice.
     for (const BackgroundStyleType style : {BackgroundStyleType::Acrylic, BackgroundStyleType::LiquidGlass}) {
@@ -29,32 +29,32 @@ TEST_CASE("Acrylic and Liquid Glass are blurred by KWin only while nobody draws 
     }
 
     // The effect draws no other style.
-    for (const bool glassDrawn : {false, true}) {
-        CAPTURE(glassDrawn);
-        CHECK(krema::styleUsesBlur(BackgroundStyleType::PanelInherit, glassDrawn));
-        CHECK_FALSE(krema::styleUsesBlur(BackgroundStyleType::Transparent, glassDrawn));
-        CHECK_FALSE(krema::styleUsesBlur(BackgroundStyleType::Tinted, glassDrawn));
+    for (const bool materialDrawn : {false, true}) {
+        CAPTURE(materialDrawn);
+        CHECK(krema::styleUsesBlur(BackgroundStyleType::PanelInherit, materialDrawn));
+        CHECK_FALSE(krema::styleUsesBlur(BackgroundStyleType::Transparent, materialDrawn));
+        CHECK_FALSE(krema::styleUsesBlur(BackgroundStyleType::Tinted, materialDrawn));
     }
 }
 
-TEST_CASE("The effect is named after the version that KWin reports", "[glass]")
+TEST_CASE("The effect is named after the version that KWin reports", "[material]")
 {
     const auto effectFor = [](const char *line) {
         const QString text = QStringLiteral("KWin-Informationen:\n\nVersion\n=======\n%1\nQt Version: 6.12.1\n").arg(QString::fromLatin1(line));
-        return krema::GlassManager::effectName(krema::KWinVersion::parse(text));
+        return krema::MaterialManager::effectName(krema::KWinVersion::parse(text));
     };
-    CHECK(effectFor("KWin version: 6.8.4") == QStringLiteral("krema_liquidglass_6_8_4"));
-    CHECK(effectFor("KWin version: 6.6.12") == QStringLiteral("krema_liquidglass_6_6_12"));
+    CHECK(effectFor("KWin version: 6.8.4") == QStringLiteral("krema_material_6_8_4"));
+    CHECK(effectFor("KWin version: 6.6.12") == QStringLiteral("krema_material_6_6_12"));
     // KWin compares only three numbers.
-    CHECK(effectFor("KWin version: 6.3.2.1") == QStringLiteral("krema_liquidglass_6_3_2"));
+    CHECK(effectFor("KWin version: 6.3.2.1") == QStringLiteral("krema_material_6_3_2"));
 
     CHECK(krema::KWinVersion::parse(QStringLiteral("Qt Version: 6.12.1\n")).isNull());
     CHECK(krema::KWinVersion::parse(QString()).isNull());
 }
 
-TEST_CASE("The glass has room for every zoom of the panel", "[glass]")
+TEST_CASE("The material has room for every zoom of the panel", "[material]")
 {
-    // Krema draws its own glass into a surface of this size, which it must not
+    // Krema draws the material into a surface of this size, which it must not
     // leave while the pointer moves.
     constexpr int kIcon = 48;
     constexpr int kSpacing = 6;
@@ -97,7 +97,7 @@ TEST_CASE("The glass has room for every zoom of the panel", "[glass]")
     }
 }
 
-TEST_CASE("The glass is light or dark like the windows of the color scheme", "[glass]")
+TEST_CASE("Liquid Glass is light or dark like the windows of the color scheme", "[material]")
 {
     int argc = 1;
     char name[] = "krema_unit_tests";

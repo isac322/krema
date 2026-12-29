@@ -18,7 +18,7 @@ namespace krema
 {
 
 /// What a panel is made of: Liquid Glass or, if set, Acrylic.
-struct GlassLook {
+struct MaterialLook {
     double diffusion = 0.5;
     bool light = false;
 
@@ -32,20 +32,20 @@ struct GlassLook {
     };
     std::optional<Acrylic> acrylic;
 
-    bool operator==(const GlassLook &) const = default;
+    bool operator==(const MaterialLook &) const = default;
 };
 
 /// Draws the Liquid Glass or Acrylic of one dock when Krema's KWin effect cannot,
 /// because it is missing or was built for another KWin.
 ///
 /// KWin streams the screen behind the dock through PipeWire and leaves out the
-/// windows of the process that asked. The glass goes into a subsurface below the
+/// windows of the process that asked. The material goes into a subsurface below the
 /// dock, so that a change behind the dock redraws neither its icons nor the rest
-/// of its surface, which is as wide as the screen. One thread draws the glass of
+/// of its surface, which is as wide as the screen. One thread draws the material of
 /// all docks, straight from KWin's buffers.
 ///
 /// All lengths are logical pixels.
-class GlassRenderer
+class MaterialRenderer
 {
 public:
     enum class Event {
@@ -54,25 +54,25 @@ public:
         Failed, ///< There is no stream.
     };
 
-    struct Glass {
+    struct Material {
         QRect dock; ///< The dock's surface, global.
         QRect surface; ///< The subsurface in the dock's, on whole device pixels.
         QRectF panel; ///< In the dock's surface.
         double radius = 0;
         double opacity = 1;
-        GlassLook look;
-        bool operator==(const Glass &) const = default;
+        MaterialLook look;
+        bool operator==(const Material &) const = default;
     };
 
     /// Whether KWin can stream a region without Krema's own windows (6.6 or
     /// newer). Asks KWin once.
     [[nodiscard]] static bool isSupported();
 
-    /// @p notify runs in the glass thread or the GUI thread.
-    GlassRenderer(wl_surface *dock, std::function<void(Event)> notify);
-    /// Waits for the glass thread. The dock's surface must still exist.
-    ~GlassRenderer();
-    Q_DISABLE_COPY_MOVE(GlassRenderer)
+    /// @p notify runs in the material thread or the GUI thread.
+    MaterialRenderer(wl_surface *dock, std::function<void(Event)> notify);
+    /// Waits for the material thread. The dock's surface must still exist.
+    ~MaterialRenderer();
+    Q_DISABLE_COPY_MOVE(MaterialRenderer)
 
     // The functions below run while the GUI thread does nothing else: in it, or
     // in the render thread that it waits for.
@@ -88,9 +88,9 @@ public:
 
     // The rest runs in the thread that commits the dock's surface.
 
-    /// Draw @p glass, or remove it, with the dock's next commit.
-    void setGlass(const std::optional<Glass> &glass);
-    /// Wait until what setGlass() asked for is committed. Call it right before the
+    /// Draw @p material, or remove it, with the dock's next commit.
+    void setMaterial(const std::optional<Material> &material);
+    /// Wait until what setMaterial() asked for is committed. Call it right before the
     /// dock's commit.
     void finish();
     /// After the dock's commit: changes of the backdrop appear on their own again.

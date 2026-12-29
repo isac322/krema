@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Krema Contributors
 
-// The glass as GlassRenderer draws it into its own surface. glass.frag of the
+// The material as MaterialRenderer draws it into its own surface. material.frag of the
 // KWin effect does this with KWin's colour management.
 
 uniform sampler2D backdrop; // device resolution, the first row on top
@@ -24,17 +24,17 @@ uniform float acrylicBlur;
 
 out vec4 fragColor;
 
-#include "glass_colors.glsl"
+#include "material_colors.glsl"
 
-vec3 glassBlurred(vec2 pos, float level)
+vec3 backdropBlurred(vec2 pos, float level)
 {
     return textureLod(pyramid, pos / pyramidSize, level).rgb;
 }
 
-vec3 glassSharp(vec2 pos)
+vec3 backdropSharp(vec2 pos)
 {
     ivec2 texel = ivec2(pos * deviceScale + pyramidOrigin);
-    return glassFromStream(texelFetch(backdrop, clamp(texel, ivec2(0), ivec2(backdropSize) - 1), 0).rgb);
+    return materialFromStream(texelFetch(backdrop, clamp(texel, ivec2(0), ivec2(backdropSize) - 1), 0).rgb);
 }
 
 #include "liquid_glass.glsl"
@@ -53,15 +53,15 @@ void main()
 
     vec2 devicePos = vec2(gl_FragCoord.x, surface.z - gl_FragCoord.y) + surface.xy;
     vec2 pos = (devicePos - pyramidOrigin) / deviceScale;
-    vec4 glass;
+    vec4 pixel;
     if (isAcrylic) {
-        Acrylic acrylic = Acrylic(glassFromStream(acrylicTint), acrylicBlend.x, acrylicBlend.y, acrylicBlur);
-        glass = acrylicPixel(pos, panel.center, panel.halfSize, panel.radius, panel.scale, acrylic, gl_FragCoord.xy);
+        Acrylic acrylic = Acrylic(materialFromStream(acrylicTint), acrylicBlend.x, acrylicBlend.y, acrylicBlur);
+        pixel = acrylicPixel(pos, panel.center, panel.halfSize, panel.radius, panel.scale, acrylic, gl_FragCoord.xy);
     } else {
-        glass = clamp(glassPixel(pos, panel), 0.0, 1.0);
+        pixel = clamp(glassPixel(pos, panel), 0.0, 1.0);
     }
-    if (wide && glass.a > 0.0) {
-        glass.rgb = glassToSurface(glass.rgb / glass.a) * glass.a;
+    if (wide && pixel.a > 0.0) {
+        pixel.rgb = materialToSurface(pixel.rgb / pixel.a) * pixel.a;
     }
-    fragColor = glass * opacity;
+    fragColor = pixel * opacity;
 }

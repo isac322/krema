@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Krema Contributors
 
-#include "glassprotocol.h"
+#include "materialprotocol.h"
 
 #include <wayland/display.h>
 #include <wayland_server.h>
@@ -19,14 +19,14 @@ namespace krema
 
 namespace
 {
-constexpr int s_version = 2;
+constexpr int s_version = 1;
 // Beyond any output; keeps the arithmetic on hostile input small.
 constexpr double s_maxSize = 32767.0;
 }
 
-void GlassCommit::mergeInto(KWin::RawSurfaceAttachedState *target)
+void MaterialCommit::mergeInto(KWin::RawSurfaceAttachedState *target)
 {
-    auto other = static_cast<GlassCommit *>(target);
+    auto other = static_cast<MaterialCommit *>(target);
     if (shape) {
         other->shape = std::exchange(shape, std::nullopt);
     }
@@ -35,15 +35,15 @@ void GlassCommit::mergeInto(KWin::RawSurfaceAttachedState *target)
     }
 }
 
-GlassSurface::GlassSurface(GlassManager *manager, KWin::SurfaceInterface *surface)
+MaterialSurface::MaterialSurface(MaterialManager *manager, KWin::SurfaceInterface *surface)
     : SurfaceExtension(surface)
     , m_manager(manager)
 {
 }
 
-void GlassSurface::apply(GlassCommit *commit)
+void MaterialSurface::apply(MaterialCommit *commit)
 {
-    const GlassState next{
+    const MaterialState next{
         .shape = std::exchange(commit->shape, std::nullopt).value_or(m_state.shape),
         .material = std::exchange(commit->material, std::nullopt).value_or(m_state.material),
     };
@@ -53,39 +53,39 @@ void GlassSurface::apply(GlassCommit *commit)
     }
 }
 
-void GlassSurface::krema_liquid_glass_v1_destroy_resource(Resource *)
+void MaterialSurface::krema_material_v1_destroy_resource(Resource *)
 {
-    pending->shape = GlassShape{};
-    pending->material = GlassMaterial{};
+    pending->shape = MaterialShape{};
+    pending->material = Material{};
 }
 
-void GlassSurface::krema_liquid_glass_v1_destroy(Resource *resource)
+void MaterialSurface::krema_material_v1_destroy(Resource *resource)
 {
     wl_resource_destroy(resource->handle);
 }
 
-void GlassSurface::krema_liquid_glass_v1_set_panel(Resource *, wl_fixed_t x, wl_fixed_t y, wl_fixed_t width, wl_fixed_t height, wl_fixed_t radius)
+void MaterialSurface::krema_material_v1_set_panel(Resource *, wl_fixed_t x, wl_fixed_t y, wl_fixed_t width, wl_fixed_t height, wl_fixed_t radius)
 {
     const double w = std::clamp(wl_fixed_to_double(width), 0.0, s_maxSize);
     const double h = std::clamp(wl_fixed_to_double(height), 0.0, s_maxSize);
-    pending->shape = GlassShape{
+    pending->shape = MaterialShape{
         .rect = KWin::RectF(wl_fixed_to_double(x), wl_fixed_to_double(y), w, h),
         .radius = std::clamp(wl_fixed_to_double(radius), 0.0, std::min(w, h) / 2.0),
     };
 }
 
-void GlassSurface::krema_liquid_glass_v1_set_material(Resource *, uint32_t appearance, wl_fixed_t diffusion, wl_fixed_t opacity)
+void MaterialSurface::krema_material_v1_set_liquid_glass(Resource *, uint32_t appearance, wl_fixed_t diffusion, wl_fixed_t opacity)
 {
-    pending->material = GlassMaterial{
+    pending->material = Material{
         .opacity = std::clamp(wl_fixed_to_double(opacity), 0.0, 1.0),
         .diffusion = std::clamp(wl_fixed_to_double(diffusion), 0.0, 1.0),
         .light = appearance == appearance_light,
     };
 }
 
-void GlassSurface::krema_liquid_glass_v1_set_acrylic(Resource *, uint32_t tint, wl_fixed_t luminosity, wl_fixed_t color, wl_fixed_t blur, wl_fixed_t opacity)
+void MaterialSurface::krema_material_v1_set_acrylic(Resource *, uint32_t tint, wl_fixed_t luminosity, wl_fixed_t color, wl_fixed_t blur, wl_fixed_t opacity)
 {
-    pending->material = GlassMaterial{
+    pending->material = Material{
         .opacity = std::clamp(wl_fixed_to_double(opacity), 0.0, 1.0),
         .acrylic = true,
         .tint = tint,
@@ -95,22 +95,22 @@ void GlassSurface::krema_liquid_glass_v1_set_acrylic(Resource *, uint32_t tint, 
     };
 }
 
-GlassManager::GlassManager()
+MaterialManager::MaterialManager()
     : QObject(KWin::waylandServer()->display())
 {
     const auto bind = [](wl_client *client, void *data, uint32_t version, uint32_t id) {
-        static_cast<GlassManager *>(data)->add(client, id, int(version));
+        static_cast<MaterialManager *>(data)->add(client, id, int(version));
     };
     m_global = wl_global_create(*KWin::waylandServer()->display(), interface(), s_version, this, bind);
 }
 
-const GlassState *GlassManager::state(KWin::SurfaceInterface *surface) const
+const MaterialState *MaterialManager::state(KWin::SurfaceInterface *surface) const
 {
     const auto it = m_surfaces.find(surface);
     return it == m_surfaces.end() ? nullptr : &it->second->state();
 }
 
-void GlassManager::retire()
+void MaterialManager::retire()
 {
     m_retired = true;
     wl_global_remove(m_global);
@@ -123,10 +123,10 @@ void GlassManager::retire()
     });
 }
 
-void GlassManager::deleteIfUnused()
+void MaterialManager::deleteIfUnused()
 {
     // Bound managers need this object: without it the generated code would
-    // ignore get_glass, and the next request on the missing id kills the client.
+    // ignore get_material, and the next request on the missing id kills the client.
     if (m_unreachable && resourceMap().isEmpty()) {
         // Not in the destructor: at shutdown the display has already freed it.
         wl_global_destroy(m_global);
@@ -134,36 +134,36 @@ void GlassManager::deleteIfUnused()
     }
 }
 
-void GlassManager::krema_liquid_glass_manager_v1_destroy_resource(Resource *)
+void MaterialManager::krema_material_manager_v1_destroy_resource(Resource *)
 {
     deleteIfUnused();
 }
 
-void GlassManager::krema_liquid_glass_manager_v1_destroy(Resource *resource)
+void MaterialManager::krema_material_manager_v1_destroy(Resource *resource)
 {
     wl_resource_destroy(resource->handle);
 }
 
-void GlassManager::krema_liquid_glass_manager_v1_get_glass(Resource *resource, uint32_t id, wl_resource *surfaceResource)
+void MaterialManager::krema_material_manager_v1_get_material(Resource *resource, uint32_t id, wl_resource *surfaceResource)
 {
     KWin::SurfaceInterface *surface = KWin::SurfaceInterface::get(surfaceResource);
     if (m_retired || !surface) {
         // The wrapper leaves an inert object behind when it goes out of scope.
-        QtWaylandServer::krema_liquid_glass_v1 inert(resource->client(), id, resource->version());
+        QtWaylandServer::krema_material_v1 inert(resource->client(), id, resource->version());
         return;
     }
 
-    std::unique_ptr<GlassSurface> &glass = m_surfaces[surface];
-    if (!glass) {
-        glass = std::make_unique<GlassSurface>(this, surface);
+    std::unique_ptr<MaterialSurface> &material = m_surfaces[surface];
+    if (!material) {
+        material = std::make_unique<MaterialSurface>(this, surface);
         connect(surface, &KWin::SurfaceInterface::aboutToBeDestroyed, this, [this, surface]() {
             m_surfaces.erase(surface);
         });
-    } else if (glass->resource()) {
-        wl_resource_post_error(resource->handle, error_glass_exists, "the surface already has a glass object");
+    } else if (material->resource()) {
+        wl_resource_post_error(resource->handle, error_material_exists, "the surface already has a material object");
         return;
     }
-    glass->init(resource->client(), id, resource->version());
+    material->init(resource->client(), id, resource->version());
 }
 
 } // namespace krema

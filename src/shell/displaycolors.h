@@ -18,7 +18,7 @@ struct wp_image_description_info_v1;
 namespace krema
 {
 
-/// The colours of one output, for GlassRenderer. The KWin effect computes the glass
+/// The colours of one output, for MaterialRenderer. The KWin effect computes the material
 /// in the primaries of the display, but KWin streams sRGB. Follows changes, such as
 /// HDR or the night light.
 ///

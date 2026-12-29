@@ -4,8 +4,8 @@
 #include "settingswindow.h"
 
 #include "config/screensettings.h"
-#include "glassbackdrop.h"
 #include "krema.h"
+#include "materialbackdrop.h"
 #include "models/trashmanager.h"
 #include "multidockmanager.h"
 #include "outputordermonitor.h"
@@ -349,7 +349,7 @@ SettingsWindow::SettingsWindow(KremaSettings *settings, QObject *parent)
 
     connect(SystemColors::instance(), &SystemColors::changed, this, &SettingsWindow::updatePanelColors);
     connect(m_settings, &KremaSettings::BorderColorChanged, this, &SettingsWindow::panelColorsChanged);
-    connect(GlassManager::instance(), &GlassManager::drawerChanged, this, &SettingsWindow::glassRefractsChanged);
+    connect(MaterialManager::instance(), &MaterialManager::drawerChanged, this, &SettingsWindow::materialDrawnChanged);
     connect(KWinVersion::instance(), &KWinVersion::answered, this, &SettingsWindow::kwinVersionChanged);
     connect(KWinVersion::instance(), &KWinVersion::answered, this, &SettingsWindow::updateBlur);
 
@@ -587,10 +587,10 @@ void SettingsWindow::updateBlur()
     }
 }
 
-bool SettingsWindow::glassRefracts() const
+bool SettingsWindow::materialDrawn() const
 {
-    const auto drawer = GlassManager::instance()->drawer();
-    return drawer == GlassManager::Drawer::KWin || drawer == GlassManager::Drawer::Krema;
+    const auto drawer = MaterialManager::instance()->drawer();
+    return drawer == MaterialManager::Drawer::KWin || drawer == MaterialManager::Drawer::Krema;
 }
 
 QString SettingsWindow::kwinVersion() const

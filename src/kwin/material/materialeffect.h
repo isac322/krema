@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "glassprotocol.h"
+#include "materialprotocol.h"
 #include "roomy.h"
 
 #include <core/colorspace.h>
@@ -30,12 +30,12 @@ using DrawResult = bool;
 
 /// Texture to render into. KWin's GLTexture::allocate() ignores the format and the
 /// mip levels on OpenGL ES, which is all that KWin uses from 6.8 on.
-class GlassTexture
+class MaterialTexture
 {
 public:
-    GlassTexture(GLenum format, const QSize &size, int levels);
-    ~GlassTexture();
-    Q_DISABLE_COPY_MOVE(GlassTexture)
+    MaterialTexture(GLenum format, const QSize &size, int levels);
+    ~MaterialTexture();
+    Q_DISABLE_COPY_MOVE(MaterialTexture)
 
     void bind() const;
 
@@ -70,15 +70,15 @@ private:
     RoomyPtr<KWin::GLFramebuffer> m_framebuffer;
 };
 
-/// Draws the glass panels that clients describe through krema_liquid_glass_v1
+/// Draws the panels that clients describe through krema_material_v1
 /// below their windows. The optics are in liquid_glass.glsl and acrylic.glsl.
-class LiquidGlassEffect final : public KWin::Effect
+class MaterialEffect final : public KWin::Effect
 {
     Q_OBJECT
 
 public:
-    LiquidGlassEffect();
-    ~LiquidGlassEffect() override;
+    MaterialEffect();
+    ~MaterialEffect() override;
 
     static bool supported();
 
@@ -103,22 +103,22 @@ private:
     /// Render data of one window on one view; views differ in scale and colours.
     struct View {
         // Copy of what is behind the panel, updated where the screen changes.
-        std::unique_ptr<GlassTexture> backdrop;
+        std::unique_ptr<MaterialTexture> backdrop;
         // The same with a texel per logical pixel, in the encoded colours of the
         // display, ever more blurred from level to level.
-        std::unique_ptr<GlassTexture> pyramid;
+        std::unique_ptr<MaterialTexture> pyramid;
 
         std::shared_ptr<KWin::ColorDescription> renderColor; // what the rest was made for
         std::shared_ptr<KWin::ColorDescription> targetColor;
-        std::shared_ptr<KWin::ColorDescription> glassColor;
+        std::shared_ptr<KWin::ColorDescription> materialColor;
         std::shared_ptr<KWin::ColorDescription> tintColor; // sRGB
         // Encoded values of the target are divided by this to get targetColor.
         float whiteLevel = 1.0f;
-        QMatrix4x4 targetToGlass;
+        QMatrix4x4 targetToMaterial;
     };
 
     struct Window {
-        GlassState state;
+        MaterialState state;
         RoomyPtr<KWin::BackgroundEffectItem> item;
         std::unordered_map<KWin::RenderView *, View> views;
     };
@@ -131,12 +131,12 @@ private:
     void uncoverNewBackdrop(KWin::EffectWindow *w, KWin::WindowPrePaintData &data);
     static bool allocate(View &view, GLenum format, const QSize &backdrop, const QSize &pyramid, int levels);
     static void updateColors(View &view, const std::shared_ptr<KWin::ColorDescription> &target);
-    void drawGlass(const KWin::RenderTarget &renderTarget,
-                   const KWin::RenderViewport &viewport,
-                   KWin::EffectWindow *w,
-                   int mask,
-                   const KWin::Region &deviceRegion,
-                   const KWin::WindowPaintData &data);
+    void drawMaterial(const KWin::RenderTarget &renderTarget,
+                      const KWin::RenderViewport &viewport,
+                      KWin::EffectWindow *w,
+                      int mask,
+                      const KWin::Region &deviceRegion,
+                      const KWin::WindowPaintData &data);
 
     struct {
         std::unique_ptr<KWin::GLShader> shader;
@@ -173,14 +173,14 @@ private:
         int acrylicTint;
         int acrylicBlend;
         int acrylicBlur;
-    } m_glassPass;
+    } m_materialPass;
 
     std::unordered_map<KWin::EffectWindow *, Window> m_windows;
     KWin::RenderView *m_currentView = nullptr;
     // Backdrops that the current view has no copy of yet, in logical coordinates.
     KWin::RectF m_newBackdrop;
     // Gone before the effect when KWin shuts down.
-    QPointer<GlassManager> m_manager;
+    QPointer<MaterialManager> m_manager;
 };
 
 } // namespace krema

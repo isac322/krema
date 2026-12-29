@@ -1,24 +1,29 @@
-# Liquid Glass
+# Krema's KWin effect: Liquid Glass and Acrylic
 
 > Verified against the sources of KWin 6.3.6 to 6.8.4 and the development packages of the distributions Krema supports,
 > December 2026. File and line references are to KWin 6.8.4.
 
-The Liquid Glass panel style looks like the Dock of macOS 27. The optics are in `src/qml/shaders/liquid_glass.glsl`, which
-everything that draws the glass shares.
+Two panel styles show what is behind the dock in a way that KWin's blur cannot. The code calls them materials, and names with
+`material` stand for both:
 
-The Acrylic style ([kwindow-effects.md](kwindow-effects.md#acrylic)) takes the same way: the same effect, the same renderer and
-the same blur pyramid, with `acrylic.glsl` in place of the optics. Everything below about who draws, the protocol and the
-supported versions applies to both.
+- **Liquid Glass** looks like the Dock of macOS 27. Its optics are in `src/qml/shaders/liquid_glass.glsl`, which everything that
+  draws the glass shares. Names with `glass` are only about this style.
+- **Acrylic** looks like that of Windows 11 ([kwindow-effects.md](kwindow-effects.md#acrylic)), with `acrylic.glsl` in place of the
+  optics.
 
-## Who draws the glass
+Both take the same way: the same effect, the same renderer and the same blur pyramid. Everything below about who draws, the
+protocol and the supported versions applies to both, also where it says glass.
+
+## Who draws the panel
 
 A Wayland client cannot read what is behind its surface, and KWin only offers it blur, contrast and frost
-([kwindow-effects.md](kwindow-effects.md)). Glass has to bend the backdrop. `GlassManager::drawer()` picks the first that works:
+([kwindow-effects.md](kwindow-effects.md)). Glass has to bend the backdrop, and Acrylic has a blur of its own.
+`MaterialManager::drawer()` picks the first that works:
 
 | | Drawn by | Needs | Used |
 |---|---|---|---|
-| 1 | `krema_liquidglass`, a C++ effect inside KWin (`src/kwin/liquidglass/`) | KWin 6.6.4 to 6.8.x, the effect built for this minor version | normally |
-| 2 | Krema (`src/shell/glassrenderer.cpp`), from a PipeWire stream of the screen | KWin 6.6 or newer with OpenGL, PipeWire | after an update to the next KWin minor version until the rebuild, with a newer KWin, in the Flatpak |
+| 1 | `krema_material`, a C++ effect inside KWin (`src/kwin/material/`) | KWin 6.6.4 to 6.8.x, the effect built for this minor version | normally |
+| 2 | Krema (`src/shell/materialrenderer.cpp`), from a PipeWire stream of the screen | KWin 6.6 or newer with OpenGL, PipeWire | after an update to the next KWin minor version until the rebuild, with a newer KWin, in the Flatpak |
 | 3 | KWin's blur with `glassOverlay()` above it: the colours and the rim, but no lens. Acrylic: with its tint above it | | older KWin, QPainter, no PipeWire |
 
 Both 1 and 2 draw below the surface of the dock, and their pictures are the same to within 1/255 apart from single pixels. They
@@ -29,7 +34,7 @@ change over while the dock is shown.
 - `zkde_screencast_unstable_v1.stream_region` streams a part of the screen. **KWin leaves out the windows of the process that
   asks** (`plugins/screencast/filteredsceneview.cpp`, since 6.6.0), so the dock does not see itself. This is not in the
   protocol's description. `org_kde_plasma_window_management` got its `exclude_from_capture` state (version 20) in the same
-  release, which is how `GlassRenderer::isSupported()` knows. Krema's own Settings do not show in the glass either.
+  release, which is how `MaterialRenderer::isSupported()` knows. Krema's own Settings do not show in the glass either.
 - **The glass has a surface of its own**, a subsurface below the dock. The dock's surface is as wide as the screen: to redraw it
   for every change behind it costs as much as the glass.
 - A subsurface follows its parent only on request. For a new panel size it is made synchronous, drawn, and committed before the
@@ -43,9 +48,9 @@ change over while the dock is shown.
   another picture after a pause does not help: with three buffers it uses up the one that the next change needs.
 - **A gap in the sequence numbers counts as damage everywhere.** Under load PipeWire drops pictures between KWin and Krema. The
   next picture shows what the lost one changed, but its own damage can be empty.
-- KWin rounds the position of a window and that of a subsurface in it to device pixels separately. `paintGlass()` does the same.
+- KWin rounds the position of a window and that of a subsurface in it to device pixels separately. `paintMaterial()` does the same.
 - **The stream is sRGB on every output.** `DisplayColors` reads the primaries of the output with `wp_color_manager_v1`, so that
-  `glass_colors.glsl` can do what the effect does (see "Colour space"). The surface of the glass is tagged with the primaries of
+  `material_colors.glsl` can do what the effect does (see "Colour space"). The surface of the glass is tagged with the primaries of
   the display and a black of 0. In BT.2020, eight bits are too few for saturated colours. With the black of sRGB, KWin darkens
   translucent pixels.
 - Two differences to the effect remain, because the stream does not have them: HDR and wide-gamut content behind the dock is
@@ -54,7 +59,7 @@ change over while the dock is shown.
 - libepoxy opens `libGLESv2.so.2` when the first function is called, and ends the process without it. No tool that finds the
   dependencies of a package sees this: the packaging files name the library, and `startGl()` checks for it first.
 - Do not use `pw_loop_invoke()`. It returns early when two threads call it at once, and it runs the job in the calling thread
-  while the loop has not started. Every dock has a render thread, and each calls into the one glass thread.
+  while the loop has not started. Every dock has a render thread, and each calls into the one material thread.
 
 Cost on an AMD Raphael iGPU at 2200 MHz, 60 Hz, a moving window behind a dock with four icons, over a transparent dock:
 
@@ -68,14 +73,14 @@ With a still backdrop, all of them cost nothing.
 
 ## Protocol
 
-`src/protocols/krema-liquid-glass-v1.xml` is private to Krema and its effect.
+`src/protocols/krema-material-v1.xml` is private to Krema and its effect.
 
-- `krema_liquid_glass_manager_v1` is a global that exists while the effect is loaded. Its arrival and removal tell Krema
+- `krema_material_manager_v1` is a global that exists while the effect is loaded. Its arrival and removal tell Krema
   which way to draw. There is no polling and no timer.
-- `krema_liquid_glass_v1` belongs to one `wl_surface`. `set_panel` gives the geometry and the corner radius, `set_material`
-  the light or dark appearance, the diffusion and the opacity. `set_acrylic`, new in version 2, makes the panel Acrylic instead.
+- `krema_material_v1` belongs to one `wl_surface`. `set_panel` gives the geometry and the corner radius. `set_liquid_glass`
+  makes it Liquid Glass and gives the light or dark appearance, the diffusion and the opacity; `set_acrylic` makes it Acrylic.
 - **KWin keeps the effect of an earlier Krema until the next login** after an update of the package. An unknown request would
-  end Krema's connection, so `GlassManager` does not use a global older than `GlassExtension::s_neededVersion` and Krema draws
+  end Krema's connection, so `MaterialManager` does not use a global older than `MaterialExtension::s_neededVersion` and Krema draws
   itself until then. Raise it with every new request.
 - The state is double-buffered with `wl_surface.commit`, so the glass and the icons move in the same frame. In KWin this is
   `SurfaceExtension<Self, State>` (`wayland/surface.h`). The `committed` signal comes too late for it.
@@ -97,7 +102,7 @@ as GLSL 1.40 and as GLSL ES 3.00.
 
 `find_package(KWin)` needs the Vulkan headers and loader from 6.7 on, and no distribution's KWin development package pulls
 them in. If KWin is not found or not supported, CMake prints a status line and builds Krema without the effect.
-`KREMA_LIQUID_GLASS=ON`, which the packages use, makes it an error if KWin is supported and only its dependencies are missing. `OFF`
+`KREMA_MATERIAL_EFFECT=ON`, which the packages use, makes it an error if KWin is supported and only its dependencies are missing. `OFF`
 leaves the effect out on purpose.
 
 ## Another build in a running KWin
@@ -108,7 +113,7 @@ KWin never lets go of an effect that it has loaded once: after `unloadEffect` th
   build that came first, whose uniforms do not fit.
 - **The library** is found by its path. A new file at the path of an old one is not read; KWin gets the old code again. To
   try a build without a new login, install it at a path that this KWin has not loaded yet and make
-  `krema_liquidglass_<version>.so` a symbolic link to it. Qt resolves the link.
+  `krema_material_<version>.so` a symbolic link to it. Qt resolves the link.
 
 ## One file per patch release
 
@@ -118,12 +123,12 @@ a warning (`effect/effectloader.cpp:299`). It does not crash. KWin promises no b
 the plugin to a patch release: what the effect uses is the same in all of them.
 
 So a build makes one plugin for each patch release of the KWin minor version that it finds, up to `.15`, from the same objects:
-`krema_liquidglass_6_8_0.so`, `krema_liquidglass_6_8_1.so` and so on. The ID of an effect is its file name, and
-`GlassManager` asks KWin for the one that fits:
+`krema_material_6_8_0.so`, `krema_material_6_8_1.so` and so on. The ID of an effect is its file name, and
+`MaterialManager` asks KWin for the one that fits:
 
 ```
 org.kde.KWin  /KWin     org.kde.KWin.supportInformation()                               -> "... KWin version: 6.8.4 ..."
-org.kde.KWin  /Effects  org.kde.kwin.Effects.loadEffect("krema_liquidglass_6_8_4")      -> bool
+org.kde.KWin  /Effects  org.kde.kwin.Effects.loadEffect("krema_material_6_8_4")      -> bool
 ```
 
 - **A new KWin patch release needs no rebuild, a new minor version does.** Until then Krema draws the glass itself. Ubuntu,
@@ -236,7 +241,7 @@ PY
 tools/qa-session/qa-session down glass
 ```
 
-1. `effects()` must list `krema_liquidglass_` with the version of KWin. If it does not, KWin refused the plugin: rebuild it for the
+1. `effects()` must list `krema_material_` with the version of KWin. If it does not, KWin refused the plugin: rebuild it for the
    installed KWin.
 2. Compare the middle of the panel with the reference pixels over solid colours, in a light and a dark colour scheme.
 3. Look at the edges over stripes and over a photo, at scales 1, 1.5 and 2 and on each screen edge.
@@ -248,7 +253,7 @@ tools/qa-session/qa-session down glass
    and draw the scene into a target with that `ColorDescription`. A screenshot does not show them: KWin takes it in sRGB.
 7. Compare `gpu_time()` with another style, both idle and while the pointer moves over the dock.
 
-Automated: `tests/kwin/test_liquid_glass.cpp` (effect, Krema's renderer, change-over) and
+Automated: `tests/kwin/test_material.cpp` (effect, Krema's renderer, change-over) and
 `tests/appium/test_06_settings.py::test_set_liquid_glass_applies_live` (Settings and dock). Scenario: SET-036 in
 `tests/e2e/scenarios/06-settings.md`.
 

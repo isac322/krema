@@ -22,8 +22,8 @@ layout(std140, binding = 0) uniform buf {
 };
 
 // The overlay does not see the backdrop.
-vec3 glassBlurred(vec2 pos, float level) { return vec3(0.0); }
-vec3 glassSharp(vec2 pos) { return vec3(0.0); }
+vec3 backdropBlurred(vec2 pos, float level) { return vec3(0.0); }
+vec3 backdropSharp(vec2 pos) { return vec3(0.0); }
 
 #include "liquid_glass.glsl"
 

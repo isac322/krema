@@ -5,7 +5,7 @@
 // SPDX-FileCopyrightText: 2026 Krema Contributors
 
 // Liquid Glass over a picture that Krema has itself, for the settings previews.
-// The KWin effect (src/kwin/liquidglass) draws the real one.
+// The KWin effect (src/kwin/material) draws the real one.
 
 layout(location = 0) in vec2 qt_TexCoord0;
 layout(location = 0) out vec4 fragColor;
@@ -38,13 +38,13 @@ vec2 backdropUv(vec2 pos) { return 0.5 + pos * unit / backdropSize; }
 
 // As wide a blur as `level` of the effect's pyramid, which has a variance of
 // 1.45 * 4^level - 1.2 dock pixels.
-vec3 glassBlurred(vec2 pos, float level)
+vec3 backdropBlurred(vec2 pos, float level)
 {
     float variance = 1.4525 * exp2(2.0 * floor(level)) * (1.0 + 3.0 * fract(level)) - 1.2;
     return previewBlur(backdropUv(pos), backdropTexels, variance * deviceScale * deviceScale);
 }
 
-vec3 glassSharp(vec2 pos) { return textureLod(backdrop, backdropUv(pos), 0.0).rgb; }
+vec3 backdropSharp(vec2 pos) { return textureLod(backdrop, backdropUv(pos), 0.0).rgb; }
 
 #include "liquid_glass.glsl"
 

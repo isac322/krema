@@ -108,7 +108,7 @@ SettingsPage {
         DockSettings.backgroundStyle = style
     }
     /// The dock has only KWin's blur, which stands in for Acrylic and Liquid Glass.
-    readonly property bool effectMissing: DockSettings.backgroundStyle >= 3 && !SettingsWindow.glassRefracts && !effectGrace.running
+    readonly property bool effectMissing: DockSettings.backgroundStyle >= 3 && !SettingsWindow.materialDrawn && !effectGrace.running
     // KWin loads the effect only once the style is chosen: the page waits
     // before it says that it is missing, instead of flickering until it has
     // arrived.
@@ -188,7 +188,7 @@ SettingsPage {
 
                 MiniDock {
                     id: dock
-                    glassRefracts: !page.effectMissing
+                    materialDrawn: !page.effectMissing
                     unit: scene.unit
                     edge: scene.edge
                     backdrop: scene.backdrop
@@ -456,7 +456,7 @@ SettingsPage {
             }
             MiniDock {
                 id: tileDock
-                glassRefracts: !page.effectMissing
+                materialDrawn: !page.effectMissing
 
                 // Clears the checkmark in the tile's corner.
                 readonly property real margin: Kirigami.Units.gridUnit * 1.1

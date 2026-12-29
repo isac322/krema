@@ -44,12 +44,12 @@ add_library(krema_lib STATIC
     shell/dockview.cpp
     shell/draglayer.h
     shell/draglayer.cpp
-    shell/glassbackdrop.h
-    shell/glassbackdrop.cpp
+    shell/materialbackdrop.h
+    shell/materialbackdrop.cpp
     shell/displaycolors.h
     shell/displaycolors.cpp
-    shell/glassrenderer.h
-    shell/glassrenderer.cpp
+    shell/materialrenderer.h
+    shell/materialrenderer.cpp
     shell/dockvisibilitycontroller.h
     shell/dockvisibilitycontroller.cpp
     shell/edgetrigger.h
@@ -155,12 +155,12 @@ set_source_files_properties(app/application.cpp PROPERTIES COMPILE_DEFINITIONS "
 # vendored because upstream treats the protocol as a DE implementation
 # detail and does not install it. qt6_generate_* emits both the C
 # marshalling layer (wayland-*-protocol.c) and the C++ wrapper.
-# krema_liquid_glass_v1: Krema's own, between the dock and its KWin effect.
-# The others are for GlassRenderer, vendored so that a few files do not take more
+# krema_material_v1: Krema's own, between the dock and its KWin effect.
+# The others are for MaterialRenderer, vendored so that a few files do not take more
 # build dependencies.
 qt6_generate_wayland_protocol_client_sources(krema_lib
     FILES ${CMAKE_CURRENT_SOURCE_DIR}/protocols/kde-output-order-v1.xml
-          ${CMAKE_CURRENT_SOURCE_DIR}/protocols/krema-liquid-glass-v1.xml
+          ${CMAKE_CURRENT_SOURCE_DIR}/protocols/krema-material-v1.xml
           ${CMAKE_CURRENT_SOURCE_DIR}/protocols/color-management-v1.xml
           ${CMAKE_CURRENT_SOURCE_DIR}/protocols/viewporter.xml
           ${CMAKE_CURRENT_SOURCE_DIR}/protocols/zkde-screencast-unstable-v1.xml

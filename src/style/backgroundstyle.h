@@ -36,7 +36,7 @@ enum class BorderColorSource : int {
 /// Compositor effect region of a rounded panel without a border.
 QRegion computePanelRegion(const QRect &panel, int cornerRadius);
 
-/// Compositor effect region of the @p fill inside a panel border or of a glass
+/// Compositor effect region of the @p fill inside a panel border or of a Liquid Glass
 /// panel, in logical pixels. Rounded inward everywhere: nothing under the border
 /// or outside the glass is included.
 QRegion computeInnerRegion(const QRectF &fill, qreal cornerRadius);
@@ -53,7 +53,7 @@ QColor computeBorderColor(BorderColorSource source, const QString &customColorHe
 /// @param useSystemColor If true (Tinted), use system Header color instead of tintColorHex
 QColor computeBackgroundColor(BackgroundStyleType type, const QString &tintColorHex, qreal opacity, bool useAccentColor = false, bool useSystemColor = false);
 
-/// Whether the panel is drawn from what is behind it (see GlassManager).
+/// Whether the panel is drawn from what is behind it (see MaterialManager).
 bool styleReadsBackdrop(BackgroundStyleType type);
 
 /// How much of its opacity Acrylic also gives to the hue and saturation of the
@@ -62,8 +62,8 @@ bool styleReadsBackdrop(BackgroundStyleType type);
 qreal acrylicColorRatio(bool useAccentColor);
 
 /// Whether the given style uses KWin's blur behind.
-/// @param glassDrawn Liquid Glass and Acrylic are drawn, by KWin or by Krema, with a blur of their own
-bool styleUsesBlur(BackgroundStyleType type, bool glassDrawn = false);
+/// @param materialDrawn Liquid Glass and Acrylic are drawn, by KWin or by Krema, with a blur of their own
+bool styleUsesBlur(BackgroundStyleType type, bool materialDrawn = false);
 
 /// Whether the given style is available on this system.
 bool isStyleAvailable(BackgroundStyleType type);

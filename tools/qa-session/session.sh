@@ -39,7 +39,7 @@ gdbus call --session --dest org.a11y.Bus --object-path /org/a11y/bus --method or
 
 kwin_env=(QT_LOGGING_RULES="js.info=true;kwin_scripting.info=true")
 [ -n "$QA_KWIN_PLUGINS" ] && kwin_env+=(QT_PLUGIN_PATH="$QA_KWIN_PLUGINS${QT_PLUGIN_PATH:+:$QT_PLUGIN_PATH}")
-# KWin streams windows and the screen through it: previews, and Krema's own glass.
+# KWin streams windows and the screen through it: previews, and the Acrylic and Liquid Glass that Krema draws.
 pipewire >"$out/pipewire.log" 2>&1 &
 for _ in $(seq 50); do
     [ -S "$XDG_RUNTIME_DIR/pipewire-0" ] && break

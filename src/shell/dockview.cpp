@@ -6,8 +6,8 @@
 #include "config/screensettings.h"
 #include "dockvisibilitycontroller.h"
 #include "draglayer.h"
-#include "glassbackdrop.h"
 #include "krema.h"
+#include "materialbackdrop.h"
 #include "models/taskiconprovider.h"
 #include "platform/dragfiles.h"
 #include "platform/kwinpanelwatcher.h"
@@ -84,21 +84,21 @@ DockView::DockView(std::unique_ptr<DockPlatform> platform, KremaSettings *settin
     : QQuickView((WholeGc(), parent)) // alive until QQuickView has made its engine
     , m_platform(std::move(platform))
     , m_hider(new WindowHider(this))
-    , m_glass(new GlassBackdrop(this))
+    , m_material(new MaterialBackdrop(this))
     , m_settings(settings)
 {
     setColor(Qt::transparent);
-    connect(SystemColors::instance(), &SystemColors::changed, this, &DockView::updateGlassMaterial);
+    connect(SystemColors::instance(), &SystemColors::changed, this, &DockView::updateMaterial);
     connect(SystemColors::instance(), &SystemColors::changed, this, &DockView::glassLightChanged);
-    connect(m_glass, &GlassBackdrop::belowChanged, this, &DockView::glassBelowChanged);
-    connect(GlassManager::instance(), &GlassManager::drawerChanged, this, [this] {
-        if (hasGlass()) {
-            updateGlassPlace();
+    connect(m_material, &MaterialBackdrop::belowChanged, this, &DockView::materialBelowChanged);
+    connect(MaterialManager::instance(), &MaterialManager::drawerChanged, this, [this] {
+        if (hasMaterial()) {
+            updateMaterialPlace();
             updateCompositorEffects();
         }
     });
-    connect(this, &QWindow::widthChanged, this, &DockView::updateGlassPlace);
-    connect(this, &QWindow::heightChanged, this, &DockView::updateGlassPlace);
+    connect(this, &QWindow::widthChanged, this, &DockView::updateMaterialPlace);
+    connect(this, &QWindow::heightChanged, this, &DockView::updateMaterialPlace);
     connect(SystemColors::instance(), &SystemColors::changed, this, &DockView::backgroundColorChanged);
     connect(SystemColors::instance(), &SystemColors::changed, this, &DockView::borderColorChanged);
     setResizeMode(QQuickView::SizeRootObjectToView);
@@ -190,7 +190,7 @@ void DockView::initialize(QAbstractItemModel *tasksModel,
         }
         return;
     }
-    m_glass->setPanelItem(rootObject()->findChild<QQuickItem *>(QStringLiteral("dockBackground")));
+    m_material->setPanelItem(rootObject()->findChild<QQuickItem *>(QStringLiteral("dockBackground")));
 
     // Set initial window size, for the row the QML just reported
     fitIcons();
@@ -300,19 +300,19 @@ bool DockView::glassLight() const
     return SystemColors::isLight();
 }
 
-bool DockView::hasGlass() const
+bool DockView::hasMaterial() const
 {
     return styleReadsBackdrop(static_cast<BackgroundStyleType>(backgroundStyleType()));
 }
 
-bool DockView::glassBelow() const
+bool DockView::materialBelow() const
 {
-    return m_glass->isBelow();
+    return m_material->isBelow();
 }
 
-void DockView::updateGlassMaterial()
+void DockView::updateMaterial()
 {
-    GlassLook look;
+    MaterialLook look;
     look.diffusion = m_settings->glassDiffusion();
     look.light = glassLight();
     qreal inset = 0;
@@ -328,25 +328,25 @@ void DockView::updateGlassMaterial()
             inset = 0.5 / devicePixelRatio();
         }
     }
-    m_glass->setLook(look, inset);
+    m_material->setLook(look, inset);
 }
 
-void DockView::updateGlassPlace()
+void DockView::updateMaterialPlace()
 {
-    const bool needed = hasGlass() && GlassManager::instance()->drawer() == GlassManager::Drawer::Krema && screen();
+    const bool needed = hasMaterial() && MaterialManager::instance()->drawer() == MaterialManager::Drawer::Krema && screen();
     if (!needed) {
         if (m_placeWatcher) {
-            disconnect(m_placeWatcher.get(), &KWinPanelWatcher::panelsChanged, this, &DockView::updateGlassPlace);
+            disconnect(m_placeWatcher.get(), &KWinPanelWatcher::panelsChanged, this, &DockView::updateMaterialPlace);
             m_placeWatcher.reset();
         }
         return;
     }
     if (!m_placeWatcher) {
         m_placeWatcher = KWinPanelWatcher::acquire();
-        connect(m_placeWatcher.get(), &KWinPanelWatcher::panelsChanged, this, &DockView::updateGlassPlace);
+        connect(m_placeWatcher.get(), &KWinPanelWatcher::panelsChanged, this, &DockView::updateMaterialPlace);
     }
 
-    GlassBackdrop::Place place;
+    MaterialBackdrop::Place place;
     const QRect dock = m_placeWatcher->output(screen()->name()).dock;
     if (dock.size() == size()) {
         place.origin = dock.topLeft();
@@ -379,7 +379,7 @@ void DockView::updateGlassPlace()
         const ZoomCurve &curve = zoomCurveFor(m_settings->zoomShape(), m_settings->zoomCurve());
         place.growth = maxZoomGrowth(iconSize(), maxZoomFactor(), m_settings->zoomSpreadFactor(), curve);
     }
-    m_glass->setPlace(place);
+    m_material->setPlace(place);
 }
 
 qreal DockView::displayedEdgeDistance() const
@@ -925,7 +925,7 @@ void DockView::updateSize()
     // when the dock is measured past existing panels.
     const int exclusiveZone = krema::screenReserveDepth(iconSize, s_padding, floatingPadding(), m_panelInset.reserved);
     m_platform->setExclusiveZone(m_settings->reserveScreenSpace() ? exclusiveZone : 0);
-    updateGlassPlace();
+    updateMaterialPlace();
     Q_EMIT shadowOverflowChanged();
 
     if (m_appliedZoomFactor != maxZoom) {
@@ -1079,14 +1079,14 @@ bool DockView::blursFill() const
 
 bool DockView::blursBehind() const
 {
-    return styleUsesBlur(static_cast<BackgroundStyleType>(backgroundStyleType()), GlassManager::instance()->drawer() != GlassManager::Drawer::Nobody);
+    return styleUsesBlur(static_cast<BackgroundStyleType>(backgroundStyleType()), MaterialManager::instance()->drawer() != MaterialManager::Drawer::Nobody);
 }
 
 void DockView::applyBackgroundStyle()
 {
-    updateGlassMaterial();
-    updateGlassPlace();
-    m_glass->setEnabled(hasGlass());
+    updateMaterial();
+    updateMaterialPlace();
+    m_material->setEnabled(hasMaterial());
     updateCompositorEffects();
     Q_EMIT backgroundColorChanged();
     Q_EMIT backgroundStyleTypeChanged();
@@ -1095,7 +1095,7 @@ void DockView::applyBackgroundStyle()
 void DockView::updateBackgroundRegion()
 {
     // Runs on every frame of the zoom animation. The other styles have no
-    // compositor effect that follows the panel, GlassBackdrop moves the glass,
+    // compositor effect that follows the panel, MaterialBackdrop moves the material,
     // and setFillRect() has updated a region that is the fill.
     if (!blursFill() && blursBehind()) {
         updateCompositorEffects();

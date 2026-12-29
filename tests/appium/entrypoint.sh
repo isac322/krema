@@ -114,8 +114,8 @@ else
     fi
     # Krema's KWin effect, which CMake leaves out when it does not support the
     # image's KWin. Asked after the build above, which updated the targets.
-    if cmake --build /build --target help | grep -q '^krema_liquidglass:'; then
-        if ! cmake --build /build --target krema_liquidglass >>/artifacts/krema-build.log 2>&1; then
+    if cmake --build /build --target help | grep -q '^krema_material:'; then
+        if ! cmake --build /build --target krema_material >>/artifacts/krema-build.log 2>&1; then
             tail -n 80 /artifacts/krema-build.log
             exit 1
         fi

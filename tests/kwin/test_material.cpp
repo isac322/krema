@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Krema Contributors
 
-// The Liquid Glass panel as KWin's effect draws it, read back from KWin's own
+// Liquid Glass and Acrylic as KWin's effect draws them, read back from KWin's own
 // screenshots, and what the dock does when the effect comes and goes.
 //
 // Must run under run-with-kwin.sh with KREMA_TEST_KWIN_PLUGINS pointing at the
@@ -21,11 +21,11 @@
 #include "platform/kwinversion.h"
 #include "shell/dockshell.h"
 #include "shell/dockview.h"
-#include "shell/glassbackdrop.h"
+#include "shell/materialbackdrop.h"
 #include "shell/multidockmanager.h"
 #include "style/backgroundstyle.h"
 #include "style/systemcolors.h"
-#include "wayland-krema-liquid-glass-v1-client-protocol.h"
+#include "wayland-krema-material-v1-client-protocol.h"
 
 #include <KAboutData>
 #include <KConfigGroup>
@@ -89,30 +89,30 @@ const QVersionNumber &kwinVersion()
     return version;
 }
 
-bool glassEffect(const QString &method)
+bool materialEffect(const QString &method)
 {
-    return krema::test::kwinEffect(method, krema::GlassManager::effectName(kwinVersion()));
+    return krema::test::kwinEffect(method, krema::MaterialManager::effectName(kwinVersion()));
 }
 
-void requireGlassEffect()
+void requireMaterialEffect()
 {
-    if (glassEffect(u"isEffectSupported"_s)) {
+    if (materialEffect(u"isEffectSupported"_s)) {
         return;
     }
     // Blur needs OpenGL too: with it, KWin has no reason to refuse the plugin.
     const QString plugin =
-        qEnvironmentVariable("KREMA_TEST_KWIN_PLUGINS") + u"/kwin/effects/plugins/"_s + krema::GlassManager::effectName(kwinVersion()) + u".so"_s;
+        qEnvironmentVariable("KREMA_TEST_KWIN_PLUGINS") + u"/kwin/effects/plugins/"_s + krema::MaterialManager::effectName(kwinVersion()) + u".so"_s;
     if (QFileInfo::exists(plugin) && krema::test::kwinEffect(u"isEffectSupported"_s, u"blur"_s)) {
         FAIL("KWin refuses the effect that was built");
     }
     SKIP("The effect was not built, or KWin does not render with OpenGL");
 }
 
-void loadGlassEffect()
+void loadMaterialEffect()
 {
-    requireGlassEffect();
-    if (!glassEffect(u"isEffectLoaded"_s)) {
-        REQUIRE(glassEffect(u"loadEffect"_s));
+    requireMaterialEffect();
+    if (!materialEffect(u"isEffectLoaded"_s)) {
+        REQUIRE(materialEffect(u"loadEffect"_s));
     }
 }
 
@@ -283,7 +283,7 @@ public:
     ~Globals()
     {
         wl_compositor_destroy(compositor);
-        krema_liquid_glass_manager_v1_destroy(manager);
+        krema_material_manager_v1_destroy(manager);
     }
     Globals(const Globals &) = delete;
     Globals &operator=(const Globals &) = delete;
@@ -295,7 +295,7 @@ public:
     }
 
     wl_compositor *compositor = nullptr;
-    krema_liquid_glass_manager_v1 *manager = nullptr;
+    krema_material_manager_v1 *manager = nullptr;
 
 private:
     static void add(void *data, wl_registry *registry, uint32_t name, const char *interface, uint32_t)
@@ -303,8 +303,8 @@ private:
         auto *self = static_cast<Globals *>(data);
         if (qstrcmp(interface, wl_compositor_interface.name) == 0) {
             self->compositor = static_cast<wl_compositor *>(wl_registry_bind(registry, name, &wl_compositor_interface, 1));
-        } else if (qstrcmp(interface, krema_liquid_glass_manager_v1_interface.name) == 0) {
-            self->manager = static_cast<krema_liquid_glass_manager_v1 *>(wl_registry_bind(registry, name, &krema_liquid_glass_manager_v1_interface, 2));
+        } else if (qstrcmp(interface, krema_material_manager_v1_interface.name) == 0) {
+            self->manager = static_cast<krema_material_manager_v1 *>(wl_registry_bind(registry, name, &krema_material_manager_v1_interface, 1));
         }
     }
     static void remove(void *, wl_registry *, uint32_t)
@@ -328,15 +328,15 @@ Connection connectToKWin()
     return {wl_display_connect(nullptr), &wl_display_disconnect};
 }
 
-/// A transparent window with a glass panel in its middle.
-class GlassWindow : public SolidWindow
+/// A transparent window with a panel of Liquid Glass in its middle.
+class MaterialWindow : public SolidWindow
 {
 public:
     // The size and corners of a Dock, away from the edges of the surface.
     static constexpr QRect kPanel{20, 20, 300, 80};
     static constexpr double kRadius = 22;
 
-    GlassWindow(const Globals &globals, krema_liquid_glass_v1_appearance appearance)
+    MaterialWindow(const Globals &globals, krema_material_v1_appearance appearance)
         : SolidWindow(Qt::transparent)
     {
         resize(kPanel.width() + 40, kPanel.height() + 40);
@@ -345,20 +345,20 @@ public:
                   QMargins(100, 100, 0, 0));
         auto *surface = static_cast<wl_surface *>(QGuiApplication::platformNativeInterface()->nativeResourceForWindow(QByteArrayLiteral("surface"), this));
         REQUIRE(surface);
-        glass = krema_liquid_glass_manager_v1_get_glass(globals.manager, surface);
-        krema_liquid_glass_v1_set_material(glass, appearance, wl_fixed_from_double(0.5), wl_fixed_from_double(1));
-        setPanel(glass);
+        material = krema_material_manager_v1_get_material(globals.manager, surface);
+        krema_material_v1_set_liquid_glass(material, appearance, wl_fixed_from_double(0.5), wl_fixed_from_double(1));
+        setPanel(material);
         update();
     }
 
-    static void setPanel(krema_liquid_glass_v1 *glass)
+    static void setPanel(krema_material_v1 *material)
     {
-        krema_liquid_glass_v1_set_panel(glass,
-                                        wl_fixed_from_int(kPanel.x()),
-                                        wl_fixed_from_int(kPanel.y()),
-                                        wl_fixed_from_int(kPanel.width()),
-                                        wl_fixed_from_int(kPanel.height()),
-                                        wl_fixed_from_double(kRadius));
+        krema_material_v1_set_panel(material,
+                                    wl_fixed_from_int(kPanel.x()),
+                                    wl_fixed_from_int(kPanel.y()),
+                                    wl_fixed_from_int(kPanel.width()),
+                                    wl_fixed_from_int(kPanel.height()),
+                                    wl_fixed_from_double(kRadius));
     }
 
     [[nodiscard]] QRect onScreen() const
@@ -366,7 +366,7 @@ public:
         return {screen()->geometry().topLeft() + QPoint(100, 100), size()};
     }
 
-    krema_liquid_glass_v1 *glass = nullptr; // destroyed by the test
+    krema_material_v1 *material = nullptr; // destroyed by the test
 };
 
 struct App {
@@ -422,9 +422,9 @@ void pinLauncher()
 {
     const QString dir = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + u"/applications"_s;
     REQUIRE(QDir().mkpath(dir));
-    QFile desktop(dir + u"/krema-glass.desktop"_s);
+    QFile desktop(dir + u"/krema-material.desktop"_s);
     REQUIRE(desktop.open(QIODevice::WriteOnly));
-    desktop.write("[Desktop Entry]\nType=Application\nName=Krema Glass\nExec=true\nIcon=application-x-executable\n");
+    desktop.write("[Desktop Entry]\nType=Application\nName=Krema Material\nExec=true\nIcon=application-x-executable\n");
     desktop.close();
     QProcess::execute(u"kbuildsycoca6"_s, {});
     app().model->setPinnedLaunchers({QUrl::fromLocalFile(desktop.fileName()).toString()});
@@ -432,26 +432,26 @@ void pinLauncher()
 
 } // namespace
 
-TEST_CASE("Glass has the greys of the macOS Dock", "[kwin][glass]")
+TEST_CASE("Liquid Glass has the greys of the macOS Dock", "[kwin][material]")
 {
-    loadGlassEffect();
+    loadMaterialEffect();
     struct Sample {
-        krema_liquid_glass_v1_appearance appearance;
+        krema_material_v1_appearance appearance;
         int backdrop;
         int glass;
     };
     // Read from a Mac over solid backdrops, not computed from the shader.
-    const auto sample = GENERATE(Sample{KREMA_LIQUID_GLASS_V1_APPEARANCE_DARK, 0, 13},
-                                 Sample{KREMA_LIQUID_GLASS_V1_APPEARANCE_DARK, 127, 107},
-                                 Sample{KREMA_LIQUID_GLASS_V1_APPEARANCE_DARK, 255, 176},
-                                 Sample{KREMA_LIQUID_GLASS_V1_APPEARANCE_LIGHT, 0, 38},
-                                 Sample{KREMA_LIQUID_GLASS_V1_APPEARANCE_LIGHT, 255, 229});
-    INFO((sample.appearance == KREMA_LIQUID_GLASS_V1_APPEARANCE_LIGHT ? "light" : "dark") << " glass over " << sample.backdrop);
+    const auto sample = GENERATE(Sample{KREMA_MATERIAL_V1_APPEARANCE_DARK, 0, 13},
+                                 Sample{KREMA_MATERIAL_V1_APPEARANCE_DARK, 127, 107},
+                                 Sample{KREMA_MATERIAL_V1_APPEARANCE_DARK, 255, 176},
+                                 Sample{KREMA_MATERIAL_V1_APPEARANCE_LIGHT, 0, 38},
+                                 Sample{KREMA_MATERIAL_V1_APPEARANCE_LIGHT, 255, 229});
+    INFO((sample.appearance == KREMA_MATERIAL_V1_APPEARANCE_LIGHT ? "light" : "dark") << " glass over " << sample.backdrop);
 
     const Backdrop backdrop(sample.backdrop);
     const Globals globals(qtDisplay());
-    GlassWindow window(globals, sample.appearance);
-    const QRect panel = GlassWindow::kPanel;
+    MaterialWindow window(globals, sample.appearance);
+    const QRect panel = MaterialWindow::kPanel;
     const QImage image = waitForGrey(window.onScreen(), panel.center(), sample.glass);
 
     // Nothing beside the panel, and nothing where its corners are cut: the arc
@@ -461,15 +461,15 @@ TEST_CASE("Glass has the greys of the macOS Dock", "[kwin][glass]")
         CHECK(isGrey(image.pixelColor(point), sample.backdrop));
     }
 
-    // Another style: the glass goes with the next frame.
-    krema_liquid_glass_v1_destroy(window.glass);
+    // Another style: the panel goes with the next frame.
+    krema_material_v1_destroy(window.material);
     window.update();
     waitForGrey(window.onScreen(), panel.center(), sample.backdrop);
 }
 
-TEST_CASE("Acrylic has the greys of Windows 11", "[kwin][glass]")
+TEST_CASE("Acrylic has the greys of Windows 11", "[kwin][material]")
 {
-    loadGlassEffect();
+    loadMaterialEffect();
     struct Sample {
         uint32_t tint;
         double luminosity, color;
@@ -486,30 +486,30 @@ TEST_CASE("Acrylic has the greys of Windows 11", "[kwin][glass]")
 
     const Backdrop backdrop(sample.backdrop);
     const Globals globals(qtDisplay());
-    GlassWindow window(globals, KREMA_LIQUID_GLASS_V1_APPEARANCE_LIGHT);
-    krema_liquid_glass_v1_set_acrylic(window.glass,
-                                      sample.tint,
-                                      wl_fixed_from_double(sample.luminosity),
-                                      wl_fixed_from_double(sample.color),
-                                      wl_fixed_from_int(30),
-                                      wl_fixed_from_double(1));
+    MaterialWindow window(globals, KREMA_MATERIAL_V1_APPEARANCE_LIGHT);
+    krema_material_v1_set_acrylic(window.material,
+                                  sample.tint,
+                                  wl_fixed_from_double(sample.luminosity),
+                                  wl_fixed_from_double(sample.color),
+                                  wl_fixed_from_int(30),
+                                  wl_fixed_from_double(1));
     window.update();
-    const QRect panel = GlassWindow::kPanel;
+    const QRect panel = MaterialWindow::kPanel;
     const QImage image = waitForGrey(window.onScreen(), panel.center(), sample.acrylic, kGrain);
     // Outside the corner, whose circle passes 6.4 px from it on both axes.
     CHECK(isGrey(image.pixelColor(panel.topLeft() + QPoint(4, 4)), sample.backdrop));
 
     // Liquid Glass again, on the same object.
-    krema_liquid_glass_v1_set_material(window.glass, KREMA_LIQUID_GLASS_V1_APPEARANCE_LIGHT, wl_fixed_from_double(0.5), wl_fixed_from_double(1));
+    krema_material_v1_set_liquid_glass(window.material, KREMA_MATERIAL_V1_APPEARANCE_LIGHT, wl_fixed_from_double(0.5), wl_fixed_from_double(1));
     window.update();
     waitForGrey(window.onScreen(), panel.center(), sample.backdrop ? 229 : 38);
-    krema_liquid_glass_v1_destroy(window.glass);
+    krema_material_v1_destroy(window.material);
     window.update();
 }
 
-TEST_CASE("Acrylic blurs as far as it is asked to", "[kwin][glass]")
+TEST_CASE("Acrylic blurs as far as it is asked to", "[kwin][material]")
 {
-    loadGlassEffect();
+    loadMaterialEffect();
     struct Sample {
         int blur;
         int grey; // 10.5 px inside the white half: 255 times the normal distribution
@@ -520,11 +520,11 @@ TEST_CASE("Acrylic blurs as far as it is asked to", "[kwin][glass]")
 
     const Backdrop backdrop(0);
     const Globals globals(qtDisplay());
-    GlassWindow window(globals, KREMA_LIQUID_GLASS_V1_APPEARANCE_LIGHT);
-    krema_liquid_glass_v1_set_acrylic(window.glass, 0xfcfcfc, 0, 0, wl_fixed_from_int(sample.blur), wl_fixed_from_int(1));
+    MaterialWindow window(globals, KREMA_MATERIAL_V1_APPEARANCE_LIGHT);
+    krema_material_v1_set_acrylic(window.material, 0xfcfcfc, 0, 0, wl_fixed_from_int(sample.blur), wl_fixed_from_int(1));
     window.update();
 
-    const QRect panel = GlassWindow::kPanel;
+    const QRect panel = MaterialWindow::kPanel;
     const int edge = panel.x() + panel.width() / 2;
     SolidWindow white(Qt::white);
     white.resize(panel.width(), window.height());
@@ -538,19 +538,19 @@ TEST_CASE("Acrylic blurs as far as it is asked to", "[kwin][glass]")
         CHECK(isGrey(image.pixelColor(edge, y), 255, kGrain));
         CHECK(isGrey(image.pixelColor(edge - 1, y), 0, kGrain));
     }
-    krema_liquid_glass_v1_destroy(window.glass);
+    krema_material_v1_destroy(window.material);
     window.update();
 }
 
-TEST_CASE("Acrylic shows nothing of what is beside it", "[kwin][glass]")
+TEST_CASE("Acrylic shows nothing of what is beside it", "[kwin][material]")
 {
-    loadGlassEffect();
+    loadMaterialEffect();
     const Backdrop backdrop(0);
     const Globals globals(qtDisplay());
-    GlassWindow window(globals, KREMA_LIQUID_GLASS_V1_APPEARANCE_LIGHT);
-    krema_liquid_glass_v1_set_acrylic(window.glass, 0xfcfcfc, wl_fixed_from_double(0.6), 0, wl_fixed_from_int(30), wl_fixed_from_int(1));
+    MaterialWindow window(globals, KREMA_MATERIAL_V1_APPEARANCE_LIGHT);
+    krema_material_v1_set_acrylic(window.material, 0xfcfcfc, wl_fixed_from_double(0.6), 0, wl_fixed_from_int(30), wl_fixed_from_int(1));
     window.update();
-    const QRect panel = GlassWindow::kPanel;
+    const QRect panel = MaterialWindow::kPanel;
 
     // A white window that ends where the panel begins.
     SolidWindow white(Qt::white);
@@ -567,24 +567,24 @@ TEST_CASE("Acrylic shows nothing of what is beside it", "[kwin][glass]")
         INFO(depth << " px below the edge: " << image.pixelColor(point).name().toStdString());
         CHECK(isGrey(image.pixelColor(point), 151, kGrain));
     }
-    krema_liquid_glass_v1_destroy(window.glass);
+    krema_material_v1_destroy(window.material);
     window.update();
 }
 
 // A Mac blurs in device pixels, so its glass is twice as sharp on a Retina
 // display. Krema has that sharpness on every display.
-TEST_CASE("Clear glass at scale 1 is as sharp as on a Retina display", "[kwin][glass]")
+TEST_CASE("Clear Liquid Glass at scale 1 is as sharp as on a Retina display", "[kwin][material]")
 {
-    loadGlassEffect();
+    loadMaterialEffect();
     const StripedBackdrop backdrop;
     const Globals globals(qtDisplay());
-    GlassWindow window(globals, KREMA_LIQUID_GLASS_V1_APPEARANCE_LIGHT);
-    krema_liquid_glass_v1_set_material(window.glass, KREMA_LIQUID_GLASS_V1_APPEARANCE_LIGHT, wl_fixed_from_double(0), wl_fixed_from_double(1));
+    MaterialWindow window(globals, KREMA_MATERIAL_V1_APPEARANCE_LIGHT);
+    krema_material_v1_set_liquid_glass(window.material, KREMA_MATERIAL_V1_APPEARANCE_LIGHT, wl_fixed_from_double(0), wl_fixed_from_double(1));
     window.update();
 
     // A Retina capture of the Dock over the same stripes, scaled down. The
     // window is at 100, so a white stripe begins at this point.
-    const QPoint white = GlassWindow::kPanel.center() + QPoint(1, 0);
+    const QPoint white = MaterialWindow::kPanel.center() + QPoint(1, 0);
     REQUIRE((white.x() + 100) % 4 == 2);
     const QImage image = waitForGrey(window.onScreen(), white, 205);
     CHECK(isGrey(image.pixelColor(white + QPoint(1, 0)), 205));
@@ -592,88 +592,88 @@ TEST_CASE("Clear glass at scale 1 is as sharp as on a Retina display", "[kwin][g
     CHECK(isGrey(image.pixelColor(white + QPoint(3, 0)), 62));
 }
 
-TEST_CASE("A second glass on one surface ends only the client that asks for it", "[kwin][glass]")
+TEST_CASE("A second panel on one surface ends only the client that asks for it", "[kwin][material]")
 {
-    loadGlassEffect();
+    loadMaterialEffect();
     const Connection offending = connectToKWin();
     const Connection bystanding = connectToKWin();
     const Globals offender(offending.get());
     const Globals bystander(bystanding.get());
 
     wl_surface *surface = wl_compositor_create_surface(offender.compositor);
-    krema_liquid_glass_v1_destroy(krema_liquid_glass_manager_v1_get_glass(offender.manager, surface));
+    krema_material_v1_destroy(krema_material_manager_v1_get_material(offender.manager, surface));
     // The first is gone, so this one is allowed.
-    krema_liquid_glass_v1 *glass = krema_liquid_glass_manager_v1_get_glass(offender.manager, surface);
+    krema_material_v1 *material = krema_material_manager_v1_get_material(offender.manager, surface);
     REQUIRE(offender.isHealthy());
 
-    krema_liquid_glass_v1 *second = krema_liquid_glass_manager_v1_get_glass(offender.manager, surface);
+    krema_material_v1 *second = krema_material_manager_v1_get_material(offender.manager, surface);
     CHECK(wl_display_roundtrip(offending.get()) == -1);
     REQUIRE(wl_display_get_error(offending.get()) == EPROTO);
     const wl_interface *interface = nullptr;
     uint32_t id = 0;
-    CHECK(wl_display_get_protocol_error(offending.get(), &interface, &id) == KREMA_LIQUID_GLASS_MANAGER_V1_ERROR_GLASS_EXISTS);
+    CHECK(wl_display_get_protocol_error(offending.get(), &interface, &id) == KREMA_MATERIAL_MANAGER_V1_ERROR_MATERIAL_EXISTS);
     REQUIRE(interface);
-    CHECK(QByteArrayView(interface->name) == krema_liquid_glass_manager_v1_interface.name);
-    krema_liquid_glass_v1_destroy(second);
-    krema_liquid_glass_v1_destroy(glass);
+    CHECK(QByteArrayView(interface->name) == krema_material_manager_v1_interface.name);
+    krema_material_v1_destroy(second);
+    krema_material_v1_destroy(material);
     wl_surface_destroy(surface);
 
     wl_surface *other = wl_compositor_create_surface(bystander.compositor);
-    krema_liquid_glass_v1 *otherGlass = krema_liquid_glass_manager_v1_get_glass(bystander.manager, other);
+    krema_material_v1 *otherMaterial = krema_material_manager_v1_get_material(bystander.manager, other);
     CHECK(bystander.isHealthy());
-    krema_liquid_glass_v1_destroy(otherGlass);
+    krema_material_v1_destroy(otherMaterial);
     wl_surface_destroy(other);
 }
 
-TEST_CASE("Glass may outlive its surface", "[kwin][glass]")
+TEST_CASE("A panel may outlive its surface", "[kwin][material]")
 {
-    loadGlassEffect();
+    loadMaterialEffect();
     const Backdrop backdrop(255);
     const Globals globals(qtDisplay());
-    const QPoint center = GlassWindow::kPanel.center();
+    const QPoint center = MaterialWindow::kPanel.center();
 
     // On screen, so that the effect holds textures for it.
-    auto window = std::make_unique<GlassWindow>(globals, KREMA_LIQUID_GLASS_V1_APPEARANCE_DARK);
+    auto window = std::make_unique<MaterialWindow>(globals, KREMA_MATERIAL_V1_APPEARANCE_DARK);
     const QRect area = window->onScreen();
     waitForGrey(area, center, 176);
-    krema_liquid_glass_v1 *glass = window->glass;
+    krema_material_v1 *material = window->material;
     window.reset();
-    GlassWindow::setPanel(glass);
+    MaterialWindow::setPanel(material);
     CHECK(globals.isHealthy());
     waitForGrey(area, center, 255);
-    krema_liquid_glass_v1_destroy(glass);
+    krema_material_v1_destroy(material);
     CHECK(globals.isHealthy());
 
     // The next surface, as after hiding and showing the dock.
-    GlassWindow next(globals, KREMA_LIQUID_GLASS_V1_APPEARANCE_LIGHT);
+    MaterialWindow next(globals, KREMA_MATERIAL_V1_APPEARANCE_LIGHT);
     waitForGrey(area, center, 229);
-    krema_liquid_glass_v1_destroy(next.glass);
+    krema_material_v1_destroy(next.material);
 }
 
-TEST_CASE("Glass may outlive the effect", "[kwin][glass]")
+TEST_CASE("A panel may outlive the effect", "[kwin][material]")
 {
-    loadGlassEffect();
+    loadMaterialEffect();
     const Backdrop backdrop(255);
     const Globals globals(qtDisplay());
-    const QPoint center = GlassWindow::kPanel.center();
-    GlassWindow window(globals, KREMA_LIQUID_GLASS_V1_APPEARANCE_DARK);
+    const QPoint center = MaterialWindow::kPanel.center();
+    MaterialWindow window(globals, KREMA_MATERIAL_V1_APPEARANCE_DARK);
     waitForGrey(window.onScreen(), center, 176);
 
-    glassEffect(u"unloadEffect"_s);
-    GlassWindow::setPanel(window.glass);
+    materialEffect(u"unloadEffect"_s);
+    MaterialWindow::setPanel(window.material);
     window.update();
     CHECK(globals.isHealthy());
     waitForGrey(window.onScreen(), center, 255);
-    krema_liquid_glass_v1_destroy(window.glass);
+    krema_material_v1_destroy(window.material);
     window.update();
     CHECK(globals.isHealthy());
 }
 
 /// A dock with the style, whose effect KWin has loaded.
-class GlassDock
+class MaterialDock
 {
 public:
-    explicit GlassDock(krema::BackgroundStyleType style = krema::BackgroundStyleType::LiquidGlass)
+    explicit MaterialDock(krema::BackgroundStyleType style = krema::BackgroundStyleType::LiquidGlass)
         : m_style(style)
         , m_manager(app().settings.get(), app().model.get(), app().tracker.get())
     {
@@ -685,20 +685,20 @@ public:
         // Krema loads the effect by itself.
         REQUIRE(QTest::qWaitFor(
             [this] {
-                return krema::GlassManager::instance()->isEffectActive() && hasGlass();
+                return krema::MaterialManager::instance()->isEffectActive() && hasMaterial();
             },
             kTimeoutMs));
     }
 
-    [[nodiscard]] bool hasGlass() const
+    [[nodiscard]] bool hasMaterial() const
     {
         const QQuickItem *item = panel();
-        return item && item->width() > 0 && view()->glassBelow();
+        return item && item->width() > 0 && view()->materialBelow();
     }
 
     /// Waits for the grey that the style has over the grey @p backdrop, 0 or 255, in
     /// the padding left of the first icon, where the rim has no light.
-    void waitForGlassOver(int backdrop) const
+    void waitForMaterialOver(int backdrop) const
     {
         const bool light = krema::SystemColors::isLight();
         const bool acrylic = m_style == krema::BackgroundStyleType::Acrylic;
@@ -709,7 +709,7 @@ public:
         }
         REQUIRE(QTest::qWaitFor(
             [this] {
-                return hasGlass();
+                return hasMaterial();
             },
             kTimeoutMs));
         const QRect screen = QGuiApplication::primaryScreen()->geometry();
@@ -739,14 +739,14 @@ private:
 
 void startWithoutEffect()
 {
-    requireGlassEffect();
+    requireMaterialEffect();
     // An earlier dock of this process that is gone does not count as a new wish.
-    krema::GlassManager::instance()->setWanted(nullptr, false);
-    glassEffect(u"unloadEffect"_s);
-    REQUIRE_FALSE(glassEffect(u"isEffectLoaded"_s));
+    krema::MaterialManager::instance()->setWanted(nullptr, false);
+    materialEffect(u"unloadEffect"_s);
+    REQUIRE_FALSE(materialEffect(u"isEffectLoaded"_s));
     REQUIRE(QTest::qWaitFor(
         [] {
-            return !krema::GlassManager::instance()->isEffectActive();
+            return !krema::MaterialManager::instance()->isEffectActive();
         },
         kTimeoutMs));
 }
@@ -759,7 +759,7 @@ QString trial(const QString &krema = QCoreApplication::applicationVersion())
 
 KConfigGroup trialState()
 {
-    return KSharedConfig::openStateConfig()->group(u"LiquidGlass"_s);
+    return KSharedConfig::openStateConfig()->group(u"Material"_s);
 }
 
 void setTrial(const QString &versions)
@@ -769,29 +769,29 @@ void setTrial(const QString &versions)
     REQUIRE(state.sync());
 }
 
-TEST_CASE("An effect that KWin did not survive is not loaded again", "[kwin][glass]")
+TEST_CASE("An effect that KWin did not survive is not loaded again", "[kwin][material]")
 {
     startWithoutEffect();
     setTrial(trial());
 
-    auto *manager = krema::GlassManager::instance();
+    auto *manager = krema::MaterialManager::instance();
     manager->setWanted(nullptr, true);
     REQUIRE(QTest::qWaitFor(
         [manager] {
-            return manager->drawer() != krema::GlassManager::Drawer::Undecided;
+            return manager->drawer() != krema::MaterialManager::Drawer::Undecided;
         },
         kTimeoutMs));
     CHECK_FALSE(manager->isEffectActive());
-    CHECK_FALSE(glassEffect(u"isEffectLoaded"_s));
+    CHECK_FALSE(materialEffect(u"isEffectLoaded"_s));
     CHECK(trialState().readEntry("EffectOnTrial") == trial());
 }
 
-TEST_CASE("Another version of Krema tries the effect again", "[kwin][glass]")
+TEST_CASE("Another version of Krema tries the effect again", "[kwin][material]")
 {
     startWithoutEffect();
     setTrial(trial(u"0.1"_s));
 
-    auto *manager = krema::GlassManager::instance();
+    auto *manager = krema::MaterialManager::instance();
     manager->setWanted(nullptr, true);
     REQUIRE(QTest::qWaitFor(
         [manager] {
@@ -807,26 +807,26 @@ TEST_CASE("Another version of Krema tries the effect again", "[kwin][glass]")
         kTimeoutMs));
 }
 
-TEST_CASE("One screen with the style is enough for the effect", "[kwin][glass]")
+TEST_CASE("One screen with the style is enough for the effect", "[kwin][material]")
 {
     startWithoutEffect();
-    auto *manager = krema::GlassManager::instance();
+    auto *manager = krema::MaterialManager::instance();
     const auto isActive = [manager] {
         return manager->isEffectActive();
     };
     // As Krema starts: the style of all screens first, then what each dock has.
     QQuickWindow first;
     QQuickWindow second;
-    krema::GlassBackdrop glass(&first);
-    krema::GlassBackdrop other(&second);
+    krema::MaterialBackdrop backdrop(&first);
+    krema::MaterialBackdrop other(&second);
     manager->setWanted(nullptr, GENERATE(true, false));
-    glass.setEnabled(true);
+    backdrop.setEnabled(true);
     other.setEnabled(false);
     REQUIRE(QTest::qWaitFor(isActive, kTimeoutMs));
 
     // Nobody wants it any more: an effect that goes stays away.
-    glass.setEnabled(false);
-    glassEffect(u"unloadEffect"_s);
+    backdrop.setEnabled(false);
+    materialEffect(u"unloadEffect"_s);
     REQUIRE(QTest::qWaitFor(
         [&] {
             return !isActive();
@@ -835,26 +835,26 @@ TEST_CASE("One screen with the style is enough for the effect", "[kwin][glass]")
     other.setEnabled(true);
     CHECK(QTest::qWaitFor(isActive, kTimeoutMs));
     other.setEnabled(false);
-    glassEffect(u"unloadEffect"_s);
+    materialEffect(u"unloadEffect"_s);
 }
 
-TEST_CASE("The dock does without an effect that was loaded before it", "[kwin][glass]")
+TEST_CASE("The dock does without an effect that was loaded before it", "[kwin][material]")
 {
-    requireGlassEffect();
-    glassEffect(u"loadEffect"_s);
+    requireMaterialEffect();
+    materialEffect(u"loadEffect"_s);
     REQUIRE(QTest::qWaitFor(
         [] {
-            return krema::GlassManager::instance()->isEffectActive();
+            return krema::MaterialManager::instance()->isEffectActive();
         },
         kTimeoutMs));
     const Backdrop backdrop(255);
-    const GlassDock dock;
+    const MaterialDock dock;
 
-    glassEffect(u"unloadEffect"_s);
+    materialEffect(u"unloadEffect"_s);
     CHECK(QTest::qWaitFor(
         [] {
-            const auto drawer = krema::GlassManager::instance()->drawer();
-            return drawer == krema::GlassManager::Drawer::Krema || drawer == krema::GlassManager::Drawer::Nobody;
+            const auto drawer = krema::MaterialManager::instance()->drawer();
+            return drawer == krema::MaterialManager::Drawer::Krema || drawer == krema::MaterialManager::Drawer::Nobody;
         },
         kTimeoutMs));
 }
@@ -886,19 +886,19 @@ TEST_CASE("The dock blurs what is behind it down to opacity 0", "[kwin][blur]")
     CHECK(QTest::qWaitFor(blursAgain, kTimeoutMs));
 }
 
-TEST_CASE("The dock has glass while KWin has the effect and blur when nobody can draw it", "[kwin][glass]")
+TEST_CASE("The dock has its material while KWin has the effect and blur when nobody can draw it", "[kwin][material]")
 {
     startWithoutEffect();
     const Backdrop backdrop(255);
-    const GlassDock dock(GENERATE(krema::BackgroundStyleType::LiquidGlass, krema::BackgroundStyleType::Acrylic));
-    dock.waitForGlassOver(255);
+    const MaterialDock dock(GENERATE(krema::BackgroundStyleType::LiquidGlass, krema::BackgroundStyleType::Acrylic));
+    dock.waitForMaterialOver(255);
 
     // The session has no PipeWire, so Krema cannot see what is behind the dock.
     const qsizetype before = blurRequests();
-    glassEffect(u"unloadEffect"_s);
+    materialEffect(u"unloadEffect"_s);
     CHECK(QTest::qWaitFor(
         [&] {
-            return krema::GlassManager::instance()->drawer() == krema::GlassManager::Drawer::Nobody && !dock.hasGlass();
+            return krema::MaterialManager::instance()->drawer() == krema::MaterialManager::Drawer::Nobody && !dock.hasMaterial();
         },
         kTimeoutMs));
     CHECK(QTest::qWaitFor(
@@ -950,7 +950,7 @@ public:
     }
 };
 
-TEST_CASE("Krema draws the same glass while KWin has no effect", "[kwin][glass]")
+TEST_CASE("Krema draws the same material while KWin has no effect", "[kwin][material]")
 {
     if (QStandardPaths::findExecutable(u"pipewire"_s).isEmpty() || QStandardPaths::findExecutable(u"wireplumber"_s).isEmpty()) {
         SKIP("PipeWire and WirePlumber are not installed");
@@ -965,37 +965,37 @@ TEST_CASE("Krema draws the same glass while KWin has no effect", "[kwin][glass]"
     const Program wireplumber(u"wireplumber"_s);
 
     const ForeignBackdrop white(255);
-    const GlassDock dock(GENERATE(krema::BackgroundStyleType::LiquidGlass, krema::BackgroundStyleType::Acrylic));
-    dock.waitForGlassOver(255);
+    const MaterialDock dock(GENERATE(krema::BackgroundStyleType::LiquidGlass, krema::BackgroundStyleType::Acrylic));
+    dock.waitForMaterialOver(255);
 
-    const auto *manager = krema::GlassManager::instance();
+    const auto *manager = krema::MaterialManager::instance();
     const auto takesOver = [&] {
-        glassEffect(u"unloadEffect"_s);
+        materialEffect(u"unloadEffect"_s);
         REQUIRE(QTest::qWaitFor(
             [&] {
-                return !manager->isEffectActive() && (dock.hasGlass() || manager->drawer() == krema::GlassManager::Drawer::Nobody);
+                return !manager->isEffectActive() && (dock.hasMaterial() || manager->drawer() == krema::MaterialManager::Drawer::Nobody);
             },
             kTimeoutMs));
     };
     takesOver();
-    if (manager->drawer() == krema::GlassManager::Drawer::Nobody) {
+    if (manager->drawer() == krema::MaterialManager::Drawer::Nobody) {
         SKIP("KWin cannot stream buffers of the GPU here");
     }
-    dock.waitForGlassOver(255);
+    dock.waitForMaterialOver(255);
 
-    // What changes behind the dock changes in the glass.
+    // What changes behind the dock changes in the panel.
     const ForeignBackdrop black(0);
-    dock.waitForGlassOver(0);
+    dock.waitForMaterialOver(0);
 
-    glassEffect(u"loadEffect"_s);
+    materialEffect(u"loadEffect"_s);
     REQUIRE(QTest::qWaitFor(
         [&] {
             return manager->isEffectActive();
         },
         kTimeoutMs));
-    dock.waitForGlassOver(0);
+    dock.waitForMaterialOver(0);
     takesOver();
-    dock.waitForGlassOver(0);
+    dock.waitForMaterialOver(0);
 }
 
 int main(int argc, char *argv[])

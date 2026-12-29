@@ -37,6 +37,10 @@ QQC2.Page {
     /// { group, text }. While the control is hidden, a search for it marks
     /// `group` (a control or group name) and shows `text`, the reason.
     property var hiddenSettingHints: ({})
+    /// The control of a setting is about to be looked for: unfold it now.
+    signal highlightRequested(string name)
+    /// Undo or redo is about to change settings (kcfg names) of this page.
+    signal historyStepping(var keys)
     default property alias content: groups.data
 
     readonly property alias stageItem: stageLoader.item
@@ -105,6 +109,7 @@ QQC2.Page {
     /// by its entry in hiddenSettingHints; a setting that lives on the stage
     /// without a handle of its own marks the stage.
     function highlightSetting(name) {
+        highlightRequested(name)
         pulse.stop()
         _highlightName = name
         _highlightTarget = null
@@ -133,7 +138,7 @@ QQC2.Page {
                 if (!page._highlightTarget) {
                     stop()
                 } else if (page._isInGroups(page._highlightTarget)) {
-                    page._reveal(page._highlightTarget)
+                    page.reveal(page._highlightTarget)
                 } else {
                     flick.contentY = 0
                 }
@@ -195,8 +200,8 @@ QQC2.Page {
         return ancestor !== null
     }
 
-    // Scrolls an item of the groups into the part below the stage.
-    function _reveal(item) {
+    /// Scrolls an item of the groups into the part below the stage.
+    function reveal(item) {
         const margin = Kirigami.Units.gridUnit
         const top = groups.y + item.mapToItem(groups, 0, 0).y
         const highest = top - _compactStageHeight - margin
@@ -209,7 +214,7 @@ QQC2.Page {
     // into view; a press never does, the control is under the pointer.
     on_FocusItemChanged: {
         if (_focusItem && !pointer.active && _isInGroups(_focusItem)) {
-            _reveal(_focusItem)
+            reveal(_focusItem)
         }
     }
 

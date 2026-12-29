@@ -538,7 +538,7 @@ SettingsPage {
             const content = count * iconSize + Math.max(0, count - 1) * iconSpacing
             const padding = Kirigami.Units.largeSpacing
             const grown = SettingsWindow.zoomLayout(count, 0, iconSize, iconSpacing, -1, 0, -padding, content + padding,
-                                                    maxZoomFactor, zoomStyle, zoomSpreadFactor, maxZoomFactor > 1,
+                                                    maxZoomFactor, zoomStyle, zoomSpreadFactor, zoomShape, zoomShape === 3 ? zoomPoints : [], maxZoomFactor > 1,
                                                     middleIndex * (iconSize + iconSpacing) + iconSize / 2,
                                                     -Infinity, Infinity)
             return content + 2 * padding + _gaps.reduce((sum, gap) => sum + gap.extra, 0)

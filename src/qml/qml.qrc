@@ -33,6 +33,7 @@
         <file>settings/StageHandle.qml</file>
         <file>settings/ValueControl.qml</file>
         <file>settings/ZoomCurveEditor.qml</file>
+        <file>settings/ZoomShapeEditor.qml</file>
         <file>settings/VisualTrack.qml</file>
         <file>settings/Timeline.qml</file>
         <file>settings/SwatchRow.qml</file>
@@ -60,6 +61,7 @@
         <file>settings/AboutPage.qml</file>
         <file>settings/SettingsPage.qml</file>
         <file>settings/DesktopStage.qml</file>
+        <file>settings/Disclosure.qml</file>
         <file>settings/AttentionIconSample.qml</file>
         <file>settings/MiniDock.qml</file>
         <file>settings/MiniDockDecorations.qml</file>

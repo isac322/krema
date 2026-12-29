@@ -519,13 +519,14 @@ Tier 3 runs the Tier 2 Appium scenarios against installed distro packages.
 | MENU-003 | `test_13_app_menu.py::test_menu003_keyboard_only_pin` | AT-SPI focus, `kremarc` | native Tier 2 coverage; installed Tier 3 unverified |
 | MENU-004 | `test_13_app_menu.py::test_menu004_opens_beside_the_dock_on_every_edge` | KWin and AT-SPI geometry | native Tier 2 coverage; installed Tier 3 unverified |
 | MENU-005 | `test_13_app_menu.py::test_menu005_auto_hidden_dock_stays_while_open` | AT-SPI geometry | native Tier 2 coverage; installed Tier 3 unverified |
+| SET-040 | `test_06_settings.py::test_set040_zoom_presets_and_a_curve_of_your_own` | Real clicks and a drag of a curve point, AT-SPI, icon sizes on the dock, `kremarc`, undo, restart | pass |
 | SET-038 | `test_06_settings.py::test_set038_dock_items_are_arranged_on_the_stage` | Real drags and clicks on the stage, AT-SPI order of stage and dock, separator, `kremarc`, undo, restart | pass |
 | SET-032 | `test_06_settings.py::test_set032_media_card_applies_persists_and_undoes`, `::test_set032_thumbnail_handle_follows_the_pointer` (each edge) | AT-SPI controls, `kremarc` | pass |
 | SET-033 | `test_06_settings.py::test_set033_pulling_the_curve_changes_the_spread_live_and_persists`; pictures and stage handles at the extremes in `krema_integration_tests` | AT-SPI, kremarc | pass |
 | SET-034 | `test_06_settings.py::test_set034_open_windows_number_is_live_and_persists`, `tests/qml/tst_dockitem_indicators.qml` | AT-SPI card selection, item description window count, `kremarc` `WindowDecoration`, undo, Restore Defaults, restart persistence, QML rendering | pass |
 | SET-035 | `test_06_settings.py::test_set035_minimize_reveal_applies_to_hiding_modes_autosaves_and_persists`; stage scene in `tests/qml/tst_settings_behavior.qml` | AT-SPI switch state, `kremarc`, undo/redo, real dock, restart | pass |
 | SET-036 | `test_06_settings.py::test_set_liquid_glass_applies_live`, `test_set_liquid_glass_needs_kwin_6_6`; KWin effect in `tests/kwin/test_material.cpp`, corner radius in `tests/qml/tst_liquid_glass.qml` | AT-SPI, `kremarc`, dock screenshot | pass |
-| SET-040 | `test_06_settings.py::test_set_liquid_glass_applies_live`; both shapes in `tests/kwin/test_material.cpp`, blur region in `tests/unit/test_border_color.cpp` | AT-SPI, `kremarc`, pixels of KWin's effect | pass |
+| SET-041 | `test_06_settings.py::test_set_liquid_glass_applies_live`; both shapes in `tests/kwin/test_material.cpp`, blur region in `tests/unit/test_border_color.cpp` | AT-SPI, `kremarc`, pixels of KWin's effect | pass |
 | VIS-013 | `test_07_visibility.py::test_vis013_minimizing_a_window_shows_the_hidden_dock_for_a_moment` (Auto hide, Dodge windows); `tests/kwin/test_minimize_reveal.cpp` ctest `krema_minimize_reveal_tests` (two outputs, current desktop only, attention, minimized from the start) | KWin minimize, AT-SPI dock state, KWin icon geometry | pass |
 | VIS-010 | `tests/kwin/test_panel_margin.cpp` ctest `krema_panel_margin_tests` (Auto hide, bottom edge, stand-in panel logging its clicks, real pointer through KWin fake-input: with Screen edge the hidden dock keeps a 1x1 input region, the panel band does not reveal it, the outer edge does, and clicks on the band and at the edge reach the panel; with Dock position the outer edge leaves it hidden, a click there reaches the panel, and the panel's inner edge reveals it; also rebuilds the dock shell via Monitor mode while external reveal is active) | Dock visibility, dock surface input mask, panel click log, KWin stand-in frame | pass |
 | CTX-007 | `test_09_task_zones.py::test_tzone003_grouped_instances_keep_one_pinned_slot_and_close_differently`, `test_tzone004_pin_and_unpin_use_real_context_menu_and_preserve_membership`; TZONE-002 for empty-section divider state | Real fixture windows/context menu input, ordered AT-SPI app names, separator state, saved pinned membership | native Tier 2 coverage; no DRM; installed Tier 3 unverified |
@@ -728,6 +729,10 @@ Rules:
   time, press and hold). Set the delay longer than any wait, read what krema drew
   (`krema.watch`), or measure from before the event, so that a stall only makes
   the time longer.
+* The dock's order is the order in which krema learned of the apps, and the
+  launch feedback of an app counts: it can arrive before the window that was
+  opened earlier. If a test needs an order, call `krema.wait_for_settled_item`
+  for each window before opening the next one.
 * Each test gets its own krema, XDG directories, and fixture windows; nothing
   leaks between tests. Tests run serially: they share one KWin, one pointer,
   and one keyboard.

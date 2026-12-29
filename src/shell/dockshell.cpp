@@ -198,6 +198,8 @@ void DockShell::connectSettingsSignals()
     connect(s, &KremaSettings::GlassDiffusionChanged, m_view.get(), &DockView::updateMaterial);
     connect(s, &KremaSettings::ZoomStyleChanged, m_view.get(), &DockView::updateMaterialPlace);
     connect(s, &KremaSettings::ZoomSpreadFactorChanged, m_view.get(), &DockView::updateMaterialPlace);
+    connect(s, &KremaSettings::ZoomShapeChanged, m_view.get(), &DockView::updateMaterialPlace);
+    connect(s, &KremaSettings::ZoomCurveChanged, m_view.get(), &DockView::updateMaterialPlace);
 
     // The blur region is the panel, or with a border the fill inside it and with
     // Liquid Glass or smooth corners the panel as drawn, which

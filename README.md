@@ -52,6 +52,7 @@ Krema brings back the beloved dock experience for KDE Plasma users who miss Latt
 
 ### Core Dock
 - **Parabolic Zoom** — macOS-style magnification on hover that pushes neighbouring icons aside, with an optional in-place style
+- **Zoom presets and curves** *(planned)* — Choose Krema, Like macOS or One at a time, or fine-tune the shape and spread of the zoom, down to a curve you draw with two points
 - **Zoom Animation** — Pick a hover zoom preset: Natural (default, eases in and out like the macOS Dock), Quick, Relaxed, or Instant; or switch to Custom to set zoom-in and zoom-out duration and easing separately, and how far the zoom trails the pointer
 - **Icon Size Normalization** — Auto-detects icon padding and scales for uniform appearance
 - **Indicator Dots** — Visual markers for running applications

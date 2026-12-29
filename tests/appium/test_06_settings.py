@@ -556,9 +556,10 @@ def test_set001_settings_opens_once_with_labelled_controls_and_keeps_dock_shown(
     # Stage handles are sliders named after their setting.
     size = krema.find(ICON_SIZE_SLIDER)
     assert size is not None and slider_value(size) == 48.0
-    # Zoom style picker: Parabolic by default.
-    assert card_names(krema, ZOOM_STYLE) == [PARABOLIC, IN_PLACE]
-    assert current_card(krema, ZOOM_STYLE) == PARABOLIC
+    # Zoom style picker: Krema's own by default, the fine-tuning folded.
+    assert card_names(krema, ZOOM_STYLE) == ZOOM_PRESETS
+    assert current_card(krema, ZOOM_STYLE) == "Krema"
+    assert not fine_tuning_open(krema)
     assert current_card(krema, ZOOM_ANIMATION) == "Natural"
     for role, name in (("slider", "Zoom factor"), ("slider", "Icon size"), ("slider", "Icon spacing")):
         actions = atspi_actions(krema, role, name)
@@ -1252,6 +1253,14 @@ def test_set009_quit_while_settings_is_open_exits_cleanly(tmp_path: Path, apps: 
 # ------------------------------------------------------------------- SET-010
 #: Pickers of the Size & Zoom page. Zoom animation offers the presets and Custom.
 ZOOM_STYLE = "Zoom style"
+ZOOM_PRESETS = ["Krema", "Like macOS", "One at a time"]
+FINE_TUNING = f"{SETTINGS}//*[@name='Fine-tune the curve']"
+CURVE, MAKING_ROOM = "Curve", "Making room"
+
+
+def fine_tuning_open(krema: Krema) -> bool:
+    return any(has_state(el, "showing") for el in krema.find_all(card_xpath(CURVE)))
+
 ZOOM_ANIMATION = "Zoom animation"
 PARABOLIC, IN_PLACE = "Parabolic - neighbors move aside", "In place - icons overlap"
 
@@ -1283,16 +1292,19 @@ def test_set010_zoom_style_cards_switch_zoom_live_and_persists(krema: Krema, app
     krema.wait_for_item("Alpha")
     open_settings(krema)
     open_page(krema, "Size & Zoom")
-    parabolic_xpath = card_xpath(ZOOM_STYLE, PARABOLIC)
-    in_place_xpath = card_xpath(ZOOM_STYLE, IN_PLACE)
+    parabolic_xpath = card_xpath(MAKING_ROOM, PARABOLIC)
+    in_place_xpath = card_xpath(MAKING_ROOM, IN_PLACE)
+
+    click_el(krema, scroll_into_view(krema, FINE_TUNING))
+    wait_until(lambda: fine_tuning_open(krema), message="fine-tuning unfolded")
 
     # Two cards, Parabolic by default.
-    assert card_names(krema, ZOOM_STYLE) == [PARABOLIC, IN_PLACE]
-    assert current_card(krema, ZOOM_STYLE) == PARABOLIC
+    assert card_names(krema, MAKING_ROOM) == [PARABOLIC, IN_PLACE]
+    assert current_card(krema, MAKING_ROOM) == PARABOLIC
     # Clicking the selected card keeps it selected and the style unchanged.
     click_el(krema, scroll_into_view(krema, parabolic_xpath))
     holds(
-        lambda: current_card(krema, ZOOM_STYLE) == PARABOLIC and config_value(krema, "ZoomStyle") in ("0", None),
+        lambda: current_card(krema, MAKING_ROOM) == PARABOLIC and config_value(krema, "ZoomStyle") in ("0", None),
         0.5,
         "re-clicking the checked Parabolic card must keep it selected",
     )
@@ -1311,7 +1323,7 @@ def test_set010_zoom_style_cards_switch_zoom_live_and_persists(krema: Krema, app
 
     # In place applies live (no restart), persists, and scales icons where they are.
     pid = krema.pid
-    pick(krema, ZOOM_STYLE, IN_PLACE)
+    pick(krema, MAKING_ROOM, IN_PLACE)
     wait_until(lambda: config_value(krema, "ZoomStyle") == "1", message="kremarc ZoomStyle=1")
     mid, base, rest, drawn = hovered_middle_layout(krema)
     shifts = centre_shifts(rest, drawn)
@@ -1321,7 +1333,7 @@ def test_set010_zoom_style_cards_switch_zoom_live_and_persists(krema: Krema, app
     assert krema.pid == pid and krema.is_running(), "zoom style change must not restart krema"
 
     # Back to Parabolic: 0 persisted (or the key dropped as the default).
-    pick(krema, ZOOM_STYLE, PARABOLIC)
+    pick(krema, MAKING_ROOM, PARABOLIC)
     wait_until(lambda: config_value(krema, "ZoomStyle") in ("0", None), message="kremarc ZoomStyle=0")
     mid, base, rest, drawn = hovered_middle_layout(krema)
     shifts = centre_shifts(rest, drawn)
@@ -1344,7 +1356,7 @@ def test_set010_zoom_style_cards_switch_zoom_live_and_persists(krema: Krema, app
     # 1.6 is the default, so KConfig may drop the key instead of writing it.
     wait_until(lambda: abs(float(config_value(krema, "MaxZoomFactor") or 1.6) - 1.6) < 1e-6, message="kremarc MaxZoomFactor=1.6")
     wait_until(lambda: has_state(krema.wait_for(parabolic_xpath), "enabled"), message="zoom style cards enabled again")
-    assert current_card(krema, ZOOM_STYLE) == PARABOLIC, "disabling zoom must preserve the zoom style"
+    assert current_card(krema, MAKING_ROOM) == PARABOLIC, "disabling zoom must preserve the zoom style"
     wait_until(lambda: has_state(krema.wait_for(instant_xpath), "enabled"), message="zoom animation presets enabled again")
     assert has_state(krema.wait_for(instant_xpath), "checked"), "disabling zoom must preserve the zoom animation preset"
     assert config_value(krema, "ZoomAnimationPreset") == "3"
@@ -1430,6 +1442,99 @@ def test_set033_pulling_the_curve_changes_the_spread_live_and_persists(krema: Kr
     assert slider_value(krema.wait_for(ZOOM_FACTOR_SLIDER)) == pytest.approx(8.0)
     mid, base, _rest, drawn = hovered_middle_layout(krema)
     assert drawn[mid].width >= base * 7.6, f"eight times the size: {drawn[mid]} (rest {base})"
+
+
+# --------------------------------------------------------------------------- SET-040
+def point_slider(point: str, axis: str) -> str:
+    return f"{SETTINGS}//slider[@name='{point} point: {axis}']"
+
+
+@pytest.mark.kremarc(
+    {
+        "PinnedLaunchers": [kcfg.launcher(i) for i in (env.TEST_APP2_ID, "org.kde.kwrite", "org.kde.kfind", "qt6-designer")],
+        "MaxZoomFactor": 2.0,
+        "PreviewEnabled": False,
+        "ZoomAnimationPreset": 3,
+    }
+)
+def test_set040_zoom_presets_and_a_curve_of_your_own(krema: Krema, apps: TestWindows) -> None:
+    apps.open("Alpha")
+    krema.wait_for_item("Alpha")
+    open_settings(krema)
+    open_page(krema, "Size & Zoom")
+    pid = krema.pid
+
+    def neighbour() -> int:
+        mid, base, _rest, drawn = hovered_middle_layout(krema)
+        assert drawn[mid].width >= base * 1.8, f"middle item not zoomed: {drawn[mid]}"
+        width = drawn[mid - 1].width
+        krema.move_away()
+        return width
+
+    def points() -> list[int]:
+        stored = config_value(krema, "ZoomCurve")
+        return [int(value) for value in stored.split(",")] if stored else []
+
+    # Three presets that differ on the dock, each one undo step.
+    assert current_card(krema, ZOOM_STYLE) == "Krema"
+    normal = neighbour()
+    pick(krema, ZOOM_STYLE, "Like macOS")
+    wait_until(lambda: config_value(krema, "ZoomShape") == "1" and float(config_value(krema, "ZoomSpreadFactor") or 0) == 1.5, message="macOS preset saved")
+    assert neighbour() > normal + 8, "the wide wave magnifies the neighbour more"
+    pick(krema, ZOOM_STYLE, "One at a time")
+    wait_until(lambda: config_value(krema, "ZoomShape") in ("0", None) and float(config_value(krema, "ZoomSpreadFactor") or 0) == 0.6, message="narrow preset saved")
+    assert neighbour() < normal - 8, "the narrow curve leaves the neighbour alone"
+    inp.key("ctrl", "z")
+    wait_until(lambda: current_card(krema, ZOOM_STYLE) == "Like macOS", message="one undo step for a preset")
+
+    # Custom starts from the curve that was there and matches no preset.
+    assert not fine_tuning_open(krema), "a preset leaves the fine-tuning folded"
+    click_el(krema, scroll_into_view(krema, FINE_TUNING))
+    wait_until(lambda: fine_tuning_open(krema), message="fine-tuning unfolded")
+    assert card_names(krema, CURVE) == ["Bell", "Dome", "Straight", "Custom"]
+    assert current_card(krema, CURVE) == "Dome"
+    wave = neighbour()
+    pick(krema, CURVE, "Custom")
+    wait_until(lambda: config_value(krema, "ZoomShape") == "3" and len(points()) == 4, message="custom curve saved")
+    assert current_card(krema, ZOOM_STYLE) is None
+    assert abs(neighbour() - wave) <= 5, "choosing Custom must not change the zoom"
+
+    # The outer point pulled up takes the inner one along; one undo step.
+    fitted = points()
+    outer = point_slider("Outer", "size")
+    x, y = wait_stable(lambda: krema.screen_rect(scroll_into_view(krema, outer), "settings"), duration=0.5, at_rest=krema.at_rest).center
+    inp.drag((x, y), (x + 40, y - 400))
+    wait_until(lambda: points()[1::2] == [100, 100], message="both points at the full zoom")
+    dragged = points()
+    assert neighbour() > wave, "a broader curve magnifies the neighbour more"
+    inp.key("ctrl", "z")
+    wait_until(lambda: points() == fitted, message="one undo step for the drag of a point")
+    inp.key("ctrl", "shift", "z")
+    wait_until(lambda: points() == dragged, message="redo")
+
+    # Keyboard: each axis moves its own slider.
+    focus_slider(krema, point_slider("Inner", "size"))
+    before = points()[0]
+    inp.key("right")
+    wait_until(lambda: points()[0] == before + 1, message="Right moves the point away from the pointer")
+    inp.key("down")
+    wait_until(lambda: points()[1::2] == [99, 99], message="Down takes the outer point along")
+
+    # A preset keeps the points for the next time, also over a restart.
+    own = points()
+    pick(krema, ZOOM_STYLE, "Krema")
+    wait_until(lambda: config_value(krema, "ZoomShape") in ("0", None), message="back to the bell")
+    assert points() == own
+    pick(krema, CURVE, "Custom")
+    wait_until(lambda: config_value(krema, "ZoomShape") == "3", message="custom again")
+    assert points() == own
+    assert krema.pid == pid and krema.is_running()
+    krema.restart()
+    open_settings(krema)
+    open_page(krema, "Size & Zoom")
+    # Unfolded, because no preset has these values.
+    wait_until(lambda: current_card(krema, CURVE) == "Custom", message="custom curve restored")
+    assert points() == own
 
 
 # ------------------------------------------------------------------- SET-037
@@ -2729,17 +2834,34 @@ def test_set026_stage_drag_is_one_undo_step(krema: Krema, apps: TestWindows) -> 
     assert button_enabled(krema, "Undo")
 
 
+@pytest.mark.kremarc({"PinnedLaunchers": []})
+def test_set026_quitting_during_a_drag_keeps_its_value(krema: Krema, apps: TestWindows) -> None:
+    apps.open("Alpha")
+    open_settings(krema)
+    wait_icon_size(krema, 48)
+    x, y = krema.screen_rect(scroll_into_view(krema, ICON_SIZE_SLIDER), "settings").center
+    inp.press("left", x, y)
+    try:
+        inp.move_path(inp.line((x, y), (x + 60, y - 20), 12), step_ms=20)
+        dragged = int(wait_stable(lambda: slider_value(krema.wait_for(ICON_SIZE_SLIDER)), at_rest=krema.at_rest))
+        assert dragged > 49
+        krema.stop()
+    finally:
+        inp.release("left")
+    assert config_value(krema, "IconSize") == str(dragged)
+
+
 # ------------------------------------------------------------------- SET-027
 @pytest.mark.kremarc({"PinnedLaunchers": [], "IconSize": 64, "ZoomStyle": 1, "BackgroundStyle": 3})
 def test_set027_restore_defaults_resets_only_the_shown_page(krema: Krema, apps: TestWindows) -> None:
     apps.open("Alpha")
     open_settings(krema)
     wait_icon_size(krema, 64)
-    assert current_card(krema, ZOOM_STYLE) == IN_PLACE
+    assert current_card(krema, MAKING_ROOM) == IN_PLACE
 
     click_el(krema, scroll_into_view(krema, f"{SETTINGS}//button[@name='Restore Defaults']"))
     wait_icon_size(krema, 48)
-    wait_until(lambda: current_card(krema, ZOOM_STYLE) == PARABOLIC, message="default zoom style")
+    wait_until(lambda: current_card(krema, MAKING_ROOM) == PARABOLIC, message="default zoom style")
     wait_until(lambda: config_value(krema, "ZoomStyle") in ("0", None), message="kremarc ZoomStyle=0")
     wait_until(lambda: not button_enabled(krema, "Restore Defaults"), message="nothing left to restore")
     assert config_value(krema, "BackgroundStyle") == "3", "another page's setting must be kept"
@@ -2747,7 +2869,7 @@ def test_set027_restore_defaults_resets_only_the_shown_page(krema: Krema, apps: 
     # The whole reset is one step.
     inp.key("ctrl", "z")
     wait_icon_size(krema, 64)
-    wait_until(lambda: current_card(krema, ZOOM_STYLE) == IN_PLACE, message="zoom style back")
+    wait_until(lambda: current_card(krema, MAKING_ROOM) == IN_PLACE, message="zoom style back")
 
 
 # --------------------------------------------------------------------------- SET-034

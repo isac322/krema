@@ -129,6 +129,7 @@ add_library(krema_lib STATIC
     utils/pointerglide.h
     utils/pointerglide.cpp
     utils/zoomcalculator.h
+    utils/zoomcurve.h
     utils/zoomlayoutvariant.h
     utils/offthread.h
     utils/plaintexterrors.h

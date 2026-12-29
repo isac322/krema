@@ -253,7 +253,9 @@ class DockSettings : public QObject {
 | `IconOpacityMinimized` | qreal | 0.5 | Icon opacity for minimized windows (0.1 to 1.0) |
 | `MaxZoomFactor` | qreal | 1.6 | Maximum zoom magnification (1.0 to 8.0). A dock uses at most as much of it as fits on its screen |
 | `ZoomStyle` | int | `0` | How magnified icons make room: 0 = Parabolic (neighbours pushed aside, background grows), 1 = InPlace (icons overlap) |
-| `ZoomSpreadFactor` | qreal | `1.2` | How far the hover zoom reaches around the pointer, as the Gaussian width in icon sizes (0.6 to 2.4). Global, no per-screen override |
+| `ZoomSpreadFactor` | qreal | `1.2` | How far the hover zoom reaches around the pointer (0.6 to 2.4): the width of the curve, in icon sizes for the Bell shape and in icons with their spacing for the others (`src/utils/zoomcurve.h`). Global, no per-screen override |
+| `ZoomShape` | int | `0` | Shape of the hover zoom around the pointer: 0 = Bell, 1 = Dome (half a cosine wave, as in the macOS Dock), 2 = Straight, 3 = Custom. The presets in Settings are combinations of this, `ZoomStyle` and `ZoomSpreadFactor` and are not stored |
+| `ZoomCurve` | int list | empty | Control points x1, y1, x2, y2 of the Custom shape in percent: a cubic Bezier curve from the full zoom at the pointer (0, 100) to none at the end of the reach (100, 0), with y2 at most y1. Empty: not set yet. Incomplete or invalid points are repaired at startup. One setting, so that a moved point is one change |
 | `ZoomAnimationPreset` | int | 0 | Hover zoom animation preset (0 to 4): 0 = Natural (180 ms in, 240 ms out, ease in and out; while zoomed, the zoom follows the pointer within 70 ms), 1 = Quick (100 ms ease out both ways), 2 = Relaxed (300 ms in, 400 ms out, gentle ease in and out), 3 = Instant (no transition), 4 = Custom (uses the five entries below). Durations are unscaled baselines; Plasma animation scaling still applies |
 | `ZoomInDuration` | int | 180 | Custom preset: zoom-in duration in milliseconds at normal animation speed (0 to 1000; 0 = snap) |
 | `ZoomOutDuration` | int | 240 | Custom preset: zoom-out duration in milliseconds at normal animation speed (0 to 1000; 0 = snap) |

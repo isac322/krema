@@ -62,7 +62,7 @@ set(KREMA_QML_TEST_FILES
     tst_dockitem_geometry=1
     tst_dockitem_indicators=1
     tst_decorations=1
-    tst_dock_main=5
+    tst_dock_main=6
     tst_dock_glide=2
     tst_dock_glide_anchors=1
     tst_dock_glide_targets=4
@@ -72,7 +72,7 @@ set(KREMA_QML_TEST_FILES
     tst_preview_popup=1
     tst_shadow_geometry=1
     tst_settings_behavior=1
-    tst_settings_items=1
+    tst_settings_items=2
     tst_settings_menu=1
     tst_zoom_curve_editor=1
     tst_zoom_preset_tiles=1

@@ -307,6 +307,21 @@ public:
             kTimeoutMs));
         return QPointF(icon.value(QStringLiteral("x")).toDouble(), icon.value(QStringLiteral("y")).toDouble()).toPoint();
     }
+    /// KWin opens a window on the output whose window was activated last, also
+    /// when that was in another test case.
+    void sendTo(const QString &output) const
+    {
+        REQUIRE(QTest::qWaitFor(
+            [&] {
+                const auto answer = runInKWin(m_id,
+                                              QStringLiteral("if (w.output.name !== '%1') {"
+                                                             " workspace.sendClientToScreen(w, workspace.screens.find(screen => screen.name === '%1')); }"
+                                                             " report({output: w.output.name});")
+                                                  .arg(output));
+                return answer.value(QStringLiteral("output")).toString() == output;
+            },
+            kTimeoutMs));
+    }
     [[nodiscard]] bool isMinimized() const
     {
         return task().data(krema::tasks::roles().IsMinimized).toBool();
@@ -745,6 +760,7 @@ TEST_CASE("A dock dodging another window comes out for the minimized one", "[min
     app().settings->setRevealOnMinimize(true);
     const Docks docks(Mode::DodgeWindows, Monitors::PrimaryOnly);
     const ControlWindow covering(QStringLiteral("maximized"));
+    covering.sendTo(docks.manager().primaryShell()->view()->screen()->name());
     REQUIRE(docks.hides());
     History history(docks);
 

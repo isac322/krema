@@ -146,7 +146,7 @@ Environment:
 | --- | --- |
 | `KREMA_DISTRO_REBUILD_PACKAGE=1` | rebuild the package even if one is cached |
 | `KREMA_DISTRO_SKIP_IMAGE_BUILD=1` | reuse the existing `krema-e2e-distro:<target>` image: no runtime container, no package install |
-| `KREMA_CCACHE_DIR` | host ccache directory of the package build (default `tests/distro/.cache/ccache/<target>`); `CCACHE_MAXSIZE` (default 500M) is passed through |
+| `KREMA_CCACHE_DIR` | host ccache directory of the package build (default `tests/distro/.cache/ccache/<target>`); `CCACHE_MAXSIZE` (default 500M) and `KREMA_CCACHE_TRIM` (`1`: keep only what this build used) are passed through |
 | `KREMA_CI_REGISTRY` | image repository (default `ghcr.io/isac322/krema-ci`) |
 | `KREMA_E2E_ARTIFACTS` | artifacts directory (default `tests/appium/artifacts-distro-<target>`) |
 | `KREMA_E2E_PLATFORM` | container platform; defaults to `linux/amd64` for `arch` and `opensuse-slowroll` |
@@ -325,9 +325,8 @@ read`) and loads the platform-bus vgem (see Running): the module comes from
 the `vgem-<kernel release>-<hash>` image when the publisher has built one
 for the runner's kernel, else `tests/appium/setup-vgem.sh` installs the
 headers and builds it. The job restores the target's ccache
-(`KREMA_CCACHE_DIR`, keyed on the builder reference; saved only by
-default-branch runs, which is where Actions caches are shared with every
-pull request). It then runs `tests/distro/run-distro-e2e.sh <target> -rs`
+(`KREMA_CCACHE_DIR`, keyed on the builder reference; see below for what
+refreshes it). It then runs `tests/distro/run-distro-e2e.sh <target> -rs`
 with `KREMA_E2E_SHARDS=auto` (12 workers on 4-vCPU
 runners; the test durations and compiled test files of the default branch are
 restored from the Actions cache): concurrent `kwin_wayland --virtual` sessions compositing with OpenGL
@@ -353,13 +352,21 @@ command on purpose: with a file name in `core_pattern`, KCrash ends Krema
 with status 255 instead of the signal.
 
 `.github/workflows/ci-images.yml` is the only workflow with `packages:
-write`. It builds every image with `build-ci-image.sh`, pushes it, and seeds
-each target's ccache with `build-package.sh <target>`: on pushes to
-`master` that change an image input (missing references only), daily for all
-of them, and on demand. With the images of a target it publishes which KWin
-and Qt they have (`versions.sh`).
+write`. It builds every image with `build-ci-image.sh` and pushes it: on
+pushes to `master` that change an image input (missing references only),
+daily for all of them, and on demand. With the images of a target it
+publishes which KWin and Qt they have (`versions.sh`).
 Pull requests never push; a pull request that changes an image input builds
 the new image in its own jobs.
+
+**ccache.** `.github/workflows/distro-ccache.yml` builds the package of every
+target after each merge that changes `src/`, `CMakeLists.txt` or `packaging/`,
+and saves the ccache; `ci-images.yml` does so for the images it builds, because
+the compiler and the headers may be new. Only runs on `master` can do this: a
+cache saved by a pull request is visible only to that pull request. Both save
+what that one build used and nothing older (`KREMA_CCACHE_TRIM=1`), and keep
+two per target: the caches of the repository share 10 GB, and what
+does not fit pushes out others, such as the lists of passed tests.
 
 Except for a smoke test, `distro-e2e.yml` also sets
 `KREMA_E2E_MULTI_OUTPUTS=1` so the multi-output sessions discovered from

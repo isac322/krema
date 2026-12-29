@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - The right-click menu of an app has the window actions of Plasma's task manager: move to another desktop or activity, move, resize, maximize, minimize, keep above or below others, fullscreen, no titlebar and hide from screencast (#169)
 - The right-click menu of an app with several windows lists them, to switch to one (#169)
 - The right-click menu of an app that plays sound can mute it, as long as the speaker badge or the media controls of previews are on (#169)
+
 ### Changed
 
 - Dragging the handles in Settings is smoother, because they no longer wait for the disk at every step. On Size & Zoom, a mouse with a high polling rate no longer slows them down either.

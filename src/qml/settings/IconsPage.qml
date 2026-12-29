@@ -131,7 +131,7 @@ SettingsPage {
         }
     }
     onHighlightRequested: name => {
-        if ([i18n("Curve"), i18n("Spread"), i18n("Making room")].includes(name)) {
+        if ([i18nc("@title:group shape of the zoom, noun", "Curve"), i18nc("@label how many neighbors zoom too, noun", "Spread"), i18nc("@title:group what the neighbors do when an icon zooms", "Making room")].includes(name)) {
             fineTuning.openAtOnce()
         }
     }
@@ -1323,18 +1323,18 @@ SettingsPage {
                 Layout.fillWidth: true
                 spacing: Kirigami.Units.smallSpacing
 
-                PartLabel { text: i18n("Curve") }
+                PartLabel { text: i18nc("@title:group shape of the zoom, noun", "Curve") }
                 ChoiceRow {
                     Layout.fillWidth: true
-                    name: i18n("Curve")
+                    name: i18nc("@title:group shape of the zoom, noun", "Curve")
                     columns: 4
 
-                    CurveCard { shape: 0; text: i18n("Bell") }
-                    CurveCard { shape: 1; text: i18n("Dome") }
-                    CurveCard { shape: 2; text: i18n("Straight") }
+                    CurveCard { shape: 0; text: i18nc("@option:radio shape of the zoom curve", "Bell") }
+                    CurveCard { shape: 1; text: i18nc("@option:radio shape of the zoom curve", "Dome") }
+                    CurveCard { shape: 2; text: i18nc("@option:radio shape of the zoom curve", "Straight") }
                     CurveCard {
                         shape: 3
-                        text: i18n("Custom")
+                        text: i18nc("@option:radio shape of the zoom curve", "Custom")
                         Accessible.description: i18n("A Bezier curve with two points to drag")
                     }
                 }
@@ -1382,9 +1382,9 @@ SettingsPage {
                 Layout.fillWidth: true
                 spacing: Kirigami.Units.smallSpacing
 
-                PartLabel { text: i18n("Spread") }
+                PartLabel { text: i18nc("@label how many neighbors zoom too, noun", "Spread") }
                 VisualTrack {
-                    settingName: i18n("Spread")
+                    settingName: i18nc("@label how many neighbors zoom too, noun", "Spread")
                     exactKey: "zoomSpreadFactor"
                     suffix: i18nc("@label unit, a width measured in icons", "icons")
                     value: DockSettings.zoomSpreadFactor
@@ -1392,8 +1392,8 @@ SettingsPage {
                     to: 2.4
                     stepSize: 0.05
                     valueText: page.spreadWords(DockSettings.zoomSpreadFactor)
-                    startLabel: i18n("Narrow")
-                    endLabel: i18n("Very wide")
+                    startLabel: i18nc("@label how many neighbors zoom too", "Narrow")
+                    endLabel: i18nc("@label how many neighbors zoom too", "Very wide")
                     onMoved: value => DockSettings.zoomSpreadFactor = Math.round(value * 100) / 100
                     // The curve itself, wider and wider.
                     track: Component {
@@ -1429,10 +1429,10 @@ SettingsPage {
                 Layout.fillWidth: true
                 spacing: Kirigami.Units.smallSpacing
 
-                PartLabel { text: i18n("Making room") }
+                PartLabel { text: i18nc("@title:group what the neighbors do when an icon zooms", "Making room") }
                 ChoiceRow {
                     Layout.fillWidth: true
-                    name: i18n("Making room")
+                    name: i18nc("@title:group what the neighbors do when an icon zooms", "Making room")
                     columns: 2
 
                     ChoiceCard {

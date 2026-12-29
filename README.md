@@ -131,7 +131,7 @@ In `kremarc`, `MonitorMode=3` means `SelectedScreens`; `SelectedOutputs` is a st
 | Français (`fr`) | AI-translated |
 | Italiano (`it`) | AI-translated |
 | 日本語 (`ja`) | AI-translated |
-| 한국어 (`ko`) | AI-translated |
+| 한국어 (`ko`) | Maintained |
 | Polski (`pl`) | AI-translated |
 | Português do Brasil (`pt_BR`) | AI-translated |
 | Русский (`ru`) | AI-translated |

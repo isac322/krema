@@ -117,10 +117,19 @@ function followHold(curve) {
     return steps
 }
 
+function _motion(curve) {
+    return Array.from(curve.resources).find(o => o.speed !== undefined)
+}
+
+// How long the animation of a zoom curve takes for its hold, in milliseconds.
+function holdDuration(curve) {
+    return Array.from(_motion(curve).animations).find(o => o.property === "_progressHold").duration
+}
+
 // Plays the hold of a zoom curve (ZoomCurveEditor.Curve) from its start in steps
 // of @p step ms and calls @p look at each: frames can be far apart.
 function playHold(curve, step, look) {
-    Array.from(curve.resources).find(o => o.speed !== undefined).pause()
+    _motion(curve).pause()
     curve._progressOut = 0
     for (let held = 0; held <= curve.holdDuration; held += step) {
         curve._progressHold = held / curve.holdDuration

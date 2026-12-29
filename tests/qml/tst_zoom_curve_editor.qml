@@ -146,6 +146,7 @@ Item {
             editor.active = true
             tryVerify(() => steps.length === 3, T.hangLimit)
             compare(steps, ["reached", "held", "left"])
+            compare(T.holdDuration(graph), graph.holdDuration)
             T.playHold(graph, 2, record)
             verify(arrivals.pointerSlot !== undefined && arrivals.waveSlot !== undefined)
             fuzzyCompare(arrivals.waveSlot - arrivals.pointerSlot, data.delay, 5)

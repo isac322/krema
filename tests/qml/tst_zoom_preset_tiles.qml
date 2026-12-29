@@ -70,6 +70,7 @@ Item {
             tryVerify(() => curve.running, T.hangLimit, "the tile does not play")
             tryVerify(() => steps.length === 3, T.hangLimit)
             compare(steps, ["reached", "held", "left"])
+            compare(T.holdDuration(curve), curve.holdDuration)
 
             T.playHold(curve, 2, record)
             verify(reached.waveSlot !== undefined, "the zoom never reached the last icon")

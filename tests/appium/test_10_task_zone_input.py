@@ -97,19 +97,19 @@ def _park(krema: Krema) -> tuple[int, int]:
     popup = pv.screen_rect(krema, krema.preview_popup()) if krema.preview_visible() else None
     assert dock is not None
     occupied = [rect for rect in (dock, preview, popup) if rect is not None]
-    candidates = [
-        (env.SCREEN_WIDTH // 2, env.SCREEN_HEIGHT // 2),
-        (env.SCREEN_WIDTH - 20, env.SCREEN_HEIGHT // 2),
-        (20, env.SCREEN_HEIGHT // 2),
-        (env.SCREEN_WIDTH // 2, 20),
-        (env.SCREEN_WIDTH // 2, env.SCREEN_HEIGHT - 20),
-        (20, 20),
-        (env.SCREEN_WIDTH - 20, 20),
-        (20, env.SCREEN_HEIGHT - 20),
-        (env.SCREEN_WIDTH - 20, env.SCREEN_HEIGHT - 20),
-    ]
-    point = next((p for p in candidates if not any(rect.contains(*p) for rect in occupied)), None)
-    assert point is not None, f"no neutral pointer position outside surfaces {occupied}"
+    # Across from the dock. A preview can still open, or grow with its
+    # thumbnails, after this look at the surfaces: it reaches past the middle
+    # of the screen, and stays open under the pointer.
+    point = max(
+        (
+            (env.SCREEN_WIDTH - 20, env.SCREEN_HEIGHT // 2),
+            (20, env.SCREEN_HEIGHT // 2),
+            (env.SCREEN_WIDTH // 2, 20),
+            (env.SCREEN_WIDTH // 2, env.SCREEN_HEIGHT - 20),
+        ),
+        key=lambda p: max(dock.x - p[0], p[0] - (dock.x + dock.width), dock.y - p[1], p[1] - (dock.y + dock.height)),
+    )
+    assert not any(rect.contains(*point) for rect in occupied), f"pointer position {point} inside one of the surfaces {occupied}"
     inp.move(*point)
     wait_until(lambda: kwin.cursor_pos() == point, message="native pointer parked outside dock/preview")
     wait_until(lambda: not krema.preview_visible(), message="preview hidden before measuring rest")

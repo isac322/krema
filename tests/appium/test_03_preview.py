@@ -338,14 +338,12 @@ def test_qa_prev01_atspi_visible_popup_accepts_fast_pointer_entry(krema: Krema, 
     krema.wait_for_item(APP)
     krema.move_away()
 
-    # Repeat fresh opens so the check remains bounded while exercising the
-    # short AT-SPI-visible-to-pointer-entry window on each open.
+    # How fast the pointer gets there depends on the machine, and so does the
+    # time to the popup's first frame. tests/kwin/test_preview_setting.cpp holds
+    # that frame back, so there the pointer always comes first.
     for attempt in range(3):
         rect, elapsed = pv.fast_pointer_entry(krema, APP)
         detail = f"attempt {attempt + 1}: popup {rect}, entry after {elapsed:.3f}s"
-        # Keep entry within the recorded visibility-to-first-frame race window.
-        # The hide timer starts later, when the pointer leaves the dock.
-        assert elapsed < 0.190, f"{detail}: missed the fast-entry window"
         _assert_stays(
             krema.preview_visible,
             0.5,

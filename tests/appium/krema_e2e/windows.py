@@ -14,6 +14,7 @@ Any other app id works too (e.g. ``org.kde.kwrite`` to pose as KWrite).
 
 from __future__ import annotations
 
+import contextlib
 import os
 import signal
 import subprocess
@@ -154,6 +155,25 @@ class TestWindows:
         for tw in tws:
             if tw in self._open:
                 self._open.remove(tw)
+
+    def close_foreign(self) -> None:
+        """Kill the owners of the application windows that are still there
+        once the fixture windows and krema are gone: applications krema
+        started. A failed test does not get to closing them, and they would
+        cover and take the focus from the windows of every later test."""
+        left = kwin.app_windows()
+        if not left:
+            return
+        print(f"closing windows this test left behind: {[(w.title, w.app_id) for w in left]}")
+        for pid in {w.pid for w in left}:
+            with contextlib.suppress(ProcessLookupError):
+                os.kill(pid, signal.SIGKILL)
+        wait_until(
+            lambda: not kwin.app_windows(),
+            timeout=10,
+            interval=KWIN_POLL_INTERVAL,
+            message=lambda: f"windows {[w.title for w in kwin.app_windows()]!r} of killed applications to disappear",
+        )
 
     @property
     def open_windows(self) -> list[TestWindow]:

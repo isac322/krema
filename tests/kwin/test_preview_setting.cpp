@@ -16,6 +16,7 @@
 #include "../isolatedsession.h"
 
 #include "config/decorations.h"
+#include "fakepointer.h"
 #include "krema.h"
 #include "models/appmedia.h"
 #include "models/backgroundapps.h"
@@ -1030,6 +1031,102 @@ TEST_CASE("Visible preview input follows shadow and native surface resizes", "[p
     REQUIRE(QSizeF(popup->width(), popup->height()) == contentSize);
     controller->hidePreview();
     REQUIRE(preview->mask() == QRegion(0, 0, 1, 1));
+}
+
+// KWin sends no enter for an input region that appears under a resting pointer,
+// and the preview then closes although the pointer is on it (#55). So KWin has to
+// know the region before the popup is drawn, however long that takes.
+TEST_CASE("The pointer can enter the preview before its first frame", "[preview][pointer]")
+{
+    auto *settings = app().settings.get();
+    const auto restore =
+        qScopeGuard([settings, visibility = settings->visibilityMode(), reserve = settings->reserveScreenSpace(), hoverDelay = settings->previewHoverDelay()] {
+            settings->setVisibilityMode(visibility);
+            settings->setReserveScreenSpace(reserve);
+            settings->setPreviewHoverDelay(hoverDelay);
+        });
+    settings->setVisibilityMode(0);
+    // Otherwise KWin moves the preview up by the reserved space.
+    settings->setReserveScreenSpace(false);
+    settings->setPreviewHoverDelay(10 * kTimeoutMs);
+
+    krema::test::FakePointer pointer("krema_preview_tests", "enter the preview");
+    REQUIRE(pointer.isValid());
+    const QRect screen = QGuiApplication::primaryScreen()->geometry();
+    const QPoint away = screen.topLeft() + QPoint(10, 10);
+    pointer.moveTo(away);
+
+    REQUIRE(QTest::qWaitFor(
+        [] {
+            return krema::OutputOrderMonitor::instance()->orderReady() && windowRow(kHoveredTitle) < 0;
+        },
+        kTimeoutMs));
+    krema::MultiDockManager manager(settings, app().model.get(), app().tracker.get());
+    manager.initialize();
+    QProcess child;
+    const auto stopChild = startChild(child, QStringLiteral("--child"));
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            auto *shell = manager.primaryShell();
+            return windowRow(kHoveredTitle) >= 0 && shell && shell->view()->isExposed() && shell->view()->rootObject();
+        },
+        kTimeoutMs));
+    auto *dock = manager.primaryShell()->view();
+    auto *controller = manager.primaryShell()->previewController();
+    const auto windows = QGuiApplication::topLevelWindows();
+    const auto found = std::ranges::find_if(windows, [](QWindow *window) {
+        auto *view = qobject_cast<QQuickView *>(window);
+        return view && view->source() == QUrl(QStringLiteral("qrc:/qml/PreviewPopup.qml"));
+    });
+    REQUIRE(found != windows.end());
+    QWindow *preview = *found;
+
+    struct Watcher : QObject {
+        bool holdsFrames = false;
+        bool entered = false;
+        bool eventFilter(QObject *, QEvent *event) override
+        {
+            entered = entered || event->type() == QEvent::Enter;
+            return holdsFrames && event->type() == QEvent::UpdateRequest;
+        }
+    } watcher;
+    preview->installEventFilter(&watcher);
+
+    // Returns the center of the popup in the preview's surface.
+    const auto show = [&] {
+        controller->showPreview(windowRow(kHoveredTitle), dock->x() + dock->width() / 2, 48);
+        QRegion region;
+        int stablePolls = 0;
+        REQUIRE(QTest::qWaitFor(
+            [&] {
+                stablePolls = preview->mask() == region && region.boundingRect().height() >= 100 ? stablePolls + 1 : 0;
+                region = preview->mask();
+                return stablePolls > 20;
+            },
+            kTimeoutMs));
+        return region.boundingRect().center();
+    };
+    // Once with its frames, for the layout of the popup.
+    show();
+    controller->hidePreview();
+    REQUIRE(preview->mask() == QRegion(0, 0, 1, 1));
+    QTest::qWait(500);
+    REQUIRE_FALSE(watcher.entered);
+
+    watcher.holdsFrames = true;
+    const QPoint center = show();
+    const int bottom = screen.bottom() + 1 - LayerShellQt::Window::get(preview)->margins().bottom();
+    pointer.moveTo(QPoint(screen.x(), bottom - preview->height()) + center);
+    CHECK(QTest::qWaitFor(
+        [&] {
+            return watcher.entered;
+        },
+        kTimeoutMs));
+
+    watcher.holdsFrames = false;
+    preview->requestUpdate();
+    pointer.moveTo(away);
+    controller->hidePreview();
 }
 
 int main(int argc, char *argv[])

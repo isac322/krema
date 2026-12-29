@@ -112,7 +112,7 @@ Item {
             vertical: DockView.isVertical
             zoom: cell.currentScale
             shift: cell.primaryTranslate
-            source: cell.shadowedIcon.source
+            source: cell.shadowedIcon.outlineSource
             pixels: cell.shadowedIcon.pixels
             iconOpacity: cell.shadowOpacity
         }

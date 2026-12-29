@@ -11,6 +11,8 @@
         <file>DockIcon.qml</file>
         <file>IconShadow.qml</file>
         <file>DragGhost.qml</file>
+        <file>WindowTile.qml</file>
+        <file>WindowTiles.qml</file>
         <file>PanelBackground.qml</file>
         <file>ZoomAnimationProfile.qml</file>
         <file>SettingsDialog.qml</file>

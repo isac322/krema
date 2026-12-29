@@ -8,6 +8,7 @@
 #include "dockactions.h"
 #include "dockitemsource.h"
 #include "dockmodel.h"
+#include "minimizedwindows.h"
 #include "notificationtracker.h"
 #include "platform/waylanddockplatform.h"
 #include "recentfiles.h"
@@ -95,6 +96,11 @@ void DockContextMenu::showForTask(int index)
     }
 
     const auto extra = m_model->extraAt(index);
+    const auto *minimized = m_model->minimizedWindows();
+    if (extra && extra.source == minimized && !minimized->isShown(minimized->key(extra.row))) {
+        showForDock(); // the empty place of a window that is open again
+        return;
+    }
     if (extra && extra.source->launcherUrl(extra.row).isEmpty()) {
         showForExtra(index);
         return;
@@ -396,7 +402,10 @@ void DockContextMenu::addSettingsAction(QMenu *menu)
 
 void DockContextMenu::showForExtra(int index)
 {
+    const auto extra = m_model->extraAt(index);
     QMenu *menu = createMenu(m_model->items()->index(index, 0).data().toString());
+    menu->addSeparator();
+    extra.source->addActions(menu, extra.row);
     menu->addSeparator();
     addSettingsAction(menu);
     popup(menu, QCursor::pos(), [this, id = m_model->itemId(index)]() {

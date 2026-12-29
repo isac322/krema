@@ -2641,6 +2641,159 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             compare(moves[0].args, [3, 4])
         }
 
+        // --- Minimized windows (MinimizedWindows) ---
+
+        function addWindowTile(name, extra) {
+            addExtra(name, Object.assign({ ExtraKind: "window", CanReorder: false, Aspect: 1.5, AppIcon: "kwrite",
+                                           Face: Qt.resolvedUrl("../../src/qml/WindowTile.qml") }, extra))
+        }
+
+        function test_windowsAimAtThePlaceTheirItemWillHave_data() {
+            const rows = []
+            for (const edge of [0, 1, 2, 3]) {
+                rows.push({ tag: "edge " + edge, edge: edge })
+                rows.push({ tag: "edge " + edge + ", first behind the divider", edge: edge, divided: true })
+                rows.push({ tag: "edge " + edge + ", in front of the last item", edge: edge, divided: true, rest: 1 })
+                rows.push({ tag: "edge " + edge + ", the dock shrinks", edge: edge, divided: true, shrinks: true })
+            }
+            rows.push({ tag: "app menu button", edge: 1, button: true, divided: true })
+            return rows
+        }
+        function test_windowsAimAtThePlaceTheirItemWillHave(data) {
+            DockSettings.edge = data.edge
+            DockView.edge = data.edge
+            DockSettings.appMenuEnabled = !!data.button
+            DockSettings.separateLaunchers = DockSettings.separateRest = !!data.divided
+            DockModel.pinnedTaskCount = 1
+            const rest = data.rest ?? 0
+            DockModel.restCount = rest
+            addTasks(["A", "B"])
+            if (rest > 0) addExtra("last")
+            const place = 2
+            DockModel.nextTileIndex = place
+            if (data.shrinks) DockView.fittingSlots = 2
+            const dock = makeDock(2 + rest)
+            tryVerify(() => DockModel.tileGeometryRequests.some(r => r.index === 0))
+            const aim = DockModel.tileGeometryRequests.filter(r => r.index === 0).pop().icon
+            compare(aim.width, data.shrinks ? 32 : DockSettings.iconSize)
+
+            // The mock can only append: the last item becomes the window's.
+            DockModel.tileGeometryRequests = []
+            DockModel.nextTileIndex = place + 1
+            DockModel.restCount = rest + 1
+            if (rest > 0) DockModel.tasksModel.removeTask(place)
+            if (data.shrinks) DockView.fittedIconSize = 32
+            addWindowTile("notes")
+            if (rest > 0) addExtra("last")
+            tryVerify(() => items(dock).length === 3 + rest)
+            const tile = items(dock)[place]
+            tryVerify(() => DockModel.tileGeometryRequests.some(r => r.index === place))
+            tryVerify(() => {
+                const icon = DockModel.tileGeometryRequests.filter(r => r.index === place).pop().icon
+                return Math.abs(icon.x - aim.x) < 0.6 && Math.abs(icon.y - aim.y) < 0.6 && icon.width === aim.width
+            }, T.hangLimit, "published where it was aimed")
+            // Where the icon square is once everything has come to rest.
+            const face = T.findFirst(tile, o => o.picture !== undefined && o.leaving !== undefined)
+            verify(face)
+            tryVerify(() => {
+                const at = face.mapToItem(dock, 0, 0)
+                return Math.abs(at.x - aim.x) < 0.6 && Math.abs(at.y - aim.y) < 0.6
+            })
+        }
+
+        function test_itemsStayUnderThePointerWhenAWindowIsMinimized() {
+            addTasks(["A", "B"])
+            DockModel.nextTileIndex = 2
+            const dock = makeDock(2)
+            const its = items(dock)
+            const p = hoverItem(its[0])
+            tryCompare(its[0], "currentScale", DockSettings.maxZoomFactor)
+            const centre = () => its[0].mapToItem(dock, its[0].width / 2, 0).x
+            const before = centre()
+            tryVerify(() => DockModel.tileGeometryRequests.length > 0)
+            const aim = dock._nextTileSlot.x
+            DockModel.nextTileIndex = 3
+            addWindowTile("notes")
+            for (let i = 0; i < 20; ++i) {
+                fuzzyCompare(centre(), before, 1)
+                wait(20)
+            }
+            compare(dock.hoveredIndex, 0)
+            tryVerify(() => items(dock).length === 3)
+            fuzzyCompare(items(dock)[2].tileSlot.x, aim, 0.01)
+            // Centred again without the pointer.
+            dock._pointerExited()
+            const panel = T.findFirst(dock, o => o.restLength !== undefined && o.heldShift !== undefined)
+            tryVerify(() => Math.abs(panel.x + panel.width / 2 - dock.width / 2) < 0.6 && panel.width === panel.restLength)
+        }
+
+        function test_placeOfARestoredWindowIsEmpty() {
+            addTasks(["A"])
+            addWindowTile("notes")
+            const dock = makeDock(2)
+            const tile = items(dock)[1]
+            const face = T.findFirst(tile, o => o.picture !== undefined && o.leaving !== undefined)
+            tryCompare(face, "opacity", 1)
+            hoverItem(tile)
+            tryVerify(() => dockTooltip(dock).visible)
+            DockModel.tasksModel.setTaskData(1, "display", "")
+            DockModel.tasksModel.setTaskData(1, "Leaving", true)
+            tryCompare(face, "opacity", 0)
+            tryVerify(() => !dockTooltip(dock).visible)
+            verify(tile.Accessible.ignored)
+        }
+
+        function test_tileCastsTheShadowOfItsPicture() {
+            addTasks(["A"])
+            addWindowTile("notes")
+            const dock = makeDock(2)
+            const icons = items(dock).map(it => it.shadowedIcon)
+            compare(icons[0].outlineSource, icons[0].source.toString())
+            verify(icons[1].outlineSource.startsWith("image://window/plate/1.50"), icons[1].outlineSource)
+            tryCompare(icons[1], "solidity", 1)
+            DockModel.tasksModel.setTaskData(1, "Leaving", true)
+            tryCompare(icons[1], "solidity", 0)
+        }
+
+        function test_dockTellsItsRoomAndHoldsItemsUnderThePointer() {
+            addTasks(["A", "B"])
+            DockModel.minimizedWindows.enabled = true
+            const dock = makeDock(2)
+            tryVerify(() => DockModel.minimizedWindows.docks.length > 0)
+            const last = () => DockModel.minimizedWindows.docks[DockModel.minimizedWindows.docks.length - 1]
+            compare(last().capacity, DockView.rowCapacity(DockSettings.iconSpacing, []))
+            verify(!last().holds)
+            hoverItem(items(dock)[0])
+            tryVerify(() => last().holds)
+            dock._pointerExited()
+            tryVerify(() => !last().holds)
+        }
+
+        // The first tile brings the divider before the end. Were its place not
+        // counted before, the tile would fit, stop fitting and be let in again
+        // without end.
+        function test_roomIsTheSameWithAndWithoutTheFirstTile() {
+            DockSettings.separateRest = true
+            addTasks(["A", "B"])
+            DockModel.minimizedWindows.enabled = true
+            const dock = makeDock(2)
+            const room = () => DockModel.minimizedWindows.docks[DockModel.minimizedWindows.docks.length - 1].capacity
+            tryVerify(() => DockModel.minimizedWindows.docks.length > 0)
+            // A length at which the divider takes the last place.
+            const length = DockView.fitLength
+            for (let less = 0; less < DockSettings.iconSize + DockSettings.iconSpacing; ++less) {
+                DockView.fitLength = length - less
+                const before = room()
+                DockModel.restCount = 1
+                addWindowTile("notes")
+                compare(dock.restBoundary, 2)
+                compare(room(), before, "at " + DockView.fitLength)
+                DockModel.restCount = 0
+                DockModel.tasksModel.removeTask(2)
+                compare(dock.restBoundary, -1)
+            }
+        }
+
         function test_extraItemActsLikeAnyItem() {
             addTasks(["A"])
             addExtra("x")

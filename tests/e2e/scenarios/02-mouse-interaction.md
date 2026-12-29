@@ -15,6 +15,9 @@
 - mouse-task-zones: Adjacent pinned and unpinned items keep correct hover, click, and zoom behavior
 
 ## Affected Files
+- src/models/minimizedwindows.cpp
+- src/qml/WindowTile.qml
+- src/qml/WindowTiles.qml
 - src/qml/main.qml
 - src/qml/DockItem.qml
 - src/qml/DockCell.qml
@@ -543,3 +546,28 @@ or Squash rendering; visual verification remains manual.
 
 **Verification:** screen recording (icon under the pointer against the activated app), CPU wakeups at rest
 **Automated:** tests/unit/test_pointer_glide.cpp (motion at 60 and 144 Hz), tests/qml/tst_dock_glide.qml (motion, turning back, leaving and re-entry, panel resize, turning the glide off, settings miniature), tests/qml/tst_dock_glide_targets.qml (actions against the icon drawn under the pointer with the longest delay on four edges, both zoom styles, 1.8x and 8x; actions against the icon that comes to rest with Natural and at the end of the longest delay; press and release around the arrival, drags, speaker badges), tests/qml/tst_dock_glide_anchors.qml (tooltip, preview anchor, end icon); vertical file drops: tests/appium/test_05_external_drop.py::test_dnd007_document_drop_targets_item_on_vertical_dock (left, right)
+
+---
+
+## TC MOUSE-021: Minimized windows have their own place
+
+**Precondition:** `ShowMinimizedWindows=true`; KWin's Magic Lamp or Squash effect on for the animation.
+**Steps:**
+1. Minimize windows of one app and of others, also while the dock is hidden, on each edge and with a dock on each of two outputs
+2. Click the app's icon while some of its windows are minimized, and while all are
+3. Minimize a window by clicking its app's icon (`SingleWindowClickAction=1`) and click again without moving the pointer
+4. Click a minimized window; then move the pointer off the dock
+5. Right-click a minimized window: Restore, Close, whatever the Right-Click Menu page has turned off
+6. Minimize more windows than fit on the screen edge, with and without `ShrinkToFit`
+7. Restart Krema with minimized windows; switch `VirtualDesktopMode`
+
+**Expected:**
+- Each minimized window gets a place at the end, behind the apps and their divider and in front of the Trash, with a still picture and its app's icon; without a picture a large icon on a plate
+- The effect flies straight into that place and back out of it; the target does not change on the way, also for a hidden dock, and lies on the nearest output
+- The app's icon keeps its dots and window count. Clicks and the wheel go through its open windows only; with none open they restore the last used one
+- Nothing under the pointer moves: the dock grows away from it, and the place of a restored or closed window stays empty until the pointer has left
+- The dock shrinks to fit first. Windows without room keep to their app's icon and move up when there is room
+- Places follow the dock's virtual desktop mode like the apps
+- No window is captured at rest
+
+**Automated:** `tests/integration/test_minimized_windows.cpp` (order, room, empty places, pictures); `tests/kwin/test_delegate_geometry.cpp` ("Windows are minimized to the place their own item will have": KWin's target before and after, edges, hidden dock); `tests/kwin/test_grouped_activation.cpp` ("A minimized window with its own item is left out of the group's clicks"); `tests/qml/tst_dock_main.qml::test_windowsAimAtThePlaceTheirItemWillHave`, `test_itemsStayUnderThePointerWhenAWindowIsMinimized`, `test_placeOfARestoredWindowIsEmpty`, `test_dockTellsItsRoomAndHoldsItemsUnderThePointer`; `tests/appium/test_15_minimized_windows.py::test_mouse021_minimized_windows_come_and_go`

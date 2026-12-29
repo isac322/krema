@@ -42,7 +42,9 @@
 #include <QTest>
 #include <QtQml>
 
+#include <algorithm>
 #include <memory>
+#include <utility>
 
 static void initResources()
 {
@@ -501,6 +503,169 @@ TEST_CASE("KWin uses dock delegate geometry for managed windows", "[delegate-geo
         kTimeoutMs));
     CHECK(first.state() == QProcess::Running);
     CHECK(second.state() == QProcess::Running);
+}
+
+TEST_CASE("Windows are minimized to the place their own item will have", "[delegate-geometry]")
+{
+    auto load = QDBusMessage::createMethodCall(QStringLiteral("org.kde.KWin"),
+                                               QStringLiteral("/Effects"),
+                                               QStringLiteral("org.kde.kwin.Effects"),
+                                               QStringLiteral("loadEffect"));
+    load << QStringLiteral("kremageometryprobe");
+    REQUIRE(QDBusConnection::sessionBus().call(load, QDBus::Block, kTimeoutMs).type() == QDBusMessage::ReplyMessage);
+
+    // Those of the section before.
+    REQUIRE(QTest::qWaitFor(
+        [] {
+            return app().model->tasksModel()->rowCount() == 0;
+        },
+        kTimeoutMs));
+    QProcess first;
+    QProcess second;
+    const auto cleanUp = qScopeGuard([&] {
+        app().model->setMinimizedWindowsShown(false);
+        app().model->setTrashVisible(false);
+        app().settings->setEdge(static_cast<int>(krema::DockPlatform::Edge::Bottom));
+        for (auto *process : {&second, &first}) {
+            process->kill();
+            process->waitForFinished(kTimeoutMs);
+        }
+        setShowingDesktop(false);
+    });
+    startWindow(first, kWindowA);
+    startWindow(second, kWindowB);
+    REQUIRE(QTest::qWaitFor(
+        [] {
+            return krema::OutputOrderMonitor::instance()->orderReady();
+        },
+        kTimeoutMs));
+
+    bool hidden = false;
+    SECTION("behind the last app")
+    {
+        app().settings->setEdge(static_cast<int>(krema::DockPlatform::Edge::Bottom));
+    }
+    SECTION("in front of Trash, on a side")
+    {
+        app().settings->setEdge(static_cast<int>(krema::DockPlatform::Edge::Left));
+        app().model->setTrashVisible(true);
+    }
+    SECTION("at the top")
+    {
+        app().settings->setEdge(static_cast<int>(krema::DockPlatform::Edge::Top));
+    }
+    SECTION("in a hidden dock")
+    {
+        app().settings->setEdge(static_cast<int>(krema::DockPlatform::Edge::Bottom));
+        hidden = true;
+    }
+    app().model->setMinimizedWindowsShown(true);
+    auto manager = std::make_unique<krema::MultiDockManager>(app().settings.get(), app().model.get(), app().tracker.get());
+    manager->initialize();
+    auto *view = manager->primaryShell()->view();
+    if (hidden) {
+        view->visibilityController()->setMode(krema::DockPlatform::VisibilityMode::AutoHide);
+        view->visibilityController()->setHovered(false);
+        REQUIRE(QTest::qWaitFor(
+            [view] {
+                return !view->visibilityController()->isDockVisible();
+            },
+            kTimeoutMs));
+    }
+
+    // KWin's target of a window, once it has stopped changing.
+    const auto target = [](const QString &title) {
+        QRectF last;
+        int stable = 0;
+        const bool settled = QTest::qWaitFor(
+            [&] {
+                Snapshot snapshot;
+                const auto *window = takeSnapshot(snapshot) ? findWindow(snapshot, title) : nullptr;
+                const QRectF icon = window ? window->icon : QRectF();
+                stable = !icon.isEmpty() && icon == last ? stable + 1 : 0;
+                last = icon;
+                return stable >= 4;
+            },
+            kTimeoutMs);
+        REQUIRE(settled);
+        return last;
+    };
+    const auto *tiles = app().model->minimizedWindows();
+    const auto toggle = [tiles](const QString &title) {
+        const krema::tasks::TasksModel windows(tiles->windows());
+        for (int row = 0; row < windows.rowCount(); ++row) {
+            if (windows.index(row).data().toString() == title) {
+                windows.requestToggleMinimized(windows.index(row));
+            }
+        }
+    };
+    // Items on the screen, once the dock has grown.
+    const auto slotOf = [&](int index) {
+        QRectF last;
+        REQUIRE(QTest::qWaitFor(
+            [&] {
+                const QRectF now = restSlot(view, findDelegate(view->rootObject(), index));
+                QTest::qWait(60);
+                return now == std::exchange(last, now);
+            },
+            kTimeoutMs));
+        Snapshot snapshot;
+        REQUIRE(takeSnapshot(snapshot));
+        const auto dock = std::ranges::find_if(snapshot.windows, [view](const ProbeWindow &window) {
+            return window.dock && window.frame.size() == QSizeF(view->size());
+        });
+        REQUIRE(dock != snapshot.windows.cend());
+        return restSlot(view, findDelegate(view->rootObject(), index)).translated(dock->frame.topLeft());
+    };
+
+    REQUIRE(QTest::qWaitFor(
+        [] {
+            return taskRow({kWindowA, kWindowB}) >= 0;
+        },
+        kTimeoutMs));
+    const auto text = [](const QRectF &rect) {
+        return QStringLiteral("%1,%2 %3x%4").arg(rect.x()).arg(rect.y()).arg(rect.width()).arg(rect.height()).toStdString();
+    };
+    const int next = app().model->nextTileIndex();
+    REQUIRE(next >= 0);
+    const QRectF expected = target(kWindowA);
+    CHECK(target(kWindowB) == expected);
+
+    toggle(kWindowA);
+    REQUIRE(QTest::qWaitFor(
+        [tiles] {
+            return tiles->rowCount() == 1;
+        },
+        kTimeoutMs));
+    CHECK(text(target(kWindowA)) == text(expected));
+    INFO("item at " << text(slotOf(next)) << ", target " << text(expected));
+    CHECK(slotOf(next).adjusted(-1, -1, 1, 1).contains(expected));
+
+    // The other one goes to the next place, and moves the first item over.
+    CHECK(app().model->nextTileIndex() == next + 1);
+    const QRectF expectedB = target(kWindowB);
+    CHECK(expectedB != expected);
+    toggle(kWindowB);
+    REQUIRE(QTest::qWaitFor(
+        [tiles] {
+            return tiles->rowCount() == 2;
+        },
+        kTimeoutMs));
+    CHECK(text(target(kWindowB)) == text(expectedB));
+    CHECK(slotOf(next).adjusted(-1, -1, 1, 1).contains(target(kWindowA)));
+
+    // Back out of the place it went to; without the setting, the app's icon.
+    toggle(kWindowA);
+    REQUIRE(QTest::qWaitFor(
+        [tiles] {
+            return tiles->rowCount() == 1;
+        },
+        kTimeoutMs));
+    app().model->setMinimizedWindowsShown(false);
+    const int group = taskRow({kWindowA, kWindowB});
+    REQUIRE(group >= 0);
+    CHECK(target(kWindowA) == slotOf(group));
+    manager.reset();
 }
 
 int main(int argc, char *argv[])

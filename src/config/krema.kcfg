@@ -526,6 +526,11 @@
       <label>Entries the user made, one JSON object each: id, name, icon and launcher or command</label>
     </entry>
 
+    <entry name="ShowMinimizedWindows" type="Bool">
+      <label>Give each minimized window an item with its picture</label>
+      <default>false</default>
+    </entry>
+
     <entry name="AppMenuEnabled" type="Bool">
       <label>Show the app menu button</label>
       <default>false</default>

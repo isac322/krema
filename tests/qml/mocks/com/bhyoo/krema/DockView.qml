@@ -41,6 +41,14 @@ QtObject {
     function beginFloatingPaddingTransition() {}
     function releaseFloatingPaddingEnvelope() {}
 
+    // With more slots than this, 0 for any number, iconSizeFor() is 32.
+    property int fittingSlots: 0
+    property int fitLength: 800
+    function iconSizeFor(slots, spacing, dividers) { return fittingSlots > 0 && slots > fittingSlots ? 32 : iconSize }
+    function rowCapacity(spacing, dividers) {
+        return Math.floor((fitLength - dividers.reduce((sum, percent) => sum + 1 + 2 * Math.round(iconSize * percent / 100), 0))
+                          / (iconSize + spacing))
+    }
     property var row: null
     function setRow(slots, spacing, dividers) { row = { slots: slots, spacing: spacing, dividers: dividers } }
     function readDrag() { return null }
@@ -65,7 +73,7 @@ QtObject {
     }
 
     // Restores every property listed in _resettable to its declared value.
-    readonly property var _resettable: ["edge", "fittedIconSize", "backgroundStyleType", "glassLight", "glassBelow", "backgroundColor", "borderColor", "floatingPadding", "displayedEdgeDistance", "shadowOverflow", "iconCacheVersion", "displayScale", "fillRect", "fillRadius", "pointerInside", "shown"]
+    readonly property var _resettable: ["edge", "fittedIconSize", "fittingSlots", "fitLength", "backgroundStyleType", "glassLight", "glassBelow", "backgroundColor", "borderColor", "floatingPadding", "displayedEdgeDistance", "shadowOverflow", "iconCacheVersion", "displayScale", "fillRect", "fillRadius", "pointerInside", "shown"]
     property var _defaults: ({})
     Component.onCompleted: {
         for (const k of _resettable) _defaults[k] = this[k]

@@ -276,6 +276,7 @@ class DockSettings : public QObject {
 | `LaunchersDividerMargin` | int | 27 | Margin of the divider between pinned and running apps; kept while `DividerMarginsSeparate` is off |
 | `RestDividerMargin` | int | 27 | Margin of the divider at the end; kept while `DividerMarginsSeparate` is off |
 | `ShowTrash` | bool | false | Show the Trash item in the dock |
+| `ShowMinimizedWindows` | bool | false | Show each minimized window as an item of its own with a still picture |
 | `TrashSlot` | int | -1 | Number of pinned launchers in front of the Trash item; -1 keeps it at the end of the dock. Written when Trash is dragged on the dock or in Settings |
 | `HideDelay` | int | 500 | Hide delay in ms |
 | `SingleWindowClickAction` | int | `0` | Left-click action (0 to 1): 0 = Activate window; 1 = Minimize active window (restore a minimized window or focus a background window) |

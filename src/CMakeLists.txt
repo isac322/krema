@@ -95,6 +95,8 @@ add_library(krema_lib STATIC
     models/backgroundapps.cpp
     models/recentapps.h
     models/recentapps.cpp
+    models/minimizedwindows.h
+    models/minimizedwindows.cpp
     models/appmedia.h
     models/appmedia.cpp
     models/mediasession.h

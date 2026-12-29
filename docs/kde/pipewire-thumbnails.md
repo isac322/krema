@@ -212,4 +212,4 @@ onVisibleChanged: {
 4. **Resource management**: Set `nodeId = 0` or `resetFd()` to stop the stream and free resources
 5. **Screencast permission**: KWin's screencast may require portal permission on Flatpak
 6. **Frame timing**: `presentationTimestamp` allows frame-accurate presentation
-7. **Minimized windows**: KWin's window screencast holds an offscreen rendering reference while it runs, so a minimized window keeps producing frames. No KWin plugin is needed; do not hide the item for `IsMinimized`. Fall back to the icon when `ready` stays false
+7. **Minimized windows**: KWin's window screencast holds an offscreen rendering reference while it runs, so a minimized window keeps producing frames. No KWin plugin is needed; do not hide the item for `IsMinimized`. Fall back to the icon when `ready` stays false. The dock items of minimized windows (`WindowTiles.qml`) therefore stream one window at a time, only until its first frame is copied to a small image

@@ -73,6 +73,32 @@ QtObject {
         }
     }
 
+    // Mock of MinimizedWindows; its items are task rows with ExtraKind "window".
+    property int nextTileIndex: -1
+    property var tileGeometryRequests: []
+    readonly property QtObject minimizedWindows: QtObject {
+        property bool enabled: false
+        property string captureWindow: ""
+        property int captureSerial: 0
+        property QtObject captureDock: null
+        property int pictureSize: 0
+        property var docks: []
+        signal targetsOutdated()
+        function setDock(dock, capacity, pixels, flight, holds) { docks = docks.concat([{ capacity, pixels, flight, holds }]) }
+        function removeDock(dock) {}
+        function skipPicture(capture) {}
+        function frame(icon, aspect) {
+            const side = icon.width * 0.96
+            const w = side * Math.min(1, aspect || 1.6), h = side / Math.max(1, aspect || 1.6)
+            return Qt.rect(icon.x + (icon.width - w) / 2, icon.y + (icon.height - h) / 2, w, h)
+        }
+        function cornerRadius(length) { return length * 0.05 }
+    }
+    function publishTileGeometry(i, target, icon) {
+        // A copy: a rect passed on is a reference to its property.
+        tileGeometryRequests = tileGeometryRequests.concat([{ index: i, icon: Qt.rect(icon.x, icon.y, icon.width, icon.height) }])
+    }
+
     function _role(i, name) { return tasksModel.get(taskRow(i), name) }
     function isPinned(i) { return !!_role(i, "IsLauncher") }
     function isRemovable(i) { return isPinned(i) || _role(i, "ExtraKind") === "recent" }
@@ -145,6 +171,10 @@ QtObject {
     function reset() {
         trashIndex = -1
         restCount = 0
+        nextTileIndex = -1
+        tileGeometryRequests = []
+        minimizedWindows.enabled = false
+        minimizedWindows.docks = []
         rowHolds = 0
         onSettle = null
         trash.empty = true

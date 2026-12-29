@@ -83,6 +83,16 @@ target_link_libraries(krema_recent_apps_tests PRIVATE
     krema_lib
 )
 
+add_executable(krema_minimized_windows_tests
+    test_minimized_windows.cpp
+)
+kde_target_enable_exceptions(krema_minimized_windows_tests PRIVATE)
+target_link_libraries(krema_minimized_windows_tests PRIVATE
+    Catch2::Catch2
+    Qt6::Test
+    krema_lib
+)
+
 add_executable(krema_notification_tracker_tests
     test_notification_tracker.cpp
     ../notification/fixtures/dbuspeers.cpp
@@ -152,6 +162,7 @@ if(KWIN_WAYLAND_EXECUTABLE AND DBUS_DAEMON_EXECUTABLE AND KREMA_TEST_PYTHON_EXEC
     foreach(target IN ITEMS
         krema_launcher_entry_tests
         krema_recent_apps_tests
+        krema_minimized_windows_tests
         krema_notification_tracker_tests
         krema_plain_text_errors_tests
     )
@@ -176,7 +187,7 @@ if(KWIN_WAYLAND_EXECUTABLE AND DBUS_DAEMON_EXECUTABLE AND KREMA_TEST_PYTHON_EXEC
     set_tests_properties(krema_notification_config_writer PROPERTIES TIMEOUT 120)
     add_test(NAME krema_integration_test_isolation
         COMMAND ${KREMA_RUN_WITH_KWIN} ${KREMA_TEST_ISOLATION}
-                $<TARGET_FILE:krema_integration_tests> $<TARGET_FILE:krema_launcher_entry_tests> $<TARGET_FILE:krema_app_media_tests> $<TARGET_FILE:krema_recent_apps_tests>
+                $<TARGET_FILE:krema_integration_tests> $<TARGET_FILE:krema_launcher_entry_tests> $<TARGET_FILE:krema_app_media_tests> $<TARGET_FILE:krema_recent_apps_tests> $<TARGET_FILE:krema_minimized_windows_tests>
                 $<TARGET_FILE:krema_notification_tracker_tests> $<TARGET_FILE:krema_plain_text_errors_tests>
                 $<TARGET_FILE:krema_trash_undo_tests>
     )

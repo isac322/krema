@@ -17,6 +17,7 @@
 #include "utils/pointerglide.h"
 #include "utils/qmlenginesingleton.h"
 #include "utils/surfacegeometry.h"
+#include "utils/wholegc.h"
 #include "utils/zoomlayoutvariant.h"
 #include "windowhider.h"
 
@@ -79,7 +80,7 @@ void finishFrame(QQuickWindow *window)
 } // namespace
 
 DockView::DockView(std::unique_ptr<DockPlatform> platform, KremaSettings *settings, QWindow *parent)
-    : QQuickView(parent)
+    : QQuickView((WholeGc(), parent)) // alive until QQuickView has made its engine
     , m_platform(std::move(platform))
     , m_hider(new WindowHider(this))
     , m_glass(new GlassBackdrop(this))

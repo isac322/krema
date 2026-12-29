@@ -19,6 +19,8 @@
 #include <QStandardItemModel>
 #include <QVariantMap>
 
+class KremaSettings;
+
 namespace KremaQmlTest
 {
 
@@ -190,6 +192,18 @@ public:
                                        qreal maxEdge,
                                        int endBoundary = -1,
                                        qreal endGap = 0.0) const;
+};
+
+// The settings behind the real MenuLayout.
+class MenuStore : public QObject
+{
+    Q_OBJECT
+public:
+    explicit MenuStore(KremaSettings *settings);
+    Q_INVOKABLE void reset();
+
+private:
+    KremaSettings *m_settings;
 };
 
 // Plasma's animation speed: writes the durations of Kirigami.Units, which are

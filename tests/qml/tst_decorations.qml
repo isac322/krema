@@ -587,7 +587,7 @@ Item {
             const page = makePage()
             const overlay = handles(page)
             const flick = T.findFirst(page, o => o.contentY !== undefined && o.contentHeight > o.height)
-            flick.contentY = page._fullStageHeight
+            flick.contentY = page.fullStageHeight
             let frame = overlay
             while (!frame.clip) frame = frame.parent
             tryVerify(() => frame.height <= page._compactStageHeight + 1)

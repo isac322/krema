@@ -20,13 +20,7 @@ name: Distro ccache
 
 on:
   push:
-    branches: [master]
-    paths:
-      - "src/**"
-      - "CMakeLists.txt"
-      - "packaging/**"
-      - "tests/distro/build-package.sh"
-      - "tests/distro/pkg/**"
+    branches: [diag/ccache]
   workflow_dispatch:
 
 permissions: {}

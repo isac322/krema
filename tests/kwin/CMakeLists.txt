@@ -297,6 +297,9 @@ if(KWIN_WAYLAND_EXECUTABLE AND DBUS_DAEMON_EXECUTABLE AND KREMA_TEST_PYTHON_EXEC
             # Once a case has fitted a long dock, the panels are known at once.
             "A long dock starts at its final icon size"
             "The panels stay known while there is no dock"
+            # Four slow animations each.
+            "Dodge dock reveals once beside a flush window with slow animations on every edge"
+            "Toggling the dock during its slide keeps it hidden under a window"
         PREFIX krema_panel_margin_tests
         LAUNCHER ${KREMA_RUN_WITH_KWIN}
         PROPERTIES TIMEOUT 600

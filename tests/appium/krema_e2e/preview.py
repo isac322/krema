@@ -372,3 +372,13 @@ class Announcements:
 
     def close(self) -> None:
         self._registry.deregisterEventListener(self._on_event, "object:announcement")
+
+
+def closed_after(krema: Krema) -> float:
+    """Wait until the popup, watched with ``krema.watch``, is closed; seconds
+    from ``watch`` to krema's first frame without it."""
+
+    def closed() -> float | None:
+        return next((f.ms / 1000 for f in krema.frames() if not f.showing), None)
+
+    return wait_until(closed, message="a frame without the preview popup")

@@ -997,7 +997,9 @@ def test_mouse013_group_preview_clears_tooltip_and_restores_it_after_close(
     # starts as soon as the pointer leaves the dock item.
     target_x, target_y = krema.item_center(target)
     edge_y = env.SCREEN_HEIGHT - 1
-    left = time.monotonic()
+    popup = krema.preview_popup()
+    assert popup is not None
+    krema.watch(popup)
     inp.move_path(
         [
             *inp.line((env.SCREEN_WIDTH // 2, edge_y), (target_x, edge_y), 3),
@@ -1024,10 +1026,10 @@ def test_mouse013_group_preview_clears_tooltip_and_restores_it_after_close(
         closed_without_tooltip_overlap,
         message="pending explicit popup to close without tooltip overlap",
     )
-    # Counted from before the pointer left: a slow machine only makes it longer.
-    # The hide timer may fire 5% early (Qt::CoarseTimer).
-    kept = time.monotonic() - left
-    assert kept >= 0.95, f"popup closed {kept:.2f}s after the pointer left, before its 1 s hide delay"
+    # By krema's clock: a late look here must not pass for a long delay. The
+    # hide timer may fire 5% early (Qt::CoarseTimer).
+    closed = preview.closed_after(krema)
+    assert closed >= 0.95, f"popup closed {closed:.2f}s after the pointer left, before its 1 s hide delay"
     assert not overlap_counts, f"text tooltip overlapped the still-visible preview ({overlap_counts})"
     wait_until(
         lambda: _tooltip_glyph_count(_pixels(krema.screenshot("qa011-tooltip-after-close", band)), target_tip, target_glyphs) >= 40,

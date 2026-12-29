@@ -239,7 +239,10 @@ deps into the package-manager cache (`dnf --downloadonly`+`keepcache`,
 at most a day old is equally valid evidence: the install still runs the
 package manager's full dependency resolution and transaction; only the
 downloads were warmed. If the snapshot has moved past what the cache holds,
-the install retries once after refreshing its metadata.
+the install retries once after refreshing its metadata. On openSUSE every
+retry, also of a failed refresh, goes to `downloadcontent.opensuse.org`: the
+default hosts redirect to a mirror, and one that stalls or lacks a file does so
+again right away. A dependency conflict still fails the job.
 
 Debug packages stay on. `rpmbuild` still produces debuginfo/debugsource,
 `dpkg-buildpackage` the dbgsym package and `makepkg` the `-debug` package,

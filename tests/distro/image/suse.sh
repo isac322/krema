@@ -5,16 +5,30 @@
 # family_* functions it calls). A separate file per family keeps the other
 # families' image layers cached when this one changes.
 
-# Refresh the repositories. opensuse-slowroll's base image is
-# opensuse/tumbleweed: its first call swaps the repositories to Slowroll's
-# (family_upgrade then dups onto them).
+# download.opensuse.org and cdn.opensuse.org send every request on to a mirror.
+# If that one stalls or lacks a file, it does so in the next try as well.
+# downloadcontent.opensuse.org serves the same tree itself. The repositories of
+# Leap come from a service file, from which a refresh writes them again.
+suse_use_origin() {
+    echo "packages.sh: going on without the openSUSE mirrors"
+    for file in /etc/zypp/repos.d/*.repo /usr/share/zypp/local/service/*/repo/repoindex.xml; do
+        [ -f "$file" ] || continue
+        sed -i --follow-symlinks -E \
+            's#https?://(download|cdn)\.opensuse\.org#https://downloadcontent.opensuse.org#g' "$file"
+    done
+}
+
 suse_refresh() {
     if zypper --non-interactive --gpg-auto-import-keys refresh "$@"; then
         return 0
     fi
+    suse_use_origin
     zypper --non-interactive --gpg-auto-import-keys refresh --force
 }
 
+# Refresh the repositories. opensuse-slowroll's base image is
+# opensuse/tumbleweed: its first call swaps the repositories to Slowroll's
+# (family_upgrade then dups onto them).
 suse_repos() {
     if [ "$TARGET_ID" = opensuse-slowroll ] \
         && ! zypper --non-interactive repos | grep -qw slowroll-oss; then
@@ -37,17 +51,24 @@ suse_repos() {
     suse_refresh "$@"
 }
 
-suse_install() {
-    if zypper --non-interactive install --no-recommends "$@"; then
+# Run a zypper command that downloads and installs packages. The second try
+# is for a failed download; a dependency conflict fails it, too.
+suse_transaction() {
+    if zypper --non-interactive "$@"; then
         return 0
     fi
+    suse_use_origin
     suse_repos --force
-    zypper --non-interactive install --no-recommends "$@"
+    zypper --non-interactive "$@"
+}
+
+suse_install() {
+    suse_transaction install --no-recommends "$@"
 }
 
 family_upgrade() {
     suse_repos
-    zypper --non-interactive dup --no-recommends --allow-vendor-change
+    suse_transaction dup --no-recommends --allow-vendor-change
 }
 
 # python3-* names are capabilities of the primary python3XX-* flavor.

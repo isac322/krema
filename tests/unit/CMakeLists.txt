@@ -56,12 +56,9 @@ target_include_directories(krema_unit_tests PRIVATE
 
 krema_discover_grouped_tests(krema_unit_tests
     GROUPS 3
-    SPEC "~[catch2-cleanup]~[sycoca]~[i18n]~[kio]"
+    SPEC "~[catch2-cleanup]"
     PROPERTIES TIMEOUT 120
 )
-# The application database and the language are read once per process, and a KIO
-# worker keeps the data directory of the case that started it.
-catch_discover_tests(krema_unit_tests TEST_SPEC "[sycoca],[i18n],[kio]")
 # The fatal-assertion regression needs both cases in the same process.
 add_test(NAME krema_catch2_cleanup
     COMMAND krema_unit_tests "[catch2-cleanup]" --order lex --rng-seed 1564808301

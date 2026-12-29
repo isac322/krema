@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Krema Contributors
 
+#include "ownprocess.h"
+
 #include "models/desktopactions.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -115,6 +117,9 @@ TEST_CASE("Desktop actions follow the declared order and skip hidden ones", "[de
 
 TEST_CASE("Desktop actions use the localized action names", "[desktopactions][i18n]")
 {
+    if (krema::test::ranInOwnProcess()) {
+        return;
+    }
     // KConfig picks the desktop-file locale from the environment on first use.
     qputenv("LANGUAGE", "de");
     qputenv("LC_ALL", "de_DE.UTF-8");
@@ -202,6 +207,9 @@ TEST_CASE("Desktop actions are empty when the entry offers none", "[desktopactio
 
 TEST_CASE("Desktop actions resolve installed and user-local applications", "[desktopactions][sycoca]")
 {
+    if (krema::test::ranInOwnProcess()) {
+        return;
+    }
     // A private XDG tree: KSycoca builds its database from it on first use.
     QTemporaryDir root;
     REQUIRE(root.isValid());

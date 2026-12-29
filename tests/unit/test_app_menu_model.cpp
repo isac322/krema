@@ -2,7 +2,9 @@
 // SPDX-FileCopyrightText: 2026 Krema Contributors
 
 // AppMenuModel against a private XDG tree: KSycoca builds its database from it
-// on first use, so every case needs its own process (catch_discover_tests).
+// on first use, so every case runs in a process of its own (ownprocess.h).
+
+#include "ownprocess.h"
 
 #include "models/appmenumodel.h"
 
@@ -119,6 +121,9 @@ private:
 
 TEST_CASE("The app menu lists the menu-visible applications by name", "[appmenu][sycoca]")
 {
+    if (krema::test::ranInOwnProcess()) {
+        return;
+    }
     Fixture fixture;
     AppMenuModel model;
     REQUIRE(model.rowCount() == 0);
@@ -136,6 +141,9 @@ TEST_CASE("The app menu lists the menu-visible applications by name", "[appmenu]
 
 TEST_CASE("App menu categories follow the application menu", "[appmenu][sycoca]")
 {
+    if (krema::test::ranInOwnProcess()) {
+        return;
+    }
     Fixture fixture;
     AppMenuModel model;
     model.ensureLoaded();
@@ -155,6 +163,9 @@ TEST_CASE("App menu categories follow the application menu", "[appmenu][sycoca]"
 
 TEST_CASE("App menu search ranks name matches first", "[appmenu][sycoca]")
 {
+    if (krema::test::ranInOwnProcess()) {
+        return;
+    }
     Fixture fixture;
     AppMenuModel model;
     model.ensureLoaded();
@@ -177,6 +188,9 @@ TEST_CASE("App menu search ranks name matches first", "[appmenu][sycoca]")
 
 TEST_CASE("The app menu follows installed and removed applications", "[appmenu][sycoca]")
 {
+    if (krema::test::ranInOwnProcess()) {
+        return;
+    }
     Fixture fixture;
     AppMenuModel model;
     model.ensureLoaded();
@@ -209,6 +223,9 @@ TEST_CASE("The app menu follows installed and removed applications", "[appmenu][
 
 TEST_CASE("Every app menu keeps its own search and category", "[appmenu][sycoca]")
 {
+    if (krema::test::ranInOwnProcess()) {
+        return;
+    }
     Fixture fixture;
     AppMenuModel first;
     first.ensureLoaded();
@@ -236,6 +253,9 @@ TEST_CASE("Every app menu keeps its own search and category", "[appmenu][sycoca]
 
 TEST_CASE("App menu search follows Hangul while it is composed", "[appmenu][sycoca]")
 {
+    if (krema::test::ranInOwnProcess()) {
+        return;
+    }
     Fixture fixture;
     fixture.addApp("org.example.calc", "\uacc4\uc0b0\uae30", "Categories=Office;\n");
     fixture.addApp("org.example.screen", "\ud654\uba74 \uc77d\uae30", "Categories=Office;\n");

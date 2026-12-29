@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Krema Contributors
 
+#include "ownprocess.h"
+
 #include "models/dockitemsmodel.h"
 #include "models/trashmanager.h"
 
@@ -304,6 +306,9 @@ TEST_CASE("The home trash exists before KIO is asked about it", "[trash]")
 
 TEST_CASE("The record of a file on its way into the trash stays", "[trash][kio]")
 {
+    if (krema::test::ranInOwnProcess()) {
+        return;
+    }
     guiApplication();
     const QTemporaryDir data;
     REQUIRE(data.isValid());

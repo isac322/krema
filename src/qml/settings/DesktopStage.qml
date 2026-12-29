@@ -173,7 +173,9 @@ Item {
                     mipmap: true
                     // Fades in when it had to be loaded; a cached picture
                     // shows at once, since behaviors do not run before the
-                    // component is complete.
+                    // component is complete. So does one that is there for the
+                    // first frame: each frame of the fade draws every stage of
+                    // the page again.
                     opacity: loaded ? 1 : 0
                     onStatusChanged: {
                         if (status === Image.Ready) {
@@ -184,6 +186,7 @@ Item {
                     }
 
                     Behavior on opacity {
+                        enabled: stage.Window.window?.painted ?? true
                         NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic }
                     }
                 }

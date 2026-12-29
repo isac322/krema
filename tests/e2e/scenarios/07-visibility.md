@@ -325,7 +325,9 @@ covers restart in both states on the bottom edge.
 `test_vis009_visibility_policy_ignores_and_retains_reservation_preference`
 covers Auto Hide/Dodge Windows on all four edges with both saved reservation
 values, including full-output geometry while Settings is open, hidden-dock
-geometry after it closes, and restored Always Visible geometry.
+geometry after it closes, and restored Always Visible geometry while Settings
+is open. That the dock then stays shown without Settings is part of
+`test_set015_reservation_switch_is_native_conditional_and_autosaves`.
 `test_vis009_fresh_config_default_reserves_screen_space_for_maximized_consumer`
 covers the initially absent reservation key, checked native control,
 positive reserved workarea, both hidden-mode rows, and restored Always

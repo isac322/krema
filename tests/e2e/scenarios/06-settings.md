@@ -259,6 +259,11 @@ the migrated Settings and reservation entry paths are pending.
 
 **Verification:** AT-SPI (control values), screenshot (visual match)
 **Automated:** tests/appium/test_06_settings.py::test_set005_changed_settings_persist_across_restart
+changes these settings through Settings. Before the restart it adds what the
+tests of SET-018, SET-021, SET-022, SET-023, SET-030, SET-034 and SET-035 see
+Krema save (`SAVED`), and checks that their pages show it too. Those tests
+check that the values are still in `kremarc` once Krema has ended, and do not
+open Settings again after a restart.
 
 ---
 

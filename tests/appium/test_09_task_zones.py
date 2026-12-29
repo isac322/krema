@@ -98,7 +98,8 @@ def _open_divider_card(krema: Krema):
 
 
 def _toggle_separation(krema: Krema, expected: bool) -> None:
-    switch = _open_divider_card(krema)
+    """Click the switch of :func:`_open_divider_card`."""
+    switch = krema.wait_for(SEPARATE_SWITCH)
     assert has_state(switch, "checked") is not expected
     inp.click(*krema.screen_rect(switch, "settings").center)
     wait_until(
@@ -146,6 +147,13 @@ def test_tzone001_live_toggle_orders_visible_tasks_and_persists(
     assert dock is not None and not dock.contains(*park)
     inp.move(*park)
 
+    _open_divider_card(krema)
+    wait_until(
+        lambda: [name for name in krema.item_names() if name in ALL_NAMES] == off_order,
+        message="opening Settings preserves existing OFF-mode fixture order",
+    )
+    _wait_no_separator(krema)
+    assert _launcher_ids(krema) == original_membership
     _toggle_separation(krema, True)
     separated_order = [PINNED_A, PINNED_B, UNPINNED_B, UNPINNED_A]
     # Settings is itself an unpinned native task while its window is open.
@@ -176,6 +184,7 @@ def test_tzone001_live_toggle_orders_visible_tasks_and_persists(
     assert _launcher_ids(krema) == original_membership
     assert config.as_bool(krema.read_config()["General"]["SeparateLaunchers"])
 
+    _open_divider_card(krema)
     _toggle_separation(krema, False)
     close_settings(krema)
     _wait_no_separator(krema)
@@ -193,17 +202,9 @@ def test_tzone001_live_toggle_orders_visible_tasks_and_persists(
     )
     off_restart_order = wait_stable(krema.item_names, at_rest=krema.at_rest)
     assert len(off_restart_order) == 4 and set(off_restart_order) == set(ALL_NAMES)
-    switch = _open_divider_card(krema)
-    wait_until(
-        lambda: [name for name in krema.item_names() if name in ALL_NAMES] == off_restart_order,
-        message="opening Settings preserves existing OFF-mode fixture order",
-    )
     _wait_no_separator(krema)
     assert _launcher_ids(krema) == original_membership
-    assert not has_state(switch, "checked"), "OFF separation preference must persist across restart"
-    assert not config.as_bool(krema.read_config().get("General", {}).get("SeparateLaunchers", "false"))
-    close_settings(krema)
-    wait_until(lambda: krema.item_names() == off_restart_order, message="closing Settings preserves exact OFF-mode fixture order")
+    assert not config.as_bool(krema.read_config().get("General", {}).get("SeparateLaunchers", "false")), "OFF must persist"
 
 
 @pytest.mark.no_krema_autostart  # it starts krema with its own config

@@ -992,22 +992,14 @@ def test_mouse013_group_preview_clears_tooltip_and_restores_it_after_close(
     krema.click_item(NAME1)
     assert krema.preview_visible(), "repeated explicit click must keep the popup"
 
-    # Re-enter along the bottom edge, below the popup surface. Resolve the
-    # target geometry before leaving the group: the configured hide timer
-    # starts as soon as the pointer leaves the dock item.
-    target_x, target_y = krema.item_center(target)
-    edge_y = env.SCREEN_HEIGHT - 1
+    # Straight to the target: the first motion that krema gets leaves the
+    # group, which starts the hide timer, so closed_after counts from there.
+    aim = krema.item_center(target)
     popup = krema.preview_popup()
     assert popup is not None
     krema.at_rest()  # answers after the motion of the click
     krema.watch(popup)
-    inp.move_path(
-        [
-            *inp.line((env.SCREEN_WIDTH // 2, edge_y), (target_x, edge_y), 3),
-            *inp.line((target_x, edge_y), (target_x, target_y), 3),
-        ],
-        step_ms=40,
-    )
+    inp.move(*aim)
     # The popup can occlude the lower-layer tooltip while it remains visible;
     # verify the hidden state and the cropped glyph oracle separately.
     overlap_counts: list[int] = []

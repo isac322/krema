@@ -7,6 +7,7 @@
 #include <KServiceAction>
 
 #include <QList>
+#include <QStringList>
 
 class QUrl;
 
@@ -39,5 +40,8 @@ void launchDesktopAction(const KServiceAction &action);
 void launchApplication(const KService::Ptr &service);
 /// Launch the application behind @p launcherUrl the same way.
 void launchApplication(const QUrl &launcherUrl);
+
+/// Start a program with its arguments, without a shell. Errors become notifications.
+void launchCommand(QStringList arguments);
 
 } // namespace krema

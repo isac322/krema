@@ -3,6 +3,7 @@
 
 #include "windowactions.h"
 
+#include "config/menulayout.h"
 #include "dockmodel.h"
 
 #include <KLocalizedString>
@@ -17,6 +18,8 @@
 
 #include <algorithm>
 #include <chrono>
+
+using namespace Qt::StringLiterals;
 
 namespace krema
 {
@@ -188,14 +191,12 @@ std::optional<QStringList> withoutActivity(QStringList own, const QString &id, b
     return own;
 }
 
-bool addWindowList(QMenu *menu, DockModel *model, const QVariantList &windows)
+void addWindowList(QMenu *menu, DockModel *model, const QVariantList &windows)
 {
     const QModelIndex task = taskOf(model, windows);
     if (!task.data(tasks::roles().IsGroupParent).toBool()) {
-        return false;
+        return;
     }
-
-    menu->addSection(i18nc("@title:group for section of menu items", "Windows"));
     const QModelIndexList children = windowsOf(model, task);
     // A submenu for one or two entries is not worth it, as for Plasma's places.
     const qsizetype shown = children.size() > 7 ? 5 : children.size();
@@ -222,7 +223,6 @@ bool addWindowList(QMenu *menu, DockModel *model, const QVariantList &windows)
             tasks.requestActivate(window);
         });
     }
-    return true;
 }
 
 void addDesktopMenu(QMenu *menu, DockModel *model, const QVariantList &windows)
@@ -237,7 +237,7 @@ void addDesktopMenu(QMenu *menu, DockModel *model, const QVariantList &windows)
     const QVariantList current = task.data(tasks::roles().VirtualDesktops).toList();
     const bool onAll = task.data(tasks::roles().IsOnAllVirtualDesktops).toBool();
 
-    QMenu *submenu = menu->addMenu(QIcon::fromTheme(QStringLiteral("virtual-desktops")), i18nc("@action:inmenu", "Move to &Desktop"));
+    QMenu *submenu = menu->addMenu(QIcon::fromTheme(MenuLayout::entryIcon(u"move-to-desktop"_s)), MenuLayout::entryText(u"move-to-desktop"_s));
     QAction *toCurrent = submenu->addAction(i18nc("@action:inmenu", "Move &To Current Desktop"));
     const QModelIndexList all = windowsOf(model, task);
     toCurrent->setEnabled(std::ranges::any_of(all, [info](const QModelIndex &window) {
@@ -291,7 +291,7 @@ void addActivityMenu(QMenu *menu, DockModel *model, const QVariantList &windows)
     const QString currentActivity = info->property("currentActivity").toString();
     const QStringList current = activitiesOf(taskOf(model, windows)); // empty: on all
 
-    QMenu *submenu = menu->addMenu(QIcon::fromTheme(QStringLiteral("activities")), i18nc("@action:inmenu", "Show in &Activities"));
+    QMenu *submenu = menu->addMenu(QIcon::fromTheme(MenuLayout::entryIcon(u"activities"_s)), MenuLayout::entryText(u"activities"_s));
     QAction *addToCurrent = submenu->addAction(i18nc("@action:inmenu", "Add To Current Activity"));
     addToCurrent->setEnabled(!current.isEmpty() && !current.contains(currentActivity));
     // Each window keeps the other activities it is on.
@@ -336,53 +336,51 @@ void addActivityMenu(QMenu *menu, DockModel *model, const QVariantList &windows)
     }
 }
 
-void addMoreMenu(QMenu *menu, DockModel *model, const QVariantList &windows)
+void addWindowAction(QMenu *menu, DockModel *model, const QVariantList &windows, const QString &entry)
 {
-    const QModelIndex task = taskOf(model, windows);
+    using Tasks = tasks::TasksModel;
+    // A role that the running Plasma does not know is -1.
+    struct Request {
+        QLatin1StringView entry;
+        void (Tasks::*request)(const QModelIndex &) const;
+        int possible;
+        int state = -1; ///< of an entry that is on or off
+        bool known = true;
+    };
     const auto &roles = tasks::roles();
-    QMenu *submenu = menu->addMenu(QIcon::fromTheme(QStringLiteral("view-more-symbolic")), i18nc("@item:inmenu opens submenu", "More"));
-
-    using Request = void (tasks::TasksModel::*)(const QModelIndex &) const;
-    const auto add = [&](const char *icon, const QString &text, Request request) {
-        QAction *action = submenu->addAction(QIcon::fromTheme(QLatin1String(icon)), text);
-        onChosen(action, model, windows, [request](const tasks::TasksModel &tasks, const QModelIndex &task) {
+    const Request requests[] = {
+        {"move"_L1, &Tasks::requestMove, roles.IsMovable},
+        {"resize"_L1, &Tasks::requestResize, roles.IsResizable},
+        {"maximize"_L1, &Tasks::requestToggleMaximized, roles.IsMaximizable, roles.IsMaximized},
+        {"minimize"_L1, &Tasks::requestToggleMinimized, roles.IsMinimizable, roles.IsMinimized},
+        {"keep-above"_L1, &Tasks::requestToggleKeepAbove, -1, roles.IsKeepAbove},
+        {"keep-below"_L1, &Tasks::requestToggleKeepBelow, -1, roles.IsKeepBelow},
+        {"fullscreen"_L1, &Tasks::requestToggleFullScreen, roles.IsFullScreenable, roles.IsFullScreen},
+        {"no-border"_L1, &Tasks::requestToggleNoBorder, roles.CanSetNoBorder, roles.HasNoBorder, roles.CanSetNoBorder >= 0},
+        {"hide-from-screencast"_L1, &Tasks::requestToggleExcludeFromCapture, -1, roles.IsExcludedFromCapture, roles.IsExcludedFromCapture >= 0},
+    };
+    const auto it = std::ranges::find(requests, entry, &Request::entry);
+    if (it == std::end(requests) || !it->known) {
+        return;
+    }
+    const QModelIndex task = taskOf(model, windows);
+    QAction *action = menu->addAction(QIcon::fromTheme(MenuLayout::entryIcon(entry)), MenuLayout::entryText(entry));
+    action->setEnabled(it->possible < 0 || task.data(it->possible).toBool());
+    if (it->state < 0) {
+        onChosen(action, model, windows, [request = it->request](const Tasks &tasks, const QModelIndex &task) {
             (tasks.*request)(task);
         });
-        return action;
-    };
-    // A role that the running Plasma does not know is -1.
-    const auto addToggle = [&](const char *icon, const QString &text, Request request, int state, int possible) {
-        QAction *action = submenu->addAction(QIcon::fromTheme(QLatin1String(icon)), text);
-        const bool checked = task.data(state).toBool();
-        action->setCheckable(true);
-        action->setChecked(checked);
-        action->setEnabled(possible < 0 || task.data(possible).toBool());
-        // The windows of a group may differ; all get what the entry offers.
-        onChosen(action, model, windows, [request, state, checked](const tasks::TasksModel &tasks, const QModelIndex &window) {
-            if (window.data(state).toBool() == checked) {
-                (tasks.*request)(window);
-            }
-        });
-    };
-
-    using Tasks = tasks::TasksModel;
-    add("transform-move", i18nc("@action:inmenu", "&Move"), &Tasks::requestMove)->setEnabled(task.data(roles.IsMovable).toBool());
-    add("transform-scale", i18nc("@action:inmenu", "Re&size"), &Tasks::requestResize)->setEnabled(task.data(roles.IsResizable).toBool());
-    addToggle("window-maximize", i18nc("@action:inmenu", "Ma&ximize"), &Tasks::requestToggleMaximized, roles.IsMaximized, roles.IsMaximizable);
-    addToggle("window-minimize", i18nc("@action:inmenu", "Mi&nimize"), &Tasks::requestToggleMinimized, roles.IsMinimized, roles.IsMinimizable);
-    addToggle("window-keep-above", i18nc("@action:inmenu", "Keep &Above Others"), &Tasks::requestToggleKeepAbove, roles.IsKeepAbove, -1);
-    addToggle("window-keep-below", i18nc("@action:inmenu", "Keep &Below Others"), &Tasks::requestToggleKeepBelow, roles.IsKeepBelow, -1);
-    addToggle("view-fullscreen", i18nc("@action:inmenu", "&Fullscreen"), &Tasks::requestToggleFullScreen, roles.IsFullScreen, roles.IsFullScreenable);
-    if (roles.CanSetNoBorder >= 0) {
-        addToggle("edit-none-border",
-                  i18nc("@action:inmenu", "&No Titlebar and Frame"),
-                  &Tasks::requestToggleNoBorder,
-                  roles.HasNoBorder,
-                  roles.CanSetNoBorder);
+        return;
     }
-    if (roles.IsExcludedFromCapture >= 0) {
-        addToggle("view-private", i18nc("@action:inmenu", "&Hide from Screencast"), &Tasks::requestToggleExcludeFromCapture, roles.IsExcludedFromCapture, -1);
-    }
+    const bool checked = task.data(it->state).toBool();
+    action->setCheckable(true);
+    action->setChecked(checked);
+    // The windows of a group may differ; all get what the entry offers.
+    onChosen(action, model, windows, [request = it->request, state = it->state, checked](const Tasks &tasks, const QModelIndex &window) {
+        if (window.data(state).toBool() == checked) {
+            (tasks.*request)(window);
+        }
+    });
 }
 
 } // namespace krema

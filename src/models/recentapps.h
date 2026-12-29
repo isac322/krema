@@ -67,7 +67,7 @@ public:
     [[nodiscard]] QUrl launcherUrl(int row) const override;
     [[nodiscard]] QString appId(int row) const override;
     bool open(int row) override;
-    void addActions(QMenu *menu, int row) override;
+    void addAction(QMenu *menu, int row, const QString &entry) override;
     [[nodiscard]] bool isMovable() const override;
     [[nodiscard]] bool isRemovable() const override;
     void remove(int row) override;

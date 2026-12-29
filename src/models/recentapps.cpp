@@ -3,6 +3,7 @@
 
 #include "recentapps.h"
 
+#include "config/menulayout.h"
 #include "desktopactions.h"
 #include "taskbackend.h"
 
@@ -379,15 +380,14 @@ bool RecentApps::open(int row)
     return true;
 }
 
-void RecentApps::addActions(QMenu *menu, int row)
+void RecentApps::addAction(QMenu *menu, int row, const QString &entry)
 {
-    const QString launcher = key(row);
-    menu->addSeparator();
-    menu->addAction(QIcon::fromTheme(u"list-remove"_s), i18nc("@action:inmenu", "Remove from Dock"), this, [this, launcher] {
-        forget(launcher);
-    });
-    menu->addAction(QIcon::fromTheme(u"view-hidden"_s), i18nc("@action:inmenu", "Never Keep This App"), this, [this, launcher] {
-        Q_EMIT excludeRequested(launcher);
+    menu->addAction(QIcon::fromTheme(MenuLayout::entryIcon(entry)), MenuLayout::entryText(entry), this, [this, launcher = key(row), entry] {
+        if (entry == u"remove-recent"_s) {
+            forget(launcher);
+        } else {
+            Q_EMIT excludeRequested(launcher);
+        }
     });
 }
 

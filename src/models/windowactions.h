@@ -32,14 +32,15 @@ class DockModel;
 [[nodiscard]] QVariantList itemWindowIds(const DockModel *model, int index);
 void closeWindows(const DockModel *model, const QVariantList &windows);
 
-/// The windows of a group, to switch to one. Returns whether there is a group.
-bool addWindowList(QMenu *menu, DockModel *model, const QVariantList &windows);
+/// The windows of a group, to switch to one.
+void addWindowList(QMenu *menu, DockModel *model, const QVariantList &windows);
 /// "Move to Desktop" while there are several virtual desktops.
 void addDesktopMenu(QMenu *menu, DockModel *model, const QVariantList &windows);
 /// "Show in Activities" while several activities run.
 void addActivityMenu(QMenu *menu, DockModel *model, const QVariantList &windows);
-/// "More": move, resize, maximize and so on.
-void addMoreMenu(QMenu *menu, DockModel *model, const QVariantList &windows);
+/// Move, resize, maximize and so on: @p entry of MenuLayout. Nothing if the
+/// running Plasma does not have it.
+void addWindowAction(QMenu *menu, DockModel *model, const QVariantList &windows, const QString &entry);
 
 /// The activities of a window that is on @p own (none means all) once it is also
 /// on @p id. Nothing if that changes nothing. When all windows of the menu are

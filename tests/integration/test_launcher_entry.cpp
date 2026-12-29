@@ -13,6 +13,7 @@
 #include "../isolatedsession.h"
 
 #include "config/decorations.h"
+#include "config/menulayout.h"
 #include "krema.h"
 #include "models/dockcontextmenu.h"
 #include "models/dockmodel.h"
@@ -420,6 +421,63 @@ TEST_CASE("Context menu clears only watcher unread notifications", "[notificatio
 
     tracker->clearUnreadNotifications(QStringLiteral("org.kde.dolphin"));
     resetEntries();
+}
+
+TEST_CASE("The menu of an app follows its layout", "[menu-layout][context-menu]")
+{
+    auto *item = dockItemFor(kKonsole);
+    REQUIRE(item);
+    auto *layout = krema::MenuLayout::of(app().settings.get());
+    const auto restore = qScopeGuard([layout, own = app().settings->menuOwn()] {
+        layout->applyPreset(QStringLiteral("krema"));
+        app().settings->setMenuOwn(own);
+    });
+    const QString openNew = QStringLiteral("Open New Window");
+    const QString unpin = QStringLiteral("Unpin from Dock");
+    const QString kremaSettings = QStringLiteral("Krema Settings...");
+    const QString separator = QStringLiteral("-");
+
+    // Texts below the name of the app and its separator
+    const auto entries = [&] {
+        auto *menu = openContextMenu(item);
+        QStringList texts;
+        for (const QAction *action : menu->actions()) {
+            texts.append(action->isSeparator() ? QStringLiteral("-") + action->text() : action->text());
+        }
+        closeContextMenu(menu);
+        REQUIRE(texts.size() > 2);
+        return texts.sliced(2);
+    };
+
+    const QStringList standard = entries();
+    CHECK(standard.last(4) == QStringList{openNew, unpin, separator, kremaSettings});
+
+    layout->setEnabled(QStringLiteral("actions"), false);
+    CHECK(entries() == QStringList{openNew, unpin, separator, kremaSettings});
+
+    layout->moveGroup(QStringLiteral("krema"), 0);
+    layout->moveGroup(QStringLiteral("dock"), 1);
+    CHECK(entries() == QStringList{kremaSettings, separator, unpin, openNew});
+
+    const QString mark = QDir::tempPath() + QStringLiteral("/krema-own-entry");
+    const auto unmark = qScopeGuard([&mark] {
+        QFile::remove(mark + QStringLiteral(" org.kde.konsole"));
+    });
+    layout->addOwn({{QStringLiteral("name"), QStringLiteral("Mark & go")}, {QStringLiteral("command"), QStringLiteral("touch '%1 {app}'").arg(mark)}});
+    layout->addOwn({{QStringLiteral("name"), QStringLiteral("Needs a window")}, {QStringLiteral("command"), QStringLiteral("kill {pid}")}});
+    layout->setEnabled(QStringLiteral("krema"), false);
+    CHECK(entries() == QStringList{unpin, openNew, separator, QStringLiteral("Mark && go")});
+    auto *menu = openContextMenu(item);
+    menuAction(menu, QStringLiteral("Mark && go"))->trigger();
+    closeContextMenu(menu);
+    CHECK(waitFor([&mark] {
+        return QFile::exists(mark + QStringLiteral(" org.kde.konsole"));
+    }));
+
+    for (const QVariant &group : layout->groups()) {
+        layout->setEnabled(group.toMap().value(QStringLiteral("id")).toString(), false);
+    }
+    CHECK(entries() == QStringList{kremaSettings});
 }
 
 TEST_CASE("A LauncherEntry progress shows as a progress bar on the dock item", "[launcher-entry][dock]")

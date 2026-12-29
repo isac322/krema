@@ -25,14 +25,11 @@ struct RecentFile {
     bool operator==(const RecentFile &) const = default;
 };
 
-/// Most files a menu lists, as in Plasma's task manager.
-inline constexpr int MaxRecentFiles = 5;
-
 /// Whether this build can read the activity history.
 [[nodiscard]] bool hasRecentFiles();
 
 /**
- * What the application @p agent (desktop entry name) used last in @p activity,
+ * The @p count files the application @p agent (desktop entry name) used last in @p activity,
  * from KDE's activity history. Empty when the user turned the history off.
  *
  * Reads the database and the files on other threads. @p done runs once in the
@@ -40,7 +37,7 @@ inline constexpr int MaxRecentFiles = 5;
  * are gone are left out, those not looked at in time are kept. It does not run
  * after @p context is gone.
  */
-void findRecentFiles(QObject *context, const QString &agent, const QString &activity, std::function<void(const QList<RecentFile> &)> done);
+void findRecentFiles(QObject *context, const QString &agent, const QString &activity, int count, std::function<void(const QList<RecentFile> &)> done);
 
 /// What the title of a list says about it, as in Plasma's task manager.
 enum class RecentKind {

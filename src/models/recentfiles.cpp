@@ -80,7 +80,7 @@ namespace Terms = KActivities::Stats::Terms;
 using KActivities::Stats::operator|;
 
 /// More than a menu shows, as some files may be gone.
-constexpr int QueryLimit = 4 * MaxRecentFiles;
+constexpr int QueryFactor = 4;
 
 Stats::Query historyOf(const QString &agent, const QString &activity)
 {
@@ -110,13 +110,13 @@ QString iconFor(const QUrl &url, const QString &mimeType)
     return type.iconName();
 }
 
-QList<RecentFile> readHistory(const QString &agent, const QString &activity)
+QList<RecentFile> readHistory(const QString &agent, const QString &activity, int count)
 {
     QList<RecentFile> files;
     if (isHistoryOff()) {
         return files;
     }
-    const Stats::ResultSet results(historyOf(agent, activity) | Terms::Limit(QueryLimit));
+    const Stats::ResultSet results(historyOf(agent, activity) | Terms::Limit(QueryFactor * count));
     for (const auto &result : results) {
         const QUrl url = result.url();
         if (!url.isValid()) {
@@ -152,8 +152,8 @@ QObject *historyReader()
     return reader;
 }
 
-/// Call @p done with the first files of @p files that are not known to be gone.
-void dropMissing(QObject *context, const QList<RecentFile> &files, const std::function<void(const QList<RecentFile> &)> &done)
+/// Call @p done with the first @p count files of @p files that are not known to be gone.
+void dropMissing(QObject *context, const QList<RecentFile> &files, int count, const std::function<void(const QList<RecentFile> &)> &done)
 {
     // One check at a time. While one is stuck on a dead mount the next menus
     // neither wait for that mount nor block another thread on it.
@@ -166,9 +166,9 @@ void dropMissing(QObject *context, const QList<RecentFile> &files, const std::fu
     const auto found = std::make_shared<Found>();
     found->files = files;
 
-    const auto finish = [found, done] {
+    const auto finish = [found, count, done] {
         QMutexLocker lock(&found->mutex);
-        const QList<RecentFile> result = found->files.first(qMin<qsizetype>(found->files.size(), MaxRecentFiles));
+        const QList<RecentFile> result = found->files.first(qMin<qsizetype>(found->files.size(), count));
         lock.unlock();
         done(result);
     };
@@ -179,12 +179,12 @@ void dropMissing(QObject *context, const QList<RecentFile> &files, const std::fu
     offThread(
         context,
         FilesDeadline,
-        [found, files] {
+        [found, files, count] {
             checking = true;
             int existing = 0;
             for (const RecentFile &file : files) {
                 if (mayExist(file.url)) {
-                    if (++existing == MaxRecentFiles) {
+                    if (++existing == count) {
                         break;
                     }
                     continue;
@@ -248,7 +248,7 @@ bool hasRecentFiles()
 #endif
 }
 
-void findRecentFiles(QObject *context, const QString &agent, const QString &activity, std::function<void(const QList<RecentFile> &)> done)
+void findRecentFiles(QObject *context, const QString &agent, const QString &activity, int count, std::function<void(const QList<RecentFile> &)> done)
 {
 #ifdef KREMA_HAVE_ACTIVITIES_STATS
     auto *deadline = new QTimer(context);
@@ -259,15 +259,15 @@ void findRecentFiles(QObject *context, const QString &agent, const QString &acti
     });
     deadline->start(QueryDeadline);
 
-    const auto deliver = [context, deadline = QPointer(deadline), done](const QList<RecentFile> &files) {
+    const auto deliver = [context, deadline = QPointer(deadline), count, done](const QList<RecentFile> &files) {
         if (deadline && deadline->isActive()) {
             deadline->stop();
             deadline->deleteLater();
-            dropMissing(context, files, done);
+            dropMissing(context, files, count, done);
         }
     };
-    QMetaObject::invokeMethod(historyReader(), [agent, activity, deliver] {
-        const QList<RecentFile> files = readHistory(agent, activity);
+    QMetaObject::invokeMethod(historyReader(), [agent, activity, count, deliver] {
+        const QList<RecentFile> files = readHistory(agent, activity, count);
         QMetaObject::invokeMethod(qApp, [files, deliver] {
             deliver(files);
         });
@@ -276,6 +276,7 @@ void findRecentFiles(QObject *context, const QString &agent, const QString &acti
     Q_UNUSED(context)
     Q_UNUSED(agent)
     Q_UNUSED(activity)
+    Q_UNUSED(count)
     done({});
 #endif
 }

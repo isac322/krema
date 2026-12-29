@@ -428,8 +428,8 @@ TEST_CASE("The menu entries of a group reach the chosen window or all of them", 
 
     QMenu menu;
     const QVariantList windows = krema::itemWindowIds(&model(), groupRow());
-    REQUIRE(krema::addWindowList(&menu, &model(), windows));
-    krema::addMoreMenu(&menu, &model(), windows);
+    krema::addWindowList(&menu, &model(), windows);
+    krema::addWindowAction(&menu, &model(), windows, QStringLiteral("minimize"));
     for (const QString &title : {kWindowA, kWindowB, kWindowA}) {
         trigger(&menu, title);
         INFO("tasks:\n" << describeTasks());
@@ -440,7 +440,7 @@ TEST_CASE("The menu entries of a group reach the chosen window or all of them", 
             kTimeoutMs));
     }
 
-    trigger(menu.actions().constLast()->menu(), QStringLiteral("Mi&nimize"));
+    trigger(&menu, QStringLiteral("Mi&nimize"));
     REQUIRE(QTest::qWaitFor(
         [] {
             const auto &isMinimized = krema::tasks::roles().IsMinimized;
@@ -461,7 +461,7 @@ TEST_CASE("A menu leaves windows alone that opened after it", "[grouped-activati
         kTimeoutMs));
     QMenu menu;
     const QVariantList windows = krema::itemWindowIds(&model(), windowIndex(kWindowA).row());
-    krema::addMoreMenu(&menu, &model(), windows);
+    krema::addWindowAction(&menu, &model(), windows, QStringLiteral("minimize"));
 
     QProcess second;
     const auto stopSecond = startChild(second, QStringLiteral("--single-b"));
@@ -471,7 +471,7 @@ TEST_CASE("A menu leaves windows alone that opened after it", "[grouped-activati
         },
         kTimeoutMs));
 
-    trigger(menu.actions().constLast()->menu(), QStringLiteral("Mi&nimize"));
+    trigger(&menu, QStringLiteral("Mi&nimize"));
     REQUIRE(QTest::qWaitFor(
         [] {
             return windowIndex(kWindowA).data(krema::tasks::roles().IsMinimized).toBool();

@@ -75,7 +75,7 @@ public:
     {
         std::optional<QList<krema::RecentFile>> found;
         QObject context;
-        krema::findRecentFiles(&context, kApp, kActivity, [&found](const QList<krema::RecentFile> &files) {
+        krema::findRecentFiles(&context, kApp, kActivity, 5, [&found](const QList<krema::RecentFile> &files) {
             REQUIRE_FALSE(found);
             found = files;
         });

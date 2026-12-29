@@ -115,6 +115,7 @@
 #include <optional>
 #include <sys/prctl.h>
 #include <vector>
+#include <wayland-client.h>
 
 static void initResources()
 {
@@ -721,16 +722,25 @@ std::optional<Placement> measure(krema::MultiDockManager &manager,
     return measureShell(manager.primaryShell(), standInPids, action, requirePanelRect);
 }
 
-/// Waits until @p accept holds for a fresh measurement; reports the last one.
+/// Waits until @p accept holds for two fresh measurements in a row, the second
+/// after everything KWin had sent before the first has arrived; reports the last
+/// one. A size that KWin sent for an earlier change can still take a dock that
+/// is already in its place away from there.
 template<typename Accept>
 void requireShellSettles(const std::function<krema::DockShell *()> &shell, const QSet<qint64> &standInPids, const char *what, Accept accept)
 {
     std::optional<Placement> last;
+    bool matched = false;
     const bool settled = QTest::qWaitFor(
         [&] {
             last = measureShell(shell(), standInPids);
-            if (last && accept(*last)) {
+            const bool matches = last && accept(*last);
+            if (matches && matched) {
                 return true;
+            }
+            matched = matches;
+            if (matches) {
+                wl_display_roundtrip(qGuiApp->nativeInterface<QNativeInterface::QWaylandApplication>()->display());
             }
             // Each measurement loads a script into KWin, which has to move the
             // dock at the same time.
@@ -2416,25 +2426,19 @@ TEST_CASE("Maximized windows follow the reservation as it moves between the dock
         INFO("maximizing " << kMaximizedTitle << " (pid " << pid << "): " << describe(last));
         REQUIRE(maximized);
     }
-    const auto converges = [&](const char *what) {
-        requireSettles(*manager, {}, what, [&](const Placement &p) {
-            return maximizedFitsOneReservation(p, pid, kMargin);
-        });
-    };
-    // Where the reservation goes and comes back at once, a KWin with bug 459136
-    // can leave the window at the size in between, so there the window is
-    // maximized again while it does not fit. The work area gets no help: it
-    // still has to hold exactly one reservation, and the window to fill it.
-    const auto convergesAfterHandoff = [&](const char *what) {
-        if (!kwinLosesResizeBack()) {
-            converges(what);
-            return;
-        }
+    // Until the window fits for a while. It can also fit because its app has not
+    // answered yet, and a single measurement would take that for the end.
+    const auto fits = [&](const char *what, const QString &action = {}) {
         std::optional<Placement> last;
+        QElapsedTimer since;
         const bool settled = QTest::qWaitFor(
             [&] {
-                last = measure(*manager, {}, refitAction(pid));
-                if (last && maximizedFitsOneReservation(*last, pid, kMargin)) {
+                last = measure(*manager, {}, action);
+                if (!last || !maximizedFitsOneReservation(*last, pid, kMargin)) {
+                    since.invalidate();
+                } else if (!since.isValid()) {
+                    since.start();
+                } else if (since.elapsed() >= 300) {
                     return true;
                 }
                 QTest::qWait(30);
@@ -2443,6 +2447,16 @@ TEST_CASE("Maximized windows follow the reservation as it moves between the dock
             kTimeoutMs);
         INFO(what << ": " << describe(last));
         REQUIRE(settled);
+    };
+    const auto converges = [&](const char *what) {
+        fits(what);
+    };
+    // Where the reservation goes and comes back at once, a KWin with bug 459136
+    // can leave the window at the size in between, so there the window is
+    // maximized again with every measurement. The work area gets no help: it
+    // still has to hold exactly one reservation, and the window to fill it.
+    const auto convergesAfterHandoff = [&](const char *what) {
+        fits(what, kwinLosesResizeBack() ? refitAction(pid) : QString());
     };
     converges("maximized, Panels");
 

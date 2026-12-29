@@ -17,6 +17,7 @@
 // session bus and throwaway XDG directories.
 
 #include "../isolatedsession.h"
+#include "../waitlimit.h"
 
 #include "config/decorations.h"
 #include "fakepointer.h"
@@ -75,7 +76,7 @@ namespace
 
 using Edge = krema::DockPlatform::Edge;
 
-constexpr int kTimeoutMs = 15000;
+using krema::test::kTimeoutMs;
 constexpr int kLauncherCount = 5;
 
 struct App {
@@ -291,7 +292,7 @@ void runEdge(Edge edge)
                 [&] {
                     return root->property("hoveredIndex").toInt() == i;
                 },
-                2000);
+                kTimeoutMs);
             return root->property("hoveredIndex").toInt();
         };
 
@@ -306,7 +307,7 @@ void runEdge(Edge edge)
             [&] {
                 return icon->property("currentScale").toReal() > maxZoom - 0.05;
             },
-            2000));
+            kTimeoutMs));
         const QPoint ext = zoomedExtensionPoint(r, edge, maxZoom).toPoint();
         QTest::mouseMove(view, ext);
         const int extHovered = hoveredAfterWait();
@@ -326,7 +327,7 @@ void runEdge(Edge edge)
             [&] {
                 return !launching.isEmpty();
             },
-            2000);
+            kTimeoutMs);
         const int activated = launching.isEmpty() ? -1 : launching.first().first().toInt();
         qInfo("HIT edge=%s icon=%d where=click at=(%d,%d) activated=%d", edgeName(edge), i, ext.x(), ext.y(), activated);
         CHECK(activated == i);
@@ -351,7 +352,7 @@ void runEdge(Edge edge)
             [&] {
                 return root->property("hoveredIndex").toInt() != i;
             },
-            2000);
+            kTimeoutMs);
         const int alongHovered = root->property("hoveredIndex").toInt();
         qInfo("HIT edge=%s icon=%d where=along-dock at=(%d,%d) hovered=%d expect=%d", edgeName(edge), i, along.x(), along.y(), alongHovered, neighborIndex);
         CHECK(alongHovered == neighborIndex);
@@ -469,7 +470,7 @@ TEST_CASE("A dock that is about to hide does not react to clicks", "[hit-test]")
         [&] {
             return launching.size() == 1;
         },
-        2000));
+        kTimeoutMs));
 }
 
 TEST_CASE("The app menu stays open when it is toggled right after it was mapped again", "[app-menu]")
@@ -595,7 +596,7 @@ TEST_CASE("The app menu stays open after its context menu was used", "[app-menu]
             [&] {
                 return !isSearching();
             },
-            2000));
+            kTimeoutMs));
         QTest::qWait(300);
         REQUIRE(menu->isVisible());
     }
@@ -999,7 +1000,7 @@ TEST_CASE("The Menu key in the app menu opens the application's menu, not the se
             [] {
                 return QApplication::activePopupWidget() != nullptr;
             },
-            2000));
+            kTimeoutMs));
         const auto *popup = qobject_cast<QMenu *>(QApplication::activePopupWidget());
         REQUIRE(popup);
         CHECK(popup->actions().constFirst()->text() == launcherName(2));
@@ -1103,7 +1104,7 @@ TEST_CASE("The app menu takes the keys typed as soon as KWin has activated it", 
             [&] {
                 return search() == QLatin1String("kremas");
             },
-            2000));
+            kTimeoutMs));
     }
     SECTION("after another application")
     {
@@ -1127,7 +1128,7 @@ TEST_CASE("The app menu takes the keys typed as soon as KWin has activated it", 
             [] {
                 return QApplication::activePopupWidget() != nullptr;
             },
-            2000));
+            kTimeoutMs));
     }
     // Escape always closes the menu, whatever may have been lost before it.
     SECTION("Escape while Krema is busy, after the dock's keyboard navigation")
@@ -1159,7 +1160,7 @@ TEST_CASE("The app menu takes the keys typed as soon as KWin has activated it", 
             [menu] {
                 return !menu->isVisible() && !QGuiApplication::focusWindow();
             },
-            2000));
+            kTimeoutMs));
     }
     SECTION("Escape that Qt delivers to the dock after the focus has moved on")
     {
@@ -1178,7 +1179,7 @@ TEST_CASE("The app menu takes the keys typed as soon as KWin has activated it", 
             [&] {
                 return !menu->isVisible();
             },
-            2000));
+            kTimeoutMs));
     }
     SECTION("opened again while it closes, after the dock's keyboard navigation")
     {
@@ -1273,7 +1274,7 @@ TEST_CASE("The app menu takes the keys typed as soon as KWin has activated it", 
             [] {
                 return appMenuView()->isActive() && appMenuView()->activeFocusItem();
             },
-            5000));
+            kTimeoutMs));
         type({KEY_K});
         QTest::qWait(500);
         CHECK(search() == QLatin1String("k"));

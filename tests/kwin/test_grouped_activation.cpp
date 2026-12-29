@@ -13,6 +13,7 @@
 // session bus and throwaway XDG directories.
 
 #include "../isolatedsession.h"
+#include "../waitlimit.h"
 
 #include "models/dockactions.h"
 #include "models/dockmodel.h"
@@ -40,8 +41,7 @@
 namespace
 {
 
-
-constexpr int kTimeoutMs = 15000;
+using krema::test::kTimeoutMs;
 const QString kWindowA = QStringLiteral("krema-group-A");
 const QString kWindowB = QStringLiteral("krema-group-B");
 const QString kOtherWindow = QStringLiteral("krema-other");

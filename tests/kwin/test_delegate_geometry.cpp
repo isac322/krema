@@ -6,6 +6,7 @@
 // Run under run-with-kwin.sh with KREMA_TEST_KWIN_EFFECTS=tests/kwin/effects.
 
 #include "../isolatedsession.h"
+#include "../waitlimit.h"
 
 #include "config/decorations.h"
 #include "krema.h"
@@ -51,7 +52,7 @@ static void initResources()
 namespace
 {
 
-constexpr int kTimeoutMs = 15000;
+using krema::test::kTimeoutMs;
 constexpr auto kWindowArg = "--geometry-window";
 const QString kWindowA = QStringLiteral("krema-geometry-A");
 const QString kWindowB = QStringLiteral("krema-geometry-B");

@@ -7,6 +7,7 @@
 // Must run under run-with-kwin.sh.
 
 #include "../isolatedsession.h"
+#include "../waitlimit.h"
 
 #include "shell/windowhider.h"
 
@@ -27,7 +28,7 @@ using krema::WindowHider;
 
 namespace
 {
-constexpr int kTimeoutMs = 10000;
+using krema::test::kTimeoutMs;
 
 /// A window whose frames can be held in the render thread.
 ///

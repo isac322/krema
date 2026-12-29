@@ -12,6 +12,7 @@
 // Must run under run-with-kwin.sh with KREMA_TEST_OUTPUT_COUNT=3.
 
 #include "../isolatedsession.h"
+#include "../waitlimit.h"
 
 #include "app/application.h"
 #include "config/decorations.h"
@@ -81,7 +82,7 @@ static void initResources()
 namespace
 {
 
-constexpr int kTimeoutMs = 15000;
+using krema::test::kTimeoutMs;
 
 struct App {
     std::unique_ptr<KremaSettings> settings;

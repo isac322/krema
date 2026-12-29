@@ -14,6 +14,7 @@
 // Must run under run-with-kwin.sh.
 
 #include "../isolatedsession.h"
+#include "../waitlimit.h"
 
 #include "config/decorations.h"
 #include "fakepointer.h"
@@ -72,8 +73,7 @@ static void initResources()
 namespace
 {
 
-
-constexpr int kTimeoutMs = 15000;
+using krema::test::kTimeoutMs;
 const QString kHoveredTitle = QStringLiteral("krema-preview-hovered");
 const QString kOtherTitle = QStringLiteral("krema-preview-other");
 

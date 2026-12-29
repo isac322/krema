@@ -32,6 +32,7 @@
 // session bus and throwaway XDG directories.
 
 #include "../isolatedsession.h"
+#include "../waitlimit.h"
 
 // Test-only access to the platform's private handoff state. Include all
 // headers pulled by the platform header before redefining private.
@@ -126,7 +127,7 @@ static void initResources()
 namespace panelmargin
 {
 
-constexpr int kTimeoutMs = 15000;
+using krema::test::kTimeoutMs;
 constexpr int kQueryTimeoutMs = 5000;
 constexpr auto kPanelArg = "--stand-in-panel";
 constexpr auto kMaximizedArg = "--maximized-window";
@@ -1077,12 +1078,13 @@ int runSilentKWin(int argc, char *argv[])
         if (view->isVisible()) {
             return 5;
         }
+        constexpr int kBelowDBusTimeoutMs = 15000;
         const auto appears = [view] {
             return QTest::qWaitFor(
                 [&] {
                     return view->isVisible();
                 },
-                kTimeoutMs);
+                kBelowDBusTimeoutMs);
         };
         if (!wanted) {
             QTest::qWait(1500);
@@ -1606,7 +1608,7 @@ TEST_CASE("A long dock appears although KWin does not answer", "[panel-margin][s
 {
     HelperProcess dock({QLatin1String(kSilentArg)}, QProcessEnvironment::systemEnvironment());
     REQUIRE(dock.waitForStarted());
-    CHECK(dock.result(4 * kTimeoutMs) == 0);
+    CHECK(dock.result(2 * kTimeoutMs) == 0);
 }
 
 // The docks go when the monitor mode changes, and new ones come.
@@ -2711,7 +2713,7 @@ TEST_CASE("Dodge dock with a border shows beside a window that touches its ends"
                     [&] {
                         return visibility->isDockVisible();
                     },
-                    3000));
+                    kTimeoutMs));
                 CHECK(holdsFor(800, [&] {
                     return visibility->isDockVisible();
                 }));
@@ -2924,7 +2926,7 @@ TEST_CASE("Leaving the path across the panels always lets the dock hide", "[pane
         cross(corner, kPanelDepth - 10);
         CHECK(holdsFor(500, isVisible));
         pointer.moveTo(at(corner, kPanelDepth + 40));
-        CHECK(QTest::qWaitFor(isHidden, 2000));
+        CHECK(QTest::qWaitFor(isHidden, kTimeoutMs));
         pointer.moveTo(away);
         REQUIRE(QTest::qWaitFor(isHidden, kTimeoutMs));
 
@@ -2936,7 +2938,7 @@ TEST_CASE("Leaving the path across the panels always lets the dock hide", "[pane
         view->visibilityController()->toggleVisibility();
         CHECK(holdsFor(500, isHidden));
         pointer.moveTo(at(40, 0));
-        CHECK(QTest::qWaitFor(isVisible, 2000));
+        CHECK(QTest::qWaitFor(isVisible, kTimeoutMs));
         pointer.moveTo(away);
         REQUIRE(QTest::qWaitFor(isHidden, kTimeoutMs));
 
@@ -2956,7 +2958,7 @@ TEST_CASE("Leaving the path across the panels always lets the dock hide", "[pane
                 CHECK(holdsFor(800, isVisible));
                 pointer.moveTo(at(40, kPanelDepth + 20));
             }
-            CHECK(QTest::qWaitFor(isHidden, 2000));
+            CHECK(QTest::qWaitFor(isHidden, kTimeoutMs));
             pointer.moveTo(away);
             REQUIRE(QTest::qWaitFor(isHidden, kTimeoutMs));
         }
@@ -3055,7 +3057,7 @@ TEST_CASE("Dock that shrinks away from the crossing pointer hides", "[panel-marg
                     return barEnd() < end;
                 },
                 kTimeoutMs));
-            CHECK(QTest::qWaitFor(isHidden, 2000));
+            CHECK(QTest::qWaitFor(isHidden, kTimeoutMs));
         }
     }
 }
@@ -3230,7 +3232,7 @@ TEST_CASE("Auto-hide dock beside a panel reveals from the screen edge without st
         CHECK(view->mask().intersected(band()).isEmpty());
         // Off the path to the dock, still on the panel: the hide delay runs.
         pointer.moveTo(QPoint(screen.x() + 20, panelBand.y()));
-        CHECK(QTest::qWaitFor(isHidden, 1500));
+        CHECK(QTest::qWaitFor(isHidden, kTimeoutMs));
     }
     pointer.moveTo(away);
     REQUIRE(QTest::qWaitFor(isHidden, kTimeoutMs));

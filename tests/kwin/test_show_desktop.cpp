@@ -28,6 +28,7 @@
 // tests/kwin/effects.
 
 #include "../isolatedsession.h"
+#include "../waitlimit.h"
 
 #include "config/decorations.h"
 #include "krema.h"
@@ -72,7 +73,7 @@ static void initResources()
 namespace
 {
 
-constexpr int kTimeoutMs = 15000;
+using krema::test::kTimeoutMs;
 constexpr auto kControlArg = "--control-window";
 constexpr auto kFullScreenArg = "--fullscreen";
 constexpr auto kControlAppId = "krema-showdesktop-control";

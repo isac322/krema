@@ -19,6 +19,7 @@
 // at compile time by the KREMA_TEST_HAS_MONITOR macro below.
 
 #include "../isolatedsession.h"
+#include "../waitlimit.h"
 
 #include "config/decorations.h"
 #include "krema.h"
@@ -71,7 +72,7 @@ namespace
 using krema::DockShell;
 using krema::MultiDockManager;
 
-constexpr int kTimeoutMs = 15000;
+using krema::test::kTimeoutMs;
 
 // Mirrors the object graph and wiring Application::run() builds.
 struct App {

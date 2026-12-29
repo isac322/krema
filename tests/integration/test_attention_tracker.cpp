@@ -6,6 +6,7 @@
 // slow app must not hide what another one reports.
 
 #include "../notification/fixtures/dbuspeers.h"
+#include "../waitlimit.h"
 #include "models/attentiontracker.h"
 #include "models/dockmodel.h"
 #include "models/launcherentrytracker.h"
@@ -33,7 +34,7 @@
 namespace
 {
 
-constexpr int kTimeoutMs = 5000;
+using krema::test::kTimeoutMs;
 const QString kSlack = QStringLiteral("slack");
 const QString kFerdium = QStringLiteral("ferdium");
 

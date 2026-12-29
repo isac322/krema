@@ -9,6 +9,8 @@
 //
 // main() starts a session bus of its own, whatever bus the caller is on.
 
+#include "../waitlimit.h"
+
 #include "platform/kwinpanelwatcher.h"
 
 #include <catch2/catch_session.hpp>
@@ -44,7 +46,7 @@
 namespace panelwatcher
 {
 
-constexpr int kTimeoutMs = 10000;
+using krema::test::kTimeoutMs;
 const QString kKWinService = QStringLiteral("org.kde.KWin");
 pid_t s_daemonPid = 0; // the bus daemon main() started
 

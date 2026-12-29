@@ -2,13 +2,14 @@
 # SPDX-FileCopyrightText: 2026 Krema Contributors
 #
 # Distro ccache: after a merge that changes what the packages are built from,
-# builds the package of every distro target once and saves its ccache
+# builds the package of every distro target once and saves it with its ccache
 # (.github/actions/distro-ccache). The jobs of distro-e2e.yml in pull requests
-# restore it. They cannot share their own: a cache saved by a pull request is
+# restore both. They cannot share their own: a cache saved by a pull request is
 # visible only to that pull request.
 #
 # Without this, the ccache is as old as the last daily run of ci-images.yml,
-# and every pull request compiles again what was merged since then.
+# and every pull request compiles again what was merged since then. A pull
+# request that does not change the sources takes the package as it is.
 #
 # ci-images.yml refreshes the ccache of a target too, whenever it builds its
 # images: daily, because compilers and headers of the distro change, and when
@@ -24,6 +25,8 @@ on:
       - "src/**"
       - "CMakeLists.txt"
       - "packaging/**"
+      - "tests/distro/build-package.sh"
+      - "tests/distro/pkg/**"
   workflow_dispatch:
 
 permissions: {}

@@ -43,7 +43,7 @@ ICON = 48  # krema.kcfg IconSize default
 PITCH = ICON + 4  # IconSpacing default
 DRAG_DISTANCE = 10  # px the pointer has to move for krema to pick an item up
 STEP_MS = 40
-PAUSE_MS = 8000  # upper bound of the mid-drag pause; the body's end cuts it short
+PAUSE_MS = 240_000  # longer than the checks in the pause can wait; the body's end cuts it short
 
 KWRITE, KFIND = "KWrite", "KFind"
 TW, TW2 = env.TEST_APP_NAME, env.TEST_APP2_NAME  # icons: utilities-terminal (dark), accessories-text-editor
@@ -117,7 +117,7 @@ def _pointer(actions: list[dict]) -> list[dict]:
 
 def drag(start: tuple[int, int], legs: Sequence[tuple[int, int] | int]) -> None:
     """A complete drag, in the foreground."""
-    inp.run_actions(_pointer(drag_actions(start, legs)), timeout=60)
+    inp.run_actions(_pointer(drag_actions(start, legs)))
     inp.move(*_end(start, legs))  # keep krema_e2e.input's pointer bookkeeping in sync
 
 
@@ -127,14 +127,14 @@ def dragging(start: tuple[int, int], legs: Sequence[tuple[int, int] | int]) -> I
     flight (sync on kwin.cursor_pos()). The chain's pause ends when the body
     does; always waits for the release."""
     try:
-        with inp.background_actions(_pointer(drag_actions(start, legs)), timeout=60):
+        with inp.background_actions(_pointer(drag_actions(start, legs))):
             yield
     finally:
         inp.move(*_end(start, legs))
 
 
 def wait_cursor(pos: tuple[int, int]) -> None:
-    wait_until(lambda: kwin.cursor_pos() == tuple(pos), timeout=15, message=f"pointer to reach {pos}")
+    wait_until(lambda: kwin.cursor_pos() == tuple(pos), message=f"pointer to reach {pos}")
 
 
 def assert_stays(getter: Callable[[], object], expected: object, duration: float, message: str) -> None:
@@ -196,7 +196,7 @@ class Scene:
         first; without it, any order that is at rest."""
         if names is not None:
             for n in names:
-                krema.wait_for_item(n, timeout=15)
+                krema.wait_for_item(n)
             wait_until(lambda: krema.item_names() == names, message=lambda: f"dock order {names} (have {krema.item_names()})")
         krema.move_away(close_preview=False)
 
@@ -310,7 +310,7 @@ def test_dnd_001_drag_reorders_dock_items(krema: Krema, apps: TestWindows) -> No
 
     with dragging(start, [over, PAUSE_MS]):
         wait_cursor(over)
-        wait_until(lambda: scene.gap_open(KWRITE, FOCUS), timeout=5, message=f"a gap at {FOCUS!r}'s slot")
+        wait_until(lambda: scene.gap_open(KWRITE, FOCUS), message=f"a gap at {FOCUS!r}'s slot")
         krema.wait_keyboard_focus()  # the drag took KWin's activation
 
     order = [KFIND, FOCUS, KWRITE, TW2]
@@ -332,7 +332,7 @@ def test_dnd_002_reorder_persists_after_restart(krema: Krema) -> None:
 
     krema.restart()
     for n in order:
-        krema.wait_for_item(n, timeout=15)
+        krema.wait_for_item(n)
     wait_until(lambda: krema.item_names() == order, message=lambda: f"order after restart {order} (have {krema.item_names()})")
     assert pinned_launchers(krema) == saved
 
@@ -372,7 +372,7 @@ def test_dnd_003_drag_shows_ghost_and_gap(krema: Krema) -> None:
             )
             return dict(seen) if ok else None
 
-        wait_until(feedback, timeout=5, message=lambda: f"drag feedback: {seen}")
+        wait_until(feedback, message=lambda: f"drag feedback: {seen}")
         # Zoom is off during the drag: the pointer is in the zoom zone right
         # above an item, yet every item keeps its base size.
         others = krema.item_rects(n for n in scene.names if n != source)
@@ -499,7 +499,6 @@ def test_icon009_drag_ghost_uses_raw_client_artwork(
 
         wait_until(
             feedback,
-            timeout=5,
             message=lambda: (
                 "raw drag ghost feedback "
                 "(quadrant colors/new signal; opacity covered by DND-003): "
@@ -519,11 +518,11 @@ def test_dnd_004_drag_released_outside_dock_keeps_order(krema: Krema, apps: Test
 
     with dragging(start, [over, PAUSE_MS, outside]):
         wait_cursor(over)
-        wait_until(lambda: scene.gap_open("Alpha", KWRITE), timeout=5, message="a gap before the first item")
+        wait_until(lambda: scene.gap_open("Alpha", KWRITE), message="a gap before the first item")
         krema.wait_keyboard_focus()  # the drag took KWin's activation
 
     # The drag ended: the dock looks as before the drag.
-    wait_until(lambda: scene.item_rects() == scene.rects, timeout=5, message=lambda: f"dock back at rest (rects {scene.item_rects()} vs {scene.rects})")
+    wait_until(lambda: scene.item_rects() == scene.rects, message=lambda: f"dock back at rest (rects {scene.item_rects()} vs {scene.rects})")
     assert krema.item_names() == [KWRITE, KFIND, "Alpha"]
     assert krema.config_path.read_text() == rc_before
     wait_focus_returned(alpha)
@@ -552,12 +551,11 @@ def test_dnd_004_escape_cancels_drag(krema: Krema, apps: TestWindows) -> None:
 
     with dragging(start, [over, PAUSE_MS]):
         wait_cursor(over)
-        wait_until(lambda: scene.gap_open(KWRITE, FOCUS), timeout=5, message=f"a gap at {FOCUS!r}'s slot")
+        wait_until(lambda: scene.gap_open(KWRITE, FOCUS), message=f"a gap at {FOCUS!r}'s slot")
         krema.wait_keyboard_focus()  # Escape goes to the dock, not to the focus window
         inp.key("Escape")
         wait_until(
             lambda: not scene.gap_open(KWRITE, FOCUS),
-            timeout=3,
             message="Escape to cancel the drag (gap closed)",
         )
 
@@ -635,7 +633,7 @@ class DragWindows:
 
     def wait_landed(self, before: Observation) -> None:
         # The icon flies back on a surface of its own, gone once it is in place.
-        wait_until(lambda: self.observation()[2] == before[2], timeout=5, message="the dragged icon to land")
+        wait_until(lambda: self.observation()[2] == before[2], message="the dragged icon to land")
 
 
 # Active sources catch accidental minimize/cycle. Background sources catch
@@ -721,7 +719,6 @@ def test_dnd005_release_inside_outside_and_exit_reenter_preserves_window_state(
             inp.key("Escape")
             wait_until(
                 lambda: all(w.internal_id != menu.internal_id for w in kwin.windows()),
-                timeout=5,
                 message="fresh right-click native menu to close on Escape",
             )
             wait_focus_returned(active)

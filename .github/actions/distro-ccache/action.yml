@@ -1,13 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 Krema Contributors
 #
-# Refreshes the ccache that the distro-e2e.yml jobs of pull requests restore:
-# builds the target's package once from this tree and saves what the build
-# used. A step of the jobs of distro-ccache.yml and ci-images.yml, which run
-# on the default branch, need `actions: write` and have checked out the
+# Refreshes what the distro-e2e.yml jobs of pull requests restore: builds the
+# target's package once from this tree and saves the package and the ccache of
+# that build. A step of the jobs of distro-ccache.yml and ci-images.yml, which
+# run on the default branch, need `actions: write` and have checked out the
 # repository.
-name: Refresh the ccache of one distro target
-description: Build the target's krema package and save the ccache of that build
+name: Refresh the ccache and the package of one distro target
+description: Build the target's krema package and save it with the ccache of that build
 inputs:
   target:
     description: Target id from tests/distro/targets.tsv, or arch
@@ -55,6 +55,7 @@ runs:
           exit 0
         fi
         tests/distro/build-package.sh "$TARGET" "$RUNNER_TEMP/packages"
+        mv "$RUNNER_TEMP/packages/$TARGET" "$RUNNER_TEMP/package"
         echo "built=true" >>"$GITHUB_OUTPUT"
 
     # Saving is an optimisation: it never fails the job.
@@ -66,6 +67,14 @@ runs:
         path: ${{ runner.temp }}/ccache
         key: ${{ steps.ccache.outputs.prefix }}${{ github.run_id }}-${{ github.run_attempt }}
 
+    - name: Save the package
+      if: steps.build.outputs.built == 'true'
+      continue-on-error: true
+      uses: actions/cache/save@v6
+      with:
+        path: ${{ runner.temp }}/package
+        key: distro-package-${{ inputs.target }}-${{ github.run_id }}-${{ github.run_attempt }}
+
     # The repository's caches share 10 GB, and what does not fit pushes out
     # others, e.g. the passed tests of pull requests. A job may be downloading
     # the previous one right now, so that one stays.
@@ -76,14 +85,17 @@ runs:
       env:
         GH_TOKEN: ${{ github.token }}
         GH_REPO: ${{ github.repository }}
-        PREFIX: ${{ steps.ccache.outputs.target_prefix }}
+        CCACHE_PREFIX: ${{ steps.ccache.outputs.target_prefix }}
+        PACKAGE_PREFIX: distro-package-${{ inputs.target }}-
       run: |
-        gh cache list --ref "$GITHUB_REF" --key "$PREFIX" --sort created_at --order desc --limit 100 \
-          --json id,key --jq '.[2:][] | "\(.id) \(.key)"' |
-          while read -r id key; do
-            echo "delete $key"
-            gh api -X DELETE "repos/$GH_REPO/actions/caches/$id" || true
-          done
+        for prefix in "$CCACHE_PREFIX" "$PACKAGE_PREFIX"; do
+          gh cache list --ref "$GITHUB_REF" --key "$prefix" --sort created_at --order desc --limit 100 \
+            --json id,key --jq '.[2:][] | "\(.id) \(.key)"' |
+            while read -r id key; do
+              echo "delete $key"
+              gh api -X DELETE "repos/$GH_REPO/actions/caches/$id" || true
+            done
+        done
 
     # The next target of the job uses the same paths (a path is part of an
     # Actions cache's identity) and needs the disk space.
@@ -91,5 +103,5 @@ runs:
       if: always()
       shell: bash
       run: |
-        sudo rm -rf "$RUNNER_TEMP/ccache" "$RUNNER_TEMP/packages"
+        sudo rm -rf "$RUNNER_TEMP/ccache" "$RUNNER_TEMP/packages" "$RUNNER_TEMP/package"
         tests/distro/rootfs.sh release "$RUNNER_TEMP/rootfs"

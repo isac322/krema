@@ -31,6 +31,7 @@ from PIL import Image
 from gi.repository import Gio, GLib
 
 from . import dbus, env
+from .waits import WAIT_LIMIT
 
 _IFACE_XML = """
 <node>
@@ -140,7 +141,7 @@ class _Oracle:
 
     def _wait_until_ready(self) -> None:
         ctx = GLib.MainContext.default()
-        deadline = time.monotonic() + 10.0
+        deadline = time.monotonic() + WAIT_LIMIT
         while True:
             if self.plugin is not None:
                 component = self._component_for_action()
@@ -151,7 +152,7 @@ class _Oracle:
                 if self.plugin is None:
                     self._component_for_action()
                 raise TimeoutError(
-                    "KWin's oracle script and its KGlobalAccel action did not become ready within 10s; "
+                    "KWin's oracle script and its KGlobalAccel action did not become ready within {WAIT_LIMIT}s; "
                     f"loaded={self.plugins}; running={self.plugin}; startup={json.dumps(self.startup)}"
                 )
             if not ctx.iteration(False):
@@ -339,7 +340,7 @@ def _close_oracle() -> None:
 atexit.register(_close_oracle)
 
 
-def evaluate(js: str, timeout: float = 10.0) -> Any:
+def evaluate(js: str, timeout: float = WAIT_LIMIT) -> Any:
     """Run ``js`` inside KWin's scripting engine and return what it reports.
 
     The script body gets a ``report(value)`` function; call it exactly once
@@ -560,7 +561,7 @@ def screenshot(path: str | Path, area: tuple[int, int, int, int] | None = None) 
     if box is None or (box[2] > box[0] and box[3] > box[1]):
         # The helper's "0 0 0 0" means the active output.
         args = (box[0], box[1], box[2] - box[0], box[3] - box[1]) if box else (0, 0, 0, 0)
-        proc = subprocess.run(["selenium-webdriver-at-spi-screenshotter", *map(str, args)], capture_output=True, timeout=30)
+        proc = subprocess.run(["selenium-webdriver-at-spi-screenshotter", *map(str, args)], capture_output=True, timeout=WAIT_LIMIT)
         if proc.returncode != 0 or not proc.stdout:
             raise RuntimeError(f"screenshot failed: {proc.stderr.decode(errors='replace')[-2000:]}")
         image = Image.open(io.BytesIO(base64.b64decode(proc.stdout))).convert("RGBA")

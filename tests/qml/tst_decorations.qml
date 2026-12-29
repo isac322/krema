@@ -152,7 +152,7 @@ Item {
         function test_nothingToShowCostsNothing() {
             const layer = makeLayer({})
             Object.assign(layer, { windows: 0, badgeCount: 0, statusIcon: "", progressVisible: false, audio: 0 })
-            tryVerify(() => layer.decorationRect(Decoration.Audio) === null, 3000)
+            tryVerify(() => layer.decorationRect(Decoration.Audio) === null, T.hangLimit)
             compare(T.findAll(layer, o => o.look !== undefined).length, 0)
             verify(!layer.overhanging)
 
@@ -832,9 +832,9 @@ Item {
             verify(layers.length > 1)
             const spies = layers.map(layer => createTemporaryObject(spyComponent, stage, { target: layer, signalName: "_arrangementChanged" }))
             mini.hoveredIndex = 1
-            tryVerify(() => layers.some(layer => layer.zoomScale > 1.95), 3000)
+            tryVerify(() => layers.some(layer => layer.zoomScale > 1.95), T.hangLimit)
             mini.hoveredIndex = -1
-            tryVerify(() => layers.every(layer => layer.zoomScale === 1), 3000)
+            tryVerify(() => layers.every(layer => layer.zoomScale === 1), T.hangLimit)
             compare(spies.reduce((sum, spy) => sum + spy.count, 0), 0)
         }
 
@@ -896,7 +896,7 @@ Item {
             tryVerify(() => {
                 const now = sample.mapToItem(layer.parent, 0, 0)
                 return Math.hypot(now.x - from.x, now.y - from.y) > sample.bounceDistance / 2
-            }, 3000, "the icon does not bounce")
+            }, T.hangLimit, "the icon does not bounce")
             const now = offset()
             verify(Math.hypot(now.x - rest.x, now.y - rest.y) < 0.01, "the badge is " + now + " from the icon, at rest " + rest)
         }

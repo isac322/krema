@@ -23,7 +23,7 @@ from . import dbus, env, kwin
 from . import input as inp
 from .shortcuts import invoke_shortcut
 from .tree import PLUGIN_PATH, Element, Tree
-from .waits import wait_stable, wait_until
+from .waits import WAIT_LIMIT, wait_stable, wait_until
 
 #: XPath of the dock tool bar and its items (see tests/e2e/README.md).
 #: From the root in child steps only, so that a lookup does not read the levels
@@ -160,12 +160,12 @@ class Krema:
         )
         return e
 
-    def start(self, timeout: float = 30.0) -> None:
+    def start(self) -> None:
         """Launch krema, connect to its accessibility tree and wait until the
         dock tool bar exists and KWin has mapped the dock."""
         assert self.process is None, "already running"
         # KDBusService(Unique): a previous instance must be gone first.
-        wait_until(lambda: not dbus.has_name("org.kde.krema"), timeout=timeout, message="previous krema to release org.kde.krema")
+        wait_until(lambda: not dbus.has_name("org.kde.krema"), message="previous krema to release org.kde.krema")
         self._starts += 1
         log = open(self.log_path, "wb")
         socket = self.home / "tree.sock"
@@ -178,23 +178,21 @@ class Krema:
                 self.tree = Tree(self.pid, socket)
             return True
 
-        wait_until(connected, timeout=timeout, interval=0.02, message="krema's accessibility tree")
+        wait_until(connected, interval=0.02, message="krema's accessibility tree")
         self._assert_running()
         # One poll for both conditions: the dock frame XPath in surface_rect
         # matches only a frame whose child is the dock tool bar, so a surface
-        # rect means the tool bar is in the tree too. The budget is the two
-        # former sequential waits' combined.
+        # rect means the tool bar is in the tree too.
         wait_until(
             lambda: self.surface_rect("dock"),
-            timeout=2 * timeout,
             message=lambda: "dock surface mapped by KWin" if self.find(TOOLBAR_XPATH) is not None else "dock tool bar",
         )
         # KWin tells a new surface about the pointer that rests on it, and to
         # krema that is a pointer that moves: it would end a keyboard
         # navigation that a test starts before.
-        wait_stable(lambda: self.surface_rect("dock"), duration=0.3, timeout=timeout, at_rest=self.at_rest)
+        wait_stable(lambda: self.surface_rect("dock"), duration=0.3, at_rest=self.at_rest)
 
-    def stop(self, timeout: float = 10.0, kill: bool = False) -> None:
+    def stop(self, kill: bool = False) -> None:
         """Quit the webdriver session and terminate krema (SIGTERM, then
         SIGKILL). ``kill``: at once, when nobody reads what it would save."""
         if self._driver is not None:
@@ -210,16 +208,16 @@ class Krema:
             if self.process.poll() is None:
                 self.process.send_signal(signal.SIGKILL if kill else signal.SIGTERM)
                 try:
-                    self.process.wait(timeout)
+                    self.process.wait(WAIT_LIMIT)
                 except subprocess.TimeoutExpired:
                     self.process.kill()
-                    self.process.wait(5)
+                    self.process.wait(WAIT_LIMIT)
             self.process = None
 
-    def restart(self, timeout: float = 30.0) -> None:
+    def restart(self) -> None:
         """stop() + start(); XDG dirs and kremarc are preserved."""
         self.stop()
-        self.start(timeout)
+        self.start()
 
     def is_running(self) -> bool:
         return self.process is not None and self.process.poll() is None
@@ -243,7 +241,7 @@ class Krema:
                 headers={"Content-Type": "application/json"},
                 method="POST",
             )
-            urllib.request.urlopen(request, timeout=10).read()
+            urllib.request.urlopen(request, timeout=WAIT_LIMIT).read()
         return self._driver
 
     def at_rest(self) -> bool:
@@ -278,8 +276,8 @@ class Krema:
         assert self.tree is not None, "krema is not running"
         return self.tree.find_all(xpath)
 
-    def wait_for(self, xpath: str, timeout: float = 10.0) -> Element:
-        return wait_until(lambda: self.find(xpath), timeout=timeout, message=f"{xpath} in krema's accessibility tree")
+    def wait_for(self, xpath: str) -> Element:
+        return wait_until(lambda: self.find(xpath), message=f"{xpath} in krema's accessibility tree")
 
     def toolbar(self) -> Element:
         return self.wait_for(TOOLBAR_XPATH)
@@ -300,8 +298,8 @@ class Krema:
     def item(self, name: str) -> Element | None:
         return self.find(f"{ITEMS_XPATH}[@name={_xpath_str(name)}]")
 
-    def wait_for_item(self, name: str, timeout: float = 10.0) -> Element:
-        return wait_until(lambda: self.item(name), timeout=timeout, message=lambda: f"dock item {name!r} (have {self.item_names()})")
+    def wait_for_item(self, name: str) -> Element:
+        return wait_until(lambda: self.item(name), message=lambda: f"dock item {name!r} (have {self.item_names()})")
 
     def item_accessible(self, name: str) -> Any | None:
         """Dock item ``name`` as a pyatspi Accessible (the node :meth:`item`
@@ -317,8 +315,8 @@ class Krema:
             return None
         return next((c for c in toolbar if c is not None and c.getRoleName() == "button" and c.name == name), None)
 
-    def wait_for_no_item(self, name: str, timeout: float = 10.0) -> None:
-        wait_until(lambda: self.item(name) is None, timeout=timeout, message=f"dock item {name!r} to disappear")
+    def wait_for_no_item(self, name: str) -> None:
+        wait_until(lambda: self.item(name) is None, message=f"dock item {name!r} to disappear")
 
     def focused_item(self) -> str | None:
         """Name of the dock item with the AT-SPI ``focused`` state."""
@@ -345,7 +343,7 @@ class Krema:
                 and (w.client_width, w.client_height) == (Rect.of(frame).width, Rect.of(frame).height)
             )
 
-        wait_until(has_focus, timeout=5, message=f"KWin keyboard focus on krema's {surface} surface")
+        wait_until(has_focus, message=f"KWin keyboard focus on krema's {surface} surface")
 
     def preview_popup(self) -> Element | None:
         """The preview ``[popup menu]`` (exists while hidden, with 0x0 size)."""
@@ -402,7 +400,7 @@ class Krema:
         return self._to_screen([rect], surface)[0]
 
     def _to_screen(self, rects: Iterable[Rect], surface: str) -> list[Rect]:
-        origin = wait_until(lambda: self.surface_rect(surface), timeout=5, message=f"{surface} surface geometry")
+        origin = wait_until(lambda: self.surface_rect(surface), message=f"{surface} surface geometry")
         output_x = (origin.x // env.SCREEN_WIDTH) * env.SCREEN_WIDTH
         shift = output_x if surface == "settings" else 0
         return [
@@ -472,11 +470,11 @@ class Krema:
         """
         inp.move_path(inp.line((env.SCREEN_WIDTH // 2, env.SCREEN_HEIGHT - 1), (env.SCREEN_WIDTH // 2, 20), 4), 20)
         if close_preview:
-            wait_until(lambda: not self.preview_visible(), timeout=8, message="preview to close after moving away")
+            wait_until(lambda: not self.preview_visible(), message="preview to close after moving away")
 
 
     # ------------------------------------------------------------ context menu
-    def open_context_menu(self, name: str, timeout: float = 5.0) -> kwin.Window:
+    def open_context_menu(self, name: str) -> kwin.Window:
         """Right-click item ``name`` and wait for the QMenu popup. Qt keeps
         popup menus out of the AT-SPI tree, so the result is the KWin window
         (its geometry is the menu's screen rect)."""
@@ -484,7 +482,6 @@ class Krema:
         self.click_item(name, button="right")
         return wait_until(
             lambda: next((w for w in self.windows() if w.internal_id not in before and not w.normal_window), None),
-            timeout=timeout,
             message=f"context menu of {name!r}",
         )
 
@@ -496,7 +493,7 @@ class Krema:
             inp.key("Down")
         inp.key("Return")
 
-    def open_dock_context_menu(self, timeout: float = 5.0, *, surface: Rect | None = None, items: Sequence[Element] | None = None) -> kwin.Window:
+    def open_dock_context_menu(self, *, surface: Rect | None = None, items: Sequence[Element] | None = None) -> kwin.Window:
         """Clear hover zoom, then approach the visible row's inner padding.
 
         The caller must keep the dock visible throughout this pointer route.
@@ -504,7 +501,7 @@ class Krema:
         targeting another output.
         """
         before = {w.internal_id for w in self.windows()}
-        area = surface or wait_until(lambda: self.surface_rect(), timeout=timeout, message="dock geometry")
+        area = surface or wait_until(lambda: self.surface_rect(), message="dock geometry")
         settings = self.read_config().get("General", {})
         edge = int(settings.get("Edge", kcfg.EDGE_BOTTOM))
         dock_items = self.items() if items is None else items
@@ -519,7 +516,7 @@ class Krema:
             # Leave the whole surface, not just a resting icon slot: an
             # InPlace icon can cover the resting panel while magnified.
             inp.move_path(inp.line(kwin.cursor_pos(), dock_menu_neutral_point(edge, output), 12), 15)
-            wait_until(lambda: not self.preview_visible(), timeout=timeout, message="preview to close before dock menu")
+            wait_until(lambda: not self.preview_visible(), message="preview to close before dock menu")
             icon = int(settings.get("IconSize", 48))
 
             def unzoomed() -> Rect | None:
@@ -527,7 +524,7 @@ class Krema:
                 extent = rect.width if edge <= kcfg.EDGE_BOTTOM else rect.height
                 return rect if extent == icon else None
 
-            wait_until(unzoomed, timeout=timeout, message="dock zoom to retract")
+            wait_until(unzoomed, message="dock zoom to retract")
 
             def stable_visible_rest() -> Rect | None:
                 rect = self.screen_rect(dock_items[0])
@@ -542,7 +539,7 @@ class Krema:
                     and output.contains(rect.x + rect.width - 1, rect.y + rect.height - 1)
                 ), f"dock item {rect} is hidden or outside area/output; caller must keep the dock visible: area={area}, output={output}"
                 return rect if extent == icon else None
-            first = wait_stable(stable_visible_rest, duration=0.15, timeout=timeout, accept=lambda rect: rect is not None, at_rest=self.at_rest)
+            first = wait_stable(stable_visible_rest, duration=0.15, accept=lambda rect: rect is not None, at_rest=self.at_rest)
         target = dock_padding_target(area, settings, first)
         assert area.contains(*target) and output.contains(*target), (
             f"dock padding target {target} outside area/output: area={area}, output={output}, first={first}, edge={edge}"
@@ -551,35 +548,30 @@ class Krema:
         inp.click(*target, button="right")
         return wait_until(
             lambda: next((w for w in self.windows() if w.internal_id not in before and not w.normal_window and not w.special_window and not w.skip_taskbar), None),
-            timeout=timeout,
             message="dock context menu",
         )
 
-    def open_dock_context_menu_keyboard(self, timeout: float = 5.0) -> kwin.Window:
+    def open_dock_context_menu_keyboard(self) -> kwin.Window:
         """Focus the dock through KGlobalAccel and send Shift+F10.
 
         Wait for compositor keyboard focus before sending real key input, and
         return the newly mapped native menu reported by KWin.
         """
-        invoke_shortcut("focus-dock", timeout=timeout)
+        invoke_shortcut("focus-dock")
         self.wait_keyboard_focus()
         before = {w.internal_id for w in self.windows()}
         inp.key("Shift", "F10")
         return wait_until(
             lambda: next((w for w in self.windows() if w.internal_id not in before and not w.normal_window and not w.special_window and not w.skip_taskbar), None),
-            timeout=timeout,
             message="keyboard-opened dock context menu",
         )
 
-    def open_settings(self, timeout: float = 60.0) -> kwin.Window:
-        """Open Settings through the keyboard dock menu and await activation.
-        The limit only ends a wait for a window that never comes: krema creates
-        Settings in several seconds on a busy machine."""
+    def open_settings(self) -> kwin.Window:
+        """Open Settings through the keyboard dock menu and await activation."""
         self.open_dock_context_menu_keyboard()
         self.choose_context_menu_entry("Settings...", DOCK_CONTEXT_MENU_ENTRIES)
         win = wait_until(
             lambda: next((w for w in self.windows() if w.normal_window and not w.skip_taskbar and w.title.startswith("Settings")), None),
-            timeout=timeout,
             message="Settings window",
         )
         # Post-restart Wayland activation can leave Settings mapped but inactive; use
@@ -588,7 +580,6 @@ class Krema:
             kwin.activate(win.internal_id)
         wait_until(
             lambda: (active := kwin.active_window()) is not None and active.internal_id == win.internal_id,
-            timeout=timeout,
             message="Settings window to become active",
         )
         return win

@@ -8,6 +8,7 @@ import QtQuick
 import QtTest
 import org.kde.kirigami as Kirigami
 import com.bhyoo.krema 1.0
+import krema.test
 import "TestUtils.js" as T
 import "../../src/qml/dividers.js" as Dividers
 import "../../src/qml/externaldrop.js" as ExternalDrop
@@ -28,14 +29,19 @@ Item {
         id: tc
         name: "DockMain"
         when: windowShown
+        property int shortDuration
+        property int longDuration
 
         function init() {
             KremaMocks.resetAll()
+            shortDuration = Kirigami.Units.shortDuration
+            longDuration = Kirigami.Units.longDuration
             // Keep hover timers short so condition waits finish quickly.
             DockSettings.previewHoverDelay = 50
         }
 
         function cleanup() {
+            AnimationSpeed.set(shortDuration, longDuration)
             // Park the pointer outside the stage so the next test starts un-hovered.
             root.width = 800
             root.height = 240
@@ -75,7 +81,7 @@ Item {
             let all = items(dock)
             let middle = Math.floor(data.count / 2)
             hoverItem(all[middle])
-            tryVerify(() => all[middle].currentScale > data.zoom * 0.95, 3000, "icon not magnified")
+            tryVerify(() => all[middle].currentScale > data.zoom * 0.95, T.hangLimit, "icon not magnified")
             let pills = all.map(item => T.findFirst(item, o => o.rimOverlap !== undefined))
             for (let i = 0; i + 1 < pills.length; ++i) {
                 let a = pills[i].mapToItem(dock, 0, 0, pills[i].width, pills[i].height)
@@ -137,7 +143,7 @@ Item {
             for (const layer of layers) layer.look = nothing
             kinds.forEach((kind, i) => Decorations.at(kind).spec = data.look[i])
             for (const layer of layers) layer.look = Decorations
-            for (const kind of kinds) tryVerify(() => layers.every(layer => layer.decorationRect(kind) !== null), 3000, "decoration " + kind)
+            for (const kind of kinds) tryVerify(() => layers.every(layer => layer.decorationRect(kind) !== null), T.hangLimit, "decoration " + kind)
             const panel = layers[0]._row?.parent ?? all[0].parent.parent
             verify(!panel._zoomMakesRoom, "the dock is not nearly full")
             wait(300)
@@ -183,7 +189,7 @@ Item {
             const all = items(dock)
             const middle = Math.floor(count / 2)
             hoverItem(all[middle])
-            tryVerify(() => all[middle].currentScale > 1.95, 3000, "icon not magnified")
+            tryVerify(() => all[middle].currentScale > 1.95, T.hangLimit, "icon not magnified")
             const layers = all.map(item => T.findFirst(item, o => o.decorationRect !== undefined))
             const rects = layers.map(layer => {
                 const r = layer.decorationRect(Decoration.Windows)
@@ -381,9 +387,9 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             compare(comp.status, Component.Ready, comp.errorString())
             let dock = createTemporaryObject(comp, stage)
             verify(dock)
-            tryVerify(() => items(dock).length === count, 2000, "expected " + count + " dock items")
+            tryVerify(() => items(dock).length === count, T.hangLimit, "expected " + count + " dock items")
             for (let it of items(dock))
-                tryVerify(() => it._delegateGeometryReady, 2000)
+                tryVerify(() => it._delegateGeometryReady, T.hangLimit)
             settleDeferredCallbacks()
             tryVerify(() => DockVisibility.panelRect.width > 0)
             return dock
@@ -418,13 +424,17 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
                 DockSettings.borderWidth = width
                 tryVerify(() => its.every(item => T.indicatorDots(item).length === 3
                     && T.indicatorDots(item).every(dot => badges.every(badge => apart(box(dot), box(badge))))),
-                    1000, "border " + width + ": a dot lies under a badge")
+                    T.hangLimit, "border " + width + ": a dot lies under a badge")
             }
         }
 
         // Item center in stage coordinates (valid while the item is at rest scale 1).
         function centerOf(item) {
             return item.mapToItem(stage, item.width / 2, item.height / 2)
+        }
+
+        function awaitRest(dock) {
+            tryVerify(() => T.atRest(dock, DockView.isVertical), T.hangLimit)
         }
 
         function hoverItem(item) {
@@ -456,7 +466,7 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             const follow = () => { highest = Math.max(highest, item.drawnReach) }
             item.drawnReachChanged.connect(follow)
             // Several bounces: a late frame can skip the top of one.
-            tryVerify(() => highest > item.animationReach * 0.9, 5000, "the icon does not bounce to its full height")
+            tryVerify(() => highest > item.animationReach * 0.9, T.hangLimit, "the icon does not bounce to its full height")
             item.drawnReachChanged.disconnect(follow)
             const bounce = Array.from(item.resources).find(o => o.running && o.loops !== undefined)
             verify(bounce, "no running animation")
@@ -529,7 +539,7 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
                         && Math.abs(actual.width - expected.width) < 1e-6
                         && Math.abs(actual.height - expected.height) < 1e-6
                 })
-            }, 3000, "published window targets did not match the allocated rest slots")
+            }, T.hangLimit, "published window targets did not match the allocated rest slots")
         }
 
         function verifySeparatorClearance(dock, its) {
@@ -591,11 +601,11 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             makeDock(5)
             // Panel = content + large spacing on both sides (5*48 + 4*4 = 256).
             let expected = Math.max(5 * 48 + 4 * 4 + Kirigami.Units.largeSpacing * 2, Kirigami.Units.gridUnit * 6)
-            tryVerify(() => DockVisibility.panelRect.width === expected, 3000,
+            tryVerify(() => DockVisibility.panelRect.width === expected, T.hangLimit,
                       "panel width " + DockVisibility.panelRect.width + " != " + expected)
             let before = DockVisibility.panelRect.width
             DockSettings.iconSize = 64
-            tryVerify(() => DockVisibility.panelRect.width > before, 3000, "panel did not grow with icon size")
+            tryVerify(() => DockVisibility.panelRect.width > before, T.hangLimit, "panel did not grow with icon size")
         }
 
         function test_panelIsCenteredOnBottomEdge() {
@@ -798,7 +808,7 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             let target = its[targetIndex]
             hoverItem(target)
             tryCompare(dock, "hoveredIndex", targetIndex)
-            tryVerify(() => Math.abs(target.currentScale - 2.0) < 0.05, 2000)
+            tryVerify(() => Math.abs(target.currentScale - 2.0) < 0.05, T.hangLimit)
             let badge = T.badge(target)
             verify(badge && badge.visible)
             let b = drawnBounds(badge, dock)
@@ -869,7 +879,7 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             const move = (along, across) => vertical ? mouseMove(stage, across, along) : mouseMove(stage, along, across)
             const rest = centerOf(its[1])
             move(71, vertical ? rest.x : rest.y)
-            tryVerify(() => its[1].currentScale > 1.5, 2000)
+            tryVerify(() => its[1].currentScale > 1.5, T.hangLimit)
             settleDeferredCallbacks()
 
             const first = drawnBounds(its[0])
@@ -919,10 +929,10 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             DockModel.pinnedTaskCount = 4
             DockModel.showTrash(count)
             const dock = makeDock(count + 1)
-            tryVerify(() => dock.appMenuButton !== null && !dock.appMenuButton.appearing, 2000)
+            tryVerify(() => dock.appMenuButton !== null && !dock.appMenuButton.appearing, T.hangLimit)
             compare(dock.taskZoneBoundary, 4)
             DockView.fittedIconSize = data.icon
-            wait(Kirigami.Units.longDuration + 50)
+            awaitRest(dock)
 
             const entries = [dock.appMenuButton].concat(items(dock))
             const slots = entries.map(item => centerOf(item))
@@ -981,7 +991,7 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             const dock = makeDock(3)
             const panel = items(dock)[1].parent.parent
             verify(panel.zoomAmount !== undefined)
-            wait(Kirigami.Units.longDuration + 50)
+            awaitRest(dock)
             const vertical = data.edge >= 2
             const thickness = () => vertical ? panel.width : panel.height
             const before = thickness()
@@ -1011,7 +1021,7 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
 
             const rest = centerOf(middle)
             mouseMove(stage, rest.x, rest.y)
-            tryVerify(() => middle.currentScale > 7.9, 2000)
+            tryVerify(() => middle.currentScale > 7.9, T.hangLimit)
             const icon = drawnBounds(T.iconImage(middle))
             const farEnd = data.edge === 0 ? Qt.point(rest.x, icon.y + icon.height - 2)
                          : data.edge === 1 ? Qt.point(rest.x, icon.y + 2)
@@ -1032,7 +1042,7 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             verify(middle.currentScale > 7.9)
 
             let tooltip = dockTooltip(dock)
-            tryVerify(() => tooltip.visible, 2000)
+            tryVerify(() => tooltip.visible, T.hangLimit)
             const label = drawnBounds(tooltip)
             verify(data.edge === 0 ? label.y >= icon.y + icon.height
                  : data.edge === 1 ? label.y + label.height <= icon.y
@@ -1074,7 +1084,7 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             const panel = end.parent.parent
             const rest = centerOf(end)
             mouseMove(stage, rest.x, rest.y)
-            tryVerify(() => end.currentScale > 3.9, 2000)
+            tryVerify(() => end.currentScale > 3.9, T.hangLimit)
             const out = (data.last ? 1 : -1) * 38
             mouseMove(stage, rest.x + (vertical ? 0 : out), rest.y + (vertical ? out : 0))
             settleDeferredCallbacks()
@@ -1141,7 +1151,7 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             // On the end at the screen edge, which the icon rises from.
             const inside = past(3 - item.secondaryExtent(1))
             mouseMove(stage, inside.x, inside.y)
-            tryVerify(() => item.currentScale > zoom - 0.1, 1000)
+            tryVerify(() => item.currentScale > zoom - 0.1, T.hangLimit)
             for (const height of [reach, 6, 0, 6, reach, 0]) {
                 lift(height)
                 compare(dock.hoveredIndex, 1)
@@ -1200,7 +1210,7 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             const x = centerOf(item).x
             const y = panel.mapToItem(stage, 0, panel.height - 46).y
             mouseMove(stage, x, centerOf(item).y)
-            tryVerify(() => item.currentScale > 7.9, 1000)
+            tryVerify(() => item.currentScale > 7.9, T.hangLimit)
             mouseMove(stage, x, y)
             // Driven here: the real duration depends on the desktop's settings.
             const lift = up => { item.drawnReach = up ? 8 : 0; wait(50) }
@@ -1356,7 +1366,7 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
                 return Math.abs(primaryNear(after) - primaryNear(before) - primaryExtent(before) - 19) < 1e-6
                     && Math.abs((primaryNear(first) + primaryNear(last) + primaryExtent(last)) / 2
                         - (DockView.isVertical ? stage.height : stage.width) / 2) < 1e-6
-            }, 3000, "separated row did not settle into its centered stroke slot")
+            }, T.hangLimit, "separated row did not settle into its centered stroke slot")
             verify(separatorOf(dock).visible)
             verifySeparatorClearance(dock, its)
             let resting = its.map(it => drawnBounds(it, dock))
@@ -1391,7 +1401,7 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
                 let last = drawnBounds(its[3])
                 return Math.abs(primaryNear(last) + primaryExtent(last) - primaryNear(first) - ordinarySpan) < 1e-6
                     && Math.abs(primaryNear(first) - primaryNear(ordinary[0])) < 1e-6
-            }, 3000, "ordinary row did not return after disabling separation")
+            }, T.hangLimit, "ordinary row did not return after disabling separation")
             verify(!separatorOf(dock).visible)
             for (let i = 0; i < its.length; ++i)
                 fuzzyCompare(secondaryCenter(drawnBounds(its[i])), secondaryCenter(ordinary[i]), 1e-6)
@@ -1417,7 +1427,7 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             let its = items(dock)
             let ordinary = its.map(it => drawnBounds(it))
             DockSettings.separateLaunchers = true
-            wait(Kirigami.Units.longDuration + 50)
+            awaitRest(dock)
             verify(!separatorOf(dock).visible)
             for (let i = 0; i < its.length; ++i) {
                 let actual = drawnBounds(its[i])
@@ -1459,7 +1469,7 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             const panel = panelBackground(dock).parent
             tryCompare(panel, "restLength", 4 * 47 + 3 * 5 + 2 * Kirigami.Units.largeSpacing)
             verify(panel.restLength % 2 === 1)
-            wait(Kirigami.Units.longDuration + 50)
+            awaitRest(dock)
             const rect = DockVisibility.panelRect
             const extent = primaryExtent(rect)
             const rest = DockVisibility.restExtent
@@ -1473,7 +1483,7 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
 
             let drawn = drawnBounds(items(dock)[1])
             mouseMove(stage, drawn.x + drawn.width / 2, drawn.y + drawn.height / 2)
-            tryVerify(() => primaryExtent(DockVisibility.panelRect) > extent + 5, 3000, "panel did not grow")
+            tryVerify(() => primaryExtent(DockVisibility.panelRect) > extent + 5, T.hangLimit, "panel did not grow")
             compare(resting(), place)
             mouseMove(stage, -1, -1)
 
@@ -1495,6 +1505,8 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             addTasks(["A"])
             const panel = T.named(makeDock(1), "dockBackground").parent
             tryVerify(() => panel.animationsReady)
+            // Slow, so that a late frame is not the end of the slide or the fade.
+            AnimationSpeed.set(shortDuration, 2000)
             let changes = []
             panel.opacityChanged.connect(() => changes.push({ opacity: panel.opacity, reveal: panel.revealFraction }))
 
@@ -1547,7 +1559,7 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             let expectedScale = 1 + (DockSettings.maxZoomFactor - 1)
                 * Math.exp(-distance * distance / (sigma * sigma))
             tryVerify(() => Math.abs(its[2].currentScale - expectedScale) < 1e-9,
-                      2000, "rounded pointer did not reach its expected Gaussian scale")
+                      T.hangLimit, "rounded pointer did not reach its expected Gaussian scale")
             verifySeparatorClearance(dock, its)
             verifyRestProxies(dock, its, resting)
             let drawn = drawnBounds(its[2])
@@ -1649,7 +1661,7 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             for (const width of [1, 6]) {
                 DockSettings.borderWidth = width
                 let p = background.mapToItem(dock, 0, 0)
-                tryVerify(() => DockView.fillRect.x === p.x + width, 1000)
+                tryVerify(() => DockView.fillRect.x === p.x + width, T.hangLimit)
                 compare(DockView.fillRect.y, p.y + width)
                 compare(DockView.fillRect.width, background.width - 2 * width)
                 compare(DockView.fillRect.height, background.height - 2 * width)
@@ -1680,7 +1692,7 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
 
             mouseMove(stage, stage.width / 2, 2)
             for (let it of its) tryCompare(it, "currentOffset", 0)
-            tryVerify(() => panelEdges().left === rest.left && panelEdges().right === rest.right, 2000, "background did not return to rest")
+            tryVerify(() => panelEdges().left === rest.left && panelEdges().right === rest.right, T.hangLimit, "background did not return to rest")
         }
 
         // In place: icons magnify over their neighbours; nothing moves and the
@@ -1795,7 +1807,7 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             hoverItem(its[1])
             inProbe.start(inMs)
             tryCompare(dock, "hoveredIndex", 1)
-            tryCompare(inProbe, "finished", true, inMs + 3000)
+            tryCompare(inProbe, "finished", true, T.hangLimit)
             tryCompare(panel, "zoomAmount", 1.0)
             let inElapsed = Date.now() - inStart
             if (inMs > 0) {
@@ -1811,7 +1823,7 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             let outStart = Date.now()
             mouseMove(stage, stage.width / 2, 2)  // far above the panel's zoom zone
             outProbe.start(outMs)
-            tryCompare(outProbe, "finished", true, outMs + 3000)
+            tryCompare(outProbe, "finished", true, T.hangLimit)
             tryCompare(panel, "zoomAmount", 0.0)
             let outElapsed = Date.now() - outStart
             if (outMs > 0) {
@@ -1838,7 +1850,7 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             let dock = makeDock(1)
             hoverItem(items(dock)[0])
             tryVerify(() => T.findFirst(dock, o => o.text === "Krema Launcher Fixture" && o.visible) !== null,
-                      2000, "tooltip with the app name never appeared")
+                      T.hangLimit, "tooltip with the app name never appeared")
             verify(!PreviewController.visible)
         }
 
@@ -1917,18 +1929,18 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             let item = items(dock)[0]
             let c = hoverItem(item)
             let tooltip = dockTooltip(dock)
-            tryVerify(() => tooltip && tooltip.visible, 2000,
+            tryVerify(() => tooltip && tooltip.visible, T.hangLimit,
                       "group tooltip never appeared before the click")
             verify(!PreviewController.visible)
 
             mouseClick(stage, c.x, c.y, Qt.LeftButton)
-            tryCompare(PreviewController, "visible", true, 2000)
+            tryCompare(PreviewController, "visible", true, T.hangLimit)
             compare(PreviewController.parentIndex, 0)
             verify(!tooltip.visible, "explicit preview must hide the text tooltip")
 
             // Repeated clicks keep the same popup open rather than toggling it.
             mouseClick(stage, c.x, c.y, Qt.LeftButton)
-            tryCompare(PreviewController, "visible", true, 2000)
+            tryCompare(PreviewController, "visible", true, T.hangLimit)
             compare(PreviewController.parentIndex, 0)
             verify(!tooltip.visible)
         }
@@ -1945,9 +1957,9 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
 
             // Click before the hover timer fires.
             mouseClick(stage, c.x, c.y, Qt.LeftButton)
-            tryCompare(PreviewController, "visible", true, 2000)
+            tryCompare(PreviewController, "visible", true, T.hangLimit)
             let deadline = Date.now() + DockSettings.previewHoverDelay + 100
-            tryVerify(() => tooltip.visible || Date.now() >= deadline, 2000)
+            tryVerify(() => tooltip.visible || Date.now() >= deadline, T.hangLimit)
             verify(!tooltip.visible, "the delayed text tooltip reopened after explicit preview")
         }
 
@@ -1959,17 +1971,17 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             let item = items(dock)[0]
             let c = hoverItem(item)
             let tooltip = dockTooltip(dock)
-            tryVerify(() => tooltip && tooltip.visible, 2000)
+            tryVerify(() => tooltip && tooltip.visible, T.hangLimit)
 
             mouseClick(stage, c.x, c.y, Qt.LeftButton)
-            tryCompare(PreviewController, "visible", true, 2000)
+            tryCompare(PreviewController, "visible", true, T.hangLimit)
             verify(!tooltip.visible)
 
             // The mock keeps the preview surface alive during its delayed hide.
             mouseMove(stage, -1, -1)
             mouseMove(stage, c.x, c.y)
             let deadline = Date.now() + DockSettings.previewHoverDelay + 100
-            tryVerify(() => tooltip.visible || Date.now() >= deadline, 2000)
+            tryVerify(() => tooltip.visible || Date.now() >= deadline, T.hangLimit)
             verify(!tooltip.visible, "re-entering while preview hide is pending must not overlap text")
         }
 
@@ -2033,16 +2045,16 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             let item = items(dock)[0]
             let c = hoverItem(item)
             let tooltip = dockTooltip(dock)
-            tryVerify(() => tooltip && tooltip.visible, 2000)
+            tryVerify(() => tooltip && tooltip.visible, T.hangLimit)
 
             mouseClick(stage, c.x, c.y, Qt.LeftButton)
-            tryCompare(PreviewController, "visible", true, 2000)
+            tryCompare(PreviewController, "visible", true, T.hangLimit)
             verify(!tooltip.visible)
 
             // Closing the preview while the pointer remains over the item must
             // resume the ordinary launcher/text tooltip path.
             PreviewController.hidePreview()
-            tryCompare(tooltip, "visible", true, 2000)
+            tryCompare(tooltip, "visible", true, T.hangLimit)
         }
 
         // --- Speaker badge and media keys ---
@@ -2226,10 +2238,10 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             const badge = T.findFirst(item, o => o.objectName === "audioBadge")
             tryCompare(badge, "opacity", 1)
             const bounds = () => badge.mapToItem(dock, 0, 0, badge.width, badge.height)
-            tryVerify(() => insideRegion(bounds()), 1000, "at rest " + bounds())
+            tryVerify(() => insideRegion(bounds()), T.hangLimit, "at rest " + bounds())
             hoverItem(item)
             tryCompare(item, "currentScale", 2.0)
-            tryVerify(() => insideRegion(bounds()), 1000, "zoomed " + bounds())
+            tryVerify(() => insideRegion(bounds()), T.hangLimit, "zoomed " + bounds())
             const r = badge.mapToItem(stage, 0, 0, badge.width, badge.height)
             const [x, y] = [[r.x + r.width / 2, r.y + r.height - 2], [r.x + r.width / 2, r.y + 2],
                             [r.x + r.width - 2, r.y + r.height / 2], [r.x + 2, r.y + r.height / 2]][data.edge]
@@ -2256,11 +2268,11 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             NotificationTracker.setUnread("b", 8)
             const layer = T.findFirst(item, o => o.decorationRect !== undefined)
             const kinds = [Decoration.Windows, Decoration.Badge, Decoration.Status, Decoration.Progress]
-            for (const kind of kinds) tryVerify(() => layer.decorationRect(kind) !== null, 1000, "kind " + kind)
+            for (const kind of kinds) tryVerify(() => layer.decorationRect(kind) !== null, T.hangLimit, "kind " + kind)
             for (const zoomed of [false, true]) {
                 if (zoomed) {
                     hoverItem(item)
-                    tryVerify(() => item.currentScale > 7.9, 3000, "not magnified")
+                    tryVerify(() => item.currentScale > 7.9, T.hangLimit, "not magnified")
                 }
                 for (const kind of kinds) {
                     const inner = layer.decorationRect(kind)
@@ -2296,9 +2308,9 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             NotificationTracker.setUnread("a", 8)
             const layer = T.findFirst(item, o => o.decorationRect !== undefined)
             const kinds = [Decoration.Badge, Decoration.Status]
-            for (const kind of kinds) tryVerify(() => layer.decorationRect(kind) !== null, 1000, "kind " + kind)
+            for (const kind of kinds) tryVerify(() => layer.decorationRect(kind) !== null, T.hangLimit, "kind " + kind)
             hoverItem(item)
-            tryVerify(() => item.currentScale > zoom - 0.01, 3000, "not magnified")
+            tryVerify(() => item.currentScale > zoom - 0.01, T.hangLimit, "not magnified")
             if (data.launch) item.manualLaunching = true
             else item._animationActive = true
             const lift = holdBounce(item)
@@ -2445,7 +2457,7 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             tryVerify(() => items(dock)[4].isTrash)
             const its = items(dock)
             for (const [line, before] of [[separatorOf(dock), 1], [restSeparatorOf(dock), 3]]) {
-                tryVerify(() => line.itemBefore === its[before] && line.itemBehind === its[before + 1], 1000)
+                tryVerify(() => line.itemBefore === its[before] && line.itemBehind === its[before + 1], T.hangLimit)
                 tryVerify(() => Math.abs(line.primaryCenter - (its[before].itemCenterX + its[before + 1].itemCenterX) / 2) < 0.01)
             }
         }
@@ -2548,17 +2560,23 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             let last = items(dock)[3]
             const button = menuButton(dock)
             const middle = item => { const b = drawnBounds(item, dock); return b.x + b.width / 2 }
-            wait(400)
+            awaitRest(dock)
             dividerFrames.seen = []
             dividerFrames.sample = () => ({ off: middle(line) - (middle(last) + middle(button)) / 2, gap: middle(button) - middle(last) })
             const start = dividerFrames.sample()
             verify(Math.abs(start.off) <= 0.6, "at rest off by " + start.off)
             dock._dragItem = items(dock)[data.index]
             dividerFrames.start()
-            for (const outside of [true, false, true]) {
-                dock._dragOutside = outside
-                wait(300)
-            }
+            // Slow, so that no late frame ends a move: it is seen on its way.
+            AnimationSpeed.set(shortDuration, 5000)
+            const panel = last.parent.parent
+            dock._dragOutside = true
+            tryVerify(() => panel.closedGap > dock._slotPitch * 0.5, T.hangLimit)
+            dock._dragOutside = false
+            tryVerify(() => panel.closedGap < dock._slotPitch * 0.1, T.hangLimit)
+            AnimationSpeed.set(shortDuration, longDuration)
+            dock._dragOutside = true
+            tryVerify(() => panel.closedGap === panel._extent - Math.max(panel._extent - dock._slotPitch, Kirigami.Units.gridUnit * 6), T.hangLimit)
             // As _endDrag() does; the mock model keeps what is removed.
             dock._rearrange(() => {
                 DockModel.tasksModel.removeTask(data.index)
@@ -2566,10 +2584,11 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             }, order => order.splice(data.index, 1))
             last = items(dock)[2]
             dividerFrames.sample()
-            wait(500)
+            awaitRest(dock)
+            const count = dividerFrames.seen.length
+            tryVerify(() => dividerFrames.seen.length > count, T.hangLimit) // the frame at rest
             dividerFrames.stop()
             compare([items(dock).length, dock.restBoundary, dock._dragOutside], [3, 3, false])
-            verify(dividerFrames.seen.length > 20)
             const worst = Math.max(...dividerFrames.seen.map(frame => Math.abs(frame.off)))
             verify(worst <= 0.6, "off by up to " + worst + " px")
         }
@@ -2697,10 +2716,10 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             const dock = makeDock(2)
             hoverItem(items(dock)[1])
             if (data.preview) {
-                tryCompare(PreviewController, "visible", true, 2000)
+                tryCompare(PreviewController, "visible", true, T.hangLimit)
                 compare(PreviewController.parentIndex, 1)
             } else {
-                tryCompare(dockTooltip(dock), "visible", true, 2000)
+                tryCompare(dockTooltip(dock), "visible", true, T.hangLimit)
                 verify(!PreviewController.visible)
             }
         }
@@ -2733,7 +2752,7 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             const dock = makeDock(2)
             const p = hoverItem(items(dock)[1])
             mousePress(stage, p.x, p.y, Qt.LeftButton)
-            tryVerify(() => DockContextMenu.callsTo("showForTask").length === 1, 3000)
+            tryVerify(() => DockContextMenu.callsTo("showForTask").length === 1, T.hangLimit)
             compare(DockContextMenu.callsTo("showForTask")[0].args, [1])
             mouseRelease(stage, p.x, p.y, Qt.LeftButton)
             compare(DockActions.callsTo("activate").length, 0)
@@ -2824,7 +2843,7 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             tryVerify(() => {
                 const moves = PreviewController.callsTo("movePreview")
                 return moves.length > 0 && Math.abs(moves[moves.length - 1].args[0] - expected()) < 1
-            }, 2000)
+            }, T.hangLimit)
             verify(Math.abs(expected() - before) > 10)
         }
 
@@ -2995,13 +3014,13 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             DockModel.pinnedTaskCount = 4
             const dock = makeDock(8)
             compare(dock.taskZoneBoundary, 4)
-            wait(Kirigami.Units.longDuration + 50)
+            awaitRest(dock)
             return dock
         }
 
         function glideArrived(dock) {
             const panel = items(dock)[0].parent.parent
-            tryVerify(() => panel.zoomAmount === 1 && Math.abs(panel.zoomCursor - panel.mouseX) < 0.01, 3000)
+            tryVerify(() => panel.zoomAmount === 1 && Math.abs(panel.zoomCursor - panel.mouseX) < 0.01, T.hangLimit)
             settleDeferredCallbacks()
         }
 
@@ -3114,7 +3133,7 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             let shows = PreviewController.callsTo("showPreview").length
             let deadline = Date.now() + DockSettings.previewHoverDelay + 200
             tryVerify(() => PreviewController.callsTo("showPreview").length > shows
-                      || Date.now() >= deadline, 2000)
+                      || Date.now() >= deadline, T.hangLimit)
 
             compare(s.dock.hoveredIndex, 1)
             verify(s.dock._zoomActive)
@@ -3134,7 +3153,7 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
 
             DockView.pointerInside = true
             DockContextMenu.open = false
-            tryVerify(() => PreviewController.callsTo("showPreview").length > shows, 2000,
+            tryVerify(() => PreviewController.callsTo("showPreview").length > shows, T.hangLimit,
                       "the held item's preview did not return after the menu closed")
             let calls = PreviewController.callsTo("showPreview")
             compare(calls[calls.length - 1].args[0], 1)
@@ -3209,7 +3228,7 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             DockView.pointerInside = true
             let shows = PreviewController.callsTo("showPreview").length
             DockContextMenu.open = false
-            tryVerify(() => PreviewController.callsTo("showPreview").length > shows, 2000)
+            tryVerify(() => PreviewController.callsTo("showPreview").length > shows, T.hangLimit)
             compare(s.dock.hoveredIndex, 1)
 
             // Pointer jumps to another surface without moving over the dock.
@@ -3233,7 +3252,7 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
         function test_contextMenuHoldIgnoresGeometryHitTests() {
             let s = holdHoverUnderContextMenu()
             DockModel.tasksModel.removeTask(0)
-            tryVerify(() => items(s.dock).length === 2, 2000)
+            tryVerify(() => items(s.dock).length === 2, T.hangLimit)
             settleDeferredCallbacks()
             wait(100)  // delegateGeometryRefreshTimer and scale callbacks
             s.dock.updateHoveredItem()
@@ -3263,13 +3282,13 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             compare(dock.hoveredIndex, 2)
             // The resume reconciles, then restarts the held item's preview.
             let resumed = PreviewController.callsTo("showPreview").length
-            tryVerify(() => PreviewController.callsTo("showPreview").length > resumed, 2000,
+            tryVerify(() => PreviewController.callsTo("showPreview").length > resumed, T.hangLimit,
                       "the held item's preview did not return after the menu closed")
             let shows = PreviewController.callsTo("showPreview").length
             DockModel.tasksModel.removeTask(2)
-            tryVerify(() => items(dock).length === 2, 2000)
+            tryVerify(() => items(dock).length === 2, T.hangLimit)
 
-            tryVerify(() => dock.hoveredIndex < 2, 2000,
+            tryVerify(() => dock.hoveredIndex < 2, T.hangLimit,
                       "hover still points at the removed row")
             verify(dock.hoveredName !== "C")
             wait(DockSettings.previewHoverDelay + 200)
@@ -3312,7 +3331,7 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
 
             for (let row of rows)
                 DockModel.tasksModel.removeTask(row)
-            tryVerify(() => items(dock).length === names.length - rows.length, 2000)
+            tryVerify(() => items(dock).length === names.length - rows.length, T.hangLimit)
             settleDeferredCallbacks()
             // The menu's hold keeps delegates at their compacted rest slots
             // immediately, but the panel width still animates to its rest
@@ -3329,7 +3348,7 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
                 let target = itemUnderPoint(dock, panel, pointer)
                 return target >= 0 && target !== hover
                     && Math.abs(primaryExtent(panel) - restWidth) < 1e-6
-            }, 2000, "the held dock did not settle into its re-centred rest layout")
+            }, T.hangLimit, "the held dock did not settle into its re-centred rest layout")
             compare(dock.hoveredIndex, hover, "the hold moved the hover")
 
             let shows = PreviewController.callsTo("showPreview").length
@@ -3343,14 +3362,14 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
         function test_resumeAfterHeldRecentreHitsItemUnderPointer() {
             let s = resumeAfterHeldRemoval(["A", "B", "C", "D"], 1, [3, 2])
             let expected = () => itemUnderPoint(s.dock, s.panel, s.pointer)
-            tryVerify(() => expected() >= 0 && s.dock.hoveredIndex === expected(), 2000,
+            tryVerify(() => expected() >= 0 && s.dock.hoveredIndex === expected(), T.hangLimit,
                       "hover did not follow the item under the resting pointer")
             let target = expected()
             verify(target !== 1, "fixture: re-centring must move another item under the pointer")
             compare(s.dock.hoveredName, items(s.dock)[target].displayName)
 
             tryVerify(() => PreviewController.callsTo("showPreview").slice(s.shows)
-                      .some(c => c.args[0] === target), 2000,
+                      .some(c => c.args[0] === target), T.hangLimit,
                       "no preview for the item under the pointer")
             wait(DockSettings.previewHoverDelay + 200)
             compare(s.dock.hoveredIndex, target)
@@ -3367,13 +3386,13 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             // Row 2 still exists (E) but is no longer under the pointer.
             compare(items(s.dock).length, 3)
             let expected = () => itemUnderPoint(s.dock, s.panel, s.pointer)
-            tryVerify(() => expected() >= 0 && s.dock.hoveredIndex === expected(), 2000,
+            tryVerify(() => expected() >= 0 && s.dock.hoveredIndex === expected(), T.hangLimit,
                       "hover did not follow the item under the resting pointer")
             let target = expected()
             verify(target !== 2, "fixture: the held index must now be a shifted row")
 
             tryVerify(() => PreviewController.callsTo("showPreview").slice(s.shows)
-                      .some(c => c.args[0] === target), 2000,
+                      .some(c => c.args[0] === target), T.hangLimit,
                       "no preview for the item under the pointer")
             wait(200)
             let stray = PreviewController.callsTo("showPreview").slice(s.shows)
@@ -3410,13 +3429,13 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             compare(PreviewController.callsTo("showPreview").length, shows,
                     "a preview was requested during the reconcile window")
 
-            tryVerify(() => !dock._hoverHeld, 2000, "reconciliation never ran")
-            tryCompare(dock, "hoveredIndex", 3, 2000)
+            tryVerify(() => !dock._hoverHeld, T.hangLimit, "reconciliation never ran")
+            tryCompare(dock, "hoveredIndex", 3, T.hangLimit)
             let target = itemUnderPoint(dock, panel, pointer)
             compare(target, 3, "fixture: G must sit under the resting pointer")
             compare(dock.hoveredName, "G")
             tryVerify(() => PreviewController.callsTo("showPreview").slice(shows)
-                      .some(c => c.args[0] === target), 2000,
+                      .some(c => c.args[0] === target), T.hangLimit,
                       "no preview for the item under the pointer")
             wait(200)
             let stray = PreviewController.callsTo("showPreview").slice(shows)
@@ -3441,9 +3460,9 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             mouseMove(stage, other.x, other.y)
             verify(!s.dock._hoverReconciling, "real motion did not end the reconcile window")
             verify(!s.dock._hoverHeld)
-            tryCompare(s.dock, "hoveredIndex", 0, 2000)
+            tryCompare(s.dock, "hoveredIndex", 0, T.hangLimit)
             tryVerify(() => PreviewController.callsTo("showPreview").slice(shows)
-                      .some(c => c.args[0] === 0), 2000,
+                      .some(c => c.args[0] === 0), T.hangLimit,
                       "the tracked item's preview did not open")
             let stale = PreviewController.callsTo("showPreview").slice(shows)
                 .filter(c => c.args[0] !== 0)
@@ -3459,7 +3478,7 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             })
             let dock = makeDock(1)
             hoverItem(items(dock)[0])
-            tryCompare(dockTooltip(dock), "visible", true, 2000)
+            tryCompare(dockTooltip(dock), "visible", true, T.hangLimit)
             verify(!PreviewController.visible)
         }
 
@@ -3474,14 +3493,14 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             let dock = makeDock(2)
             let its = items(dock)
             hoverItem(its[0])
-            tryCompare(PreviewController, "visible", true, 2000)
+            tryCompare(PreviewController, "visible", true, T.hangLimit)
             hoverItem(its[1])
-            tryCompare(its[1], "currentScale", DockSettings.maxZoomFactor, 2000)
+            tryCompare(its[1], "currentScale", DockSettings.maxZoomFactor, T.hangLimit)
 
             // Only recovery is asserted here. Overlap while a surface is
             // pending hide is covered by the separate explicit-preview test.
             PreviewController.hidePreview()
-            tryCompare(dockTooltip(dock), "visible", true, 2000)
+            tryCompare(dockTooltip(dock), "visible", true, T.hangLimit)
         }
 
         function test_previewClosePreservesPendingHoverDeadline() {
@@ -3490,13 +3509,13 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             let dock = makeDock(2)
             let its = items(dock)
             hoverItem(its[0])
-            tryCompare(PreviewController, "visible", true, 2000)
+            tryCompare(PreviewController, "visible", true, T.hangLimit)
             compare(PreviewController.parentIndex, 0)
 
             let started = Date.now()
             hoverItem(its[1])
-            tryCompare(dock, "hoveredIndex", 1, 2000)
-            tryVerify(() => Date.now() - started >= 750, 2000)
+            tryCompare(dock, "hoveredIndex", 1, T.hangLimit)
+            tryVerify(() => Date.now() - started >= 750, T.hangLimit)
             verify(PreviewController.visible && PreviewController.parentIndex === 0,
                 "runner was too slow: B appeared before A could close while its hover was pending")
 
@@ -3511,7 +3530,7 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
                 if (observedAfterClose < 0)
                     observedAfterClose = Date.now() - closedAt
                 return true
-            }, 3000, "B's hover preview never appeared after A closed")
+            }, T.hangLimit, "B's hover preview never appeared after A closed")
             verify(observedAfterClose < 750,
                 "closing A restarted B's pending hover delay: B appeared after "
                 + observedAfterClose + " ms")
@@ -3527,7 +3546,7 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             let item = items(dock)[0]
             let c = hoverItem(item)
             mouseClick(stage, c.x, c.y, Qt.LeftButton)
-            tryCompare(PreviewController, "visible", true, 2000)
+            tryCompare(PreviewController, "visible", true, T.hangLimit)
 
             mousePress(stage, c.x, c.y, Qt.LeftButton)
             let delta = 20
@@ -3535,17 +3554,17 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
                 mouseMove(stage, c.x + delta, c.y, -1, Qt.LeftButton)
                 delta = delta === 20 ? 21 : 20
                 return item.isDragSource
-            }, 2000, "drag source visual feedback never appeared")
+            }, T.hangLimit, "drag source visual feedback never appeared")
             PreviewController.hidePreview()
             DockModel.tasksModel.removeTask(0)
-            tryVerify(() => items(dock).length === 1, 2000)
+            tryVerify(() => items(dock).length === 1, T.hangLimit)
             let tooltip = dockTooltip(dock)
             let deadline = Date.now() + DockSettings.previewHoverDelay + 100
-            tryVerify(() => tooltip.visible || PreviewController.visible || Date.now() >= deadline, 2000)
+            tryVerify(() => tooltip.visible || PreviewController.visible || Date.now() >= deadline, T.hangLimit)
             verify(!tooltip.visible, "preview invalidation reopened tooltip during drag")
             verify(!PreviewController.visible, "preview invalidation reopened popup during drag")
             mouseRelease(stage, c.x + delta, c.y, Qt.LeftButton)
-            tryVerify(() => items(dock).every(it => !it.isDragSource), 2000)
+            tryVerify(() => items(dock).every(it => !it.isDragSource), T.hangLimit)
             verify(!PreviewController.visible)
         }
 
@@ -3600,7 +3619,7 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             })
             DockModel.tasksModel.setTaskData(row, "IsGroupParent", true)
             mouseClick(stage, c.x, c.y, Qt.LeftButton)
-            tryCompare(PreviewController, "visible", true, 2000)
+            tryCompare(PreviewController, "visible", true, T.hangLimit)
 
             // Back to one child: leave the popup and return to single behavior.
             PreviewController.hidePreview()
@@ -3648,16 +3667,16 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             // Hold and move far enough to become an internal drag. The left
             // release must not be reinterpreted as an explicit preview click.
             mouseMove(stage, c.x + 1, c.y)
-            tryCompare(dock, "hoveredIndex", 0, 2000)
+            tryCompare(dock, "hoveredIndex", 0, T.hangLimit)
             mousePress(stage, c.x + 1, c.y, Qt.LeftButton)
             let delta = 20
             tryVerify(() => {
                 mouseMove(stage, c.x + delta, c.y, -1, Qt.LeftButton)
                 delta = delta === 20 ? 21 : 20
                 return items(dock)[0].isDragSource
-            }, 2000, "drag source visual feedback never appeared")
+            }, T.hangLimit, "drag source visual feedback never appeared")
             mouseRelease(stage, c.x + delta, c.y, Qt.LeftButton)
-            tryCompare(items(dock)[0], "isDragSource", false, 2000)
+            tryCompare(items(dock)[0], "isDragSource", false, T.hangLimit)
             compare(PreviewController.visible, false)
             verify(!dockTooltip(dock).visible)
         }
@@ -3694,7 +3713,7 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
                     settledSince = now
                 }
                 return inside && now - settledSince >= 250
-            }, 2000, "icon did not settle inside the test dock surface")
+            }, T.hangLimit, "icon did not settle inside the test dock surface")
 
             let from = hoverItem(item)
             mousePress(stage, from.x, from.y, Qt.LeftButton)
@@ -3703,7 +3722,7 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
                 mouseMove(stage, from.x + delta, from.y, -1, Qt.LeftButton)
                 delta = delta === 20 ? 21 : 20
                 return item.isDragSource
-            }, 2000, "drag source visual feedback never appeared")
+            }, T.hangLimit, "drag source visual feedback never appeared")
 
             let origin = dock.mapToItem(stage, 0, 0)
             let outside = dock.mapToItem(stage, -DockSettings.iconSize, dock.height / 2)
@@ -3720,14 +3739,14 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             let reentry = centerOf(item)
             mouseMove(stage, reentry.x, reentry.y, -1, Qt.LeftButton)
             mouseRelease(stage, reentry.x, reentry.y, Qt.LeftButton)
-            tryCompare(item, "isDragSource", false, 2000)
+            tryCompare(item, "isDragSource", false, T.hangLimit)
             compare(PreviewController.visible, false)
             verify(!dockTooltip(dock).visible)
 
             // A new normal click must still open the group's explicit preview.
             let fresh = centerOf(item)
             mouseClick(stage, fresh.x, fresh.y, Qt.LeftButton)
-            tryCompare(PreviewController, "visible", true, 2000)
+            tryCompare(PreviewController, "visible", true, T.hangLimit)
             compare(PreviewController.parentIndex, 0)
             verify(!dockTooltip(dock).visible)
         }
@@ -3761,6 +3780,7 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             // no-op detection ends the feedback after the launch feedback timeout.
             wait(3000)
             verify(item.launching)
+            // Long before the safety net for a window that never comes (30 s).
             tryCompare(item, "launching", false, 5000)
         }
 
@@ -4012,7 +4032,7 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
                 mouseMove(stage, to.x, to.y, -1, Qt.LeftButton)
 
                 let neighbour = its[c.gap]
-                tryVerify(() => Math.abs(primaryNear(drawnBounds(neighbour)) - rest[c.from]) < 1e-6, 2000,
+                tryVerify(() => Math.abs(primaryNear(drawnBounds(neighbour)) - rest[c.from]) < 1e-6, T.hangLimit,
                           "the neighbour did not make room")
                 for (let i of [0, 1])
                     fuzzyCompare(primaryNear(drawnBounds(its[i])), rest[i], 1e-6)
@@ -4024,12 +4044,12 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
                     let g = drawnBounds(ghost)
                     let along = DockView.isVertical ? to.y : to.x
                     return Math.abs(primaryNear(g) + primaryExtent(g) / 2 - along) <= 1
-                }, 2000, "the icon does not follow the pointer")
+                }, T.hangLimit, "the icon does not follow the pointer")
 
                 dock.forceActiveFocus()
                 keyClick(Qt.Key_Escape)
                 tryVerify(() => its.every((it, i) => Math.abs(primaryNear(drawnBounds(it)) - rest[i]) < 1e-6),
-                          2000, "the gap did not close after Escape")
+                          T.hangLimit, "the gap did not close after Escape")
                 tryCompare(its[c.from], "isDragSource", false)
                 tryCompare(ghost, "visible", false)
                 mouseRelease(stage, to.x, to.y, Qt.LeftButton)
@@ -4071,7 +4091,7 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             compare(DockActions.callsTo("removeLauncher").length, 0)
             if (data.pause) {
                 let label = T.findFirst(ghostOf(dock), o => o.objectName === "dragRemoveLabel")
-                tryCompare(label, "visible", true, 2000)
+                tryCompare(label, "visible", true, T.hangLimit)
                 compare(DockActions.callsTo("removeLauncher").length, 0)
             }
             mouseRelease(stage, from.x, 20, Qt.LeftButton)
@@ -4079,7 +4099,7 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
                 compare(DockActions.callsTo("removeLauncher").length, 0)
                 DockModel.tasksModel.removeTask(1)
             }
-            tryVerify(() => !ghostOf(dock).visible, 2000)
+            tryVerify(() => !ghostOf(dock).visible, T.hangLimit)
             compare(DockActions.callsTo("removeLauncher").map(c => String(c.args[0])),
                     data.removed ? ["applications:B"] : [])
             if (!data.quits) tryCompare(its[1], "isDragSource", false)
@@ -4112,7 +4132,7 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             const from = pickUp(dock, its[2])
             mouseMove(stage, from.x, 20, -1, Qt.LeftButton)
             const label = T.findFirst(ghostOf(dock), o => o.objectName === "dragRemoveLabel")
-            tryCompare(label, "visible", true, 2000)
+            tryCompare(label, "visible", true, T.hangLimit)
             mouseRelease(stage, from.x, 20, Qt.LeftButton)
             compare(DockActions.callsTo("removeItem").map(c => c.args[0]), [2])
             compare(DockActions.callsTo("removeLauncher").length, 0)
@@ -4126,7 +4146,7 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             tryCompare(dock, "hoveredIndex", 1)
             mousePress(stage, c.x, c.y, Qt.LeftButton)
             tryVerify(() => DockContextMenu.callsTo("showForTask").length === 1,
-                      Application.styleHints.mousePressAndHoldInterval + 2000)
+                      T.hangLimit)
             compare(DockContextMenu.callsTo("showForTask")[0].args, [1])
             mouseRelease(stage, c.x, c.y, Qt.LeftButton)
             compare(DockActions.callsTo("activate").length, 0)
@@ -4168,7 +4188,7 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
                 let left = bounds(data.before).x + DockSettings.iconSize
                     + (data.gapBefore ? DockSettings.iconSize : 0)
                 return line.x >= left && line.x + line.width <= bounds(data.after).x
-            }, 2000, "the separator is not between the sections")
+            }, T.hangLimit, "the separator is not between the sections")
             mouseRelease(stage, to.x, to.y, Qt.LeftButton)
             compare(DockActions.callsTo("moveTask").map(c => c.args), [[data.trash, data.over]])
         }
@@ -4252,11 +4272,11 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
                 mouseMove(stage, from.x + delta, from.y, -1, Qt.LeftButton)
                 delta = delta === 20 ? 21 : 20
                 return its[0].isDragSource
-            }, 2000, "drag source visual feedback never appeared")
+            }, T.hangLimit, "drag source visual feedback never appeared")
             mouseMove(stage, to.x, to.y, -1, Qt.LeftButton)
             dock.forceActiveFocus()
             keyClick(Qt.Key_Escape)
-            tryCompare(its[0], "isDragSource", false, 2000)
+            tryCompare(its[0], "isDragSource", false, T.hangLimit)
             compare(DockVisibility.dragActive, false)
             compare(DockVisibility.interacting, false)
             // Moving with the button still held must not restart visual drag.

@@ -66,7 +66,7 @@ def test_menu001_click_search_and_launch(krema: Krema) -> None:
     search(krema, "krema second", [env.TEST_APP2_NAME])
     inp.key("Return")
     try:
-        wait_until(lambda: active_app() == env.TEST_APP2_ID, timeout=15, message="launched app to become active")
+        wait_until(lambda: active_app() == env.TEST_APP2_ID, message="launched app to become active")
         wait_closed(krema)
     finally:
         # Launched by krema: the apps fixture does not know this window.
@@ -205,7 +205,7 @@ def test_menu002_dock_releases_its_zoom_area_after_the_menu(krema: Krema, apps: 
     # Zoomed icons reach about 75 px above the panel. Stay above the fixture
     # window's own Quit button, which fills its bottom edge.
     inp.click(button.x + button.width // 2, panel_top - 70)
-    wait_until(alpha.is_active, timeout=5, message="click above the panel to reach Alpha")
+    wait_until(alpha.is_active, message="click above the panel to reach Alpha")
 
 
 @pytest.mark.kremarc({**MENU_ON, "IconSize": 64, "MaxZoomFactor": 1.8, "PreviewEnabled": False})
@@ -232,7 +232,7 @@ def test_menu002_zoom_area_is_free_while_the_menu_is_open(krema: Krema, apps: Te
     x, y = krema.screen_rect(krema.item(BUTTON)).center[0], window.client_y + popup.y + popup.height + 3
     inp.move_path(inp.line(kwin.cursor_pos(), (x, y), 10), 15)
     inp.click(x, y)
-    wait_until(alpha.is_active, timeout=5, message="click beside the panel to reach Alpha")
+    wait_until(alpha.is_active, message="click beside the panel to reach Alpha")
     wait_closed(krema)
 
 
@@ -243,7 +243,7 @@ def test_menu002_reopened_while_closing_starts_over(krema: Krema) -> None:
         search(krema, "krema second", [env.TEST_APP2_NAME])
         invoke_shortcut("toggle-app-menu")
         invoke_shortcut("toggle-app-menu")
-        wait_until(lambda: len(shown_apps(krema)) > 1, timeout=3, message="no search left in the reopened menu")
+        wait_until(lambda: len(shown_apps(krema)) > 1, message="no search left in the reopened menu")
         wait_open(krema)
 
 
@@ -278,7 +278,6 @@ def test_menu002_quick_reopen_and_close_leaves_no_surface(krema: Krema, apps: Te
         invoke_shortcut("toggle-app-menu")
         wait_until(
             lambda: len(krema.windows()) == surfaces and alpha.is_active(),
-            timeout=3,
             message=f"menu gone and Alpha active after cycle {step}",
         )
 
@@ -306,7 +305,7 @@ def test_menu002_quick_toggles_end_open(krema: Krema, apps: TestWindows, lead_ms
         time.sleep(0.4)
         assert menu_window(krema) is not None, f"menu closed by itself in step {step}"
         invoke_shortcut("toggle-app-menu")
-        wait_until(alpha.is_active, timeout=3, message=f"Alpha active after step {step}")
+        wait_until(alpha.is_active, message=f"Alpha active after step {step}")
 
 
 @pytest.mark.kremarc(MENU_ON)

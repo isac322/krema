@@ -59,9 +59,9 @@ TestCase {
         compare(comp.status, Component.Ready, comp.errorString())
         let dock = createTemporaryObject(comp, stage)
         verify(dock)
-        tryVerify(() => items(dock).length === count, 2000, "expected " + count + " dock items")
+        tryVerify(() => items(dock).length === count, T.hangLimit, "expected " + count + " dock items")
         for (let it of items(dock))
-            tryVerify(() => it._delegateGeometryReady, 2000)
+            tryVerify(() => it._delegateGeometryReady, T.hangLimit)
         settleDeferredCallbacks()
         tryVerify(() => DockVisibility.panelRect.width > 0)
         return dock
@@ -112,15 +112,8 @@ TestCase {
         awaitRest(dock)
         return dock
     }
-    // Until the icons are in their slots and the panel has its size and place.
     function awaitRest(dock) {
-        const panel = panelOf(dock)
-        const pitch = DockSettings.iconSize + DockSettings.iconSpacing
-        tryVerify(() => {
-            return items(dock).every(it => (DockView.isVertical ? it.y : it.x) === it.index * pitch)
-                && (DockView.isVertical ? panel.height : panel.width) === panel.restLength
-                && panel.x === panel.restX && panel.y === panel.restY
-        })
+        tryVerify(() => T.atRest(dock, DockView.isVertical), T.hangLimit)
     }
 
     // Index of the icon seen at primary position `pos`, -1 between icons.
@@ -163,7 +156,7 @@ TestCase {
         // Exactly 1: tryCompare takes the last step before it for 1 too, and the
         // edge of an icon can be right at the pointer.
         tryVerify(() => panel.zoomAmount === 1)
-        tryVerify(() => Math.abs(panel.zoomCursor - panel.mouseX) < 1e-6, 3000)
+        tryVerify(() => Math.abs(panel.zoomCursor - panel.mouseX) < 1e-6, T.hangLimit)
         DockSettings.zoomAnimationPreset = preset
         dock.updateHoveredItem()
     }

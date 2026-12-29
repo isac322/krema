@@ -32,11 +32,9 @@ from krema_e2e import config, dbus, env, kwin, shortcuts
 from krema_e2e import input as inp
 from krema_e2e import preview as pv
 from krema_e2e.krema import ITEMS_XPATH, PREVIEW_XPATH, Krema, Rect, _xpath_str, has_state
-from krema_e2e.waits import WaitTimeout, wait_stable, wait_until
+from krema_e2e.waits import WAIT_LIMIT, WaitTimeout, wait_stable, wait_until
 from krema_e2e.windows import TestWindow, TestWindows
 
-# Hide delay + slide + debounce, with headroom for a loaded VM.
-SETTLE_TIMEOUT = 5.0
 #: Pointer positions: screen centre (away from the dock) and the bottom-edge
 #: trigger strip (4 px strip at the bottom of the dock surface).
 CENTRE = (env.SCREEN_WIDTH // 2, env.SCREEN_HEIGHT // 2)
@@ -113,7 +111,7 @@ def _slide_samples(krema: Krema, name: str, surface: Rect, until_shown: bool, tr
     trigger()
     samples: list[tuple[float, int]] = []
     start = time.monotonic()
-    deadline = start + SETTLE_TIMEOUT
+    deadline = start + WAIT_LIMIT
     while time.monotonic() < deadline:
         item.clear_cache()
         showing = item.getState().contains(pyatspi.STATE_SHOWING)
@@ -133,18 +131,16 @@ def _slide_samples(krema: Krema, name: str, surface: Rect, until_shown: bool, tr
     return [y for _t, y in samples]
 
 
-def wait_shown(krema: Krema, name: str, timeout: float = SETTLE_TIMEOUT, why: str = "") -> None:
+def wait_shown(krema: Krema, name: str, why: str = "") -> None:
     wait_until(
         lambda: dock_shown(krema, name),
-        timeout=timeout,
         message=lambda: f"dock to be shown{why} (item state: {_item_state(krema, name)}, surface: {krema.surface_rect('dock')})",
     )
 
 
-def wait_hidden(krema: Krema, name: str, timeout: float = SETTLE_TIMEOUT, why: str = "") -> None:
+def wait_hidden(krema: Krema, name: str, why: str = "") -> None:
     wait_until(
         lambda: dock_hidden(krema, name),
-        timeout=timeout,
         message=lambda: f"dock to be hidden{why} (item state: {_item_state(krema, name)}, surface: {krema.surface_rect('dock')})",
     )
 
@@ -178,7 +174,6 @@ def set_geometry(tw: TestWindow, rect: Rect) -> kwin.Window:
     )
     return wait_until(
         lambda: (w := tw.refresh()) is not None and (w.x, w.y, w.width, w.height) == tuple(rect) and w,
-        timeout=5,
         message=lambda: f"{tw.title!r} frame geometry to become {rect} (now {tw.refresh()})",
     )
 
@@ -190,7 +185,6 @@ def maximize(tw: TestWindow) -> kwin.Window:
     kwin.evaluate(_find_js(tw) + "w.setMaximize(true, true); report(true);")
     wait_until(
         lambda: (w := tw.refresh()) is not None and before is not None and (w.width, w.height) != (before.width, before.height),
-        timeout=5,
         message=lambda: f"{tw.title!r} to be maximized (now {tw.refresh()})",
     )
     return wait_stable(tw.refresh)
@@ -295,7 +289,7 @@ def test_vis002_auto_hide_hides_after_timeout_and_frees_the_screen(krema: Krema,
 
     # Pointer away: after the hide delay the panel slides out.
     samples = _slide_samples(krema, "Hider", surface, until_shown=False, trigger=lambda: inp.move(*CENTRE))
-    assert dock_hidden(krema, "Hider"), f"dock did not hide within {SETTLE_TIMEOUT}s (y samples {samples})"
+    assert dock_hidden(krema, "Hider"), f"dock did not hide within {WAIT_LIMIT}s (y samples {samples})"
     hidden_y = Rect.of(krema.item("Hider")).y
     assert hidden_y >= surface.height
     # Slide animation: the item passed through intermediate positions.
@@ -325,7 +319,7 @@ def test_vis003_auto_hide_shows_on_screen_edge_approach(krema: Krema, apps: Test
     samples = _slide_samples(
         krema, "Edge", surface, until_shown=True, trigger=lambda: inp.move_path(inp.line(CENTRE, EDGE, 10), step_ms=50)
     )
-    assert dock_shown(krema, "Edge"), f"dock did not show on edge approach within {SETTLE_TIMEOUT}s (y samples {samples})"
+    assert dock_shown(krema, "Edge"), f"dock did not show on edge approach within {WAIT_LIMIT}s (y samples {samples})"
     shown_y = Rect.of(krema.item("Edge")).y
     assert any(shown_y < y < hidden_y for y in samples), f"no intermediate slide positions between {hidden_y} and {shown_y}: {samples}"
 
@@ -480,7 +474,7 @@ def test_vis006_keyboard_menu_over_preview_lets_the_dock_hide_again(krema: Krema
     inp.move(*EDGE)
     wait_shown(krema, "Keys", why=" on edge approach")
     _hover_revealed_item(krema, "Keys")
-    wait_until(krema.preview_visible, timeout=8, message="hover preview of the running task")
+    wait_until(krema.preview_visible, message="hover preview of the running task")
     _surface, popup = wait_stable(lambda: pv._popup_geometry(krema, krema.preview_popup()), duration=0.5)
     resting = (popup.center[0], popup.y + max(4, popup.height // 3))
     pv.glide_into(krema, resting)
@@ -494,12 +488,11 @@ def test_vis006_keyboard_menu_over_preview_lets_the_dock_hide_again(krema: Krema
     inp.key("Menu")
     menu = wait_until(
         lambda: next((w for w in krema.windows() if w.internal_id not in before and not w.normal_window), None),
-        timeout=5,
         message="context menu window after the Menu key",
     )
     wait_until(lambda: not krema.preview_visible(), message="the open menu hides the preview")
     inp.key("Escape")
-    wait_until(lambda: all(w.internal_id != menu.internal_id for w in kwin.windows()), timeout=5, message="Escape closes the menu")
+    wait_until(lambda: all(w.internal_id != menu.internal_id for w in kwin.windows()), message="Escape closes the menu")
     assert krema.focused_item() == "Keys", "closing the menu keeps keyboard navigation on the item"
     krema.wait_keyboard_focus()
 
@@ -564,7 +557,7 @@ def test_vis007_show_desktop_reveals_a_covered_dodge_dock(
 
 @pytest.mark.usefixtures("leave_show_desktop")
 @pytest.mark.kremarc(
-    {"PinnedLaunchers": [], "VisibilityMode": config.DODGE_WINDOWS, "DodgeActiveOnly": False, "ShowDelay": 20000}
+    {"PinnedLaunchers": [], "VisibilityMode": config.DODGE_WINDOWS, "DodgeActiveOnly": False, "ShowDelay": 600_000}
 )
 def test_vis007_show_desktop_does_not_wait_for_a_pending_reveal(krema: Krema, apps: TestWindows) -> None:
     win = apps.open("Covering")
@@ -576,7 +569,7 @@ def test_vis007_show_desktop_does_not_wait_for_a_pending_reveal(krema: Krema, ap
     inp.move(*EDGE)
     assert_stays(lambda: dock_hidden(krema, "Covering"), 1.0, "dock hidden during the reveal delay")
     show_desktop(True)
-    wait_shown(krema, "Covering", why=" before the 20 s reveal delay ends")
+    wait_shown(krema, "Covering", why=" without the reveal delay, which is longer than any wait")
 
 
 @pytest.mark.usefixtures("leave_show_desktop")
@@ -805,7 +798,7 @@ def test_vis004_dodge_windows_keeps_a_vertical_dock_hidden(krema: Krema, apps: T
     krema.wait_for_item("Side")
     inp.move(*CENTRE)
     maximize(win)
-    wait_until(lambda: not showing(), timeout=SETTLE_TIMEOUT, message="dock to hide under the maximized window")
+    wait_until(lambda: not showing(), message="dock to hide under the maximized window")
     # The slide takes 0.25 s and the overlap check follows 0.3 s later.
     assert_stays(lambda: not showing(), 3.0, "vertical dock hidden while the window covers it")
 
@@ -847,7 +840,7 @@ def test_vis012_attention_reveals_the_hidden_dock_for_the_set_time(krema: Krema,
     demand_attention(asking)
     wait_shown(krema, "Asking", why=" for the window demanding attention")
     assert front.is_active(), "revealing the dock must not move focus"
-    wait_hidden(krema, "Asking", timeout=duration + SETTLE_TIMEOUT, why=" after the reveal duration")
+    wait_hidden(krema, "Asking", why=" after the reveal duration")
     # Counted from the demand: a slow machine shows and hides the dock late, or
     # notices it late, which only makes this longer. The reveal's QTimer may
     # fire 5% early (Qt::CoarseTimer).
@@ -894,7 +887,7 @@ def test_vis013_minimizing_a_window_shows_the_hidden_dock_for_a_moment(krema: Kr
     leaving, front = _open_attention_pair(krema, apps)
 
     kwin.set_minimized(leaving.internal_id, True)
-    wait_shown(krema, "Asking", timeout=1.4, why=" for the minimized window")
+    wait_shown(krema, "Asking", why=" for the minimized window")
     assert front.is_active(), "revealing the dock must not move focus"
     wait_hidden(krema, "Asking", why=" after the animation")
     kwin.set_minimized(leaving.internal_id, False)

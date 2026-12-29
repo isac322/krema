@@ -777,7 +777,9 @@ TEST_CASE("Metadata updates leave no memory behind", "[media][security]")
     WAIT_FOR(ready());
     const QString cover(10'000, u'x');
     int number = 0;
-    // Below the limit of signals per second, or the dock would not listen.
+    // Below the limit of signals per second, or the dock would not listen. Each
+    // round waits until the last one arrived: a bus that stands still for a
+    // while would deliver many at once.
     const auto update = [&](int rounds) {
         for (int round = 0; round < rounds; ++round) {
             ++number;
@@ -787,8 +789,8 @@ TEST_CASE("Metadata updates leave no memory behind", "[media][security]")
                 player->signal({{u"Metadata"_s, metadata}});
             }
             QTest::qWait(12);
+            f.settle();
         }
-        f.settle();
         const QString last = u"Track %1"_s.arg(number);
         CHECK(std::ranges::all_of(f.media->mpris()->players(), [&last](const auto &player) {
             return player.title == last;

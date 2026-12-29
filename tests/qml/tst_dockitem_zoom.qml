@@ -7,7 +7,9 @@ import QtQuick
 import QtTest
 import org.kde.kirigami as Kirigami
 import com.bhyoo.krema 1.0
+import krema.test
 import "../../src/qml" as Krema
+import "TestUtils.js" as T
 
 // TestCase is an invisible Item: visual fixtures live under `stage`, a visible
 // sibling, so effective visibility, layout and pointer delivery are real.
@@ -34,8 +36,17 @@ Item {
             DockItemRow {}
         }
 
+        property int shortDuration
+        property int longDuration
+
         function init() {
             KremaMocks.resetAll()
+            shortDuration = Kirigami.Units.shortDuration
+            longDuration = Kirigami.Units.longDuration
+        }
+
+        function cleanup() {
+            AnimationSpeed.set(shortDuration, longDuration)
         }
 
         property int settledTurns: 0
@@ -59,7 +70,7 @@ Item {
             tryCompare(row, "count", n)
             for (let i = 0; i < n; i++) {
                 let item = row.itemAt(i)
-                tryVerify(() => item._delegateGeometryReady, 2000, "delegate " + i + " never finished its setup")
+                tryVerify(() => item._delegateGeometryReady, T.hangLimit, "delegate " + i + " never finished its setup")
             }
             settleDeferredCallbacks()
             return row
@@ -327,7 +338,7 @@ Item {
             if (inMs === 0)
                 compare(item.currentScale, DockSettings.maxZoomFactor, "Plasma Instant must snap synchronously")
             probe.start(inMs)
-            tryCompare(probe, "finished", true, inMs + 2000)
+            tryCompare(probe, "finished", true, T.hangLimit)
             if (inMs > 0)
                 verifyTimelineSamples(probe, 1.0, DockSettings.maxZoomFactor, 1)
             tryCompare(item, "currentScale", DockSettings.maxZoomFactor)
@@ -337,7 +348,7 @@ Item {
             if (outMs === 0)
                 compare(item.currentScale, 1.0, "Plasma Instant must return to rest synchronously")
             probe.start(outMs)
-            tryCompare(probe, "finished", true, outMs + 2000)
+            tryCompare(probe, "finished", true, T.hangLimit)
             if (outMs > 0)
                 verifyTimelineSamples(probe, DockSettings.maxZoomFactor, 1.0, 4)
             for (let i = 0; i < row.count; i++) {
@@ -427,7 +438,7 @@ Item {
             row.mouseX = item.itemCenterX
             row.mouseInside = true
             probe.start(inMs)
-            tryCompare(probe, "finished", true, inMs + 2000)
+            tryCompare(probe, "finished", true, T.hangLimit)
             tryVerify(() => row.zoomAmount === 1.0)
             verify(probe.samples.length >= 1, "zoom-in produced no intermediate frames")
             return probe.samples
@@ -442,6 +453,8 @@ Item {
             let item = row.itemAt(1)
             if (row.profile.effectiveZoomInDuration === 0)
                 skip("Plasma Instant animation speed: no zoom-in timeline to compare")
+            // Slow, so that a late frame does not end the zoom before it was seen.
+            AnimationSpeed.set(1000, 2000)
 
             let quick = sampleZoomIn(row, item)
             for (const s of quick)
@@ -492,7 +505,7 @@ Item {
                 verify(row.zoomAmount > 0.0, "zoom-out snapped instead of animating")
                 // Exact rest, not tryCompare: its 1e-5 tolerance passes on the
                 // animation's last frame, while offsets (px) are still nonzero.
-                tryVerify(() => row.zoomAmount === 0.0, outMs + 2000)
+                tryVerify(() => row.zoomAmount === 0.0, T.hangLimit)
                 verify(spy.count >= 2, "scale jumped back to 1.0 in " + spy.count + " step(s) instead of easing out")
             } else {
                 compare(row.zoomAmount, 0.0, "Plasma Instant must return to rest synchronously")

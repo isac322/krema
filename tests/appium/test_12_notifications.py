@@ -15,7 +15,7 @@ import pytest
 
 from krema_e2e import config, env
 from krema_e2e.krema import Krema
-from krema_e2e.waits import wait_until
+from krema_e2e.waits import WAIT_LIMIT, wait_until
 from krema_e2e.windows import TestWindows
 
 STIMULUS = Path(__file__).resolve().parents[1] / "notification" / "notify.py"
@@ -72,7 +72,7 @@ def _stop_server(server: subprocess.Popen[str]) -> None:
             server.wait(timeout=5)
         except subprocess.TimeoutExpired:
             server.kill()
-            server.wait(timeout=5)
+            server.wait(timeout=WAIT_LIMIT)
 
 
 def _stimulate(*args: str) -> str:

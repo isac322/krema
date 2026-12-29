@@ -206,7 +206,7 @@ def test_record_launch_in_place(krema: Krema, apps: TestWindows, request: pytest
         marker(f"{stage}-trigger", action="native pointer click", desktop_file=f"{app_id}.desktop")
         try:
             krema.click_item(names[index])
-            mapped = wait_until(lambda: [window for window in _native_windows() if window.app_id == app_id and window.internal_id not in before], timeout=15, message=f"real pinned {names[index]} launch mapped")
+            mapped = wait_until(lambda: [window for window in _native_windows() if window.app_id == app_id and window.internal_id not in before], message=f"real pinned {names[index]} launch mapped")
             assert len(mapped) == 1, mapped
             assert mapped[0].title == names[index], mapped[0]
             marker(f"{stage}-mapped", pid=mapped[0].pid, internal_id=mapped[0].internal_id, title=mapped[0].title)

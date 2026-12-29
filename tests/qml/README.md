@@ -104,6 +104,11 @@ properties they expose (for example, the indicator `Flow` or the badge's
   late, and during a glide the dock counts an icon where it comes to rest, not
   where it is drawn. Hold the bounce (`holdBounce()`), use the Instant preset
   (`zoomAnimationPreset = 3`), or wait for the end (`glideArrived()`).
+- A late frame can skip a whole animation. A test that has to see one on its way
+  sets its progress itself or makes it slow (`AnimationSpeed.set()`), and never
+  counts the frames that came in some time.
+- A wait with a limit of its own takes `T.hangLimit`, which only ends a hang. A
+  shorter one is for a time that is itself under test; say so there.
 - A test only runs QML from `src/qml` plus the mocks. Do not copy application
   QML into this directory.
 - Add a new suite by creating `tst_<name>.qml` and listing it in

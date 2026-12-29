@@ -89,7 +89,7 @@ def screen_rect(krema: Krema, element: Element) -> Rect:
     return krema.screen_rect(element, "preview")
 
 
-def fast_pointer_entry(krema: Krema, item: str, timeout: float = 10.0) -> tuple[Rect, float]:
+def fast_pointer_entry(krema: Krema, item: str) -> tuple[Rect, float]:
     """Enter the current popup as soon as AT-SPI reports it visible.
 
     Cache the in-process Accessible and the already mapped preview surface
@@ -107,13 +107,12 @@ def fast_pointer_entry(krema: Krema, item: str, timeout: float = 10.0) -> tuple[
         nodes = pyatspi.findAllDescendants(app, lambda n: n.getRoleName() == "popup menu")
         return nodes[0] if len(nodes) == 1 else None
 
-    popup = wait_until(accessible, timeout=timeout, message="preview popup over AT-SPI")
-    popup_element = wait_until(krema.preview_popup, timeout=timeout, message="preview popup element")
+    popup = wait_until(accessible, message="preview popup over AT-SPI")
+    popup_element = wait_until(krema.preview_popup, message="preview popup element")
     if not popup.path.endswith(f"/{popup_element.id}"):
         raise AssertionError("AT-SPI and krema's tree resolved different preview popups")
     surface = wait_until(
         lambda: krema.surface_rect("preview"),
-        timeout=timeout,
         message="pre-mapped KWin preview surface",
     )
 
@@ -152,7 +151,6 @@ def fast_pointer_entry(krema: Krema, item: str, timeout: float = 10.0) -> tuple[
     krema.hover_item(item)
     rect = wait_until(
         current,
-        timeout=timeout,
         interval=0.005,
         message="visible AT-SPI popup geometry inside its KWin surface",
     )
@@ -164,10 +162,10 @@ def fast_pointer_entry(krema: Krema, item: str, timeout: float = 10.0) -> tuple[
     return rect, time.monotonic() - first_visible
 
 
-def open_by_hover(krema: Krema, item: str, timeout: float = 10.0) -> Element:
+def open_by_hover(krema: Krema, item: str) -> Element:
     """Real hover on dock item ``item`` until the preview popup shows."""
     krema.hover_item(item)
-    wait_until(krema.preview_visible, timeout=timeout, message=f"preview of {item!r} to open on hover")
+    wait_until(krema.preview_visible, message=f"preview of {item!r} to open on hover")
     return krema.preview_popup()
 
 
@@ -217,7 +215,7 @@ def _popup_geometry(krema: Krema, popup: Element) -> tuple[Rect, Rect] | None:
     return surface, Rect(surface.x + local.x, surface.y + local.y, local.width, local.height)
 
 
-def wait_on_screen(krema: Krema, popup: Element, timeout: float = 5.0) -> Rect:
+def wait_on_screen(krema: Krema, popup: Element) -> Rect:
     """Wait for settled popup layout and painted pixels; return its screen rect.
 
     Read thumbnail and close-button glide targets only after this returns.
@@ -242,7 +240,6 @@ def wait_on_screen(krema: Krema, popup: Element, timeout: float = 5.0) -> Rect:
 
     Needs screenshots (OpenGL KWin)."""
     assert kwin.can_capture(), f"KWin compositing is {kwin.compositing_type()}: waiting for the popup on screen needs screenshots"
-    deadline = time.monotonic() + timeout
 
     def settled() -> tuple[Rect, Rect] | None:
         # None while the popup is outside its surface: wait_until keeps
@@ -251,13 +248,11 @@ def wait_on_screen(krema: Krema, popup: Element, timeout: float = 5.0) -> Rect:
         return wait_stable(
             lambda: _popup_geometry(krema, popup),
             duration=GEOMETRY_SETTLE,
-            timeout=max(GEOMETRY_SETTLE, deadline - time.monotonic()),
             at_rest=krema.at_rest,
         )
 
     surface, rect = wait_until(
         settled,
-        timeout=timeout,
         message=lambda: f"preview popup geometry to settle inside the preview surface (now: {_popup_geometry(krema, popup)})",
     )
     x0, y0 = max(rect.x, 0), max(rect.y, 0)
@@ -286,7 +281,6 @@ def wait_on_screen(krema: Krema, popup: Element, timeout: float = 5.0) -> Rect:
 
     wait_until(
         shown,
-        timeout=max(1.0, deadline - time.monotonic()),
         message=lambda: f"preview popup {rect} on screen (painted fraction {lit})",
     )
     now = _popup_geometry(krema, popup)

@@ -53,7 +53,7 @@ Item {
         function test_resizeEndsTheCallScene(data) {
             DockSettings.attentionRevealDuration = 0
             timeline.play()
-            tryCompare(scenes, "ghosting", true, 8000)
+            tryCompare(scenes, "ghosting", true, T.hangLimit)
             compare(scenes.acting, "call")
 
             page.width = data.width
@@ -96,7 +96,7 @@ Item {
                 button: Qt.point(win.x + win.width - win.minimizeInset, win.y + win.titleHeight / 2),
             })
             scenes.dockShownChanged.connect(record)
-            tryCompare(scenes, "acting", "", 15000)
+            tryCompare(scenes, "acting", "", T.hangLimit)
             scenes.dockShownChanged.disconnect(record)
 
             // The dock comes out as the pointer clicks the window's own button.
@@ -109,7 +109,7 @@ Item {
             verify(!back.shown)
             compare(back.away, 1)
             compare(back.acting, "minimizeReveal")
-            tryCompare(win, "away", 0, 2000)
+            tryCompare(win, "away", 0, T.hangLimit)
         }
 
         function test_switchingOffEndsTheMinimizeScene_data() {
@@ -123,7 +123,7 @@ Item {
             const row = minimizeSwitch()
             row.toggled(true)
             compare(scenes.acting, "minimizeReveal")
-            tryCompare(scenes, "dockShown", true, 5000)
+            tryCompare(scenes, "dockShown", true, T.hangLimit)
             data.off(row)
             compare(DockSettings.revealOnMinimize, false)
             compare(scenes.acting, "")

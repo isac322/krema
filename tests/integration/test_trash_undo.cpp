@@ -4,6 +4,7 @@
 // Undo of drops on the Trash, with KIO's real trash in a throwaway home.
 
 #include "../isolatedsession.h"
+#include "../waitlimit.h"
 #include "models/trashmanager.h"
 #include "models/trashundo.h"
 
@@ -110,11 +111,10 @@ public Q_SLOTS:
 namespace
 {
 
-/// Patient: the machine may be busy, and a check may take three seconds.
 template<typename Condition>
 bool waitFor(Condition condition)
 {
-    return QTest::qWaitFor(condition, 30000);
+    return QTest::qWaitFor(condition, krema::test::kTimeoutMs);
 }
 
 /// Waits with events: a click may have to wait for a look in progress first.

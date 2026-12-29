@@ -288,13 +288,12 @@ def test_record_delayed_icon(krema: Krema, apps: TestWindows, request: pytest.Fi
             _write_desktop_entry(desktop_path, app_id, title, GENERIC_ICON)
             metadata["cache_refreshes"].append(_refresh_service_cache(environment))
         window = apps.open(title, app_id=app_id, width=320, height=220)
-        item = krema.wait_for_item(title, timeout=15)
+        item = krema.wait_for_item(title)
         wait_until(
             lambda: krema.item_names().count(title) == 1,
-            timeout=10,
             message=lambda: f"exactly one delayed-icon dock item (have {krema.item_names()})",
         )
-        wait_stable(lambda: krema.screen_rect(krema.wait_for_item(title)), duration=0.5, timeout=10)
+        wait_stable(lambda: krema.screen_rect(krema.wait_for_item(title)), duration=0.5)
         krema.move_away()
         inp.move(env.SCREEN_WIDTH // 2, env.SCREEN_HEIGHT // 2)
         item_rect = krema.screen_rect(item)

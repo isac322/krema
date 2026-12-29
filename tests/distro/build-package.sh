@@ -38,6 +38,10 @@
 #                          to the invoking user after the build
 #   CCACHE_MAXSIZE         ccache size limit (default 500M)
 #   KREMA_CCACHE_TRIM=1    keep only what this build used in the ccache
+#   KREMA_PACKAGE_REUSE    <outdir>/<target-id> of an earlier build, copied
+#                          instead of building when the build-inputs.txt of
+#                          both are the same; needs a git checkout without
+#                          untracked sources
 #   KREMA_CI_REGISTRY      see tests/distro/image-ref.sh
 #   KREMA_CI_ROOTFS        see tests/distro/run-distro-e2e.sh
 
@@ -131,6 +135,17 @@ make_source_tarball() {
     (( rc <= 1 ))
 }
 
+# source_digests <target-id> -> the builder image, whose reference has the
+# digest of its definition, and the digest of every file that the package may
+# be built from. The package builds with BUILD_TESTING=OFF.
+source_digests() {
+    ci_image_ref builder "$1" || return
+    (cd "$repo_root" && {
+        git ls-files -z -- . ':!tests' ':!docs' ':!website' ':!marketing' ':!.github' ':!.agents' ':!*.md'
+        git ls-files -z -- tests/distro/build-package.sh tests/distro/pkg
+    } | LC_ALL=C sort -z | xargs -0 sha256sum)
+}
+
 # ---------------------------------------------------------------------------
 # Container run
 # ---------------------------------------------------------------------------
@@ -189,6 +204,8 @@ run_build() {
     )
     [[ -z "${CCACHE_MAXSIZE:-}" ]] || args+=(-e "CCACHE_MAXSIZE=$CCACHE_MAXSIZE")
     [[ -z "${KREMA_CCACHE_TRIM:-}" ]] || args+=(-e "KREMA_CCACHE_TRIM=$KREMA_CCACHE_TRIM")
+    [[ ! -d "${KREMA_PACKAGE_REUSE:-}" ]] ||
+        args+=(-v "$(cd -- "$KREMA_PACKAGE_REUSE" && pwd):/reuse:ro")
     [[ -n "$platform" ]] && args+=(--platform "$platform")
     args+=("${image[@]}" "/pkg/bin/in-container.sh")
 
@@ -230,6 +247,8 @@ for target in "${targets[@]}"; do
     trap 'rm -rf "$stage_dir"' EXIT
     chmod 755 "$stage_dir"
     make_source_tarball "$version" "$stage_dir"
+    # Without git (see make_source_tarball) nothing can be reused.
+    source_digests "$target" >"$stage_dir/sources.sha256" || rm -f "$stage_dir/sources.sha256"
     echo "source: krema-$version.tar.gz  base: $DISTRO_BASE_IMAGE"
 
     start=$SECONDS

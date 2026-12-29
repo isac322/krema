@@ -21,7 +21,7 @@ import subprocess
 from dataclasses import dataclass, field
 
 from . import env, kwin
-from .waits import KWIN_POLL_INTERVAL, wait_until
+from .waits import KWIN_POLL_INTERVAL, WAIT_LIMIT, wait_until
 
 
 @dataclass
@@ -71,7 +71,6 @@ class TestWindows:
         badge: int | None = None,
         accessible: bool = False,
         color: str | None = None,
-        timeout: float = 10.0,
         icon_path: str | os.PathLike[str] | None = None,
     ) -> TestWindow:
         """Start a window and wait until KWin maps it. ``accessible`` exposes
@@ -104,15 +103,14 @@ class TestWindows:
         self._open.append(tw)
         tw.window = wait_until(
             lambda: next((w for w in kwin.windows() if w.pid == proc.pid and w.title == title), None),
-            timeout=timeout,
             interval=KWIN_POLL_INTERVAL,
             message=f"test window {title!r} to be mapped by KWin",
         )
         return tw
 
-    def close(self, tw: TestWindow, timeout: float = 10.0) -> None:
+    def close(self, tw: TestWindow) -> None:
         """SIGTERM the window's process and wait until KWin drops it."""
-        self._close([tw], timeout)
+        self._close([tw])
 
     def close_all(self) -> None:
         """Close every window still open, all at once: signal all of them
@@ -120,13 +118,13 @@ class TestWindows:
         the windows of a dead client at once, while a quitting one first shuts
         Qt down."""
         try:
-            self._close(list(self._open), 10.0, kill=True)
+            self._close(list(self._open), kill=True)
         except Exception:  # noqa: BLE001 - best-effort teardown
             for tw in self._open:
                 tw.process.kill()
         self._open.clear()
 
-    def _close(self, tws: list[TestWindow], timeout: float, kill: bool = False) -> None:
+    def _close(self, tws: list[TestWindow], kill: bool = False) -> None:
         if not tws:
             return
         mapped = {w.pid for w in kwin.windows() if w.normal_window}
@@ -141,14 +139,13 @@ class TestWindows:
                 tw.process.send_signal(signal.SIGTERM if tw.pid in mapped and not kill else signal.SIGKILL)
         for tw in tws:
             try:
-                tw.process.wait(timeout)
+                tw.process.wait(10)  # one stuck in its shutdown never ends by itself
             except subprocess.TimeoutExpired:
                 tw.process.kill()
-                tw.process.wait(5)
+                tw.process.wait(WAIT_LIMIT)
         pids = {tw.pid for tw in tws}
         wait_until(
             lambda: not any(w.pid in pids and w.normal_window for w in kwin.windows()),
-            timeout=timeout,
             interval=KWIN_POLL_INTERVAL,
             message=lambda: f"windows {[tw.title for tw in tws]!r} to disappear",
         )
@@ -170,7 +167,6 @@ class TestWindows:
                 os.kill(pid, signal.SIGKILL)
         wait_until(
             lambda: not kwin.app_windows(),
-            timeout=10,
             interval=KWIN_POLL_INTERVAL,
             message=lambda: f"windows {[w.title for w in kwin.app_windows()]!r} of killed applications to disappear",
         )

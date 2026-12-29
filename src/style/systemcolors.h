@@ -27,6 +27,9 @@ public:
     [[nodiscard]] static QColor header();
     /// Selection background, which follows the accent color.
     [[nodiscard]] static QColor accent();
+    /// Tint of the Acrylic material of Windows 11, light or dark after the color
+    /// scheme (docs/kde/kwindow-effects.md).
+    [[nodiscard]] static QColor acrylic();
     /// Whether windows have a light background in the color scheme.
     [[nodiscard]] static bool isLight();
 

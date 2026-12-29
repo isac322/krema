@@ -220,7 +220,9 @@ the migrated Settings and reservation entry paths are pending.
 4. Screenshot of dock — verify background changed
 
 **Expected:**
-- Dock background changes to acrylic/blur effect
+- Dock background changes to the Acrylic of Windows 11: a blur with fine grain, tinted near white in a light color
+  scheme and dark grey in a dark one, or with the accent color if that is chosen. Opacity (60 % by default) says how much
+  of it covers what is behind
 - Change applies in real-time
 - Only the "Acrylic" card is checked; each card's mini dock previews its own style
 

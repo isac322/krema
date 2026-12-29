@@ -28,6 +28,7 @@ QtObject {
     readonly property bool glassLight: false
     readonly property bool glassRefracts: false
     readonly property color systemPanelColor: "#31363b"
+    readonly property color acrylicPanelColor: "#2c2c2c"
     readonly property color accentPanelColor: "#3daee9"
     readonly property color customBorderColor: "#80ffffff"
 

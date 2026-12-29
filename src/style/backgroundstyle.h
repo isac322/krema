@@ -49,7 +49,7 @@ QColor computeBorderColor(BorderColorSource source, const QString &customColorHe
 /// Compute the background color for a QML Rectangle.
 /// @param tintColorHex Tinted style user color (hex, e.g. "#1e3a5f")
 /// @param opacity Base opacity (0.0–1.0)
-/// @param useAccentColor If true, use Selection (accent) color instead of Header color
+/// @param useAccentColor If true, use the Selection (accent) color instead of the style's own: Acrylic has a tint, the others the Header color
 /// @param useSystemColor If true (Tinted), use system Header color instead of tintColorHex
 QColor computeBackgroundColor(BackgroundStyleType type, const QString &tintColorHex, qreal opacity, bool useAccentColor = false, bool useSystemColor = false);
 

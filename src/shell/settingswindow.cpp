@@ -579,6 +579,11 @@ QColor SettingsWindow::systemPanelColor() const
     return m_systemPanelColor;
 }
 
+QColor SettingsWindow::acrylicPanelColor() const
+{
+    return m_acrylicPanelColor;
+}
+
 QColor SettingsWindow::accentPanelColor() const
 {
     return m_accentPanelColor;
@@ -587,11 +592,13 @@ QColor SettingsWindow::accentPanelColor() const
 void SettingsWindow::updatePanelColors()
 {
     const QColor system = computeBackgroundColor(BackgroundStyleType::PanelInherit, QString(), 1.0, false);
+    const QColor acrylic = computeBackgroundColor(BackgroundStyleType::Acrylic, QString(), 1.0, false);
     const QColor accent = computeBackgroundColor(BackgroundStyleType::PanelInherit, QString(), 1.0, true);
     const bool light = SystemColors::isLight();
-    if (system != m_systemPanelColor || accent != m_accentPanelColor || light != m_glassLight) {
+    if (system != m_systemPanelColor || acrylic != m_acrylicPanelColor || accent != m_accentPanelColor || light != m_glassLight) {
         m_glassLight = light;
         m_systemPanelColor = system;
+        m_acrylicPanelColor = acrylic;
         m_accentPanelColor = accent;
         Q_EMIT panelColorsChanged();
     }

@@ -72,9 +72,11 @@ class SettingsWindow : public QObject
     /// Version of the running KWin, empty while unknown; bind to it to
     /// re-evaluate unmetKWin().
     Q_PROPERTY(QString kwinVersion READ kwinVersion NOTIFY kwinVersionChanged)
-    /// Opaque base colours of the live dock's panel: the system panel colour
-    /// and the accent colour. Current while the window is open.
+    /// Opaque base colours of the live dock's panel: the system panel colour,
+    /// what Acrylic has instead, and the accent colour. Current while the window
+    /// is open.
     Q_PROPERTY(QColor systemPanelColor READ systemPanelColor NOTIFY panelColorsChanged)
+    Q_PROPERTY(QColor acrylicPanelColor READ acrylicPanelColor NOTIFY panelColorsChanged)
     Q_PROPERTY(QColor accentPanelColor READ accentPanelColor NOTIFY panelColorsChanged)
     /// The custom border color as the dock draws it (Header color when the
     /// stored value is invalid).
@@ -122,6 +124,7 @@ public:
     [[nodiscard]] bool glassRefracts() const;
     [[nodiscard]] QString kwinVersion() const;
     [[nodiscard]] QColor systemPanelColor() const;
+    [[nodiscard]] QColor acrylicPanelColor() const;
     [[nodiscard]] QColor accentPanelColor() const;
     [[nodiscard]] QColor customBorderColor() const;
     [[nodiscard]] QStringList recentColors() const;
@@ -243,6 +246,7 @@ private:
     QVariantList m_dockApps;
     bool m_glassLight = false;
     QColor m_systemPanelColor;
+    QColor m_acrylicPanelColor;
     QColor m_accentPanelColor;
     QSizeF m_screenSize;
     // Device pixels of the primary screen, for picking the wallpaper size.

@@ -387,7 +387,8 @@ DesktopStage {
             id: panel
 
             readonly property color base: DockSettings.backgroundStyle === 2 && !DockSettings.useSystemColor ? DockSettings.tintColor
-                : DockSettings.useAccentColor && DockSettings.backgroundStyle !== 4 ? SettingsWindow.accentPanelColor : SettingsWindow.systemPanelColor
+                : DockSettings.useAccentColor && DockSettings.backgroundStyle !== 4 ? SettingsWindow.accentPanelColor
+                : DockSettings.backgroundStyle === 3 ? SettingsWindow.acrylicPanelColor : SettingsWindow.systemPanelColor
             readonly property bool isDark: Kirigami.ColorUtils.brightnessForColor(base) === Kirigami.ColorUtils.Dark
             readonly property color ink: isDark ? "white" : "black"
 

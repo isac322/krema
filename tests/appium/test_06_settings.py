@@ -695,8 +695,9 @@ def test_set004_acrylic_background_applies_live(krema: Krema, apps: TestWindows)
         grainy,
         message="acrylic noise grain on the dock panel",
     )
-    m0, m1 = mean(before), mean(after)
-    assert max(abs(a - b) for a, b in zip(m0, m1)) < 16, f"acrylic tint should keep the panel colour: {m0} -> {m1}"
+    # 60% of the light tint (#fcfcfc) over the black desktop.
+    tint = mean(after)
+    assert all(abs(c - 0.6 * 252) < 6 for c in tint), f"acrylic has the light tint: {tint}"
     assert settings_windows(krema), "style change must not close Settings"
 
 

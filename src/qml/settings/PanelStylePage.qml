@@ -109,7 +109,9 @@ SettingsPage {
     // Opaque panel colour, as computeBackgroundColor() resolves it.
     readonly property color panelColor: customTint ? DockSettings.tintColor
         : DockSettings.useAccentColor ? SettingsWindow.accentPanelColor
-        : SettingsWindow.systemPanelColor
+        : ownColor
+    /// What the style has without a chosen colour.
+    readonly property color ownColor: DockSettings.backgroundStyle === 3 ? SettingsWindow.acrylicPanelColor : SettingsWindow.systemPanelColor
 
     function toHundredths(value) {
         return Math.round(value * 100) / 100
@@ -685,7 +687,7 @@ SettingsPage {
                     : []
                 current: DockSettings.tintColor
                 options: [
-                    { id: "system", text: i18nc("@option:radio panel color", "System"), color: SettingsWindow.systemPanelColor },
+                    { id: "system", text: i18nc("@option:radio panel color", "System"), color: page.ownColor },
                     { id: "accent", text: i18nc("@option:radio panel color", "Accent"), color: SettingsWindow.accentPanelColor }
                 ]
                 currentOption: page.customTint ? "" : DockSettings.useAccentColor ? "accent" : "system"

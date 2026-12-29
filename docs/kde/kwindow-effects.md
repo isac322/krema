@@ -176,6 +176,28 @@ void windowExported(QWindow *window, const QString &handle);
 KWindowEffects::enableBlurBehind(dockWindow, true);
 ```
 
+### Acrylic
+
+The Acrylic style is the Acrylic material of Windows 11 (`AcrylicBackgroundFillColorDefaultBrush` in
+[AcrylicBrush_themeresources.xaml](https://github.com/microsoft/microsoft-ui-xaml/blob/main/controls/dev/Materials/Acrylic/AcrylicBrush_themeresources.xaml)):
+a blur, a blend that takes the lightness from the tint, a color blend with the tint, and noise.
+
+| | Light | Dark |
+|---|---|---|
+| Tint | `#FCFCFC` | `#2C2C2C` |
+| Opacity of the lightness blend | 0.85 | 0.96 |
+| Opacity of the color blend | 0 | 0.15 |
+| Noise | 0.02 | 0.02 |
+
+Krema draws the tint as a plain layer over KWin's blur, with the Opacity setting as its opacity. **It does not need the
+backdrop, unlike Liquid Glass**: both ways give the same lightness, `(1 - opacity) * backdrop + opacity * tint`.
+Only colors differ. Calculated for the colors of a photo at 60 %, with the saturation of 150 % that KWin's blur has since
+6.6, the mean difference is 6/255 in light and 9/255 in dark, where the original keeps more of a strong color. At 96 % in
+dark it is 26/255.
+
+The default is 60 %, less than on Windows: a dock has icons, not text. 85 % in light and 96 % in dark cover as much as the
+menus of Windows 11 do.
+
 ### Slide Animation
 
 ```cpp

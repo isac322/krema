@@ -457,7 +457,9 @@ Item {
             && dock.backdrop !== null
         readonly property color baseColor: dock.backgroundStyle === 2 && !dock.useSystemColor
             ? dock.tintColor
-            : (dock.useAccentColor ? SettingsWindow.accentPanelColor : SettingsWindow.systemPanelColor)
+            : dock.useAccentColor ? SettingsWindow.accentPanelColor
+            : dock.backgroundStyle === 3 ? SettingsWindow.acrylicPanelColor
+            : SettingsWindow.systemPanelColor
         readonly property color panelColor: Qt.alpha(baseColor, dock.backgroundStyle === 1 || dock.glass ? 0.0 : dock.backgroundOpacity)
         readonly property real radius: Math.min(dock.thickness / 2, (dock.glass ? dock.glassRadius : dock.cornerRadius) * dock.unit)
         // The glass bends in what lies this far around the panel.

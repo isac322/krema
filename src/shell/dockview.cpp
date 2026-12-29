@@ -660,8 +660,8 @@ void DockView::checkDepth()
         if (!isWrong() || !screen() || !isExposed()) {
             return;
         }
-        // Only once for each depth: a compositor that insists on another one
-        // would answer the same again, without end.
+        // Only once for each turn and each depth: a compositor that insists on
+        // another one would answer the same again, without end.
         m_depthRestored = true;
         updateSize();
     });
@@ -775,6 +775,7 @@ void DockView::setEdge(DockPlatform::Edge edge)
     if (isVertical() != wasVertical) {
         m_grantedLength = 0;
     }
+    m_depthRestored = false;
     fitIcons();
     updateSize();
     // The inset is per edge; this may resize again and emit floatingPaddingChanged.

@@ -323,7 +323,7 @@ private:
     int m_grantedLength = 0; // 0: not known yet
     int m_askedDepth = 0; // of the last updateSize()
     bool m_depthCheckPending = false;
-    bool m_depthRestored = false; // see checkDepth(); once for each m_askedDepth
+    bool m_depthRestored = false; // see checkDepth(); once for each edge and m_askedDepth
     bool m_fitScheduled = false;
     bool m_fitHeld = false;
     int m_rowSlots = 0;

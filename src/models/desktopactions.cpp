@@ -3,11 +3,17 @@
 
 #include "desktopactions.h"
 
+#include "utils/plaintexterrors.h"
+
 #include <KDesktopFile>
 #include <KIO/ApplicationLauncherJob>
+#include <KIO/CommandLauncherJob>
+#include <KLocalizedString>
 #include <KNotificationJobUiDelegate>
 #include <KService>
 
+#include <QDir>
+#include <QStandardPaths>
 #include <QUrl>
 
 #include <optional>
@@ -100,6 +106,20 @@ void launchApplication(const QUrl &launcherUrl)
     if (const KService::Ptr service = launcherService(launcherUrl)) {
         launchApplication(service);
     }
+}
+
+void launchCommand(QStringList arguments)
+{
+    const QString program = arguments.takeFirst();
+    // The job reports this one with nothing but the name.
+    if (QStandardPaths::findExecutable(program).isEmpty()) {
+        showPlainTextError(i18nc("@info:status", "Could not find the program \"%1\".", program));
+        return;
+    }
+    auto *job = new KIO::CommandLauncherJob(program, arguments);
+    job->setWorkingDirectory(QDir::homePath());
+    job->setUiDelegate(new PlainTextErrors);
+    job->start();
 }
 
 } // namespace krema

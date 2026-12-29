@@ -3,9 +3,11 @@
 
 #include "settingshistory.h"
 
+#include "config/menulayout.h"
 #include "krema.h"
 
 #include <QGuiApplication>
+#include <QMouseEvent>
 
 #include <algorithm>
 #include <chrono>
@@ -37,9 +39,15 @@ SettingsHistory::SettingsHistory(KremaSettings *settings, QObject *parent)
             m_commitTimer.start();
             return;
         }
-        commitPending();
-        updateKeys();
+        endStep();
     });
+    m_releaseTimer.setSingleShot(true);
+    m_releaseTimer.setInterval(0ms);
+    connect(&m_releaseTimer, &QTimer::timeout, this, &SettingsHistory::endStep);
+    // Two quick clicks are two steps.
+    const auto *menu = MenuLayout::of(settings);
+    connect(menu, &MenuLayout::aboutToEdit, this, &SettingsHistory::endStep);
+    connect(menu, &MenuLayout::edited, this, &SettingsHistory::endStep);
 
     const QMetaObject *meta = m_settings->metaObject();
     const QMetaMethod changeHandler = staticMetaObject.method(staticMetaObject.indexOfSlot("onSettingChanged()"));
@@ -64,15 +72,35 @@ void SettingsHistory::start()
     stop();
     takeSnapshot();
     m_recording = true;
+    qApp->installEventFilter(this);
 }
 
 void SettingsHistory::stop()
 {
+    qApp->removeEventFilter(this);
     m_recording = false;
     m_pending = false;
     m_commitTimer.stop();
+    m_releaseTimer.stop();
     m_undo.clear();
     m_redo.clear();
+    updateKeys();
+}
+
+bool SettingsHistory::eventFilter(QObject *watched, QEvent *event)
+{
+    // Another button let go during a drag does not end it.
+    const bool released = event->type() == QEvent::MouseButtonRelease && static_cast<QMouseEvent *>(event)->buttons() == Qt::NoButton;
+    if (released || event->type() == QEvent::TouchEnd) {
+        // After the controls have handled it: a click sets its settings then.
+        m_releaseTimer.start();
+    }
+    return QObject::eventFilter(watched, event);
+}
+
+void SettingsHistory::endStep()
+{
+    commitPending();
     updateKeys();
 }
 
@@ -136,10 +164,15 @@ QStringList SettingsHistory::redoKeys() const
 void SettingsHistory::restoreDefaults(const QStringList &keys)
 {
     commitPending();
+    // All of them first: one may depend on what another one is now.
+    QList<std::pair<QMetaProperty, QVariant>> defaults;
     for (const Entry &entry : std::as_const(m_entries)) {
         if (keys.contains(entry.item->name())) {
-            entry.property.write(m_settings, entry.item->getDefault());
+            defaults.emplaceBack(entry.property, defaultOf(entry));
         }
+    }
+    for (const auto &[property, value] : std::as_const(defaults)) {
+        property.write(m_settings, value);
     }
     commitPending();
     updateKeys();
@@ -147,9 +180,15 @@ void SettingsHistory::restoreDefaults(const QStringList &keys)
 
 bool SettingsHistory::isDefault(const QStringList &keys) const
 {
-    return std::ranges::all_of(m_entries, [&keys](const Entry &entry) {
-        return entry.item->isDefault() || !keys.contains(entry.item->name());
+    return std::ranges::all_of(m_entries, [this, &keys](const Entry &entry) {
+        return entry.item->isDefault() || !keys.contains(entry.item->name()) || entry.item->property() == defaultOf(entry);
     });
+}
+
+QVariant SettingsHistory::defaultOf(const Entry &entry) const
+{
+    const QVariant menu = MenuLayout::of(m_settings)->defaultValue(entry.item->name());
+    return menu.isValid() ? menu : entry.item->getDefault();
 }
 
 int SettingsHistory::revision() const

@@ -17,7 +17,7 @@
 
 #include "models/dockactions.h"
 #include "models/dockmodel.h"
-
+#include "models/windowactions.h"
 
 #include <KService>
 
@@ -25,9 +25,12 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <QApplication>
+#include <QDBusConnection>
+#include <QDBusMessage>
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
+#include <QMenu>
 #include <QProcess>
 #include <QScopeGuard>
 #include <QSet>
@@ -36,6 +39,7 @@
 #include <QTest>
 #include <QWidget>
 
+#include <algorithm>
 #include <memory>
 
 namespace
@@ -390,6 +394,156 @@ TEST_CASE("Left-click on a grouped app cycles through its windows", "[grouped-ac
     // Clicking a running group activates windows; it never launches the app.
     CHECK(launching.isEmpty());
     CHECK(model().tasksModel()->rowCount(model().tasksModel()->index(groupRow(), 0)) == 2);
+}
+
+namespace
+{
+
+void trigger(const QMenu *menu, const QString &text)
+{
+    const auto actions = menu->actions();
+    const auto it = std::ranges::find(actions, text, &QAction::text);
+    INFO(text.toStdString());
+    REQUIRE(it != actions.end());
+    (*it)->trigger();
+}
+
+QVariantList desktopIds()
+{
+    return model().virtualDesktopInfo()->property("desktopIds").toList();
+}
+
+} // namespace
+
+TEST_CASE("The menu entries of a group reach the chosen window or all of them", "[grouped-activation][context-menu]")
+{
+    REQUIRE(noStaleTestWindows());
+    QProcess child;
+    const auto stopChild = startChild(child, QStringLiteral("--child"));
+    REQUIRE(QTest::qWaitFor(
+        [] {
+            return groupRow() >= 0 && !activeGroupWindow().isEmpty();
+        },
+        kTimeoutMs));
+
+    QMenu menu;
+    const QVariantList windows = krema::itemWindowIds(&model(), groupRow());
+    krema::addWindowList(&menu, &model(), windows);
+    krema::addWindowAction(&menu, &model(), windows, QStringLiteral("minimize"));
+    for (const QString &title : {kWindowA, kWindowB, kWindowA}) {
+        trigger(&menu, title);
+        INFO("tasks:\n" << describeTasks());
+        REQUIRE(QTest::qWaitFor(
+            [&title] {
+                return activeGroupWindow() == title;
+            },
+            kTimeoutMs));
+    }
+
+    // Commands of the user get the process of the first window, while it is open.
+    const QVariantList first = krema::firstWindow(&model(), windows);
+    CHECK(krema::windowProcess(&model(), first) == child.processId());
+
+    trigger(&menu, QStringLiteral("Mi&nimize"));
+    REQUIRE(QTest::qWaitFor(
+        [] {
+            const auto &isMinimized = krema::tasks::roles().IsMinimized;
+            return windowIndex(kWindowA).data(isMinimized).toBool() && windowIndex(kWindowB).data(isMinimized).toBool();
+        },
+        kTimeoutMs));
+
+    child.kill();
+    REQUIRE(QTest::qWaitFor(
+        [&first] {
+            return krema::windowProcess(&model(), first) == 0;
+        },
+        kTimeoutMs));
+}
+
+TEST_CASE("A menu leaves windows alone that opened after it", "[grouped-activation][context-menu]")
+{
+    REQUIRE(noStaleTestWindows());
+    QProcess first;
+    const auto stopFirst = startChild(first, QStringLiteral("--single"));
+    REQUIRE(QTest::qWaitFor(
+        [] {
+            return windowIndex(kWindowA).isValid();
+        },
+        kTimeoutMs));
+    QMenu menu;
+    const QVariantList windows = krema::itemWindowIds(&model(), windowIndex(kWindowA).row());
+    krema::addWindowAction(&menu, &model(), windows, QStringLiteral("minimize"));
+
+    QProcess second;
+    const auto stopSecond = startChild(second, QStringLiteral("--single-b"));
+    REQUIRE(QTest::qWaitFor(
+        [] {
+            return groupRow() >= 0;
+        },
+        kTimeoutMs));
+
+    trigger(&menu, QStringLiteral("Mi&nimize"));
+    REQUIRE(QTest::qWaitFor(
+        [] {
+            return windowIndex(kWindowA).data(krema::tasks::roles().IsMinimized).toBool();
+        },
+        kTimeoutMs));
+    QTest::qWait(300);
+    CHECK_FALSE(windowIndex(kWindowB).data(krema::tasks::roles().IsMinimized).toBool());
+
+    krema::closeWindows(&model(), windows);
+    REQUIRE(QTest::qWaitFor(
+        [] {
+            return !windowIndex(kWindowA).isValid();
+        },
+        kTimeoutMs));
+    QTest::qWait(300);
+    CHECK(windowIndex(kWindowB).isValid());
+}
+
+TEST_CASE("A group moves to one new desktop", "[grouped-activation][context-menu]")
+{
+    REQUIRE(noStaleTestWindows());
+    QProcess child;
+    const auto stopChild = startChild(child, QStringLiteral("--child"));
+    REQUIRE(QTest::qWaitFor(
+        [] {
+            return groupRow() >= 0;
+        },
+        kTimeoutMs));
+
+    // The menu offers desktops once there are two.
+    auto create = QDBusMessage::createMethodCall(QStringLiteral("org.kde.KWin"),
+                                                 QStringLiteral("/VirtualDesktopManager"),
+                                                 QStringLiteral("org.kde.KWin.VirtualDesktopManager"),
+                                                 QStringLiteral("createDesktop"));
+    create << 1U << QStringLiteral("Second");
+    REQUIRE(QDBusConnection::sessionBus().call(create).type() == QDBusMessage::ReplyMessage);
+    REQUIRE(QTest::qWaitFor(
+        [] {
+            return desktopIds().size() == 2;
+        },
+        kTimeoutMs));
+    const QVariantList before = desktopIds();
+
+    QMenu menu;
+    krema::addDesktopMenu(&menu, &model(), krema::itemWindowIds(&model(), groupRow()));
+    REQUIRE(menu.actions().size() == 1);
+    trigger(menu.actions().constFirst()->menu(), QStringLiteral("&New Desktop"));
+
+    const auto isMoved = [&before](const QString &title) {
+        const QVariantList on = windowIndex(title).data(krema::tasks::roles().VirtualDesktops).toList();
+        return on.size() == 1 && !before.contains(on.constFirst());
+    };
+    const bool moved = QTest::qWaitFor(
+        [&] {
+            return isMoved(kWindowA) && isMoved(kWindowB);
+        },
+        kTimeoutMs);
+    INFO("desktops: " << desktopIds().size());
+    CHECK(moved);
+    QTest::qWait(300);
+    CHECK(desktopIds().size() == 3);
 }
 
 TEST_CASE("Wheel over a non-running pinned launcher does not launch it", "[grouped-activation]")

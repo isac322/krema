@@ -67,6 +67,7 @@ QtObject {
     property int restDividerMargin: 27
     property bool showRecentApps: false
     property int recentAppsCount: 3
+    property int menuRecentCount: 5
     property var recentAppsExcluded: []
     property bool showTrash: false
     property int trashSlot: -1

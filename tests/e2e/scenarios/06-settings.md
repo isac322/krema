@@ -1620,7 +1620,36 @@ rest are manual checks; see
 
 **Automated:** `tests/appium/test_06_settings.py::test_set038_dock_items_are_arranged_on_the_stage`; `tests/qml/tst_settings_items.qml`; `tests/unit/test_settings_history.cpp`
 
-## TC SET-039: Zoom Presets and a Curve of Your Own
+---
+
+## TC SET-039: Right-Click Menu Arranges the Menu of an App
+
+**Precondition:** Default configuration, one app open, Settings open on Right-Click Menu.
+
+**Steps:**
+1. Compare the picture with the menu that a right click on the app opens.
+2. Hover the groups. Drag one up, press Escape during the next drag, then drag one out of the menu. Press Ctrl+Z twice.
+3. Click "Window Actions". Take Maximize out of More with its button, drag Minimize there, and order the two.
+4. Click "Recent Files" and pull "How many".
+5. Tab to the menu: Up and Down, Alt with them, Space, Delete.
+6. Scroll the page slowly down and up, with and without a selected group.
+7. Hover the cards below "Show in the menu" and turn some off and on.
+8. Add an entry with the command `kdialog --msgbox` and both inserted IDs, and one that opens an app. Open the menu of a running and of a pinned app that does not run.
+9. Choose each card below "Start from".
+10. Search for "context menu", "mute" and "custom command". Click "Restore Defaults".
+
+**Expected:**
+- Step 1: the same groups, order, separators and texts; the picture shows more groups than an app has, with a note when each appears
+- Step 2: the others make room, a dropped group stays where the gap was; each drag is one undo step, Escape changes nothing
+- Step 3: the picture follows, also its submenu
+- Step 6: menu, submenu, note and icons move as one, and the selected group stays in view
+- Step 7: the picture shows the group of the card; a card stays in its place when it is off
+- Step 8: the entry with the process ID shows only for the running app; the command gets both values, each inside its argument
+- Steps 9 and 10: your own entries stay
+
+**Automated:** `tests/appium/test_06_settings.py::test_set039_right_click_menu_is_arranged_on_the_stage`; `tests/qml/tst_settings_menu.qml`; `tests/unit/test_menu_layout.cpp`
+
+## TC SET-040: Zoom Presets and a Curve of Your Own
 
 **Precondition:** Default configuration, at least five dock items, Settings open on Size & Zoom.
 
@@ -1646,4 +1675,4 @@ rest are manual checks; see
 - Step 8: both change the same value
 - Step 9: "Krema" is checked
 
-**Automated:** `tests/appium/test_06_settings.py::test_set039_zoom_presets_and_a_curve_of_your_own`; `tests/unit/test_zoom_calculator.cpp`; `tests/unit/test_settings_migration.cpp`; `tests/integration/test_settings_lifecycle.cpp` ("The fine-tuning of the zoom unfolds when something in it matters")
+**Automated:** `tests/appium/test_06_settings.py::test_set040_zoom_presets_and_a_curve_of_your_own`; `tests/unit/test_zoom_calculator.cpp`; `tests/unit/test_settings_migration.cpp`; `tests/integration/test_settings_lifecycle.cpp` ("The fine-tuning of the zoom unfolds when something in it matters")

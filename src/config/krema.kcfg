@@ -514,6 +514,29 @@
       <min>-1</min>
     </entry>
 
+    <!-- Right-click menu of an application, see MenuLayout. Ids of other versions are kept. -->
+    <entry name="MenuGroups" type="StringList">
+      <label>Groups of the menu in order (empty = default)</label>
+    </entry>
+    <entry name="MenuHidden" type="StringList">
+      <label>Groups and entries that the menu leaves out</label>
+    </entry>
+    <entry name="MenuOrder" type="StringList">
+      <label>Entries in order, of the groups where it is not the default</label>
+    </entry>
+    <entry name="MenuInline" type="StringList">
+      <label>Entries that stand in the menu itself instead of under "More"</label>
+    </entry>
+    <entry name="MenuRecentCount" type="Int">
+      <label>Most recent files in the menu</label>
+      <default>5</default>
+      <min>1</min>
+      <max>10</max>
+    </entry>
+    <entry name="MenuOwn" type="StringList">
+      <label>Entries the user made, one JSON object each: id, name, icon and launcher or command</label>
+    </entry>
+
     <entry name="AppMenuEnabled" type="Bool">
       <label>Show the app menu button</label>
       <default>false</default>

@@ -4,6 +4,8 @@
 #include "qmltestmocks.h"
 
 #include "config/decorations.h"
+#include "config/menulayout.h"
+#include "krema.h"
 
 #include "style/iconshadow.h"
 #include "utils/pointerglide.h"
@@ -260,6 +262,21 @@ void AnimationSpeed::set(int shortDuration, int longDuration)
     units->setLongDuration(longDuration);
 }
 
+MenuStore::MenuStore(KremaSettings *settings)
+    : m_settings(settings)
+{
+}
+
+void MenuStore::reset()
+{
+    m_settings->setMenuGroups({});
+    m_settings->setMenuHidden({});
+    m_settings->setMenuOrder({});
+    m_settings->setMenuInline({});
+    m_settings->setMenuOwn({});
+    m_settings->setMenuRecentCount(m_settings->defaultMenuRecentCountValue());
+}
+
 void registerMockTypes()
 {
     // The mocks/ import path carries a type-less qmldir for these URIs, which
@@ -271,6 +288,11 @@ void registerMockTypes()
     krema::IconShadowLayer::registerTypes();
     qmlRegisterUncreatableType<krema::Decoration>("com.bhyoo.krema", 1, 0, "Decoration", QStringLiteral("Part of a DecorationSet"));
     qmlRegisterType<krema::DecorationSet>("com.bhyoo.krema", 1, 0, "DecorationSet");
+    static KremaSettings menuSettings;
+    krema::registerMenuLayout(&menuSettings);
+    qmlRegisterSingletonType<MenuStore>("krema.test", 1, 0, "MenuStore", [](QQmlEngine *, QJSEngine *) -> QObject * {
+        return new MenuStore(&menuSettings);
+    });
     qmlRegisterType<MockTasksModel>("krema.test", 1, 0, "MockTasksModel");
     qmlRegisterSingletonType<AnimationSpeed>("krema.test", 1, 0, "AnimationSpeed", [](QQmlEngine *, QJSEngine *) -> QObject * {
         return new AnimationSpeed;

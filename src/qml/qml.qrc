@@ -42,6 +42,15 @@
         <file>settings/dockitems.js</file>
         <file>settings/AppPicker.qml</file>
         <file>settings/ItemsPage.qml</file>
+        <file>settings/MenuPage.qml</file>
+        <file>settings/MenuStage.qml</file>
+        <file>settings/MenuRow.qml</file>
+        <file>settings/MenuSlip.qml</file>
+        <file>settings/MenuEntries.qml</file>
+        <file>settings/OwnEntryDialog.qml</file>
+        <file>settings/menurows.js</file>
+        <file>settings/StagePill.qml</file>
+        <file>settings/StageButton.qml</file>
         <file>settings/ItemsStage.qml</file>
         <file>settings/SettingsGroup.qml</file>
         <file>settings/SettingRow.qml</file>

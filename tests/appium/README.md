@@ -452,6 +452,9 @@ Tier 3 runs the Tier 2 Appium scenarios against installed distro packages.
 | CTX-006 | `test_04_context_menu.py::test_ctx006_settings_entry_opens_the_settings_window` | KWin, AT-SPI | pass |
 | CTX-008 | `test_04_context_menu.py::test_ctx008_pinned_launcher_launches_the_chosen_desktop_action`, `test_ctx008_grouped_windows_launch_the_chosen_desktop_action` | KWin (launched window title), kremarc | pending: not yet run |
 | CTX-009 | `test_04_context_menu.py::test_ctx009_zoom_and_hover_hold_while_menu_is_open`, `test_ctx009_zoom_releases_when_menu_closes_away_from_the_dock` (skip without ScreenShot2 capture), `test_ctx009_zoom_holds_on_the_first_menu_after_starting_without_a_mouse` (Krema started without pointer capability: `input.drop_pointer_capability()`) | KWin, AT-SPI, screenshot, real input | New Instance/group-name oracle updated; isolated oracle checks passed (`test_context_menu_oracles.py`); live Docker rerun pending (Docker unavailable locally) |
+| CTX-014 | `test_04_context_menu.py::test_ctx014_more_menu_changes_the_window` | Real pointer and keyboard input, KWin | pass |
+| CTX-015 | `test_04_context_menu.py::test_ctx015_group_menu_activates_the_chosen_window`; `tests/kwin/test_grouped_activation.cpp` | Real pointer and keyboard input, KWin | pass |
+| CTX-016 | `tests/unit/test_recent_files.cpp`; the rest is manual | Activity database | pass |
 | DND-001 | `test_05_drag.py::test_dnd_001_drag_reorders_dock_items` (also: focus returns to the previously active window) | AT-SPI, screenshot, KWin | pass |
 | DND-002 | `test_05_drag.py::test_dnd_002_reorder_persists_after_restart` | AT-SPI, kremarc | pass |
 | DND-003 | `test_05_drag.py::test_dnd_003_drag_shows_ghost_and_gap` | screenshot, AT-SPI | pending after the drag redesign |
@@ -516,7 +519,7 @@ Tier 3 runs the Tier 2 Appium scenarios against installed distro packages.
 | MENU-003 | `test_13_app_menu.py::test_menu003_keyboard_only_pin` | AT-SPI focus, `kremarc` | native Tier 2 coverage; installed Tier 3 unverified |
 | MENU-004 | `test_13_app_menu.py::test_menu004_opens_beside_the_dock_on_every_edge` | KWin and AT-SPI geometry | native Tier 2 coverage; installed Tier 3 unverified |
 | MENU-005 | `test_13_app_menu.py::test_menu005_auto_hidden_dock_stays_while_open` | AT-SPI geometry | native Tier 2 coverage; installed Tier 3 unverified |
-| SET-039 | `test_06_settings.py::test_set039_zoom_presets_and_a_curve_of_your_own` | Real clicks and a drag of a curve point, AT-SPI, icon sizes on the dock, `kremarc`, undo, restart | pass |
+| SET-040 | `test_06_settings.py::test_set040_zoom_presets_and_a_curve_of_your_own` | Real clicks and a drag of a curve point, AT-SPI, icon sizes on the dock, `kremarc`, undo, restart | pass |
 | SET-038 | `test_06_settings.py::test_set038_dock_items_are_arranged_on_the_stage` | Real drags and clicks on the stage, AT-SPI order of stage and dock, separator, `kremarc`, undo, restart | pass |
 | SET-032 | `test_06_settings.py::test_set032_media_card_applies_persists_and_undoes`, `::test_set032_thumbnail_handle_follows_the_pointer` (each edge) | AT-SPI controls, `kremarc` | pass |
 | SET-033 | `test_06_settings.py::test_set033_pulling_the_curve_changes_the_spread_live_and_persists`; pictures and stage handles at the extremes in `krema_integration_tests` | AT-SPI, kremarc | pass |
@@ -845,7 +848,7 @@ Input and UI flows:
 | `open_dock_context_menu() -> kwin.Window` | Right-click dock padding, including an empty dock; the caller must keep the dock visible. Goes through the output edge opposite the dock first, which no preview reaches, so it works with a preview open or about to open. Returns its KWin popup. `DOCK_CONTEXT_MENU_ENTRIES` gives Settings..., About Krema, Quit Krema. |
 | `open_dock_context_menu_keyboard() -> kwin.Window` | Invoke Focus Dock, wait for KWin compositor keyboard focus, press Shift+F10, and wait for a new native popup. Returns its KWin window. |
 | `choose_context_menu_entry(label, entries)` | Keyboard selection (Down x position, Return) in the open menu. |
-| `context_menu_entries(pinned, is_window, has_notifications=False, desktop_actions=()) -> list[str]` (module function) | Enabled menu entries in order, mirroring `src/models/dockcontextmenu.cpp`; `desktop_actions` are the app's visible .desktop actions, listed first. |
+| `context_menu_entries(pinned, is_window, has_notifications=False, desktop_actions=(), windows=(), installed=True) -> list[str]` (module function) | Enabled menu entries in order, mirroring `src/models/dockcontextmenu.cpp`; `desktop_actions` are the app's visible .desktop actions, `windows` the titles of a group's windows, which come before them. |
 | `open_settings() -> kwin.Window` | Open the keyboard dock menu, select Settings..., and wait for the real "Settings" window. Returns its KWin window. |
 | `screenshot(name, area=None) -> PIL.Image.Image` | RGB screen image, also saved to `artifacts/<name of krema>/<name>.png`. With `area` only that part is captured, the rest is black, and the PNG holds only the area (see "Screenshots and previews"). |
 

@@ -352,6 +352,25 @@ Krema that crashes in every test must not fill the disk. The handler is a
 command on purpose: with a file name in `core_pattern`, KCrash ends Krema
 with status 255 instead of the signal.
 
+Under the C++ stack, `QML #<n>` lines name the QML functions that were running:
+gdb cannot see past the first one that Qt compiled to machine code, so
+`qml-stack.py` reads them from the memory of the core. The cores of Krema stay in
+the artifact (`crash-<n>-krema.core.zst`), and `crash-files.tar.zst` has what is
+needed to open them: the program, its libraries (without LLVM and Mesa's
+driver), the QML that Qt had compiled, and the debug info. The packages of a
+rolling distribution are soon gone from its servers. In the directory of the
+artifact, on Linux:
+
+```sh
+unzstd crash-1-krema.core.zst && tar -xf crash-files.tar.zst
+gdb -iex 'set sysroot crash-files/root' -iex 'set debug-file-directory crash-files/debug' \
+    -x <checkout>/tests/distro/qml-stack.py crash-files/root/usr/bin/krema crash-1-krema.core
+```
+
+A core holds the memory and the environment of the process, and everyone can
+download it. So no secret may go into the container: `run-e2e.sh` names every
+variable that does.
+
 `.github/workflows/ci-images.yml` is the only workflow with `packages:
 write`. It builds every image with `build-ci-image.sh` and pushes it: on
 pushes to `master` that change an image input (missing references only),

@@ -101,6 +101,24 @@ TEST_CASE_METHOD(Fixture, "The default menu has its groups in order, told apart 
                          u"close-windows"_s});
 }
 
+TEST_CASE_METHOD(Fixture, "Without what is for closed apps, the picture is the menu of a running app", "[menu-layout]")
+{
+    settings.setMenuRecentCount(1);
+    const auto running = [this] {
+        QVariantList picture = layout.picture();
+        picture.removeIf([](const QVariant &row) {
+            return row.toMap().value(u"closedApp"_s).toBool();
+        });
+        return rows(picture);
+    };
+    const QStringList all = running();
+    const qsizetype pin = all.indexOf(u"pin"_s);
+    CHECK(all.at(pin + 1).startsWith(u"> move"_s));
+    // No separator stays behind when they come first either.
+    layout.moveEntry(u"pin"_s, 2);
+    CHECK(running() == all);
+}
+
 TEST_CASE_METHOD(Fixture, "The picture says what the menu of that app says", "[menu-layout]")
 {
     const auto textOf = [this](const QString &launcher, const QString &group) {

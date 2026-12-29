@@ -46,6 +46,7 @@ struct Entry {
     QLatin1StringView icon;
     KLazyLocalizedString note;
     int cluster = 0;
+    bool closedApp = false; ///< only for an app without a window
     bool underMore = false;
     /// Role that tells whether the running Plasma has it; null if all have.
     int tasks::Roles::*needs = nullptr;
@@ -155,13 +156,15 @@ const Entry kEntries[] = {
      .text = kli18nc("@action:inmenu", "Remove from Dock"),
      .icon = "list-remove"_L1,
      .note = kli18nc("@info when a menu entry appears", "For recently closed apps"),
-     .cluster = 1},
+     .cluster = 1,
+     .closedApp = true},
     {.id = "never-keep"_L1,
      .group = "dock"_L1,
      .text = kli18nc("@action:inmenu", "Never Keep This App"),
      .icon = "view-hidden"_L1,
      .note = kli18nc("@info when a menu entry appears", "For recently closed apps"),
-     .cluster = 1},
+     .cluster = 1,
+     .closedApp = true},
     {.id = "move"_L1, .group = "more"_L1, .text = kli18nc("@action:inmenu", "&Move"), .icon = "transform-move"_L1, .note = {}, .underMore = true},
     {.id = "resize"_L1, .group = "more"_L1, .text = kli18nc("@action:inmenu", "Re&size"), .icon = "transform-scale"_L1, .note = {}, .underMore = true},
     {.id = "maximize"_L1, .group = "more"_L1, .text = kli18nc("@action:inmenu", "Ma&ximize"), .icon = "window-maximize"_L1, .note = {}, .underMore = true},
@@ -263,6 +266,12 @@ const Entry *entryOf(const QString &id)
 QString plain(const KLazyLocalizedString &text)
 {
     return text.isEmpty() ? QString() : KLocalizedString::removeAcceleratorMarker(text.toString());
+}
+
+bool isForClosedApp(const QString &id)
+{
+    const Entry *entry = entryOf(id);
+    return entry && entry->closedApp;
 }
 
 QStringList defaultGroups()
@@ -893,8 +902,10 @@ QVariantList MenuLayout::picture(const State &state, QStringList groups, const Q
     const auto row = [](const QString &key, const QString &kind, const QString &group, const QString &entry, const QString &text, const QString &icon) {
         return QVariantMap{{u"key"_s, key}, {u"kind"_s, kind}, {u"group"_s, group}, {u"entry"_s, entry}, {u"text"_s, text}, {u"icon"_s, icon}};
     };
-    const auto separator = [&row](const QString &key) {
-        return row(u"separator:"_s + key, u"separator"_s, {}, {}, {}, {});
+    const auto separator = [&row](const QString &key, bool closedApp = false) {
+        QVariantMap map = row(u"separator:"_s + key, u"separator"_s, {}, {}, {}, {});
+        map.insert(u"closedApp"_s, closedApp);
+        return map;
     };
     const bool pinned = m_settings->pinnedLaunchers().contains(app.value(u"launcher"_s).toString());
     const auto standard = [&row, pinned](const QString &group, const QString &entry) {
@@ -949,6 +960,7 @@ QVariantList MenuLayout::picture(const State &state, QStringList groups, const Q
         } else {
             QVariantMap map = standard(group, entry);
             map.insert(u"checkable"_s, entry == u"mute"_s);
+            map.insert(u"closedApp"_s, isForClosedApp(entry));
             map.insert(u"submenu"_s, entry == u"move-to-desktop"_s || entry == u"activities"_s);
             rows.append(map);
         }
@@ -957,6 +969,7 @@ QVariantList MenuLayout::picture(const State &state, QStringList groups, const Q
 
     QList<QVariantList> contents;
     QList<Shown> shown;
+    QList<Shown> shownOpen; // while the app has a window
     for (const QString &group : std::as_const(groups)) {
         const QStringList entries = groupOf(group) ? state.shownEntries(group) : QStringList();
         if (entries.isEmpty()) {
@@ -965,15 +978,18 @@ QVariantList MenuLayout::picture(const State &state, QStringList groups, const Q
         QVariantList rows;
         QVariantList more;
         int last = cluster(entries.constFirst());
+        bool lastClosed = false;
         for (const QString &entry : entries) {
             if (!state.isInline(entry)) {
                 more.append(standard(group, entry));
                 continue;
             }
+            const bool closed = isForClosedApp(entry);
             if (cluster(entry) != last) {
                 last = cluster(entry);
-                rows.append(separator(entry));
+                rows.append(separator(entry, closed || lastClosed));
             }
+            lastClosed = closed;
             rows += rowsOf(group, entry);
         }
         if (!more.isEmpty()) {
@@ -984,21 +1000,24 @@ QVariantList MenuLayout::picture(const State &state, QStringList groups, const Q
         }
         contents.append(rows);
         shown.append({.group = group, .endsApart = last != 0});
+        shownOpen.append({.group = group, .endsApart = last != 0 && !lastClosed});
     }
 
     if (wholeMenu && shown.isEmpty()) {
         contents.append(QVariantList{standard(u"krema"_s, u"settings"_s)});
         shown.append({.group = u"krema"_s});
+        shownOpen = shown;
     }
 
     QVariantList rows{row(u"title"_s, u"title"_s, {}, {}, appName, {})};
     const QList<Lead> leading = leads(shown);
+    const QList<Lead> leadingOpen = leads(shownOpen);
     for (qsizetype i = 0; i < shown.size(); ++i) {
         const QString &group = shown.at(i).group;
         if (i == 0 && !groupOf(group)->titled) {
             rows.append(separator(u"title"_s));
         } else if (leading.at(i) == Lead::Separator) {
-            rows.append(separator(group));
+            rows.append(separator(group, leadingOpen.at(i) != Lead::Separator));
         } else if (leading.at(i) == Lead::ActionsTitle) {
             rows.append(row(u"section:actions"_s, u"section"_s, {}, {}, actionsTitle(), {}));
         }

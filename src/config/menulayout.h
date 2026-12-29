@@ -139,10 +139,11 @@ public:
      * are off; without, those of the menu. Entries that are off are left out.
      *
      * A row is {key, kind, group, entry, text, icon, checkable, checked, bold,
-     * submenu, sample, more}. kind is "title" (the application), "section",
+     * submenu, sample, closedApp, more}. kind is "title" (the application), "section",
      * "separator" or "entry"; more holds the rows of the submenu "More". A row
      * keeps its key in every order. Separators and the section "Actions" belong
-     * to no group. sample marks a row that is one of several alike.
+     * to no group. sample marks a row that is one of several alike,
+     * closedApp one that never shows together with a window.
      */
     Q_INVOKABLE [[nodiscard]] QVariantList picture(const QStringList &groups = {}, const QVariantMap &app = {}) const;
     /// The same for a preset, without own entries.

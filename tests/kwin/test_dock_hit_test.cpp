@@ -1338,7 +1338,8 @@ TEST_CASE("The app menu takes the keys typed as soon as KWin has activated it", 
         openAndTypeWhileBusy(false, {KEY_K});
         CHECK(search() == QLatin1String("k"));
     }
-    if (appMenuView()->isVisible()) {
+    // Catch2 comes here without a section after the last one has failed.
+    if (const auto *menu = appMenuView(); menu && menu->isVisible()) {
         shell->toggleAppMenu();
         QTest::qWait(300);
     }

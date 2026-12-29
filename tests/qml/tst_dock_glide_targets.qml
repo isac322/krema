@@ -101,8 +101,8 @@ Item {
             const rows = []
             for (const edge of [0, 1, 2, 3])
                 for (const style of [0, 1])
-                    rows.push({ tag: "natural-edge" + edge + "-style" + style, edge: edge, style: style, preset: 0, wait: 0 })
-            rows.push({ tag: "end of the longest delay", edge: 1, style: 0, preset: 4, wait: 850 })
+                    rows.push({ tag: "natural-edge" + edge + "-style" + style, edge: edge, style: style, preset: 0, settled: true })
+            rows.push({ tag: "end of the longest delay", edge: 1, style: 0, preset: 4, settled: true })
             return rows
         }
         function test_actsOnTheIconThatComesToRest(data) {
@@ -120,9 +120,9 @@ Item {
             mouseMove(stage, at(0).x, at(0).y)
             tryCompare(panel, "zoomAmount", 1)
             let trailing = 0
-            for (const i of data.wait > 0 ? [4, 0, 6] : [4, 0, 2, 6, 1, 7, 5, 3]) {
+            for (const i of data.preset === 4 ? [4, 0, 6] : [4, 0, 2, 6, 1, 7, 5, 3]) {
                 mouseMove(stage, at(i).x, at(i).y)
-                wait(data.wait)
+                awaitMoment(dock, data)
                 if (Math.abs(panel.zoomCursor - panel.mouseX) > 1) trailing++
                 DockActions.calls = []
                 mousePress(stage, at(i).x, at(i).y, Qt.LeftButton)
@@ -131,7 +131,7 @@ Item {
                 mouseRelease(stage, at(i).x, at(i).y, Qt.LeftButton)
                 compare(DockActions.calls.map(c => c.args[0]), [i])
             }
-            verify(trailing > (data.wait > 0 ? 2 : 5), "only " + trailing + " clicks while the zoom was trailing")
+            verify(trailing > (data.preset === 4 ? 2 : 5), "only " + trailing + " clicks while the zoom was trailing")
         }
 
         // The dragged icon follows the pointer at the point where it was

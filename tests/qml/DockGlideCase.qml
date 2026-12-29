@@ -155,11 +155,17 @@ TestCase {
         DockSettings.zoomAnimationPreset = preset
         dock.updateHoveredItem()
     }
-    // After the pointer has moved: waits for the moment that is tested.
+    function glideOf(dock) {
+        return Array.from(panelOf(dock).resources).find(o => o.arriving !== undefined)
+    }
+    // After the pointer has moved: goes to the moment that is tested, the first
+    // one at which the glide counts as arriving (PointerGlide::kArrivingTime).
+    // By the glide's own clock: a late frame can skip all 200 ms of it.
     function awaitMoment(dock, data) {
         if (data.preset === 0 || !data.settled) return
         const panel = panelOf(dock)
-        for (let i = 0; i < 400 && !panel.settledLayout; ++i) wait(5)
+        const glide = glideOf(dock)
+        glide.currentTime = glide.delay - 200
         verify(panel.settledLayout, "the glide does not come to its end")
         dock.updateHoveredItem() // else done in the next pass of the event loop
     }

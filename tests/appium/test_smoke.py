@@ -185,3 +185,5 @@ def test_screenshot_captures_the_rendered_dock(krema: Krema, apps: TestWindows) 
     crop = image.crop((item.x, item.y, item.x + item.width, item.y + item.height))
     colors = crop.getcolors(maxcolors=1 << 16)
     assert colors is None or len(colors) > 16, f"dock item region looks blank: {colors}"
+
+# Trial of the package reuse; not for merging.

@@ -3,6 +3,8 @@
 
 #include "taskbackend.h"
 
+#include "utils/wholegc.h"
+
 #include <QAbstractProxyModel>
 #include <QCoreApplication>
 #include <QLoggingCategory>
@@ -200,6 +202,7 @@ Backend &Backend::instance()
 QQmlEngine *Backend::engine()
 {
     if (!m_engine) {
+        const WholeGc wholeGc;
         m_engine = new QQmlEngine(QCoreApplication::instance());
     }
     return m_engine;

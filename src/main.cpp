@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Krema Contributors
 
 #include "app/application.h"
+#include "utils/wholegc.h"
 
 #include <KAboutData>
 #include <KLocalizedString>
@@ -25,6 +26,7 @@ int main(int argc, char *argv[])
     // Setting it, even to its initial value, turns that adjustment off.
     mallopt(M_MMAP_THRESHOLD, 128 * 1024);
 #endif
+    krema::prepareWholeGc(); // before QApplication starts threads
     KLocalizedString::setApplicationDomain(QByteArrayLiteral("krema"));
 
     KAboutData aboutData = krema::Application::makeAboutData();

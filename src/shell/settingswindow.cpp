@@ -15,6 +15,7 @@
 #include "style/iconshadow.h"
 #include "style/systemcolors.h"
 #include "utils/pointerglide.h"
+#include "utils/wholegc.h"
 #include "utils/zoomlayoutvariant.h"
 
 #include <KApplicationTrader>
@@ -890,6 +891,7 @@ void SettingsWindow::open(const QString &defaultModule)
 QQuickWindow *SettingsWindow::createWindow(const QString &defaultModule)
 {
     if (!m_engine) {
+        const WholeGc wholeGc;
         m_engine = new QQmlEngine(this);
         m_engine->addImageProvider(WallpaperProvider::id, new WallpaperProvider);
         KLocalization::setupLocalizedContext(m_engine);

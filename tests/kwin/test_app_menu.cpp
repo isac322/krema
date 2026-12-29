@@ -26,6 +26,7 @@
 #include <catch2/catch_session.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
+#include <catch2/generators/catch_generators_range.hpp>
 
 #include <QApplication>
 #include <QDebug>
@@ -44,6 +45,7 @@
 #include <QtWaylandClient/private/qwaylanddisplay_p.h>
 #include <QtWaylandClient/private/qwaylandwindow_p.h>
 
+#include <array>
 #include <cstdio>
 #include <functional>
 #include <memory>
@@ -196,6 +198,7 @@ public:
     struct Order {
         const char *name;
         bool focusQueued = false; ///< QtWayland has told Qt that the context menu has the focus
+        bool deletedLate = false; ///< the closed context menu outlives the wait for the focus
     };
 
     /// Opens and closes the context menu while Qt handles no events, then runs
@@ -240,6 +243,10 @@ private:
         menu->showContextMenu(0, 50, 50);
         auto *contextMenu = qobject_cast<QMenu *>(QApplication::activePopupWidget());
         REQUIRE(contextMenu);
+        if (order.deletedLate) {
+            contextMenu->setAttribute(Qt::WA_DeleteOnClose, false);
+            m_closedMenu.reset(contextMenu);
+        }
         bool done = false;
         bool read = false;
         bool inOrder = false;
@@ -276,15 +283,21 @@ private:
     }
 
     std::unique_ptr<krema::MultiDockManager> m_manager;
+    std::unique_ptr<QMenu> m_closedMenu;
     bool m_focusMoved = false;
     QObject m_context;
+};
+
+constexpr std::array kOrders{
+    OpenAppMenu::Order{.name = "Qt hears only that the focus is gone"},
+    OpenAppMenu::Order{.name = "Qt hears only of the context menu", .focusQueued = true},
+    OpenAppMenu::Order{.name = "Qt hears only of the context menu, which still exists", .focusQueued = true, .deletedLate = true},
 };
 } // namespace
 
 TEST_CASE("The app menu keeps the keyboard when its context menu closes before Qt handled the focus", "[app-menu]")
 {
-    const auto order = GENERATE(OpenAppMenu::Order{.name = "Qt hears only that the focus is gone"},
-                                OpenAppMenu::Order{.name = "Qt hears only of the context menu", .focusQueued = true});
+    const auto order = GENERATE(from_range(kOrders));
     INFO(order.name);
     OpenAppMenu open;
     open.useContextMenuWhileBusy(order);
@@ -302,6 +315,8 @@ TEST_CASE("The app menu keeps the keyboard when its context menu closes before Q
 
 TEST_CASE("The app menu closes for another window although Qt missed that it had the keyboard", "[app-menu]")
 {
+    const auto order = GENERATE(from_range(kOrders));
+    INFO(order.name);
     QProcess other;
     const auto quit = qScopeGuard([&other] {
         other.kill();
@@ -315,7 +330,7 @@ TEST_CASE("The app menu closes for another window although Qt missed that it had
         kTimeoutMs));
 
     OpenAppMenu open;
-    open.useContextMenuWhileBusy({.name = "the other window follows"}, [&open] {
+    open.useContextMenuWhileBusy(order, [&open] {
         // The other window fills the screen; the menu is at the bottom left.
         const QRect screen = open.window->screen()->geometry();
         g_input->moveTo(screen.topRight() + QPoint(-20, 100));

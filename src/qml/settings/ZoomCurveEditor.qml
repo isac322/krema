@@ -20,6 +20,9 @@ import com.bhyoo.krema 1.0
 Item {
     id: editor
 
+    /// Control points of the zoom curve in the sample.
+    property list<int> zoomPoints: DockSettings.zoomCurve
+
     property int inDuration
     property int outDuration
     property int inEasing
@@ -336,6 +339,7 @@ Item {
     // at `pointerSlot`, both in icons. Also the picture on the preset tiles.
     component FollowSample: Item {
         id: sample
+        property alias zoomPoints: sampleDock.zoomPoints
 
         property int count: 3
         property real zoomFactor: 1.6
@@ -358,12 +362,15 @@ Item {
             floating: false
             backgroundStyle: 1
             badges: false
-            // The row grows most around its middle icon, by this many times
-            // the growth of one icon.
-            readonly property real growth: Math.min(count,
-                1 + (count - 1) * Math.exp(-Math.pow((iconSize + iconSpacing) / (iconSize * zoomSpreadFactor), 2)))
+            // The row grows most around its middle icon.
+            readonly property real growthReal: {
+                const grown = SettingsWindow.zoomLayout(count, 0, iconSize, iconSpacing, -1, 0, 0, restLengthReal,
+                    maxZoomFactor, 0, zoomSpreadFactor, zoomShape, zoomShape === 3 ? zoomPoints : [], true,
+                    middleIndex * (iconSize + iconSpacing) + iconSize / 2, -Infinity, Infinity)
+                return grown.leadingGrowth + grown.trailingGrowth
+            }
             unit: Math.min(sample.height / (iconSize * maxZoomFactor),
-                sample.width / (count * (iconSize + iconSpacing) + growth * iconSize * (maxZoomFactor - 1)))
+                sample.width / (count * (iconSize + iconSpacing) + growthReal))
             x: (sample.width - width) / 2
             y: sample.height - padPx - iconPx
 
@@ -812,6 +819,7 @@ Item {
         }
 
         FollowSample {
+            zoomPoints: editor.zoomPoints
             Layout.preferredWidth: Math.min(Kirigami.Units.gridUnit * 10, editor.width * 0.22)
             Layout.preferredHeight: Kirigami.Units.gridUnit * 5
             Layout.alignment: Qt.AlignVCenter

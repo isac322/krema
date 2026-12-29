@@ -24,6 +24,7 @@
 #include "shell/multidockmanager.h"
 #include "shell/outputordermonitor.h"
 #include "style/backgroundstyle.h"
+#include "utils/zoomlayoutvariant.h"
 
 #include <KAboutData>
 #include <KActionCollection>
@@ -46,6 +47,7 @@
 #include <QLoggingCategory>
 #include <QPointer>
 #include <QQuickStyle>
+#include <QTimer>
 #include <QtQml>
 
 #include <algorithm>
@@ -60,6 +62,10 @@ static void initResources()
 {
     Q_INIT_RESOURCE(qml);
 }
+#include <chrono>
+#include <utility>
+
+using namespace std::chrono_literals;
 
 namespace krema
 {
@@ -85,10 +91,76 @@ KAboutData Application::makeAboutData()
     return aboutData;
 }
 
+namespace
+{
+
+/// Saves every change at once, except while a button is held: saving waits for
+/// the disk, which would hold up each step of a drag. Such a change is saved
+/// when the button is let go or the value has rested for a moment, because a
+/// release may never come, and at the latest when Krema quits.
+class SettingsSaver : public QObject
+{
+public:
+    SettingsSaver(KremaSettings *settings, QObject *parent)
+        : QObject(parent)
+        , m_settings(settings)
+    {
+        m_timer.setSingleShot(true);
+        connect(&m_timer, &QTimer::timeout, this, &SettingsSaver::flush);
+        if (auto *app = QCoreApplication::instance()) {
+            connect(app, &QCoreApplication::aboutToQuit, this, &SettingsSaver::flush);
+        }
+    }
+
+    ~SettingsSaver() override
+    {
+        flush();
+    }
+
+    void schedule()
+    {
+        m_isPending = true;
+        if (QGuiApplication::mouseButtons() == Qt::NoButton) {
+            flush();
+        } else {
+            m_timer.start(300ms);
+            qApp->installEventFilter(this);
+        }
+    }
+
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override
+    {
+        if (event->type() == QEvent::MouseButtonRelease && QGuiApplication::mouseButtons() == Qt::NoButton) {
+            m_timer.start(0ms); // after the controls have handled it
+        }
+        return QObject::eventFilter(watched, event);
+    }
+
+private:
+    void flush()
+    {
+        m_timer.stop();
+        if (qApp) {
+            qApp->removeEventFilter(this);
+        }
+        if (std::exchange(m_isPending, false) && m_settings) {
+            m_settings->save();
+        }
+    }
+
+    QPointer<KremaSettings> m_settings;
+    QTimer m_timer;
+    bool m_isPending = false;
+};
+
+} // namespace
+
 void Application::connectSettingsAutoSave(KremaSettings *settings, QObject *context)
 {
-    auto saveSettings = [settings]() {
-        settings->save();
+    auto *saver = new SettingsSaver(settings, context);
+    const auto saveSettings = [saver] {
+        saver->schedule();
     };
     connect(settings, &KremaSettings::IconSizeChanged, context, saveSettings);
     connect(settings, &KremaSettings::IconSpacingChanged, context, saveSettings);
@@ -99,6 +171,8 @@ void Application::connectSettingsAutoSave(KremaSettings *settings, QObject *cont
     connect(settings, &KremaSettings::MaxZoomFactorChanged, context, saveSettings);
     connect(settings, &KremaSettings::ZoomStyleChanged, context, saveSettings);
     connect(settings, &KremaSettings::ZoomSpreadFactorChanged, context, saveSettings);
+    connect(settings, &KremaSettings::ZoomShapeChanged, context, saveSettings);
+    connect(settings, &KremaSettings::ZoomCurveChanged, context, saveSettings);
     connect(settings, &KremaSettings::ZoomAnimationPresetChanged, context, saveSettings);
     connect(settings, &KremaSettings::ZoomInDurationChanged, context, saveSettings);
     connect(settings, &KremaSettings::ZoomOutDurationChanged, context, saveSettings);
@@ -210,6 +284,17 @@ void Application::migrateLegacySettings(KremaSettings *settings)
         }
         group.deleteEntry(legacyKey);
         changed = true;
+    }
+
+    // Control points in a file edited by hand that are incomplete or make the
+    // curve rise: store what the dock makes of them, so that Settings shows the
+    // same. Before Custom is first used none is set.
+    const bool isCustom = settings->zoomShape() == static_cast<int>(ZoomCurve::Shape::Custom);
+    if (isCustom || !settings->zoomCurve().isEmpty()) {
+        if (const QList<int> used = zoomCurvePercent(zoomCurvePoints(settings->zoomCurve())); used != settings->zoomCurve()) {
+            settings->setZoomCurve(used);
+            changed = true;
+        }
     }
 
     // Before ZoomFollowDelay existed, the Custom zoom stayed on the pointer:

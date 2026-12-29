@@ -10,6 +10,7 @@
 
 #include "../isolatedsession.h"
 #include "../waitlimit.h"
+#include "app/application.h"
 
 #include "config/decorations.h"
 #include "config/menulayout.h"
@@ -1886,12 +1887,15 @@ TEST_CASE("Size & Zoom pictures stay whole and their handles apart at the extrem
                                       zoom = settings->maxZoomFactor(),
                                       style = settings->zoomStyle(),
                                       spread = settings->zoomSpreadFactor(),
+                                      shape = settings->zoomShape(),
                                       edge = settings->edge()] {
         settings->setIconSize(size);
         settings->setIconSpacing(spacing);
         settings->setMaxZoomFactor(zoom);
         settings->setZoomStyle(style);
         settings->setZoomSpreadFactor(spread);
+        settings->setZoomShape(shape);
+        settings->setZoomCurve({});
         settings->setEdge(edge);
     });
 
@@ -1908,19 +1912,41 @@ TEST_CASE("Size & Zoom pictures stay whole and their handles apart at the extrem
         },
         kTimeoutMs));
     settings->setZoomStyle(0);
+    // Values of no preset unfold the pictures of the fine-tuning.
+    settings->setZoomSpreadFactor(1.0);
+    REQUIRE(QTest::qWaitFor(
+        [loader] {
+            QList<QQuickItem *> items{loader->property("item").value<QQuickItem *>()};
+            for (qsizetype i = 0; i < items.size(); ++i) {
+                const auto children = items.at(i)->childItems();
+                if (items.at(i)->metaObject()->indexOfMethod("openAtOnce()") >= 0) {
+                    return children.last()->isVisible() && children.last()->opacity() == 1.0;
+                }
+                items.append(children);
+            }
+            return false;
+        },
+        kTimeoutMs));
 
     const auto sceneRect = [](const QQuickItem *item) {
         return item->mapRectToScene(QRectF(0, 0, item->width(), item->height()));
     };
     for (int edge : {0, 1, 2, 3}) {
-        for (const auto &[zoom, spread] : {std::pair{1.05, 0.6}, std::pair{8.0, 0.6}, std::pair{8.0, 2.4}}) {
+        for (const auto &[zoom, spread, shape, points] : {std::tuple{1.05, 0.6, 0, QList<int>{}},
+                                                          std::tuple{8.0, 0.6, 0, QList<int>{}},
+                                                          std::tuple{8.0, 2.4, 0, QList<int>{}},
+                                                          std::tuple{8.0, 2.4, 1, QList<int>{}},
+                                                          std::tuple{1.05, 0.6, 3, QList<int>{0, 0, 0, 0}},
+                                                          std::tuple{8.0, 2.4, 3, QList<int>{100, 100, 100, 100}}}) {
             for (const auto &[iconSize, spacing] : {std::pair{24, 0}, std::pair{24, 64}, std::pair{96, 0}, std::pair{96, 64}}) {
                 settings->setEdge(edge);
                 settings->setMaxZoomFactor(zoom);
                 settings->setZoomSpreadFactor(spread);
+                settings->setZoomCurve(points);
+                settings->setZoomShape(shape);
                 settings->setIconSize(iconSize);
                 settings->setIconSpacing(spacing);
-                CAPTURE(edge, zoom, spread, iconSize, spacing);
+                CAPTURE(edge, zoom, spread, shape, iconSize, spacing);
 
                 auto *page = loader->property("item").value<QQuickItem *>();
                 REQUIRE(laidOut(dialog));
@@ -1965,7 +1991,7 @@ TEST_CASE("Size & Zoom pictures stay whole and their handles apart at the extrem
                         CHECK(sceneRect(frame).adjusted(-0.5, -0.5, 0.5, 0.5).contains(sceneRect(drawn)));
                     }
                 }
-                CHECK(tiles == 2);
+                CHECK(tiles == 5); // three presets and two ways of making room
                 REQUIRE(hero);
 
                 const auto centreOf = [&](const char *name) {
@@ -1996,6 +2022,261 @@ TEST_CASE("Size & Zoom pictures stay whole and their handles apart at the extrem
             }
         }
     }
+    closeSettings();
+}
+
+// The fine-tuning of the zoom is folded away until it matters.
+TEST_CASE("The fine-tuning of the zoom unfolds when something in it matters", "[settings][zoom]")
+{
+    auto *settings = app().settings.get();
+    const auto restore = qScopeGuard([settings, style = settings->zoomStyle(), shape = settings->zoomShape(), spread = settings->zoomSpreadFactor()] {
+        settings->setZoomStyle(style);
+        settings->setZoomShape(shape);
+        settings->setZoomSpreadFactor(spread);
+    });
+    resetTo(MultiDockManager::PrimaryOnly);
+    settings->setZoomStyle(0);
+    settings->setZoomShape(0);
+
+    QPointer<QQuickWindow> dialog;
+    const auto fineTuning = [&]() -> QQuickItem * {
+        auto *loader = dialog ? dialog->findChild<QQuickItem *>(QStringLiteral("settingsPageLoader")) : nullptr;
+        QList<QQuickItem *> items;
+        if (auto *page = loader ? loader->property("item").value<QQuickItem *>() : nullptr) {
+            items.append(page);
+        }
+        for (qsizetype i = 0; i < items.size(); ++i) {
+            if (items.at(i)->metaObject()->indexOfMethod("openAtOnce()") >= 0) {
+                return items.at(i);
+            }
+            items.append(items.at(i)->childItems());
+        }
+        return nullptr;
+    };
+    const auto open = [&](double spread) {
+        settings->setZoomSpreadFactor(spread);
+        openSettingsFrom(app().manager->primaryShell());
+        dialog = settingsWindow();
+        REQUIRE(dialog);
+        QMetaObject::invokeMethod(dialog, "openModule", Q_ARG(QVariant, QStringLiteral("icons")));
+        REQUIRE(QTest::qWaitFor(
+            [&] {
+                return fineTuning() != nullptr;
+            },
+            kTimeoutMs));
+    };
+    const auto isOpen = [&] {
+        return fineTuning()->property("expanded").toBool();
+    };
+
+    // A spread that no preset has, from an earlier Krema.
+    open(1.5);
+    CHECK(isOpen());
+    closeSettings();
+
+    open(1.2);
+    CHECK_FALSE(isOpen());
+    // From preset to preset it stays folded, whatever the order of the values.
+    settings->setZoomShape(1);
+    settings->setZoomSpreadFactor(1.5);
+    QCoreApplication::processEvents();
+    CHECK_FALSE(isOpen());
+
+    // A search leads to a setting inside.
+    QMetaObject::invokeMethod(dialog->findChild<QQuickItem *>(QStringLiteral("settingsPageLoader"))->property("item").value<QQuickItem *>(),
+                              "highlightSetting",
+                              Q_ARG(QVariant, QStringLiteral("Curve")));
+    CHECK(isOpen());
+
+    // Folded by hand, it opens again when undo changes something in it.
+    settings->setZoomSpreadFactor(2.0);
+    QCoreApplication::processEvents();
+    fineTuning()->setProperty("expanded", false);
+    QMetaObject::invokeMethod(dialog, "undoChange");
+    CHECK(QTest::qWaitFor(isOpen, kTimeoutMs));
+    closeSettings();
+}
+
+// Saving waits for the disk, so a drag does not save its steps. Nothing it
+// leaves behind may stay unsaved.
+TEST_CASE("Settings are saved at once, and after a drag however it ends", "[settings][drag]")
+{
+    auto *settings = app().settings.get();
+    const QString path = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/kremarc");
+    const auto restore = qScopeGuard([settings, size = settings->iconSize()] {
+        settings->setIconSize(size);
+        settings->save();
+    });
+    const auto stored = [&path] {
+        return KConfig(path, KConfig::SimpleConfig).group(QStringLiteral("General")).readEntry("IconSize", 48);
+    };
+    const auto isSaved = [&] {
+        return QTest::qWaitFor(
+            [&] {
+                return stored() == settings->iconSize();
+            },
+            kTimeoutMs);
+    };
+    resetTo(MultiDockManager::PrimaryOnly);
+    settings->setIconSize(50);
+    auto context = std::make_unique<QObject>();
+    krema::Application::connectSettingsAutoSave(settings, context.get());
+
+    // Without a pointer: keyboard, exact values, any other code.
+    settings->setIconSize(52);
+    CHECK(stored() == 52);
+
+    openSettingsFrom(app().manager->primaryShell());
+    QPointer<QQuickWindow> dialog = settingsWindow();
+    REQUIRE(dialog);
+    const auto startDrag = [&] {
+        QMetaObject::invokeMethod(dialog, "openModule", Q_ARG(QVariant, QStringLiteral("icons")));
+        auto *loader = dialog->findChild<QQuickItem *>(QStringLiteral("settingsPageLoader"));
+        REQUIRE(loader);
+        QQuickItem *handle = nullptr;
+        REQUIRE(QTest::qWaitFor(
+            [&] {
+                auto *page = loader->property("item").value<QQuickItem *>();
+                handle = findItem(page, [](QQuickItem *item) {
+                    return item->metaObject()->indexOfProperty("centerX") >= 0 && item->property("exactKey").toString() == QLatin1String("iconSize");
+                });
+                return handle != nullptr && laidOut(dialog);
+            },
+            kTimeoutMs));
+        waitForPageAtRest(dialog);
+        const QPoint from = handle->mapToScene(QPointF(handle->width() / 2, handle->height() / 2)).toPoint();
+        const int before = settings->iconSize();
+        QTest::mouseMove(dialog, from);
+        QTest::mousePress(dialog, Qt::LeftButton, Qt::NoModifier, from);
+        QTest::mouseMove(dialog, from + QPoint(30, -10));
+        REQUIRE(QTest::qWaitFor(
+            [&] {
+                return settings->iconSize() != before;
+            },
+            kTimeoutMs));
+        return from + QPoint(30, -10);
+    };
+
+    SECTION("a step of a drag is not saved, the release is")
+    {
+        const QPoint at = startDrag();
+        const int before = stored();
+        settings->setIconSize(settings->iconSize() + 1);
+        CHECK(stored() == before);
+        QTest::mouseRelease(dialog, Qt::LeftButton, Qt::NoModifier, at);
+        CHECK(isSaved());
+    }
+    SECTION("Escape")
+    {
+        const QPoint at = startDrag();
+        QTest::keyClick(dialog, Qt::Key_Escape);
+        CHECK(settings->iconSize() == 52);
+        CHECK(isSaved());
+        QTest::mouseRelease(dialog, Qt::LeftButton, Qt::NoModifier, at);
+    }
+    SECTION("the page goes away")
+    {
+        const QPoint at = startDrag();
+        QMetaObject::invokeMethod(dialog, "openModule", Q_ARG(QVariant, QStringLiteral("about")));
+        CHECK(isSaved());
+        QTest::mouseRelease(dialog, Qt::LeftButton, Qt::NoModifier, at);
+    }
+    SECTION("the window closes and the release never comes")
+    {
+        startDrag();
+        closeSettings();
+        CHECK(isSaved());
+        CHECK(QGuiApplication::mouseButtons() == Qt::LeftButton);
+        // Nor does a button that seems held forever block later changes.
+        settings->setIconSize(70);
+        CHECK(isSaved());
+        QWindow window;
+        QTest::mouseRelease(&window, Qt::LeftButton);
+    }
+    SECTION("Krema quits")
+    {
+        const QPoint at = startDrag();
+        settings->setIconSize(settings->iconSize() + 1);
+        context.reset(); // the application, and with it the saver
+        CHECK(stored() == settings->iconSize());
+        QTest::mouseRelease(dialog, Qt::LeftButton, Qt::NoModifier, at);
+    }
+    CHECK(QGuiApplication::mouseButtons() == Qt::NoButton);
+    if (settingsWindow()) {
+        closeSettings();
+    }
+}
+
+TEST_CASE("Zoom choices and the grabbed curve on the Size & Zoom page", "[settings][zoom]")
+{
+    auto *settings = app().settings.get();
+    const auto restore = qScopeGuard([settings, style = settings->zoomStyle(), shape = settings->zoomShape(), spread = settings->zoomSpreadFactor()] {
+        settings->setZoomStyle(style);
+        settings->setZoomShape(shape);
+        settings->setZoomSpreadFactor(spread);
+    });
+    resetTo(MultiDockManager::PrimaryOnly);
+    settings->setZoomStyle(0);
+    settings->setZoomShape(0);
+    settings->setZoomSpreadFactor(1.2);
+    openSettingsFrom(app().manager->primaryShell());
+    QPointer<QQuickWindow> dialog = settingsWindow();
+    REQUIRE(dialog);
+    QMetaObject::invokeMethod(dialog, "openModule", Q_ARG(QVariant, QStringLiteral("icons")));
+    auto *loader = dialog->findChild<QQuickItem *>(QStringLiteral("settingsPageLoader"));
+    REQUIRE(loader);
+    REQUIRE(QTest::qWaitFor(
+        [loader] {
+            return loader->property("status").toInt() == 1 /* Loader.Ready */;
+        },
+        kTimeoutMs));
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            return laidOut(dialog);
+        },
+        kTimeoutMs));
+    auto *page = loader->property("item").value<QQuickItem *>();
+    const auto preset = [page](int index) {
+        return findItem(page, [index](QQuickItem *item) {
+            const QVariant value = item->property("preset");
+            return value.isValid() && value.toInt() == index;
+        });
+    };
+    REQUIRE(preset(1));
+    REQUIRE(preset(2));
+
+    // As quick as two key presses: still two steps.
+    QMetaObject::invokeMethod(preset(1), "chosen");
+    QMetaObject::invokeMethod(preset(2), "chosen");
+    CHECK(settings->zoomSpreadFactor() == 0.6);
+    QMetaObject::invokeMethod(dialog, "undoChange");
+    CHECK(settings->zoomShape() == 1);
+    CHECK(settings->zoomSpreadFactor() == 1.5);
+    QMetaObject::invokeMethod(dialog, "undoChange");
+    CHECK(settings->zoomShape() == 0);
+    CHECK(settings->zoomSpreadFactor() == 1.2);
+
+    // Taking hold of the curve beside its handle and letting go.
+    auto *stage = page->property("stageItem").value<QQuickItem *>();
+    REQUIRE(stage);
+    auto *hero = findItem(stage, [](QQuickItem *item) {
+        return item->metaObject()->indexOfProperty("flankDepth") >= 0;
+    });
+    REQUIRE(hero);
+    auto *handle = findItem(stage, [](QQuickItem *item) {
+        return item->metaObject()->indexOfProperty("grabDepth") >= 0;
+    });
+    REQUIRE(handle);
+    const double depth = hero->property("flankDepth").toDouble() * 1.3;
+    QVariant point;
+    REQUIRE(QMetaObject::invokeMethod(hero, "curvePoint", Q_RETURN_ARG(QVariant, point), Q_ARG(QVariant, depth), Q_ARG(QVariant, -1)));
+    const QPoint at = hero->mapToScene(point.toPointF()).toPoint();
+    QTest::mouseMove(dialog, at);
+    QTest::mousePress(dialog, Qt::LeftButton, Qt::NoModifier, at);
+    CHECK(handle->property("grabDepth").toDouble() != hero->property("flankDepth").toDouble());
+    QTest::mouseRelease(dialog, Qt::LeftButton, Qt::NoModifier, at);
+    settings->setZoomShape(1);
+    CHECK(handle->property("grabDepth").toDouble() == hero->property("flankDepth").toDouble());
     closeSettings();
 }
 

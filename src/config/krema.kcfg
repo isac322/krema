@@ -67,6 +67,17 @@
       <max>2.4</max>
     </entry>
 
+    <entry name="ZoomShape" type="Int">
+      <label>Shape of the hover zoom around the pointer (0=Bell, 1=Dome, 2=Straight, 3=Custom)</label>
+      <default>0</default>
+      <min>0</min>
+      <max>3</max>
+    </entry>
+
+    <entry name="ZoomCurve" type="IntList">
+      <label>Control points x1, y1, x2, y2 of the Custom shape in percent: a cubic Bezier curve from the full zoom at the pointer (0, 100) to none at the end of the reach (100, 0), with y2 at most y1. Empty: not set yet</label>
+    </entry>
+
     <entry name="ZoomAnimationPreset" type="Int">
       <label>Zoom animation preset (0=Natural, 1=Quick, 2=Relaxed, 3=Instant, 4=Custom)</label>
       <default>0</default>

@@ -37,6 +37,9 @@ QVariant changedValue(const KConfigSkeletonItem &item, const QVariant &current)
 {
     const QVariant min = item.minValue();
     const QVariant max = item.maxValue();
+    if (current.metaType() == QMetaType::fromType<QList<int>>()) {
+        return QVariant::fromValue(QList<int>{10, 90, 60, 20});
+    }
     switch (current.typeId()) {
     case QMetaType::Bool:
         return !current.toBool();

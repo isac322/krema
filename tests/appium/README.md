@@ -519,6 +519,7 @@ Tier 3 runs the Tier 2 Appium scenarios against installed distro packages.
 | MENU-003 | `test_13_app_menu.py::test_menu003_keyboard_only_pin` | AT-SPI focus, `kremarc` | native Tier 2 coverage; installed Tier 3 unverified |
 | MENU-004 | `test_13_app_menu.py::test_menu004_opens_beside_the_dock_on_every_edge` | KWin and AT-SPI geometry | native Tier 2 coverage; installed Tier 3 unverified |
 | MENU-005 | `test_13_app_menu.py::test_menu005_auto_hidden_dock_stays_while_open` | AT-SPI geometry | native Tier 2 coverage; installed Tier 3 unverified |
+| SET-040 | `test_06_settings.py::test_set040_zoom_presets_and_a_curve_of_your_own` | Real clicks and a drag of a curve point, AT-SPI, icon sizes on the dock, `kremarc`, undo, restart | pass |
 | SET-038 | `test_06_settings.py::test_set038_dock_items_are_arranged_on_the_stage` | Real drags and clicks on the stage, AT-SPI order of stage and dock, separator, `kremarc`, undo, restart | pass |
 | SET-032 | `test_06_settings.py::test_set032_media_card_applies_persists_and_undoes`, `::test_set032_thumbnail_handle_follows_the_pointer` (each edge) | AT-SPI controls, `kremarc` | pass |
 | SET-033 | `test_06_settings.py::test_set033_pulling_the_curve_changes_the_spread_live_and_persists`; pictures and stage handles at the extremes in `krema_integration_tests` | AT-SPI, kremarc | pass |

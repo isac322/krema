@@ -1411,9 +1411,6 @@ def test_set033_pulling_the_curve_changes_the_spread_live_and_persists(krema: Kr
 
 
 # --------------------------------------------------------------------------- SET-040
-CURVE_KEYS = ("ZoomCurveX1", "ZoomCurveY1", "ZoomCurveX2", "ZoomCurveY2")
-
-
 def point_slider(point: str, axis: str) -> str:
     return f"{SETTINGS}//slider[@name='{point} point: {axis}']"
 
@@ -1440,8 +1437,9 @@ def test_set040_zoom_presets_and_a_curve_of_your_own(krema: Krema, apps: TestWin
         krema.move_away()
         return width
 
-    def points() -> list[str | None]:
-        return [config_value(krema, key) for key in CURVE_KEYS]
+    def points() -> list[int]:
+        stored = config_value(krema, "ZoomCurve")
+        return [int(value) for value in stored.split(",")] if stored else []
 
     # Three presets that differ on the dock, each one undo step.
     assert current_card(krema, ZOOM_STYLE) == "Krema"
@@ -1463,7 +1461,7 @@ def test_set040_zoom_presets_and_a_curve_of_your_own(krema: Krema, apps: TestWin
     assert current_card(krema, CURVE) == "Dome"
     wave = neighbour()
     pick(krema, CURVE, "Custom")
-    wait_until(lambda: config_value(krema, "ZoomShape") == "3" and None not in points(), message="custom curve saved")
+    wait_until(lambda: config_value(krema, "ZoomShape") == "3" and len(points()) == 4, message="custom curve saved")
     assert current_card(krema, ZOOM_STYLE) is None
     assert abs(neighbour() - wave) <= 5, "choosing Custom must not change the zoom"
 
@@ -1472,7 +1470,7 @@ def test_set040_zoom_presets_and_a_curve_of_your_own(krema: Krema, apps: TestWin
     outer = point_slider("Outer", "size")
     x, y = wait_stable(lambda: krema.screen_rect(scroll_into_view(krema, outer), "settings"), duration=0.5, at_rest=krema.at_rest).center
     inp.drag((x, y), (x + 40, y - 400))
-    wait_until(lambda: [float(v or -1) for v in points()][1::2] == [1.0, 1.0], message="both points at the full zoom")
+    wait_until(lambda: points()[1::2] == [100, 100], message="both points at the full zoom")
     dragged = points()
     assert neighbour() > wave, "a broader curve magnifies the neighbour more"
     inp.key("ctrl", "z")
@@ -1482,11 +1480,11 @@ def test_set040_zoom_presets_and_a_curve_of_your_own(krema: Krema, apps: TestWin
 
     # Keyboard: each axis moves its own slider.
     focus_slider(krema, point_slider("Inner", "size"))
-    before = float(points()[0] or -1)
+    before = points()[0]
     inp.key("right")
-    wait_until(lambda: float(points()[0] or -1) == pytest.approx(before + 0.01), message="Right moves the point away from the pointer")
+    wait_until(lambda: points()[0] == before + 1, message="Right moves the point away from the pointer")
     inp.key("down")
-    wait_until(lambda: [float(v or -1) for v in points()][1::2] == [0.99, 0.99], message="Down takes the outer point along")
+    wait_until(lambda: points()[1::2] == [99, 99], message="Down takes the outer point along")
 
     # A preset keeps the points for the next time, also over a restart.
     own = points()

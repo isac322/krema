@@ -1938,8 +1938,6 @@ Item {
         // neighbours move aside and the background grows), 1 = InPlace (icons
         // scale over their neighbours, nothing moves).
         readonly property int zoomStyle: DockSettings.zoomStyle
-        readonly property vector4d _zoomPoints: Qt.vector4d(DockSettings.zoomCurveX1, DockSettings.zoomCurveY1,
-            DockSettings.zoomCurveX2, DockSettings.zoomCurveY2)
 
         // Where on the primary axis the zoom is drawn. With a follow delay it
         // glides after a pointer that stays on the dock; one that enters, also
@@ -2033,7 +2031,7 @@ Item {
                 root.taskZoneBoundary < 0 ? -1 : root.taskZoneBoundary + root._leadingSlots, root.taskZoneGap,
                 0, DockView.isVertical ? height : width,
                 1.0 + (root._maxZoomFactor - 1.0) * amount,
-                zoomStyle, DockSettings.zoomSpreadFactor, DockSettings.zoomShape, _zoomPoints,
+                zoomStyle, DockSettings.zoomSpreadFactor, DockSettings.zoomShape, DockSettings.zoomCurve,
                 amount > 0,
                 cursor, _minZoomEdge, _maxZoomEdge,
                 root.restBoundary < 0 ? -1 : root.restBoundary + root._leadingSlots, root.restGap)

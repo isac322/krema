@@ -1173,6 +1173,32 @@ TEST_CASE("Every zoom curve reaches equally far at one spread", "[zoom][curve]")
     REQUIRE(neighbour(Curve::Shape::Straight) > neighbour(Curve::Shape::Bell) + 0.1);
 }
 
+// Against the curve itself, also where it is all but upright.
+TEST_CASE("The custom zoom curve is the Bezier curve of its points", "[zoom][curve]")
+{
+    const auto bezier = [](double t, double from, double first, double second, double to) {
+        const double s = 1.0 - t;
+        return s * s * s * from + 3.0 * s * s * t * first + 3.0 * s * t * t * second + t * t * t * to;
+    };
+    for (const Curve &curve : curves()) {
+        if (curve.shape() != Curve::Shape::Custom) {
+            continue;
+        }
+        const Curve::Points &p = curve.points();
+        CAPTURE(p.x1, p.y1, p.x2, p.y2);
+        // Between two samples of the table a curve that starts upright is off by
+        // up to 0.0023, less than a millionth of a pixel from the pointer.
+        for (int i = 1; i < 10000; ++i) {
+            const double t = i / 10000.0;
+            const double distance = 2.0 * bezier(t, 0.0, p.x1, p.x2, 1.0);
+            REQUIRE_THAT(curve.height(distance), WithinAbs(bezier(t, 1.0, p.y1, p.y2, 0.0), 3e-3));
+        }
+    }
+    // All points in the corner of no zoom: x = t^3, y = (1 - t)^3.
+    const double t = std::cbrt(1.0 / 1024.0);
+    REQUIRE_THAT(Curve(Curve::Points{}).height(1.0 / 512.0), WithinAbs((1.0 - t) * (1.0 - t) * (1.0 - t), 1e-3));
+}
+
 TEST_CASE("Custom control points never make the curve rise", "[zoom][curve]")
 {
     REQUIRE(Curve::Points{-1.0, 0.4, 3.0, 0.9}.valid() == Curve::Points{0.0, 0.4, 1.0, 0.4});

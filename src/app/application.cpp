@@ -47,6 +47,7 @@
 #include <QLoggingCategory>
 #include <QPointer>
 #include <QQuickStyle>
+#include <QTimer>
 #include <QtQml>
 
 #include <algorithm>
@@ -61,6 +62,10 @@ static void initResources()
 {
     Q_INIT_RESOURCE(qml);
 }
+#include <chrono>
+#include <utility>
+
+using namespace std::chrono_literals;
 
 namespace krema
 {
@@ -86,10 +91,67 @@ KAboutData Application::makeAboutData()
     return aboutData;
 }
 
+namespace
+{
+
+/// Saves the settings once they have not changed for a moment and no button is
+/// held, and at the latest when Krema quits. Saving waits for the disk, which
+/// would hold up a drag.
+class SettingsSaver : public QObject
+{
+public:
+    SettingsSaver(KremaSettings *settings, QObject *parent)
+        : QObject(parent)
+        , m_settings(settings)
+    {
+        m_timer.setSingleShot(true);
+        m_timer.setInterval(300ms);
+        connect(&m_timer, &QTimer::timeout, this, [this] {
+            if (QGuiApplication::mouseButtons() != Qt::NoButton) {
+                m_timer.start(); // not while a drag may go on
+                return;
+            }
+            flush();
+        });
+        if (auto *app = QCoreApplication::instance()) {
+            connect(app, &QCoreApplication::aboutToQuit, this, &SettingsSaver::flush);
+        }
+    }
+
+    ~SettingsSaver() override
+    {
+        flush();
+    }
+
+    void schedule()
+    {
+        m_isPending = true;
+        if (QCoreApplication::instance()) {
+            m_timer.start();
+        }
+    }
+
+private:
+    void flush()
+    {
+        m_timer.stop();
+        if (std::exchange(m_isPending, false) && m_settings) {
+            m_settings->save();
+        }
+    }
+
+    QPointer<KremaSettings> m_settings;
+    QTimer m_timer;
+    bool m_isPending = false;
+};
+
+} // namespace
+
 void Application::connectSettingsAutoSave(KremaSettings *settings, QObject *context)
 {
-    auto saveSettings = [settings]() {
-        settings->save();
+    auto *saver = new SettingsSaver(settings, context);
+    const auto saveSettings = [saver] {
+        saver->schedule();
     };
     connect(settings, &KremaSettings::IconSizeChanged, context, saveSettings);
     connect(settings, &KremaSettings::IconSpacingChanged, context, saveSettings);
@@ -101,10 +163,7 @@ void Application::connectSettingsAutoSave(KremaSettings *settings, QObject *cont
     connect(settings, &KremaSettings::ZoomStyleChanged, context, saveSettings);
     connect(settings, &KremaSettings::ZoomSpreadFactorChanged, context, saveSettings);
     connect(settings, &KremaSettings::ZoomShapeChanged, context, saveSettings);
-    connect(settings, &KremaSettings::ZoomCurveX1Changed, context, saveSettings);
-    connect(settings, &KremaSettings::ZoomCurveY1Changed, context, saveSettings);
-    connect(settings, &KremaSettings::ZoomCurveX2Changed, context, saveSettings);
-    connect(settings, &KremaSettings::ZoomCurveY2Changed, context, saveSettings);
+    connect(settings, &KremaSettings::ZoomCurveChanged, context, saveSettings);
     connect(settings, &KremaSettings::ZoomAnimationPresetChanged, context, saveSettings);
     connect(settings, &KremaSettings::ZoomInDurationChanged, context, saveSettings);
     connect(settings, &KremaSettings::ZoomOutDurationChanged, context, saveSettings);
@@ -219,20 +278,12 @@ void Application::migrateLegacySettings(KremaSettings *settings)
     // Control points in a file edited by hand that are incomplete or make the
     // curve rise: store what the dock makes of them, so that Settings shows the
     // same. Before Custom is first used none is set.
-    const QVector4D points(settings->zoomCurveX1(), settings->zoomCurveY1(), settings->zoomCurveX2(), settings->zoomCurveY2());
     const bool isCustom = settings->zoomShape() == static_cast<int>(ZoomCurve::Shape::Custom);
-    if (isCustom || points != QVector4D(-1, -1, -1, -1)) {
-        const ZoomCurve::Points used = zoomCurvePoints(points);
-        const auto repair = [&](double stored, double value, auto setter) {
-            if (std::abs(stored - value) > 1e-6) {
-                (settings->*setter)(value);
-                changed = true;
-            }
-        };
-        repair(settings->zoomCurveX1(), used.x1, &KremaSettings::setZoomCurveX1);
-        repair(settings->zoomCurveY1(), used.y1, &KremaSettings::setZoomCurveY1);
-        repair(settings->zoomCurveX2(), used.x2, &KremaSettings::setZoomCurveX2);
-        repair(settings->zoomCurveY2(), used.y2, &KremaSettings::setZoomCurveY2);
+    if (isCustom || !settings->zoomCurve().isEmpty()) {
+        if (const QList<int> used = zoomCurvePercent(zoomCurvePoints(settings->zoomCurve())); used != settings->zoomCurve()) {
+            settings->setZoomCurve(used);
+            changed = true;
+        }
     }
 
     // Before ZoomFollowDelay existed, the Custom zoom stayed on the pointer:

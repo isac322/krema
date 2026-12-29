@@ -15,10 +15,10 @@
 //    the app does.
 // The com.bhyoo.krema singletons are plain QML files under mocks/.
 
+#include <QList>
 #include <QQuickItem>
 #include <QStandardItemModel>
 #include <QVariantMap>
-#include <QVector4D>
 
 class KremaSettings;
 
@@ -188,7 +188,7 @@ public:
                                        int style,
                                        qreal spread,
                                        int shape,
-                                       const QVector4D &points,
+                                       const QList<int> &points,
                                        bool active,
                                        qreal cursor,
                                        qreal minEdge,

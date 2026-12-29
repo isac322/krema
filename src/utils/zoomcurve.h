@@ -78,20 +78,15 @@ public:
         , m_points(points.valid())
         , m_table(kCells + 1)
     {
-        // The height at even distances, and the area up to each of them.
-        double low = 0.0;
+        // Even steps along the curve, not of the distance: they follow it also
+        // where it is steep, and need no root to be found.
         for (std::size_t i = 0; i <= kCells; ++i) {
-            const double x = static_cast<double>(i) / kCells;
-            double high = 1.0;
-            for (int step = 0; step < 40; ++step) {
-                const double middle = (low + high) * 0.5;
-                (bezier(middle, 0.0, m_points.x1, m_points.x2, 1.0) < x ? low : high) = middle;
-            }
-            // A curve that is upright at an end has every height there.
-            const double t = i == 0 ? 0.0 : i == kCells ? 1.0 : high;
+            const double t = static_cast<double>(i) / kCells;
+            m_table[i].distance = kEnd * bezier(t, 0.0, m_points.x1, m_points.x2, 1.0);
             m_table[i].height = bezier(t, 1.0, m_points.y1, m_points.y2, 0.0);
             if (i > 0) {
-                m_table[i].area = m_table[i - 1].area + (m_table[i - 1].height + m_table[i].height) * 0.5 * kCellWidth;
+                const Sample &last = m_table[i - 1];
+                m_table[i].area = last.area + (last.height + m_table[i].height) * 0.5 * (m_table[i].distance - last.distance);
             }
         }
     }
@@ -170,7 +165,7 @@ public:
                 const auto [cell, part] = cellAt(u);
                 const Sample &from = m_table[cell];
                 const Sample &to = m_table[cell + 1];
-                share = (from.area + (from.height + std::lerp(from.height, to.height, part)) * 0.5 * part * kCellWidth) / sideArea();
+                share = (from.area + (from.height + std::lerp(from.height, to.height, part)) * 0.5 * (u - from.distance)) / sideArea();
             }
         }
         return std::copysign(share, distance);
@@ -231,10 +226,10 @@ public:
     }
 
 private:
-    static constexpr std::size_t kCells = 256;
-    static constexpr double kCellWidth = kEnd / kCells;
+    static constexpr std::size_t kCells = 512;
 
     struct Sample {
+        double distance = 0.0;
         double height = 0.0;
         double area = 0.0;
     };
@@ -243,11 +238,12 @@ private:
         double part;
     };
 
-    [[nodiscard]] static Place cellAt(double distance)
+    [[nodiscard]] Place cellAt(double distance) const
     {
-        const double at = distance / kCellWidth;
-        const std::size_t cell = std::min(static_cast<std::size_t>(at), kCells - 1);
-        return {cell, at - static_cast<double>(cell)};
+        const auto after = std::ranges::upper_bound(m_table, distance, {}, &Sample::distance);
+        const auto cell = std::min(static_cast<std::size_t>(std::max<std::ptrdiff_t>(after - m_table.begin(), 1)) - 1, kCells - 1);
+        const double width = m_table[cell + 1].distance - m_table[cell].distance;
+        return {cell, width > 0.0 ? (distance - m_table[cell].distance) / width : 0.0};
     }
 
     [[nodiscard]] static double bezier(double t, double from, double first, double second, double to)

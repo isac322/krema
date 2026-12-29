@@ -14,15 +14,15 @@ import com.bhyoo.krema 1.0
 Item {
     id: root
 
-    /// x1, y1, x2, y2: see krema::ZoomCurve::Points.
-    property vector4d points
+    /// x1, y1, x2, y2 in percent: see krema::ZoomCurve::Points.
+    property list<int> points
     property real spread: 1.2
     /// The user moved a point.
-    signal pointsPicked(vector4d points)
+    signal pointsPicked(var points)
 
     readonly property bool dragging: inner.dragging || outer.dragging
     // Where a drag started: a point that was taken along returns with it.
-    property vector4d _pressed
+    property var _pressed: []
 
     readonly property real _knobRoom: Kirigami.Units.gridUnit
     readonly property real _iconRoom: Kirigami.Units.gridUnit * 2.75
@@ -34,18 +34,18 @@ Item {
     readonly property real _iconsInReach: SettingsWindow.zoomCurveDistance(0.001, 2, points) * spread
 
     function _at(x, y, side) {
-        return Qt.point(_center + side * x * _reach, _base - y * (_base - _top))
+        return Qt.point(_center + side * x / 100 * _reach, _base - y / 100 * (_base - _top))
     }
 
     // The curve must not rise away from the pointer: the point that is moved
     // takes the other one along.
     function _pickInner(x, y) {
-        const other = dragging ? _pressed.w : points.w
-        pointsPicked(Qt.vector4d(x, y, points.z, Math.min(other, y)))
+        const other = dragging ? _pressed[3] : points[3]
+        pointsPicked([x, y, points[2], Math.min(other, y)])
     }
     function _pickOuter(x, y) {
-        const other = dragging ? _pressed.y : points.y
-        pointsPicked(Qt.vector4d(points.x, Math.max(other, y), x, y))
+        const other = dragging ? _pressed[1] : points[1]
+        pointsPicked([points[0], Math.max(other, y), x, y])
     }
 
     implicitHeight: Kirigami.Units.gridUnit * 13
@@ -163,9 +163,9 @@ Item {
 
     CurvePoint {
         id: outer
-        pointX: root.points.z
-        pointY: root.points.w
-        end: root._at(1, 0, 1)
+        pointX: root.points[2]
+        pointY: root.points[3]
+        end: root._at(100, 0, 1)
         distanceName: i18n("Outer point: distance")
         sizeName: i18n("Outer point: size")
         distanceKey: "zoomCurveX2"
@@ -174,9 +174,9 @@ Item {
     }
     CurvePoint {
         id: inner
-        pointX: root.points.x
-        pointY: root.points.y
-        end: root._at(0, 1, 1)
+        pointX: root.points[0]
+        pointY: root.points[1]
+        end: root._at(0, 100, 1)
         distanceName: i18n("Inner point: distance")
         sizeName: i18n("Inner point: size")
         distanceKey: "zoomCurveX1"
@@ -189,8 +189,8 @@ Item {
     component CurvePoint: Item {
         id: point
 
-        required property real pointX
-        required property real pointY
+        required property int pointX
+        required property int pointY
         /// The end of the curve this point belongs to.
         required property point end
         required property string distanceName
@@ -215,9 +215,10 @@ Item {
             anchors.fill: parent
             settingName: point.distanceName
             currentValue: point.pointX
-            stepSize: 0.01
+            maximumValue: 100
+            stepSize: 1
             exactKey: point.distanceKey
-            exactText: i18nc("@label percentage", "%1%", Math.round(currentValue * 100))
+            exactText: i18nc("@label percentage", "%1%", currentValue)
             verticalKeys: sizeControl
             onRequested: value => point.picked(value, point.pointY)
         }
@@ -226,9 +227,10 @@ Item {
             anchors.fill: parent
             settingName: point.sizeName
             currentValue: point.pointY
-            stepSize: 0.01
+            maximumValue: 100
+            stepSize: 1
             exactKey: point.sizeKey
-            exactText: i18nc("@label percentage", "%1%", Math.round(currentValue * 100))
+            exactText: i18nc("@label percentage", "%1%", currentValue)
             horizontalKeys: distanceControl
             onRequested: value => point.picked(point.pointX, value)
             // This one has the focus during a drag, so Escape reaches it
@@ -282,7 +284,7 @@ Item {
                 pressedAt = mapToItem(root, mouse.x, mouse.y)
                 offset = Qt.point(pressedAt.x - point.place.x, pressedAt.y - point.place.y)
                 moved = false
-                root._pressed = root.points
+                root._pressed = Array.from(root.points)
                 distanceControl.beginDrag()
                 sizeControl.beginDrag()
             }
@@ -296,8 +298,8 @@ Item {
                     return
                 }
                 moved = true
-                const x = (at.x - offset.x - root._center) / root._reach
-                const y = (root._base - at.y + offset.y) / (root._base - root._top)
+                const x = 100 * (at.x - offset.x - root._center) / root._reach
+                const y = 100 * (root._base - at.y + offset.y) / (root._base - root._top)
                 point.picked(distanceControl.snapped(x), sizeControl.snapped(y))
             }
             onReleased: letGo()

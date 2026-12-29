@@ -74,33 +74,8 @@
       <max>3</max>
     </entry>
 
-    <!-- Control points of the Custom shape: a cubic Bezier curve from the full zoom at the pointer (0, 1) to none at the end of the reach (1, 0) -->
-    <entry name="ZoomCurveX1" type="Double">
-      <label>Distance of the inner control point from the pointer; -1: not set yet</label>
-      <default>-1.0</default>
-      <min>-1.0</min>
-      <max>1.0</max>
-    </entry>
-
-    <entry name="ZoomCurveY1" type="Double">
-      <label>Zoom at the inner control point; -1: not set yet</label>
-      <default>-1.0</default>
-      <min>-1.0</min>
-      <max>1.0</max>
-    </entry>
-
-    <entry name="ZoomCurveX2" type="Double">
-      <label>Distance of the outer control point from the pointer; -1: not set yet</label>
-      <default>-1.0</default>
-      <min>-1.0</min>
-      <max>1.0</max>
-    </entry>
-
-    <entry name="ZoomCurveY2" type="Double">
-      <label>Zoom at the outer control point, at most ZoomCurveY1; -1: not set yet</label>
-      <default>-1.0</default>
-      <min>-1.0</min>
-      <max>1.0</max>
+    <entry name="ZoomCurve" type="IntList">
+      <label>Control points x1, y1, x2, y2 of the Custom shape in percent: a cubic Bezier curve from the full zoom at the pointer (0, 100) to none at the end of the reach (100, 0), with y2 at most y1. Empty: not set yet</label>
     </entry>
 
     <entry name="ZoomAnimationPreset" type="Int">

@@ -30,6 +30,7 @@
 #include "shell/settingshistory.h"
 #include "shell/settingswindow.h"
 #include "style/backgroundstyle.h"
+#include "utils/dragmovefilter.h"
 #include "utils/surfacegeometry.h"
 
 #include "config/screensettings.h"
@@ -61,7 +62,6 @@
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTest>
-#include <QVector4D>
 #include <QtQml>
 
 #include <algorithm>
@@ -1875,14 +1875,6 @@ static bool posesAtRest(QQuickItem *page)
         kTimeoutMs);
 }
 
-static void setZoomPoints(KremaSettings *settings, const QVector4D &points)
-{
-    settings->setZoomCurveX1(points.x());
-    settings->setZoomCurveY1(points.y());
-    settings->setZoomCurveX2(points.z());
-    settings->setZoomCurveY2(points.w());
-}
-
 // The narrowest and widest spread at the smallest and highest zoom: the
 // pictures fit their tiles, the hero dock and its handles fit the stage, the
 // handles touch the dock as it is drawn and none covers another.
@@ -1903,7 +1895,7 @@ TEST_CASE("Size & Zoom pictures stay whole and their handles apart at the extrem
         settings->setZoomStyle(style);
         settings->setZoomSpreadFactor(spread);
         settings->setZoomShape(shape);
-        setZoomPoints(settings, {-1, -1, -1, -1});
+        settings->setZoomCurve({});
         settings->setEdge(edge);
     });
 
@@ -1940,17 +1932,17 @@ TEST_CASE("Size & Zoom pictures stay whole and their handles apart at the extrem
         return item->mapRectToScene(QRectF(0, 0, item->width(), item->height()));
     };
     for (int edge : {0, 1, 2, 3}) {
-        for (const auto &[zoom, spread, shape, points] : {std::tuple{1.05, 0.6, 0, QVector4D()},
-                                                          std::tuple{8.0, 0.6, 0, QVector4D()},
-                                                          std::tuple{8.0, 2.4, 0, QVector4D()},
-                                                          std::tuple{8.0, 2.4, 1, QVector4D()},
-                                                          std::tuple{1.05, 0.6, 3, QVector4D(0, 0, 0, 0)},
-                                                          std::tuple{8.0, 2.4, 3, QVector4D(1, 1, 1, 1)}}) {
+        for (const auto &[zoom, spread, shape, points] : {std::tuple{1.05, 0.6, 0, QList<int>{}},
+                                                          std::tuple{8.0, 0.6, 0, QList<int>{}},
+                                                          std::tuple{8.0, 2.4, 0, QList<int>{}},
+                                                          std::tuple{8.0, 2.4, 1, QList<int>{}},
+                                                          std::tuple{1.05, 0.6, 3, QList<int>{0, 0, 0, 0}},
+                                                          std::tuple{8.0, 2.4, 3, QList<int>{100, 100, 100, 100}}}) {
             for (const auto &[iconSize, spacing] : {std::pair{24, 0}, std::pair{24, 64}, std::pair{96, 0}, std::pair{96, 64}}) {
                 settings->setEdge(edge);
                 settings->setMaxZoomFactor(zoom);
                 settings->setZoomSpreadFactor(spread);
-                setZoomPoints(settings, points);
+                settings->setZoomCurve(points);
                 settings->setZoomShape(shape);
                 settings->setIconSize(iconSize);
                 settings->setIconSpacing(spacing);
@@ -2102,6 +2094,131 @@ TEST_CASE("The fine-tuning of the zoom unfolds when something in it matters", "[
     fineTuning()->setProperty("expanded", false);
     QMetaObject::invokeMethod(dialog, "undoChange");
     CHECK(QTest::qWaitFor(isOpen, kTimeoutMs));
+    closeSettings();
+}
+
+namespace
+{
+
+/// The moves and releases that reach a window.
+class PointerRecorder : public QWindow
+{
+public:
+    QList<QPair<QEvent::Type, QPoint>> seen;
+
+protected:
+    bool event(QEvent *event) override
+    {
+        if (event->type() == QEvent::MouseMove || event->type() == QEvent::MouseButtonRelease) {
+            seen.append({event->type(), static_cast<QMouseEvent *>(event)->position().toPoint()});
+        }
+        return QWindow::event(event);
+    }
+};
+
+} // namespace
+
+// A mouse reports up to 1000 moves a second; a drag changes a setting once a
+// frame, and ends where the pointer was.
+TEST_CASE("Settings takes one drag move per frame and loses none at the end", "[settings][drag]")
+{
+    PointerRecorder window;
+    new krema::DragMoveFilter(&window);
+    const auto send = [&window](QEvent::Type type, int x, Qt::MouseButton button, Qt::MouseButtons buttons) {
+        QMouseEvent event(type, QPointF(x, 1), QPointF(x, 1), button, buttons, Qt::NoModifier);
+        QCoreApplication::sendEvent(&window, &event);
+    };
+
+    // Without a button every move arrives.
+    send(QEvent::MouseMove, 1, Qt::NoButton, Qt::NoButton);
+    REQUIRE(window.seen.size() == 1);
+    window.seen.clear();
+
+    for (int x = 2; x <= 9; ++x) {
+        send(QEvent::MouseMove, x, Qt::NoButton, Qt::LeftButton);
+    }
+    CHECK(window.seen.isEmpty());
+    QEvent frame(QEvent::UpdateRequest);
+    QCoreApplication::sendEvent(&window, &frame);
+    CHECK(window.seen == QList<QPair<QEvent::Type, QPoint>>{{QEvent::MouseMove, {9, 1}}});
+    window.seen.clear();
+
+    send(QEvent::MouseMove, 10, Qt::NoButton, Qt::LeftButton);
+    send(QEvent::MouseMove, 11, Qt::NoButton, Qt::LeftButton);
+    send(QEvent::MouseButtonRelease, 11, Qt::LeftButton, Qt::NoButton);
+    CHECK(window.seen == QList<QPair<QEvent::Type, QPoint>>{{QEvent::MouseMove, {11, 1}}, {QEvent::MouseButtonRelease, {11, 1}}});
+}
+
+TEST_CASE("Zoom choices and the grabbed curve on the Size & Zoom page", "[settings][zoom]")
+{
+    auto *settings = app().settings.get();
+    const auto restore = qScopeGuard([settings, style = settings->zoomStyle(), shape = settings->zoomShape(), spread = settings->zoomSpreadFactor()] {
+        settings->setZoomStyle(style);
+        settings->setZoomShape(shape);
+        settings->setZoomSpreadFactor(spread);
+    });
+    resetTo(MultiDockManager::PrimaryOnly);
+    settings->setZoomStyle(0);
+    settings->setZoomShape(0);
+    settings->setZoomSpreadFactor(1.2);
+    openSettingsFrom(app().manager->primaryShell());
+    QPointer<QQuickWindow> dialog = settingsWindow();
+    REQUIRE(dialog);
+    QMetaObject::invokeMethod(dialog, "openModule", Q_ARG(QVariant, QStringLiteral("icons")));
+    auto *loader = dialog->findChild<QQuickItem *>(QStringLiteral("settingsPageLoader"));
+    REQUIRE(loader);
+    REQUIRE(QTest::qWaitFor(
+        [loader] {
+            return loader->property("status").toInt() == 1 /* Loader.Ready */;
+        },
+        kTimeoutMs));
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            return laidOut(dialog);
+        },
+        kTimeoutMs));
+    auto *page = loader->property("item").value<QQuickItem *>();
+    const auto preset = [page](int index) {
+        return findItem(page, [index](QQuickItem *item) {
+            const QVariant value = item->property("preset");
+            return value.isValid() && value.toInt() == index;
+        });
+    };
+    REQUIRE(preset(1));
+    REQUIRE(preset(2));
+
+    // As quick as two key presses: still two steps.
+    QMetaObject::invokeMethod(preset(1), "chosen");
+    QMetaObject::invokeMethod(preset(2), "chosen");
+    CHECK(settings->zoomSpreadFactor() == 0.6);
+    QMetaObject::invokeMethod(dialog, "undoChange");
+    CHECK(settings->zoomShape() == 1);
+    CHECK(settings->zoomSpreadFactor() == 1.5);
+    QMetaObject::invokeMethod(dialog, "undoChange");
+    CHECK(settings->zoomShape() == 0);
+    CHECK(settings->zoomSpreadFactor() == 1.2);
+
+    // Taking hold of the curve beside its handle and letting go.
+    auto *stage = page->property("stageItem").value<QQuickItem *>();
+    REQUIRE(stage);
+    auto *hero = findItem(stage, [](QQuickItem *item) {
+        return item->metaObject()->indexOfProperty("flankDepth") >= 0;
+    });
+    REQUIRE(hero);
+    auto *handle = findItem(stage, [](QQuickItem *item) {
+        return item->metaObject()->indexOfProperty("grabDepth") >= 0;
+    });
+    REQUIRE(handle);
+    const double depth = hero->property("flankDepth").toDouble() * 1.3;
+    QVariant point;
+    REQUIRE(QMetaObject::invokeMethod(hero, "curvePoint", Q_RETURN_ARG(QVariant, point), Q_ARG(QVariant, depth), Q_ARG(QVariant, -1)));
+    const QPoint at = hero->mapToScene(point.toPointF()).toPoint();
+    QTest::mouseMove(dialog, at);
+    QTest::mousePress(dialog, Qt::LeftButton, Qt::NoModifier, at);
+    CHECK(handle->property("grabDepth").toDouble() != hero->property("flankDepth").toDouble());
+    QTest::mouseRelease(dialog, Qt::LeftButton, Qt::NoModifier, at);
+    settings->setZoomShape(1);
+    CHECK(handle->property("grabDepth").toDouble() == hero->property("flankDepth").toDouble());
     closeSettings();
 }
 

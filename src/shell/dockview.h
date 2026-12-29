@@ -7,10 +7,10 @@
 #include "style/backgroundstyle.h"
 #include "utils/panelinset.h"
 
+#include <QList>
 #include <QQuickItem>
 #include <QQuickView>
 #include <QVariant>
-#include <QVector4D>
 
 #include <memory>
 
@@ -207,7 +207,7 @@ public:
                                        int style,
                                        qreal spread,
                                        int shape,
-                                       const QVector4D &points,
+                                       const QList<int> &points,
                                        bool active,
                                        qreal cursor,
                                        qreal minEdge,

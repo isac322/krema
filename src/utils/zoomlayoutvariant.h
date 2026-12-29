@@ -5,28 +5,37 @@
 
 #include "zoomcalculator.h"
 
+#include <QList>
 #include <QVariantList>
 #include <QVariantMap>
-#include <QVector4D>
 
 namespace krema
 {
 
-/// The control points of the ZoomCurveX1, Y1, X2 and Y2 settings. Without all
-/// four, those closest to Bell.
-[[nodiscard]] inline ZoomCurve::Points zoomCurvePoints(const QVector4D &points)
+/// The control points of the ZoomCurve setting, which holds x1, y1, x2, y2 in
+/// percent. Without all four, those closest to Bell.
+[[nodiscard]] inline ZoomCurve::Points zoomCurvePoints(const QList<int> &percent)
 {
-    if (points.x() < 0 || points.y() < 0 || points.z() < 0 || points.w() < 0) {
+    if (percent.size() != 4) {
         return {0.35, 0.9, 0.36, 0.05};
     }
-    return ZoomCurve::Points{points.x(), points.y(), points.z(), points.w()}.valid();
+    return ZoomCurve::Points{percent[0] / 100.0, percent[1] / 100.0, percent[2] / 100.0, percent[3] / 100.0}.valid();
 }
 
-/// The zoom curve of the ZoomShape and ZoomCurveX1 to Y2 settings; unknown
+/// The ZoomCurve setting for control points.
+[[nodiscard]] inline QList<int> zoomCurvePercent(const ZoomCurve::Points &points)
+{
+    const auto percent = [](double value) {
+        return static_cast<int>(std::lround(value * 100.0));
+    };
+    return {percent(points.x1), percent(points.y1), percent(points.x2), percent(points.y2)};
+}
+
+/// The zoom curve of the ZoomShape and ZoomCurve settings; unknown
 /// shapes fall back to Bell. The last Custom curve is kept, because the layout
 /// asks for it in every frame and making its table takes longer than that. For
 /// the GUI thread.
-[[nodiscard]] inline const ZoomCurve &zoomCurveFor(int shape, const QVector4D &points)
+[[nodiscard]] inline const ZoomCurve &zoomCurveFor(int shape, const QList<int> &points)
 {
     static const std::array named{ZoomCurve(ZoomCurve::Shape::Bell), ZoomCurve(ZoomCurve::Shape::Dome), ZoomCurve(ZoomCurve::Shape::Straight)};
     if (shape != static_cast<int>(ZoomCurve::Shape::Custom)) {
@@ -63,7 +72,7 @@ namespace krema
                                                    int style,
                                                    qreal spread,
                                                    int shape,
-                                                   const QVector4D &points,
+                                                   const QList<int> &points,
                                                    bool active,
                                                    qreal cursor,
                                                    qreal minEdge,

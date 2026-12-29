@@ -281,6 +281,25 @@ def test_ctx001_right_click_opens_native_menu_at_the_item(krema: Krema, apps: Te
     assert krema.item("Alpha") is not None
 
 
+@pytest.mark.parametrize(
+    "edge",
+    [
+        pytest.param(edge, id=name, marks=pytest.mark.kremarc({"PinnedLaunchers": [], "VisibilityMode": config.ALWAYS_VISIBLE, "ReserveScreenSpace": False, "Edge": edge}))
+        for name, edge in (("top", config.EDGE_TOP), ("bottom", config.EDGE_BOTTOM), ("left", config.EDGE_LEFT), ("right", config.EDGE_RIGHT))
+    ],
+)
+def test_ctx001_menu_opens_at_the_pointer(krema: Krema, apps: TestWindows, edge: int) -> None:
+    """With no reserved strip to stay out of, a corner of the menu is at the
+    pointer; slid into the screen instead it would cover the clicked icon."""
+    apps.open("Alpha")
+    krema.wait_for_item("Alpha")
+    menu = Rect(*krema.open_context_menu("Alpha").client_geometry)
+    x, y = inp.pointer_position()
+    assert min(abs(menu.x - x), abs(menu.x + menu.width - x)) <= 3, f"menu {menu} not beside the pointer {(x, y)}"
+    assert min(abs(menu.y - y), abs(menu.y + menu.height - y)) <= 3, f"menu {menu} not above or below the pointer {(x, y)}"
+    inp.key("Escape")
+
+
 def test_ctx010_about_krema_is_the_second_dock_entry(krema: Krema, apps: TestWindows) -> None:
     apps.open("Alpha")
     krema.open_dock_context_menu()

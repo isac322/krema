@@ -77,6 +77,8 @@ entries with the keyboard (Down/Return) or by position on a screenshot.
 
 **Expected:**
 - Native KDE context menu appears (QMenu / Breeze styled)
+- A corner of the menu is at the pointer, on every edge. Where the dock reserves
+  screen space, KWin keeps the menu out of it, next to the panel
 - Menu header shows app name
 - Menu items (top to bottom), in the order of Plasma's task manager: AppName,
   [Windows of a group], [Recent Files], [the app's .desktop actions, see
@@ -88,7 +90,7 @@ entries with the keyboard (Down/Return) or by position on a screenshot.
 - About Krema, Quit, and Quit Krema never appear in an application's menu
 
 **Verification:** screenshot only (menu visible with expected entries)
-**Automated:** tests/appium/test_04_context_menu.py::test_ctx001_right_click_opens_native_menu_at_the_item (QMenu is outside AT-SPI). tests/integration/test_settings_lifecycle.cpp [context-menu] checks that the menu of a launcher ends with Krema Settings... and have no other dock-wide action.
+**Automated:** tests/appium/test_04_context_menu.py::test_ctx001_right_click_opens_native_menu_at_the_item (QMenu is outside AT-SPI), ::test_ctx001_menu_opens_at_the_pointer (four edges). tests/integration/test_settings_lifecycle.cpp [context-menu] checks that the menu of a launcher ends with Krema Settings... and have no other dock-wide action.
 
 ---
 

@@ -510,6 +510,12 @@ void DockContextMenu::showForDock()
 
 void DockContextMenu::popup(QMenu *menu, const QPoint &pos, const std::function<bool()> &isCurrent, const std::function<void(const Step &)> &fill)
 {
+    // Qt only lets the compositor slide a context menu into the screen. At the
+    // edge a dock sits on, that puts it over the icon, wherever the pointer is.
+    // Flipped to the other side of the pointer it opens there: the sum is
+    // xdg_positioner's slide_x, slide_y, flip_x and flip_y.
+    menu->winId();
+    menu->windowHandle()->setProperty("_q_waylandPopupConstraintAdjustment", 1u | 2u | 4u | 8u);
     // Open before popup(): the popup grab makes QtWayland send the dock a
     // synthetic leave, which QML must already see as part of the menu hold.
     // Also drives the interaction lock (dock stays visible while menu is open).

@@ -13,6 +13,8 @@ ColumnLayout {
     id: group
 
     property string title
+    /// A quiet word beside the title.
+    property string note
     property string description
     property bool flat: false
     default property alias content: column.data
@@ -33,9 +35,20 @@ ColumnLayout {
         visible: text.length > 0
         text: group.title
         wrapMode: Text.Wrap
+        rightPadding: noteLabel.visible ? noteLabel.width + Kirigami.Units.largeSpacing : 0
         font.weight: Font.DemiBold
         color: group.enabled ? Kirigami.Theme.textColor : group._fadedColor
         Accessible.role: Accessible.Heading
+
+        QQC2.Label {
+            id: noteLabel
+            anchors.right: parent.right
+            anchors.baseline: parent.baseline
+            visible: text.length > 0
+            text: group.note
+            font: Kirigami.Theme.smallFont
+            color: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.7)
+        }
     }
 
     QQC2.Label {

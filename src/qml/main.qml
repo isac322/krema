@@ -2033,7 +2033,7 @@ Item {
                 root.taskZoneBoundary < 0 ? -1 : root.taskZoneBoundary + root._leadingSlots, root.taskZoneGap,
                 0, DockView.isVertical ? height : width,
                 1.0 + (root._maxZoomFactor - 1.0) * amount,
-                zoomStyle, DockSettings.zoomSpreadFactor,
+                zoomStyle, DockSettings.zoomSpreadFactor, DockSettings.zoomShape, DockSettings.zoomCurve,
                 amount > 0,
                 cursor, _minZoomEdge, _maxZoomEdge,
                 root.restBoundary < 0 ? -1 : root.restBoundary + root._leadingSlots, root.restGap)
@@ -2042,7 +2042,7 @@ Item {
         // 1 + spread * sqrt(pi) icons at full zoom (see computeDockZoom). Tells
         // from rest geometry alone that indicators need not follow the zoom.
         readonly property bool _zoomMakesRoom: zoomStyle === 0
-            && root._maxZoomFactor <= 2 && DockSettings.zoomSpreadFactor === 1.2
+            && root._maxZoomFactor <= 2 && DockSettings.zoomSpreadFactor === 1.2 && DockSettings.zoomShape === 0
             && (DockView.isVertical ? root.height - height : root.width - width)
                 >= 3.2 * root._iconSize * (root._maxZoomFactor - 1.0)
         /// DockItem.indicatorPitch of a zoom slot: the distance to the closest

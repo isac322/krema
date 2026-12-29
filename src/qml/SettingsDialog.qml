@@ -132,9 +132,14 @@ Kirigami.AbstractApplicationWindow {
                     words: [i18n("Keep their size"), i18n("Shrink to fit the screen"),
                         i18nc("search keywords", "full, crowded, long, overflow, cut off, automatic icon size")] },
                 { name: i18n("Zoom factor"), keys: ["MaxZoomFactor"], words: [i18nc("search keywords", "magnification, magnify, hover, enlarge")] },
-                { name: i18n("Zoom style"), keys: ["ZoomStyle"],
+                { name: i18n("Zoom style"), keys: [],
+                    words: [i18n("Krema"), i18n("Like macOS"), i18n("One at a time"), i18nc("search keywords", "preset, fisheye")] },
+                { name: i18n("Curve"), keys: ["ZoomShape", "ZoomCurve"],
+                    words: [i18n("Fine-tune the curve"), i18n("Bell"), i18n("Dome"), i18n("Straight"), i18n("Custom"),
+                        i18nc("search keywords", "zoom shape, bezier, cosine, gaussian, linear, wave, control points")] },
+                { name: i18n("Making room"), keys: ["ZoomStyle"],
                     words: [i18n("Neighbors move aside"), i18n("Icons overlap"), i18nc("search keywords", "parabolic, in place, magnification")] },
-                { name: i18n("Zoom spread"), keys: ["ZoomSpreadFactor"],
+                { name: i18n("Zoom spread"), control: i18n("Spread"), keys: ["ZoomSpreadFactor"],
                     words: [i18nc("search keywords", "curve, wave, width, reach, range, neighbors, narrow, wide")] },
                 { name: i18n("Zoom animation"), keys: ["ZoomAnimationPreset", "ZoomInDuration", "ZoomOutDuration", "ZoomInEasing", "ZoomOutEasing", "ZoomFollowDelay"],
                     words: [i18n("Natural"), i18n("Quick"), i18n("Relaxed"), i18n("Instant"), i18n("Custom"), i18n("Zoom-in duration"),
@@ -461,6 +466,7 @@ Kirigami.AbstractApplicationWindow {
     function stepHistory(keys, step) {
         const module = moduleForKeys(keys);
         if (!module || module.moduleId === currentModule) {
+            contentLoader.item?.historyStepping(keys);
             step();
             return;
         }

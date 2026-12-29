@@ -20,10 +20,11 @@ SettingsPage {
     hint: sideDock ? i18n("Drag the corner, gap, curve or icon edge")
         : DockSettings.edge === 0 ? i18n("Drag the corner, the gap, the curve or the bottom of the big icon")
         : i18n("Drag the corner, the gap, the curve or the top of the big icon")
-    settingKeys: ["IconSize", "IconSpacing", "ShrinkToFit", "MaxZoomFactor", "ZoomStyle", "ZoomSpreadFactor", "ZoomAnimationPreset",
+    settingKeys: ["IconSize", "IconSpacing", "ShrinkToFit", "MaxZoomFactor", "ZoomStyle", "ZoomSpreadFactor", "ZoomShape",
+        "ZoomCurve", "ZoomAnimationPreset",
         "ZoomInDuration", "ZoomOutDuration", "ZoomInEasing", "ZoomOutEasing", "ZoomFollowDelay"]
 
-    hiddenSettingHints: ({ [i18n("Zoom spread")]: { group: i18n("Zoom factor"), text: i18n("Turn on zoom to edit") } })
+    hiddenSettingHints: ({})
 
     readonly property ZoomAnimationProfile zoomProfile: ZoomAnimationProfile {}
     /// The screens that zoom by a factor of their own, the strongest first.
@@ -38,6 +39,113 @@ SettingsPage {
         ? i18nc("@info %1 is a list of screens", "Not shown: the own zoom of %1", SettingsWindow.zoomOverrides.map(screen => screen.name).join(", "))
         : ""
     readonly property bool zoomCustom: DockSettings.zoomAnimationPreset === zoomProfile.customPreset
+    readonly property int zoomShape: DockSettings.zoomShape
+    /// The control points of Custom in percent; empty before its first use.
+    readonly property list<int> zoomPoints: DockSettings.zoomCurve
+    readonly property bool hasZoomPoints: zoomPoints.length === 4
+    /// Zooms to start from. They are recognised by their values, so changing
+    /// one of these leaves the preset. The second reaches 3 icons to each
+    /// side, as in the macOS Dock.
+    readonly property var zoomPresets: [
+        { style: 0, shape: 0, spread: 1.2 },
+        { style: 0, shape: 1, spread: 1.5 },
+        { style: 0, shape: 0, spread: 0.6 }
+    ]
+    readonly property int zoomPreset: zoomPresets.findIndex(preset => preset.style === DockSettings.zoomStyle
+        && preset.shape === zoomShape && Math.abs(preset.spread - DockSettings.zoomSpreadFactor) < 0.005)
+    /// Rows of the inspector for the control points: percent of the reach and
+    /// of the zoom.
+    readonly property var curveValues: [
+        curveValue(innerDistance, i18n("Inner point: distance")),
+        curveValue(innerSize, i18n("Inner point: size")),
+        curveValue(outerDistance, i18n("Outer point: distance")),
+        curveValue(outerSize, i18n("Outer point: size"))
+    ]
+    function curveValue(number, label) {
+        return { key: number.key, target: number, property: "value", label: label, from: 0, to: 100, step: 1, decimals: 0, scale: 1,
+            suffix: i18n("%"), enabled: zoomEnabled, disabledReason: i18n("Turn on zoom to edit") }
+    }
+
+    /// One number of the control points for the inspector.
+    component CurveNumber: QtObject {
+        id: number
+        required property int index
+        required property string key
+        property int value: page.zoomPoints[index] ?? 0
+        onValueChanged: {
+            if (page.hasZoomPoints && value !== page.zoomPoints[index]) {
+                const points = Array.from(page.zoomPoints)
+                // The curve never rises: the outer size stops at the inner.
+                points[index] = index === 1 ? Math.max(value, points[3]) : index === 3 ? Math.min(value, points[1]) : value
+                DockSettings.zoomCurve = points
+                value = Qt.binding(() => page.zoomPoints[number.index] ?? 0)
+            }
+        }
+    }
+    CurveNumber { id: innerDistance; index: 0; key: "zoomCurveX1" }
+    CurveNumber { id: innerSize; index: 1; key: "zoomCurveY1" }
+    CurveNumber { id: outerDistance; index: 2; key: "zoomCurveX2" }
+    CurveNumber { id: outerSize; index: 3; key: "zoomCurveY2" }
+
+    /// A point of the Custom curve is being dragged.
+    property bool pointsDragged: false
+
+    /// The points once no drag moves them, for the pictures around the stage.
+    /// All of them together cost more than a frame has.
+    /// Not a Binding with `when`: Qt 6.9.1 (openSUSE Leap 16.0) reads a list of
+    /// numbers there as a list of objects and crashes. Qt 6.9.3 does not.
+    property list<int> settledPoints
+    function _settlePoints() {
+        if (!pointsDragged) {
+            settledPoints = zoomPoints
+        }
+    }
+    onZoomPointsChanged: _settlePoints()
+    onPointsDraggedChanged: _settlePoints()
+
+    /// Points for a curve of @p shape. Only Custom uses them, and only what
+    /// draws it follows them.
+    function pointsOf(shape) {
+        return shape === 3 ? zoomPoints : []
+    }
+
+    // The first Custom curve is the one that was there; after that, the last.
+    function chooseCustom() {
+        if (zoomShape !== 3 && !hasZoomPoints) {
+            DockSettings.zoomCurve = SettingsWindow.fittedZoomPoints(zoomShape, DockSettings.iconSize, DockSettings.iconSpacing)
+        }
+        DockSettings.zoomShape = 3
+    }
+
+    // --- When the fine-tuning opens by itself ---
+    Component.onCompleted: {
+        if (zoomPreset < 0 && zoomEnabled) {
+            fineTuning.openAtOnce()
+        }
+    }
+    // A preset is several settings, written one after the other.
+    onZoomPresetChanged: Qt.callLater(_showOwnZoom)
+    function _showOwnZoom() {
+        if (zoomPreset < 0) {
+            fineTuning.expanded = true
+        }
+    }
+    onHighlightRequested: name => {
+        if ([i18n("Curve"), i18n("Spread"), i18n("Making room")].includes(name)) {
+            fineTuning.openAtOnce()
+        }
+    }
+    onHistoryStepping: keys => {
+        const inside = ["ZoomStyle", "ZoomSpreadFactor", "ZoomShape", "ZoomCurve"]
+        // A step from one preset to another shows on the cards.
+        const before = zoomPreset
+        Qt.callLater(() => {
+            if (keys.some(key => inside.includes(key)) && (before < 0 || page.zoomPreset < 0)) {
+                fineTuning.expanded = true
+            }
+        })
+    }
+
     /// Zoom played by the animation tiles: at least clearly visible, and at
     /// most as strong as leaves something to see of the resting icon.
     readonly property real sampleZoom: Math.max(1.5, Math.min(DockSettings.maxZoomFactor, 3))
@@ -57,6 +165,7 @@ SettingsPage {
         { key: "iconSpacing", label: i18n("Icon spacing"), from: 0, to: 64, step: 1, decimals: 0, scale: 1, suffix: i18n("px") },
         { key: "maxZoomFactor", label: i18n("Zoom factor"), from: 1.0, to: SettingsWindow.highestZoomFactor, step: 0.05, decimals: 2, scale: 1, suffix: i18nc("@label multiplication sign after a factor", "×") },
         { key: "zoomSpreadFactor", label: i18n("Zoom spread"), from: 0.6, to: 2.4, step: 0.05, decimals: 2, scale: 1, suffix: i18nc("@label unit, a width measured in icons", "icons"), enabled: zoomEnabled, disabledReason: i18n("Turn on zoom to edit") },
+        ...(zoomShape === 3 ? curveValues : []),
         { key: "zoomInDuration", label: i18n("Zoom-in duration"), from: 0, to: 1000, step: 10, decimals: 0, scale: 1, suffix: i18n("ms"), enabled: zoomEnabled && zoomCustom, disabledReason: durationHint },
         { key: "zoomOutDuration", label: i18n("Zoom-out duration"), from: 0, to: 1000, step: 10, decimals: 0, scale: 1, suffix: i18n("ms"), enabled: zoomEnabled && zoomCustom, disabledReason: durationHint },
         { key: "zoomFollowDelay", label: i18n("Follow delay"), from: 0, to: 1000, step: 10, decimals: 0, scale: 1, suffix: i18n("ms"),
@@ -64,7 +173,7 @@ SettingsPage {
     ]
     /// Why the zoom durations cannot be edited. Without zoom the animation
     /// tiles are disabled too.
-    readonly property string durationHint: zoomEnabled ? i18n("Choose Custom to edit") : i18n("Turn on zoom to edit")
+    readonly property string durationHint: zoomEnabled ? i18n("Choose the Custom animation to edit") : i18n("Turn on zoom to edit")
 
     /// Distance of a side dock's middle from its own side in a picture `width`
     /// wide. Its real distance from the screen edge is the Position page's
@@ -178,7 +287,12 @@ SettingsPage {
                 }
                 const largest = cornerHandle.maximumValue * crownHandle.maximumValue
                 const room = Math.min(crownRoom * largest / (pad + largest + floatReal), (crownRoom - lift) * largest / (pad + largest))
-                return [eased(cornerRoom, layout.corner, largestLayout.corner, 110), eased(room, icon * zoom, largest, 110)]
+                const limits = [eased(cornerRoom, layout.corner, largestLayout.corner, 110), eased(room, icon * zoom, largest, 110)]
+                // Of a Bell the flank is always closer than the corner.
+                if (dock.zoomShape !== 0) {
+                    limits.push(eased(cornerRoom, layout.flank, largestLayout.flank, 110))
+                }
+                return limits
                     .map(limit => Math.max(0.02, limit))
             }
             // The longest dock and the widest curve, with the icons touching
@@ -210,33 +324,16 @@ SettingsPage {
 
             // --- Geometry with the front icon magnified ---
 
-            // Half the width of the zoom curve at `depth` Gaussian widths from
-            // its middle, in real pixels. Neighbours that move aside stretch
-            // the curve by the integral of the zoom.
-            function reachAt(depth, icon, gap, zoom, spread) {
-                const growth = dock.zoomStyle === 1 ? 0 : (zoom - 1) * icon / (icon + gap)
-                return icon * spread * (depth + growth * Math.sqrt(Math.PI) / 2 * erf(depth))
-            }
+            readonly property list<int> curvePoints: page.pointsOf(dock.zoomShape)
 
+            // Half the width of the zoom curve at `depth` of its own widths
+            // from its middle, in real pixels.
+            function reachAt(depth, icon, gap, zoom, spread) {
+                return SettingsWindow.zoomCurveReach(depth, icon, gap, zoom, dock.zoomStyle, spread, dock.zoomShape, curvePoints)
+            }
             // Inverse of reachAt().
             function depthAt(reach, icon, gap, zoom, spread) {
-                let low = 0
-                let high = 8
-                for (let i = 0; i < 24; ++i) {
-                    const middle = (low + high) / 2
-                    if (reachAt(middle, icon, gap, zoom, spread) < reach) {
-                        low = middle
-                    } else {
-                        high = middle
-                    }
-                }
-                return low
-            }
-
-            // Abramowitz and Stegun 7.1.25, for x >= 0; off by 2.5e-5 at most.
-            function erf(x) {
-                const t = 1 / (1 + 0.47047 * x)
-                return 1 - t * (0.3480242 + t * (-0.0958798 + t * 0.7478556)) * Math.exp(-x * x)
+                return SettingsWindow.zoomCurveDepth(reach, icon, gap, zoom, dock.zoomStyle, spread, dock.zoomShape, curvePoints)
             }
 
             // In real pixels: the zoom layout, the padding at the panel's
@@ -247,7 +344,7 @@ SettingsPage {
                 const content = dock.count * icon + (dock.count - 1) * gap
                 const cursor = front * (icon + gap) + icon / 2
                 const zoomed = SettingsWindow.zoomLayout(dock.count, 0, icon, gap, -1, 0, -pad, content + pad, zoom,
-                    dock.zoomStyle, spread, zoom > 1.0, cursor, -Infinity, Infinity)
+                    dock.zoomStyle, spread, dock.zoomShape, curvePoints, zoom > 1.0, cursor, -Infinity, Infinity)
                 // A short dock keeps the minimum length of MiniDock.restLengthReal.
                 const end = Math.max(pad, (Kirigami.Units.gridUnit * 6 - content) / 2)
                 return {
@@ -260,7 +357,9 @@ SettingsPage {
             }
 
             // Where on the curve its handle sits: at 40% of its height.
-            readonly property real flankDepth: 0.957
+            readonly property real flankDepth: SettingsWindow.zoomCurveDistance(0.4, dock.zoomShape, curvePoints)
+            // Where the curve has as good as ended.
+            readonly property real endDepth: SettingsWindow.zoomCurveDistance(0.0079, dock.zoomShape, curvePoints)
             // Handles whose centres are this far apart on one axis do not
             // cover each other's grab areas.
             readonly property real handleRoom: 34
@@ -277,7 +376,7 @@ SettingsPage {
             function flankPush(icon, gap, zoom) {
                 const narrowest = layoutFor(icon, gap, zoom, flankHandle.minimumValue)
                 const unit = fittingUnit(narrowest, icon, gap, zoom, flankHandle.minimumValue)
-                const below = Kirigami.Units.gridUnit / 2 + icon * (zoom - 1) * (1 - Math.exp(-flankDepth * flankDepth)) * unit
+                const below = Kirigami.Units.gridUnit / 2 + icon * (zoom - 1) * 0.6 * unit
                 return Math.max(0, handleRoom - narrowest.flank * unit) * crowding(below)
             }
 
@@ -287,7 +386,8 @@ SettingsPage {
             function shapeFor(icon, gap, zoom, spread) {
                 const layout = layoutFor(icon, gap, zoom, spread)
                 const zoomed = layout.zoomed
-                const unit = fittingUnit(layout, icon, gap, zoom, spread)
+                const fitting = fittingUnit(layout, icon, gap, zoom, spread)
+                const unit = heldUnit > 0 ? Math.min(heldUnit, fitting) : fitting
                 const inset = vertical ? page.sideDockCentre(width) - (icon / 2 + pad) * unit
                     : Math.max(floatReal * unit, lift)
                 const along = distance => (vertical ? layout.corner - distance : distance - layout.corner) * unit
@@ -338,6 +438,13 @@ SettingsPage {
                 }
             }
 
+            // While a point of the curve is dragged below it, the stage only
+            // gets smaller, when the dock would not fit any more: rescaling
+            // everything takes most of a frame.
+            property real heldUnit: 0
+            readonly property bool holdsUnit: page.pointsDragged
+            onHoldsUnitChanged: heldUnit = holdsUnit ? shape.unit : 0
+
             readonly property var shape: shapeFor(dock.iconSize, dock.iconSpacing, dock.maxZoomFactor, dock.zoomSpreadFactor)
 
             // How far out from the front icon the flank's handle is, in stage
@@ -349,7 +456,11 @@ SettingsPage {
             // its middle, and its point there on `side` 1, towards the corner,
             // or -1.
             function curveInset(depth) {
-                return shape.inset + (pad + dock.iconSize * (1 + (curveZoom - 1) * Math.exp(-depth * depth))) * shape.unit
+                return insetAt(SettingsWindow.zoomCurveHeight(depth, dock.zoomShape, curvePoints))
+            }
+            // The same for a height of the curve, 0 to 1.
+            function insetAt(height) {
+                return shape.inset + (pad + dock.iconSize * (1 + (curveZoom - 1) * height)) * shape.unit
             }
             function curvePoint(depth, side) {
                 const reach = reachAt(depth, dock.iconSize, dock.iconSpacing, curveZoom, dock.zoomSpreadFactor)
@@ -389,6 +500,7 @@ SettingsPage {
             function beginDrag(handle, axis, measure, write, slack = 0, detent = NaN) {
                 const slackened = value => measure(value) + slack * (value - handle.minimumValue)
                 relax.stop()
+                _pendingMove = null
                 strain = 0
                 drag = {
                     handle: handle, axis: axis, measure: slackened, write: write, slack: slack,
@@ -417,6 +529,7 @@ SettingsPage {
                 target: hero.drag?.handle ?? null
                 function onPressedChanged() {
                     if (!hero.drag.handle.pressed) {
+                        hero.followPending()
                         relax.restart()
                     }
                 }
@@ -438,12 +551,29 @@ SettingsPage {
                 return low
             }
 
+            // A held handle follows the pointer once a frame. A mouse can
+            // report 1000 moves a second, and each value rescales the stage and
+            // the dock. Letting go takes the last position.
+            property var _pendingMove: null
             function followPointer() {
-                if (!drag || !drag.handle.pressed) {
+                if (drag?.handle.pressed) {
+                    _pendingMove = { from: pointer.point.scenePressPosition, to: pointer.point.scenePosition }
+                    Window.window?.update()
+                }
+            }
+            Connections {
+                target: hero._pendingMove !== null ? hero.Window.window : null
+                function onAfterAnimating() { hero.followPending() }
+            }
+
+            function followPending() {
+                const move = _pendingMove
+                if (move === null) {
                     return
                 }
-                const from = mapFromItem(null, pointer.point.scenePressPosition)
-                const to = mapFromItem(null, pointer.point.scenePosition)
+                _pendingMove = null
+                const from = mapFromItem(null, move.from)
+                const to = mapFromItem(null, move.to)
                 const distance = drag.start + (to.x - from.x) * drag.axis.x + (to.y - from.y) * drag.axis.y
                 const atDetent = Math.abs(distance - drag.detentAt) < Kirigami.Units.gridUnit / 3
                 const step = atDetent ? Math.round((drag.detent - drag.handle.minimumValue) / drag.handle.stepSize) : stepAt(distance)
@@ -538,10 +668,18 @@ SettingsPage {
                     if (!visible) {
                         return []
                     }
-                    // 2.2 Gaussian widths: down to 1% of its height.
-                    const result = []
-                    for (let i = -44; i <= 44; ++i) {
-                        result.push(hero.curvePoint(Math.abs(i) / 20, i < 0 ? -1 : 1))
+                    const side = SettingsWindow.zoomCurveSide(hero.endDepth, 44, dock.iconSize, dock.iconSpacing, hero.curveZoom,
+                        dock.zoomStyle, dock.zoomSpreadFactor, dock.zoomShape, hero.curvePoints)
+                    // As hero.pointAt() and hero.insetAt(), which are linear.
+                    const shape = hero.shape
+                    const top = hero.pointAt(shape.crown, hero.insetAt(1))
+                    const foot = hero.pointAt(shape.crown, hero.insetAt(0))
+                    const along = hero.alongAxis.times(shape.unit)
+                    const at = (point, side) => Qt.point(foot.x + (top.x - foot.x) * point.y + along.x * side * point.x,
+                        foot.y + (top.y - foot.y) * point.y + along.y * side * point.x)
+                    const result = side.map(point => at(point, -1)).reverse()
+                    for (let i = 1; i < side.length; ++i) {
+                        result.push(at(side[i], 1))
                     }
                     return result
                 }
@@ -587,7 +725,7 @@ SettingsPage {
                     const inset = dock.edge === 1 || dock.edge === 3
                         ? hero.acrossSize - (hero.vertical ? x : y) : (hero.vertical ? x : y)
                     const depth = hero.curveDepthAt(Math.abs(along))
-                    if (depth < 0.4 || depth > 1.7) {
+                    if (depth < hero.flankDepth * 0.42 || depth > hero.endDepth * 0.77) {
                         return NaN
                     }
                     // Distance from the tangent.
@@ -616,7 +754,7 @@ SettingsPage {
                         return
                     }
                     near = true
-                    flankHandle.grabDepth = depth
+                    flankHandle.heldDepth = depth
                     flankHandle.grabSide = (hero.vertical ? hero.originAlong - mouse.y : mouse.x - hero.originAlong) > hero.shape.crown ? 1 : -1
                     flankHandle.grab()
                 }
@@ -625,7 +763,7 @@ SettingsPage {
 
                 function letGo() {
                     flankHandle.release()
-                    flankHandle.grabDepth = hero.flankDepth
+                    flankHandle.heldDepth = NaN
                     flankHandle.grabSide = -1
                 }
             }
@@ -786,7 +924,8 @@ SettingsPage {
                     hero.curveInset(hero.curveDepthAt(hero.flankReach)))
                 // Where the curve is held, see hero.reachAt(), and on which
                 // side: 1 towards the corner, else -1.
-                property real grabDepth: hero.flankDepth
+                property real heldDepth: NaN
+                readonly property real grabDepth: isNaN(heldDepth) ? hero.flankDepth : heldDepth
                 property int grabSide: -1
 
                 function write(value) {
@@ -809,8 +948,13 @@ SettingsPage {
                 valueText: page.spreadWords(DockSettings.zoomSpreadFactor)
                 onPressedChanged: {
                     if (pressed) {
-                        hero.beginDrag(flankHandle, axis, value => hero.shapeFor(dock.iconSize, dock.iconSpacing, dock.maxZoomFactor, value).unit
-                            * hero.reachAt(grabDepth, dock.iconSize, dock.iconSpacing, hero.curveZoom, value), write, 0, 1.2)
+                        const reach = value => hero.shapeFor(dock.iconSize, dock.iconSpacing, dock.maxZoomFactor, value).unit
+                            * hero.reachAt(grabDepth, dock.iconSize, dock.iconSpacing, hero.curveZoom, value)
+                        // The flank of a pointed Custom curve hardly moves
+                        // with the spread: a step stays worth some pixels.
+                        const pace = (reach(maximumValue) - reach(minimumValue)) / (maximumValue - minimumValue)
+                        const slack = dock.zoomShape === 3 ? Math.max(0, 40 - pace) : 0
+                        hero.beginDrag(flankHandle, axis, reach, write, slack, 1.2)
                     }
                 }
                 onMoved: value => {
@@ -835,49 +979,192 @@ SettingsPage {
     }
 
     // A whole dock with its middle icon magnified, on the dock's own edge and
-    // framed alike in every tile of a row: five icons, or three on a side edge.
-    component StyleTile: DesktopStage {
-        id: styleTile
-
+    // framed alike in every tile of a row. `playing` moves the zoom along the
+    // dock and back once.
+    component ZoomTile: DesktopStage {
+        id: zoomTile
         property alias zoomStyle: tileDock.zoomStyle
-        readonly property int count: page.sideDock ? 3 : 5
+        property alias zoomShape: tileDock.zoomShape
+        property alias spread: tileDock.zoomSpreadFactor
+        readonly property int neighbors: page.sideDock ? 1 : 2
+        property real zoom: 1.8
+        property bool playing: false
+        /// The longest dock of the row, which all of them make room for.
+        property real growthReal: tileDock.grownReal
+        readonly property int count: 2 * neighbors + 1
 
         anchors.fill: parent
         framed: false
         active: page.windowActive
         Accessible.ignored: true
+        onPlayingChanged: playing ? play.restart() : play.stop()
+
+        SequentialAnimation {
+            id: play
+            readonly property real middle: zoomTile.neighbors
+            onStopped: tileDock.playedSlot = NaN
+            NumberAnimation { target: tileDock; property: "playedSlot"; from: play.middle; to: play.middle - 1.5; duration: Kirigami.Units.longDuration * 2; easing.type: Easing.InOutQuad }
+            NumberAnimation { target: tileDock; property: "playedSlot"; to: play.middle + 1.5; duration: Kirigami.Units.longDuration * 4; easing.type: Easing.InOutQuad }
+            NumberAnimation { target: tileDock; property: "playedSlot"; to: play.middle; duration: Kirigami.Units.longDuration * 2; easing.type: Easing.InOutQuad }
+        }
 
         MiniDock {
             id: tileDock
 
-            // Strong enough to tell pushed from overlapped neighbours, and not
-            // so strong that the magnified icon hides them.
-            readonly property real zoom: Math.max(1.8, Math.min(DockSettings.maxZoomFactor, 3))
             /// Room for the neighbours that move aside, in real pixels.
-            readonly property real grownReal: {
-                const grown = SettingsWindow.zoomLayout(count, 0, iconSize, iconSpacing, -1, 0, 0, restLengthReal, zoom,
-                    0, zoomSpreadFactor, true, middleIndex * (iconSize + iconSpacing) + iconSize / 2, -Infinity, Infinity)
-                return grown.leadingGrowth + grown.trailingGrowth
-            }
-            readonly property real sideCentre: page.sideDockCentre(styleTile.width)
+            readonly property real grownReal: page.tileGrowth(count, zoomTile.zoom, zoomSpreadFactor, zoomShape)
+            readonly property real sideCentre: page.sideDockCentre(zoomTile.width)
 
-            apps: page.sampleApps(styleTile.count, Math.floor(styleTile.count / 2))
+            apps: page.sampleApps(zoomTile.count, zoomTile.neighbors)
             floating: false
             iconSize: 48
             iconSpacing: 4
-            maxZoomFactor: zoom
+            maxZoomFactor: zoomTile.zoom
+            zoomPoints: page.settledPoints
             badges: false
+            followsPointer: false
             hoveredIndex: tileDock.middleIndex
-            unit: Math.min((tileDock.vertical ? 0.95 * styleTile.height : 0.9 * styleTile.width)
-                    / (tileDock.restLengthReal + grownReal),
-                0.85 * (tileDock.vertical ? styleTile.width : styleTile.height)
-                    / (tileDock.iconSize * zoom + 2 * Kirigami.Units.largeSpacing))
+            unit: Math.min((tileDock.vertical ? 0.95 * zoomTile.height : 0.9 * zoomTile.width)
+                    / (tileDock.restLengthReal + zoomTile.growthReal),
+                0.85 * (tileDock.vertical ? zoomTile.width : zoomTile.height)
+                    / (tileDock.iconSize * zoomTile.zoom + 2 * Kirigami.Units.largeSpacing))
             x: (tileDock.vertical
-                ? (tileDock.edge === 2 ? sideCentre : styleTile.width - sideCentre) - styleTile.desktop.x
-                : styleTile.desktop.width / 2) - tileDock.width / 2
-            backdrop: styleTile.backdrop
-            active: styleTile.active
+                ? (tileDock.edge === 2 ? sideCentre : zoomTile.width - sideCentre) - zoomTile.desktop.x
+                : zoomTile.desktop.width / 2) - tileDock.width / 2
+            backdrop: zoomTile.backdrop
+            active: zoomTile.active
         }
+    }
+
+    // Length that a row of `count` sample icons gains when its middle one is
+    // magnified, in real pixels.
+    function tileGrowth(count, zoom, spread, shape) {
+        const grown = SettingsWindow.zoomLayout(count, 0, 48, 4, -1, 0, 0, count * 52 - 4, zoom, 0, spread, shape, shape === 3 ? settledPoints : [],
+            true, (count - 1) / 2 * 52 + 24, -Infinity, Infinity)
+        return grown.leadingGrowth + grown.trailingGrowth
+    }
+
+    component PresetCard: ChoiceCard {
+        id: presetCard
+        required property int preset
+        readonly property var values: page.zoomPresets[preset]
+
+        // As flat as the row of icons in a narrow window.
+        previewHeight: page.sideDock ? page.styleTileHeight
+            : Math.min(page.styleTileHeight, Math.max(Kirigami.Units.gridUnit * 3.5, width * 0.45))
+        badgeCorner: page.styleBadgeCorner
+        Binding { target: presetCard; property: "checked"; value: page.zoomPreset === presetCard.preset }
+        // A choice is one undo step of its own, however quickly the next one
+        // follows with the keyboard.
+        onChosen: {
+            SettingsWindow.endStep()
+            DockSettings.zoomStyle = values.style
+            DockSettings.zoomShape = values.shape
+            DockSettings.zoomSpreadFactor = values.spread
+            SettingsWindow.endStep()
+        }
+
+        ZoomTile {
+            zoomStyle: presetCard.values.style
+            zoomShape: presetCard.values.shape
+            spread: presetCard.values.spread
+            zoom: 2.2
+            growthReal: page.tileGrowth(count, zoom, page.zoomPresets[1].spread, page.zoomPresets[1].shape)
+            playing: presetCard.previewActive && page.windowActive
+        }
+    }
+
+    component CurveCard: ChoiceCard {
+        id: curveCard
+        required property int shape
+        /// Custom before it was first used shows what it would start from.
+        readonly property list<int> points: shape !== 3 ? [] : page.hasZoomPoints ? page.zoomPoints
+            : SettingsWindow.fittedZoomPoints(page.zoomShape, DockSettings.iconSize, DockSettings.iconSpacing)
+        readonly property color lineColor: checked ? Kirigami.Theme.highlightColor
+            : Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.7)
+
+        previewHeight: Kirigami.Units.gridUnit * 4
+        Binding { target: curveCard; property: "checked"; value: page.zoomShape === curveCard.shape }
+        onChosen: {
+            SettingsWindow.endStep()
+            if (shape === 3) {
+                page.chooseCustom()
+            } else {
+                DockSettings.zoomShape = shape
+            }
+            SettingsWindow.endStep()
+        }
+
+        Shape {
+            id: picture
+            // The curves as wide as they are beside each other.
+            readonly property real side: Math.min(width * 0.44, Kirigami.Units.gridUnit * 5)
+            readonly property real base: height - Kirigami.Units.largeSpacing
+            readonly property real rise: base - Kirigami.Units.largeSpacing * 1.5
+
+            function at(x, y) {
+                return Qt.point(width / 2 + x * side, base - y * rise)
+            }
+
+            anchors.fill: parent
+            preferredRendererType: Shape.CurveRenderer
+            ShapePath {
+                strokeColor: curveCard.lineColor
+                strokeWidth: 2
+                fillColor: Qt.alpha(curveCard.lineColor, 0.15)
+                capStyle: ShapePath.RoundCap
+                joinStyle: ShapePath.RoundJoin
+                PathPolyline {
+                    path: {
+                        const side = SettingsWindow.zoomCurveHeights(2.1, 48, curveCard.shape, curveCard.points)
+                        const result = []
+                        for (let i = -48; i <= 48; ++i) {
+                            result.push(picture.at(i / 48, side[Math.abs(i)]))
+                        }
+                        return result
+                    }
+                }
+            }
+            // The points that shape the Custom curve.
+            Repeater {
+                model: curveCard.shape === 3 ? [Qt.vector4d(0, 1, curveCard.points[0] / 100, curveCard.points[1] / 100),
+                                                Qt.vector4d(1, 0, curveCard.points[2] / 100, curveCard.points[3] / 100)] : []
+                Item {
+                    required property vector4d modelData
+                    readonly property real reach: 2 / 2.1
+                    readonly property point from: picture.at(modelData.x * reach, modelData.y)
+                    readonly property point to: picture.at(modelData.z * reach, modelData.w)
+
+                    Rectangle {
+                        x: parent.from.x
+                        y: parent.from.y
+                        width: Math.hypot(parent.to.x - parent.from.x, parent.to.y - parent.from.y)
+                        height: 1
+                        antialiasing: true
+                        transformOrigin: Item.Left
+                        rotation: Math.atan2(parent.to.y - parent.from.y, parent.to.x - parent.from.x) * 180 / Math.PI
+                        color: curveCard.lineColor
+                    }
+                    Rectangle {
+                        x: parent.to.x - 3.5
+                        y: parent.to.y - 3.5
+                        width: 7
+                        height: 7
+                        radius: 3.5
+                        color: Kirigami.Theme.backgroundColor
+                        border.width: 2
+                        border.color: curveCard.lineColor
+                    }
+                }
+            }
+        }
+    }
+
+    component PartLabel: QQC2.Label {
+        Layout.fillWidth: true
+        Layout.bottomMargin: Kirigami.Units.smallSpacing
+        wrapMode: Text.Wrap
+        Accessible.ignored: true
     }
 
     // A dock with more icons than its screen edge has room for, at their set
@@ -894,6 +1181,7 @@ SettingsPage {
 
         MiniDock {
             id: fullDock
+            zoomPoints: [] // it never zooms
 
             // The edge has room for two thirds of the icons at their set size.
             readonly property int shown: page.sideDock ? 9 : 15
@@ -967,6 +1255,7 @@ SettingsPage {
 
             ZoomCurveEditor.FollowSample {
                 id: motionSample
+                zoomPoints: page.settledPoints
 
                 anchors.left: parent.left
                 anchors.right: parent.right
@@ -999,41 +1288,174 @@ SettingsPage {
 
     SettingsGroup {
         title: i18n("Zoom style")
+        note: page.zoomEnabled && page.zoomPreset < 0 ? i18nc("@info the zoom matches none of the presets", "Your own") : ""
         enabled: page.zoomEnabled
 
         ChoiceRow {
             Layout.fillWidth: true
             name: i18n("Zoom style")
-            columns: 2
+            columns: 3
 
-            ChoiceCard {
-                id: parabolicCard
-                text: i18n("Neighbors move aside")
-                Accessible.name: i18n("Parabolic - neighbors move aside")
-                previewHeight: page.styleTileHeight
-                badgeCorner: page.styleBadgeCorner
-                Binding {
-                    target: parabolicCard
-                    property: "checked"
-                    value: DockSettings.zoomStyle === 0
+            PresetCard {
+                preset: 0
+                text: i18n("Krema")
+                description: i18n("Two neighbors join in")
+            }
+            PresetCard {
+                preset: 1
+                text: i18n("Like macOS")
+                description: i18n("A wide, round wave")
+            }
+            PresetCard {
+                preset: 2
+                text: i18n("One at a time")
+                description: i18n("Only the icon you point at")
+            }
+        }
+
+        Disclosure {
+            id: fineTuning
+            text: i18n("Fine-tune the curve")
+            description: i18n("Shape, spread and making room")
+            onUnfolding: page.reveal(fineTuning)
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: Kirigami.Units.smallSpacing
+
+                PartLabel { text: i18n("Curve") }
+                ChoiceRow {
+                    Layout.fillWidth: true
+                    name: i18n("Curve")
+                    columns: 4
+
+                    CurveCard { shape: 0; text: i18n("Bell") }
+                    CurveCard { shape: 1; text: i18n("Dome") }
+                    CurveCard { shape: 2; text: i18n("Straight") }
+                    CurveCard {
+                        shape: 3
+                        text: i18n("Custom")
+                        Accessible.description: i18n("A Bezier curve with two points to drag")
+                    }
                 }
-                onChosen: DockSettings.zoomStyle = 0
-                StyleTile { zoomStyle: 0 }
+
+                Item {
+                    id: pointsReveal
+                    property real shown: page.zoomShape === 3 ? 1 : 0
+                    Behavior on shown {
+                        NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic }
+                    }
+                    Layout.fillWidth: true
+                    implicitHeight: (pointsColumn.implicitHeight + pointsColumn.y) * shown
+                    visible: shown > 0
+                    opacity: shown
+                    clip: shown < 1
+
+                    ColumnLayout {
+                        id: pointsColumn
+                        y: Kirigami.Units.largeSpacing
+                        width: parent.width
+                        spacing: Kirigami.Units.smallSpacing
+
+                        ZoomShapeEditor {
+                            onDraggingChanged: page.pointsDragged = dragging
+                            Layout.fillWidth: true
+                            enabled: page.zoomShape === 3 && page.zoomEnabled
+                            // None are set for a moment after undoing the first choice of Custom.
+                            points: page.hasZoomPoints ? page.zoomPoints : [35, 90, 36, 5]
+                            spread: DockSettings.zoomSpreadFactor
+                            onPointsPicked: points => DockSettings.zoomCurve = points
+                        }
+                        QQC2.Label {
+                            Layout.fillWidth: true
+                            text: i18n("Drag the two points. The other side follows.")
+                            wrapMode: Text.Wrap
+                            horizontalAlignment: Text.AlignHCenter
+                            font: Kirigami.Theme.smallFont
+                            color: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.7)
+                        }
+                    }
+                }
             }
 
-            ChoiceCard {
-                id: inPlaceCard
-                text: i18n("Icons overlap")
-                Accessible.name: i18n("In place - icons overlap")
-                previewHeight: page.styleTileHeight
-                badgeCorner: page.styleBadgeCorner
-                Binding {
-                    target: inPlaceCard
-                    property: "checked"
-                    value: DockSettings.zoomStyle === 1
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: Kirigami.Units.smallSpacing
+
+                PartLabel { text: i18n("Spread") }
+                VisualTrack {
+                    settingName: i18n("Spread")
+                    exactKey: "zoomSpreadFactor"
+                    suffix: i18nc("@label unit, a width measured in icons", "icons")
+                    value: DockSettings.zoomSpreadFactor
+                    from: 0.6
+                    to: 2.4
+                    stepSize: 0.05
+                    valueText: page.spreadWords(DockSettings.zoomSpreadFactor)
+                    startLabel: i18n("Narrow")
+                    endLabel: i18n("Very wide")
+                    onMoved: value => DockSettings.zoomSpreadFactor = Math.round(value * 100) / 100
+                    // The curve itself, wider and wider.
+                    track: Component {
+                        Shape {
+                            id: waves
+                            readonly property var centers: [0.05, 0.17, 0.335, 0.555, 0.835]
+                            preferredRendererType: Shape.CurveRenderer
+                            ShapePath {
+                                strokeWidth: -1
+                                fillColor: Qt.alpha(Kirigami.Theme.highlightColor, 0.55)
+                                PathPolyline {
+                                    path: {
+                                        // They end before the next one begins.
+                                        const side = SettingsWindow.zoomCurveHeights(2, 16, page.zoomShape, page.pointsOf(page.zoomShape))
+                                        const result = [Qt.point(0, waves.height)]
+                                        for (const center of waves.centers) {
+                                            for (let i = -16; i <= 16; ++i) {
+                                                result.push(Qt.point(waves.width * (center + i / 8 * (0.022 + 0.062 * center)),
+                                                    waves.height * (1 - 0.8 * side[Math.abs(i)])))
+                                            }
+                                        }
+                                        result.push(Qt.point(waves.width, waves.height))
+                                        return result
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
-                onChosen: DockSettings.zoomStyle = 1
-                StyleTile { zoomStyle: 1 }
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: Kirigami.Units.smallSpacing
+
+                PartLabel { text: i18n("Making room") }
+                ChoiceRow {
+                    Layout.fillWidth: true
+                    name: i18n("Making room")
+                    columns: 2
+
+                    ChoiceCard {
+                        id: parabolicCard
+                        text: i18n("Neighbors move aside")
+                        Accessible.name: i18n("Parabolic - neighbors move aside")
+                        previewHeight: page.styleTileHeight
+                        badgeCorner: page.styleBadgeCorner
+                        Binding { target: parabolicCard; property: "checked"; value: DockSettings.zoomStyle === 0 }
+                        onChosen: DockSettings.zoomStyle = 0
+                        ZoomTile { zoomStyle: 0 }
+                    }
+                    ChoiceCard {
+                        id: inPlaceCard
+                        text: i18n("Icons overlap")
+                        Accessible.name: i18n("In place - icons overlap")
+                        previewHeight: page.styleTileHeight
+                        badgeCorner: page.styleBadgeCorner
+                        Binding { target: inPlaceCard; property: "checked"; value: DockSettings.zoomStyle === 1 }
+                        onChosen: DockSettings.zoomStyle = 1
+                        ZoomTile { zoomStyle: 1 }
+                    }
+                }
             }
         }
     }
@@ -1087,6 +1509,7 @@ SettingsPage {
 
             ZoomCurveEditor {
                 id: curveEditor
+                zoomPoints: page.settledPoints
 
                 width: parent.width
                 height: implicitHeight

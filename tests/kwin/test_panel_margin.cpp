@@ -1841,6 +1841,53 @@ TEST_CASE("Floating margin animates the native dock bar on every edge", "[panel-
     }
 }
 
+// A turn asks KWin for a size in between, then for the right one. Here KWin's
+// answer to the first arrives before the second is asked for. No other answer
+// follows, and Qt gives the dock the size in between.
+TEST_CASE("A turned dock keeps its depth when KWin answers in between", "[panel-margin][edge]")
+{
+    configure(0, 8, kEdgeBottom, true, false);
+    const auto restore = qScopeGuard([] {
+        configure(1, 8);
+    });
+    for (const int side : {2, 3}) {
+        DYNAMIC_SECTION("edge " << side)
+        {
+            auto manager = startDock();
+            requireSettles(*manager, {}, "bottom", [](const Placement &p) {
+                return edgeGap(p.output, p.dockBar, kEdgeBottom) == 8;
+            });
+            auto *view = manager->primaryShell()->view();
+            for (const int edge : {side, int(kEdgeBottom)}) {
+                INFO("turned to edge " << edge);
+                view->platform()->setEdge(static_cast<krema::DockPlatform::Edge>(edge));
+                krema::commitSurfaceNow(view);
+                // KWin arranges the dock after the first one.
+                for (int i = 0; i < 2; ++i) {
+                    wl_display_roundtrip(qGuiApp->nativeInterface<QNativeInterface::QWaylandApplication>()->display());
+                }
+                view->setEdge(static_cast<krema::DockPlatform::Edge>(edge));
+                const auto depth = [edge](const QSize &size) {
+                    return edge == kEdgeBottom ? size.height() : size.width();
+                };
+                const int asked = depth(view->size());
+                const auto inPlace = [&] {
+                    const auto p = measure(*manager, {});
+                    return p && depth(p->dockFrame.size()) == asked && edgeGap(p->output, p->dockBar, edge) == 8;
+                };
+                // The size in between can still be on its way at the first match.
+                CHECK(QTest::qWaitFor(
+                    [&] {
+                        return inPlace() && holdsFor(500, inPlace);
+                    },
+                    kTimeoutMs));
+                INFO("asked for " << asked << ": " << describe(measure(*manager, {})) << ", dock " << view->width() << "x" << view->height());
+                CHECK(inPlace());
+            }
+        }
+    }
+}
+
 TEST_CASE("The shadow strength resizes the dock only from and to zero", "[panel-margin][shadow]")
 {
     auto *settings = app().settings.get();

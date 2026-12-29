@@ -3,7 +3,8 @@
 
 // A Gaussian blur of any width for the settings previews. The including shader
 // declares `backdrop`, a mipmapped sampler2D of `texels` texels, and defines
-// BLUR_TAPS and BLUR_TEXEL. `variance` is in texels.
+// BLUR_TAPS, BLUR_TEXEL and BLUR_WRAP, which says where to read for a texture
+// coordinate that can be outside. `variance` is in texels.
 //
 // A spiral of taps with the density of a Gaussian; each reads a mip whose texels
 // are BLUR_TEXEL times as wide as the blur, about a third to a half, which hides
@@ -18,7 +19,7 @@ vec3 previewBlur(vec2 uv, vec2 texels, float variance)
     vec3 sum = vec3(0.0);
     for (int i = 0; i < BLUR_TAPS; ++i) {
         float radius = sqrt(-log(1.0 - (float(i) + 0.5) / float(BLUR_TAPS)));
-        sum += textureLod(backdrop, uv + direction * radius * reach, lod).rgb;
+        sum += textureLod(backdrop, BLUR_WRAP(uv + direction * radius * reach), lod).rgb;
         direction = mat2(-0.7373688, 0.6754903, -0.6754903, -0.7373688) * direction; // golden angle
     }
     return sum / float(BLUR_TAPS);

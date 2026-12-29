@@ -11,7 +11,7 @@
     says where. The global exists while the effect is loaded.
   </description>
 
-  <interface name="krema_liquid_glass_manager_v1" version="1">
+  <interface name="krema_liquid_glass_manager_v1" version="2">
     <description summary="creates glass panels">
       The compositor removes this global when the effect is unloaded.
     </description>
@@ -33,7 +33,7 @@
     </request>
   </interface>
 
-  <interface name="krema_liquid_glass_v1" version="1">
+  <interface name="krema_liquid_glass_v1" version="2">
     <description summary="glass panel of one surface">
       The state set here is double-buffered: it applies with the next
       wl_surface.commit, together with the buffer of that commit. Requests on an
@@ -72,10 +72,10 @@
       <arg name="opacity" type="fixed"/>
     </request>
 
-    <request name="set_acrylic">
+    <request name="set_acrylic" since="2">
       <description summary="make the panel Acrylic">
         The Acrylic of Windows 11, with circular corners of the radius of the
-        panel. The tint is sRGB, 0xRRGGBB. Luminosity and color say how much of
+        panel. It takes nothing from what is beside the panel. The tint is sRGB, 0xRRGGBB. Luminosity and color say how much of
         its lightness and of its hue and saturation the panel takes. Opacity
         fades the whole panel. All three are clamped to 0..1. The later one of
         set_material and set_acrylic applies.

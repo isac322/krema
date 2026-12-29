@@ -42,8 +42,11 @@ namespace krema
 namespace
 {
 
-/// How far around the panel the glass reads; see the KWin effect.
+/// How far around the panel Liquid Glass reads; see the KWin effect.
 constexpr double s_backdropMargin = 14.0;
+/// Texels of the last pyramid level around Acrylic; see the KWin effect.
+constexpr int s_mirroredBefore = 2;
+constexpr int s_mirroredAfter = 3;
 /// How far a change of the backdrop can show in Liquid Glass: the lens reads up to
 /// 30 pixels away, and the widest blur reaches about as far.
 constexpr int s_spread = 64;
@@ -357,10 +360,10 @@ public:
     std::vector<uint64_t> modifiers;
 
     struct : Program {
-        GLint captured, pyramidOrigin, deviceScale;
+        GLint captured, mirrorEdge, pyramidOrigin, deviceScale;
     } backdropPass;
     struct : Program {
-        GLint texel, content;
+        GLint texel, content, mirrorEdge;
     } pyramidPass;
     struct : Program {
         GLint backdropSize, pyramidSize, pyramidOrigin, surface, panelBox, panelRadius, deviceScale, diffusion, light, opacity, isAcrylic, acrylicTint,
@@ -497,10 +500,12 @@ private:
         backdropPass.findColors();
         glassPass.findColors();
         backdropPass.captured = backdropPass["captured"];
+        backdropPass.mirrorEdge = backdropPass["mirrorEdge"];
         backdropPass.pyramidOrigin = backdropPass["pyramidOrigin"];
         backdropPass.deviceScale = backdropPass["deviceScale"];
         pyramidPass.texel = pyramidPass["texel"];
         pyramidPass.content = pyramidPass["content"];
+        pyramidPass.mirrorEdge = pyramidPass["mirrorEdge"];
         glassPass.backdropSize = glassPass["backdropSize"];
         glassPass.pyramidSize = glassPass["pyramidSize"];
         glassPass.pyramidOrigin = glassPass["pyramidOrigin"];
@@ -1156,7 +1161,8 @@ private:
         const QPoint dock = scaled(glass.dock.topLeft() - stream.screen.topLeft(), scale);
         const QRect surface(dock + scaled(glass.surface.topLeft(), scale), scaled(glass.surface.size(), scale));
         const QRectF panel(dock + glass.panel.topLeft() * scale, glass.panel.size() * scale);
-        const double margin = s_backdropMargin * scale;
+        const bool mirrorEdge = glass.look.acrylic.has_value();
+        const double margin = mirrorEdge ? 0 : s_backdropMargin * scale;
         // KWin limits an effect behind a window to the window, and the blur repeats
         // the edge of that.
         const QRectF reach = panel.adjusted(-margin, -margin, margin, margin) & QRectF(dock, QSizeF(glass.dock.size()) * scale);
@@ -1173,7 +1179,8 @@ private:
         // the screen while the panel grows.
         const int levels = pyramidLevels(glass.look);
         const double grid = 1 << (levels - 1);
-        const QPointF firstTexel(std::floor(area.x() / scale / grid) * grid, std::floor(area.y() / scale / grid) * grid);
+        const int before = mirrorEdge ? s_mirroredBefore : 0;
+        const QPointF firstTexel((std::floor(area.x() / scale / grid) - before) * grid, (std::floor(area.y() / scale / grid) - before) * grid);
         const QPointF pyramidOrigin = firstTexel * scale - regionPos;
         const GLuint backdrop = static_cast<Buffer *>(stream.current->user_data)->texture;
 
@@ -1181,7 +1188,7 @@ private:
         const PyramidKey key{.area = area, .captured = captured, .levels = levels};
         if (changed || m_pyramidKey != key) {
             const QRectF content(QPointF(area.x() / scale, area.y() / scale) - firstTexel, QSizeF(area.size()) / scale);
-            if (!buildPyramid(backdrop, captured.translated(-regionPos), content, pyramidOrigin, scale, levels)) {
+            if (!buildPyramid(backdrop, captured.translated(-regionPos), content, pyramidOrigin, scale, levels, mirrorEdge)) {
                 return false;
             }
             m_pyramidKey = key;
@@ -1246,9 +1253,10 @@ private:
 
     /// See drawGlass() of the KWin effect. Here the first row of every texture is
     /// the topmost.
-    bool buildPyramid(GLuint backdrop, const QRect &captured, const QRectF &content, const QPointF &origin, double scale, int levels)
+    bool buildPyramid(GLuint backdrop, const QRect &captured, const QRectF &content, const QPointF &origin, double scale, int levels, bool mirrorEdge)
     {
-        const QSize size = textureSize(m_pyramidSize, QSize(int(std::ceil(content.right())), int(std::ceil(content.bottom()))));
+        const int after = mirrorEdge ? s_mirroredAfter << (levels - 1) : 0;
+        const QSize size = textureSize(m_pyramidSize, QSize(int(std::ceil(content.right())) + after, int(std::ceil(content.bottom())) + after));
         glActiveTexture(GL_TEXTURE1);
         if (size != m_pyramidSize || levels != m_pyramidLevels) {
             m_pyramidSize = size;
@@ -1277,6 +1285,7 @@ private:
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, backdrop);
         glUniform4f(base.captured, float(captured.left()), float(captured.top()), float(captured.right()), float(captured.bottom()));
+        glUniform1i(base.mirrorEdge, mirrorEdge ? 1 : 0);
         glUniform2f(base.pyramidOrigin, float(origin.x()), float(origin.y()));
         glUniform1f(base.deviceScale, float(scale));
         base.setColors(m_conversion);
@@ -1292,6 +1301,7 @@ private:
 
         const auto &step = m_thread->pyramidPass;
         glUseProgram(step.id);
+        glUniform1i(step.mirrorEdge, mirrorEdge ? 1 : 0);
         glActiveTexture(GL_TEXTURE1);
         for (int level = 1; level < levels; ++level) {
             // Reading a level while drawing into another one of the same texture
@@ -1302,10 +1312,11 @@ private:
             glViewport(0, 0, size.width() >> level, size.height() >> level);
             const float above = float(1 << (level - 1));
             glUniform2f(step.texel, above / float(size.width()), above / float(size.height()));
-            // Centres of the outermost texels.
+            // Centres of the outermost texels, or the edges for a mirror image.
             const double texel = 1 << level;
-            const QPointF first = content.topLeft() / texel + QPointF(0.5, 0.5);
-            const QPointF last = content.bottomRight() / texel - QPointF(0.5, 0.5);
+            const QPointF inset = mirrorEdge ? QPointF() : QPointF(0.5, 0.5);
+            const QPointF first = content.topLeft() / texel + inset;
+            const QPointF last = content.bottomRight() / texel - inset;
             glUniform4f(step.content, float(first.x()), float(first.y()), float(std::max(first.x(), last.x())), float(std::max(first.y(), last.y())));
             limitTo(level);
             glDrawArrays(GL_TRIANGLES, 0, 3);

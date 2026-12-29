@@ -15,5 +15,6 @@
     <qresource prefix="/opengl">
         <file alias="liquid_glass.glsl">../../qml/shaders/liquid_glass.glsl</file>
         <file alias="acrylic.glsl">../../qml/shaders/acrylic.glsl</file>
+        <file alias="mirror.glsl">../../qml/shaders/mirror.glsl</file>
     </qresource>
 </RCC>

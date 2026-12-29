@@ -304,7 +304,7 @@ private:
         if (qstrcmp(interface, wl_compositor_interface.name) == 0) {
             self->compositor = static_cast<wl_compositor *>(wl_registry_bind(registry, name, &wl_compositor_interface, 1));
         } else if (qstrcmp(interface, krema_liquid_glass_manager_v1_interface.name) == 0) {
-            self->manager = static_cast<krema_liquid_glass_manager_v1 *>(wl_registry_bind(registry, name, &krema_liquid_glass_manager_v1_interface, 1));
+            self->manager = static_cast<krema_liquid_glass_manager_v1 *>(wl_registry_bind(registry, name, &krema_liquid_glass_manager_v1_interface, 2));
         }
     }
     static void remove(void *, wl_registry *, uint32_t)
@@ -502,6 +502,35 @@ TEST_CASE("Acrylic has the greys of Windows 11", "[kwin][glass]")
     krema_liquid_glass_v1_set_material(window.glass, KREMA_LIQUID_GLASS_V1_APPEARANCE_LIGHT, wl_fixed_from_double(0.5), wl_fixed_from_double(1));
     window.update();
     waitForGrey(window.onScreen(), panel.center(), sample.backdrop ? 229 : 38);
+    krema_liquid_glass_v1_destroy(window.glass);
+    window.update();
+}
+
+TEST_CASE("Acrylic shows nothing of what is beside it", "[kwin][glass]")
+{
+    loadGlassEffect();
+    const Backdrop backdrop(0);
+    const Globals globals(qtDisplay());
+    GlassWindow window(globals, KREMA_LIQUID_GLASS_V1_APPEARANCE_LIGHT);
+    krema_liquid_glass_v1_set_acrylic(window.glass, 0xfcfcfc, wl_fixed_from_double(0.6), wl_fixed_from_double(0), wl_fixed_from_double(1));
+    window.update();
+    const QRect panel = GlassWindow::kPanel;
+
+    // A white window that ends where the panel begins.
+    SolidWindow white(Qt::white);
+    white.resize(window.width(), 60);
+    white.showLayer(LayerShellQt::Window::LayerBottom,
+                    LayerShellQt::Window::Anchors(LayerShellQt::Window::AnchorTop) | LayerShellQt::Window::AnchorLeft,
+                    QMargins(100, 100 + panel.top() - white.height(), 0, 0));
+    const QPoint above(panel.center().x(), panel.top() - 2);
+    waitForGrey(window.onScreen(), above, 255);
+
+    const QImage image = waitForGrey(window.onScreen(), panel.center(), 151, kGrain);
+    for (const int depth : {1, 4, 12}) {
+        const QPoint point(panel.center().x(), panel.top() + depth);
+        INFO(depth << " px below the edge: " << image.pixelColor(point).name().toStdString());
+        CHECK(isGrey(image.pixelColor(point), 151, kGrain));
+    }
     krema_liquid_glass_v1_destroy(window.glass);
     window.update();
 }

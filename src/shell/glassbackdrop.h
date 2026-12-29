@@ -47,7 +47,8 @@ public:
 
     [[nodiscard]] Drawer drawer() const;
 
-    /// Whether KWin draws the glass (the global is bound).
+    /// Whether KWin draws the glass: the global is bound. Not if it is from an
+    /// earlier Krema, which KWin keeps loaded until the next login after an update.
     [[nodiscard]] bool isEffectActive() const;
 
     /// Whether @p dock uses the style; screens can differ. Null stands for the docks

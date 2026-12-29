@@ -501,8 +501,7 @@ Item {
         // what lies there; KWin's blur leaves out what shows through a
         // translucent border (computeInnerRegion() in the dock).
         readonly property real backdropMargin: refracting ? 24 * dock.unit
-            : acrylicDrawn ? 14 * dock.unit // s_backdropMargin of the KWin effect
-            : dock.borderEnabled ? -strokeWidth : 0
+            : dock.borderEnabled && !acrylicDrawn ? -strokeWidth : 0
         // At least one pixel, so the border stays visible in small previews.
         readonly property real strokeWidth: Math.max(1, dock.borderWidth * dock.unit)
 

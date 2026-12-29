@@ -141,6 +141,7 @@ private:
     struct {
         std::unique_ptr<KWin::GLShader> shader;
         int captured;
+        int mirrorEdge;
         int backdropSize;
         int pyramidSize;
         int pyramidOrigin;
@@ -152,6 +153,7 @@ private:
         std::unique_ptr<KWin::GLShader> shader;
         int texel;
         int content;
+        int mirrorEdge;
     } m_pyramidPass;
 
     struct {

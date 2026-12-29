@@ -73,7 +73,10 @@ With a still backdrop, all of them cost nothing.
 - `krema_liquid_glass_manager_v1` is a global that exists while the effect is loaded. Its arrival and removal tell Krema
   which way to draw. There is no polling and no timer.
 - `krema_liquid_glass_v1` belongs to one `wl_surface`. `set_panel` gives the geometry and the corner radius, `set_material`
-  the light or dark appearance, the diffusion and the opacity. `set_acrylic` makes the panel Acrylic instead.
+  the light or dark appearance, the diffusion and the opacity. `set_acrylic`, new in version 2, makes the panel Acrylic instead.
+- **KWin keeps the effect of an earlier Krema until the next login** after an update of the package. An unknown request would
+  end Krema's connection, so `GlassManager` does not use a global older than `GlassExtension::s_neededVersion` and Krema draws
+  itself until then. Raise it with every new request.
 - The state is double-buffered with `wl_surface.commit`, so the glass and the icons move in the same frame. In KWin this is
   `SurfaceExtension<Self, State>` (`wayland/surface.h`). The `committed` signal comes too late for it.
 - KWin hides globals by a deny-list (`wayland_server.cpp`), so every client sees this one. The effect must not trust its input.

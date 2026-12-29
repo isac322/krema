@@ -19,7 +19,7 @@ namespace krema
 
 namespace
 {
-constexpr int s_version = 1;
+constexpr int s_version = 2;
 // Beyond any output; keeps the arithmetic on hostile input small.
 constexpr double s_maxSize = 32767.0;
 }

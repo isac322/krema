@@ -26,6 +26,7 @@ layout(binding = 1) uniform sampler2D backdrop; // the panel's part, mipmapped
 // See acrylic_preview.frag.
 #define BLUR_TAPS 48
 #define BLUR_TEXEL 0.55
+#define BLUR_WRAP(uv) (uv)
 #include "preview_blur.glsl"
 
 float roundedBoxSDF(vec2 pos, vec2 halfSize, float radius)

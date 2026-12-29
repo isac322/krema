@@ -33,6 +33,7 @@ vec2 backdropUv(vec2 pos) { return 0.5 + pos * unit / backdropSize; }
 
 #define BLUR_TAPS 24
 #define BLUR_TEXEL 0.3
+#define BLUR_WRAP(uv) (uv)
 #include "preview_blur.glsl"
 
 // As wide a blur as `level` of the effect's pyramid, which has a variance of

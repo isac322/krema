@@ -29,6 +29,8 @@ layout(binding = 1) uniform sampler2D backdrop; // mipmapped
 // wallpaper stay faintly visible.
 #define BLUR_TAPS 48
 #define BLUR_TEXEL 0.55
+#include "mirror.glsl"
+#define BLUR_WRAP(uv) mirrored(uv, vec2(0.0), vec2(1.0))
 #include "preview_blur.glsl"
 #include "acrylic.glsl"
 

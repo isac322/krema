@@ -86,9 +86,18 @@ class GlassExtension : public QWaylandClientExtensionTemplate<GlassExtension, &Q
                        public QtWayland::krema_liquid_glass_manager_v1
 {
 public:
+    /// The first version that has every request Krema sends.
+    static constexpr int s_neededVersion = 2;
+
     GlassExtension()
-        : QWaylandClientExtensionTemplate(1)
+        : QWaylandClientExtensionTemplate(s_neededVersion)
     {
+        connect(this, &QWaylandClientExtension::activeChanged, this, [this] {
+            if (!isActive()) {
+                // Binding an older global has lowered it, also for the next one.
+                setVersion(s_neededVersion);
+            }
+        });
         initialize();
     }
 };
@@ -119,7 +128,7 @@ GlassManager::~GlassManager() = default;
 
 bool GlassManager::isEffectActive() const
 {
-    return m_extension && m_extension->isActive();
+    return m_extension && m_extension->isActive() && m_extension->QWaylandClientExtension::version() >= GlassExtension::s_neededVersion;
 }
 
 GlassManager::Drawer GlassManager::drawer() const

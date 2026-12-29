@@ -344,10 +344,12 @@ def _pointer_capability() -> Iterator[None]:
 
 @pytest.fixture
 def apps() -> Iterator[TestWindows]:
-    """Opens krema-test-window fixture windows; closes leftovers afterwards."""
+    """Opens krema-test-window fixture windows. Afterwards closes them and
+    every other application window, so each test starts on an empty desktop."""
     manager = TestWindows()
     yield manager
     manager.close_all()
+    manager.close_foreign()
 
 
 @pytest.fixture

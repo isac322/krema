@@ -20,6 +20,7 @@ checks on KWin screenshots (needs the OpenGL compositor, i.e. a DRM render node)
 
 from __future__ import annotations
 
+import math
 import os
 import signal
 import time
@@ -40,7 +41,7 @@ from krema_e2e.windows import TestWindow, TestWindows
 
 ICON = 48  # krema.kcfg IconSize default
 PITCH = ICON + 4  # IconSpacing default
-HOLD_MS = 450  # < the 800 ms after which a still press opens the menu
+DRAG_DISTANCE = 10  # px the pointer has to move for krema to pick an item up
 STEP_MS = 40
 PAUSE_MS = 8000  # upper bound of the mid-drag pause; the body's end cuts it short
 
@@ -75,23 +76,35 @@ def _pause(ms: int, interruptible: bool = False) -> dict:
     return {"type": "pause", "duration": int(ms), "interruptible": interruptible}
 
 
-def drag_actions(start: tuple[int, int], legs: Sequence[tuple[int, int] | int], steps: int = 8) -> list[dict]:
-    """Hover ``start``, press, hold HOLD_MS, then for each leg glide to the
-    point in ``steps`` motion events or (for an int) pause up to that many ms
-    (until :func:`dragging`'s body ends), and release at the last point."""
+def held_drag_actions(start: tuple[int, int], legs: Sequence[tuple[int, int] | int], steps: int = 8) -> list[dict]:
+    """Hover ``start``, press, then for each leg glide to the point in
+    ``steps`` motion events or (for an int) pause up to that many ms (until
+    :func:`dragging`'s body ends). The button stays down.
+
+    The motion that picks the item up follows the press without a pause: a
+    press that rests for 800 ms, also because the machine stalls, opens the
+    menu instead."""
     x, y = start
     actions = [_move(x, y - 30), _pause(100), _move(x, y), _pause(150)]
-    actions += [{"type": "pointerDown", "button": 0}, _pause(HOLD_MS)]
+    actions.append({"type": "pointerDown", "button": 0})
     pos = start
+    picked_up = False
     for leg in legs:
         if isinstance(leg, int):
             actions.append(_pause(leg, interruptible=True))
             continue
         for p in inp.line(pos, leg, steps):
-            actions += [_move(*p), _pause(STEP_MS)]
+            actions.append(_move(*p))
+            picked_up = picked_up or math.dist(start, p) > DRAG_DISTANCE
+            if picked_up:
+                actions.append(_pause(STEP_MS))
         pos = leg
-    actions.append({"type": "pointerUp", "button": 0})
     return actions
+
+
+def drag_actions(start: tuple[int, int], legs: Sequence[tuple[int, int] | int]) -> list[dict]:
+    """:func:`held_drag_actions`, then release at the last point."""
+    return [*held_drag_actions(start, legs), {"type": "pointerUp", "button": 0}]
 
 
 def _end(start: tuple[int, int], legs: Sequence[tuple[int, int] | int]) -> tuple[int, int]:
@@ -754,10 +767,8 @@ def test_dnd005_chord_release_order_preserves_window_state(
         before = fixture.observation()
         held: list[str] = []
         try:
-            inp.press("left", *start)
             held.append("left")
-            inp.run_actions(_pointer([_pause(HOLD_MS)]))
-            inp.move_path(inp.line(start, inside, 8), step_ms=STEP_MS)
+            inp.run_actions(_pointer(held_drag_actions(start, [inside])))
             wait_cursor(inside)
             krema.wait_keyboard_focus()
             inp.move_path(inp.line(inside, outside, 8), step_ms=STEP_MS)

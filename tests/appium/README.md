@@ -438,7 +438,7 @@ Tier 3 runs the Tier 2 Appium scenarios against installed distro packages.
 | PREV-005 | `test_03_preview.py::test_prev005_preview_closes_when_pointer_leaves`, `test_prev005_close_on_leave_is_delayed`, `test_prev005_preview_stays_closed_when_a_task_row_appears_while_leaving` | AT-SPI | pass |
 | PREV-006 | `test_03_preview.py::test_prev006_single_window_preview` | screenshot, AT-SPI | pass |
 | PREV-007 | `test_03_preview.py::test_prev007_opening_preview_announces_window_count` | AT-SPI event | pass |
-| QA-PREV-01 | `test_03_preview.py::test_qa_prev01_atspi_visible_popup_accepts_fast_pointer_entry` | AT-SPI, KWin, real input | pass (pre-fix failed at 33 ms; fixed 1/1) |
+| QA-PREV-01 | `test_03_preview.py::test_qa_prev01_atspi_visible_popup_accepts_fast_pointer_entry`; `tests/kwin/test_preview_setting.cpp` (ctest `krema_preview_tests`) | AT-SPI, KWin, real input | pass (pre-fix failed at 33 ms; fixed 1/1) |
 | QA-PREV-02 | `test_03_preview.py::test_qa_prev02_popup_geometry_after_a_hidden_first_read` (parameters `rect`, `element-origin`) | AT-SPI, KWin geometry/cursor, W3C element origin | pass on arm64 Fedora 44 and Leap 16.0: both new cases failed before the webdriver patch and passed after; PREV-003/005 stayed passing |
 | CTX-001 | `test_04_context_menu.py::test_ctx001_right_click_opens_native_menu_at_the_item`; native `[context-menu]` integration test checks that Krema Settings... is the only dock-wide action | KWin, native QMenu | pending after #130 |
 | CTX-010 | `test_04_context_menu.py::test_ctx010_quit_krema_is_in_the_dock_menu` (empty/running-app variants), `test_ctx010_about_krema_is_the_second_dock_entry`; native `[context-menu]` test; QML routing tests at all four edges | KWin, native QMenu, QML input | pending after #130 |
@@ -741,7 +741,7 @@ The follow-up scenario suites build on this API. All coordinates passed to
 | Name | Description |
 |---|---|
 | `krema` fixture | A started `Krema` with fresh XDG dirs. Stopped after the test. Collects failure artifacts. Fails the test if krema exited during it. |
-| `apps` fixture | `TestWindows` manager; closes leftover windows after the test. |
+| `apps` fixture | `TestWindows` manager; after the test closes leftover windows, also of applications krema started. |
 | `@pytest.mark.kremarc(settings)` | kremarc written before krema starts (format below). `{}` = krema defaults. |
 | `@pytest.mark.no_krema_autostart` | The `krema` fixture does not call `start()`. |
 | `class KremaTest` | Optional base class: sets `self.krema`/`self.apps`; the class attribute `kremarc` applies to all its tests. |
@@ -837,7 +837,7 @@ Input and UI flows:
 | `open_dock_context_menu_keyboard(timeout=5) -> kwin.Window` | Invoke Focus Dock, wait for KWin compositor keyboard focus, press Shift+F10, and wait for a new native popup. Returns its KWin window. |
 | `choose_context_menu_entry(label, entries)` | Keyboard selection (Down x position, Return) in the open menu. |
 | `context_menu_entries(pinned, is_window, has_notifications=False, desktop_actions=()) -> list[str]` (module function) | Enabled menu entries in order, mirroring `src/models/dockcontextmenu.cpp`; `desktop_actions` are the app's visible .desktop actions, listed first. |
-| `open_settings(timeout=15) -> kwin.Window` | Open the keyboard dock menu, select Settings..., and wait for the real "Settings" window. Returns its KWin window. |
+| `open_settings(timeout=60) -> kwin.Window` | Open the keyboard dock menu, select Settings..., and wait for the real "Settings" window. Returns its KWin window. |
 | `screenshot(name, area=None) -> PIL.Image.Image` | RGB screen image, also saved to `artifacts/<name of krema>/<name>.png`. With `area` only that part is captured, the rest is black, and the PNG holds only the area (see "Screenshots and previews"). |
 
 
@@ -854,7 +854,7 @@ works too, e.g. `org.kde.kwrite` to pose as KWrite (kwrite and kfind
 | Member | Description |
 |---|---|
 | `TestWindows.open(title, app_id=TEST_APP_ID, width=400, height=300, badge=None, accessible=False, color=None, timeout=10) -> TestWindow` | Start a window and wait until KWin maps it. `badge=N` emits a Unity `LauncherEntry` count for the app id. `accessible=True` puts its widgets on the AT-SPI bus. `color="red"` (any QColor name) fills the window content solidly, so screenshots can tell which window a preview thumbnail shows. |
-| `TestWindows.close(tw)`, `close_all()`, `open_windows` | `close` sends SIGTERM, `close_all` SIGKILL to all windows at once; both wait until KWin drops the windows. |
+| `TestWindows.close(tw)`, `close_all()`, `close_foreign()`, `open_windows` | `close` sends SIGTERM, `close_all` SIGKILL to all windows at once, `close_foreign` SIGKILL to the owners of all other application windows; each waits until KWin drops the windows. |
 | `TestWindows.key_presses(title=None) -> [(title, qt_key, qt_modifiers)]` | Keys the fixture windows received. A combo KWin consumed as a global shortcut does not appear. |
 | `TestWindow.title`, `app_id`, `pid`, `process`, `window`, `internal_id` | `window` is the KWin snapshot taken when the window appeared. |
 | `TestWindow.refresh() -> kwin.Window \| None`, `is_active() -> bool` | Current KWin state. |
@@ -1073,9 +1073,10 @@ AT-SPI popup and its already mapped KWin surface. It then polls `showing`,
 `visible`, and current popup extents every 5 ms without serializing the whole
 webdriver tree. As soon as those extents fit inside the surface, it enters
 the popup centre and sends one short in-popup motion without waiting for
-painted pixels. Three fresh opens must each finish entry within 190 ms of
-the first observed visibility, within the recorded visibility-to-first-frame
-race window, and stay visible for another 500 ms. This does not claim
+painted pixels. After each of three fresh opens the popup must stay visible for
+another 500 ms. Whether the pointer gets there before the popup's first frame
+depends on the machine. `tests/kwin/test_preview_setting.cpp` (ctest
+`krema_preview_tests`) holds that frame back and covers this order. This does not claim
 stationary-pointer recovery or that every timing race is eliminated.
 
 ## Investigations

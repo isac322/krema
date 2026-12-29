@@ -468,7 +468,9 @@ TEST_CASE("The menu of an app follows its layout", "[menu-layout][context-menu]"
     layout->setEnabled(QStringLiteral("krema"), false);
     CHECK(entries() == QStringList{unpin, openNew, separator, QStringLiteral("Mark && go")});
     auto *menu = openContextMenu(item);
+    QSignalSpy launched(app().manager->primaryShell()->contextMenu(), &krema::DockContextMenu::launched);
     menuAction(menu, QStringLiteral("Mark && go"))->trigger();
+    CHECK(launched.count() == 1);
     closeContextMenu(menu);
     CHECK(waitFor([&mark] {
         return QFile::exists(mark + QStringLiteral(" org.kde.konsole"));

@@ -440,11 +440,22 @@ TEST_CASE("The menu entries of a group reach the chosen window or all of them", 
             kTimeoutMs));
     }
 
+    // Commands of the user get the process of the first window, while it is open.
+    const QVariantList first = krema::firstWindow(&model(), windows);
+    CHECK(krema::windowProcess(&model(), first) == child.processId());
+
     trigger(&menu, QStringLiteral("Mi&nimize"));
     REQUIRE(QTest::qWaitFor(
         [] {
             const auto &isMinimized = krema::tasks::roles().IsMinimized;
             return windowIndex(kWindowA).data(isMinimized).toBool() && windowIndex(kWindowB).data(isMinimized).toBool();
+        },
+        kTimeoutMs));
+
+    child.kill();
+    REQUIRE(QTest::qWaitFor(
+        [&first] {
+            return krema::windowProcess(&model(), first) == 0;
         },
         kTimeoutMs));
 }

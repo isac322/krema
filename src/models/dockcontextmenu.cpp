@@ -12,6 +12,7 @@
 #include "platform/waylanddockplatform.h"
 #include "recentfiles.h"
 #include "trashundo.h"
+#include "utils/plaintexterrors.h"
 #include "windowactions.h"
 
 #include <KLocalizedString>
@@ -65,8 +66,6 @@ QMenu *createMenu(const QString &title)
     QFont boldFont = header->font();
     boldFont.setBold(true);
     header->setFont(boldFont);
-
-    menu->addSeparator();
     return menu;
 }
 
@@ -244,30 +243,36 @@ void DockContextMenu::addOwnEntry(QMenu *menu, const OwnEntry &own, const App &a
     const QIcon icon = QIcon::fromTheme(own.icon);
     const QString text = menuText(own.name, menu->fontMetrics());
     if (!own.launcher.isEmpty()) {
-        menu->addAction(icon,
-                        text,
-                        this,
-                        [launcher = own.launcher] {
-                            launchApplication(launcher);
-                        })
-            ->setEnabled(bool(launcherService(own.launcher)));
+        QAction *action = menu->addAction(icon, text, this, [this, launcher = own.launcher] {
+            launchApplication(launcher);
+            Q_EMIT launched();
+        });
+        action->setEnabled(bool(launcherService(own.launcher)));
         return;
     }
-    QString desktopId = app.service ? app.service->menuId() : QString();
-    desktopId = desktopId.isEmpty() && app.service ? QFileInfo(app.service->entryPath()).completeBaseName()
-                                                   : desktopId.chopped(desktopId.endsWith(u".desktop"_s) ? 8 : 0);
-    const qint64 pid = app.isWindow ? app.task.data(tasks::roles().AppPid).toLongLong() : 0;
+    QString desktopId;
+    if (app.service) {
+        desktopId = app.service->menuId().isEmpty() ? QFileInfo(app.service->entryPath()).fileName() : app.service->menuId();
+        desktopId.chop(desktopId.endsWith(u".desktop"_s) ? 8 : 0);
+    }
+    // Of several windows the first in the list, like Plasma for a group.
+    const QVariantList window = own.needsProcess() && app.isWindow ? firstWindow(m_model, app.windows) : QVariantList();
+    const qint64 pid = window.isEmpty() ? 0 : windowProcess(m_model, window);
     if ((own.needsApp() && desktopId.isEmpty()) || (own.needsProcess() && pid <= 0)) {
         return;
     }
     const auto arguments = own.arguments(desktopId, pid);
-    menu->addAction(icon,
-                    text,
-                    this,
-                    [arguments] {
-                        launchCommand(*arguments);
-                    })
-        ->setEnabled(arguments.has_value());
+    QAction *action = menu->addAction(icon, text, this, [this, arguments, window, pid, name = own.name] {
+        // The process may have ended while the menu was open, and its ID may be
+        // that of another one now.
+        if (pid > 0 && windowProcess(m_model, window) != pid) {
+            showPlainTextError(i18nc("@info:status %1 is a menu entry", "\"%1\" was not started: its window has closed.", name));
+        } else {
+            launchCommand(*arguments);
+        }
+        Q_EMIT launched();
+    });
+    action->setEnabled(arguments.has_value());
 }
 
 void DockContextMenu::separateParts(QMenu *menu, QList<Part> parts)
@@ -276,8 +281,12 @@ void DockContextMenu::separateParts(QMenu *menu, QList<Part> parts)
         return !part.first;
     });
     if (parts.isEmpty()) {
+        menu->addSeparator();
         addSettingsAction(menu); // a right click never does nothing
         return;
+    }
+    if (parts.constFirst().title.isEmpty()) {
+        menu->insertSeparator(parts.constFirst().first); // below the name of the app
     }
     QList<MenuLayout::Shown> shown;
     for (const Part &part : std::as_const(parts)) {
@@ -388,6 +397,7 @@ void DockContextMenu::addSettingsAction(QMenu *menu)
 void DockContextMenu::showForExtra(int index)
 {
     QMenu *menu = createMenu(m_model->items()->index(index, 0).data().toString());
+    menu->addSeparator();
     addSettingsAction(menu);
     popup(menu, QCursor::pos(), [this, id = m_model->itemId(index)]() {
         return m_model->findItem({}, {}, id) >= 0;
@@ -398,6 +408,7 @@ void DockContextMenu::showForTrash()
 {
     TrashManager *trash = m_model->trash();
     QMenu *menu = createMenu(i18nc("@title:menu", "Trash"));
+    menu->addSeparator();
 
     menu->addAction(QIcon::fromTheme(QStringLiteral("document-open-folder")), i18nc("@action:inmenu", "Open"), trash, &TrashManager::openTrash);
 
@@ -432,10 +443,11 @@ void DockContextMenu::showForApplication(const KService::Ptr &service, QWindow *
         return !part.first;
     });
     // Few enough to set all of them apart.
-    for (const Part &part : std::as_const(parts).sliced(std::min<qsizetype>(1, parts.size()))) {
+    for (const Part &part : std::as_const(parts)) {
         menu->insertSeparator(part.first);
     }
     if (parts.isEmpty()) {
+        menu->addSeparator();
         addSettingsAction(menu);
     }
 
@@ -462,7 +474,7 @@ void DockContextMenu::addDesktopActions(QMenu *menu, const QUrl &launcherUrl)
         text.replace(QLatin1Char('&'), QLatin1String("&&"));
         menu->addAction(QIcon::fromTheme(action.icon()), text, this, [this, action]() {
             launchDesktopAction(action);
-            Q_EMIT desktopActionLaunched();
+            Q_EMIT launched();
         });
     }
 }

@@ -3,7 +3,10 @@
 
 #include "config/menulayout.h"
 #include "krema.h"
+#include "scopedconfighome.h"
+#include "shell/settingshistory.h"
 
+#include <QSet>
 #include <QSignalSpy>
 
 #include <catch2/catch_test_macros.hpp>
@@ -15,13 +18,9 @@ namespace
 {
 
 struct Fixture {
+    ScopedConfigHome home;
     KremaSettings settings;
     MenuLayout &layout = *MenuLayout::of(&settings);
-
-    Fixture()
-    {
-        settings.setDefaults();
-    }
 
     /// The rows as short texts: "-" a separator, "[…]" a title, "> a b" a submenu.
     static QStringList rows(const QVariantList &picture)
@@ -252,6 +251,79 @@ TEST_CASE_METHOD(Fixture, "Own entries are stored, and those of another version 
     layout.removeOwn(first);
     layout.removeOwn(second);
     CHECK(settings.menuOwn() == QStringList{foreign, u"no JSON"_s});
+}
+
+TEST_CASE_METHOD(Fixture, "Switching another group leaves own entries alone", "[menu-layout]")
+{
+    const QString first = layout.addOwn({{u"name"_s, u"First"_s}, {u"command"_s, u"true"_s}});
+    const QString second = layout.addOwn({{u"name"_s, u"Second"_s}, {u"command"_s, u"true"_s}});
+    layout.setEnabled(second, false);
+    layout.setEnabled(u"own"_s, false);
+    layout.setEnabled(u"sound"_s, false);
+    layout.setEnabled(u"sound"_s, true);
+    CHECK_FALSE(layout.shownGroups().contains(u"own"_s));
+    layout.setEnabled(u"own"_s, true);
+    CHECK(layout.shownEntries(u"own"_s) == QStringList{first});
+}
+
+TEST_CASE_METHOD(Fixture, "A new entry never takes the ID of a stored one", "[menu-layout]")
+{
+    settings.setMenuOwn({uR"({"id":"own-\u0031","name":"Old","command":"true"})"_s});
+    REQUIRE(layout.own(u"own-1"_s));
+    CHECK(layout.addOwn({{u"name"_s, u"New"_s}, {u"command"_s, u"true"_s}}) == u"own-2"_s);
+    CHECK(layout.shownEntries(u"own"_s).size() == 2);
+}
+
+TEST_CASE_METHOD(Fixture, "Restore Defaults keeps what is not part of the default", "[menu-layout]")
+{
+    const QStringList keys{u"MenuGroups"_s, u"MenuHidden"_s, u"MenuOrder"_s, u"MenuInline"_s, u"MenuRecentCount"_s};
+    settings.setMenuGroups({u"close"_s, u"future"_s});
+    settings.setMenuInline({u"future-entry"_s});
+    const QString own = layout.addOwn({{u"name"_s, u"Mine"_s}, {u"command"_s, u"true"_s}});
+    layout.setEnabled(own, false);
+    layout.setEnabled(u"sound"_s, false);
+    settings.setMenuRecentCount(9);
+    krema::SettingsHistory history(&settings);
+    history.start();
+    const QStringList before = settings.menuGroups();
+    CHECK_FALSE(history.isDefault(keys));
+
+    history.restoreDefaults(keys);
+    CHECK(history.isDefault(keys));
+    CHECK(layout.preset() == u"krema"_s);
+    CHECK(settings.menuGroups().contains(u"future"_s));
+    CHECK(settings.menuInline() == QStringList{u"future-entry"_s});
+    CHECK(settings.menuHidden() == QStringList{own});
+
+    history.undo();
+    CHECK(settings.menuGroups() == before);
+    CHECK(settings.menuRecentCount() == 9);
+    CHECK(history.undoKeys().isEmpty());
+}
+
+TEST_CASE_METHOD(Fixture, "Two quick changes of the menu are two steps of Undo", "[menu-layout]")
+{
+    krema::SettingsHistory history(&settings);
+    history.start();
+    settings.setIconSize(settings.iconSize() + 8);
+    layout.applyPreset(u"short"_s);
+    layout.setEnabled(u"sound"_s, true);
+    history.undo();
+    CHECK(layout.preset() == u"short"_s);
+    history.undo();
+    CHECK(layout.preset() == u"krema"_s);
+    CHECK(history.undoKeys() == QStringList{u"IconSize"_s});
+}
+
+TEST_CASE_METHOD(Fixture, "Every row of the picture has its own key", "[menu-layout]")
+{
+    QSet<QString> keys;
+    const QVariantList picture = layout.picture({u"windows"_s, u"actions"_s, u"recent"_s, u"sound"_s, u"dock"_s, u"close"_s});
+    for (const QVariant &row : picture) {
+        keys.insert(row.toMap().value(u"key"_s).toString());
+    }
+    CHECK(rows(picture).count(u"[Actions]"_s) == 2);
+    CHECK(keys.size() == picture.size());
 }
 
 TEST_CASE("The tokens of a command never become more than a part of an argument", "[menu-layout]")

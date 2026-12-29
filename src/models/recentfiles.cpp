@@ -81,6 +81,7 @@ using KActivities::Stats::operator|;
 
 /// More than a menu shows, as some files may be gone.
 constexpr int QueryFactor = 4;
+constexpr int MinQuery = 20;
 
 Stats::Query historyOf(const QString &agent, const QString &activity)
 {
@@ -116,7 +117,7 @@ QList<RecentFile> readHistory(const QString &agent, const QString &activity, int
     if (isHistoryOff()) {
         return files;
     }
-    const Stats::ResultSet results(historyOf(agent, activity) | Terms::Limit(QueryFactor * count));
+    const Stats::ResultSet results(historyOf(agent, activity) | Terms::Limit(std::max(MinQuery, QueryFactor * count)));
     for (const auto &result : results) {
         const QUrl url = result.url();
         if (!url.isValid()) {

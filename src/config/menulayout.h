@@ -88,6 +88,10 @@ public:
     [[nodiscard]] static QString appToken();
     [[nodiscard]] static QString processToken();
 
+    /// What Restore Defaults stores for the setting @p key: the default with the
+    /// ids of other versions and the state of own entries. Null for other keys.
+    [[nodiscard]] QVariant defaultValue(const QString &key) const;
+
     /// Ids of the enabled groups and, for one of them, its enabled entries.
     [[nodiscard]] QStringList shownGroups() const;
     [[nodiscard]] QStringList shownEntries(const QString &group) const;
@@ -141,8 +145,8 @@ public:
      * A row is {key, kind, group, entry, text, icon, checkable, checked, bold,
      * submenu, sample, closedApp, more}. kind is "title" (the application), "section",
      * "separator" or "entry"; more holds the rows of the submenu "More". A row
-     * keeps its key in every order. Separators and the section "Actions" belong
-     * to no group. sample marks a row that is one of several alike,
+     * keeps its key in every order. Separators between groups and the section
+     * "Actions" belong to none. sample marks a row that is one of several alike,
      * closedApp one that never shows together with a window.
      */
     Q_INVOKABLE [[nodiscard]] QVariantList picture(const QStringList &groups = {}, const QVariantMap &app = {}) const;
@@ -151,6 +155,9 @@ public:
 
 Q_SIGNALS:
     void changed();
+    /// Around a change by one of the functions above, for its step in Undo.
+    void aboutToEdit();
+    void edited();
     void iconChosen(const QString &name);
 
 private:
@@ -174,6 +181,7 @@ private:
 
     explicit MenuLayout(KremaSettings *settings);
 
+    /// Everything on but @p hidden. Keeps own entries and ids of other versions.
     [[nodiscard]] State presetState(const QStringList &hidden) const;
     [[nodiscard]] QVariantList picture(const State &state, QStringList groups, const QVariantMap &app) const;
     void read();

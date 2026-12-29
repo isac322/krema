@@ -504,6 +504,7 @@ widths through `painted_rect`), screenshot (menu entry highlight), krema's
 - The menu has what the page shows, with the same titles and separators; never two separators in a row, none first or last.
 - Without the Recent Files group the activity history is not read; without Sound the audio streams are not looked up.
 - The first entry writes `org.kde.kate` and the process ID; it is missing for an app without a window. The missing program is reported by a notification.
+- Close the first of two windows while the menu is open, then choose the entry with the process ID: nothing starts and a notification says so.
 - With every group off the menu still has the name of the app and Krema Settings....
 - The menus of the Trash and of empty dock space do not change.
 

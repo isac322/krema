@@ -294,6 +294,12 @@ QStringList defaultEntries(const QString &group)
     return ids;
 }
 
+/// @p groups as in the settings: the default is empty.
+QStringList stored(const QStringList &groups)
+{
+    return groups == defaultGroups() ? QStringList() : groups;
+}
+
 /// @p stored with every id of @p known: a missing one goes behind the one it
 /// follows by default.
 QStringList completed(QStringList stored, const QStringList &known)
@@ -353,9 +359,14 @@ bool isUsable(const OwnEntry &own)
     return !own.name.isEmpty() && !(own.launcher.isEmpty() && own.command.isEmpty());
 }
 
+QVariantMap mapFromText(const QString &text)
+{
+    return QJsonDocument::fromJson(text.toUtf8()).object().toVariantMap();
+}
+
 std::optional<OwnEntry> ownFromText(const QString &text)
 {
-    const QVariantMap map = QJsonDocument::fromJson(text.toUtf8()).object().toVariantMap();
+    const QVariantMap map = mapFromText(text);
     const QString id = map.value(u"id"_s).toString();
     if (!id.startsWith(kOwnPrefix)) {
         return std::nullopt;
@@ -447,8 +458,9 @@ void MenuLayout::read()
 
 void MenuLayout::write(const State &state)
 {
+    Q_EMIT aboutToEdit();
     m_writing = true;
-    m_settings->setMenuGroups(state.groups == defaultGroups() ? QStringList() : state.groups);
+    m_settings->setMenuGroups(stored(state.groups));
     m_settings->setMenuHidden(state.hidden);
     m_settings->setMenuOrder(state.order);
     m_settings->setMenuInline(state.inlined);
@@ -468,6 +480,7 @@ void MenuLayout::write(const State &state)
     m_writing = false;
     read();
     Q_EMIT changed();
+    Q_EMIT edited();
 }
 
 QStringList MenuLayout::State::entries(const QString &group) const
@@ -601,7 +614,9 @@ QVariantList MenuLayout::groups() const
             } else if (const auto own = m_state.ownEntry(entryId)) {
                 map.insert(u"text"_s, own->name);
                 map.insert(u"icon"_s, own->icon);
-                map.insert(u"note"_s, own->needsProcess() ? i18nc("@info when a menu entry appears", "While it has a window") : QString());
+                map.insert(u"note"_s,
+                           own->needsProcess() ? i18nc("@info when a menu entry appears", "While it has a window; with several, for the first one")
+                                               : QString());
                 map.insert(u"own"_s, ownToMap(*own));
             }
             entries.append(map);
@@ -620,14 +635,26 @@ QVariantList MenuLayout::groups() const
 
 MenuLayout::State MenuLayout::presetState(const QStringList &hidden) const
 {
-    return {
+    State state{
         .groups = defaultGroups(),
         .hidden = hidden,
         .order = {},
         .inlined = {},
-        .own = {},
+        .own = m_state.own,
         .recentCount = m_settings->defaultMenuRecentCountValue(),
     };
+    const auto keep = [](const QStringList &from, QStringList &to, auto isPart) {
+        std::ranges::copy_if(from, std::back_inserter(to), [&isPart](const QString &id) {
+            return !isPart(id);
+        });
+    };
+    keep(m_state.groups, state.groups, groupOf);
+    keep(m_state.hidden, state.hidden, [](const QString &id) {
+        return id != kOwnGroup && (groupOf(id) || entryOf(id));
+    });
+    keep(m_state.order, state.order, entryOf);
+    keep(m_state.inlined, state.inlined, entryOf);
+    return state;
 }
 
 QString MenuLayout::preset() const
@@ -656,41 +683,43 @@ void MenuLayout::applyPreset(const QString &id)
     if (preset == kPresets().end()) {
         return;
     }
-    State state = presetState(preset->hidden);
-    // Neither own entries nor what a later version stored is part of a preset.
-    for (const QString &group : std::as_const(m_state.groups)) {
-        if (!groupOf(group)) {
-            state.groups.append(group);
-        }
+    write(presetState(preset->hidden));
+}
+
+QVariant MenuLayout::defaultValue(const QString &key) const
+{
+    const State state = presetState({});
+    if (key == "MenuGroups"_L1) {
+        return stored(state.groups);
     }
-    for (const QString &hidden : std::as_const(m_state.hidden)) {
-        if (hidden == kOwnGroup || (!groupOf(hidden) && !entryOf(hidden))) {
-            state.hidden.append(hidden);
-        }
+    if (key == "MenuHidden"_L1) {
+        return state.hidden;
     }
-    const auto keepUnknown = [](const QStringList &from, QStringList &to) {
-        std::ranges::copy_if(from, std::back_inserter(to), [](const QString &entry) {
-            return !entryOf(entry);
-        });
-    };
-    keepUnknown(m_state.order, state.order);
-    keepUnknown(m_state.inlined, state.inlined);
-    state.own = m_state.own;
-    write(state);
+    if (key == "MenuOrder"_L1) {
+        return state.order;
+    }
+    return key == "MenuInline"_L1 ? QVariant(state.inlined) : QVariant();
 }
 
 void MenuLayout::setEnabled(const QString &id, bool on)
 {
+    const bool isGroup = groupOf(id);
+    const Entry *entry = entryOf(id);
+    if (!isGroup && !entry && !m_state.ownEntry(id)) {
+        return;
+    }
     State state = m_state;
     state.hidden.removeAll(id);
     if (!on) {
         state.hidden.append(id);
-    } else if (groupOf(id) && state.shownEntries(id).isEmpty()) {
-        const QStringList entries = state.entries(id);
-        state.hidden.removeIf([&entries](const QString &hidden) {
-            return entries.contains(hidden);
-        });
-    } else if (const QString group = entryOf(id) ? QString(entryOf(id)->group) : QString(kOwnGroup); state.hidden.contains(group)) {
+    } else if (isGroup) {
+        // It comes back with something in it.
+        if (const QStringList entries = state.entries(id); state.shownEntries(id).isEmpty()) {
+            state.hidden.removeIf([&entries](const QString &hidden) {
+                return entries.contains(hidden);
+            });
+        }
+    } else if (const QString group = entry ? QString(entry->group) : QString(kOwnGroup); state.hidden.contains(group)) {
         // Switching on one entry of a group that is off shows only that one.
         const QStringList entries = state.entries(group);
         for (const QString &other : entries) {
@@ -756,9 +785,12 @@ QString MenuLayout::addOwn(const QVariantMap &entry)
 {
     State state = m_state;
     // Not one of an entry that this version cannot read.
+    QStringList taken;
+    for (const QString &text : std::as_const(m_ownRaw)) {
+        taken.append(mapFromText(text).value(u"id"_s).toString());
+    }
     int number = 1;
-    const QString raw = m_ownRaw.join(u'\n');
-    while (raw.contains(kOwnPrefix + QString::number(number) + u'"')) {
+    while (taken.contains(kOwnPrefix + QString::number(number))) {
         ++number;
     }
     const OwnEntry own = ownFromMap(kOwnPrefix + QString::number(number), entry);
@@ -948,7 +980,12 @@ QVariantList MenuLayout::picture(const State &state, QStringList groups, const Q
         } else if (entry == u"app-actions"_s) {
             const QList<KServiceAction> actions = desktopActions(QUrl(app.value(u"launcher"_s).toString()));
             for (const KServiceAction &action : actions) {
-                if (!action.isSeparator()) {
+                if (action.isSeparator()) {
+                    QVariantMap map = separator(u"action:"_s + QString::number(rows.size()));
+                    map.insert(u"group"_s, group);
+                    map.insert(u"sample"_s, true);
+                    rows.append(map);
+                } else {
                     rows.append(sample(static_cast<int>(rows.size()), u"action"_s, action.text(), action.icon()));
                 }
             }
@@ -1019,7 +1056,7 @@ QVariantList MenuLayout::picture(const State &state, QStringList groups, const Q
         } else if (leading.at(i) == Lead::Separator) {
             rows.append(separator(group, leadingOpen.at(i) != Lead::Separator));
         } else if (leading.at(i) == Lead::ActionsTitle) {
-            rows.append(row(u"section:actions"_s, u"section"_s, {}, {}, actionsTitle(), {}));
+            rows.append(row(u"section:actions:"_s + group, u"section"_s, {}, {}, actionsTitle(), {}));
         }
         if (const QString title = menuTitle(group); !title.isEmpty()) {
             rows.append(row(u"section:"_s + group, u"section"_s, group, {}, title, {}));
@@ -1040,7 +1077,8 @@ QVariantList MenuLayout::presetPicture(const QString &id, const QVariantMap &app
     if (preset == kPresets().end()) {
         return {};
     }
-    const State state = presetState(preset->hidden);
+    State state = presetState(preset->hidden);
+    state.own.clear();
     return picture(state, {}, app);
 }
 

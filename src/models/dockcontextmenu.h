@@ -67,7 +67,8 @@ Q_SIGNALS:
     void settingsRequested();
     void aboutRequested();
     void openChanged();
-    void desktopActionLaunched();
+    /// An entry that starts something else was chosen.
+    void launched();
 
 private:
     DockModel *m_model;

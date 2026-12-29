@@ -30,6 +30,11 @@ class DockModel;
 
 /// The windows of the item at @p index, for the functions below.
 [[nodiscard]] QVariantList itemWindowIds(const DockModel *model, int index);
+/// IDs of the first of @p windows in the list of the item, empty if none is open.
+[[nodiscard]] QVariantList firstWindow(const DockModel *model, const QVariantList &windows);
+/// Process of the open window with the IDs @p window, 0 once it is closed.
+[[nodiscard]] qint64 windowProcess(const DockModel *model, const QVariantList &window);
+
 void closeWindows(const DockModel *model, const QVariantList &windows);
 
 /// The windows of a group, to switch to one.

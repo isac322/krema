@@ -167,6 +167,18 @@ QVariantList itemWindowIds(const DockModel *model, int index)
     return ids;
 }
 
+QVariantList firstWindow(const DockModel *model, const QVariantList &windows)
+{
+    const QModelIndexList open = windowsOf(model, taskOf(model, windows));
+    return open.isEmpty() ? QVariantList() : open.constFirst().data(tasks::roles().WinIdList).toList();
+}
+
+qint64 windowProcess(const DockModel *model, const QVariantList &window)
+{
+    const auto open = openWindows(model, window);
+    return open.isEmpty() ? 0 : open.constFirst().data(tasks::roles().AppPid).toLongLong();
+}
+
 void closeWindows(const DockModel *model, const QVariantList &windows)
 {
     forOpenWindows(model, windows, [](const tasks::TasksModel &tasks, const QModelIndex &window) {

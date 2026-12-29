@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Krema Contributors
 
+#include "scopedconfighome.h"
+
 #include "krema.h"
 #include "shell/settingshistory.h"
 
@@ -31,32 +33,6 @@ std::unique_ptr<QCoreApplication> createCoreApplicationIfNeeded()
     static char *argv[] = {name, nullptr};
     return std::make_unique<QCoreApplication>(argc, argv);
 }
-
-class ScopedConfigHome
-{
-public:
-    ScopedConfigHome()
-        : m_previous(qgetenv("XDG_CONFIG_HOME"))
-        , m_hadPrevious(qEnvironmentVariableIsSet("XDG_CONFIG_HOME"))
-    {
-        qputenv("XDG_CONFIG_HOME", m_dir.path().toLocal8Bit());
-    }
-    ~ScopedConfigHome()
-    {
-        if (m_hadPrevious) {
-            qputenv("XDG_CONFIG_HOME", m_previous);
-        } else {
-            qunsetenv("XDG_CONFIG_HOME");
-        }
-    }
-    ScopedConfigHome(const ScopedConfigHome &) = delete;
-    ScopedConfigHome &operator=(const ScopedConfigHome &) = delete;
-
-private:
-    QTemporaryDir m_dir;
-    QByteArray m_previous;
-    bool m_hadPrevious;
-};
 
 struct Fixture {
     std::unique_ptr<QCoreApplication> application = createCoreApplicationIfNeeded();

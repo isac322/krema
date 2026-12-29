@@ -38,6 +38,9 @@ public:
     /// Stop recording and forget all steps.
     void stop();
 
+    /// Close the present step: what follows is not part of it.
+    void endStep();
+
     void undo();
     void redo();
 
@@ -79,6 +82,7 @@ private:
     using Step = QList<Change>;
 
     void takeSnapshot();
+    [[nodiscard]] QVariant defaultOf(const Entry &entry) const;
     [[nodiscard]] Step pendingStep() const;
     void commitPending();
     void apply(const Step &step, QVariant Change::*value);

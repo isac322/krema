@@ -71,11 +71,11 @@ public:
         run(u"INSERT OR IGNORE INTO ResourceInfo VALUES ('%1', '%1', '%2', 1, 1)"_s.arg(resource, type));
     }
 
-    [[nodiscard]] static QList<krema::RecentFile> find()
+    [[nodiscard]] static QList<krema::RecentFile> find(int count = 5)
     {
         std::optional<QList<krema::RecentFile>> found;
         QObject context;
-        krema::findRecentFiles(&context, kApp, kActivity, 5, [&found](const QList<krema::RecentFile> &files) {
+        krema::findRecentFiles(&context, kApp, kActivity, count, [&found](const QList<krema::RecentFile> &files) {
             REQUIRE_FALSE(found);
             found = files;
         });
@@ -147,6 +147,22 @@ TEST_CASE("Recent files are the existing ones an application used last", "[recen
     history.write(u"new.txt"_s);
     history.use(history.path(u"new.txt"_s), 200);
     CHECK(History::names().value(0) == u"new.txt"_s);
+}
+
+TEST_CASE("Deleted files do not use up a short list of recent files", "[recent-files]")
+{
+    if (!canRun()) {
+        SKIP("no activity history or no SQLite");
+    }
+    History history;
+    history.write(u"kept.txt"_s);
+    history.use(history.path(u"kept.txt"_s), 1);
+    for (int i = 2; i <= 12; ++i) {
+        history.use(history.path(u"deleted %1.txt"_s.arg(i)), i);
+    }
+    const auto files = History::find(1);
+    REQUIRE(files.size() == 1);
+    CHECK(files.constFirst().name == u"kept.txt"_s);
 }
 
 TEST_CASE("Recent files name addresses without their password", "[recent-files]")

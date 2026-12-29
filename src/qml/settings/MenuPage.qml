@@ -22,9 +22,14 @@ SettingsPage {
 
     hiddenSettingHints: {
         const entries = { group: i18n("Groups in the menu"), text: i18n("Click a group in the menu for its entries") }
+        const recent = groups.find(group => group.id === "recent")
         return {
             [i18n("Entries")]: entries,
-            [i18n("Number of recent files")]: { group: i18n("Recent files"), text: i18n("Click Recent files in the menu above") }
+            [i18n("Number of recent files")]: {
+                group: recent.title,
+                text: recent.enabled ? i18n("Click %1 in the menu above", recent.title)
+                    : i18n("Turn on %1, then click it in the menu above", recent.title)
+            }
         }
     }
 

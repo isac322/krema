@@ -387,6 +387,12 @@ QStringList split(QString command, KShell::Errors *error)
     return KShell::splitArgs(command, KShell::TildeExpand | KShell::AbortOnMeta, error);
 }
 
+// Which program runs is the user's choice, never that of an app's name.
+bool namesProgram(const QStringList &arguments)
+{
+    return !arguments.first().contains(kAppMark) && !arguments.first().contains(kProcessMark);
+}
+
 } // namespace
 
 bool OwnEntry::needsApp() const
@@ -403,10 +409,14 @@ std::optional<QStringList> OwnEntry::arguments(const QString &desktopId, qint64 
 {
     KShell::Errors error = KShell::NoError;
     QStringList arguments = split(command, &error);
-    if (error != KShell::NoError || arguments.isEmpty()) {
+    if (error != KShell::NoError || arguments.isEmpty() || !namesProgram(arguments)) {
         return std::nullopt;
     }
     for (QString &argument : arguments) {
+        // The program would take the app's name for an option.
+        if (argument.startsWith(kAppMark) && desktopId.startsWith(u'-')) {
+            return std::nullopt;
+        }
         argument.replace(kProcessMark, QString::number(pid)).replace(kAppMark, desktopId);
     }
     return arguments;
@@ -840,7 +850,10 @@ QString MenuLayout::commandError(const QString &command) const
     case KShell::NoError:
         break;
     }
-    return arguments.isEmpty() ? i18nc("@info:status of a command that the user types", "Type a command.") : QString();
+    if (arguments.isEmpty()) {
+        return i18nc("@info:status of a command that the user types", "Type a command.");
+    }
+    return namesProgram(arguments) ? QString() : i18nc("@info:status of a command that the user types", "Start with the name of a program.");
 }
 
 void MenuLayout::chooseIcon(const QString &current, QWindow *window)

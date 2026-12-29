@@ -368,6 +368,21 @@ TEST_CASE("The tokens of a command never become more than a part of an argument"
     CHECK(own.arguments(u"a b;'$(c) {pid}"_s, 42) == QStringList{u"tool"_s, u"--app=a b;'$(c) {pid}"_s, u"42 x"_s, u"42"_s});
 }
 
+TEST_CASE_METHOD(Fixture, "The name of an app is neither the program nor an option of a command", "[menu-layout]")
+{
+    const auto run = [](const QString &command, const QString &desktopId) {
+        return krema::OwnEntry{.id = {}, .name = {}, .icon = {}, .launcher = {}, .command = command}.arguments(desktopId, 42);
+    };
+    for (const QString &command : {u"{app}"_s, u"{app} --version"_s, u"/opt/{app}/run"_s, u"{pid}"_s}) {
+        CAPTURE(command.toStdString());
+        CHECK_FALSE(run(command, u"true"_s));
+        CHECK_FALSE(layout.commandError(command).isEmpty());
+    }
+    CHECK_FALSE(run(u"echo {app}"_s, u"-n"_s));
+    CHECK(run(u"echo --app={app}"_s, u"-n"_s) == QStringList{u"echo"_s, u"--app=-n"_s});
+    CHECK(run(u"echo {app}"_s, u"org.kde.kate"_s) == QStringList{u"echo"_s, u"org.kde.kate"_s});
+}
+
 TEST_CASE_METHOD(Fixture, "A command that needs a shell is refused", "[menu-layout]")
 {
     CHECK(layout.commandError(u"kill {pid}"_s).isEmpty());

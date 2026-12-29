@@ -100,6 +100,20 @@ TEST_CASE("Letting go of the pointer ends a step", "[settings][history]")
     CHECK(f.history.undoKeys().isEmpty());
 }
 
+TEST_CASE("Another button let go during a drag does not end the step", "[settings][history]")
+{
+    Fixture f;
+    f.settings.setMenuRecentCount(6);
+    QMouseEvent release(QEvent::MouseButtonRelease, QPointF(), QPointF(), Qt::RightButton, Qt::LeftButton, Qt::NoModifier);
+    QCoreApplication::sendEvent(&f.settings, &release);
+    QTest::qWait(1);
+    f.settings.setMenuRecentCount(7);
+
+    f.history.undo();
+    CHECK(f.settings.menuRecentCount() == 5);
+    CHECK(f.history.undoKeys().isEmpty());
+}
+
 TEST_CASE("Undo writes through the notifying setters without recording itself", "[settings][history]")
 {
     Fixture f;

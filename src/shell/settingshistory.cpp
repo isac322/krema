@@ -7,6 +7,7 @@
 #include "krema.h"
 
 #include <QGuiApplication>
+#include <QMouseEvent>
 
 #include <algorithm>
 #include <chrono>
@@ -88,7 +89,9 @@ void SettingsHistory::stop()
 
 bool SettingsHistory::eventFilter(QObject *watched, QEvent *event)
 {
-    if (event->type() == QEvent::MouseButtonRelease || event->type() == QEvent::TouchEnd) {
+    // Another button let go during a drag does not end it.
+    const bool released = event->type() == QEvent::MouseButtonRelease && static_cast<QMouseEvent *>(event)->buttons() == Qt::NoButton;
+    if (released || event->type() == QEvent::TouchEnd) {
         // After the controls have handled it: a click sets its settings then.
         m_releaseTimer.start();
     }

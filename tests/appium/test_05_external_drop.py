@@ -21,7 +21,7 @@ import pytest
 from krema_e2e import config, env, kwin
 from krema_e2e import input as inp
 from krema_e2e.krema import context_menu_entries
-from krema_e2e.waits import wait_stable, wait_until
+from krema_e2e.waits import WAIT_LIMIT, wait_stable, wait_until
 
 BOUNDARY = Path(__file__).parent / "tools" / "desktop_drop_source.py"
 SETTINGS = {"PinnedLaunchers": [], "VisibilityMode": config.ALWAYS_VISIBLE,
@@ -199,7 +199,7 @@ def external_drop(krema, path, target, label):
     finally:
         if process.poll() is None:
             process.terminate()
-        process.wait(timeout=10)
+        process.wait(timeout=WAIT_LIMIT)
         wait_until(lambda: not any(w.pid == process.pid for w in kwin.app_windows()), message="external source closed")
     krema.move_away()
 
@@ -219,7 +219,7 @@ def test_dnd007_external_launcher_and_document_drops(krema, tmp_path):
         command = f'{sys.executable} "{BOUNDARY}" receive --events "{receipt}" --app-id {app_id} %F'
         path.write_text(f"[Desktop Entry]\nType=Application\nName={name}\nExec={command}\nIcon=text-x-generic\nMimeType=text/plain;\nStartupWMClass={app_id}\n")
         desktop_paths.append(path)
-    subprocess.run(["kbuildsycoca6"], env=krema.environment(), check=True, capture_output=True, text=True, timeout=30)
+    subprocess.run(["kbuildsycoca6"], env=krema.environment(), check=True, capture_output=True, text=True, timeout=WAIT_LIMIT)
     unknown = tmp_path / "pr137-unknown.desktop"
     unknown.write_text("[Desktop Entry]\nType=Application\nName=PR137 unknown\nExec=/bin/true\n")
     repeated = tmp_path / f"{desktop_paths[0].name}.desktop"
@@ -261,7 +261,7 @@ def test_dnd007_external_launcher_and_document_drops(krema, tmp_path):
     unchanged_for(krema, expected)
     assert krema.item_names().count("PR137 installed A") == 1
     external_drop(krema, document, "PR137 installed A", "document")
-    received = wait_until(lambda: records(receipt), timeout=15, message="installed target receives real document argv")
+    received = wait_until(lambda: records(receipt), message="installed target receives real document argv")
     assert len(received) == 1
     assert received[0]["event"] == "document-received"
     assert received[0]["app_id"] == "org.krema.pr137.a"
@@ -290,7 +290,7 @@ def test_dnd007_document_drop_targets_item_on_vertical_dock(krema, tmp_path, edg
         command = f'{sys.executable} "{BOUNDARY}" receive --events "{receipt}" --app-id {app_id} %F'
         (app_dir / f"{app_id}.desktop").write_text(
             f"[Desktop Entry]\nType=Application\nName={app_id}\nExec={command}\nIcon=text-x-generic\nMimeType=text/plain;\n")
-    subprocess.run(["kbuildsycoca6"], env=krema.environment(), check=True, capture_output=True, text=True, timeout=30)
+    subprocess.run(["kbuildsycoca6"], env=krema.environment(), check=True, capture_output=True, text=True, timeout=WAIT_LIMIT)
     krema.write_config({**SETTINGS, "MaxZoomFactor": 1.6, "ZoomAnimationPreset": 4, "ZoomFollowDelay": 1000,
                         "Edge": edge, "PinnedLaunchers": [config.launcher(f"{app_id}.desktop") for app_id in app_ids]})
     document = tmp_path / "document.txt"
@@ -301,7 +301,7 @@ def test_dnd007_document_drop_targets_item_on_vertical_dock(krema, tmp_path, edg
     for count, app_id in enumerate([app_ids[2], app_ids[0]], start=1):
         krema.wait_for_item(app_id)
         external_drop(krema, document, app_id, f"vertical-{edge}-{count}")
-        received = wait_until(lambda: len(records(receipt)) >= count and records(receipt), timeout=15,
+        received = wait_until(lambda: len(records(receipt)) >= count and records(receipt),
                               message=f"{app_id} receives the document")
         assert [r["app_id"] for r in received][-1] == app_id
         assert received[-1]["argv"] == [str(document)]

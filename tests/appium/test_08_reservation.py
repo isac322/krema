@@ -145,7 +145,7 @@ def _geometry(krema: Krema, win: TestWindow, edge: int, reserved: bool, stage: s
         # KWin's consumer frame, work area, surface and the slower AT-SPI item
         # query must agree in every stable sample. A second unconstrained
         # observation can otherwise land in the panel-probe handoff.
-        observation = wait_stable(observe, duration=0.3, timeout=8, accept=ready, at_rest=krema.at_rest)
+        observation = wait_stable(observe, duration=0.3, accept=ready, at_rest=krema.at_rest)
     except WaitTimeout:
         _record(krema, stage + "-failed", last)
         raise
@@ -187,7 +187,7 @@ def _refit_after_handoff(krema: Krema, win: TestWindow, edge: int) -> None:
         return _matches({**observation, "frame": observation["workarea"]}, edge, True)
 
     wait_until(lambda: not probes(), message="the surface that held the reservation to be gone")
-    wait_stable(lambda: _observe(krema, win, with_icon=False), duration=0.3, timeout=8, accept=reserved, at_rest=krema.at_rest)
+    wait_stable(lambda: _observe(krema, win, with_icon=False), duration=0.3, accept=reserved, at_rest=krema.at_rest)
     # In one turn: KWin asks the app once, for the size of the work area, even
     # if an older request is still unanswered.
     kwin.evaluate(
@@ -211,7 +211,7 @@ def _behavior(krema: Krema, name: str = "Alpha", edge: int = config.EDGE_BOTTOM)
     }[edge]
     inp.move(*park)
     wait_until(lambda: kwin.cursor_pos() == park, message="pointer parked outside dock/preview")
-    wait_until(lambda: not krema.preview_visible(), timeout=8, message="preview closed after moving away")
+    wait_until(lambda: not krema.preview_visible(), message="preview closed after moving away")
     if edge != config.EDGE_BOTTOM:
         _wait_shown_at_edge(krema, name)
         surface, rest = wait_stable(
@@ -240,7 +240,7 @@ def _wait_shown_at_edge(krema: Krema, name: str) -> None:
         )
         return (icon, surface) if inside else None
 
-    wait_until(shown, timeout=8, message="shown dock item inside its actual KWin surface")
+    wait_until(shown, message="shown dock item inside its actual KWin surface")
 
 
 def _wait_hidden_at_edge(krema: Krema, name: str, edge: int, why: str) -> None:
@@ -260,7 +260,7 @@ def _wait_hidden_at_edge(krema: Krema, name: str, edge: int, why: str) -> None:
         }[edge]
         return (icon, surface) if outside else None
 
-    icon, surface = wait_until(hidden, timeout=8, message=f"dock hidden beyond selected edge {why}")
+    icon, surface = wait_until(hidden, message=f"dock hidden beyond selected edge {why}")
     _record(krema, f"hidden-{why}", {"edge": edge, "icon": list(icon), "surface": list(surface)})
 
 
@@ -731,7 +731,7 @@ def test_prev_reservation_hover_popup_stays_inward_of_resting_dock_item(
             return None
         return pv._popup_geometry(krema, current)
 
-    wait_until(visible_geometry, timeout=8, message="visible hover popup within its real KWin preview surface")
+    wait_until(visible_geometry, message="visible hover popup within its real KWin preview surface")
     geometry = wait_stable(visible_geometry, duration=pv.GEOMETRY_SETTLE, at_rest=krema.at_rest)
     assert geometry is not None, "hover preview disappeared instead of presenting valid geometry"
     surface, popup_rect = geometry

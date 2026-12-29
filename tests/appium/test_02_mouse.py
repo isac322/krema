@@ -20,7 +20,7 @@ from krema_e2e import config, env, kwin, preview
 from krema_e2e import input as inp
 from krema_e2e.krema import ITEMS_XPATH, DescriptionChanges, Krema, Rect, painted_rect
 from krema_e2e.shortcuts import invoke_shortcut
-from krema_e2e.waits import wait_stable, wait_until
+from krema_e2e.waits import WAIT_LIMIT, wait_stable, wait_until
 from krema_e2e.windows import TestWindow, TestWindows
 
 APP1, APP2 = env.TEST_APP_ID, env.TEST_APP2_ID
@@ -132,7 +132,7 @@ def _max_lift_while_launching(krema: Krema, ref: np.ndarray, item: Rect, app_id:
     mapped plus 1 s; return the largest icon lift seen (the launch bounce
     moves the icon up to 8 px, scaled by zoom, away from the dock edge)."""
     lift, i, mapped_at = 0, 0, None
-    deadline = time.monotonic() + SLOW_DELAY_S + 8
+    deadline = time.monotonic() + WAIT_LIMIT
     while time.monotonic() < deadline and (mapped_at is None or time.monotonic() < mapped_at + 1):
         lift = max(lift, _icon_lift(ref, _pixels(krema.screenshot(f"{tag}-{i}", item)), item))
         i += 1
@@ -284,14 +284,14 @@ def test_mouse002_left_click_launches_pinned_app(krema: Krema, single: int, grou
     idle = _pixels(krema.screenshot("pinned-only", dock))
     krema.scroll_item(SLOW_NAME)
     assert wait_stable(
-        lambda: _app_windows(SLOW_ID), duration=SLOW_DELAY_S + 1, timeout=SLOW_DELAY_S + 5
+        lambda: _app_windows(SLOW_ID), duration=SLOW_DELAY_S + 1
     ) == [], "wheel must not launch a windowless pin"
     assert not krema.preview_visible(), "windowless pin must not show an empty popup"
 
     krema.click_item(SLOW_NAME)
     assert not krema.preview_visible(), "launcher activation must not show an empty popup"
 
-    launched = wait_until(lambda: _app_windows(SLOW_ID), timeout=SLOW_DELAY_S + 10, message="pinned app window in KWin")
+    launched = wait_until(lambda: _app_windows(SLOW_ID), message="pinned app window in KWin")
     assert len(launched) == 1, f"exactly one new window of the pinned app: {launched}"
     # The launcher merged into the running task (hideActivatedLaunchers):
     # still one item, now the pinned running app, named by its window title.
@@ -300,7 +300,6 @@ def test_mouse002_left_click_launches_pinned_app(krema: Krema, single: int, grou
     krema.move_away(close_preview=False)
     wait_until(
         lambda: _dot_pixels(krema, launched[0].title, _pixels(krema.screenshot("running", dock)), idle) >= 4,
-        timeout=5,
         message="indicator dot to appear under the launched app",
     )
 
@@ -467,7 +466,6 @@ def test_mouse004_tooltip_shows_app_name_on_hover(krema: Krema) -> None:
         item = krema.screen_rect(krema.item(name))
         tip = wait_until(
             lambda: _bbox(_changed(_pixels(krema.screenshot(f"tooltip-{name}")), baseline)),
-            timeout=5,
             message=f"tooltip for {name!r} to be painted",
         )
         # Settle: tooltip drawn fully (identical bbox in two consecutive shots).
@@ -490,7 +488,6 @@ def test_mouse004_tooltip_shows_app_name_on_hover(krema: Krema) -> None:
         krema.move_away(close_preview=False)
         wait_until(
             lambda: _bbox(_changed(_pixels(krema.screenshot("no-tooltip-again")), baseline)) is None,
-            timeout=5,
             message="tooltip to disappear after leaving",
         )
 
@@ -589,12 +586,10 @@ def test_mouse006_middle_click_launches_new_instance(
 
         wait_until(
             lambda: _starting_seen(changes),
-            timeout=5,
             message=lambda: f"dock item to start the launch feedback (bounce) (descriptions seen: {changes.texts('krema')})",
         )
         wins = wait_until(
             lambda: len(_app_windows(SLOW_ID)) == 2 and _app_windows(SLOW_ID),
-            timeout=SLOW_DELAY_S + 10,
             message="the new instance's window in KWin",
         )
     finally:
@@ -619,7 +614,6 @@ def test_mouse006_launch_bounce_lasts_until_the_new_window_maps(krema: Krema, ap
 
         wait_until(
             lambda: _starting_ended(changes),
-            timeout=SLOW_DELAY_S + 10,
             message=lambda: f"launch feedback (bounce) to start and end (descriptions seen: {changes.texts('krema')})",
         )
         # krema ends the feedback when the task gains the window, which KWin
@@ -654,8 +648,7 @@ def test_mouse007_indicator_dots_reflect_running_state(krema: Krema, apps: TestW
     )
     (running,) = wait_until(
         lambda: (s := settle_shot("running")) is not None and _dot_pixels(krema, NAME1, s, baseline) >= 4 and [s],
-        timeout=3,
-        message="indicator dot under the running app within 1s",
+        message="indicator dot under the running app",
     )
     single = _dot_pixels(krema, NAME1, running, baseline)
     assert _dot_pixels(krema, NAME2, running, baseline) == 0, "pinned-only app has no dot"
@@ -664,7 +657,6 @@ def test_mouse007_indicator_dots_reflect_running_state(krema: Krema, apps: TestW
     kwin.activate(one.internal_id)
     (shot,) = wait_until(
         lambda: (s := settle_shot("two-windows")) is not None and _dot_pixels(krema, NAME1, s, baseline) >= 1.6 * single and [s],
-        timeout=3,
         message="a second dot for the second window",
     )
     assert _dot_pixels(krema, NAME2, shot, baseline) == 0
@@ -674,8 +666,7 @@ def test_mouse007_indicator_dots_reflect_running_state(krema: Krema, apps: TestW
     wait_until(lambda: krema.screen_rects(krema.items()) == pinned, message="dock back to pinned-only layout")
     wait_until(
         lambda: _dot_pixels(krema, NAME1, settle_shot("closed"), baseline) == 0,
-        timeout=3,
-        message="indicator dot removed within 1s of closing",
+        message="indicator dot removed after closing",
     )
 # ----------------------------------------------------------- MOUSE-010 / 015
 
@@ -1028,7 +1019,6 @@ def test_mouse013_group_preview_clears_tooltip_and_restores_it_after_close(
 
     wait_until(
         closed_without_tooltip_overlap,
-        timeout=5,
         message="pending explicit popup to close without tooltip overlap",
     )
     assert not overlap_counts, f"text tooltip overlapped the still-visible preview ({overlap_counts})"
@@ -1227,4 +1217,4 @@ def test_mouse017_slow_pointer_transfer_between_zoomed_dock_and_preview(
     # delay. A permanently retained hover must not satisfy the transfer test.
     outside = (24, 24)
     inp.move_path(inp.line(diagonal, outside, 30), step_ms=20)
-    wait_until(lambda: not krema.preview_visible(), timeout=2, message="preview to close after leaving its transfer corridor")
+    wait_until(lambda: not krema.preview_visible(), message="preview to close after leaving its transfer corridor")

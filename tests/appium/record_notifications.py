@@ -123,7 +123,6 @@ def _start_sni(krema: Krema):
                 raise RuntimeError("kded6 did not load the installed statusnotifierwatcher module")
             wait_until(
                 lambda: bus.name_has_owner("org.kde.StatusNotifierWatcher"),
-                timeout=10,
                 message="StatusNotifierWatcher service",
             )
         source = Path(__file__).resolve().parents[2] / "tools" / "notification-debugger.py"
@@ -353,7 +352,6 @@ def test_record_notifications(krema: Krema, apps: TestWindows, tmp_path: Path) -
         mark("dnd-long-until-set", limitation="safe timer arming is asserted separately by the Qt test")
         wait_until(
             lambda: "DND state changed: true" in krema.log_path.read_text()[log_offset:],
-            timeout=2.0,
             message="tracker to observe a 30-day DND deadline",
         )
         mark("dnd-active-observed")
@@ -364,7 +362,6 @@ def test_record_notifications(krema: Krema, apps: TestWindows, tmp_path: Path) -
         mark("dnd-short-until-rewritten", clock="unchanged real wall clock")
         wait_until(
             lambda: "DND state changed: false" in krema.log_path.read_text()[log_offset:],
-            timeout=5.0,
             message="tracker to observe DND deadline expiry",
         )
         mark("dnd-deadline-elapsed", limitation="verify resumed animation in real video")

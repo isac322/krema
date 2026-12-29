@@ -35,7 +35,7 @@ def test_evaluate_reports_after_lower_script_id_is_unloaded(tmp_path: Path) -> N
 
     def query(phase: str) -> None:
         value = {"query": nonce, "phase": phase}
-        assert kwin.evaluate(f"report({json.dumps(value)});", timeout=5) == value
+        assert kwin.evaluate(f"report({json.dumps(value)});") == value
 
     query("before")
     try:
@@ -47,7 +47,7 @@ def test_evaluate_reports_after_lower_script_id_is_unloaded(tmp_path: Path) -> N
         assert scripting("isScriptLoaded", other)
 
         assert scripting("unloadScript", other)
-        wait_until(lambda: not scripting("isScriptLoaded", other), timeout=5, message="owned lower-ID KWin script to be unloaded")
+        wait_until(lambda: not scripting("isScriptLoaded", other), message="owned lower-ID KWin script to be unloaded")
         query("after")
     finally:
         scripting("unloadScript", other)

@@ -8,6 +8,8 @@ from typing import Any
 
 from gi.repository import Gio, GLib
 
+from .waits import WAIT_LIMIT
+
 _bus: Gio.DBusConnection | None = None
 
 
@@ -26,7 +28,7 @@ def call(
     method: str,
     signature: str | None = None,
     *args: Any,
-    timeout_ms: int = 10000,
+    timeout_ms: int = int(WAIT_LIMIT * 1000),
 ) -> Any:
     """Call a D-Bus method and return its unpacked result.
 

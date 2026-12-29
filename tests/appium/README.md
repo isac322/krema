@@ -756,9 +756,9 @@ Lifecycle and config:
 
 | Member | Description |
 |---|---|
-| `start(timeout=30)` | Launch krema (log: `artifacts/<name>/krema-N.log`), connect to its accessibility tree, and wait for the `Krema Dock` tool bar and until the KWin dock surface is settled. Waits for a previous instance to release `org.kde.krema` first. |
-| `stop(timeout=10, kill=False)` | SIGTERM (then SIGKILL) krema; `kill` sends SIGKILL at once, as at the end of a test. |
-| `restart(timeout=30)` | `stop()` + `start()`; XDG dirs and kremarc are kept. |
+| `start()` | Launch krema (log: `artifacts/<name>/krema-N.log`), connect to its accessibility tree, and wait for the `Krema Dock` tool bar and until the KWin dock surface is settled. Waits for a previous instance to release `org.kde.krema` first. |
+| `stop(kill=False)` | SIGTERM (then SIGKILL) krema; `kill` sends SIGKILL at once, as at the end of a test. |
+| `restart()` | `stop()` + `start()`; XDG dirs and kremarc are kept. |
 | `is_running() -> bool`, `pid`, `process`, `driver` | `driver` is a raw Appium `webdriver.Remote` on krema's AT-SPI tree, attached on first use (implicit wait 50 ms, one lookup pass per call). |
 | `at_rest() -> bool` | Krema has handled everything that KWin sent it, runs no animation, and has no frame, layout or timer (within 300 ms) to do. |
 | `config_path`, `write_config(settings)`, `read_config() -> {group: {key: str}}` | kremarc. `write_config` takes effect on the next (re)start. |
@@ -770,10 +770,10 @@ AT-SPI lookup (XPath tags are role names with `_`: `tool_bar`, `button`,
 
 | Member | Description |
 |---|---|
-| `find(xpath) -> Element \| None`, `find_all(xpath) -> list`, `wait_for(xpath, timeout=10)` | Generic lookup in krema's tree. |
+| `find(xpath) -> Element \| None`, `find_all(xpath) -> list`, `wait_for(xpath)` | Generic lookup in krema's tree. |
 | `toolbar()` | The `[tool bar] "Krema Dock"`. |
 | `items()`, `item_names() -> list[str]` | Dock item buttons in visual order. |
-| `item(name)`, `wait_for_item(name, timeout=10)`, `wait_for_no_item(name, timeout=10)` | One dock item by accessible name. |
+| `item(name)`, `wait_for_item(name)`, `wait_for_no_item(name)` | One dock item by accessible name. |
 | `focused_item() -> str \| None` | Name of the item with the `focused` state. |
 | `wait_keyboard_focus(surface="dock")` | Wait until KWin gives the surface keyboard focus (its window is KWin's active window). Call it before the first key after entering keyboard navigation: the `focused` state appears before KWin applies the layer surface's keyboard interactivity, and an earlier key goes to the previously active window. |
 | `preview_popup()`, `preview_visible() -> bool`, `thumbnails() -> list` | Preview `[popup menu]` (always in the tree, 0x0 while hidden) and its thumbnail buttons (name = window title). Each output's dock has its own popup: `preview_popup()` is the first, `preview_visible()` covers all. |
@@ -834,10 +834,10 @@ Input and UI flows:
 | `move_away(close_preview=True)` | Glide the pointer to the top centre, then wait for the preview popup to be dismissed (the item stays zoomed while the preview is open). `close_preview=False` only moves the pointer. |
 | `open_context_menu(name) -> kwin.Window` | Right-click and wait for the QMenu popup; returns its KWin window (screen geometry). |
 | `open_dock_context_menu() -> kwin.Window` | Right-click dock padding, including an empty dock; the caller must keep the dock visible. Goes through the output edge opposite the dock first, which no preview reaches, so it works with a preview open or about to open. Returns its KWin popup. `DOCK_CONTEXT_MENU_ENTRIES` gives Settings..., About Krema, Quit Krema. |
-| `open_dock_context_menu_keyboard(timeout=5) -> kwin.Window` | Invoke Focus Dock, wait for KWin compositor keyboard focus, press Shift+F10, and wait for a new native popup. Returns its KWin window. |
+| `open_dock_context_menu_keyboard() -> kwin.Window` | Invoke Focus Dock, wait for KWin compositor keyboard focus, press Shift+F10, and wait for a new native popup. Returns its KWin window. |
 | `choose_context_menu_entry(label, entries)` | Keyboard selection (Down x position, Return) in the open menu. |
 | `context_menu_entries(pinned, is_window, has_notifications=False, desktop_actions=()) -> list[str]` (module function) | Enabled menu entries in order, mirroring `src/models/dockcontextmenu.cpp`; `desktop_actions` are the app's visible .desktop actions, listed first. |
-| `open_settings(timeout=60) -> kwin.Window` | Open the keyboard dock menu, select Settings..., and wait for the real "Settings" window. Returns its KWin window. |
+| `open_settings() -> kwin.Window` | Open the keyboard dock menu, select Settings..., and wait for the real "Settings" window. Returns its KWin window. |
 | `screenshot(name, area=None) -> PIL.Image.Image` | RGB screen image, also saved to `artifacts/<name of krema>/<name>.png`. With `area` only that part is captured, the rest is black, and the PNG holds only the area (see "Screenshots and previews"). |
 
 
@@ -853,7 +853,7 @@ works too, e.g. `org.kde.kwrite` to pose as KWrite (kwrite and kfind
 
 | Member | Description |
 |---|---|
-| `TestWindows.open(title, app_id=TEST_APP_ID, width=400, height=300, badge=None, accessible=False, color=None, timeout=10) -> TestWindow` | Start a window and wait until KWin maps it. `badge=N` emits a Unity `LauncherEntry` count for the app id. `accessible=True` puts its widgets on the AT-SPI bus. `color="red"` (any QColor name) fills the window content solidly, so screenshots can tell which window a preview thumbnail shows. |
+| `TestWindows.open(title, app_id=TEST_APP_ID, width=400, height=300, badge=None, accessible=False, color=None) -> TestWindow` | Start a window and wait until KWin maps it. `badge=N` emits a Unity `LauncherEntry` count for the app id. `accessible=True` puts its widgets on the AT-SPI bus. `color="red"` (any QColor name) fills the window content solidly, so screenshots can tell which window a preview thumbnail shows. |
 | `TestWindows.close(tw)`, `close_all()`, `close_foreign()`, `open_windows` | `close` sends SIGTERM, `close_all` SIGKILL to all windows at once, `close_foreign` SIGKILL to the owners of all other application windows; each waits until KWin drops the windows. |
 | `TestWindows.key_presses(title=None) -> [(title, qt_key, qt_modifiers)]` | Keys the fixture windows received. A combo KWin consumed as a global shortcut does not appear. |
 | `TestWindow.title`, `app_id`, `pid`, `process`, `window`, `internal_id` | `window` is the KWin snapshot taken when the window appeared. |
@@ -940,7 +940,7 @@ parks the pointer mid-screen first.
 | `active_window() -> Window \| None` | |
 | `activate(internal_id)`, `set_minimized(internal_id, bool)` | Setup helpers, not assertions. |
 | `cursor_pos() -> (x, y)` | KWin's pointer position. |
-| `evaluate(js, timeout=10)` | Run JavaScript in KWin's scripting engine; the script calls `report(value)` once with a JSON-serializable value. |
+| `evaluate(js)` | Run JavaScript in KWin's scripting engine; the script calls `report(value)` once with a JSON-serializable value. |
 | `screenshot(path, area=None) -> PIL.Image.Image` | RGB screen image via ScreenShot2, flattened onto black (KWin 6.7 returns RGBA with a transparent desktop, KWin 6.3 an opaque image already on black), so pixel oracles see the same image on every KWin; also saved as PNG to `path`. With `area` KWin captures only that part: the image stays screen-sized and is black elsewhere, and the PNG holds only the area (see "Screenshots and previews"). Raises `ScreenshotUnavailable` when KWin composites with QPainter. |
 | `bounds(*rects) -> (x, y, width, height)` | Bounding rect of several rects, e.g. one `screenshot` area for several pixel checks. |
 | `compositing_type() -> str`, `can_capture() -> bool` | `"OpenGL"` or `"QPainter"`. |
@@ -957,7 +957,7 @@ Its QMenu popups report `normal_window=False`.
 
 | Function | Description |
 |---|---|
-| `invoke_shortcut(name, component="krema", timeout=10)` | `invokeShortcut` over D-Bus; waits until the action is registered. Krema actions: `toggle-dock`, `focus-dock`, `activate-entry-1..9`, `new-instance-entry-1..9`. |
+| `invoke_shortcut(name, component="krema")` | `invokeShortcut` over D-Bus; waits until the action is registered. Krema actions: `toggle-dock`, `focus-dock`, `activate-entry-1..9`, `new-instance-entry-1..9`. |
 | `shortcut_names(component="krema")`, `shortcut_keys(action, component="krema") -> [int]` | Registered actions and their active keys (Qt combined key ints). |
 | `set_shortcut_keys(action, keys, component="krema")` | Rebind; `[]` unbinds. |
 | `META_ALT_D` | Qt combined key of krema's default Focus Dock shortcut, Meta+Alt+D. |
@@ -975,10 +975,15 @@ names are the entries in `src/config/krema.kcfg`.
 
 ### `krema_e2e.waits`, `krema_e2e.dbus`, `krema_e2e.env`
 
-* `wait_until(predicate, timeout=10, interval=0.05, message=None)` returns the
+* `WAIT_LIMIT` (60 s) only ends a wait for something that never comes. A busy
+  machine can take many times longer than usual, so do not pass a shorter
+  `timeout` to a wait that ends as soon as its condition holds. Pass one only
+  where the time is part of what the test checks, or where something is
+  expected not to happen.
+* `wait_until(predicate, timeout=WAIT_LIMIT, interval=0.05, message=None)` returns the
   first truthy value. Exceptions count as "not yet". On timeout it raises
   `WaitTimeout`, an `AssertionError`, with the last value.
-* `wait_stable(getter, duration=0.5, timeout=10, interval=0.05)` waits until a
+* `wait_stable(getter, duration=0.5, timeout=WAIT_LIMIT, interval=0.05)` waits until a
   value stops changing, for example after zoom animations. `first=(value,
   time.monotonic())` passes a sample taken before other lookups, which then
   count toward the window. `at_rest=krema.at_rest` ends the wait as soon as

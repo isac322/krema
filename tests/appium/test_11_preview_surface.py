@@ -5,7 +5,6 @@
 from __future__ import annotations
 
 import json
-import time
 from dataclasses import asdict
 
 import pytest
@@ -70,8 +69,6 @@ def _assert_popup_inside(krema: Krema, titles: list[str], stage: str, *, shrinki
             return None
         return surface, popup_rect, rectangles
 
-    timeout = 10.0
-    deadline = time.monotonic() + timeout
 
     def settled() -> tuple[Rect, Rect, list[tuple[str, Rect]]] | None:
         # geometry() samples each element through its own AT-SPI round trip,
@@ -85,12 +82,10 @@ def _assert_popup_inside(krema: Krema, titles: list[str], stage: str, *, shrinki
         return wait_stable(
             geometry,
             duration=pv.GEOMETRY_SETTLE,
-            timeout=max(pv.GEOMETRY_SETTLE, deadline - time.monotonic()),
         )
 
     surface, popup, thumbs = wait_until(
         settled,
-        timeout=timeout,
         message=f"exact thumbnail membership and entire popup with all {len(titles)} thumbnails to fit the native preview surface"
         + (f" after its width shrinks below {shrinking_from}px" if shrinking_from is not None else ""),
     )

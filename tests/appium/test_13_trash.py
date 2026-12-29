@@ -21,7 +21,7 @@ from gi.repository import GLib
 from krema_e2e import config, dbus, env, kwin
 from krema_e2e import input as inp
 from krema_e2e.krema import Krema, has_state
-from krema_e2e.waits import wait_stable, wait_until
+from krema_e2e.waits import WAIT_LIMIT, wait_stable, wait_until
 from krema_e2e.windows import TestWindows
 from test_06_settings import SETTINGS, button_enabled, item_card, mapped_dock_xs, open_page, scroll_into_view, stage_item, stage_order
 
@@ -209,7 +209,7 @@ def drag_from_source(krema, path, aim, *, actions="both", key=None, payload="por
         return finished["action"]
     finally:
         source.terminate()
-        source.wait(timeout=10)
+        source.wait(timeout=WAIT_LIMIT)
         after()
         # A drop on an app may have opened a window: wait for the source alone.
         wait_until(lambda: not any(w.pid == source.pid for w in kwin.windows()), message="drag source gone")
@@ -225,7 +225,7 @@ def wait_app_closed(krema: Krema, close_opened_apps, items: list[str]) -> None:
         return krema.item_names() == items and not kwin.app_windows()
 
     time.sleep(1)
-    wait_until(closed, timeout=15, message="the opened app closed")
+    wait_until(closed, message="the opened app closed")
 
 
 def on_trash(krema: Krema) -> tuple[int, int]:
@@ -269,7 +269,7 @@ def test_trash_receives_a_file_and_is_emptied(krema: Krema) -> None:
     several[-1].mkdir()
     for paths in (several, [home_file("trash-me.desktop")]):
         assert drag_from_source(krema, paths, on_trash, accepted=True) == COPY
-        wait_until(lambda: not any(p.exists() for p in paths), timeout=15, message=f"{paths} leave their directory")
+        wait_until(lambda: not any(p.exists() for p in paths), message=f"{paths} leave their directory")
     assert trashed(krema) == sorted(["trash-me.desktop", "보고서 100%#1.txt", "trash-me.txt", "trash-dir"])
     wait_until(lambda: state(krema) == "Contains items", message="full state")
     assert general(krema)["PinnedLaunchers"] == pins
@@ -286,7 +286,7 @@ def test_trash_receives_a_file_and_is_emptied(krema: Krema) -> None:
     krema.choose_context_menu_entry("Empty Trash", MENU)
     confirm_dialog()
     inp.key("Return")
-    wait_until(lambda: trashed(krema) == [], timeout=15, message="trash emptied")
+    wait_until(lambda: trashed(krema) == [], message="trash emptied")
     wait_until(lambda: state(krema) == "Empty", message="empty state")
 
 
@@ -309,16 +309,16 @@ def test_trash_menu_undoes_the_last_drop(krema: Krema) -> None:
 
     paths = [home_file("undo-a.txt"), home_file("undo-b.txt")]
     assert drag_from_source(krema, paths, on_trash, accepted=True) == COPY
-    wait_until(lambda: len(trashed(krema)) == 2, timeout=15, message="files trashed")
+    wait_until(lambda: len(trashed(krema)) == 2, message="files trashed")
     wait_until(lambda: menu_height() > without_undo, message="Undo in the menu")
     undo()
-    wait_until(lambda: trashed(krema) == [] and all(p.exists() for p in paths), timeout=15, message="both files restored")
+    wait_until(lambda: trashed(krema) == [] and all(p.exists() for p in paths), message="both files restored")
     wait_until(lambda: menu_height() == without_undo, message="nothing left to undo")
 
     path = paths[0]
     path.write_text("old")
     assert drag_from_source(krema, path, on_trash, accepted=True) == COPY
-    wait_until(lambda: trashed(krema) == [path.name], timeout=15, message="file trashed")
+    wait_until(lambda: trashed(krema) == [path.name], message="file trashed")
     wait_until(lambda: menu_height() > without_undo, message="Undo in the menu")
     path.write_text("new")
     undo()
@@ -327,7 +327,7 @@ def test_trash_menu_undoes_the_last_drop(krema: Krema) -> None:
     assert trashed(krema) == [path.name]
     path.unlink()
     undo()
-    wait_until(lambda: path.exists() and path.read_text() == "old", timeout=15, message="old file restored")
+    wait_until(lambda: path.exists() and path.read_text() == "old", message="old file restored")
 
 
 @pytest.mark.every_case
@@ -420,7 +420,7 @@ def test_no_key_over_a_resting_pointer_ends_a_drag_as_move(
         if target == "app":
             assert not taken
         elif not keys or when == "tapped":
-            wait_until(lambda: not path.exists(), timeout=15, message="file trashed")
+            wait_until(lambda: not path.exists(), message="file trashed")
         elif when == "held":
             assert not taken, keys
 
@@ -471,7 +471,7 @@ def test_trash_takes_a_file_after_a_key_was_pressed_and_released(krema: Krema) -
             time.sleep(0.3)
 
     assert drag_from_source(krema, path, on_trash, before_release=tap, accepted=True) == COPY
-    wait_until(lambda: trashed(krema) == ["trash-tapped.txt"], timeout=15, message="file trashed")
+    wait_until(lambda: trashed(krema) == ["trash-tapped.txt"], message="file trashed")
 
 
 @pytest.mark.kremarc(CONFIG)
@@ -510,7 +510,7 @@ def test_trash_needs_the_portal_to_know_the_files(krema: Krema, close_opened_app
             krema.write_config({**CONFIG, "ShowTrash": False})
             krema.start()
         assert drag_from_source(krema, path, on_app, payload="stale-key", accepted=True) == COPY
-        opened = wait_until(lambda: kwin.app_windows(), timeout=15, message="the app opens")
+        opened = wait_until(lambda: kwin.app_windows(), message="the app opens")
         arguments = Path(f"/proc/{opened[0].pid}/cmdline").read_text().split("\0")
         assert Path(arguments[0]).name == "krema-test-window" and str(path) in arguments, arguments
         wait_app_closed(krema, close_opened_apps, [*APPS, TRASH] if show_trash else APPS)
@@ -556,7 +556,7 @@ def test_trash_takes_a_file_from_a_resting_pointer(krema: Krema) -> None:
 
     settle = lambda: time.sleep(1)  # noqa: E731 - show delay and slide
     assert drag_from_source(krema, path, edge, jump=True, before_release=settle, accepted=True) == COPY
-    wait_until(lambda: trashed(krema) == ["trash-resting.txt"], timeout=15, message="file trashed")
+    wait_until(lambda: trashed(krema) == ["trash-resting.txt"], message="file trashed")
 
 
 @pytest.mark.kremarc(CONFIG)
@@ -565,7 +565,7 @@ def test_app_and_trash_take_a_file_after_one_jump(krema: Krema, close_opened_app
     assert drag_from_source(krema, path, on_app, jump=True, accepted=True) == COPY
     wait_app_closed(krema, close_opened_apps, [*APPS, TRASH])
     assert drag_from_source(krema, path, on_trash, jump=True, accepted=True) == COPY
-    wait_until(lambda: trashed(krema) == ["trash-jump.txt"], timeout=15, message="file trashed")
+    wait_until(lambda: trashed(krema) == ["trash-jump.txt"], message="file trashed")
 
 
 @pytest.mark.kremarc(CONFIG)
@@ -607,7 +607,7 @@ def test_file_drag_brings_the_dock_to_the_other_output(krema: Krema) -> None:
     wait_until(lambda: mapped_dock_xs(krema) == [0], message="dock on the primary output")
 
     def shown() -> None:
-        wait_until(lambda: mapped_dock_xs(krema) == [width], timeout=5, message="dock follows the drag")
+        wait_until(lambda: mapped_dock_xs(krema) == [width], message="dock follows the drag")
 
     path = home_file("follow.txt")
     drag_from_source(krema, path, lambda _: (width + width // 2, height - 1), before_release=shown)

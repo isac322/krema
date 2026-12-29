@@ -48,13 +48,12 @@ def set_shortcut_keys(action: str, keys: list[int], component: str = "krema") ->
     raise KeyError(f"{component}/{action} is not registered")
 
 
-def invoke_shortcut(name: str, component: str = "krema", timeout: float = 10.0) -> None:
+def invoke_shortcut(name: str, component: str = "krema") -> None:
     """Trigger a KGlobalAccel action (``focus-dock``, ``toggle-dock``,
     ``activate-entry-1``...) via ``invokeShortcut`` exactly as if its key was
     pressed. Waits until the component has registered the action."""
     wait_until(
         lambda: name in shortcut_names(component),
-        timeout=timeout,
         message=f"kglobalaccel {component}/{name} to be registered",
     )
     dbus.call(_SERVICE, f"/component/{component}", _COMPONENT_IFACE, "invokeShortcut", "s", name)

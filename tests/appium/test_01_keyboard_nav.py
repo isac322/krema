@@ -319,7 +319,7 @@ def test_kbd006_left_right_move_between_thumbnails(krema: Krema, apps: TestWindo
             return ring > 40 and ring > 4 * plain
 
         try:
-            wait_until(ring_moved, timeout=5, interval=0.2, message=lambda: f"focus ring on {second!r} (ring vs plain blue px per screenshot: {counts})")
+            wait_until(ring_moved, interval=0.2, message=lambda: f"focus ring on {second!r} (ring vs plain blue px per screenshot: {counts})")
         finally:
             env.artifact_path(f"{krema.name}/thumbnail-focus.txt").write_text("".join(f"{r} {p}\n" for r, p in counts))
 
@@ -382,7 +382,7 @@ def test_kbd008_mouse_movement_cancels_keyboard_mode(krema: Krema, apps: TestWin
 
     inp.move(400, 300, duration_ms=300)
 
-    wait_until(lambda: focused_items(krema) == [], timeout=3, message="pointer motion to cancel keyboard mode")
+    wait_until(lambda: focused_items(krema) == [], message="pointer motion to cancel keyboard mode")
     # Cancelled for good: arrow keys no longer navigate.
     inp.key("Right")
     assert_holds(lambda: focused_items(krema) == [], 1.0, "Right re-focused a button after the mouse moved")

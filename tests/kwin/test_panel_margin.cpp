@@ -1875,6 +1875,70 @@ TEST_CASE("Floating margin animates the native dock bar on every edge", "[panel-
     }
 }
 
+// A turn asks KWin for a size in between, then for the right one. Here KWin's
+// answer to the first arrives before the second is asked for. No other answer
+// follows, and Qt gives the dock the size in between.
+TEST_CASE("A turned dock keeps its depth when KWin answers in between", "[panel-margin][edge]")
+{
+    configure(0, 8, kEdgeBottom, true, false);
+    auto *s = app().settings.get();
+    const auto restore = qScopeGuard([=, x = s->shadowLightX(), y = s->shadowLightY(), z = s->shadowLightZ(), elevation = s->shadowElevation()] {
+        s->setShadowLightX(x);
+        s->setShadowLightY(y);
+        s->setShadowLightZ(z);
+        s->setShadowElevation(elevation);
+        configure(1, 8);
+    });
+    // A shadow that needs more room than the labels at the side makes the dock
+    // as deep there as at the bottom: every turn asks for the same depth.
+    const bool sameDepth = GENERATE(false, true);
+    if (sameDepth) {
+        s->setShadowLightX(-300);
+        s->setShadowLightY(-300);
+        s->setShadowLightZ(100);
+        s->setShadowElevation(50);
+        s->setShadowEnabled(true);
+    }
+    for (const int side : {2, 3}) {
+        DYNAMIC_SECTION("edge " << side << (sameDepth ? ", same depth" : ""))
+        {
+            auto manager = startDock();
+            requireSettles(*manager, {}, "bottom", [](const Placement &p) {
+                return edgeGap(p.output, p.dockBar, kEdgeBottom) == 8;
+            });
+            auto *view = manager->primaryShell()->view();
+            const int bottomDepth = view->height();
+            for (const int edge : {side, int(kEdgeBottom), side}) {
+                INFO("turned to edge " << edge);
+                view->platform()->setEdge(static_cast<krema::DockPlatform::Edge>(edge));
+                krema::commitSurfaceNow(view);
+                // KWin arranges the dock after the first one.
+                for (int i = 0; i < 2; ++i) {
+                    wl_display_roundtrip(qGuiApp->nativeInterface<QNativeInterface::QWaylandApplication>()->display());
+                }
+                view->setEdge(static_cast<krema::DockPlatform::Edge>(edge));
+                const auto depth = [edge](const QSize &size) {
+                    return edge == kEdgeBottom ? size.height() : size.width();
+                };
+                const int asked = depth(view->size());
+                REQUIRE((asked == bottomDepth) == (sameDepth || edge == kEdgeBottom));
+                const auto inPlace = [&] {
+                    const auto p = measure(*manager, {});
+                    return p && depth(p->dockFrame.size()) == asked && edgeGap(p->output, p->dockBar, edge) == 8;
+                };
+                // The size in between can still be on its way at the first match.
+                CHECK(QTest::qWaitFor(
+                    [&] {
+                        return inPlace() && holdsFor(500, inPlace);
+                    },
+                    kTimeoutMs));
+                INFO("asked for " << asked << ": " << describe(measure(*manager, {})) << ", dock " << view->width() << "x" << view->height());
+                CHECK(inPlace());
+            }
+        }
+    }
+}
+
 TEST_CASE("The shadow strength resizes the dock only from and to zero", "[panel-margin][shadow]")
 {
     auto *settings = app().settings.get();

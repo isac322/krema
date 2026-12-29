@@ -92,14 +92,16 @@ SettingsPage {
 
     /// The points once no drag moves them, for the pictures around the stage.
     /// All of them together cost more than a frame has.
-    property list<int> settledPoints: zoomPoints
-    Binding {
-        target: page
-        property: "settledPoints"
-        value: page.zoomPoints
-        when: !page.pointsDragged
-        restoreMode: Binding.RestoreNone
+    /// Not a Binding with `when`: Qt 6.9.1 (openSUSE Leap 16.0) reads a list of
+    /// numbers there as a list of objects and crashes. Qt 6.9.3 does not.
+    property list<int> settledPoints
+    function _settlePoints() {
+        if (!pointsDragged) {
+            settledPoints = zoomPoints
+        }
     }
+    onZoomPointsChanged: _settlePoints()
+    onPointsDraggedChanged: _settlePoints()
 
     /// Points for a curve of @p shape. Only Custom uses them, and only what
     /// draws it follows them.

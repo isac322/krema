@@ -78,9 +78,10 @@ entries with the keyboard (Down/Return) or by position on a screenshot.
 - Menu items (top to bottom), in the order of Plasma's task manager: AppName,
   [Windows of a group], [Recent Files], [the app's .desktop actions, see
   CTX-008], [Mute], Open New Window, [Move to Desktop], [Show in Activities],
-  Pin/Unpin, More (running apps), separator, Krema Settings..., separator,
-  Close or Close All (running apps). Entries in brackets appear only when they
-  apply. "Actions" titles the rest when one of the first two sections is there.
+  Pin/Unpin, More (running apps), [Clear Notifications], [Remove from Dock and
+  Never Keep This App of a recently closed app, see DND-RECENT], separator,
+  Krema Settings..., separator, Close or Close All (running apps). Entries in
+  brackets appear only when they apply. "Actions" titles the rest when one of the first two sections is there.
 - About Krema, Quit, and Quit Krema never appear in an application's menu
 
 **Verification:** screenshot only (menu visible with expected entries)

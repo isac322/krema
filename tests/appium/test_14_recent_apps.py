@@ -17,7 +17,7 @@ from krema_e2e.windows import TestWindows
 
 PINNED, APP = env.TEST_APP_NAME, env.TEST_APP2_NAME
 LAUNCHER = config.launcher(env.TEST_APP2_ID)
-MENU = ["Pin to Dock", "New Instance", "Remove from Dock", "Never Keep This App", "Krema Settings..."]
+MENU = ["Open New Window", "Pin to Dock", "Remove from Dock", "Never Keep This App", "Krema Settings..."]
 
 
 @pytest.fixture(autouse=True)

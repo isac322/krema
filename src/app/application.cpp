@@ -23,6 +23,7 @@
 #include "shell/multidockmanager.h"
 #include "shell/outputordermonitor.h"
 #include "style/backgroundstyle.h"
+#include "utils/zoomlayoutvariant.h"
 
 #include <KAboutData>
 #include <KActionCollection>
@@ -98,6 +99,11 @@ void Application::connectSettingsAutoSave(KremaSettings *settings, QObject *cont
     connect(settings, &KremaSettings::MaxZoomFactorChanged, context, saveSettings);
     connect(settings, &KremaSettings::ZoomStyleChanged, context, saveSettings);
     connect(settings, &KremaSettings::ZoomSpreadFactorChanged, context, saveSettings);
+    connect(settings, &KremaSettings::ZoomShapeChanged, context, saveSettings);
+    connect(settings, &KremaSettings::ZoomCurveX1Changed, context, saveSettings);
+    connect(settings, &KremaSettings::ZoomCurveY1Changed, context, saveSettings);
+    connect(settings, &KremaSettings::ZoomCurveX2Changed, context, saveSettings);
+    connect(settings, &KremaSettings::ZoomCurveY2Changed, context, saveSettings);
     connect(settings, &KremaSettings::ZoomAnimationPresetChanged, context, saveSettings);
     connect(settings, &KremaSettings::ZoomInDurationChanged, context, saveSettings);
     connect(settings, &KremaSettings::ZoomOutDurationChanged, context, saveSettings);
@@ -201,6 +207,25 @@ void Application::migrateLegacySettings(KremaSettings *settings)
         }
         group.deleteEntry(legacyKey);
         changed = true;
+    }
+
+    // Control points in a file edited by hand that are incomplete or make the
+    // curve rise: store what the dock makes of them, so that Settings shows the
+    // same. Before Custom is first used none is set.
+    const QVector4D points(settings->zoomCurveX1(), settings->zoomCurveY1(), settings->zoomCurveX2(), settings->zoomCurveY2());
+    const bool isCustom = settings->zoomShape() == static_cast<int>(ZoomCurve::Shape::Custom);
+    if (isCustom || points != QVector4D(-1, -1, -1, -1)) {
+        const ZoomCurve::Points used = zoomCurvePoints(points);
+        const auto repair = [&](double stored, double value, auto setter) {
+            if (std::abs(stored - value) > 1e-6) {
+                (settings->*setter)(value);
+                changed = true;
+            }
+        };
+        repair(settings->zoomCurveX1(), used.x1, &KremaSettings::setZoomCurveX1);
+        repair(settings->zoomCurveY1(), used.y1, &KremaSettings::setZoomCurveY1);
+        repair(settings->zoomCurveX2(), used.x2, &KremaSettings::setZoomCurveX2);
+        repair(settings->zoomCurveY2(), used.y2, &KremaSettings::setZoomCurveY2);
     }
 
     // Before ZoomFollowDelay existed, the Custom zoom stayed on the pointer:

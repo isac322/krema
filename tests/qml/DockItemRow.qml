@@ -58,7 +58,8 @@ Item {
         -1, 0,
         0, row.width,
         1.0 + (DockSettings.maxZoomFactor - 1.0) * zoomAmount,
-        zoomStyle, DockSettings.zoomSpreadFactor,
+        zoomStyle, DockSettings.zoomSpreadFactor, DockSettings.zoomShape,
+        Qt.vector4d(DockSettings.zoomCurveX1, DockSettings.zoomCurveY1, DockSettings.zoomCurveX2, DockSettings.zoomCurveY2),
         zoomAmount > 0,
         zoomCursor, -Infinity, Infinity)
 

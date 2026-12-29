@@ -60,6 +60,7 @@
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QVector4D>
 #include <QtQml>
 
 #include <algorithm>
@@ -1874,6 +1875,14 @@ static bool posesAtRest(QQuickItem *page)
         kTimeoutMs);
 }
 
+static void setZoomPoints(KremaSettings *settings, const QVector4D &points)
+{
+    settings->setZoomCurveX1(points.x());
+    settings->setZoomCurveY1(points.y());
+    settings->setZoomCurveX2(points.z());
+    settings->setZoomCurveY2(points.w());
+}
+
 // The narrowest and widest spread at the smallest and highest zoom: the
 // pictures fit their tiles, the hero dock and its handles fit the stage, the
 // handles touch the dock as it is drawn and none covers another.
@@ -1886,12 +1895,15 @@ TEST_CASE("Size & Zoom pictures stay whole and their handles apart at the extrem
                                       zoom = settings->maxZoomFactor(),
                                       style = settings->zoomStyle(),
                                       spread = settings->zoomSpreadFactor(),
+                                      shape = settings->zoomShape(),
                                       edge = settings->edge()] {
         settings->setIconSize(size);
         settings->setIconSpacing(spacing);
         settings->setMaxZoomFactor(zoom);
         settings->setZoomStyle(style);
         settings->setZoomSpreadFactor(spread);
+        settings->setZoomShape(shape);
+        setZoomPoints(settings, {-1, -1, -1, -1});
         settings->setEdge(edge);
     });
 
@@ -1908,19 +1920,41 @@ TEST_CASE("Size & Zoom pictures stay whole and their handles apart at the extrem
         },
         kTimeoutMs));
     settings->setZoomStyle(0);
+    // Values of no preset unfold the pictures of the fine-tuning.
+    settings->setZoomSpreadFactor(1.0);
+    REQUIRE(QTest::qWaitFor(
+        [loader] {
+            QList<QQuickItem *> items{loader->property("item").value<QQuickItem *>()};
+            for (qsizetype i = 0; i < items.size(); ++i) {
+                const auto children = items.at(i)->childItems();
+                if (items.at(i)->metaObject()->indexOfMethod("openAtOnce()") >= 0) {
+                    return children.last()->isVisible() && children.last()->opacity() == 1.0;
+                }
+                items.append(children);
+            }
+            return false;
+        },
+        kTimeoutMs));
 
     const auto sceneRect = [](const QQuickItem *item) {
         return item->mapRectToScene(QRectF(0, 0, item->width(), item->height()));
     };
     for (int edge : {0, 1, 2, 3}) {
-        for (const auto &[zoom, spread] : {std::pair{1.05, 0.6}, std::pair{8.0, 0.6}, std::pair{8.0, 2.4}}) {
+        for (const auto &[zoom, spread, shape, points] : {std::tuple{1.05, 0.6, 0, QVector4D()},
+                                                          std::tuple{8.0, 0.6, 0, QVector4D()},
+                                                          std::tuple{8.0, 2.4, 0, QVector4D()},
+                                                          std::tuple{8.0, 2.4, 1, QVector4D()},
+                                                          std::tuple{1.05, 0.6, 3, QVector4D(0, 0, 0, 0)},
+                                                          std::tuple{8.0, 2.4, 3, QVector4D(1, 1, 1, 1)}}) {
             for (const auto &[iconSize, spacing] : {std::pair{24, 0}, std::pair{24, 64}, std::pair{96, 0}, std::pair{96, 64}}) {
                 settings->setEdge(edge);
                 settings->setMaxZoomFactor(zoom);
                 settings->setZoomSpreadFactor(spread);
+                setZoomPoints(settings, points);
+                settings->setZoomShape(shape);
                 settings->setIconSize(iconSize);
                 settings->setIconSpacing(spacing);
-                CAPTURE(edge, zoom, spread, iconSize, spacing);
+                CAPTURE(edge, zoom, spread, shape, iconSize, spacing);
 
                 auto *page = loader->property("item").value<QQuickItem *>();
                 REQUIRE(laidOut(dialog));
@@ -1965,7 +1999,7 @@ TEST_CASE("Size & Zoom pictures stay whole and their handles apart at the extrem
                         CHECK(sceneRect(frame).adjusted(-0.5, -0.5, 0.5, 0.5).contains(sceneRect(drawn)));
                     }
                 }
-                CHECK(tiles == 2);
+                CHECK(tiles == 5); // three presets and two ways of making room
                 REQUIRE(hero);
 
                 const auto centreOf = [&](const char *name) {
@@ -1996,6 +2030,78 @@ TEST_CASE("Size & Zoom pictures stay whole and their handles apart at the extrem
             }
         }
     }
+    closeSettings();
+}
+
+// The fine-tuning of the zoom is folded away until it matters.
+TEST_CASE("The fine-tuning of the zoom unfolds when something in it matters", "[settings][zoom]")
+{
+    auto *settings = app().settings.get();
+    const auto restore = qScopeGuard([settings, style = settings->zoomStyle(), shape = settings->zoomShape(), spread = settings->zoomSpreadFactor()] {
+        settings->setZoomStyle(style);
+        settings->setZoomShape(shape);
+        settings->setZoomSpreadFactor(spread);
+    });
+    resetTo(MultiDockManager::PrimaryOnly);
+    settings->setZoomStyle(0);
+    settings->setZoomShape(0);
+
+    QPointer<QQuickWindow> dialog;
+    const auto fineTuning = [&]() -> QQuickItem * {
+        auto *loader = dialog ? dialog->findChild<QQuickItem *>(QStringLiteral("settingsPageLoader")) : nullptr;
+        QList<QQuickItem *> items;
+        if (auto *page = loader ? loader->property("item").value<QQuickItem *>() : nullptr) {
+            items.append(page);
+        }
+        for (qsizetype i = 0; i < items.size(); ++i) {
+            if (items.at(i)->metaObject()->indexOfMethod("openAtOnce()") >= 0) {
+                return items.at(i);
+            }
+            items.append(items.at(i)->childItems());
+        }
+        return nullptr;
+    };
+    const auto open = [&](double spread) {
+        settings->setZoomSpreadFactor(spread);
+        openSettingsFrom(app().manager->primaryShell());
+        dialog = settingsWindow();
+        REQUIRE(dialog);
+        QMetaObject::invokeMethod(dialog, "openModule", Q_ARG(QVariant, QStringLiteral("icons")));
+        REQUIRE(QTest::qWaitFor(
+            [&] {
+                return fineTuning() != nullptr;
+            },
+            kTimeoutMs));
+    };
+    const auto isOpen = [&] {
+        return fineTuning()->property("expanded").toBool();
+    };
+
+    // A spread that no preset has, from an earlier Krema.
+    open(1.5);
+    CHECK(isOpen());
+    closeSettings();
+
+    open(1.2);
+    CHECK_FALSE(isOpen());
+    // From preset to preset it stays folded, whatever the order of the values.
+    settings->setZoomShape(1);
+    settings->setZoomSpreadFactor(1.5);
+    QCoreApplication::processEvents();
+    CHECK_FALSE(isOpen());
+
+    // A search leads to a setting inside.
+    QMetaObject::invokeMethod(dialog->findChild<QQuickItem *>(QStringLiteral("settingsPageLoader"))->property("item").value<QQuickItem *>(),
+                              "highlightSetting",
+                              Q_ARG(QVariant, QStringLiteral("Curve")));
+    CHECK(isOpen());
+
+    // Folded by hand, it opens again when undo changes something in it.
+    settings->setZoomSpreadFactor(2.0);
+    QCoreApplication::processEvents();
+    fineTuning()->setProperty("expanded", false);
+    QMetaObject::invokeMethod(dialog, "undoChange");
+    CHECK(QTest::qWaitFor(isOpen, kTimeoutMs));
     closeSettings();
 }
 

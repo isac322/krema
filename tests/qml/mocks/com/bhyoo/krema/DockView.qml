@@ -47,11 +47,11 @@ QtObject {
 
     // Production DockView::zoomLayout (krema::computeDockZoom), not a copy.
     function zoomLayout(count, restStart, iconSize, spacing, boundary, boundaryGap,
-                        restBackgroundStart, restBackgroundEnd, maxZoomFactor, style, spread,
+                        restBackgroundStart, restBackgroundEnd, maxZoomFactor, style, spread, shape, points,
                         active, cursor, minEdge, maxEdge, endBoundary = -1, endGap = 0) {
         return ZoomLayoutEngine.zoomLayout(count, restStart, iconSize, spacing, boundary,
                                            boundaryGap, restBackgroundStart, restBackgroundEnd,
-                                           maxZoomFactor, style, spread, active, cursor,
+                                           maxZoomFactor, style, spread, shape, points, active, cursor,
                                            minEdge, maxEdge, endBoundary, endGap)
     }
 

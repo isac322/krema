@@ -10,6 +10,7 @@
 #include <QQuickItem>
 #include <QQuickView>
 #include <QVariant>
+#include <QVector4D>
 
 #include <memory>
 
@@ -185,8 +186,8 @@ public:
 
     /// Dock zoom layout for QML (see krema::computeDockZoom).
     /// @p style is a krema::ZoomStyle int (0=Parabolic, 1=InPlace);
-    /// unknown values fall back to Parabolic. @p spread is the Gaussian width
-    /// of the zoom curve in icon sizes. @p boundary is the first item
+    /// unknown values fall back to Parabolic. @p spread, @p shape and
+    /// @p points are the zoom curve, see zoomCurveFor(). @p boundary is the first item
     /// in the second zone, or -1 when no separator is present. @p boundaryGap
     /// is the fixed extra primary-axis gap inserted before it, and @p endGap that
     /// before @p endBoundary, for a second divider.
@@ -205,6 +206,8 @@ public:
                                        qreal maxZoomFactor,
                                        int style,
                                        qreal spread,
+                                       int shape,
+                                       const QVector4D &points,
                                        bool active,
                                        qreal cursor,
                                        qreal minEdge,

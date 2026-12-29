@@ -18,6 +18,7 @@
 #include <QQuickItem>
 #include <QStandardItemModel>
 #include <QVariantMap>
+#include <QVector4D>
 
 namespace KremaQmlTest
 {
@@ -184,6 +185,8 @@ public:
                                        qreal maxZoomFactor,
                                        int style,
                                        qreal spread,
+                                       int shape,
+                                       const QVector4D &points,
                                        bool active,
                                        qreal cursor,
                                        qreal minEdge,

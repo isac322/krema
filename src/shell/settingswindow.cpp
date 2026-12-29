@@ -819,6 +819,8 @@ QVariantMap SettingsWindow::zoomLayout(int count,
                                        qreal maxZoomFactor,
                                        int style,
                                        qreal spread,
+                                       int shape,
+                                       const QVector4D &points,
                                        bool active,
                                        qreal cursor,
                                        qreal minEdge,
@@ -837,12 +839,47 @@ QVariantMap SettingsWindow::zoomLayout(int count,
                              maxZoomFactor,
                              style,
                              spread,
+                             shape,
+                             points,
                              active,
                              cursor,
                              minEdge,
                              maxEdge,
                              endBoundary,
                              endGap);
+}
+
+qreal SettingsWindow::zoomCurveHeight(qreal distance, int shape, const QVector4D &points) const
+{
+    return zoomCurveFor(shape, points).height(distance);
+}
+
+qreal SettingsWindow::zoomCurveDistance(qreal height, int shape, const QVector4D &points) const
+{
+    return zoomCurveFor(shape, points).distanceAt(height);
+}
+
+qreal SettingsWindow::zoomCurveReach(qreal distance,
+                                     qreal iconSize,
+                                     qreal spacing,
+                                     qreal maxZoomFactor,
+                                     int style,
+                                     qreal spread,
+                                     int shape,
+                                     const QVector4D &points) const
+{
+    const ZoomCurve &curve = zoomCurveFor(shape, points);
+    const qreal growth = style == static_cast<int>(ZoomStyle::InPlace) ? 0.0 : (maxZoomFactor - 1.0) * iconSize / (iconSize + spacing);
+    return curve.widthFor(spread, iconSize, spacing) * (distance + growth * curve.sideArea() * curve.areaShare(distance));
+}
+
+QVector4D SettingsWindow::fittedZoomPoints(int shape, qreal iconSize, qreal spacing) const
+{
+    const ZoomCurve::Points points = zoomCurveFor(shape, {}).fittedPoints(iconSize, spacing);
+    const auto rounded = [](double value) {
+        return static_cast<float>(std::round(value * 100.0) / 100.0);
+    };
+    return {rounded(points.x1), rounded(points.y1), rounded(points.x2), rounded(points.y2)};
 }
 
 void SettingsWindow::show()

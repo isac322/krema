@@ -358,12 +358,15 @@ Item {
             floating: false
             backgroundStyle: 1
             badges: false
-            // The row grows most around its middle icon, by this many times
-            // the growth of one icon.
-            readonly property real growth: Math.min(count,
-                1 + (count - 1) * Math.exp(-Math.pow((iconSize + iconSpacing) / (iconSize * zoomSpreadFactor), 2)))
+            // The row grows most around its middle icon.
+            readonly property real growthReal: {
+                const grown = SettingsWindow.zoomLayout(count, 0, iconSize, iconSpacing, -1, 0, 0, restLengthReal,
+                    maxZoomFactor, 0, zoomSpreadFactor, zoomShape, zoomPoints, true,
+                    middleIndex * (iconSize + iconSpacing) + iconSize / 2, -Infinity, Infinity)
+                return grown.leadingGrowth + grown.trailingGrowth
+            }
             unit: Math.min(sample.height / (iconSize * maxZoomFactor),
-                sample.width / (count * (iconSize + iconSpacing) + growth * iconSize * (maxZoomFactor - 1)))
+                sample.width / (count * (iconSize + iconSpacing) + growthReal))
             x: (sample.width - width) / 2
             y: sample.height - padPx - iconPx
 

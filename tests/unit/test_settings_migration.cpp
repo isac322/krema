@@ -19,6 +19,8 @@
 #include <QDir>
 #include <QFile>
 #include <QTemporaryDir>
+#include <array>
+#include <cmath>
 
 namespace
 {
@@ -222,4 +224,36 @@ TEST_CASE("A follow delay set to the default survives a restart", "[settings][mi
     krema::Application::migrateLegacySettings(&restarted);
     CHECK(restarted.zoomAnimationPreset() == kCustomPreset);
     CHECK(restarted.zoomFollowDelay() == 70);
+}
+
+TEST_CASE("Broken control points of the zoom curve are repaired", "[settings][zoom]")
+{
+    struct Case {
+        QByteArray stored;
+        std::array<double, 4> points;
+    };
+    const std::array bell{0.35, 0.9, 0.36, 0.05};
+    const auto [stored, points] = GENERATE_COPY(
+        // The outer point above the inner one, and values out of range.
+        Case{"ZoomShape=3\nZoomCurveX1=0.2\nZoomCurveY1=0.4\nZoomCurveX2=0.7\nZoomCurveY2=0.9\n", {0.2, 0.4, 0.7, 0.4}},
+        Case{"ZoomShape=3\nZoomCurveX1=9\nZoomCurveY1=1\nZoomCurveX2=0.5\nZoomCurveY2=0\n", {1.0, 1.0, 0.5, 0.0}},
+        // Not all of them, or none although Custom is chosen.
+        Case{"ZoomCurveX1=0.8\n", bell},
+        Case{"ZoomShape=3\n", bell},
+        Case{"ZoomShape=3\nZoomCurveX1=0.25\nZoomCurveY1=0.5\nZoomCurveX2=0.75\nZoomCurveY2=0.1\n", {0.25, 0.5, 0.75, 0.1}},
+        Case{"", {-1.0, -1.0, -1.0, -1.0}});
+    CAPTURE(stored.toStdString());
+    const ScopedConfigHome home;
+    writeKremarc(home, stored);
+    {
+        KremaSettings settings;
+        settings.load();
+        krema::Application::migrateLegacySettings(&settings);
+    }
+    KremaSettings settings;
+    settings.load();
+    CHECK(std::abs(settings.zoomCurveX1() - points[0]) < 1e-6);
+    CHECK(std::abs(settings.zoomCurveY1() - points[1]) < 1e-6);
+    CHECK(std::abs(settings.zoomCurveX2() - points[2]) < 1e-6);
+    CHECK(std::abs(settings.zoomCurveY2() - points[3]) < 1e-6);
 }

@@ -45,6 +45,10 @@ Item {
     /// 0 Parabolic, 1 In place.
     property int zoomStyle: DockSettings.zoomStyle
     property real zoomSpreadFactor: DockSettings.zoomSpreadFactor
+    /// 0 Bell, 1 Dome, 2 Straight, 3 Custom, with its control points.
+    property int zoomShape: DockSettings.zoomShape
+    property vector4d zoomPoints: Qt.vector4d(DockSettings.zoomCurveX1, DockSettings.zoomCurveY1,
+        DockSettings.zoomCurveX2, DockSettings.zoomCurveY2)
     property real iconScale: DockSettings.iconScale
     property bool iconNormalization: DockSettings.iconNormalization
     /// Radius of an outline around the panel, in real pixels. Liquid Glass
@@ -372,7 +376,7 @@ Item {
             _gaps[0]?.boundary ?? -1, (_gaps[0]?.extra ?? 0) * unit,
             -restStart, restContentLength + restStart,
             1.0 + (maxZoomFactor - 1.0) * amount,
-            zoomStyle, zoomSpreadFactor,
+            zoomStyle, zoomSpreadFactor, zoomShape, zoomPoints,
             amount > 0,
             position, -Infinity, Infinity,
             _gaps[1]?.boundary ?? -1, (_gaps[1]?.extra ?? 0) * unit)

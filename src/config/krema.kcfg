@@ -67,6 +67,42 @@
       <max>2.4</max>
     </entry>
 
+    <entry name="ZoomShape" type="Int">
+      <label>Shape of the hover zoom around the pointer (0=Bell, 1=Dome, 2=Straight, 3=Custom)</label>
+      <default>0</default>
+      <min>0</min>
+      <max>3</max>
+    </entry>
+
+    <!-- Control points of the Custom shape: a cubic Bezier curve from the full zoom at the pointer (0, 1) to none at the end of the reach (1, 0) -->
+    <entry name="ZoomCurveX1" type="Double">
+      <label>Distance of the inner control point from the pointer; -1: not set yet</label>
+      <default>-1.0</default>
+      <min>-1.0</min>
+      <max>1.0</max>
+    </entry>
+
+    <entry name="ZoomCurveY1" type="Double">
+      <label>Zoom at the inner control point; -1: not set yet</label>
+      <default>-1.0</default>
+      <min>-1.0</min>
+      <max>1.0</max>
+    </entry>
+
+    <entry name="ZoomCurveX2" type="Double">
+      <label>Distance of the outer control point from the pointer; -1: not set yet</label>
+      <default>-1.0</default>
+      <min>-1.0</min>
+      <max>1.0</max>
+    </entry>
+
+    <entry name="ZoomCurveY2" type="Double">
+      <label>Zoom at the outer control point, at most ZoomCurveY1; -1: not set yet</label>
+      <default>-1.0</default>
+      <min>-1.0</min>
+      <max>1.0</max>
+    </entry>
+
     <entry name="ZoomAnimationPreset" type="Int">
       <label>Zoom animation preset (0=Natural, 1=Quick, 2=Relaxed, 3=Instant, 4=Custom)</label>
       <default>0</default>

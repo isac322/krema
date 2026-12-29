@@ -8,24 +8,27 @@ import QtQuick.Layouts
 import QtQuick.Shapes
 import org.kde.kirigami as Kirigami
 import com.bhyoo.krema 1.0
+import "../panelshape.js" as PanelShape
 
 SettingsPage {
     id: page
     title: i18n("Look")
     subtitle: i18n("Shape the panel and choose what it is made of")
-    hint: glassStyle ? i18n("Liquid Glass shapes its own corners and rim")
-        : DockSettings.borderEnabled ? i18n("Pull the corner to round it, the edge to thicken its border")
+    hint: borderShown ? i18n("Pull the corner to round it, the edge to thicken its border")
         : i18n("Pull the corner to round it")
     settingKeys: [
-        "CornerRadius", "BackgroundStyle", "BackgroundOpacity", "GlassDiffusion", "UseAccentColor", "UseSystemColor", "TintColor",
+        "CornerRadius", "GlassCornerRadius", "BackgroundStyle", "BackgroundOpacity", "AcrylicBlur", "GlassDiffusion", "UseAccentColor", "UseSystemColor", "TintColor",
         "BorderEnabled", "BorderWidth", "BorderColorSource", "BorderColor",
         "IconOpacityActive", "IconOpacityInactive", "IconOpacityMinimized", "IconScale", "IconNormalization"
     ]
     exactValues: [
-        { key: "cornerRadius", label: i18n("Corner radius"), from: 0, to: 24, step: 1, decimals: 0, scale: 1, suffix: i18n("px"),
-          enabled: !page.glassStyle, disabledReason: page.glassCorners },
+        { key: page.cornerKey, value: page.cornerRadius, label: i18n("Corner radius"), from: 0, to: page.maxCornerRadius, step: 1,
+          decimals: 0, scale: 1, suffix: i18n("px") },
         { key: "backgroundOpacity", label: i18n("Opacity"), from: 0, to: 1, step: 0.01, decimals: 0, scale: 100, suffix: i18n("%"),
           enabled: page.fillShown, disabledReason: page.noFill },
+        { key: "acrylicBlur", label: i18n("Blur"), from: 0, to: 30, step: 1, decimals: 0, scale: 1, suffix: i18n("px"),
+          enabled: page.acrylicStyle && !page.effectMissing,
+          disabledReason: page.acrylicStyle ? i18n("Needs KWin 6.6 or newer") : page.onlyAcrylic },
         { key: "glassDiffusion", label: i18n("Diffusion"), from: 0, to: 1, step: 0.01, decimals: 0, scale: 100, suffix: i18n("%"),
           enabled: page.glassStyle && !page.effectMissing,
           disabledReason: page.glassStyle ? i18n("Needs KWin 6.6 or newer") : page.onlyGlass },
@@ -42,8 +45,8 @@ SettingsPage {
         const border = glassStyle ? { group: style, text: glassRim }
             : { group: i18n("Panel border"), text: i18n("Applies to Outline") }
         const hints = {
-            [i18n("Corner radius")]: { group: style, text: glassCorners },
             [i18n("Opacity")]: { group: style, text: noFill },
+            [i18n("Blur")]: { group: style, text: onlyAcrylic },
             [i18n("Diffusion")]: { group: style, text: onlyGlass },
             [i18n("Panel border")]: border,
             [i18n("Border width")]: border,
@@ -60,15 +63,22 @@ SettingsPage {
     // 4 Liquid Glass.
     readonly property bool transparentStyle: DockSettings.backgroundStyle === 1
     readonly property bool tintedStyle: DockSettings.backgroundStyle === 2
+    readonly property bool acrylicStyle: DockSettings.backgroundStyle === 3
     readonly property bool glassStyle: DockSettings.backgroundStyle === 4
     /// The panel is filled with a colour of a chosen opacity.
     readonly property bool fillShown: !transparentStyle && !glassStyle
     readonly property bool borderShown: DockSettings.borderEnabled && !glassStyle
+    // Liquid Glass has a radius of its own: its corners are of another shape, and
+    // until one is chosen they are those of the macOS Dock.
+    readonly property string cornerKey: glassStyle ? "glassCornerRadius" : "cornerRadius"
+    readonly property real cornerRadius: PanelShape.panelRadius(DockSettings, DockSettings.backgroundStyle,
+                                                                DockSettings.iconSize + 2 * Kirigami.Units.largeSpacing)
+    readonly property int maxCornerRadius: glassStyle ? PanelShape.maxGlassRadius : 24
     // Why a setting does not apply.
     readonly property string noFill: glassStyle ? i18n("Liquid Glass takes its color from what is behind")
         : i18n("Transparent has no background")
-    readonly property string glassCorners: i18n("Liquid Glass brings its own corners")
     readonly property string glassRim: i18n("Liquid Glass brings its own rim")
+    readonly property string onlyAcrylic: i18n("Applies to Acrylic")
     readonly property string onlyGlass: i18n("Applies to Liquid Glass")
     readonly property bool customTint: tintedStyle && !DockSettings.useSystemColor
     // The user chose the system colour, as opposed to never having chosen
@@ -92,13 +102,13 @@ SettingsPage {
         if (style === 2 && !tintedStyle && !keepsPanelColor) {
             DockSettings.useSystemColor = false
         }
-        if (style === 4 && !glassStyle) {
+        if (style >= 3 && style !== DockSettings.backgroundStyle) {
             effectGrace.restart()
         }
         DockSettings.backgroundStyle = style
     }
-    /// The dock has only the plain blur that stands in for the glass.
-    readonly property bool effectMissing: glassStyle && !SettingsWindow.glassRefracts && !effectGrace.running
+    /// The dock has only KWin's blur, which stands in for Acrylic and Liquid Glass.
+    readonly property bool effectMissing: DockSettings.backgroundStyle >= 3 && !SettingsWindow.glassRefracts && !effectGrace.running
     // KWin loads the effect only once the style is chosen: the page waits
     // before it says that it is missing, instead of flickering until it has
     // arrived.
@@ -109,7 +119,9 @@ SettingsPage {
     // Opaque panel colour, as computeBackgroundColor() resolves it.
     readonly property color panelColor: customTint ? DockSettings.tintColor
         : DockSettings.useAccentColor ? SettingsWindow.accentPanelColor
-        : SettingsWindow.systemPanelColor
+        : ownColor
+    /// What the style has without a chosen colour.
+    readonly property color ownColor: DockSettings.backgroundStyle === 3 ? SettingsWindow.acrylicPanelColor : SettingsWindow.systemPanelColor
 
     function toHundredths(value) {
         return Math.round(value * 100) / 100
@@ -210,18 +222,18 @@ SettingsPage {
                 readonly property real tipX: panelX + (outX > 0 ? dock.panelItem.width : 0)
                 readonly property real tipY: panelY + (outY > 0 ? dock.panelItem.height : 0)
                 // Drawn radius; the panel is never rounder than a pill.
-                readonly property real arc: Math.min(dock.thickness / 2, DockSettings.cornerRadius * dock.unit)
+                readonly property real arc: Math.min(dock.thickness / 2, dock.cornerRadius * dock.unit)
                 // Insets, per axis, from the sharp corner: the arc's middle
                 // and the handle. The handle runs linearly from a small rest
                 // inset to the circle's centre at the full radius, so it
                 // stays exactly under the pointer.
                 readonly property real arcInset: arc * (1 - Math.SQRT1_2)
                 readonly property real restInset: Kirigami.Units.gridUnit * 0.6
-                readonly property real insetPerUnit: (24 * dock.unit - restInset) / 24
-                readonly property real handleInset: restInset + DockSettings.cornerRadius * insetPerUnit
+                readonly property real fullArc: page.glassStyle ? PanelShape.circleRadius(page.maxCornerRadius) : page.maxCornerRadius
+                readonly property real insetPerUnit: (fullArc * dock.unit - restInset) / page.maxCornerRadius
+                readonly property real handleInset: restInset + page.cornerRadius * insetPerUnit
 
                 anchors.fill: parent
-                visible: !page.glassStyle
 
                 // Transparent has no panel to see. Only while the corner is
                 // held or pointed at, show the outline it rounds: at rest the
@@ -289,11 +301,11 @@ SettingsPage {
                 StageHandle {
                     id: cornerHandle
                     settingName: i18n("Corner radius")
-                    exactKey: "cornerRadius"
+                    exactKey: page.cornerKey
                     kind: StageHandle.Dot
-                    value: DockSettings.cornerRadius
+                    value: page.cornerRadius
                     minimumValue: 0
-                    maximumValue: 24
+                    maximumValue: page.maxCornerRadius
                     stepSize: 1
                     valueText: page.cornerWords(value)
                     suffix: i18n("px")
@@ -303,7 +315,7 @@ SettingsPage {
                     // Diagonal travel of the handle per radius unit.
                     pixelsPerUnit: corner.insetPerUnit * Math.SQRT2
                     bubbleBelow: DockSettings.edge === 0
-                    onMoved: (value) => DockSettings.cornerRadius = Math.round(value)
+                    onMoved: (value) => DockSettings[page.cornerKey] = Math.round(value)
                 }
             }
             // The border on the panel's inner edge: pull it into the panel.
@@ -501,6 +513,80 @@ SettingsPage {
         }
     }
 
+    // How much a material blurs what is behind it.
+    component BlurControl: ColumnLayout {
+        id: blurControl
+
+        property alias settingName: blurTrack.settingName
+        property alias exactKey: blurTrack.exactKey
+        property alias exactText: blurTrack.exactText
+        property alias suffix: blurTrack.suffix
+        property alias to: blurTrack.to
+        property alias stepSize: blurTrack.stepSize
+        property alias value: blurTrack.value
+        signal moved(real value)
+
+        Layout.fillWidth: true
+        enabled: !page.effectMissing
+        spacing: Kirigami.Units.smallSpacing
+
+        QQC2.Label {
+            Layout.fillWidth: true
+            text: blurControl.settingName
+            color: Kirigami.Theme.textColor
+            elide: Text.ElideRight
+            Accessible.ignored: true
+        }
+        VisualTrack {
+            id: blurTrack
+            Layout.fillWidth: true
+            startLabel: i18nc("@label blur of the panel", "Clear")
+            endLabel: i18nc("@label blur of the panel", "Frosted")
+            onMoved: (value) => blurControl.moved(value)
+
+            // One pattern, sharp at one end and melted at the other.
+            track: Component {
+                Item {
+                    // Reaches past the track, so that the blur does not
+                    // fade out at its edges.
+                    Item {
+                        anchors.fill: parent
+                        anchors.margins: -parent.height / 2
+
+                        Checkers {
+                            id: sharpScale
+                            anchors.fill: parent
+                            inkStrength: 0.35
+                        }
+                        Rectangle {
+                            id: frostShare
+                            anchors.fill: parent
+                            visible: false
+                            layer.enabled: true
+                            gradient: Gradient {
+                                orientation: Gradient.Horizontal
+                                GradientStop { position: 0.0; color: Qt.alpha(Kirigami.Theme.textColor, 0) }
+                                GradientStop { position: 1.0; color: Kirigami.Theme.textColor }
+                            }
+                        }
+                        MultiEffect {
+                            anchors.fill: parent
+                            source: sharpScale
+                            autoPaddingEnabled: false
+                            blurEnabled: true
+                            blur: 1.0
+                            blurMax: 32
+                            maskEnabled: true
+                            maskSource: frostShare
+                            maskThresholdMin: 0.5
+                            maskSpreadAtMin: 1.0
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     SettingsGroup {
         title: i18n("Material")
 
@@ -542,76 +628,30 @@ SettingsPage {
             Layout.fillWidth: true
             visible: page.effectMissing
             type: Kirigami.MessageType.Information
-            text: i18n("Bending and diffusion need KWin 6.6 or newer with OpenGL compositing.")
+            text: page.glassStyle ? i18n("Bending and diffusion need KWin 6.6 or newer with OpenGL compositing.")
+                : i18n("Acrylic has the blur of KWin here. Its own needs KWin 6.6 or newer with OpenGL compositing.")
         }
 
-        ColumnLayout {
-            Layout.fillWidth: true
+        BlurControl {
             visible: page.glassStyle
-            enabled: !page.effectMissing
-            spacing: Kirigami.Units.smallSpacing
+            settingName: i18n("Diffusion")
+            exactKey: "glassDiffusion"
+            to: 1
+            stepSize: 0.01
+            value: DockSettings.glassDiffusion
+            exactText: i18nc("@label percentage", "%1%", Math.round(value * 100))
+            onMoved: (value) => DockSettings.glassDiffusion = page.toHundredths(value)
+        }
 
-            QQC2.Label {
-                Layout.fillWidth: true
-                text: i18n("Diffusion")
-                color: Kirigami.Theme.textColor
-                elide: Text.ElideRight
-                Accessible.ignored: true
-            }
-            VisualTrack {
-                Layout.fillWidth: true
-                settingName: i18n("Diffusion")
-                exactKey: "glassDiffusion"
-                from: 0
-                to: 1
-                stepSize: 0.01
-                value: DockSettings.glassDiffusion
-                exactText: i18nc("@label percentage", "%1%", Math.round(value * 100))
-                startLabel: i18nc("@label glass diffusion", "Clear")
-                endLabel: i18nc("@label glass diffusion", "Frosted")
-                onMoved: (value) => DockSettings.glassDiffusion = page.toHundredths(value)
-
-                // One pattern, sharp at one end and melted at the other.
-                track: Component {
-                    Item {
-                        // Reaches past the track, so that the blur does not
-                        // fade out at its edges.
-                        Item {
-                            anchors.fill: parent
-                            anchors.margins: -parent.height / 2
-
-                            Checkers {
-                                id: sharpScale
-                                anchors.fill: parent
-                                inkStrength: 0.35
-                            }
-                            Rectangle {
-                                id: frostShare
-                                anchors.fill: parent
-                                visible: false
-                                layer.enabled: true
-                                gradient: Gradient {
-                                    orientation: Gradient.Horizontal
-                                    GradientStop { position: 0.0; color: Qt.alpha(Kirigami.Theme.textColor, 0) }
-                                    GradientStop { position: 1.0; color: Kirigami.Theme.textColor }
-                                }
-                            }
-                            MultiEffect {
-                                anchors.fill: parent
-                                source: sharpScale
-                                autoPaddingEnabled: false
-                                blurEnabled: true
-                                blur: 1.0
-                                blurMax: 32
-                                maskEnabled: true
-                                maskSource: frostShare
-                                maskThresholdMin: 0.5
-                                maskSpreadAtMin: 1.0
-                            }
-                        }
-                    }
-                }
-            }
+        BlurControl {
+            visible: page.acrylicStyle
+            settingName: i18n("Blur")
+            exactKey: "acrylicBlur"
+            to: 30
+            stepSize: 1
+            value: DockSettings.acrylicBlur
+            suffix: i18n("px")
+            onMoved: (value) => DockSettings.acrylicBlur = Math.round(value)
         }
 
         ColumnLayout {
@@ -685,7 +725,7 @@ SettingsPage {
                     : []
                 current: DockSettings.tintColor
                 options: [
-                    { id: "system", text: i18nc("@option:radio panel color", "System"), color: SettingsWindow.systemPanelColor },
+                    { id: "system", text: i18nc("@option:radio panel color", "System"), color: page.ownColor },
                     { id: "accent", text: i18nc("@option:radio panel color", "Accent"), color: SettingsWindow.accentPanelColor }
                 ]
                 currentOption: page.customTint ? "" : DockSettings.useAccentColor ? "accent" : "system"

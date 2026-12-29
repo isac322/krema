@@ -5,7 +5,6 @@
 
 #include "systemcolors.h"
 
-#include <KColorScheme>
 #include <KWindowEffects>
 
 #include <QPainterPath>
@@ -124,53 +123,34 @@ QColor computeBackgroundColor(BackgroundStyleType type, const QString &tintColor
     }
 
     QColor color;
-
-    switch (type) {
-    case BackgroundStyleType::PanelInherit:
-    case BackgroundStyleType::Acrylic: {
-        if (useAccentColor) {
-            KColorScheme scheme(QPalette::Normal, KColorScheme::Selection);
-            color = scheme.background(KColorScheme::NormalBackground).color();
-        }
-        if (!useAccentColor || !color.isValid()) {
-            KColorScheme scheme(QPalette::Normal, KColorScheme::Header);
-            color = scheme.background(KColorScheme::NormalBackground).color();
-        }
-        break;
+    if (type == BackgroundStyleType::Tinted && !useSystemColor) {
+        color = QColor::fromString(tintColorHex);
+    } else if (useAccentColor) {
+        color = SystemColors::accent();
+    } else if (type == BackgroundStyleType::Acrylic) {
+        color = SystemColors::acrylic();
     }
-
-    case BackgroundStyleType::Tinted: {
-        if (useSystemColor) {
-            // System color mode: same as PanelInherit/Acrylic (Header or Selection)
-            if (useAccentColor) {
-                KColorScheme scheme(QPalette::Normal, KColorScheme::Selection);
-                color = scheme.background(KColorScheme::NormalBackground).color();
-            }
-            if (!useAccentColor || !color.isValid()) {
-                KColorScheme scheme(QPalette::Normal, KColorScheme::Header);
-                color = scheme.background(KColorScheme::NormalBackground).color();
-            }
-        } else {
-            color = QColor::fromString(tintColorHex);
-            if (!color.isValid()) {
-                KColorScheme scheme(QPalette::Normal, KColorScheme::Header);
-                color = scheme.background(KColorScheme::NormalBackground).color();
-            }
-        }
-        break;
-    }
-
-    default:
-        break;
+    if (!color.isValid()) {
+        color = SystemColors::header();
     }
 
     color.setAlphaF(static_cast<float>(opacity));
     return color;
 }
 
+bool styleReadsBackdrop(BackgroundStyleType type)
+{
+    return type == BackgroundStyleType::Acrylic || type == BackgroundStyleType::LiquidGlass;
+}
+
+qreal acrylicColorRatio(bool useAccentColor)
+{
+    return useAccentColor ? 1 : SystemColors::isLight() ? 0 : 0.15 / 0.96;
+}
+
 bool styleUsesBlur(BackgroundStyleType type, bool glassDrawn)
 {
-    return type == BackgroundStyleType::PanelInherit || type == BackgroundStyleType::Acrylic || (type == BackgroundStyleType::LiquidGlass && !glassDrawn);
+    return type == BackgroundStyleType::PanelInherit || (styleReadsBackdrop(type) && !glassDrawn);
 }
 
 bool isStyleAvailable(BackgroundStyleType /* type */)

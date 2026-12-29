@@ -3,11 +3,11 @@
 
 import QtQuick
 import QtQuick.Controls as QQC2
-import QtQuick.Effects
 import org.kde.kirigami as Kirigami
 import com.bhyoo.krema 1.0
 import ".."
 import "../panelshape.js" as PanelShape
+import "../shadowgeometry.js" as ShadowGeometry
 import "dockapps.js" as DockApps
 import "../dividers.js" as Dividers
 
@@ -53,15 +53,18 @@ Item {
     /// Radius of an outline around the panel, in real pixels. Liquid Glass
     /// has smoother corners than a Rectangle can draw; this comes closest.
     property real cornerRadius: glass ? PanelShape.circleRadius(glassRadius) : DockSettings.cornerRadius
-    /// Liquid Glass bends what is behind it. Without KWin's effect the dock
-    /// only has a tone over a plain blur; until the style is chosen, its
-    /// preview shows what it normally becomes, since KWin loads the effect then.
-    property bool glassRefracts: SettingsWindow.glassRefracts || DockSettings.backgroundStyle !== 4
+    /// Liquid Glass and Acrylic are drawn from what is behind them. Where that
+    /// is not possible the dock only has a tone over KWin's blur; until the
+    /// style is chosen, its preview shows what it normally becomes, since KWin
+    /// loads the effect then.
+    property bool glassRefracts: SettingsWindow.glassRefracts || DockSettings.backgroundStyle !== backgroundStyle
     property bool floating: DockSettings.floating
     property int floatingMargin: DockSettings.floatingMargin
     /// 0 Panel Inherit, 1 Transparent, 2 Tinted, 3 Acrylic, 4 Liquid Glass.
     property int backgroundStyle: DockSettings.backgroundStyle
     property real backgroundOpacity: DockSettings.backgroundOpacity
+    /// Of Acrylic, in real pixels.
+    property real acrylicBlur: DockSettings.acrylicBlur
     property bool useAccentColor: DockSettings.useAccentColor
     property bool useSystemColor: DockSettings.useSystemColor
     property color tintColor: DockSettings.tintColor
@@ -73,23 +76,25 @@ Item {
     property real opacityActive: DockSettings.iconOpacityActive
     property real opacityInactive: DockSettings.iconOpacityInactive
     property real opacityMinimized: DockSettings.iconOpacityMinimized
-    /// The lamp and the height of the icons above the panel, for the shadows of
-    /// the icons; 0 for none. (The panel's own shadow is left to the page.)
+    /// The lamp and the heights of the panel and of the icons above it, for
+    /// their shadows; 0 for none.
     property real lightX: DockSettings.shadowLightX
     property real lightY: DockSettings.shadowLightY
     property real lightZ: DockSettings.shadowLightZ
     property real lightRadius: DockSettings.shadowLightRadius
     property color shadowColor: DockSettings.shadowColor
     property real shadowIntensity: DockSettings.shadowIntensity
-    property real panelElevation: backgroundStyle === 1 ? 0 : DockSettings.shadowElevation
+    property real panelElevation: DockSettings.shadowEnabled && backgroundStyle !== 1 ? DockSettings.shadowElevation : 0
     property real iconElevation: DockSettings.shadowEnabled ? DockSettings.shadowIconElevation : 0
     /// See IconShadowLayer.
-    property bool panelCatches: glass || background.panelColor.a > 0
+    property bool panelCatches: glass || background.acrylicDrawn || background.panelColor.a > 0
     property bool desktopCatches: true
     property bool footprintShown: true
     property bool shadedUnderPanel: false
-    /// The page draws the panel's shadow around this dock.
-    property bool panelCasts: false
+    /// The panel's shadow falls on what the dock is on.
+    property bool panelShadowShown: backdrop !== null
+    /// That shadow is there, drawn here or by the page.
+    property bool panelCasts: panelShadowShown
     /// For a page that shows the panel, the icons and their shadows apart.
     property bool panelShown: true
     property bool iconsShown: true
@@ -192,7 +197,7 @@ Item {
     readonly property bool vertical: edge === 2 || edge === 3
     readonly property bool glass: backgroundStyle === 4
     /// Radius of the continuous corners of Liquid Glass, in real pixels.
-    readonly property real glassRadius: PanelShape.panelRadius(4, 0, iconSize + 2 * Kirigami.Units.largeSpacing)
+    readonly property real glassRadius: PanelShape.glassRadius(DockSettings.glassCornerRadius, iconSize + 2 * Kirigami.Units.largeSpacing)
     readonly property int count: _icons.length
     readonly property int middleIndex: Math.floor(count / 2)
     /// Icon the measurement markers refer to.
@@ -460,20 +465,57 @@ Item {
 
     // --- Panel background (mirrors computeBackgroundColor()) ---
 
+    // The dock's own shadow (dockShadow in main.qml) in real pixels, scaled
+    // like the miniature.
+    Loader {
+        anchors.centerIn: background
+        active: dock.panelShadowShown && dock.panelShown && dock.panelElevation > 0
+        sourceComponent: ShaderEffect {
+            property real panelWidth: background.width / dock.unit
+            property real panelHeight: background.height / dock.unit
+            property real cornerRadius: background.radius / dock.unit
+            property real elevation: dock.panelElevation
+            property real lightX: dock.lightX
+            property real lightY: dock.lightY
+            property real lightZ: dock.lightZ
+            property real lightRadius: dock.lightRadius
+            property real shadowR: dock.shadowColor.r
+            property real shadowG: dock.shadowColor.g
+            property real shadowB: dock.shadowColor.b
+            property real shadowA: dock.shadowIntensity
+            property real margin: ShadowGeometry.projectedMargin(
+                panelWidth, panelHeight, elevation, lightX, lightY, lightZ, lightRadius)
+            property real maskPanel: dock.glass ? 3 : dock.borderEnabled ? 2 : 1
+
+            width: panelWidth + margin * 2
+            height: panelHeight + margin * 2
+            scale: dock.unit
+            fragmentShader: "qrc:/qml/shaders/outer_shadow.frag.qsb"
+            Accessible.ignored: true
+        }
+    }
+
     Item {
         id: background
         opacity: dock.panelShown ? 1 : 0
 
         readonly property bool refracting: dock.glass && dock.glassRefracts && dock.backdrop !== null
-        readonly property bool blurred: (dock.backgroundStyle === 0 || dock.backgroundStyle === 3 || (dock.glass && !dock.glassRefracts))
+        readonly property bool acrylicDrawn: dock.backgroundStyle === 3 && dock.glassRefracts && dock.backdrop !== null
+        /// KWin's blur is behind the panel.
+        readonly property bool blurred: (dock.backgroundStyle === 0 || ((dock.backgroundStyle === 3 || dock.glass) && !dock.glassRefracts))
             && dock.backdrop !== null
         readonly property color baseColor: dock.backgroundStyle === 2 && !dock.useSystemColor
             ? dock.tintColor
-            : (dock.useAccentColor ? SettingsWindow.accentPanelColor : SettingsWindow.systemPanelColor)
+            : dock.useAccentColor ? SettingsWindow.accentPanelColor
+            : dock.backgroundStyle === 3 ? SettingsWindow.acrylicPanelColor
+            : SettingsWindow.systemPanelColor
         readonly property color panelColor: Qt.alpha(baseColor, dock.backgroundStyle === 1 || dock.glass ? 0.0 : dock.backgroundOpacity)
         readonly property real radius: Math.min(dock.thickness / 2, (dock.glass ? dock.glassRadius : dock.cornerRadius) * dock.unit)
-        // The glass bends in what lies this far around the panel.
-        readonly property real backdropMargin: refracting ? 24 * dock.unit : 0
+        // How far around the panel the backdrop is read. The glass bends in
+        // what lies there; KWin's blur leaves out what shows through a
+        // translucent border (computeInnerRegion() in the dock).
+        readonly property real backdropMargin: refracting ? 24 * dock.unit
+            : dock.borderEnabled && !acrylicDrawn ? -strokeWidth : 0
         // At least one pixel, so the border stays visible in small previews.
         readonly property real strokeWidth: Math.max(1, dock.borderWidth * dock.unit)
 
@@ -490,55 +532,57 @@ Item {
         ShaderEffectSource {
             id: backdropSource
             visible: false
-            sourceItem: background.blurred || background.refracting ? dock.backdrop : null
+            sourceItem: background.blurred || background.acrylicDrawn || background.refracting ? dock.backdrop : null
             sourceRect: Qt.rect(dock.x + background.x - background.backdropMargin, dock.y + background.y - background.backdropMargin,
                                 background.width + 2 * background.backdropMargin, background.height + 2 * background.backdropMargin)
-            // The glass takes its blur from the mipmaps.
-            mipmap: background.refracting
+            // All of them take their blur from the mipmaps.
+            mipmap: true
         }
 
-        // Created with the blur: a MultiEffect that exists before its mask
-        // has a layer draws nothing.
+        Loader {
+            // Like the inset of DockView::updateGlassMaterial().
+            readonly property real inset: dock.borderEnabled ? 0.5 / Screen.devicePixelRatio : 0
+            anchors.fill: parent
+            anchors.margins: inset
+            active: background.acrylicDrawn
+            sourceComponent: ShaderEffect {
+                property real panelWidth: width
+                property real panelHeight: height
+                property real cornerRadius: Math.max(0, background.radius - parent.inset)
+                property real unit: dock.unit
+                property real backdropMargin: background.backdropMargin + parent.inset
+                property color tint: background.baseColor
+                property real luminosity: dock.backgroundOpacity
+                property real colorBlend: dock.backgroundOpacity * (dock.useAccentColor ? 1 : SettingsWindow.acrylicColorRatio)
+                property real blur: dock.acrylicBlur
+                property Item backdrop: backdropSource
+                fragmentShader: "qrc:/qml/shaders/acrylic_preview.frag.qsb"
+                Accessible.ignored: true
+            }
+        }
+
+        // What KWin's blur makes of the wallpaper.
         Loader {
             anchors.fill: parent
+            anchors.margins: -background.backdropMargin
             active: background.blurred
-            sourceComponent: Item {
-                // Blur only the fill, not what shows through a translucent
-                // border (computeBlurRegion() in the dock).
-                Item {
-                    id: backgroundMask
-                    anchors.fill: parent
-                    visible: false
-                    layer.enabled: true
-
-                    Rectangle {
-                        anchors.fill: parent
-                        anchors.margins: dock.borderEnabled ? background.strokeWidth : 0
-                        radius: Math.max(0, Math.min(dock.thickness / 2, dock.cornerRadius * dock.unit) - anchors.margins)
-                        color: Kirigami.Theme.textColor
-                    }
-                }
-
-                MultiEffect {
-                    anchors.fill: parent
-                    source: backdropSource
-                    autoPaddingEnabled: false
-                    blurEnabled: true
-                    blur: 1.0
-                    blurMax: 32
-                    maskEnabled: true
-                    maskSource: backgroundMask
-                    maskThresholdMin: 0.5
-                    maskSpreadAtMin: 1.0
-                }
+            sourceComponent: ShaderEffect {
+                property real panelWidth: width
+                property real panelHeight: height
+                property real cornerRadius: Math.max(0, Math.min(dock.thickness / 2, dock.cornerRadius * dock.unit) + background.backdropMargin)
+                property real blurRadius: SettingsWindow.blurRadius * dock.unit
+                property real saturation: SettingsWindow.blurSaturation
+                property Item backdrop: backdropSource
+                fragmentShader: "qrc:/qml/shaders/blur_preview.frag.qsb"
+                Accessible.ignored: true
             }
         }
 
         // The dock's own surface.
         PanelBackground {
             anchors.fill: parent
-            fillColor: background.panelColor
-            acrylic: dock.backgroundStyle === 3
+            fillColor: background.acrylicDrawn ? "transparent" : background.panelColor
+            acrylic: dock.backgroundStyle === 3 && !background.acrylicDrawn
             glassMode: !dock.glass ? PanelBackground.NoGlass
                 : background.refracting ? PanelBackground.Preview : PanelBackground.Overlay
             glassBackdrop: backdropSource

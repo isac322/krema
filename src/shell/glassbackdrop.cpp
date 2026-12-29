@@ -25,6 +25,7 @@
 
 #include <wayland-client.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <numeric>
@@ -85,9 +86,18 @@ class GlassExtension : public QWaylandClientExtensionTemplate<GlassExtension, &Q
                        public QtWayland::krema_liquid_glass_manager_v1
 {
 public:
+    /// The first version that has every request Krema sends.
+    static constexpr int s_neededVersion = 2;
+
     GlassExtension()
-        : QWaylandClientExtensionTemplate(1)
+        : QWaylandClientExtensionTemplate(s_neededVersion)
     {
+        connect(this, &QWaylandClientExtension::activeChanged, this, [this] {
+            if (!isActive()) {
+                // Binding an older global has lowered it, also for the next one.
+                setVersion(s_neededVersion);
+            }
+        });
         initialize();
     }
 };
@@ -118,7 +128,7 @@ GlassManager::~GlassManager() = default;
 
 bool GlassManager::isEffectActive() const
 {
-    return m_extension && m_extension->isActive();
+    return m_extension && m_extension->isActive() && m_extension->QWaylandClientExtension::version() >= GlassExtension::s_neededVersion;
 }
 
 GlassManager::Drawer GlassManager::drawer() const
@@ -372,13 +382,13 @@ void GlassBackdrop::updateRadius()
     requestFrame();
 }
 
-void GlassBackdrop::setMaterial(bool light, qreal diffusion)
+void GlassBackdrop::setLook(const GlassLook &look, qreal inset)
 {
-    if (m_light == light && m_diffusion == diffusion) {
+    if (m_look == look && m_inset == inset) {
         return;
     }
-    m_light = light;
-    m_diffusion = diffusion;
+    m_look = look;
+    m_inset = inset;
     requestFrame();
 }
 
@@ -425,7 +435,7 @@ void GlassBackdrop::publish()
     QRectF rect;
     qreal opacity = 0;
     if (m_enabled && m_panel) {
-        rect = m_panel->mapRectToScene(QRectF(QPointF(), m_panel->size()));
+        rect = m_panel->mapRectToScene(QRectF(QPointF(), m_panel->size())).adjusted(m_inset, m_inset, -m_inset, -m_inset);
         opacity = m_panel->isVisible() ? 1 : 0;
         for (const QQuickItem *item = m_panel; item; item = item->parentItem()) {
             opacity *= item->opacity();
@@ -462,23 +472,28 @@ void GlassBackdrop::publishToKWin(const QRectF &rect, qreal opacity)
         .y = wl_fixed_from_double(rect.y()),
         .width = wl_fixed_from_double(rect.width()),
         .height = wl_fixed_from_double(rect.height()),
-        .radius = wl_fixed_from_double(m_radius),
+        .radius = wl_fixed_from_double(std::max(0.0, m_radius - m_inset)),
     };
     if (m_sentPanel != panel) {
         m_sentPanel = panel;
         krema_liquid_glass_v1_set_panel(m_glass, panel.x, panel.y, panel.width, panel.height, panel.radius);
     }
-    const Material material{
-        .light = m_light,
-        .diffusion = wl_fixed_from_double(m_diffusion),
-        .opacity = wl_fixed_from_double(opacity),
-    };
+    const Material material{.look = m_look, .opacity = wl_fixed_from_double(opacity)};
     if (m_sentMaterial != material) {
         m_sentMaterial = material;
-        krema_liquid_glass_v1_set_material(m_glass,
-                                           m_light ? KREMA_LIQUID_GLASS_V1_APPEARANCE_LIGHT : KREMA_LIQUID_GLASS_V1_APPEARANCE_DARK,
-                                           material.diffusion,
-                                           material.opacity);
+        if (const auto &acrylic = m_look.acrylic) {
+            krema_liquid_glass_v1_set_acrylic(m_glass,
+                                              acrylic->tint & RGB_MASK,
+                                              wl_fixed_from_double(acrylic->luminosity),
+                                              wl_fixed_from_double(acrylic->color),
+                                              wl_fixed_from_double(acrylic->blur),
+                                              material.opacity);
+        } else {
+            krema_liquid_glass_v1_set_material(m_glass,
+                                               m_look.light ? KREMA_LIQUID_GLASS_V1_APPEARANCE_LIGHT : KREMA_LIQUID_GLASS_V1_APPEARANCE_DARK,
+                                               wl_fixed_from_double(m_look.diffusion),
+                                               material.opacity);
+        }
     }
 }
 
@@ -538,10 +553,9 @@ void GlassBackdrop::publishToRenderer(const QRectF &rect, qreal opacity)
             .dock = QRect(m_place.origin, m_window->size()),
             .surface = m_area.surface,
             .panel = rect,
-            .radius = m_radius,
-            .diffusion = m_diffusion,
+            .radius = std::max(0.0, m_radius - m_inset),
             .opacity = opacity,
-            .light = m_light,
+            .look = m_look,
         });
     }
 }

@@ -61,13 +61,27 @@ Item {
         }
         // Whatever radius the user chose for the other styles.
         function test_cornersMatchTheDock(data) {
-            fuzzyCompare(PanelShape.panelRadius(4, 3, data.thickness), data.radius, 0.01)
-            fuzzyCompare(PanelShape.panelRadius(4, 24, data.thickness), data.radius, 0.01)
+            for (const radius of [3, 24]) {
+                DockSettings.cornerRadius = radius
+                fuzzyCompare(PanelShape.panelRadius(DockSettings, 4, data.thickness), data.radius, 0.01)
+            }
+        }
+
+        // At every size, down to square corners.
+        function test_chosenCornersReplaceThoseOfTheDock() {
+            for (const radius of [0, 9, 28]) {
+                DockSettings.glassCornerRadius = radius
+                for (const thickness of [43, 64, 116]) {
+                    compare(PanelShape.panelRadius(DockSettings, 4, thickness), radius)
+                }
+            }
         }
 
         function test_otherStylesKeepTheChosenRadius() {
             for (let style = 0; style < 4; ++style) {
-                compare(PanelShape.panelRadius(style, 7, 84), 7, "style " + style)
+                DockSettings.cornerRadius = 7
+                DockSettings.glassCornerRadius = 20
+                compare(PanelShape.panelRadius(DockSettings, style, 84), 7, "style " + style)
             }
         }
 

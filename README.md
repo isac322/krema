@@ -234,7 +234,7 @@ The build also uses private Qt GUI and Wayland client headers (`Qt6::GuiPrivate`
 install `qt6-base-private-dev` and `qt6-wayland-private-dev` (Debian/Ubuntu), `qt6-qtbase-private-devel`
 (Fedora), or `qt6-gui-private-devel` and `qt6-waylandclient-private-devel` (openSUSE).
 
-The KWin effect behind Liquid Glass *(planned)* is built when the development files of KWin 6.6.4 or newer and the
+The KWin effect behind Liquid Glass and Acrylic *(planned)* is built when the development files of KWin 6.6.4 or newer and the
 Vulkan headers are installed. Otherwise CMake says so and builds Krema without it. `-DKREMA_LIQUID_GLASS=OFF` leaves it out,
 `-DKREMA_LIQUID_GLASS=ON` stops with an error when only the headers of a supported KWin's dependencies are missing.
 
@@ -263,7 +263,7 @@ just package      # Arch: build and install a package from this checkout
 
 After a system upgrade (Qt, KDE Frameworks, Plasma, the compiler, Catch2, ...), the next build recompiles everything once; ccache keeps that fast. A Krema binary built before a Qt minor upgrade can crash against the new Qt private/QPA libraries, so rebuild it. Plasma upgrades do not require a Krema rebuild: Krema loads Plasma's task manager and notification settings through their QML modules. Installed Krema packages require only the Qt minor release they were built against.
 
-The Liquid Glass effect *(planned)* is the exception: it works in every patch release of the KWin minor version it was built for, such as 6.8.x. After an update to the next minor version Krema draws the glass itself, which looks the same and takes a little more of the GPU and the CPU while something moves behind the dock. The effect takes over again once Krema is rebuilt or its package is updated and you have logged in again. Krema never holds back a KWin update.
+The KWin effect behind Liquid Glass and Acrylic *(planned)* is the exception: it works in every patch release of the KWin minor version it was built for, such as 6.8.x. After an update to the next minor version Krema draws both itself, which looks the same and takes a little more of the GPU and the CPU while something moves behind the dock. The effect takes over again once Krema is rebuilt or its package is updated and you have logged in again. Krema never holds back a KWin update.
 
 </details>
 

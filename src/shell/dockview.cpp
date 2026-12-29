@@ -92,7 +92,7 @@ DockView::DockView(std::unique_ptr<DockPlatform> platform, KremaSettings *settin
     connect(SystemColors::instance(), &SystemColors::changed, this, &DockView::glassLightChanged);
     connect(m_glass, &GlassBackdrop::belowChanged, this, &DockView::glassBelowChanged);
     connect(GlassManager::instance(), &GlassManager::drawerChanged, this, [this] {
-        if (backgroundStyleType() == static_cast<int>(BackgroundStyleType::LiquidGlass)) {
+        if (hasGlass()) {
             updateGlassPlace();
             updateCompositorEffects();
         }
@@ -300,6 +300,11 @@ bool DockView::glassLight() const
     return SystemColors::isLight();
 }
 
+bool DockView::hasGlass() const
+{
+    return styleReadsBackdrop(static_cast<BackgroundStyleType>(backgroundStyleType()));
+}
+
 bool DockView::glassBelow() const
 {
     return m_glass->isBelow();
@@ -307,13 +312,28 @@ bool DockView::glassBelow() const
 
 void DockView::updateGlassMaterial()
 {
-    m_glass->setMaterial(glassLight(), m_settings->glassDiffusion());
+    GlassLook look;
+    look.diffusion = m_settings->glassDiffusion();
+    look.light = glassLight();
+    qreal inset = 0;
+    if (backgroundStyleType() == static_cast<int>(BackgroundStyleType::Acrylic)) {
+        const QColor tint = backgroundColor();
+        look.acrylic = {.tint = tint.rgb(),
+                        .luminosity = tint.alphaF(),
+                        .color = tint.alphaF() * acrylicColorRatio(m_settings->useAccentColor()),
+                        .blur = double(m_settings->acrylicBlur())};
+        if (m_settings->borderEnabled()) {
+            // The scene draws the border over it. Two smooth edges in the same
+            // place would leave a fringe of the lower one around the corners.
+            inset = 0.5 / devicePixelRatio();
+        }
+    }
+    m_glass->setLook(look, inset);
 }
 
 void DockView::updateGlassPlace()
 {
-    const bool needed = backgroundStyleType() == static_cast<int>(BackgroundStyleType::LiquidGlass)
-        && GlassManager::instance()->drawer() == GlassManager::Drawer::Krema && screen();
+    const bool needed = hasGlass() && GlassManager::instance()->drawer() == GlassManager::Drawer::Krema && screen();
     if (!needed) {
         if (m_placeWatcher) {
             disconnect(m_placeWatcher.get(), &KWinPanelWatcher::panelsChanged, this, &DockView::updateGlassPlace);
@@ -1066,7 +1086,7 @@ void DockView::applyBackgroundStyle()
 {
     updateGlassMaterial();
     updateGlassPlace();
-    m_glass->setEnabled(backgroundStyleType() == static_cast<int>(BackgroundStyleType::LiquidGlass));
+    m_glass->setEnabled(hasGlass());
     updateCompositorEffects();
     Q_EMIT backgroundColorChanged();
     Q_EMIT backgroundStyleTypeChanged();
@@ -1085,10 +1105,8 @@ void DockView::updateBackgroundRegion()
 void DockView::updateCompositorEffects()
 {
     const auto type = static_cast<BackgroundStyleType>(backgroundStyleType());
-    // When opacity is 0, compositor effects (blur/contrast) must also be disabled.
-    // Otherwise KWindowEffects creates a visible frosted layer even with transparent QML color.
-    // The opacity does not apply to glass.
-    const bool blurs = blursBehind() && (type == BackgroundStyleType::LiquidGlass || !qFuzzyIsNull(m_settings->backgroundOpacity()));
+    // Also at opacity 0: the opacity is that of the color over the blur.
+    const bool blurs = blursBehind();
 
     // Restrict blur/contrast to the panel rectangle only.
     // Without a region, KWindowEffects applies effects to the entire layer-shell surface,

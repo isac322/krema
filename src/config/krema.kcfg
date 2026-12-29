@@ -225,11 +225,25 @@
       <max>4</max>
     </entry>
 
+    <entry name="AcrylicBlur" type="Int">
+      <label>How far Acrylic blurs what is behind it, in pixels (standard deviation; 0 = clear, 30 = as on Windows)</label>
+      <default>30</default>
+      <min>0</min>
+      <max>30</max>
+    </entry>
+
     <entry name="GlassDiffusion" type="Double">
       <label>How much Liquid Glass blurs what is behind it (0.0 = clear, 1.0 = frosted)</label>
       <default>0.5</default>
       <min>0.0</min>
       <max>1.0</max>
+    </entry>
+
+    <entry name="GlassCornerRadius" type="Int">
+      <label>Corner radius of Liquid Glass (-1 = that of the macOS Dock at the size of the panel)</label>
+      <default>-1</default>
+      <min>-1</min>
+      <max>28</max>
     </entry>
 
     <entry name="UseAccentColor" type="Bool">

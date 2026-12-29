@@ -6,11 +6,16 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
+#include <KConfigGroup>
+#include <KSharedConfig>
+
 #include <QCoreApplication>
+#include <QScopeGuard>
 
 #include <algorithm>
 #include <cmath>
 #include <memory>
+#include <utility>
 
 using krema::BackgroundStyleType;
 using krema::BorderColorSource;
@@ -51,6 +56,23 @@ TEST_CASE("The border takes the opaque panel colors whatever the custom color is
     REQUIRE(header != accent);
     CHECK(computeBorderColor(BorderColorSource::SystemHeader, QStringLiteral("#ff8000")).rgba() == header.rgba());
     CHECK(computeBorderColor(BorderColorSource::Accent, QStringLiteral("#ff8000")).rgba() == accent.rgba());
+}
+
+TEST_CASE("Acrylic is light or dark after the color scheme, unless the accent color tints it", "[background]")
+{
+    const Application application;
+    KConfigGroup window(KSharedConfig::openConfig(), QStringLiteral("Colors:Window"));
+    const auto restore = qScopeGuard([&window] {
+        window.deleteGroup();
+    });
+    const auto [background, tint] = GENERATE(std::pair(QColor(239, 240, 241), QColor(252, 252, 252)), std::pair(QColor(32, 35, 38), QColor(44, 44, 44)));
+    window.writeEntry("BackgroundNormal", background);
+
+    const QColor acrylic = krema::computeBackgroundColor(BackgroundStyleType::Acrylic, {}, 0.6, false);
+    CHECK(acrylic.rgb() == tint.rgb());
+    CHECK(std::abs(acrylic.alphaF() - 0.6) < 0.01);
+    CHECK(krema::computeBackgroundColor(BackgroundStyleType::Acrylic, {}, 1.0, true)
+          == krema::computeBackgroundColor(BackgroundStyleType::PanelInherit, {}, 1.0, true));
 }
 
 TEST_CASE("An invalid custom border color falls back to the header color", "[border]")

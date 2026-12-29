@@ -194,6 +194,7 @@ void DockShell::connectSettingsSignals()
     connect(s, &KremaSettings::TintColorChanged, m_view.get(), &DockView::applyBackgroundStyle);
     connect(s, &KremaSettings::UseAccentColorChanged, m_view.get(), &DockView::applyBackgroundStyle);
     connect(s, &KremaSettings::UseSystemColorChanged, m_view.get(), &DockView::applyBackgroundStyle);
+    connect(s, &KremaSettings::AcrylicBlurChanged, m_view.get(), &DockView::updateGlassMaterial);
     connect(s, &KremaSettings::GlassDiffusionChanged, m_view.get(), &DockView::updateGlassMaterial);
     connect(s, &KremaSettings::ZoomStyleChanged, m_view.get(), &DockView::updateGlassPlace);
     connect(s, &KremaSettings::ZoomSpreadFactorChanged, m_view.get(), &DockView::updateGlassPlace);

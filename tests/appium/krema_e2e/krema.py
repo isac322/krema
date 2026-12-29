@@ -355,6 +355,12 @@ class Krema:
             return None
         return next((c for c in toolbar if c is not None and c.getRoleName() == "button" and c.name == name), None)
 
+    def wait_for_settled_item(self, name: str) -> None:
+        """Wait until the item of a new window has its place. The dock takes it
+        out and in again while its details arrive, and an item that comes
+        meanwhile gets the place before it."""
+        wait_stable(self.item_names, at_rest=self.at_rest, accept=lambda names: name in names)
+
     def wait_for_no_item(self, name: str) -> None:
         wait_until(lambda: self.item(name) is None, message=f"dock item {name!r} to disappear")
 

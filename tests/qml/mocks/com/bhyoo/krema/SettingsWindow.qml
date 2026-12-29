@@ -26,8 +26,12 @@ QtObject {
     ])
     property bool trashAvailable: true
     readonly property bool glassLight: false
+    readonly property real blurRadius: 88
+    readonly property real blurSaturation: 1.5
     readonly property bool glassRefracts: false
     readonly property color systemPanelColor: "#31363b"
+    readonly property color acrylicPanelColor: "#2c2c2c"
+    readonly property real acrylicColorRatio: 0.15625
     readonly property color accentPanelColor: "#3daee9"
     readonly property color customBorderColor: "#80ffffff"
 

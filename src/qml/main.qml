@@ -1831,6 +1831,7 @@ Item {
             objectName: "dockBackground" // DockView looks it up
             z: -1
             readonly property bool glass: DockView.backgroundStyleType === 4
+            readonly property bool acrylicBelow: DockView.backgroundStyleType === 3 && DockView.glassBelow
             readonly property real leadingGrowth: (dockPanel.zoomLayout.leadingGrowth ?? 0)
                 - dockPanel.closedGap / 2
             readonly property real trailingGrowth: (dockPanel.zoomLayout.trailingGrowth ?? 0)
@@ -1861,9 +1862,9 @@ Item {
             y: _top - dockPanel.y
             width: _right - _left
             height: _bottom - _top
-            cornerRadius: PanelShape.panelRadius(DockView.backgroundStyleType, DockSettings.cornerRadius, dockPanel.restThickness)
-            fillColor: DockView.backgroundColor
-            acrylic: DockView.backgroundStyleType === 3
+            cornerRadius: PanelShape.panelRadius(DockSettings, DockView.backgroundStyleType, dockPanel.restThickness)
+            fillColor: acrylicBelow ? "transparent" : DockView.backgroundColor
+            acrylic: DockView.backgroundStyleType === 3 && !acrylicBelow
             glassMode: !glass ? PanelBackground.NoGlass
                 : DockView.glassBelow ? PanelBackground.Below : PanelBackground.Overlay
             glassLight: DockView.glassLight
@@ -1909,13 +1910,14 @@ Item {
         }
 
 
-        // Fade animation. Glass only slides: half faded it would show what is
-        // behind it twice, sharp and blurred. The shadow reaches farther than
-        // the slide, so the panel still disappears at its end.
-        opacity: (dockBackground.glass ? revealFraction > 0 : DockVisibility.dockVisible) ? 1.0 : 0.0
+        // Fade animation. Acrylic and glass only slide: half faded they would
+        // show what is behind them twice, sharp and blurred. The shadow reaches
+        // farther than the slide, so the panel still disappears at its end.
+        readonly property bool _fades: DockView.backgroundStyleType < 3
+        opacity: (_fades ? DockVisibility.dockVisible : revealFraction > 0) ? 1.0 : 0.0
 
         Behavior on opacity {
-            enabled: !dockBackground.glass
+            enabled: dockPanel._fades
             NumberAnimation { duration: Kirigami.Units.longDuration }
         }
 
@@ -2159,7 +2161,7 @@ Item {
                 panel: Qt.rect(dockBackground.x - dockRow.x, dockBackground.y - dockRow.y,
                                dockBackground.width, dockBackground.height)
                 cornerRadius: dockBackground.radius
-                panelCatches: dockBackground.glass || dockBackground.fillColor.a > 0
+                panelCatches: dockBackground.glass || dockBackground.acrylicBelow || dockBackground.fillColor.a > 0
                 lightX: DockSettings.shadowLightX
                 lightY: DockSettings.shadowLightY
                 lightZ: DockSettings.shadowLightZ

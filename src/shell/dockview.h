@@ -45,7 +45,7 @@ class DockView : public QQuickView
     Q_PROPERTY(int backgroundStyleType READ backgroundStyleType NOTIFY backgroundStyleTypeChanged)
     /// Whether Liquid Glass is light, after the color scheme.
     Q_PROPERTY(bool glassLight READ glassLight NOTIFY glassLightChanged)
-    /// Whether Liquid Glass is below the surface, drawn by KWin or by Krema (see
+    /// Whether Liquid Glass or Acrylic is below the surface, drawn by KWin or by Krema (see
     /// GlassBackdrop). Else QML draws its tones.
     Q_PROPERTY(bool glassBelow READ glassBelow NOTIFY glassBelowChanged)
     Q_PROPERTY(int floatingPadding READ floatingPadding NOTIFY floatingPaddingChanged)
@@ -99,6 +99,8 @@ public:
     [[nodiscard]] int panelElevation() const;
     [[nodiscard]] bool glassLight() const;
     [[nodiscard]] bool glassBelow() const;
+    /// Whether the style is Liquid Glass or Acrylic, which GlassBackdrop shows.
+    [[nodiscard]] bool hasGlass() const;
     [[nodiscard]] int floatingPadding() const;
     [[nodiscard]] qreal displayedEdgeDistance() const;
     void setDisplayedEdgeDistance(qreal distance);

@@ -25,8 +25,9 @@ namespace krema
 class GlassBackdrop;
 class GlassExtension;
 
-/// Who draws the Liquid Glass panels: KWin with Krema's effect, which announces
-/// itself as krema_liquid_glass_manager_v1 while it is loaded, else Krema itself
+/// Who draws the panels that take a view of what is behind them, Liquid Glass and
+/// Acrylic: KWin with Krema's effect, which announces itself as
+/// krema_liquid_glass_manager_v1 while it is loaded, else Krema itself
 /// (GlassRenderer). One object for all docks.
 class GlassManager : public QObject
 {
@@ -37,7 +38,7 @@ public:
         Undecided, ///< KWin is still loading the effect.
         KWin,
         Krema,
-        Nobody, ///< The style is KWin's blur with the tones of the glass.
+        Nobody, ///< The style is KWin's blur with the tones of the material.
     };
 
     /// Deliberately leaked, like OutputOrderMonitor: its Wayland proxy must not
@@ -46,7 +47,8 @@ public:
 
     [[nodiscard]] Drawer drawer() const;
 
-    /// Whether KWin draws the glass (the global is bound).
+    /// Whether KWin draws the glass: the global is bound. Not if it is from an
+    /// earlier Krema, which KWin keeps loaded until the next login after an update.
     [[nodiscard]] bool isEffectActive() const;
 
     /// Whether @p dock uses the style; screens can differ. Null stands for the docks
@@ -113,14 +115,15 @@ public:
     /// what it can: Krema's own glass needs a moment when the dock appears.
     [[nodiscard]] bool isBelow() const;
 
-    /// Whether the panel is Liquid Glass.
+    /// Whether the panel is Liquid Glass or Acrylic.
     void setEnabled(bool enabled);
 
     /// The item whose place the glass takes. Its `cornerRadius` property is the
-    /// radius of the continuous corners.
+    /// radius of the corners, which are continuous ones with Liquid Glass.
     void setPanelItem(QQuickItem *panel);
 
-    void setMaterial(bool light, qreal diffusion);
+    /// The edge of the glass is @p inset inside that of the panel item.
+    void setLook(const GlassLook &look, qreal inset);
 
     /// Where the panel can go.
     struct Place {
@@ -148,8 +151,8 @@ private:
         bool operator==(const Panel &) const = default;
     };
     struct Material {
-        bool light;
-        int diffusion, opacity;
+        GlassLook look;
+        int opacity;
         bool operator==(const Material &) const = default;
     };
 
@@ -171,8 +174,8 @@ private:
     std::optional<Panel> m_sentPanel;
     std::optional<Material> m_sentMaterial;
     qreal m_radius = 0;
-    qreal m_diffusion = 0.5;
-    bool m_light = false;
+    qreal m_inset = 0;
+    GlassLook m_look;
     bool m_enabled = false;
 
     /// Changes only in publish() and while the window does not render.

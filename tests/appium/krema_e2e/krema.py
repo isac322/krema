@@ -571,8 +571,10 @@ class Krema:
             message="keyboard-opened dock context menu",
         )
 
-    def open_settings(self, timeout: float = 15.0) -> kwin.Window:
-        """Open Settings through the keyboard dock menu and await activation."""
+    def open_settings(self, timeout: float = 60.0) -> kwin.Window:
+        """Open Settings through the keyboard dock menu and await activation.
+        The limit only ends a wait for a window that never comes: krema creates
+        Settings in several seconds on a busy machine."""
         self.open_dock_context_menu_keyboard()
         self.choose_context_menu_entry("Settings...", DOCK_CONTEXT_MENU_ENTRIES)
         win = wait_until(

@@ -109,8 +109,18 @@ TestCase {
             .slice(0, look.count ?? 8)
         addTasks(names)
         let dock = makeDock(names.length)
-        wait(Kirigami.Units.longDuration + 50)
+        awaitRest(dock)
         return dock
+    }
+    // Until the icons are in their slots and the panel has its size and place.
+    function awaitRest(dock) {
+        const panel = panelOf(dock)
+        const pitch = DockSettings.iconSize + DockSettings.iconSpacing
+        tryVerify(() => {
+            return items(dock).every(it => (DockView.isVertical ? it.y : it.x) === it.index * pitch)
+                && (DockView.isVertical ? panel.height : panel.width) === panel.restLength
+                && panel.x === panel.restX && panel.y === panel.restY
+        })
     }
 
     // Index of the icon seen at primary position `pos`, -1 between icons.
@@ -150,16 +160,27 @@ TestCase {
         const panel = panelOf(dock)
         const preset = DockSettings.zoomAnimationPreset
         DockSettings.zoomAnimationPreset = 3
-        tryCompare(panel, "zoomAmount", 1)
+        // Exactly 1: tryCompare takes the last step before it for 1 too, and the
+        // edge of an icon can be right at the pointer.
+        tryVerify(() => panel.zoomAmount === 1)
         tryVerify(() => Math.abs(panel.zoomCursor - panel.mouseX) < 1e-6, 3000)
         DockSettings.zoomAnimationPreset = preset
         dock.updateHoveredItem()
     }
-    // After the pointer has moved: waits for the moment that is tested.
+    // The glide of a dock's panel or of the settings miniature. Its clock can be
+    // set: in real time one late frame takes a glide to its end.
+    function glideOf(panel) {
+        return Array.from(panel.resources).find(o => o.arriving !== undefined)
+    }
+    // After the pointer has moved: goes to the moment that is tested, the first
+    // one at which the glide counts as arriving (PointerGlide::kArrivingTime).
+    // In steps, as the time left is not known: a move during a glide starts it
+    // anew.
     function awaitMoment(dock, data) {
         if (data.preset === 0 || !data.settled) return
         const panel = panelOf(dock)
-        for (let i = 0; i < 400 && !panel.settledLayout; ++i) wait(5)
+        const glide = glideOf(panel)
+        for (let i = 0; i < glide.delay && !glide.arriving; i += 5) glide.currentTime += 5
         verify(panel.settledLayout, "the glide does not come to its end")
         dock.updateHoveredItem() // else done in the next pass of the event loop
     }

@@ -223,8 +223,7 @@ A direct jump to a distant point triggers hidePreviewDelayed immediately.
 3. Convert the current popup centre to screen coordinates using the KWin
    surface origin; do not wait for settled geometry or painted pixels.
 4. Move there immediately, followed by one short motion within the same rect.
-   Both input events must finish within 190 ms of the first observed visibility
-   to exercise the recorded visibility-to-first-frame race window.
+   The KWin test holds the popup's first frame back until the pointer is there.
 5. Keep the pointer there and assert that the popup remains visible for another
    500 ms, beyond the hide delay.
 6. Repeat three fresh preview opens.
@@ -244,7 +243,7 @@ stationary-pointer recovery or that every timing race is eliminated.
 `preview.wait_on_screen`: the existing thumbnail-click, close-button, and
 outside-close tests retain that wait for layout and painted-pixel stability.
 
-**Automated:** tests/appium/test_03_preview.py::test_qa_prev01_atspi_visible_popup_accepts_fast_pointer_entry
+**Automated:** tests/appium/test_03_preview.py::test_qa_prev01_atspi_visible_popup_accepts_fast_pointer_entry; tests/kwin/test_preview_setting.cpp "The pointer can enter the preview before its first frame"
 
 ---
 

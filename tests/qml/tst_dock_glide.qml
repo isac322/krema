@@ -66,7 +66,8 @@ Item {
             let steps = []
             let record = () => steps.push(panel.zoomCursor)
             panel.zoomCursorChanged.connect(record)
-            tryVerify(() => Math.abs(panel.zoomCursor - panel.mouseX) < 1e-6, 3000)
+            for (let i = 0; i < 1000 && panel.zoomCursor !== panel.mouseX; i += 10) glideOf(panel).currentTime += 10
+            compare(panel.zoomCursor, panel.mouseX)
             panel.zoomCursorChanged.disconnect(record)
             verify(steps.length >= 2, "jumped in " + steps.length + " step(s)")
             for (let i = 0; i < steps.length; i++) {
@@ -118,7 +119,7 @@ Item {
             tryVerify(() => Math.abs(panel.zoomCursor - its[3].itemCenterX) < 1, 1000)
             tryCompare(dock, "hoveredIndex", 3)
             mouseMove(stage, stage.width / 2, 2)
-            tryCompare(panel, "zoomAmount", 0)
+            tryVerify(() => panel.zoomAmount === 0)
             for (let it of its) {
                 compare(it.currentScale, 1)
                 compare(it.currentOffset, 0)
@@ -128,6 +129,8 @@ Item {
         // Coming back over another icon before the zoom has collapsed is a new
         // entry: the zoom is at the pointer from the first frame on.
         function test_reentryDuringCollapseStartsAtPointer() {
+            // Slow enough that no late frame ends the collapse.
+            Object.assign(DockSettings, { zoomAnimationPreset: 4, zoomOutDuration: 10000, zoomOutEasing: 2 })
             let dock = makeGlideDock(1, 0)
             let panel = panelOf(dock)
             let its = items(dock)
@@ -205,7 +208,7 @@ Item {
                 tryCompare(panel, "zoomAmount", 1)
                 tryVerify(() => Math.abs(panel.zoomCursor - panel.mouseX) < 1e-6, 3000)
                 mouseMove(stage, to.x, to.y)
-                wait(100)
+                glideOf(panel).currentTime += 100
                 const drawn = panel.zoomCursor
                 verify(drawn < panel.mouseX - 50, "no glide under way")
                 mouseMove(stage, to.x, 2)
@@ -250,7 +253,7 @@ Item {
             mouseMove(stage, at(0), y)
             tryCompare(mini, "zoomAmount", 1)
             mouseMove(stage, at(4), y)
-            wait(50)
+            glideOf(mini).currentTime += 50
             mouseMove(stage, -1, -1)
             verify(mini.cursorSlot < 3, "the zoom jumped as the pointer left")
             mouseMove(stage, at(4), y)
@@ -267,11 +270,13 @@ Item {
             mouseMove(stage, from.x, from.y)
             tryCompare(panel, "zoomAmount", 1)
             mouseMove(stage, to.x, to.y)
-            wait(20)
+            glideOf(panel).currentTime += 20
+            verify(panel.zoomCursor < panel.mouseX - 20, "fixture: no glide under way")
             DockModel.tasksModel.removeTask(0)
             tryVerify(() => items(dock).length === 7)
-            wait(Kirigami.Units.longDuration + 200)
-            fuzzyCompare(panel.x + panel.zoomCursor, to.x, 1)
+            awaitRest(dock)
+            // Once the layout has settled, the dock looks where the pointer is.
+            tryVerify(() => Math.abs(panel.x + panel.zoomCursor - to.x) <= 1)
             const drawn = drawnBounds(items(dock)[dock.hoveredIndex])
             verify(Math.abs(drawn.x + drawn.width / 2 - to.x) <= (drawn.width + DockSettings.iconSpacing) / 2 + 1)
         }
@@ -292,7 +297,7 @@ Item {
             mouseMove(stage, slotPoint(dock, 0).x, slotPoint(dock, 0).y)
             settle(dock)
             mouseMove(stage, slotPoint(dock, 5).x, slotPoint(dock, 5).y)
-            wait(50)
+            glideOf(panel).currentTime += 50
             verify(panel.zoomCursor < panel.mouseX - 20, "fixture: no glide under way")
             if (data.off === "preset") DockSettings.zoomAnimationPreset = 3
             else AnimationSpeed.set(0, 0)
@@ -325,7 +330,8 @@ Item {
             mouseMove(stage, at(4), y)
             if (data.preset === 0) {
                 compare(mini.cursor, before)
-                tryVerify(() => mini.cursor > before + 1 && mini.cursor < cursorAt(4) - 1)
+                glideOf(mini).currentTime += 35
+                verify(mini.cursor > before + 1 && mini.cursor < cursorAt(4) - 1, "at " + mini.cursor)
             } else {
                 fuzzyCompare(mini.cursor, cursorAt(4), 1)
             }
@@ -364,6 +370,8 @@ Item {
 
         // The miniature follows the same rule for an entry.
         function test_miniDockReentryStartsAtPointer() {
+            // Slow enough that no late frame ends the collapse.
+            Object.assign(DockSettings, { zoomAnimationPreset: 4, zoomOutDuration: 10000, zoomOutEasing: 2 })
             let comp = Qt.createComponent(Qt.resolvedUrl("../../src/qml/settings/MiniDock.qml"))
             let mini = createTemporaryObject(comp, stage)
             verify(mini)
@@ -410,8 +418,8 @@ Item {
             compare(mini.hovered, true)
             mini.hoveredIndex = -1
             wait(Kirigami.Units.longDuration + 100)
+            tryVerify(() => Math.abs(mini.cursorSlot) <= 0.05)
             compare(mini.hovered, true)
-            fuzzyCompare(mini.cursorSlot, 0, 0.05)
         }
 
         Component {

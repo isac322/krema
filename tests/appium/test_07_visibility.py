@@ -841,12 +841,18 @@ def _open_attention_pair(krema: Krema, apps: TestWindows) -> tuple[TestWindow, T
 )
 def test_vis012_attention_reveals_the_hidden_dock_for_the_set_time(krema: Krema, apps: TestWindows, mode: int) -> None:
     asking, front = _open_attention_pair(krema, apps)
+    duration = ATTENTION_REVEAL["AttentionRevealDuration"]
 
+    demanded = time.monotonic()
     demand_attention(asking)
     wait_shown(krema, "Asking", why=" for the window demanding attention")
     assert front.is_active(), "revealing the dock must not move focus"
-    assert_stays(lambda: dock_shown(krema, "Asking"), 1.5, "dock shown during the reveal duration")
-    wait_hidden(krema, "Asking", why=" after the reveal duration")
+    wait_hidden(krema, "Asking", timeout=duration + SETTLE_TIMEOUT, why=" after the reveal duration")
+    # Counted from the demand: a slow machine shows and hides the dock late, or
+    # notices it late, which only makes this longer. The reveal's QTimer may
+    # fire 5% early (Qt::CoarseTimer).
+    revealed = time.monotonic() - demanded
+    assert revealed >= duration * 0.95, f"dock hidden {revealed:.2f}s after the demand, before the {duration}s were over"
     assert_stays(lambda: dock_hidden(krema, "Asking"), 1.5, "dock hidden while the shown attention is still pending")
     assert front.is_active()
 

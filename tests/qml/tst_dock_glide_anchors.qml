@@ -81,7 +81,8 @@ Item {
             } while (dock.hoveredIndex === 7 && past < 200)
 
             let tested = 0
-            for (let i = past; i < past + 10 && !tested; i += 2) {
+            // A pixel farther: right on the edge, rounding decides.
+            for (let i = past + 1; i < past + 11 && !tested; i += 2) {
                 goTo(start)
                 settle(dock)
                 PreviewController.visible = false
@@ -107,7 +108,8 @@ Item {
                 }
                 check("at once")
                 const scale = last.currentScale
-                for (let n = 0; n < 200 && last.currentScale === scale; ++n) wait(1)
+                glideOf(panel).currentTime += 10
+                dock.updateHoveredItem()
                 verify(last.currentScale !== scale, "fixture: the icon does not change")
                 check("later")
 

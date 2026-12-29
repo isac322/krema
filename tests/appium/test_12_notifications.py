@@ -226,12 +226,12 @@ def test_not001_external_watcher_badge_close(
         )
         _close(first)
         wait_until(
-            lambda: "1 notifications" in description(),
+            lambda: "1 notification" in description(),
             message="dock item count to drop after external CloseNotification",
         )
         _close(second)
         wait_until(
-            lambda: "notifications" not in description(),
+            lambda: "notification" not in description(),
             message="dock item badge to clear after the second close",
         )
 
@@ -301,7 +301,7 @@ def test_not002_slack_sni_chat_badge_lifecycle(
         wait_until(
             lambda: "No unread messages" in description()
             and "Unread messages" not in description()
-            and "notifications" not in description(),
+            and "notification" not in description(),
             message=lambda: f"Slack dock item to expose rest SNI tooltip (got {description()!r})",
         )
 
@@ -311,7 +311,7 @@ def test_not002_slack_sni_chat_badge_lifecycle(
         wait_until(
             lambda: "Unread messages" in description()
             and "You have unread messages" in description()
-            and "notifications" not in description(),
+            and "notification" not in description(),
             message=lambda: f"Slack dock item to expose unread state while suppressing toast count (got {description()!r})",
         )
 
@@ -325,7 +325,7 @@ def test_not002_slack_sni_chat_badge_lifecycle(
         _slack_sni("rest", "읽지 않은 메시지 없음")
         wait_until(
             lambda: "읽지 않은 메시지 없음" in description()
-            and "notifications" not in description()
+            and "notification" not in description()
             and "Unread messages" not in description(),
             message=lambda: f"Slack dock item badge to clear immediately when read in-app (got {description()!r})",
         )
@@ -363,7 +363,7 @@ def test_not003_discord_keeps_expired_popup_count_until_read(
     try:
         server = _start_server(tmp_path, chat_sni=("discord_status_icon_1", "Discord"))
         wait_until(
-            lambda: "Unread messages" not in description() and "notifications" not in description(),
+            lambda: "Unread messages" not in description() and "notification" not in description(),
             message=lambda: f"Discord dock item to start at rest (got {description()!r})",
         )
 
@@ -376,18 +376,18 @@ def test_not003_discord_keeps_expired_popup_count_until_read(
         toast_id = _notify(token, "discord-dm", desktop_entry="discord")
         tracked_ids.append(toast_id)
         wait_until(
-            lambda: "1 notifications" in description(),
+            lambda: "1 notification" in description(),
             message=lambda: f"Discord DM popup to add a count (got {description()!r})",
         )
 
         _expire(toast_id)
-        assert _holds(lambda: "1 notifications" in description()), (
+        assert _holds(lambda: "1 notification" in description()), (
             f"Discord count must survive the popup timing out while unread (got {description()!r})"
         )
 
         _chat_sni("Discord")
         wait_until(
-            lambda: "notifications" not in description() and "Unread messages" not in description(),
+            lambda: "notification" not in description() and "Unread messages" not in description(),
             message=lambda: f"Discord badge to clear once read in the app (got {description()!r})",
         )
     finally:
@@ -415,7 +415,7 @@ def test_not004_webcord_tray_tooltip_mentions_without_window(
 
         _chat_sni("WebCord")
         wait_until(
-            lambda: "notifications" not in description() and "Mention notification" not in description(),
+            lambda: "notification" not in description() and "Mention notification" not in description(),
             message=lambda: f"WebCord launcher badge to clear when the tooltip is back at rest (got {description()!r})",
         )
     finally:
@@ -447,23 +447,23 @@ def test_not005_mattermost_mention_count_clears_when_mentions_are_read(
         toast_id = _notify(token, "mattermost-mention", desktop_entry="mattermost")
         tracked_ids.append(toast_id)
         wait_until(
-            lambda: "1 notifications" in description(),
+            lambda: "1 notification" in description(),
             message=lambda: f"Mattermost mention popup to add a count (got {description()!r})",
         )
         _expire(toast_id)
-        assert _holds(lambda: "1 notifications" in description()), (
+        assert _holds(lambda: "1 notification" in description()), (
             f"Mattermost mention count must survive the popup timing out (got {description()!r})"
         )
 
         _chat_sni("Mattermost", badge="40,150,240@bottom-right")
         wait_until(
-            lambda: "Unread messages" in description() and "notifications" not in description(),
+            lambda: "Unread messages" in description() and "notification" not in description(),
             message=lambda: f"Mattermost count to clear once mentions are read, keeping unread (got {description()!r})",
         )
 
         _chat_sni("Mattermost")
         wait_until(
-            lambda: "Unread messages" not in description() and "notifications" not in description(),
+            lambda: "Unread messages" not in description() and "notification" not in description(),
             message=lambda: f"Mattermost badge to clear at rest (got {description()!r})",
         )
     finally:
@@ -494,7 +494,7 @@ def test_not006_telegram_tray_states_and_title_count(
 
         _chat_sni("Telegram", icon_name="org.telegram.desktop-attention-symbolic")
         wait_until(
-            lambda: "Mention notification" in description() and "notifications" not in description(),
+            lambda: "Mention notification" in description() and description().count("notification") == 1,
             message=lambda: f"Telegram active tray icon to show a mention state (got {description()!r})",
         )
         _chat_sni("Telegram", icon_name="org.telegram.desktop-mute-symbolic")
@@ -506,7 +506,7 @@ def test_not006_telegram_tray_states_and_title_count(
         wait_until(
             lambda: "Unread messages" not in description()
             and "Mention notification" not in description()
-            and "notifications" not in description(),
+            and "notification" not in description(),
             message=lambda: f"Telegram badge to clear at rest (got {description()!r})",
         )
 
@@ -519,7 +519,7 @@ def test_not006_telegram_tray_states_and_title_count(
         )
         apps.close(window)
         wait_until(
-            lambda: "notifications" not in description(),
+            lambda: "notification" not in description(),
             message=lambda: f"Telegram title count to clear with the window (got {description()!r})",
         )
     finally:
@@ -546,14 +546,14 @@ def test_not007_element_tray_tooltip_states_without_window(
         )
         _chat_sni("Element * | #matrix:matrix.org")
         wait_until(
-            lambda: "Unread messages" in description() and "notifications" not in description(),
+            lambda: "Unread messages" in description() and "notification" not in description(),
             message=lambda: f"Element tooltip activity dot to show unread (got {description()!r})",
         )
         _chat_sni("Element | #matrix:matrix.org", badge="235,55,55@top-right")
         wait_until(
             lambda: "Unread messages" not in description()
             and "Mention notification" not in description()
-            and "notifications" not in description(),
+            and "notification" not in description(),
             message=lambda: f"Element badge to clear with a resting tooltip despite red icon art (got {description()!r})",
         )
     finally:
@@ -589,7 +589,7 @@ def test_not008_ferdium_dbus_counters_drive_badge_and_clear_popups(
         tracked_ids.append(toast_id)
         _stimulate("ferdium", "--direct", "0", "--indirect", "0")
         wait_until(
-            lambda: "notifications" not in description() and "Unread messages" not in description(),
+            lambda: "notification" not in description() and "Unread messages" not in description(),
             message=lambda: f"Ferdium badge and popup count to clear once read (got {description()!r})",
         )
     finally:

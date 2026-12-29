@@ -207,6 +207,7 @@ kde_target_enable_exceptions(krema_window_hider_tests PRIVATE)
 target_link_libraries(krema_window_hider_tests PRIVATE
     Catch2::Catch2
     Qt6::Test
+    Qt6::GuiPrivate
     krema_lib
 )
 

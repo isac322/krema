@@ -47,6 +47,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Fixed a dock ignoring a material set for its screen alone (`BackgroundStyle` in a `[Screen-…]` group of `kremarc`) and showing the global one. If you have such an entry, that dock changes its look after the update.
 - Fixed files and folders sometimes missing from the Trash after they were moved there, by Krema or another program, so that they could not be restored; it happened mostly with very large folders (#248)
 - Fixed a rare crash, mostly while a Settings page opened, on systems with a Qt older than 6.10.3 (#271)
+- Fixed Krema sometimes quitting when the screen was unlocked or a monitor changed while the system was busy, on systems with Qt 6.8 or 6.9 (#293)
 
 ## [0.15.0] - 2026-12-27
 

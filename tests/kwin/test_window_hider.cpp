@@ -16,9 +16,12 @@
 
 #include <QGuiApplication>
 #include <QQuickWindow>
+#include <QRunnable>
 #include <QSemaphore>
 #include <QTest>
 #include <QThread>
+#include <qpa/qplatformwindow.h>
+#include <qpa/qwindowsysteminterface.h>
 
 #include <atomic>
 #include <memory>
@@ -306,6 +309,58 @@ TEST_CASE("An animating window is hidden between frames every time", "[window-hi
         REQUIRE_FALSE(f.hiddenInFrame);
         f.showWindow();
     }
+}
+
+TEST_CASE("A late expose event does not draw on the next surface", "[window-hider]")
+{
+    Fixture f;
+    QWindow *window = f.window.get();
+    std::atomic<bool> early = false;
+    std::atomic<int> frames = 0;
+    QObject::connect(
+        f.window.get(),
+        &QQuickWindow::beforeSynchronizing,
+        window,
+        [&] {
+            early = early || !window->handle()->isExposed();
+            ++frames;
+        },
+        Qt::DirectConnection);
+    // Sees events before the hider.
+    struct : QObject {
+        bool late = false;
+        bool eventFilter(QObject *watched, QEvent *event) override
+        {
+            auto *window = static_cast<QWindow *>(watched);
+            late = late || (event->type() == QEvent::Expose && window->isExposed() && !window->handle()->isExposed());
+            return false;
+        }
+    } spy;
+    window->installEventFilter(&spy);
+
+    f.hider->hide([&] {
+        window->show();
+        frames = 0;
+    });
+    // Qt sends an expose event from the render thread at the end of a frame
+    // that a configure came into. The GUI thread finds it together with the
+    // end of the hide.
+    QSemaphore queued;
+    f.window->scheduleRenderJob(QRunnable::create([&] {
+                                    QWindowSystemInterface::handleExposeEvent(window, QRect(QPoint(), window->size()));
+                                    queued.release();
+                                }),
+                                QQuickWindow::NoStage);
+    REQUIRE(queued.tryAcquire(1, kTimeoutMs));
+
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            return frames > 0;
+        },
+        kTimeoutMs));
+    REQUIRE(spy.late); // else this tests nothing
+    CHECK_FALSE(early);
+    CHECK(window->isExposed());
 }
 
 int main(int argc, char *argv[])

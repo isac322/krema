@@ -2982,6 +2982,13 @@ TEST_CASE("Leaving the path across the panels always lets the dock hide", "[pane
         auto outer = std::make_unique<StandInPanel>(kPanelZone, view->screen()->name(), QString(), edge);
         REQUIRE(outer->waitForStarted());
         REQUIRE(bandIs(kPanelDepth));
+        // The first panel makes Krema load the script that follows the pointer;
+        // a crossing before that script has started goes unseen.
+        REQUIRE(QTest::qWaitFor(
+            [&] {
+                return watcher->cursorPos() == away;
+            },
+            kTimeoutMs));
         REQUIRE(QTest::qWaitFor(isHidden, kTimeoutMs));
 
         // Along the perpendicular screen edge the pointer never leaves its strip.

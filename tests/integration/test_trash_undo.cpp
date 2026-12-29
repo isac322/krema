@@ -580,6 +580,9 @@ TEST_CASE("Undo waits for news that change nothing", "[trash][undo]")
     const quint64 older = f.undo().current();
     f.write(u"a.txt"_s, "dropped");
     REQUIRE(f.drop({u"a.txt"_s}));
+    // From here on the only news is that of this test. Late news of the drop
+    // that came during the check would refuse the undo, and rightly so.
+    f.trash.setActive(false);
     s_recordGate.arm(QFileInfo(krema::TrashManager::homeTrash()).canonicalFilePath() + u"/info/a.txt.trashinfo"_s);
     f.undo().refresh();
     REQUIRE(isReached(s_recordGate));

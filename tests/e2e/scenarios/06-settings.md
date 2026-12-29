@@ -1173,15 +1173,17 @@ rendering, and accessible tooltip descriptions.
 1. Drag the "Icon size" handle outwards through several values and release it.
 2. Press Ctrl+Z.
 3. Press Ctrl+Shift+Z.
+4. Drag the handle again and quit Krema (SIGTERM) before letting go.
 
 **Expected:**
 - The dock follows the drag, and "Undo" becomes enabled
 - One Ctrl+Z restores 48 px and leaves nothing to undo
 - One Ctrl+Shift+Z restores the dragged size and leaves nothing to redo
-- The handle, `kremarc`, and the dock agree after every step
+- The handle, `kremarc`, and the dock agree after every step. A drag is saved when the value rests or the button is let go, not at each of its steps
+- Step 4: `kremarc` has the size the drag had reached
 
 **Verification:** AT-SPI (handle value, button states, dock item width), `kremarc` (`IconSize`)
-**Automated:** `tests/appium/test_06_settings.py::test_set026_stage_drag_is_one_undo_step`; `tests/unit/test_settings_history.cpp` covers the history itself.
+**Automated:** `tests/appium/test_06_settings.py::test_set026_stage_drag_is_one_undo_step`, `test_set026_quitting_during_a_drag_keeps_its_value`; `tests/unit/test_settings_history.cpp` covers the history itself, `tests/integration/test_settings_lifecycle.cpp` the other ways a drag can end.
 
 ---
 

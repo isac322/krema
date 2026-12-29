@@ -2800,6 +2800,23 @@ def test_set026_stage_drag_is_one_undo_step(krema: Krema, apps: TestWindows) -> 
     assert button_enabled(krema, "Undo")
 
 
+@pytest.mark.kremarc({"PinnedLaunchers": []})
+def test_set026_quitting_during_a_drag_keeps_its_value(krema: Krema, apps: TestWindows) -> None:
+    apps.open("Alpha")
+    open_settings(krema)
+    wait_icon_size(krema, 48)
+    x, y = krema.screen_rect(scroll_into_view(krema, ICON_SIZE_SLIDER), "settings").center
+    inp.press("left", x, y)
+    try:
+        inp.move_path(inp.line((x, y), (x + 60, y - 20), 12), step_ms=20)
+        dragged = int(wait_stable(lambda: slider_value(krema.wait_for(ICON_SIZE_SLIDER)), at_rest=krema.at_rest))
+        assert dragged > 49
+        krema.stop()
+    finally:
+        inp.release("left")
+    assert config_value(krema, "IconSize") == str(dragged)
+
+
 # ------------------------------------------------------------------- SET-027
 @pytest.mark.kremarc({"PinnedLaunchers": [], "IconSize": 64, "ZoomStyle": 1, "BackgroundStyle": 3})
 def test_set027_restore_defaults_resets_only_the_shown_page(krema: Krema, apps: TestWindows) -> None:

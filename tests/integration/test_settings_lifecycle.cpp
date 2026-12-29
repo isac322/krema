@@ -10,6 +10,7 @@
 
 #include "../isolatedsession.h"
 #include "../waitlimit.h"
+#include "app/application.h"
 
 #include "config/decorations.h"
 #include "config/menulayout.h"
@@ -1473,7 +1474,11 @@ TEST_CASE("The shadow of the light scene keeps its resolution during a drag", "[
     QTest::mouseMove(dialog, from + QPoint(0, 60));
     QTest::mouseMove(dialog, from + QPoint(0, 150));
     REQUIRE(scene->property("dragging").toBool());
-    REQUIRE(settings->shadowIconElevation() == 0);
+    REQUIRE(QTest::qWaitFor(
+        [settings] {
+            return settings->shadowIconElevation() == 0; // the moves arrive with the next frame
+        },
+        kTimeoutMs));
     CHECK(shadow->property("neededMargin").toReal() < large);
     CHECK(margin() == large);
     QTest::mouseRelease(dialog, Qt::LeftButton, Qt::NoModifier, from + QPoint(0, 150));
@@ -1489,7 +1494,11 @@ TEST_CASE("The shadow of the light scene keeps its resolution during a drag", "[
     QTest::mousePress(dialog, Qt::LeftButton, Qt::NoModifier, from);
     QTest::mouseMove(dialog, from - QPoint(0, 60));
     QTest::mouseMove(dialog, from - QPoint(0, 150));
-    REQUIRE(settings->shadowIconElevation() == 30);
+    REQUIRE(QTest::qWaitFor(
+        [settings] {
+            return settings->shadowIconElevation() == 30; // the moves arrive with the next frame
+        },
+        kTimeoutMs));
     CHECK(scene->property("dragging").toBool());
     CHECK(margin() == large);
     QTest::mouseRelease(dialog, Qt::LeftButton, Qt::NoModifier, from - QPoint(0, 150));
@@ -2147,6 +2156,116 @@ TEST_CASE("Settings takes one drag move per frame and loses none at the end", "[
     send(QEvent::MouseMove, 11, Qt::NoButton, Qt::LeftButton);
     send(QEvent::MouseButtonRelease, 11, Qt::LeftButton, Qt::NoButton);
     CHECK(window.seen == QList<QPair<QEvent::Type, QPoint>>{{QEvent::MouseMove, {11, 1}}, {QEvent::MouseButtonRelease, {11, 1}}});
+}
+
+// Saving waits for the disk, so a drag does not save its steps. Nothing it
+// leaves behind may stay unsaved.
+TEST_CASE("Settings are saved at once, and after a drag however it ends", "[settings][drag]")
+{
+    auto *settings = app().settings.get();
+    const QString path = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/kremarc");
+    const auto restore = qScopeGuard([settings, size = settings->iconSize()] {
+        settings->setIconSize(size);
+        settings->save();
+    });
+    const auto stored = [&path] {
+        return KConfig(path, KConfig::SimpleConfig).group(QStringLiteral("General")).readEntry("IconSize", 48);
+    };
+    const auto isSaved = [&] {
+        return QTest::qWaitFor(
+            [&] {
+                return stored() == settings->iconSize();
+            },
+            kTimeoutMs);
+    };
+    resetTo(MultiDockManager::PrimaryOnly);
+    settings->setIconSize(50);
+    auto context = std::make_unique<QObject>();
+    krema::Application::connectSettingsAutoSave(settings, context.get());
+
+    // Without a pointer: keyboard, exact values, any other code.
+    settings->setIconSize(52);
+    CHECK(stored() == 52);
+
+    openSettingsFrom(app().manager->primaryShell());
+    QPointer<QQuickWindow> dialog = settingsWindow();
+    REQUIRE(dialog);
+    const auto startDrag = [&] {
+        QMetaObject::invokeMethod(dialog, "openModule", Q_ARG(QVariant, QStringLiteral("icons")));
+        auto *loader = dialog->findChild<QQuickItem *>(QStringLiteral("settingsPageLoader"));
+        REQUIRE(loader);
+        QQuickItem *handle = nullptr;
+        REQUIRE(QTest::qWaitFor(
+            [&] {
+                auto *page = loader->property("item").value<QQuickItem *>();
+                handle = findItem(page, [](QQuickItem *item) {
+                    return item->metaObject()->indexOfProperty("centerX") >= 0 && item->property("exactKey").toString() == QLatin1String("iconSize");
+                });
+                return handle != nullptr && laidOut(dialog);
+            },
+            kTimeoutMs));
+        waitForPageAtRest(dialog);
+        const QPoint from = handle->mapToScene(QPointF(handle->width() / 2, handle->height() / 2)).toPoint();
+        const int before = settings->iconSize();
+        QTest::mouseMove(dialog, from);
+        QTest::mousePress(dialog, Qt::LeftButton, Qt::NoModifier, from);
+        QTest::mouseMove(dialog, from + QPoint(30, -10));
+        REQUIRE(QTest::qWaitFor(
+            [&] {
+                return settings->iconSize() != before;
+            },
+            kTimeoutMs));
+        return from + QPoint(30, -10);
+    };
+
+    SECTION("a step of a drag is not saved, the release is")
+    {
+        const QPoint at = startDrag();
+        const int before = stored();
+        settings->setIconSize(settings->iconSize() + 1);
+        CHECK(stored() == before);
+        QTest::mouseRelease(dialog, Qt::LeftButton, Qt::NoModifier, at);
+        CHECK(isSaved());
+    }
+    SECTION("Escape")
+    {
+        const QPoint at = startDrag();
+        QTest::keyClick(dialog, Qt::Key_Escape);
+        CHECK(settings->iconSize() == 52);
+        CHECK(isSaved());
+        QTest::mouseRelease(dialog, Qt::LeftButton, Qt::NoModifier, at);
+    }
+    SECTION("the page goes away")
+    {
+        const QPoint at = startDrag();
+        QMetaObject::invokeMethod(dialog, "openModule", Q_ARG(QVariant, QStringLiteral("about")));
+        CHECK(isSaved());
+        QTest::mouseRelease(dialog, Qt::LeftButton, Qt::NoModifier, at);
+    }
+    SECTION("the window closes and the release never comes")
+    {
+        startDrag();
+        closeSettings();
+        CHECK(isSaved());
+        CHECK(QGuiApplication::mouseButtons() == Qt::LeftButton);
+        // Nor does a button that seems held forever block later changes.
+        settings->setIconSize(70);
+        CHECK(isSaved());
+        QWindow window;
+        QTest::mouseRelease(&window, Qt::LeftButton);
+    }
+    SECTION("Krema quits")
+    {
+        const QPoint at = startDrag();
+        settings->setIconSize(settings->iconSize() + 1);
+        context.reset(); // the application, and with it the saver
+        CHECK(stored() == settings->iconSize());
+        QTest::mouseRelease(dialog, Qt::LeftButton, Qt::NoModifier, at);
+    }
+    CHECK(QGuiApplication::mouseButtons() == Qt::NoButton);
+    if (settingsWindow()) {
+        closeSettings();
+    }
 }
 
 TEST_CASE("Zoom choices and the grabbed curve on the Size & Zoom page", "[settings][zoom]")

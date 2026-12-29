@@ -784,6 +784,7 @@ AT-SPI lookup (XPath tags are role names with `_`: `tool_bar`, `button`,
 | `toolbar()` | The `[tool bar] "Krema Dock"`. |
 | `items()`, `item_names() -> list[str]` | Dock item buttons in visual order. |
 | `item(name)`, `wait_for_item(name)`, `wait_for_no_item(name)` | One dock item by accessible name. |
+| `wait_for_settled_item(name)` | The item of a new window once it keeps its place. Use it before opening the next window when the test expects an order. |
 | `focused_item() -> str \| None` | Name of the item with the `focused` state. |
 | `wait_keyboard_focus(surface="dock")` | Wait until KWin gives the surface keyboard focus (its window is KWin's active window). Call it before the first key after entering keyboard navigation: the `focused` state appears before KWin applies the layer surface's keyboard interactivity, and an earlier key goes to the previously active window. |
 | `preview_popup()`, `preview_visible() -> bool`, `thumbnails() -> list` | Preview `[popup menu]` (always in the tree, 0x0 while hidden) and its thumbnail buttons (name = window title). Each output's dock has its own popup: `preview_popup()` is the first, `preview_visible()` covers all. |

@@ -52,7 +52,7 @@ AppMenuController::AppMenuController(DockView *dockView, DockActions *actions, D
     });
     connect(m_dockView, &DockView::edgeChanged, this, &AppMenuController::close);
     m_dockView->installEventFilter(this);
-    connect(m_contextMenu, &DockContextMenu::desktopActionLaunched, this, &AppMenuController::close);
+    connect(m_contextMenu, &DockContextMenu::launched, this, &AppMenuController::close);
 
     m_hideTimer.setSingleShot(true);
     connect(&m_hideTimer, &QTimer::timeout, this, &AppMenuController::hideView);

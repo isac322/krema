@@ -97,6 +97,27 @@ Kirigami.AbstractApplicationWindow {
             ]
         },
         {
+            moduleId: "menu",
+            text: i18n("Right-Click Menu"),
+            iconName: "application-menu-symbolic",
+            iconFallback: "application-menu",
+            tile: "coral",
+            settings: [
+                { name: i18n("Groups in the menu"), keys: ["MenuGroups", "MenuHidden"],
+                  words: [i18n("Show in the menu"), i18n("Windows"), i18n("Recent Files"), i18n("Sound"), i18n("Notifications"), i18n("Close"),
+                          i18nc("search keywords", "context menu, right click, popup, reorder, order, remove, hide, mute, pin, jump list")] },
+                { name: i18n("Entries"), keys: ["MenuOrder", "MenuInline"],
+                  words: [i18n("Under More"), i18n("In the menu itself"),
+                          i18nc("search keywords", "context menu, move, resize, maximize, minimize, keep above, keep below, fullscreen, titlebar, screencast, new window, desktop, activities")] },
+                { name: i18n("Number of recent files"), keys: ["MenuRecentCount"],
+                  words: [i18nc("search keywords", "documents, history, last opened, how many")] },
+                { name: i18n("Your own entries"), control: i18n("Add an entry..."), keys: ["MenuOwn"],
+                  words: [i18nc("search keywords", "custom, command, script, run, launch, action, process id, app id")] },
+                { name: i18n("Start from"), keys: [],
+                  words: [i18nc("search keywords", "preset, short, simple, plasma, task manager, reset")] }
+            ]
+        },
+        {
             moduleId: "icons",
             text: i18n("Size & Zoom"),
             iconName: "zoom-in-symbolic",
@@ -307,6 +328,7 @@ Kirigami.AbstractApplicationWindow {
 
     readonly property var pageUrls: ({
         "items": "settings/ItemsPage.qml",
+        "menu": "settings/MenuPage.qml",
         "icons": "settings/IconsPage.qml",
         "layout": "settings/LayoutPage.qml",
         "panelstyle": "settings/PanelStylePage.qml",
@@ -337,6 +359,8 @@ Kirigami.AbstractApplicationWindow {
         // The theme has no more hues of its own: blends of two.
         case "yellow":
             return Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.neutralTextColor, Kirigami.Theme.positiveTextColor, 0.4);
+        case "coral":
+            return Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.negativeTextColor, Kirigami.Theme.neutralTextColor, 0.5);
         case "pink":
             return Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.negativeTextColor, Kirigami.Theme.visitedLinkColor, 0.5);
         case "indigo":

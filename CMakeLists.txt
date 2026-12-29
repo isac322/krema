@@ -66,6 +66,11 @@ find_package(PkgConfig REQUIRED)
 pkg_check_modules(PipeWire REQUIRED IMPORTED_TARGET libpipewire-0.3)
 pkg_check_modules(Epoxy REQUIRED IMPORTED_TARGET epoxy)
 find_package(KF6PulseAudioQt REQUIRED)
+find_package(PlasmaActivitiesStats)
+set_package_properties(PlasmaActivitiesStats PROPERTIES
+    TYPE RECOMMENDED
+    PURPOSE "Recent files of an application in its context menu"
+)
 find_package(Wayland 1.22 REQUIRED COMPONENTS Client Egl)
 find_package(WaylandScanner REQUIRED)
 

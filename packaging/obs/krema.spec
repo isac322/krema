@@ -93,6 +93,7 @@ BuildRequires:  pkgconfig(libpipewire-0.3)
 BuildRequires:  pkgconfig(epoxy)
 BuildRequires:  pkgconfig(wayland-egl)
 BuildRequires:  cmake(KF6PulseAudioQt)
+BuildRequires:  cmake(PlasmaActivitiesStats)
 BuildRequires:  pkgconfig(wayland-client) >= 1.22
 %if 0%{?krema_liquid_glass}
 # Liquid Glass effect. KWin's headers and CMake files use these libraries, but

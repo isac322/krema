@@ -68,6 +68,22 @@ KIO's `KProcessRunner` requests an XDG activation token itself
 (`KWaylandExtras::xdgActivationToken(qGuiApp->focusWindow() or the first window, …)`)
 and passes it as `XDG_ACTIVATION_TOKEN`.
 
+## Commands (`/usr/include/KF6/KIOGui/kio/commandlauncherjob.h`)
+
+```cpp
+explicit CommandLauncherJob(const QString &executable, const QStringList &args, QObject *parent = nullptr);
+void setWorkingDirectory(const QString &workingDirectory);
+```
+
+This constructor starts the program directly. The one that takes a single command
+runs it through a shell (`KProcess::setShellCommand`), so Krema does not use it for
+the user's own menu entries. For a missing program the error text is only its name.
+
+`KShell::splitArgs(command, TildeExpand | AbortOnMeta, &error)` (`kshell.h`) splits
+like a POSIX shell and refuses what needs one. `{` and `}` count as such: tokens
+like `{pid}` have to be replaced before the call, and their values put into the
+finished arguments after it.
+
 ## Launcher URL → KService
 
 `AbstractTasksModel::LauncherUrlWithoutIcon` is an `applications:<menuId>` URL

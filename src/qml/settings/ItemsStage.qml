@@ -327,13 +327,6 @@ DesktopStage {
     edge: 1
     active: false
 
-    component Pill: Rectangle {
-        radius: height / 2
-        color: Qt.alpha(Kirigami.Theme.backgroundColor, 0.9)
-        border.width: 1
-        border.color: Qt.alpha(Kirigami.Theme.textColor, 0.12)
-    }
-
     component MarginHandle: StageHandle {
         id: marginHandle
 
@@ -371,17 +364,6 @@ DesktopStage {
             if (!pressed) stage._releaseDivider()
             else if (!stage._pulled) stage._holdDivider(divider)
         }
-    }
-
-    component BarButton: QQC2.ToolButton {
-        display: QQC2.AbstractButton.IconOnly
-        // The item keeps the focus; it has keys for the same.
-        focusPolicy: Qt.NoFocus
-        implicitWidth: Kirigami.Units.gridUnit * 1.5
-        implicitHeight: implicitWidth
-        QQC2.ToolTip.text: text
-        QQC2.ToolTip.visible: hovered
-        QQC2.ToolTip.delay: Kirigami.Units.toolTipDelay
     }
 
     Item {
@@ -428,7 +410,7 @@ DesktopStage {
                     { zone: "end", text: i18nc("@label part of the dock", "End") }
                 ]
 
-                Pill {
+                StagePill {
                     id: caption
 
                     required property var modelData
@@ -527,7 +509,7 @@ DesktopStage {
                         }
                     }
                     // Says that a click does something, also before the pointer is there.
-                    Pill {
+                    StagePill {
                         visible: !space.divided || spaceMouse.containsMouse && !spaceMouse.pulling
                         anchors.centerIn: parent
                         width: 16
@@ -837,7 +819,7 @@ DesktopStage {
                 { direction: 1, text: i18nc("@action:button", "Scroll right"), icon: "go-next-symbolic" }
             ]
 
-            Pill {
+            StagePill {
                 id: scrollPill
 
                 required property var modelData
@@ -849,7 +831,7 @@ DesktopStage {
                 width: scrollButton.implicitWidth
                 height: width
 
-                BarButton {
+                StageButton {
                     id: scrollButton
                     anchors.fill: parent
                     text: scrollPill.modelData.text
@@ -860,7 +842,7 @@ DesktopStage {
         }
 
         // --- What can be done with the focused item ---
-        Pill {
+        StagePill {
             id: itemBar
 
             readonly property var item: stage._focusedItem?.dockItem ?? null
@@ -885,21 +867,21 @@ DesktopStage {
                     font: Kirigami.Theme.smallFont
                     Accessible.ignored: true
                 }
-                BarButton {
+                StageButton {
                     visible: stage._focusedItem?.isMovable ?? false
                     enabled: visible && itemBar.item !== null && stage.canStep(itemBar.item, -1)
                     text: i18nc("@action:button", "Move left")
                     icon.name: "go-previous-symbolic"
                     onClicked: stage.step(itemBar.item, -1)
                 }
-                BarButton {
+                StageButton {
                     visible: stage._focusedItem?.isMovable ?? false
                     enabled: visible && itemBar.item !== null && stage.canStep(itemBar.item, 1)
                     text: i18nc("@action:button", "Move right")
                     icon.name: "go-next-symbolic"
                     onClicked: stage.step(itemBar.item, 1)
                 }
-                BarButton {
+                StageButton {
                     visible: itemBar.item !== null && stage.canRemove(itemBar.item)
                     text: i18nc("@action:button", "Remove from the dock")
                     icon.name: "list-remove-symbolic"
@@ -908,7 +890,7 @@ DesktopStage {
             }
         }
         // The dragged item is off the dock, or has a place of its own.
-        Pill {
+        StagePill {
             readonly property bool fixed: stage.dragged !== null && !stage.dragOutside && stage.dragPlace === null
 
             visible: stage.dragOutside || fixed

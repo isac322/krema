@@ -428,14 +428,15 @@ TEST_CASE("The menu removes and excludes an app", "[recent]")
     f.openAndClose({u"a"_s, u"b"_s});
     QSignalSpy excluded(&f.recent, &krema::RecentApps::excludeRequested);
     QMenu menu;
-    f.recent.addActions(&menu, 1);
+    f.recent.addAction(&menu, 1, u"remove-recent"_s);
+    f.recent.addAction(&menu, 1, u"never-keep"_s);
     // Rows change while the menu is open.
     f.recent.remove(0);
     REQUIRE(f.names() == QStringList{u"B"_s});
     menu.actions().constLast()->trigger();
     REQUIRE(excluded.count() == 1);
     CHECK(excluded.constFirst().constFirst().toString() == launcher(u"b"_s));
-    menu.actions().at(1)->trigger();
+    menu.actions().constFirst()->trigger();
     CHECK(f.names().isEmpty());
     CHECK(f.recent.apps().isEmpty());
 }

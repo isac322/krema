@@ -150,7 +150,7 @@ While Settings is open, the same application also has a settings frame
 7. **QMenu context menu not in AT-SPI**: The native QMenu (right-click) is a
    `Qt::Popup` window, which Qt does not expose in the AT-SPI tree. Navigate it
    with the keyboard (Down/Return) or locate entries on a screenshot.
-   Menu items are in fixed order: AppName, Pin/Unpin, New Instance, Close,
+   Menu items are in fixed order (CTX-001): AppName, Open New Window, Pin/Unpin, More, Krema Settings..., Close,
    with no dock-wide actions. Right-click empty dock space for
    Settings..., About Krema, separator, Quit Krema.
 
@@ -192,6 +192,7 @@ Quick reference: which scenarios to re-run when a source file changes.
 | `src/models/trashmanager.*` | 04, 05, 06 |
 | `src/models/trashundo.*` | 04 |
 | `src/models/desktopactions.*` | 04, 08 |
+| `src/models/windowactions.*`, `src/models/recentfiles.*` | 04 |
 | `src/models/notificationtracker.*` | 01, 04, 06 |
 | `src/models/appmedia.*`, `src/models/mediasession.*`, `src/models/mprisplayers.*`, `src/utils/mediaowner.*`, `src/utils/processinfo.*` | 03 (PREV-012, PREV-013, PREV-015, PREV-016) |
 | `src/models/backgroundapps.*` | 01, 02, 03 (PREV-015), 05 |

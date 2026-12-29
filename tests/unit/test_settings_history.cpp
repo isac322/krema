@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Krema Contributors
 
+#include "coreapplication.h"
+#include "scopedconfighome.h"
+
 #include "krema.h"
 #include "shell/settingshistory.h"
 
@@ -8,7 +11,9 @@
 
 #include <QCoreApplication>
 #include <QEventLoop>
+#include <QMouseEvent>
 #include <QTemporaryDir>
+#include <QTest>
 #include <QTimer>
 
 #include <chrono>
@@ -18,45 +23,6 @@ using namespace std::chrono_literals;
 
 namespace
 {
-
-// The history's timer needs an event dispatcher.
-std::unique_ptr<QCoreApplication> createCoreApplicationIfNeeded()
-{
-    if (QCoreApplication::instance()) {
-        return nullptr;
-    }
-
-    static int argc = 1;
-    static char name[] = "krema-settings-history-test";
-    static char *argv[] = {name, nullptr};
-    return std::make_unique<QCoreApplication>(argc, argv);
-}
-
-class ScopedConfigHome
-{
-public:
-    ScopedConfigHome()
-        : m_previous(qgetenv("XDG_CONFIG_HOME"))
-        , m_hadPrevious(qEnvironmentVariableIsSet("XDG_CONFIG_HOME"))
-    {
-        qputenv("XDG_CONFIG_HOME", m_dir.path().toLocal8Bit());
-    }
-    ~ScopedConfigHome()
-    {
-        if (m_hadPrevious) {
-            qputenv("XDG_CONFIG_HOME", m_previous);
-        } else {
-            qunsetenv("XDG_CONFIG_HOME");
-        }
-    }
-    ScopedConfigHome(const ScopedConfigHome &) = delete;
-    ScopedConfigHome &operator=(const ScopedConfigHome &) = delete;
-
-private:
-    QTemporaryDir m_dir;
-    QByteArray m_previous;
-    bool m_hadPrevious;
-};
 
 struct Fixture {
     std::unique_ptr<QCoreApplication> application = createCoreApplicationIfNeeded();
@@ -108,6 +74,44 @@ TEST_CASE("A drag is one undo step and separate edits are separate steps", "[set
     CHECK(f.settings.iconSize() == 80);
     CHECK(f.settings.maxZoomFactor() == 1.9);
     CHECK(f.history.redoKeys().isEmpty());
+}
+
+TEST_CASE("Letting go of the pointer ends a step", "[settings][history]")
+{
+    Fixture f;
+    const auto dragTo = [&f](int from, int to) {
+        for (int count = from; count <= to; ++count) {
+            f.settings.setMenuRecentCount(count);
+        }
+        QMouseEvent release(QEvent::MouseButtonRelease, QPointF(), QPointF(), Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+        QCoreApplication::sendEvent(&f.settings, &release);
+        // Set by the handler of the release: still the same step.
+        f.settings.setMaxZoomFactor(1.0 + to / 10.0);
+        QTest::qWait(1);
+    };
+    dragTo(6, 7);
+    dragTo(8, 9);
+
+    f.history.undo();
+    CHECK(f.settings.menuRecentCount() == 7);
+    CHECK(f.settings.maxZoomFactor() == 1.7);
+    f.history.undo();
+    CHECK(f.settings.menuRecentCount() == 5);
+    CHECK(f.history.undoKeys().isEmpty());
+}
+
+TEST_CASE("Another button let go during a drag does not end the step", "[settings][history]")
+{
+    Fixture f;
+    f.settings.setMenuRecentCount(6);
+    QMouseEvent release(QEvent::MouseButtonRelease, QPointF(), QPointF(), Qt::RightButton, Qt::LeftButton, Qt::NoModifier);
+    QCoreApplication::sendEvent(&f.settings, &release);
+    QTest::qWait(1);
+    f.settings.setMenuRecentCount(7);
+
+    f.history.undo();
+    CHECK(f.settings.menuRecentCount() == 5);
+    CHECK(f.history.undoKeys().isEmpty());
 }
 
 TEST_CASE("Undo writes through the notifying setters without recording itself", "[settings][history]")

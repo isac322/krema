@@ -4,10 +4,12 @@
 // Test-only helper: resets every mock singleton. Call from TestCase.init().
 pragma Singleton
 import QtQuick
+import krema.test
 
 QtObject {
     function resetAll() {
         DockSettings.reset()
+        MenuStore.reset()
         Decorations.reset()
         DockView.reset()
         DockVisibility.reset()

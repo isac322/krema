@@ -723,12 +723,13 @@ TEST_CASE("The menu of a task that quit does not act on the item in its place", 
     int triggered = 0;
     const auto actions = menu->actions();
     for (QAction *action : actions) {
-        if (action->text() == QLatin1String("New Instance") || action->text() == QLatin1String("Pin to Dock") || action->text() == QLatin1String("Close")) {
+        if (action->text() == QLatin1String("Pin to Dock") || action->text() == QLatin1String("&Close")) {
             action->trigger();
             ++triggered;
         }
     }
-    CHECK(triggered == 3);
+    // Without a desktop entry there is no "Open New Window".
+    CHECK(triggered == 2);
     CHECK(launching.isEmpty());
     CHECK(model->pinnedLaunchers().isEmpty());
     CHECK(apps->rowCount() == 1);

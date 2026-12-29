@@ -72,6 +72,8 @@ add_library(krema_lib STATIC
     config/decorations.h
     config/decorations.cpp
     config/decorationsettings.cpp
+    config/menulayout.h
+    config/menulayout.cpp
 
     style/backgroundstyle.h
     style/backgroundstyle.cpp
@@ -111,6 +113,10 @@ add_library(krema_lib STATIC
     models/dockcontextmenu.cpp
     models/desktopactions.h
     models/desktopactions.cpp
+    models/recentfiles.h
+    models/recentfiles.cpp
+    models/windowactions.h
+    models/windowactions.cpp
     models/taskiconprovider.h
     models/taskiconprovider.cpp
     models/notificationtracker.h
@@ -186,6 +192,7 @@ target_link_libraries(krema_lib PUBLIC
     KF6::GlobalAccel
     KF6::ColorScheme
     KF6::IconThemes
+    KF6::IconWidgets
     KF6::Crash
     KF6::XmlGui
     KF6::Service
@@ -197,6 +204,10 @@ target_link_libraries(krema_lib PUBLIC
     LayerShellQt::Interface
     Wayland::Client
 )
+if(PlasmaActivitiesStats_FOUND)
+    target_link_libraries(krema_lib PRIVATE Plasma::ActivitiesStats)
+    target_compile_definitions(krema_lib PRIVATE KREMA_HAVE_ACTIVITIES_STATS)
+endif()
 target_link_libraries(krema_lib PRIVATE Qt6::GuiPrivate Qt6::WaylandClientPrivate
     PkgConfig::PipeWire
     PkgConfig::Epoxy

@@ -35,6 +35,7 @@ depends=(
     'libpipewire'
     'pipewire'
     'pulseaudio-qt'
+    'plasma-activities-stats'
     'wayland>=1.22'
 )
 makedepends=(

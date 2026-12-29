@@ -76,6 +76,7 @@ SIDEBAR = SETTINGS_PAGES_XPATH
 SETTINGS_TITLE = "Settings — Krema"
 PAGES = [
     "Dock Items",
+    "Right-Click Menu",
     "Size & Zoom",
     "Position",
     "Look",
@@ -3306,3 +3307,74 @@ def test_set038_dock_items_are_arranged_on_the_stage(krema: Krema) -> None:
     krema.restart()
     wait_until(lambda: dock_order() == [second, first, "Trash"], message="the order after a restart")
     krema.wait_for("//separator[@name='Apps and other items separator']")
+
+
+@pytest.mark.kremarc({"PinnedLaunchers": [kcfg.launcher(env.TEST_APP_ID)]})
+def test_set039_right_click_menu_is_arranged_on_the_stage(krema: Krema, apps: TestWindows) -> None:
+    apps.open("Alpha")
+    krema.wait_for_item("Alpha")
+
+    def real_height() -> int:
+        """Height of the menu that a right click on the app opens."""
+        height = krema.open_context_menu("Alpha").height
+        inp.key("Escape")
+        return height
+
+    def group(name: str) -> str:
+        return f"{SETTINGS}//*[@name='Groups in the menu']//button[@name='{name}']"
+
+    def center(name: str) -> tuple[int, int]:
+        el = krema.wait_for(group(name))
+        return wait_stable(lambda: krema.screen_rect(el, "settings"), duration=0.3).center
+
+    def saved(key: str) -> list[str]:
+        return kcfg.as_list(config_value(krema, key) or "")
+
+    full = real_height()
+    krema.open_settings()
+    open_page(krema, "Right-Click Menu")
+
+    # A drag moves a group, and one out of the menu removes it, each in one step.
+    x, y = center("Krema Settings")
+    inp.drag((x, y), (x + 5, center("Window")[1] - 30))
+    wait_until(lambda: saved("MenuGroups").index("krema") < saved("MenuGroups").index("window"), message="the moved group saved")
+    next_undo_step()
+    x, y = center("Krema Settings")
+    inp.drag((x, y), (x + 200, y))
+    wait_until(lambda: saved("MenuHidden") == ["krema"], message="the removed group saved")
+    wait_until(lambda: krema.find(group("Krema Settings")) is None, message="the group gone from the stage")
+    card = f"{SETTINGS}//*[@name='Show in the menu']//check_box[@name='Krema Settings']"
+    assert not has_state(krema.wait_for(card), "checked")
+    next_undo_step()
+    inp.key("ctrl", "z")
+    krema.wait_for(group("Krema Settings"))
+    inp.key("ctrl", "z")
+    wait_until(lambda: not saved("MenuGroups") and not saved("MenuHidden"), message="both steps undone")
+    next_undo_step()
+
+    # Two moves are two steps, however quickly they follow each other.
+    inp.click(*center("Window"))
+    default = saved("MenuGroups")
+    inp.key("alt", "Down")
+    inp.key("alt", "Down")
+    wait_until(lambda: saved("MenuGroups") != default, message="the moves saved")
+    inp.key("ctrl", "z")
+    once = wait_stable(lambda: saved("MenuGroups"), duration=0.5)
+    assert once != default
+    inp.key("ctrl", "z")
+    wait_until(lambda: saved("MenuGroups") == default, message="both moves undone")
+    inp.click(*center("Window"))
+
+    # A click opens the entries of a group below the stage.
+    inp.click(*center("Window Actions"))
+    click_el(krema, scroll_into_view(krema, f"{SETTINGS}//button[@name='Show in the menu itself: Maximize']"))
+    wait_until(lambda: saved("MenuInline") == ["maximize"], message="Maximize out of More")
+    next_undo_step()
+
+    pick(krema, "Start from", "Short")
+    wait_until(lambda: saved("MenuHidden") and not saved("MenuInline"), message="the short menu saved")
+    close_settings(krema)
+    assert real_height() < full
+    krema.restart()
+    krema.wait_for_item("Alpha")
+    assert real_height() < full

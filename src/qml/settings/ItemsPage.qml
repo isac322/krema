@@ -23,7 +23,7 @@ SettingsPage {
         : i18n("Click between two groups to add a divider")
     // PinnedLaunchers is not among them: Restore Defaults must not take the
     // user's apps away.
-    settingKeys: ["AppMenuEnabled", "AppMenuPosition", "ShowRecentApps", "RecentAppsCount", "RecentAppsExcluded", "BackgroundPlayers",
+    settingKeys: ["AppMenuEnabled", "AppMenuPosition", "ShowRecentApps", "RecentAppsCount", "RecentAppsExcluded", "BackgroundPlayers", "ShowMinimizedWindows",
                   "ShowTrash", "TrashSlot", "SeparateLaunchers", "SeparateRest", "DividerMargin", "DividerMarginsSeparate", "DividerMarginsSet",
                   "LaunchersDividerMargin", "RestDividerMargin"]
 
@@ -51,6 +51,10 @@ SettingsPage {
           icon: "okular", fallback: "x-office-document" },
         { setting: "backgroundPlayers", text: i18n("Players"), description: i18n("Apps that play without a window"),
           icon: "applications-multimedia", fallback: "multimedia-player", plays: true },
+        { setting: "showMinimizedWindows", text: i18n("Minimized windows"),
+          description: i18n("One small picture for each, besides its app's icon"),
+          icon: page._ownApps[0]?.icon ?? "org.kde.konsole", fallback: page._ownApps[0]?.fallback ?? "utilities-terminal",
+          isWindow: true },
         { setting: "showTrash", text: i18n("Trash"), description: i18n("Moves files dropped on it to the Trash"),
           icon: "user-trash", fallback: "user-trash", available: SettingsWindow.trashAvailable,
           unavailableReason: i18n("Not available in the Flatpak package, which has no access to your files.") }
@@ -94,7 +98,7 @@ SettingsPage {
     component Strip: Item {
         id: strip
 
-        /// { icon, fallback, wanted: how far it is there (0..1), plays }, and
+        /// { icon, fallback, wanted: how far it is there (0..1), plays, isWindow }, and
         /// `divider` for a line in front of it.
         property var icons: []
         readonly property real size: Math.min(Kirigami.Units.iconSizes.medium, height * 0.45,
@@ -157,8 +161,17 @@ SettingsPage {
 
                             Kirigami.Icon {
                                 anchors.fill: parent
+                                visible: !cell.modelData.isWindow
                                 source: cell.modelData.icon
                                 fallback: cell.modelData.fallback ?? "application-x-executable"
+                                opacity: cell.modelData.shown === false ? 0.25 : 1
+                                Behavior on opacity { NumberAnimation { duration: Kirigami.Units.shortDuration } }
+                            }
+                            WindowSample {
+                                anchors.fill: parent
+                                visible: cell.modelData.isWindow === true
+                                icon: cell.modelData.icon
+                                fallback: cell.modelData.fallback ?? ""
                                 opacity: cell.modelData.shown === false ? 0.25 : 1
                                 Behavior on opacity { NumberAnimation { duration: Kirigami.Units.shortDuration } }
                             }
@@ -356,9 +369,9 @@ SettingsPage {
 
                 toggle: true
                 text: i18n("Divider before the end")
-                description: DockSettings.showTrash && DockSettings.trashSlot < 0 || DockSettings.appMenuEnabled && DockSettings.appMenuPosition === 1
-                    ? i18n("In front of the Trash or the app menu at the end")
-                    : i18n("Shows once the Trash or the app menu is at the end")
+                description: DockSettings.showMinimizedWindows || DockSettings.showTrash && DockSettings.trashSlot < 0 || DockSettings.appMenuEnabled && DockSettings.appMenuPosition === 1
+                    ? i18n("In front of minimized windows, the Trash and the app menu at the end")
+                    : i18n("Shows once minimized windows, the Trash or the app menu are at the end")
                 previewHeight: page._tileHeight
                 onChosen: DockSettings.separateRest = checked
 

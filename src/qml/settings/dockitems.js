@@ -8,7 +8,7 @@
 //   lead     the app menu button at the start
 //   pinned   pinned apps, and the Trash among them
 //   running  running apps, recent apps and players
-//   end      the Trash and the app menu button at the end
+//   end      minimized windows, the Trash and the app menu button at the end
 // An item is { key, kind, icon, fallback, name, url }.
 const zoneNames = ["lead", "pinned", "running", "end"]
 
@@ -40,7 +40,7 @@ function places(zones, item) {
     case "pinned":
         return amongPinned
     case "trash":
-        return amongPinned.concat([{ zone: "end", index: 0 }])
+        return amongPinned.concat([{ zone: "end", index: zones.end.filter(other => other.kind === "window").length }])
     case "menu":
         return [{ zone: "lead", index: 0 }, { zone: "end", index: without(zones, item.key).end.length }]
     }

@@ -1694,3 +1694,23 @@ rest are manual checks; see
 - Step 9: "Krema" is checked
 
 **Automated:** `tests/appium/test_06_settings.py::test_set040_zoom_presets_and_a_curve_of_your_own`; `tests/unit/test_zoom_calculator.cpp`; `tests/unit/test_settings_migration.cpp`; `tests/integration/test_settings_lifecycle.cpp` ("The fine-tuning of the zoom unfolds when something in it matters")
+
+---
+
+## TC SET-041: Minimized Windows in the Dock
+
+**Precondition:** One minimized window; Settings open on Dock Items.
+
+**Steps:**
+1. Click the card **Minimized windows**.
+2. Click it again, then drag the small window off the dock in the picture; undo each step.
+3. With the Trash and the app menu at the end, move the Trash among the apps and back.
+4. Restart Krema with the card on.
+
+**Expected:**
+- Step 1: the picture shows a small window in the end zone, in front of the Trash; the real dock shows the minimized window at once; `ShowMinimizedWindows=true` is saved
+- Step 2: both turn the setting off; each is one undo step
+- Step 3: the small window stays in front of the Trash
+- Step 4: the window is shown again
+
+**Automated:** `tests/appium/test_15_minimized_windows.py::test_set041_minimized_windows_card`; `tests/qml/tst_settings_items.qml` (`test_cardsTurnItemsOnAndOff`, `test_minimizedWindowsAreInFrontOfTheTrash`)

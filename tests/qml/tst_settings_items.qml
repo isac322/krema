@@ -533,6 +533,7 @@ Item {
                 { tag: "App menu", key: "appMenuEnabled" },
                 { tag: "Recent apps", key: "showRecentApps", item: "recent" },
                 { tag: "Players", key: "backgroundPlayers", item: "player" },
+                { tag: "Minimized windows", key: "showMinimizedWindows", item: "window" },
                 { tag: "Trash", key: "showTrash" },
             ]
         }
@@ -546,6 +547,21 @@ Item {
             stage.remove(item(data.item ?? data.tag).dockItem)
             compare(DockSettings[data.key], false)
             verify(!card(data.tag).checked)
+        }
+
+        // Minimized windows stand in front of the Trash wherever that is put.
+        function test_minimizedWindowsAreInFrontOfTheTrash() {
+            Object.assign(DockSettings, { showTrash: true, appMenuEnabled: true, appMenuPosition: 1, showMinimizedWindows: true, separateRest: true })
+            awaitStill()
+            compare(stage.zones.end.map(o => o.kind), ["window", "trash", "menu"])
+            const trash = stage.zones.end[1]
+            verify(!stage.canStep(trash, 1))
+            stage.step(trash, -1)
+            verify(DockSettings.trashSlot >= 0)
+            compare(stage.zones.end.map(o => o.kind), ["window", "menu"])
+            stage.step(stage.zones.pinned.find(o => o.kind === "trash"), 1)
+            compare(DockSettings.trashSlot, -1)
+            compare(stage.zones.end.map(o => o.kind), ["window", "trash", "menu"])
         }
 
         function test_pickerPinsAnApp() {

@@ -74,7 +74,9 @@ function(write_groups output)
             string(REPLACE "@RESULTS@" "${results}" argument "${argument}")
             string(APPEND command " [==[${argument}]==]")
         endforeach()
-        set(name "${ARG_NAME}: group ${group} of ${ARG_GROUPS}")
+        # No spaces: before 4.1, CTest cannot read back how long a test with a
+        # space in its name took, and then does not start the long ones first.
+        set(name "${ARG_NAME}:group-${group}-of-${ARG_GROUPS}")
         string(APPEND tests
             "add_test([==[${name}]==] [==[${scripts}/run-group.sh]==] [==[${results}]==]${command})\n"
             "set_tests_properties([==[${name}]==] PROPERTIES FIXTURES_SETUP [==[${fixture}]==] LABELS [==[${ARG_LABELS}]==]${cost_${group}}${quoted_properties})\n"

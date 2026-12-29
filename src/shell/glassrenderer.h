@@ -27,6 +27,7 @@ struct GlassLook {
         QRgb tint = 0;
         double luminosity = 0; ///< how much of its lightness the panel takes
         double color = 0; ///< how much of its hue and saturation
+        double blur = 0; ///< standard deviation
         bool operator==(const Acrylic &) const = default;
     };
     std::optional<Acrylic> acrylic;

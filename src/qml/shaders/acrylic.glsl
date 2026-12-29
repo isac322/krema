@@ -7,13 +7,11 @@
 // so it uses only GLSL that both 1.40 / ES 3.00 and qsb accept. The colour maths
 // runs on gamma-encoded values, as on Windows.
 
-// Standard deviation of the blur in logical pixels, the BlurAmount of WinUI.
-const float ACRYLIC_BLUR = 30.0;
-
 struct Acrylic {
     vec3 tint;
     float luminosity; // opacity of the lightness blend
     float color; // opacity of the hue and saturation blend
+    float blur; // standard deviation in logical pixels, 30 in WinUI
 };
 
 float acrylicLuminosity(vec3 c) { return dot(c, vec3(0.3, 0.59, 0.11)); }
@@ -58,8 +56,8 @@ float acrylicCoverage(vec2 pos, vec2 halfSize, float radius, float scale)
 }
 
 #ifdef ACRYLIC_PYRAMID
-// The including shader defines vec3 glassBlurred(vec2 pos, float level), as for
-// liquid_glass.glsl. `pos` is in logical pixels.
+// The including shader defines vec3 glassBlurred(vec2 pos, float level) and
+// vec3 glassSharp(vec2 pos), as for liquid_glass.glsl. `pos` is in logical pixels.
 
 // A level of the pyramid through a cubic B-spline. The texels of the levels that
 // Acrylic needs are up to 32 pixels wide and would show with a linear filter.
@@ -81,15 +79,24 @@ vec3 acrylicLevel(vec2 pos, float level)
                mix(glassBlurred(vec2(a.x, b.y), level), glassBlurred(b, level), high.x), high.y);
 }
 
-// ACRYLIC_BLUR. With the B-spline, level n has a variance of 1.619 * 4^n - 1.2: 413
-// and 1657 for the two that are mixed to 900.
-vec3 acrylicBlurred(vec2 pos) { return mix(acrylicLevel(pos, 4.0), acrylicLevel(pos, 5.0), 0.3914); }
+// With the B-spline, level n has a variance of 1.619 * 4^n - 1.2. The two levels
+// around that of the blur are mixed; pyramidLevels() in C++ provides them.
+vec3 acrylicBlurred(vec2 pos, float blur)
+{
+    float variance = blur * blur;
+    if (variance < 0.419) {
+        return mix(glassSharp(pos), acrylicLevel(pos, 0.0), variance / 0.419);
+    }
+    float level = 0.5 * log2((variance + 1.2) / 1.619);
+    float lower = floor(level);
+    return mix(acrylicLevel(pos, lower), acrylicLevel(pos, lower + 1.0), (exp2(2.0 * (level - lower)) - 1.0) / 3.0);
+}
 
 // What a device pixel shows, premultiplied. `scale` is device pixels per logical
 // pixel, `pixel` the position of the pixel on the screen.
 vec4 acrylicPixel(vec2 pos, vec2 center, vec2 halfSize, float radius, float scale, Acrylic acrylic, vec2 pixel)
 {
     float cover = acrylicCoverage(pos - center, halfSize, radius, scale);
-    return cover > 0.0 ? vec4(acrylicMaterial(acrylicBlurred(pos), acrylic, floor(pixel)), 1.0) * cover : vec4(0.0);
+    return cover > 0.0 ? vec4(acrylicMaterial(acrylicBlurred(pos, acrylic.blur), acrylic, floor(pixel)), 1.0) * cover : vec4(0.0);
 }
 #endif

@@ -90,7 +90,6 @@ KWin 6.6.4 to 6.8.x with OpenGL compositing, from one source. 6.6.4 is the first
 |---|---|---|
 | `Effect::prePaintScreen()` has an extra `presentTime` argument | 6.6 | version check |
 | `Effect::drawWindow()` returns `void`, later `bool` | before 6.8, from 6.8 | version check |
-| Shaders are loaded as `<name>_core.frag` | 6.6 | second entry in the resource file |
 | `config-kwin.h` has no `PROJECT_VERSION_MAJOR` and `_MINOR` | 6.6 | version passed in from CMake |
 
 KWin's master branch adds a `RenderDevice *` argument to `drawWindow()`, so 6.9 will need another case. Shaders must be valid
@@ -100,6 +99,16 @@ as GLSL 1.40 and as GLSL ES 3.00.
 them in. If KWin is not found or not supported, CMake prints a status line and builds Krema without the effect.
 `KREMA_LIQUID_GLASS=ON`, which the packages use, makes it an error if KWin is supported and only its dependencies are missing. `OFF`
 leaves the effect out on purpose.
+
+## Another build in a running KWin
+
+KWin never lets go of an effect that it has loaded once: after `unloadEffect` the library and its resources stay in memory.
+
+- **Shaders** have resource names with a hash of their content. Under a fixed name, Qt gives the effect the shaders of the
+  build that came first, whose uniforms do not fit.
+- **The library** is found by its path. A new file at the path of an old one is not read; KWin gets the old code again. To
+  try a build without a new login, install it at a path that this KWin has not loaded yet and make
+  `krema_liquidglass_<version>.so` a symbolic link to it. Qt resolves the link.
 
 ## One file per patch release
 

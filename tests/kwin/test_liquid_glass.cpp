@@ -491,6 +491,7 @@ TEST_CASE("Acrylic has the greys of Windows 11", "[kwin][glass]")
                                       sample.tint,
                                       wl_fixed_from_double(sample.luminosity),
                                       wl_fixed_from_double(sample.color),
+                                      wl_fixed_from_int(30),
                                       wl_fixed_from_double(1));
     window.update();
     const QRect panel = GlassWindow::kPanel;
@@ -506,13 +507,48 @@ TEST_CASE("Acrylic has the greys of Windows 11", "[kwin][glass]")
     window.update();
 }
 
+TEST_CASE("Acrylic blurs as far as it is asked to", "[kwin][glass]")
+{
+    loadGlassEffect();
+    struct Sample {
+        int blur;
+        int grey; // 10.5 px inside the white half: 255 times the normal distribution
+        int tolerance;
+    };
+    const auto sample = GENERATE(Sample{0, 255, kGrain}, Sample{4, 254, 8}, Sample{10, 218, 12}, Sample{30, 162, 12});
+    INFO("blur " << sample.blur);
+
+    const Backdrop backdrop(0);
+    const Globals globals(qtDisplay());
+    GlassWindow window(globals, KREMA_LIQUID_GLASS_V1_APPEARANCE_LIGHT);
+    krema_liquid_glass_v1_set_acrylic(window.glass, 0xfcfcfc, 0, 0, wl_fixed_from_int(sample.blur), wl_fixed_from_int(1));
+    window.update();
+
+    const QRect panel = GlassWindow::kPanel;
+    const int edge = panel.x() + panel.width() / 2;
+    SolidWindow white(Qt::white);
+    white.resize(panel.width(), window.height());
+    white.showLayer(LayerShellQt::Window::LayerBottom,
+                    LayerShellQt::Window::Anchors(LayerShellQt::Window::AnchorTop) | LayerShellQt::Window::AnchorLeft,
+                    QMargins(100 + edge, 100, 0, 0));
+    const int y = panel.center().y();
+    const QImage image = waitForGrey(window.onScreen(), QPoint(edge + 10, y), sample.grey, sample.tolerance);
+    CHECK(isGrey(image.pixelColor(edge - 11, y), 255 - sample.grey, sample.tolerance));
+    if (sample.blur == 0) {
+        CHECK(isGrey(image.pixelColor(edge, y), 255, kGrain));
+        CHECK(isGrey(image.pixelColor(edge - 1, y), 0, kGrain));
+    }
+    krema_liquid_glass_v1_destroy(window.glass);
+    window.update();
+}
+
 TEST_CASE("Acrylic shows nothing of what is beside it", "[kwin][glass]")
 {
     loadGlassEffect();
     const Backdrop backdrop(0);
     const Globals globals(qtDisplay());
     GlassWindow window(globals, KREMA_LIQUID_GLASS_V1_APPEARANCE_LIGHT);
-    krema_liquid_glass_v1_set_acrylic(window.glass, 0xfcfcfc, wl_fixed_from_double(0.6), wl_fixed_from_double(0), wl_fixed_from_double(1));
+    krema_liquid_glass_v1_set_acrylic(window.glass, 0xfcfcfc, wl_fixed_from_double(0.6), 0, wl_fixed_from_int(30), wl_fixed_from_int(1));
     window.update();
     const QRect panel = GlassWindow::kPanel;
 

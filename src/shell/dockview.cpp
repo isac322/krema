@@ -318,7 +318,10 @@ void DockView::updateGlassMaterial()
     qreal inset = 0;
     if (backgroundStyleType() == static_cast<int>(BackgroundStyleType::Acrylic)) {
         const QColor tint = backgroundColor();
-        look.acrylic = {.tint = tint.rgb(), .luminosity = tint.alphaF(), .color = tint.alphaF() * acrylicColorRatio(m_settings->useAccentColor())};
+        look.acrylic = {.tint = tint.rgb(),
+                        .luminosity = tint.alphaF(),
+                        .color = tint.alphaF() * acrylicColorRatio(m_settings->useAccentColor()),
+                        .blur = double(m_settings->acrylicBlur())};
         if (m_settings->borderEnabled()) {
             // The scene draws the border over it. Two smooth edges in the same
             // place would leave a fringe of the lower one around the corners.

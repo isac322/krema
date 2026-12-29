@@ -20,6 +20,7 @@ uniform float opacity;
 uniform bool isAcrylic;
 uniform vec3 acrylicTint; // sRGB
 uniform vec2 acrylicBlend; // luminosity, colour
+uniform float acrylicBlur;
 
 out vec4 fragColor;
 
@@ -54,7 +55,7 @@ void main()
     vec2 pos = (devicePos - pyramidOrigin) / deviceScale;
     vec4 glass;
     if (isAcrylic) {
-        Acrylic acrylic = Acrylic(glassFromStream(acrylicTint), acrylicBlend.x, acrylicBlend.y);
+        Acrylic acrylic = Acrylic(glassFromStream(acrylicTint), acrylicBlend.x, acrylicBlend.y, acrylicBlur);
         glass = acrylicPixel(pos, panel.center, panel.halfSize, panel.radius, panel.scale, acrylic, gl_FragCoord.xy);
     } else {
         glass = clamp(glassPixel(pos, panel), 0.0, 1.0);

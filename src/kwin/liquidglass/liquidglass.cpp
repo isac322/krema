@@ -16,6 +16,7 @@
 #include <scene/windowitem.h>
 #include <window.h>
 
+#include <QFile>
 #include <QLoggingCategory>
 
 #include <algorithm>
@@ -52,7 +53,8 @@ constexpr int s_mirroredAfter = 3;
 int pyramidLevels(const GlassMaterial &material)
 {
     if (material.acrylic) {
-        return 6; // acrylicBlurred()
+        // Up to the wider of the two that acrylicBlurred() mixes.
+        return std::max(int(std::floor(0.5 * std::log2((material.blur * material.blur + 1.2) / 1.619))) + 2, 1);
     }
     const double diffusion = material.diffusion;
     const double radius = 1.6 * (diffusion > 0.5 ? 8.0 : 3.0 * diffusion);
@@ -72,6 +74,29 @@ QSize textureSize(const GlassTexture *current, const QSize &needed)
     };
     const QSize size = current ? current->size() : QSize(0, 0);
     return QSize(length(size.width(), needed.width()), length(size.height(), needed.height()));
+}
+
+/// Source of a shader with those of ours that it includes. KWin adds its own, and
+/// would look for ours among them.
+QByteArray shaderSource(const QString &name)
+{
+    QFile file(QStringLiteral(KREMA_SHADERS "/") + name);
+    if (!file.open(QIODevice::ReadOnly)) {
+        return {};
+    }
+    QByteArray source = file.readAll();
+    static constexpr QByteArrayView include = "#include \"";
+    for (auto at = source.indexOf(include); at >= 0; at = source.indexOf(include, at)) {
+        const auto start = at + include.size();
+        const auto end = source.indexOf('"', start);
+        const QByteArray included = shaderSource(QString::fromLatin1(source.sliced(start, end - start)));
+        if (included.isEmpty()) {
+            at = end;
+        } else {
+            source.replace(at, end + 1 - at, included);
+        }
+    }
+    return source;
 }
 
 QPointF roundedPoint(const QPointF &point)
@@ -169,9 +194,9 @@ bool LiquidGlassEffect::supported()
 
 bool LiquidGlassEffect::loadShaders()
 {
-    const QString path = QStringLiteral(":/effects/krema_liquidglass/shaders/");
-    const auto load = [&path](const QString &fragment) -> std::unique_ptr<GLShader> {
-        auto shader = ShaderManager::instance()->generateShaderFromFile(ShaderTrait::MapTexture, path + QStringLiteral("glass.vert"), path + fragment);
+    const QByteArray vertex = shaderSource(QStringLiteral("glass.vert"));
+    const auto load = [&vertex](const QString &fragment) -> std::unique_ptr<GLShader> {
+        auto shader = ShaderManager::instance()->generateCustomShader(ShaderTrait::MapTexture, vertex, shaderSource(fragment));
         // KWin 6.6 returns a broken shader instead of null.
         if (shader && shader->uniformLocation("modelViewProjectionMatrix") < 0) {
             shader.reset();
@@ -212,6 +237,7 @@ bool LiquidGlassEffect::loadShaders()
     m_glassPass.isAcrylic = glass->uniformLocation("isAcrylic");
     m_glassPass.acrylicTint = glass->uniformLocation("acrylicTint");
     m_glassPass.acrylicBlend = glass->uniformLocation("acrylicBlend");
+    m_glassPass.acrylicBlur = glass->uniformLocation("acrylicBlur");
 
     const ShaderBinder binder(glass);
     glass->setUniform("backdrop", 0);
@@ -561,6 +587,7 @@ void LiquidGlassEffect::drawGlass(const RenderTarget &renderTarget,
             const QVector3D tint = QVector3D(material.tint >> 16 & 0xff, material.tint >> 8 & 0xff, material.tint & 0xff) / 255.0f;
             shader->setUniform(m_glassPass.acrylicTint, view.tintColor->mapTo(tint, *view.glassColor, RenderingIntent::RelativeColorimetric));
             shader->setUniform(m_glassPass.acrylicBlend, QVector2D(material.luminosity, material.color));
+            shader->setUniform(m_glassPass.acrylicBlur, float(material.blur));
         }
 
         glActiveTexture(GL_TEXTURE1);

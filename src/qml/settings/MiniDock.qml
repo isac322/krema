@@ -60,6 +60,8 @@ Item {
     /// 0 Panel Inherit, 1 Transparent, 2 Tinted, 3 Acrylic, 4 Liquid Glass.
     property int backgroundStyle: DockSettings.backgroundStyle
     property real backgroundOpacity: DockSettings.backgroundOpacity
+    /// Of Acrylic, in real pixels.
+    property real acrylicBlur: DockSettings.acrylicBlur
     property bool useAccentColor: DockSettings.useAccentColor
     property bool useSystemColor: DockSettings.useSystemColor
     property color tintColor: DockSettings.tintColor
@@ -540,6 +542,7 @@ Item {
                 property color tint: background.baseColor
                 property real luminosity: dock.backgroundOpacity
                 property real colorBlend: dock.backgroundOpacity * (dock.useAccentColor ? 1 : SettingsWindow.acrylicColorRatio)
+                property real blur: dock.acrylicBlur
                 property Item backdrop: backdropSource
                 fragmentShader: "qrc:/qml/shaders/acrylic_preview.frag.qsb"
                 Accessible.ignored: true

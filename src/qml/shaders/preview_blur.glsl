@@ -12,7 +12,7 @@
 // show blocks, and the mips of a texture of odd size drop pixels.
 vec3 previewBlur(vec2 uv, vec2 texels, float variance)
 {
-    float lod = max(0.5 * log2(BLUR_TEXEL * BLUR_TEXEL * variance), 0.0);
+    float lod = 0.5 * log2(max(BLUR_TEXEL * BLUR_TEXEL * variance, 1.0));
     // Without what a tap itself spreads.
     vec2 reach = sqrt(2.03 * max(variance - 0.25 * exp2(2.0 * lod), 0.0)) / texels;
     vec2 direction = vec2(1.0, 0.0);

@@ -18,7 +18,7 @@
 - settings-live-preview: Changes apply in real-time without restart
 - settings-open-windows: Dots or number of open windows at the screen edge, applied live and saved
 - settings-tint-color: Custom tint color selection through the Tint color swatch row
-- settings-background-style: Style cards (Match Plasma, Transparent, Tinted, Acrylic, Liquid Glass) with live previews
+- settings-background-style: Style cards (Match Plasma, Transparent, Tinted, Acrylic, Liquid Glass) with live previews; Blur track of Acrylic
 - settings-liquid-glass: Liquid Glass card, Diffusion track, note where the glass cannot refract
 - settings-border: Optional panel border: None and Outline tiles, width handle on the stage, color swatches with opacity
 - settings-shadow: 3D light-source scene (drag lamp, wheel height, Shift+wheel softness, drag dock elevation), real shadow on the live dock, Exact Values for every number, shadow color
@@ -218,6 +218,7 @@ the migrated Settings and reservation entry paths are pending.
 2. Click the "Acrylic" card in the "Style" group
 3. Wait 500ms
 4. Screenshot of dock — verify background changed
+5. Drag the "Blur" track to "Clear"
 
 **Expected:**
 - Dock background changes to the Acrylic of Windows 11: a blur with fine grain, tinted near white in a light color
@@ -228,6 +229,9 @@ the migrated Settings and reservation entry paths are pending.
 - At 0 % Opacity the panel has no color left and still blurs what is behind it, as at 1 %
 - At a low Opacity the stage shows the wallpaper through the panel as blurred and as colorful as the dock does, and the
   same shadow around the panel
+- Step 5: `AcrylicBlur` goes from 30 to 0. What is behind the dock gets sharper all the way, on the stage too, and is as
+  sharp as beside the dock at "Clear". Only Acrylic has the track. Where KWin older than 6.6 lends its blur, the track is
+  disabled and a note says so
 - The blur strength in System Settings > Desktop Effects > Blur changes nothing about Acrylic, where Krema's KWin effect or
   Krema draws it. The dock with "Match Plasma" follows it, and its preview does once the settings window has the focus
   again

@@ -111,6 +111,7 @@ void Application::connectSettingsAutoSave(KremaSettings *settings, QObject *cont
     connect(settings, &KremaSettings::FloatingMarginReferenceChanged, context, saveSettings);
     connect(settings, &KremaSettings::BackgroundOpacityChanged, context, saveSettings);
     connect(settings, &KremaSettings::BackgroundStyleChanged, context, saveSettings);
+    connect(settings, &KremaSettings::AcrylicBlurChanged, context, saveSettings);
     connect(settings, &KremaSettings::GlassDiffusionChanged, context, saveSettings);
     connect(settings, &KremaSettings::GlassCornerRadiusChanged, context, saveSettings);
     connect(settings, &KremaSettings::TintColorChanged, context, saveSettings);

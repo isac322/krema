@@ -21,6 +21,7 @@ layout(std140, binding = 0) uniform buf {
     float backdropMargin; // item pixels of the backdrop around the panel
     float luminosity;
     float colorBlend;
+    float blur; // standard deviation in dock pixels
     vec4 tint;
 };
 layout(binding = 1) uniform sampler2D backdrop; // mipmapped
@@ -41,9 +42,9 @@ void main()
     float pixel = length(vec2(dFdx(pos.x), dFdy(pos.x)));
 
     vec2 backdropSize = size + 2.0 * backdropMargin;
-    float radius = ACRYLIC_BLUR * unit / pixel;
+    float radius = blur * unit / pixel;
     vec3 blurred = previewBlur(0.5 + pos / backdropSize, backdropSize / pixel, radius * radius);
-    vec3 color = acrylicMaterial(blurred, Acrylic(tint.rgb, luminosity, colorBlend), floor(gl_FragCoord.xy));
+    vec3 color = acrylicMaterial(blurred, Acrylic(tint.rgb, luminosity, colorBlend, blur), floor(gl_FragCoord.xy));
 
     fragColor = vec4(color, 1.0) * acrylicCoverage(pos, 0.5 * size, cornerRadius, 1.0 / pixel) * qt_Opacity;
 }

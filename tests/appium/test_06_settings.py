@@ -704,6 +704,14 @@ def test_set004_acrylic_background_applies_live(krema: Krema, apps: TestWindows)
     # 60% of the light tint (#fcfcfc) over the black desktop.
     tint = mean(after)
     assert all(abs(c - 0.6 * 252) < 6 for c in tint), f"acrylic has the light tint: {tint}"
+
+    # An older KWin lends its own blur, which the page notices after a moment.
+    blur = f"{SETTINGS}//slider[@name='Blur']"
+    scroll_into_view(krema, blur)
+    if wait_stable(lambda: has_state(krema.wait_for(blur), "enabled"), duration=1.0):
+        assert slider_value(focus_slider(krema, blur, lambda _, r: r.x + r.width - 14)) == 30
+        inp.key("left")
+        wait_until(lambda: config_value(krema, "AcrylicBlur") == "29", message="blur saved")
     assert settings_windows(krema), "style change must not close Settings"
 
 

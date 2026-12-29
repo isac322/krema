@@ -83,7 +83,7 @@ void GlassSurface::krema_liquid_glass_v1_set_material(Resource *, uint32_t appea
     };
 }
 
-void GlassSurface::krema_liquid_glass_v1_set_acrylic(Resource *, uint32_t tint, wl_fixed_t luminosity, wl_fixed_t color, wl_fixed_t opacity)
+void GlassSurface::krema_liquid_glass_v1_set_acrylic(Resource *, uint32_t tint, wl_fixed_t luminosity, wl_fixed_t color, wl_fixed_t blur, wl_fixed_t opacity)
 {
     pending->material = GlassMaterial{
         .opacity = std::clamp(wl_fixed_to_double(opacity), 0.0, 1.0),
@@ -91,6 +91,7 @@ void GlassSurface::krema_liquid_glass_v1_set_acrylic(Resource *, uint32_t tint, 
         .tint = tint,
         .luminosity = std::clamp(wl_fixed_to_double(luminosity), 0.0, 1.0),
         .color = std::clamp(wl_fixed_to_double(color), 0.0, 1.0),
+        .blur = std::clamp(wl_fixed_to_double(blur), 0.0, 30.0),
     };
 }
 

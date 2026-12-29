@@ -486,6 +486,7 @@ void GlassBackdrop::publishToKWin(const QRectF &rect, qreal opacity)
                                               acrylic->tint & RGB_MASK,
                                               wl_fixed_from_double(acrylic->luminosity),
                                               wl_fixed_from_double(acrylic->color),
+                                              wl_fixed_from_double(acrylic->blur),
                                               material.opacity);
         } else {
             krema_liquid_glass_v1_set_material(m_glass,

@@ -153,7 +153,7 @@ QSize scaled(const QSize &size, double scale)
 int pyramidLevels(const GlassLook &look)
 {
     if (look.acrylic) {
-        return 6; // acrylicBlurred()
+        return std::max(int(std::floor(0.5 * std::log2((look.acrylic->blur * look.acrylic->blur + 1.2) / 1.619))) + 2, 1);
     }
     const double radius = 1.6 * (look.diffusion > 0.5 ? 8.0 : 3.0 * look.diffusion);
     const double level = std::log2(radius < 2.0 ? 0.5 * radius + 1.0 : radius);
@@ -367,7 +367,7 @@ public:
     } pyramidPass;
     struct : Program {
         GLint backdropSize, pyramidSize, pyramidOrigin, surface, panelBox, panelRadius, deviceScale, diffusion, light, opacity, isAcrylic, acrylicTint,
-            acrylicBlend;
+            acrylicBlend, acrylicBlur;
     } glassPass;
 
 private:
@@ -519,6 +519,7 @@ private:
         glassPass.isAcrylic = glassPass["isAcrylic"];
         glassPass.acrylicTint = glassPass["acrylicTint"];
         glassPass.acrylicBlend = glassPass["acrylicBlend"];
+        glassPass.acrylicBlur = glassPass["acrylicBlur"];
         // The backdrop is always unit 0 and the pyramid unit 1.
         glUseProgram(glassPass.id);
         glUniform1i(glassPass["pyramid"], 1);
@@ -1228,6 +1229,7 @@ private:
         if (acrylic) {
             glUniform3f(pass.acrylicTint, float(qRed(acrylic->tint)) / 255, float(qGreen(acrylic->tint)) / 255, float(qBlue(acrylic->tint)) / 255);
             glUniform2f(pass.acrylicBlend, float(acrylic->luminosity), float(acrylic->color));
+            glUniform1f(pass.acrylicBlur, float(acrylic->blur));
         }
         pass.setColors(m_conversion);
         glDrawArrays(GL_TRIANGLES, 0, 3);

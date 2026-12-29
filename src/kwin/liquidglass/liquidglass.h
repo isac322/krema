@@ -172,6 +172,7 @@ private:
         int isAcrylic;
         int acrylicTint;
         int acrylicBlend;
+        int acrylicBlur;
     } m_glassPass;
 
     std::unordered_map<KWin::EffectWindow *, Window> m_windows;

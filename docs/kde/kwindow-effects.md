@@ -192,7 +192,8 @@ saturation, and noise.
 
 **Acrylic does not follow KWin's blur settings**; Match Plasma is the style that does. Like Liquid Glass it is drawn from what
 is behind the dock, by Krema's KWin effect or else by Krema itself ([kwin-liquid-glass.md](kwin-liquid-glass.md)), with
-`src/qml/shaders/acrylic.glsl`. The Opacity setting is the opacity of the lightness blend. The color blend has the same share
+`src/qml/shaders/acrylic.glsl`. The Blur setting is the standard deviation, from 0 to the 30 px of Windows.
+The Opacity setting is the opacity of the lightness blend. The color blend has the same share
 of it as on Windows: 0.15 / 0.96 in dark, nothing in light. With the accent color as the tint it has all of it, as the accent
 Acrylic of Windows. The blur reads nothing from beside the panel and continues with the mirror image of what is behind it: WinUI sets
 `EffectBorderMode::Hard`

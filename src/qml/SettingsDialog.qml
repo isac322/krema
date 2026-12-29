@@ -171,6 +171,8 @@ Kirigami.AbstractApplicationWindow {
                         i18n("Liquid Glass"), i18n("Bends what is behind"),
                         i18nc("search keywords", "panel style, background, theme, translucent, frosted, appearance"),
                         i18nc("search keywords", "refraction, refract, lens, macOS")] },
+                { name: i18n("Blur"), keys: ["AcrylicBlur"],
+                    words: [i18n("Acrylic"), i18nc("search keywords", "blur, frost, frosted, clear, sharp, see-through, glass")] },
                 { name: i18n("Diffusion"), keys: ["GlassDiffusion"],
                     words: [i18n("Liquid Glass"), i18nc("search keywords", "blur, diffuse, frost, frosted, clear, glass")] },
                 { name: i18n("Corner radius"), keys: ["CornerRadius", "GlassCornerRadius"], words: [i18nc("search keywords", "rounded, round, square, shape")] },

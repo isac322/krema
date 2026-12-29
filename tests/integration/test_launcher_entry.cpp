@@ -11,6 +11,7 @@
 // session bus and throwaway XDG directories.
 
 #include "../isolatedsession.h"
+#include "../waitlimit.h"
 
 #include "config/decorations.h"
 #include "config/menulayout.h"
@@ -61,7 +62,7 @@ namespace
 
 using krema::LauncherEntryTracker;
 
-constexpr int kTimeoutMs = 10000;
+using krema::test::kTimeoutMs;
 
 // Pinned by default (KremaSettings PinnedLaunchers) and installed in the test
 // environment, as in a default Krema setup.
@@ -797,7 +798,7 @@ TEST_CASE("Numbers on an icon leave the hover to the dock", "[launcher-entry][do
             [&] {
                 return view->rootObject()->property("hoveredIndex") == item->property("index");
             },
-            2000));
+            kTimeoutMs));
     }
 
     QTest::mouseMove(view, QPoint(1, 1));

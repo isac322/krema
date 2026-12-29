@@ -84,6 +84,7 @@ if(KREMA_TEST_PYTHON_EXECUTABLE)
         add_test(NAME krema_e2e_scheduling:${case}
             COMMAND ${KREMA_TEST_PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test_e2e_scheduling.py ${case}
         )
-        set_tests_properties(krema_e2e_scheduling:${case} PROPERTIES TIMEOUT 60)
+        # Only against a hang: some start pytest dozens of times.
+        set_tests_properties(krema_e2e_scheduling:${case} PROPERTIES TIMEOUT 300)
     endforeach()
 endif()

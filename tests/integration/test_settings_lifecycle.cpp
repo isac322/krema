@@ -9,6 +9,7 @@
 // a private session bus and throwaway XDG directories.
 
 #include "../isolatedsession.h"
+#include "../waitlimit.h"
 
 #include "config/decorations.h"
 #include "config/menulayout.h"
@@ -84,11 +85,7 @@ namespace
 using krema::DockShell;
 using krema::MultiDockManager;
 
-// Only ends a wait for something that never comes. It says nothing about speed:
-// a page needs about ten frames to come to rest, and on a busy machine without
-// a GPU one frame can take seconds. Shorter than the limit of CTest, which ends
-// the program without saying what was missing.
-constexpr int kTimeoutMs = 60000;
+using krema::test::kTimeoutMs;
 constexpr int kHideDelayMs = 50;
 
 // QML runtime errors (TypeError, ReferenceError, ...) raised by Krema's own

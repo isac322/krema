@@ -119,6 +119,10 @@ SUITE_MOD_B = textwrap.dedent(
 )
 
 
+#: Seconds. Ends a process that hangs, before CTest ends the test without its
+#: output. How long the work takes on a busy machine decides nothing.
+HANG_TIMEOUT = 120
+
 #: A stand-in for the session entrypoint.sh starts; nothing listens there.
 SESSION_ENV = {
     "XDG_RUNTIME_DIR": "/nonexistent",
@@ -182,7 +186,7 @@ class _Pytest:
                 os._exit(status)
 
     def _main(self, suite: Path, env: dict[str, str]) -> int:
-        signal.alarm(30)
+        signal.alarm(HANG_TIMEOUT)
         os.dup2(os.open(os.devnull, os.O_RDONLY), 0)
         os.dup2(self._out.fileno(), 1)
         os.dup2(self._err.fileno(), 2)
@@ -221,14 +225,19 @@ def _run_pool(
     state = root / "state"
     state.mkdir()
     script = f'set -euo pipefail\n. "$0"\nsession() {{\n{session}\n}}\ne2e_pool "$@"\n'
-    return subprocess.run(
-        ["bash", "-c", script, str(POOL_SCRIPT), str(workers), str(state), str(root / "durations.tsv"), "session", *queues],
-        cwd=root,
-        env=_pytest_env({"LOG": str(root / "log"), **(extra_env or {})}),
-        capture_output=True,
-        text=True,
-        timeout=30,
-    )
+    try:
+        return subprocess.run(
+            ["bash", "-c", script, str(POOL_SCRIPT), str(workers), str(state), str(root / "durations.tsv"), "session", *queues],
+            cwd=root,
+            env=_pytest_env({"LOG": str(root / "log"), **(extra_env or {})}),
+            capture_output=True,
+            text=True,
+            timeout=HANG_TIMEOUT,
+        )
+    except subprocess.TimeoutExpired as hang:
+        # Its message has only the command.
+        out, err = ((part or b"").decode(errors="replace") for part in (hang.stdout, hang.stderr))
+        raise AssertionError(f"the pool did not end within {HANG_TIMEOUT} s\n{err}{out}") from None
 
 
 def _junit_cases(junit_path: Path) -> dict[str, str]:
@@ -749,7 +758,7 @@ class PrivateSessionTests(unittest.TestCase):
                     res = subprocess.run(
                         [sys.executable, str(tests / script), "notify"],
                         env={**os.environ, **SESSION_ENV, **change},
-                        capture_output=True, text=True, timeout=30,
+                        capture_output=True, text=True, timeout=HANG_TIMEOUT,
                     )
                     self.assertEqual(res.returncode, 1, res.stderr)
                     self.assertIn("Refusing to run", res.stderr)

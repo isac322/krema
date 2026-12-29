@@ -9,6 +9,7 @@
 // notification server implementation or its transient notification state.
 
 #include "../isolatedsession.h"
+#include "../waitlimit.h"
 
 #include "../notification/fixtures/dbuspeers.h"
 
@@ -46,7 +47,7 @@
 namespace
 {
 
-constexpr int kTimeoutMs = 5000;
+using krema::test::kTimeoutMs;
 
 class ScopedTracker
 {

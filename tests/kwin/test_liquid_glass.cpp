@@ -9,6 +9,7 @@
 // does not render with OpenGL.
 
 #include "../isolatedsession.h"
+#include "../waitlimit.h"
 #include "kwineffects.h"
 
 #include "config/decorations.h"
@@ -76,7 +77,7 @@ using krema::test::blurRequests;
 namespace
 {
 
-constexpr int kTimeoutMs = 15000;
+using krema::test::kTimeoutMs;
 
 const QVersionNumber &kwinVersion()
 {

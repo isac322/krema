@@ -9,6 +9,7 @@
 // Must run under run-with-kwin.sh.
 
 #include "../isolatedsession.h"
+#include "../waitlimit.h"
 
 #include "models/dockmodel.h"
 #include "models/taskiconprovider.h"
@@ -34,7 +35,7 @@
 namespace
 {
 
-constexpr int kTimeoutMs = 15000;
+using krema::test::kTimeoutMs;
 const QString kHealthyAppId = QStringLiteral("krema-icon-healthy");
 const QString kHealthyTitle = QStringLiteral("krema-icon-healthy-window");
 const QString kHealthyIcon = QStringLiteral("utilities-terminal");

@@ -9,6 +9,7 @@
 // ordinary windows from child processes. Must run under run-with-kwin.sh.
 
 #include "../isolatedsession.h"
+#include "../waitlimit.h"
 #include "krema.h"
 #include "models/dockmodel.h"
 #include "models/launcherentrytracker.h"
@@ -95,7 +96,7 @@ static void initResources()
 namespace
 {
 
-constexpr int kTimeoutMs = 15000;
+using krema::test::kTimeoutMs;
 constexpr auto kControlArg = "--control-window";
 // Long enough for a dock to come out that should not.
 constexpr int kStaysMs = 700;

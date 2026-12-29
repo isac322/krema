@@ -6,6 +6,8 @@
 // Runs on the private bus that main() in test_panel_watcher.cpp starts and
 // plays KWin there. tests/appium/test_07_visibility.py covers a real KWin.
 
+#include "../waitlimit.h"
+
 #include "platform/kwinshowdesktopwatcher.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -44,7 +46,7 @@ public:
 namespace showdesktopwatcher
 {
 
-constexpr int kTimeoutMs = 10000;
+using krema::test::kTimeoutMs;
 const QString kKWinService = QStringLiteral("org.kde.KWin");
 
 class Barrier : public QObject

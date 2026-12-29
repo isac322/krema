@@ -16,7 +16,7 @@ ctest --test-dir build -R qml --output-on-failure
 Each test function is its own ctest entry, `qml_<file>: <TestCase>::<function>`
 (label `qml`), and `-R qml_tst_dock_main` selects a file. The entries only
 report results: the functions of a file run in one or more groups, one process
-each (`qml_<file>: group <n> of <groups>`, see `../GroupedTests.cmake`), and
+each (`qml_<file>:group-<n>-of-<groups>`, see `../GroupedTests.cmake`), and
 selecting a function runs its group first. So `init()` has to reset what a
 function leaves behind. Building `krema_qml_tests` lists the functions again
 after a test file changed. To run a single test function directly:

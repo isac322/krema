@@ -15,6 +15,8 @@
 #include <QVariantList>
 #include <QVariantMap>
 
+#include <memory>
+
 class KremaSettings;
 class QQmlComponent;
 class QQmlEngine;
@@ -245,7 +247,8 @@ private:
     void updateZoomOverrides();
     void updateScreenGeometry();
     void updateWallpaper();
-    void keepWallpaperWarm(QQuickWindow *win);
+    /// Starts to decode the wallpaper. Returns the Image that keeps it, or null.
+    std::unique_ptr<QObject> loadWallpaper();
     void updatePreviewApps();
     void updatePanelColors();
 

@@ -5,7 +5,7 @@
 # test cases. So a program runs its cases in a few groups, one process each, and
 # every case is a CTest test of its own that reports what the group found:
 #
-#   "<name>: group <n> of <groups>"  runs the program and keeps its results
+#   "<name>:group-<n>-of-<groups>"  runs the program and keeps its results
 #   "<case>"                         one result (a CTest fixture requires the group)
 #
 # "ctest -R <case>" runs the group of the case first. Cases of one program share

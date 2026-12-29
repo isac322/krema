@@ -431,24 +431,24 @@ qreal SettingsWindow::screenAspect() const
 // Qt Quick soon drops decoded images that no Image refers to. An Image that
 // is never shown holds the wallpaper across page changes. Its fill mode is
 // part of the cache key and must match the one in DesktopStage.qml.
-void SettingsWindow::keepWallpaperWarm(QQuickWindow *win)
+std::unique_ptr<QObject> SettingsWindow::loadWallpaper()
 {
     constexpr int preserveAspectCrop = 2; // Image.PreserveAspectCrop
     QQmlComponent component(m_engine);
     component.loadFromModule("QtQuick", "Image");
-    QObject *image = component.createWithInitialProperties({
+    std::unique_ptr<QObject> image(component.createWithInitialProperties({
         {QStringLiteral("asynchronous"), true},
         {QStringLiteral("fillMode"), preserveAspectCrop},
         {QStringLiteral("source"), m_wallpaperUrl},
-    });
+    }));
     if (!image) {
         qCWarning(lcSettingsWindow) << "Failed to preload the wallpaper:" << component.errorString();
-        return;
+        return image;
     }
-    image->setParent(win);
-    connect(this, &SettingsWindow::wallpaperUrlChanged, image, [this, image] {
+    connect(this, &SettingsWindow::wallpaperUrlChanged, image.get(), [this, image = image.get()] {
         image->setProperty("source", m_wallpaperUrl);
     });
+    return image;
 }
 
 QSizeF SettingsWindow::screenSize() const
@@ -1019,6 +1019,13 @@ QQuickWindow *SettingsWindow::createWindow(const QString &defaultModule)
 
         PointerGlide::registerType();
         IconShadowLayer::registerTypes();
+    }
+
+    // Another thread decodes it while this one creates the window, so that it is
+    // usually there for the first frame.
+    std::unique_ptr<QObject> wallpaper = loadWallpaper();
+
+    if (!m_component) {
         m_component = new QQmlComponent(m_engine, QUrl(QStringLiteral("qrc:/qml/SettingsDialog.qml")), QQmlComponent::PreferSynchronous, m_engine);
     }
 
@@ -1043,7 +1050,9 @@ QQuickWindow *SettingsWindow::createWindow(const QString &defaultModule)
     // never by the QML garbage collector.
     QQmlEngine::setObjectOwnership(win, QQmlEngine::CppOwnership);
     win->setIcon(QGuiApplication::windowIcon());
-    keepWallpaperWarm(win);
+    if (wallpaper) {
+        wallpaper.release()->setParent(win);
+    }
 
     connect(win, &QWindow::visibleChanged, this, [this, win](bool visible) {
         // Only forward close events — open is emitted by open().

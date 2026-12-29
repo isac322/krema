@@ -32,6 +32,8 @@ Kirigami.AbstractApplicationWindow {
     property string defaultModule: ""
     // Module whose page is shown.
     property string currentModule: ""
+    // The window has shown something: what appears from now on may fade in.
+    property bool painted: false
     // Numbers are shown next to the page (its inspector); shared by all pages.
     // Changed through setExactValuesShown().
     property bool exactValuesShown: false
@@ -594,6 +596,14 @@ Kirigami.AbstractApplicationWindow {
     }
 
     Component.onCompleted: openModule(defaultModule)
+
+    Connections {
+        target: root
+        enabled: !root.painted
+        function onFrameSwapped() {
+            root.painted = true
+        }
+    }
 
     // Escape clears the search first, then closes the window. Key
     // events not taken by the focused control propagate up to contentItem,

@@ -12,6 +12,15 @@ argument or a variable. Needs the debug info of libQt6Qml.
 import gdb
 
 
+def runs_qml():
+    frame = gdb.newest_frame()
+    while frame:
+        if "libQt6Qml.so" in (gdb.solib_name(frame.pc()) or ""):
+            return True
+        frame = frame.older()
+    return False
+
+
 def find_engine():
     frame = gdb.newest_frame()
     while frame:
@@ -73,6 +82,9 @@ class QmlStack(gdb.Command):
         super().__init__("qml-stack", gdb.COMMAND_STACK)
 
     def invoke(self, argument, from_tty):
+        if not argument and not runs_qml():
+            print("no QML in the stack of this thread")
+            return
         try:
             self.print_stack(argument)
         except gdb.error as error:  # e.g. no debug info of libQt6Qml

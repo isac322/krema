@@ -352,12 +352,16 @@ Krema that crashes in every test must not fill the disk. The handler is a
 command on purpose: with a file name in `core_pattern`, KCrash ends Krema
 with status 255 instead of the signal.
 
+Below the stack stand the address that the crash accessed, whether it was
+mapped, the instruction and the registers. The `.txt` file ends with the mapped
+files, which show what was next to that address.
+
 Under the C++ stack, `QML #<n>` lines name the QML functions that were running:
 gdb cannot see past the first one that Qt compiled to machine code, so
 `qml-stack.py` reads them from the memory of the core. The cores of Krema stay in
 the artifact (`crash-<n>-krema.core.zst`), and `crash-files.tar.zst` has what is
-needed to open them: the program, its libraries (without LLVM and Mesa's
-driver), the QML that Qt had compiled, and the debug info. The packages of a
+needed to open them: the program, its libraries (without LLVM), the
+QML that Qt had compiled, and the debug info. The packages of a
 rolling distribution are soon gone from its servers. In the directory of the
 artifact, on Linux:
 

@@ -226,7 +226,7 @@ def test_not001_external_watcher_badge_close(
         )
         _close(first)
         wait_until(
-            lambda: "1 notification" in description(),
+            lambda: "1 notification" in description().split(", "),
             message="dock item count to drop after external CloseNotification",
         )
         _close(second)
@@ -376,12 +376,12 @@ def test_not003_discord_keeps_expired_popup_count_until_read(
         toast_id = _notify(token, "discord-dm", desktop_entry="discord")
         tracked_ids.append(toast_id)
         wait_until(
-            lambda: "1 notification" in description(),
+            lambda: "1 notification" in description().split(", "),
             message=lambda: f"Discord DM popup to add a count (got {description()!r})",
         )
 
         _expire(toast_id)
-        assert _holds(lambda: "1 notification" in description()), (
+        assert _holds(lambda: "1 notification" in description().split(", ")), (
             f"Discord count must survive the popup timing out while unread (got {description()!r})"
         )
 
@@ -447,11 +447,11 @@ def test_not005_mattermost_mention_count_clears_when_mentions_are_read(
         toast_id = _notify(token, "mattermost-mention", desktop_entry="mattermost")
         tracked_ids.append(toast_id)
         wait_until(
-            lambda: "1 notification" in description(),
+            lambda: "1 notification" in description().split(", "),
             message=lambda: f"Mattermost mention popup to add a count (got {description()!r})",
         )
         _expire(toast_id)
-        assert _holds(lambda: "1 notification" in description()), (
+        assert _holds(lambda: "1 notification" in description().split(", ")), (
             f"Mattermost mention count must survive the popup timing out (got {description()!r})"
         )
 

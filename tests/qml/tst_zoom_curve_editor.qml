@@ -142,13 +142,14 @@ Item {
                         arrivals[name] = graph.held * 100 / Kirigami.Units.shortDuration
                 }
             }
-            icons.waveSlotChanged.connect(record)
-            icons.pointerSlotChanged.connect(record)
+            const steps = T.followHold(graph)
             editor.active = true
-            tryVerify(() => arrivals.waveSlot !== undefined, 5000)
-            verify(arrivals.pointerSlot !== undefined)
-            // Sampled once per frame.
-            fuzzyCompare(arrivals.waveSlot - arrivals.pointerSlot, data.delay, 40)
+            tryVerify(() => steps.length === 3, T.hangLimit)
+            compare(steps, ["reached", "held", "left"])
+            compare(T.holdDuration(graph), graph.holdDuration)
+            T.playHold(graph, 2, record)
+            verify(arrivals.pointerSlot !== undefined && arrivals.waveSlot !== undefined)
+            fuzzyCompare(arrivals.waveSlot - arrivals.pointerSlot, data.delay, 5)
         }
     }
 }

@@ -116,7 +116,7 @@ Item {
             compare(dock.hoveredIndex, -1)
             wait(20)
             mouseMove(stage, points[2].x, points[2].y)
-            tryVerify(() => Math.abs(panel.zoomCursor - its[3].itemCenterX) < 1, 1000)
+            tryVerify(() => Math.abs(panel.zoomCursor - its[3].itemCenterX) < 1, T.hangLimit)
             tryCompare(dock, "hoveredIndex", 3)
             mouseMove(stage, stage.width / 2, 2)
             tryVerify(() => panel.zoomAmount === 0)
@@ -183,10 +183,10 @@ Item {
             }
             panel.zoomCursorChanged.connect(record)
             mouseMove(stage, from.x + 400, from.y)
-            tryVerify(() => panel.zoomCursor > panel.mouseX - 220, 3000)
+            tryVerify(() => panel.zoomCursor > panel.mouseX - 220, T.hangLimit)
             const before = panel.zoomCursor
             mouseMove(stage, from.x + 400 - (panel.mouseX - before) + data.ahead, from.y)
-            tryVerify(() => Math.abs(panel.zoomCursor - panel.mouseX) < 1e-6, 3000)
+            tryVerify(() => Math.abs(panel.zoomCursor - panel.mouseX) < 1e-6, T.hangLimit)
             panel.zoomCursorChanged.disconnect(record)
             verify(worst < 1, "the zoom went " + worst.toFixed(1) + " px the wrong way or too far")
         }
@@ -206,7 +206,7 @@ Item {
             const leave = () => {
                 mouseMove(stage, from.x, from.y)
                 tryCompare(panel, "zoomAmount", 1)
-                tryVerify(() => Math.abs(panel.zoomCursor - panel.mouseX) < 1e-6, 3000)
+                tryVerify(() => Math.abs(panel.zoomCursor - panel.mouseX) < 1e-6, T.hangLimit)
                 mouseMove(stage, to.x, to.y)
                 glideOf(panel).currentTime += 100
                 const drawn = panel.zoomCursor

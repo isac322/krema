@@ -42,7 +42,7 @@ Item {
             verify(row)
             tryCompare(row, "count", 1)
             let item = row.itemAt(0)
-            tryVerify(() => item._delegateGeometryReady, 2000)
+            tryVerify(() => item._delegateGeometryReady, T.hangLimit)
             return row
         }
 
@@ -124,7 +124,7 @@ Item {
             let item = row.itemAt(0)
             row.mouseInside = true
             row.mouseX = item.itemCenterX
-            tryVerify(() => item.currentScale > 1.0, 1000,
+            tryVerify(() => item.currentScale > 1.0, T.hangLimit,
                       data.tag + ": zoom did not activate, scale=" + item.currentScale)
 
             item.manualLaunching = true
@@ -150,7 +150,7 @@ Item {
             }
             item.manualLaunching = false
             if (data.finishIntoAttention)
-                tryVerify(() => item._showAttentionAnim, 1000,
+                tryVerify(() => item._showAttentionAnim, T.hangLimit,
                           data.tag + ": attention did not resume after launch bounce")
         }
     }

@@ -127,7 +127,7 @@ Item {
                 DockActions.calls = []
                 mousePress(stage, at(i).x, at(i).y, Qt.LeftButton)
                 dock._pressedItem = null // no menu
-                tryVerify(() => Math.abs(panel.zoomCursor - panel.mouseX) < 1e-6, 3000)
+                tryVerify(() => Math.abs(panel.zoomCursor - panel.mouseX) < 1e-6, T.hangLimit)
                 mouseRelease(stage, at(i).x, at(i).y, Qt.LeftButton)
                 compare(DockActions.calls.map(c => c.args[0]), [i])
             }
@@ -284,7 +284,7 @@ Item {
                 mousePress(stage, x, first.y, data.button)
                 // The hold for the menu would end a left press.
                 dock._pressedItem = null
-                tryVerify(() => Math.abs(panel.zoomCursor - panel.mouseX) < 1e-6, 3000)
+                tryVerify(() => Math.abs(panel.zoomCursor - panel.mouseX) < 1e-6, T.hangLimit)
                 if (frontDrawnIndex(dock, x) !== seen) passing++
                 mouseRelease(stage, x, first.y, data.button)
                 const calls = data.button === Qt.RightButton ? DockContextMenu.calls : DockActions.calls

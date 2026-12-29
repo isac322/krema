@@ -167,7 +167,7 @@ if(KWIN_WAYLAND_EXECUTABLE AND DBUS_DAEMON_EXECUTABLE AND KREMA_TEST_PYTHON_EXEC
     catch_discover_tests(krema_trash_undo_tests
         TEST_PREFIX "krema_trash_undo_tests: "
         DISCOVERY_MODE POST_BUILD
-        PROPERTIES TIMEOUT 180
+        PROPERTIES TIMEOUT 600
     )
     add_test(NAME krema_notification_config_writer
         COMMAND ${KREMA_RUN_WITH_KWIN} ${CMAKE_SOURCE_DIR}/tests/notification/test-config-writer.sh

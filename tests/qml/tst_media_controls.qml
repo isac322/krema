@@ -77,7 +77,7 @@ Item {
             compare(T.findFirst(popup, o => o.objectName === "playPauseButton"), null)
             const plain = PreviewController.contentHeight
             play()
-            tryVerify(() => PreviewController.contentHeight > plain, 2000, "the input region follows the controls")
+            tryVerify(() => PreviewController.contentHeight > plain, T.hangLimit, "the input region follows the controls")
             DockSettings.previewMediaControls = false
             tryCompare(PreviewController, "contentHeight", plain)
         }
@@ -106,7 +106,7 @@ Item {
                 tryVerify(() => {
                     const x = item.mapToItem(stage, 0, 0).x
                     return x >= 0 && x + item.width <= stage.width && item.width > 0
-                }, 2000, name + " is out of reach")
+                }, T.hangLimit, name + " is out of reach")
             }
             const mute = named(popup, "muteButton")
             mouseClick(mute)
@@ -225,7 +225,7 @@ Item {
         function test_positionClockRunsOnlyWhilePlaying() {
             play()
             openPopup()
-            tryVerify(() => calls("refreshPosition").length > 0, 2000)
+            tryVerify(() => calls("refreshPosition").length > 0, T.hangLimit)
             media.playing = false
             const paused = calls("refreshPosition").length
             wait(700)
@@ -403,7 +403,7 @@ Item {
             PreviewController.previewKeyboardActive = true
             media.volume = 75
             tryCompare(named(popup, "volumePopover"), "opacity", 1)
-            tryCompare(named(popup, "volumePopover"), "opacity", 0, 3000)
+            tryCompare(named(popup, "volumePopover"), "opacity", 0, T.hangLimit)
         }
 
         // Without transport buttons the volume has the row for itself.

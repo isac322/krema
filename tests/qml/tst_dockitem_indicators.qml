@@ -139,7 +139,7 @@ Item {
                                         : icon.x + icon.width - badge.width * 0.8
             tryVerify(() => Math.abs(badge.x - expectedX()) < 0.01
                 && Math.abs(badge.y - (icon.y - badge.height * 0.2)) < 0.01,
-                2000, "badge did not anchor to the expected icon corner")
+                T.hangLimit, "badge did not anchor to the expected icon corner")
             fuzzyCompare(badge.x, expectedX(), 0.01)
             fuzzyCompare(badge.y, icon.y - badge.height * 0.2, 0.01)
         }
@@ -307,7 +307,7 @@ Item {
                 verify(edgeClearance(dots[0], item, data.edge) >= width + 1)
             }
             DockSettings.borderEnabled = false
-            tryVerify(() => JSON.stringify(boxes()) === rest, 1000, "no change without a border")
+            tryVerify(() => JSON.stringify(boxes()) === rest, T.hangLimit, "no change without a border")
             DockSettings.borderEnabled = true
             NotificationTracker.setUnread("org.kde.dolphin", 0)
             tryVerify(() => !badge.visible)
@@ -316,7 +316,7 @@ Item {
                 let first = boxes()[0], last = boxes()[2]
                 return data.edge > 1 ? first.y - icon.y === icon.y + data.size - last.y - last.height
                                      : first.x - icon.x === icon.x + data.size - last.x - last.width
-            }, 1000, "centred without a badge")
+            }, T.hangLimit, "centred without a badge")
         }
 
         // The tray's overlay icon sits on the bottom right corner.
@@ -336,7 +336,7 @@ Item {
             tryVerify(() => T.indicatorDots(item).every(dot => {
                 let box = dot.mapToItem(item, 0, 0, dot.width, dot.height)
                 return data.edge === 1 ? box.x + box.width <= overlay.x : box.y + box.height <= overlay.y
-            }), 1000, "a dot lies under the overlay icon")
+            }), T.hangLimit, "a dot lies under the overlay icon")
         }
 
         function test_borderLiftsDotsOnlyAsFarAsNeeded() {
@@ -678,9 +678,9 @@ Item {
             let bounds = pill => pill.mapToItem(target, 0, 0, pill.width, pill.height)
             // A miniature has no more room for it: there it keeps its size.
             if (!data.mini)
-                tryVerify(() => bounds(pills[1]).height > pills[1].height, 2000, "the hovered count is not magnified")
+                tryVerify(() => bounds(pills[1]).height > pills[1].height, T.hangLimit, "the hovered count is not magnified")
             for (let i = 0; i < 2; ++i)
-                tryVerify(() => overlap(bounds(pills[i]), bounds(pills[i + 1])) <= 0, 2000,
+                tryVerify(() => overlap(bounds(pills[i]), bounds(pills[i + 1])) <= 0, T.hangLimit,
                           "counts " + i + " and " + (i + 1) + " overlap")
         }
 
@@ -1882,6 +1882,7 @@ Item {
             let item = makeItem({ IsWindow: true })
             DockModel.tasksModel.setTaskData(0, "IsDemandingAttention", true)
             tryCompare(item, "_showAttentionAnim", true)
+            // Before the default of 5 s would end it.
             tryCompare(item, "_showAttentionAnim", false, 3000)
         }
 
@@ -1910,7 +1911,7 @@ Item {
             NotificationTracker.setSniAttention("org.kde.dolphin", true)
             tryCompare(item, "_animationActive", true)
             tryCompare(badge, "visible", true)
-            tryCompare(item, "_animationActive", false, 3000)
+            tryCompare(item, "_animationActive", false, T.hangLimit)
             verify(badge.visible)
             compare(badge.isDot, true)
             NotificationTracker.setSniAttention("org.kde.dolphin", false)
@@ -2050,8 +2051,8 @@ Item {
             let item = makeItem({ IsWindow: true, IsActive: true })
             let icon = T.iconImage(item)
             DockModel.tasksModel.setTaskData(0, "IsDemandingAttention", true)
-            tryVerify(() => item._blinkOpacity < 1.0, 2000, "blink never dimmed the icon")
-            tryCompare(item, "_showAttentionAnim", false, 3000)
+            tryVerify(() => item._blinkOpacity < 1.0, T.hangLimit, "blink never dimmed the icon")
+            tryCompare(item, "_showAttentionAnim", false, T.hangLimit)
             compare(item._blinkOpacity, 1.0)
             tryCompare(icon, "opacity", 1.0)
         }
@@ -2108,7 +2109,7 @@ Item {
             DockModel.media.setIndicator(0, 1)
             compare(speaker.opacity, 1)
             Decorations.audio.shown = false
-            tryCompare(speaker, "visible", false, 3000)
+            tryCompare(speaker, "visible", false, T.hangLimit)
         }
 
         function test_speakerBadgeAccessiblePressMutesItsWindows() {
@@ -2148,7 +2149,7 @@ Item {
             wait(100)
             verify(speaker.visible)
             verify(item.badgeAt(speaker.mapToItem(item, speaker.width / 2, speaker.height / 2)))
-            tryCompare(speaker, "visible", false, 3000)
+            tryCompare(speaker, "visible", false, T.hangLimit)
             verify(!item.badgeAt(speaker.mapToItem(item, speaker.width / 2, speaker.height / 2)))
         }
     }

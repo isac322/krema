@@ -114,7 +114,7 @@ TEST_CASE("Every QML engine of Krema is created under WholeGc", "[whole-gc]")
             if (line.contains(makesEngine)) {
                 ++engines;
                 INFO(file.fileName().toStdString() << ':' << number << " needs a WholeGc on the line before (utils/wholegc.h)");
-                CHECK((previous + line).contains(QLatin1String("WholeGc")));
+                CHECK(QString(previous + line).contains(QLatin1String("WholeGc")));
             }
             previous = line;
         }

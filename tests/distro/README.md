@@ -147,6 +147,7 @@ Environment:
 | `KREMA_DISTRO_REBUILD_PACKAGE=1` | rebuild the package even if one is cached |
 | `KREMA_DISTRO_SKIP_IMAGE_BUILD=1` | reuse the existing `krema-e2e-distro:<target>` image: no runtime container, no package install |
 | `KREMA_CCACHE_DIR` | host ccache directory of the package build (default `tests/distro/.cache/ccache/<target>`); `CCACHE_MAXSIZE` (default 500M) and `KREMA_CCACHE_TRIM` (`1`: keep only what this build used) are passed through |
+| `KREMA_PACKAGE_REUSE` | directory with an earlier package of the target, taken instead of building when it was built from the same inputs (see [CI](#ci)) |
 | `KREMA_CI_REGISTRY` | image repository (default `ghcr.io/isac322/krema-ci`) |
 | `KREMA_E2E_ARTIFACTS` | artifacts directory (default `tests/appium/artifacts-distro-<target>`) |
 | `KREMA_E2E_PLATFORM` | container platform; defaults to `linux/amd64` for `arch` and `opensuse-slowroll` |
@@ -364,6 +365,15 @@ cache saved by a pull request is visible only to that pull request. Both save
 what that one build used and nothing older (`KREMA_CCACHE_TRIM=1`), and keep
 two per target: the caches of the repository share 10 GB, and what
 does not fit pushes out others, such as the lists of passed tests.
+
+**Packages.** The same runs save the package they built, with its debug info.
+A pull request takes it instead of building its own when nothing that the
+package is built from differs (`KREMA_PACKAGE_REUSE`): `build-inputs.txt`
+next to the package has the digest of every source file outside the tests and
+the documentation, and the name and version of every package in the builder
+after its upgrade. The builder is still upgraded and still checks the build
+dependencies, and the package is still installed with the package manager.
+Nightly and manual runs always build.
 
 Except for a smoke test, `distro-e2e.yml` also sets
 `KREMA_E2E_MULTI_OUTPUTS=1` so the multi-output sessions discovered from

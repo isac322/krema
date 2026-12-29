@@ -29,7 +29,9 @@
 #
 # ccache: the package build compiles through ccache (KREMA_CCACHE_DIR). The
 # jobs only restore it; distro-ccache.yml refreshes it after each merge and
-# ci-images.yml daily.
+# ci-images.yml daily. Both also save the package. A pull request takes that
+# one instead of building when the sources and the packages it is built with
+# are the same (KREMA_PACKAGE_REUSE); it still installs it.
 #
 # Triggers: pull requests touching what this workflow builds or runs
 # (through ci.yml, workflow_call; its DISTRO_PATHS hold the path filter

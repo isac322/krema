@@ -7,7 +7,9 @@
 # on the host.
 #
 # Mounts provided by the host script:
-#   /stage           read-only, contains krema-<version>.tar.gz
+#   /stage           read-only, contains krema-<version>.tar.gz and
+#                    sources.sha256, the digests of the sources
+#   /reuse           read-only and optional, the /out of an earlier build
 #   /pkg/packaging   read-only copy of the repo's packaging/ directory
 #   /pkg/bin         this helper directory
 #   /out             writable output directory for built packages, with the
@@ -20,7 +22,8 @@
 #
 # Steps: rolling upgrade (packages.sh upgrade, a no-op on stable targets),
 # missing build deps (packages.sh builddeps), then the family's package build
-# with the compilers behind ccache.
+# with the compilers behind ccache, or a copy of /reuse if that was built from
+# the same inputs.
 
 set -euo pipefail
 
@@ -60,8 +63,17 @@ phase() {
 
 phase builder-upgrade sh "$packages" upgrade
 phase build-deps sh "$packages" builddeps
-# What the package is built with (KREMA_E2E_PASSED in run-distro-e2e.sh).
-sh "$packages" installed | LC_ALL=C sort >/out/build-environment.txt
+
+# All that the package is built from: the sources and the packages of this
+# container.
+if [[ -f /stage/sources.sha256 ]]; then
+    { cat /stage/sources.sha256; sh "$packages" installed | LC_ALL=C sort; } >/out/build-inputs.txt
+    if [[ -f /reuse/build-inputs.txt ]] && cmp -s /reuse/build-inputs.txt /out/build-inputs.txt; then
+        cp -a /reuse/. /out/
+        echo "[distro] package-build: 0s (reused, built from the same inputs)"
+        exit 0
+    fi
+fi
 
 # CMake (>= 3.17) initialises CMAKE_<LANG>_COMPILER_LAUNCHER from these
 # variables, and rpmbuild, dpkg-buildpackage/debhelper and makepkg pass the

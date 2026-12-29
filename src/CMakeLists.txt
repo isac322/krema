@@ -172,6 +172,7 @@ qt6_add_shaders(krema_lib "acrylic_shaders"
           qml/shaders/glass_overlay.frag
           qml/shaders/glass_preview.frag
           qml/shaders/blur_preview.frag
+          qml/shaders/acrylic_preview.frag
           qml/shaders/outer_shadow.frag
           qml/shaders/icon_shadow.vert
           qml/shaders/icon_shadow.frag

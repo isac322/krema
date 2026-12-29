@@ -180,7 +180,8 @@ KWindowEffects::enableBlurBehind(dockWindow, true);
 
 The Acrylic style is the Acrylic material of Windows 11 (`AcrylicBackgroundFillColorDefaultBrush` in
 [AcrylicBrush_themeresources.xaml](https://github.com/microsoft/microsoft-ui-xaml/blob/main/controls/dev/Materials/Acrylic/AcrylicBrush_themeresources.xaml)):
-a blur, a blend that takes the lightness from the tint, a color blend with the tint, and noise.
+a blur with a standard deviation of 30 px, a blend that takes the lightness from the tint, a blend that takes its hue and
+saturation, and noise.
 
 | | Light | Dark |
 |---|---|---|
@@ -189,11 +190,16 @@ a blur, a blend that takes the lightness from the tint, a color blend with the t
 | Opacity of the color blend | 0 | 0.15 |
 | Noise | 0.02 | 0.02 |
 
-Krema draws the tint as a plain layer over KWin's blur, with the Opacity setting as its opacity. **It does not need the
-backdrop, unlike Liquid Glass**: both ways give the same lightness, `(1 - opacity) * backdrop + opacity * tint`.
-Only colors differ. Calculated for the colors of a photo at 60 %, with the saturation of 150 % that KWin's blur has since
-6.6, the mean difference is 6/255 in light and 9/255 in dark, where the original keeps more of a strong color. At 96 % in
-dark it is 26/255.
+**Acrylic does not follow KWin's blur settings**; Match Plasma is the style that does. Like Liquid Glass it is drawn from what
+is behind the dock, by Krema's KWin effect or else by Krema itself ([kwin-liquid-glass.md](kwin-liquid-glass.md)), with
+`src/qml/shaders/acrylic.glsl`. The Opacity setting is the opacity of the lightness blend. The color blend has the same share
+of it as on Windows: 0.15 / 0.96 in dark, nothing in light. With the accent color as the tint it has all of it, as the accent
+Acrylic of Windows. Around the panel the blur reads 14 px, then it repeats the edge.
+
+Where neither can draw it (KWin older than 6.6, QPainter, no PipeWire), the tint is a plain layer over KWin's blur, with the
+blur strength set there. The lightness is the same, `(1 - opacity) * backdrop + opacity * tint`; only colors differ.
+Calculated for the colors of a photo at 60 %, the mean difference is 6/255 in light and 9/255 in dark, where the original
+keeps more of a strong color. At 96 % in dark it is 26/255.
 
 The default is 60 %, less than on Windows: a dock has icons, not text. 85 % in light and 96 % in dark cover as much as the
 menus of Windows 11 do.

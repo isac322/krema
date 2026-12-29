@@ -96,13 +96,13 @@ SettingsPage {
         if (style === 2 && !tintedStyle && !keepsPanelColor) {
             DockSettings.useSystemColor = false
         }
-        if (style === 4 && !glassStyle) {
+        if (style >= 3 && style !== DockSettings.backgroundStyle) {
             effectGrace.restart()
         }
         DockSettings.backgroundStyle = style
     }
-    /// The dock has only the plain blur that stands in for the glass.
-    readonly property bool effectMissing: glassStyle && !SettingsWindow.glassRefracts && !effectGrace.running
+    /// The dock has only KWin's blur, which stands in for Acrylic and Liquid Glass.
+    readonly property bool effectMissing: DockSettings.backgroundStyle >= 3 && !SettingsWindow.glassRefracts && !effectGrace.running
     // KWin loads the effect only once the style is chosen: the page waits
     // before it says that it is missing, instead of flickering until it has
     // arrived.
@@ -546,7 +546,7 @@ SettingsPage {
         Kirigami.InlineMessage {
             objectName: "glassNotRefracting"
             Layout.fillWidth: true
-            visible: page.effectMissing
+            visible: page.glassStyle && page.effectMissing
             type: Kirigami.MessageType.Information
             text: i18n("Bending and diffusion need KWin 6.6 or newer with OpenGL compositing.")
         }

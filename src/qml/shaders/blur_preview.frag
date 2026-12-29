@@ -23,9 +23,9 @@ layout(std140, binding = 0) uniform buf {
 };
 layout(binding = 1) uniform sampler2D backdrop; // the panel's part, mipmapped
 
-// Twice those of the glass: this blur is far wider, and with fewer the stripes of
-// a wallpaper stay faintly visible.
+// See acrylic_preview.frag.
 #define BLUR_TAPS 48
+#define BLUR_TEXEL 0.55
 #include "preview_blur.glsl"
 
 float roundedBoxSDF(vec2 pos, vec2 halfSize, float radius)

@@ -77,9 +77,20 @@ void GlassSurface::krema_liquid_glass_v1_set_panel(Resource *, wl_fixed_t x, wl_
 void GlassSurface::krema_liquid_glass_v1_set_material(Resource *, uint32_t appearance, wl_fixed_t diffusion, wl_fixed_t opacity)
 {
     pending->material = GlassMaterial{
-        .diffusion = std::clamp(wl_fixed_to_double(diffusion), 0.0, 1.0),
         .opacity = std::clamp(wl_fixed_to_double(opacity), 0.0, 1.0),
+        .diffusion = std::clamp(wl_fixed_to_double(diffusion), 0.0, 1.0),
         .light = appearance == appearance_light,
+    };
+}
+
+void GlassSurface::krema_liquid_glass_v1_set_acrylic(Resource *, uint32_t tint, wl_fixed_t luminosity, wl_fixed_t color, wl_fixed_t opacity)
+{
+    pending->material = GlassMaterial{
+        .opacity = std::clamp(wl_fixed_to_double(opacity), 0.0, 1.0),
+        .acrylic = true,
+        .tint = tint,
+        .luminosity = std::clamp(wl_fixed_to_double(luminosity), 0.0, 1.0),
+        .color = std::clamp(wl_fixed_to_double(color), 0.0, 1.0),
     };
 }
 

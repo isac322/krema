@@ -337,7 +337,7 @@ int Application::run(const KAboutData &aboutData)
 
     // KWin loads the effect while the docks are built, so that the first frame
     // already has the glass.
-    GlassManager::instance()->setWanted(nullptr, m_settings->backgroundStyle() == static_cast<int>(BackgroundStyleType::LiquidGlass));
+    GlassManager::instance()->setWanted(nullptr, styleReadsBackdrop(static_cast<BackgroundStyleType>(m_settings->backgroundStyle())));
 
     // Create data model
     if (!tasks::Backend::instance().ensureLoaded()) {

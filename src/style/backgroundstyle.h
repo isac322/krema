@@ -15,7 +15,7 @@ enum class BackgroundStyleType : int {
     Transparent = 1,
     Tinted = 2, // UseSystemColor → Header color; otherwise user tint
     Acrylic = 3,
-    LiquidGlass = 4, // drawn by KWin or Krema, else a toned blur
+    LiquidGlass = 4, // like Acrylic drawn by KWin or Krema, else a toned blur
 };
 
 /// Apply compositor effects (blur, contrast) to @p window for the given style.
@@ -53,8 +53,16 @@ QColor computeBorderColor(BorderColorSource source, const QString &customColorHe
 /// @param useSystemColor If true (Tinted), use system Header color instead of tintColorHex
 QColor computeBackgroundColor(BackgroundStyleType type, const QString &tintColorHex, qreal opacity, bool useAccentColor = false, bool useSystemColor = false);
 
+/// Whether the panel is drawn from what is behind it (see GlassManager).
+bool styleReadsBackdrop(BackgroundStyleType type);
+
+/// How much of its opacity Acrylic also gives to the hue and saturation of the
+/// tint. As on Windows 11: 0.15 of 0.96 in a dark color scheme, nothing in a light
+/// one, and all of it for the accent color.
+qreal acrylicColorRatio(bool useAccentColor);
+
 /// Whether the given style uses KWin's blur behind.
-/// @param glassDrawn The glass is drawn, by KWin or by Krema, with a blur of its own
+/// @param glassDrawn Liquid Glass and Acrylic are drawn, by KWin or by Krema, with a blur of their own
 bool styleUsesBlur(BackgroundStyleType type, bool glassDrawn = false);
 
 /// Whether the given style is available on this system.

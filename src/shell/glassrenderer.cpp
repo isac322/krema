@@ -44,7 +44,7 @@ namespace
 
 /// How far around the panel the glass reads; see the KWin effect.
 constexpr double s_backdropMargin = 14.0;
-/// How far a change of the backdrop can show in the glass: the lens reads up to
+/// How far a change of the backdrop can show in Liquid Glass: the lens reads up to
 /// 30 pixels away, and the widest blur reaches about as far.
 constexpr int s_spread = 64;
 constexpr int s_sizeStep = 128;
@@ -147,9 +147,12 @@ QSize scaled(const QSize &size, double scale)
 }
 
 /// See pyramidLevels() of the KWin effect.
-int pyramidLevels(double diffusion)
+int pyramidLevels(const GlassLook &look)
 {
-    const double radius = 1.6 * (diffusion > 0.5 ? 8.0 : 3.0 * diffusion);
+    if (look.acrylic) {
+        return 6; // acrylicBlurred()
+    }
+    const double radius = 1.6 * (look.diffusion > 0.5 ? 8.0 : 3.0 * look.diffusion);
     const double level = std::log2(radius < 2.0 ? 0.5 * radius + 1.0 : radius);
     return std::clamp(int(std::ceil(level)) + 1, 1, s_maxLevels);
 }
@@ -360,7 +363,8 @@ public:
         GLint texel, content;
     } pyramidPass;
     struct : Program {
-        GLint backdropSize, pyramidSize, pyramidOrigin, surface, panelBox, panelRadius, deviceScale, diffusion, light, opacity;
+        GLint backdropSize, pyramidSize, pyramidOrigin, surface, panelBox, panelRadius, deviceScale, diffusion, light, opacity, isAcrylic, acrylicTint,
+            acrylicBlend;
     } glassPass;
 
 private:
@@ -507,6 +511,9 @@ private:
         glassPass.diffusion = glassPass["diffusion"];
         glassPass.light = glassPass["light"];
         glassPass.opacity = glassPass["opacity"];
+        glassPass.isAcrylic = glassPass["isAcrylic"];
+        glassPass.acrylicTint = glassPass["acrylicTint"];
+        glassPass.acrylicBlend = glassPass["acrylicBlend"];
         // The backdrop is always unit 0 and the pyramid unit 1.
         glUseProgram(glassPass.id);
         glUniform1i(glassPass["pyramid"], 1);
@@ -1164,7 +1171,7 @@ private:
 
         // The pyramid is that of the KWin effect. Its texels keep their place on
         // the screen while the panel grows.
-        const int levels = pyramidLevels(glass.diffusion);
+        const int levels = pyramidLevels(glass.look);
         const double grid = 1 << (levels - 1);
         const QPointF firstTexel(std::floor(area.x() / scale / grid) * grid, std::floor(area.y() / scale / grid) * grid);
         const QPointF pyramidOrigin = firstTexel * scale - regionPos;
@@ -1206,15 +1213,22 @@ private:
         glUniform4f(pass.panelBox, float(center.x()), float(center.y()), float(glass.panel.width() / 2), float(glass.panel.height() / 2));
         glUniform1f(pass.panelRadius, float(glass.radius));
         glUniform1f(pass.deviceScale, float(scale));
-        glUniform1f(pass.diffusion, float(glass.diffusion));
-        glUniform1f(pass.light, glass.light ? 1.0F : 0.0F);
+        glUniform1f(pass.diffusion, float(glass.look.diffusion));
+        glUniform1f(pass.light, glass.look.light ? 1.0F : 0.0F);
         glUniform1f(pass.opacity, float(glass.opacity));
+        const auto &acrylic = glass.look.acrylic;
+        glUniform1i(pass.isAcrylic, acrylic ? 1 : 0);
+        if (acrylic) {
+            glUniform3f(pass.acrylicTint, float(qRed(acrylic->tint)) / 255, float(qGreen(acrylic->tint)) / 255, float(qBlue(acrylic->tint)) / 255);
+            glUniform2f(pass.acrylicBlend, float(acrylic->luminosity), float(acrylic->color));
+        }
         pass.setColors(m_conversion);
         glDrawArrays(GL_TRIANGLES, 0, 3);
 
-        // KWin repaints the screen only where the glass is different.
+        // KWin repaints the screen only where the glass is different. The blur of
+        // Acrylic reaches farther than most panels are thick.
         QRect damage = visible | m_visible;
-        if (changed && m_attached && m_visible == visible) {
+        if (changed && m_attached && m_visible == visible && !acrylic) {
             const int spread = scaled(s_spread, scale);
             damage &= changed->boundingRect().translated(regionPos).adjusted(-spread, -spread, spread, spread);
         }

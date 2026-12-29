@@ -17,6 +17,10 @@ uniform float diffusion;
 uniform float light;
 uniform float opacity;
 
+uniform bool isAcrylic;
+uniform vec3 acrylicTint; // sRGB
+uniform vec2 acrylicBlend; // luminosity, colour
+
 out vec4 fragColor;
 
 #include "glass_colors.glsl"
@@ -33,6 +37,8 @@ vec3 glassSharp(vec2 pos)
 }
 
 #include "liquid_glass.glsl"
+#define ACRYLIC_PYRAMID
+#include "acrylic.glsl"
 
 void main()
 {
@@ -45,7 +51,14 @@ void main()
     panel.light = light;
 
     vec2 devicePos = vec2(gl_FragCoord.x, surface.z - gl_FragCoord.y) + surface.xy;
-    vec4 glass = clamp(glassPixel((devicePos - pyramidOrigin) / deviceScale, panel), 0.0, 1.0);
+    vec2 pos = (devicePos - pyramidOrigin) / deviceScale;
+    vec4 glass;
+    if (isAcrylic) {
+        Acrylic acrylic = Acrylic(glassFromStream(acrylicTint), acrylicBlend.x, acrylicBlend.y);
+        glass = acrylicPixel(pos, panel.center, panel.halfSize, panel.radius, panel.scale, acrylic, gl_FragCoord.xy);
+    } else {
+        glass = clamp(glassPixel(pos, panel), 0.0, 1.0);
+    }
     if (wide && glass.a > 0.0) {
         glass.rgb = glassToSurface(glass.rgb / glass.a) * glass.a;
     }

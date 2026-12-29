@@ -613,6 +613,11 @@ QColor SettingsWindow::accentPanelColor() const
     return m_accentPanelColor;
 }
 
+qreal SettingsWindow::acrylicColorRatio() const
+{
+    return krema::acrylicColorRatio(false);
+}
+
 void SettingsWindow::updatePanelColors()
 {
     const QColor system = computeBackgroundColor(BackgroundStyleType::PanelInherit, QString(), 1.0, false);

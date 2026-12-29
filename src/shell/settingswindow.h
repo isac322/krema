@@ -74,7 +74,8 @@ class SettingsWindow : public QObject
     /// window opens or gets the focus.
     Q_PROPERTY(qreal blurRadius READ blurRadius NOTIFY blurChanged)
     Q_PROPERTY(qreal blurSaturation READ blurSaturation NOTIFY blurChanged)
-    /// Whether the glass bends what is behind it, instead of KWin's plain blur.
+    /// Whether Liquid Glass and Acrylic are drawn from what is behind them,
+    /// instead of over KWin's plain blur.
     Q_PROPERTY(bool glassRefracts READ glassRefracts NOTIFY glassRefractsChanged)
     /// Version of the running KWin, empty while unknown; bind to it to
     /// re-evaluate unmetKWin().
@@ -85,6 +86,8 @@ class SettingsWindow : public QObject
     Q_PROPERTY(QColor systemPanelColor READ systemPanelColor NOTIFY panelColorsChanged)
     Q_PROPERTY(QColor acrylicPanelColor READ acrylicPanelColor NOTIFY panelColorsChanged)
     Q_PROPERTY(QColor accentPanelColor READ accentPanelColor NOTIFY panelColorsChanged)
+    /// acrylicColorRatio() without the accent color.
+    Q_PROPERTY(qreal acrylicColorRatio READ acrylicColorRatio NOTIFY panelColorsChanged)
     /// The custom border color as the dock draws it (Header color when the
     /// stored value is invalid).
     Q_PROPERTY(QColor customBorderColor READ customBorderColor NOTIFY panelColorsChanged)
@@ -135,6 +138,7 @@ public:
     [[nodiscard]] QColor systemPanelColor() const;
     [[nodiscard]] QColor acrylicPanelColor() const;
     [[nodiscard]] QColor accentPanelColor() const;
+    [[nodiscard]] qreal acrylicColorRatio() const;
     [[nodiscard]] QColor customBorderColor() const;
     [[nodiscard]] QStringList recentColors() const;
     [[nodiscard]] bool canUndo() const;

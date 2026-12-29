@@ -50,10 +50,11 @@ Item {
     /// Radius of an outline around the panel, in real pixels. Liquid Glass
     /// has smoother corners than a Rectangle can draw; this comes closest.
     property real cornerRadius: glass ? PanelShape.circleRadius(glassRadius) : DockSettings.cornerRadius
-    /// Liquid Glass bends what is behind it. Without KWin's effect the dock
-    /// only has a tone over a plain blur; until the style is chosen, its
-    /// preview shows what it normally becomes, since KWin loads the effect then.
-    property bool glassRefracts: SettingsWindow.glassRefracts || DockSettings.backgroundStyle !== 4
+    /// Liquid Glass and Acrylic are drawn from what is behind them. Where that
+    /// is not possible the dock only has a tone over KWin's blur; until the
+    /// style is chosen, its preview shows what it normally becomes, since KWin
+    /// loads the effect then.
+    property bool glassRefracts: SettingsWindow.glassRefracts || DockSettings.backgroundStyle !== backgroundStyle
     property bool floating: DockSettings.floating
     property int floatingMargin: DockSettings.floatingMargin
     /// 0 Panel Inherit, 1 Transparent, 2 Tinted, 3 Acrylic, 4 Liquid Glass.
@@ -81,7 +82,7 @@ Item {
     property real panelElevation: DockSettings.shadowEnabled && backgroundStyle !== 1 ? DockSettings.shadowElevation : 0
     property real iconElevation: DockSettings.shadowEnabled ? DockSettings.shadowIconElevation : 0
     /// See IconShadowLayer.
-    property bool panelCatches: glass || background.panelColor.a > 0
+    property bool panelCatches: glass || background.acrylicDrawn || background.panelColor.a > 0
     property bool desktopCatches: true
     property bool footprintShown: true
     property bool shadedUnderPanel: false
@@ -485,7 +486,9 @@ Item {
         opacity: dock.panelShown ? 1 : 0
 
         readonly property bool refracting: dock.glass && dock.glassRefracts && dock.backdrop !== null
-        readonly property bool blurred: (dock.backgroundStyle === 0 || dock.backgroundStyle === 3 || (dock.glass && !dock.glassRefracts))
+        readonly property bool acrylicDrawn: dock.backgroundStyle === 3 && dock.glassRefracts && dock.backdrop !== null
+        /// KWin's blur is behind the panel.
+        readonly property bool blurred: (dock.backgroundStyle === 0 || ((dock.backgroundStyle === 3 || dock.glass) && !dock.glassRefracts))
             && dock.backdrop !== null
         readonly property color baseColor: dock.backgroundStyle === 2 && !dock.useSystemColor
             ? dock.tintColor
@@ -495,9 +498,11 @@ Item {
         readonly property color panelColor: Qt.alpha(baseColor, dock.backgroundStyle === 1 || dock.glass ? 0.0 : dock.backgroundOpacity)
         readonly property real radius: Math.min(dock.thickness / 2, (dock.glass ? dock.glassRadius : dock.cornerRadius) * dock.unit)
         // How far around the panel the backdrop is read. The glass bends in
-        // what lies there; the blur leaves out what shows through a
+        // what lies there; KWin's blur leaves out what shows through a
         // translucent border (computeInnerRegion() in the dock).
-        readonly property real backdropMargin: refracting ? 24 * dock.unit : dock.borderEnabled ? -strokeWidth : 0
+        readonly property real backdropMargin: refracting ? 24 * dock.unit
+            : acrylicDrawn ? 14 * dock.unit // s_backdropMargin of the KWin effect
+            : dock.borderEnabled ? -strokeWidth : 0
         // At least one pixel, so the border stays visible in small previews.
         readonly property real strokeWidth: Math.max(1, dock.borderWidth * dock.unit)
 
@@ -514,11 +519,32 @@ Item {
         ShaderEffectSource {
             id: backdropSource
             visible: false
-            sourceItem: background.blurred || background.refracting ? dock.backdrop : null
+            sourceItem: background.blurred || background.acrylicDrawn || background.refracting ? dock.backdrop : null
             sourceRect: Qt.rect(dock.x + background.x - background.backdropMargin, dock.y + background.y - background.backdropMargin,
                                 background.width + 2 * background.backdropMargin, background.height + 2 * background.backdropMargin)
-            // Both take their blur from the mipmaps.
+            // All of them take their blur from the mipmaps.
             mipmap: true
+        }
+
+        Loader {
+            // Like the inset of DockView::updateGlassMaterial().
+            readonly property real inset: dock.borderEnabled ? 0.5 / Screen.devicePixelRatio : 0
+            anchors.fill: parent
+            anchors.margins: inset
+            active: background.acrylicDrawn
+            sourceComponent: ShaderEffect {
+                property real panelWidth: width
+                property real panelHeight: height
+                property real cornerRadius: Math.max(0, background.radius - parent.inset)
+                property real unit: dock.unit
+                property real backdropMargin: background.backdropMargin + parent.inset
+                property color tint: background.baseColor
+                property real luminosity: dock.backgroundOpacity
+                property real colorBlend: dock.backgroundOpacity * (dock.useAccentColor ? 1 : SettingsWindow.acrylicColorRatio)
+                property Item backdrop: backdropSource
+                fragmentShader: "qrc:/qml/shaders/acrylic_preview.frag.qsb"
+                Accessible.ignored: true
+            }
         }
 
         // What KWin's blur makes of the wallpaper.
@@ -541,8 +567,8 @@ Item {
         // The dock's own surface.
         PanelBackground {
             anchors.fill: parent
-            fillColor: background.panelColor
-            acrylic: dock.backgroundStyle === 3
+            fillColor: background.acrylicDrawn ? "transparent" : background.panelColor
+            acrylic: dock.backgroundStyle === 3 && !background.acrylicDrawn
             glassMode: !dock.glass ? PanelBackground.NoGlass
                 : background.refracting ? PanelBackground.Preview : PanelBackground.Overlay
             glassBackdrop: backdropSource

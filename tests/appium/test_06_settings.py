@@ -692,7 +692,7 @@ def test_set004_acrylic_background_applies_live(krema: Krema, apps: TestWindows)
     wait_until(lambda: config_value(krema, "BackgroundStyle") == "3", message="kremarc BackgroundStyle=3")
     inp.move(W - 20, H // 3)
 
-    # Acrylic = KWin blur + translucent tint + per-pixel noise grain (acrylic_overlay.frag).
+    # Acrylic = blur + tint + per-pixel noise grain (acrylic.glsl, or acrylic_overlay.frag over KWin's blur).
     def grainy():
         px = panel_band(krema, "style-acrylic")
         return px if is_grainy(px) else None

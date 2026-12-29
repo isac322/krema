@@ -138,9 +138,19 @@ QColor computeBackgroundColor(BackgroundStyleType type, const QString &tintColor
     return color;
 }
 
+bool styleReadsBackdrop(BackgroundStyleType type)
+{
+    return type == BackgroundStyleType::Acrylic || type == BackgroundStyleType::LiquidGlass;
+}
+
+qreal acrylicColorRatio(bool useAccentColor)
+{
+    return useAccentColor ? 1 : SystemColors::isLight() ? 0 : 0.15 / 0.96;
+}
+
 bool styleUsesBlur(BackgroundStyleType type, bool glassDrawn)
 {
-    return type == BackgroundStyleType::PanelInherit || type == BackgroundStyleType::Acrylic || (type == BackgroundStyleType::LiquidGlass && !glassDrawn);
+    return type == BackgroundStyleType::PanelInherit || (styleReadsBackdrop(type) && !glassDrawn);
 }
 
 bool isStyleAvailable(BackgroundStyleType /* type */)

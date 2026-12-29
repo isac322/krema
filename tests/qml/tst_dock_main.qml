@@ -1492,15 +1492,16 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             compare(resting(), place)
         }
 
-        function test_onlyGlassHidesWithoutFading_data() {
+        function test_glassAndAcrylicHideWithoutFading_data() {
             return [
                 { tag: "Match Plasma", style: 0, fades: true },
+                { tag: "Acrylic", style: 3, fades: false },
                 { tag: "Liquid Glass", style: 4, fades: false }
             ]
         }
 
-        // Half faded glass would show what is behind it twice.
-        function test_onlyGlassHidesWithoutFading(data) {
+        // Half faded they would show what is behind them twice.
+        function test_glassAndAcrylicHideWithoutFading(data) {
             DockView.backgroundStyleType = data.style
             addTasks(["A"])
             const panel = T.named(makeDock(1), "dockBackground").parent

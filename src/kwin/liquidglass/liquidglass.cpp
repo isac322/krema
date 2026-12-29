@@ -42,10 +42,14 @@ constexpr int s_maxLevels = 7;
 /// further, but a Mac repeats the edge of this area too.
 constexpr double s_backdropMargin = 14.0;
 
-/// Pyramid levels that glassColor() reads: glassLevel() of the widest blur it
-/// asks for, rounded up.
-int pyramidLevels(double diffusion)
+/// Pyramid levels that the material reads: for glassColor() glassLevel() of the
+/// widest blur it asks for, rounded up.
+int pyramidLevels(const GlassMaterial &material)
 {
+    if (material.acrylic) {
+        return 6; // acrylicBlurred()
+    }
+    const double diffusion = material.diffusion;
     const double radius = 1.6 * (diffusion > 0.5 ? 8.0 : 3.0 * diffusion);
     const double level = std::log2(radius < 2.0 ? 0.5 * radius + 1.0 : radius);
     return std::clamp(int(std::ceil(level)) + 1, 1, s_maxLevels);
@@ -198,6 +202,9 @@ bool LiquidGlassEffect::loadShaders()
     m_glassPass.diffusion = glass->uniformLocation("diffusion");
     m_glassPass.light = glass->uniformLocation("light");
     m_glassPass.opacity = glass->uniformLocation("opacity");
+    m_glassPass.isAcrylic = glass->uniformLocation("isAcrylic");
+    m_glassPass.acrylicTint = glass->uniformLocation("acrylicTint");
+    m_glassPass.acrylicBlend = glass->uniformLocation("acrylicBlend");
 
     const ShaderBinder binder(glass);
     glass->setUniform("backdrop", 0);
@@ -358,6 +365,8 @@ void LiquidGlassEffect::updateColors(View &view, const std::shared_ptr<ColorDesc
     }
     view.glassColor = makeRoomy<ColorDescription>(target->masteringColorimetry(), TransferFunction(curve, black, white), white, black, white, white);
     view.targetToGlass = view.targetColor->toOther(*view.glassColor, RenderingIntent::RelativeColorimetric);
+    const TransferFunction srgbCurve(TransferFunction::sRGB, black, white);
+    view.tintColor = makeRoomy<ColorDescription>(ColorDescription::sRGB->containerColorimetry(), srgbCurve, white, black, white, white);
 }
 
 void LiquidGlassEffect::drawGlass(const RenderTarget &renderTarget,
@@ -418,7 +427,7 @@ void LiquidGlassEffect::drawGlass(const RenderTarget &renderTarget,
 
     // Pyramid texels keep their place on the screen while the panel moves or
     // grows, or the blur would shimmer.
-    const int levels = pyramidLevels(material.diffusion);
+    const int levels = pyramidLevels(material);
     const double grid = 1 << (levels - 1);
     const QPointF firstTexel(std::floor(area.x() / scale / grid) * grid, std::floor(area.y() / scale / grid) * grid);
     const RectF content(QPointF(area.x() / scale, area.y() / scale) - firstTexel, QSizeF(area.width() / scale, area.height() / scale));
@@ -529,6 +538,12 @@ void LiquidGlassEffect::drawGlass(const RenderTarget &renderTarget,
         shader->setUniform(m_glassPass.diffusion, float(material.diffusion));
         shader->setUniform(m_glassPass.light, material.light ? 1.0f : 0.0f);
         shader->setUniform(m_glassPass.opacity, float(opacity));
+        shader->setUniform(m_glassPass.isAcrylic, material.acrylic ? 1 : 0);
+        if (material.acrylic) {
+            const QVector3D tint = QVector3D(material.tint >> 16 & 0xff, material.tint >> 8 & 0xff, material.tint & 0xff) / 255.0f;
+            shader->setUniform(m_glassPass.acrylicTint, view.tintColor->mapTo(tint, *view.glassColor, RenderingIntent::RelativeColorimetric));
+            shader->setUniform(m_glassPass.acrylicBlend, QVector2D(material.luminosity, material.color));
+        }
 
         glActiveTexture(GL_TEXTURE1);
         view.pyramid->bind();

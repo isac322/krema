@@ -32,6 +32,7 @@ float deviceScale; // device pixels per dock pixel
 vec2 backdropUv(vec2 pos) { return 0.5 + pos * unit / backdropSize; }
 
 #define BLUR_TAPS 24
+#define BLUR_TEXEL 0.3
 #include "preview_blur.glsl"
 
 // As wide a blur as `level` of the effect's pyramid, which has a variance of

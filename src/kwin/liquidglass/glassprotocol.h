@@ -26,9 +26,15 @@ struct GlassShape {
 };
 
 struct GlassMaterial {
-    double diffusion = 0.5;
     double opacity = 1.0;
+    // Liquid Glass
+    double diffusion = 0.5;
     bool light = false;
+    // Acrylic
+    bool acrylic = false;
+    uint32_t tint = 0; // 0xRRGGBB
+    double luminosity = 0.0;
+    double color = 0.0;
 
     bool operator==(const GlassMaterial &) const = default;
 };
@@ -71,6 +77,7 @@ protected:
     void krema_liquid_glass_v1_destroy(Resource *resource) override;
     void krema_liquid_glass_v1_set_panel(Resource *resource, wl_fixed_t x, wl_fixed_t y, wl_fixed_t width, wl_fixed_t height, wl_fixed_t radius) override;
     void krema_liquid_glass_v1_set_material(Resource *resource, uint32_t appearance, wl_fixed_t diffusion, wl_fixed_t opacity) override;
+    void krema_liquid_glass_v1_set_acrylic(Resource *resource, uint32_t tint, wl_fixed_t luminosity, wl_fixed_t color, wl_fixed_t opacity) override;
 
 private:
     GlassManager *const m_manager;

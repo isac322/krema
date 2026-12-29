@@ -227,8 +227,10 @@ the migrated Settings and reservation entry paths are pending.
 - Only the "Acrylic" card is checked; each card's mini dock previews its own style
 - At 0 % Opacity the panel has no color left and still blurs what is behind it, as at 1 %
 - At a low Opacity the stage shows the wallpaper through the panel as blurred and as colorful as the dock does, and the
-  same shadow around the panel. After a change of the blur strength in System Settings > Desktop Effects > Blur, it
-  follows once the settings window has the focus again
+  same shadow around the panel
+- The blur strength in System Settings > Desktop Effects > Blur changes nothing about Acrylic, where Krema's KWin effect or
+  Krema draws it. The dock with "Match Plasma" follows it, and its preview does once the settings window has the focus
+  again
 
 **Verification:** screenshot comparison (background style changed), AT-SPI (card checked state)
 **Automated:** tests/appium/test_06_settings.py::test_set004_acrylic_background_applies_live (pixel oracle: the Match Plasma panel is flat, the Acrylic panel shows the acrylic shader's per-pixel noise grain over the same black background); tests/kwin/test_liquid_glass.cpp for the blur at 0 %

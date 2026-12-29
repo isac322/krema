@@ -5,6 +5,7 @@
 
 #include <QRect>
 #include <QRectF>
+#include <QRgb>
 
 #include <functional>
 #include <memory>
@@ -16,8 +17,25 @@ struct wl_surface;
 namespace krema
 {
 
-/// Draws the Liquid Glass of one dock when Krema's KWin effect cannot, because
-/// it is missing or was built for another KWin.
+/// What a panel is made of: Liquid Glass or, if set, Acrylic.
+struct GlassLook {
+    double diffusion = 0.5;
+    bool light = false;
+
+    /// The Acrylic of Windows 11 (acrylic.glsl).
+    struct Acrylic {
+        QRgb tint = 0;
+        double luminosity = 0; ///< how much of its lightness the panel takes
+        double color = 0; ///< how much of its hue and saturation
+        bool operator==(const Acrylic &) const = default;
+    };
+    std::optional<Acrylic> acrylic;
+
+    bool operator==(const GlassLook &) const = default;
+};
+
+/// Draws the Liquid Glass or Acrylic of one dock when Krema's KWin effect cannot,
+/// because it is missing or was built for another KWin.
 ///
 /// KWin streams the screen behind the dock through PipeWire and leaves out the
 /// windows of the process that asked. The glass goes into a subsurface below the
@@ -40,9 +58,8 @@ public:
         QRect surface; ///< The subsurface in the dock's, on whole device pixels.
         QRectF panel; ///< In the dock's surface.
         double radius = 0;
-        double diffusion = 0.5;
         double opacity = 1;
-        bool light = false;
+        GlassLook look;
         bool operator==(const Glass &) const = default;
     };
 

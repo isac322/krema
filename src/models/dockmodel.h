@@ -305,3 +305,8 @@ private:
 };
 
 } // namespace krema
+
+namespace Krema::Measure
+{
+inline constexpr int Probe = 1;
+}

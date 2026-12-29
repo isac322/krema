@@ -18,6 +18,7 @@ set(_shaders
     ${CMAKE_CURRENT_SOURCE_DIR}/shaders/material.vert
     ${CMAKE_CURRENT_SOURCE_DIR}/shaders/pyramid.frag
     ${PROJECT_SOURCE_DIR}/src/qml/shaders/acrylic.glsl
+    ${PROJECT_SOURCE_DIR}/src/qml/shaders/corner.glsl
     ${PROJECT_SOURCE_DIR}/src/qml/shaders/liquid_glass.glsl
     ${PROJECT_SOURCE_DIR}/src/qml/shaders/mirror.glsl
 )

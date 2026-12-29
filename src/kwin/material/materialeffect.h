@@ -165,6 +165,7 @@ private:
         int pyramidOrigin;
         int panelBox;
         int panelRadius;
+        int smoothCorners;
         int deviceScale;
         int diffusion;
         int light;

@@ -280,7 +280,7 @@ DesktopStage {
                 width: icons.width + stage._iconSize * 0.5
                 height: Math.round(stage._iconSize * 1.4)
                 radius: Math.min(height / 2, stage._iconSize / DockSettings.iconSize
-                    * PanelShape.pictureRadius(DockSettings.backgroundStyle, DockSettings.cornerRadius, DockSettings.iconSize + 2 * Kirigami.Units.largeSpacing))
+                    * PanelShape.pictureRadius(DockSettings, DockSettings.iconSize + 2 * Kirigami.Units.largeSpacing))
                 color: Qt.alpha(base, Math.max(0.75, DockSettings.backgroundOpacity))
                 border.width: 1
                 border.color: Qt.alpha(ink, 0.15)

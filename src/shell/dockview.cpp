@@ -313,6 +313,7 @@ bool DockView::materialBelow() const
 void DockView::updateMaterial()
 {
     MaterialLook look;
+    look.smoothCorners = cornerShape() == CornerShape::Smooth;
     look.diffusion = m_settings->glassDiffusion();
     look.light = glassLight();
     qreal inset = 0;
@@ -594,7 +595,7 @@ int DockView::fittedIconSize() const
     if (!m_settings->shrinkToFit() || m_rowSlots == 0) {
         return wanted;
     }
-    return krema::fittingIconSize(wanted, m_rowSlots, m_rowSpacing, m_rowDividers, s_padding, clearLength());
+    return krema::fittingIconSize(wanted, m_rowSlots, m_rowSpacing, m_rowDividers, m_rowEndPadding, clearLength());
 }
 
 bool DockView::ignoresPanels() const
@@ -608,7 +609,7 @@ void DockView::watchPanelsForFit()
     // quarter of the screen thick.
     const int wantedSize = m_screenSettings ? m_screenSettings->iconSize() : m_settings->iconSize();
     const bool wanted = m_settings->shrinkToFit() && ignoresPanels() && m_rowSlots > 0
-        && krema::fittingIconSize(wantedSize, m_rowSlots, m_rowSpacing, m_rowDividers, s_padding, surfaceLength() / 2) < wantedSize;
+        && krema::fittingIconSize(wantedSize, m_rowSlots, m_rowSpacing, m_rowDividers, m_rowEndPadding, surfaceLength() / 2) < wantedSize;
     if (wanted && !m_fitWatcher) {
         m_fitWatcher = KWinPanelWatcher::acquire();
         KWinPanelWatcher::keepUntilQuit();
@@ -688,11 +689,12 @@ void DockView::checkDepth()
     });
 }
 
-void DockView::setRow(int slots, int spacing, const QList<int> &dividers)
+void DockView::setRow(int slots, int spacing, const QList<int> &dividers, int endPadding)
 {
     m_rowSlots = slots;
     m_rowSpacing = spacing;
     m_rowDividers = dividers;
+    m_rowEndPadding = endPadding;
     scheduleFit();
 }
 
@@ -1072,9 +1074,15 @@ void DockView::setFillRect(const QRectF &rect, qreal cornerRadius)
     }
 }
 
+CornerShape DockView::cornerShape() const
+{
+    const bool glass = backgroundStyleType() == static_cast<int>(BackgroundStyleType::LiquidGlass);
+    return static_cast<CornerShape>(glass ? m_settings->glassCornerShape() : m_settings->cornerShape());
+}
+
 bool DockView::blursFill() const
 {
-    return m_settings->borderEnabled() || backgroundStyleType() == static_cast<int>(BackgroundStyleType::LiquidGlass);
+    return m_settings->borderEnabled() || cornerShape() == CornerShape::Smooth || backgroundStyleType() == static_cast<int>(BackgroundStyleType::LiquidGlass);
 }
 
 bool DockView::blursBehind() const
@@ -1114,7 +1122,7 @@ void DockView::updateCompositorEffects()
     // The region is rounded like the panel and leaves out its border.
     QRegion region;
     if (blurs && blursFill()) {
-        region = computeInnerRegion(m_fillRect, m_fillRadius);
+        region = computeInnerRegion(m_fillRect, m_fillRadius, cornerShape());
     } else if (blurs && m_visibilityController) {
         region = computePanelRegion(m_visibilityController->panelRect(), m_settings->cornerRadius());
     }

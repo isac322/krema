@@ -180,6 +180,7 @@ void Application::connectSettingsAutoSave(KremaSettings *settings, QObject *cont
     connect(settings, &KremaSettings::ZoomOutEasingChanged, context, saveSettings);
     connect(settings, &KremaSettings::ZoomFollowDelayChanged, context, saveSettings);
     connect(settings, &KremaSettings::CornerRadiusChanged, context, saveSettings);
+    connect(settings, &KremaSettings::CornerShapeChanged, context, saveSettings);
     connect(settings, &KremaSettings::FloatingChanged, context, saveSettings);
     connect(settings, &KremaSettings::FloatingMarginChanged, context, saveSettings);
     connect(settings, &KremaSettings::FloatingMarginReferenceChanged, context, saveSettings);
@@ -188,6 +189,7 @@ void Application::connectSettingsAutoSave(KremaSettings *settings, QObject *cont
     connect(settings, &KremaSettings::AcrylicBlurChanged, context, saveSettings);
     connect(settings, &KremaSettings::GlassDiffusionChanged, context, saveSettings);
     connect(settings, &KremaSettings::GlassCornerRadiusChanged, context, saveSettings);
+    connect(settings, &KremaSettings::GlassCornerShapeChanged, context, saveSettings);
     connect(settings, &KremaSettings::TintColorChanged, context, saveSettings);
     connect(settings, &KremaSettings::BorderEnabledChanged, context, saveSettings);
     connect(settings, &KremaSettings::BorderWidthChanged, context, saveSettings);

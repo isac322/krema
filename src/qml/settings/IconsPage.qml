@@ -7,6 +7,7 @@ import QtQuick.Layouts
 import QtQuick.Shapes
 import org.kde.kirigami as Kirigami
 import com.bhyoo.krema 1.0
+import "../panelshape.js" as PanelShape
 import ".."
 
 SettingsPage {
@@ -343,10 +344,12 @@ SettingsPage {
             function layoutFor(icon, gap, zoom, spread) {
                 const content = dock.count * icon + (dock.count - 1) * gap
                 const cursor = front * (icon + gap) + icon / 2
-                const zoomed = SettingsWindow.zoomLayout(dock.count, 0, icon, gap, -1, 0, -pad, content + pad, zoom,
+                const endPad = PanelShape.endPadding(
+                    PanelShape.panelRadius(DockSettings, DockSettings.backgroundStyle, icon + 2 * pad), pad)
+                const zoomed = SettingsWindow.zoomLayout(dock.count, 0, icon, gap, -1, 0, -endPad, content + endPad, zoom,
                     dock.zoomStyle, spread, dock.zoomShape, curvePoints, zoom > 1.0, cursor, -Infinity, Infinity)
                 // A short dock keeps the minimum length of MiniDock.restLengthReal.
-                const end = Math.max(pad, (Kirigami.Units.gridUnit * 6 - content) / 2)
+                const end = Math.max(endPad, (Kirigami.Units.gridUnit * 6 - content) / 2)
                 return {
                     zoomed: zoomed,
                     end: end,

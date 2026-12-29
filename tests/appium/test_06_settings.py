@@ -700,7 +700,7 @@ def test_set004_acrylic_background_applies_live(krema: Krema, apps: TestWindows)
     wait_until(lambda: config_value(krema, "BackgroundStyle") == "3", message="kremarc BackgroundStyle=3")
     inp.move(W - 20, H // 3)
 
-    # Acrylic = blur + tint + per-pixel noise grain (acrylic.glsl, or acrylic_overlay.frag over KWin's blur).
+    # Acrylic = blur + tint + per-pixel noise grain (acrylic.glsl, or panel_fill.frag over KWin's blur).
     def grainy():
         px = panel_band(krema, "style-acrylic")
         return px if is_grainy(px) else None
@@ -789,7 +789,7 @@ def test_set_liquid_glass_applies_live(krema: Krema, apps: TestWindows) -> None:
     open_page(krema, "Look")
 
     diffusion = f"{SETTINGS}//slider[@name='Diffusion']"
-    others = {"opacity", "panel colour", "border", "border width", "corner radius"}
+    others = {"opacity", "panel colour", "border", "border width", "corner radius", "corner shape"}
     controls = {
         "diffusion": diffusion,
         "opacity": f"{SETTINGS}//slider[@name='Opacity']",
@@ -797,9 +797,11 @@ def test_set_liquid_glass_applies_live(krema: Krema, apps: TestWindows) -> None:
         "border": card_xpath("Panel border"),
         "border width": f"{SETTINGS}//slider[@name='Border width']",
         "corner radius": f"{SETTINGS}//slider[@name='Corner radius']",
+        "corner shape": card_xpath("Corner shape"),
     }
 
     assert look_controls(krema, controls) == others
+    assert current_card(krema, "Corner shape") == "Round"
 
     effect = "krema_material_" + "_".join(map(str, kwin.version()[:3]))
     supported = kwin.effect_supported(effect)
@@ -810,7 +812,7 @@ def test_set_liquid_glass_applies_live(krema: Krema, apps: TestWindows) -> None:
     wait_until(lambda: config_value(krema, "BackgroundStyle") == "4", message="kremarc BackgroundStyle=4")
     if supported:
         wait_until(lambda: effect in kwin.loaded_effects(), message="Krema to load its KWin effect")
-    assert look_controls(krema, controls) == {"diffusion", "corner radius"}
+    assert look_controls(krema, controls) == {"diffusion", "corner radius", "corner shape"}
 
     # Black shows through as 13 (dark) or 38 (light glass), whoever draws it, and
     # with the blur that stands in for it.
@@ -850,6 +852,12 @@ def test_set_liquid_glass_applies_live(krema: Krema, apps: TestWindows) -> None:
     wait_until(lambda: config_value(krema, "GlassCornerRadius") == "21", message="the corner radius of the glass saved")
     assert config_value(krema, "CornerRadius") is None
 
+    # So is the shape of its corners.
+    assert current_card(krema, "Corner shape") == "Smooth"
+    pick(krema, "Corner shape", "Round")
+    wait_until(lambda: config_value(krema, "GlassCornerShape") == "0", message="the corner shape of the glass saved")
+    assert config_value(krema, "CornerShape") is None
+
     if effect in kwin.loaded_effects():
         # What a KWin update does to the effect: Krema draws the glass by itself, with
         # libraries that only this part of it needs.
@@ -864,6 +872,9 @@ def test_set_liquid_glass_applies_live(krema: Krema, apps: TestWindows) -> None:
     assert look_controls(krema, controls) == others
     assert current_card(krema, "Panel border") == "Outline"
     assert config_value(krema, "BorderEnabled") == "true"
+    pick(krema, "Corner shape", "Smooth")
+    wait_until(lambda: config_value(krema, "CornerShape") == "1", message="the corner shape of the other styles saved")
+    assert config_value(krema, "GlassCornerShape") == "0"
     close_settings(krema)
 
 

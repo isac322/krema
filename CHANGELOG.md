@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - Krema now speaks your language: German, Spanish, French, Italian, Japanese, Korean, Polish, Brazilian Portuguese, Russian, Turkish, Ukrainian, and Simplified and Traditional Chinese, besides English. The dock, its menus and Settings follow the language of Plasma. **Settings > About** says whether a native speaker has checked the translation and lets you suggest a correction (#60).
 - Added the **Liquid Glass** background style, modeled on the macOS 27 Dock: the dock bends what is behind it at its edges, and Diffusion takes the glass from clear to frosted. Its corners are as round as those of the macOS Dock until you pull them to another radius. It needs KWin 6.6 or newer; on an older one the style is shown in Settings but cannot be chosen, and hovering it says which KWin is running. A KWin effect that comes with Krema draws the glass at the lowest cost. Where it is missing, or after an update to a new KWin minor version until Krema is rebuilt, Krema draws the same glass itself.
+- Added **Corners** to Settings > Look: the panel can have the smooth corners of macOS, which ease into the sides, or round ones with every material. Liquid Glass keeps a choice of its own, smooth until you change it; the others stay round until you do. The corner can be pulled further with every material now, until the ends of the dock are half circles; before, it stopped at 24 px
 - Added **Show the dock when a window is minimized** to the Behavior settings for Auto hide and Dodge windows: the hidden dock comes out while the window flies to its icon, so effects like Magic Lamp no longer end at an empty spot, and hides again. With several docks only the one the window flies to comes out. Off by default (#204).
 - Icons can float above the panel and cast shadows of their own: lift them in Settings > Light & Shadow. The panel can also lie flat there, so that only the icons cast a shadow.
 - Added **Undo** to the right-click menu of the Trash: it names what was dropped last and puts it back where it came from. If a file cannot go back, for example because a new one has its name, nothing is moved and a notification says why.
@@ -38,6 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - Fixed Undo in Settings taking back two quick drags or clicks at once
+- Fixed a thin dark line along the edge of a translucent panel, and a light one in the corners of a panel with a border, where the shadow of the panel begins
 - The dock in the settings previews now looks like the real one: it blurs the wallpaper as strongly as the dock blurs what is behind it, with the same richer colors, and casts the shadow of its panel. Before, much more of the wallpaper showed through in the preview than in the dock.
 - Fixed a neighbor being picked instead of the app under the pointer, near the divider and in a dock that nearly fills its screen
 - Fixed Krema being killed at random after showing a window preview, on systems without rtkit or whose desktop portal could not reach it

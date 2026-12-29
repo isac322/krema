@@ -304,7 +304,8 @@ private:
         if (qstrcmp(interface, wl_compositor_interface.name) == 0) {
             self->compositor = static_cast<wl_compositor *>(wl_registry_bind(registry, name, &wl_compositor_interface, 1));
         } else if (qstrcmp(interface, krema_material_manager_v1_interface.name) == 0) {
-            self->manager = static_cast<krema_material_manager_v1 *>(wl_registry_bind(registry, name, &krema_material_manager_v1_interface, 1));
+            self->manager = static_cast<krema_material_manager_v1 *>(
+                wl_registry_bind(registry, name, &krema_material_manager_v1_interface, krema_material_manager_v1_interface.version));
         }
     }
     static void remove(void *, wl_registry *, uint32_t)
@@ -496,13 +497,37 @@ TEST_CASE("Acrylic has the greys of Windows 11", "[kwin][material]")
     window.update();
     const QRect panel = MaterialWindow::kPanel;
     const QImage image = waitForGrey(window.onScreen(), panel.center(), sample.acrylic, kGrain);
-    // Outside the corner, whose circle passes 6.4 px from it on both axes.
+    // Outside the corner, whose edge passes 6.4 px from it on both axes.
     CHECK(isGrey(image.pixelColor(panel.topLeft() + QPoint(4, 4)), sample.backdrop));
 
     // Liquid Glass again, on the same object.
     krema_material_v1_set_liquid_glass(window.material, KREMA_MATERIAL_V1_APPEARANCE_LIGHT, wl_fixed_from_double(0.5), wl_fixed_from_double(1));
     window.update();
     waitForGrey(window.onScreen(), panel.center(), sample.backdrop ? 229 : 38);
+    krema_material_v1_destroy(window.material);
+    window.update();
+}
+
+TEST_CASE("Corners are smooth or parts of a circle", "[kwin][material]")
+{
+    loadMaterialEffect();
+    const Backdrop backdrop(0);
+    const Globals globals(qtDisplay());
+    MaterialWindow window(globals, KREMA_MATERIAL_V1_APPEARANCE_LIGHT);
+    krema_material_v1_set_acrylic(window.material, 0xffffff, wl_fixed_from_int(1), 0, 0, wl_fixed_from_int(1));
+    // White on black shows how much of a pixel the panel covers. Here at its top
+    // edge, 19 px from the corner, a circle has all but left the pixel.
+    const QPoint edge = MaterialWindow::kPanel.topLeft() + QPoint(19, 0);
+    const int smooth = 122;
+    const int round = 218;
+    window.update();
+    waitForGrey(window.onScreen(), edge, smooth, 6);
+    krema_material_v1_set_corners(window.material, KREMA_MATERIAL_V1_CORNERS_ROUND);
+    window.update();
+    waitForGrey(window.onScreen(), edge, round, 6);
+    krema_material_v1_set_corners(window.material, KREMA_MATERIAL_V1_CORNERS_SMOOTH);
+    window.update();
+    waitForGrey(window.onScreen(), edge, smooth, 6);
     krema_material_v1_destroy(window.material);
     window.update();
 }

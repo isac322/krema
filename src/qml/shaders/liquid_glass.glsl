@@ -9,59 +9,27 @@
 // gamma-encoded values in the primaries of the display, as on a Mac: running it
 // on linear light gives other colours.
 //
-// glassColor() reads what is behind the panel through two functions that the
-// including shader defines first:
+// The including shader includes corner.glsl first and defines the two functions
+// through which glassColor() reads what is behind the panel:
 //   vec3 backdropBlurred(vec2 pos, float level);  // blur pyramid, trilinear. Level
 //                                              // 0 has a texel per logical pixel
 //   vec3 backdropSharp(vec2 pos);                 // unblurred, device resolution
 
 const float GLASS_LENS_HEIGHT = 13.28;
 const float GLASS_LENS_AMOUNT = -29.88;
-// A continuous corner reaches this many radii along each side.
-const float GLASS_CORNER_SPAN = 1.528665;
 const vec3 GLASS_LUMA = vec3(0.2126, 0.7152, 0.0722);
 
 struct GlassPanel {
     vec2 center;
     vec2 halfSize;
     float radius;
+    bool smoothCorners;
     float scale; // device pixels per logical pixel
     float diffusion; // 0 clear, 0.5 default, 1 frosted
     float light; // 0 dark, 1 light appearance
 };
 
 float glassSaturate(float x) { return clamp(x, 0.0, 1.0); }
-
-// Signed distance to the edge (negative inside) and the outward normal. The
-// continuous corner turns into a circle where a side is too short for it.
-vec3 glassShape(vec2 pos, vec2 halfSize, float radius)
-{
-    vec2 side = vec2(pos.x < 0.0 ? -1.0 : 1.0, pos.y < 0.0 ? -1.0 : 1.0);
-    vec2 p = abs(pos) - halfSize;
-    float r = max(min(radius, min(halfSize.x, halfSize.y)), 1e-3);
-    float span = GLASS_CORNER_SPAN * r;
-    vec2 circular = clamp((GLASS_CORNER_SPAN - halfSize / r) / (GLASS_CORNER_SPAN - 1.0), 0.0, 1.0);
-
-    vec2 a = max(p + span, 0.0) / span;
-    float len = length(a);
-    float major = max(a.x, a.y);
-    float t = major > 0.0 ? min(a.x, a.y) / major : 0.0;
-    // Distance of the edge from the centre of the corner's square, in spans.
-    // Fitted to what the lens of a Mac shows in a corner: it magnifies an error
-    // of this curve about five times.
-    float rho = 1.0 + t * t * (0.290091 + t * (1.009841 + t * (-2.371583 + t * (1.325566 + t * (-0.373452 + t * (0.618094 - 0.355447 * t))))));
-    float smoothCorner = span * (len - 1.0 - (rho - 1.0) * min(len, 1.0)) + min(max(p.x, p.y) + span, 0.0);
-    float circle = length(max(p + r, 0.0)) - r + min(max(p.x, p.y) + r, 0.0);
-    float blend = mix(circular.x, circular.y, a.y > a.x ? glassSaturate(t - 0.5) : glassSaturate(1.5 - t));
-
-    vec2 q = p + mix(span, r, max(circular.x, circular.y));
-    vec2 normal = max(q, 0.0);
-    normal = normal.x + normal.y > 0.0 ? normalize(normal) : (q.x > q.y ? vec2(1.0, 0.0) : vec2(0.0, 1.0));
-    return vec3(mix(smoothCorner, circle, blend), normal * side);
-}
-
-// Coverage of a pixel whose centre is at `dist`.
-float glassCoverage(float dist, float scale) { return glassSaturate(0.5 - dist * scale); }
 
 // The lens: a quarter circle, steepest at the edge and flat at its height.
 // Moves the point that is read inward along the normal, so the outer 7.9 px
@@ -143,10 +111,10 @@ vec4 glassFrost(vec2 pos, float diffusion)
 // Premultiplied colour of the glass at `pos`, for source-over blending.
 vec4 glassColor(vec2 pos, GlassPanel panel)
 {
-    vec3 shape = glassShape(pos - panel.center, panel.halfSize, panel.radius);
+    vec3 shape = panelShape(pos - panel.center, panel.halfSize, panel.radius, panel.smoothCorners);
     float dist = shape.x;
     vec2 normal = shape.yz;
-    float cover = glassCoverage(dist, panel.scale);
+    float cover = edgeCoverage(dist, panel.scale);
     vec4 result = vec4(0.0);
 
     if (cover > 0.0) {
@@ -190,7 +158,7 @@ vec4 glassPixel(vec2 pos, GlassPanel panel)
     vec2 other = vec2(quarter.x, -quarter.y);
 
     // Most of the panel is flat: the lens and the rim end before.
-    float dist = glassShape(pos - panel.center, panel.halfSize, panel.radius).x;
+    float dist = panelShape(pos - panel.center, panel.halfSize, panel.radius, panel.smoothCorners).x;
     if (dist < -GLASS_LENS_HEIGHT - 0.5) {
         float level = glassLevel(glassBlurRadius(dist, panel.diffusion));
         vec4 frost = glassFrost(pos, panel.diffusion);
@@ -213,7 +181,7 @@ vec4 glassPixel(vec2 pos, GlassPanel panel)
 // layer over whatever the compositor shows there. No lens and no saturation.
 vec4 glassOverlay(vec2 pos, GlassPanel panel)
 {
-    vec3 shape = glassShape(pos - panel.center, panel.halfSize, panel.radius);
+    vec3 shape = panelShape(pos - panel.center, panel.halfSize, panel.radius, panel.smoothCorners);
     vec3 face = glassFaceCurve(panel.light);
     // Dark glass holds bright content back, which takes a view of that content.
     // This straight line stays within 8/255 of the curve that comes out of it.
@@ -223,5 +191,5 @@ vec4 glassOverlay(vec2 pos, GlassPanel panel)
     float light = glassRim(shape.x, shape.yz, panel.scale);
     vec4 lit = vec4(vec3(rim.x), 1.0 - (rim.y - rim.x)) * light;
     result = clamp(lit + result * (1.0 - lit.a), 0.0, 1.0);
-    return result * glassCoverage(shape.x, panel.scale);
+    return result * edgeCoverage(shape.x, panel.scale);
 }

@@ -79,6 +79,7 @@
         <file>settings/MonitorsPage.qml</file>
         <file>settings/PreviewPage.qml</file>
         <!-- For MaterialRenderer, which compiles them itself. -->
+        <file>shaders/corner.glsl</file>
         <file>shaders/liquid_glass.glsl</file>
         <file>shaders/acrylic.glsl</file>
         <file>shaders/mirror.glsl</file>

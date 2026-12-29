@@ -54,6 +54,7 @@ Window {
         property real panelWidth: 60
         property real panelHeight: 60
         property real cornerRadius: 0
+        property real smoothCorners: 0
         property real elevation: 20
         property real lightX: -80
         property real lightY: -120
@@ -64,7 +65,7 @@ Window {
         property real shadowB: 0
         property real shadowA: 0.8
         property real margin: 90
-        property real maskPanel: 0
+        property real panelAlpha: -1
         anchors.centerIn: parent
         width: 240; height: 240
         fragmentShader: "qrc:/qml/shaders/outer_shadow.frag.qsb"
@@ -267,4 +268,98 @@ int main(int argc, char *argv[])
     QGuiApplication application(argc, argv);
     IconShadowLayer::registerTypes();
     return Catch::Session().run(argc, argv);
+}
+
+TEST_CASE("The panel meets its shadow without a line between them", "[panel-shadow]")
+{
+    // A dark panel on white, 100 px wide, whose shadow covers the space beside its
+    // lower right corner.
+    constexpr auto panelScene = R"(
+import QtQuick
+import com.bhyoo.krema 1.0
+
+Window {
+    width: 300; height: 300
+    visible: true
+    color: "white"
+    flags: Qt.FramelessWindowHint
+    property alias panel: panel
+
+    ShaderEffect {
+        property real panelWidth: panel.width
+        property real panelHeight: panel.height
+        property real cornerRadius: panel.radius
+        property real smoothCorners: panel.smoothCorners ? 1 : 0
+        property real elevation: 20
+        property real lightX: -80
+        property real lightY: -120
+        property real lightZ: 200
+        property real lightRadius: 2
+        property real shadowR: 0
+        property real shadowG: 0
+        property real shadowB: 0
+        property real shadowA: 0.8
+        property real margin: 50
+        property real panelAlpha: panel.edgeOpacity
+        anchors.fill: panel
+        anchors.margins: -margin
+        fragmentShader: "qrc:/qml/shaders/outer_shadow.frag.qsb"
+    }
+    PanelBackground {
+        id: panel
+        x: 100; y: 100
+        width: 100; height: 100
+        cornerRadius: 28
+        borderEnabled: false
+        borderWidth: 2
+        borderColor: "#e6000000"
+        glassDiffusion: 0
+    }
+}
+)";
+    QQmlEngine engine;
+    QQmlComponent component(&engine);
+    component.setData(panelScene, QUrl(QStringLiteral("qrc:/qml/test.qml")));
+    const std::unique_ptr<QQuickWindow> window(qobject_cast<QQuickWindow *>(component.create()));
+    INFO(component.errorString().toStdString());
+    REQUIRE(window);
+    REQUIRE(QTest::qWaitForWindowExposed(window.get(), kTimeoutMs));
+    auto *panel = window->property("panel").value<QQuickItem *>();
+    REQUIRE(panel);
+    const auto grab = [&window] {
+        return window->grabWindow().scaled(300, 300).convertToFormat(QImage::Format_Grayscale8);
+    };
+
+    for (const bool smooth : {false, true}) {
+        INFO((smooth ? "smooth" : "round"));
+        panel->setProperty("smoothCorners", smooth);
+
+        // The panel is darker than the shadow: nothing lighter than the shadow
+        // where they meet, with or without a border.
+        panel->setProperty("fillColor", QColor(0, 0, 0, 230));
+        for (const bool border : {false, true}) {
+            INFO((border ? "border" : "no border"));
+            panel->setProperty("borderEnabled", border);
+            const QImage image = grab();
+            const int shadow = qGray(image.pixel(204, 150));
+            REQUIRE(shadow < 60);
+            int lightest = 0;
+            for (int y = 150; y < 200; ++y) {
+                for (int x = 150; x < 200; ++x) {
+                    lightest = std::max(lightest, qGray(image.pixel(x, y)));
+                }
+            }
+            // Qt antialiases a Rectangle a little differently. A shadow that ends
+            // where the panel begins leaves pixels 30 lighter.
+            CHECK(lightest <= shadow + 12);
+        }
+
+        // No shadow shows through the outermost pixels of a translucent panel.
+        panel->setProperty("borderEnabled", false);
+        panel->setProperty("fillColor", QColor(255, 255, 255, 128));
+        const QImage image = grab();
+        CHECK(darkness(image, 199, 150) <= 1);
+        CHECK(darkness(image, 150, 199) <= 1);
+        CHECK(darkness(image, 200, 150) > 150);
+    }
 }

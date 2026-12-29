@@ -229,6 +229,7 @@ SettingsPage {
             property real panelWidth: tileDock.width + thickness * 0.6
             property real panelHeight: tileDock.height + thickness * 0.6
             property real cornerRadius: Math.min(panelWidth, panelHeight) / 2
+            property real smoothCorners: 0
             property real elevation: 0
             property real lightX: 0
             property real lightY: 0
@@ -239,7 +240,7 @@ SettingsPage {
             property real shadowB: glow.b
             property real shadowA: 0.5
             property real margin: Math.ceil(lightRadius * 3)
-            property real maskPanel: 0
+            property real panelAlpha: -1
 
             visible: !veil.lightScheme
             anchors.centerIn: parent

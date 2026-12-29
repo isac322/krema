@@ -31,28 +31,15 @@ float deviceScale; // device pixels per dock pixel
 
 vec2 backdropUv(vec2 pos) { return 0.5 + pos * unit / backdropSize; }
 
+#define BLUR_TAPS 24
+#include "preview_blur.glsl"
+
 // As wide a blur as `level` of the effect's pyramid, which has a variance of
-// 1.45 * 4^level - 1.2 dock pixels. A spiral of taps with the density of a
-// Gaussian; each reads a mip whose texels are a third as wide as the blur, which
-// hides both the texels and the gaps between the taps. One read of a higher mip
-// would show blocks, and the mips of a texture of odd size drop pixels.
-const int BLUR_TAPS = 24;
+// 1.45 * 4^level - 1.2 dock pixels.
 vec3 glassBlurred(vec2 pos, float level)
 {
     float variance = 1.4525 * exp2(2.0 * floor(level)) * (1.0 + 3.0 * fract(level)) - 1.2;
-    variance *= deviceScale * deviceScale;
-    float lod = max(0.5 * log2(0.09 * variance), 0.0);
-    // Without what a tap itself spreads.
-    vec2 reach = sqrt(2.03 * max(variance - 0.25 * exp2(2.0 * lod), 0.0)) / backdropTexels;
-    vec2 uv = backdropUv(pos);
-    vec2 direction = vec2(1.0, 0.0);
-    vec3 sum = vec3(0.0);
-    for (int i = 0; i < BLUR_TAPS; ++i) {
-        float radius = sqrt(-log(1.0 - (float(i) + 0.5) / float(BLUR_TAPS)));
-        sum += textureLod(backdrop, uv + direction * radius * reach, lod).rgb;
-        direction = mat2(-0.7373688, 0.6754903, -0.6754903, -0.7373688) * direction; // golden angle
-    }
-    return sum / float(BLUR_TAPS);
+    return previewBlur(backdropUv(pos), backdropTexels, variance * deviceScale * deviceScale);
 }
 
 vec3 glassSharp(vec2 pos) { return textureLod(backdrop, backdropUv(pos), 0.0).rgb; }

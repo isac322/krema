@@ -6,7 +6,6 @@ import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import com.bhyoo.krema 1.0
-import "../shadowgeometry.js" as ShadowGeometry
 
 SettingsPage {
     id: page
@@ -259,35 +258,6 @@ SettingsPage {
                 width: tileDock.width
                 height: tileDock.height
 
-                // The dock's own shadow (main.qml dockShadow) in real
-                // pixels, scaled like the miniature.
-                ShaderEffect {
-                    property real panelWidth: tileDock.width / tileDock.unit
-                    property real panelHeight: tileDock.height / tileDock.unit
-                    property real cornerRadius: Math.min(tileDock.glass ? tileDock.glassRadius : tileDock.cornerRadius,
-                                                         panelWidth / 2, panelHeight / 2)
-                    visible: elevation > 0
-                    property real elevation: tileDock.panelElevation
-                    property real lightX: mood.lightX
-                    property real lightY: mood.lightY
-                    property real lightZ: mood.lightZ
-                    property real lightRadius: mood.lightRadius
-                    property color _shadowColor: DockSettings.shadowColor
-                    property real shadowR: _shadowColor.r
-                    property real shadowG: _shadowColor.g
-                    property real shadowB: _shadowColor.b
-                    property real shadowA: mood.intensity
-                    property real margin: ShadowGeometry.projectedMargin(
-                        panelWidth, panelHeight, elevation, lightX, lightY, lightZ, lightRadius)
-                    property real maskPanel: tileDock.glass ? 3 : tileDock.borderEnabled ? 2 : 1
-
-                    anchors.centerIn: parent
-                    width: panelWidth + margin * 2
-                    height: panelHeight + margin * 2
-                    scale: tileDock.unit
-                    fragmentShader: "qrc:/qml/shaders/outer_shadow.frag.qsb"
-                    Accessible.ignored: true
-                }
                 MiniDock {
                     id: tileDock
                     apps: SettingsWindow.previewApps.slice(0, 3)
@@ -304,7 +274,7 @@ SettingsPage {
                     lightZ: mood.lightZ
                     lightRadius: mood.lightRadius
                     shadowIntensity: mood.intensity
-                    panelCasts: true
+                    panelShadowShown: true
                     panelElevation: mood.panelHeight
                     iconElevation: mood.iconHeight
                 }

@@ -25,6 +25,7 @@
 #include <KLocalizedString>
 #include <KService>
 #include <KSharedConfig>
+#include <KWindowEffects>
 
 #include <QDir>
 #include <QEvent>
@@ -350,6 +351,7 @@ SettingsWindow::SettingsWindow(KremaSettings *settings, QObject *parent)
     connect(m_settings, &KremaSettings::BorderColorChanged, this, &SettingsWindow::panelColorsChanged);
     connect(GlassManager::instance(), &GlassManager::drawerChanged, this, &SettingsWindow::glassRefractsChanged);
     connect(KWinVersion::instance(), &KWinVersion::answered, this, &SettingsWindow::kwinVersionChanged);
+    connect(KWinVersion::instance(), &KWinVersion::answered, this, &SettingsWindow::updateBlur);
 
     if (qGuiApp) {
         connect(qGuiApp, &QGuiApplication::screenAdded, this, [this](QScreen *screen) {
@@ -561,6 +563,28 @@ void SettingsWindow::updatePreviewApps()
 bool SettingsWindow::glassLight() const
 {
     return m_glassLight;
+}
+
+qreal SettingsWindow::blurRadius() const
+{
+    return m_blur.radius;
+}
+
+qreal SettingsWindow::blurSaturation() const
+{
+    return m_blur.saturation;
+}
+
+void SettingsWindow::updateBlur()
+{
+    KWinBlur blur;
+    if (KWindowEffects::isEffectAvailable(KWindowEffects::BlurBehind)) {
+        blur = KWinBlur::read(KConfig(QStringLiteral("kwinrc")), KWinVersion::instance()->version());
+    }
+    if (blur != m_blur) {
+        m_blur = blur;
+        Q_EMIT blurChanged();
+    }
 }
 
 bool SettingsWindow::glassRefracts() const
@@ -873,6 +897,7 @@ void SettingsWindow::open(const QString &defaultModule)
     } else {
         // Pick up wallpaper changes made since the last open.
         updateWallpaper();
+        updateBlur();
         updatePreviewApps();
         updatePanelColors();
         m_configWindow = createWindow(defaultModule);
@@ -945,6 +970,12 @@ QQuickWindow *SettingsWindow::createWindow(const QString &defaultModule)
         wallpaper.release()->setParent(win);
     }
 
+    // The blur is set in System Settings, which had the focus then.
+    connect(win, &QWindow::activeChanged, this, [this, win] {
+        if (win->isActive()) {
+            updateBlur();
+        }
+    });
     connect(win, &QWindow::visibleChanged, this, [this, win](bool visible) {
         // Only forward close events — open is emitted by open().
         if (!visible) {

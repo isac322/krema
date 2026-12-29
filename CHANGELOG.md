@@ -35,6 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - Fixed Undo in Settings taking back two quick drags or clicks at once
+- The dock in the settings previews now looks like the real one: it blurs the wallpaper as strongly as KWin is set to, with the same richer colors, and casts the shadow of its panel. Before, much more of the wallpaper showed through in the preview than in the dock.
 - Fixed a neighbor being picked instead of the app under the pointer, near the divider and in a dock that nearly fills its screen
 - Fixed Krema being killed at random after showing a window preview, on systems without rtkit or whose desktop portal could not reach it
 - Kept the dock visible while Show Desktop (Meta+D) is active in Dodge windows; the windows it hid still counted as covering the dock.

@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "platform/kwinblur.h"
+
 #include <QColor>
 #include <QList>
 #include <QObject>
@@ -67,6 +69,11 @@ class SettingsWindow : public QObject
     /// Whether Liquid Glass is light, after the colour scheme. Current while
     /// the window is open.
     Q_PROPERTY(bool glassLight READ glassLight NOTIFY panelColorsChanged)
+    /// KWin's blur behind the dock: its standard deviation in logical pixels, 0
+    /// while KWin has no blur, and the factor on the saturation. Current when the
+    /// window opens or gets the focus.
+    Q_PROPERTY(qreal blurRadius READ blurRadius NOTIFY blurChanged)
+    Q_PROPERTY(qreal blurSaturation READ blurSaturation NOTIFY blurChanged)
     /// Whether the glass bends what is behind it, instead of KWin's plain blur.
     Q_PROPERTY(bool glassRefracts READ glassRefracts NOTIFY glassRefractsChanged)
     /// Version of the running KWin, empty while unknown; bind to it to
@@ -121,6 +128,8 @@ public:
     [[nodiscard]] QVariantList dockApps() const;
     [[nodiscard]] bool trashAvailable() const;
     [[nodiscard]] bool glassLight() const;
+    [[nodiscard]] qreal blurRadius() const;
+    [[nodiscard]] qreal blurSaturation() const;
     [[nodiscard]] bool glassRefracts() const;
     [[nodiscard]] QString kwinVersion() const;
     [[nodiscard]] QColor systemPanelColor() const;
@@ -198,6 +207,7 @@ Q_SIGNALS:
     void wallpaperUrlChanged();
     void screenGeometryChanged();
     void previewAppsChanged();
+    void blurChanged();
     void glassRefractsChanged();
     void kwinVersionChanged();
     void panelColorsChanged();
@@ -225,6 +235,7 @@ private:
     void updateWallpaper();
     /// Starts to decode the wallpaper. Returns the Image that keeps it, or null.
     std::unique_ptr<QObject> loadWallpaper();
+    void updateBlur();
     void updatePreviewApps();
     void updatePanelColors();
 
@@ -244,6 +255,7 @@ private:
     QUrl m_wallpaperUrl;
     QVariantList m_previewApps;
     QVariantList m_dockApps;
+    KWinBlur m_blur;
     bool m_glassLight = false;
     QColor m_systemPanelColor;
     QColor m_acrylicPanelColor;

@@ -6,6 +6,11 @@
 .pragma library
 .import QtQuick as QQ
 
+// Milliseconds after which a wait takes what it waits for as never coming. Only
+// a guard against a hang, as kTimeoutMs of the C++ tests: how long something
+// takes on a busy machine is not what a test checks.
+const hangLimit = 60000
+
 function findAll(root, predicate) {
     let out = []
     let stack = [root]
@@ -82,6 +87,29 @@ function indicatorDots(dockItem) {
 // DockItem's app icon Image (direct child with sourceSize + status).
 function iconImage(dockItem) {
     return directChildren(dockItem, c => c.sourceSize !== undefined && c.status !== undefined)[0]
+}
+
+// Whether nothing of a dock moves on its way to its place any more: the icons
+// are in their slots, and the panel and its row have their size and place.
+function atRest(dock, vertical) {
+    const its = findAll(dock, isDockItem)
+    const row = findFirst(dock, o => o.animatedContentWidth !== undefined)
+    const panel = row.parent
+    const entries = its.concat(dock.appMenuButton ?? [])
+    const starts = entries.map(it => vertical ? it.y : it.x).sort((a, b) => a - b)
+    return starts.every((start, slot) => start === slot * dock._slotPitch)
+        && its.every(it => it.restOffset === dock._zoneGapsBefore(it.index))
+        && (vertical ? row.animatedContentHeight - row.implicitHeight : row.animatedContentWidth - row.implicitWidth) === dock._zoneGaps
+        && (vertical ? panel.height : panel.width) === panel.restLength
+        && panel.x === panel.restX && panel.y === panel.restY
+}
+
+// Plays the hold of a zoom curve (ZoomCurveEditor.Curve) in steps of @p step ms
+// instead of in frames, which can be far apart.
+function playHold(curve, step) {
+    Array.from(curve.resources).find(o => o.speed !== undefined).pause()
+    for (let held = 0; held < curve.holdDuration; held += step) curve._progressHold = held / curve.holdDuration
+    curve._progressHold = 1
 }
 
 function isFitLabel(o) {

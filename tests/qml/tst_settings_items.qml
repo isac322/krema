@@ -108,6 +108,26 @@ Item {
                 mouseMove(root, from.x + (to.x - from.x) * i / 8, from.y + (to.y - from.y) * i / 8, -1, Qt.LeftButton)
             if (release) mouseRelease(root, to.x, to.y)
         }
+        // Until nothing of the dock on the stage glides any more.
+        function awaitStill() {
+            tryVerify(() => stage._progress === 1 && stage._lag === 0, T.hangLimit)
+        }
+
+        // Makes a change and shows a frame at each of the @p stops of its glide,
+        // which would else pass at whatever moments the frames come.
+        function glideTo(change, stops) {
+            change()
+            const glide = Array.from(stage.content).find(o => o.property === "_progress")
+            verify(glide.running, "nothing glides")
+            glide.pause()
+            for (const progress of stops) {
+                stage._progress = progress
+                const seen = ends.seen
+                tryVerify(() => ends.seen > seen, T.hangLimit)
+            }
+            if (stops[stops.length - 1] === 1) stage._settle()
+        }
+
         function order() {
             return T.findAll(stage, o => o.dockItem !== undefined).sort((a, b) => a.x - b.x).map(o => o.dockItem.name || o.dockItem.kind)
         }
@@ -133,7 +153,7 @@ Item {
                                           separateLaunchers: true, separateRest: true })
             if (data.crowded)
                 DockSettings.pinnedLaunchers = Array.from({ length: 16 }, (_, i) => "applications:app" + i + ".desktop")
-            wait(400)
+            awaitStill()
             const flick = T.findFirst(page, o => o.contentY !== undefined && o.contentHeight > o.height)
             verify(flick)
             const panel = T.findFirst(stage, o => o.isDark !== undefined)
@@ -144,14 +164,19 @@ Item {
             frames.sample()
             const first = frames.seen[0]
             frames.start()
+            const awaitFrames = count => {
+                const seen = frames.seen.length + count
+                tryVerify(() => frames.seen.length >= seen, T.hangLimit)
+            }
             for (let i = 0; i < 8; ++i) {
                 data.change(flick)
-                wait(40)
+                awaitFrames(3)
             }
-            wait(300)
+            tryVerify(() => !flick.moving, T.hangLimit)
+            awaitStill()
+            awaitFrames(1)
             frames.stop()
 
-            verify(frames.seen.length > 20, frames.seen.length + " frames")
             verify(frames.seen.some(frame => frame.height !== first.height || frame.width !== first.width), "the stage kept its size")
             const middle = new Map() // of the panel, by stage height
             for (const [n, frame] of frames.seen.entries()) {
@@ -209,19 +234,14 @@ Item {
                     return stage._room === data.room
                 })
             }
-            wait(400)
+            awaitStill()
             Object.assign(ends, { stage: stage, panel: T.findFirst(stage, o => o.isDark !== undefined), seen: 0, strays: [], lengths: [] })
             ends.start()
-            data.there()
-            wait(250)
-            data.back()
-            wait(60) // turns back halfway
-            data.there()
-            wait(60)
-            data.back()
-            wait(250)
+            glideTo(data.there, [0.1, 0.3, 0.5, 0.7, 0.9, 1])
+            glideTo(data.back, [0.1, 0.3, 0.5]) // turns back halfway
+            glideTo(data.there, [0.1, 0.3, 0.5])
+            glideTo(data.back, [0.1, 0.3, 0.5, 0.7, 0.9, 1])
             ends.stop()
-            verify(ends.seen > 15, ends.seen + " frames")
             verify(new Set(ends.lengths).size > 3 || data.tag.startsWith("Trash moves"), "nothing glided: " + ends.lengths)
             compare(ends.strays, [])
         }
@@ -233,7 +253,7 @@ Item {
         function test_dividerWithoutMarginCanBeClicked(data) {
             Object.assign(DockSettings, { separateLaunchers: true, dividerMargin: 0,
                                           pinnedLaunchers: Array.from({ length: data.count }, (_, i) => "applications:app" + i + ".desktop") })
-            wait(400)
+            awaitStill()
             const divider = space("launchers")
             const size = stage.layout.size
             verify(divider.width >= 6 && divider.width < size / 2, "takes " + divider.width + " of icons of " + size)
@@ -242,7 +262,7 @@ Item {
             verify(stage._focusedItem === null)
             // Most of the icon beside it is still the icon's.
             DockSettings.separateLaunchers = true
-            wait(400)
+            awaitStill()
             const last = T.findAll(stage, o => o.dockItem?.kind === "pinned").sort((a, b) => b.x - a.x)[0]
             mouseClick(last)
             compare(stage._focusedItem, last)
@@ -251,7 +271,7 @@ Item {
         // The bar of the focused item takes their place, but not their stop.
         function test_tabReachesTheMarginHandles() {
             Object.assign(DockSettings, { showTrash: true, separateLaunchers: true, separateRest: true, dividerMarginsSeparate: true })
-            wait(400)
+            awaitStill()
             const handles = ["Space around the divider after pinned apps", "Space around the divider before the end"].map(control)
             verify(handles[0] && handles[1])
             item("Kate").forceActiveFocus(Qt.TabFocusReason)
@@ -270,7 +290,7 @@ Item {
         function test_dragDuringAGlide() {
             DockSettings.showRecentApps = true
             DockSettings.recentAppsCount = 1
-            wait(400)
+            awaitStill()
             const large = stage.layout.size
             const from = centre(item("Konsole"))
             DockSettings.recentAppsCount = 10
@@ -308,7 +328,7 @@ Item {
 
             DockSettings.showTrash = true
             tryVerify(() => item("Trash") !== null)
-            wait(300)
+            awaitStill()
             const trash = centre(item("Trash"))
             drag(trash, Qt.point(trash.x, trash.y - 90))
             compare(DockSettings.showTrash, false)
@@ -330,7 +350,7 @@ Item {
         function test_trashPulledPastTheStartStays() {
             DockSettings.showTrash = true
             tryVerify(() => item("Trash") !== null)
-            wait(300)
+            awaitStill()
             const first = centre(item("Dolphin"))
             drag(centre(item("Trash")), Qt.point(first.x - stage.layout.size * 3, first.y))
             compare([DockSettings.showTrash, DockSettings.trashSlot], [true, 0])
@@ -372,7 +392,7 @@ Item {
             for (const [key, count] of [[Qt.Key_End, 10], [Qt.Key_Home, 1]]) {
                 keyClick(key)
                 compare(DockSettings.recentAppsCount, count)
-                tryVerify(() => handle.centerX > 0 && handle.centerX < stage.width, 1000, "at " + count)
+                tryVerify(() => handle.centerX > 0 && handle.centerX < stage.width, T.hangLimit, "at " + count)
             }
 
             item("applications:app60.desktop").forceActiveFocus(Qt.TabFocusReason)
@@ -391,11 +411,11 @@ Item {
         function test_trashGoesAmongPinnedAppsAndBack() {
             DockSettings.showTrash = true
             tryVerify(() => item("Trash") !== null)
-            wait(300)
+            awaitStill()
             const kate = centre(item("Kate"))
             drag(centre(item("Trash")), kate)
             compare(DockSettings.trashSlot, 2)
-            wait(300)
+            awaitStill()
             const end = centre(item("Gwenview"))
             drag(centre(item("Trash")), Qt.point(end.x + 60, end.y))
             compare(DockSettings.trashSlot, -1)
@@ -416,7 +436,7 @@ Item {
         function test_menuSnapsToTheEnds() {
             DockSettings.appMenuEnabled = true
             tryVerify(() => item("App menu") !== null)
-            wait(300)
+            awaitStill()
             compare(order()[0], "App menu")
             const end = centre(item("Gwenview"))
             drag(centre(item("App menu")), Qt.point(end.x + 20, end.y))
@@ -446,7 +466,7 @@ Item {
             DockSettings.showTrash = true
             tryVerify(() => space("rest").visible)
             for (const [name, key] of [["launchers", "separateLaunchers"], ["rest", "separateRest"]]) {
-                wait(300)
+                awaitStill()
                 const between = space(name)
                 verify(!between.Accessible.checked)
                 mouseClick(between)
@@ -474,7 +494,7 @@ Item {
             DockSettings.showTrash = data.rest
             DockSettings.separateRest = data.rest
             DockSettings.separateLaunchers = true
-            wait(300)
+            awaitStill()
             const size = stage.layout.size
             const from = data.handle ? centre(control("Space around dividers"))
                 : space("launchers").mapToItem(root, space("launchers").width / 2 + 8, 20)

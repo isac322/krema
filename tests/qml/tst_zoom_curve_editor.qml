@@ -145,10 +145,10 @@ Item {
             icons.waveSlotChanged.connect(record)
             icons.pointerSlotChanged.connect(record)
             editor.active = true
-            tryVerify(() => arrivals.waveSlot !== undefined, 5000)
-            verify(arrivals.pointerSlot !== undefined)
-            // Sampled once per frame.
-            fuzzyCompare(arrivals.waveSlot - arrivals.pointerSlot, data.delay, 40)
+            verify(graph.running)
+            T.playHold(graph, 2)
+            verify(arrivals.pointerSlot !== undefined && arrivals.waveSlot !== undefined)
+            fuzzyCompare(arrivals.waveSlot - arrivals.pointerSlot, data.delay, 5)
         }
     }
 }

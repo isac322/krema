@@ -365,8 +365,9 @@ void AppMenuController::awaitFocusReturn()
         [this]() {
             afterCompositorCaughtUp(this, [this]() {
                 // QtWayland loses this change if Qt has not handled the one before
-                // it yet: the menu has the keyboard, but Qt has no focus window.
-                if (const auto *surface = m_view->handle(); surface && surface->isActive() && !m_view->isActive()) {
+                // it yet: the menu has the keyboard, but Qt has no focus window, or
+                // the closed context menu, which makes isActive() true.
+                if (const auto *surface = m_view->handle(); surface && surface->isActive() && QGuiApplication::focusWindow() != m_view.get()) {
                     QWindowSystemInterface::handleFocusWindowChanged<QWindowSystemInterface::SynchronousDelivery>(m_view.get());
                 }
                 --m_focusReturns;

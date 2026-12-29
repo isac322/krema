@@ -135,9 +135,11 @@ make_source_tarball() {
     (( rc <= 1 ))
 }
 
-# source_digests -> the digest of every file that the package may be built
-# from. The package builds with BUILD_TESTING=OFF.
+# source_digests <target-id> -> the builder image, whose reference has the
+# digest of its definition, and the digest of every file that the package may
+# be built from. The package builds with BUILD_TESTING=OFF.
 source_digests() {
+    ci_image_ref builder "$1" || return
     (cd "$repo_root" && {
         git ls-files -z -- . ':!tests' ':!docs' ':!website' ':!marketing' ':!.github' ':!.agents' ':!*.md'
         git ls-files -z -- tests/distro/build-package.sh tests/distro/pkg
@@ -246,7 +248,7 @@ for target in "${targets[@]}"; do
     chmod 755 "$stage_dir"
     make_source_tarball "$version" "$stage_dir"
     # Without git (see make_source_tarball) nothing can be reused.
-    source_digests >"$stage_dir/sources.sha256" || rm -f "$stage_dir/sources.sha256"
+    source_digests "$target" >"$stage_dir/sources.sha256" || rm -f "$stage_dir/sources.sha256"
     echo "source: krema-$version.tar.gz  base: $DISTRO_BASE_IMAGE"
 
     start=$SECONDS

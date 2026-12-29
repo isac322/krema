@@ -8,7 +8,8 @@
 #
 # Mounts provided by the host script:
 #   /stage           read-only, contains krema-<version>.tar.gz and
-#                    sources.sha256, the digests of the sources
+#                    sources.sha256, the builder image and the digests of the
+#                    sources
 #   /reuse           read-only and optional, the /out of an earlier build
 #   /pkg/packaging   read-only copy of the repo's packaging/ directory
 #   /pkg/bin         this helper directory
@@ -64,8 +65,8 @@ phase() {
 phase builder-upgrade sh "$packages" upgrade
 phase build-deps sh "$packages" builddeps
 
-# All that the package is built from: the sources and the packages of this
-# container.
+# All that the package is built from: the sources, the definition of this
+# image and the packages installed here.
 if [[ -f /stage/sources.sha256 ]]; then
     { cat /stage/sources.sha256; sh "$packages" installed | LC_ALL=C sort; } >/out/build-inputs.txt
     if [[ -f /reuse/build-inputs.txt ]] && cmp -s /reuse/build-inputs.txt /out/build-inputs.txt; then

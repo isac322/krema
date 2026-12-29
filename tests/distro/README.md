@@ -373,8 +373,9 @@ does not fit pushes out others, such as the lists of passed tests.
 A pull request takes it instead of building its own when nothing that the
 package is built from differs (`KREMA_PACKAGE_REUSE`): `build-inputs.txt`
 next to the package has the digest of every source file outside the tests and
-the documentation, and the name and version of every package in the builder
-after its upgrade. The builder is still upgraded and still checks the build
+the documentation, the reference of the builder image (a hash of its
+definition), and the name and version of every package in the builder after
+its upgrade. The builder is still upgraded and still checks the build
 dependencies, and the package is still installed with the package manager.
 Nightly and manual runs always build.
 

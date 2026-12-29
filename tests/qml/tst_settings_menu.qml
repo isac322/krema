@@ -55,6 +55,7 @@ Item {
 
         function ids() { return MenuLayout.groups.filter(group => group.enabled).map(group => group.id) }
         function group(id) { return MenuLayout.groups.find(group => group.id === id) }
+        function entry(id) { return MenuLayout.groups.map(group => group.entries.find(entry => entry.id === id)).find(entry => entry !== undefined) }
         function block(id) { return T.findFirst(stage, o => o.groupId === id) }
         function card(text) { return T.findFirst(page, o => o.text === text && o.chosen !== undefined) }
         function row(id) { return T.findFirst(page, o => o.entry !== undefined && o.key === id) }
@@ -214,7 +215,7 @@ Item {
             compare(changes.count, 2)
         }
 
-        function test_lastEntryTakesItsGroupAlong() {
+        function test_groupComesBackCompleteAfterItsLastEntry() {
             select("recent")
             for (const id of group("recent").entries.map(entry => entry.id)) {
                 row(id).focusSwitch()
@@ -224,7 +225,83 @@ Item {
             compare(changes.count, 2)
             tryCompare(stage, "selected", "")
             card("Recent Files").activate()
-            compare(group("recent").entries.map(entry => entry.enabled), [false, true], "as before the last switch")
+            compare(group("recent").entries.map(entry => entry.enabled), [true, true])
+        }
+
+        // Its other entries are for recently closed apps, which the app in the
+        // picture is not.
+        function test_groupWithoutAnEntryForThisAppCanBeSelected() {
+            select("dock")
+            row("pin").focusSwitch()
+            keyClick(Qt.Key_Space)
+            stage.select("")
+            verify(group("dock").enabled)
+            tryVerify(() => block("dock")?.height > 0)
+            wait(300)
+            select("dock")
+            row("pin").focusSwitch()
+            keyClick(Qt.Key_Space)
+            verify(entry("pin").enabled)
+        }
+
+        function test_dragOfAGroupEnds_data() {
+            return [{ tag: "focus lost", change: () => flick().forceActiveFocus(), changes: 0 },
+                    { tag: "menu changed", change: () => MenuLayout.moveGroup("close", 0), changes: 1 }]
+        }
+        function test_dragOfAGroupEnds(data) {
+            const from = centre(block("krema"))
+            const to = Qt.point(from.x + 10, centre(block("sound")).y)
+            drag(from, to, false)
+            verify(stage.held !== null)
+            data.change()
+            const after = ids()
+            tryVerify(() => stage.held === null)
+            mouseMove(root, to.x, to.y - 20, -1, Qt.LeftButton)
+            compare(stage.held, null, "the drag does not begin again")
+            mouseRelease(root, to.x, to.y - 20)
+            compare(changes.count, data.changes)
+            compare(ids(), after)
+        }
+
+        function test_dragOfAnEntryEnds_data() {
+            return [{ tag: "focus lost", change: () => flick().forceActiveFocus(), changes: 0 },
+                    { tag: "menu changed", change: () => MenuLayout.moveEntry("activities", 0, ""), changes: 1 }]
+        }
+        function test_dragOfAnEntryEnds(data) {
+            select("window")
+            const item = row("new-window")
+            const list = item.parent
+            const from = item.mapToItem(root, 60, item.height / 2)
+            const to = Qt.point(from.x, from.y + item.height * 2)
+            drag(from, to, false)
+            compare(list.held?.id, "new-window")
+            data.change()
+            const after = group("window").entries.map(entry => entry.id)
+            tryVerify(() => list.held === null)
+            mouseRelease(root, to.x, to.y)
+            compare(changes.count, data.changes)
+            compare(group("window").entries.map(entry => entry.id), after)
+        }
+
+        function test_mirrored() {
+            page.LayoutMirroring.childrenInherit = true
+            page.LayoutMirroring.enabled = true
+            select("window")
+            const item = row("new-window")
+            const toggle = T.findFirst(item, o => o.toggled !== undefined && o.checked !== undefined && o.visible)
+            verify(centre(toggle).x < centre(item).x)
+            mouseClick(root, centre(toggle).x, centre(toggle).y)
+            compare(changes.count, 1)
+            verify(!entry("new-window").enabled)
+            const from = item.mapToItem(root, item.width - 60, item.height / 2)
+            drag(from, Qt.point(from.x, from.y + item.height * 2))
+            compare(changes.count, 2)
+            compare(group("window").entries.map(entry => entry.id).indexOf("new-window"), 2)
+        }
+
+        function test_entriesWithASubmenuHaveAnArrow() {
+            const opens = T.findAll(stage, o => o._opensMenu === true && o.visible).map(o => o.row.entry || o.row.group)
+            compare(opens, ["move-to-desktop", "activities", "more"])
         }
 
         function test_presetsLeaveOwnEntriesAlone_data() {

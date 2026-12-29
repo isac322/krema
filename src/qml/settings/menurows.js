@@ -35,12 +35,15 @@ function place(rows) {
 /// @p whole all rows stay.
 function shortened(rows, alike, whole) {
     const seen = {}
-    return rows.filter(row => {
+    const left = rows.filter(row => {
         if (row.closedApp) return whole === "dock"
-        if (!row.sample || row.group === whole) return true
+        if (!row.sample || row.group === whole || row.kind === "separator") return true
         seen[row.group] = (seen[row.group] ?? 0) + 1
         return seen[row.group] <= alike
     })
+    // A separator among examples goes with the ones it was between.
+    return left.filter((row, index) => row.kind !== "separator" || !row.sample
+        || left[index - 1]?.group === row.group && left[index + 1]?.group === row.group && left[index + 1].kind !== "separator")
 }
 
 /// On the way from layout @p a to @p b. The menu stands on its lower end, so

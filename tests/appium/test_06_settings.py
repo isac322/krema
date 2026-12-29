@@ -3358,6 +3358,19 @@ def test_set039_right_click_menu_is_arranged_on_the_stage(krema: Krema, apps: Te
     wait_until(lambda: not saved("MenuGroups") and not saved("MenuHidden"), message="both steps undone")
     next_undo_step()
 
+    # Two moves are two steps, however quickly they follow each other.
+    inp.click(*center("Window"))
+    default = saved("MenuGroups")
+    inp.key("alt", "Down")
+    inp.key("alt", "Down")
+    wait_until(lambda: saved("MenuGroups") != default, message="the moves saved")
+    inp.key("ctrl", "z")
+    once = wait_stable(lambda: saved("MenuGroups"), duration=0.5)
+    assert once != default
+    inp.key("ctrl", "z")
+    wait_until(lambda: saved("MenuGroups") == default, message="both moves undone")
+    inp.click(*center("Window"))
+
     # A click opens the entries of a group below the stage.
     inp.click(*center("Window Actions"))
     click_el(krema, scroll_into_view(krema, f"{SETTINGS}//button[@name='Show in the menu itself: Maximize']"))

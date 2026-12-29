@@ -21,15 +21,22 @@ Item {
     property bool open: false
 
     readonly property bool _isEntry: row.kind === "entry"
+    readonly property bool _opensMenu: _isEntry && (row.submenu === true || (row.more?.length ?? 0) > 0)
     readonly property bool _hasIcon: (row.icon ?? "").length > 0
     readonly property real _inset: size * 0.26 // of the lines and titles
     readonly property real _iconStart: size * 0.6
     readonly property real _iconSize: Math.round(size * 0.56)
     readonly property real _textStart: _iconStart + _iconSize + size * 0.2
     readonly property color _ink: Kirigami.Theme.textColor
+    readonly property real _labelStart: row.kind === "section" ? _inset : _textStart
+    // Beside the text, for the arrow of a submenu.
+    readonly property real _end: _inset * (_opensMenu ? 3 : 1)
+    /// Place of a part that begins @p start after the edge where a line begins.
+    function _at(start, width) { return LayoutMirroring.enabled ? root.width - start - width : start }
+
     /// Width that shows the whole text.
     readonly property real wantedWidth: row.kind === "separator" ? 0
-        : label.x + label.implicitWidth + _inset * (row.more?.length > 0 ? 4 : 2)
+        : _labelStart + label.implicitWidth + _inset + _end
 
     height: MenuRows.rowHeight(row) * size
 
@@ -46,7 +53,7 @@ Item {
 
     Kirigami.Icon {
         visible: root._isEntry && root._hasIcon
-        x: root._iconStart
+        x: root._at(root._iconStart, width)
         anchors.verticalCenter: parent.verticalCenter
         width: root._iconSize
         height: width
@@ -58,9 +65,9 @@ Item {
         id: label
 
         visible: !root.bars && root.row.kind !== "separator"
-        x: root.row.kind === "section" ? root._inset : root._textStart
+        x: root._at(root._labelStart, width)
         anchors.verticalCenter: parent.verticalCenter
-        width: Math.min(implicitWidth, root.width - x - root._inset)
+        width: Math.min(implicitWidth, root.width - root._labelStart - root._end)
         text: root.row.text ?? ""
         textFormat: Text.PlainText
         elide: Text.ElideRight
@@ -72,10 +79,10 @@ Item {
     }
     Rectangle {
         visible: root.bars && root.row.kind !== "separator"
-        x: label.x
+        x: root._at(root._labelStart, width)
         anchors.verticalCenter: parent.verticalCenter
         // As long as the text would be.
-        width: Math.min(root.width - x - root._inset, (root.row.text ?? "").length * root.size * 0.26)
+        width: Math.min(root.width - root._labelStart - root._inset, (root.row.text ?? "").length * root.size * 0.26)
         height: Math.max(1, Math.round(root.size * 0.3))
         radius: height / 2
         color: Qt.alpha(root._ink, root._isEntry ? 0.5 : 0.3)
@@ -84,15 +91,16 @@ Item {
     // Separator, also behind the title of a section.
     Rectangle {
         visible: root.row.kind === "separator" || root.row.kind === "section" && !root.bars
-        x: root.row.kind === "section" ? label.x + label.width + root._inset * 0.8 : root._inset
+        readonly property real start: root.row.kind === "section" ? root._labelStart + label.width + root._inset * 0.8 : root._inset
+        x: root._at(start, width)
         anchors.verticalCenter: parent.verticalCenter
-        width: root.width - x - root._inset
+        width: root.width - start - root._inset
         height: 1
         color: Qt.alpha(root._ink, 0.2)
     }
 
     Kirigami.Icon {
-        visible: root._isEntry && (root.row.more?.length ?? 0) > 0 && !root.bars
+        visible: root._opensMenu && !root.bars
         anchors.right: parent.right
         anchors.rightMargin: root._inset
         anchors.verticalCenter: parent.verticalCenter

@@ -87,12 +87,6 @@ Item {
         if (place === "menu" && steps > 0) _write(id, "more", 0)
         else if (place === "more" && steps < 0) _write(id, "menu", _lists.menu.length)
     }
-    function setOn(entry, on) {
-        // A group without entries is not in the menu.
-        if (!on && !group.entries.some(other => other.id !== entry.id && other.enabled)) MenuLayout.setEnabled(group.id, false)
-        else MenuLayout.setEnabled(entry.id, on)
-    }
-
     function _drag(id, y) {
         if (!held) {
             const slots = []
@@ -114,7 +108,7 @@ Item {
         _write(slot.id, slot.place, slot.index)
     }
     on_ListsChanged: {
-        if (held && !_entry(held.id)) held = null
+        held = null // its places are those of the old lists
         _sync()
     }
 
@@ -136,6 +130,7 @@ Item {
             y: list._drawn.headings[modelData.place] ?? 0
             Behavior on y { enabled: list._glides; Glide {} }
             QQC2.Label {
+                anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
                 text: section.modelData.text
                 font.pointSize: Kirigami.Theme.smallFont.pointSize
@@ -199,7 +194,7 @@ Item {
                 if (event.key === Qt.Key_Escape && isHeld) list.held = null
                 else if (steps !== 0 && event.modifiers & (Qt.AltModifier | Qt.ControlModifier)) list.step(key, steps)
                 else if (steps !== 0 && rows.itemAt(index + steps)) rows.itemAt(index + steps).focusSwitch()
-                else if (event.key === Qt.Key_Delete) list._isOwn ? MenuLayout.removeOwn(key) : list.setOn(entry, false)
+                else if (event.key === Qt.Key_Delete) list._isOwn ? MenuLayout.removeOwn(key) : MenuLayout.setEnabled(key, false)
                 else return
                 event.accepted = true
             }
@@ -237,6 +232,7 @@ Item {
                     opacity: row.entry.enabled ? 1 : 0.4
                 }
                 ColumnLayout {
+                    id: texts
                     Layout.fillWidth: true
                     spacing: 0
                     QQC2.Label {
@@ -287,6 +283,7 @@ Item {
                 }
                 QQC2.Switch {
                     id: onSwitch
+                    onActiveFocusChanged: if (!activeFocus && row.isHeld) list.held = null
                     visible: list.group.entries.length > 1 || list._isOwn
                     checked: row.entry.enabled
                     Accessible.role: Accessible.CheckBox
@@ -295,16 +292,17 @@ Item {
                     onToggled: {
                         const requested = checked
                         checked = Qt.binding(() => row.entry.enabled)
-                        list.setOn(row.entry, requested)
+                        MenuLayout.setEnabled(row.key, requested)
                     }
                 }
             }
 
-            // From anywhere left of the buttons.
+            // From anywhere before the buttons.
             MouseArea {
                 property real pressY: 0
                 property bool dragging: false
-                width: Kirigami.Units.gridUnit * 12
+                x: LayoutMirroring.enabled ? texts.x : 0
+                width: LayoutMirroring.enabled ? parent.width - x : texts.x + texts.width
                 height: parent.height
                 enabled: list._canMove
                 preventStealing: true

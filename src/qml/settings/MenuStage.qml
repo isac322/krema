@@ -45,6 +45,8 @@ DesktopStage {
     // --- Rows ---
 
     readonly property var _rows: { groups; return MenuLayout.picture([], app) }
+    // The places of a drag are those of the menu it began in.
+    on_RowsChanged: if (held && !MenuRows.isSame(held.menu, _rows)) cancelDrag()
     readonly property var _shownIds: groups.map(group => group.id).filter(id => _rows.some(row => row.group === id))
 
     // The examples give way first when there is little room. A selected group
@@ -193,7 +195,7 @@ DesktopStage {
 
     // --- Dragging ---
 
-    /// { id, rows, height: in rows } while a group is in the hand.
+    /// { id, rows, height: in rows, menu: all rows } while a group is in the hand.
     property var held: null
     property var _slip: ({ rows: [], height: 0 }) // the same, kept while it fades
     property bool dragOutside: false
@@ -215,7 +217,7 @@ DesktopStage {
                 return placed.height - placed.blocks[id].y - block.height / 2
             })
             _dragIndex = _shownIds.indexOf(id)
-            held = _slip = { id: id, rows: rows, height: block.height }
+            held = _slip = { id: id, rows: rows, height: block.height, menu: _rows }
         }
         dragPoint = point
         const aside = Math.abs(point.x - menu.x - menu.width / 2) / menu.width
@@ -370,7 +372,10 @@ DesktopStage {
 
                         activeFocusOnTab: stage._focusKey === key
                         onActiveFocusChanged: {
-                            if (!activeFocus) return
+                            if (!activeFocus) {
+                                if (stage.held?.id === key) stage.cancelDrag()
+                                return
+                            }
                             stage._focusKey = key
                             if (!blockMouse.pressed) stage._reveal(key)
                         }
@@ -465,8 +470,8 @@ DesktopStage {
                 visible: parentRow !== null && !stage.held
                 rows: parentRow?.more ?? []
                 size: stage._rowSize
-                maximumWidth: stage.width - x - Kirigami.Units.largeSpacing
-                x: menu.x + menu.width - 2
+                maximumWidth: (stage.width - menu.width) / 2 - Kirigami.Units.largeSpacing
+                x: LayoutMirroring.enabled ? menu.x - width + 2 : menu.x + menu.width - 2
                 // Beside its row, but on the screen. Both belong to the menu: a
                 // place on the stage would slide along it while the page scrolls.
                 y: Math.min(_top - size * 0.2, panel.y + panel.height - height)
@@ -484,7 +489,7 @@ DesktopStage {
                 readonly property real _middle: menu.y + (place.y + place.height / 2) * stage._rowSize
 
                 visible: subject.length > 0 && stage.drawn.blocks[subject] !== undefined
-                x: menu.x - width - Kirigami.Units.largeSpacing
+                x: LayoutMirroring.enabled ? menu.x + menu.width + Kirigami.Units.largeSpacing : menu.x - width - Kirigami.Units.largeSpacing
                 y: Math.max(menu.y, Math.min(panel.y + panel.height - height, _middle - height / 2))
                 width: Math.min(room, calloutColumn.implicitWidth + Kirigami.Units.largeSpacing * 2)
                 height: calloutColumn.implicitHeight + Kirigami.Units.smallSpacing * 2
@@ -697,7 +702,6 @@ DesktopStage {
         _sync(rowKeys, _shownRows.map(row => row.key))
     }
     function _syncGroups() {
-        if (held && !_shownIds.includes(held.id)) cancelDrag()
         _sync(groupKeys, _shownIds)
         if (!_shownIds.includes(_focusKey)) _focusKey = _shownIds[0] ?? ""
     }

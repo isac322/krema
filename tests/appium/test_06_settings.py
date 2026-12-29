@@ -3408,7 +3408,7 @@ def test_set038_dock_items_are_arranged_on_the_stage(krema: Krema) -> None:
 
     def center(name: str) -> tuple[int, int]:
         el = krema.wait_for(stage_item(name))
-        return wait_stable(lambda: krema.screen_rect(el, "settings"), duration=0.3).center
+        return wait_stable(lambda: krema.screen_rect(el, "settings"), duration=0.3, at_rest=krema.at_rest).center
 
     first, second = PINNED
     krema.open_settings()
@@ -3449,7 +3449,7 @@ def test_set038_dock_items_are_arranged_on_the_stage(krema: Krema) -> None:
     wait_until(lambda: config_value(krema, "SeparateRest") == "true", message="SeparateRest saved")
     next_undo_step()
     slider = krema.wait_for(f"{SETTINGS}//slider[@name='Space around dividers'][@width > 0]")
-    x, y = wait_stable(lambda: krema.screen_rect(slider, "settings"), duration=0.3).center
+    x, y = wait_stable(lambda: krema.screen_rect(slider, "settings"), duration=0.3, at_rest=krema.at_rest).center
     inp.drag((x, y), (x + 20, y))
     wait_until(lambda: int(config_value(krema, "DividerMargin") or 27) > 50, message="a wider margin saved")
     next_undo_step()
@@ -3481,7 +3481,16 @@ def test_set039_right_click_menu_is_arranged_on_the_stage(krema: Krema, apps: Te
 
     def center(name: str) -> tuple[int, int]:
         el = krema.wait_for(group(name))
-        return wait_stable(lambda: krema.screen_rect(el, "settings"), duration=0.3).center
+        return wait_stable(lambda: krema.screen_rect(el, "settings"), duration=0.3, at_rest=krema.at_rest).center
+
+    def click_group(name: str, *, selects: bool) -> None:
+        """Click a group and wait until that selected it or took the selection
+        back. Either moves the menu on the stage, and with it the other groups."""
+        inp.click(*center(name))
+        wait_until(
+            lambda: ("Its entries are shown below" in (krema.wait_for(group(name)).get_attribute("description") or "")) == selects,
+            message=f"{name} {'selected' if selects else 'no longer selected'}",
+        )
 
     def saved(key: str) -> list[str]:
         return kcfg.as_list(config_value(krema, key) or "")
@@ -3509,7 +3518,7 @@ def test_set039_right_click_menu_is_arranged_on_the_stage(krema: Krema, apps: Te
     next_undo_step()
 
     # Two moves are two steps, however quickly they follow each other.
-    inp.click(*center("Window"))
+    click_group("Window", selects=True)
     default = saved("MenuGroups")
     inp.key("alt", "Down")
     inp.key("alt", "Down")
@@ -3519,10 +3528,10 @@ def test_set039_right_click_menu_is_arranged_on_the_stage(krema: Krema, apps: Te
     assert once != default
     inp.key("ctrl", "z")
     wait_until(lambda: saved("MenuGroups") == default, message="both moves undone")
-    inp.click(*center("Window"))
+    click_group("Window", selects=False)
 
     # A click opens the entries of a group below the stage.
-    inp.click(*center("Window Actions"))
+    click_group("Window Actions", selects=True)
     click_el(krema, scroll_into_view(krema, f"{SETTINGS}//button[@name='Show in the menu itself: Maximize']"))
     wait_until(lambda: saved("MenuInline") == ["maximize"], message="Maximize out of More")
     next_undo_step()

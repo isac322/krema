@@ -459,13 +459,16 @@ void MenuLayout::read()
 void MenuLayout::write(const State &state)
 {
     Q_EMIT aboutToEdit();
+    const bool ownChanged = state.own != m_state.own;
+    // Before the signals of the settings, whose receivers ask for it.
+    m_state = state;
     m_writing = true;
     m_settings->setMenuGroups(stored(state.groups));
     m_settings->setMenuHidden(state.hidden);
     m_settings->setMenuOrder(state.order);
     m_settings->setMenuInline(state.inlined);
     m_settings->setMenuRecentCount(state.recentCount);
-    if (state.own != m_state.own) {
+    if (ownChanged) {
         QStringList raw;
         for (const OwnEntry &own : state.own) {
             raw.append(ownToText(own));
@@ -1007,7 +1010,10 @@ QVariantList MenuLayout::picture(const State &state, QStringList groups, const Q
     QList<Shown> shown;
     QList<Shown> shownOpen; // while the app has a window
     for (const QString &group : std::as_const(groups)) {
-        const QStringList entries = groupOf(group) ? state.shownEntries(group) : QStringList();
+        QStringList entries = groupOf(group) ? state.shownEntries(group) : QStringList();
+        if (entries.isEmpty() && groupOf(group)) {
+            entries = state.entries(group); // as setEnabled() brings it back
+        }
         if (entries.isEmpty()) {
             continue;
         }

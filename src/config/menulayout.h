@@ -140,7 +140,8 @@ public:
     /**
      * The menu as a picture, for the application @p app ({name, icon, launcher}).
      * With @p groups it has exactly these groups in this order, also those that
-     * are off; without, those of the menu. Entries that are off are left out.
+     * are off; without, those of the menu. Entries that are off are left out,
+     * unless a group has no others: it then shows what switching it on brings back.
      *
      * A row is {key, kind, group, entry, text, icon, checkable, checked, bold,
      * submenu, sample, closedApp, more}. kind is "title" (the application), "section",

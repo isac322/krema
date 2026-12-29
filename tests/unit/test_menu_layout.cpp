@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Krema Contributors
 
 #include "config/menulayout.h"
+#include "coreapplication.h"
 #include "krema.h"
 #include "scopedconfighome.h"
 #include "shell/settingshistory.h"
@@ -18,6 +19,7 @@ namespace
 {
 
 struct Fixture {
+    std::unique_ptr<QCoreApplication> application = createCoreApplicationIfNeeded();
     ScopedConfigHome home;
     KremaSettings settings;
     MenuLayout &layout = *MenuLayout::of(&settings);
@@ -302,6 +304,35 @@ TEST_CASE_METHOD(Fixture, "Restore Defaults keeps what is not part of the defaul
     CHECK(settings.menuGroups() == before);
     CHECK(settings.menuRecentCount() == 9);
     CHECK(history.undoKeys().isEmpty());
+}
+
+TEST_CASE_METHOD(Fixture, "A hidden own entry is no change to restore", "[menu-layout]")
+{
+    const QString own = layout.addOwn({{u"name"_s, u"Mine"_s}, {u"command"_s, u"true"_s}});
+    krema::SettingsHistory history(&settings);
+    history.start();
+    // What the button of the page reads, as soon as it is told of a change.
+    bool isDefault = false;
+    QObject::connect(&history, &krema::SettingsHistory::revisionChanged, &history, [&] {
+        isDefault = history.isDefault({u"MenuGroups"_s, u"MenuHidden"_s});
+    });
+    layout.setEnabled(own, false);
+    CHECK(isDefault);
+    layout.setEnabled(u"sound"_s, false);
+    CHECK_FALSE(isDefault);
+}
+
+TEST_CASE_METHOD(Fixture, "A group without an entry is pictured as it comes back", "[menu-layout]")
+{
+    layout.setEnabled(u"new-window"_s, false);
+    CHECK_FALSE(rows(layout.picture({u"window"_s})).contains(u"new-window"_s));
+    layout.setEnabled(u"move-to-desktop"_s, false);
+    layout.setEnabled(u"activities"_s, false);
+    const QStringList card = rows(layout.picture({u"window"_s}));
+    CHECK(card == QStringList{u"-"_s, u"new-window"_s, u"move-to-desktop"_s, u"activities"_s});
+    CHECK_FALSE(rows(layout.picture()).contains(u"new-window"_s));
+    layout.setEnabled(u"window"_s, true);
+    CHECK(rows(layout.picture({u"window"_s})) == card);
 }
 
 TEST_CASE_METHOD(Fixture, "Two quick changes of the menu are two steps of Undo", "[menu-layout]")

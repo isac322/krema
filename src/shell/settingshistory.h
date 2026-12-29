@@ -22,7 +22,7 @@ namespace krema
  * only the changes made in Settings.
  *
  * Changes that follow each other quickly (a drag, a click that sets several
- * settings) form one undo step. Values are written through the KremaSettings
+ * settings) form one undo step. Letting go of the pointer ends it. Values are written through the KremaSettings
  * properties, so undo and restore apply live and are saved like any edit.
  * Settings are identified by their kcfg names.
  */
@@ -64,6 +64,9 @@ Q_SIGNALS:
     void redoKeysChanged();
     void revisionChanged();
 
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override;
+
 private Q_SLOTS:
     void onSettingChanged();
 
@@ -96,6 +99,7 @@ private:
     QStringList m_undoKeys;
     QStringList m_redoKeys;
     QTimer m_commitTimer;
+    QTimer m_releaseTimer;
     int m_revision = 0;
     bool m_recording = false;
     /// Changes since the last committed step may exist.

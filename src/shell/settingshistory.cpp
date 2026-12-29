@@ -40,6 +40,9 @@ SettingsHistory::SettingsHistory(KremaSettings *settings, QObject *parent)
         }
         endStep();
     });
+    m_releaseTimer.setSingleShot(true);
+    m_releaseTimer.setInterval(0ms);
+    connect(&m_releaseTimer, &QTimer::timeout, this, &SettingsHistory::endStep);
     // Two quick clicks are two steps.
     const auto *menu = MenuLayout::of(settings);
     connect(menu, &MenuLayout::aboutToEdit, this, &SettingsHistory::endStep);
@@ -68,16 +71,28 @@ void SettingsHistory::start()
     stop();
     takeSnapshot();
     m_recording = true;
+    qApp->installEventFilter(this);
 }
 
 void SettingsHistory::stop()
 {
+    qApp->removeEventFilter(this);
     m_recording = false;
     m_pending = false;
     m_commitTimer.stop();
+    m_releaseTimer.stop();
     m_undo.clear();
     m_redo.clear();
     updateKeys();
+}
+
+bool SettingsHistory::eventFilter(QObject *watched, QEvent *event)
+{
+    if (event->type() == QEvent::MouseButtonRelease || event->type() == QEvent::TouchEnd) {
+        // After the controls have handled it: a click sets its settings then.
+        m_releaseTimer.start();
+    }
+    return QObject::eventFilter(watched, event);
 }
 
 void SettingsHistory::endStep()

@@ -1,0 +1,93 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 Krema Contributors
+#
+# Refreshes the ccache that the distro-e2e.yml jobs of pull requests restore:
+# builds the target's package once from this tree and saves what the build
+# used. A step of the jobs of distro-ccache.yml and ci-images.yml, which run
+# on the default branch, need `actions: write` and have checked out the
+# repository.
+name: Refresh the ccache of one distro target
+description: Build the target's krema package and save the ccache of that build
+inputs:
+  target:
+    description: Target id from tests/distro/targets.tsv, or arch
+    required: true
+runs:
+  using: composite
+  steps:
+    # The same keys as in .github/actions/distro-e2e: this builder, then any
+    # builder of the target.
+    - name: Resolve ccache key
+      id: ccache
+      shell: bash
+      env:
+        TARGET: ${{ inputs.target }}
+      run: |
+        tag="$(tests/distro/image-ref.sh builder "$TARGET")"
+        tag="${tag##*:}"
+        {
+          echo "prefix=ccache-distro-$tag-"
+          echo "target_prefix=ccache-distro-${tag%-*}-"
+        } >>"$GITHUB_OUTPUT"
+
+    - name: Restore ccache
+      uses: actions/cache/restore@v6
+      with:
+        path: ${{ runner.temp }}/ccache
+        key: ${{ steps.ccache.outputs.prefix }}${{ github.run_id }}-${{ github.run_attempt }}
+        restore-keys: |
+          ${{ steps.ccache.outputs.prefix }}
+          ${{ steps.ccache.outputs.target_prefix }}
+
+    # Without a published builder, ci-images.yml is about to build one and
+    # refreshes the ccache with it.
+    - name: Build the package
+      id: build
+      shell: bash
+      env:
+        TARGET: ${{ inputs.target }}
+        KREMA_CCACHE_DIR: ${{ runner.temp }}/ccache
+        KREMA_CCACHE_TRIM: "1"
+        KREMA_CI_ROOTFS: ${{ runner.temp }}/rootfs
+      run: |
+        if ! tests/distro/rootfs.sh pull "$TARGET" "$KREMA_CI_ROOTFS"; then
+          echo "::notice::$TARGET: no published builder, ccache not refreshed"
+          exit 0
+        fi
+        tests/distro/build-package.sh "$TARGET" "$RUNNER_TEMP/packages"
+        echo "built=true" >>"$GITHUB_OUTPUT"
+
+    - name: Save ccache
+      if: steps.build.outputs.built == 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: ${{ runner.temp }}/ccache
+        key: ${{ steps.ccache.outputs.prefix }}${{ github.run_id }}-${{ github.run_attempt }}
+
+    # The repository's caches share 10 GB, and what does not fit pushes out
+    # others, e.g. the passed tests of pull requests. A job may be downloading
+    # the previous one right now, so that one stays.
+    - name: Delete the older ones
+      if: steps.build.outputs.built == 'true'
+      continue-on-error: true
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
+        PREFIX: ${{ steps.ccache.outputs.target_prefix }}
+      run: |
+        gh cache list --ref "$GITHUB_REF" --key "$PREFIX" --sort created_at --order desc --limit 100 \
+          --json id,key --jq '.[2:][] | "\(.id) \(.key)"' |
+          while read -r id key; do
+            echo "delete $key"
+            gh api -X DELETE "repos/$GH_REPO/actions/caches/$id" || true
+          done
+
+    # The next target of the job uses the same paths (a path is part of an
+    # Actions cache's identity) and needs the disk space.
+    - name: Clean up for the next target
+      if: always()
+      shell: bash
+      run: |
+        sudo rm -rf "$RUNNER_TEMP/ccache" "$RUNNER_TEMP/packages"
+        tests/distro/rootfs.sh release "$RUNNER_TEMP/rootfs"

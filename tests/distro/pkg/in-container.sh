@@ -15,7 +15,8 @@
 #   /ccache          ccache directory (host KREMA_CCACHE_DIR)
 #
 # Environment: TARGET_ID, FAMILY, KREMA_VERSION; HOST_UID/HOST_GID (owner
-# given back to /out and /ccache on exit); CCACHE_MAXSIZE (default 500M).
+# given back to /out and /ccache on exit); CCACHE_MAXSIZE (default 500M);
+# KREMA_CCACHE_TRIM=1 keeps only what this build used in /ccache.
 #
 # Steps: rolling upgrade (packages.sh upgrade, a no-op on stable targets),
 # missing build deps (packages.sh builddeps), then the family's package build
@@ -84,4 +85,6 @@ phase package-build bash "$bin_dir/$builder"
 
 if [[ -n "${CCACHE_DIR:-}" ]]; then
     ccache --show-stats
+    # A hit renews the time stamp of an entry.
+    [[ "${KREMA_CCACHE_TRIM:-}" != 1 ]] || ccache --evict-older-than "${SECONDS}s"
 fi

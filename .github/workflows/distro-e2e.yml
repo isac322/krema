@@ -27,11 +27,9 @@
 # others (tests/distro/plan.py).
 # Every other event runs the whole suite on every target.
 #
-# ccache: the package build compiles through ccache (KREMA_CCACHE_DIR),
-# restored per target from the default branch's seed (ci-images.yml runs the
-# package build daily for that). Pull requests only restore: twelve
-# per-push entries would churn the repository's 10 GB Actions cache;
-# scheduled and dispatched runs save.
+# ccache: the package build compiles through ccache (KREMA_CCACHE_DIR). The
+# jobs only restore it; distro-ccache.yml refreshes it after each merge and
+# ci-images.yml daily.
 #
 # Triggers: pull requests touching what this workflow builds or runs
 # (through ci.yml, workflow_call; its DISTRO_PATHS hold the path filter

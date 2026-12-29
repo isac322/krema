@@ -8,12 +8,14 @@
 
 uniform sampler2D backdrop;
 uniform vec4 captured; // first and last pixel
+uniform bool mirrorEdge; // instead of repeating it
 uniform vec2 pyramidOrigin; // in the backdrop
 uniform float deviceScale;
 
 out vec4 fragColor;
 
 #include "glass_colors.glsl"
+#include "mirror.glsl"
 
 void main()
 {
@@ -27,7 +29,8 @@ void main()
     for (int y = first.y; y < end.y; ++y) {
         for (int x = first.x; x < end.x; ++x) {
             vec2 overlap = min(vec2(x + 1, y + 1), to) - max(vec2(x, y), from);
-            sum += overlap.x * overlap.y * vec4(glassFromStream(texelFetch(backdrop, clamp(ivec2(x, y), low, high), 0).rgb), 1.0);
+            ivec2 pos = mirrorEdge ? ivec2(mirrored(vec2(x, y) + 0.5, captured.xy, captured.zw + 1.0)) : clamp(ivec2(x, y), low, high);
+            sum += overlap.x * overlap.y * vec4(glassFromStream(texelFetch(backdrop, pos, 0).rgb), 1.0);
         }
     }
     fragColor = vec4(sum.rgb / sum.a, 1.0);

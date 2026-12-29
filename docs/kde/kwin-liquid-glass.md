@@ -6,6 +6,10 @@
 The Liquid Glass panel style looks like the Dock of macOS 27. The optics are in `src/qml/shaders/liquid_glass.glsl`, which
 everything that draws the glass shares.
 
+The Acrylic style ([kwindow-effects.md](kwindow-effects.md#acrylic)) takes the same way: the same effect, the same renderer and
+the same blur pyramid, with `acrylic.glsl` in place of the optics. Everything below about who draws, the protocol and the
+supported versions applies to both.
+
 ## Who draws the glass
 
 A Wayland client cannot read what is behind its surface, and KWin only offers it blur, contrast and frost
@@ -15,7 +19,7 @@ A Wayland client cannot read what is behind its surface, and KWin only offers it
 |---|---|---|---|
 | 1 | `krema_liquidglass`, a C++ effect inside KWin (`src/kwin/liquidglass/`) | KWin 6.6.4 to 6.8.x, the effect built for this minor version | normally |
 | 2 | Krema (`src/shell/glassrenderer.cpp`), from a PipeWire stream of the screen | KWin 6.6 or newer with OpenGL, PipeWire | after an update to the next KWin minor version until the rebuild, with a newer KWin, in the Flatpak |
-| 3 | KWin's blur with `glassOverlay()` above it: the colours and the rim, but no lens | | older KWin, QPainter, no PipeWire |
+| 3 | KWin's blur with `glassOverlay()` above it: the colours and the rim, but no lens. Acrylic: with its tint above it | | older KWin, QPainter, no PipeWire |
 
 Both 1 and 2 draw below the surface of the dock, and their pictures are the same to within 1/255 apart from single pixels. They
 change over while the dock is shown.
@@ -56,7 +60,7 @@ Cost on an AMD Raphael iGPU at 2200 MHz, 60 Hz, a moving window behind a dock wi
 
 | | GPU, ms per second | CPU, ms per second |
 |---|---|---|
-| Acrylic (KWin's blur) | 1.7 | 1 |
+| KWin's blur | 1.7 | 1 |
 | Glass by the KWin effect, Diffusion 0 / 0.5 / 1 | 3.9 / 4.7 / 4.6 | 3 / 4 / 5 |
 | Glass by Krema, Diffusion 0 / 0.5 / 1 | 6.9 / 7.7 / 7.8 | 25 / 29 / 31 |
 
@@ -69,7 +73,10 @@ With a still backdrop, all of them cost nothing.
 - `krema_liquid_glass_manager_v1` is a global that exists while the effect is loaded. Its arrival and removal tell Krema
   which way to draw. There is no polling and no timer.
 - `krema_liquid_glass_v1` belongs to one `wl_surface`. `set_panel` gives the geometry and the corner radius, `set_material`
-  the light or dark appearance, the diffusion and the opacity.
+  the light or dark appearance, the diffusion and the opacity. `set_acrylic`, new in version 2, makes the panel Acrylic instead.
+- **KWin keeps the effect of an earlier Krema until the next login** after an update of the package. An unknown request would
+  end Krema's connection, so `GlassManager` does not use a global older than `GlassExtension::s_neededVersion` and Krema draws
+  itself until then. Raise it with every new request.
 - The state is double-buffered with `wl_surface.commit`, so the glass and the icons move in the same frame. In KWin this is
   `SurfaceExtension<Self, State>` (`wayland/surface.h`). The `committed` signal comes too late for it.
 - KWin hides globals by a deny-list (`wayland_server.cpp`), so every client sees this one. The effect must not trust its input.
@@ -83,7 +90,6 @@ KWin 6.6.4 to 6.8.x with OpenGL compositing, from one source. 6.6.4 is the first
 |---|---|---|
 | `Effect::prePaintScreen()` has an extra `presentTime` argument | 6.6 | version check |
 | `Effect::drawWindow()` returns `void`, later `bool` | before 6.8, from 6.8 | version check |
-| Shaders are loaded as `<name>_core.frag` | 6.6 | second entry in the resource file |
 | `config-kwin.h` has no `PROJECT_VERSION_MAJOR` and `_MINOR` | 6.6 | version passed in from CMake |
 
 KWin's master branch adds a `RenderDevice *` argument to `drawWindow()`, so 6.9 will need another case. Shaders must be valid
@@ -93,6 +99,16 @@ as GLSL 1.40 and as GLSL ES 3.00.
 them in. If KWin is not found or not supported, CMake prints a status line and builds Krema without the effect.
 `KREMA_LIQUID_GLASS=ON`, which the packages use, makes it an error if KWin is supported and only its dependencies are missing. `OFF`
 leaves the effect out on purpose.
+
+## Another build in a running KWin
+
+KWin never lets go of an effect that it has loaded once: after `unloadEffect` the library and its resources stay in memory.
+
+- **Shaders** have resource names with a hash of their content. Under a fixed name, Qt gives the effect the shaders of the
+  build that came first, whose uniforms do not fit.
+- **The library** is found by its path. A new file at the path of an old one is not read; KWin gets the old code again. To
+  try a build without a new login, install it at a path that this KWin has not loaded yet and make
+  `krema_liquidglass_<version>.so` a symbolic link to it. Qt resolves the link.
 
 ## One file per patch release
 

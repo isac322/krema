@@ -132,7 +132,10 @@ def _divider(krema: Krema, present: bool) -> None:
 
 
 def _matrix(apps: TestWindows, krema: Krema, order: tuple[str, ...] = ALL_NAMES) -> dict[str, TestWindow]:
-    windows = {name: apps.open(name, app_id=app_id, accessible=True) for name, app_id in zip(ALL_NAMES, APP_IDS, strict=True)}
+    windows = {}
+    for name, app_id in zip(ALL_NAMES, APP_IDS, strict=True):
+        windows[name] = apps.open(name, app_id=app_id, accessible=True)
+        krema.wait_for_settled_item(name)
     _expect_order(krema, order)
     return windows
 

@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "platform/kwinblur.h"
+
 #include <QColor>
 #include <QList>
 #include <QObject>
@@ -67,15 +69,25 @@ class SettingsWindow : public QObject
     /// Whether Liquid Glass is light, after the colour scheme. Current while
     /// the window is open.
     Q_PROPERTY(bool glassLight READ glassLight NOTIFY panelColorsChanged)
-    /// Whether the glass bends what is behind it, instead of KWin's plain blur.
+    /// KWin's blur behind the dock: its standard deviation in logical pixels, 0
+    /// while KWin has no blur, and the factor on the saturation. Current when the
+    /// window opens or gets the focus.
+    Q_PROPERTY(qreal blurRadius READ blurRadius NOTIFY blurChanged)
+    Q_PROPERTY(qreal blurSaturation READ blurSaturation NOTIFY blurChanged)
+    /// Whether Liquid Glass and Acrylic are drawn from what is behind them,
+    /// instead of over KWin's plain blur.
     Q_PROPERTY(bool glassRefracts READ glassRefracts NOTIFY glassRefractsChanged)
     /// Version of the running KWin, empty while unknown; bind to it to
     /// re-evaluate unmetKWin().
     Q_PROPERTY(QString kwinVersion READ kwinVersion NOTIFY kwinVersionChanged)
-    /// Opaque base colours of the live dock's panel: the system panel colour
-    /// and the accent colour. Current while the window is open.
+    /// Opaque base colours of the live dock's panel: the system panel colour,
+    /// what Acrylic has instead, and the accent colour. Current while the window
+    /// is open.
     Q_PROPERTY(QColor systemPanelColor READ systemPanelColor NOTIFY panelColorsChanged)
+    Q_PROPERTY(QColor acrylicPanelColor READ acrylicPanelColor NOTIFY panelColorsChanged)
     Q_PROPERTY(QColor accentPanelColor READ accentPanelColor NOTIFY panelColorsChanged)
+    /// acrylicColorRatio() without the accent color.
+    Q_PROPERTY(qreal acrylicColorRatio READ acrylicColorRatio NOTIFY panelColorsChanged)
     /// The custom border color as the dock draws it (Header color when the
     /// stored value is invalid).
     Q_PROPERTY(QColor customBorderColor READ customBorderColor NOTIFY panelColorsChanged)
@@ -119,10 +131,14 @@ public:
     [[nodiscard]] QVariantList dockApps() const;
     [[nodiscard]] bool trashAvailable() const;
     [[nodiscard]] bool glassLight() const;
+    [[nodiscard]] qreal blurRadius() const;
+    [[nodiscard]] qreal blurSaturation() const;
     [[nodiscard]] bool glassRefracts() const;
     [[nodiscard]] QString kwinVersion() const;
     [[nodiscard]] QColor systemPanelColor() const;
+    [[nodiscard]] QColor acrylicPanelColor() const;
     [[nodiscard]] QColor accentPanelColor() const;
+    [[nodiscard]] qreal acrylicColorRatio() const;
     [[nodiscard]] QColor customBorderColor() const;
     [[nodiscard]] QStringList recentColors() const;
     [[nodiscard]] bool canUndo() const;
@@ -195,6 +211,7 @@ Q_SIGNALS:
     void wallpaperUrlChanged();
     void screenGeometryChanged();
     void previewAppsChanged();
+    void blurChanged();
     void glassRefractsChanged();
     void kwinVersionChanged();
     void panelColorsChanged();
@@ -222,6 +239,7 @@ private:
     void updateWallpaper();
     /// Starts to decode the wallpaper. Returns the Image that keeps it, or null.
     std::unique_ptr<QObject> loadWallpaper();
+    void updateBlur();
     void updatePreviewApps();
     void updatePanelColors();
 
@@ -241,8 +259,10 @@ private:
     QUrl m_wallpaperUrl;
     QVariantList m_previewApps;
     QVariantList m_dockApps;
+    KWinBlur m_blur;
     bool m_glassLight = false;
     QColor m_systemPanelColor;
+    QColor m_acrylicPanelColor;
     QColor m_accentPanelColor;
     QSizeF m_screenSize;
     // Device pixels of the primary screen, for picking the wallpaper size.

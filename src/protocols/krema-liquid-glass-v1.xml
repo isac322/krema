@@ -11,7 +11,7 @@
     says where. The global exists while the effect is loaded.
   </description>
 
-  <interface name="krema_liquid_glass_manager_v1" version="1">
+  <interface name="krema_liquid_glass_manager_v1" version="2">
     <description summary="creates glass panels">
       The compositor removes this global when the effect is unloaded.
     </description>
@@ -33,7 +33,7 @@
     </request>
   </interface>
 
-  <interface name="krema_liquid_glass_v1" version="1">
+  <interface name="krema_liquid_glass_v1" version="2">
     <description summary="glass panel of one surface">
       The state set here is double-buffered: it applies with the next
       wl_surface.commit, together with the buffer of that commit. Requests on an
@@ -63,12 +63,29 @@
     </request>
 
     <request name="set_material">
-      <description summary="set the look of the glass">
+      <description summary="make the panel Liquid Glass">
         Diffusion runs from 0 (clear) over 0.5 (default) to 1 (frosted). Opacity
         fades the whole panel, for a dock that hides. Both are clamped to 0..1.
       </description>
       <arg name="appearance" type="uint" enum="appearance"/>
       <arg name="diffusion" type="fixed"/>
+      <arg name="opacity" type="fixed"/>
+    </request>
+
+    <request name="set_acrylic" since="2">
+      <description summary="make the panel Acrylic">
+        The Acrylic of Windows 11, with circular corners of the radius of the
+        panel. It takes nothing from what is beside the panel. The tint is
+        sRGB, 0xRRGGBB. Luminosity and color say how much of its lightness and
+        of its hue and saturation the panel takes. Opacity fades the whole
+        panel. All three are clamped to 0..1. Blur is a standard deviation in
+        surface-local units, clamped to 0..30. The later one of set_material
+        and set_acrylic applies.
+      </description>
+      <arg name="tint" type="uint"/>
+      <arg name="luminosity" type="fixed"/>
+      <arg name="color" type="fixed"/>
+      <arg name="blur" type="fixed"/>
       <arg name="opacity" type="fixed"/>
     </request>
   </interface>

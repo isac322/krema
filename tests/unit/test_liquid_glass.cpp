@@ -19,17 +19,19 @@
 
 using krema::BackgroundStyleType;
 
-TEST_CASE("Liquid Glass is blurred by KWin only while nobody draws the glass", "[glass]")
+TEST_CASE("Acrylic and Liquid Glass are blurred by KWin only while nobody draws them", "[glass]")
 {
-    // With both, the backdrop of the glass would be blurred twice.
-    CHECK(krema::styleUsesBlur(BackgroundStyleType::LiquidGlass, false));
-    CHECK_FALSE(krema::styleUsesBlur(BackgroundStyleType::LiquidGlass, true));
+    // With both, the backdrop would be blurred twice.
+    for (const BackgroundStyleType style : {BackgroundStyleType::Acrylic, BackgroundStyleType::LiquidGlass}) {
+        CAPTURE(int(style));
+        CHECK(krema::styleUsesBlur(style, false));
+        CHECK_FALSE(krema::styleUsesBlur(style, true));
+    }
 
     // The effect draws no other style.
     for (const bool glassDrawn : {false, true}) {
         CAPTURE(glassDrawn);
         CHECK(krema::styleUsesBlur(BackgroundStyleType::PanelInherit, glassDrawn));
-        CHECK(krema::styleUsesBlur(BackgroundStyleType::Acrylic, glassDrawn));
         CHECK_FALSE(krema::styleUsesBlur(BackgroundStyleType::Transparent, glassDrawn));
         CHECK_FALSE(krema::styleUsesBlur(BackgroundStyleType::Tinted, glassDrawn));
     }

@@ -78,6 +78,8 @@
         <file>settings/PreviewPage.qml</file>
         <!-- For GlassRenderer, which compiles them itself. -->
         <file>shaders/liquid_glass.glsl</file>
+        <file>shaders/acrylic.glsl</file>
+        <file>shaders/mirror.glsl</file>
         <file>shaders/glass_colors.glsl</file>
         <file>shaders/glass_backdrop.frag</file>
         <file>shaders/glass_surface.frag</file>

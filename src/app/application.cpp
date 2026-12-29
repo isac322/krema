@@ -111,7 +111,9 @@ void Application::connectSettingsAutoSave(KremaSettings *settings, QObject *cont
     connect(settings, &KremaSettings::FloatingMarginReferenceChanged, context, saveSettings);
     connect(settings, &KremaSettings::BackgroundOpacityChanged, context, saveSettings);
     connect(settings, &KremaSettings::BackgroundStyleChanged, context, saveSettings);
+    connect(settings, &KremaSettings::AcrylicBlurChanged, context, saveSettings);
     connect(settings, &KremaSettings::GlassDiffusionChanged, context, saveSettings);
+    connect(settings, &KremaSettings::GlassCornerRadiusChanged, context, saveSettings);
     connect(settings, &KremaSettings::TintColorChanged, context, saveSettings);
     connect(settings, &KremaSettings::BorderEnabledChanged, context, saveSettings);
     connect(settings, &KremaSettings::BorderWidthChanged, context, saveSettings);
@@ -336,7 +338,7 @@ int Application::run(const KAboutData &aboutData)
 
     // KWin loads the effect while the docks are built, so that the first frame
     // already has the glass.
-    GlassManager::instance()->setWanted(nullptr, m_settings->backgroundStyle() == static_cast<int>(BackgroundStyleType::LiquidGlass));
+    GlassManager::instance()->setWanted(nullptr, styleReadsBackdrop(static_cast<BackgroundStyleType>(m_settings->backgroundStyle())));
 
     // Create data model
     if (!tasks::Backend::instance().ensureLoaded()) {

@@ -17,6 +17,8 @@ add_library(krema_lib STATIC
     platform/dockplatformfactory.cpp
     platform/kwinpanelwatcher.h
     platform/kwinpanelwatcher.cpp
+    platform/kwinblur.h
+    platform/kwinblur.cpp
     platform/kwinversion.h
     platform/kwinversion.cpp
     platform/kwinpointermotionwatcher.h
@@ -169,6 +171,8 @@ qt6_add_shaders(krema_lib "acrylic_shaders"
     FILES qml/shaders/acrylic_overlay.frag
           qml/shaders/glass_overlay.frag
           qml/shaders/glass_preview.frag
+          qml/shaders/blur_preview.frag
+          qml/shaders/acrylic_preview.frag
           qml/shaders/outer_shadow.frag
           qml/shaders/icon_shadow.vert
           qml/shaders/icon_shadow.frag

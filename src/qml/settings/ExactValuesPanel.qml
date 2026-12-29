@@ -10,7 +10,8 @@ import com.bhyoo.krema 1.0
 // Inspector with one numeric field per value of the page (SettingsPage
 // places and slides it). `from`, `to` and `step` of an entry are in stored
 // units; the field shows stored * scale. An entry with a `target` edits its
-// `property` there instead of the DockSettings property `key`.
+// `property` there instead of the DockSettings property `key`. `value` is what
+// to show where the stored value stands for another one.
 Rectangle {
     id: panel
 
@@ -121,7 +122,7 @@ Rectangle {
                         readonly property var entry: panel.exactValues[index] ?? null
                         readonly property var target: entry?.target ?? DockSettings
                         readonly property string name: entry?.property ?? entry?.key ?? ""
-                        readonly property var stored: name.length > 0 ? target[name] : 0
+                        readonly property var stored: entry?.value ?? (name.length > 0 ? target[name] : 0)
                         readonly property int decimals: entry?.decimals ?? 0
                         readonly property real scaling: entry?.scale ?? 1
                         readonly property string suffix: entry?.suffix ?? ""

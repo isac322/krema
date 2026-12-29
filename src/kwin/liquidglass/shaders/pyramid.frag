@@ -12,12 +12,16 @@ precision highp sampler2D;
 uniform sampler2D source; // restricted to the level above
 uniform vec2 texel; // of that level
 uniform vec4 content; // first and last position in the captured area, on this level
+uniform bool mirrorEdge; // of the area, whose edges `content` then is
 
 out vec4 fragColor;
 
+#include "mirror.glsl"
+
 vec3 tap(float x, float y)
 {
-    return textureLod(source, (2.0 * clamp(gl_FragCoord.xy, content.xy, content.zw) + vec2(x, y)) * texel, 0.0).rgb;
+    vec2 pos = mirrorEdge ? mirrored(gl_FragCoord.xy, content.xy, content.zw) : clamp(gl_FragCoord.xy, content.xy, content.zw);
+    return textureLod(source, (2.0 * pos + vec2(x, y)) * texel, 0.0).rgb;
 }
 
 void main()

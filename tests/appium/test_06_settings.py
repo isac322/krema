@@ -524,6 +524,12 @@ def mean(px: list[tuple[int, int, int]]) -> tuple[float, float, float]:
     return tuple(sum(p[i] for p in px) / len(px) for i in range(3))  # type: ignore[return-value]
 
 
+def is_grainy(px: list[tuple[int, int, int]]) -> bool:
+    """Whether noise spreads a flat colour over several levels. How many depends
+    on the tint: the three channels of a grey one round alike."""
+    return max(px.count(colour) for colour in set(px)) < len(px) / 2
+
+
 def requires_capture() -> None:
     if not kwin.can_capture():
         pytest.fail("screenshot oracle needs KWin OpenGL (/dev/dri); run in the Lima VM with vgem")
@@ -686,17 +692,26 @@ def test_set004_acrylic_background_applies_live(krema: Krema, apps: TestWindows)
     wait_until(lambda: config_value(krema, "BackgroundStyle") == "3", message="kremarc BackgroundStyle=3")
     inp.move(W - 20, H // 3)
 
-    # Acrylic = KWin blur + translucent tint + per-pixel noise grain (acrylic_overlay.frag).
+    # Acrylic = blur + tint + per-pixel noise grain (acrylic.glsl, or acrylic_overlay.frag over KWin's blur).
     def grainy():
         px = panel_band(krema, "style-acrylic")
-        return px if len(set(px)) >= 8 else None
+        return px if is_grainy(px) else None
 
     after = wait_until(
         grainy,
         message="acrylic noise grain on the dock panel",
     )
-    m0, m1 = mean(before), mean(after)
-    assert max(abs(a - b) for a, b in zip(m0, m1)) < 16, f"acrylic tint should keep the panel colour: {m0} -> {m1}"
+    # 60% of the light tint (#fcfcfc) over the black desktop.
+    tint = mean(after)
+    assert all(abs(c - 0.6 * 252) < 6 for c in tint), f"acrylic has the light tint: {tint}"
+
+    # An older KWin lends its own blur, which the page notices after a moment.
+    blur = f"{SETTINGS}//slider[@name='Blur']"
+    scroll_into_view(krema, blur)
+    if wait_stable(lambda: has_state(krema.wait_for(blur), "enabled"), duration=1.0):
+        assert slider_value(focus_slider(krema, blur, lambda _, r: r.x + r.width - 14)) == 30
+        inp.key("left")
+        wait_until(lambda: config_value(krema, "AcrylicBlur") == "29", message="blur saved")
     assert settings_windows(krema), "style change must not close Settings"
 
 
@@ -751,8 +766,9 @@ def test_set_liquid_glass_needs_kwin_6_6(krema: Krema, apps: TestWindows) -> Non
 
 @pytest.mark.kremarc({"PinnedLaunchers": [], "BorderEnabled": True})
 def test_set_liquid_glass_applies_live(krema: Krema, apps: TestWindows) -> None:
-    """The material brings its own colour, corners and rim: it replaces their
-    controls with Diffusion, and the other styles get them back unchanged.
+    """The material brings its own colour and rim: it replaces their controls with
+    Diffusion, and the other styles get them back unchanged. Its corners are those
+    of the macOS Dock until the handle gives them a radius of their own.
     KWin's effect draws the glass, or else Krema from a stream of the screen in
     buffers of the GPU. Diffusion needs one of them; a note says so without."""
     if kwin.version() < (6, 6):
@@ -786,7 +802,7 @@ def test_set_liquid_glass_applies_live(krema: Krema, apps: TestWindows) -> None:
     wait_until(lambda: config_value(krema, "BackgroundStyle") == "4", message="kremarc BackgroundStyle=4")
     if supported:
         wait_until(lambda: effect in kwin.loaded_effects(), message="Krema to load its KWin effect")
-    assert look_controls(krema, controls) == {"diffusion"}
+    assert look_controls(krema, controls) == {"diffusion", "corner radius"}
 
     # Black shows through as 13 (dark) or 38 (light glass), whoever draws it, and
     # with the blur that stands in for it.
@@ -818,6 +834,13 @@ def test_set_liquid_glass_applies_live(krema: Krema, apps: TestWindows) -> None:
         inp.click(r.x + r.width // 4, r.center[1])
         holds(lambda: config_value(krema, "GlassDiffusion") is None, 1.0, "a disabled Diffusion was saved")
         assert slider_value(krema.wait_for(diffusion)) == 0.5
+
+    # The default icon size makes a panel of 64 px.
+    corner = focus_slider(krema, controls["corner radius"])
+    assert slider_value(corner) == 22
+    inp.key("left")
+    wait_until(lambda: config_value(krema, "GlassCornerRadius") == "21", message="the corner radius of the glass saved")
+    assert config_value(krema, "CornerRadius") is None
 
     if effect in kwin.loaded_effects():
         # What a KWin update does to the effect: Krema draws the glass by itself, with
@@ -872,7 +895,7 @@ def test_set005_changed_settings_persist_across_restart(krema: Krema, apps: Test
     reveal_dock(krema, "Alpha")
     assert wait_stable(lambda: item_width(krema, "Alpha"), at_rest=krema.at_rest) == 64
     band = panel_band(krema, "restored-acrylic")
-    assert len(set(band)) >= 8, "restored panel should show the acrylic grain"
+    assert is_grainy(band), f"restored panel should show the acrylic grain: {sorted(set(band))}"
 
     open_settings(krema)
     assert current_page(krema) == "Size & Zoom"

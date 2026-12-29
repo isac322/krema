@@ -62,12 +62,10 @@ def _configure(krema: Krema, *, edge: int, separate: bool, pinned: Iterable[str]
 
 
 def _open_matrix(apps: TestWindows, krema: Krema) -> None:
-    apps.open("Pinned A", app_id=env.TEST_APP_ID)
-    apps.open("Pinned B", app_id=env.TEST_APP2_ID)
-    apps.open("Unpinned A", app_id=KWRITE_ID)
-    apps.open("Unpinned B", app_id=KFIND_ID)
-    for name in ALL_NAMES:
-        krema.wait_for_item(name)
+    app_ids = {PINNED_A: env.TEST_APP_ID, PINNED_B: env.TEST_APP2_ID, UNPINNED_A: KWRITE_ID, UNPINNED_B: KFIND_ID}
+    for name, app_id in app_ids.items():
+        apps.open(name, app_id=app_id)
+        krema.wait_for_settled_item(name)
     wait_until(lambda: len(krema.item_names()) == len(ALL_NAMES), message="one visible task per fixture app")
     krema.move_away()
 

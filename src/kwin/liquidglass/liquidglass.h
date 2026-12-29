@@ -71,7 +71,7 @@ private:
 };
 
 /// Draws the glass panels that clients describe through krema_liquid_glass_v1
-/// below their windows. The optics are in liquid_glass.glsl.
+/// below their windows. The optics are in liquid_glass.glsl and acrylic.glsl.
 class LiquidGlassEffect final : public KWin::Effect
 {
     Q_OBJECT
@@ -111,6 +111,7 @@ private:
         std::shared_ptr<KWin::ColorDescription> renderColor; // what the rest was made for
         std::shared_ptr<KWin::ColorDescription> targetColor;
         std::shared_ptr<KWin::ColorDescription> glassColor;
+        std::shared_ptr<KWin::ColorDescription> tintColor; // sRGB
         // Encoded values of the target are divided by this to get targetColor.
         float whiteLevel = 1.0f;
         QMatrix4x4 targetToGlass;
@@ -140,6 +141,7 @@ private:
     struct {
         std::unique_ptr<KWin::GLShader> shader;
         int captured;
+        int mirrorEdge;
         int backdropSize;
         int pyramidSize;
         int pyramidOrigin;
@@ -151,6 +153,7 @@ private:
         std::unique_ptr<KWin::GLShader> shader;
         int texel;
         int content;
+        int mirrorEdge;
     } m_pyramidPass;
 
     struct {
@@ -166,6 +169,10 @@ private:
         int diffusion;
         int light;
         int opacity;
+        int isAcrylic;
+        int acrylicTint;
+        int acrylicBlend;
+        int acrylicBlur;
     } m_glassPass;
 
     std::unordered_map<KWin::EffectWindow *, Window> m_windows;

@@ -33,7 +33,7 @@ DesktopStage {
     readonly property var _apps: (SettingsWindow.previewApps ?? []).slice(0, 5)
     readonly property int _appIndex: Math.floor(_apps.length / 2)
     readonly property var app: {
-        const app = _apps[_appIndex] ?? { name: i18n("App"), icon: "application-x-executable", launcher: -1 }
+        const app = _apps[_appIndex] ?? { name: i18nc("@label name of an example app", "App"), icon: "application-x-executable", launcher: -1 }
         // The address, without the activities it is pinned for.
         const launcher = DockSettings.pinnedLaunchers[app.launcher] ?? ""
         return { name: app.name, icon: app.icon, launcher: launcher.split("\n").pop() }

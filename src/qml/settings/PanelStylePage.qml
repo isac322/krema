@@ -12,7 +12,7 @@ import "../panelshape.js" as PanelShape
 
 SettingsPage {
     id: page
-    title: i18n("Look")
+    title: i18nc("@title page of settings, noun", "Look")
     subtitle: i18n("Shape the panel and choose what it is made of")
     hint: borderShown ? i18n("Pull the corner to round it, the edge to thicken its border")
         : i18n("Pull the corner to round it")
@@ -26,10 +26,10 @@ SettingsPage {
           decimals: 0, scale: 1, suffix: i18n("px") },
         { key: "backgroundOpacity", label: i18n("Opacity"), from: 0, to: 1, step: 0.01, decimals: 0, scale: 100, suffix: i18n("%"),
           enabled: page.fillShown, disabledReason: page.noFill },
-        { key: "acrylicBlur", label: i18n("Blur"), from: 0, to: 30, step: 1, decimals: 0, scale: 1, suffix: i18n("px"),
+        { key: "acrylicBlur", label: i18nc("@label strength of the blur, noun", "Blur"), from: 0, to: 30, step: 1, decimals: 0, scale: 1, suffix: i18n("px"),
           enabled: page.acrylicStyle && !page.effectMissing,
           disabledReason: page.acrylicStyle ? i18n("Needs KWin 6.6 or newer") : page.onlyAcrylic },
-        { key: "glassDiffusion", label: i18n("Diffusion"), from: 0, to: 1, step: 0.01, decimals: 0, scale: 100, suffix: i18n("%"),
+        { key: "glassDiffusion", label: i18nc("@label how much the glass scatters light", "Diffusion"), from: 0, to: 1, step: 0.01, decimals: 0, scale: 100, suffix: i18n("%"),
           enabled: page.glassStyle && !page.effectMissing,
           disabledReason: page.glassStyle ? i18n("Needs KWin 6.6 or newer") : page.onlyGlass },
         { key: "borderWidth", label: i18n("Border width"), from: 1, to: 6, step: 1, decimals: 0, scale: 1, suffix: i18n("px"),
@@ -41,13 +41,13 @@ SettingsPage {
     ]
 
     hiddenSettingHints: {
-        const style = i18n("Style")
+        const style = i18nc("@title:group background of the dock", "Style")
         const border = glassStyle ? { group: style, text: glassRim }
             : { group: i18n("Panel border"), text: i18n("Applies to Outline") }
         const hints = {
             [i18n("Opacity")]: { group: style, text: noFill },
-            [i18n("Blur")]: { group: style, text: onlyAcrylic },
-            [i18n("Diffusion")]: { group: style, text: onlyGlass },
+            [i18nc("@label strength of the blur, noun", "Blur")]: { group: style, text: onlyAcrylic },
+            [i18nc("@label how much the glass scatters light", "Diffusion")]: { group: style, text: onlyGlass },
             [i18n("Panel border")]: border,
             [i18n("Border width")]: border,
             [i18n("Border color")]: border
@@ -588,31 +588,31 @@ SettingsPage {
     }
 
     SettingsGroup {
-        title: i18n("Material")
+        title: i18nc("@title:group background of the dock", "Material")
 
         ChoiceRow {
             Layout.fillWidth: true
-            name: i18n("Style")
+            name: i18nc("@title:group background of the dock", "Style")
             columns: 5
 
             StyleCard {
                 styleIndex: 0
-                text: i18n("Match Plasma")
+                text: i18nc("@option:radio material of the dock", "Match Plasma")
                 description: i18n("Smooth blur, no grain")
             }
             StyleCard {
                 styleIndex: 1
-                text: i18n("Transparent")
+                text: i18nc("@option:radio material of the dock", "Transparent")
                 description: DockSettings.borderEnabled ? i18n("Icons and border") : i18n("Only the icons")
             }
             StyleCard {
                 styleIndex: 2
-                text: i18n("Tinted")
+                text: i18nc("@option:radio material of the dock", "Tinted")
                 description: i18n("Colored glass without blur")
             }
             StyleCard {
                 styleIndex: 3
-                text: i18n("Acrylic")
+                text: i18nc("@option:radio material of the dock", "Acrylic")
                 description: i18n("Frosted blur, fine grain")
             }
             StyleCard {
@@ -634,7 +634,7 @@ SettingsPage {
 
         BlurControl {
             visible: page.glassStyle
-            settingName: i18n("Diffusion")
+            settingName: i18nc("@label how much the glass scatters light", "Diffusion")
             exactKey: "glassDiffusion"
             to: 1
             stepSize: 0.01
@@ -645,7 +645,7 @@ SettingsPage {
 
         BlurControl {
             visible: page.acrylicStyle
-            settingName: i18n("Blur")
+            settingName: i18nc("@label strength of the blur, noun", "Blur")
             exactKey: "acrylicBlur"
             to: 30
             stepSize: 1
@@ -794,7 +794,7 @@ SettingsPage {
     }
 
     SettingsGroup {
-        title: i18n("Border")
+        title: i18nc("@title:group outline of the dock, noun", "Border")
         visible: !page.glassStyle
 
         ChoiceRow {
@@ -983,8 +983,8 @@ SettingsPage {
     }
 
     SettingsGroup {
-        title: i18n("Icon presence")
-        description: i18n("Slide to fade")
+        title: i18nc("@label how strongly the icons are drawn", "Icon presence")
+        description: i18nc("@action drag the handle", "Slide to fade")
 
         RowLayout {
             Layout.fillWidth: true
@@ -1082,7 +1082,7 @@ SettingsPage {
     }
 
     SettingsGroup {
-        title: i18n("Icon fit")
+        title: i18nc("@label how the icon fills its place, noun", "Icon fit")
 
         RowLayout {
             Layout.fillWidth: true

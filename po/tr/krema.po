@@ -1,0 +1,5952 @@
+# Turkish translation of Krema.
+# Copyright (C) 2026 Krema Contributors
+# This file is distributed under the same license as the krema package.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: krema\n"
+"Report-Msgid-Bugs-To: https://github.com/isac322/krema/issues\n"
+"POT-Creation-Date: 2026-12-29 12:39+0000\n"
+"PO-Revision-Date: 2026-12-29 13:01+0000\n"
+"Last-Translator: Krema Contributors\n"
+"Language-Team: Turkish\n"
+"Language: tr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+
+#: src/app/application.cpp:79 src/qml/SettingsDialog.qml:234
+#: src/qml/SettingsDialog.qml:330
+#, kde-format
+msgid "Krema"
+msgstr "Krema"
+
+#: src/app/application.cpp:79
+#, kde-format
+msgid "A dock for KDE Plasma 6"
+msgstr "KDE Plasma 6 için bir rıhtım"
+
+#: src/app/application.cpp:80
+#, kde-format
+msgid "Byeonghoon Yoo"
+msgstr "Byeonghoon Yoo"
+
+#: src/app/application.cpp:535
+#, kde-format
+msgctxt "@action global shortcut"
+msgid "Toggle Dock"
+msgstr "Rıhtımı Göster/Gizle"
+
+#: src/app/application.cpp:549
+#, kde-format
+msgctxt "@action global shortcut"
+msgid "Focus Dock"
+msgstr "Rıhtıma Odaklan"
+
+#: src/app/application.cpp:570
+#, kde-format
+msgctxt "@action global shortcut"
+msgid "Activate Entry %1"
+msgstr "%1. Girdiyi Etkinleştir"
+
+#: src/app/application.cpp:584
+#, kde-format
+msgctxt "@action global shortcut"
+msgid "New Instance of Entry %1"
+msgstr "%1. Girdi İçin Yeni Örnek"
+
+#: src/app/application.cpp:618
+#, kde-format
+msgctxt "@action global shortcut"
+msgid "Open App Menu"
+msgstr "Uygulama Menüsünü Aç"
+
+#: src/config/menulayout.cpp:61
+msgctxt "@title:group for section of menu items"
+msgid "Windows"
+msgstr "Pencereler"
+
+#: src/config/menulayout.cpp:63 src/config/menulayout.cpp:114
+msgctxt "@info when a menu entry appears"
+msgid "With several windows"
+msgstr "Birden çok pencere varken"
+
+#: src/config/menulayout.cpp:66 src/models/dockcontextmenu.cpp:85
+#, kde-format
+msgctxt "@title:group for section of menu items"
+msgid "Recent Files"
+msgstr "Son Kullanılan Dosyalar"
+
+#: src/config/menulayout.cpp:68 src/config/menulayout.cpp:119
+#: src/config/menulayout.cpp:124
+msgctxt "@info when a menu entry appears"
+msgid "When the app has opened files"
+msgstr "Uygulama dosya açmışsa"
+
+#: src/config/menulayout.cpp:71
+msgctxt "@title:group part of a menu"
+msgid "App Actions"
+msgstr "Uygulama Eylemleri"
+
+#: src/config/menulayout.cpp:73 src/config/menulayout.cpp:130
+msgctxt "@info when a menu entry appears"
+msgid "When the app has any"
+msgstr "Uygulamada varsa"
+
+#: src/config/menulayout.cpp:75
+msgctxt "@title:group part of a menu"
+msgid "Sound"
+msgstr "Ses"
+
+#: src/config/menulayout.cpp:77 src/config/menulayout.cpp:135
+msgctxt "@info when a menu entry appears"
+msgid "While it plays sound"
+msgstr "Ses çalarken"
+
+#: src/config/menulayout.cpp:79
+msgctxt "@title:group part of a menu"
+msgid "Window"
+msgstr "Pencere"
+
+#: src/config/menulayout.cpp:80
+msgctxt "@title:group part of a menu"
+msgid "Dock"
+msgstr "Rıhtım"
+
+#: src/config/menulayout.cpp:82
+msgctxt "@title:group part of a menu"
+msgid "Window Actions"
+msgstr "Pencere Eylemleri"
+
+#: src/config/menulayout.cpp:84 src/config/menulayout.cpp:104
+#: src/config/menulayout.cpp:213
+msgctxt "@info when a menu entry appears"
+msgid "While it has a window"
+msgstr "Penceresi varken"
+
+#: src/config/menulayout.cpp:86
+msgctxt "@title:group part of a menu"
+msgid "Notifications"
+msgstr "Bildirimler"
+
+#: src/config/menulayout.cpp:88 src/config/menulayout.cpp:203
+msgctxt "@info when a menu entry appears"
+msgid "With unread notifications"
+msgstr "Okunmamış bildirim varken"
+
+#: src/config/menulayout.cpp:90
+msgctxt "@title:group part of a menu"
+msgid "Your Own"
+msgstr "Kendi Girdileriniz"
+
+#: src/config/menulayout.cpp:96
+msgctxt "@title:group part of a menu"
+msgid "Krema Settings"
+msgstr "Krema Ayarları"
+
+#: src/config/menulayout.cpp:98 src/config/menulayout.cpp:208
+msgctxt "@info"
+msgid "Settings also open from empty dock space"
+msgstr "Ayarlar, rıhtımın boş alanından da açılır"
+
+#: src/config/menulayout.cpp:102
+msgctxt "@title:group part of a menu"
+msgid "Close"
+msgstr "Kapat"
+
+#: src/config/menulayout.cpp:112
+msgctxt "@item:inmenu"
+msgid "Windows of the App"
+msgstr "Uygulamanın Pencereleri"
+
+#: src/config/menulayout.cpp:117
+msgctxt "@item:inmenu"
+msgid "Recent Files"
+msgstr "Son Kullanılan Dosyalar"
+
+#: src/config/menulayout.cpp:122 src/models/dockcontextmenu.cpp:85
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Forget Recent Files"
+msgstr "Son Kullanılan Dosyaları Unut"
+
+#: src/config/menulayout.cpp:128
+msgctxt "@item:inmenu"
+msgid "Actions of the App"
+msgstr "Uygulamanın Eylemleri"
+
+#: src/config/menulayout.cpp:133
+msgctxt "@option:check inmenu, no separate unmute action"
+msgid "Mute"
+msgstr "Sesi Kapat"
+
+#: src/config/menulayout.cpp:136
+msgctxt "@action:inmenu"
+msgid "Open New Window"
+msgstr "Yeni Pencere Aç"
+
+#: src/config/menulayout.cpp:139
+msgctxt "@action:inmenu"
+msgid "Move to &Desktop"
+msgstr "&Masaüstüne Taşı"
+
+#: src/config/menulayout.cpp:141
+msgctxt "@info when a menu entry appears"
+msgid "With several desktops"
+msgstr "Birden çok masaüstü varken"
+
+#: src/config/menulayout.cpp:144
+msgctxt "@action:inmenu"
+msgid "Show in &Activities"
+msgstr "&Etkinliklerde Göster"
+
+#: src/config/menulayout.cpp:146
+msgctxt "@info when a menu entry appears"
+msgid "With several activities"
+msgstr "Birden çok etkinlik varken"
+
+#: src/config/menulayout.cpp:149
+msgctxt "@action:inmenu"
+msgid "Pin to Dock"
+msgstr "Rıhtıma Sabitle"
+
+#: src/config/menulayout.cpp:152
+msgctxt "@action:inmenu"
+msgid "Unpin from Dock"
+msgstr "Rıhtım Sabitlemesini Kaldır"
+
+#: src/config/menulayout.cpp:156
+msgctxt "@action:inmenu"
+msgid "Remove from Dock"
+msgstr "Rıhtımdan Kaldır"
+
+#: src/config/menulayout.cpp:158 src/config/menulayout.cpp:165
+msgctxt "@info when a menu entry appears"
+msgid "For recently closed apps"
+msgstr "Son kapatılan uygulamalar için"
+
+#: src/config/menulayout.cpp:163
+msgctxt "@action:inmenu"
+msgid "Never Keep This App"
+msgstr "Bu Uygulamayı Hiç Tutma"
+
+#: src/config/menulayout.cpp:168
+msgctxt "@action:inmenu"
+msgid "&Move"
+msgstr "&Taşı"
+
+#: src/config/menulayout.cpp:169
+msgctxt "@action:inmenu"
+msgid "Re&size"
+msgstr "&Yeniden Boyutlandır"
+
+#: src/config/menulayout.cpp:170
+msgctxt "@action:inmenu"
+msgid "Ma&ximize"
+msgstr "Ekranı &Kapla"
+
+#: src/config/menulayout.cpp:171
+msgctxt "@action:inmenu"
+msgid "Mi&nimize"
+msgstr "Simge Durumu&na Küçült"
+
+#: src/config/menulayout.cpp:174
+msgctxt "@action:inmenu"
+msgid "Keep &Above Others"
+msgstr "Diğerlerinin &Üzerinde Tut"
+
+#: src/config/menulayout.cpp:180
+msgctxt "@action:inmenu"
+msgid "Keep &Below Others"
+msgstr "Diğerlerinin &Altında Tut"
+
+#: src/config/menulayout.cpp:184
+msgctxt "@action:inmenu"
+msgid "&Fullscreen"
+msgstr "Tam Ek&ran"
+
+#: src/config/menulayout.cpp:187
+msgctxt "@action:inmenu"
+msgid "&No Titlebar and Frame"
+msgstr "&Başlık Çubuğu ve Çerçeve Yok"
+
+#: src/config/menulayout.cpp:194
+msgctxt "@action:inmenu"
+msgid "&Hide from Screencast"
+msgstr "Ekran Yayınından &Gizle"
+
+#: src/config/menulayout.cpp:201
+msgctxt "@action:inmenu"
+msgid "Clear Notifications"
+msgstr "Bildirimleri Temizle"
+
+#: src/config/menulayout.cpp:206
+msgctxt "@action:inmenu"
+msgid "Krema Settings..."
+msgstr "Krema Ayarları..."
+
+#: src/config/menulayout.cpp:211
+msgctxt "@action:inmenu"
+msgid "&Close"
+msgstr "Ka&pat"
+
+#: src/config/menulayout.cpp:214
+msgctxt "@action:inmenu"
+msgid "&Close All"
+msgstr "Tümünü Ka&pat"
+
+#: src/config/menulayout.cpp:230
+msgctxt "@option:radio a preset of the menu"
+msgid "Krema"
+msgstr "Krema"
+
+#: src/config/menulayout.cpp:230
+msgctxt "@info"
+msgid "Everything, with your windows and recent files on top"
+msgstr "Her şey; pencereleriniz ve son kullanılan dosyalar en üstte"
+
+#: src/config/menulayout.cpp:233
+msgctxt "@option:radio a preset of the menu"
+msgid "Short"
+msgstr "Kısa"
+
+#: src/config/menulayout.cpp:234
+msgctxt "@info"
+msgid "Only the essentials"
+msgstr "Yalnızca en gerekliler"
+
+#: src/config/menulayout.cpp:247
+msgctxt "@option:radio a preset of the menu"
+msgid "Like Plasma"
+msgstr "Plasma gibi"
+
+#: src/config/menulayout.cpp:248
+msgctxt "@info"
+msgid "The entries of Plasma's task manager"
+msgstr "Plasma görev yöneticisinin girdileri"
+
+#: src/config/menulayout.cpp:623
+#, kde-format
+msgctxt "@info of a menu entry"
+msgid "Not in this version of Plasma"
+msgstr "Bu Plasma sürümünde yok"
+
+#: src/config/menulayout.cpp:631
+#, kde-format
+msgctxt "@info when a menu entry appears"
+msgid "While it has a window; with several, for the first one"
+msgstr "Penceresi varken; birden çoksa ilki için"
+
+#: src/config/menulayout.cpp:847
+#, kde-format
+msgctxt "@info:status of a command that the user types"
+msgid "A quotation mark is not closed."
+msgstr "Tırnak işareti kapatılmamış."
+
+#: src/config/menulayout.cpp:849
+#, kde-format
+msgctxt "@info:status of a command that the user types"
+msgid ""
+"Shell syntax such as | > & or * does not work here. Quote it to use it as "
+"text."
+msgstr ""
+"| > & veya * gibi kabuk söz dizimi burada çalışmaz. Metin olarak kullanmak "
+"için tırnak içine alın."
+
+#: src/config/menulayout.cpp:854
+#, kde-format
+msgctxt "@info:status of a command that the user types"
+msgid "Type a command."
+msgstr "Bir komut yazın."
+
+#: src/config/menulayout.cpp:856
+#, kde-format
+msgctxt "@info:status of a command that the user types"
+msgid "Start with the name of a program."
+msgstr "Bir program adıyla başlayın."
+
+#: src/config/menulayout.cpp:899
+#, kde-format
+msgctxt "@item:inmenu opens submenu"
+msgid "More"
+msgstr "Daha Fazla"
+
+#: src/config/menulayout.cpp:915
+#, kde-format
+msgctxt "@title:group for section of menu items"
+msgid "Actions"
+msgstr "Eylemler"
+
+#: src/config/menulayout.cpp:976
+#, kde-format
+msgctxt "@item title of an example window: document and application"
+msgid "Document %1 — %2"
+msgstr "Belge %1 — %2"
+
+#: src/config/menulayout.cpp:982
+#, kde-format
+msgctxt "@item name of an example file"
+msgid "Shopping list.txt"
+msgstr "Alışveriş listesi.txt"
+
+#: src/config/menulayout.cpp:983
+#, kde-format
+msgctxt "@item name of an example file"
+msgid "Travel plan.odt"
+msgstr "Gezi planı.odt"
+
+#: src/config/menulayout.cpp:984
+#, kde-format
+msgctxt "@item name of an example file"
+msgid "Budget.ods"
+msgstr "Bütçe.ods"
+
+#: src/config/menulayout.cpp:985
+#, kde-format
+msgctxt "@item name of an example file"
+msgid "Mountains.jpg"
+msgstr "Dağlar.jpg"
+
+#: src/config/menulayout.cpp:986
+#, kde-format
+msgctxt "@item name of an example file"
+msgid "Invoice.pdf"
+msgstr "Fatura.pdf"
+
+#: src/config/menulayout.cpp:987
+#, kde-format
+msgctxt "@item name of an example file"
+msgid "Notes.md"
+msgstr "Notlar.md"
+
+#: src/config/menulayout.cpp:988
+#, kde-format
+msgctxt "@item name of an example file"
+msgid "Talk.odp"
+msgstr "Sunum.odp"
+
+#: src/config/menulayout.cpp:989
+#, kde-format
+msgctxt "@item name of an example file"
+msgid "Logo.svg"
+msgstr "Logo.svg"
+
+#: src/config/menulayout.cpp:990
+#, kde-format
+msgctxt "@item name of an example file"
+msgid "Contacts.csv"
+msgstr "Kişiler.csv"
+
+#: src/config/menulayout.cpp:991
+#, kde-format
+msgctxt "@item name of an example file"
+msgid "Recipe.html"
+msgstr "Yemek tarifi.html"
+
+#: src/config/menulayout.cpp:1009
+#, kde-format
+msgctxt "@action:inmenu example of what an application offers"
+msgid "New Document"
+msgstr "Yeni Belge"
+
+#: src/models/appmenumodel.cpp:221
+#, kde-format
+msgctxt "@item:inlistbox all applications in the app menu"
+msgid "All Applications"
+msgstr "Tüm Uygulamalar"
+
+#: src/models/desktopactions.cpp:116
+#, kde-format
+msgctxt "@info:status"
+msgid "Could not find the program \"%1\"."
+msgstr "“%1” programı bulunamadı."
+
+#: src/models/dockcontextmenu.cpp:77
+#, kde-format
+msgctxt "@title:group for section of menu items"
+msgid "Recent Downloads"
+msgstr "Son Yapılan İndirmeler"
+
+#: src/models/dockcontextmenu.cpp:77
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Forget Recent Downloads"
+msgstr "Son Yapılan İndirmeleri Unut"
+
+#: src/models/dockcontextmenu.cpp:79
+#, kde-format
+msgctxt "@title:group for section of menu items"
+msgid "Recent Connections"
+msgstr "Son Yapılan Bağlantılar"
+
+#: src/models/dockcontextmenu.cpp:79
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Forget Recent Connections"
+msgstr "Son Yapılan Bağlantıları Unut"
+
+#: src/models/dockcontextmenu.cpp:81
+#, kde-format
+msgctxt "@title:group for section of menu items"
+msgid "Recent Places"
+msgstr "Son Gidilen Yerler"
+
+#: src/models/dockcontextmenu.cpp:81
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Forget Recent Places"
+msgstr "Son Gidilen Yerleri Unut"
+
+#: src/models/dockcontextmenu.cpp:269
+#, kde-format
+msgctxt "@info:status %1 is a menu entry"
+msgid "\"%1\" was not started: its window has closed."
+msgstr "“%1” başlatılmadı: Penceresi kapandı."
+
+#: src/models/dockcontextmenu.cpp:410
+#, kde-format
+msgctxt "@title:menu"
+msgid "Trash"
+msgstr "Çöp Kutusu"
+
+#: src/models/dockcontextmenu.cpp:413
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Open"
+msgstr "Aç"
+
+#: src/models/dockcontextmenu.cpp:415
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Empty Trash"
+msgstr "Çöp Kutusunu Boşalt"
+
+#: src/models/dockcontextmenu.cpp:497
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Settings..."
+msgstr "Ayarlar..."
+
+#: src/models/dockcontextmenu.cpp:503
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "About Krema"
+msgstr "Krema Hakkında"
+
+#: src/models/dockcontextmenu.cpp:507
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Quit Krema"
+msgstr "Krema'dan Çık"
+
+#: src/models/dockitemsmodel.cpp:494
+#, kde-format
+msgctxt "@label dock item"
+msgid "Trash"
+msgstr "Çöp Kutusu"
+
+#: src/models/recentfiles.cpp:286
+#, kde-format
+msgctxt "@info:status %1 is a file name"
+msgid "No application can open “%1”."
+msgstr "“%1” dosyasını açabilecek bir uygulama yok."
+
+#: src/models/recentfiles.cpp:399
+#, kde-format
+msgctxt "@info:status"
+msgid ""
+"The history was only partly changed: the service that keeps it does not "
+"answer."
+msgstr ""
+"Geçmişin yalnızca bir bölümü değiştirildi: Geçmişi tutan hizmet yanıt "
+"vermiyor."
+
+#: src/models/recentfiles.cpp:421
+#, kde-format
+msgctxt "@info:status %1 is a file name"
+msgid "“%1” cannot be opened: its drive does not respond."
+msgstr "“%1” açılamıyor: Bulunduğu sürücü yanıt vermiyor."
+
+#: src/models/recentfiles.cpp:423
+#, kde-format
+msgctxt "@info:status %1 is a file name"
+msgid "“%1” no longer exists."
+msgstr "“%1” artık yok."
+
+#: src/models/trashundo.cpp:331
+#, kde-format
+msgctxt "@info %1 is a file name"
+msgid "Nothing was restored: \"%1\" is no longer in the Trash."
+msgstr "Hiçbir şey geri yüklenmedi: “%1” artık Çöp Kutusunda değil."
+
+#: src/models/trashundo.cpp:333
+#, kde-format
+msgctxt "@info %1 is a file name"
+msgid "Nothing was restored: \"%1\" was changed or replaced in the Trash."
+msgstr ""
+"Hiçbir şey geri yüklenmedi: “%1” Çöp Kutusunda değiştirilmiş veya yerine "
+"başka bir dosya konmuş."
+
+#: src/models/trashundo.cpp:336
+#, kde-format
+msgctxt "@info %1 is a file name"
+msgid ""
+"Nothing was restored: \"%1\" cannot be reached now. If its drive is "
+"disconnected, connect it and undo again."
+msgstr ""
+"Hiçbir şey geri yüklenmedi: “%1” dosyasına şu anda erişilemiyor. Sürücüsü "
+"bağlı değilse bağlayın ve yeniden geri alın."
+
+#: src/models/trashundo.cpp:340
+#, kde-format
+msgctxt "@info %1 is a file name"
+msgid ""
+"Nothing was restored: the drive of \"%1\" was disconnected in the meantime. "
+"Restore the file in the Trash instead."
+msgstr ""
+"Hiçbir şey geri yüklenmedi: “%1” dosyasının sürücüsünün bağlantısı bu arada "
+"kesilmiş. Dosyayı Çöp Kutusundan geri yükleyin."
+
+#: src/models/trashundo.cpp:344
+#, kde-format
+msgctxt "@info %1 is a file name"
+msgid ""
+"Nothing was restored: the system does not know the Trash on the drive of "
+"\"%1\" yet. Undo again in five minutes, or restore the file in the Trash."
+msgstr ""
+"Hiçbir şey geri yüklenmedi: Sistem, “%1” dosyasının sürücüsündeki Çöp "
+"Kutusunu henüz tanımıyor. Beş dakika sonra yeniden geri alın veya dosyayı "
+"Çöp Kutusundan geri yükleyin."
+
+#: src/models/trashundo.cpp:348
+#, kde-format
+msgctxt "@info %1 is a file name"
+msgid ""
+"Nothing was restored: other files were moved to the Trash after \"%1\". Undo "
+"that first."
+msgstr ""
+"Hiçbir şey geri yüklenmedi: “%1” dosyasından sonra Çöp Kutusuna başka "
+"dosyalar taşındı. Önce o işlemi geri alın."
+
+#: src/models/trashundo.cpp:350
+#, kde-format
+msgctxt "@info"
+msgid ""
+"Nothing was restored: another undo is still running. Undo again when it is "
+"done."
+msgstr ""
+"Hiçbir şey geri yüklenmedi: Başka bir geri alma işlemi sürüyor. Bittiğinde "
+"yeniden geri alın."
+
+#: src/models/trashundo.cpp:352
+#, kde-format
+msgctxt "@info"
+msgid ""
+"Nothing was restored: the Trash is changing right now. Undo again in a "
+"moment."
+msgstr ""
+"Hiçbir şey geri yüklenmedi: Çöp Kutusunun içeriği şu anda değişiyor. "
+"Birazdan yeniden geri alın."
+
+#: src/models/trashundo.cpp:354
+#, kde-format
+msgctxt "@info"
+msgid ""
+"Nothing was restored: checking the files took too long. Undo again in a "
+"moment."
+msgstr ""
+"Hiçbir şey geri yüklenmedi: Dosyaların denetlenmesi çok uzun sürdü. Birazdan "
+"yeniden geri alın."
+
+#: src/models/trashundo.cpp:357
+#, kde-format
+msgctxt "@info %1 is a file name, %2 a folder"
+msgid ""
+"Nothing was restored: there is another \"%1\" in %2 now. Move or rename it, "
+"then undo again."
+msgstr ""
+"Hiçbir şey geri yüklenmedi: %2 konumunda artık başka bir “%1” var. Onu "
+"taşıyın veya yeniden adlandırın, ardından yeniden geri alın."
+
+#: src/models/trashundo.cpp:362
+#, kde-format
+msgctxt "@info %1 is a file name, %2 a folder"
+msgid ""
+"Nothing was restored: \"%1\" was in %2, which does not exist any more. The "
+"Trash still has the file."
+msgstr ""
+"Hiçbir şey geri yüklenmedi: “%1”, artık var olmayan %2 klasöründeydi. Dosya "
+"hâlâ Çöp Kutusunda."
+
+#: src/models/trashundo.cpp:367
+#, kde-format
+msgctxt "@info %1 is a file name, %2 a folder"
+msgid ""
+"Nothing was restored: \"%1\" was in %2, which is another folder now. The "
+"Trash still has the file."
+msgstr ""
+"Hiçbir şey geri yüklenmedi: “%1” dosyasının bulunduğu %2 artık başka bir "
+"klasör. Dosya hâlâ Çöp Kutusunda."
+
+#: src/models/trashundo.cpp:372
+#, kde-format
+msgctxt "@info %1 is a file name, %2 a folder"
+msgid ""
+"Nothing was restored: \"%1\" was in %2, where you cannot write. The Trash "
+"still has the file."
+msgstr ""
+"Hiçbir şey geri yüklenmedi: “%1”, yazma izninizin olmadığı %2 klasöründeydi. "
+"Dosya hâlâ Çöp Kutusunda."
+
+#: src/models/trashundo.cpp:548
+#, kde-format
+msgctxt "@action:inmenu %1 is a file name"
+msgid "Undo: Move \"%1\" to Trash"
+msgstr "Geri Al: “%1” Ögesini Çöp Kutusuna Taşı"
+
+#: src/models/trashundo.cpp:550
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Undo: Move %1 Item to Trash"
+msgid_plural "Undo: Move %1 Items to Trash"
+msgstr[0] "Geri Al: %1 Ögeyi Çöp Kutusuna Taşı"
+msgstr[1] "Geri Al: %1 Ögeyi Çöp Kutusuna Taşı"
+
+#: src/models/windowactions.cpp:220
+#, kde-format
+msgctxt "@item:inmenu opens a submenu with the other windows"
+msgid "%1 More Window"
+msgid_plural "%1 More Windows"
+msgstr[0] "%1 Pencere Daha"
+msgstr[1] "%1 Pencere Daha"
+
+#: src/models/windowactions.cpp:225
+#, kde-format
+msgctxt "@item:inmenu %1 is a window title"
+msgid "%1 (Minimized)"
+msgstr "%1 (Küçültülmüş)"
+
+#: src/models/windowactions.cpp:253
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Move &To Current Desktop"
+msgstr "&Geçerli Masaüstüne Taşı"
+
+#: src/models/windowactions.cpp:265
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "&All Desktops"
+msgstr "&Tüm Masaüstleri"
+
+#: src/models/windowactions.cpp:282
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "&New Desktop"
+msgstr "&Yeni Masaüstü"
+
+#: src/models/windowactions.cpp:307
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Add To Current Activity"
+msgstr "Geçerli Etkinliğe Ekle"
+
+#: src/models/windowactions.cpp:316
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "All Activities"
+msgstr "Tüm Etkinlikler"
+
+#: src/models/windowactions.cpp:342
+#, kde-format
+msgctxt "@action:inmenu %1 is an activity"
+msgid "Move to %1"
+msgstr "Şuraya Taşı: %1"
+
+#: src/qml/AppMenuButton.qml:22 src/qml/AppMenuPopup.qml:178
+#, kde-format
+msgid "App Menu"
+msgstr "Uygulama Menüsü"
+
+#: src/qml/AppMenuButton.qml:34
+#, kde-format
+msgctxt "@action:button the app launcher"
+msgid "Open"
+msgstr "Aç"
+
+#: src/qml/AppMenuPopup.qml:64
+#, kde-format
+msgid "%1, %2 of %3"
+msgstr "%1, %2. öge, toplam %3"
+
+#: src/qml/AppMenuPopup.qml:71 src/qml/main.qml:310
+#, kde-format
+msgid "Starting %1"
+msgstr "%1 başlatılıyor"
+
+#: src/qml/AppMenuPopup.qml:221
+#, kde-format
+msgid "Search applications…"
+msgstr "Uygulamalarda ara…"
+
+#: src/qml/AppMenuPopup.qml:222 src/qml/settings/AppPicker.qml:50
+#, kde-format
+msgid "Search applications"
+msgstr "Uygulamalarda ara"
+
+#: src/qml/AppMenuPopup.qml:306
+#, kde-format
+msgid "Categories"
+msgstr "Kategoriler"
+
+#: src/qml/AppMenuPopup.qml:439 src/qml/settings/AppPicker.qml:66
+#, kde-format
+msgid "Applications"
+msgstr "Uygulamalar"
+
+#: src/qml/AppMenuPopup.qml:541
+#, kde-format
+msgid "No matching applications"
+msgstr "Eşleşen uygulama yok"
+
+#: src/qml/DecorationLayer.qml:347
+#, kde-format
+msgctxt "@label task progress in percent"
+msgid "%1%"
+msgstr "%%1"
+
+#: src/qml/DecorationLayer.qml:502
+#, kde-format
+msgctxt "@action:button sound of an app"
+msgid "Unmute %1"
+msgstr "%1 sesini aç"
+
+#: src/qml/DecorationLayer.qml:502
+#, kde-format
+msgctxt "@action:button sound of an app"
+msgid "Mute %1"
+msgstr "%1 sesini kapat"
+
+#: src/qml/DockItem.qml:36
+#, kde-format
+msgctxt "@info trash state"
+msgid "Empty"
+msgstr "Boş"
+
+#: src/qml/DockItem.qml:36
+#, kde-format
+msgctxt "@info trash state"
+msgid "Contains items"
+msgstr "İçinde öge var"
+
+#: src/qml/DockItem.qml:37
+#, kde-format
+msgctxt "@info state of an app in the dock"
+msgid "Pinned"
+msgstr "Sabitlenmiş"
+
+#: src/qml/DockItem.qml:38
+#, kde-format
+msgctxt "@info state of an app in the dock"
+msgid "Recently closed"
+msgstr "Yakın zamanda kapatıldı"
+
+#: src/qml/DockItem.qml:39 src/qml/PreviewThumbnail.qml:71 src/qml/main.qml:429
+#, kde-format
+msgctxt "@info state of an app in the dock"
+msgid "Active"
+msgstr "Etkin"
+
+#: src/qml/DockItem.qml:40 src/qml/PreviewThumbnail.qml:72 src/qml/main.qml:431
+#, kde-format
+msgctxt "@info state of an app in the dock"
+msgid "Minimized"
+msgstr "Küçültülmüş"
+
+#: src/qml/DockItem.qml:43
+#, kde-format
+msgid "%1 window"
+msgid_plural "%1 windows"
+msgstr[0] "%1 pencere"
+msgstr[1] "%1 pencere"
+
+#: src/qml/DockItem.qml:44
+#, kde-format
+msgctxt "@info state of an app in the dock"
+msgid "Starting"
+msgstr "Başlatılıyor"
+
+#: src/qml/DockItem.qml:45
+#, kde-format
+msgctxt "@info state of an app in the dock"
+msgid "Attention requested"
+msgstr "Dikkat çekmek istiyor"
+
+#: src/qml/DockItem.qml:47
+#, kde-format
+msgid "%1 notification"
+msgid_plural "%1 notifications"
+msgstr[0] "%1 bildirim"
+msgstr[1] "%1 bildirim"
+
+#: src/qml/DockItem.qml:49
+#, kde-format
+msgctxt "@info state of an app in the dock"
+msgid "Mention notification"
+msgstr "Bahsetme bildirimi"
+
+#: src/qml/DockItem.qml:51
+#, kde-format
+msgctxt "@info state of an app in the dock"
+msgid "Unread messages"
+msgstr "Okunmamış iletiler"
+
+#: src/qml/DockItem.qml:58 src/qml/DockItem.qml:177 src/qml/main.qml:463
+#, kde-format
+msgctxt "@info state of an app in the dock"
+msgid "Audio muted"
+msgstr "Ses kapalı"
+
+#: src/qml/DockItem.qml:58
+#, kde-format
+msgctxt "@info state of an app in the dock"
+msgid "Playing audio"
+msgstr "Ses çalıyor"
+
+#: src/qml/DockItem.qml:177 src/qml/main.qml:463
+#, kde-format
+msgid "Audio unmuted"
+msgstr "Ses açık"
+
+#: src/qml/DragGhost.qml:242
+#, kde-format
+msgctxt ""
+"@info:tooltip letting go of the dragged icon removes the app from the dock"
+msgid "Remove"
+msgstr "Kaldır"
+
+#: src/qml/MediaControls.qml:47 src/qml/SettingsDialog.qml:313
+#: src/qml/settings/PreviewPage.qml:748
+#, kde-format
+msgid "Media controls"
+msgstr "Ortam denetimleri"
+
+#: src/qml/MediaControls.qml:89
+#, kde-format
+msgctxt "@action:button sound of an app"
+msgid "Unmute application"
+msgstr "Uygulamanın sesini aç"
+
+#: src/qml/MediaControls.qml:89
+#, kde-format
+msgctxt "@action:button sound of an app"
+msgid "Mute application"
+msgstr "Uygulamanın sesini kapat"
+
+#: src/qml/MediaControls.qml:90 src/qml/main.qml:449
+#, kde-format
+msgctxt "@info:status volume in percent"
+msgid "Volume %1%"
+msgstr "Ses düzeyi: %%1"
+
+#: src/qml/MediaControls.qml:168
+#, kde-format
+msgid "Volume of the application"
+msgstr "Uygulamanın ses düzeyi"
+
+#: src/qml/MediaControls.qml:201 src/qml/MediaControls.qml:507
+#, kde-format
+msgctxt "@label volume in percent"
+msgid "%1%"
+msgstr "%%1"
+
+#: src/qml/MediaControls.qml:259
+#, kde-format
+msgctxt "@action:button media player"
+msgid "Previous player"
+msgstr "Önceki oynatıcı"
+
+#: src/qml/MediaControls.qml:263
+#, kde-format
+msgctxt "@label shown player / number of players"
+msgid "%1/%2"
+msgstr "%1/%2"
+
+#: src/qml/MediaControls.qml:273
+#, kde-format
+msgctxt "@action:button media player"
+msgid "Next player"
+msgstr "Sonraki oynatıcı"
+
+#: src/qml/MediaControls.qml:314
+#, kde-format
+msgid "Position in the track"
+msgstr "Parçadaki konum"
+
+#: src/qml/MediaControls.qml:358
+#, kde-format
+msgctxt "@action:button media player"
+msgid "Previous track"
+msgstr "Önceki parça"
+
+#: src/qml/MediaControls.qml:365
+#, kde-format
+msgid "Back 10 seconds"
+msgstr "10 saniye geri"
+
+#: src/qml/MediaControls.qml:374
+#, kde-format
+msgctxt "@action:button media player"
+msgid "Pause"
+msgstr "Duraklat"
+
+#: src/qml/MediaControls.qml:374
+#, kde-format
+msgctxt "@action:button media player"
+msgid "Play"
+msgstr "Oynat"
+
+#: src/qml/MediaControls.qml:381
+#, kde-format
+msgid "Forward 10 seconds"
+msgstr "10 saniye ileri"
+
+#: src/qml/MediaControls.qml:389
+#, kde-format
+msgctxt "@action:button media player"
+msgid "Next track"
+msgstr "Sonraki parça"
+
+#: src/qml/PreviewPopup.qml:48
+#, kde-format
+msgid "Preview for %2, %1 window"
+msgid_plural "Preview for %2, %1 windows"
+msgstr[0] "%2 ön izlemesi, %1 pencere"
+msgstr[1] "%2 ön izlemesi, %1 pencere"
+
+#: src/qml/PreviewPopup.qml:48
+#, kde-format
+msgid "Media controls for %1"
+msgstr "%1 ortam denetimleri"
+
+#: src/qml/PreviewPopup.qml:318
+#, kde-format
+msgid "Preview for %1"
+msgstr "%1 ön izlemesi"
+
+#: src/qml/PreviewThumbnail.qml:261
+#, kde-format
+msgctxt "@action:button window"
+msgid "Close %1"
+msgstr "Kapat: %1"
+
+#: src/qml/SettingsDialog.qml:21
+#, kde-format
+msgctxt "@title:window"
+msgid "Settings"
+msgstr "Ayarlar"
+
+#: src/qml/SettingsDialog.qml:55
+#, kde-format
+msgctxt "search keywords"
+msgid ""
+"position, place, corner, side, hide, show, color, colour, background, pill, "
+"circle, size, font, weight, bold, alignment, style"
+msgstr ""
+"konum, yer, köşe, kenar, gizle, göster, renk, arka plan, kapsül, hap, daire, "
+"boyut, yazı tipi, font, kalınlık, kalın, hizalama, stil"
+
+#: src/qml/SettingsDialog.qml:67 src/qml/settings/ItemsPage.qml:20
+#, kde-format
+msgid "Dock Items"
+msgstr "Rıhtım Ögeleri"
+
+#: src/qml/SettingsDialog.qml:72
+#, kde-format
+msgid "Pinned apps"
+msgstr "Sabitlenmiş uygulamalar"
+
+#: src/qml/SettingsDialog.qml:72 src/qml/settings/ItemsPage.qml:234
+#, kde-format
+msgid "Pin an app…"
+msgstr "Uygulama sabitle…"
+
+#: src/qml/SettingsDialog.qml:73
+#, kde-format
+msgctxt "search keywords"
+msgid "add app, pin, unpin, remove, reorder, launchers, favorites, order"
+msgstr ""
+"uygulama ekle, sabitle, sabitlemeyi kaldır, kaldır, yeniden sırala, "
+"başlatıcılar, sık kullanılanlar, sıra"
+
+#: src/qml/SettingsDialog.qml:74 src/qml/settings/ItemsPage.qml:48
+#: src/qml/settings/ItemsStage.qml:54
+#, kde-format
+msgid "App menu"
+msgstr "Uygulama menüsü"
+
+#: src/qml/SettingsDialog.qml:75
+#, kde-format
+msgid "App menu button"
+msgstr "Uygulama menüsü düğmesi"
+
+#: src/qml/SettingsDialog.qml:75
+#, kde-format
+msgctxt "@option:radio place of the app menu button"
+msgid "Off"
+msgstr "Kapalı"
+
+#: src/qml/SettingsDialog.qml:75
+#, kde-format
+msgctxt "@option:radio place of the app menu button"
+msgid "At the start"
+msgstr "Başta"
+
+#: src/qml/SettingsDialog.qml:75
+#, kde-format
+msgctxt "@option:radio place of the app menu button"
+msgid "At the end"
+msgstr "Sonda"
+
+#: src/qml/SettingsDialog.qml:76
+#, kde-format
+msgctxt "search keywords"
+msgid "launcher, start menu, application launcher, app drawer, search apps"
+msgstr ""
+"başlatıcı, başlat menüsü, uygulama başlatıcısı, uygulama çekmecesi, uygulama "
+"ara"
+
+#: src/qml/SettingsDialog.qml:77 src/qml/settings/ItemsPage.qml:33
+#: src/qml/settings/ItemsPage.qml:50 src/qml/settings/ItemsPage.qml:279
+#, kde-format
+msgid "Recent apps"
+msgstr "Son kullanılan uygulamalar"
+
+#: src/qml/SettingsDialog.qml:78
+#, kde-format
+msgid "Keep recently closed apps"
+msgstr "Son kapatılan uygulamaları tut"
+
+#: src/qml/SettingsDialog.qml:78 src/qml/SettingsDialog.qml:83
+#: src/qml/SettingsDialog.qml:88 src/qml/settings/ItemsStage.qml:382
+#, kde-format
+msgid "Items in the dock"
+msgstr "Rıhtımdaki ögeler"
+
+#: src/qml/SettingsDialog.qml:79
+#, kde-format
+msgctxt "search keywords"
+msgid "recent, history, closed, quit, reopen"
+msgstr "son kullanılan, geçmiş, kapatılan, kapanan, çık, yeniden aç"
+
+#: src/qml/SettingsDialog.qml:80 src/qml/settings/ItemsPage.qml:36
+#: src/qml/settings/ItemsPage.qml:71 src/qml/settings/ItemsPage.qml:288
+#, kde-format
+msgid "Number of recent apps"
+msgstr "Son kullanılan uygulama sayısı"
+
+#: src/qml/SettingsDialog.qml:81
+#, kde-format
+msgid "Number of closed apps"
+msgstr "Kapatılan uygulama sayısı"
+
+#: src/qml/SettingsDialog.qml:81
+#, kde-format
+msgctxt "search keywords"
+msgid "recent, how many, count, limit"
+msgstr "son kullanılan, kaç tane, sayı, adet, sınır"
+
+#: src/qml/SettingsDialog.qml:82 src/qml/settings/ExcludedApps.qml:16
+#: src/qml/settings/ItemsPage.qml:37
+#, kde-format
+msgid "Apps not to keep"
+msgstr "Tutulmayacak uygulamalar"
+
+#: src/qml/SettingsDialog.qml:83
+#, kde-format
+msgctxt "search keywords"
+msgid "recent, exclude, ignore, never, blacklist"
+msgstr "son kullanılan, dışla, hariç tut, yok say, asla, hiç, kara liste"
+
+#: src/qml/SettingsDialog.qml:84 src/qml/settings/ItemsPage.qml:52
+#, kde-format
+msgctxt "@label an app that plays media"
+msgid "Players"
+msgstr "Oynatıcılar"
+
+#: src/qml/SettingsDialog.qml:85
+#, kde-format
+msgid "Background players"
+msgstr "Arka plan oynatıcıları"
+
+#: src/qml/SettingsDialog.qml:86
+#, kde-format
+msgctxt "search keywords"
+msgid ""
+"sound, audio, music, tray, closed, minimized, window, playing, temporary icon"
+msgstr ""
+"ses, müzik, tepsi, kapalı, küçültülmüş, pencere, çalan, oynatılan, geçici "
+"simge"
+
+#: src/qml/SettingsDialog.qml:87 src/qml/settings/ItemsPage.qml:54
+#: src/qml/settings/ItemsStage.qml:47
+#, kde-format
+msgid "Trash"
+msgstr "Çöp Kutusu"
+
+#: src/qml/SettingsDialog.qml:88
+#, kde-format
+msgid "Show Trash in the dock"
+msgstr "Çöp Kutusunu rıhtımda göster"
+
+#: src/qml/SettingsDialog.qml:88
+#, kde-format
+msgid "Trash position"
+msgstr "Çöp Kutusu konumu"
+
+#: src/qml/SettingsDialog.qml:89
+#, kde-format
+msgctxt "search keywords"
+msgid ""
+"recycle bin, wastebasket, rubbish, delete files, drop, move, order, place"
+msgstr "çöp, geri dönüşüm kutusu, dosya sil, bırak, taşı, sıra, yer"
+
+#: src/qml/SettingsDialog.qml:90 src/qml/settings/ItemsPage.qml:337
+#: src/qml/settings/ItemsStage.qml:451
+#, kde-format
+msgid "Divider after pinned apps"
+msgstr "Sabitlenmiş uygulamalardan sonraki ayırıcı"
+
+#: src/qml/SettingsDialog.qml:91
+#, kde-format
+msgid "Separate pinned and running apps"
+msgstr "Sabitlenmiş ve çalışan uygulamaları ayır"
+
+#: src/qml/SettingsDialog.qml:91
+#, kde-format
+msgid "Apps that are only running follow after a divider"
+msgstr "Yalnızca çalışmakta olan uygulamalar bir ayırıcıdan sonra gelir"
+
+#: src/qml/SettingsDialog.qml:91 src/qml/SettingsDialog.qml:94
+#: src/qml/SettingsDialog.qml:96 src/qml/SettingsDialog.qml:98
+#: src/qml/settings/ItemsPage.qml:34 src/qml/settings/ItemsPage.qml:326
+#: src/qml/settings/ItemsPage.qml:330
+#, kde-format
+msgid "Dividers"
+msgstr "Ayırıcılar"
+
+#: src/qml/SettingsDialog.qml:92
+#, kde-format
+msgctxt "search keywords"
+msgid "launchers, favorites, separator, line, section"
+msgstr "başlatıcılar, sık kullanılanlar, ayırıcı, ayraç, çizgi, bölüm"
+
+#: src/qml/SettingsDialog.qml:93 src/qml/settings/ItemsPage.qml:358
+#: src/qml/settings/ItemsStage.qml:451
+#, kde-format
+msgid "Divider before the end"
+msgstr "Sondan önceki ayırıcı"
+
+#: src/qml/SettingsDialog.qml:94
+#, kde-format
+msgctxt "search keywords"
+msgid "trash, separator, line, section"
+msgstr "çöp, ayırıcı, ayraç, çizgi, bölüm"
+
+#: src/qml/SettingsDialog.qml:95 src/qml/settings/ItemsPage.qml:39
+#: src/qml/settings/ItemsPage.qml:73 src/qml/settings/ItemsStage.qml:337
+#, kde-format
+msgid "Space around dividers"
+msgstr "Ayırıcıların çevresindeki boşluk"
+
+#: src/qml/SettingsDialog.qml:96
+#, kde-format
+msgctxt "search keywords"
+msgid "separator, margin, gap, distance, padding"
+msgstr "ayırıcı, ayraç, kenar boşluğu, boşluk, aralık, uzaklık, dolgu"
+
+#: src/qml/SettingsDialog.qml:97 src/qml/settings/ItemsPage.qml:38
+#: src/qml/settings/ItemsPage.qml:380
+#, kde-format
+msgid "Set each divider separately"
+msgstr "Her ayırıcıyı ayrı ayarla"
+
+#: src/qml/SettingsDialog.qml:98
+#, kde-format
+msgctxt "search keywords"
+msgid "separator, margin, gap, individual"
+msgstr "ayırıcı, ayraç, kenar boşluğu, boşluk, ayrı ayrı, tek tek"
+
+#: src/qml/SettingsDialog.qml:103 src/qml/settings/MenuPage.qml:16
+#, kde-format
+msgid "Right-Click Menu"
+msgstr "Sağ Tık Menüsü"
+
+#: src/qml/SettingsDialog.qml:108 src/qml/settings/MenuPage.qml:24
+#: src/qml/settings/MenuStage.qml:332
+#, kde-format
+msgid "Groups in the menu"
+msgstr "Menüdeki gruplar"
+
+#: src/qml/SettingsDialog.qml:109 src/qml/settings/MenuPage.qml:145
+#: src/qml/settings/MenuPage.qml:158
+#, kde-format
+msgid "Show in the menu"
+msgstr "Menüde göster"
+
+#: src/qml/SettingsDialog.qml:109
+#, kde-format
+msgctxt "@title:group menu entries"
+msgid "Windows"
+msgstr "Pencereler"
+
+#: src/qml/SettingsDialog.qml:109
+#, kde-format
+msgctxt "@title:group menu entries"
+msgid "Recent Files"
+msgstr "Son Kullanılan Dosyalar"
+
+#: src/qml/SettingsDialog.qml:109
+#, kde-format
+msgctxt "@title:group menu entries"
+msgid "Sound"
+msgstr "Ses"
+
+#: src/qml/SettingsDialog.qml:109
+#, kde-format
+msgctxt "@title:group menu entries"
+msgid "Notifications"
+msgstr "Bildirimler"
+
+#: src/qml/SettingsDialog.qml:109
+#, kde-format
+msgctxt "@title:group menu entries"
+msgid "Close"
+msgstr "Kapat"
+
+#: src/qml/SettingsDialog.qml:110
+#, kde-format
+msgctxt "search keywords"
+msgid ""
+"context menu, right click, popup, reorder, order, remove, hide, mute, pin, "
+"jump list"
+msgstr ""
+"bağlam menüsü, sağ tık, açılır menü, yeniden sırala, sıra, kaldır, gizle, "
+"sesi kapat, sabitle, atlama listesi"
+
+#: src/qml/SettingsDialog.qml:111 src/qml/settings/MenuEntries.qml:30
+#: src/qml/settings/MenuPage.qml:27
+#, kde-format
+msgctxt "@title:group menu entries"
+msgid "Entries"
+msgstr "Girdiler"
+
+#: src/qml/SettingsDialog.qml:112 src/qml/settings/MenuEntries.qml:122
+#, kde-format
+msgctxt "@option where a menu entry is: in the submenu More"
+msgid "Under More"
+msgstr "“Daha Fazla” altında"
+
+#: src/qml/SettingsDialog.qml:112 src/qml/settings/MenuEntries.qml:121
+#, kde-format
+msgctxt "@option where a menu entry is"
+msgid "In the menu itself"
+msgstr "Menünün kendisinde"
+
+#: src/qml/SettingsDialog.qml:113
+#, kde-format
+msgctxt "search keywords"
+msgid ""
+"context menu, move, resize, maximize, minimize, keep above, keep below, "
+"fullscreen, titlebar, screencast, new window, desktop, activities"
+msgstr ""
+"bağlam menüsü, taşı, yeniden boyutlandır, ekranı kapla, simge durumuna "
+"küçült, üzerinde tut, altında tut, tam ekran, başlık çubuğu, ekran yayını, "
+"yeni pencere, masaüstü, etkinlikler"
+
+#: src/qml/SettingsDialog.qml:114 src/qml/settings/MenuPage.qml:28
+#: src/qml/settings/MenuPage.qml:37 src/qml/settings/MenuPage.qml:77
+#, kde-format
+msgid "Number of recent files"
+msgstr "Son kullanılan dosya sayısı"
+
+#: src/qml/SettingsDialog.qml:115
+#, kde-format
+msgctxt "search keywords"
+msgid "documents, history, last opened, how many"
+msgstr "belgeler, geçmiş, son açılan, kaç tane"
+
+#: src/qml/SettingsDialog.qml:116
+#, kde-format
+msgid "Your own entries"
+msgstr "Kendi girdileriniz"
+
+#: src/qml/SettingsDialog.qml:116 src/qml/settings/MenuPage.qml:204
+#, kde-format
+msgid "Add an entry..."
+msgstr "Girdi ekle..."
+
+#: src/qml/SettingsDialog.qml:117
+#, kde-format
+msgctxt "search keywords"
+msgid "custom, command, script, run, launch, action, process id, app id"
+msgstr ""
+"özel, komut, betik, çalıştır, başlat, eylem, süreç kimliği, uygulama "
+"kimliği, pid"
+
+#: src/qml/SettingsDialog.qml:118 src/qml/settings/MenuPage.qml:116
+#: src/qml/settings/MenuPage.qml:121
+#, kde-format
+msgctxt "@title:group menu to start from, a preset"
+msgid "Start from"
+msgstr "Başlangıç noktası"
+
+#: src/qml/SettingsDialog.qml:119
+#, kde-format
+msgctxt "search keywords"
+msgid "preset, short, simple, plasma, task manager, reset"
+msgstr "ön ayar, kısa, yalın, basit, plasma, görev yöneticisi, sıfırla"
+
+#: src/qml/SettingsDialog.qml:124 src/qml/settings/IconsPage.qml:15
+#, kde-format
+msgid "Size & Zoom"
+msgstr "Boyut ve Yakınlaştırma"
+
+#: src/qml/SettingsDialog.qml:129 src/qml/settings/IconsPage.qml:56
+#: src/qml/settings/IconsPage.qml:678
+#, kde-format
+msgid "Icon size"
+msgstr "Simge boyutu"
+
+#: src/qml/SettingsDialog.qml:129
+#, kde-format
+msgctxt "search keywords"
+msgid "bigger, smaller, large, small, dock size, height"
+msgstr "daha büyük, daha küçük, büyük, küçük, rıhtım boyutu, yükseklik"
+
+#: src/qml/SettingsDialog.qml:130 src/qml/settings/IconsPage.qml:57
+#: src/qml/settings/IconsPage.qml:718
+#, kde-format
+msgid "Icon spacing"
+msgstr "Simge aralığı"
+
+#: src/qml/SettingsDialog.qml:130
+#, kde-format
+msgctxt "search keywords"
+msgid "gap, distance, padding, between icons"
+msgstr "boşluk, uzaklık, dolgu, simgeler arası"
+
+#: src/qml/SettingsDialog.qml:131 src/qml/settings/IconsPage.qml:1111
+#: src/qml/settings/IconsPage.qml:1115
+#, kde-format
+msgid "Too many icons"
+msgstr "Simge sayısı fazlaysa"
+
+#: src/qml/SettingsDialog.qml:132 src/qml/settings/IconsPage.qml:1134
+#, kde-format
+msgctxt "@option:radio icons when there are too many"
+msgid "Keep their size"
+msgstr "Boyutlarını koru"
+
+#: src/qml/SettingsDialog.qml:132 src/qml/settings/IconsPage.qml:1120
+#, kde-format
+msgctxt "@option:radio icons when there are too many"
+msgid "Shrink to fit the screen"
+msgstr "Ekrana sığacak kadar küçült"
+
+#: src/qml/SettingsDialog.qml:133
+#, kde-format
+msgctxt "search keywords"
+msgid "full, crowded, long, overflow, cut off, automatic icon size"
+msgstr "dolu, kalabalık, uzun, taşma, sığmıyor, kesik, otomatik simge boyutu"
+
+#: src/qml/SettingsDialog.qml:134 src/qml/settings/IconsPage.qml:26
+#: src/qml/settings/IconsPage.qml:58 src/qml/settings/IconsPage.qml:757
+#, kde-format
+msgid "Zoom factor"
+msgstr "Yakınlaştırma çarpanı"
+
+#: src/qml/SettingsDialog.qml:134
+#, kde-format
+msgctxt "search keywords"
+msgid "magnification, magnify, hover, enlarge"
+msgstr "büyütme, büyüt, büyüteç, üzerine gelme, zum"
+
+#: src/qml/SettingsDialog.qml:135 src/qml/settings/IconsPage.qml:1001
+#: src/qml/settings/IconsPage.qml:1006
+#, kde-format
+msgid "Zoom style"
+msgstr "Yakınlaştırma stili"
+
+#: src/qml/SettingsDialog.qml:136 src/qml/settings/IconsPage.qml:1011
+#, kde-format
+msgid "Neighbors move aside"
+msgstr "Komşular yana kayar"
+
+#: src/qml/SettingsDialog.qml:136 src/qml/settings/IconsPage.qml:1026
+#, kde-format
+msgid "Icons overlap"
+msgstr "Simgeler üst üste biner"
+
+#: src/qml/SettingsDialog.qml:136
+#, kde-format
+msgctxt "search keywords"
+msgid "parabolic, in place, magnification"
+msgstr "parabolik, yerinde, büyütme, zum"
+
+#: src/qml/SettingsDialog.qml:137 src/qml/settings/IconsPage.qml:26
+#: src/qml/settings/IconsPage.qml:59 src/qml/settings/IconsPage.qml:799
+#, kde-format
+msgid "Zoom spread"
+msgstr "Yakınlaştırma yayılımı"
+
+#: src/qml/SettingsDialog.qml:138
+#, kde-format
+msgctxt "search keywords"
+msgid "curve, wave, width, reach, range, neighbors, narrow, wide"
+msgstr "eğri, dalga, genişlik, erim, menzil, komşular, dar, geniş"
+
+#: src/qml/SettingsDialog.qml:139 src/qml/settings/IconsPage.qml:1042
+#: src/qml/settings/IconsPage.qml:1047
+#, kde-format
+msgid "Zoom animation"
+msgstr "Yakınlaştırma canlandırması"
+
+#: src/qml/SettingsDialog.qml:140 src/qml/settings/IconsPage.qml:1052
+#, kde-format
+msgctxt "@option:radio zoom animation"
+msgid "Natural"
+msgstr "Doğal"
+
+#: src/qml/SettingsDialog.qml:140 src/qml/settings/IconsPage.qml:1057
+#, kde-format
+msgctxt "@option:radio zoom animation"
+msgid "Quick"
+msgstr "Hızlı"
+
+#: src/qml/SettingsDialog.qml:140 src/qml/settings/IconsPage.qml:1061
+#, kde-format
+msgctxt "@option:radio zoom animation"
+msgid "Relaxed"
+msgstr "Sakin"
+
+#: src/qml/SettingsDialog.qml:140 src/qml/settings/IconsPage.qml:1065
+#, kde-format
+msgctxt "@option:radio zoom animation"
+msgid "Instant"
+msgstr "Anında"
+
+#: src/qml/SettingsDialog.qml:140 src/qml/settings/IconsPage.qml:1069
+#, kde-format
+msgctxt "@option:radio zoom animation"
+msgid "Custom"
+msgstr "Özel"
+
+#: src/qml/SettingsDialog.qml:140 src/qml/settings/IconsPage.qml:60
+#: src/qml/settings/ZoomCurveEditor.qml:713
+#, kde-format
+msgid "Zoom-in duration"
+msgstr "Yakınlaşma süresi"
+
+#: src/qml/SettingsDialog.qml:141 src/qml/settings/IconsPage.qml:61
+#: src/qml/settings/ZoomCurveEditor.qml:775
+#, kde-format
+msgid "Zoom-out duration"
+msgstr "Uzaklaşma süresi"
+
+#: src/qml/SettingsDialog.qml:141 src/qml/settings/IconsPage.qml:62
+#: src/qml/settings/ZoomCurveEditor.qml:756
+#, kde-format
+msgid "Follow delay"
+msgstr "İzleme gecikmesi"
+
+#: src/qml/SettingsDialog.qml:141
+#, kde-format
+msgctxt "search keywords"
+msgid ""
+"speed, fast, slow, easing, curve, glide, smooth, follow the pointer, lag, "
+"trail"
+msgstr ""
+"hız, hızlı, yavaş, yumuşatma, eğri, süzülme, akıcı, işaretçiyi izle, "
+"gecikme, iz"
+
+#: src/qml/SettingsDialog.qml:146 src/qml/settings/LayoutPage.qml:14
+#, kde-format
+msgctxt "@title page of settings, noun"
+msgid "Position"
+msgstr "Konum"
+
+#: src/qml/SettingsDialog.qml:151 src/qml/SettingsDialog.qml:269
+#: src/qml/settings/BehaviorPage.qml:2233 src/qml/settings/LayoutPage.qml:143
+#: src/qml/settings/LayoutPage.qml:1199
+#, kde-format
+msgid "Screen edge"
+msgstr "Ekran kenarı"
+
+#: src/qml/SettingsDialog.qml:152 src/qml/settings/LayoutPage.qml:22
+#, kde-format
+msgctxt "@option:radio screen edge"
+msgid "Top"
+msgstr "Üst"
+
+#: src/qml/SettingsDialog.qml:152 src/qml/settings/LayoutPage.qml:23
+#, kde-format
+msgctxt "@option:radio screen edge"
+msgid "Bottom"
+msgstr "Alt"
+
+#: src/qml/SettingsDialog.qml:152 src/qml/settings/LayoutPage.qml:24
+#, kde-format
+msgctxt "@option:radio screen edge"
+msgid "Left"
+msgstr "Sol"
+
+#: src/qml/SettingsDialog.qml:152 src/qml/settings/LayoutPage.qml:25
+#, kde-format
+msgctxt "@option:radio screen edge"
+msgid "Right"
+msgstr "Sağ"
+
+#: src/qml/SettingsDialog.qml:153
+#, kde-format
+msgctxt "search keywords"
+msgid "side, location, place, move, orientation, vertical, horizontal"
+msgstr "kenar, konum, yer, taşı, yön, dikey, yatay"
+
+#: src/qml/SettingsDialog.qml:154 src/qml/settings/LayoutPage.qml:979
+#: src/qml/settings/LayoutPage.qml:1027
+#, kde-format
+msgctxt "@label the dock keeps a gap to the screen edge"
+msgid "Floating"
+msgstr "Yüzer"
+
+#: src/qml/SettingsDialog.qml:154
+#, kde-format
+msgctxt "search keywords"
+msgid "attached, detached, lift, hover"
+msgstr "bitişik, ayrık, yükselt, yüzen, havada"
+
+#: src/qml/SettingsDialog.qml:155 src/qml/settings/LayoutPage.qml:55
+#: src/qml/settings/LayoutPage.qml:884
+#, kde-format
+msgid "Floating margin"
+msgstr "Yüzer kenar boşluğu"
+
+#: src/qml/SettingsDialog.qml:155
+#, kde-format
+msgctxt "search keywords"
+msgid "gap, distance, offset, lift"
+msgstr "boşluk, uzaklık, mesafe, kaydırma, yükselt"
+
+#: src/qml/SettingsDialog.qml:156 src/qml/settings/LayoutPage.qml:1187
+#: src/qml/settings/LayoutPage.qml:1193
+#, kde-format
+msgid "Measure gap from"
+msgstr "Boşluğun ölçüldüğü yer"
+
+#: src/qml/SettingsDialog.qml:157 src/qml/settings/LayoutPage.qml:1203
+#, kde-format
+msgid "Ignores panels"
+msgstr "Panelleri yok sayar"
+
+#: src/qml/SettingsDialog.qml:157 src/qml/settings/LayoutPage.qml:1203
+#, kde-format
+msgid "Shares the edge with panels"
+msgstr "Kenarı panellerle paylaşır"
+
+#: src/qml/SettingsDialog.qml:157 src/qml/settings/LayoutPage.qml:1222
+#, kde-format
+msgid "Keeps clear of an always-visible panel"
+msgstr "Her zaman görünür panele yer bırakır"
+
+#: src/qml/SettingsDialog.qml:158
+#, kde-format
+msgctxt "search keywords"
+msgid "taskbar, margin"
+msgstr "görev çubuğu, kenar boşluğu"
+
+#: src/qml/SettingsDialog.qml:163 src/qml/settings/PanelStylePage.qml:15
+#, kde-format
+msgctxt "@title page of settings, noun"
+msgid "Look"
+msgstr "Görünüş"
+
+#: src/qml/SettingsDialog.qml:168 src/qml/settings/PanelStylePage.qml:591
+#, kde-format
+msgctxt "@title:group background of the dock"
+msgid "Material"
+msgstr "Malzeme"
+
+#: src/qml/SettingsDialog.qml:168 src/qml/settings/PanelStylePage.qml:44
+#: src/qml/settings/PanelStylePage.qml:595
+#, kde-format
+msgctxt "@title:group background of the dock"
+msgid "Style"
+msgstr "Stil"
+
+#: src/qml/SettingsDialog.qml:169 src/qml/settings/PanelStylePage.qml:600
+#, kde-format
+msgctxt "@option:radio material of the dock"
+msgid "Match Plasma"
+msgstr "Plasma ile uyumlu"
+
+#: src/qml/SettingsDialog.qml:169
+#, kde-format
+msgid "Smooth blur, like the Plasma panel"
+msgstr "Plasma paneli gibi pürüzsüz bulanıklık"
+
+#: src/qml/SettingsDialog.qml:169 src/qml/settings/PanelStylePage.qml:605
+#, kde-format
+msgctxt "@option:radio material of the dock"
+msgid "Transparent"
+msgstr "Saydam"
+
+#: src/qml/SettingsDialog.qml:169 src/qml/settings/PanelStylePage.qml:606
+#, kde-format
+msgid "Only the icons"
+msgstr "Yalnızca simgeler"
+
+#: src/qml/SettingsDialog.qml:170 src/qml/settings/PanelStylePage.qml:610
+#, kde-format
+msgctxt "@option:radio material of the dock"
+msgid "Tinted"
+msgstr "Renkli"
+
+#: src/qml/SettingsDialog.qml:170 src/qml/settings/PanelStylePage.qml:611
+#, kde-format
+msgid "Colored glass without blur"
+msgstr "Bulanıklığı olmayan renkli cam"
+
+#: src/qml/SettingsDialog.qml:170 src/qml/SettingsDialog.qml:175
+#: src/qml/settings/PanelStylePage.qml:615
+#, kde-format
+msgctxt "@option:radio material of the dock"
+msgid "Acrylic"
+msgstr "Akrilik"
+
+#: src/qml/SettingsDialog.qml:170
+#, kde-format
+msgid "Blur with a fine grain"
+msgstr "İnce grenli bulanıklık"
+
+#: src/qml/SettingsDialog.qml:171 src/qml/SettingsDialog.qml:177
+#: src/qml/settings/PanelStylePage.qml:620
+#, kde-format
+msgid "Liquid Glass"
+msgstr "Liquid Glass"
+
+#: src/qml/SettingsDialog.qml:171 src/qml/settings/PanelStylePage.qml:622
+#, kde-format
+msgid "Bends what is behind"
+msgstr "Arkasındakini büker"
+
+#: src/qml/SettingsDialog.qml:172
+#, kde-format
+msgctxt "search keywords"
+msgid "panel style, background, theme, translucent, frosted, appearance"
+msgstr "panel stili, arka plan, tema, yarısaydam, buzlu, görünüm, görünüş"
+
+#: src/qml/SettingsDialog.qml:173
+#, kde-format
+msgctxt "search keywords"
+msgid "refraction, refract, lens, macOS"
+msgstr "kırılma, ışık kırılması, mercek, lens, macOS, sıvı cam"
+
+#: src/qml/SettingsDialog.qml:174 src/qml/settings/PanelStylePage.qml:29
+#: src/qml/settings/PanelStylePage.qml:49
+#: src/qml/settings/PanelStylePage.qml:648
+#, kde-format
+msgctxt "@label strength of the blur, noun"
+msgid "Blur"
+msgstr "Bulanıklık"
+
+#: src/qml/SettingsDialog.qml:175
+#, kde-format
+msgctxt "search keywords"
+msgid "blur, frost, frosted, clear, sharp, see-through, glass"
+msgstr "bulanıklık, bulanık, buzlu, net, keskin, saydam, cam"
+
+#: src/qml/SettingsDialog.qml:176 src/qml/settings/PanelStylePage.qml:32
+#: src/qml/settings/PanelStylePage.qml:50
+#: src/qml/settings/PanelStylePage.qml:637
+#, kde-format
+msgctxt "@label how much the glass scatters light"
+msgid "Diffusion"
+msgstr "Işık dağılımı"
+
+#: src/qml/SettingsDialog.qml:177
+#, kde-format
+msgctxt "search keywords"
+msgid "blur, diffuse, frost, frosted, clear, glass"
+msgstr "bulanıklık, dağıtma, yayma, buzlu, net, cam"
+
+#: src/qml/SettingsDialog.qml:178 src/qml/settings/PanelStylePage.qml:25
+#: src/qml/settings/PanelStylePage.qml:303
+#, kde-format
+msgid "Corner radius"
+msgstr "Köşe yarıçapı"
+
+#: src/qml/SettingsDialog.qml:178
+#, kde-format
+msgctxt "search keywords"
+msgid "rounded, round, square, shape"
+msgstr "yuvarlatılmış, yuvarlak, köşeli, kare, biçim"
+
+#: src/qml/SettingsDialog.qml:179 src/qml/settings/PanelStylePage.qml:27
+#: src/qml/settings/PanelStylePage.qml:48
+#: src/qml/settings/PanelStylePage.qml:664
+#: src/qml/settings/PanelStylePage.qml:671
+#, kde-format
+msgid "Opacity"
+msgstr "Matlık"
+
+#: src/qml/SettingsDialog.qml:180
+#, kde-format
+msgctxt "search keywords"
+msgid ""
+"transparent, transparency, translucent, see-through, alpha, solid, clear"
+msgstr ""
+"saydam, saydamlık, yarısaydam, şeffaf, şeffaflık, opaklık, alfa, mat, net"
+
+#: src/qml/SettingsDialog.qml:181 src/qml/settings/PanelStylePage.qml:57
+#: src/qml/settings/PanelStylePage.qml:707
+#: src/qml/settings/PanelStylePage.qml:713
+#, kde-format
+msgid "Panel color"
+msgstr "Panel rengi"
+
+#: src/qml/SettingsDialog.qml:182 src/qml/settings/PanelStylePage.qml:713
+#, kde-format
+msgid "Tint color"
+msgstr "Cam rengi"
+
+#: src/qml/SettingsDialog.qml:182
+#, kde-format
+msgid "Use system color"
+msgstr "Sistem rengini kullan"
+
+#: src/qml/SettingsDialog.qml:182 src/qml/SettingsDialog.qml:239
+#, kde-format
+msgid "Use accent color"
+msgstr "Vurgu rengini kullan"
+
+#: src/qml/SettingsDialog.qml:182
+#, kde-format
+msgctxt "search keywords"
+msgid "system, accent, colour, background, dark, light"
+msgstr "sistem, vurgu, renk, arka plan, koyu, açık"
+
+#: src/qml/SettingsDialog.qml:183 src/qml/settings/PanelStylePage.qml:797
+#, kde-format
+msgctxt "@title:group outline of the dock, noun"
+msgid "Border"
+msgstr "Kenarlık"
+
+#: src/qml/SettingsDialog.qml:183 src/qml/settings/PanelStylePage.qml:46
+#: src/qml/settings/PanelStylePage.qml:51
+#: src/qml/settings/PanelStylePage.qml:802
+#, kde-format
+msgid "Panel border"
+msgstr "Panel kenarlığı"
+
+#: src/qml/SettingsDialog.qml:184 src/qml/settings/PanelStylePage.qml:812
+#, kde-format
+msgctxt "@option:radio panel border"
+msgid "Outline"
+msgstr "Ana hat"
+
+#: src/qml/SettingsDialog.qml:184
+#, kde-format
+msgctxt "search keywords"
+msgid "frame, line, stroke, edge, contour"
+msgstr "çerçeve, çizgi, kontur, kenar, dış hat, dış çizgi"
+
+#: src/qml/SettingsDialog.qml:185 src/qml/settings/PanelStylePage.qml:35
+#: src/qml/settings/PanelStylePage.qml:52
+#: src/qml/settings/PanelStylePage.qml:357
+#, kde-format
+msgid "Border width"
+msgstr "Kenarlık kalınlığı"
+
+#: src/qml/SettingsDialog.qml:185
+#, kde-format
+msgctxt "search keywords"
+msgid "outline, stroke, thickness, thick, thin, frame"
+msgstr "ana hat, dış çizgi, kontur, kalınlık, kalın, ince, çerçeve"
+
+#: src/qml/SettingsDialog.qml:186 src/qml/settings/PanelStylePage.qml:53
+#: src/qml/settings/PanelStylePage.qml:824
+#: src/qml/settings/PanelStylePage.qml:830
+#, kde-format
+msgid "Border color"
+msgstr "Kenarlık rengi"
+
+#: src/qml/SettingsDialog.qml:187
+#, kde-format
+msgctxt "search keywords"
+msgid ""
+"outline, stroke, colour, accent, system, header, custom, transparent, alpha, "
+"frame"
+msgstr ""
+"ana hat, dış çizgi, kontur, renk, vurgu, sistem, üst bilgi, özel, saydam, "
+"alfa, çerçeve"
+
+#: src/qml/SettingsDialog.qml:188 src/qml/settings/PanelStylePage.qml:37
+#: src/qml/settings/PanelStylePage.qml:995
+#, kde-format
+msgid "Active window icon opacity"
+msgstr "Etkin pencere simgesi matlığı"
+
+#: src/qml/SettingsDialog.qml:189 src/qml/SettingsDialog.qml:191
+#: src/qml/SettingsDialog.qml:193 src/qml/settings/PanelStylePage.qml:986
+#, kde-format
+msgctxt "@label how strongly the icons are drawn"
+msgid "Icon presence"
+msgstr "Simge belirginliği"
+
+#: src/qml/SettingsDialog.qml:189 src/qml/SettingsDialog.qml:193
+#, kde-format
+msgctxt "search keywords"
+msgid "transparent, transparency, fade, dim"
+msgstr "saydam, saydamlık, şeffaf, soldur, soluklaştır"
+
+#: src/qml/SettingsDialog.qml:190 src/qml/settings/PanelStylePage.qml:38
+#: src/qml/settings/PanelStylePage.qml:1003
+#, kde-format
+msgid "Inactive window and launcher icon opacity"
+msgstr "Etkin olmayan pencere ve başlatıcı simgesi matlığı"
+
+#: src/qml/SettingsDialog.qml:191
+#, kde-format
+msgctxt "search keywords"
+msgid "transparent, transparency, fade, dim, background"
+msgstr "saydam, saydamlık, şeffaf, soldur, soluklaştır, arka plan"
+
+#: src/qml/SettingsDialog.qml:192 src/qml/settings/PanelStylePage.qml:39
+#: src/qml/settings/PanelStylePage.qml:1011
+#, kde-format
+msgid "Minimized window icon opacity"
+msgstr "Küçültülmüş pencere simgesi matlığı"
+
+#: src/qml/SettingsDialog.qml:194 src/qml/SettingsDialog.qml:197
+#: src/qml/settings/PanelStylePage.qml:1085
+#, kde-format
+msgctxt "@label how the icon fills its place, noun"
+msgid "Icon fit"
+msgstr "Simge yerleşimi"
+
+#: src/qml/SettingsDialog.qml:194 src/qml/settings/PanelStylePage.qml:1168
+#, kde-format
+msgid "Icon size normalization"
+msgstr "Simge boyutu eşitleme"
+
+#: src/qml/SettingsDialog.qml:195 src/qml/settings/PanelStylePage.qml:1173
+#, kde-format
+msgctxt "@option:radio icon sizes"
+msgid "As shipped"
+msgstr "Olduğu gibi"
+
+#: src/qml/SettingsDialog.qml:195 src/qml/settings/PanelStylePage.qml:1178
+#, kde-format
+msgctxt "@option:radio icon sizes"
+msgid "Evened out"
+msgstr "Eşitlenmiş"
+
+#: src/qml/SettingsDialog.qml:196 src/qml/settings/PanelStylePage.qml:1174
+#, kde-format
+msgid "Keeps built-in margins"
+msgstr "Yerleşik kenar boşluklarını korur"
+
+#: src/qml/SettingsDialog.qml:196 src/qml/settings/PanelStylePage.qml:1179
+#, kde-format
+msgid "Removes built-in margins"
+msgstr "Yerleşik kenar boşluklarını kaldırır"
+
+#: src/qml/SettingsDialog.qml:196
+#, kde-format
+msgctxt "search keywords"
+msgid "normalize, padding, uneven"
+msgstr "eşitle, normalleştir, dolgu, eşit olmayan, düzensiz"
+
+#: src/qml/SettingsDialog.qml:197 src/qml/settings/PanelStylePage.qml:40
+#: src/qml/settings/PanelStylePage.qml:1131
+#: src/qml/settings/PanelStylePage.qml:1153
+#, kde-format
+msgid "Icon scale"
+msgstr "Simge ölçeği"
+
+#: src/qml/SettingsDialog.qml:197
+#, kde-format
+msgctxt "search keywords"
+msgid "size, padding, margin"
+msgstr "boyut, dolgu, kenar boşluğu"
+
+#: src/qml/SettingsDialog.qml:202 src/qml/settings/ShadowPage.qml:13
+#, kde-format
+msgid "Light & Shadow"
+msgstr "Işık ve Gölge"
+
+#: src/qml/SettingsDialog.qml:207 src/qml/settings/ShadowPage.qml:39
+#, kde-format
+msgid "Enable shadow"
+msgstr "Gölgeyi etkinleştir"
+
+#: src/qml/SettingsDialog.qml:207
+#, kde-format
+msgctxt "search keywords"
+msgid "drop shadow, turn on, turn off"
+msgstr "alt gölge, gölge aç, gölge kapat"
+
+#: src/qml/SettingsDialog.qml:208 src/qml/settings/ShadowScene3D.qml:1858
+#, kde-format
+msgid "Light position"
+msgstr "Işık konumu"
+
+#: src/qml/SettingsDialog.qml:209 src/qml/settings/ShadowPage.qml:26
+#: src/qml/settings/ShadowScene3D.qml:1865
+#, kde-format
+msgid "Light X"
+msgstr "Işık X"
+
+#: src/qml/SettingsDialog.qml:209 src/qml/settings/ShadowPage.qml:27
+#: src/qml/settings/ShadowScene3D.qml:1886
+#, kde-format
+msgid "Light Y"
+msgstr "Işık Y"
+
+#: src/qml/SettingsDialog.qml:209
+#, kde-format
+msgctxt "search keywords"
+msgid "lamp, sun, direction, angle"
+msgstr "lamba, güneş, yön, açı"
+
+#: src/qml/SettingsDialog.qml:210 src/qml/settings/ShadowPage.qml:28
+#: src/qml/settings/ShadowScene3D.qml:1902
+#, kde-format
+msgid "Light height"
+msgstr "Işık yüksekliği"
+
+#: src/qml/SettingsDialog.qml:210
+#, kde-format
+msgctxt "search keywords"
+msgid "lamp, sun, distance"
+msgstr "lamba, güneş, uzaklık, mesafe"
+
+#: src/qml/SettingsDialog.qml:211 src/qml/settings/ShadowPage.qml:29
+#: src/qml/settings/ShadowScene3D.qml:1916
+#, kde-format
+msgid "Light radius"
+msgstr "Işık yarıçapı"
+
+#: src/qml/SettingsDialog.qml:211
+#, kde-format
+msgctxt "search keywords"
+msgid "lamp, soft, softness, blur, sharp"
+msgstr "lamba, yumuşak, yumuşaklık, bulanıklık, keskin"
+
+#: src/qml/SettingsDialog.qml:212 src/qml/settings/ShadowPage.qml:30
+#: src/qml/settings/ShadowScene3D.qml:1932
+#, kde-format
+msgid "Panel elevation"
+msgstr "Panel yükseltisi"
+
+#: src/qml/SettingsDialog.qml:212
+#, kde-format
+msgctxt "search keywords"
+msgid "lift, depth, height, raise"
+msgstr "kaldır, derinlik, yükseklik, yükselt"
+
+#: src/qml/SettingsDialog.qml:213 src/qml/settings/ShadowPage.qml:32
+#: src/qml/settings/ShadowScene3D.qml:1947
+#, kde-format
+msgid "Icon elevation"
+msgstr "Simge yükseltisi"
+
+#: src/qml/SettingsDialog.qml:213
+#, kde-format
+msgid "Icon shadow"
+msgstr "Simge gölgesi"
+
+#: src/qml/SettingsDialog.qml:213
+#, kde-format
+msgctxt "search keywords"
+msgid "icon drop shadow, lift, depth, height, raise"
+msgstr "simge alt gölgesi, kaldır, derinlik, yükseklik, yükselt"
+
+#: src/qml/SettingsDialog.qml:214 src/qml/settings/ShadowPage.qml:33
+#: src/qml/settings/ShadowPage.qml:127 src/qml/settings/ShadowScene3D.qml:1961
+#, kde-format
+msgid "Shadow intensity"
+msgstr "Gölge yoğunluğu"
+
+#: src/qml/SettingsDialog.qml:215 src/qml/settings/ShadowPage.qml:123
+#, kde-format
+msgctxt "@title:group strength of the shadow, noun"
+msgid "Strength"
+msgstr "Güç"
+
+#: src/qml/SettingsDialog.qml:215
+#, kde-format
+msgctxt "search keywords"
+msgid "dark, faint, opacity, strong"
+msgstr "koyu, soluk, matlık, güçlü"
+
+#: src/qml/SettingsDialog.qml:216 src/qml/settings/ShadowPage.qml:286
+#: src/qml/settings/ShadowPage.qml:289
+#, kde-format
+msgid "Light mood"
+msgstr "Işık havası"
+
+#: src/qml/SettingsDialog.qml:217 src/qml/settings/ShadowPage.qml:295
+#, kde-format
+msgctxt "@option:radio light mood"
+msgid "Noon"
+msgstr "Öğle"
+
+#: src/qml/SettingsDialog.qml:217 src/qml/settings/ShadowPage.qml:305
+#, kde-format
+msgctxt "@option:radio light mood"
+msgid "Morning"
+msgstr "Sabah"
+
+#: src/qml/SettingsDialog.qml:217 src/qml/settings/ShadowPage.qml:315
+#, kde-format
+msgctxt "@option:radio light mood"
+msgid "Evening"
+msgstr "Akşam"
+
+#: src/qml/SettingsDialog.qml:217 src/qml/settings/ShadowPage.qml:325
+#, kde-format
+msgctxt "@option:radio light mood"
+msgid "Studio"
+msgstr "Stüdyo"
+
+#: src/qml/SettingsDialog.qml:217 src/qml/settings/ShadowPage.qml:335
+#, kde-format
+msgctxt "@option:radio light mood"
+msgid "Night"
+msgstr "Gece"
+
+#: src/qml/SettingsDialog.qml:217
+#, kde-format
+msgctxt "search keywords"
+msgid "preset, lamp"
+msgstr "ön ayar, lamba"
+
+#: src/qml/SettingsDialog.qml:218 src/qml/settings/ShadowPage.qml:353
+#: src/qml/settings/ShadowPage.qml:356
+#, kde-format
+msgid "Shadow color"
+msgstr "Gölge rengi"
+
+#: src/qml/SettingsDialog.qml:218
+#, kde-format
+msgctxt "search keywords"
+msgid "colour, tint"
+msgstr "renk, ton"
+
+#: src/qml/SettingsDialog.qml:223 src/qml/settings/AnimationsPage.qml:16
+#, kde-format
+msgid "Attention & Badges"
+msgstr "Uyarılar ve Rozetler"
+
+#: src/qml/SettingsDialog.qml:228 src/qml/settings/AnimationsPage.qml:643
+#, kde-format
+msgid "Attention animation"
+msgstr "Uyarı canlandırması"
+
+#: src/qml/SettingsDialog.qml:229 src/qml/settings/AnimationsPage.qml:648
+#, kde-format
+msgctxt "@option:radio attention animation, noun"
+msgid "None"
+msgstr "Yok"
+
+#: src/qml/SettingsDialog.qml:229 src/qml/settings/AnimationsPage.qml:649
+#, kde-format
+msgctxt "@option:radio attention animation, noun"
+msgid "Bounce"
+msgstr "Zıplama"
+
+#: src/qml/SettingsDialog.qml:229 src/qml/settings/AnimationsPage.qml:650
+#, kde-format
+msgctxt "@option:radio attention animation, noun"
+msgid "Wiggle"
+msgstr "Sallanma"
+
+#: src/qml/SettingsDialog.qml:229 src/qml/settings/AnimationsPage.qml:651
+#, kde-format
+msgctxt "@option:radio attention animation, noun"
+msgid "Pulse"
+msgstr "Nabız"
+
+#: src/qml/SettingsDialog.qml:229 src/qml/settings/AnimationsPage.qml:652
+#, kde-format
+msgctxt "@option:radio attention animation, noun"
+msgid "Glow"
+msgstr "Parıltı"
+
+#: src/qml/SettingsDialog.qml:229 src/qml/settings/AnimationsPage.qml:655
+#, kde-format
+msgctxt "@option:radio attention animation, noun"
+msgid "Dot color"
+msgstr "Nokta rengi"
+
+#: src/qml/SettingsDialog.qml:229 src/qml/settings/AnimationsPage.qml:659
+#, kde-format
+msgctxt "@option:radio attention animation, noun"
+msgid "Blink"
+msgstr "Yanıp sönme"
+
+#: src/qml/SettingsDialog.qml:230
+#, kde-format
+msgctxt "search keywords"
+msgid "notifications, urgent, alert, shake, flash"
+msgstr "bildirimler, acil, ivedi, uyarı, ilgi, dikkat, sallama, yanıp sönme"
+
+#: src/qml/SettingsDialog.qml:231 src/qml/settings/AnimationsPage.qml:23
+#: src/qml/settings/AnimationsPage.qml:680
+#, kde-format
+msgid "Attention duration"
+msgstr "Uyarı süresi"
+
+#: src/qml/SettingsDialog.qml:232 src/qml/settings/AnimationsPage.qml:684
+#, kde-format
+msgctxt "@title:group moment when the attention animation ends"
+msgid "Dock calms down"
+msgstr "Rıhtım sakinleşir"
+
+#: src/qml/SettingsDialog.qml:232
+#, kde-format
+msgctxt "search keywords"
+msgid "time, how long, notifications, seconds"
+msgstr "zaman, süre, ne kadar, bildirimler, saniye"
+
+#: src/qml/SettingsDialog.qml:233 src/qml/settings/AnimationsPage.qml:619
+#: src/qml/settings/AnimationsPage.qml:623
+#, kde-format
+msgctxt "@title:group presets for the badges, noun"
+msgid "Looks"
+msgstr "Görünüşler"
+
+#: src/qml/SettingsDialog.qml:234
+#, kde-format
+msgctxt "@info search word, look of the badges"
+msgid "Numbers"
+msgstr "Sayılar"
+
+#: src/qml/SettingsDialog.qml:234
+#, kde-format
+msgctxt "@info search word, look of the badges"
+msgid "Calm"
+msgstr "Sakin"
+
+#: src/qml/SettingsDialog.qml:234
+#, kde-format
+msgctxt "@info search word, look of the badges"
+msgid "Large"
+msgstr "Büyük"
+
+#: src/qml/SettingsDialog.qml:234
+#, kde-format
+msgctxt "search keywords"
+msgid "preset, badges, theme"
+msgstr "ön ayar, rozetler, tema"
+
+#: src/qml/SettingsDialog.qml:235 src/qml/settings/AnimationsPage.qml:48
+#, kde-format
+msgid "Notification badge"
+msgstr "Bildirim rozeti"
+
+#: src/qml/SettingsDialog.qml:236 src/qml/SettingsDialog.qml:242
+#: src/qml/SettingsDialog.qml:247 src/qml/settings/DecorationControls.qml:34
+#, kde-format
+msgctxt "@option:radio style of a badge"
+msgid "Number"
+msgstr "Sayı"
+
+#: src/qml/SettingsDialog.qml:236 src/qml/settings/DecorationControls.qml:36
+#, kde-format
+msgctxt "@option:radio style of a badge"
+msgid "Dot"
+msgstr "Nokta"
+
+#: src/qml/SettingsDialog.qml:236 src/qml/SettingsDialog.qml:245
+#: src/qml/settings/DecorationControls.qml:38
+#, kde-format
+msgctxt "@option:radio style of a badge"
+msgid "Only when urgent"
+msgstr "Yalnızca acilse"
+
+#: src/qml/SettingsDialog.qml:236
+#, kde-format
+msgid "Badges"
+msgstr "Rozetler"
+
+#: src/qml/SettingsDialog.qml:238
+#, kde-format
+msgid "Badge display"
+msgstr "Rozet görünümü"
+
+#: src/qml/SettingsDialog.qml:238
+#, kde-format
+msgid "Badge position"
+msgstr "Rozet konumu"
+
+#: src/qml/SettingsDialog.qml:238
+#, kde-format
+msgid "Badge color"
+msgstr "Rozet rengi"
+
+#: src/qml/SettingsDialog.qml:238
+#, kde-format
+msgctxt "@info search word, a badge that is not shown"
+msgid "Off"
+msgstr "Kapalı"
+
+#: src/qml/SettingsDialog.qml:239
+#, kde-format
+msgctxt "@info search word, color of a badge"
+msgid "Accent"
+msgstr "Vurgu"
+
+#: src/qml/SettingsDialog.qml:239
+#, kde-format
+msgctxt "@info search word, place of a badge"
+msgid "Top-Right"
+msgstr "Sağ üst"
+
+#: src/qml/SettingsDialog.qml:239
+#, kde-format
+msgctxt "@info search word, place of a badge"
+msgid "Top-Left"
+msgstr "Sol üst"
+
+#: src/qml/SettingsDialog.qml:239
+#, kde-format
+msgctxt "@info search word, place of a badge"
+msgid "Auto (edge-aware)"
+msgstr "Otomatik (kenara duyarlı)"
+
+#: src/qml/SettingsDialog.qml:240
+#, kde-format
+msgctxt "search keywords"
+msgid "notifications, unread, count, counter"
+msgstr "bildirimler, okunmamış, sayı, adet, sayaç"
+
+#: src/qml/SettingsDialog.qml:241 src/qml/settings/AnimationsPage.qml:50
+#, kde-format
+msgid "Open windows"
+msgstr "Açık pencereler"
+
+#: src/qml/SettingsDialog.qml:242 src/qml/settings/DecorationControls.qml:32
+#, kde-format
+msgctxt "@option:radio style of a badge"
+msgid "Dots"
+msgstr "Noktalar"
+
+#: src/qml/SettingsDialog.qml:242 src/qml/settings/DecorationControls.qml:32
+#, kde-format
+msgid "One per window, up to three"
+msgstr "Her pencere için bir tane, en çok üç"
+
+#: src/qml/SettingsDialog.qml:242 src/qml/settings/DecorationControls.qml:35
+#, kde-format
+msgid "Counts every window"
+msgstr "Her pencereyi sayar"
+
+#: src/qml/SettingsDialog.qml:243
+#, kde-format
+msgctxt "search keywords"
+msgid "running indicator, dot, count, counter, window count"
+msgstr "çalışıyor göstergesi, nokta, sayı, sayaç, pencere sayısı"
+
+#: src/qml/SettingsDialog.qml:244 src/qml/settings/AnimationsPage.qml:52
+#, kde-format
+msgid "Tray icon"
+msgstr "Tepsi simgesi"
+
+#: src/qml/SettingsDialog.qml:245
+#, kde-format
+msgctxt "search keywords"
+msgid "system tray, status, overlay"
+msgstr "sistem tepsisi, durum, bindirme"
+
+#: src/qml/SettingsDialog.qml:246 src/qml/settings/AnimationsPage.qml:54
+#, kde-format
+msgid "Task progress"
+msgstr "Görev ilerlemesi"
+
+#: src/qml/SettingsDialog.qml:247 src/qml/settings/DecorationControls.qml:33
+#, kde-format
+msgctxt "@option:radio style of a badge"
+msgid "Bar"
+msgstr "Çubuk"
+
+#: src/qml/SettingsDialog.qml:247
+#, kde-format
+msgctxt "search keywords"
+msgid "download, copy, percent"
+msgstr "indirme, kopyalama, yüzde"
+
+#: src/qml/SettingsDialog.qml:248 src/qml/settings/AnimationsPage.qml:56
+#, kde-format
+msgid "Speaker badge"
+msgstr "Hoparlör rozeti"
+
+#: src/qml/SettingsDialog.qml:249
+#, kde-format
+msgctxt "search keywords"
+msgid "sound, audio, music, playing, volume, mute, indicator"
+msgstr "ses, müzik, çalan, oynatılan, ses düzeyi, sesi kapat, sessiz, gösterge"
+
+#: src/qml/SettingsDialog.qml:254 src/qml/settings/BehaviorPage.qml:16
+#, kde-format
+msgctxt "@title page of settings, noun"
+msgid "Behavior"
+msgstr "Davranış"
+
+#: src/qml/SettingsDialog.qml:259 src/qml/settings/BehaviorPage.qml:32
+#: src/qml/settings/BehaviorPage.qml:2118
+#, kde-format
+msgid "Visibility"
+msgstr "Görünürlük"
+
+#: src/qml/SettingsDialog.qml:259 src/qml/settings/BehaviorPage.qml:2121
+#, kde-format
+msgid "Visibility mode"
+msgstr "Görünürlük kipi"
+
+#: src/qml/SettingsDialog.qml:260 src/qml/settings/BehaviorPage.qml:2126
+#, kde-format
+msgctxt "@option:radio visibility"
+msgid "Always visible"
+msgstr "Her zaman görünür"
+
+#: src/qml/SettingsDialog.qml:260 src/qml/settings/BehaviorPage.qml:2127
+#, kde-format
+msgid "Stays on screen"
+msgstr "Ekranda kalır"
+
+#: src/qml/SettingsDialog.qml:260 src/qml/settings/BehaviorPage.qml:2136
+#, kde-format
+msgctxt "@option:radio visibility"
+msgid "Auto hide"
+msgstr "Kendiliğinden gizle"
+
+#: src/qml/SettingsDialog.qml:260 src/qml/settings/BehaviorPage.qml:2137
+#, kde-format
+msgid "Shows at the screen edge"
+msgstr "Ekran kenarında belirir"
+
+#: src/qml/SettingsDialog.qml:261 src/qml/settings/BehaviorPage.qml:2146
+#, kde-format
+msgctxt "@option:radio visibility: hides when a window covers it"
+msgid "Dodge windows"
+msgstr "Pencerelerden kaç"
+
+#: src/qml/SettingsDialog.qml:261 src/qml/settings/BehaviorPage.qml:2147
+#, kde-format
+msgid "Hides under windows"
+msgstr "Pencerelerin altında gizlenir"
+
+#: src/qml/SettingsDialog.qml:261
+#, kde-format
+msgctxt "search keywords"
+msgid "autohide, hidden, disappear, show"
+msgstr "otomatik gizle, kendiliğinden gizle, gizli, kaybolma, göster"
+
+#: src/qml/SettingsDialog.qml:262 src/qml/settings/BehaviorPage.qml:39
+#: src/qml/settings/BehaviorPage.qml:2158
+#, kde-format
+msgid "Reserve screen space"
+msgstr "Ekranda yer ayır"
+
+#: src/qml/SettingsDialog.qml:263 src/qml/settings/BehaviorPage.qml:2159
+#, kde-format
+msgid "Maximized windows avoid the dock"
+msgstr "Ekranı kaplayan pencereler rıhtımı örtmez"
+
+#: src/qml/SettingsDialog.qml:263
+#, kde-format
+msgctxt "search keywords"
+msgid "maximize, strut, cover"
+msgstr "ekranı kapla, büyüt, yer ayırma, üstünü örtme"
+
+#: src/qml/SettingsDialog.qml:264 src/qml/settings/BehaviorPage.qml:38
+#: src/qml/settings/BehaviorPage.qml:2166
+#, kde-format
+msgid "Only dodge active window"
+msgstr "Yalnızca etkin pencereden kaç"
+
+#: src/qml/SettingsDialog.qml:265 src/qml/settings/BehaviorPage.qml:2167
+#, kde-format
+msgid "When off, hides for any overlapping window"
+msgstr "Kapalıysa rıhtımla çakışan her pencerede gizlenir"
+
+#: src/qml/SettingsDialog.qml:266 src/qml/settings/BehaviorPage.qml:35
+#: src/qml/settings/BehaviorPage.qml:84 src/qml/settings/BehaviorPage.qml:2182
+#, kde-format
+msgid "Show delay"
+msgstr "Gösterme gecikmesi"
+
+#: src/qml/SettingsDialog.qml:266 src/qml/SettingsDialog.qml:267
+#: src/qml/SettingsDialog.qml:315 src/qml/SettingsDialog.qml:316
+#: src/qml/settings/BehaviorPage.qml:2175 src/qml/settings/PreviewPage.qml:782
+#, kde-format
+msgctxt "@title:group delays, noun"
+msgid "Timing"
+msgstr "Zamanlama"
+
+#: src/qml/SettingsDialog.qml:266
+#, kde-format
+msgctxt "search keywords"
+msgid "time, speed, wait, reveal, appear"
+msgstr "zaman, süre, hız, bekleme, belirme, görünme"
+
+#: src/qml/SettingsDialog.qml:267 src/qml/SettingsDialog.qml:316
+#: src/qml/settings/BehaviorPage.qml:36 src/qml/settings/BehaviorPage.qml:86
+#: src/qml/settings/BehaviorPage.qml:2204 src/qml/settings/PreviewPage.qml:41
+#: src/qml/settings/PreviewPage.qml:812
+#, kde-format
+msgid "Hide delay"
+msgstr "Gizleme gecikmesi"
+
+#: src/qml/SettingsDialog.qml:267
+#, kde-format
+msgctxt "search keywords"
+msgid "time, speed, wait, autohide"
+msgstr "zaman, süre, hız, bekleme, otomatik gizle"
+
+#: src/qml/SettingsDialog.qml:268 src/qml/settings/BehaviorPage.qml:37
+#: src/qml/settings/BehaviorPage.qml:2224
+#: src/qml/settings/BehaviorPage.qml:2228
+#, kde-format
+msgid "Reveal trigger"
+msgstr "Gösterme tetikleyicisi"
+
+#: src/qml/SettingsDialog.qml:269 src/qml/settings/BehaviorPage.qml:2242
+#, kde-format
+msgid "Dock position"
+msgstr "Rıhtım konumu"
+
+#: src/qml/SettingsDialog.qml:269 src/qml/settings/BehaviorPage.qml:2225
+#, kde-format
+msgid "When a panel shares the dock's edge"
+msgstr "Rıhtımın kenarını bir panel de paylaşıyorsa"
+
+#: src/qml/SettingsDialog.qml:269
+#, kde-format
+msgctxt "search keywords"
+msgid "autohide, show"
+msgstr "otomatik gizle, göster"
+
+#: src/qml/SettingsDialog.qml:270 src/qml/settings/BehaviorPage.qml:2258
+#, kde-format
+msgid "Show the dock when a window is minimized"
+msgstr "Bir pencere küçültüldüğünde rıhtımı göster"
+
+#: src/qml/SettingsDialog.qml:271 src/qml/settings/BehaviorPage.qml:2254
+#, kde-format
+msgid "When a window is minimized"
+msgstr "Bir pencere küçültüldüğünde"
+
+#: src/qml/SettingsDialog.qml:271
+#, kde-format
+msgctxt "search keywords"
+msgid "minimize, animation, magic lamp, squash, reveal, autohide"
+msgstr ""
+"simge durumuna küçült, canlandırma, animasyon, sihirli lamba, sıkıştırma, "
+"göster, otomatik gizle"
+
+#: src/qml/SettingsDialog.qml:272 src/qml/settings/BehaviorPage.qml:2286
+#, kde-format
+msgid "Show the dock when an app calls"
+msgstr "Bir uygulama dikkat çekmek istediğinde rıhtımı göster"
+
+#: src/qml/SettingsDialog.qml:273 src/qml/SettingsDialog.qml:275
+#: src/qml/settings/BehaviorPage.qml:2282
+#, kde-format
+msgid "When an app calls"
+msgstr "Bir uygulama dikkat çekmek istediğinde"
+
+#: src/qml/SettingsDialog.qml:273
+#, kde-format
+msgctxt "search keywords"
+msgid ""
+"attention, notification, urgent, demand, alert, reveal, autohide, do not "
+"disturb"
+msgstr ""
+"ilgi, dikkat, bildirim, acil, ivedi, uyarı, göster, otomatik gizle, rahatsız "
+"etmeyin"
+
+#: src/qml/SettingsDialog.qml:274 src/qml/settings/BehaviorPage.qml:88
+#: src/qml/settings/BehaviorPage.qml:2302
+#, kde-format
+msgid "Reveal duration"
+msgstr "Görünme süresi"
+
+#: src/qml/SettingsDialog.qml:275 src/qml/settings/BehaviorPage.qml:2301
+#, kde-format
+msgctxt "@label moment on a timeline"
+msgid "Dock hides again"
+msgstr "Rıhtım yeniden gizlenir"
+
+#: src/qml/SettingsDialog.qml:275 src/qml/settings/BehaviorPage.qml:2308
+#, kde-format
+msgctxt "@label moment on a timeline"
+msgid "Once I answer"
+msgstr "Yanıt verdiğimde"
+
+#: src/qml/SettingsDialog.qml:275
+#, kde-format
+msgctxt "search keywords"
+msgid "attention, notification, time, how long, seconds"
+msgstr "ilgi, dikkat, bildirim, zaman, süre, ne kadar, saniye"
+
+#: src/qml/SettingsDialog.qml:276 src/qml/settings/BehaviorPage.qml:2330
+#, kde-format
+msgid "Single window click action"
+msgstr "Tek pencereye tıklama eylemi"
+
+#: src/qml/SettingsDialog.qml:277 src/qml/SettingsDialog.qml:279
+#: src/qml/settings/BehaviorPage.qml:2326
+#, kde-format
+msgid "Clicking an app"
+msgstr "Bir uygulamaya tıklayınca"
+
+#: src/qml/SettingsDialog.qml:277 src/qml/settings/BehaviorPage.qml:2335
+#, kde-format
+msgctxt "@option:radio click action"
+msgid "Activate window"
+msgstr "Pencereyi etkinleştir"
+
+#: src/qml/SettingsDialog.qml:277 src/qml/SettingsDialog.qml:279
+#: src/qml/settings/BehaviorPage.qml:2349
+#: src/qml/settings/BehaviorPage.qml:2400
+#, kde-format
+msgctxt "@option:radio click action"
+msgid "Minimize active window"
+msgstr "Etkin pencereyi küçült"
+
+#: src/qml/SettingsDialog.qml:277
+#, kde-format
+msgctxt "search keywords"
+msgid "mouse, focus"
+msgstr "fare, odak"
+
+#: src/qml/SettingsDialog.qml:278 src/qml/settings/BehaviorPage.qml:2365
+#, kde-format
+msgid "Grouped window click action"
+msgstr "Gruplanmış pencerelere tıklama eylemi"
+
+#: src/qml/SettingsDialog.qml:279 src/qml/settings/BehaviorPage.qml:2370
+#, kde-format
+msgctxt "@option:radio click action"
+msgid "Cycle through windows"
+msgstr "Pencereler arasında geçiş yap"
+
+#: src/qml/SettingsDialog.qml:279 src/qml/settings/BehaviorPage.qml:2385
+#, kde-format
+msgctxt "@option:radio click action"
+msgid "Show window previews"
+msgstr "Pencere ön izlemelerini göster"
+
+#: src/qml/SettingsDialog.qml:280
+#, kde-format
+msgctxt "search keywords"
+msgid "mouse, several windows, group"
+msgstr "fare, birden çok pencere, grup"
+
+#: src/qml/SettingsDialog.qml:285 src/qml/settings/MonitorsPage.qml:14
+#, kde-format
+msgid "Displays & Desktops"
+msgstr "Ekranlar ve Masaüstleri"
+
+#: src/qml/SettingsDialog.qml:290 src/qml/settings/MonitorsPage.qml:851
+#, kde-format
+msgctxt "@title:group monitors"
+msgid "Displays"
+msgstr "Ekranlar"
+
+#: src/qml/SettingsDialog.qml:290 src/qml/settings/MonitorsPage.qml:855
+#, kde-format
+msgid "Monitor mode"
+msgstr "Ekran kipi"
+
+#: src/qml/SettingsDialog.qml:291 src/qml/settings/MonitorsPage.qml:860
+#, kde-format
+msgid "Primary display only"
+msgstr "Yalnızca birincil ekran"
+
+#: src/qml/SettingsDialog.qml:291 src/qml/settings/MonitorsPage.qml:866
+#, kde-format
+msgid "All displays"
+msgstr "Tüm ekranlar"
+
+#: src/qml/SettingsDialog.qml:291 src/qml/settings/MonitorsPage.qml:873
+#, kde-format
+msgid "Follow active display"
+msgstr "Etkin ekranı izle"
+
+#: src/qml/SettingsDialog.qml:291 src/qml/settings/MonitorsPage.qml:884
+#, kde-format
+msgid "Selected displays"
+msgstr "Seçili ekranlar"
+
+#: src/qml/SettingsDialog.qml:292
+#, kde-format
+msgctxt "search keywords"
+msgid "monitors, screens, multiple"
+msgstr "monitörler, ekranlar, çoklu, birden çok"
+
+#: src/qml/SettingsDialog.qml:293 src/qml/settings/MonitorsPage.qml:958
+#, kde-format
+msgid "What the dock follows"
+msgstr "Rıhtım neyi izler"
+
+#: src/qml/SettingsDialog.qml:293 src/qml/settings/MonitorsPage.qml:962
+#, kde-format
+msgid "Follow trigger"
+msgstr "İzleme tetikleyicisi"
+
+#: src/qml/SettingsDialog.qml:294 src/qml/settings/MonitorsPage.qml:967
+#, kde-format
+msgctxt "@option:radio what the dock follows"
+msgid "Mouse position"
+msgstr "Fare konumu"
+
+#: src/qml/SettingsDialog.qml:294 src/qml/settings/MonitorsPage.qml:972
+#, kde-format
+msgctxt "@option:radio what the dock follows"
+msgid "Active window focus"
+msgstr "Etkin pencere odağı"
+
+#: src/qml/SettingsDialog.qml:294
+#, kde-format
+msgctxt "search keywords"
+msgid "pointer, monitor, screen"
+msgstr "işaretçi, monitör, ekran"
+
+#: src/qml/SettingsDialog.qml:295 src/qml/settings/MonitorsPage.qml:986
+#, kde-format
+msgid "How it travels"
+msgstr "Ekranlar arasında nasıl geçer"
+
+#: src/qml/SettingsDialog.qml:295 src/qml/settings/MonitorsPage.qml:990
+#, kde-format
+msgid "Screen transition"
+msgstr "Ekran geçişi"
+
+#: src/qml/SettingsDialog.qml:296 src/qml/settings/MonitorsPage.qml:995
+#, kde-format
+msgctxt "@option:radio how the dock moves to another display"
+msgid "Fade"
+msgstr "Solma"
+
+#: src/qml/SettingsDialog.qml:296 src/qml/settings/MonitorsPage.qml:999
+#, kde-format
+msgctxt "@option:radio how the dock moves to another display"
+msgid "Slide"
+msgstr "Kayma"
+
+#: src/qml/SettingsDialog.qml:296 src/qml/settings/MonitorsPage.qml:1003
+#, kde-format
+msgctxt "@option:radio how the dock moves to another display"
+msgid "Instant"
+msgstr "Anında"
+
+#: src/qml/SettingsDialog.qml:296
+#, kde-format
+msgctxt "search keywords"
+msgid "animation, speed, monitor"
+msgstr "canlandırma, animasyon, hız, monitör"
+
+#: src/qml/SettingsDialog.qml:297 src/qml/settings/MonitorsPage.qml:1016
+#, kde-format
+msgid "Virtual desktops"
+msgstr "Sanal masaüstleri"
+
+#: src/qml/SettingsDialog.qml:297 src/qml/settings/MonitorsPage.qml:1020
+#, kde-format
+msgid "Display mode"
+msgstr "Görüntüleme kipi"
+
+#: src/qml/SettingsDialog.qml:298 src/qml/settings/MonitorsPage.qml:1025
+#, kde-format
+msgctxt "@option:radio windows of other desktops"
+msgid "Show all windows"
+msgstr "Tüm pencereleri göster"
+
+#: src/qml/SettingsDialog.qml:298 src/qml/settings/MonitorsPage.qml:1029
+#, kde-format
+msgctxt "@option:radio windows of other desktops"
+msgid "Dim other desktops"
+msgstr "Diğer masaüstlerini soluklaştır"
+
+#: src/qml/SettingsDialog.qml:298 src/qml/settings/MonitorsPage.qml:1033
+#, kde-format
+msgctxt "@option:radio windows of other desktops"
+msgid "Current desktop only"
+msgstr "Yalnızca geçerli masaüstü"
+
+#: src/qml/SettingsDialog.qml:298
+#, kde-format
+msgctxt "search keywords"
+msgid "workspaces"
+msgstr "çalışma alanları"
+
+#: src/qml/SettingsDialog.qml:299 src/qml/settings/MonitorsPage.qml:34
+#: src/qml/settings/MonitorsPage.qml:1053
+#, kde-format
+msgid "Other desktop opacity"
+msgstr "Diğer masaüstlerinin matlığı"
+
+#: src/qml/SettingsDialog.qml:300 src/qml/settings/MonitorsPage.qml:1044
+#, kde-format
+msgid "Other desktops"
+msgstr "Diğer masaüstleri"
+
+#: src/qml/SettingsDialog.qml:300
+#, kde-format
+msgctxt "search keywords"
+msgid "transparent, transparency, dim, fade, workspaces"
+msgstr "saydam, saydamlık, şeffaf, soluklaştır, soldur, çalışma alanları"
+
+#: src/qml/SettingsDialog.qml:305 src/qml/settings/PreviewPage.qml:14
+#, kde-format
+msgid "Window Previews"
+msgstr "Pencere Ön İzlemeleri"
+
+#: src/qml/SettingsDialog.qml:310 src/qml/settings/PreviewPage.qml:25
+#, kde-format
+msgid "Show window previews on hover"
+msgstr "Üzerine gelince pencere ön izlemelerini göster"
+
+#: src/qml/SettingsDialog.qml:311
+#, kde-format
+msgctxt "search keywords"
+msgid "thumbnails, popup, tooltip, turn on, turn off"
+msgstr "küçük görseller, önizleme, açılır pencere, ipucu, aç, kapat"
+
+#: src/qml/SettingsDialog.qml:312 src/qml/settings/PreviewPage.qml:35
+#: src/qml/settings/PreviewPage.qml:662
+#, kde-format
+msgid "Thumbnail width"
+msgstr "Küçük görsel genişliği"
+
+#: src/qml/SettingsDialog.qml:312
+#, kde-format
+msgctxt "search keywords"
+msgid "preview size, bigger, smaller, large"
+msgstr "ön izleme boyutu, önizleme, daha büyük, daha küçük, büyük"
+
+#: src/qml/SettingsDialog.qml:314
+#, kde-format
+msgctxt "search keywords"
+msgid "sound, audio, music, video, player, play, pause, skip, seek, volume"
+msgstr ""
+"ses, müzik, video, oynatıcı, oynat, çal, duraklat, atla, sar, ses düzeyi"
+
+#: src/qml/SettingsDialog.qml:315 src/qml/settings/PreviewPage.qml:38
+#: src/qml/settings/PreviewPage.qml:790
+#, kde-format
+msgid "Hover delay"
+msgstr "Üzerine gelme gecikmesi"
+
+#: src/qml/SettingsDialog.qml:315
+#, kde-format
+msgctxt "search keywords"
+msgid "time, speed, wait, open"
+msgstr "zaman, süre, hız, bekleme, açılma"
+
+#: src/qml/SettingsDialog.qml:316
+#, kde-format
+msgctxt "search keywords"
+msgid "time, speed, wait, close"
+msgstr "zaman, süre, hız, bekleme, kapanma"
+
+#: src/qml/SettingsDialog.qml:321 src/qml/settings/AboutPage.qml:31
+#, kde-format
+msgctxt "@title page of settings, noun"
+msgid "About"
+msgstr "Hakkında"
+
+#: src/qml/SettingsDialog.qml:326 src/qml/settings/AboutPage.qml:105
+#, kde-format
+msgctxt "@title:group people"
+msgid "Credits"
+msgstr "Emeği Geçenler"
+
+#: src/qml/SettingsDialog.qml:326
+#, kde-format
+msgctxt "search keywords"
+msgid "authors, translators, developers"
+msgstr "yazarlar, çevirmenler, geliştiriciler"
+
+#: src/qml/SettingsDialog.qml:327 src/qml/settings/AboutPage.qml:143
+#, kde-format
+msgctxt "@title:group the language of the app"
+msgid "Translation"
+msgstr "Çeviri"
+
+#: src/qml/SettingsDialog.qml:328
+#, kde-format
+msgctxt "search keywords"
+msgid "language, locale, translate, correction"
+msgstr "dil, yerel ayar, çevir, düzeltme"
+
+#: src/qml/SettingsDialog.qml:329 src/qml/settings/AboutPage.qml:166
+#, kde-format
+msgid "KDE"
+msgstr "KDE"
+
+#: src/qml/SettingsDialog.qml:329 src/qml/settings/AboutPage.qml:185
+#, kde-format
+msgctxt "@action:button"
+msgid "Get Involved"
+msgstr "Katıl"
+
+#: src/qml/SettingsDialog.qml:330 src/qml/settings/AboutPage.qml:94
+#, kde-format
+msgid "License"
+msgstr "Lisans"
+
+#: src/qml/SettingsDialog.qml:330
+#, kde-format
+msgctxt "search keywords"
+msgid "version, homepage, report bug, help"
+msgstr "sürüm, web sitesi, ana sayfa, hata bildir, yardım"
+
+#: src/qml/SettingsDialog.qml:687
+#, kde-format
+msgid "Search settings"
+msgstr "Ayarlarda ara"
+
+#: src/qml/SettingsDialog.qml:738
+#, kde-format
+msgid "No results"
+msgstr "Sonuç yok"
+
+#: src/qml/SettingsDialog.qml:775
+#, kde-format
+msgid "Settings pages"
+msgstr "Ayar sayfaları"
+
+#: src/qml/SettingsDialog.qml:836
+#, kde-format
+msgctxt "@info %1 is a page, %2 a setting found on it"
+msgid "Settings page: %1, %2"
+msgstr "Ayar sayfası: %1, %2"
+
+#: src/qml/SettingsDialog.qml:837
+#, kde-format
+msgid "Settings page: %1"
+msgstr "Ayar sayfası: %1"
+
+#: src/qml/main.qml:26
+#, kde-format
+msgid "Krema Dock"
+msgstr "Krema Rıhtımı"
+
+#: src/qml/main.qml:27
+#, kde-format
+msgid ""
+"Press Menu for application actions or Shift+F10 for dock settings and "
+"actions."
+msgstr ""
+"Uygulama eylemleri için Menü tuşuna, rıhtım ayarları ve eylemleri için "
+"Shift+F10 tuşlarına basın."
+
+#: src/qml/main.qml:418 src/qml/main.qml:432
+#, kde-format
+msgctxt "@info:whatsthis item in a list: position and count"
+msgid "%1 of %2"
+msgstr "%1. öge, toplam %2"
+
+#: src/qml/main.qml:444
+#, kde-format
+msgctxt "@info media state"
+msgid "Playing"
+msgstr "Oynatılıyor"
+
+#: src/qml/main.qml:444
+#, kde-format
+msgctxt "@info media state"
+msgid "Paused"
+msgstr "Duraklatıldı"
+
+#: src/qml/main.qml:809 src/qml/settings/ItemsStage.qml:225
+#: src/qml/settings/MenuEntries.qml:80 src/qml/settings/MenuStage.qml:185
+#, kde-format
+msgid "Moved %1 to position %2"
+msgstr "%1, %2. konuma taşındı"
+
+#: src/qml/main.qml:2376
+#, kde-format
+msgid "Pinned and running apps separator"
+msgstr "Sabitlenmiş ve çalışan uygulamalar ayırıcısı"
+
+#: src/qml/main.qml:2387
+#, kde-format
+msgid "Apps and other items separator"
+msgstr "Uygulamalar ve diğer ögeler ayırıcısı"
+
+#: src/qml/main.qml:2816
+#, kde-format
+msgctxt "@info:tooltip while dragging files"
+msgid "Move to Trash"
+msgstr "Çöp Kutusuna Taşı"
+
+#: src/qml/settings/AboutPage.qml:29
+#, kde-format
+msgctxt ""
+"NOT SHOWN, level of this translation: maintained, reviewed or machine, see "
+"po/README.md"
+msgid "source"
+msgstr "machine"
+
+#: src/qml/settings/AboutPage.qml:57
+#, kde-format
+msgid "Version %1"
+msgstr "Sürüm %1"
+
+#: src/qml/settings/AboutPage.qml:79
+#, kde-format
+msgctxt "@action:button"
+msgid "Homepage"
+msgstr "Ana Sayfa"
+
+#: src/qml/settings/AboutPage.qml:87
+#, kde-format
+msgctxt "@action:button"
+msgid "Report Bug"
+msgstr "Hata Bildir"
+
+#: src/qml/settings/AboutPage.qml:110
+#, kde-format
+msgctxt "@action:button"
+msgid "Hide Credits"
+msgstr "Emeği Geçenleri Gizle"
+
+#: src/qml/settings/AboutPage.qml:110
+#, kde-format
+msgctxt "@action:button"
+msgid "Show Credits"
+msgstr "Emeği Geçenleri Göster"
+
+#: src/qml/settings/AboutPage.qml:130
+#, kde-format
+msgid "Send an email to %1"
+msgstr "E-posta gönder: %1"
+
+#: src/qml/settings/AboutPage.qml:146
+#, kde-format
+msgctxt "the name of your language, in your language"
+msgid "English"
+msgstr "Türkçe"
+
+#: src/qml/settings/AboutPage.qml:149
+#, kde-format
+msgid "The original text"
+msgstr "Özgün metin"
+
+#: src/qml/settings/AboutPage.qml:150
+#, kde-format
+msgid "Checked by the maintainer of Krema"
+msgstr "Krema'nın bakımcısı tarafından denetlendi"
+
+#: src/qml/settings/AboutPage.qml:151
+#, kde-format
+msgid "Checked by a native speaker"
+msgstr "Ana dili Türkçe olan biri tarafından denetlendi"
+
+#: src/qml/settings/AboutPage.qml:152
+#, kde-format
+msgid "Translated by AI, not checked by a native speaker yet"
+msgstr ""
+"Yapay zekâ ile çevrildi, henüz ana dili Türkçe olan biri tarafından "
+"denetlenmedi"
+
+#: src/qml/settings/AboutPage.qml:158
+#, kde-format
+msgctxt "@action:button"
+msgid "Suggest a Correction"
+msgstr "Düzeltme Öner"
+
+#: src/qml/settings/AboutPage.qml:170
+#, kde-format
+msgid ""
+"Krema is built for Plasma with KDE Frameworks. KDE is an international "
+"community of people who create free software that respects your privacy and "
+"stays under your control."
+msgstr ""
+"Krema, KDE Frameworks ile Plasma için geliştirilmiştir. KDE, gizliliğinize "
+"saygı duyan ve denetimi sizde bırakan özgür yazılımlar üreten uluslararası "
+"bir topluluktur."
+
+#: src/qml/settings/AboutPage.qml:176
+#, kde-format
+msgid "Be part of it"
+msgstr "Siz de parçası olun"
+
+#: src/qml/settings/AboutPage.qml:179
+#, kde-format
+msgid "About KDE"
+msgstr "KDE Hakkında"
+
+#: src/qml/settings/AnimationsPage.qml:17
+#, kde-format
+msgid "How an app calls for you"
+msgstr "Uygulamalar dikkatinizi nasıl çeksin"
+
+#: src/qml/settings/AnimationsPage.qml:20
+#, kde-format
+msgid "Drag a badge to another place, or off the icon to hide it"
+msgstr ""
+"Bir rozeti başka bir yere sürükleyin veya gizlemek için simgenin dışına çekin"
+
+#: src/qml/settings/AnimationsPage.qml:23
+#, kde-format
+msgid "0 = until seen"
+msgstr "0 = görülene kadar"
+
+#: src/qml/settings/AnimationsPage.qml:25
+#: src/qml/settings/AnimationsPage.qml:691 src/qml/settings/BehaviorPage.qml:89
+#: src/qml/settings/BehaviorPage.qml:2310
+#, kde-format
+msgctxt "@label unit, seconds"
+msgid "s"
+msgstr "sn"
+
+#: src/qml/settings/AnimationsPage.qml:26
+#, kde-format
+msgid "Choose an animation to edit"
+msgstr "Düzenlemek için bir canlandırma seçin"
+
+#: src/qml/settings/AnimationsPage.qml:31
+#, kde-format
+msgctxt "@label %1 is a kind of badge"
+msgid "%1: size"
+msgstr "%1: boyut"
+
+#: src/qml/settings/AnimationsPage.qml:32
+#: src/qml/settings/PanelStylePage.qml:27
+#: src/qml/settings/PanelStylePage.qml:32
+#: src/qml/settings/PanelStylePage.qml:37
+#: src/qml/settings/PanelStylePage.qml:38
+#: src/qml/settings/PanelStylePage.qml:39
+#: src/qml/settings/PanelStylePage.qml:40
+#, kde-format
+msgid "%"
+msgstr "%"
+
+#: src/qml/settings/AnimationsPage.qml:33
+#: src/qml/settings/AnimationsPage.qml:39
+#, kde-format
+msgctxt "@info why a value cannot be changed: the badge is hidden"
+msgid "Hidden"
+msgstr "Gizli"
+
+#: src/qml/settings/AnimationsPage.qml:36
+#, kde-format
+msgctxt "@label %1 is a kind of badge"
+msgid "%1: font weight"
+msgstr "%1: yazı tipi kalınlığı"
+
+#: src/qml/settings/AnimationsPage.qml:39
+#, kde-format
+msgid "Choose Number to edit"
+msgstr "Düzenlemek için “Sayı” stilini seçin"
+
+#: src/qml/settings/AnimationsPage.qml:49
+#, kde-format
+msgid "Unread notifications, or a dot when the app calls for you"
+msgstr ""
+"Okunmamış bildirimler veya uygulama dikkat çekmek istediğinde bir nokta"
+
+#: src/qml/settings/AnimationsPage.qml:51
+#, kde-format
+msgid "How many windows the app has open"
+msgstr "Uygulamanın kaç penceresinin açık olduğu"
+
+#: src/qml/settings/AnimationsPage.qml:53
+#, kde-format
+msgid "The mark the app puts on its icon in the system tray"
+msgstr "Uygulamanın sistem tepsisindeki simgesine koyduğu işaret"
+
+#: src/qml/settings/AnimationsPage.qml:55
+#, kde-format
+msgid "Downloads, copies and other running tasks"
+msgstr "İndirmeler, kopyalamalar ve süren diğer görevler"
+
+#: src/qml/settings/AnimationsPage.qml:57
+#, kde-format
+msgid "The app plays sound; click the badge to mute it"
+msgstr "Uygulama ses çalıyor; sesini kapatmak için rozete tıklayın"
+
+#: src/qml/settings/AnimationsPage.qml:388
+#, kde-format
+msgid "Attention and badges preview"
+msgstr "Uyarı ve rozet ön izlemesi"
+
+#: src/qml/settings/AnimationsPage.qml:512
+#, kde-format
+msgctxt "@label group of hidden badges"
+msgid "Hidden"
+msgstr "Gizli"
+
+#: src/qml/settings/AnimationsPage.qml:532
+#, kde-format
+msgctxt "@action:button %1 is a kind of badge"
+msgid "Show %1"
+msgstr "Göster: %1"
+
+#: src/qml/settings/AnimationsPage.qml:533
+#, kde-format
+msgid "Hidden. Click to bring it back."
+msgstr "Gizli. Geri getirmek için tıklayın."
+
+#: src/qml/settings/AnimationsPage.qml:586
+#, kde-format
+msgctxt "@action:button stop the attention preview"
+msgid "Stop"
+msgstr "Durdur"
+
+#: src/qml/settings/AnimationsPage.qml:587
+#, kde-format
+msgctxt "@action:button play the attention preview"
+msgid "Play"
+msgstr "Oynat"
+
+#: src/qml/settings/AnimationsPage.qml:625
+#, kde-format
+msgctxt "@option:radio look of the badges"
+msgid "Krema"
+msgstr "Krema"
+
+#: src/qml/settings/AnimationsPage.qml:625
+#, kde-format
+msgid "Dots and round badges"
+msgstr "Noktalar ve yuvarlak rozetler"
+
+#: src/qml/settings/AnimationsPage.qml:626
+#, kde-format
+msgctxt "@option:radio look of the badges"
+msgid "Numbers"
+msgstr "Sayılar"
+
+#: src/qml/settings/AnimationsPage.qml:626
+#, kde-format
+msgid "Counts and percentages"
+msgstr "Adetler ve yüzdeler"
+
+#: src/qml/settings/AnimationsPage.qml:627
+#, kde-format
+msgctxt "@option:radio look of the badges"
+msgid "Calm"
+msgstr "Sakin"
+
+#: src/qml/settings/AnimationsPage.qml:627
+#, kde-format
+msgid "Small marks, no counts"
+msgstr "Küçük işaretler, sayı yok"
+
+#: src/qml/settings/AnimationsPage.qml:628
+#, kde-format
+msgctxt "@option:radio look of the badges"
+msgid "Large"
+msgstr "Büyük"
+
+#: src/qml/settings/AnimationsPage.qml:628
+#, kde-format
+msgid "Easy to read from afar"
+msgstr "Uzaktan kolayca okunur"
+
+#: src/qml/settings/AnimationsPage.qml:639
+#, kde-format
+msgctxt "@title:group animation when an app needs attention"
+msgid "Attention"
+msgstr "Uyarı"
+
+#: src/qml/settings/AnimationsPage.qml:657
+#, kde-format
+msgid "Open windows are hidden"
+msgstr "Açık pencereler gizli"
+
+#: src/qml/settings/AnimationsPage.qml:667
+#, kde-format
+msgid ""
+"An app that calls does not stand out: Dot color blinks the open windows, and "
+"they are hidden."
+msgstr ""
+"Dikkat çekmek isteyen uygulama göze çarpmaz: “Nokta rengi”, açık pencere "
+"göstergesini yanıp söndürür; ancak bu gösterge gizli."
+
+#: src/qml/settings/AnimationsPage.qml:669
+#, kde-format
+msgctxt "@action:button"
+msgid "Show Open Windows"
+msgstr "Açık Pencereleri Göster"
+
+#: src/qml/settings/AnimationsPage.qml:682
+#: src/qml/settings/BehaviorPage.qml:2299
+#, kde-format
+msgctxt "@label moment on a timeline: an app needs attention"
+msgid "App calls"
+msgstr "Uygulama dikkat çekmek ister"
+
+#: src/qml/settings/BehaviorPage.qml:20
+#, kde-format
+msgid "Drag the window up to see the space the dock keeps free"
+msgstr "Rıhtımın boş tuttuğu alanı görmek için pencereyi yukarı sürükleyin"
+
+#: src/qml/settings/BehaviorPage.qml:21
+#, kde-format
+msgid "Drag the window up and it fills the screen behind the dock"
+msgstr "Pencereyi yukarı sürükleyin, rıhtımın arkasında tüm ekranı kaplasın"
+
+#: src/qml/settings/BehaviorPage.qml:22
+#, kde-format
+msgid "Touch the glowing edge and the dock comes back"
+msgstr "Parlayan kenara dokunun, rıhtım geri gelsin"
+
+#: src/qml/settings/BehaviorPage.qml:23
+#, kde-format
+msgid "Drag a window over the dock and it slips away"
+msgstr "Rıhtımın üzerine bir pencere sürükleyin, rıhtım kenara çekilsin"
+
+#: src/qml/settings/BehaviorPage.qml:33 src/qml/settings/BehaviorPage.qml:85
+#: src/qml/settings/BehaviorPage.qml:87 src/qml/settings/BehaviorPage.qml:92
+#: src/qml/settings/BehaviorPage.qml:2255
+#: src/qml/settings/BehaviorPage.qml:2283
+#, kde-format
+msgid "Applies to Auto hide and Dodge windows"
+msgstr "“Kendiliğinden gizle” ve “Pencerelerden kaç” için geçerlidir"
+
+#: src/qml/settings/BehaviorPage.qml:38
+#, kde-format
+msgid "Applies to Dodge windows"
+msgstr "“Pencerelerden kaç” için geçerlidir"
+
+#: src/qml/settings/BehaviorPage.qml:39
+#, kde-format
+msgid "Applies to Always visible"
+msgstr "“Her zaman görünür” için geçerlidir"
+
+#: src/qml/settings/BehaviorPage.qml:85 src/qml/settings/BehaviorPage.qml:87
+#: src/qml/settings/IconsPage.qml:60 src/qml/settings/IconsPage.qml:61
+#: src/qml/settings/IconsPage.qml:62 src/qml/settings/PreviewPage.qml:39
+#: src/qml/settings/PreviewPage.qml:42 src/qml/settings/ZoomCurveEditor.qml:715
+#: src/qml/settings/ZoomCurveEditor.qml:758
+#: src/qml/settings/ZoomCurveEditor.qml:777
+#, kde-format
+msgid "ms"
+msgstr "ms"
+
+#: src/qml/settings/BehaviorPage.qml:88
+#, kde-format
+msgid "0 = until the app is answered"
+msgstr "0 = uygulamaya yanıt verilene kadar"
+
+#: src/qml/settings/BehaviorPage.qml:91
+#, kde-format
+msgid "Turn on Show the dock when an app calls"
+msgstr "“Bir uygulama dikkat çekmek istediğinde rıhtımı göster” ayarını açın"
+
+#: src/qml/settings/BehaviorPage.qml:1495
+#, kde-format
+msgid "Visibility preview"
+msgstr "Görünürlük ön izlemesi"
+
+#: src/qml/settings/BehaviorPage.qml:1497
+#, kde-format
+msgid ""
+"The dock always stays visible; with reserved screen space a maximized window "
+"ends above it"
+msgstr ""
+"Rıhtım her zaman görünür kalır; ekranda yer ayrıldığında ekranı kaplayan "
+"pencere rıhtımın hemen üstünde biter"
+
+#: src/qml/settings/BehaviorPage.qml:1498
+#, kde-format
+msgid ""
+"The dock slides in when the pointer reaches the screen edge and hides again "
+"when it leaves"
+msgstr ""
+"İşaretçi ekran kenarına ulaşınca rıhtım kayarak gelir, işaretçi ayrılınca "
+"yeniden gizlenir"
+
+#: src/qml/settings/BehaviorPage.qml:1499
+#, kde-format
+msgid "The dock slides away while a window covers it"
+msgstr "Bir pencere üzerini örttüğü sürece rıhtım kenara çekilir"
+
+#: src/qml/settings/BehaviorPage.qml:2179
+#, kde-format
+msgid "Pointer reaches the edge"
+msgstr "İşaretçi kenara ulaşır"
+
+#: src/qml/settings/BehaviorPage.qml:2181
+#, kde-format
+msgctxt "@label moment on a timeline"
+msgid "Dock appears"
+msgstr "Rıhtım belirir"
+
+#: src/qml/settings/BehaviorPage.qml:2201
+#, kde-format
+msgctxt "@label moment on a timeline"
+msgid "Pointer leaves the dock"
+msgstr "İşaretçi rıhtımdan ayrılır"
+
+#: src/qml/settings/BehaviorPage.qml:2203
+#, kde-format
+msgctxt "@label moment on a timeline"
+msgid "Dock hides"
+msgstr "Rıhtım gizlenir"
+
+#: src/qml/settings/BehaviorPage.qml:2259
+#, kde-format
+msgid "The hidden dock comes out while the window flies to its icon"
+msgstr "Pencere simgesine doğru uçarken gizli rıhtım ortaya çıkar"
+
+#: src/qml/settings/BehaviorPage.qml:2287
+#, kde-format
+msgid "The hidden dock comes out, except during Do Not Disturb"
+msgstr "Gizli rıhtım ortaya çıkar (Rahatsız Etmeyin kipi dışında)"
+
+#: src/qml/settings/BehaviorPage.qml:2329
+#, kde-format
+msgctxt "@title:group clicking an app that has"
+msgid "With one window"
+msgstr "Tek penceresi varsa"
+
+#: src/qml/settings/BehaviorPage.qml:2364
+#, kde-format
+msgctxt "@title:group clicking an app that has"
+msgid "With several windows"
+msgstr "Birden çok penceresi varsa"
+
+#: src/qml/settings/ColorPopover.qml:216
+#, kde-format
+msgctxt "@label:slider color"
+msgid "Saturation"
+msgstr "Doygunluk"
+
+#: src/qml/settings/ColorPopover.qml:219 src/qml/settings/ColorPopover.qml:232
+#: src/qml/settings/ColorPopover.qml:333
+#: src/qml/settings/DecorationControls.qml:236
+#: src/qml/settings/MonitorsPage.qml:1055
+#: src/qml/settings/PanelStylePage.qml:642
+#: src/qml/settings/PanelStylePage.qml:677
+#: src/qml/settings/PanelStylePage.qml:966
+#: src/qml/settings/PanelStylePage.qml:1139 src/qml/settings/ShadowPage.qml:129
+#: src/qml/settings/ShadowScene3D.qml:524
+#, kde-format
+msgctxt "@label percentage"
+msgid "%1%"
+msgstr "%%1"
+
+#: src/qml/settings/ColorPopover.qml:229
+#, kde-format
+msgctxt "@label:slider color"
+msgid "Brightness"
+msgstr "Parlaklık"
+
+#: src/qml/settings/ColorPopover.qml:302
+#, kde-format
+msgctxt "@label:slider color"
+msgid "Hue"
+msgstr "Renk tonu"
+
+#: src/qml/settings/ColorPopover.qml:307
+#, kde-format
+msgctxt "@label angle in degrees"
+msgid "%1°"
+msgstr "%1°"
+
+#: src/qml/settings/ColorPopover.qml:330
+#, kde-format
+msgctxt "@label:slider color"
+msgid "Opacity"
+msgstr "Matlık"
+
+#: src/qml/settings/ColorPopover.qml:377
+#, kde-format
+msgctxt "@label group of color buttons"
+msgid "Recent colors"
+msgstr "Son kullanılan renkler"
+
+#: src/qml/settings/ColorPopover.qml:448
+#, kde-format
+msgctxt "@label:textbox color as hexadecimal number"
+msgid "Hex value"
+msgstr "Onaltılık değer"
+
+#: src/qml/settings/DecorationControls.qml:29 src/qml/settings/SwatchRow.qml:74
+#, kde-format
+msgctxt "@item color"
+msgid "Yellow"
+msgstr "Sarı"
+
+#: src/qml/settings/DecorationControls.qml:33
+#, kde-format
+msgctxt "@info style of a badge: the bar fills"
+msgid "Fills up"
+msgstr "Giderek dolar"
+
+#: src/qml/settings/DecorationControls.qml:35
+#, kde-format
+msgid "Percent done"
+msgstr "Tamamlanan yüzde"
+
+#: src/qml/settings/DecorationControls.qml:36
+#, kde-format
+msgctxt "@info style of a badge: a dot"
+msgid "Without the count"
+msgstr "Sayı göstermez"
+
+#: src/qml/settings/DecorationControls.qml:37
+#, kde-format
+msgctxt "@option:radio style of a badge"
+msgid "Icon"
+msgstr "Simge"
+
+#: src/qml/settings/DecorationControls.qml:37
+#, kde-format
+msgid "Whatever the app reports"
+msgstr "Uygulama ne bildirirse"
+
+#: src/qml/settings/DecorationControls.qml:38
+#, kde-format
+msgid "When the app calls for you"
+msgstr "Uygulama dikkat çekmek istediğinde"
+
+#: src/qml/settings/DecorationControls.qml:45
+#, kde-format
+msgctxt "@option:radio background of a badge"
+msgid "None"
+msgstr "Yok"
+
+#: src/qml/settings/DecorationControls.qml:46
+#, kde-format
+msgctxt "@option:radio background of a badge"
+msgid "Pill"
+msgstr "Kapsül"
+
+#: src/qml/settings/DecorationControls.qml:47
+#, kde-format
+msgctxt "@option:radio background of a badge"
+msgid "Circle"
+msgstr "Daire"
+
+#: src/qml/settings/DecorationControls.qml:51
+#, kde-format
+msgid "Hidden. Bring it back on the picture above, or here."
+msgstr "Gizli. Yukarıdaki resimden veya buradan geri getirin."
+
+#: src/qml/settings/DecorationControls.qml:133
+#, kde-format
+msgctxt "@option:check show a badge"
+msgid "Show it"
+msgstr "Göster"
+
+#: src/qml/settings/DecorationControls.qml:143
+#: src/qml/settings/DecorationControls.qml:145
+#, kde-format
+msgctxt "@label look of a badge"
+msgid "Style"
+msgstr "Stil"
+
+#: src/qml/settings/DecorationControls.qml:166
+#: src/qml/settings/DecorationControls.qml:168
+#, kde-format
+msgctxt "@label shape behind a badge, noun"
+msgid "Background"
+msgstr "Arka plan"
+
+#: src/qml/settings/DecorationControls.qml:191
+#, kde-format
+msgctxt "@label of a badge"
+msgid "Color"
+msgstr "Renk"
+
+#: src/qml/settings/DecorationControls.qml:192
+#, kde-format
+msgctxt "@label unfilled part of a progress bar"
+msgid "Track color"
+msgstr "Boş bölüm rengi"
+
+#: src/qml/settings/DecorationControls.qml:192
+#, kde-format
+msgid "Background color"
+msgstr "Arka plan rengi"
+
+#: src/qml/settings/DecorationControls.qml:193
+#: src/qml/settings/DecorationControls.qml:217
+#, kde-format
+msgid "Choose a color"
+msgstr "Renk seç"
+
+#: src/qml/settings/DecorationControls.qml:194
+#: src/qml/settings/DecorationControls.qml:218
+#, kde-format
+msgctxt "@option:radio color"
+msgid "Automatic"
+msgstr "Otomatik"
+
+#: src/qml/settings/DecorationControls.qml:215
+#, kde-format
+msgid "Text color"
+msgstr "Metin rengi"
+
+#: src/qml/settings/DecorationControls.qml:215
+#, kde-format
+msgctxt "@label color of a dot"
+msgid "Dot color"
+msgstr "Nokta rengi"
+
+#: src/qml/settings/DecorationControls.qml:216
+#, kde-format
+msgid "Bar color"
+msgstr "Çubuk rengi"
+
+#: src/qml/settings/DecorationControls.qml:216
+#, kde-format
+msgid "Symbol color"
+msgstr "Sembol rengi"
+
+#: src/qml/settings/DecorationControls.qml:218
+#, kde-format
+msgctxt "@option:radio text color"
+msgid "Always readable"
+msgstr "Her zaman okunaklı"
+
+#: src/qml/settings/DecorationControls.qml:232
+#: src/qml/settings/DecorationControls.qml:234
+#, kde-format
+msgctxt "@label size of a badge"
+msgid "Size"
+msgstr "Boyut"
+
+#: src/qml/settings/DecorationControls.qml:237
+#, kde-format
+msgctxt "@label size"
+msgid "Small"
+msgstr "Küçük"
+
+#: src/qml/settings/DecorationControls.qml:237
+#, kde-format
+msgctxt "@label size"
+msgid "Normal"
+msgstr "Normal"
+
+#: src/qml/settings/DecorationControls.qml:238
+#, kde-format
+msgctxt "@label size"
+msgid "Large"
+msgstr "Büyük"
+
+#: src/qml/settings/DecorationControls.qml:238
+#, kde-format
+msgctxt "@label size"
+msgid "Very large"
+msgstr "Çok büyük"
+
+#: src/qml/settings/DecorationControls.qml:280
+#, kde-format
+msgctxt "@action:button hide font settings"
+msgid "Less"
+msgstr "Daha az"
+
+#: src/qml/settings/DecorationControls.qml:280
+#, kde-format
+msgctxt "@action:button show font settings"
+msgid "More"
+msgstr "Daha fazla"
+
+#: src/qml/settings/DecorationControls.qml:282
+#: src/qml/settings/DecorationControls.qml:308
+#, kde-format
+msgid "Font, weight and alignment"
+msgstr "Yazı tipi, kalınlık ve hizalama"
+
+#: src/qml/settings/DecorationControls.qml:322
+#: src/qml/settings/DecorationControls.qml:324 src/qml/settings/FontList.qml:40
+#, kde-format
+msgctxt "@label typeface"
+msgid "Font"
+msgstr "Yazı tipi"
+
+#: src/qml/settings/DecorationControls.qml:329
+#, kde-format
+msgctxt "@option:radio font"
+msgid "System"
+msgstr "Sistem"
+
+#: src/qml/settings/DecorationControls.qml:330
+#, kde-format
+msgctxt "@option:radio font"
+msgid "Fixed width"
+msgstr "Eş aralıklı"
+
+#: src/qml/settings/DecorationControls.qml:331
+#, kde-format
+msgctxt "@option:radio font"
+msgid "Serif"
+msgstr "Serifli"
+
+#: src/qml/settings/DecorationControls.qml:346
+#, kde-format
+msgctxt "@option:radio pick any font"
+msgid "Other…"
+msgstr "Diğer…"
+
+#: src/qml/settings/DecorationControls.qml:361
+#, kde-format
+msgctxt "@label sample letters of a font"
+msgid "Aa"
+msgstr "Aa"
+
+#: src/qml/settings/DecorationControls.qml:382
+#: src/qml/settings/DecorationControls.qml:384
+#, kde-format
+msgctxt "@label thickness of the letters, noun"
+msgid "Weight"
+msgstr "Kalınlık"
+
+#: src/qml/settings/DecorationControls.qml:389
+#, kde-format
+msgctxt "@option:radio font weight"
+msgid "Regular"
+msgstr "Normal"
+
+#: src/qml/settings/DecorationControls.qml:390
+#, kde-format
+msgctxt "@option:radio font weight"
+msgid "Semibold"
+msgstr "Yarı kalın"
+
+#: src/qml/settings/DecorationControls.qml:391
+#, kde-format
+msgctxt "@option:radio font weight"
+msgid "Bold"
+msgstr "Kalın"
+
+#: src/qml/settings/DecorationControls.qml:392
+#, kde-format
+msgctxt "@option:radio font weight"
+msgid "Black"
+msgstr "Çok kalın"
+
+#: src/qml/settings/DecorationControls.qml:409
+#: src/qml/settings/DecorationControls.qml:411
+#, kde-format
+msgctxt "@label side of the text, noun"
+msgid "Alignment"
+msgstr "Hizalama"
+
+#: src/qml/settings/DecorationControls.qml:416
+#, kde-format
+msgctxt "@option:radio text alignment"
+msgid "Left"
+msgstr "Sol"
+
+#: src/qml/settings/DecorationControls.qml:417
+#, kde-format
+msgctxt "@option:radio text alignment"
+msgid "Center"
+msgstr "Orta"
+
+#: src/qml/settings/DecorationControls.qml:418
+#, kde-format
+msgctxt "@option:radio text alignment"
+msgid "Right"
+msgstr "Sağ"
+
+#: src/qml/settings/DecorationHandles.qml:46
+#, kde-format
+msgctxt "@info place of a badge"
+msgid "Follows the screen edge"
+msgstr "Ekran kenarını izler"
+
+#: src/qml/settings/DecorationHandles.qml:47
+#, kde-format
+msgctxt "@info place of a badge"
+msgid "Top left"
+msgstr "Sol üst"
+
+#: src/qml/settings/DecorationHandles.qml:47
+#, kde-format
+msgctxt "@info place of a badge"
+msgid "Top"
+msgstr "Üst"
+
+#: src/qml/settings/DecorationHandles.qml:48
+#, kde-format
+msgctxt "@info place of a badge"
+msgid "Top right"
+msgstr "Sağ üst"
+
+#: src/qml/settings/DecorationHandles.qml:48
+#, kde-format
+msgctxt "@info place of a badge"
+msgid "Left"
+msgstr "Sol"
+
+#: src/qml/settings/DecorationHandles.qml:49
+#, kde-format
+msgctxt "@info place of a badge"
+msgid "Right"
+msgstr "Sağ"
+
+#: src/qml/settings/DecorationHandles.qml:49
+#, kde-format
+msgctxt "@info place of a badge"
+msgid "Bottom left"
+msgstr "Sol alt"
+
+#: src/qml/settings/DecorationHandles.qml:50
+#, kde-format
+msgctxt "@info place of a badge"
+msgid "Bottom"
+msgstr "Alt"
+
+#: src/qml/settings/DecorationHandles.qml:50
+#, kde-format
+msgctxt "@info place of a badge"
+msgid "Bottom right"
+msgstr "Sağ alt"
+
+#: src/qml/settings/DecorationHandles.qml:117
+#: src/qml/settings/DecorationHandles.qml:152
+#, kde-format
+msgctxt "@info:status %1 is a decoration"
+msgid "%1 hidden"
+msgstr "%1 gizli"
+
+#: src/qml/settings/DecorationHandles.qml:156
+#, kde-format
+msgctxt "@label"
+msgid "Around the icon"
+msgstr "Simgenin çevresi"
+
+#: src/qml/settings/DecorationHandles.qml:280
+#, kde-format
+msgctxt "@info:whatsthis %1 is a place around the icon"
+msgid "%1. Arrow keys move it, Delete hides it."
+msgstr "%1. Ok tuşlarıyla taşınır, Delete ile gizlenir."
+
+#: src/qml/settings/DecorationHandles.qml:425
+#, kde-format
+msgctxt "@info:status while dragging"
+msgid "Release to hide"
+msgstr "Gizlemek için bırakın"
+
+#: src/qml/settings/ExactValuesPanel.qml:44
+#: src/qml/settings/ExactValuesPanel.qml:71
+#: src/qml/settings/SettingsPage.qml:355
+#, kde-format
+msgid "Exact Values"
+msgstr "Kesin Değerler"
+
+#: src/qml/settings/ExactValuesPanel.qml:79
+#, kde-format
+msgid "Close Exact Values"
+msgstr "Kesin Değerleri Kapat"
+
+#: src/qml/settings/ExcludedApps.qml:23
+#, kde-format
+msgid "They leave the dock with their last window"
+msgstr "Son pencereleri kapanınca rıhtımdan ayrılırlar"
+
+#: src/qml/settings/ExcludedApps.qml:27
+#, kde-format
+msgctxt "@action:button"
+msgid "Add App…"
+msgstr "Uygulama Ekle…"
+
+#: src/qml/settings/ExcludedApps.qml:73
+#, kde-format
+msgctxt "@action:button %1 is an app"
+msgid "Keep %1 again"
+msgstr "Yeniden tut: %1"
+
+#: src/qml/settings/ExcludedApps.qml:75
+#, kde-format
+msgctxt "@info:tooltip"
+msgid "Keep this app again"
+msgstr "Bu uygulamayı yeniden tut"
+
+#: src/qml/settings/IconsPage.qml:16
+#, kde-format
+msgid "Take hold of the dock and shape it"
+msgstr "Rıhtımı tutup biçimlendirin"
+
+#: src/qml/settings/IconsPage.qml:20
+#, kde-format
+msgid "Drag the corner, gap, curve or icon edge"
+msgstr "Köşeyi, aralığı, eğriyi veya simge kenarını sürükleyin"
+
+#: src/qml/settings/IconsPage.qml:21
+#, kde-format
+msgid "Drag the corner, the gap, the curve or the bottom of the big icon"
+msgstr "Köşeyi, aralığı, eğriyi veya büyük simgenin altını sürükleyin"
+
+#: src/qml/settings/IconsPage.qml:22
+#, kde-format
+msgid "Drag the corner, the gap, the curve or the top of the big icon"
+msgstr "Köşeyi, aralığı, eğriyi veya büyük simgenin üstünü sürükleyin"
+
+#: src/qml/settings/IconsPage.qml:26 src/qml/settings/IconsPage.qml:59
+#: src/qml/settings/IconsPage.qml:67
+#, kde-format
+msgid "Turn on zoom to edit"
+msgstr "Düzenlemek için yakınlaştırmayı açın"
+
+#: src/qml/settings/IconsPage.qml:36
+#, kde-format
+msgctxt "@info on the zoom curve, %1 is a screen"
+msgid "Curve as on %1 · zoom is off in these settings"
+msgstr "Eğri %1 ekranındaki gibi · bu ayarlarda yakınlaştırma kapalı"
+
+#: src/qml/settings/IconsPage.qml:38
+#, kde-format
+msgctxt "@info %1 is a list of screens"
+msgid "Not shown: the own zoom of %1"
+msgstr "Gösterilmiyor: kendi yakınlaştırmasını kullanan ekranlar (%1)"
+
+#: src/qml/settings/IconsPage.qml:56 src/qml/settings/IconsPage.qml:57
+#: src/qml/settings/IconsPage.qml:680 src/qml/settings/IconsPage.qml:720
+#: src/qml/settings/LayoutPage.qml:61 src/qml/settings/PanelStylePage.qml:26
+#: src/qml/settings/PanelStylePage.qml:29
+#: src/qml/settings/PanelStylePage.qml:35
+#: src/qml/settings/PanelStylePage.qml:311
+#: src/qml/settings/PanelStylePage.qml:365
+#: src/qml/settings/PanelStylePage.qml:653 src/qml/settings/PreviewPage.qml:36
+#: src/qml/settings/PreviewPage.qml:664 src/qml/settings/ShadowPage.qml:26
+#: src/qml/settings/ShadowPage.qml:27 src/qml/settings/ShadowPage.qml:28
+#: src/qml/settings/ShadowPage.qml:29 src/qml/settings/ShadowPage.qml:30
+#: src/qml/settings/ShadowPage.qml:32
+#, kde-format
+msgid "px"
+msgstr "px"
+
+#: src/qml/settings/IconsPage.qml:58 src/qml/settings/IconsPage.qml:759
+#, kde-format
+msgctxt "@label multiplication sign after a factor"
+msgid "×"
+msgstr "×"
+
+#: src/qml/settings/IconsPage.qml:59 src/qml/settings/IconsPage.qml:801
+#, kde-format
+msgctxt "@label unit, a width measured in icons"
+msgid "icons"
+msgstr "simge"
+
+#: src/qml/settings/IconsPage.qml:67
+#, kde-format
+msgid "Choose Custom to edit"
+msgstr "Düzenlemek için “Özel” seçeneğini seçin"
+
+#: src/qml/settings/IconsPage.qml:77 src/qml/settings/PreviewPage.qml:669
+#, kde-format
+msgctxt "@label size of an item"
+msgid "Small"
+msgstr "Küçük"
+
+#: src/qml/settings/IconsPage.qml:78 src/qml/settings/PreviewPage.qml:669
+#, kde-format
+msgctxt "@label size of an item"
+msgid "Medium"
+msgstr "Orta"
+
+#: src/qml/settings/IconsPage.qml:79 src/qml/settings/PreviewPage.qml:669
+#, kde-format
+msgctxt "@label size of an item"
+msgid "Large"
+msgstr "Büyük"
+
+#: src/qml/settings/IconsPage.qml:80
+#, kde-format
+msgctxt "@label size of an item"
+msgid "Very large"
+msgstr "Çok büyük"
+
+#: src/qml/settings/IconsPage.qml:84
+#, kde-format
+msgctxt "@label space between icons"
+msgid "Touching"
+msgstr "Bitişik"
+
+#: src/qml/settings/IconsPage.qml:85
+#, kde-format
+msgctxt "@label space between icons"
+msgid "Close together"
+msgstr "Yakın"
+
+#: src/qml/settings/IconsPage.qml:86
+#, kde-format
+msgctxt "@label space between icons"
+msgid "Airy"
+msgstr "Ferah"
+
+#: src/qml/settings/IconsPage.qml:87
+#, kde-format
+msgctxt "@label space between icons"
+msgid "Far apart"
+msgstr "Uzak"
+
+#: src/qml/settings/IconsPage.qml:91
+#, kde-format
+msgctxt "@label amount of zoom"
+msgid "No zoom"
+msgstr "Yakınlaştırma yok"
+
+#: src/qml/settings/IconsPage.qml:92
+#, kde-format
+msgctxt "@label amount of zoom"
+msgid "Subtle"
+msgstr "Hafif"
+
+#: src/qml/settings/IconsPage.qml:93
+#, kde-format
+msgctxt "@label amount of zoom"
+msgid "Clear"
+msgstr "Belirgin"
+
+#: src/qml/settings/IconsPage.qml:94
+#, kde-format
+msgctxt "@label amount of zoom"
+msgid "Strong"
+msgstr "Güçlü"
+
+#: src/qml/settings/IconsPage.qml:95
+#, kde-format
+msgctxt "@label amount of zoom"
+msgid "Double size"
+msgstr "İki katı"
+
+#: src/qml/settings/IconsPage.qml:96
+#, kde-format
+msgctxt "@label amount of zoom"
+msgid "Triple size"
+msgstr "Üç katı"
+
+#: src/qml/settings/IconsPage.qml:97
+#, kde-format
+msgid "Four times the size"
+msgstr "Dört katı"
+
+#: src/qml/settings/IconsPage.qml:98
+#, kde-format
+msgid "Five times the size"
+msgstr "Beş katı"
+
+#: src/qml/settings/IconsPage.qml:99
+#, kde-format
+msgid "Six times the size"
+msgstr "Altı katı"
+
+#: src/qml/settings/IconsPage.qml:100
+#, kde-format
+msgid "Seven times the size"
+msgstr "Yedi katı"
+
+#: src/qml/settings/IconsPage.qml:101
+#, kde-format
+msgid "Eight times the size"
+msgstr "Sekiz katı"
+
+#: src/qml/settings/IconsPage.qml:105
+#, kde-format
+msgctxt "@label how many neighbors zoom too"
+msgid "Narrow"
+msgstr "Dar"
+
+#: src/qml/settings/IconsPage.qml:106
+#, kde-format
+msgctxt "@label how many neighbors zoom too"
+msgid "Medium"
+msgstr "Orta"
+
+#: src/qml/settings/IconsPage.qml:107
+#, kde-format
+msgctxt "@label how many neighbors zoom too"
+msgid "Wide"
+msgstr "Geniş"
+
+#: src/qml/settings/IconsPage.qml:108
+#, kde-format
+msgctxt "@label how many neighbors zoom too"
+msgid "Very wide"
+msgstr "Çok geniş"
+
+#: src/qml/settings/IconsPage.qml:472 src/qml/settings/PanelStylePage.qml:187
+#, kde-format
+msgid "Dock preview"
+msgstr "Rıhtım ön izlemesi"
+
+#: src/qml/settings/IconsPage.qml:1012
+#, kde-format
+msgid "Parabolic - neighbors move aside"
+msgstr "Parabolik - komşular yana kayar"
+
+#: src/qml/settings/IconsPage.qml:1027
+#, kde-format
+msgid "In place - icons overlap"
+msgstr "Yerinde - simgeler üst üste biner"
+
+#: src/qml/settings/IconsPage.qml:1053
+#, kde-format
+msgid "The zoom glides after the pointer"
+msgstr "Yakınlaştırma, işaretçinin ardından süzülür"
+
+#: src/qml/settings/IconsPage.qml:1135
+#, kde-format
+msgid "Keep their size - the ends of the dock leave the screen"
+msgstr "Boyutlarını koru - rıhtımın uçları ekranın dışına taşar"
+
+#: src/qml/settings/ItemsPage.qml:21
+#, kde-format
+msgid "Drag an item to its place, or off the dock to remove it"
+msgstr "Bir ögeyi yerine sürükleyin veya kaldırmak için rıhtımın dışına çekin"
+
+#: src/qml/settings/ItemsPage.qml:22
+#, kde-format
+msgid "Pull at the space around a divider to change it"
+msgstr "Değiştirmek için ayırıcının çevresindeki boşluğu çekin"
+
+#: src/qml/settings/ItemsPage.qml:23
+#, kde-format
+msgid "Click between two groups to add a divider"
+msgstr "Ayırıcı eklemek için iki grubun arasına tıklayın"
+
+#: src/qml/settings/ItemsPage.qml:33
+#, kde-format
+msgid "Applies while recent apps stay in the dock"
+msgstr "Son kullanılan uygulamalar rıhtımda tutulurken geçerlidir"
+
+#: src/qml/settings/ItemsPage.qml:34
+#, kde-format
+msgid "Applies while the dock has a divider"
+msgstr "Rıhtımda ayırıcı varken geçerlidir"
+
+#: src/qml/settings/ItemsPage.qml:48
+#, kde-format
+msgid "Opens a searchable menu of all your apps"
+msgstr "Tüm uygulamalarınızı içeren, aranabilir bir menü açar"
+
+#: src/qml/settings/ItemsPage.qml:50
+#, kde-format
+msgid "Apps you did not pin stay a while after you close them"
+msgstr "Sabitlemediğiniz uygulamalar, kapattıktan sonra bir süre daha kalır"
+
+#: src/qml/settings/ItemsPage.qml:52
+#, kde-format
+msgid "Apps that play without a window"
+msgstr "Penceresi olmadan oynatan uygulamalar"
+
+#: src/qml/settings/ItemsPage.qml:54
+#, kde-format
+msgid "Moves files dropped on it to the Trash"
+msgstr "Üzerine bırakılan dosyaları Çöp Kutusuna taşır"
+
+#: src/qml/settings/ItemsPage.qml:56
+#, kde-format
+msgid ""
+"Not available in the Flatpak package, which has no access to your files."
+msgstr "Dosyalarınıza erişimi olmayan Flatpak paketinde kullanılamaz."
+
+#: src/qml/settings/ItemsPage.qml:72
+#, kde-format
+msgid "Turn on Recent apps"
+msgstr "“Son kullanılan uygulamalar” ayarını açın"
+
+#: src/qml/settings/ItemsPage.qml:73
+#, kde-format
+msgid "On each side, in percent of the icon size"
+msgstr "Her iki yanda, simge boyutunun yüzdesi olarak"
+
+#: src/qml/settings/ItemsPage.qml:74 src/qml/settings/ItemsPage.qml:78
+#: src/qml/settings/ItemsPage.qml:82 src/qml/settings/ItemsStage.qml:341
+#, kde-format
+msgctxt "@label unit, percent of the icon size"
+msgid "%"
+msgstr "%"
+
+#: src/qml/settings/ItemsPage.qml:76
+#, kde-format
+msgid "Turn off Set each divider separately"
+msgstr "“Her ayırıcıyı ayrı ayarla” seçeneğini kapatın"
+
+#: src/qml/settings/ItemsPage.qml:76
+#, kde-format
+msgid "Add a divider"
+msgstr "Ayırıcı ekleyin"
+
+#: src/qml/settings/ItemsPage.qml:77 src/qml/settings/ItemsStage.qml:338
+#, kde-format
+msgid "Space around the divider after pinned apps"
+msgstr "Sabitlenmiş uygulamalardan sonraki ayırıcının çevresindeki boşluk"
+
+#: src/qml/settings/ItemsPage.qml:80 src/qml/settings/ItemsPage.qml:84
+#, kde-format
+msgid "Turn on Set each divider separately"
+msgstr "“Her ayırıcıyı ayrı ayarla” seçeneğini açın"
+
+#: src/qml/settings/ItemsPage.qml:80 src/qml/settings/ItemsPage.qml:84
+#, kde-format
+msgid "Add this divider"
+msgstr "Bu ayırıcıyı ekleyin"
+
+#: src/qml/settings/ItemsPage.qml:81 src/qml/settings/ItemsStage.qml:338
+#, kde-format
+msgid "Space around the divider before the end"
+msgstr "Sondan önceki ayırıcının çevresindeki boşluk"
+
+#: src/qml/settings/ItemsPage.qml:191 src/qml/settings/ItemsPage.qml:195
+#, kde-format
+msgid "Show in the dock"
+msgstr "Rıhtımda göster"
+
+#: src/qml/settings/ItemsPage.qml:235
+#, kde-format
+msgid "Always in the dock, running or not"
+msgstr "Çalışsa da çalışmasa da her zaman rıhtımda"
+
+#: src/qml/settings/ItemsPage.qml:282
+#, kde-format
+msgctxt "@label number of recent apps that stay"
+msgid "How many stay"
+msgstr "Kaç tane kalsın"
+
+#: src/qml/settings/ItemsPage.qml:283
+#, kde-format
+msgid "Newer ones take the place of older ones"
+msgstr "Yeniler eskilerin yerini alır"
+
+#: src/qml/settings/ItemsPage.qml:338
+#, kde-format
+msgid "Apps that are only running follow after it"
+msgstr "Yalnızca çalışmakta olan uygulamalar bundan sonra gelir"
+
+#: src/qml/settings/ItemsPage.qml:360
+#, kde-format
+msgid "In front of the Trash or the app menu at the end"
+msgstr "Sondaki Çöp Kutusunun veya uygulama menüsünün önünde"
+
+#: src/qml/settings/ItemsPage.qml:361
+#, kde-format
+msgid "Shows once the Trash or the app menu is at the end"
+msgstr "Çöp Kutusu veya uygulama menüsü sonda olduğunda görünür"
+
+#: src/qml/settings/ItemsPage.qml:381
+#, kde-format
+msgid "Pull at the space around a divider in the picture above to change it"
+msgstr ""
+"Değiştirmek için yukarıdaki resimde bir ayırıcının çevresindeki boşluğu çekin"
+
+#: src/qml/settings/ItemsStage.qml:192 src/qml/settings/MenuStage.qml:175
+#, kde-format
+msgid "Removed %1"
+msgstr "%1 kaldırıldı"
+
+#: src/qml/settings/ItemsStage.qml:349
+#, kde-format
+msgctxt "@info space around a divider"
+msgid "Tight"
+msgstr "Sıkı"
+
+#: src/qml/settings/ItemsStage.qml:349
+#, kde-format
+msgctxt "@info space around a divider"
+msgid "Narrow"
+msgstr "Dar"
+
+#: src/qml/settings/ItemsStage.qml:350
+#, kde-format
+msgctxt "@info space around a divider"
+msgid "Comfortable"
+msgstr "Rahat"
+
+#: src/qml/settings/ItemsStage.qml:350
+#, kde-format
+msgctxt "@info space around a divider"
+msgid "Wide"
+msgstr "Geniş"
+
+#: src/qml/settings/ItemsStage.qml:409
+#, kde-format
+msgctxt "@label part of the dock"
+msgid "Pinned"
+msgstr "Sabitlenmiş"
+
+#: src/qml/settings/ItemsStage.qml:410
+#, kde-format
+msgctxt "@label part of the dock"
+msgid "Running"
+msgstr "Çalışan"
+
+#: src/qml/settings/ItemsStage.qml:411
+#, kde-format
+msgctxt "@label part of the dock"
+msgid "End"
+msgstr "Son"
+
+#: src/qml/settings/ItemsStage.qml:472
+#, kde-format
+msgid "Press to remove the divider"
+msgstr "Ayırıcıyı kaldırmak için basın"
+
+#: src/qml/settings/ItemsStage.qml:472
+#, kde-format
+msgid "Press to add a divider"
+msgstr "Ayırıcı eklemek için basın"
+
+#: src/qml/settings/ItemsStage.qml:587
+#, kde-format
+msgid "Click to remove the divider, pull to change the space around it"
+msgstr ""
+"Ayırıcıyı kaldırmak için tıklayın, çevresindeki boşluğu değiştirmek için "
+"çekin"
+
+#: src/qml/settings/ItemsStage.qml:587
+#, kde-format
+msgid "Click to add a divider"
+msgstr "Ayırıcı eklemek için tıklayın"
+
+#: src/qml/settings/ItemsStage.qml:609
+#, kde-format
+msgid "Recent app"
+msgstr "Son kullanılan uygulama"
+
+#: src/qml/settings/ItemsStage.qml:610
+#, kde-format
+msgctxt "@label an app that plays media"
+msgid "Player"
+msgstr "Oynatıcı"
+
+#: src/qml/settings/ItemsStage.qml:613
+#, kde-format
+msgid "An example. Running apps come and go here."
+msgstr "Bir örnek. Çalışan uygulamalar burada gelip gider."
+
+#: src/qml/settings/ItemsStage.qml:614
+#, kde-format
+msgid "Always behind the running apps"
+msgstr "Her zaman çalışan uygulamalardan sonra gelir"
+
+#: src/qml/settings/ItemsStage.qml:615
+#, kde-format
+msgid "Always behind the other apps"
+msgstr "Her zaman diğer uygulamalardan sonra gelir"
+
+#: src/qml/settings/ItemsStage.qml:658
+#, kde-format
+msgid "Pinned app. Ctrl with an arrow key moves it, Delete removes it."
+msgstr ""
+"Sabitlenmiş uygulama. Ctrl ve ok tuşuyla taşınır, Delete ile kaldırılır."
+
+#: src/qml/settings/ItemsStage.qml:659
+#, kde-format
+msgid "Ctrl with an arrow key moves it, Delete removes it."
+msgstr "Ctrl ve ok tuşuyla taşınır, Delete ile kaldırılır."
+
+#: src/qml/settings/ItemsStage.qml:771
+#, kde-format
+msgid "Recent apps to keep"
+msgstr "Tutulacak son kullanılan uygulamalar"
+
+#: src/qml/settings/ItemsStage.qml:778
+#, kde-format
+msgctxt "@info how many closed apps stay in the dock"
+msgid "Only the last one"
+msgstr "Yalnızca sonuncusu"
+
+#: src/qml/settings/ItemsStage.qml:779
+#, kde-format
+msgctxt "@info how many closed apps stay in the dock"
+msgid "A few"
+msgstr "Birkaç tane"
+
+#: src/qml/settings/ItemsStage.qml:780
+#, kde-format
+msgctxt "@info how many closed apps stay in the dock"
+msgid "Several"
+msgstr "Epeyce"
+
+#: src/qml/settings/ItemsStage.qml:781
+#, kde-format
+msgctxt "@info how many closed apps stay in the dock"
+msgid "Many"
+msgstr "Çok sayıda"
+
+#: src/qml/settings/ItemsStage.qml:819
+#, kde-format
+msgctxt "@action:button"
+msgid "Scroll left"
+msgstr "Sola sar"
+
+#: src/qml/settings/ItemsStage.qml:820
+#, kde-format
+msgctxt "@action:button"
+msgid "Scroll right"
+msgstr "Sağa sar"
+
+#: src/qml/settings/ItemsStage.qml:874
+#, kde-format
+msgctxt "@action:button"
+msgid "Move left"
+msgstr "Sola taşı"
+
+#: src/qml/settings/ItemsStage.qml:881
+#, kde-format
+msgctxt "@action:button"
+msgid "Move right"
+msgstr "Sağa taşı"
+
+#: src/qml/settings/ItemsStage.qml:887
+#, kde-format
+msgctxt "@action:button"
+msgid "Remove from the dock"
+msgstr "Rıhtımdan kaldır"
+
+#: src/qml/settings/ItemsStage.qml:907
+#, kde-format
+msgctxt "@info an item dragged off the dock"
+msgid "Remove"
+msgstr "Kaldır"
+
+#: src/qml/settings/LayoutPage.qml:15
+#, kde-format
+msgid "Where the dock lives on your screen"
+msgstr "Rıhtımın ekranınızdaki yeri"
+
+#: src/qml/settings/LayoutPage.qml:16
+#, kde-format
+msgid "Carry the dock to another edge, or lift it off the edge"
+msgstr "Rıhtımı başka bir kenara taşıyın veya kenardan ayırın"
+
+#: src/qml/settings/LayoutPage.qml:38
+#, kde-format
+msgctxt "@label size of the gap under the dock"
+msgid "Barely lifted"
+msgstr "Hafifçe ayrık"
+
+#: src/qml/settings/LayoutPage.qml:41
+#, kde-format
+msgctxt "@label size of the gap under the dock"
+msgid "Close"
+msgstr "Yakın"
+
+#: src/qml/settings/LayoutPage.qml:44
+#, kde-format
+msgctxt "@label size of the gap under the dock"
+msgid "Airy"
+msgstr "Ferah"
+
+#: src/qml/settings/LayoutPage.qml:47
+#, kde-format
+msgctxt "@label size of the gap under the dock"
+msgid "High"
+msgstr "Yüksek"
+
+#: src/qml/settings/LayoutPage.qml:49
+#, kde-format
+msgctxt "@label size of the gap under the dock"
+msgid "Far away"
+msgstr "Çok uzak"
+
+#: src/qml/settings/LayoutPage.qml:63
+#, kde-format
+msgid "Choose Floating to edit"
+msgstr "Düzenlemek için “Yüzer” seçeneğini seçin"
+
+#: src/qml/settings/LayoutPage.qml:898 src/qml/settings/LayoutPage.qml:900
+#: src/qml/settings/LayoutPage.qml:1027
+#, kde-format
+msgctxt "@label the dock keeps a gap to the screen edge"
+msgid "Attached"
+msgstr "Bitişik"
+
+#: src/qml/settings/LayoutPage.qml:900 src/qml/settings/ShadowScene3D.qml:521
+#, kde-format
+msgctxt "@label pixels"
+msgid "%1 px"
+msgstr "%1 px"
+
+#: src/qml/settings/LayoutPage.qml:986
+#, kde-format
+msgid "Detach the dock from the screen edge"
+msgstr "Rıhtımı ekran kenarından ayır"
+
+#: src/qml/settings/LayoutPage.qml:1221
+#, kde-format
+msgctxt "@title:group Plasma panels"
+msgid "Panels"
+msgstr "Paneller"
+
+#: src/qml/settings/MenuEntries.qml:121
+#, kde-format
+msgid "Drag an entry here to have it one click closer"
+msgstr "Bir tık daha yakında olması için girdiyi buraya sürükleyin"
+
+#: src/qml/settings/MenuEntries.qml:122
+#, kde-format
+msgid "Without an entry here there is no More in the menu"
+msgstr "Burada girdi yoksa menüde “Daha Fazla” bulunmaz"
+
+#: src/qml/settings/MenuEntries.qml:260
+#, kde-format
+msgctxt "@action:button"
+msgid "Show in the menu itself"
+msgstr "Menünün kendisinde göster"
+
+#: src/qml/settings/MenuEntries.qml:260
+#, kde-format
+msgctxt "@action:button"
+msgid "Put under More"
+msgstr "“Daha Fazla” altına koy"
+
+#: src/qml/settings/MenuEntries.qml:262 src/qml/settings/MenuEntries.qml:273
+#: src/qml/settings/MenuEntries.qml:281
+#, kde-format
+msgctxt "@action:button %1 is what the button does, %2 a menu entry"
+msgid "%1: %2"
+msgstr "%1: %2"
+
+#: src/qml/settings/MenuEntries.qml:271
+#, kde-format
+msgctxt "@action:button"
+msgid "Change"
+msgstr "Değiştir"
+
+#: src/qml/settings/MenuEntries.qml:279
+#, kde-format
+msgctxt "@action:button"
+msgid "Delete"
+msgstr "Sil"
+
+#: src/qml/settings/MenuEntries.qml:291
+#, kde-format
+msgid "Alt with an arrow key moves it."
+msgstr "Alt ve ok tuşuyla taşınır."
+
+#: src/qml/settings/MenuPage.qml:17
+#, kde-format
+msgid ""
+"Drag a group to its place, or out of the menu to remove it. Click it for its "
+"entries"
+msgstr ""
+"Bir grubu yerine sürükleyin veya kaldırmak için menünün dışına çekin. "
+"Girdilerini görmek için tıklayın"
+
+#: src/qml/settings/MenuPage.qml:24
+#, kde-format
+msgid "Click a group in the menu for its entries"
+msgstr "Girdilerini görmek için menüdeki bir gruba tıklayın"
+
+#: src/qml/settings/MenuPage.qml:30
+#, kde-format
+msgid "Click %1 in the menu above"
+msgstr "Yukarıdaki menüde “%1” grubuna tıklayın"
+
+#: src/qml/settings/MenuPage.qml:31
+#, kde-format
+msgid "Turn on %1, then click it in the menu above"
+msgstr "“%1” grubunu açın, ardından yukarıdaki menüde ona tıklayın"
+
+#: src/qml/settings/MenuPage.qml:72
+#, kde-format
+msgctxt "@label number of recent files"
+msgid "How many"
+msgstr "Kaç tane"
+
+#: src/qml/settings/MenuPage.qml:73
+#, kde-format
+msgid "The files you opened last"
+msgstr "En son açtığınız dosyalar"
+
+#: src/qml/settings/MenuPage.qml:109
+#, kde-format
+msgctxt "@action:button"
+msgid "Add an entry..."
+msgstr "Girdi ekle..."
+
+#: src/qml/settings/MenuPage.qml:117
+#, kde-format
+msgid "Your own entries stay as they are"
+msgstr "Kendi girdileriniz olduğu gibi kalır"
+
+#: src/qml/settings/MenuPage.qml:205
+#, kde-format
+msgid "Opens an app or runs a command"
+msgstr "Bir uygulama açar veya bir komut çalıştırır"
+
+#: src/qml/settings/MenuStage.qml:36
+#, kde-format
+msgctxt "@label name of an example app"
+msgid "App"
+msgstr "Uygulama"
+
+#: src/qml/settings/MenuStage.qml:386
+#, kde-format
+msgid "Its entries are shown below"
+msgstr "Girdileri aşağıda gösterilir"
+
+#: src/qml/settings/MenuStage.qml:387
+#, kde-format
+msgid "Alt with an arrow key moves it, Delete removes it."
+msgstr "Alt ve ok tuşuyla taşınır, Delete ile kaldırılır."
+
+#: src/qml/settings/MenuStage.qml:531
+#, kde-format
+msgctxt "@action:button"
+msgid "Move up"
+msgstr "Yukarı taşı"
+
+#: src/qml/settings/MenuStage.qml:537
+#, kde-format
+msgctxt "@action:button"
+msgid "Move down"
+msgstr "Aşağı taşı"
+
+#: src/qml/settings/MenuStage.qml:542
+#, kde-format
+msgctxt "@action:button"
+msgid "Remove from the menu"
+msgstr "Menüden kaldır"
+
+#: src/qml/settings/MenuStage.qml:571
+#, kde-format
+msgctxt "@action:button"
+msgid "Scroll up"
+msgstr "Yukarı sar"
+
+#: src/qml/settings/MenuStage.qml:572
+#, kde-format
+msgctxt "@action:button"
+msgid "Scroll down"
+msgstr "Aşağı sar"
+
+#: src/qml/settings/MenuStage.qml:656
+#, kde-format
+msgctxt "@info a group dragged out of the menu"
+msgid "Remove"
+msgstr "Kaldır"
+
+#: src/qml/settings/MonitorsPage.qml:15
+#, kde-format
+msgid "Choose where the dock lives"
+msgstr "Rıhtımın hangi ekranda duracağını seçin"
+
+#: src/qml/settings/MonitorsPage.qml:26
+#, kde-format
+msgid "Click a display to show or hide the dock there"
+msgstr "Rıhtımı bir ekranda göstermek veya gizlemek için o ekrana tıklayın"
+
+#: src/qml/settings/MonitorsPage.qml:28
+#, kde-format
+msgid "Move over a display and the dock follows"
+msgstr "Bir ekranın üzerine gelin, rıhtım oraya geçsin"
+
+#: src/qml/settings/MonitorsPage.qml:28
+#, kde-format
+msgid "Click a display and the dock follows"
+msgstr "Bir ekrana tıklayın, rıhtım oraya geçsin"
+
+#: src/qml/settings/MonitorsPage.qml:40
+#, kde-format
+msgctxt "@label percent sign after a number"
+msgid "%"
+msgstr "%"
+
+#: src/qml/settings/MonitorsPage.qml:42
+#, kde-format
+msgid "Applies to Dim other desktops"
+msgstr "“Diğer masaüstlerini soluklaştır” için geçerlidir"
+
+#: src/qml/settings/MonitorsPage.qml:96
+#, kde-format
+msgid "The dock needs at least one display"
+msgstr "Rıhtım için en az bir ekran gerekir"
+
+#: src/qml/settings/MonitorsPage.qml:732
+#, kde-format
+msgctxt "@label output name, marked as the primary display"
+msgid "%1 · Primary"
+msgstr "%1 · Birincil"
+
+#: src/qml/settings/MonitorsPage.qml:747
+#, kde-format
+msgid "Primary display"
+msgstr "Birincil ekran"
+
+#: src/qml/settings/MonitorsPage.qml:778
+#, kde-format
+msgid "Connect another display to choose between them"
+msgstr "Ekranlar arasında seçim yapmak için bir ekran daha bağlayın"
+
+#: src/qml/settings/MonitorsPage.qml:813
+#, kde-format
+msgid ""
+"Choose at least one display. Showing a temporary dock on the primary display."
+msgstr ""
+"En az bir ekran seçin. Birincil ekranda geçici bir rıhtım gösteriliyor."
+
+#: src/qml/settings/MonitorsPage.qml:830
+#, kde-format
+msgid "Choose at least one display"
+msgstr "En az bir ekran seçin"
+
+#: src/qml/settings/MonitorsPage.qml:861
+#, kde-format
+msgid "Primary monitor only"
+msgstr "Yalnızca birincil ekran"
+
+#: src/qml/settings/MonitorsPage.qml:867
+#, kde-format
+msgid "All monitors"
+msgstr "Tüm ekranlar"
+
+#: src/qml/settings/MonitorsPage.qml:874
+#, kde-format
+msgid "Follow active screen"
+msgstr "Etkin ekranı izle"
+
+#: src/qml/settings/MonitorsPage.qml:885
+#, kde-format
+msgid "Selected monitors"
+msgstr "Seçili ekranlar"
+
+#: src/qml/settings/MonitorsPage.qml:895
+#, kde-format
+msgctxt "@info monitor"
+msgid "Not connected"
+msgstr "Bağlı değil"
+
+#: src/qml/settings/MonitorsPage.qml:896
+#, kde-format
+msgid "The dock returns when they do"
+msgstr "Bu ekranlar yeniden bağlanınca rıhtım da geri gelir"
+
+#: src/qml/settings/MonitorsPage.qml:912
+#, kde-format
+msgid "Disconnected. Turn off to remove from the selection."
+msgstr "Bağlantısı kesildi. Seçimden kaldırmak için kapatın."
+
+#: src/qml/settings/MonitorsPage.qml:922
+#, kde-format
+msgctxt "@info:tooltip %1 is an output name"
+msgid "Remove %1"
+msgstr "Kaldır: %1"
+
+#: src/qml/settings/MonitorsPage.qml:968
+#, kde-format
+msgid "Reach for the dock's edge"
+msgstr "Rıhtımın kenarına uzanın"
+
+#: src/qml/settings/MonitorsPage.qml:973
+#, kde-format
+msgid "Goes where you work"
+msgstr "Çalıştığınız yere gider"
+
+#: src/qml/settings/MonitorsPage.qml:977
+#, kde-format
+msgid "Window or pointer"
+msgstr "Pencere veya işaretçi"
+
+#: src/qml/settings/MonitorsPage.qml:978
+#, kde-format
+msgid "Composite (focus + mouse)"
+msgstr "Bileşik (odak + fare)"
+
+#: src/qml/settings/MonitorsPage.qml:979
+#, kde-format
+msgid "Whichever comes first"
+msgstr "Hangisi önce gelirse"
+
+#: src/qml/settings/MonitorsPage.qml:1060
+#, kde-format
+msgctxt "@label opacity"
+msgid "Faint"
+msgstr "Soluk"
+
+#: src/qml/settings/MonitorsPage.qml:1061
+#, kde-format
+msgctxt "@label opacity"
+msgid "Solid"
+msgstr "Mat"
+
+#: src/qml/settings/OwnEntryDialog.qml:71
+#, kde-format
+msgctxt "@title:window"
+msgid "Change Entry"
+msgstr "Girdiyi Değiştir"
+
+#: src/qml/settings/OwnEntryDialog.qml:71
+#, kde-format
+msgctxt "@title:window"
+msgid "New Entry"
+msgstr "Yeni Girdi"
+
+#: src/qml/settings/OwnEntryDialog.qml:90
+#, kde-format
+msgctxt "@label kind of a menu entry"
+msgid "What it does"
+msgstr "Ne yapar"
+
+#: src/qml/settings/OwnEntryDialog.qml:94
+#, kde-format
+msgctxt "@option:radio kind of a menu entry"
+msgid "Open an app"
+msgstr "Uygulama aç"
+
+#: src/qml/settings/OwnEntryDialog.qml:115
+#, kde-format
+msgctxt "@option:radio kind of a menu entry"
+msgid "Run a command"
+msgstr "Komut çalıştır"
+
+#: src/qml/settings/OwnEntryDialog.qml:135
+#, kde-format
+msgctxt "@action:button"
+msgid "Choose an app..."
+msgstr "Uygulama seç..."
+
+#: src/qml/settings/OwnEntryDialog.qml:155
+#, kde-format
+msgctxt "@info:placeholder an example command"
+msgid "konsole --workdir ~"
+msgstr "konsole --workdir ~"
+
+#: src/qml/settings/OwnEntryDialog.qml:156
+#, kde-format
+msgctxt "@label:textbox a shell command, noun"
+msgid "Command"
+msgstr "Komut"
+
+#: src/qml/settings/OwnEntryDialog.qml:162
+#, kde-format
+msgctxt "@label followed by buttons that put text into a command"
+msgid "Insert"
+msgstr "Araya ekle"
+
+#: src/qml/settings/OwnEntryDialog.qml:168
+#, kde-format
+msgctxt "@action:button identifier of an app"
+msgid "App ID"
+msgstr "Uygulama Kimliği"
+
+#: src/qml/settings/OwnEntryDialog.qml:169
+#, kde-format
+msgctxt "@action:button"
+msgid "Process ID"
+msgstr "Süreç Kimliği"
+
+#: src/qml/settings/OwnEntryDialog.qml:188
+#, kde-format
+msgid "With the process ID, the entry shows only while the app runs"
+msgstr "Süreç kimliği kullanılırsa girdi yalnızca uygulama çalışırken görünür"
+
+#: src/qml/settings/OwnEntryDialog.qml:189
+#, kde-format
+msgid "The app is the one whose menu is open"
+msgstr "Söz konusu uygulama, menüsü açık olandır"
+
+#: src/qml/settings/OwnEntryDialog.qml:202
+#, kde-format
+msgctxt "@action:button"
+msgid "Choose an icon"
+msgstr "Simge seç"
+
+#: src/qml/settings/OwnEntryDialog.qml:218
+#: src/qml/settings/OwnEntryDialog.qml:219
+#, kde-format
+msgctxt "@label:textbox name of a menu entry"
+msgid "Name"
+msgstr "Ad"
+
+#: src/qml/settings/OwnEntryDialog.qml:228
+#, kde-format
+msgctxt "@action:button"
+msgid "Cancel"
+msgstr "İptal"
+
+#: src/qml/settings/OwnEntryDialog.qml:234
+#, kde-format
+msgctxt "@action:button"
+msgid "Save"
+msgstr "Kaydet"
+
+#: src/qml/settings/OwnEntryDialog.qml:234
+#, kde-format
+msgctxt "@action:button"
+msgid "Add"
+msgstr "Ekle"
+
+#: src/qml/settings/PanelStylePage.qml:16
+#, kde-format
+msgid "Shape the panel and choose what it is made of"
+msgstr "Paneli biçimlendirin ve malzemesini seçin"
+
+#: src/qml/settings/PanelStylePage.qml:17
+#, kde-format
+msgid "Pull the corner to round it, the edge to thicken its border"
+msgstr "Yuvarlatmak için köşeyi, kenarlığını kalınlaştırmak için kenarı çekin"
+
+#: src/qml/settings/PanelStylePage.qml:18
+#, kde-format
+msgid "Pull the corner to round it"
+msgstr "Yuvarlatmak için köşeyi çekin"
+
+#: src/qml/settings/PanelStylePage.qml:31
+#: src/qml/settings/PanelStylePage.qml:34
+#, kde-format
+msgid "Needs KWin 6.6 or newer"
+msgstr "KWin 6.6 veya daha yenisi gerekir"
+
+#: src/qml/settings/PanelStylePage.qml:36
+#, kde-format
+msgid "The border is off"
+msgstr "Kenarlık kapalı"
+
+#: src/qml/settings/PanelStylePage.qml:46
+#, kde-format
+msgid "Applies to Outline"
+msgstr "“Ana hat” için geçerlidir"
+
+#: src/qml/settings/PanelStylePage.qml:78
+#, kde-format
+msgid "Liquid Glass takes its color from what is behind"
+msgstr "Liquid Glass, rengini arkasındakinden alır"
+
+#: src/qml/settings/PanelStylePage.qml:79
+#, kde-format
+msgid "Transparent has no background"
+msgstr "“Saydam” malzemesinin arka planı yoktur"
+
+#: src/qml/settings/PanelStylePage.qml:80
+#, kde-format
+msgid "Liquid Glass brings its own rim"
+msgstr "Liquid Glass'ın kendi kenarlığı vardır"
+
+#: src/qml/settings/PanelStylePage.qml:81
+#, kde-format
+msgid "Applies to Acrylic"
+msgstr "“Akrilik” için geçerlidir"
+
+#: src/qml/settings/PanelStylePage.qml:82
+#, kde-format
+msgid "Applies to Liquid Glass"
+msgstr "“Liquid Glass” için geçerlidir"
+
+#: src/qml/settings/PanelStylePage.qml:131
+#, kde-format
+msgctxt "@label corner shape"
+msgid "Square"
+msgstr "Köşeli"
+
+#: src/qml/settings/PanelStylePage.qml:132
+#, kde-format
+msgctxt "@label corner shape"
+msgid "Slightly rounded"
+msgstr "Az yuvarlak"
+
+#: src/qml/settings/PanelStylePage.qml:133
+#, kde-format
+msgctxt "@label corner shape"
+msgid "Rounded"
+msgstr "Yuvarlak"
+
+#: src/qml/settings/PanelStylePage.qml:134
+#, kde-format
+msgctxt "@label corner shape"
+msgid "Very round"
+msgstr "Çok yuvarlak"
+
+#: src/qml/settings/PanelStylePage.qml:138
+#, kde-format
+msgctxt "@label border width"
+msgid "Hairline"
+msgstr "Çok ince"
+
+#: src/qml/settings/PanelStylePage.qml:139
+#, kde-format
+msgctxt "@label border width"
+msgid "Fine"
+msgstr "İnce"
+
+#: src/qml/settings/PanelStylePage.qml:140
+#, kde-format
+msgctxt "@label border width"
+msgid "Medium"
+msgstr "Orta"
+
+#: src/qml/settings/PanelStylePage.qml:141
+#, kde-format
+msgctxt "@label border width"
+msgid "Bold"
+msgstr "Kalın"
+
+#: src/qml/settings/PanelStylePage.qml:145
+#, kde-format
+msgctxt "@label icon in its cell"
+msgid "Airy"
+msgstr "Ferah"
+
+#: src/qml/settings/PanelStylePage.qml:146
+#, kde-format
+msgctxt "@label icon in its cell"
+msgid "Relaxed"
+msgstr "Rahat"
+
+#: src/qml/settings/PanelStylePage.qml:147
+#, kde-format
+msgctxt "@label icon in its cell"
+msgid "Snug"
+msgstr "Sıkı"
+
+#: src/qml/settings/PanelStylePage.qml:148
+#, kde-format
+msgctxt "@label icon in its cell"
+msgid "Fills its place"
+msgstr "Yerini doldurur"
+
+#: src/qml/settings/PanelStylePage.qml:406
+#, kde-format
+msgid "Unavailable: not supported in this session"
+msgstr "Kullanılamıyor: Bu oturumda desteklenmiyor"
+
+#: src/qml/settings/PanelStylePage.qml:543
+#, kde-format
+msgctxt "@label blur of the panel"
+msgid "Clear"
+msgstr "Net"
+
+#: src/qml/settings/PanelStylePage.qml:544
+#, kde-format
+msgctxt "@label blur of the panel"
+msgid "Frosted"
+msgstr "Buzlu"
+
+#: src/qml/settings/PanelStylePage.qml:601
+#, kde-format
+msgid "Smooth blur, no grain"
+msgstr "Pürüzsüz bulanıklık, gren yok"
+
+#: src/qml/settings/PanelStylePage.qml:606
+#, kde-format
+msgid "Icons and border"
+msgstr "Simgeler ve kenarlık"
+
+#: src/qml/settings/PanelStylePage.qml:616
+#, kde-format
+msgid "Frosted blur, fine grain"
+msgstr "Buzlu bulanıklık, ince gren"
+
+#: src/qml/settings/PanelStylePage.qml:631
+#, kde-format
+msgid "Bending and diffusion need KWin 6.6 or newer with OpenGL compositing."
+msgstr ""
+"Bükme ve ışık dağılımı için OpenGL bileşikleştirmesi kullanan KWin 6.6 veya "
+"daha yenisi gerekir."
+
+#: src/qml/settings/PanelStylePage.qml:632
+#, kde-format
+msgid ""
+"Acrylic has the blur of KWin here. Its own needs KWin 6.6 or newer with "
+"OpenGL compositing."
+msgstr ""
+"Akrilik burada KWin'in bulanıklığını kullanıyor. Kendi bulanıklığı için "
+"OpenGL bileşikleştirmesi kullanan KWin 6.6 veya daha yenisi gerekir."
+
+#: src/qml/settings/PanelStylePage.qml:678
+#, kde-format
+msgctxt "@label panel opacity"
+msgid "Clear"
+msgstr "Saydam"
+
+#: src/qml/settings/PanelStylePage.qml:679
+#, kde-format
+msgctxt "@label panel opacity"
+msgid "Solid"
+msgstr "Mat"
+
+#: src/qml/settings/PanelStylePage.qml:714
+#, kde-format
+msgid "Choose tint color"
+msgstr "Cam rengini seç"
+
+#: src/qml/settings/PanelStylePage.qml:718
+#, kde-format
+msgctxt "@item color"
+msgid "Navy"
+msgstr "Lacivert"
+
+#: src/qml/settings/PanelStylePage.qml:719
+#, kde-format
+msgctxt "@item color"
+msgid "Forest green"
+msgstr "Orman yeşili"
+
+#: src/qml/settings/PanelStylePage.qml:720
+#, kde-format
+msgctxt "@item color"
+msgid "Brown"
+msgstr "Kahverengi"
+
+#: src/qml/settings/PanelStylePage.qml:721
+#, kde-format
+msgctxt "@item color"
+msgid "Burgundy"
+msgstr "Bordo"
+
+#: src/qml/settings/PanelStylePage.qml:722
+#, kde-format
+msgctxt "@item color"
+msgid "Plum"
+msgstr "Mürdüm"
+
+#: src/qml/settings/PanelStylePage.qml:723
+#, kde-format
+msgctxt "@item color"
+msgid "Graphite"
+msgstr "Grafit"
+
+#: src/qml/settings/PanelStylePage.qml:728
+#, kde-format
+msgctxt "@option:radio panel color"
+msgid "System"
+msgstr "Sistem"
+
+#: src/qml/settings/PanelStylePage.qml:729
+#, kde-format
+msgctxt "@option:radio panel color"
+msgid "Accent"
+msgstr "Vurgu"
+
+#: src/qml/settings/PanelStylePage.qml:807
+#, kde-format
+msgctxt "@option:radio panel border"
+msgid "None"
+msgstr "Yok"
+
+#: src/qml/settings/PanelStylePage.qml:808
+#, kde-format
+msgid "No line at the edge"
+msgstr "Kenarda çizgi yok"
+
+#: src/qml/settings/PanelStylePage.qml:813
+#, kde-format
+msgid "Stands out on any wallpaper"
+msgstr "Her duvar kâğıdında öne çıkar"
+
+#: src/qml/settings/PanelStylePage.qml:831
+#, kde-format
+msgid "Choose border color"
+msgstr "Kenarlık rengini seç"
+
+#: src/qml/settings/PanelStylePage.qml:834
+#, kde-format
+msgctxt "@item color"
+msgid "Frosted white"
+msgstr "Buzlu beyaz"
+
+#: src/qml/settings/PanelStylePage.qml:835
+#, kde-format
+msgctxt "@item color"
+msgid "Smoke"
+msgstr "Duman"
+
+#: src/qml/settings/PanelStylePage.qml:836 src/qml/settings/SwatchRow.qml:70
+#, kde-format
+msgctxt "@item color"
+msgid "White"
+msgstr "Beyaz"
+
+#: src/qml/settings/PanelStylePage.qml:837
+#, kde-format
+msgctxt "@item color"
+msgid "Gold"
+msgstr "Altın"
+
+#: src/qml/settings/PanelStylePage.qml:838
+#, kde-format
+msgctxt "@item color"
+msgid "Coral"
+msgstr "Mercan"
+
+#: src/qml/settings/PanelStylePage.qml:839
+#, kde-format
+msgctxt "@item color"
+msgid "Teal"
+msgstr "Petrol yeşili"
+
+#: src/qml/settings/PanelStylePage.qml:843
+#, kde-format
+msgctxt "@option:radio border color"
+msgid "System"
+msgstr "Sistem"
+
+#: src/qml/settings/PanelStylePage.qml:844
+#, kde-format
+msgctxt "@option:radio border color"
+msgid "Accent"
+msgstr "Vurgu"
+
+#: src/qml/settings/PanelStylePage.qml:962
+#, kde-format
+msgctxt "@label icon opacity"
+msgid "Barely there"
+msgstr "Belli belirsiz"
+
+#: src/qml/settings/PanelStylePage.qml:963
+#, kde-format
+msgctxt "@label icon opacity"
+msgid "Faded"
+msgstr "Soluk"
+
+#: src/qml/settings/PanelStylePage.qml:964
+#, kde-format
+msgctxt "@label icon opacity"
+msgid "Softened"
+msgstr "Hafif soluk"
+
+#: src/qml/settings/PanelStylePage.qml:965
+#, kde-format
+msgctxt "@label icon opacity"
+msgid "Solid"
+msgstr "Mat"
+
+#: src/qml/settings/PanelStylePage.qml:987
+#, kde-format
+msgctxt "@action drag the handle"
+msgid "Slide to fade"
+msgstr "Soldurmak için kaydırın"
+
+#: src/qml/settings/PanelStylePage.qml:994
+#, kde-format
+msgctxt "@label window state"
+msgid "Active"
+msgstr "Etkin"
+
+#: src/qml/settings/PanelStylePage.qml:1002
+#, kde-format
+msgctxt "@label window state"
+msgid "In the background"
+msgstr "Arka planda"
+
+#: src/qml/settings/PanelStylePage.qml:1010
+#, kde-format
+msgctxt "@label window state"
+msgid "Minimized"
+msgstr "Küçültülmüş"
+
+#: src/qml/settings/PreviewPage.qml:15
+#, kde-format
+msgid "Rest on an app to see its windows"
+msgstr "Pencerelerini görmek için işaretçiyi bir uygulamanın üzerinde bekletin"
+
+#: src/qml/settings/PreviewPage.qml:17
+#, kde-format
+msgid "Drag the preview's corner to resize it"
+msgstr "Yeniden boyutlandırmak için ön izlemenin köşesini sürükleyin"
+
+#: src/qml/settings/PreviewPage.qml:17
+#, kde-format
+msgid "Previews are off"
+msgstr "Ön izlemeler kapalı"
+
+#: src/qml/settings/PreviewPage.qml:26
+#, kde-format
+msgid "Show window thumbnails when hovering dock items"
+msgstr ""
+"Rıhtım ögelerinin üzerine gelince pencerelerin küçük görsellerini göster"
+
+#: src/qml/settings/PreviewPage.qml:37 src/qml/settings/PreviewPage.qml:40
+#: src/qml/settings/PreviewPage.qml:43
+#, kde-format
+msgid "Turn on previews to edit"
+msgstr "Düzenlemek için ön izlemeleri açın"
+
+#: src/qml/settings/PreviewPage.qml:64
+#, kde-format
+msgctxt "@label sample song in a picture of the media controls"
+msgid "Song title"
+msgstr "Şarkı adı"
+
+#: src/qml/settings/PreviewPage.qml:65
+#, kde-format
+msgctxt "@label sample artist in a picture of the media controls"
+msgid "Artist"
+msgstr "Sanatçı"
+
+#: src/qml/settings/PreviewPage.qml:541
+#, kde-format
+msgid "Dock with a window preview"
+msgstr "Pencere ön izlemesi olan rıhtım"
+
+#: src/qml/settings/PreviewPage.qml:542
+#, kde-format
+msgid "Sample desktop showing the preview popup above a hovered dock icon"
+msgstr ""
+"Üzerine gelinen rıhtım simgesinin üstünde ön izleme penceresini gösteren "
+"örnek masaüstü"
+
+#: src/qml/settings/PreviewPage.qml:669
+#, kde-format
+msgctxt "@label size of an item"
+msgid "Extra large"
+msgstr "Çok büyük"
+
+#: src/qml/settings/PreviewPage.qml:733
+#, kde-format
+msgid "Previews still open on click"
+msgstr "Ön izlemeler tıklayınca yine açılır"
+
+#: src/qml/settings/PreviewPage.qml:734
+#, kde-format
+msgid "Clicking an app with several windows shows its previews"
+msgstr ""
+"Birden çok penceresi olan bir uygulamaya tıklayınca ön izlemeleri görünür"
+
+#: src/qml/settings/PreviewPage.qml:739 src/qml/settings/PreviewPage.qml:743
+#, kde-format
+msgid "Sound and media"
+msgstr "Ses ve ortam"
+
+#: src/qml/settings/PreviewPage.qml:749
+#, kde-format
+msgid "Play, skip and set the volume below the preview"
+msgstr "Ön izlemenin altından oynatın, parça atlayın ve ses düzeyini ayarlayın"
+
+#: src/qml/settings/PreviewPage.qml:787
+#, kde-format
+msgid "Pointer rests on an app"
+msgstr "İşaretçi bir uygulamanın üzerinde bekler"
+
+#: src/qml/settings/PreviewPage.qml:789
+#, kde-format
+msgctxt "@label moment on a timeline"
+msgid "Preview opens"
+msgstr "Ön izleme açılır"
+
+#: src/qml/settings/PreviewPage.qml:809
+#, kde-format
+msgctxt "@label moment on a timeline"
+msgid "Pointer leaves"
+msgstr "İşaretçi ayrılır"
+
+#: src/qml/settings/PreviewPage.qml:811
+#, kde-format
+msgctxt "@label moment on a timeline"
+msgid "Preview closes"
+msgstr "Ön izleme kapanır"
+
+#: src/qml/settings/SettingsPage.qml:271
+#, kde-format
+msgctxt "@action:button"
+msgid "Undo"
+msgstr "Geri Al"
+
+#: src/qml/settings/SettingsPage.qml:275
+#, kde-format
+msgctxt "@info:tooltip %1 is a settings page"
+msgid "Undo change in %1"
+msgstr "%1 sayfasındaki değişikliği geri al"
+
+#: src/qml/settings/SettingsPage.qml:283
+#, kde-format
+msgctxt "@action:button"
+msgid "Redo"
+msgstr "Yinele"
+
+#: src/qml/settings/SettingsPage.qml:287
+#, kde-format
+msgctxt "@info:tooltip %1 is a settings page"
+msgid "Redo change in %1"
+msgstr "%1 sayfasındaki değişikliği yinele"
+
+#: src/qml/settings/SettingsPage.qml:301
+#, kde-format
+msgctxt "@action:button"
+msgid "Restore Defaults"
+msgstr "Varsayılanlara Sıfırla"
+
+#: src/qml/settings/SettingsPage.qml:302
+#, kde-format
+msgctxt "@info:tooltip"
+msgid "Restore this page's defaults"
+msgstr "Bu sayfayı varsayılanlara sıfırla"
+
+#: src/qml/settings/SettingsPage.qml:358
+#, kde-format
+msgctxt "@info:tooltip"
+msgid "Show the numbers (Ctrl+E)"
+msgstr "Sayıları göster (Ctrl+E)"
+
+#: src/qml/settings/ShadowPage.qml:14
+#, kde-format
+msgid "Move the lamp and watch the shadow answer"
+msgstr "Lambayı taşıyın, gölgenin nasıl değiştiğini izleyin"
+
+#: src/qml/settings/ShadowPage.qml:15
+#, kde-format
+msgid "Click the lamp to turn it on"
+msgstr "Yakmak için lambaya tıklayın"
+
+#: src/qml/settings/ShadowPage.qml:16
+#, kde-format
+msgid "Drag the lamp, its stem, its halo or the icons"
+msgstr "Lambayı, sapını, halesini veya simgeleri sürükleyin"
+
+#: src/qml/settings/ShadowPage.qml:17
+#, kde-format
+msgid "Drag the lamp, its stem, its halo, the dock or its icons"
+msgstr "Lambayı, sapını, halesini, rıhtımı veya simgelerini sürükleyin"
+
+#: src/qml/settings/ShadowPage.qml:26 src/qml/settings/ShadowPage.qml:27
+#: src/qml/settings/ShadowPage.qml:28 src/qml/settings/ShadowPage.qml:29
+#: src/qml/settings/ShadowPage.qml:31 src/qml/settings/ShadowPage.qml:32
+#: src/qml/settings/ShadowPage.qml:33
+#, kde-format
+msgid "Turn on the light to edit"
+msgstr "Düzenlemek için ışığı açın"
+
+#: src/qml/settings/ShadowPage.qml:31 src/qml/settings/ShadowScene3D.qml:575
+#: src/qml/settings/ShadowScene3D.qml:1936
+#, kde-format
+msgid "Transparent has no panel"
+msgstr "“Saydam” malzemesinde panel yoktur"
+
+#: src/qml/settings/ShadowPage.qml:134 src/qml/settings/ShadowScene3D.qml:565
+#, kde-format
+msgctxt "@label strength of the shadow"
+msgid "Faint"
+msgstr "Soluk"
+
+#: src/qml/settings/ShadowPage.qml:135 src/qml/settings/ShadowScene3D.qml:565
+#, kde-format
+msgctxt "@label strength of the shadow"
+msgid "Dark"
+msgstr "Koyu"
+
+#: src/qml/settings/ShadowPage.qml:357
+#, kde-format
+msgid "Choose shadow color"
+msgstr "Gölge rengini seç"
+
+#: src/qml/settings/ShadowPage.qml:365 src/qml/settings/SwatchRow.qml:69
+#, kde-format
+msgctxt "@item color"
+msgid "Black"
+msgstr "Siyah"
+
+#: src/qml/settings/ShadowPage.qml:366
+#, kde-format
+msgctxt "@item color"
+msgid "Deep blue"
+msgstr "Derin mavi"
+
+#: src/qml/settings/ShadowPage.qml:367
+#, kde-format
+msgctxt "@item color"
+msgid "Warm brown"
+msgstr "Sıcak kahverengi"
+
+#: src/qml/settings/ShadowPage.qml:368
+#, kde-format
+msgctxt "@item color"
+msgid "Accent"
+msgstr "Vurgu"
+
+#: src/qml/settings/ShadowScene3D.qml:532
+#, kde-format
+msgid "Light: from the top left"
+msgstr "Işık: sol üstten"
+
+#: src/qml/settings/ShadowScene3D.qml:532
+#, kde-format
+msgid "Light: from the top right"
+msgstr "Işık: sağ üstten"
+
+#: src/qml/settings/ShadowScene3D.qml:532
+#, kde-format
+msgid "Light: from the top"
+msgstr "Işık: üstten"
+
+#: src/qml/settings/ShadowScene3D.qml:535
+#, kde-format
+msgid "Light: from the bottom left"
+msgstr "Işık: sol alttan"
+
+#: src/qml/settings/ShadowScene3D.qml:535
+#, kde-format
+msgid "Light: from the bottom right"
+msgstr "Işık: sağ alttan"
+
+#: src/qml/settings/ShadowScene3D.qml:535
+#, kde-format
+msgid "Light: from the bottom"
+msgstr "Işık: alttan"
+
+#: src/qml/settings/ShadowScene3D.qml:537
+#, kde-format
+msgid "Light: from the left"
+msgstr "Işık: soldan"
+
+#: src/qml/settings/ShadowScene3D.qml:537
+#, kde-format
+msgid "Light: from the right"
+msgstr "Işık: sağdan"
+
+#: src/qml/settings/ShadowScene3D.qml:537
+#, kde-format
+msgid "Light: straight above"
+msgstr "Işık: tam tepeden"
+
+#: src/qml/settings/ShadowScene3D.qml:548
+#, kde-format
+msgctxt "@label light position in pixels"
+msgid "Light: %1, %2 px"
+msgstr "Işık: %1, %2 px"
+
+#: src/qml/settings/ShadowScene3D.qml:552
+#, kde-format
+msgctxt "@label height of the light"
+msgid "Low light"
+msgstr "Alçak ışık"
+
+#: src/qml/settings/ShadowScene3D.qml:552
+#, kde-format
+msgctxt "@label height of the light"
+msgid "Medium height"
+msgstr "Orta yükseklik"
+
+#: src/qml/settings/ShadowScene3D.qml:552
+#, kde-format
+msgctxt "@label height of the light"
+msgid "High light"
+msgstr "Yüksek ışık"
+
+#: src/qml/settings/ShadowScene3D.qml:552
+#, kde-format
+msgctxt "@label height of the light"
+msgid "Very high light"
+msgstr "Çok yüksek ışık"
+
+#: src/qml/settings/ShadowScene3D.qml:555
+#, kde-format
+msgctxt "@label edge of the shadow"
+msgid "Crisp"
+msgstr "Keskin"
+
+#: src/qml/settings/ShadowScene3D.qml:555
+#, kde-format
+msgctxt "@label edge of the shadow"
+msgid "Soft"
+msgstr "Yumuşak"
+
+#: src/qml/settings/ShadowScene3D.qml:555
+#, kde-format
+msgctxt "@label edge of the shadow"
+msgid "Very soft"
+msgstr "Çok yumuşak"
+
+#: src/qml/settings/ShadowScene3D.qml:555
+#, kde-format
+msgctxt "@label edge of the shadow"
+msgid "Hazy"
+msgstr "Puslu"
+
+#: src/qml/settings/ShadowScene3D.qml:558
+#, kde-format
+msgid "Flat on the desktop"
+msgstr "Masaüstüne yapışık"
+
+#: src/qml/settings/ShadowScene3D.qml:558
+#, kde-format
+msgid "Close to the desktop"
+msgstr "Masaüstüne yakın"
+
+#: src/qml/settings/ShadowScene3D.qml:558
+#: src/qml/settings/ShadowScene3D.qml:562
+#, kde-format
+msgctxt "@label height above what is below"
+msgid "Floating"
+msgstr "Havada"
+
+#: src/qml/settings/ShadowScene3D.qml:558
+#, kde-format
+msgid "High above the desktop"
+msgstr "Masaüstünün çok üstünde"
+
+#: src/qml/settings/ShadowScene3D.qml:561
+#, kde-format
+msgid "Flat on the dock"
+msgstr "Rıhtıma yapışık"
+
+#: src/qml/settings/ShadowScene3D.qml:561
+#, kde-format
+msgid "Close to the dock"
+msgstr "Rıhtıma yakın"
+
+#: src/qml/settings/ShadowScene3D.qml:562
+#, kde-format
+msgid "High above the dock"
+msgstr "Rıhtımın çok üstünde"
+
+#: src/qml/settings/ShadowScene3D.qml:565
+#, kde-format
+msgctxt "@label strength of the shadow"
+msgid "No shadow"
+msgstr "Gölge yok"
+
+#: src/qml/settings/ShadowScene3D.qml:565
+#, kde-format
+msgctxt "@label strength of the shadow"
+msgid "Gentle"
+msgstr "Hafif"
+
+#: src/qml/settings/ShadowScene3D.qml:565
+#, kde-format
+msgctxt "@label strength of the shadow"
+msgid "Strong"
+msgstr "Güçlü"
+
+#: src/qml/settings/ShadowScene3D.qml:571
+#, kde-format
+msgctxt "@action drag the handle"
+msgid "Move the light"
+msgstr "Işığı taşı"
+
+#: src/qml/settings/ShadowScene3D.qml:572
+#, kde-format
+msgctxt "@action drag the handle"
+msgid "Raise the light"
+msgstr "Işığı yükselt"
+
+#: src/qml/settings/ShadowScene3D.qml:573
+#, kde-format
+msgctxt "@action drag the handle"
+msgid "Soften"
+msgstr "Yumuşat"
+
+#: src/qml/settings/ShadowScene3D.qml:574
+#, kde-format
+msgctxt "@action drag the handle"
+msgid "Lift the dock"
+msgstr "Rıhtımı yükselt"
+
+#: src/qml/settings/ShadowScene3D.qml:576
+#, kde-format
+msgctxt "@action drag the handle"
+msgid "Lift the icons"
+msgstr "Simgeleri yükselt"
+
+#: src/qml/settings/ShadowScene3D.qml:577
+#: src/qml/settings/ShadowScene3D.qml:1987
+#, kde-format
+msgid "Turn on the light"
+msgstr "Işığı aç"
+
+#: src/qml/settings/ShadowScene3D.qml:1859
+#, kde-format
+msgctxt "@info light source state"
+msgid "X %1, Y %2, height %3, radius %4"
+msgstr "X %1, Y %2, yükseklik %3, yarıçap %4"
+
+#: src/qml/settings/ShadowScene3D.qml:2020
+#, kde-format
+msgctxt "@info setting name: value"
+msgid "%1: %2"
+msgstr "%1: %2"
+
+#: src/qml/settings/StageHandle.qml:53 src/qml/settings/Timeline.qml:44
+#: src/qml/settings/VisualTrack.qml:38
+#, kde-format
+msgctxt "@label number and unit"
+msgid "%1 %2"
+msgstr "%1 %2"
+
+#: src/qml/settings/StageHandle.qml:406
+#, kde-format
+msgctxt "@info setting name and its value"
+msgid "%1 · %2"
+msgstr "%1 · %2"
+
+#: src/qml/settings/SwatchRow.qml:71
+#, kde-format
+msgctxt "@item color"
+msgid "Gray"
+msgstr "Gri"
+
+#: src/qml/settings/SwatchRow.qml:74 src/qml/settings/SwatchRow.qml:76
+#, kde-format
+msgctxt "@item color"
+msgid "Red"
+msgstr "Kırmızı"
+
+#: src/qml/settings/SwatchRow.qml:74
+#, kde-format
+msgctxt "@item color"
+msgid "Orange"
+msgstr "Turuncu"
+
+#: src/qml/settings/SwatchRow.qml:75
+#, kde-format
+msgctxt "@item color"
+msgid "Green"
+msgstr "Yeşil"
+
+#: src/qml/settings/SwatchRow.qml:75
+#, kde-format
+msgctxt "@item color"
+msgid "Turquoise"
+msgstr "Turkuaz"
+
+#: src/qml/settings/SwatchRow.qml:75
+#, kde-format
+msgctxt "@item color"
+msgid "Blue"
+msgstr "Mavi"
+
+#: src/qml/settings/SwatchRow.qml:76
+#, kde-format
+msgctxt "@item color"
+msgid "Purple"
+msgstr "Mor"
+
+#: src/qml/settings/SwatchRow.qml:76
+#, kde-format
+msgctxt "@item color"
+msgid "Pink"
+msgstr "Pembe"
+
+#: src/qml/settings/SwatchRow.qml:80
+#, kde-format
+msgctxt "@item dark shade of a color"
+msgid "Dark %1"
+msgstr "Koyu %1"
+
+#: src/qml/settings/SwatchRow.qml:81
+#, kde-format
+msgctxt "@item light shade of a color"
+msgid "Light %1"
+msgstr "Açık %1"
+
+#: src/qml/settings/SwatchRow.qml:284
+#, kde-format
+msgctxt "@option:radio pick any color"
+msgid "More…"
+msgstr "Daha fazla…"
+
+#: src/qml/settings/Timeline.qml:39
+#, kde-format
+msgctxt "@label moment on a timeline"
+msgid "Until I look"
+msgstr "Ben bakana kadar"
+
+#: src/qml/settings/Timeline.qml:42
+#, kde-format
+msgctxt "@label milliseconds"
+msgid "ms"
+msgstr "ms"
+
+#: src/qml/settings/Timeline.qml:75 src/qml/settings/ZoomCurveEditor.qml:54
+#, kde-format
+msgctxt "@label duration"
+msgid "Immediately"
+msgstr "Hemen"
+
+#: src/qml/settings/Timeline.qml:76 src/qml/settings/ZoomCurveEditor.qml:55
+#, kde-format
+msgctxt "@label duration"
+msgid "Quick"
+msgstr "Hızlı"
+
+#: src/qml/settings/Timeline.qml:77 src/qml/settings/ZoomCurveEditor.qml:57
+#, kde-format
+msgctxt "@label duration"
+msgid "Relaxed"
+msgstr "Sakin"
+
+#: src/qml/settings/Timeline.qml:78 src/qml/settings/ZoomCurveEditor.qml:58
+#, kde-format
+msgctxt "@label duration"
+msgid "Slow"
+msgstr "Yavaş"
+
+#: src/qml/settings/Timeline.qml:84
+#, kde-format
+msgctxt "@label duration"
+msgid "A moment"
+msgstr "Kısa bir an"
+
+#: src/qml/settings/Timeline.qml:85
+#, kde-format
+msgctxt "@label duration"
+msgid "A while"
+msgstr "Bir süre"
+
+#: src/qml/settings/Timeline.qml:86
+#, kde-format
+msgctxt "@label duration"
+msgid "A long while"
+msgstr "Uzun bir süre"
+
+#: src/qml/settings/Timeline.qml:525
+#, kde-format
+msgctxt "@action:button plays the delay in real time"
+msgid "Play %1"
+msgstr "Oynat: %1"
+
+#: src/qml/settings/ValueControl.qml:145
+#, kde-format
+msgctxt "@info:accessible value in words, exact value"
+msgid "%1, %2"
+msgstr "%1, %2"
+
+#: src/qml/settings/ZoomCurveEditor.qml:43
+#, kde-format
+msgctxt "@option easing curve"
+msgid "Linear"
+msgstr "Doğrusal"
+
+#: src/qml/settings/ZoomCurveEditor.qml:44
+#, kde-format
+msgctxt "@option easing curve"
+msgid "Ease in"
+msgstr "Yavaş başla"
+
+#: src/qml/settings/ZoomCurveEditor.qml:45
+#, kde-format
+msgctxt "@option easing curve"
+msgid "Ease out"
+msgstr "Yavaş bitir"
+
+#: src/qml/settings/ZoomCurveEditor.qml:46
+#, kde-format
+msgctxt "@option easing curve"
+msgid "Ease in and out"
+msgstr "Yavaş başla ve bitir"
+
+#: src/qml/settings/ZoomCurveEditor.qml:47
+#, kde-format
+msgctxt "@option easing curve"
+msgid "Gentle ease in and out"
+msgstr "Hafifçe yavaş başla ve bitir"
+
+#: src/qml/settings/ZoomCurveEditor.qml:56
+#, kde-format
+msgctxt "@label duration"
+msgid "Moderate"
+msgstr "Orta"
+
+#: src/qml/settings/ZoomCurveEditor.qml:62
+#, kde-format
+msgctxt "@label how far the zoom lags behind the pointer"
+msgid "With the pointer"
+msgstr "İşaretçiyle birlikte"
+
+#: src/qml/settings/ZoomCurveEditor.qml:63
+#, kde-format
+msgctxt "@label how far the zoom lags behind the pointer"
+msgid "Close behind"
+msgstr "Hemen ardında"
+
+#: src/qml/settings/ZoomCurveEditor.qml:64
+#, kde-format
+msgctxt "@label how far the zoom lags behind the pointer"
+msgid "Gliding behind"
+msgstr "Ardından süzülür"
+
+#: src/qml/settings/ZoomCurveEditor.qml:65
+#, kde-format
+msgctxt "@label how far the zoom lags behind the pointer"
+msgid "Trailing"
+msgstr "Geriden gelir"
+
+#: src/qml/settings/ZoomCurveEditor.qml:66
+#, kde-format
+msgctxt "@label how far the zoom lags behind the pointer"
+msgid "Far behind"
+msgstr "Çok geride"
+
+#: src/qml/settings/ZoomCurveEditor.qml:797
+#, kde-format
+msgctxt "@label phase of the zoom animation, noun"
+msgid "Growing"
+msgstr "Büyüme"
+
+#: src/qml/settings/ZoomCurveEditor.qml:798
+#, kde-format
+msgid "Zoom-in easing"
+msgstr "Yakınlaşma yumuşatması"
+
+#: src/qml/settings/ZoomCurveEditor.qml:805
+#, kde-format
+msgctxt "@label phase of the zoom animation, noun"
+msgid "Shrinking"
+msgstr "Küçülme"
+
+#: src/qml/settings/ZoomCurveEditor.qml:806
+#, kde-format
+msgid "Zoom-out easing"
+msgstr "Uzaklaşma yumuşatması"
+
+#: src/shell/settingswindow.cpp:227
+msgctxt "@label application name"
+msgid "Dolphin"
+msgstr "Dolphin"
+
+#: src/shell/settingswindow.cpp:228
+msgctxt "@label application name"
+msgid "Konsole"
+msgstr "Konsole"
+
+#: src/shell/settingswindow.cpp:229
+msgctxt "@label application name"
+msgid "Kate"
+msgstr "Kate"
+
+#: src/shell/settingswindow.cpp:230
+msgctxt "@label application name"
+msgid "Firefox"
+msgstr "Firefox"
+
+#: src/shell/settingswindow.cpp:231
+msgctxt "@label application name"
+msgid "System Settings"
+msgstr "Sistem Ayarları"
+
+#: src/shell/settingswindow.cpp:232
+msgctxt "@label application name"
+msgid "Discover"
+msgstr "Discover"
+
+#: src/shell/settingswindow.cpp:233
+msgctxt "@label application name"
+msgid "Okular"
+msgstr "Okular"
+
+#: src/shell/settingswindow.cpp:234
+msgctxt "@label application name"
+msgid "Gwenview"
+msgstr "Gwenview"
+
+#: src/shell/settingswindow.cpp:236
+msgctxt "@label application name"
+msgid "Media Player"
+msgstr "Ortam Oynatıcı"
+
+#: src/shell/settingswindow.cpp:237
+msgctxt "@label application name"
+msgid "Image Editor"
+msgstr "Görsel Düzenleyici"
+
+#: src/shell/settingswindow.cpp:844
+#, kde-format
+msgid "Needs KWin %1 or newer. This is KWin %2."
+msgstr "KWin %1 veya daha yenisi gerekir. Bu sürüm: KWin %2."

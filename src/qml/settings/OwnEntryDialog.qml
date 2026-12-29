@@ -68,7 +68,7 @@ QQC2.Popup {
         Kirigami.Heading {
             id: heading
             level: 2
-            text: dialog._id.length > 0 ? i18n("Change Entry") : i18n("New Entry")
+            text: dialog._id.length > 0 ? i18nc("@title:window", "Change Entry") : i18nc("@title:window", "New Entry")
         }
 
         // The entry as it will be in the menu.
@@ -87,11 +87,11 @@ QQC2.Popup {
         }
 
         ChoiceRow {
-            name: i18n("What it does")
+            name: i18nc("@label kind of a menu entry", "What it does")
             columns: 2
             ChoiceCard {
                 id: appCard
-                text: i18n("Open an app")
+                text: i18nc("@option:radio kind of a menu entry", "Open an app")
                 previewHeight: Kirigami.Units.gridUnit * 2.6
                 onChosen: dialog._runsCommand = false
                 Binding { target: appCard; property: "checked"; value: !dialog._runsCommand }
@@ -112,7 +112,7 @@ QQC2.Popup {
             }
             ChoiceCard {
                 id: commandCard
-                text: i18n("Run a command")
+                text: i18nc("@option:radio kind of a menu entry", "Run a command")
                 previewHeight: appCard.previewHeight
                 onChosen: {
                     dialog._runsCommand = true
@@ -153,7 +153,7 @@ QQC2.Popup {
                 Layout.fillWidth: true
                 font: Kirigami.Theme.fixedWidthFont
                 placeholderText: i18nc("@info:placeholder an example command", "konsole --workdir ~")
-                Accessible.name: i18n("Command")
+                Accessible.name: i18nc("@label:textbox a shell command, noun", "Command")
                 onAccepted: dialog._save()
             }
             RowLayout {
@@ -215,8 +215,8 @@ QQC2.Popup {
             QQC2.TextField {
                 id: nameField
                 Layout.fillWidth: true
-                placeholderText: dialog._app && !dialog._runsCommand ? dialog._app.name : i18n("Name")
-                Accessible.name: i18n("Name")
+                placeholderText: dialog._app && !dialog._runsCommand ? dialog._app.name : i18nc("@label:textbox name of a menu entry", "Name")
+                Accessible.name: i18nc("@label:textbox name of a menu entry", "Name")
                 onAccepted: dialog._save()
             }
         }

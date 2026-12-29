@@ -263,7 +263,7 @@ def test_record_notifications(krema: Krema, apps: TestWindows, tmp_path: Path) -
         time.sleep(2.0)
 
         _close(first)
-        wait_until(lambda: "1 notifications" in _description(krema), message="badge count 1")
+        wait_until(lambda: "1 notification" in _description(krema), message="badge count 1")
         mark("badge-1")
         time.sleep(2.0)
 
@@ -278,7 +278,7 @@ def test_record_notifications(krema: Krema, apps: TestWindows, tmp_path: Path) -
         mark("notification-server-reconnected")
         reconnect_id = _notify(token, "reconnected")
         tracked.append(reconnect_id)
-        wait_until(lambda: "1 notifications" in _description(krema), message="badge after server reconnect")
+        wait_until(lambda: "1 notification" in _description(krema), message="badge after server reconnect")
         mark("reconnected-badge-1")
         time.sleep(2.0)
         _close(reconnect_id)
@@ -315,7 +315,7 @@ def test_record_notifications(krema: Krema, apps: TestWindows, tmp_path: Path) -
             owner_receiver.remove()
         handover_id = _notify(token, "handover")
         tracked.append(handover_id)
-        wait_until(lambda: "1 notifications" in _description(krema), message="badge after atomic owner handover")
+        wait_until(lambda: "1 notification" in _description(krema), message="badge after atomic owner handover")
         mark("handover-badge-1")
         time.sleep(2.0)
         _close(handover_id)

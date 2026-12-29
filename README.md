@@ -115,6 +115,33 @@ In `kremarc`, `MonitorMode=3` means `SelectedScreens`; `SelectedOutputs` is a st
 - **Settings UI** — Kirigami-based settings window where you shape a live preview of your dock by hand, with exact numeric values one click away; right-click any icon or launch Krema again to open it
 - **Keyboard Accessibility** — Full keyboard navigation with AT-SPI screen reader support
 
+### Languages
+
+*(planned)* Krema speaks the language of your Plasma session. Settings → About shows how well your translation is checked:
+
+- **Maintained** — the maintainer speaks the language and checks every text in the app
+- **Reviewed** — a native speaker has checked the texts
+- **AI-translated** — complete, but not checked by a native speaker yet
+
+| Language | Level |
+|---|---|
+| English (`en`) | Original |
+| Deutsch (`de`) | AI-translated |
+| Español (`es`) | AI-translated |
+| Français (`fr`) | AI-translated |
+| Italiano (`it`) | AI-translated |
+| 日本語 (`ja`) | AI-translated |
+| 한국어 (`ko`) | AI-translated |
+| Polski (`pl`) | AI-translated |
+| Português do Brasil (`pt_BR`) | AI-translated |
+| Русский (`ru`) | AI-translated |
+| Türkçe (`tr`) | AI-translated |
+| Українська (`uk`) | AI-translated |
+| 简体中文 (`zh_CN`) | AI-translated |
+| 繁體中文 (`zh_TW`) | AI-translated |
+
+Something reads wrong? [Suggest a correction](https://github.com/isac322/krema/issues/new) or edit the file: [po/README.md](po/README.md).
+
 ### Keyboard Shortcuts
 
 | Shortcut | Action |

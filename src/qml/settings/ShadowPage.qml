@@ -120,7 +120,7 @@ SettingsPage {
     // --- Strength ---
 
     SettingsGroup {
-        title: i18n("Strength")
+        title: i18nc("@title:group strength of the shadow, noun", "Strength")
         enabled: DockSettings.shadowEnabled
 
         VisualTrack {
@@ -131,8 +131,8 @@ SettingsPage {
             from: 0
             to: 1
             stepSize: 0.01
-            startLabel: i18n("Faint")
-            endLabel: i18n("Dark")
+            startLabel: i18nc("@label strength of the shadow", "Faint")
+            endLabel: i18nc("@label strength of the shadow", "Dark")
             onMoved: (value) => DockSettings.shadowIntensity = value
             track: Component {
                 // The shadow on a light ground, which shows its whole range
@@ -292,7 +292,7 @@ SettingsPage {
             minimumCardWidth: Kirigami.Units.gridUnit * 4.5
 
             MoodCard {
-                text: i18n("Noon")
+                text: i18nc("@option:radio light mood", "Noon")
                 lightX: 0
                 lightY: -200
                 lightZ: 500
@@ -302,7 +302,7 @@ SettingsPage {
                 intensity: 0.45
             }
             MoodCard {
-                text: i18n("Morning")
+                text: i18nc("@option:radio light mood", "Morning")
                 lightX: -300
                 lightY: -120
                 lightZ: 220
@@ -312,7 +312,7 @@ SettingsPage {
                 intensity: 0.35
             }
             MoodCard {
-                text: i18n("Evening")
+                text: i18nc("@option:radio light mood", "Evening")
                 lightX: 300
                 lightY: -150
                 lightZ: 200
@@ -322,7 +322,7 @@ SettingsPage {
                 intensity: 0.4
             }
             MoodCard {
-                text: i18n("Studio")
+                text: i18nc("@option:radio light mood", "Studio")
                 lightX: 0
                 lightY: -150
                 lightZ: 600
@@ -332,7 +332,7 @@ SettingsPage {
                 intensity: 0.5
             }
             MoodCard {
-                text: i18n("Night")
+                text: i18nc("@option:radio light mood", "Night")
                 lightX: -200
                 lightY: -200
                 lightZ: 500

@@ -113,6 +113,9 @@ if(KREMA_LIQUID_GLASS)
     find_package(KWin 6.6.4...<6.8.80 CONFIG QUIET)
 endif()
 
+# The catalogs of i18n(), extracted by Messages.sh. main() sets their domain.
+ki18n_install(po)
+
 krema_system_deps_begin()
 add_subdirectory(src)
 if(KREMA_LIQUID_GLASS AND KWin_FOUND)

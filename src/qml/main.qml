@@ -415,7 +415,7 @@ Item {
             if (item.accessibleDescription)
                 msg += ", " + item.accessibleDescription
             if (!appMenuHovered)
-                msg += ", " + i18n("%1 of %2", hoveredIndex + 1, count)
+                msg += ", " + i18nc("@info:whatsthis item in a list: position and count", "%1 of %2", hoveredIndex + 1, count)
             Accessible.announce(msg, Accessible.Polite)
         }
     }
@@ -426,10 +426,10 @@ Item {
         if (!title) return
         let msg = title
         if (PreviewController.focusedThumbnailIsActive())
-            msg += ", " + i18n("Active")
+            msg += ", " + i18nc("@info state of an app in the dock", "Active")
         if (PreviewController.focusedThumbnailIsMinimized())
-            msg += ", " + i18n("Minimized")
-        msg += ", " + i18n("%1 of %2",
+            msg += ", " + i18nc("@info state of an app in the dock", "Minimized")
+        msg += ", " + i18nc("@info:whatsthis item in a list: position and count", "%1 of %2",
             PreviewController.focusedThumbnailIndex + 1,
             PreviewController.previewThumbnailCount())
         Accessible.announce(msg, Accessible.Polite)
@@ -441,7 +441,7 @@ Item {
         const media = PreviewController.media
         const playback = (run, plays) => ({
             possible: media.canPlayPause, run: run,
-            message: plays ? i18n("Playing") : i18n("Paused")
+            message: plays ? i18nc("@info media state", "Playing") : i18nc("@info media state", "Paused")
         })
         const skip = seconds => ({ possible: media.canSeek, run: () => media.seekBy(seconds) })
         const louder = percent => ({
@@ -460,7 +460,7 @@ Item {
             [[Qt.Key_Plus, Qt.Key_Equal, Qt.Key_VolumeUp], () => louder(5)],
             [[Qt.Key_M, Qt.Key_VolumeMute], () => ({
                 possible: media.hasAudio, run: () => media.toggleMute(),
-                message: media.muted ? i18n("Audio unmuted") : i18n("Audio muted")
+                message: media.muted ? i18n("Audio unmuted") : i18nc("@info state of an app in the dock", "Audio muted")
             })],
         ]
         const found = commands.find(([keys]) => keys.includes(key))

@@ -848,7 +848,7 @@ SettingsPage {
     }
 
     SettingsGroup {
-        title: i18n("Displays")
+        title: i18nc("@title:group monitors", "Displays")
 
         ChoiceRow {
             Layout.fillWidth: true
@@ -892,7 +892,7 @@ SettingsPage {
 
         SettingRow {
             visible: DockSettings.monitorMode === 3 && page.disconnectedOutputs.length > 0
-            text: i18n("Not connected")
+            text: i18nc("@info monitor", "Not connected")
             description: i18n("The dock returns when they do")
 
             GridLayout {
@@ -964,12 +964,12 @@ SettingsPage {
 
             TriggerCard {
                 value: 0
-                text: i18n("Mouse position")
+                text: i18nc("@option:radio what the dock follows", "Mouse position")
                 description: i18n("Reach for the dock's edge")
             }
             TriggerCard {
                 value: 1
-                text: i18n("Active window focus")
+                text: i18nc("@option:radio what the dock follows", "Active window focus")
                 description: i18n("Goes where you work")
             }
             TriggerCard {
@@ -992,15 +992,15 @@ SettingsPage {
 
             TransitionCard {
                 value: 0
-                text: i18n("Fade")
+                text: i18nc("@option:radio how the dock moves to another display", "Fade")
             }
             TransitionCard {
                 value: 1
-                text: i18n("Slide")
+                text: i18nc("@option:radio how the dock moves to another display", "Slide")
             }
             TransitionCard {
                 value: 2
-                text: i18n("Instant")
+                text: i18nc("@option:radio how the dock moves to another display", "Instant")
             }
         }
     }
@@ -1022,15 +1022,15 @@ SettingsPage {
 
             DesktopModeCard {
                 value: 0
-                text: i18n("Show all windows")
+                text: i18nc("@option:radio windows of other desktops", "Show all windows")
             }
             DesktopModeCard {
                 value: 1
-                text: i18n("Dim other desktops")
+                text: i18nc("@option:radio windows of other desktops", "Dim other desktops")
             }
             DesktopModeCard {
                 value: 2
-                text: i18n("Current desktop only")
+                text: i18nc("@option:radio windows of other desktops", "Current desktop only")
             }
         }
 
@@ -1057,8 +1057,8 @@ SettingsPage {
                 from: 0.1
                 to: 0.9
                 stepSize: 0.05
-                startLabel: i18n("Faint")
-                endLabel: i18n("Solid")
+                startLabel: i18nc("@label opacity", "Faint")
+                endLabel: i18nc("@label opacity", "Solid")
                 onMoved: value => DockSettings.otherDesktopOpacity = value
 
                 track: Component {

@@ -5,6 +5,19 @@
   <project_license>GPL-3.0-or-later</project_license>
   <name>Krema</name>
   <summary>A lightweight dock for KDE Plasma 6 — spiritual successor to Latte Dock</summary>
+  <summary xml:lang="de">Ein schlankes Dock für KDE Plasma 6 – geistiger Nachfolger von Latte Dock</summary>
+  <summary xml:lang="es">Un dock ligero para KDE Plasma 6, sucesor espiritual de Latte Dock</summary>
+  <summary xml:lang="fr">Un dock léger pour KDE Plasma 6, successeur spirituel de Latte Dock</summary>
+  <summary xml:lang="it">Un dock leggero per KDE Plasma 6 - successore spirituale di Latte Dock</summary>
+  <summary xml:lang="ja">KDE Plasma 6 用の軽量ドック - Latte Dock の精神的後継</summary>
+  <summary xml:lang="ko">KDE Plasma 6용 경량 독 - Latte Dock의 정신적 후속작</summary>
+  <summary xml:lang="pl">Lekki dok dla KDE Plasma 6 – duchowy następca Latte Dock</summary>
+  <summary xml:lang="pt-BR">Um dock leve para o KDE Plasma 6 - sucessor espiritual do Latte Dock</summary>
+  <summary xml:lang="ru">Лёгкая док-панель для KDE Plasma 6 — идейная наследница Latte Dock</summary>
+  <summary xml:lang="tr">KDE Plasma 6 için hafif bir rıhtım - Latte Dock'un manevi ardılı</summary>
+  <summary xml:lang="uk">Легкий док для KDE Plasma 6 — духовний наступник Latte Dock</summary>
+  <summary xml:lang="zh-CN">适用于 KDE Plasma 6 的轻量级停靠栏 – Latte Dock 的精神续作</summary>
+  <summary xml:lang="zh-TW">適用於 KDE Plasma 6 的輕量 Dock - Latte Dock 的精神續作</summary>
   <description>
     <p>
       Krema is a lightweight dock for KDE Plasma 6, designed as a spiritual successor
@@ -12,6 +25,19 @@
       smooth parabolic zoom animations, window previews via PipeWire, and deep
       integration with KDE Plasma desktop features.
     </p>
+    <p xml:lang="de">Krema ist ein schlankes Dock für KDE Plasma 6 und versteht sich als geistiger Nachfolger von Latte Dock. Es bietet schnellen Zugriff auf Ihre bevorzugten Anwendungen, mit flüssigen parabolischen Zoomanimationen, Fenstervorschau über PipeWire und enger Einbindung in die Funktionen der KDE-Plasma-Arbeitsfläche.</p>
+    <p xml:lang="es">Krema es un dock ligero para KDE Plasma 6, concebido como sucesor espiritual de Latte Dock. Ofrece acceso rápido a sus aplicaciones favoritas con animaciones fluidas de zoom parabólico, vistas previas de las ventanas mediante PipeWire y una profunda integración con las funciones del escritorio KDE Plasma.</p>
+    <p xml:lang="fr">Krema est un dock léger pour KDE Plasma 6, conçu comme un successeur spirituel de Latte Dock. Il offre un accès rapide à vos applications favorites avec des animations fluides de zoom parabolique, des aperçus de fenêtres via PipeWire et une intégration poussée aux fonctionnalités du bureau KDE Plasma.</p>
+    <p xml:lang="it">Krema è un dock leggero per KDE Plasma 6, pensato come successore spirituale di Latte Dock. Offre un accesso rapido alle tue applicazioni preferite, con animazioni fluide di zoom parabolico, anteprime delle finestre tramite PipeWire e una profonda integrazione con le funzionalità del desktop KDE Plasma.</p>
+    <p xml:lang="ja">Krema は、Latte Dock の精神的後継として設計された KDE Plasma 6 用の軽量ドックです。滑らかな放物線ズームのアニメーション、PipeWire によるウィンドウプレビュー、KDE Plasma デスクトップの機能との緊密な統合により、お気に入りのアプリケーションに素早くアクセスできます。</p>
+    <p xml:lang="ko">Krema는 Latte Dock의 정신을 잇는 후속작으로 설계한 KDE Plasma 6용 경량 독입니다. 부드러운 포물선 확대 애니메이션, PipeWire를 이용한 창 미리 보기, KDE Plasma 데스크톱 기능과의 긴밀한 통합을 갖추어 자주 쓰는 앱을 빠르게 열 수 있습니다.</p>
+    <p xml:lang="pl">Krema to lekki dok dla KDE Plasma 6, pomyślany jako duchowy następca Latte Dock. Zapewnia szybki dostęp do ulubionych aplikacji, płynne animacje parabolicznego powiększania, podglądy okien przez PipeWire i ścisłą integrację z funkcjami pulpitu KDE Plasma.</p>
+    <p xml:lang="pt-BR">O Krema é um dock leve para o KDE Plasma 6, concebido como sucessor espiritual do Latte Dock. Ele oferece acesso rápido aos seus aplicativos favoritos, com animações suaves de zoom parabólico, prévias de janelas via PipeWire e integração profunda com os recursos da área de trabalho KDE Plasma.</p>
+    <p xml:lang="ru">Krema — лёгкая док-панель для KDE Plasma 6, задуманная как идейная наследница Latte Dock. Она обеспечивает быстрый доступ к любимым приложениям, плавную анимацию параболического увеличения, миниатюры окон через PipeWire и тесную интеграцию с возможностями рабочего стола KDE Plasma.</p>
+    <p xml:lang="tr">Krema, Latte Dock'un manevi ardılı olarak tasarlanmış, KDE Plasma 6 için hafif bir rıhtımdır. Akıcı parabolik yakınlaştırma canlandırmaları, PipeWire üzerinden pencere ön izlemeleri ve KDE Plasma masaüstü özellikleriyle derin tümleşim sunarak sık kullandığınız uygulamalara hızlı erişim sağlar.</p>
+    <p xml:lang="uk">Krema — легкий док для KDE Plasma 6, створений як духовний наступник Latte Dock. Він забезпечує швидкий доступ до улюблених програм, має плавну анімацію параболічного збільшення, показує мініатюри вікон за допомогою PipeWire і тісно інтегрований із можливостями стільниці KDE Plasma.</p>
+    <p xml:lang="zh-CN">Krema 是一款适用于 KDE Plasma 6 的轻量级停靠栏，定位为 Latte Dock 的精神续作。它让您快速访问常用的应用程序，具有流畅的抛物线放大动画和基于 PipeWire 的窗口预览，并与 KDE Plasma 桌面功能深度集成。</p>
+    <p xml:lang="zh-TW">Krema 是適用於 KDE Plasma 6 的輕量 Dock，以 Latte Dock 的精神續作為設計理念。它讓您快速存取最愛的應用程式，並提供流暢的拋物線放大動畫、透過 PipeWire 呈現的視窗預覽，以及與 KDE Plasma 桌面功能的深度整合。</p>
     <p>
       Choose from five background styles — panel inherit, transparent, tinted,
       acrylic frosted glass, and Liquid Glass, which refracts the desktop behind the
@@ -19,10 +45,36 @@
       (Meta+Alt+D) and AT-SPI screen reader support ensure the dock is accessible to
       all users.
     </p>
+    <p xml:lang="de">Wählen Sie aus fünf Hintergrundstilen: wie die Plasma-Kontrollleiste, transparent, getönt, Acryl im Milchglas-Look und Liquid Glass, das ab KWin 6.6 die Arbeitsfläche hinter dem Dock wie eine Linse bricht und sonst als Milchglas erscheint. Dank vollständiger Tastaturbedienung (Meta+Alt+D) und Unterstützung für Bildschirmleser über AT-SPI ist das Dock für alle zugänglich.</p>
+    <p xml:lang="es">Elija entre cinco estilos de fondo: igual que el panel, transparente, tintado, cristal esmerilado acrílico y Liquid Glass, que refracta el escritorio situado detrás del dock con KWin 6.6 o posterior y se ve esmerilado en los demás casos. La navegación completa con el teclado (Meta+Alt+D) y el uso con lectores de pantalla mediante AT-SPI hacen que el dock sea accesible para todos los usuarios.</p>
+    <p xml:lang="fr">Choisissez parmi cinq styles d'arrière-plan : comme le panneau, transparent, teinté, verre dépoli acrylique et Liquid Glass, qui réfracte le bureau derrière le dock avec KWin 6.6 ou une version ultérieure et reste simplement dépoli ailleurs. La navigation complète au clavier (Méta+Alt+D) et la prise en charge des lecteurs d'écran via AT-SPI rendent le dock accessible à tous.</p>
+    <p xml:lang="it">Scegli tra cinque stili di sfondo: come il pannello di Plasma, trasparente, colorato, vetro smerigliato acrilico e Liquid Glass, che rifrange il desktop dietro il dock con KWin 6.6 o successivo e altrove appare smerigliato. La navigazione completa da tastiera (Meta+Alt+D) e il supporto ai lettori di schermo tramite AT-SPI rendono il dock accessibile a tutti.</p>
+    <p xml:lang="ja">背景のスタイルは、「Plasma に合わせる」、「透明」、「色付き」、すりガラス調の「アクリル」、「Liquid Glass」の 5 種類から選べます。Liquid Glass は、KWin 6.6 以降ではドックの背後のデスクトップを屈折させて映し、それ以外の環境ではすりガラス調になります。すべての操作に対応したキーボードナビゲーション (Meta+Alt+D) と AT-SPI スクリーンリーダーのサポートにより、誰でもドックを利用できます。</p>
+    <p xml:lang="ko">배경 스타일은 Plasma에 맞춤, 투명, 틴트, 뿌연 유리 느낌의 아크릴, Liquid Glass의 다섯 가지입니다. Liquid Glass는 KWin 6.6 이상에서 독 뒤의 바탕 화면을 굴절시켜 보여 주며, 그 밖의 환경에서는 뿌연 유리로 표시됩니다. 모든 기능을 키보드로 탐색할 수 있고(Meta+Alt+D) AT-SPI 화면 낭독기를 지원하므로 누구나 독을 사용할 수 있습니다.</p>
+    <p xml:lang="pl">Do wyboru jest pięć stylów tła – zgodny z panelem, przezroczysty, barwiony, akrylowe matowe szkło oraz Liquid Glass, który załamuje obraz pulpitu za dokiem w KWin 6.6 lub nowszym, a w innych przypadkach jest matowy. Pełna obsługa z klawiatury (Meta+Alt+D) i czytników ekranu przez AT-SPI sprawia, że z doku może korzystać każdy.</p>
+    <p xml:lang="pt-BR">Escolha entre cinco estilos de fundo: igual ao painel do Plasma, transparente, colorido, vidro fosco acrílico e Liquid Glass, que refrata a área de trabalho atrás do dock no KWin 6.6 ou mais recente e fica fosco nos demais casos. A navegação completa pelo teclado (Meta+Alt+D) e o suporte a leitores de tela via AT-SPI tornam o dock acessível a todos os usuários.</p>
+    <p xml:lang="ru">На выбор пять стилей фона: как у панели Plasma, прозрачный, тонированный, матовое акриловое стекло и Liquid Glass, который преломляет рабочий стол позади дока в KWin 6.6 и новее, а в остальных случаях выглядит матовым. Полное управление с клавиатуры (Meta+Alt+D) и поддержка программ чтения с экрана через AT-SPI делают док доступным для всех пользователей.</p>
+    <p xml:lang="tr">Beş arka plan stilinden birini seçin: Plasma paneliyle uyumlu, saydam, renkli, akrilik buzlu cam ve Liquid Glass. Liquid Glass, KWin 6.6 veya daha yenisinde rıhtımın arkasındaki masaüstünü kırarak gösterir, diğer durumlarda buzlu cam görünümündedir. Klavyeyle eksiksiz dolaşım (Meta+Alt+D) ve AT-SPI ekran okuyucu desteği, rıhtımı tüm kullanıcılar için erişilebilir kılar.</p>
+    <p xml:lang="uk">Виберіть один із п'яти стилів тла: як у панелі Plasma, прозорий, тонований, акрил із матовим склом або Liquid Glass, який заломлює зображення стільниці позаду дока у KWin 6.6 чи новішій версії, а в інших випадках має вигляд матового скла. Повноцінне керування з клавіатури (Meta+Alt+D) і підтримка читачів екрана через AT-SPI роблять док доступним для всіх користувачів.</p>
+    <p xml:lang="zh-CN">五种背景样式任您选择：继承面板、透明、着色、亚克力磨砂玻璃和液态玻璃。液态玻璃在 KWin 6.6 或更高版本上会折射停靠栏后方的桌面，在其他环境中则显示为磨砂效果。完整的键盘导航 (Meta+Alt+D) 和 AT-SPI 屏幕阅读器支持让所有用户都能使用停靠栏。</p>
+    <p xml:lang="zh-TW">提供五種背景樣式可供選擇：沿用面板、透明、有色玻璃、壓克力毛玻璃，以及 Liquid Glass。Liquid Glass 在 KWin 6.6 或更新版本上會折射 Dock 後方的桌面，在其他環境則呈現霧面效果。完整的鍵盤瀏覽 (Meta+Alt+D) 與 AT-SPI 螢幕閱讀器支援，讓所有使用者都能使用 Dock。</p>
     <p>
       Built from scratch with C++23 and KDE Frameworks 6, Krema is Wayland-native and
       uses Kirigami for its settings UI, ensuring a fully native KDE Plasma experience.
     </p>
+    <p xml:lang="de">Krema wurde mit C++23 und KDE Frameworks 6 von Grund auf neu entwickelt, läuft nativ unter Wayland und verwendet Kirigami für die Einstellungen. So fügt es sich nahtlos in KDE Plasma ein.</p>
+    <p xml:lang="es">Creado desde cero con C++23 y KDE Frameworks 6, Krema es nativo de Wayland y usa Kirigami en su interfaz de preferencias, lo que garantiza una experiencia totalmente integrada en KDE Plasma.</p>
+    <p xml:lang="fr">Entièrement développé à partir de zéro avec C++23 et KDE Frameworks 6, Krema est natif Wayland et utilise Kirigami pour son interface de configuration, pour une expérience KDE Plasma pleinement native.</p>
+    <p xml:lang="it">Scritto da zero con C++23 e KDE Frameworks 6, Krema è nativo per Wayland e usa Kirigami per l'interfaccia delle impostazioni, garantendo un'esperienza KDE Plasma completamente nativa.</p>
+    <p xml:lang="ja">Krema は、C++23 と KDE Frameworks 6 を使用してゼロから開発された Wayland ネイティブのドックです。設定画面には Kirigami を採用し、KDE Plasma に完全に溶け込む操作感を実現しています。</p>
+    <p xml:lang="ko">Krema는 C++23과 KDE 프레임워크 6으로 처음부터 새로 만든 Wayland 네이티브 앱입니다. 설정 화면에는 Kirigami를 사용해 KDE Plasma와 자연스럽게 어우러집니다.</p>
+    <p xml:lang="pl">Krema powstała od podstaw w C++23 i KDE Frameworks 6. Działa natywnie w Wayland, a jej ustawienia korzystają z Kirigami, dzięki czemu w pełni pasuje do KDE Plasma.</p>
+    <p xml:lang="pt-BR">Criado do zero com C++23 e KDE Frameworks 6, o Krema é nativo do Wayland e usa o Kirigami na interface de configurações, garantindo uma experiência totalmente nativa do KDE Plasma.</p>
+    <p xml:lang="ru">Krema написана с нуля на C++23 и KDE Frameworks 6, изначально рассчитана на Wayland и использует Kirigami для окна настройки, поэтому работает и выглядит как неотъемлемая часть KDE Plasma.</p>
+    <p xml:lang="tr">C++23 ve KDE Frameworks 6 ile sıfırdan geliştirilen Krema, doğrudan Wayland için yazılmıştır ve ayarlar arayüzünde Kirigami kullanır; böylece tam anlamıyla yerel bir KDE Plasma deneyimi sunar.</p>
+    <p xml:lang="uk">Krema написано з нуля на C++23 і KDE Frameworks 6. Програма працює безпосередньо у Wayland, а вікно параметрів створено на основі Kirigami, тож вона є повноцінною частиною середовища KDE Plasma.</p>
+    <p xml:lang="zh-CN">Krema 使用 C++23 和 KDE 框架 6 从零构建，原生支持 Wayland，并采用 Kirigami 构建设置界面，提供完全原生的 KDE Plasma 体验。</p>
+    <p xml:lang="zh-TW">Krema 以 C++23 與 KDE Frameworks 6 從頭打造，原生支援 Wayland，並使用 Kirigami 建構設定介面，提供完全原生的 KDE Plasma 體驗。</p>
   </description>
   <icon type="stock">com.bhyoo.krema</icon>
   <launchable type="desktop-id">com.bhyoo.krema.desktop</launchable>
@@ -34,14 +86,53 @@
     <screenshot type="default">
       <image type="source" width="1920" height="1080">https://media.githubusercontent.com/media/isac322/krema/2eac3f050cc06eb0671ad6a5ca296313d5437280/branding/screenshots/dock-zoom.png</image>
       <caption>Parabolic zoom magnifies the icon under the pointer</caption>
+      <caption xml:lang="de">Der parabolische Zoom vergrößert das Symbol unter dem Mauszeiger</caption>
+      <caption xml:lang="es">El zoom parabólico amplía el icono situado bajo el puntero</caption>
+      <caption xml:lang="fr">Le zoom parabolique agrandit l'icône sous le pointeur</caption>
+      <caption xml:lang="it">Lo zoom parabolico ingrandisce l'icona sotto il puntatore</caption>
+      <caption xml:lang="ja">ポインタの下のアイコンを拡大する放物線ズーム</caption>
+      <caption xml:lang="ko">포인터 아래의 아이콘을 키우는 포물선 확대</caption>
+      <caption xml:lang="pl">Paraboliczne powiększenie uwydatnia ikonę pod wskaźnikiem</caption>
+      <caption xml:lang="pt-BR">O zoom parabólico amplia o ícone sob o ponteiro</caption>
+      <caption xml:lang="ru">Параболическое увеличение значка под указателем</caption>
+      <caption xml:lang="tr">Parabolik yakınlaştırma, işaretçinin altındaki simgeyi büyütür</caption>
+      <caption xml:lang="uk">Параболічне збільшення піктограми під вказівником</caption>
+      <caption xml:lang="zh-CN">抛物线放大效果会放大指针下的图标</caption>
+      <caption xml:lang="zh-TW">拋物線放大效果會放大游標下的圖示</caption>
     </screenshot>
     <screenshot>
       <image type="source" width="1920" height="1080">https://media.githubusercontent.com/media/isac322/krema/2eac3f050cc06eb0671ad6a5ca296313d5437280/branding/screenshots/dock-overview.png</image>
       <caption>Pinned launchers and running apps on the Plasma desktop</caption>
+      <caption xml:lang="de">Angeheftete Starter und laufende Anwendungen auf der Plasma-Arbeitsfläche</caption>
+      <caption xml:lang="es">Lanzadores fijados y aplicaciones en ejecución en el escritorio Plasma</caption>
+      <caption xml:lang="fr">Lanceurs épinglés et applications en cours d'exécution sur le bureau Plasma</caption>
+      <caption xml:lang="it">Lanciatori bloccati sul dock e applicazioni in esecuzione nel desktop Plasma</caption>
+      <caption xml:lang="ja">Plasma デスクトップ上のピン留めしたランチャーと実行中のアプリ</caption>
+      <caption xml:lang="ko">Plasma 데스크톱의 고정한 실행기와 실행 중인 앱</caption>
+      <caption xml:lang="pl">Przypięte i uruchomione aplikacje na pulpicie Plasma</caption>
+      <caption xml:lang="pt-BR">Lançadores fixados e aplicativos em execução na área de trabalho do Plasma</caption>
+      <caption xml:lang="ru">Закреплённые и запущенные приложения на рабочем столе Plasma</caption>
+      <caption xml:lang="tr">Plasma masaüstünde sabitlenmiş başlatıcılar ve çalışan uygulamalar</caption>
+      <caption xml:lang="uk">Пришпилені та запущені програми на стільниці Plasma</caption>
+      <caption xml:lang="zh-CN">Plasma 桌面上的固定启动器和运行中的应用</caption>
+      <caption xml:lang="zh-TW">Plasma 桌面上已釘選的啟動器與執行中的應用程式</caption>
     </screenshot>
     <screenshot>
       <image type="source" width="1920" height="1080">https://media.githubusercontent.com/media/isac322/krema/2eac3f050cc06eb0671ad6a5ca296313d5437280/branding/screenshots/settings.png</image>
       <caption>Move the lamp in Settings and the dock's shadow follows</caption>
+      <caption xml:lang="de">Bewegen Sie die Lampe in den Einstellungen, und der Schatten des Docks folgt</caption>
+      <caption xml:lang="es">Al mover la lámpara en las preferencias, la sombra del dock la sigue</caption>
+      <caption xml:lang="fr">Déplacez la lampe dans la configuration et l'ombre du dock suit</caption>
+      <caption xml:lang="it">Sposta la lampada nelle impostazioni e l'ombra del dock la segue</caption>
+      <caption xml:lang="ja">設定でランプを動かすと、ドックの影も追従します</caption>
+      <caption xml:lang="ko">설정에서 전등을 움직이면 독의 그림자도 따라 움직입니다</caption>
+      <caption xml:lang="pl">Przesuń lampę w ustawieniach, a cień doku podąży za nią</caption>
+      <caption xml:lang="pt-BR">Mova a luminária nas configurações e a sombra do dock acompanha</caption>
+      <caption xml:lang="ru">Переместите лампу в окне настройки, и тень дока последует за ней</caption>
+      <caption xml:lang="tr">Ayarlar'da lambayı taşıyın, rıhtımın gölgesi onu izlesin</caption>
+      <caption xml:lang="uk">Посуньте лампу в параметрах, і тінь дока посунеться за нею</caption>
+      <caption xml:lang="zh-CN">在设置中移动灯，停靠栏的阴影会随之变化</caption>
+      <caption xml:lang="zh-TW">在設定中移動燈，Dock 的陰影就會隨之變化</caption>
     </screenshot>
   </screenshots>
   <developer id="com.bhyoo">

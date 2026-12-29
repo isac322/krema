@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Krema now speaks your language: German, Spanish, French, Italian, Japanese, Korean, Polish, Brazilian Portuguese, Russian, Turkish, Ukrainian, and Simplified and Traditional Chinese, besides English. The dock, its menus and Settings follow the language of Plasma. **Settings > About** says whether a native speaker has checked the translation and lets you suggest a correction (#60).
 - Added the **Liquid Glass** background style, modeled on the macOS 27 Dock: the dock bends what is behind it at its edges, and Diffusion takes the glass from clear to frosted. Its corners are as round as those of the macOS Dock until you pull them to another radius. It needs KWin 6.6 or newer; on an older one the style is shown in Settings but cannot be chosen, and hovering it says which KWin is running. A KWin effect that comes with Krema draws the glass at the lowest cost. Where it is missing, or after an update to a new KWin minor version until Krema is rebuilt, Krema draws the same glass itself.
 - Added **Show the dock when a window is minimized** to the Behavior settings for Auto hide and Dodge windows: the hidden dock comes out while the window flies to its icon, so effects like Magic Lamp no longer end at an empty spot, and hides again. With several docks only the one the window flies to comes out. Off by default (#204).
 - Icons can float above the panel and cast shadows of their own: lift them in Settings > Light & Shadow. The panel can also lie flat there, so that only the icons cast a shadow.
@@ -22,7 +23,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - The right-click menu of an app has the window actions of Plasma's task manager: move to another desktop or activity, move, resize, maximize, minimize, keep above or below others, fullscreen, no titlebar and hide from screencast (#169)
 - The right-click menu of an app with several windows lists them, to switch to one (#169)
 - The right-click menu of an app that plays sound can mute it, as long as the speaker badge or the media controls of previews are on (#169)
-
 ### Changed
 
 - Dragging the handles in Settings is smoother, because they no longer wait for the disk at every step. On Size & Zoom, a mouse with a high polling rate no longer slows them down either.

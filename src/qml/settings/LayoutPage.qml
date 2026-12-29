@@ -11,7 +11,7 @@ import com.bhyoo.krema 1.0
 SettingsPage {
     id: page
 
-    title: i18n("Position")
+    title: i18nc("@title page of settings, noun", "Position")
     subtitle: i18n("Where the dock lives on your screen")
     hint: i18n("Carry the dock to another edge, or lift it off the edge")
     settingKeys: ["Edge", "Floating", "FloatingMargin", "FloatingMarginReference"]
@@ -19,10 +19,10 @@ SettingsPage {
 
     // Edge indices follow the kcfg Edge enum: 0 Top, 1 Bottom, 2 Left, 3 Right.
     readonly property var edgeNames: [
-        i18n("Top"),
-        i18n("Bottom"),
-        i18n("Left"),
-        i18n("Right")
+        i18nc("@option:radio screen edge", "Top"),
+        i18nc("@option:radio screen edge", "Bottom"),
+        i18nc("@option:radio screen edge", "Left"),
+        i18nc("@option:radio screen edge", "Right")
     ]
 
     // Taller for a vertical dock, which is shown whole.
@@ -895,9 +895,9 @@ SettingsPage {
                     stepSize: 1
                     axis: [Qt.vector2d(0, 1), Qt.vector2d(0, -1), Qt.vector2d(1, 0), Qt.vector2d(-1, 0)][lift.edge]
                     pixelsPerUnit: lift.unit
-                    valueText: DockSettings.floating ? page.gapWords(DockSettings.floatingMargin) : i18n("Attached")
+                    valueText: DockSettings.floating ? page.gapWords(DockSettings.floatingMargin) : i18nc("@label the dock keeps a gap to the screen edge", "Attached")
                     exactText: DockSettings.floating
-                        ? i18nc("@label pixels", "%1 px", DockSettings.floatingMargin) : i18n("Attached")
+                        ? i18nc("@label pixels", "%1 px", DockSettings.floatingMargin) : i18nc("@label the dock keeps a gap to the screen edge", "Attached")
                     kind: lift.vertical ? StageHandle.HorizontalGrip : StageHandle.VerticalGrip
                     centerX: lift.vertical ? lift.acrossX(lift.farFace, 0) : lift.width / 2
                     centerY: lift.vertical ? lift.height / 2 : lift.acrossY(lift.farFace, 0)
@@ -976,7 +976,7 @@ SettingsPage {
                 width: Math.min(lift.width, Kirigami.Units.gridUnit * 13)
                 height: Math.round(Kirigami.Units.gridUnit * 1.75)
                 padding: 2
-                text: i18n("Floating")
+                text: i18nc("@label the dock keeps a gap to the screen edge", "Floating")
                 checkable: false
                 checked: DockSettings.floating
                 focusPolicy: Qt.StrongFocus
@@ -1024,7 +1024,7 @@ SettingsPage {
                     }
 
                     Repeater {
-                        model: [i18n("Attached"), i18n("Floating")]
+                        model: [i18nc("@label the dock keeps a gap to the screen edge", "Attached"), i18nc("@label the dock keeps a gap to the screen edge", "Floating")]
 
                         QQC2.Label {
                             id: segment
@@ -1218,7 +1218,7 @@ SettingsPage {
             ChoiceCard {
                 id: panelsCard
 
-                text: i18n("Panels")
+                text: i18nc("@title:group Plasma panels", "Panels")
                 description: i18n("Keeps clear of an always-visible panel")
                 previewHeight: page.tileHeight
                 badgeCorner: page.tileBadgeCorner

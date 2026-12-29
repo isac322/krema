@@ -163,12 +163,13 @@ rm -f /builddir/build/SRPMS/%{name}-%{version}-%{krema_base_release}%{?krema_qt_
 
 %install
 %cmake_install
+%find_lang krema
 %if 0%{?krema_liquid_glass}
 # Stays empty when KWin is too new for the effect of this krema.
 mkdir -p %{buildroot}%{_libdir}/qt6/plugins/kwin/effects/plugins
 %endif
 
-%files
+%files -f krema.lang
 %license LICENSES/GPL-3.0-or-later.txt
 %license LICENSES/LGPL-2.1-or-later.txt
 %license LICENSES/MIT.txt

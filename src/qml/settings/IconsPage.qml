@@ -183,26 +183,26 @@ SettingsPage {
     }
 
     function sizeWords(size) {
-        return size < 36 ? i18n("Small")
-            : size < 56 ? i18n("Medium")
-            : size < 76 ? i18n("Large")
-            : i18n("Very large")
+        return size < 36 ? i18nc("@label size of an item", "Small")
+            : size < 56 ? i18nc("@label size of an item", "Medium")
+            : size < 76 ? i18nc("@label size of an item", "Large")
+            : i18nc("@label size of an item", "Very large")
     }
 
     function spacingWords(spacing) {
-        return spacing <= 0 ? i18n("Touching")
-            : spacing <= 6 ? i18n("Close together")
-            : spacing <= 20 ? i18n("Airy")
-            : i18n("Far apart")
+        return spacing <= 0 ? i18nc("@label space between icons", "Touching")
+            : spacing <= 6 ? i18nc("@label space between icons", "Close together")
+            : spacing <= 20 ? i18nc("@label space between icons", "Airy")
+            : i18nc("@label space between icons", "Far apart")
     }
 
     function zoomWords(factor) {
-        return factor <= 1.0 ? i18n("No zoom")
-            : factor < 1.3 ? i18n("Subtle")
-            : factor < 1.7 ? i18n("Clear")
-            : factor < 2.0 ? i18n("Strong")
-            : factor < 2.5 ? i18n("Double size")
-            : factor < 3.5 ? i18n("Triple size")
+        return factor <= 1.0 ? i18nc("@label amount of zoom", "No zoom")
+            : factor < 1.3 ? i18nc("@label amount of zoom", "Subtle")
+            : factor < 1.7 ? i18nc("@label amount of zoom", "Clear")
+            : factor < 2.0 ? i18nc("@label amount of zoom", "Strong")
+            : factor < 2.5 ? i18nc("@label amount of zoom", "Double size")
+            : factor < 3.5 ? i18nc("@label amount of zoom", "Triple size")
             : factor < 4.5 ? i18n("Four times the size")
             : factor < 5.5 ? i18n("Five times the size")
             : factor < 6.5 ? i18n("Six times the size")
@@ -211,10 +211,10 @@ SettingsPage {
     }
 
     function spreadWords(spread) {
-        return spread < 0.9 ? i18n("Narrow")
-            : spread < 1.5 ? i18n("Medium")
-            : spread < 2.0 ? i18n("Wide")
-            : i18n("Very wide")
+        return spread < 0.9 ? i18nc("@label how many neighbors zoom too", "Narrow")
+            : spread < 1.5 ? i18nc("@label how many neighbors zoom too", "Medium")
+            : spread < 2.0 ? i18nc("@label how many neighbors zoom too", "Wide")
+            : i18nc("@label how many neighbors zoom too", "Very wide")
     }
 
     // The first `count` preview apps; the magnified one, `front`, is running.
@@ -1471,24 +1471,24 @@ SettingsPage {
 
             MotionCard {
                 preset: 0
-                text: i18n("Natural")
+                text: i18nc("@option:radio zoom animation", "Natural")
                 Accessible.description: i18n("The zoom glides after the pointer")
             }
             MotionCard {
                 preset: 1
-                text: i18n("Quick")
+                text: i18nc("@option:radio zoom animation", "Quick")
             }
             MotionCard {
                 preset: 2
-                text: i18n("Relaxed")
+                text: i18nc("@option:radio zoom animation", "Relaxed")
             }
             MotionCard {
                 preset: 3
-                text: i18n("Instant")
+                text: i18nc("@option:radio zoom animation", "Instant")
             }
             MotionCard {
                 preset: 4
-                text: i18n("Custom")
+                text: i18nc("@option:radio zoom animation", "Custom")
             }
         }
 
@@ -1540,7 +1540,7 @@ SettingsPage {
 
             ChoiceCard {
                 id: shrinkCard
-                text: i18n("Shrink to fit the screen")
+                text: i18nc("@option:radio icons when there are too many", "Shrink to fit the screen")
                 previewHeight: page.styleTileHeight
                 badgeCorner: page.styleBadgeCorner
                 Binding {
@@ -1554,7 +1554,7 @@ SettingsPage {
 
             ChoiceCard {
                 id: keepSizeCard
-                text: i18n("Keep their size")
+                text: i18nc("@option:radio icons when there are too many", "Keep their size")
                 Accessible.name: i18n("Keep their size - the ends of the dock leave the screen")
                 previewHeight: page.styleTileHeight
                 badgeCorner: page.styleBadgeCorner

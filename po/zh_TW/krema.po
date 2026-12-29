@@ -1,0 +1,5889 @@
+# Traditional Chinese translation of Krema.
+# Copyright (C) 2026 Krema Contributors
+# This file is distributed under the same license as the krema package.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: krema\n"
+"Report-Msgid-Bugs-To: https://github.com/isac322/krema/issues\n"
+"POT-Creation-Date: 2026-12-29 12:39+0000\n"
+"PO-Revision-Date: 2026-12-29 13:01+0000\n"
+"Last-Translator: Krema Contributors\n"
+"Language-Team: Traditional Chinese\n"
+"Language: zh_TW\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#: src/app/application.cpp:79 src/qml/SettingsDialog.qml:234
+#: src/qml/SettingsDialog.qml:330
+#, kde-format
+msgid "Krema"
+msgstr "Krema"
+
+#: src/app/application.cpp:79
+#, kde-format
+msgid "A dock for KDE Plasma 6"
+msgstr "適用於 KDE Plasma 6 的 Dock"
+
+#: src/app/application.cpp:80
+#, kde-format
+msgid "Byeonghoon Yoo"
+msgstr "Byeonghoon Yoo"
+
+#: src/app/application.cpp:535
+#, kde-format
+msgctxt "@action global shortcut"
+msgid "Toggle Dock"
+msgstr "切換 Dock 顯示"
+
+#: src/app/application.cpp:549
+#, kde-format
+msgctxt "@action global shortcut"
+msgid "Focus Dock"
+msgstr "將焦點移至 Dock"
+
+#: src/app/application.cpp:570
+#, kde-format
+msgctxt "@action global shortcut"
+msgid "Activate Entry %1"
+msgstr "切換到第 %1 個項目"
+
+#: src/app/application.cpp:584
+#, kde-format
+msgctxt "@action global shortcut"
+msgid "New Instance of Entry %1"
+msgstr "開啟第 %1 個項目的新實體"
+
+#: src/app/application.cpp:618
+#, kde-format
+msgctxt "@action global shortcut"
+msgid "Open App Menu"
+msgstr "開啟應用程式選單"
+
+#: src/config/menulayout.cpp:61
+msgctxt "@title:group for section of menu items"
+msgid "Windows"
+msgstr "視窗"
+
+#: src/config/menulayout.cpp:63 src/config/menulayout.cpp:114
+msgctxt "@info when a menu entry appears"
+msgid "With several windows"
+msgstr "有多個視窗時"
+
+#: src/config/menulayout.cpp:66 src/models/dockcontextmenu.cpp:85
+#, kde-format
+msgctxt "@title:group for section of menu items"
+msgid "Recent Files"
+msgstr "最近的檔案"
+
+#: src/config/menulayout.cpp:68 src/config/menulayout.cpp:119
+#: src/config/menulayout.cpp:124
+msgctxt "@info when a menu entry appears"
+msgid "When the app has opened files"
+msgstr "應用程式曾開啟檔案時"
+
+#: src/config/menulayout.cpp:71
+msgctxt "@title:group part of a menu"
+msgid "App Actions"
+msgstr "應用程式動作"
+
+#: src/config/menulayout.cpp:73 src/config/menulayout.cpp:130
+msgctxt "@info when a menu entry appears"
+msgid "When the app has any"
+msgstr "應用程式有提供時"
+
+#: src/config/menulayout.cpp:75
+msgctxt "@title:group part of a menu"
+msgid "Sound"
+msgstr "音效"
+
+#: src/config/menulayout.cpp:77 src/config/menulayout.cpp:135
+msgctxt "@info when a menu entry appears"
+msgid "While it plays sound"
+msgstr "正在播放音效時"
+
+#: src/config/menulayout.cpp:79
+msgctxt "@title:group part of a menu"
+msgid "Window"
+msgstr "視窗"
+
+#: src/config/menulayout.cpp:80
+msgctxt "@title:group part of a menu"
+msgid "Dock"
+msgstr "Dock"
+
+#: src/config/menulayout.cpp:82
+msgctxt "@title:group part of a menu"
+msgid "Window Actions"
+msgstr "視窗動作"
+
+#: src/config/menulayout.cpp:84 src/config/menulayout.cpp:104
+#: src/config/menulayout.cpp:213
+msgctxt "@info when a menu entry appears"
+msgid "While it has a window"
+msgstr "有視窗時"
+
+#: src/config/menulayout.cpp:86
+msgctxt "@title:group part of a menu"
+msgid "Notifications"
+msgstr "通知"
+
+#: src/config/menulayout.cpp:88 src/config/menulayout.cpp:203
+msgctxt "@info when a menu entry appears"
+msgid "With unread notifications"
+msgstr "有未讀通知時"
+
+#: src/config/menulayout.cpp:90
+msgctxt "@title:group part of a menu"
+msgid "Your Own"
+msgstr "自訂項目"
+
+#: src/config/menulayout.cpp:96
+msgctxt "@title:group part of a menu"
+msgid "Krema Settings"
+msgstr "Krema 設定"
+
+#: src/config/menulayout.cpp:98 src/config/menulayout.cpp:208
+msgctxt "@info"
+msgid "Settings also open from empty dock space"
+msgstr "也可以從 Dock 的空白處開啟設定"
+
+#: src/config/menulayout.cpp:102
+msgctxt "@title:group part of a menu"
+msgid "Close"
+msgstr "關閉"
+
+#: src/config/menulayout.cpp:112
+msgctxt "@item:inmenu"
+msgid "Windows of the App"
+msgstr "應用程式的視窗"
+
+#: src/config/menulayout.cpp:117
+msgctxt "@item:inmenu"
+msgid "Recent Files"
+msgstr "最近的檔案"
+
+#: src/config/menulayout.cpp:122 src/models/dockcontextmenu.cpp:85
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Forget Recent Files"
+msgstr "忘掉最近的檔案"
+
+#: src/config/menulayout.cpp:128
+msgctxt "@item:inmenu"
+msgid "Actions of the App"
+msgstr "應用程式的動作"
+
+#: src/config/menulayout.cpp:133
+msgctxt "@option:check inmenu, no separate unmute action"
+msgid "Mute"
+msgstr "靜音"
+
+#: src/config/menulayout.cpp:136
+msgctxt "@action:inmenu"
+msgid "Open New Window"
+msgstr "開啟新視窗"
+
+#: src/config/menulayout.cpp:139
+msgctxt "@action:inmenu"
+msgid "Move to &Desktop"
+msgstr "移動到桌面(&D)"
+
+#: src/config/menulayout.cpp:141
+msgctxt "@info when a menu entry appears"
+msgid "With several desktops"
+msgstr "有多個桌面時"
+
+#: src/config/menulayout.cpp:144
+msgctxt "@action:inmenu"
+msgid "Show in &Activities"
+msgstr "在活動中顯示(&A)"
+
+#: src/config/menulayout.cpp:146
+msgctxt "@info when a menu entry appears"
+msgid "With several activities"
+msgstr "有多個活動時"
+
+#: src/config/menulayout.cpp:149
+msgctxt "@action:inmenu"
+msgid "Pin to Dock"
+msgstr "釘選至 Dock"
+
+#: src/config/menulayout.cpp:152
+msgctxt "@action:inmenu"
+msgid "Unpin from Dock"
+msgstr "從 Dock 取消釘選"
+
+#: src/config/menulayout.cpp:156
+msgctxt "@action:inmenu"
+msgid "Remove from Dock"
+msgstr "從 Dock 移除"
+
+#: src/config/menulayout.cpp:158 src/config/menulayout.cpp:165
+msgctxt "@info when a menu entry appears"
+msgid "For recently closed apps"
+msgstr "適用於最近關閉的應用程式"
+
+#: src/config/menulayout.cpp:163
+msgctxt "@action:inmenu"
+msgid "Never Keep This App"
+msgstr "永不保留此應用程式"
+
+#: src/config/menulayout.cpp:168
+msgctxt "@action:inmenu"
+msgid "&Move"
+msgstr "移動(&M)"
+
+#: src/config/menulayout.cpp:169
+msgctxt "@action:inmenu"
+msgid "Re&size"
+msgstr "調整大小(&S)"
+
+#: src/config/menulayout.cpp:170
+msgctxt "@action:inmenu"
+msgid "Ma&ximize"
+msgstr "最大化(&X)"
+
+#: src/config/menulayout.cpp:171
+msgctxt "@action:inmenu"
+msgid "Mi&nimize"
+msgstr "最小化(&N)"
+
+#: src/config/menulayout.cpp:174
+msgctxt "@action:inmenu"
+msgid "Keep &Above Others"
+msgstr "維持在其它項目之上(&A)"
+
+#: src/config/menulayout.cpp:180
+msgctxt "@action:inmenu"
+msgid "Keep &Below Others"
+msgstr "維持在其它項目之下(&B)"
+
+#: src/config/menulayout.cpp:184
+msgctxt "@action:inmenu"
+msgid "&Fullscreen"
+msgstr "全螢幕(&F)"
+
+#: src/config/menulayout.cpp:187
+msgctxt "@action:inmenu"
+msgid "&No Titlebar and Frame"
+msgstr "沒有標題列及框架(&N)"
+
+#: src/config/menulayout.cpp:194
+msgctxt "@action:inmenu"
+msgid "&Hide from Screencast"
+msgstr "從螢幕錄製當中隱藏(&H)"
+
+#: src/config/menulayout.cpp:201
+msgctxt "@action:inmenu"
+msgid "Clear Notifications"
+msgstr "清除通知"
+
+#: src/config/menulayout.cpp:206
+msgctxt "@action:inmenu"
+msgid "Krema Settings..."
+msgstr "Krema 設定..."
+
+#: src/config/menulayout.cpp:211
+msgctxt "@action:inmenu"
+msgid "&Close"
+msgstr "關閉(&C)"
+
+#: src/config/menulayout.cpp:214
+msgctxt "@action:inmenu"
+msgid "&Close All"
+msgstr "全部關閉(&C)"
+
+#: src/config/menulayout.cpp:230
+msgctxt "@option:radio a preset of the menu"
+msgid "Krema"
+msgstr "Krema"
+
+#: src/config/menulayout.cpp:230
+msgctxt "@info"
+msgid "Everything, with your windows and recent files on top"
+msgstr "包含所有項目，視窗與最近的檔案在最上方"
+
+#: src/config/menulayout.cpp:233
+msgctxt "@option:radio a preset of the menu"
+msgid "Short"
+msgstr "精簡"
+
+#: src/config/menulayout.cpp:234
+msgctxt "@info"
+msgid "Only the essentials"
+msgstr "只有必要的項目"
+
+#: src/config/menulayout.cpp:247
+msgctxt "@option:radio a preset of the menu"
+msgid "Like Plasma"
+msgstr "與 Plasma 相同"
+
+#: src/config/menulayout.cpp:248
+msgctxt "@info"
+msgid "The entries of Plasma's task manager"
+msgstr "Plasma 工作管理員的項目"
+
+#: src/config/menulayout.cpp:623
+#, kde-format
+msgctxt "@info of a menu entry"
+msgid "Not in this version of Plasma"
+msgstr "此版本的 Plasma 不提供"
+
+#: src/config/menulayout.cpp:631
+#, kde-format
+msgctxt "@info when a menu entry appears"
+msgid "While it has a window; with several, for the first one"
+msgstr "有視窗時；若有多個視窗，則套用於第一個"
+
+#: src/config/menulayout.cpp:847
+#, kde-format
+msgctxt "@info:status of a command that the user types"
+msgid "A quotation mark is not closed."
+msgstr "有引號沒有成對。"
+
+#: src/config/menulayout.cpp:849
+#, kde-format
+msgctxt "@info:status of a command that the user types"
+msgid ""
+"Shell syntax such as | > & or * does not work here. Quote it to use it as "
+"text."
+msgstr "這裡無法使用 | > & 或 * 等 shell 語法。若要當成一般文字，請加上引號。"
+
+#: src/config/menulayout.cpp:854
+#, kde-format
+msgctxt "@info:status of a command that the user types"
+msgid "Type a command."
+msgstr "請輸入命令。"
+
+#: src/config/menulayout.cpp:856
+#, kde-format
+msgctxt "@info:status of a command that the user types"
+msgid "Start with the name of a program."
+msgstr "請以程式名稱開頭。"
+
+#: src/config/menulayout.cpp:899
+#, kde-format
+msgctxt "@item:inmenu opens submenu"
+msgid "More"
+msgstr "更多"
+
+#: src/config/menulayout.cpp:915
+#, kde-format
+msgctxt "@title:group for section of menu items"
+msgid "Actions"
+msgstr "動作"
+
+#: src/config/menulayout.cpp:976
+#, kde-format
+msgctxt "@item title of an example window: document and application"
+msgid "Document %1 — %2"
+msgstr "文件 %1 — %2"
+
+#: src/config/menulayout.cpp:982
+#, kde-format
+msgctxt "@item name of an example file"
+msgid "Shopping list.txt"
+msgstr "購物清單.txt"
+
+#: src/config/menulayout.cpp:983
+#, kde-format
+msgctxt "@item name of an example file"
+msgid "Travel plan.odt"
+msgstr "旅行計畫.odt"
+
+#: src/config/menulayout.cpp:984
+#, kde-format
+msgctxt "@item name of an example file"
+msgid "Budget.ods"
+msgstr "預算.ods"
+
+#: src/config/menulayout.cpp:985
+#, kde-format
+msgctxt "@item name of an example file"
+msgid "Mountains.jpg"
+msgstr "山景.jpg"
+
+#: src/config/menulayout.cpp:986
+#, kde-format
+msgctxt "@item name of an example file"
+msgid "Invoice.pdf"
+msgstr "發票.pdf"
+
+#: src/config/menulayout.cpp:987
+#, kde-format
+msgctxt "@item name of an example file"
+msgid "Notes.md"
+msgstr "筆記.md"
+
+#: src/config/menulayout.cpp:988
+#, kde-format
+msgctxt "@item name of an example file"
+msgid "Talk.odp"
+msgstr "演講.odp"
+
+#: src/config/menulayout.cpp:989
+#, kde-format
+msgctxt "@item name of an example file"
+msgid "Logo.svg"
+msgstr "標誌.svg"
+
+#: src/config/menulayout.cpp:990
+#, kde-format
+msgctxt "@item name of an example file"
+msgid "Contacts.csv"
+msgstr "聯絡人.csv"
+
+#: src/config/menulayout.cpp:991
+#, kde-format
+msgctxt "@item name of an example file"
+msgid "Recipe.html"
+msgstr "食譜.html"
+
+#: src/config/menulayout.cpp:1009
+#, kde-format
+msgctxt "@action:inmenu example of what an application offers"
+msgid "New Document"
+msgstr "新增文件"
+
+#: src/models/appmenumodel.cpp:221
+#, kde-format
+msgctxt "@item:inlistbox all applications in the app menu"
+msgid "All Applications"
+msgstr "所有應用程式"
+
+#: src/models/desktopactions.cpp:116
+#, kde-format
+msgctxt "@info:status"
+msgid "Could not find the program \"%1\"."
+msgstr "找不到程式「%1」。"
+
+#: src/models/dockcontextmenu.cpp:77
+#, kde-format
+msgctxt "@title:group for section of menu items"
+msgid "Recent Downloads"
+msgstr "最近的下載"
+
+#: src/models/dockcontextmenu.cpp:77
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Forget Recent Downloads"
+msgstr "忘掉最近的下載"
+
+#: src/models/dockcontextmenu.cpp:79
+#, kde-format
+msgctxt "@title:group for section of menu items"
+msgid "Recent Connections"
+msgstr "最近的連線"
+
+#: src/models/dockcontextmenu.cpp:79
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Forget Recent Connections"
+msgstr "忘掉最近的連線"
+
+#: src/models/dockcontextmenu.cpp:81
+#, kde-format
+msgctxt "@title:group for section of menu items"
+msgid "Recent Places"
+msgstr "最近的位置"
+
+#: src/models/dockcontextmenu.cpp:81
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Forget Recent Places"
+msgstr "忘掉最近的位置"
+
+#: src/models/dockcontextmenu.cpp:269
+#, kde-format
+msgctxt "@info:status %1 is a menu entry"
+msgid "\"%1\" was not started: its window has closed."
+msgstr "未執行「%1」：它的視窗已經關閉。"
+
+#: src/models/dockcontextmenu.cpp:410
+#, kde-format
+msgctxt "@title:menu"
+msgid "Trash"
+msgstr "垃圾桶"
+
+#: src/models/dockcontextmenu.cpp:413
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Open"
+msgstr "開啟"
+
+#: src/models/dockcontextmenu.cpp:415
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Empty Trash"
+msgstr "清空垃圾桶"
+
+#: src/models/dockcontextmenu.cpp:497
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Settings..."
+msgstr "設定..."
+
+#: src/models/dockcontextmenu.cpp:503
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "About Krema"
+msgstr "關於 Krema"
+
+#: src/models/dockcontextmenu.cpp:507
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Quit Krema"
+msgstr "離開 Krema"
+
+#: src/models/dockitemsmodel.cpp:494
+#, kde-format
+msgctxt "@label dock item"
+msgid "Trash"
+msgstr "垃圾桶"
+
+#: src/models/recentfiles.cpp:286
+#, kde-format
+msgctxt "@info:status %1 is a file name"
+msgid "No application can open “%1”."
+msgstr "沒有應用程式可以開啟「%1」。"
+
+#: src/models/recentfiles.cpp:399
+#, kde-format
+msgctxt "@info:status"
+msgid ""
+"The history was only partly changed: the service that keeps it does not "
+"answer."
+msgstr "歷史記錄只變更了一部分：負責保存記錄的服務沒有回應。"
+
+#: src/models/recentfiles.cpp:421
+#, kde-format
+msgctxt "@info:status %1 is a file name"
+msgid "“%1” cannot be opened: its drive does not respond."
+msgstr "無法開啟「%1」：它所在的磁碟沒有回應。"
+
+#: src/models/recentfiles.cpp:423
+#, kde-format
+msgctxt "@info:status %1 is a file name"
+msgid "“%1” no longer exists."
+msgstr "「%1」已不存在。"
+
+#: src/models/trashundo.cpp:331
+#, kde-format
+msgctxt "@info %1 is a file name"
+msgid "Nothing was restored: \"%1\" is no longer in the Trash."
+msgstr "未還原任何項目：「%1」已不在垃圾桶中。"
+
+#: src/models/trashundo.cpp:333
+#, kde-format
+msgctxt "@info %1 is a file name"
+msgid "Nothing was restored: \"%1\" was changed or replaced in the Trash."
+msgstr "未還原任何項目：「%1」在垃圾桶中已被變更或取代。"
+
+#: src/models/trashundo.cpp:336
+#, kde-format
+msgctxt "@info %1 is a file name"
+msgid ""
+"Nothing was restored: \"%1\" cannot be reached now. If its drive is "
+"disconnected, connect it and undo again."
+msgstr ""
+"未還原任何項目：目前無法存取「%1」。如果它所在的磁碟已中斷連線，請重新連接後"
+"再復原一次。"
+
+#: src/models/trashundo.cpp:340
+#, kde-format
+msgctxt "@info %1 is a file name"
+msgid ""
+"Nothing was restored: the drive of \"%1\" was disconnected in the meantime. "
+"Restore the file in the Trash instead."
+msgstr "未還原任何項目：「%1」所在的磁碟曾中斷連線。請改從垃圾桶還原檔案。"
+
+#: src/models/trashundo.cpp:344
+#, kde-format
+msgctxt "@info %1 is a file name"
+msgid ""
+"Nothing was restored: the system does not know the Trash on the drive of "
+"\"%1\" yet. Undo again in five minutes, or restore the file in the Trash."
+msgstr ""
+"未還原任何項目：系統尚未偵測到「%1」所在磁碟的垃圾桶。請在五分鐘後再復原一"
+"次，或從垃圾桶還原檔案。"
+
+#: src/models/trashundo.cpp:348
+#, kde-format
+msgctxt "@info %1 is a file name"
+msgid ""
+"Nothing was restored: other files were moved to the Trash after \"%1\". Undo "
+"that first."
+msgstr ""
+"未還原任何項目：在「%1」之後還有其他檔案被移到垃圾桶。請先復原那次操作。"
+
+#: src/models/trashundo.cpp:350
+#, kde-format
+msgctxt "@info"
+msgid ""
+"Nothing was restored: another undo is still running. Undo again when it is "
+"done."
+msgstr "未還原任何項目：另一項復原仍在進行中。請等它完成後再復原一次。"
+
+#: src/models/trashundo.cpp:352
+#, kde-format
+msgctxt "@info"
+msgid ""
+"Nothing was restored: the Trash is changing right now. Undo again in a "
+"moment."
+msgstr "未還原任何項目：垃圾桶的內容正在變更。請稍候再復原一次。"
+
+#: src/models/trashundo.cpp:354
+#, kde-format
+msgctxt "@info"
+msgid ""
+"Nothing was restored: checking the files took too long. Undo again in a "
+"moment."
+msgstr "未還原任何項目：檢查檔案花費太久時間。請稍候再復原一次。"
+
+#: src/models/trashundo.cpp:357
+#, kde-format
+msgctxt "@info %1 is a file name, %2 a folder"
+msgid ""
+"Nothing was restored: there is another \"%1\" in %2 now. Move or rename it, "
+"then undo again."
+msgstr ""
+"未還原任何項目：%2 中現在有另一個「%1」。請先將它移動或重新命名，再復原一次。"
+
+#: src/models/trashundo.cpp:362
+#, kde-format
+msgctxt "@info %1 is a file name, %2 a folder"
+msgid ""
+"Nothing was restored: \"%1\" was in %2, which does not exist any more. The "
+"Trash still has the file."
+msgstr ""
+"未還原任何項目：「%1」原本在 %2 中，但該資料夾已不存在。檔案仍在垃圾桶中。"
+
+#: src/models/trashundo.cpp:367
+#, kde-format
+msgctxt "@info %1 is a file name, %2 a folder"
+msgid ""
+"Nothing was restored: \"%1\" was in %2, which is another folder now. The "
+"Trash still has the file."
+msgstr ""
+"未還原任何項目：「%1」原本在 %2 中，但該位置現在是另一個資料夾。檔案仍在垃圾"
+"桶中。"
+
+#: src/models/trashundo.cpp:372
+#, kde-format
+msgctxt "@info %1 is a file name, %2 a folder"
+msgid ""
+"Nothing was restored: \"%1\" was in %2, where you cannot write. The Trash "
+"still has the file."
+msgstr ""
+"未還原任何項目：「%1」原本在 %2 中，但您沒有該處的寫入權限。檔案仍在垃圾桶"
+"中。"
+
+#: src/models/trashundo.cpp:548
+#, kde-format
+msgctxt "@action:inmenu %1 is a file name"
+msgid "Undo: Move \"%1\" to Trash"
+msgstr "復原：將「%1」移到垃圾桶"
+
+#: src/models/trashundo.cpp:550
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Undo: Move %1 Item to Trash"
+msgid_plural "Undo: Move %1 Items to Trash"
+msgstr[0] "復原：將 %1 個項目移到垃圾桶"
+
+#: src/models/windowactions.cpp:220
+#, kde-format
+msgctxt "@item:inmenu opens a submenu with the other windows"
+msgid "%1 More Window"
+msgid_plural "%1 More Windows"
+msgstr[0] "還有 %1 個視窗"
+
+#: src/models/windowactions.cpp:225
+#, kde-format
+msgctxt "@item:inmenu %1 is a window title"
+msgid "%1 (Minimized)"
+msgstr "%1（已最小化）"
+
+#: src/models/windowactions.cpp:253
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Move &To Current Desktop"
+msgstr "移到目前桌面(&T)"
+
+#: src/models/windowactions.cpp:265
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "&All Desktops"
+msgstr "所有的桌面(&A)"
+
+#: src/models/windowactions.cpp:282
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "&New Desktop"
+msgstr "新增桌面(&N)"
+
+#: src/models/windowactions.cpp:307
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Add To Current Activity"
+msgstr "新增到目前活動"
+
+#: src/models/windowactions.cpp:316
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "All Activities"
+msgstr "所有的活動"
+
+#: src/models/windowactions.cpp:342
+#, kde-format
+msgctxt "@action:inmenu %1 is an activity"
+msgid "Move to %1"
+msgstr "移動到 %1"
+
+#: src/qml/AppMenuButton.qml:22 src/qml/AppMenuPopup.qml:178
+#, kde-format
+msgid "App Menu"
+msgstr "應用程式選單"
+
+#: src/qml/AppMenuButton.qml:34
+#, kde-format
+msgctxt "@action:button the app launcher"
+msgid "Open"
+msgstr "開啟"
+
+#: src/qml/AppMenuPopup.qml:64
+#, kde-format
+msgid "%1, %2 of %3"
+msgstr "%1，第 %2 個，共 %3 個"
+
+#: src/qml/AppMenuPopup.qml:71 src/qml/main.qml:310
+#, kde-format
+msgid "Starting %1"
+msgstr "正在啟動 %1"
+
+#: src/qml/AppMenuPopup.qml:221
+#, kde-format
+msgid "Search applications…"
+msgstr "搜尋應用程式…"
+
+#: src/qml/AppMenuPopup.qml:222 src/qml/settings/AppPicker.qml:50
+#, kde-format
+msgid "Search applications"
+msgstr "搜尋應用程式"
+
+#: src/qml/AppMenuPopup.qml:306
+#, kde-format
+msgid "Categories"
+msgstr "類別"
+
+#: src/qml/AppMenuPopup.qml:439 src/qml/settings/AppPicker.qml:66
+#, kde-format
+msgid "Applications"
+msgstr "應用程式"
+
+#: src/qml/AppMenuPopup.qml:541
+#, kde-format
+msgid "No matching applications"
+msgstr "沒有符合的應用程式"
+
+#: src/qml/DecorationLayer.qml:347
+#, kde-format
+msgctxt "@label task progress in percent"
+msgid "%1%"
+msgstr "%1%"
+
+#: src/qml/DecorationLayer.qml:502
+#, kde-format
+msgctxt "@action:button sound of an app"
+msgid "Unmute %1"
+msgstr "取消靜音 %1"
+
+#: src/qml/DecorationLayer.qml:502
+#, kde-format
+msgctxt "@action:button sound of an app"
+msgid "Mute %1"
+msgstr "靜音 %1"
+
+#: src/qml/DockItem.qml:36
+#, kde-format
+msgctxt "@info trash state"
+msgid "Empty"
+msgstr "空的"
+
+#: src/qml/DockItem.qml:36
+#, kde-format
+msgctxt "@info trash state"
+msgid "Contains items"
+msgstr "內有項目"
+
+#: src/qml/DockItem.qml:37
+#, kde-format
+msgctxt "@info state of an app in the dock"
+msgid "Pinned"
+msgstr "已釘選"
+
+#: src/qml/DockItem.qml:38
+#, kde-format
+msgctxt "@info state of an app in the dock"
+msgid "Recently closed"
+msgstr "最近關閉"
+
+#: src/qml/DockItem.qml:39 src/qml/PreviewThumbnail.qml:71 src/qml/main.qml:429
+#, kde-format
+msgctxt "@info state of an app in the dock"
+msgid "Active"
+msgstr "作用中"
+
+#: src/qml/DockItem.qml:40 src/qml/PreviewThumbnail.qml:72 src/qml/main.qml:431
+#, kde-format
+msgctxt "@info state of an app in the dock"
+msgid "Minimized"
+msgstr "已最小化"
+
+#: src/qml/DockItem.qml:43
+#, kde-format
+msgid "%1 window"
+msgid_plural "%1 windows"
+msgstr[0] "%1 個視窗"
+
+#: src/qml/DockItem.qml:44
+#, kde-format
+msgctxt "@info state of an app in the dock"
+msgid "Starting"
+msgstr "啟動中"
+
+#: src/qml/DockItem.qml:45
+#, kde-format
+msgctxt "@info state of an app in the dock"
+msgid "Attention requested"
+msgstr "請求注意"
+
+#: src/qml/DockItem.qml:47
+#, kde-format
+msgid "%1 notification"
+msgid_plural "%1 notifications"
+msgstr[0] "%1 則通知"
+
+#: src/qml/DockItem.qml:49
+#, kde-format
+msgctxt "@info state of an app in the dock"
+msgid "Mention notification"
+msgstr "有人提及您的通知"
+
+#: src/qml/DockItem.qml:51
+#, kde-format
+msgctxt "@info state of an app in the dock"
+msgid "Unread messages"
+msgstr "未讀訊息"
+
+#: src/qml/DockItem.qml:58 src/qml/DockItem.qml:177 src/qml/main.qml:463
+#, kde-format
+msgctxt "@info state of an app in the dock"
+msgid "Audio muted"
+msgstr "已靜音"
+
+#: src/qml/DockItem.qml:58
+#, kde-format
+msgctxt "@info state of an app in the dock"
+msgid "Playing audio"
+msgstr "正在播放音訊"
+
+#: src/qml/DockItem.qml:177 src/qml/main.qml:463
+#, kde-format
+msgid "Audio unmuted"
+msgstr "已取消靜音"
+
+#: src/qml/DragGhost.qml:242
+#, kde-format
+msgctxt ""
+"@info:tooltip letting go of the dragged icon removes the app from the dock"
+msgid "Remove"
+msgstr "移除"
+
+#: src/qml/MediaControls.qml:47 src/qml/SettingsDialog.qml:313
+#: src/qml/settings/PreviewPage.qml:748
+#, kde-format
+msgid "Media controls"
+msgstr "媒體控制"
+
+#: src/qml/MediaControls.qml:89
+#, kde-format
+msgctxt "@action:button sound of an app"
+msgid "Unmute application"
+msgstr "將應用程式取消靜音"
+
+#: src/qml/MediaControls.qml:89
+#, kde-format
+msgctxt "@action:button sound of an app"
+msgid "Mute application"
+msgstr "將應用程式靜音"
+
+#: src/qml/MediaControls.qml:90 src/qml/main.qml:449
+#, kde-format
+msgctxt "@info:status volume in percent"
+msgid "Volume %1%"
+msgstr "音量 %1%"
+
+#: src/qml/MediaControls.qml:168
+#, kde-format
+msgid "Volume of the application"
+msgstr "應用程式音量"
+
+#: src/qml/MediaControls.qml:201 src/qml/MediaControls.qml:507
+#, kde-format
+msgctxt "@label volume in percent"
+msgid "%1%"
+msgstr "%1%"
+
+#: src/qml/MediaControls.qml:259
+#, kde-format
+msgctxt "@action:button media player"
+msgid "Previous player"
+msgstr "上一個播放器"
+
+#: src/qml/MediaControls.qml:263
+#, kde-format
+msgctxt "@label shown player / number of players"
+msgid "%1/%2"
+msgstr "%1/%2"
+
+#: src/qml/MediaControls.qml:273
+#, kde-format
+msgctxt "@action:button media player"
+msgid "Next player"
+msgstr "下一個播放器"
+
+#: src/qml/MediaControls.qml:314
+#, kde-format
+msgid "Position in the track"
+msgstr "曲目播放位置"
+
+#: src/qml/MediaControls.qml:358
+#, kde-format
+msgctxt "@action:button media player"
+msgid "Previous track"
+msgstr "前一軌"
+
+#: src/qml/MediaControls.qml:365
+#, kde-format
+msgid "Back 10 seconds"
+msgstr "倒退 10 秒"
+
+#: src/qml/MediaControls.qml:374
+#, kde-format
+msgctxt "@action:button media player"
+msgid "Pause"
+msgstr "暫停"
+
+#: src/qml/MediaControls.qml:374
+#, kde-format
+msgctxt "@action:button media player"
+msgid "Play"
+msgstr "播放"
+
+#: src/qml/MediaControls.qml:381
+#, kde-format
+msgid "Forward 10 seconds"
+msgstr "快轉 10 秒"
+
+#: src/qml/MediaControls.qml:389
+#, kde-format
+msgctxt "@action:button media player"
+msgid "Next track"
+msgstr "下一軌"
+
+#: src/qml/PreviewPopup.qml:48
+#, kde-format
+msgid "Preview for %2, %1 window"
+msgid_plural "Preview for %2, %1 windows"
+msgstr[0] "%2 的預覽，%1 個視窗"
+
+#: src/qml/PreviewPopup.qml:48
+#, kde-format
+msgid "Media controls for %1"
+msgstr "%1 的媒體控制"
+
+#: src/qml/PreviewPopup.qml:318
+#, kde-format
+msgid "Preview for %1"
+msgstr "%1 的預覽"
+
+#: src/qml/PreviewThumbnail.qml:261
+#, kde-format
+msgctxt "@action:button window"
+msgid "Close %1"
+msgstr "關閉 %1"
+
+#: src/qml/SettingsDialog.qml:21
+#, kde-format
+msgctxt "@title:window"
+msgid "Settings"
+msgstr "設定"
+
+#: src/qml/SettingsDialog.qml:55
+#, kde-format
+msgctxt "search keywords"
+msgid ""
+"position, place, corner, side, hide, show, color, colour, background, pill, "
+"circle, size, font, weight, bold, alignment, style"
+msgstr ""
+"位置, 角落, 側邊, 隱藏, 顯示, 顏色, 色彩, 背景, 膠囊, 圓形, 大小, 字型, 字"
+"體, 粗細, 粗體, 對齊, 樣式"
+
+#: src/qml/SettingsDialog.qml:67 src/qml/settings/ItemsPage.qml:20
+#, kde-format
+msgid "Dock Items"
+msgstr "Dock 項目"
+
+#: src/qml/SettingsDialog.qml:72
+#, kde-format
+msgid "Pinned apps"
+msgstr "已釘選的應用程式"
+
+#: src/qml/SettingsDialog.qml:72 src/qml/settings/ItemsPage.qml:234
+#, kde-format
+msgid "Pin an app…"
+msgstr "釘選應用程式…"
+
+#: src/qml/SettingsDialog.qml:73
+#, kde-format
+msgctxt "search keywords"
+msgid "add app, pin, unpin, remove, reorder, launchers, favorites, order"
+msgstr ""
+"新增應用程式, 加入, 釘選, 取消釘選, 移除, 重新排序, 啟動器, 我的最愛, 順序"
+
+#: src/qml/SettingsDialog.qml:74 src/qml/settings/ItemsPage.qml:48
+#: src/qml/settings/ItemsStage.qml:54
+#, kde-format
+msgid "App menu"
+msgstr "應用程式選單"
+
+#: src/qml/SettingsDialog.qml:75
+#, kde-format
+msgid "App menu button"
+msgstr "應用程式選單按鈕"
+
+#: src/qml/SettingsDialog.qml:75
+#, kde-format
+msgctxt "@option:radio place of the app menu button"
+msgid "Off"
+msgstr "關閉"
+
+#: src/qml/SettingsDialog.qml:75
+#, kde-format
+msgctxt "@option:radio place of the app menu button"
+msgid "At the start"
+msgstr "在前端"
+
+#: src/qml/SettingsDialog.qml:75
+#, kde-format
+msgctxt "@option:radio place of the app menu button"
+msgid "At the end"
+msgstr "在末端"
+
+#: src/qml/SettingsDialog.qml:76
+#, kde-format
+msgctxt "search keywords"
+msgid "launcher, start menu, application launcher, app drawer, search apps"
+msgstr "啟動器, 開始選單, 應用程式啟動器, 應用程式清單, 搜尋應用程式"
+
+#: src/qml/SettingsDialog.qml:77 src/qml/settings/ItemsPage.qml:33
+#: src/qml/settings/ItemsPage.qml:50 src/qml/settings/ItemsPage.qml:279
+#, kde-format
+msgid "Recent apps"
+msgstr "最近的應用程式"
+
+#: src/qml/SettingsDialog.qml:78
+#, kde-format
+msgid "Keep recently closed apps"
+msgstr "保留最近關閉的應用程式"
+
+#: src/qml/SettingsDialog.qml:78 src/qml/SettingsDialog.qml:83
+#: src/qml/SettingsDialog.qml:88 src/qml/settings/ItemsStage.qml:382
+#, kde-format
+msgid "Items in the dock"
+msgstr "Dock 中的項目"
+
+#: src/qml/SettingsDialog.qml:79
+#, kde-format
+msgctxt "search keywords"
+msgid "recent, history, closed, quit, reopen"
+msgstr "最近, 歷史記錄, 已關閉, 離開, 結束, 重新開啟"
+
+#: src/qml/SettingsDialog.qml:80 src/qml/settings/ItemsPage.qml:36
+#: src/qml/settings/ItemsPage.qml:71 src/qml/settings/ItemsPage.qml:288
+#, kde-format
+msgid "Number of recent apps"
+msgstr "最近的應用程式數量"
+
+#: src/qml/SettingsDialog.qml:81
+#, kde-format
+msgid "Number of closed apps"
+msgstr "已關閉的應用程式數量"
+
+#: src/qml/SettingsDialog.qml:81
+#, kde-format
+msgctxt "search keywords"
+msgid "recent, how many, count, limit"
+msgstr "最近, 多少, 數量, 個數, 上限"
+
+#: src/qml/SettingsDialog.qml:82 src/qml/settings/ExcludedApps.qml:16
+#: src/qml/settings/ItemsPage.qml:37
+#, kde-format
+msgid "Apps not to keep"
+msgstr "不保留的應用程式"
+
+#: src/qml/SettingsDialog.qml:83
+#, kde-format
+msgctxt "search keywords"
+msgid "recent, exclude, ignore, never, blacklist"
+msgstr "最近, 排除, 忽略, 永不, 黑名單, 封鎖清單"
+
+#: src/qml/SettingsDialog.qml:84 src/qml/settings/ItemsPage.qml:52
+#, kde-format
+msgctxt "@label an app that plays media"
+msgid "Players"
+msgstr "播放器"
+
+#: src/qml/SettingsDialog.qml:85
+#, kde-format
+msgid "Background players"
+msgstr "背景播放器"
+
+#: src/qml/SettingsDialog.qml:86
+#, kde-format
+msgctxt "search keywords"
+msgid ""
+"sound, audio, music, tray, closed, minimized, window, playing, temporary icon"
+msgstr "聲音, 音效, 音訊, 音樂, 系統匣, 已關閉, 最小化, 視窗, 播放中, 暫時圖示"
+
+#: src/qml/SettingsDialog.qml:87 src/qml/settings/ItemsPage.qml:54
+#: src/qml/settings/ItemsStage.qml:47
+#, kde-format
+msgid "Trash"
+msgstr "垃圾桶"
+
+#: src/qml/SettingsDialog.qml:88
+#, kde-format
+msgid "Show Trash in the dock"
+msgstr "在 Dock 中顯示垃圾桶"
+
+#: src/qml/SettingsDialog.qml:88
+#, kde-format
+msgid "Trash position"
+msgstr "垃圾桶位置"
+
+#: src/qml/SettingsDialog.qml:89
+#, kde-format
+msgctxt "search keywords"
+msgid ""
+"recycle bin, wastebasket, rubbish, delete files, drop, move, order, place"
+msgstr "資源回收筒, 回收桶, 垃圾筒, 刪除檔案, 拖放, 移動, 順序, 位置"
+
+#: src/qml/SettingsDialog.qml:90 src/qml/settings/ItemsPage.qml:337
+#: src/qml/settings/ItemsStage.qml:451
+#, kde-format
+msgid "Divider after pinned apps"
+msgstr "已釘選應用程式後的分隔線"
+
+#: src/qml/SettingsDialog.qml:91
+#, kde-format
+msgid "Separate pinned and running apps"
+msgstr "分隔已釘選與執行中的應用程式"
+
+#: src/qml/SettingsDialog.qml:91
+#, kde-format
+msgid "Apps that are only running follow after a divider"
+msgstr "未釘選的執行中應用程式會排在分隔線之後"
+
+#: src/qml/SettingsDialog.qml:91 src/qml/SettingsDialog.qml:94
+#: src/qml/SettingsDialog.qml:96 src/qml/SettingsDialog.qml:98
+#: src/qml/settings/ItemsPage.qml:34 src/qml/settings/ItemsPage.qml:326
+#: src/qml/settings/ItemsPage.qml:330
+#, kde-format
+msgid "Dividers"
+msgstr "分隔線"
+
+#: src/qml/SettingsDialog.qml:92
+#, kde-format
+msgctxt "search keywords"
+msgid "launchers, favorites, separator, line, section"
+msgstr "啟動器, 我的最愛, 分隔線, 線條, 區段, 區塊"
+
+#: src/qml/SettingsDialog.qml:93 src/qml/settings/ItemsPage.qml:358
+#: src/qml/settings/ItemsStage.qml:451
+#, kde-format
+msgid "Divider before the end"
+msgstr "末端前的分隔線"
+
+#: src/qml/SettingsDialog.qml:94
+#, kde-format
+msgctxt "search keywords"
+msgid "trash, separator, line, section"
+msgstr "垃圾桶, 分隔線, 線條, 區段, 區塊"
+
+#: src/qml/SettingsDialog.qml:95 src/qml/settings/ItemsPage.qml:39
+#: src/qml/settings/ItemsPage.qml:73 src/qml/settings/ItemsStage.qml:337
+#, kde-format
+msgid "Space around dividers"
+msgstr "分隔線周圍的間距"
+
+#: src/qml/SettingsDialog.qml:96
+#, kde-format
+msgctxt "search keywords"
+msgid "separator, margin, gap, distance, padding"
+msgstr "分隔線, 邊距, 間隔, 間距, 距離, 留白"
+
+#: src/qml/SettingsDialog.qml:97 src/qml/settings/ItemsPage.qml:38
+#: src/qml/settings/ItemsPage.qml:380
+#, kde-format
+msgid "Set each divider separately"
+msgstr "個別設定每條分隔線"
+
+#: src/qml/SettingsDialog.qml:98
+#, kde-format
+msgctxt "search keywords"
+msgid "separator, margin, gap, individual"
+msgstr "分隔線, 邊距, 間隔, 間距, 個別, 單獨"
+
+#: src/qml/SettingsDialog.qml:103 src/qml/settings/MenuPage.qml:16
+#, kde-format
+msgid "Right-Click Menu"
+msgstr "右鍵選單"
+
+#: src/qml/SettingsDialog.qml:108 src/qml/settings/MenuPage.qml:24
+#: src/qml/settings/MenuStage.qml:332
+#, kde-format
+msgid "Groups in the menu"
+msgstr "選單中的群組"
+
+#: src/qml/SettingsDialog.qml:109 src/qml/settings/MenuPage.qml:145
+#: src/qml/settings/MenuPage.qml:158
+#, kde-format
+msgid "Show in the menu"
+msgstr "在選單中顯示"
+
+#: src/qml/SettingsDialog.qml:109
+#, kde-format
+msgctxt "@title:group menu entries"
+msgid "Windows"
+msgstr "視窗"
+
+#: src/qml/SettingsDialog.qml:109
+#, kde-format
+msgctxt "@title:group menu entries"
+msgid "Recent Files"
+msgstr "最近的檔案"
+
+#: src/qml/SettingsDialog.qml:109
+#, kde-format
+msgctxt "@title:group menu entries"
+msgid "Sound"
+msgstr "音效"
+
+#: src/qml/SettingsDialog.qml:109
+#, kde-format
+msgctxt "@title:group menu entries"
+msgid "Notifications"
+msgstr "通知"
+
+#: src/qml/SettingsDialog.qml:109
+#, kde-format
+msgctxt "@title:group menu entries"
+msgid "Close"
+msgstr "關閉"
+
+#: src/qml/SettingsDialog.qml:110
+#, kde-format
+msgctxt "search keywords"
+msgid ""
+"context menu, right click, popup, reorder, order, remove, hide, mute, pin, "
+"jump list"
+msgstr ""
+"內文選單, 內容選單, 右鍵, 右鍵選單, 彈出, 重新排序, 順序, 移除, 隱藏, 靜音, "
+"釘選, 捷徑清單"
+
+#: src/qml/SettingsDialog.qml:111 src/qml/settings/MenuEntries.qml:30
+#: src/qml/settings/MenuPage.qml:27
+#, kde-format
+msgctxt "@title:group menu entries"
+msgid "Entries"
+msgstr "項目"
+
+#: src/qml/SettingsDialog.qml:112 src/qml/settings/MenuEntries.qml:122
+#, kde-format
+msgctxt "@option where a menu entry is: in the submenu More"
+msgid "Under More"
+msgstr "在「更多」中"
+
+#: src/qml/SettingsDialog.qml:112 src/qml/settings/MenuEntries.qml:121
+#, kde-format
+msgctxt "@option where a menu entry is"
+msgid "In the menu itself"
+msgstr "直接在選單中"
+
+#: src/qml/SettingsDialog.qml:113
+#, kde-format
+msgctxt "search keywords"
+msgid ""
+"context menu, move, resize, maximize, minimize, keep above, keep below, "
+"fullscreen, titlebar, screencast, new window, desktop, activities"
+msgstr ""
+"內文選單, 內容選單, 右鍵選單, 移動, 調整大小, 最大化, 最小化, 置於最上層, 置"
+"於最下層, 維持在其它項目之上, 維持在其它項目之下, 全螢幕, 標題列, 螢幕錄製, "
+"新視窗, 桌面, 活動"
+
+#: src/qml/SettingsDialog.qml:114 src/qml/settings/MenuPage.qml:28
+#: src/qml/settings/MenuPage.qml:37 src/qml/settings/MenuPage.qml:77
+#, kde-format
+msgid "Number of recent files"
+msgstr "最近的檔案數量"
+
+#: src/qml/SettingsDialog.qml:115
+#, kde-format
+msgctxt "search keywords"
+msgid "documents, history, last opened, how many"
+msgstr "文件, 歷史記錄, 最近開啟, 數量, 多少"
+
+#: src/qml/SettingsDialog.qml:116
+#, kde-format
+msgid "Your own entries"
+msgstr "您自訂的項目"
+
+#: src/qml/SettingsDialog.qml:116 src/qml/settings/MenuPage.qml:204
+#, kde-format
+msgid "Add an entry..."
+msgstr "新增項目..."
+
+#: src/qml/SettingsDialog.qml:117
+#, kde-format
+msgctxt "search keywords"
+msgid "custom, command, script, run, launch, action, process id, app id"
+msgstr ""
+"自訂, 命令, 指令, 指令稿, 腳本, 文稿, 執行, 啟動, 動作, 行程 id, 應用程式 id"
+
+#: src/qml/SettingsDialog.qml:118 src/qml/settings/MenuPage.qml:116
+#: src/qml/settings/MenuPage.qml:121
+#, kde-format
+msgctxt "@title:group menu to start from, a preset"
+msgid "Start from"
+msgstr "起始範本"
+
+#: src/qml/SettingsDialog.qml:119
+#, kde-format
+msgctxt "search keywords"
+msgid "preset, short, simple, plasma, task manager, reset"
+msgstr "預設組合, 範本, 精簡, 簡單, plasma, 工作管理員, 重設"
+
+#: src/qml/SettingsDialog.qml:124 src/qml/settings/IconsPage.qml:15
+#, kde-format
+msgid "Size & Zoom"
+msgstr "大小與放大效果"
+
+#: src/qml/SettingsDialog.qml:129 src/qml/settings/IconsPage.qml:56
+#: src/qml/settings/IconsPage.qml:678
+#, kde-format
+msgid "Icon size"
+msgstr "圖示大小"
+
+#: src/qml/SettingsDialog.qml:129
+#, kde-format
+msgctxt "search keywords"
+msgid "bigger, smaller, large, small, dock size, height"
+msgstr "變大, 變小, 大, 小, dock 大小, 高度"
+
+#: src/qml/SettingsDialog.qml:130 src/qml/settings/IconsPage.qml:57
+#: src/qml/settings/IconsPage.qml:718
+#, kde-format
+msgid "Icon spacing"
+msgstr "圖示間距"
+
+#: src/qml/SettingsDialog.qml:130
+#, kde-format
+msgctxt "search keywords"
+msgid "gap, distance, padding, between icons"
+msgstr "間隔, 距離, 留白, 圖示之間"
+
+#: src/qml/SettingsDialog.qml:131 src/qml/settings/IconsPage.qml:1111
+#: src/qml/settings/IconsPage.qml:1115
+#, kde-format
+msgid "Too many icons"
+msgstr "圖示過多時"
+
+#: src/qml/SettingsDialog.qml:132 src/qml/settings/IconsPage.qml:1134
+#, kde-format
+msgctxt "@option:radio icons when there are too many"
+msgid "Keep their size"
+msgstr "維持大小"
+
+#: src/qml/SettingsDialog.qml:132 src/qml/settings/IconsPage.qml:1120
+#, kde-format
+msgctxt "@option:radio icons when there are too many"
+msgid "Shrink to fit the screen"
+msgstr "縮小以符合螢幕"
+
+#: src/qml/SettingsDialog.qml:133
+#, kde-format
+msgctxt "search keywords"
+msgid "full, crowded, long, overflow, cut off, automatic icon size"
+msgstr "滿, 擁擠, 太長, 超出, 溢出, 截斷, 自動圖示大小"
+
+#: src/qml/SettingsDialog.qml:134 src/qml/settings/IconsPage.qml:26
+#: src/qml/settings/IconsPage.qml:58 src/qml/settings/IconsPage.qml:757
+#, kde-format
+msgid "Zoom factor"
+msgstr "放大倍率"
+
+#: src/qml/SettingsDialog.qml:134
+#, kde-format
+msgctxt "search keywords"
+msgid "magnification, magnify, hover, enlarge"
+msgstr "放大, 放大鏡, 縮放, 停留, 變大"
+
+#: src/qml/SettingsDialog.qml:135 src/qml/settings/IconsPage.qml:1001
+#: src/qml/settings/IconsPage.qml:1006
+#, kde-format
+msgid "Zoom style"
+msgstr "放大方式"
+
+#: src/qml/SettingsDialog.qml:136 src/qml/settings/IconsPage.qml:1011
+#, kde-format
+msgid "Neighbors move aside"
+msgstr "相鄰圖示讓開"
+
+#: src/qml/SettingsDialog.qml:136 src/qml/settings/IconsPage.qml:1026
+#, kde-format
+msgid "Icons overlap"
+msgstr "圖示重疊"
+
+#: src/qml/SettingsDialog.qml:136
+#, kde-format
+msgctxt "search keywords"
+msgid "parabolic, in place, magnification"
+msgstr "拋物線, 原地, 放大, 縮放"
+
+#: src/qml/SettingsDialog.qml:137 src/qml/settings/IconsPage.qml:26
+#: src/qml/settings/IconsPage.qml:59 src/qml/settings/IconsPage.qml:799
+#, kde-format
+msgid "Zoom spread"
+msgstr "放大範圍"
+
+#: src/qml/SettingsDialog.qml:138
+#, kde-format
+msgctxt "search keywords"
+msgid "curve, wave, width, reach, range, neighbors, narrow, wide"
+msgstr "曲線, 波浪, 寬度, 範圍, 相鄰, 鄰近圖示, 窄, 寬"
+
+#: src/qml/SettingsDialog.qml:139 src/qml/settings/IconsPage.qml:1042
+#: src/qml/settings/IconsPage.qml:1047
+#, kde-format
+msgid "Zoom animation"
+msgstr "放大動畫"
+
+#: src/qml/SettingsDialog.qml:140 src/qml/settings/IconsPage.qml:1052
+#, kde-format
+msgctxt "@option:radio zoom animation"
+msgid "Natural"
+msgstr "自然"
+
+#: src/qml/SettingsDialog.qml:140 src/qml/settings/IconsPage.qml:1057
+#, kde-format
+msgctxt "@option:radio zoom animation"
+msgid "Quick"
+msgstr "迅速"
+
+#: src/qml/SettingsDialog.qml:140 src/qml/settings/IconsPage.qml:1061
+#, kde-format
+msgctxt "@option:radio zoom animation"
+msgid "Relaxed"
+msgstr "和緩"
+
+#: src/qml/SettingsDialog.qml:140 src/qml/settings/IconsPage.qml:1065
+#, kde-format
+msgctxt "@option:radio zoom animation"
+msgid "Instant"
+msgstr "立即"
+
+#: src/qml/SettingsDialog.qml:140 src/qml/settings/IconsPage.qml:1069
+#, kde-format
+msgctxt "@option:radio zoom animation"
+msgid "Custom"
+msgstr "自訂"
+
+#: src/qml/SettingsDialog.qml:140 src/qml/settings/IconsPage.qml:60
+#: src/qml/settings/ZoomCurveEditor.qml:713
+#, kde-format
+msgid "Zoom-in duration"
+msgstr "放大時間"
+
+#: src/qml/SettingsDialog.qml:141 src/qml/settings/IconsPage.qml:61
+#: src/qml/settings/ZoomCurveEditor.qml:775
+#, kde-format
+msgid "Zoom-out duration"
+msgstr "縮回時間"
+
+#: src/qml/SettingsDialog.qml:141 src/qml/settings/IconsPage.qml:62
+#: src/qml/settings/ZoomCurveEditor.qml:756
+#, kde-format
+msgid "Follow delay"
+msgstr "跟隨延遲"
+
+#: src/qml/SettingsDialog.qml:141
+#, kde-format
+msgctxt "search keywords"
+msgid ""
+"speed, fast, slow, easing, curve, glide, smooth, follow the pointer, lag, "
+"trail"
+msgstr "速度, 快, 慢, 緩動, 曲線, 滑動, 平滑, 流暢, 跟隨游標, 延遲, 拖尾"
+
+#: src/qml/SettingsDialog.qml:146 src/qml/settings/LayoutPage.qml:14
+#, kde-format
+msgctxt "@title page of settings, noun"
+msgid "Position"
+msgstr "位置"
+
+#: src/qml/SettingsDialog.qml:151 src/qml/SettingsDialog.qml:269
+#: src/qml/settings/BehaviorPage.qml:2233 src/qml/settings/LayoutPage.qml:143
+#: src/qml/settings/LayoutPage.qml:1199
+#, kde-format
+msgid "Screen edge"
+msgstr "螢幕邊緣"
+
+#: src/qml/SettingsDialog.qml:152 src/qml/settings/LayoutPage.qml:22
+#, kde-format
+msgctxt "@option:radio screen edge"
+msgid "Top"
+msgstr "上方"
+
+#: src/qml/SettingsDialog.qml:152 src/qml/settings/LayoutPage.qml:23
+#, kde-format
+msgctxt "@option:radio screen edge"
+msgid "Bottom"
+msgstr "下方"
+
+#: src/qml/SettingsDialog.qml:152 src/qml/settings/LayoutPage.qml:24
+#, kde-format
+msgctxt "@option:radio screen edge"
+msgid "Left"
+msgstr "左側"
+
+#: src/qml/SettingsDialog.qml:152 src/qml/settings/LayoutPage.qml:25
+#, kde-format
+msgctxt "@option:radio screen edge"
+msgid "Right"
+msgstr "右側"
+
+#: src/qml/SettingsDialog.qml:153
+#, kde-format
+msgctxt "search keywords"
+msgid "side, location, place, move, orientation, vertical, horizontal"
+msgstr "側邊, 位置, 地方, 移動, 方向, 垂直, 直向, 水平, 橫向"
+
+#: src/qml/SettingsDialog.qml:154 src/qml/settings/LayoutPage.qml:979
+#: src/qml/settings/LayoutPage.qml:1027
+#, kde-format
+msgctxt "@label the dock keeps a gap to the screen edge"
+msgid "Floating"
+msgstr "浮動"
+
+#: src/qml/SettingsDialog.qml:154
+#, kde-format
+msgctxt "search keywords"
+msgid "attached, detached, lift, hover"
+msgstr "貼齊, 分離, 抬起, 懸浮"
+
+#: src/qml/SettingsDialog.qml:155 src/qml/settings/LayoutPage.qml:55
+#: src/qml/settings/LayoutPage.qml:884
+#, kde-format
+msgid "Floating margin"
+msgstr "浮動邊距"
+
+#: src/qml/SettingsDialog.qml:155
+#, kde-format
+msgctxt "search keywords"
+msgid "gap, distance, offset, lift"
+msgstr "間隔, 間距, 距離, 偏移, 抬起"
+
+#: src/qml/SettingsDialog.qml:156 src/qml/settings/LayoutPage.qml:1187
+#: src/qml/settings/LayoutPage.qml:1193
+#, kde-format
+msgid "Measure gap from"
+msgstr "間距起算位置"
+
+#: src/qml/SettingsDialog.qml:157 src/qml/settings/LayoutPage.qml:1203
+#, kde-format
+msgid "Ignores panels"
+msgstr "忽略面板"
+
+#: src/qml/SettingsDialog.qml:157 src/qml/settings/LayoutPage.qml:1203
+#, kde-format
+msgid "Shares the edge with panels"
+msgstr "與面板共用邊緣"
+
+#: src/qml/SettingsDialog.qml:157 src/qml/settings/LayoutPage.qml:1222
+#, kde-format
+msgid "Keeps clear of an always-visible panel"
+msgstr "避開永遠可見的面板"
+
+#: src/qml/SettingsDialog.qml:158
+#, kde-format
+msgctxt "search keywords"
+msgid "taskbar, margin"
+msgstr "工作列, 邊距"
+
+#: src/qml/SettingsDialog.qml:163 src/qml/settings/PanelStylePage.qml:15
+#, kde-format
+msgctxt "@title page of settings, noun"
+msgid "Look"
+msgstr "外觀"
+
+#: src/qml/SettingsDialog.qml:168 src/qml/settings/PanelStylePage.qml:591
+#, kde-format
+msgctxt "@title:group background of the dock"
+msgid "Material"
+msgstr "材質"
+
+#: src/qml/SettingsDialog.qml:168 src/qml/settings/PanelStylePage.qml:44
+#: src/qml/settings/PanelStylePage.qml:595
+#, kde-format
+msgctxt "@title:group background of the dock"
+msgid "Style"
+msgstr "樣式"
+
+#: src/qml/SettingsDialog.qml:169 src/qml/settings/PanelStylePage.qml:600
+#, kde-format
+msgctxt "@option:radio material of the dock"
+msgid "Match Plasma"
+msgstr "配合 Plasma"
+
+#: src/qml/SettingsDialog.qml:169
+#, kde-format
+msgid "Smooth blur, like the Plasma panel"
+msgstr "平滑模糊，如同 Plasma 面板"
+
+#: src/qml/SettingsDialog.qml:169 src/qml/settings/PanelStylePage.qml:605
+#, kde-format
+msgctxt "@option:radio material of the dock"
+msgid "Transparent"
+msgstr "透明"
+
+#: src/qml/SettingsDialog.qml:169 src/qml/settings/PanelStylePage.qml:606
+#, kde-format
+msgid "Only the icons"
+msgstr "只有圖示"
+
+#: src/qml/SettingsDialog.qml:170 src/qml/settings/PanelStylePage.qml:610
+#, kde-format
+msgctxt "@option:radio material of the dock"
+msgid "Tinted"
+msgstr "有色玻璃"
+
+#: src/qml/SettingsDialog.qml:170 src/qml/settings/PanelStylePage.qml:611
+#, kde-format
+msgid "Colored glass without blur"
+msgstr "彩色玻璃，沒有模糊"
+
+#: src/qml/SettingsDialog.qml:170 src/qml/SettingsDialog.qml:175
+#: src/qml/settings/PanelStylePage.qml:615
+#, kde-format
+msgctxt "@option:radio material of the dock"
+msgid "Acrylic"
+msgstr "壓克力"
+
+#: src/qml/SettingsDialog.qml:170
+#, kde-format
+msgid "Blur with a fine grain"
+msgstr "帶有細緻顆粒的模糊"
+
+#: src/qml/SettingsDialog.qml:171 src/qml/SettingsDialog.qml:177
+#: src/qml/settings/PanelStylePage.qml:620
+#, kde-format
+msgid "Liquid Glass"
+msgstr "Liquid Glass"
+
+#: src/qml/SettingsDialog.qml:171 src/qml/settings/PanelStylePage.qml:622
+#, kde-format
+msgid "Bends what is behind"
+msgstr "讓後方的畫面產生折射"
+
+#: src/qml/SettingsDialog.qml:172
+#, kde-format
+msgctxt "search keywords"
+msgid "panel style, background, theme, translucent, frosted, appearance"
+msgstr "面板樣式, 背景, 主題, 半透明, 霧面, 毛玻璃, 外觀"
+
+#: src/qml/SettingsDialog.qml:173
+#, kde-format
+msgctxt "search keywords"
+msgid "refraction, refract, lens, macOS"
+msgstr "折射, 透鏡, 液態玻璃, macOS"
+
+#: src/qml/SettingsDialog.qml:174 src/qml/settings/PanelStylePage.qml:29
+#: src/qml/settings/PanelStylePage.qml:49
+#: src/qml/settings/PanelStylePage.qml:648
+#, kde-format
+msgctxt "@label strength of the blur, noun"
+msgid "Blur"
+msgstr "模糊"
+
+#: src/qml/SettingsDialog.qml:175
+#, kde-format
+msgctxt "search keywords"
+msgid "blur, frost, frosted, clear, sharp, see-through, glass"
+msgstr "模糊, 霧化, 霧面, 毛玻璃, 清晰, 銳利, 透視, 玻璃"
+
+#: src/qml/SettingsDialog.qml:176 src/qml/settings/PanelStylePage.qml:32
+#: src/qml/settings/PanelStylePage.qml:50
+#: src/qml/settings/PanelStylePage.qml:637
+#, kde-format
+msgctxt "@label how much the glass scatters light"
+msgid "Diffusion"
+msgstr "漫射"
+
+#: src/qml/SettingsDialog.qml:177
+#, kde-format
+msgctxt "search keywords"
+msgid "blur, diffuse, frost, frosted, clear, glass"
+msgstr "模糊, 擴散, 霧化, 霧面, 毛玻璃, 清晰, 玻璃"
+
+#: src/qml/SettingsDialog.qml:178 src/qml/settings/PanelStylePage.qml:25
+#: src/qml/settings/PanelStylePage.qml:303
+#, kde-format
+msgid "Corner radius"
+msgstr "圓角半徑"
+
+#: src/qml/SettingsDialog.qml:178
+#, kde-format
+msgctxt "search keywords"
+msgid "rounded, round, square, shape"
+msgstr "圓角, 圓形, 方形, 直角, 形狀"
+
+#: src/qml/SettingsDialog.qml:179 src/qml/settings/PanelStylePage.qml:27
+#: src/qml/settings/PanelStylePage.qml:48
+#: src/qml/settings/PanelStylePage.qml:664
+#: src/qml/settings/PanelStylePage.qml:671
+#, kde-format
+msgid "Opacity"
+msgstr "不透明度"
+
+#: src/qml/SettingsDialog.qml:180
+#, kde-format
+msgctxt "search keywords"
+msgid ""
+"transparent, transparency, translucent, see-through, alpha, solid, clear"
+msgstr "透明, 透明度, 半透明, 透視, alpha, 不透明, 清透"
+
+#: src/qml/SettingsDialog.qml:181 src/qml/settings/PanelStylePage.qml:57
+#: src/qml/settings/PanelStylePage.qml:707
+#: src/qml/settings/PanelStylePage.qml:713
+#, kde-format
+msgid "Panel color"
+msgstr "面板顏色"
+
+#: src/qml/SettingsDialog.qml:182 src/qml/settings/PanelStylePage.qml:713
+#, kde-format
+msgid "Tint color"
+msgstr "玻璃顏色"
+
+#: src/qml/SettingsDialog.qml:182
+#, kde-format
+msgid "Use system color"
+msgstr "使用系統顏色"
+
+#: src/qml/SettingsDialog.qml:182 src/qml/SettingsDialog.qml:239
+#, kde-format
+msgid "Use accent color"
+msgstr "使用強調色"
+
+#: src/qml/SettingsDialog.qml:182
+#, kde-format
+msgctxt "search keywords"
+msgid "system, accent, colour, background, dark, light"
+msgstr "系統, 強調色, 顏色, 色彩, 背景, 深色, 淺色"
+
+#: src/qml/SettingsDialog.qml:183 src/qml/settings/PanelStylePage.qml:797
+#, kde-format
+msgctxt "@title:group outline of the dock, noun"
+msgid "Border"
+msgstr "邊框"
+
+#: src/qml/SettingsDialog.qml:183 src/qml/settings/PanelStylePage.qml:46
+#: src/qml/settings/PanelStylePage.qml:51
+#: src/qml/settings/PanelStylePage.qml:802
+#, kde-format
+msgid "Panel border"
+msgstr "面板邊框"
+
+#: src/qml/SettingsDialog.qml:184 src/qml/settings/PanelStylePage.qml:812
+#, kde-format
+msgctxt "@option:radio panel border"
+msgid "Outline"
+msgstr "外框線"
+
+#: src/qml/SettingsDialog.qml:184
+#, kde-format
+msgctxt "search keywords"
+msgid "frame, line, stroke, edge, contour"
+msgstr "邊框, 線條, 描邊, 邊緣, 輪廓"
+
+#: src/qml/SettingsDialog.qml:185 src/qml/settings/PanelStylePage.qml:35
+#: src/qml/settings/PanelStylePage.qml:52
+#: src/qml/settings/PanelStylePage.qml:357
+#, kde-format
+msgid "Border width"
+msgstr "邊框寬度"
+
+#: src/qml/SettingsDialog.qml:185
+#, kde-format
+msgctxt "search keywords"
+msgid "outline, stroke, thickness, thick, thin, frame"
+msgstr "外框, 描邊, 粗細, 粗, 細, 邊框"
+
+#: src/qml/SettingsDialog.qml:186 src/qml/settings/PanelStylePage.qml:53
+#: src/qml/settings/PanelStylePage.qml:824
+#: src/qml/settings/PanelStylePage.qml:830
+#, kde-format
+msgid "Border color"
+msgstr "邊框顏色"
+
+#: src/qml/SettingsDialog.qml:187
+#, kde-format
+msgctxt "search keywords"
+msgid ""
+"outline, stroke, colour, accent, system, header, custom, transparent, alpha, "
+"frame"
+msgstr "外框, 描邊, 顏色, 色彩, 強調色, 系統, 標頭, 自訂, 透明, alpha, 邊框"
+
+#: src/qml/SettingsDialog.qml:188 src/qml/settings/PanelStylePage.qml:37
+#: src/qml/settings/PanelStylePage.qml:995
+#, kde-format
+msgid "Active window icon opacity"
+msgstr "作用中視窗的圖示不透明度"
+
+#: src/qml/SettingsDialog.qml:189 src/qml/SettingsDialog.qml:191
+#: src/qml/SettingsDialog.qml:193 src/qml/settings/PanelStylePage.qml:986
+#, kde-format
+msgctxt "@label how strongly the icons are drawn"
+msgid "Icon presence"
+msgstr "圖示濃淡"
+
+#: src/qml/SettingsDialog.qml:189 src/qml/SettingsDialog.qml:193
+#, kde-format
+msgctxt "search keywords"
+msgid "transparent, transparency, fade, dim"
+msgstr "透明, 透明度, 淡化, 變暗"
+
+#: src/qml/SettingsDialog.qml:190 src/qml/settings/PanelStylePage.qml:38
+#: src/qml/settings/PanelStylePage.qml:1003
+#, kde-format
+msgid "Inactive window and launcher icon opacity"
+msgstr "非作用中視窗與啟動器的圖示不透明度"
+
+#: src/qml/SettingsDialog.qml:191
+#, kde-format
+msgctxt "search keywords"
+msgid "transparent, transparency, fade, dim, background"
+msgstr "透明, 透明度, 淡化, 變暗, 背景"
+
+#: src/qml/SettingsDialog.qml:192 src/qml/settings/PanelStylePage.qml:39
+#: src/qml/settings/PanelStylePage.qml:1011
+#, kde-format
+msgid "Minimized window icon opacity"
+msgstr "最小化視窗的圖示不透明度"
+
+#: src/qml/SettingsDialog.qml:194 src/qml/SettingsDialog.qml:197
+#: src/qml/settings/PanelStylePage.qml:1085
+#, kde-format
+msgctxt "@label how the icon fills its place, noun"
+msgid "Icon fit"
+msgstr "圖示填滿程度"
+
+#: src/qml/SettingsDialog.qml:194 src/qml/settings/PanelStylePage.qml:1168
+#, kde-format
+msgid "Icon size normalization"
+msgstr "圖示大小標準化"
+
+#: src/qml/SettingsDialog.qml:195 src/qml/settings/PanelStylePage.qml:1173
+#, kde-format
+msgctxt "@option:radio icon sizes"
+msgid "As shipped"
+msgstr "維持原樣"
+
+#: src/qml/SettingsDialog.qml:195 src/qml/settings/PanelStylePage.qml:1178
+#, kde-format
+msgctxt "@option:radio icon sizes"
+msgid "Evened out"
+msgstr "統一大小"
+
+#: src/qml/SettingsDialog.qml:196 src/qml/settings/PanelStylePage.qml:1174
+#, kde-format
+msgid "Keeps built-in margins"
+msgstr "保留內建邊距"
+
+#: src/qml/SettingsDialog.qml:196 src/qml/settings/PanelStylePage.qml:1179
+#, kde-format
+msgid "Removes built-in margins"
+msgstr "移除內建邊距"
+
+#: src/qml/SettingsDialog.qml:196
+#, kde-format
+msgctxt "search keywords"
+msgid "normalize, padding, uneven"
+msgstr "標準化, 統一, 留白, 大小不一"
+
+#: src/qml/SettingsDialog.qml:197 src/qml/settings/PanelStylePage.qml:40
+#: src/qml/settings/PanelStylePage.qml:1131
+#: src/qml/settings/PanelStylePage.qml:1153
+#, kde-format
+msgid "Icon scale"
+msgstr "圖示縮放比例"
+
+#: src/qml/SettingsDialog.qml:197
+#, kde-format
+msgctxt "search keywords"
+msgid "size, padding, margin"
+msgstr "大小, 留白, 邊距"
+
+#: src/qml/SettingsDialog.qml:202 src/qml/settings/ShadowPage.qml:13
+#, kde-format
+msgid "Light & Shadow"
+msgstr "光源與陰影"
+
+#: src/qml/SettingsDialog.qml:207 src/qml/settings/ShadowPage.qml:39
+#, kde-format
+msgid "Enable shadow"
+msgstr "啟用陰影"
+
+#: src/qml/SettingsDialog.qml:207
+#, kde-format
+msgctxt "search keywords"
+msgid "drop shadow, turn on, turn off"
+msgstr "陰影, 投影, 開啟, 關閉"
+
+#: src/qml/SettingsDialog.qml:208 src/qml/settings/ShadowScene3D.qml:1858
+#, kde-format
+msgid "Light position"
+msgstr "光源位置"
+
+#: src/qml/SettingsDialog.qml:209 src/qml/settings/ShadowPage.qml:26
+#: src/qml/settings/ShadowScene3D.qml:1865
+#, kde-format
+msgid "Light X"
+msgstr "光源 X"
+
+#: src/qml/SettingsDialog.qml:209 src/qml/settings/ShadowPage.qml:27
+#: src/qml/settings/ShadowScene3D.qml:1886
+#, kde-format
+msgid "Light Y"
+msgstr "光源 Y"
+
+#: src/qml/SettingsDialog.qml:209
+#, kde-format
+msgctxt "search keywords"
+msgid "lamp, sun, direction, angle"
+msgstr "燈, 太陽, 方向, 角度"
+
+#: src/qml/SettingsDialog.qml:210 src/qml/settings/ShadowPage.qml:28
+#: src/qml/settings/ShadowScene3D.qml:1902
+#, kde-format
+msgid "Light height"
+msgstr "光源高度"
+
+#: src/qml/SettingsDialog.qml:210
+#, kde-format
+msgctxt "search keywords"
+msgid "lamp, sun, distance"
+msgstr "燈, 太陽, 距離"
+
+#: src/qml/SettingsDialog.qml:211 src/qml/settings/ShadowPage.qml:29
+#: src/qml/settings/ShadowScene3D.qml:1916
+#, kde-format
+msgid "Light radius"
+msgstr "光源半徑"
+
+#: src/qml/SettingsDialog.qml:211
+#, kde-format
+msgctxt "search keywords"
+msgid "lamp, soft, softness, blur, sharp"
+msgstr "燈, 柔和, 柔和度, 模糊, 銳利"
+
+#: src/qml/SettingsDialog.qml:212 src/qml/settings/ShadowPage.qml:30
+#: src/qml/settings/ShadowScene3D.qml:1932
+#, kde-format
+msgid "Panel elevation"
+msgstr "面板浮起高度"
+
+#: src/qml/SettingsDialog.qml:212
+#, kde-format
+msgctxt "search keywords"
+msgid "lift, depth, height, raise"
+msgstr "抬起, 深度, 高度, 升高"
+
+#: src/qml/SettingsDialog.qml:213 src/qml/settings/ShadowPage.qml:32
+#: src/qml/settings/ShadowScene3D.qml:1947
+#, kde-format
+msgid "Icon elevation"
+msgstr "圖示浮起高度"
+
+#: src/qml/SettingsDialog.qml:213
+#, kde-format
+msgid "Icon shadow"
+msgstr "圖示陰影"
+
+#: src/qml/SettingsDialog.qml:213
+#, kde-format
+msgctxt "search keywords"
+msgid "icon drop shadow, lift, depth, height, raise"
+msgstr "圖示陰影, 抬起, 深度, 高度, 升高"
+
+#: src/qml/SettingsDialog.qml:214 src/qml/settings/ShadowPage.qml:33
+#: src/qml/settings/ShadowPage.qml:127 src/qml/settings/ShadowScene3D.qml:1961
+#, kde-format
+msgid "Shadow intensity"
+msgstr "陰影強度"
+
+#: src/qml/SettingsDialog.qml:215 src/qml/settings/ShadowPage.qml:123
+#, kde-format
+msgctxt "@title:group strength of the shadow, noun"
+msgid "Strength"
+msgstr "強度"
+
+#: src/qml/SettingsDialog.qml:215
+#, kde-format
+msgctxt "search keywords"
+msgid "dark, faint, opacity, strong"
+msgstr "深, 淡, 不透明度, 強"
+
+#: src/qml/SettingsDialog.qml:216 src/qml/settings/ShadowPage.qml:286
+#: src/qml/settings/ShadowPage.qml:289
+#, kde-format
+msgid "Light mood"
+msgstr "光線氛圍"
+
+#: src/qml/SettingsDialog.qml:217 src/qml/settings/ShadowPage.qml:295
+#, kde-format
+msgctxt "@option:radio light mood"
+msgid "Noon"
+msgstr "正午"
+
+#: src/qml/SettingsDialog.qml:217 src/qml/settings/ShadowPage.qml:305
+#, kde-format
+msgctxt "@option:radio light mood"
+msgid "Morning"
+msgstr "早晨"
+
+#: src/qml/SettingsDialog.qml:217 src/qml/settings/ShadowPage.qml:315
+#, kde-format
+msgctxt "@option:radio light mood"
+msgid "Evening"
+msgstr "傍晚"
+
+#: src/qml/SettingsDialog.qml:217 src/qml/settings/ShadowPage.qml:325
+#, kde-format
+msgctxt "@option:radio light mood"
+msgid "Studio"
+msgstr "攝影棚"
+
+#: src/qml/SettingsDialog.qml:217 src/qml/settings/ShadowPage.qml:335
+#, kde-format
+msgctxt "@option:radio light mood"
+msgid "Night"
+msgstr "夜晚"
+
+#: src/qml/SettingsDialog.qml:217
+#, kde-format
+msgctxt "search keywords"
+msgid "preset, lamp"
+msgstr "預設組合, 燈"
+
+#: src/qml/SettingsDialog.qml:218 src/qml/settings/ShadowPage.qml:353
+#: src/qml/settings/ShadowPage.qml:356
+#, kde-format
+msgid "Shadow color"
+msgstr "陰影顏色"
+
+#: src/qml/SettingsDialog.qml:218
+#, kde-format
+msgctxt "search keywords"
+msgid "colour, tint"
+msgstr "顏色, 色彩, 色調"
+
+#: src/qml/SettingsDialog.qml:223 src/qml/settings/AnimationsPage.qml:16
+#, kde-format
+msgid "Attention & Badges"
+msgstr "提醒與徽章"
+
+#: src/qml/SettingsDialog.qml:228 src/qml/settings/AnimationsPage.qml:643
+#, kde-format
+msgid "Attention animation"
+msgstr "提醒動畫"
+
+#: src/qml/SettingsDialog.qml:229 src/qml/settings/AnimationsPage.qml:648
+#, kde-format
+msgctxt "@option:radio attention animation, noun"
+msgid "None"
+msgstr "無"
+
+#: src/qml/SettingsDialog.qml:229 src/qml/settings/AnimationsPage.qml:649
+#, kde-format
+msgctxt "@option:radio attention animation, noun"
+msgid "Bounce"
+msgstr "彈跳"
+
+#: src/qml/SettingsDialog.qml:229 src/qml/settings/AnimationsPage.qml:650
+#, kde-format
+msgctxt "@option:radio attention animation, noun"
+msgid "Wiggle"
+msgstr "搖晃"
+
+#: src/qml/SettingsDialog.qml:229 src/qml/settings/AnimationsPage.qml:651
+#, kde-format
+msgctxt "@option:radio attention animation, noun"
+msgid "Pulse"
+msgstr "脈動"
+
+#: src/qml/SettingsDialog.qml:229 src/qml/settings/AnimationsPage.qml:652
+#, kde-format
+msgctxt "@option:radio attention animation, noun"
+msgid "Glow"
+msgstr "發光"
+
+#: src/qml/SettingsDialog.qml:229 src/qml/settings/AnimationsPage.qml:655
+#, kde-format
+msgctxt "@option:radio attention animation, noun"
+msgid "Dot color"
+msgstr "圓點變色"
+
+#: src/qml/SettingsDialog.qml:229 src/qml/settings/AnimationsPage.qml:659
+#, kde-format
+msgctxt "@option:radio attention animation, noun"
+msgid "Blink"
+msgstr "閃爍"
+
+#: src/qml/SettingsDialog.qml:230
+#, kde-format
+msgctxt "search keywords"
+msgid "notifications, urgent, alert, shake, flash"
+msgstr "通知, 緊急, 警示, 搖動, 閃爍"
+
+#: src/qml/SettingsDialog.qml:231 src/qml/settings/AnimationsPage.qml:23
+#: src/qml/settings/AnimationsPage.qml:680
+#, kde-format
+msgid "Attention duration"
+msgstr "提醒持續時間"
+
+#: src/qml/SettingsDialog.qml:232 src/qml/settings/AnimationsPage.qml:684
+#, kde-format
+msgctxt "@title:group moment when the attention animation ends"
+msgid "Dock calms down"
+msgstr "Dock 恢復平靜"
+
+#: src/qml/SettingsDialog.qml:232
+#, kde-format
+msgctxt "search keywords"
+msgid "time, how long, notifications, seconds"
+msgstr "時間, 多久, 通知, 秒"
+
+#: src/qml/SettingsDialog.qml:233 src/qml/settings/AnimationsPage.qml:619
+#: src/qml/settings/AnimationsPage.qml:623
+#, kde-format
+msgctxt "@title:group presets for the badges, noun"
+msgid "Looks"
+msgstr "整體風格"
+
+#: src/qml/SettingsDialog.qml:234
+#, kde-format
+msgctxt "@info search word, look of the badges"
+msgid "Numbers"
+msgstr "數字"
+
+#: src/qml/SettingsDialog.qml:234
+#, kde-format
+msgctxt "@info search word, look of the badges"
+msgid "Calm"
+msgstr "低調"
+
+#: src/qml/SettingsDialog.qml:234
+#, kde-format
+msgctxt "@info search word, look of the badges"
+msgid "Large"
+msgstr "大型"
+
+#: src/qml/SettingsDialog.qml:234
+#, kde-format
+msgctxt "search keywords"
+msgid "preset, badges, theme"
+msgstr "預設組合, 徽章, 主題"
+
+#: src/qml/SettingsDialog.qml:235 src/qml/settings/AnimationsPage.qml:48
+#, kde-format
+msgid "Notification badge"
+msgstr "通知徽章"
+
+#: src/qml/SettingsDialog.qml:236 src/qml/SettingsDialog.qml:242
+#: src/qml/SettingsDialog.qml:247 src/qml/settings/DecorationControls.qml:34
+#, kde-format
+msgctxt "@option:radio style of a badge"
+msgid "Number"
+msgstr "數字"
+
+#: src/qml/SettingsDialog.qml:236 src/qml/settings/DecorationControls.qml:36
+#, kde-format
+msgctxt "@option:radio style of a badge"
+msgid "Dot"
+msgstr "圓點"
+
+#: src/qml/SettingsDialog.qml:236 src/qml/SettingsDialog.qml:245
+#: src/qml/settings/DecorationControls.qml:38
+#, kde-format
+msgctxt "@option:radio style of a badge"
+msgid "Only when urgent"
+msgstr "僅在緊急時"
+
+#: src/qml/SettingsDialog.qml:236
+#, kde-format
+msgid "Badges"
+msgstr "徽章"
+
+#: src/qml/SettingsDialog.qml:238
+#, kde-format
+msgid "Badge display"
+msgstr "徽章顯示"
+
+#: src/qml/SettingsDialog.qml:238
+#, kde-format
+msgid "Badge position"
+msgstr "徽章位置"
+
+#: src/qml/SettingsDialog.qml:238
+#, kde-format
+msgid "Badge color"
+msgstr "徽章顏色"
+
+#: src/qml/SettingsDialog.qml:238
+#, kde-format
+msgctxt "@info search word, a badge that is not shown"
+msgid "Off"
+msgstr "關閉"
+
+#: src/qml/SettingsDialog.qml:239
+#, kde-format
+msgctxt "@info search word, color of a badge"
+msgid "Accent"
+msgstr "強調色"
+
+#: src/qml/SettingsDialog.qml:239
+#, kde-format
+msgctxt "@info search word, place of a badge"
+msgid "Top-Right"
+msgstr "右上"
+
+#: src/qml/SettingsDialog.qml:239
+#, kde-format
+msgctxt "@info search word, place of a badge"
+msgid "Top-Left"
+msgstr "左上"
+
+#: src/qml/SettingsDialog.qml:239
+#, kde-format
+msgctxt "@info search word, place of a badge"
+msgid "Auto (edge-aware)"
+msgstr "自動（依螢幕邊緣）"
+
+#: src/qml/SettingsDialog.qml:240
+#, kde-format
+msgctxt "search keywords"
+msgid "notifications, unread, count, counter"
+msgstr "通知, 未讀, 數量, 計數"
+
+#: src/qml/SettingsDialog.qml:241 src/qml/settings/AnimationsPage.qml:50
+#, kde-format
+msgid "Open windows"
+msgstr "開啟的視窗"
+
+#: src/qml/SettingsDialog.qml:242 src/qml/settings/DecorationControls.qml:32
+#, kde-format
+msgctxt "@option:radio style of a badge"
+msgid "Dots"
+msgstr "圓點"
+
+#: src/qml/SettingsDialog.qml:242 src/qml/settings/DecorationControls.qml:32
+#, kde-format
+msgid "One per window, up to three"
+msgstr "每個視窗一個，最多三個"
+
+#: src/qml/SettingsDialog.qml:242 src/qml/settings/DecorationControls.qml:35
+#, kde-format
+msgid "Counts every window"
+msgstr "計算所有視窗"
+
+#: src/qml/SettingsDialog.qml:243
+#, kde-format
+msgctxt "search keywords"
+msgid "running indicator, dot, count, counter, window count"
+msgstr "執行中指示器, 圓點, 數量, 計數, 視窗數量"
+
+#: src/qml/SettingsDialog.qml:244 src/qml/settings/AnimationsPage.qml:52
+#, kde-format
+msgid "Tray icon"
+msgstr "系統匣圖示"
+
+#: src/qml/SettingsDialog.qml:245
+#, kde-format
+msgctxt "search keywords"
+msgid "system tray, status, overlay"
+msgstr "系統匣, 狀態, 疊加圖示"
+
+#: src/qml/SettingsDialog.qml:246 src/qml/settings/AnimationsPage.qml:54
+#, kde-format
+msgid "Task progress"
+msgstr "工作進度"
+
+#: src/qml/SettingsDialog.qml:247 src/qml/settings/DecorationControls.qml:33
+#, kde-format
+msgctxt "@option:radio style of a badge"
+msgid "Bar"
+msgstr "長條"
+
+#: src/qml/SettingsDialog.qml:247
+#, kde-format
+msgctxt "search keywords"
+msgid "download, copy, percent"
+msgstr "下載, 複製, 百分比, 進度"
+
+#: src/qml/SettingsDialog.qml:248 src/qml/settings/AnimationsPage.qml:56
+#, kde-format
+msgid "Speaker badge"
+msgstr "喇叭徽章"
+
+#: src/qml/SettingsDialog.qml:249
+#, kde-format
+msgctxt "search keywords"
+msgid "sound, audio, music, playing, volume, mute, indicator"
+msgstr "聲音, 音效, 音訊, 音樂, 播放中, 音量, 靜音, 指示器"
+
+#: src/qml/SettingsDialog.qml:254 src/qml/settings/BehaviorPage.qml:16
+#, kde-format
+msgctxt "@title page of settings, noun"
+msgid "Behavior"
+msgstr "行為"
+
+#: src/qml/SettingsDialog.qml:259 src/qml/settings/BehaviorPage.qml:32
+#: src/qml/settings/BehaviorPage.qml:2118
+#, kde-format
+msgid "Visibility"
+msgstr "可見度"
+
+#: src/qml/SettingsDialog.qml:259 src/qml/settings/BehaviorPage.qml:2121
+#, kde-format
+msgid "Visibility mode"
+msgstr "可見度模式"
+
+#: src/qml/SettingsDialog.qml:260 src/qml/settings/BehaviorPage.qml:2126
+#, kde-format
+msgctxt "@option:radio visibility"
+msgid "Always visible"
+msgstr "永遠可見"
+
+#: src/qml/SettingsDialog.qml:260 src/qml/settings/BehaviorPage.qml:2127
+#, kde-format
+msgid "Stays on screen"
+msgstr "一直留在螢幕上"
+
+#: src/qml/SettingsDialog.qml:260 src/qml/settings/BehaviorPage.qml:2136
+#, kde-format
+msgctxt "@option:radio visibility"
+msgid "Auto hide"
+msgstr "自動隱藏"
+
+#: src/qml/SettingsDialog.qml:260 src/qml/settings/BehaviorPage.qml:2137
+#, kde-format
+msgid "Shows at the screen edge"
+msgstr "在螢幕邊緣顯示"
+
+#: src/qml/SettingsDialog.qml:261 src/qml/settings/BehaviorPage.qml:2146
+#, kde-format
+msgctxt "@option:radio visibility: hides when a window covers it"
+msgid "Dodge windows"
+msgstr "躲避視窗"
+
+#: src/qml/SettingsDialog.qml:261 src/qml/settings/BehaviorPage.qml:2147
+#, kde-format
+msgid "Hides under windows"
+msgstr "被視窗遮住時隱藏"
+
+#: src/qml/SettingsDialog.qml:261
+#, kde-format
+msgctxt "search keywords"
+msgid "autohide, hidden, disappear, show"
+msgstr "自動隱藏, 隱藏, 消失, 顯示"
+
+#: src/qml/SettingsDialog.qml:262 src/qml/settings/BehaviorPage.qml:39
+#: src/qml/settings/BehaviorPage.qml:2158
+#, kde-format
+msgid "Reserve screen space"
+msgstr "保留螢幕空間"
+
+#: src/qml/SettingsDialog.qml:263 src/qml/settings/BehaviorPage.qml:2159
+#, kde-format
+msgid "Maximized windows avoid the dock"
+msgstr "最大化的視窗會避開 Dock"
+
+#: src/qml/SettingsDialog.qml:263
+#, kde-format
+msgctxt "search keywords"
+msgid "maximize, strut, cover"
+msgstr "最大化, 預留空間, 遮住"
+
+#: src/qml/SettingsDialog.qml:264 src/qml/settings/BehaviorPage.qml:38
+#: src/qml/settings/BehaviorPage.qml:2166
+#, kde-format
+msgid "Only dodge active window"
+msgstr "僅躲避作用中視窗"
+
+#: src/qml/SettingsDialog.qml:265 src/qml/settings/BehaviorPage.qml:2167
+#, kde-format
+msgid "When off, hides for any overlapping window"
+msgstr "關閉時，只要有任何視窗重疊就會隱藏"
+
+#: src/qml/SettingsDialog.qml:266 src/qml/settings/BehaviorPage.qml:35
+#: src/qml/settings/BehaviorPage.qml:84 src/qml/settings/BehaviorPage.qml:2182
+#, kde-format
+msgid "Show delay"
+msgstr "顯示延遲"
+
+#: src/qml/SettingsDialog.qml:266 src/qml/SettingsDialog.qml:267
+#: src/qml/SettingsDialog.qml:315 src/qml/SettingsDialog.qml:316
+#: src/qml/settings/BehaviorPage.qml:2175 src/qml/settings/PreviewPage.qml:782
+#, kde-format
+msgctxt "@title:group delays, noun"
+msgid "Timing"
+msgstr "時間"
+
+#: src/qml/SettingsDialog.qml:266
+#, kde-format
+msgctxt "search keywords"
+msgid "time, speed, wait, reveal, appear"
+msgstr "時間, 速度, 等待, 顯示, 出現"
+
+#: src/qml/SettingsDialog.qml:267 src/qml/SettingsDialog.qml:316
+#: src/qml/settings/BehaviorPage.qml:36 src/qml/settings/BehaviorPage.qml:86
+#: src/qml/settings/BehaviorPage.qml:2204 src/qml/settings/PreviewPage.qml:41
+#: src/qml/settings/PreviewPage.qml:812
+#, kde-format
+msgid "Hide delay"
+msgstr "隱藏延遲"
+
+#: src/qml/SettingsDialog.qml:267
+#, kde-format
+msgctxt "search keywords"
+msgid "time, speed, wait, autohide"
+msgstr "時間, 速度, 等待, 自動隱藏"
+
+#: src/qml/SettingsDialog.qml:268 src/qml/settings/BehaviorPage.qml:37
+#: src/qml/settings/BehaviorPage.qml:2224
+#: src/qml/settings/BehaviorPage.qml:2228
+#, kde-format
+msgid "Reveal trigger"
+msgstr "顯示觸發位置"
+
+#: src/qml/SettingsDialog.qml:269 src/qml/settings/BehaviorPage.qml:2242
+#, kde-format
+msgid "Dock position"
+msgstr "Dock 位置"
+
+#: src/qml/SettingsDialog.qml:269 src/qml/settings/BehaviorPage.qml:2225
+#, kde-format
+msgid "When a panel shares the dock's edge"
+msgstr "面板與 Dock 位於同一邊緣時"
+
+#: src/qml/SettingsDialog.qml:269
+#, kde-format
+msgctxt "search keywords"
+msgid "autohide, show"
+msgstr "自動隱藏, 顯示"
+
+#: src/qml/SettingsDialog.qml:270 src/qml/settings/BehaviorPage.qml:2258
+#, kde-format
+msgid "Show the dock when a window is minimized"
+msgstr "視窗最小化時顯示 Dock"
+
+#: src/qml/SettingsDialog.qml:271 src/qml/settings/BehaviorPage.qml:2254
+#, kde-format
+msgid "When a window is minimized"
+msgstr "視窗最小化時"
+
+#: src/qml/SettingsDialog.qml:271
+#, kde-format
+msgctxt "search keywords"
+msgid "minimize, animation, magic lamp, squash, reveal, autohide"
+msgstr "最小化, 動畫, 神燈, 擠壓, 顯示, 自動隱藏"
+
+#: src/qml/SettingsDialog.qml:272 src/qml/settings/BehaviorPage.qml:2286
+#, kde-format
+msgid "Show the dock when an app calls"
+msgstr "應用程式請求注意時顯示 Dock"
+
+#: src/qml/SettingsDialog.qml:273 src/qml/SettingsDialog.qml:275
+#: src/qml/settings/BehaviorPage.qml:2282
+#, kde-format
+msgid "When an app calls"
+msgstr "應用程式請求注意時"
+
+#: src/qml/SettingsDialog.qml:273
+#, kde-format
+msgctxt "search keywords"
+msgid ""
+"attention, notification, urgent, demand, alert, reveal, autohide, do not "
+"disturb"
+msgstr "注意, 提醒, 通知, 緊急, 請求, 警示, 顯示, 自動隱藏, 請勿打擾"
+
+#: src/qml/SettingsDialog.qml:274 src/qml/settings/BehaviorPage.qml:88
+#: src/qml/settings/BehaviorPage.qml:2302
+#, kde-format
+msgid "Reveal duration"
+msgstr "顯示持續時間"
+
+#: src/qml/SettingsDialog.qml:275 src/qml/settings/BehaviorPage.qml:2301
+#, kde-format
+msgctxt "@label moment on a timeline"
+msgid "Dock hides again"
+msgstr "Dock 再次隱藏"
+
+#: src/qml/SettingsDialog.qml:275 src/qml/settings/BehaviorPage.qml:2308
+#, kde-format
+msgctxt "@label moment on a timeline"
+msgid "Once I answer"
+msgstr "直到我回應"
+
+#: src/qml/SettingsDialog.qml:275
+#, kde-format
+msgctxt "search keywords"
+msgid "attention, notification, time, how long, seconds"
+msgstr "注意, 提醒, 通知, 時間, 多久, 秒"
+
+#: src/qml/SettingsDialog.qml:276 src/qml/settings/BehaviorPage.qml:2330
+#, kde-format
+msgid "Single window click action"
+msgstr "單一視窗的點擊動作"
+
+#: src/qml/SettingsDialog.qml:277 src/qml/SettingsDialog.qml:279
+#: src/qml/settings/BehaviorPage.qml:2326
+#, kde-format
+msgid "Clicking an app"
+msgstr "點擊應用程式時"
+
+#: src/qml/SettingsDialog.qml:277 src/qml/settings/BehaviorPage.qml:2335
+#, kde-format
+msgctxt "@option:radio click action"
+msgid "Activate window"
+msgstr "切換到視窗"
+
+#: src/qml/SettingsDialog.qml:277 src/qml/SettingsDialog.qml:279
+#: src/qml/settings/BehaviorPage.qml:2349
+#: src/qml/settings/BehaviorPage.qml:2400
+#, kde-format
+msgctxt "@option:radio click action"
+msgid "Minimize active window"
+msgstr "將作用中視窗最小化"
+
+#: src/qml/SettingsDialog.qml:277
+#, kde-format
+msgctxt "search keywords"
+msgid "mouse, focus"
+msgstr "滑鼠, 焦點"
+
+#: src/qml/SettingsDialog.qml:278 src/qml/settings/BehaviorPage.qml:2365
+#, kde-format
+msgid "Grouped window click action"
+msgstr "群組視窗的點擊動作"
+
+#: src/qml/SettingsDialog.qml:279 src/qml/settings/BehaviorPage.qml:2370
+#, kde-format
+msgctxt "@option:radio click action"
+msgid "Cycle through windows"
+msgstr "循環切換視窗"
+
+#: src/qml/SettingsDialog.qml:279 src/qml/settings/BehaviorPage.qml:2385
+#, kde-format
+msgctxt "@option:radio click action"
+msgid "Show window previews"
+msgstr "顯示視窗預覽"
+
+#: src/qml/SettingsDialog.qml:280
+#, kde-format
+msgctxt "search keywords"
+msgid "mouse, several windows, group"
+msgstr "滑鼠, 多個視窗, 群組"
+
+#: src/qml/SettingsDialog.qml:285 src/qml/settings/MonitorsPage.qml:14
+#, kde-format
+msgid "Displays & Desktops"
+msgstr "螢幕與桌面"
+
+#: src/qml/SettingsDialog.qml:290 src/qml/settings/MonitorsPage.qml:851
+#, kde-format
+msgctxt "@title:group monitors"
+msgid "Displays"
+msgstr "螢幕"
+
+#: src/qml/SettingsDialog.qml:290 src/qml/settings/MonitorsPage.qml:855
+#, kde-format
+msgid "Monitor mode"
+msgstr "螢幕模式"
+
+#: src/qml/SettingsDialog.qml:291 src/qml/settings/MonitorsPage.qml:860
+#, kde-format
+msgid "Primary display only"
+msgstr "僅主螢幕"
+
+#: src/qml/SettingsDialog.qml:291 src/qml/settings/MonitorsPage.qml:866
+#, kde-format
+msgid "All displays"
+msgstr "所有螢幕"
+
+#: src/qml/SettingsDialog.qml:291 src/qml/settings/MonitorsPage.qml:873
+#, kde-format
+msgid "Follow active display"
+msgstr "跟隨作用中的螢幕"
+
+#: src/qml/SettingsDialog.qml:291 src/qml/settings/MonitorsPage.qml:884
+#, kde-format
+msgid "Selected displays"
+msgstr "選取的螢幕"
+
+#: src/qml/SettingsDialog.qml:292
+#, kde-format
+msgctxt "search keywords"
+msgid "monitors, screens, multiple"
+msgstr "顯示器, 螢幕, 多螢幕"
+
+#: src/qml/SettingsDialog.qml:293 src/qml/settings/MonitorsPage.qml:958
+#, kde-format
+msgid "What the dock follows"
+msgstr "Dock 的跟隨對象"
+
+#: src/qml/SettingsDialog.qml:293 src/qml/settings/MonitorsPage.qml:962
+#, kde-format
+msgid "Follow trigger"
+msgstr "跟隨觸發條件"
+
+#: src/qml/SettingsDialog.qml:294 src/qml/settings/MonitorsPage.qml:967
+#, kde-format
+msgctxt "@option:radio what the dock follows"
+msgid "Mouse position"
+msgstr "滑鼠位置"
+
+#: src/qml/SettingsDialog.qml:294 src/qml/settings/MonitorsPage.qml:972
+#, kde-format
+msgctxt "@option:radio what the dock follows"
+msgid "Active window focus"
+msgstr "作用中視窗的焦點"
+
+#: src/qml/SettingsDialog.qml:294
+#, kde-format
+msgctxt "search keywords"
+msgid "pointer, monitor, screen"
+msgstr "游標, 顯示器, 螢幕"
+
+#: src/qml/SettingsDialog.qml:295 src/qml/settings/MonitorsPage.qml:986
+#, kde-format
+msgid "How it travels"
+msgstr "移動方式"
+
+#: src/qml/SettingsDialog.qml:295 src/qml/settings/MonitorsPage.qml:990
+#, kde-format
+msgid "Screen transition"
+msgstr "螢幕切換效果"
+
+#: src/qml/SettingsDialog.qml:296 src/qml/settings/MonitorsPage.qml:995
+#, kde-format
+msgctxt "@option:radio how the dock moves to another display"
+msgid "Fade"
+msgstr "淡化"
+
+#: src/qml/SettingsDialog.qml:296 src/qml/settings/MonitorsPage.qml:999
+#, kde-format
+msgctxt "@option:radio how the dock moves to another display"
+msgid "Slide"
+msgstr "滑動"
+
+#: src/qml/SettingsDialog.qml:296 src/qml/settings/MonitorsPage.qml:1003
+#, kde-format
+msgctxt "@option:radio how the dock moves to another display"
+msgid "Instant"
+msgstr "立即"
+
+#: src/qml/SettingsDialog.qml:296
+#, kde-format
+msgctxt "search keywords"
+msgid "animation, speed, monitor"
+msgstr "動畫, 速度, 顯示器"
+
+#: src/qml/SettingsDialog.qml:297 src/qml/settings/MonitorsPage.qml:1016
+#, kde-format
+msgid "Virtual desktops"
+msgstr "虛擬桌面"
+
+#: src/qml/SettingsDialog.qml:297 src/qml/settings/MonitorsPage.qml:1020
+#, kde-format
+msgid "Display mode"
+msgstr "顯示模式"
+
+#: src/qml/SettingsDialog.qml:298 src/qml/settings/MonitorsPage.qml:1025
+#, kde-format
+msgctxt "@option:radio windows of other desktops"
+msgid "Show all windows"
+msgstr "顯示所有視窗"
+
+#: src/qml/SettingsDialog.qml:298 src/qml/settings/MonitorsPage.qml:1029
+#, kde-format
+msgctxt "@option:radio windows of other desktops"
+msgid "Dim other desktops"
+msgstr "淡化其他桌面"
+
+#: src/qml/SettingsDialog.qml:298 src/qml/settings/MonitorsPage.qml:1033
+#, kde-format
+msgctxt "@option:radio windows of other desktops"
+msgid "Current desktop only"
+msgstr "僅目前桌面"
+
+#: src/qml/SettingsDialog.qml:298
+#, kde-format
+msgctxt "search keywords"
+msgid "workspaces"
+msgstr "工作區"
+
+#: src/qml/SettingsDialog.qml:299 src/qml/settings/MonitorsPage.qml:34
+#: src/qml/settings/MonitorsPage.qml:1053
+#, kde-format
+msgid "Other desktop opacity"
+msgstr "其他桌面的不透明度"
+
+#: src/qml/SettingsDialog.qml:300 src/qml/settings/MonitorsPage.qml:1044
+#, kde-format
+msgid "Other desktops"
+msgstr "其他桌面"
+
+#: src/qml/SettingsDialog.qml:300
+#, kde-format
+msgctxt "search keywords"
+msgid "transparent, transparency, dim, fade, workspaces"
+msgstr "透明, 透明度, 變暗, 淡化, 工作區"
+
+#: src/qml/SettingsDialog.qml:305 src/qml/settings/PreviewPage.qml:14
+#, kde-format
+msgid "Window Previews"
+msgstr "視窗預覽"
+
+#: src/qml/SettingsDialog.qml:310 src/qml/settings/PreviewPage.qml:25
+#, kde-format
+msgid "Show window previews on hover"
+msgstr "游標停留時顯示視窗預覽"
+
+#: src/qml/SettingsDialog.qml:311
+#, kde-format
+msgctxt "search keywords"
+msgid "thumbnails, popup, tooltip, turn on, turn off"
+msgstr "縮圖, 彈出視窗, 工具提示, 開啟, 關閉"
+
+#: src/qml/SettingsDialog.qml:312 src/qml/settings/PreviewPage.qml:35
+#: src/qml/settings/PreviewPage.qml:662
+#, kde-format
+msgid "Thumbnail width"
+msgstr "縮圖寬度"
+
+#: src/qml/SettingsDialog.qml:312
+#, kde-format
+msgctxt "search keywords"
+msgid "preview size, bigger, smaller, large"
+msgstr "預覽大小, 變大, 變小, 大"
+
+#: src/qml/SettingsDialog.qml:314
+#, kde-format
+msgctxt "search keywords"
+msgid "sound, audio, music, video, player, play, pause, skip, seek, volume"
+msgstr "聲音, 音效, 音訊, 音樂, 影片, 播放器, 播放, 暫停, 跳過, 快轉, 音量"
+
+#: src/qml/SettingsDialog.qml:315 src/qml/settings/PreviewPage.qml:38
+#: src/qml/settings/PreviewPage.qml:790
+#, kde-format
+msgid "Hover delay"
+msgstr "停留延遲"
+
+#: src/qml/SettingsDialog.qml:315
+#, kde-format
+msgctxt "search keywords"
+msgid "time, speed, wait, open"
+msgstr "時間, 速度, 等待, 開啟"
+
+#: src/qml/SettingsDialog.qml:316
+#, kde-format
+msgctxt "search keywords"
+msgid "time, speed, wait, close"
+msgstr "時間, 速度, 等待, 關閉"
+
+#: src/qml/SettingsDialog.qml:321 src/qml/settings/AboutPage.qml:31
+#, kde-format
+msgctxt "@title page of settings, noun"
+msgid "About"
+msgstr "關於"
+
+#: src/qml/SettingsDialog.qml:326 src/qml/settings/AboutPage.qml:105
+#, kde-format
+msgctxt "@title:group people"
+msgid "Credits"
+msgstr "致謝"
+
+#: src/qml/SettingsDialog.qml:326
+#, kde-format
+msgctxt "search keywords"
+msgid "authors, translators, developers"
+msgstr "貢獻者, 作者, 翻譯者, 譯者, 開發者"
+
+#: src/qml/SettingsDialog.qml:327 src/qml/settings/AboutPage.qml:143
+#, kde-format
+msgctxt "@title:group the language of the app"
+msgid "Translation"
+msgstr "翻譯"
+
+#: src/qml/SettingsDialog.qml:328
+#, kde-format
+msgctxt "search keywords"
+msgid "language, locale, translate, correction"
+msgstr "語言, 語系, 地區設定, 翻譯, 修正, 更正"
+
+#: src/qml/SettingsDialog.qml:329 src/qml/settings/AboutPage.qml:166
+#, kde-format
+msgid "KDE"
+msgstr "KDE"
+
+#: src/qml/SettingsDialog.qml:329 src/qml/settings/AboutPage.qml:185
+#, kde-format
+msgctxt "@action:button"
+msgid "Get Involved"
+msgstr "參與"
+
+#: src/qml/SettingsDialog.qml:330 src/qml/settings/AboutPage.qml:94
+#, kde-format
+msgid "License"
+msgstr "授權"
+
+#: src/qml/SettingsDialog.qml:330
+#, kde-format
+msgctxt "search keywords"
+msgid "version, homepage, report bug, help"
+msgstr "版本, 首頁, 網站, 回報問題, 說明, 授權條款"
+
+#: src/qml/SettingsDialog.qml:687
+#, kde-format
+msgid "Search settings"
+msgstr "搜尋設定"
+
+#: src/qml/SettingsDialog.qml:738
+#, kde-format
+msgid "No results"
+msgstr "沒有結果"
+
+#: src/qml/SettingsDialog.qml:775
+#, kde-format
+msgid "Settings pages"
+msgstr "設定頁面"
+
+#: src/qml/SettingsDialog.qml:836
+#, kde-format
+msgctxt "@info %1 is a page, %2 a setting found on it"
+msgid "Settings page: %1, %2"
+msgstr "設定頁面：%1，%2"
+
+#: src/qml/SettingsDialog.qml:837
+#, kde-format
+msgid "Settings page: %1"
+msgstr "設定頁面：%1"
+
+#: src/qml/main.qml:26
+#, kde-format
+msgid "Krema Dock"
+msgstr "Krema Dock"
+
+#: src/qml/main.qml:27
+#, kde-format
+msgid ""
+"Press Menu for application actions or Shift+F10 for dock settings and "
+"actions."
+msgstr "按選單鍵可開啟應用程式動作，按 Shift+F10 可開啟 Dock 的設定與動作。"
+
+#: src/qml/main.qml:418 src/qml/main.qml:432
+#, kde-format
+msgctxt "@info:whatsthis item in a list: position and count"
+msgid "%1 of %2"
+msgstr "第 %1 個，共 %2 個"
+
+#: src/qml/main.qml:444
+#, kde-format
+msgctxt "@info media state"
+msgid "Playing"
+msgstr "播放中"
+
+#: src/qml/main.qml:444
+#, kde-format
+msgctxt "@info media state"
+msgid "Paused"
+msgstr "已暫停"
+
+#: src/qml/main.qml:809 src/qml/settings/ItemsStage.qml:225
+#: src/qml/settings/MenuEntries.qml:80 src/qml/settings/MenuStage.qml:185
+#, kde-format
+msgid "Moved %1 to position %2"
+msgstr "已將 %1 移至第 %2 個位置"
+
+#: src/qml/main.qml:2376
+#, kde-format
+msgid "Pinned and running apps separator"
+msgstr "已釘選與執行中應用程式之間的分隔線"
+
+#: src/qml/main.qml:2387
+#, kde-format
+msgid "Apps and other items separator"
+msgstr "應用程式與其他項目之間的分隔線"
+
+#: src/qml/main.qml:2816
+#, kde-format
+msgctxt "@info:tooltip while dragging files"
+msgid "Move to Trash"
+msgstr "移到垃圾桶"
+
+#: src/qml/settings/AboutPage.qml:29
+#, kde-format
+msgctxt ""
+"NOT SHOWN, level of this translation: maintained, reviewed or machine, see "
+"po/README.md"
+msgid "source"
+msgstr "machine"
+
+#: src/qml/settings/AboutPage.qml:57
+#, kde-format
+msgid "Version %1"
+msgstr "版本 %1"
+
+#: src/qml/settings/AboutPage.qml:79
+#, kde-format
+msgctxt "@action:button"
+msgid "Homepage"
+msgstr "首頁"
+
+#: src/qml/settings/AboutPage.qml:87
+#, kde-format
+msgctxt "@action:button"
+msgid "Report Bug"
+msgstr "回報問題"
+
+#: src/qml/settings/AboutPage.qml:110
+#, kde-format
+msgctxt "@action:button"
+msgid "Hide Credits"
+msgstr "隱藏致謝"
+
+#: src/qml/settings/AboutPage.qml:110
+#, kde-format
+msgctxt "@action:button"
+msgid "Show Credits"
+msgstr "顯示致謝"
+
+#: src/qml/settings/AboutPage.qml:130
+#, kde-format
+msgid "Send an email to %1"
+msgstr "傳送電子郵件給 %1"
+
+#: src/qml/settings/AboutPage.qml:146
+#, kde-format
+msgctxt "the name of your language, in your language"
+msgid "English"
+msgstr "繁體中文"
+
+#: src/qml/settings/AboutPage.qml:149
+#, kde-format
+msgid "The original text"
+msgstr "原文"
+
+#: src/qml/settings/AboutPage.qml:150
+#, kde-format
+msgid "Checked by the maintainer of Krema"
+msgstr "已由 Krema 維護者檢查"
+
+#: src/qml/settings/AboutPage.qml:151
+#, kde-format
+msgid "Checked by a native speaker"
+msgstr "已由母語人士檢查"
+
+#: src/qml/settings/AboutPage.qml:152
+#, kde-format
+msgid "Translated by AI, not checked by a native speaker yet"
+msgstr "由 AI 翻譯，尚未經母語人士檢查"
+
+#: src/qml/settings/AboutPage.qml:158
+#, kde-format
+msgctxt "@action:button"
+msgid "Suggest a Correction"
+msgstr "建議修正"
+
+#: src/qml/settings/AboutPage.qml:170
+#, kde-format
+msgid ""
+"Krema is built for Plasma with KDE Frameworks. KDE is an international "
+"community of people who create free software that respects your privacy and "
+"stays under your control."
+msgstr ""
+"Krema 以 KDE Frameworks 為 Plasma 打造。KDE 是一個國際社群，致力於創造尊重您"
+"的隱私、並由您掌控的自由軟體。"
+
+#: src/qml/settings/AboutPage.qml:176
+#, kde-format
+msgid "Be part of it"
+msgstr "成為其中的一份子"
+
+#: src/qml/settings/AboutPage.qml:179
+#, kde-format
+msgid "About KDE"
+msgstr "關於 KDE"
+
+#: src/qml/settings/AnimationsPage.qml:17
+#, kde-format
+msgid "How an app calls for you"
+msgstr "應用程式如何引起您的注意"
+
+#: src/qml/settings/AnimationsPage.qml:20
+#, kde-format
+msgid "Drag a badge to another place, or off the icon to hide it"
+msgstr "將徽章拖曳到其他位置，或拖離圖示來隱藏它"
+
+#: src/qml/settings/AnimationsPage.qml:23
+#, kde-format
+msgid "0 = until seen"
+msgstr "0 = 直到您查看為止"
+
+#: src/qml/settings/AnimationsPage.qml:25
+#: src/qml/settings/AnimationsPage.qml:691 src/qml/settings/BehaviorPage.qml:89
+#: src/qml/settings/BehaviorPage.qml:2310
+#, kde-format
+msgctxt "@label unit, seconds"
+msgid "s"
+msgstr "秒"
+
+#: src/qml/settings/AnimationsPage.qml:26
+#, kde-format
+msgid "Choose an animation to edit"
+msgstr "選擇一種動畫即可編輯"
+
+#: src/qml/settings/AnimationsPage.qml:31
+#, kde-format
+msgctxt "@label %1 is a kind of badge"
+msgid "%1: size"
+msgstr "%1：大小"
+
+#: src/qml/settings/AnimationsPage.qml:32
+#: src/qml/settings/PanelStylePage.qml:27
+#: src/qml/settings/PanelStylePage.qml:32
+#: src/qml/settings/PanelStylePage.qml:37
+#: src/qml/settings/PanelStylePage.qml:38
+#: src/qml/settings/PanelStylePage.qml:39
+#: src/qml/settings/PanelStylePage.qml:40
+#, kde-format
+msgid "%"
+msgstr "%"
+
+#: src/qml/settings/AnimationsPage.qml:33
+#: src/qml/settings/AnimationsPage.qml:39
+#, kde-format
+msgctxt "@info why a value cannot be changed: the badge is hidden"
+msgid "Hidden"
+msgstr "已隱藏"
+
+#: src/qml/settings/AnimationsPage.qml:36
+#, kde-format
+msgctxt "@label %1 is a kind of badge"
+msgid "%1: font weight"
+msgstr "%1：字型粗細"
+
+#: src/qml/settings/AnimationsPage.qml:39
+#, kde-format
+msgid "Choose Number to edit"
+msgstr "選擇「數字」即可編輯"
+
+#: src/qml/settings/AnimationsPage.qml:49
+#, kde-format
+msgid "Unread notifications, or a dot when the app calls for you"
+msgstr "未讀通知數；應用程式請求注意時則顯示圓點"
+
+#: src/qml/settings/AnimationsPage.qml:51
+#, kde-format
+msgid "How many windows the app has open"
+msgstr "應用程式開啟了多少視窗"
+
+#: src/qml/settings/AnimationsPage.qml:53
+#, kde-format
+msgid "The mark the app puts on its icon in the system tray"
+msgstr "應用程式在系統匣圖示上顯示的標記"
+
+#: src/qml/settings/AnimationsPage.qml:55
+#, kde-format
+msgid "Downloads, copies and other running tasks"
+msgstr "下載、複製與其他執行中的工作"
+
+#: src/qml/settings/AnimationsPage.qml:57
+#, kde-format
+msgid "The app plays sound; click the badge to mute it"
+msgstr "應用程式正在播放音效；點擊徽章可將它靜音"
+
+#: src/qml/settings/AnimationsPage.qml:388
+#, kde-format
+msgid "Attention and badges preview"
+msgstr "提醒與徽章預覽"
+
+#: src/qml/settings/AnimationsPage.qml:512
+#, kde-format
+msgctxt "@label group of hidden badges"
+msgid "Hidden"
+msgstr "已隱藏"
+
+#: src/qml/settings/AnimationsPage.qml:532
+#, kde-format
+msgctxt "@action:button %1 is a kind of badge"
+msgid "Show %1"
+msgstr "顯示%1"
+
+#: src/qml/settings/AnimationsPage.qml:533
+#, kde-format
+msgid "Hidden. Click to bring it back."
+msgstr "已隱藏。點擊即可重新顯示。"
+
+#: src/qml/settings/AnimationsPage.qml:586
+#, kde-format
+msgctxt "@action:button stop the attention preview"
+msgid "Stop"
+msgstr "停止"
+
+#: src/qml/settings/AnimationsPage.qml:587
+#, kde-format
+msgctxt "@action:button play the attention preview"
+msgid "Play"
+msgstr "播放"
+
+#: src/qml/settings/AnimationsPage.qml:625
+#, kde-format
+msgctxt "@option:radio look of the badges"
+msgid "Krema"
+msgstr "Krema"
+
+#: src/qml/settings/AnimationsPage.qml:625
+#, kde-format
+msgid "Dots and round badges"
+msgstr "圓點與圓形徽章"
+
+#: src/qml/settings/AnimationsPage.qml:626
+#, kde-format
+msgctxt "@option:radio look of the badges"
+msgid "Numbers"
+msgstr "數字"
+
+#: src/qml/settings/AnimationsPage.qml:626
+#, kde-format
+msgid "Counts and percentages"
+msgstr "數量與百分比"
+
+#: src/qml/settings/AnimationsPage.qml:627
+#, kde-format
+msgctxt "@option:radio look of the badges"
+msgid "Calm"
+msgstr "低調"
+
+#: src/qml/settings/AnimationsPage.qml:627
+#, kde-format
+msgid "Small marks, no counts"
+msgstr "小型標記，不顯示數量"
+
+#: src/qml/settings/AnimationsPage.qml:628
+#, kde-format
+msgctxt "@option:radio look of the badges"
+msgid "Large"
+msgstr "大型"
+
+#: src/qml/settings/AnimationsPage.qml:628
+#, kde-format
+msgid "Easy to read from afar"
+msgstr "從遠處也能輕鬆辨識"
+
+#: src/qml/settings/AnimationsPage.qml:639
+#, kde-format
+msgctxt "@title:group animation when an app needs attention"
+msgid "Attention"
+msgstr "提醒"
+
+#: src/qml/settings/AnimationsPage.qml:657
+#, kde-format
+msgid "Open windows are hidden"
+msgstr "「開啟的視窗」已隱藏"
+
+#: src/qml/settings/AnimationsPage.qml:667
+#, kde-format
+msgid ""
+"An app that calls does not stand out: Dot color blinks the open windows, and "
+"they are hidden."
+msgstr ""
+"應用程式請求注意時不會有明顯的提示：「圓點變色」是讓「開啟的視窗」徽章閃爍，"
+"但該徽章已隱藏。"
+
+#: src/qml/settings/AnimationsPage.qml:669
+#, kde-format
+msgctxt "@action:button"
+msgid "Show Open Windows"
+msgstr "顯示「開啟的視窗」"
+
+#: src/qml/settings/AnimationsPage.qml:682
+#: src/qml/settings/BehaviorPage.qml:2299
+#, kde-format
+msgctxt "@label moment on a timeline: an app needs attention"
+msgid "App calls"
+msgstr "應用程式請求注意"
+
+#: src/qml/settings/BehaviorPage.qml:20
+#, kde-format
+msgid "Drag the window up to see the space the dock keeps free"
+msgstr "將視窗往上拖曳，看看 Dock 保留的空間"
+
+#: src/qml/settings/BehaviorPage.qml:21
+#, kde-format
+msgid "Drag the window up and it fills the screen behind the dock"
+msgstr "將視窗往上拖曳，它會填滿螢幕並延伸到 Dock 後方"
+
+#: src/qml/settings/BehaviorPage.qml:22
+#, kde-format
+msgid "Touch the glowing edge and the dock comes back"
+msgstr "碰觸發光的邊緣，Dock 就會回來"
+
+#: src/qml/settings/BehaviorPage.qml:23
+#, kde-format
+msgid "Drag a window over the dock and it slips away"
+msgstr "將視窗拖曳到 Dock 上方，Dock 就會滑開"
+
+#: src/qml/settings/BehaviorPage.qml:33 src/qml/settings/BehaviorPage.qml:85
+#: src/qml/settings/BehaviorPage.qml:87 src/qml/settings/BehaviorPage.qml:92
+#: src/qml/settings/BehaviorPage.qml:2255
+#: src/qml/settings/BehaviorPage.qml:2283
+#, kde-format
+msgid "Applies to Auto hide and Dodge windows"
+msgstr "適用於「自動隱藏」與「躲避視窗」"
+
+#: src/qml/settings/BehaviorPage.qml:38
+#, kde-format
+msgid "Applies to Dodge windows"
+msgstr "適用於「躲避視窗」"
+
+#: src/qml/settings/BehaviorPage.qml:39
+#, kde-format
+msgid "Applies to Always visible"
+msgstr "適用於「永遠可見」"
+
+#: src/qml/settings/BehaviorPage.qml:85 src/qml/settings/BehaviorPage.qml:87
+#: src/qml/settings/IconsPage.qml:60 src/qml/settings/IconsPage.qml:61
+#: src/qml/settings/IconsPage.qml:62 src/qml/settings/PreviewPage.qml:39
+#: src/qml/settings/PreviewPage.qml:42 src/qml/settings/ZoomCurveEditor.qml:715
+#: src/qml/settings/ZoomCurveEditor.qml:758
+#: src/qml/settings/ZoomCurveEditor.qml:777
+#, kde-format
+msgid "ms"
+msgstr "毫秒"
+
+#: src/qml/settings/BehaviorPage.qml:88
+#, kde-format
+msgid "0 = until the app is answered"
+msgstr "0 = 直到您回應應用程式為止"
+
+#: src/qml/settings/BehaviorPage.qml:91
+#, kde-format
+msgid "Turn on Show the dock when an app calls"
+msgstr "請開啟「應用程式請求注意時顯示 Dock」"
+
+#: src/qml/settings/BehaviorPage.qml:1495
+#, kde-format
+msgid "Visibility preview"
+msgstr "可見度預覽"
+
+#: src/qml/settings/BehaviorPage.qml:1497
+#, kde-format
+msgid ""
+"The dock always stays visible; with reserved screen space a maximized window "
+"ends above it"
+msgstr "Dock 永遠保持可見；若保留螢幕空間，最大化的視窗會止於 Dock 上方"
+
+#: src/qml/settings/BehaviorPage.qml:1498
+#, kde-format
+msgid ""
+"The dock slides in when the pointer reaches the screen edge and hides again "
+"when it leaves"
+msgstr "游標到達螢幕邊緣時 Dock 會滑入，離開後再次隱藏"
+
+#: src/qml/settings/BehaviorPage.qml:1499
+#, kde-format
+msgid "The dock slides away while a window covers it"
+msgstr "被視窗遮住時，Dock 會滑開"
+
+#: src/qml/settings/BehaviorPage.qml:2179
+#, kde-format
+msgid "Pointer reaches the edge"
+msgstr "游標到達邊緣"
+
+#: src/qml/settings/BehaviorPage.qml:2181
+#, kde-format
+msgctxt "@label moment on a timeline"
+msgid "Dock appears"
+msgstr "Dock 出現"
+
+#: src/qml/settings/BehaviorPage.qml:2201
+#, kde-format
+msgctxt "@label moment on a timeline"
+msgid "Pointer leaves the dock"
+msgstr "游標離開 Dock"
+
+#: src/qml/settings/BehaviorPage.qml:2203
+#, kde-format
+msgctxt "@label moment on a timeline"
+msgid "Dock hides"
+msgstr "Dock 隱藏"
+
+#: src/qml/settings/BehaviorPage.qml:2259
+#, kde-format
+msgid "The hidden dock comes out while the window flies to its icon"
+msgstr "視窗飛向自己的圖示時，隱藏的 Dock 會出現"
+
+#: src/qml/settings/BehaviorPage.qml:2287
+#, kde-format
+msgid "The hidden dock comes out, except during Do Not Disturb"
+msgstr "隱藏的 Dock 會出現，但「請勿打擾」期間除外"
+
+#: src/qml/settings/BehaviorPage.qml:2329
+#, kde-format
+msgctxt "@title:group clicking an app that has"
+msgid "With one window"
+msgstr "只有一個視窗時"
+
+#: src/qml/settings/BehaviorPage.qml:2364
+#, kde-format
+msgctxt "@title:group clicking an app that has"
+msgid "With several windows"
+msgstr "有多個視窗時"
+
+#: src/qml/settings/ColorPopover.qml:216
+#, kde-format
+msgctxt "@label:slider color"
+msgid "Saturation"
+msgstr "飽和度"
+
+#: src/qml/settings/ColorPopover.qml:219 src/qml/settings/ColorPopover.qml:232
+#: src/qml/settings/ColorPopover.qml:333
+#: src/qml/settings/DecorationControls.qml:236
+#: src/qml/settings/MonitorsPage.qml:1055
+#: src/qml/settings/PanelStylePage.qml:642
+#: src/qml/settings/PanelStylePage.qml:677
+#: src/qml/settings/PanelStylePage.qml:966
+#: src/qml/settings/PanelStylePage.qml:1139 src/qml/settings/ShadowPage.qml:129
+#: src/qml/settings/ShadowScene3D.qml:524
+#, kde-format
+msgctxt "@label percentage"
+msgid "%1%"
+msgstr "%1%"
+
+#: src/qml/settings/ColorPopover.qml:229
+#, kde-format
+msgctxt "@label:slider color"
+msgid "Brightness"
+msgstr "亮度"
+
+#: src/qml/settings/ColorPopover.qml:302
+#, kde-format
+msgctxt "@label:slider color"
+msgid "Hue"
+msgstr "色相"
+
+#: src/qml/settings/ColorPopover.qml:307
+#, kde-format
+msgctxt "@label angle in degrees"
+msgid "%1°"
+msgstr "%1°"
+
+#: src/qml/settings/ColorPopover.qml:330
+#, kde-format
+msgctxt "@label:slider color"
+msgid "Opacity"
+msgstr "不透明度"
+
+#: src/qml/settings/ColorPopover.qml:377
+#, kde-format
+msgctxt "@label group of color buttons"
+msgid "Recent colors"
+msgstr "最近使用的顏色"
+
+#: src/qml/settings/ColorPopover.qml:448
+#, kde-format
+msgctxt "@label:textbox color as hexadecimal number"
+msgid "Hex value"
+msgstr "十六進位值"
+
+#: src/qml/settings/DecorationControls.qml:29 src/qml/settings/SwatchRow.qml:74
+#, kde-format
+msgctxt "@item color"
+msgid "Yellow"
+msgstr "黃色"
+
+#: src/qml/settings/DecorationControls.qml:33
+#, kde-format
+msgctxt "@info style of a badge: the bar fills"
+msgid "Fills up"
+msgstr "逐漸填滿"
+
+#: src/qml/settings/DecorationControls.qml:35
+#, kde-format
+msgid "Percent done"
+msgstr "完成百分比"
+
+#: src/qml/settings/DecorationControls.qml:36
+#, kde-format
+msgctxt "@info style of a badge: a dot"
+msgid "Without the count"
+msgstr "不顯示數量"
+
+#: src/qml/settings/DecorationControls.qml:37
+#, kde-format
+msgctxt "@option:radio style of a badge"
+msgid "Icon"
+msgstr "圖示"
+
+#: src/qml/settings/DecorationControls.qml:37
+#, kde-format
+msgid "Whatever the app reports"
+msgstr "應用程式回報的任何狀態"
+
+#: src/qml/settings/DecorationControls.qml:38
+#, kde-format
+msgid "When the app calls for you"
+msgstr "應用程式請求注意時"
+
+#: src/qml/settings/DecorationControls.qml:45
+#, kde-format
+msgctxt "@option:radio background of a badge"
+msgid "None"
+msgstr "無"
+
+#: src/qml/settings/DecorationControls.qml:46
+#, kde-format
+msgctxt "@option:radio background of a badge"
+msgid "Pill"
+msgstr "膠囊"
+
+#: src/qml/settings/DecorationControls.qml:47
+#, kde-format
+msgctxt "@option:radio background of a badge"
+msgid "Circle"
+msgstr "圓形"
+
+#: src/qml/settings/DecorationControls.qml:51
+#, kde-format
+msgid "Hidden. Bring it back on the picture above, or here."
+msgstr "已隱藏。可在上方圖片或這裡重新顯示。"
+
+#: src/qml/settings/DecorationControls.qml:133
+#, kde-format
+msgctxt "@option:check show a badge"
+msgid "Show it"
+msgstr "顯示"
+
+#: src/qml/settings/DecorationControls.qml:143
+#: src/qml/settings/DecorationControls.qml:145
+#, kde-format
+msgctxt "@label look of a badge"
+msgid "Style"
+msgstr "樣式"
+
+#: src/qml/settings/DecorationControls.qml:166
+#: src/qml/settings/DecorationControls.qml:168
+#, kde-format
+msgctxt "@label shape behind a badge, noun"
+msgid "Background"
+msgstr "背景"
+
+#: src/qml/settings/DecorationControls.qml:191
+#, kde-format
+msgctxt "@label of a badge"
+msgid "Color"
+msgstr "顏色"
+
+#: src/qml/settings/DecorationControls.qml:192
+#, kde-format
+msgctxt "@label unfilled part of a progress bar"
+msgid "Track color"
+msgstr "長條底色"
+
+#: src/qml/settings/DecorationControls.qml:192
+#, kde-format
+msgid "Background color"
+msgstr "背景顏色"
+
+#: src/qml/settings/DecorationControls.qml:193
+#: src/qml/settings/DecorationControls.qml:217
+#, kde-format
+msgid "Choose a color"
+msgstr "選擇顏色"
+
+#: src/qml/settings/DecorationControls.qml:194
+#: src/qml/settings/DecorationControls.qml:218
+#, kde-format
+msgctxt "@option:radio color"
+msgid "Automatic"
+msgstr "自動"
+
+#: src/qml/settings/DecorationControls.qml:215
+#, kde-format
+msgid "Text color"
+msgstr "文字顏色"
+
+#: src/qml/settings/DecorationControls.qml:215
+#, kde-format
+msgctxt "@label color of a dot"
+msgid "Dot color"
+msgstr "圓點顏色"
+
+#: src/qml/settings/DecorationControls.qml:216
+#, kde-format
+msgid "Bar color"
+msgstr "長條顏色"
+
+#: src/qml/settings/DecorationControls.qml:216
+#, kde-format
+msgid "Symbol color"
+msgstr "符號顏色"
+
+#: src/qml/settings/DecorationControls.qml:218
+#, kde-format
+msgctxt "@option:radio text color"
+msgid "Always readable"
+msgstr "永遠清晰易讀"
+
+#: src/qml/settings/DecorationControls.qml:232
+#: src/qml/settings/DecorationControls.qml:234
+#, kde-format
+msgctxt "@label size of a badge"
+msgid "Size"
+msgstr "大小"
+
+#: src/qml/settings/DecorationControls.qml:237
+#, kde-format
+msgctxt "@label size"
+msgid "Small"
+msgstr "小"
+
+#: src/qml/settings/DecorationControls.qml:237
+#, kde-format
+msgctxt "@label size"
+msgid "Normal"
+msgstr "中"
+
+#: src/qml/settings/DecorationControls.qml:238
+#, kde-format
+msgctxt "@label size"
+msgid "Large"
+msgstr "大"
+
+#: src/qml/settings/DecorationControls.qml:238
+#, kde-format
+msgctxt "@label size"
+msgid "Very large"
+msgstr "非常大"
+
+#: src/qml/settings/DecorationControls.qml:280
+#, kde-format
+msgctxt "@action:button hide font settings"
+msgid "Less"
+msgstr "較少"
+
+#: src/qml/settings/DecorationControls.qml:280
+#, kde-format
+msgctxt "@action:button show font settings"
+msgid "More"
+msgstr "更多"
+
+#: src/qml/settings/DecorationControls.qml:282
+#: src/qml/settings/DecorationControls.qml:308
+#, kde-format
+msgid "Font, weight and alignment"
+msgstr "字型、粗細與對齊"
+
+#: src/qml/settings/DecorationControls.qml:322
+#: src/qml/settings/DecorationControls.qml:324 src/qml/settings/FontList.qml:40
+#, kde-format
+msgctxt "@label typeface"
+msgid "Font"
+msgstr "字型"
+
+#: src/qml/settings/DecorationControls.qml:329
+#, kde-format
+msgctxt "@option:radio font"
+msgid "System"
+msgstr "系統"
+
+#: src/qml/settings/DecorationControls.qml:330
+#, kde-format
+msgctxt "@option:radio font"
+msgid "Fixed width"
+msgstr "等寬"
+
+#: src/qml/settings/DecorationControls.qml:331
+#, kde-format
+msgctxt "@option:radio font"
+msgid "Serif"
+msgstr "襯線"
+
+#: src/qml/settings/DecorationControls.qml:346
+#, kde-format
+msgctxt "@option:radio pick any font"
+msgid "Other…"
+msgstr "其他…"
+
+#: src/qml/settings/DecorationControls.qml:361
+#, kde-format
+msgctxt "@label sample letters of a font"
+msgid "Aa"
+msgstr "Aa"
+
+#: src/qml/settings/DecorationControls.qml:382
+#: src/qml/settings/DecorationControls.qml:384
+#, kde-format
+msgctxt "@label thickness of the letters, noun"
+msgid "Weight"
+msgstr "粗細"
+
+#: src/qml/settings/DecorationControls.qml:389
+#, kde-format
+msgctxt "@option:radio font weight"
+msgid "Regular"
+msgstr "一般"
+
+#: src/qml/settings/DecorationControls.qml:390
+#, kde-format
+msgctxt "@option:radio font weight"
+msgid "Semibold"
+msgstr "半粗體"
+
+#: src/qml/settings/DecorationControls.qml:391
+#, kde-format
+msgctxt "@option:radio font weight"
+msgid "Bold"
+msgstr "粗體"
+
+#: src/qml/settings/DecorationControls.qml:392
+#, kde-format
+msgctxt "@option:radio font weight"
+msgid "Black"
+msgstr "特粗體"
+
+#: src/qml/settings/DecorationControls.qml:409
+#: src/qml/settings/DecorationControls.qml:411
+#, kde-format
+msgctxt "@label side of the text, noun"
+msgid "Alignment"
+msgstr "對齊"
+
+#: src/qml/settings/DecorationControls.qml:416
+#, kde-format
+msgctxt "@option:radio text alignment"
+msgid "Left"
+msgstr "靠左"
+
+#: src/qml/settings/DecorationControls.qml:417
+#, kde-format
+msgctxt "@option:radio text alignment"
+msgid "Center"
+msgstr "置中"
+
+#: src/qml/settings/DecorationControls.qml:418
+#, kde-format
+msgctxt "@option:radio text alignment"
+msgid "Right"
+msgstr "靠右"
+
+#: src/qml/settings/DecorationHandles.qml:46
+#, kde-format
+msgctxt "@info place of a badge"
+msgid "Follows the screen edge"
+msgstr "跟隨螢幕邊緣"
+
+#: src/qml/settings/DecorationHandles.qml:47
+#, kde-format
+msgctxt "@info place of a badge"
+msgid "Top left"
+msgstr "左上"
+
+#: src/qml/settings/DecorationHandles.qml:47
+#, kde-format
+msgctxt "@info place of a badge"
+msgid "Top"
+msgstr "上方"
+
+#: src/qml/settings/DecorationHandles.qml:48
+#, kde-format
+msgctxt "@info place of a badge"
+msgid "Top right"
+msgstr "右上"
+
+#: src/qml/settings/DecorationHandles.qml:48
+#, kde-format
+msgctxt "@info place of a badge"
+msgid "Left"
+msgstr "左側"
+
+#: src/qml/settings/DecorationHandles.qml:49
+#, kde-format
+msgctxt "@info place of a badge"
+msgid "Right"
+msgstr "右側"
+
+#: src/qml/settings/DecorationHandles.qml:49
+#, kde-format
+msgctxt "@info place of a badge"
+msgid "Bottom left"
+msgstr "左下"
+
+#: src/qml/settings/DecorationHandles.qml:50
+#, kde-format
+msgctxt "@info place of a badge"
+msgid "Bottom"
+msgstr "下方"
+
+#: src/qml/settings/DecorationHandles.qml:50
+#, kde-format
+msgctxt "@info place of a badge"
+msgid "Bottom right"
+msgstr "右下"
+
+#: src/qml/settings/DecorationHandles.qml:117
+#: src/qml/settings/DecorationHandles.qml:152
+#, kde-format
+msgctxt "@info:status %1 is a decoration"
+msgid "%1 hidden"
+msgstr "已隱藏%1"
+
+#: src/qml/settings/DecorationHandles.qml:156
+#, kde-format
+msgctxt "@label"
+msgid "Around the icon"
+msgstr "圖示周圍"
+
+#: src/qml/settings/DecorationHandles.qml:280
+#, kde-format
+msgctxt "@info:whatsthis %1 is a place around the icon"
+msgid "%1. Arrow keys move it, Delete hides it."
+msgstr "%1。按方向鍵可移動，按 Delete 可隱藏。"
+
+#: src/qml/settings/DecorationHandles.qml:425
+#, kde-format
+msgctxt "@info:status while dragging"
+msgid "Release to hide"
+msgstr "放開即可隱藏"
+
+#: src/qml/settings/ExactValuesPanel.qml:44
+#: src/qml/settings/ExactValuesPanel.qml:71
+#: src/qml/settings/SettingsPage.qml:355
+#, kde-format
+msgid "Exact Values"
+msgstr "精確數值"
+
+#: src/qml/settings/ExactValuesPanel.qml:79
+#, kde-format
+msgid "Close Exact Values"
+msgstr "關閉精確數值"
+
+#: src/qml/settings/ExcludedApps.qml:23
+#, kde-format
+msgid "They leave the dock with their last window"
+msgstr "最後一個視窗關閉後，它們就會離開 Dock"
+
+#: src/qml/settings/ExcludedApps.qml:27
+#, kde-format
+msgctxt "@action:button"
+msgid "Add App…"
+msgstr "新增應用程式…"
+
+#: src/qml/settings/ExcludedApps.qml:73
+#, kde-format
+msgctxt "@action:button %1 is an app"
+msgid "Keep %1 again"
+msgstr "重新保留 %1"
+
+#: src/qml/settings/ExcludedApps.qml:75
+#, kde-format
+msgctxt "@info:tooltip"
+msgid "Keep this app again"
+msgstr "重新保留此應用程式"
+
+#: src/qml/settings/IconsPage.qml:16
+#, kde-format
+msgid "Take hold of the dock and shape it"
+msgstr "動手調整 Dock 的形狀"
+
+#: src/qml/settings/IconsPage.qml:20
+#, kde-format
+msgid "Drag the corner, gap, curve or icon edge"
+msgstr "拖曳角落、間距、曲線或圖示邊緣"
+
+#: src/qml/settings/IconsPage.qml:21
+#, kde-format
+msgid "Drag the corner, the gap, the curve or the bottom of the big icon"
+msgstr "拖曳角落、間距、曲線或大圖示的底部"
+
+#: src/qml/settings/IconsPage.qml:22
+#, kde-format
+msgid "Drag the corner, the gap, the curve or the top of the big icon"
+msgstr "拖曳角落、間距、曲線或大圖示的頂部"
+
+#: src/qml/settings/IconsPage.qml:26 src/qml/settings/IconsPage.qml:59
+#: src/qml/settings/IconsPage.qml:67
+#, kde-format
+msgid "Turn on zoom to edit"
+msgstr "開啟放大效果即可編輯"
+
+#: src/qml/settings/IconsPage.qml:36
+#, kde-format
+msgctxt "@info on the zoom curve, %1 is a screen"
+msgid "Curve as on %1 · zoom is off in these settings"
+msgstr "曲線以 %1 為準 · 這些設定中的放大效果已關閉"
+
+#: src/qml/settings/IconsPage.qml:38
+#, kde-format
+msgctxt "@info %1 is a list of screens"
+msgid "Not shown: the own zoom of %1"
+msgstr "未顯示：%1 各自的放大設定"
+
+#: src/qml/settings/IconsPage.qml:56 src/qml/settings/IconsPage.qml:57
+#: src/qml/settings/IconsPage.qml:680 src/qml/settings/IconsPage.qml:720
+#: src/qml/settings/LayoutPage.qml:61 src/qml/settings/PanelStylePage.qml:26
+#: src/qml/settings/PanelStylePage.qml:29
+#: src/qml/settings/PanelStylePage.qml:35
+#: src/qml/settings/PanelStylePage.qml:311
+#: src/qml/settings/PanelStylePage.qml:365
+#: src/qml/settings/PanelStylePage.qml:653 src/qml/settings/PreviewPage.qml:36
+#: src/qml/settings/PreviewPage.qml:664 src/qml/settings/ShadowPage.qml:26
+#: src/qml/settings/ShadowPage.qml:27 src/qml/settings/ShadowPage.qml:28
+#: src/qml/settings/ShadowPage.qml:29 src/qml/settings/ShadowPage.qml:30
+#: src/qml/settings/ShadowPage.qml:32
+#, kde-format
+msgid "px"
+msgstr "px"
+
+#: src/qml/settings/IconsPage.qml:58 src/qml/settings/IconsPage.qml:759
+#, kde-format
+msgctxt "@label multiplication sign after a factor"
+msgid "×"
+msgstr "×"
+
+#: src/qml/settings/IconsPage.qml:59 src/qml/settings/IconsPage.qml:801
+#, kde-format
+msgctxt "@label unit, a width measured in icons"
+msgid "icons"
+msgstr "個圖示"
+
+#: src/qml/settings/IconsPage.qml:67
+#, kde-format
+msgid "Choose Custom to edit"
+msgstr "選擇「自訂」即可編輯"
+
+#: src/qml/settings/IconsPage.qml:77 src/qml/settings/PreviewPage.qml:669
+#, kde-format
+msgctxt "@label size of an item"
+msgid "Small"
+msgstr "小"
+
+#: src/qml/settings/IconsPage.qml:78 src/qml/settings/PreviewPage.qml:669
+#, kde-format
+msgctxt "@label size of an item"
+msgid "Medium"
+msgstr "中"
+
+#: src/qml/settings/IconsPage.qml:79 src/qml/settings/PreviewPage.qml:669
+#, kde-format
+msgctxt "@label size of an item"
+msgid "Large"
+msgstr "大"
+
+#: src/qml/settings/IconsPage.qml:80
+#, kde-format
+msgctxt "@label size of an item"
+msgid "Very large"
+msgstr "非常大"
+
+#: src/qml/settings/IconsPage.qml:84
+#, kde-format
+msgctxt "@label space between icons"
+msgid "Touching"
+msgstr "緊貼"
+
+#: src/qml/settings/IconsPage.qml:85
+#, kde-format
+msgctxt "@label space between icons"
+msgid "Close together"
+msgstr "緊密"
+
+#: src/qml/settings/IconsPage.qml:86
+#, kde-format
+msgctxt "@label space between icons"
+msgid "Airy"
+msgstr "寬鬆"
+
+#: src/qml/settings/IconsPage.qml:87
+#, kde-format
+msgctxt "@label space between icons"
+msgid "Far apart"
+msgstr "分散"
+
+#: src/qml/settings/IconsPage.qml:91
+#, kde-format
+msgctxt "@label amount of zoom"
+msgid "No zoom"
+msgstr "不放大"
+
+#: src/qml/settings/IconsPage.qml:92
+#, kde-format
+msgctxt "@label amount of zoom"
+msgid "Subtle"
+msgstr "輕微"
+
+#: src/qml/settings/IconsPage.qml:93
+#, kde-format
+msgctxt "@label amount of zoom"
+msgid "Clear"
+msgstr "明顯"
+
+#: src/qml/settings/IconsPage.qml:94
+#, kde-format
+msgctxt "@label amount of zoom"
+msgid "Strong"
+msgstr "強烈"
+
+#: src/qml/settings/IconsPage.qml:95
+#, kde-format
+msgctxt "@label amount of zoom"
+msgid "Double size"
+msgstr "兩倍大"
+
+#: src/qml/settings/IconsPage.qml:96
+#, kde-format
+msgctxt "@label amount of zoom"
+msgid "Triple size"
+msgstr "三倍大"
+
+#: src/qml/settings/IconsPage.qml:97
+#, kde-format
+msgid "Four times the size"
+msgstr "四倍大"
+
+#: src/qml/settings/IconsPage.qml:98
+#, kde-format
+msgid "Five times the size"
+msgstr "五倍大"
+
+#: src/qml/settings/IconsPage.qml:99
+#, kde-format
+msgid "Six times the size"
+msgstr "六倍大"
+
+#: src/qml/settings/IconsPage.qml:100
+#, kde-format
+msgid "Seven times the size"
+msgstr "七倍大"
+
+#: src/qml/settings/IconsPage.qml:101
+#, kde-format
+msgid "Eight times the size"
+msgstr "八倍大"
+
+#: src/qml/settings/IconsPage.qml:105
+#, kde-format
+msgctxt "@label how many neighbors zoom too"
+msgid "Narrow"
+msgstr "窄"
+
+#: src/qml/settings/IconsPage.qml:106
+#, kde-format
+msgctxt "@label how many neighbors zoom too"
+msgid "Medium"
+msgstr "中等"
+
+#: src/qml/settings/IconsPage.qml:107
+#, kde-format
+msgctxt "@label how many neighbors zoom too"
+msgid "Wide"
+msgstr "寬"
+
+#: src/qml/settings/IconsPage.qml:108
+#, kde-format
+msgctxt "@label how many neighbors zoom too"
+msgid "Very wide"
+msgstr "非常寬"
+
+#: src/qml/settings/IconsPage.qml:472 src/qml/settings/PanelStylePage.qml:187
+#, kde-format
+msgid "Dock preview"
+msgstr "Dock 預覽"
+
+#: src/qml/settings/IconsPage.qml:1012
+#, kde-format
+msgid "Parabolic - neighbors move aside"
+msgstr "拋物線 - 相鄰圖示讓開"
+
+#: src/qml/settings/IconsPage.qml:1027
+#, kde-format
+msgid "In place - icons overlap"
+msgstr "原地 - 圖示重疊"
+
+#: src/qml/settings/IconsPage.qml:1053
+#, kde-format
+msgid "The zoom glides after the pointer"
+msgstr "放大效果會滑順地跟著游標移動"
+
+#: src/qml/settings/IconsPage.qml:1135
+#, kde-format
+msgid "Keep their size - the ends of the dock leave the screen"
+msgstr "維持大小 - Dock 兩端會超出螢幕"
+
+#: src/qml/settings/ItemsPage.qml:21
+#, kde-format
+msgid "Drag an item to its place, or off the dock to remove it"
+msgstr "將項目拖曳到想要的位置，或拖離 Dock 來移除"
+
+#: src/qml/settings/ItemsPage.qml:22
+#, kde-format
+msgid "Pull at the space around a divider to change it"
+msgstr "拉動分隔線周圍的空間來調整間距"
+
+#: src/qml/settings/ItemsPage.qml:23
+#, kde-format
+msgid "Click between two groups to add a divider"
+msgstr "點擊兩個群組之間來新增分隔線"
+
+#: src/qml/settings/ItemsPage.qml:33
+#, kde-format
+msgid "Applies while recent apps stay in the dock"
+msgstr "在 Dock 保留最近的應用程式時適用"
+
+#: src/qml/settings/ItemsPage.qml:34
+#, kde-format
+msgid "Applies while the dock has a divider"
+msgstr "在 Dock 有分隔線時適用"
+
+#: src/qml/settings/ItemsPage.qml:48
+#, kde-format
+msgid "Opens a searchable menu of all your apps"
+msgstr "開啟可搜尋的選單，列出您所有的應用程式"
+
+#: src/qml/settings/ItemsPage.qml:50
+#, kde-format
+msgid "Apps you did not pin stay a while after you close them"
+msgstr "未釘選的應用程式在關閉後會保留一段時間"
+
+#: src/qml/settings/ItemsPage.qml:52
+#, kde-format
+msgid "Apps that play without a window"
+msgstr "沒有視窗但仍在播放的應用程式"
+
+#: src/qml/settings/ItemsPage.qml:54
+#, kde-format
+msgid "Moves files dropped on it to the Trash"
+msgstr "將拖放到上面的檔案移到垃圾桶"
+
+#: src/qml/settings/ItemsPage.qml:56
+#, kde-format
+msgid ""
+"Not available in the Flatpak package, which has no access to your files."
+msgstr "Flatpak 套件無法存取您的檔案，因此不提供此功能。"
+
+#: src/qml/settings/ItemsPage.qml:72
+#, kde-format
+msgid "Turn on Recent apps"
+msgstr "請開啟「最近的應用程式」"
+
+#: src/qml/settings/ItemsPage.qml:73
+#, kde-format
+msgid "On each side, in percent of the icon size"
+msgstr "每一側的間距，以圖示大小的百分比表示"
+
+#: src/qml/settings/ItemsPage.qml:74 src/qml/settings/ItemsPage.qml:78
+#: src/qml/settings/ItemsPage.qml:82 src/qml/settings/ItemsStage.qml:341
+#, kde-format
+msgctxt "@label unit, percent of the icon size"
+msgid "%"
+msgstr "%"
+
+#: src/qml/settings/ItemsPage.qml:76
+#, kde-format
+msgid "Turn off Set each divider separately"
+msgstr "請關閉「個別設定每條分隔線」"
+
+#: src/qml/settings/ItemsPage.qml:76
+#, kde-format
+msgid "Add a divider"
+msgstr "請新增分隔線"
+
+#: src/qml/settings/ItemsPage.qml:77 src/qml/settings/ItemsStage.qml:338
+#, kde-format
+msgid "Space around the divider after pinned apps"
+msgstr "已釘選應用程式後的分隔線周圍的間距"
+
+#: src/qml/settings/ItemsPage.qml:80 src/qml/settings/ItemsPage.qml:84
+#, kde-format
+msgid "Turn on Set each divider separately"
+msgstr "請開啟「個別設定每條分隔線」"
+
+#: src/qml/settings/ItemsPage.qml:80 src/qml/settings/ItemsPage.qml:84
+#, kde-format
+msgid "Add this divider"
+msgstr "請新增這條分隔線"
+
+#: src/qml/settings/ItemsPage.qml:81 src/qml/settings/ItemsStage.qml:338
+#, kde-format
+msgid "Space around the divider before the end"
+msgstr "末端前的分隔線周圍的間距"
+
+#: src/qml/settings/ItemsPage.qml:191 src/qml/settings/ItemsPage.qml:195
+#, kde-format
+msgid "Show in the dock"
+msgstr "在 Dock 中顯示"
+
+#: src/qml/settings/ItemsPage.qml:235
+#, kde-format
+msgid "Always in the dock, running or not"
+msgstr "無論是否執行，都會留在 Dock 中"
+
+#: src/qml/settings/ItemsPage.qml:282
+#, kde-format
+msgctxt "@label number of recent apps that stay"
+msgid "How many stay"
+msgstr "保留數量"
+
+#: src/qml/settings/ItemsPage.qml:283
+#, kde-format
+msgid "Newer ones take the place of older ones"
+msgstr "較新的會取代較舊的"
+
+#: src/qml/settings/ItemsPage.qml:338
+#, kde-format
+msgid "Apps that are only running follow after it"
+msgstr "未釘選的執行中應用程式會排在它後面"
+
+#: src/qml/settings/ItemsPage.qml:360
+#, kde-format
+msgid "In front of the Trash or the app menu at the end"
+msgstr "位於末端的垃圾桶或應用程式選單之前"
+
+#: src/qml/settings/ItemsPage.qml:361
+#, kde-format
+msgid "Shows once the Trash or the app menu is at the end"
+msgstr "垃圾桶或應用程式選單位於末端時才會顯示"
+
+#: src/qml/settings/ItemsPage.qml:381
+#, kde-format
+msgid "Pull at the space around a divider in the picture above to change it"
+msgstr "在上方圖片中拉動分隔線周圍的空間來調整間距"
+
+#: src/qml/settings/ItemsStage.qml:192 src/qml/settings/MenuStage.qml:175
+#, kde-format
+msgid "Removed %1"
+msgstr "已移除 %1"
+
+#: src/qml/settings/ItemsStage.qml:349
+#, kde-format
+msgctxt "@info space around a divider"
+msgid "Tight"
+msgstr "緊密"
+
+#: src/qml/settings/ItemsStage.qml:349
+#, kde-format
+msgctxt "@info space around a divider"
+msgid "Narrow"
+msgstr "窄"
+
+#: src/qml/settings/ItemsStage.qml:350
+#, kde-format
+msgctxt "@info space around a divider"
+msgid "Comfortable"
+msgstr "舒適"
+
+#: src/qml/settings/ItemsStage.qml:350
+#, kde-format
+msgctxt "@info space around a divider"
+msgid "Wide"
+msgstr "寬"
+
+#: src/qml/settings/ItemsStage.qml:409
+#, kde-format
+msgctxt "@label part of the dock"
+msgid "Pinned"
+msgstr "已釘選"
+
+#: src/qml/settings/ItemsStage.qml:410
+#, kde-format
+msgctxt "@label part of the dock"
+msgid "Running"
+msgstr "執行中"
+
+#: src/qml/settings/ItemsStage.qml:411
+#, kde-format
+msgctxt "@label part of the dock"
+msgid "End"
+msgstr "末端"
+
+#: src/qml/settings/ItemsStage.qml:472
+#, kde-format
+msgid "Press to remove the divider"
+msgstr "按下以移除分隔線"
+
+#: src/qml/settings/ItemsStage.qml:472
+#, kde-format
+msgid "Press to add a divider"
+msgstr "按下以新增分隔線"
+
+#: src/qml/settings/ItemsStage.qml:587
+#, kde-format
+msgid "Click to remove the divider, pull to change the space around it"
+msgstr "點擊可移除分隔線，拉動可調整周圍的間距"
+
+#: src/qml/settings/ItemsStage.qml:587
+#, kde-format
+msgid "Click to add a divider"
+msgstr "點擊以新增分隔線"
+
+#: src/qml/settings/ItemsStage.qml:609
+#, kde-format
+msgid "Recent app"
+msgstr "最近的應用程式"
+
+#: src/qml/settings/ItemsStage.qml:610
+#, kde-format
+msgctxt "@label an app that plays media"
+msgid "Player"
+msgstr "播放器"
+
+#: src/qml/settings/ItemsStage.qml:613
+#, kde-format
+msgid "An example. Running apps come and go here."
+msgstr "這是範例。執行中的應用程式會在這裡出現和消失。"
+
+#: src/qml/settings/ItemsStage.qml:614
+#, kde-format
+msgid "Always behind the running apps"
+msgstr "永遠在執行中的應用程式之後"
+
+#: src/qml/settings/ItemsStage.qml:615
+#, kde-format
+msgid "Always behind the other apps"
+msgstr "永遠在其他應用程式之後"
+
+#: src/qml/settings/ItemsStage.qml:658
+#, kde-format
+msgid "Pinned app. Ctrl with an arrow key moves it, Delete removes it."
+msgstr "已釘選的應用程式。按 Ctrl 加方向鍵可移動，按 Delete 可移除。"
+
+#: src/qml/settings/ItemsStage.qml:659
+#, kde-format
+msgid "Ctrl with an arrow key moves it, Delete removes it."
+msgstr "按 Ctrl 加方向鍵可移動，按 Delete 可移除。"
+
+#: src/qml/settings/ItemsStage.qml:771
+#, kde-format
+msgid "Recent apps to keep"
+msgstr "最近的應用程式保留數量"
+
+#: src/qml/settings/ItemsStage.qml:778
+#, kde-format
+msgctxt "@info how many closed apps stay in the dock"
+msgid "Only the last one"
+msgstr "只有最後一個"
+
+#: src/qml/settings/ItemsStage.qml:779
+#, kde-format
+msgctxt "@info how many closed apps stay in the dock"
+msgid "A few"
+msgstr "少數幾個"
+
+#: src/qml/settings/ItemsStage.qml:780
+#, kde-format
+msgctxt "@info how many closed apps stay in the dock"
+msgid "Several"
+msgstr "好幾個"
+
+#: src/qml/settings/ItemsStage.qml:781
+#, kde-format
+msgctxt "@info how many closed apps stay in the dock"
+msgid "Many"
+msgstr "許多"
+
+#: src/qml/settings/ItemsStage.qml:819
+#, kde-format
+msgctxt "@action:button"
+msgid "Scroll left"
+msgstr "向左捲動"
+
+#: src/qml/settings/ItemsStage.qml:820
+#, kde-format
+msgctxt "@action:button"
+msgid "Scroll right"
+msgstr "向右捲動"
+
+#: src/qml/settings/ItemsStage.qml:874
+#, kde-format
+msgctxt "@action:button"
+msgid "Move left"
+msgstr "左移"
+
+#: src/qml/settings/ItemsStage.qml:881
+#, kde-format
+msgctxt "@action:button"
+msgid "Move right"
+msgstr "右移"
+
+#: src/qml/settings/ItemsStage.qml:887
+#, kde-format
+msgctxt "@action:button"
+msgid "Remove from the dock"
+msgstr "從 Dock 移除"
+
+#: src/qml/settings/ItemsStage.qml:907
+#, kde-format
+msgctxt "@info an item dragged off the dock"
+msgid "Remove"
+msgstr "移除"
+
+#: src/qml/settings/LayoutPage.qml:15
+#, kde-format
+msgid "Where the dock lives on your screen"
+msgstr "Dock 在螢幕上的位置"
+
+#: src/qml/settings/LayoutPage.qml:16
+#, kde-format
+msgid "Carry the dock to another edge, or lift it off the edge"
+msgstr "將 Dock 拖到其他邊緣，或將它拉離邊緣"
+
+#: src/qml/settings/LayoutPage.qml:38
+#, kde-format
+msgctxt "@label size of the gap under the dock"
+msgid "Barely lifted"
+msgstr "微微浮起"
+
+#: src/qml/settings/LayoutPage.qml:41
+#, kde-format
+msgctxt "@label size of the gap under the dock"
+msgid "Close"
+msgstr "靠近"
+
+#: src/qml/settings/LayoutPage.qml:44
+#, kde-format
+msgctxt "@label size of the gap under the dock"
+msgid "Airy"
+msgstr "寬鬆"
+
+#: src/qml/settings/LayoutPage.qml:47
+#, kde-format
+msgctxt "@label size of the gap under the dock"
+msgid "High"
+msgstr "偏高"
+
+#: src/qml/settings/LayoutPage.qml:49
+#, kde-format
+msgctxt "@label size of the gap under the dock"
+msgid "Far away"
+msgstr "遠離"
+
+#: src/qml/settings/LayoutPage.qml:63
+#, kde-format
+msgid "Choose Floating to edit"
+msgstr "選擇「浮動」即可編輯"
+
+#: src/qml/settings/LayoutPage.qml:898 src/qml/settings/LayoutPage.qml:900
+#: src/qml/settings/LayoutPage.qml:1027
+#, kde-format
+msgctxt "@label the dock keeps a gap to the screen edge"
+msgid "Attached"
+msgstr "貼齊"
+
+#: src/qml/settings/LayoutPage.qml:900 src/qml/settings/ShadowScene3D.qml:521
+#, kde-format
+msgctxt "@label pixels"
+msgid "%1 px"
+msgstr "%1 px"
+
+#: src/qml/settings/LayoutPage.qml:986
+#, kde-format
+msgid "Detach the dock from the screen edge"
+msgstr "讓 Dock 脫離螢幕邊緣"
+
+#: src/qml/settings/LayoutPage.qml:1221
+#, kde-format
+msgctxt "@title:group Plasma panels"
+msgid "Panels"
+msgstr "面板"
+
+#: src/qml/settings/MenuEntries.qml:121
+#, kde-format
+msgid "Drag an entry here to have it one click closer"
+msgstr "將項目拖曳到這裡，就能少點一下"
+
+#: src/qml/settings/MenuEntries.qml:122
+#, kde-format
+msgid "Without an entry here there is no More in the menu"
+msgstr "這裡沒有項目時，選單中就不會有「更多」"
+
+#: src/qml/settings/MenuEntries.qml:260
+#, kde-format
+msgctxt "@action:button"
+msgid "Show in the menu itself"
+msgstr "直接在選單中顯示"
+
+#: src/qml/settings/MenuEntries.qml:260
+#, kde-format
+msgctxt "@action:button"
+msgid "Put under More"
+msgstr "放入「更多」"
+
+#: src/qml/settings/MenuEntries.qml:262 src/qml/settings/MenuEntries.qml:273
+#: src/qml/settings/MenuEntries.qml:281
+#, kde-format
+msgctxt "@action:button %1 is what the button does, %2 a menu entry"
+msgid "%1: %2"
+msgstr "%1：%2"
+
+#: src/qml/settings/MenuEntries.qml:271
+#, kde-format
+msgctxt "@action:button"
+msgid "Change"
+msgstr "變更"
+
+#: src/qml/settings/MenuEntries.qml:279
+#, kde-format
+msgctxt "@action:button"
+msgid "Delete"
+msgstr "刪除"
+
+#: src/qml/settings/MenuEntries.qml:291
+#, kde-format
+msgid "Alt with an arrow key moves it."
+msgstr "按 Alt 加方向鍵可移動。"
+
+#: src/qml/settings/MenuPage.qml:17
+#, kde-format
+msgid ""
+"Drag a group to its place, or out of the menu to remove it. Click it for its "
+"entries"
+msgstr "將群組拖曳到想要的位置，或拖出選單來移除。點擊群組可查看其中的項目"
+
+#: src/qml/settings/MenuPage.qml:24
+#, kde-format
+msgid "Click a group in the menu for its entries"
+msgstr "點擊選單中的群組即可查看其中的項目"
+
+#: src/qml/settings/MenuPage.qml:30
+#, kde-format
+msgid "Click %1 in the menu above"
+msgstr "請點擊上方選單中的「%1」"
+
+#: src/qml/settings/MenuPage.qml:31
+#, kde-format
+msgid "Turn on %1, then click it in the menu above"
+msgstr "請開啟「%1」，然後在上方選單中點擊它"
+
+#: src/qml/settings/MenuPage.qml:72
+#, kde-format
+msgctxt "@label number of recent files"
+msgid "How many"
+msgstr "數量"
+
+#: src/qml/settings/MenuPage.qml:73
+#, kde-format
+msgid "The files you opened last"
+msgstr "您最近開啟的檔案"
+
+#: src/qml/settings/MenuPage.qml:109
+#, kde-format
+msgctxt "@action:button"
+msgid "Add an entry..."
+msgstr "新增項目..."
+
+#: src/qml/settings/MenuPage.qml:117
+#, kde-format
+msgid "Your own entries stay as they are"
+msgstr "您自訂的項目會維持不變"
+
+#: src/qml/settings/MenuPage.qml:205
+#, kde-format
+msgid "Opens an app or runs a command"
+msgstr "開啟應用程式或執行命令"
+
+#: src/qml/settings/MenuStage.qml:36
+#, kde-format
+msgctxt "@label name of an example app"
+msgid "App"
+msgstr "應用程式"
+
+#: src/qml/settings/MenuStage.qml:386
+#, kde-format
+msgid "Its entries are shown below"
+msgstr "其中的項目顯示於下方"
+
+#: src/qml/settings/MenuStage.qml:387
+#, kde-format
+msgid "Alt with an arrow key moves it, Delete removes it."
+msgstr "按 Alt 加方向鍵可移動，按 Delete 可移除。"
+
+#: src/qml/settings/MenuStage.qml:531
+#, kde-format
+msgctxt "@action:button"
+msgid "Move up"
+msgstr "上移"
+
+#: src/qml/settings/MenuStage.qml:537
+#, kde-format
+msgctxt "@action:button"
+msgid "Move down"
+msgstr "下移"
+
+#: src/qml/settings/MenuStage.qml:542
+#, kde-format
+msgctxt "@action:button"
+msgid "Remove from the menu"
+msgstr "從選單移除"
+
+#: src/qml/settings/MenuStage.qml:571
+#, kde-format
+msgctxt "@action:button"
+msgid "Scroll up"
+msgstr "向上捲動"
+
+#: src/qml/settings/MenuStage.qml:572
+#, kde-format
+msgctxt "@action:button"
+msgid "Scroll down"
+msgstr "向下捲動"
+
+#: src/qml/settings/MenuStage.qml:656
+#, kde-format
+msgctxt "@info a group dragged out of the menu"
+msgid "Remove"
+msgstr "移除"
+
+#: src/qml/settings/MonitorsPage.qml:15
+#, kde-format
+msgid "Choose where the dock lives"
+msgstr "選擇要在哪裡顯示 Dock"
+
+#: src/qml/settings/MonitorsPage.qml:26
+#, kde-format
+msgid "Click a display to show or hide the dock there"
+msgstr "點擊螢幕來顯示或隱藏該處的 Dock"
+
+#: src/qml/settings/MonitorsPage.qml:28
+#, kde-format
+msgid "Move over a display and the dock follows"
+msgstr "將游標移到螢幕上，Dock 就會跟過去"
+
+#: src/qml/settings/MonitorsPage.qml:28
+#, kde-format
+msgid "Click a display and the dock follows"
+msgstr "點擊螢幕，Dock 就會跟過去"
+
+#: src/qml/settings/MonitorsPage.qml:40
+#, kde-format
+msgctxt "@label percent sign after a number"
+msgid "%"
+msgstr "%"
+
+#: src/qml/settings/MonitorsPage.qml:42
+#, kde-format
+msgid "Applies to Dim other desktops"
+msgstr "適用於「淡化其他桌面」"
+
+#: src/qml/settings/MonitorsPage.qml:96
+#, kde-format
+msgid "The dock needs at least one display"
+msgstr "Dock 至少需要一個螢幕"
+
+#: src/qml/settings/MonitorsPage.qml:732
+#, kde-format
+msgctxt "@label output name, marked as the primary display"
+msgid "%1 · Primary"
+msgstr "%1 · 主螢幕"
+
+#: src/qml/settings/MonitorsPage.qml:747
+#, kde-format
+msgid "Primary display"
+msgstr "主螢幕"
+
+#: src/qml/settings/MonitorsPage.qml:778
+#, kde-format
+msgid "Connect another display to choose between them"
+msgstr "連接其他螢幕後即可在此選擇"
+
+#: src/qml/settings/MonitorsPage.qml:813
+#, kde-format
+msgid ""
+"Choose at least one display. Showing a temporary dock on the primary display."
+msgstr "請至少選擇一個螢幕。目前暫時在主螢幕上顯示 Dock。"
+
+#: src/qml/settings/MonitorsPage.qml:830
+#, kde-format
+msgid "Choose at least one display"
+msgstr "請至少選擇一個螢幕"
+
+#: src/qml/settings/MonitorsPage.qml:861
+#, kde-format
+msgid "Primary monitor only"
+msgstr "僅主螢幕"
+
+#: src/qml/settings/MonitorsPage.qml:867
+#, kde-format
+msgid "All monitors"
+msgstr "所有螢幕"
+
+#: src/qml/settings/MonitorsPage.qml:874
+#, kde-format
+msgid "Follow active screen"
+msgstr "跟隨作用中的螢幕"
+
+#: src/qml/settings/MonitorsPage.qml:885
+#, kde-format
+msgid "Selected monitors"
+msgstr "選取的螢幕"
+
+#: src/qml/settings/MonitorsPage.qml:895
+#, kde-format
+msgctxt "@info monitor"
+msgid "Not connected"
+msgstr "未連接"
+
+#: src/qml/settings/MonitorsPage.qml:896
+#, kde-format
+msgid "The dock returns when they do"
+msgstr "重新連接後，Dock 就會回到這些螢幕上"
+
+#: src/qml/settings/MonitorsPage.qml:912
+#, kde-format
+msgid "Disconnected. Turn off to remove from the selection."
+msgstr "已中斷連線。關閉即可從選取項目中移除。"
+
+#: src/qml/settings/MonitorsPage.qml:922
+#, kde-format
+msgctxt "@info:tooltip %1 is an output name"
+msgid "Remove %1"
+msgstr "移除 %1"
+
+#: src/qml/settings/MonitorsPage.qml:968
+#, kde-format
+msgid "Reach for the dock's edge"
+msgstr "將游標移到 Dock 所在的邊緣"
+
+#: src/qml/settings/MonitorsPage.qml:973
+#, kde-format
+msgid "Goes where you work"
+msgstr "您在哪裡工作，它就到哪裡"
+
+#: src/qml/settings/MonitorsPage.qml:977
+#, kde-format
+msgid "Window or pointer"
+msgstr "視窗或游標"
+
+#: src/qml/settings/MonitorsPage.qml:978
+#, kde-format
+msgid "Composite (focus + mouse)"
+msgstr "複合（焦點 + 滑鼠）"
+
+#: src/qml/settings/MonitorsPage.qml:979
+#, kde-format
+msgid "Whichever comes first"
+msgstr "以先發生的為準"
+
+#: src/qml/settings/MonitorsPage.qml:1060
+#, kde-format
+msgctxt "@label opacity"
+msgid "Faint"
+msgstr "淡"
+
+#: src/qml/settings/MonitorsPage.qml:1061
+#, kde-format
+msgctxt "@label opacity"
+msgid "Solid"
+msgstr "不透明"
+
+#: src/qml/settings/OwnEntryDialog.qml:71
+#, kde-format
+msgctxt "@title:window"
+msgid "Change Entry"
+msgstr "變更項目"
+
+#: src/qml/settings/OwnEntryDialog.qml:71
+#, kde-format
+msgctxt "@title:window"
+msgid "New Entry"
+msgstr "新增項目"
+
+#: src/qml/settings/OwnEntryDialog.qml:90
+#, kde-format
+msgctxt "@label kind of a menu entry"
+msgid "What it does"
+msgstr "用途"
+
+#: src/qml/settings/OwnEntryDialog.qml:94
+#, kde-format
+msgctxt "@option:radio kind of a menu entry"
+msgid "Open an app"
+msgstr "開啟應用程式"
+
+#: src/qml/settings/OwnEntryDialog.qml:115
+#, kde-format
+msgctxt "@option:radio kind of a menu entry"
+msgid "Run a command"
+msgstr "執行命令"
+
+#: src/qml/settings/OwnEntryDialog.qml:135
+#, kde-format
+msgctxt "@action:button"
+msgid "Choose an app..."
+msgstr "選擇應用程式..."
+
+#: src/qml/settings/OwnEntryDialog.qml:155
+#, kde-format
+msgctxt "@info:placeholder an example command"
+msgid "konsole --workdir ~"
+msgstr "konsole --workdir ~"
+
+#: src/qml/settings/OwnEntryDialog.qml:156
+#, kde-format
+msgctxt "@label:textbox a shell command, noun"
+msgid "Command"
+msgstr "命令"
+
+#: src/qml/settings/OwnEntryDialog.qml:162
+#, kde-format
+msgctxt "@label followed by buttons that put text into a command"
+msgid "Insert"
+msgstr "插入"
+
+#: src/qml/settings/OwnEntryDialog.qml:168
+#, kde-format
+msgctxt "@action:button identifier of an app"
+msgid "App ID"
+msgstr "應用程式 ID"
+
+#: src/qml/settings/OwnEntryDialog.qml:169
+#, kde-format
+msgctxt "@action:button"
+msgid "Process ID"
+msgstr "行程 ID"
+
+#: src/qml/settings/OwnEntryDialog.qml:188
+#, kde-format
+msgid "With the process ID, the entry shows only while the app runs"
+msgstr "使用行程 ID 時，此項目只會在應用程式執行期間顯示"
+
+#: src/qml/settings/OwnEntryDialog.qml:189
+#, kde-format
+msgid "The app is the one whose menu is open"
+msgstr "這裡的應用程式是指您開啟其選單的那一個"
+
+#: src/qml/settings/OwnEntryDialog.qml:202
+#, kde-format
+msgctxt "@action:button"
+msgid "Choose an icon"
+msgstr "選擇圖示"
+
+#: src/qml/settings/OwnEntryDialog.qml:218
+#: src/qml/settings/OwnEntryDialog.qml:219
+#, kde-format
+msgctxt "@label:textbox name of a menu entry"
+msgid "Name"
+msgstr "名稱"
+
+#: src/qml/settings/OwnEntryDialog.qml:228
+#, kde-format
+msgctxt "@action:button"
+msgid "Cancel"
+msgstr "取消"
+
+#: src/qml/settings/OwnEntryDialog.qml:234
+#, kde-format
+msgctxt "@action:button"
+msgid "Save"
+msgstr "儲存"
+
+#: src/qml/settings/OwnEntryDialog.qml:234
+#, kde-format
+msgctxt "@action:button"
+msgid "Add"
+msgstr "新增"
+
+#: src/qml/settings/PanelStylePage.qml:16
+#, kde-format
+msgid "Shape the panel and choose what it is made of"
+msgstr "調整面板的形狀並選擇材質"
+
+#: src/qml/settings/PanelStylePage.qml:17
+#, kde-format
+msgid "Pull the corner to round it, the edge to thicken its border"
+msgstr "拉動角落可調整圓角，拉動邊緣可加粗邊框"
+
+#: src/qml/settings/PanelStylePage.qml:18
+#, kde-format
+msgid "Pull the corner to round it"
+msgstr "拉動角落可調整圓角"
+
+#: src/qml/settings/PanelStylePage.qml:31
+#: src/qml/settings/PanelStylePage.qml:34
+#, kde-format
+msgid "Needs KWin 6.6 or newer"
+msgstr "需要 KWin 6.6 或更新版本"
+
+#: src/qml/settings/PanelStylePage.qml:36
+#, kde-format
+msgid "The border is off"
+msgstr "邊框已關閉"
+
+#: src/qml/settings/PanelStylePage.qml:46
+#, kde-format
+msgid "Applies to Outline"
+msgstr "適用於「外框線」"
+
+#: src/qml/settings/PanelStylePage.qml:78
+#, kde-format
+msgid "Liquid Glass takes its color from what is behind"
+msgstr "Liquid Glass 的顏色取自後方的畫面"
+
+#: src/qml/settings/PanelStylePage.qml:79
+#, kde-format
+msgid "Transparent has no background"
+msgstr "「透明」沒有背景"
+
+#: src/qml/settings/PanelStylePage.qml:80
+#, kde-format
+msgid "Liquid Glass brings its own rim"
+msgstr "Liquid Glass 本身就有邊緣效果"
+
+#: src/qml/settings/PanelStylePage.qml:81
+#, kde-format
+msgid "Applies to Acrylic"
+msgstr "適用於「壓克力」"
+
+#: src/qml/settings/PanelStylePage.qml:82
+#, kde-format
+msgid "Applies to Liquid Glass"
+msgstr "適用於 Liquid Glass"
+
+#: src/qml/settings/PanelStylePage.qml:131
+#, kde-format
+msgctxt "@label corner shape"
+msgid "Square"
+msgstr "直角"
+
+#: src/qml/settings/PanelStylePage.qml:132
+#, kde-format
+msgctxt "@label corner shape"
+msgid "Slightly rounded"
+msgstr "微圓角"
+
+#: src/qml/settings/PanelStylePage.qml:133
+#, kde-format
+msgctxt "@label corner shape"
+msgid "Rounded"
+msgstr "圓角"
+
+#: src/qml/settings/PanelStylePage.qml:134
+#, kde-format
+msgctxt "@label corner shape"
+msgid "Very round"
+msgstr "大圓角"
+
+#: src/qml/settings/PanelStylePage.qml:138
+#, kde-format
+msgctxt "@label border width"
+msgid "Hairline"
+msgstr "極細"
+
+#: src/qml/settings/PanelStylePage.qml:139
+#, kde-format
+msgctxt "@label border width"
+msgid "Fine"
+msgstr "細"
+
+#: src/qml/settings/PanelStylePage.qml:140
+#, kde-format
+msgctxt "@label border width"
+msgid "Medium"
+msgstr "中等"
+
+#: src/qml/settings/PanelStylePage.qml:141
+#, kde-format
+msgctxt "@label border width"
+msgid "Bold"
+msgstr "粗"
+
+#: src/qml/settings/PanelStylePage.qml:145
+#, kde-format
+msgctxt "@label icon in its cell"
+msgid "Airy"
+msgstr "寬鬆"
+
+#: src/qml/settings/PanelStylePage.qml:146
+#, kde-format
+msgctxt "@label icon in its cell"
+msgid "Relaxed"
+msgstr "舒適"
+
+#: src/qml/settings/PanelStylePage.qml:147
+#, kde-format
+msgctxt "@label icon in its cell"
+msgid "Snug"
+msgstr "緊湊"
+
+#: src/qml/settings/PanelStylePage.qml:148
+#, kde-format
+msgctxt "@label icon in its cell"
+msgid "Fills its place"
+msgstr "填滿"
+
+#: src/qml/settings/PanelStylePage.qml:406
+#, kde-format
+msgid "Unavailable: not supported in this session"
+msgstr "無法使用：此工作階段不支援"
+
+#: src/qml/settings/PanelStylePage.qml:543
+#, kde-format
+msgctxt "@label blur of the panel"
+msgid "Clear"
+msgstr "清晰"
+
+#: src/qml/settings/PanelStylePage.qml:544
+#, kde-format
+msgctxt "@label blur of the panel"
+msgid "Frosted"
+msgstr "霧面"
+
+#: src/qml/settings/PanelStylePage.qml:601
+#, kde-format
+msgid "Smooth blur, no grain"
+msgstr "平滑模糊，沒有顆粒"
+
+#: src/qml/settings/PanelStylePage.qml:606
+#, kde-format
+msgid "Icons and border"
+msgstr "圖示與邊框"
+
+#: src/qml/settings/PanelStylePage.qml:616
+#, kde-format
+msgid "Frosted blur, fine grain"
+msgstr "霧面模糊，帶有細緻顆粒"
+
+#: src/qml/settings/PanelStylePage.qml:631
+#, kde-format
+msgid "Bending and diffusion need KWin 6.6 or newer with OpenGL compositing."
+msgstr "折射與漫射需要 KWin 6.6 或更新版本，並使用 OpenGL 合成。"
+
+#: src/qml/settings/PanelStylePage.qml:632
+#, kde-format
+msgid ""
+"Acrylic has the blur of KWin here. Its own needs KWin 6.6 or newer with "
+"OpenGL compositing."
+msgstr ""
+"「壓克力」目前使用 KWin 的模糊效果。它專屬的模糊效果需要 KWin 6.6 或更新版"
+"本，並使用 OpenGL 合成。"
+
+#: src/qml/settings/PanelStylePage.qml:678
+#, kde-format
+msgctxt "@label panel opacity"
+msgid "Clear"
+msgstr "透明"
+
+#: src/qml/settings/PanelStylePage.qml:679
+#, kde-format
+msgctxt "@label panel opacity"
+msgid "Solid"
+msgstr "不透明"
+
+#: src/qml/settings/PanelStylePage.qml:714
+#, kde-format
+msgid "Choose tint color"
+msgstr "選擇玻璃顏色"
+
+#: src/qml/settings/PanelStylePage.qml:718
+#, kde-format
+msgctxt "@item color"
+msgid "Navy"
+msgstr "海軍藍"
+
+#: src/qml/settings/PanelStylePage.qml:719
+#, kde-format
+msgctxt "@item color"
+msgid "Forest green"
+msgstr "森林綠"
+
+#: src/qml/settings/PanelStylePage.qml:720
+#, kde-format
+msgctxt "@item color"
+msgid "Brown"
+msgstr "棕色"
+
+#: src/qml/settings/PanelStylePage.qml:721
+#, kde-format
+msgctxt "@item color"
+msgid "Burgundy"
+msgstr "酒紅色"
+
+#: src/qml/settings/PanelStylePage.qml:722
+#, kde-format
+msgctxt "@item color"
+msgid "Plum"
+msgstr "梅紫色"
+
+#: src/qml/settings/PanelStylePage.qml:723
+#, kde-format
+msgctxt "@item color"
+msgid "Graphite"
+msgstr "石墨色"
+
+#: src/qml/settings/PanelStylePage.qml:728
+#, kde-format
+msgctxt "@option:radio panel color"
+msgid "System"
+msgstr "系統"
+
+#: src/qml/settings/PanelStylePage.qml:729
+#, kde-format
+msgctxt "@option:radio panel color"
+msgid "Accent"
+msgstr "強調色"
+
+#: src/qml/settings/PanelStylePage.qml:807
+#, kde-format
+msgctxt "@option:radio panel border"
+msgid "None"
+msgstr "無"
+
+#: src/qml/settings/PanelStylePage.qml:808
+#, kde-format
+msgid "No line at the edge"
+msgstr "邊緣沒有線條"
+
+#: src/qml/settings/PanelStylePage.qml:813
+#, kde-format
+msgid "Stands out on any wallpaper"
+msgstr "在任何桌布上都清楚可見"
+
+#: src/qml/settings/PanelStylePage.qml:831
+#, kde-format
+msgid "Choose border color"
+msgstr "選擇邊框顏色"
+
+#: src/qml/settings/PanelStylePage.qml:834
+#, kde-format
+msgctxt "@item color"
+msgid "Frosted white"
+msgstr "霧白色"
+
+#: src/qml/settings/PanelStylePage.qml:835
+#, kde-format
+msgctxt "@item color"
+msgid "Smoke"
+msgstr "煙灰色"
+
+#: src/qml/settings/PanelStylePage.qml:836 src/qml/settings/SwatchRow.qml:70
+#, kde-format
+msgctxt "@item color"
+msgid "White"
+msgstr "白色"
+
+#: src/qml/settings/PanelStylePage.qml:837
+#, kde-format
+msgctxt "@item color"
+msgid "Gold"
+msgstr "金色"
+
+#: src/qml/settings/PanelStylePage.qml:838
+#, kde-format
+msgctxt "@item color"
+msgid "Coral"
+msgstr "珊瑚色"
+
+#: src/qml/settings/PanelStylePage.qml:839
+#, kde-format
+msgctxt "@item color"
+msgid "Teal"
+msgstr "藍綠色"
+
+#: src/qml/settings/PanelStylePage.qml:843
+#, kde-format
+msgctxt "@option:radio border color"
+msgid "System"
+msgstr "系統"
+
+#: src/qml/settings/PanelStylePage.qml:844
+#, kde-format
+msgctxt "@option:radio border color"
+msgid "Accent"
+msgstr "強調色"
+
+#: src/qml/settings/PanelStylePage.qml:962
+#, kde-format
+msgctxt "@label icon opacity"
+msgid "Barely there"
+msgstr "幾乎看不見"
+
+#: src/qml/settings/PanelStylePage.qml:963
+#, kde-format
+msgctxt "@label icon opacity"
+msgid "Faded"
+msgstr "淡化"
+
+#: src/qml/settings/PanelStylePage.qml:964
+#, kde-format
+msgctxt "@label icon opacity"
+msgid "Softened"
+msgstr "柔和"
+
+#: src/qml/settings/PanelStylePage.qml:965
+#, kde-format
+msgctxt "@label icon opacity"
+msgid "Solid"
+msgstr "不透明"
+
+#: src/qml/settings/PanelStylePage.qml:987
+#, kde-format
+msgctxt "@action drag the handle"
+msgid "Slide to fade"
+msgstr "滑動來調整濃淡"
+
+#: src/qml/settings/PanelStylePage.qml:994
+#, kde-format
+msgctxt "@label window state"
+msgid "Active"
+msgstr "作用中"
+
+#: src/qml/settings/PanelStylePage.qml:1002
+#, kde-format
+msgctxt "@label window state"
+msgid "In the background"
+msgstr "在背景"
+
+#: src/qml/settings/PanelStylePage.qml:1010
+#, kde-format
+msgctxt "@label window state"
+msgid "Minimized"
+msgstr "已最小化"
+
+#: src/qml/settings/PreviewPage.qml:15
+#, kde-format
+msgid "Rest on an app to see its windows"
+msgstr "將游標停在應用程式上即可查看它的視窗"
+
+#: src/qml/settings/PreviewPage.qml:17
+#, kde-format
+msgid "Drag the preview's corner to resize it"
+msgstr "拖曳預覽的角落來調整大小"
+
+#: src/qml/settings/PreviewPage.qml:17
+#, kde-format
+msgid "Previews are off"
+msgstr "預覽已關閉"
+
+#: src/qml/settings/PreviewPage.qml:26
+#, kde-format
+msgid "Show window thumbnails when hovering dock items"
+msgstr "游標停留在 Dock 項目上時顯示視窗縮圖"
+
+#: src/qml/settings/PreviewPage.qml:37 src/qml/settings/PreviewPage.qml:40
+#: src/qml/settings/PreviewPage.qml:43
+#, kde-format
+msgid "Turn on previews to edit"
+msgstr "開啟預覽即可編輯"
+
+#: src/qml/settings/PreviewPage.qml:64
+#, kde-format
+msgctxt "@label sample song in a picture of the media controls"
+msgid "Song title"
+msgstr "歌曲名稱"
+
+#: src/qml/settings/PreviewPage.qml:65
+#, kde-format
+msgctxt "@label sample artist in a picture of the media controls"
+msgid "Artist"
+msgstr "演出者"
+
+#: src/qml/settings/PreviewPage.qml:541
+#, kde-format
+msgid "Dock with a window preview"
+msgstr "顯示視窗預覽的 Dock"
+
+#: src/qml/settings/PreviewPage.qml:542
+#, kde-format
+msgid "Sample desktop showing the preview popup above a hovered dock icon"
+msgstr "範例桌面：游標停留在 Dock 圖示上，其上方顯示預覽彈出視窗"
+
+#: src/qml/settings/PreviewPage.qml:669
+#, kde-format
+msgctxt "@label size of an item"
+msgid "Extra large"
+msgstr "特大"
+
+#: src/qml/settings/PreviewPage.qml:733
+#, kde-format
+msgid "Previews still open on click"
+msgstr "點擊時仍會開啟預覽"
+
+#: src/qml/settings/PreviewPage.qml:734
+#, kde-format
+msgid "Clicking an app with several windows shows its previews"
+msgstr "點擊有多個視窗的應用程式時會顯示它的預覽"
+
+#: src/qml/settings/PreviewPage.qml:739 src/qml/settings/PreviewPage.qml:743
+#, kde-format
+msgid "Sound and media"
+msgstr "音效與媒體"
+
+#: src/qml/settings/PreviewPage.qml:749
+#, kde-format
+msgid "Play, skip and set the volume below the preview"
+msgstr "在預覽下方播放、切換曲目與調整音量"
+
+#: src/qml/settings/PreviewPage.qml:787
+#, kde-format
+msgid "Pointer rests on an app"
+msgstr "游標停在應用程式上"
+
+#: src/qml/settings/PreviewPage.qml:789
+#, kde-format
+msgctxt "@label moment on a timeline"
+msgid "Preview opens"
+msgstr "預覽開啟"
+
+#: src/qml/settings/PreviewPage.qml:809
+#, kde-format
+msgctxt "@label moment on a timeline"
+msgid "Pointer leaves"
+msgstr "游標離開"
+
+#: src/qml/settings/PreviewPage.qml:811
+#, kde-format
+msgctxt "@label moment on a timeline"
+msgid "Preview closes"
+msgstr "預覽關閉"
+
+#: src/qml/settings/SettingsPage.qml:271
+#, kde-format
+msgctxt "@action:button"
+msgid "Undo"
+msgstr "復原"
+
+#: src/qml/settings/SettingsPage.qml:275
+#, kde-format
+msgctxt "@info:tooltip %1 is a settings page"
+msgid "Undo change in %1"
+msgstr "復原「%1」中的變更"
+
+#: src/qml/settings/SettingsPage.qml:283
+#, kde-format
+msgctxt "@action:button"
+msgid "Redo"
+msgstr "重做"
+
+#: src/qml/settings/SettingsPage.qml:287
+#, kde-format
+msgctxt "@info:tooltip %1 is a settings page"
+msgid "Redo change in %1"
+msgstr "重做「%1」中的變更"
+
+#: src/qml/settings/SettingsPage.qml:301
+#, kde-format
+msgctxt "@action:button"
+msgid "Restore Defaults"
+msgstr "恢復預設值"
+
+#: src/qml/settings/SettingsPage.qml:302
+#, kde-format
+msgctxt "@info:tooltip"
+msgid "Restore this page's defaults"
+msgstr "恢復此頁面的預設值"
+
+#: src/qml/settings/SettingsPage.qml:358
+#, kde-format
+msgctxt "@info:tooltip"
+msgid "Show the numbers (Ctrl+E)"
+msgstr "顯示數值 (Ctrl+E)"
+
+#: src/qml/settings/ShadowPage.qml:14
+#, kde-format
+msgid "Move the lamp and watch the shadow answer"
+msgstr "移動燈，看看陰影如何跟著變化"
+
+#: src/qml/settings/ShadowPage.qml:15
+#, kde-format
+msgid "Click the lamp to turn it on"
+msgstr "點擊燈來開啟它"
+
+#: src/qml/settings/ShadowPage.qml:16
+#, kde-format
+msgid "Drag the lamp, its stem, its halo or the icons"
+msgstr "拖曳燈、燈桿、光暈或圖示"
+
+#: src/qml/settings/ShadowPage.qml:17
+#, kde-format
+msgid "Drag the lamp, its stem, its halo, the dock or its icons"
+msgstr "拖曳燈、燈桿、光暈、Dock 或它的圖示"
+
+#: src/qml/settings/ShadowPage.qml:26 src/qml/settings/ShadowPage.qml:27
+#: src/qml/settings/ShadowPage.qml:28 src/qml/settings/ShadowPage.qml:29
+#: src/qml/settings/ShadowPage.qml:31 src/qml/settings/ShadowPage.qml:32
+#: src/qml/settings/ShadowPage.qml:33
+#, kde-format
+msgid "Turn on the light to edit"
+msgstr "開啟光源即可編輯"
+
+#: src/qml/settings/ShadowPage.qml:31 src/qml/settings/ShadowScene3D.qml:575
+#: src/qml/settings/ShadowScene3D.qml:1936
+#, kde-format
+msgid "Transparent has no panel"
+msgstr "「透明」沒有面板"
+
+#: src/qml/settings/ShadowPage.qml:134 src/qml/settings/ShadowScene3D.qml:565
+#, kde-format
+msgctxt "@label strength of the shadow"
+msgid "Faint"
+msgstr "淡"
+
+#: src/qml/settings/ShadowPage.qml:135 src/qml/settings/ShadowScene3D.qml:565
+#, kde-format
+msgctxt "@label strength of the shadow"
+msgid "Dark"
+msgstr "深"
+
+#: src/qml/settings/ShadowPage.qml:357
+#, kde-format
+msgid "Choose shadow color"
+msgstr "選擇陰影顏色"
+
+#: src/qml/settings/ShadowPage.qml:365 src/qml/settings/SwatchRow.qml:69
+#, kde-format
+msgctxt "@item color"
+msgid "Black"
+msgstr "黑色"
+
+#: src/qml/settings/ShadowPage.qml:366
+#, kde-format
+msgctxt "@item color"
+msgid "Deep blue"
+msgstr "深藍色"
+
+#: src/qml/settings/ShadowPage.qml:367
+#, kde-format
+msgctxt "@item color"
+msgid "Warm brown"
+msgstr "暖棕色"
+
+#: src/qml/settings/ShadowPage.qml:368
+#, kde-format
+msgctxt "@item color"
+msgid "Accent"
+msgstr "強調色"
+
+#: src/qml/settings/ShadowScene3D.qml:532
+#, kde-format
+msgid "Light: from the top left"
+msgstr "光源：來自左上方"
+
+#: src/qml/settings/ShadowScene3D.qml:532
+#, kde-format
+msgid "Light: from the top right"
+msgstr "光源：來自右上方"
+
+#: src/qml/settings/ShadowScene3D.qml:532
+#, kde-format
+msgid "Light: from the top"
+msgstr "光源：來自上方"
+
+#: src/qml/settings/ShadowScene3D.qml:535
+#, kde-format
+msgid "Light: from the bottom left"
+msgstr "光源：來自左下方"
+
+#: src/qml/settings/ShadowScene3D.qml:535
+#, kde-format
+msgid "Light: from the bottom right"
+msgstr "光源：來自右下方"
+
+#: src/qml/settings/ShadowScene3D.qml:535
+#, kde-format
+msgid "Light: from the bottom"
+msgstr "光源：來自下方"
+
+#: src/qml/settings/ShadowScene3D.qml:537
+#, kde-format
+msgid "Light: from the left"
+msgstr "光源：來自左側"
+
+#: src/qml/settings/ShadowScene3D.qml:537
+#, kde-format
+msgid "Light: from the right"
+msgstr "光源：來自右側"
+
+#: src/qml/settings/ShadowScene3D.qml:537
+#, kde-format
+msgid "Light: straight above"
+msgstr "光源：正上方"
+
+#: src/qml/settings/ShadowScene3D.qml:548
+#, kde-format
+msgctxt "@label light position in pixels"
+msgid "Light: %1, %2 px"
+msgstr "光源：%1, %2 px"
+
+#: src/qml/settings/ShadowScene3D.qml:552
+#, kde-format
+msgctxt "@label height of the light"
+msgid "Low light"
+msgstr "低光源"
+
+#: src/qml/settings/ShadowScene3D.qml:552
+#, kde-format
+msgctxt "@label height of the light"
+msgid "Medium height"
+msgstr "中等高度"
+
+#: src/qml/settings/ShadowScene3D.qml:552
+#, kde-format
+msgctxt "@label height of the light"
+msgid "High light"
+msgstr "高光源"
+
+#: src/qml/settings/ShadowScene3D.qml:552
+#, kde-format
+msgctxt "@label height of the light"
+msgid "Very high light"
+msgstr "極高光源"
+
+#: src/qml/settings/ShadowScene3D.qml:555
+#, kde-format
+msgctxt "@label edge of the shadow"
+msgid "Crisp"
+msgstr "銳利"
+
+#: src/qml/settings/ShadowScene3D.qml:555
+#, kde-format
+msgctxt "@label edge of the shadow"
+msgid "Soft"
+msgstr "柔和"
+
+#: src/qml/settings/ShadowScene3D.qml:555
+#, kde-format
+msgctxt "@label edge of the shadow"
+msgid "Very soft"
+msgstr "非常柔和"
+
+#: src/qml/settings/ShadowScene3D.qml:555
+#, kde-format
+msgctxt "@label edge of the shadow"
+msgid "Hazy"
+msgstr "朦朧"
+
+#: src/qml/settings/ShadowScene3D.qml:558
+#, kde-format
+msgid "Flat on the desktop"
+msgstr "平貼桌面"
+
+#: src/qml/settings/ShadowScene3D.qml:558
+#, kde-format
+msgid "Close to the desktop"
+msgstr "靠近桌面"
+
+#: src/qml/settings/ShadowScene3D.qml:558
+#: src/qml/settings/ShadowScene3D.qml:562
+#, kde-format
+msgctxt "@label height above what is below"
+msgid "Floating"
+msgstr "浮起"
+
+#: src/qml/settings/ShadowScene3D.qml:558
+#, kde-format
+msgid "High above the desktop"
+msgstr "高懸於桌面上方"
+
+#: src/qml/settings/ShadowScene3D.qml:561
+#, kde-format
+msgid "Flat on the dock"
+msgstr "平貼 Dock"
+
+#: src/qml/settings/ShadowScene3D.qml:561
+#, kde-format
+msgid "Close to the dock"
+msgstr "靠近 Dock"
+
+#: src/qml/settings/ShadowScene3D.qml:562
+#, kde-format
+msgid "High above the dock"
+msgstr "高懸於 Dock 上方"
+
+#: src/qml/settings/ShadowScene3D.qml:565
+#, kde-format
+msgctxt "@label strength of the shadow"
+msgid "No shadow"
+msgstr "沒有陰影"
+
+#: src/qml/settings/ShadowScene3D.qml:565
+#, kde-format
+msgctxt "@label strength of the shadow"
+msgid "Gentle"
+msgstr "柔和"
+
+#: src/qml/settings/ShadowScene3D.qml:565
+#, kde-format
+msgctxt "@label strength of the shadow"
+msgid "Strong"
+msgstr "強烈"
+
+#: src/qml/settings/ShadowScene3D.qml:571
+#, kde-format
+msgctxt "@action drag the handle"
+msgid "Move the light"
+msgstr "移動光源"
+
+#: src/qml/settings/ShadowScene3D.qml:572
+#, kde-format
+msgctxt "@action drag the handle"
+msgid "Raise the light"
+msgstr "升高光源"
+
+#: src/qml/settings/ShadowScene3D.qml:573
+#, kde-format
+msgctxt "@action drag the handle"
+msgid "Soften"
+msgstr "柔化"
+
+#: src/qml/settings/ShadowScene3D.qml:574
+#, kde-format
+msgctxt "@action drag the handle"
+msgid "Lift the dock"
+msgstr "抬起 Dock"
+
+#: src/qml/settings/ShadowScene3D.qml:576
+#, kde-format
+msgctxt "@action drag the handle"
+msgid "Lift the icons"
+msgstr "抬起圖示"
+
+#: src/qml/settings/ShadowScene3D.qml:577
+#: src/qml/settings/ShadowScene3D.qml:1987
+#, kde-format
+msgid "Turn on the light"
+msgstr "開啟光源"
+
+#: src/qml/settings/ShadowScene3D.qml:1859
+#, kde-format
+msgctxt "@info light source state"
+msgid "X %1, Y %2, height %3, radius %4"
+msgstr "X %1，Y %2，高度 %3，半徑 %4"
+
+#: src/qml/settings/ShadowScene3D.qml:2020
+#, kde-format
+msgctxt "@info setting name: value"
+msgid "%1: %2"
+msgstr "%1：%2"
+
+#: src/qml/settings/StageHandle.qml:53 src/qml/settings/Timeline.qml:44
+#: src/qml/settings/VisualTrack.qml:38
+#, kde-format
+msgctxt "@label number and unit"
+msgid "%1 %2"
+msgstr "%1 %2"
+
+#: src/qml/settings/StageHandle.qml:406
+#, kde-format
+msgctxt "@info setting name and its value"
+msgid "%1 · %2"
+msgstr "%1 · %2"
+
+#: src/qml/settings/SwatchRow.qml:71
+#, kde-format
+msgctxt "@item color"
+msgid "Gray"
+msgstr "灰色"
+
+#: src/qml/settings/SwatchRow.qml:74 src/qml/settings/SwatchRow.qml:76
+#, kde-format
+msgctxt "@item color"
+msgid "Red"
+msgstr "紅色"
+
+#: src/qml/settings/SwatchRow.qml:74
+#, kde-format
+msgctxt "@item color"
+msgid "Orange"
+msgstr "橘色"
+
+#: src/qml/settings/SwatchRow.qml:75
+#, kde-format
+msgctxt "@item color"
+msgid "Green"
+msgstr "綠色"
+
+#: src/qml/settings/SwatchRow.qml:75
+#, kde-format
+msgctxt "@item color"
+msgid "Turquoise"
+msgstr "青色"
+
+#: src/qml/settings/SwatchRow.qml:75
+#, kde-format
+msgctxt "@item color"
+msgid "Blue"
+msgstr "藍色"
+
+#: src/qml/settings/SwatchRow.qml:76
+#, kde-format
+msgctxt "@item color"
+msgid "Purple"
+msgstr "紫色"
+
+#: src/qml/settings/SwatchRow.qml:76
+#, kde-format
+msgctxt "@item color"
+msgid "Pink"
+msgstr "粉紅色"
+
+#: src/qml/settings/SwatchRow.qml:80
+#, kde-format
+msgctxt "@item dark shade of a color"
+msgid "Dark %1"
+msgstr "深%1"
+
+#: src/qml/settings/SwatchRow.qml:81
+#, kde-format
+msgctxt "@item light shade of a color"
+msgid "Light %1"
+msgstr "淺%1"
+
+#: src/qml/settings/SwatchRow.qml:284
+#, kde-format
+msgctxt "@option:radio pick any color"
+msgid "More…"
+msgstr "更多…"
+
+#: src/qml/settings/Timeline.qml:39
+#, kde-format
+msgctxt "@label moment on a timeline"
+msgid "Until I look"
+msgstr "直到我查看"
+
+#: src/qml/settings/Timeline.qml:42
+#, kde-format
+msgctxt "@label milliseconds"
+msgid "ms"
+msgstr "毫秒"
+
+#: src/qml/settings/Timeline.qml:75 src/qml/settings/ZoomCurveEditor.qml:54
+#, kde-format
+msgctxt "@label duration"
+msgid "Immediately"
+msgstr "立即"
+
+#: src/qml/settings/Timeline.qml:76 src/qml/settings/ZoomCurveEditor.qml:55
+#, kde-format
+msgctxt "@label duration"
+msgid "Quick"
+msgstr "迅速"
+
+#: src/qml/settings/Timeline.qml:77 src/qml/settings/ZoomCurveEditor.qml:57
+#, kde-format
+msgctxt "@label duration"
+msgid "Relaxed"
+msgstr "和緩"
+
+#: src/qml/settings/Timeline.qml:78 src/qml/settings/ZoomCurveEditor.qml:58
+#, kde-format
+msgctxt "@label duration"
+msgid "Slow"
+msgstr "緩慢"
+
+#: src/qml/settings/Timeline.qml:84
+#, kde-format
+msgctxt "@label duration"
+msgid "A moment"
+msgstr "片刻"
+
+#: src/qml/settings/Timeline.qml:85
+#, kde-format
+msgctxt "@label duration"
+msgid "A while"
+msgstr "一會兒"
+
+#: src/qml/settings/Timeline.qml:86
+#, kde-format
+msgctxt "@label duration"
+msgid "A long while"
+msgstr "很久"
+
+#: src/qml/settings/Timeline.qml:525
+#, kde-format
+msgctxt "@action:button plays the delay in real time"
+msgid "Play %1"
+msgstr "播放%1"
+
+#: src/qml/settings/ValueControl.qml:145
+#, kde-format
+msgctxt "@info:accessible value in words, exact value"
+msgid "%1, %2"
+msgstr "%1，%2"
+
+#: src/qml/settings/ZoomCurveEditor.qml:43
+#, kde-format
+msgctxt "@option easing curve"
+msgid "Linear"
+msgstr "線性"
+
+#: src/qml/settings/ZoomCurveEditor.qml:44
+#, kde-format
+msgctxt "@option easing curve"
+msgid "Ease in"
+msgstr "緩入"
+
+#: src/qml/settings/ZoomCurveEditor.qml:45
+#, kde-format
+msgctxt "@option easing curve"
+msgid "Ease out"
+msgstr "緩出"
+
+#: src/qml/settings/ZoomCurveEditor.qml:46
+#, kde-format
+msgctxt "@option easing curve"
+msgid "Ease in and out"
+msgstr "緩入緩出"
+
+#: src/qml/settings/ZoomCurveEditor.qml:47
+#, kde-format
+msgctxt "@option easing curve"
+msgid "Gentle ease in and out"
+msgstr "柔和的緩入緩出"
+
+#: src/qml/settings/ZoomCurveEditor.qml:56
+#, kde-format
+msgctxt "@label duration"
+msgid "Moderate"
+msgstr "適中"
+
+#: src/qml/settings/ZoomCurveEditor.qml:62
+#, kde-format
+msgctxt "@label how far the zoom lags behind the pointer"
+msgid "With the pointer"
+msgstr "與游標同步"
+
+#: src/qml/settings/ZoomCurveEditor.qml:63
+#, kde-format
+msgctxt "@label how far the zoom lags behind the pointer"
+msgid "Close behind"
+msgstr "緊跟在後"
+
+#: src/qml/settings/ZoomCurveEditor.qml:64
+#, kde-format
+msgctxt "@label how far the zoom lags behind the pointer"
+msgid "Gliding behind"
+msgstr "滑順跟隨"
+
+#: src/qml/settings/ZoomCurveEditor.qml:65
+#, kde-format
+msgctxt "@label how far the zoom lags behind the pointer"
+msgid "Trailing"
+msgstr "稍微落後"
+
+#: src/qml/settings/ZoomCurveEditor.qml:66
+#, kde-format
+msgctxt "@label how far the zoom lags behind the pointer"
+msgid "Far behind"
+msgstr "遠遠落後"
+
+#: src/qml/settings/ZoomCurveEditor.qml:797
+#, kde-format
+msgctxt "@label phase of the zoom animation, noun"
+msgid "Growing"
+msgstr "放大"
+
+#: src/qml/settings/ZoomCurveEditor.qml:798
+#, kde-format
+msgid "Zoom-in easing"
+msgstr "放大緩動"
+
+#: src/qml/settings/ZoomCurveEditor.qml:805
+#, kde-format
+msgctxt "@label phase of the zoom animation, noun"
+msgid "Shrinking"
+msgstr "縮回"
+
+#: src/qml/settings/ZoomCurveEditor.qml:806
+#, kde-format
+msgid "Zoom-out easing"
+msgstr "縮回緩動"
+
+#: src/shell/settingswindow.cpp:227
+msgctxt "@label application name"
+msgid "Dolphin"
+msgstr "Dolphin"
+
+#: src/shell/settingswindow.cpp:228
+msgctxt "@label application name"
+msgid "Konsole"
+msgstr "Konsole"
+
+#: src/shell/settingswindow.cpp:229
+msgctxt "@label application name"
+msgid "Kate"
+msgstr "Kate"
+
+#: src/shell/settingswindow.cpp:230
+msgctxt "@label application name"
+msgid "Firefox"
+msgstr "Firefox"
+
+#: src/shell/settingswindow.cpp:231
+msgctxt "@label application name"
+msgid "System Settings"
+msgstr "系統設定"
+
+#: src/shell/settingswindow.cpp:232
+msgctxt "@label application name"
+msgid "Discover"
+msgstr "Discover"
+
+#: src/shell/settingswindow.cpp:233
+msgctxt "@label application name"
+msgid "Okular"
+msgstr "Okular"
+
+#: src/shell/settingswindow.cpp:234
+msgctxt "@label application name"
+msgid "Gwenview"
+msgstr "Gwenview"
+
+#: src/shell/settingswindow.cpp:236
+msgctxt "@label application name"
+msgid "Media Player"
+msgstr "媒體播放器"
+
+#: src/shell/settingswindow.cpp:237
+msgctxt "@label application name"
+msgid "Image Editor"
+msgstr "影像編輯器"
+
+#: src/shell/settingswindow.cpp:844
+#, kde-format
+msgid "Needs KWin %1 or newer. This is KWin %2."
+msgstr "需要 KWin %1 或更新版本。目前是 KWin %2。"

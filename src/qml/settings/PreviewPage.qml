@@ -666,7 +666,7 @@ SettingsPage {
                     minimumValue: 120
                     maximumValue: 320
                     stepSize: 20
-                    valueText: value < 160 ? i18n("Small") : value < 240 ? i18n("Medium") : value < 300 ? i18n("Large") : i18n("Extra large")
+                    valueText: value < 160 ? i18nc("@label size of an item", "Small") : value < 240 ? i18nc("@label size of an item", "Medium") : value < 300 ? i18nc("@label size of an item", "Large") : i18nc("@label size of an item", "Extra large")
                     enabled: page.popupInUse
                     opacity: popup.opacity
                     onMoved: (value) => DockSettings.previewThumbnailSize = value
@@ -779,14 +779,14 @@ SettingsPage {
     }
 
     SettingsGroup {
-        title: i18n("Timing")
+        title: i18nc("@title:group delays, noun", "Timing")
 
         Timeline {
             id: hoverDelayTimeline
             enabled: DockSettings.previewEnabled
             startLabel: i18n("Pointer rests on an app")
             startIcon: "input-mouse"
-            endLabel: i18n("Preview opens")
+            endLabel: i18nc("@label moment on a timeline", "Preview opens")
             settingName: i18n("Hover delay")
             exactKey: "previewHoverDelay"
             from: 0
@@ -806,9 +806,9 @@ SettingsPage {
         Timeline {
             id: hideDelayTimeline
             enabled: page.popupInUse
-            startLabel: i18n("Pointer leaves")
+            startLabel: i18nc("@label moment on a timeline", "Pointer leaves")
             startIcon: "input-mouse"
-            endLabel: i18n("Preview closes")
+            endLabel: i18nc("@label moment on a timeline", "Preview closes")
             settingName: i18n("Hide delay")
             exactKey: "previewHideDelay"
             from: 0

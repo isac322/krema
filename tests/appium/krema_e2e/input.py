@@ -30,14 +30,13 @@ import json
 import subprocess
 import tempfile
 import threading
-import time
 from contextlib import contextmanager
 from typing import Iterable, Iterator, Sequence
 
 from selenium.webdriver.common.keys import Keys
 
 from . import kwin
-from .waits import wait_until
+from .waits import WAIT_LIMIT, wait_until
 
 INPUTSYNTH = "selenium-webdriver-at-spi-inputsynth"
 
@@ -230,15 +229,15 @@ def _close_inputsynth() -> None:
             _inputsynth = None
 
 
-def run_actions(action_sets: Sequence[dict], timeout: float = 30.0) -> None:
+def run_actions(action_sets: Sequence[dict]) -> None:
     """Execute raw W3C action sets (``{"type": "pointer"|"key"|"wheel", ...}``)
     in order. Low level; prefer the helpers below."""
     synth = _session_inputsynth()
-    synth.wait(synth.start(action_sets), timeout)
+    synth.wait(synth.start(action_sets), WAIT_LIMIT)
 
 
 @contextmanager
-def background_actions(action_sets: Sequence[dict], timeout: float = 30.0) -> Iterator[None]:
+def background_actions(action_sets: Sequence[dict]) -> Iterator[None]:
     """Run raw W3C action sets like :func:`run_actions`, in the background
     while the body runs. Leaving the body (also by an exception) ends the
     chain's pause marked ``"interruptible": True`` (the one in progress, or
@@ -247,14 +246,13 @@ def background_actions(action_sets: Sequence[dict], timeout: float = 30.0) -> It
     chain can hold a button in such a pause exactly as long as the body
     needs, with the pause's duration as the upper bound. Chains the body
     runs meanwhile run alongside it."""
-    deadline = time.monotonic() + timeout
     synth = _session_inputsynth()
     chain = synth.start(action_sets)
     try:
         yield
     finally:
         synth.resume(chain)
-        synth.wait(chain, deadline - time.monotonic())
+        synth.wait(chain, WAIT_LIMIT)
 
 
 def _pointer_set(actions: list[dict]) -> dict:
@@ -299,7 +297,6 @@ def hold_pointer_capability(park: tuple[int, int]) -> subprocess.Popen:
     try:
         wait_until(
             lambda: proc.poll() is None and kwin.cursor_pos() == tuple(park),
-            timeout=10,
             message=lambda: f"keep-alive fake-input device to move the pointer to {park} (exit code {proc.poll()})",
         )
     except BaseException:

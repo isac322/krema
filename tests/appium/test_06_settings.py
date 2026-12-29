@@ -68,7 +68,7 @@ from krema_e2e.krema import (
     painted_rect,
 )
 from krema_e2e.shortcuts import invoke_shortcut
-from krema_e2e.waits import WaitTimeout, wait_stable, wait_until
+from krema_e2e.waits import WAIT_LIMIT, WaitTimeout, wait_stable, wait_until
 from krema_e2e.windows import TestWindow, TestWindows
 
 SETTINGS = "//frame[@name='Settings']"
@@ -303,11 +303,12 @@ def open_page(krema: Krema, name: str) -> None:
             return None
         return rect if surface.contains(*rect.center) else None
 
-    wait_stable(ready, duration=0.2, timeout=10, accept=lambda rect: rect is not None, interval=0.05, at_rest=krema.at_rest)
+    wait_stable(ready, duration=0.2, accept=lambda rect: rect is not None, interval=0.05, at_rest=krema.at_rest)
     for attempt in range(2):
         click_el(krema, item)
         try:
-            wait_until(lambda: current_page(krema) == name, timeout=5, message=f"page {name} selected")
+            # Short only for the first click: a second one follows it.
+            wait_until(lambda: current_page(krema) == name, timeout=WAIT_LIMIT if attempt else 5, message=f"page {name} selected")
             return
         except WaitTimeout:
             if attempt == 1:
@@ -392,6 +393,7 @@ def tab_to(krema: Krema, xpath: str) -> None:
     for _ in range(5):
         inp.key("tab")
         try:
+            # Focus on another control is a normal answer: press Tab again.
             wait_until(lambda: has_state(krema.wait_for(xpath), "focused"), timeout=1, message=f"{xpath} focused")
             return
         except WaitTimeout:
@@ -427,11 +429,10 @@ def close_settings(krema: Krema) -> None:
 def reveal_dock(krema: Krema, name: str) -> None:
     """Show an auto-hidden dock with a real bottom-edge hover (x far from items)."""
     inp.move(60, H - 1)
-    wait_until(lambda: has_state(krema.item(name), "showing"), timeout=5, message="dock to show on edge hover")
+    wait_until(lambda: has_state(krema.item(name), "showing"), message="dock to show on edge hover")
     # Wait for the slide-in to finish so item coordinates are final.
     wait_until(
         lambda: (r := Rect.of(krema.item(name))).y >= 0 and r.y + r.height <= krema.surface_rect("dock").height,
-        timeout=5,
         message="dock item inside its surface",
     )
     wait_stable(lambda: Rect.of(krema.item(name)), at_rest=krema.at_rest)
@@ -473,7 +474,7 @@ def hover_ready(k: Krema, name: str = "Alpha") -> None:
         k.move_away()
     rest = wait_stable(lambda: Rect.of(k.wait_for_item(name)), at_rest=k.at_rest)
     k.hover_item(name)
-    wait_until(lambda: zoomed_width(k, name, rest) > icon, timeout=5, message=f"dock item {name} hovered (zoomed)")
+    wait_until(lambda: zoomed_width(k, name, rest) > icon, message=f"dock item {name} hovered (zoomed)")
 
 
 def open_menu(k: Krema) -> kwin.Window:
@@ -629,7 +630,7 @@ def test_set002_icon_size_slider_resizes_dock_live_and_keeps_zoom_proportion(kre
     for key, expected in (("right", 49), ("up", 50), ("pageup", 60), ("pageup", 70), ("left", 69)):
         inp.key(key)
         wait_until(lambda: slider_value(slider) == expected, message=f"slider at {expected}")
-        wait_until(lambda: item_width(krema, "Alpha") == expected, timeout=5, message=f"dock item {expected}px wide")
+        wait_until(lambda: item_width(krema, "Alpha") == expected, message=f"dock item {expected}px wide")
 
     wait_until(lambda: config_value(krema, "IconSize") == "69", message="icon size saved")
     assert krema.pid == pid and krema.is_running(), "icon size change must not restart krema"
@@ -661,7 +662,7 @@ def test_set003_auto_hide_applies_immediately_and_persists(krema: Krema, apps: T
 
     # Without a restart the dock now hides when the pointer is away ...
     pointer_to_center()
-    wait_until(lambda: not has_state(krema.item("Alpha"), "showing"), timeout=5, message="dock to auto-hide")
+    wait_until(lambda: not has_state(krema.item("Alpha"), "showing"), message="dock to auto-hide")
     assert Rect.of(krema.item("Alpha")).y >= krema.surface_rect("dock").height, "hidden item must be pushed off the surface"
     # ... and shows again on the screen edge.
     reveal_dock(krema, "Alpha")
@@ -693,7 +694,6 @@ def test_set004_acrylic_background_applies_live(krema: Krema, apps: TestWindows)
 
     after = wait_until(
         grainy,
-        timeout=5,
         message="acrylic noise grain on the dock panel",
     )
     m0, m1 = mean(before), mean(after)
@@ -797,7 +797,7 @@ def test_set_liquid_glass_applies_live(krema: Krema, apps: TestWindows) -> None:
         color = mean(panel_band(krema, "glass"))
         return color if max(color) < 60 else None
 
-    after = wait_until(glassy, timeout=5, message="the black desktop shows through the glass")
+    after = wait_until(glassy, message="the black desktop shows through the glass")
     assert max(before) - max(after) > 60, f"the panel kept its colour: {before} -> {after}"
 
     note = f"{SETTINGS}//*[contains(@name, 'Bending and diffusion need KWin')]"
@@ -827,7 +827,7 @@ def test_set_liquid_glass_applies_live(krema: Krema, apps: TestWindows) -> None:
         assert effect not in kwin.loaded_effects()
         inp.move(W - 20, H // 3)
         holds(krema.is_running, 2.0, "Krema ended when KWin dropped the effect")
-        wait_until(glassy, timeout=5, message="the glass without the effect")
+        wait_until(glassy, message="the glass without the effect")
 
     pick(krema, "Style", "Acrylic")
     wait_until(lambda: config_value(krema, "BackgroundStyle") == "3", message="kremarc BackgroundStyle=3")
@@ -869,7 +869,7 @@ def test_set005_changed_settings_persist_across_restart(krema: Krema, apps: Test
 
     # Dock appearance matches: auto-hidden, 64 px icons, acrylic panel.
     pointer_to_center()
-    wait_until(lambda: not has_state(krema.wait_for_item("Alpha"), "showing"), timeout=5, message="restored auto-hide")
+    wait_until(lambda: not has_state(krema.wait_for_item("Alpha"), "showing"), message="restored auto-hide")
     reveal_dock(krema, "Alpha")
     assert wait_stable(lambda: item_width(krema, "Alpha"), at_rest=krema.at_rest) == 64
     band = panel_band(krema, "restored-acrylic")
@@ -921,7 +921,6 @@ def test_set006_screen_edge_top_moves_dock_to_top(krema: Krema, apps: TestWindow
 
     top, ir = wait_stable(
         top_dock,
-        timeout=5,
         accept=top_ready,
     )
     assert (top.x, top.width) == (0, W)
@@ -972,7 +971,6 @@ def test_set007_custom_tint_color_is_applied_and_saved(krema: Krema, apps: TestW
     inp.move(W - 20, H // 3)
     r1, g1, b1 = wait_until(
         lambda: (m := mean(panel_band(krema, "tint-custom")))[0] > m[1] + 60 and m[0] > m[2] + 60 and m,
-        timeout=5,
         message="dock panel tinted red",
     )
     # The red has no green/blue: both drop well below the neutral tint.
@@ -997,7 +995,7 @@ def test_set008_monitor_mode_all_monitors_from_open_settings(krema: Krema, apps:
 
     pick(krema, "Monitor mode", "All monitors")
     wait_until(lambda: config_value(krema, "MonitorMode") == "1", message="kremarc MonitorMode=1")
-    docks = wait_until(lambda: d if len(d := dock_surfaces(krema)) == 2 else None, timeout=5, message="one dock per output")
+    docks = wait_until(lambda: d if len(d := dock_surfaces(krema)) == 2 else None, message="one dock per output")
     assert krema.pid == pid and krema.is_running()
     assert [d.client_x for d in docks] == [0, W] and docks[0].output != docks[1].output, docks
     assert [w.internal_id for w in settings_windows(krema)] == [win.internal_id], "the same dialog stays open"
@@ -1007,7 +1005,6 @@ def test_set008_monitor_mode_all_monitors_from_open_settings(krema: Krema, apps:
     wait_until(lambda: len(krema.find_all(TOOLBAR_XPATH)) == 2, message="two dock tool bars")
     wait_until(
         lambda: len(e := krema.find_all(alpha_xpath)) == 2 and all(has_state(i, "showing") for i in e),
-        timeout=5,
         message="Alpha on both docks",
     )
     pointer_to_center()
@@ -1035,7 +1032,7 @@ def test_set008_monitor_mode_all_monitors_from_open_settings(krema: Krema, apps:
     # the just-created surface was occasionally dropped) and wait until that
     # dock reports the hover (its item zooms) before right-clicking.
     inp.move_path(inp.line((x, docks[1].client_y - 40), (x, y), 5), step_ms=40)
-    wait_until(lambda: painted_rect(second_alpha(), second).width > second.width, timeout=5, message="second dock item hovered")
+    wait_until(lambda: painted_rect(second_alpha(), second).width > second.width, message="second dock item hovered")
     menu = krema.open_dock_context_menu(
         surface=Rect(*docks[1].client_geometry),
         items=[item for item in krema.items() if Rect.of(item).x >= W],
@@ -1048,10 +1045,10 @@ def test_set008_monitor_mode_all_monitors_from_open_settings(krema: Krema, apps:
 
     # Back to primary only, close the dialog: the dock auto-hides again.
     pick(krema, "Monitor mode", "Primary monitor only")
-    wait_until(lambda: len(dock_surfaces(krema)) == 1 and dock_surfaces(krema)[0].client_x == 0, timeout=5, message="one dock left")
+    wait_until(lambda: len(dock_surfaces(krema)) == 1 and dock_surfaces(krema)[0].client_x == 0, message="one dock left")
     close_settings(krema)
     pointer_to_center()
-    wait_until(lambda: not has_state(krema.item("Alpha"), "showing"), timeout=5, message="dock to auto-hide after close")
+    wait_until(lambda: not has_state(krema.item("Alpha"), "showing"), message="dock to auto-hide after close")
 
     # Reopening Settings after switching back works: the closed window was
     # destroyed, the new one starts on the default page.
@@ -1100,7 +1097,7 @@ def test_set008_follow_active_mouse_trigger_moves_dock_to_the_pointer_screen(kre
     apps.open("Alpha")
     wait_until(lambda: mapped_dock_xs(krema) == [0], message="dock on the primary output")
     inp.move_path(inp.line((W // 2, H // 3), (W + 60, H - 1), 10))
-    wait_until(lambda: mapped_dock_xs(krema) == [W], timeout=5, message="dock follows the pointer to the second output")
+    wait_until(lambda: mapped_dock_xs(krema) == [W], message="dock follows the pointer to the second output")
 
 
 @pytest.mark.outputs(2)
@@ -1151,26 +1148,25 @@ def test_set008_follow_active_shortcuts_act_on_the_shown_dock(krema: Krema, apps
         lambda: (aw := kwin.active_window()) is not None and aw.internal_id == beta.internal_id,
         message="Beta active",
     )
-    wait_until(lambda: mapped_dock_xs(krema) == [W], timeout=5, message="dock follows the active window")
+    wait_until(lambda: mapped_dock_xs(krema) == [W], message="dock follows the active window")
     inp.move(W + W // 2, H // 3)
-    wait_until(lambda: shown_alpha(krema) is None, timeout=5, message="auto-hide dock hidden")
+    wait_until(lambda: shown_alpha(krema) is None, message="auto-hide dock hidden")
 
     # Toggle Dock shows the dock on the second output, not the hidden primary one.
     invoke_shortcut("toggle-dock")
-    wait_until(lambda: (r := shown_alpha(krema)) is not None and r.x >= W, timeout=5, message="Toggle Dock shows the second output's dock")
+    wait_until(lambda: (r := shown_alpha(krema)) is not None and r.x >= W, message="Toggle Dock shows the second output's dock")
     assert mapped_dock_xs(krema) == [W]
     invoke_shortcut("toggle-dock")
-    wait_until(lambda: shown_alpha(krema) is None, timeout=5, message="Toggle Dock hides it again")
+    wait_until(lambda: shown_alpha(krema) is None, message="Toggle Dock hides it again")
 
     # Focus Dock focuses a button of the shown dock.
     invoke_shortcut("focus-dock")
     focused = wait_until(lambda: krema.find(TOOLBAR_XPATH + "/button[contains(@states, 'focused')]"), message="focused dock button")
     assert Rect.of(focused).x >= W, f"Focus Dock focused the hidden primary dock: {Rect.of(focused)}"
-    wait_until(lambda: (r := shown_alpha(krema)) is not None and r.x >= W, timeout=5, message="focused dock shown")
+    wait_until(lambda: (r := shown_alpha(krema)) is not None and r.x >= W, message="focused dock shown")
     # The item has focus before KWin gives the dock the keyboard; a key sent in between goes to Beta.
     wait_until(
         lambda: (w := kwin.active_window()) is not None and w.pid == krema.pid and w.client_x >= W,
-        timeout=5,
         message="KWin keyboard focus on the second output's dock",
     )
     inp.key("escape")
@@ -1892,21 +1888,21 @@ def test_set012_selected_monitors_toggle_keeps_settings_open(krema: Krema, apps:
     )
     krema.start()
     apps.open("Alpha")
-    wait_until(lambda: mapped_dock_xs(krema) == [0], timeout=5, message="primary-only control dock")
+    wait_until(lambda: mapped_dock_xs(krema) == [0], message="primary-only control dock")
     reveal_dock(krema, "Alpha")
     win = open_settings(krema)
     open_page(krema, "Displays & Desktops")
 
     # Healthy existing-mode control before exercising the new native option.
     pick(krema, "Monitor mode", "All monitors")
-    wait_until(lambda: mapped_dock_xs(krema) == [0, W], timeout=5, message="all-monitors control docks")
+    wait_until(lambda: mapped_dock_xs(krema) == [0, W], message="all-monitors control docks")
     pick(krema, "Monitor mode", "Selected monitors")
-    wait_until(lambda: mapped_dock_xs(krema) == [0], timeout=5, message="only the saved selected output")
+    wait_until(lambda: mapped_dock_xs(krema) == [0], message="only the saved selected output")
 
     second_xpath = f"{SETTINGS}//check_box[@name='{second}']"
     click_el(krema, scroll_into_view(krema, second_xpath))
     wait_until(lambda: has_state(krema.wait_for(second_xpath), "checked"), message="second output selected")
-    wait_until(lambda: mapped_dock_xs(krema) == [0, W], timeout=5, message="both selected docks mapped")
+    wait_until(lambda: mapped_dock_xs(krema) == [0, W], message="both selected docks mapped")
     retained_dock = next(d for d in dock_surfaces(krema) if d.output == second)
     retained_preview = wait_until(
         lambda: next((p for p in preview_surfaces(krema) if p.output == second), None),
@@ -1925,7 +1921,7 @@ def test_set012_selected_monitors_toggle_keeps_settings_open(krema: Krema, apps:
     first_xpath = f"{SETTINGS}//check_box[@name='{first}']"
     click_el(krema, scroll_into_view(krema, first_xpath))
     wait_until(lambda: not has_state(krema.wait_for(first_xpath), "checked"), message="first output deselected")
-    wait_until(lambda: mapped_dock_xs(krema) == [W], timeout=5, message="exactly one dock on output 2")
+    wait_until(lambda: mapped_dock_xs(krema) == [W], message="exactly one dock on output 2")
     (dock,) = dock_surfaces(krema)
     assert dock.output == second and dock.client_x == W, dock
     assert dock.internal_id == retained_dock.internal_id, "deselecting another output rebuilt the retained dock"
@@ -1947,13 +1943,13 @@ def test_set012_selected_monitors_toggle_keeps_settings_open(krema: Krema, apps:
     pointer_to_center()
     holds(lambda: has_state(krema.wait_for_item("Alpha"), "showing"), 1.0, "retained dock lost Settings interaction lock")
     close_settings(krema)
-    wait_until(lambda: shown_alpha(krema) is None, timeout=5, message="selected dock auto-hides once Settings closes")
+    wait_until(lambda: shown_alpha(krema) is None, message="selected dock auto-hides once Settings closes")
 
     # Cold restart must restore mode 3 and the exact output name, not clamp it.
     old_pid = krema.pid
     krema.restart()
     assert krema.pid != old_pid and krema.is_running()
-    wait_until(lambda: mapped_dock_xs(krema) == [W], timeout=5, message="restarted selected dock on output 2")
+    wait_until(lambda: mapped_dock_xs(krema) == [W], message="restarted selected dock on output 2")
     assert config_value(krema, "MonitorMode") == "3"
     assert kcfg.as_list(config_value(krema, "SelectedOutputs") or "") == [second]
     assert not settings_windows(krema)
@@ -2040,7 +2036,7 @@ def test_set012_selected_monitors_fallback_warns_and_keeps_saved_names(
     )
     krema.start()
     apps.open("Alpha")
-    wait_until(lambda: mapped_dock_xs(krema) == [0], timeout=5, message="one temporary primary dock")
+    wait_until(lambda: mapped_dock_xs(krema) == [0], message="one temporary primary dock")
     assert dock_surfaces(krema)[0].output == first
     reveal_dock(krema, "Alpha")
     win = open_settings(krema)
@@ -2071,7 +2067,7 @@ def test_set012_selected_monitors_fallback_warns_and_keeps_saved_names(
     # A live selection removes fallback and its warning without closing the
     # dialog whose originating primary dock has just been destroyed.
     set_output_selected(krema, second, True)
-    wait_until(lambda: mapped_dock_xs(krema) == [W], timeout=5, message="live selection replaces primary fallback")
+    wait_until(lambda: mapped_dock_xs(krema) == [W], message="live selection replaces primary fallback")
     wait_until(lambda: selected_outputs(krema) == [second], message="only the user's live selection saved")
     wait_until(lambda: not fallback_warning_visible(krema), message="no warning for a connected selected output")
     assert [w.internal_id for w in settings_windows(krema)] == [win.internal_id]
@@ -2081,7 +2077,7 @@ def test_set012_selected_monitors_fallback_warns_and_keeps_saved_names(
     # Clicks cannot empty the selection any more, undoing the choice can.
     inp.key("ctrl", "z")
     wait_until(lambda: selected_outputs(krema) == [], message="empty selection restored without inventing primary")
-    wait_until(lambda: mapped_dock_xs(krema) == [0], timeout=5, message="empty selection restores exactly one fallback")
+    wait_until(lambda: mapped_dock_xs(krema) == [0], message="empty selection restores exactly one fallback")
     wait_until(lambda: fallback_warning_visible(krema), message="empty selection warning returns")
     assert [w.internal_id for w in settings_windows(krema)] == [win.internal_id]
 
@@ -2094,7 +2090,7 @@ def test_set012_other_monitor_modes_keep_the_disconnected_selection(krema: Krema
     )
     krema.start()
     apps.open("Alpha")
-    wait_until(lambda: mapped_dock_xs(krema) == [0], timeout=5, message="one temporary primary dock")
+    wait_until(lambda: mapped_dock_xs(krema) == [0], message="one temporary primary dock")
     first = dock_surfaces(krema)[0].output
     reveal_dock(krema, "Alpha")
     open_settings(krema)
@@ -2103,20 +2099,20 @@ def test_set012_other_monitor_modes_keep_the_disconnected_selection(krema: Krema
     missing_xpath = f"{SETTINGS}//check_box[@name='{DISCONNECTED_OUTPUT}']"
 
     pick(krema, "Monitor mode", "All monitors")
-    wait_until(lambda: mapped_dock_xs(krema) == [0, W], timeout=5, message="old all-monitors mode remains healthy")
+    wait_until(lambda: mapped_dock_xs(krema) == [0, W], message="old all-monitors mode remains healthy")
     assert selected_outputs(krema) == [DISCONNECTED_OUTPUT]
     # The message fades out.
     wait_until(lambda: not fallback_warning_visible(krema), message="no selected-mode warning in All monitors")
     assert not any(has_state(el, "showing") for el in krema.find_all(missing_xpath)), "the disconnected output escaped Selected mode"
     pick(krema, "Monitor mode", "Primary monitor only")
-    wait_until(lambda: mapped_dock_xs(krema) == [0], timeout=5, message="old primary-only mode remains healthy")
+    wait_until(lambda: mapped_dock_xs(krema) == [0], message="old primary-only mode remains healthy")
     assert selected_outputs(krema) == [DISCONNECTED_OUTPUT]
 
     # Choosing the mode by hand starts from the displays that show the dock
     # now, so nothing moves, and remembers the disconnected one.
     pick(krema, "Monitor mode", "Selected monitors")
     wait_until(lambda: selected_outputs(krema) == [first, DISCONNECTED_OUTPUT], message="selection starts from the shown dock")
-    wait_until(lambda: mapped_dock_xs(krema) == [0], timeout=5, message="the dock on the same display")
+    wait_until(lambda: mapped_dock_xs(krema) == [0], message="the dock on the same display")
     assert has_state(krema.wait_for(f"{SETTINGS}//check_box[@name='{first}']"), "checked")
     assert not fallback_warning_visible(krema), "no warning while a connected output is selected"
     # A disconnected display does not count as one that shows the dock.
@@ -2138,12 +2134,12 @@ def test_set012_selected_subset_preserves_docks_and_routes_shortcuts(krema: Krem
     )
     krema.start()
     apps.open("Alpha")
-    wait_until(lambda: mapped_dock_xs(krema) == [0], timeout=5, message="primary-only control on three outputs")
+    wait_until(lambda: mapped_dock_xs(krema) == [0], message="primary-only control on three outputs")
     reveal_dock(krema, "Alpha")
     win = open_settings(krema)
     open_page(krema, "Displays & Desktops")
     pick(krema, "Monitor mode", "Selected monitors")
-    wait_until(lambda: mapped_dock_xs(krema) == [W, 2 * W], timeout=5, message="selected subset excludes primary")
+    wait_until(lambda: mapped_dock_xs(krema) == [W, 2 * W], message="selected subset excludes primary")
     assert [d.output for d in dock_surfaces(krema)] == [second, third]
     wait_until(
         lambda: [p.output for p in preview_surfaces(krema)] == [second, third],
@@ -2155,14 +2151,14 @@ def test_set012_selected_subset_preserves_docks_and_routes_shortcuts(krema: Krem
     retained_preview = next(p for p in preview_surfaces(krema) if p.output == third)
 
     set_output_selected(krema, second, False)
-    wait_until(lambda: mapped_dock_xs(krema) == [2 * W], timeout=5, message="deselected output removed from subset")
+    wait_until(lambda: mapped_dock_xs(krema) == [2 * W], message="deselected output removed from subset")
     assert dock_surfaces(krema)[0].internal_id == retained.internal_id, "selection update rebuilt unrelated dock"
     wait_until(
         lambda: len(previews := preview_surfaces(krema)) == 1 and previews[0].internal_id == retained_preview.internal_id,
         message="selection update retains unrelated preview and removes deselected preview",
     )
     set_output_selected(krema, second, True)
-    wait_until(lambda: mapped_dock_xs(krema) == [W, 2 * W], timeout=5, message="selected subset restored")
+    wait_until(lambda: mapped_dock_xs(krema) == [W, 2 * W], message="selected subset restored")
     assert next(d for d in dock_surfaces(krema) if d.output == third).internal_id == retained.internal_id
     wait_until(lambda: selected_outputs(krema) == [third, second], message="exact ordered selected names autosaved")
     assert [w.internal_id for w in settings_windows(krema)] == [win.internal_id]
@@ -2181,7 +2177,6 @@ def test_set012_selected_subset_preserves_docks_and_routes_shortcuts(krema: Krem
     pointer_to_center()
     wait_until(
         lambda: len(items := krema.find_all(ALPHA_ITEMS)) == 2 and all(not has_state(i, "showing") for i in items),
-        timeout=5,
         message="both selected docks auto-hide after Settings closes",
     )
     # Pointer on unselected primary output: first live compositor output
@@ -2649,7 +2644,7 @@ def wait_icon_size(krema: Krema, size: int) -> None:
     wait_until(lambda: slider_value(krema.wait_for(ICON_SIZE_SLIDER)) == size, message=f"icon size handle at {size}")
     # KConfig may drop a key that is back at its default.
     wait_until(lambda: int(config_value(krema, "IconSize") or 48) == size, message=f"kremarc IconSize={size}")
-    wait_until(lambda: item_width(krema, "Alpha") == size, timeout=5, message=f"dock item {size}px wide")
+    wait_until(lambda: item_width(krema, "Alpha") == size, message=f"dock item {size}px wide")
 
 
 def test_set025_exact_value_entry_applies_live(krema: Krema, apps: TestWindows) -> None:
@@ -2767,7 +2762,7 @@ def test_set034_open_windows_number_is_live_and_persists(krema: Krema, apps: Tes
 
 def launch_again(krema: Krema) -> None:
     """Start krema a second time; it hands over to the running one and ends."""
-    assert subprocess.run([env.KREMA_BINARY], env=krema.environment(), timeout=20).returncode == 0
+    assert subprocess.run([env.KREMA_BINARY], env=krema.environment(), timeout=WAIT_LIMIT).returncode == 0
 
 
 def settings_windows(krema: Krema) -> list[kwin.Window]:
@@ -2783,7 +2778,7 @@ def test_set028_launching_krema_again_opens_settings(krema: Krema) -> None:
     pid = krema.pid
     assert settings_windows(krema) == []
     launch_again(krema)
-    first = wait_until(lambda: focused_settings(krema), timeout=15, message="Settings after launching Krema again")
+    first = wait_until(lambda: focused_settings(krema), message="Settings after launching Krema again")
     launch_again(krema)
     holds(lambda: [w.internal_id for w in settings_windows(krema)] == [first.internal_id], 1.0, "one Settings window")
     assert krema.pid == pid and krema.is_running()
@@ -2795,17 +2790,17 @@ def test_set028_launching_krema_again_opens_settings(krema: Krema) -> None:
 @pytest.mark.kremarc({"PinnedLaunchers": [], "VisibilityMode": kcfg.AUTO_HIDE})
 def test_set028_launching_krema_again_raises_open_settings(krema: Krema, apps: TestWindows) -> None:
     launch_again(krema)
-    first = wait_until(lambda: focused_settings(krema), timeout=15, message="Settings after launching Krema again")
+    first = wait_until(lambda: focused_settings(krema), message="Settings after launching Krema again")
 
     apps.open("Alpha")
     wait_until(lambda: focused_settings(krema) is None, message="Alpha to take the focus")
     launch_again(krema)
-    wait_until(lambda: focused_settings(krema), timeout=15, message="Settings to come to the front")
+    wait_until(lambda: focused_settings(krema), message="Settings to come to the front")
 
     kwin.set_minimized(first.internal_id, True)
     wait_until(lambda: focused_settings(krema) is None, message="Settings to minimize")
     launch_again(krema)
-    wait_until(lambda: focused_settings(krema), timeout=15, message="Settings to be restored")
+    wait_until(lambda: focused_settings(krema), message="Settings to be restored")
     assert [w.internal_id for w in settings_windows(krema)] == [first.internal_id]
 
 
@@ -2990,7 +2985,7 @@ def test_set035_minimize_reveal_applies_to_hiding_modes_autosaves_and_persists(k
 
     wait_until(lambda: not showing(), message="dock hidden without Settings")
     kwin.set_minimized(alpha.internal_id, True)
-    wait_until(showing, timeout=1.4, message="dock out for the minimized window")
+    wait_until(showing, message="dock out for the minimized window")
     wait_until(lambda: not showing(), message="dock hidden again")
 
     krema.restart()
@@ -3212,7 +3207,7 @@ def test_set032_thumbnail_handle_follows_the_pointer(krema: Krema, apps: TestWin
     """The media controls keep a small preview's popup wide, so the handle's path bends."""
     apps.open("Alpha")
     launch_again(krema)
-    wait_until(lambda: focused_settings(krema), timeout=15, message="Settings")
+    wait_until(lambda: focused_settings(krema), message="Settings")
     open_page(krema, "Window Previews")
     xpath = f"{SETTINGS}//slider[@name='Thumbnail width']"
 

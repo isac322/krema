@@ -87,7 +87,6 @@ def _wait_thumbnail_color(krema: Krema, title: str, matches, shot: str) -> Image
 
     return wait_until(
         check,
-        timeout=15,
         interval=0.5,
         message=lambda: f"thumbnail {title!r} to show its live content (match fraction {last}, renegotiated: {renegotiated})",
     )
@@ -265,7 +264,7 @@ def test_prev005_preview_closes_when_pointer_leaves(krema: Krema, apps: TestWind
 
     inp.move(env.SCREEN_WIDTH // 2, 300)  # outside dock and preview input area
 
-    wait_until(lambda: not krema.preview_visible(), timeout=5, message="preview to close after the pointer left")
+    wait_until(lambda: not krema.preview_visible(), message="preview to close after the pointer left")
     popup = krema.preview_popup()
     assert popup is not None, "popup element must stay in the AT-SPI tree"
     assert Rect.of(popup)[2:] == (0, 0)
@@ -284,7 +283,7 @@ def test_prev005_close_on_leave_is_delayed(krema: Krema, apps: TestWindows) -> N
     t0 = time.monotonic()
     inp.move(env.SCREEN_WIDTH // 2, 300)
     assert krema.preview_visible(), "preview closed instantly instead of after the hide delay"
-    wait_until(lambda: not krema.preview_visible(), timeout=10, message="preview to close after the hide delay")
+    wait_until(lambda: not krema.preview_visible(), message="preview to close after the hide delay")
     # PreviewController's hide timer is a default (Qt::CoarseTimer) QTimer,
     # which may fire up to 5% early: 1500 ms can elapse as 1425 ms. t0 is
     # taken before the move, so it never overstates the delay.
@@ -322,7 +321,7 @@ def test_prev005_preview_stays_closed_when_a_task_row_appears_while_leaving(krem
     apps.open("Beta", app_id=env.TEST_APP2_ID)
     krema.wait_for_item("Beta")
     inp.move(env.SCREEN_WIDTH // 2, 20)  # outside dock and preview input area
-    wait_until(lambda: not krema.preview_visible(), timeout=5, message="preview to close after the pointer left")
+    wait_until(lambda: not krema.preview_visible(), message="preview to close after the pointer left")
 
     # Longer than PreviewHoverDelay (2 s) since Beta's row appeared.
     _assert_stays(lambda: not krema.preview_visible(), 3.0, "preview reopened with the pointer away from the dock")
@@ -605,7 +604,6 @@ def test_icon008_preview_without_frames_preserves_raw_artwork(
 
     wait_until(
         contains_fixture,
-        timeout=15,
         interval=0.5,
         message=lambda: (
             "ICON-008 blocked: the minimized preview does not show the static SVG's four-quadrant signature. "
@@ -672,8 +670,8 @@ def test_qa_prev02_popup_geometry_after_a_hidden_first_read(krema: Krema, apps: 
         pass
 
     krema.hover_item(APP)
-    wait_until(lambda: has_state(popup, "showing"), timeout=8, message="preview popup to show on hover")
-    wait_until(lambda: len(krema.thumbnails()) == 2, timeout=8, message="two thumbnails")
+    wait_until(lambda: has_state(popup, "showing"), message="preview popup to show on hover")
+    wait_until(lambda: len(krema.thumbnails()) == 2, message="two thumbnails")
     surface = wait_stable(lambda: krema.surface_rect("preview"), duration=0.3, at_rest=krema.at_rest)
     assert surface is not None, f"preview surface in KWin: {krema.windows()}"
 
@@ -701,7 +699,7 @@ def test_qa_prev02_popup_geometry_after_a_hidden_first_read(krema: Krema, apps: 
     if consumer == "element-origin":
         target = (shown.x + ORIGIN_OFFSET, shown.y + ORIGIN_OFFSET)
         assert shown.contains(*target), f"origin offset {ORIGIN_OFFSET} outside popup {shown}"
-        wait_until(lambda: kwin.cursor_pos() == target, timeout=5,
+        wait_until(lambda: kwin.cursor_pos() == target,
                    message=lambda: f"pointer at {target} in popup {shown} (cursor {kwin.cursor_pos()})")
     krema.screenshot(f"qa-prev02-{consumer}-shown")
 

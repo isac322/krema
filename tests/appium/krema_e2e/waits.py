@@ -19,6 +19,16 @@ KWIN_POLL_INTERVAL = 0.02
 REST_INTERVAL = 0.02
 
 
+#: Only ends a wait for something that never comes. It says nothing about
+#: speed: on a busy machine Krema can take many times longer than usual. The
+#: C++ tests use the same limit (tests/waitlimit.h). pytest ends a test after
+#: 300 s.
+#:
+#: Not for a wait whose length is what the test checks, or that expects
+#: something not to happen: pass those a ``timeout``.
+WAIT_LIMIT = 60.0
+
+
 class WaitTimeout(AssertionError):
     """A wait_until() condition did not become truthy in time.
 
@@ -29,7 +39,7 @@ class WaitTimeout(AssertionError):
 
 def wait_until(
     predicate: Callable[[], T],
-    timeout: float = 10.0,
+    timeout: float = WAIT_LIMIT,
     interval: float = 0.05,
     message: str | Callable[[], str] | None = None,
 ) -> T:
@@ -66,7 +76,7 @@ def wait_until(
 def wait_stable(
     getter: Callable[[], T],
     duration: float = 0.5,
-    timeout: float = 10.0,
+    timeout: float = WAIT_LIMIT,
     interval: float = 0.05,
     *,
     accept: Callable[[T], bool] | None = None,

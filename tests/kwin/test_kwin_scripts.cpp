@@ -11,6 +11,7 @@
 // Must run under run-with-kwin.sh.
 
 #include "../isolatedsession.h"
+#include "../waitlimit.h"
 
 #include "fakepointer.h"
 
@@ -35,7 +36,7 @@
 namespace
 {
 
-constexpr int kTimeoutMs = 10000;
+using krema::test::kTimeoutMs;
 
 template<typename T>
 T scripting(const QString &method, const QVariantList &arguments)

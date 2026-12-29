@@ -7,6 +7,7 @@
 // WAYLAND_DISPLAY for Plasma's task manager module (task model roles).
 
 #include "../isolatedsession.h"
+#include "../waitlimit.h"
 
 #include "models/appmedia.h"
 #include "models/backgroundapps.h"
@@ -48,7 +49,7 @@ using namespace Qt::StringLiterals;
 namespace
 {
 
-constexpr int kTimeoutMs = 10000;
+using krema::test::kTimeoutMs;
 const QString kPath = u"/org/mpris/MediaPlayer2"_s;
 const QString kPlayer = u"org.mpris.MediaPlayer2.Player"_s;
 

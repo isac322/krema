@@ -7,6 +7,7 @@
 // task manager module (task model roles).
 
 #include "../isolatedsession.h"
+#include "../waitlimit.h"
 
 #include "models/dockitemsource.h"
 #include "models/recentapps.h"
@@ -31,6 +32,7 @@ using namespace Qt::StringLiterals;
 
 namespace
 {
+using krema::test::kTimeoutMs;
 
 QString launcher(const QString &app)
 {
@@ -449,14 +451,18 @@ TEST_CASE("An uninstalled app has no item until it is back", "[recent]")
     };
     REQUIRE(QFile::remove(entryPath(u"gone"_s)));
     rebuild();
-    CHECK(QTest::qWaitFor([&] {
-        return f.names() == QStringList{u"A"_s};
-    }));
+    CHECK(QTest::qWaitFor(
+        [&] {
+            return f.names() == QStringList{u"A"_s};
+        },
+        kTimeoutMs));
     REQUIRE(install(u"gone"_s));
     rebuild();
-    CHECK(QTest::qWaitFor([&] {
-        return f.names().size() == 2;
-    }));
+    CHECK(QTest::qWaitFor(
+        [&] {
+            return f.names().size() == 2;
+        },
+        kTimeoutMs));
 }
 
 int main(int argc, char *argv[])

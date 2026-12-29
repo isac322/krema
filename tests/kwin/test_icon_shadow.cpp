@@ -7,6 +7,7 @@
 // Must run under run-with-kwin.sh.
 
 #include "../isolatedsession.h"
+#include "../waitlimit.h"
 
 #include "style/iconshadow.h"
 
@@ -30,6 +31,7 @@ using krema::IconShadowLayer;
 
 namespace
 {
+using krema::test::kTimeoutMs;
 
 // `box` is 60 px wide, 20 px above the ground, under a lamp to its upper left.
 constexpr auto scene = R"(
@@ -111,7 +113,7 @@ struct Scene {
         window.reset(qobject_cast<QQuickWindow *>(component.create()));
         INFO(component.errorString().toStdString());
         REQUIRE(window);
-        REQUIRE(QTest::qWaitForWindowExposed(window.get()));
+        REQUIRE(QTest::qWaitForWindowExposed(window.get(), kTimeoutMs));
         layer = window->property("layer").value<IconShadowLayer *>();
         shadow = window->property("shadow").value<IconShadowItem *>();
         REQUIRE(layer);

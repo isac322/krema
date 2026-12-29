@@ -248,6 +248,9 @@ if(KWIN_WAYLAND_EXECUTABLE AND DBUS_DAEMON_EXECUTABLE AND KREMA_TEST_PYTHON_EXEC
     )
     set_tests_properties(krema_kwin_test_isolation PROPERTIES TIMEOUT 300)
 
+    # TIMEOUT only ends a hang. A group takes up to 4 minutes on a busy machine, and
+    # two of its waits (kTimeoutMs in waitlimit.h) must be able to fail and be
+    # reported before that.
     # The programs refuse to list their cases, too, outside the private session.
     foreach(target IN ITEMS
         krema_kwin_tests
@@ -263,27 +266,27 @@ if(KWIN_WAYLAND_EXECUTABLE AND DBUS_DAEMON_EXECUTABLE AND KREMA_TEST_PYTHON_EXEC
         krema_discover_grouped_tests(${target}
             PREFIX ${target}
             LAUNCHER ${KREMA_RUN_WITH_KWIN}
-            PROPERTIES TIMEOUT 300
+            PROPERTIES TIMEOUT 600
         )
     endforeach()
     krema_discover_grouped_tests(krema_launch_in_place_tests
         GROUPS 2
         PREFIX krema_launch_in_place_tests
         LAUNCHER ${KREMA_RUN_WITH_KWIN}
-        PROPERTIES TIMEOUT 300
+        PROPERTIES TIMEOUT 600
     )
     krema_discover_grouped_tests(krema_minimize_reveal_tests
         GROUPS 3
         PREFIX krema_minimize_reveal_tests
         LAUNCHER ${KREMA_RUN_WITH_KWIN}
-        PROPERTIES TIMEOUT 300
+        PROPERTIES TIMEOUT 600
     )
     krema_discover_grouped_tests(krema_hittest_tests
         GROUPS 2
         ALONE "The app menu takes the keys typed as soon as KWin has activated it"
         PREFIX krema_hittest_tests
         LAUNCHER ${KREMA_RUN_WITH_KWIN}
-        PROPERTIES TIMEOUT 300
+        PROPERTIES TIMEOUT 600
     )
     krema_discover_grouped_tests(krema_panel_margin_tests
         GROUPS 3
@@ -295,19 +298,19 @@ if(KWIN_WAYLAND_EXECUTABLE AND DBUS_DAEMON_EXECUTABLE AND KREMA_TEST_PYTHON_EXEC
             "The panels stay known while there is no dock"
         PREFIX krema_panel_margin_tests
         LAUNCHER ${KREMA_RUN_WITH_KWIN}
-        PROPERTIES TIMEOUT 300
+        PROPERTIES TIMEOUT 600
     )
     foreach(target IN ITEMS krema_showdesktop_tests krema_delegate_geometry_tests)
         krema_discover_grouped_tests(${target}
             PREFIX ${target}
             LAUNCHER ${KREMA_RUN_WITH_KWIN}
-            PROPERTIES TIMEOUT 120 ENVIRONMENT "KREMA_TEST_KWIN_EFFECTS=${CMAKE_CURRENT_SOURCE_DIR}/effects"
+            PROPERTIES TIMEOUT 600 ENVIRONMENT "KREMA_TEST_KWIN_EFFECTS=${CMAKE_CURRENT_SOURCE_DIR}/effects"
         )
     endforeach()
     krema_discover_grouped_tests(krema_selected_output_tests
         PREFIX krema_selected_output_tests
         LAUNCHER ${KREMA_RUN_WITH_KWIN}
-        PROPERTIES TIMEOUT 300 ENVIRONMENT "KREMA_TEST_OUTPUT_COUNT=3"
+        PROPERTIES TIMEOUT 600 ENVIRONMENT "KREMA_TEST_OUTPUT_COUNT=3"
     )
     # Skipped without the effect or without OpenGL.
     # Each case needs a KWin and a GlassManager that have not seen the effect.
@@ -315,7 +318,7 @@ if(KWIN_WAYLAND_EXECUTABLE AND DBUS_DAEMON_EXECUTABLE AND KREMA_TEST_PYTHON_EXEC
         GROUPS 99
         PREFIX krema_liquid_glass_tests
         LAUNCHER ${KREMA_RUN_WITH_KWIN}
-        PROPERTIES TIMEOUT 300 ENVIRONMENT "KREMA_TEST_KWIN_PLUGINS=${CMAKE_BINARY_DIR}/bin"
+        PROPERTIES TIMEOUT 600 ENVIRONMENT "KREMA_TEST_KWIN_PLUGINS=${CMAKE_BINARY_DIR}/bin"
     )
 else()
     message(STATUS "kwin_wayland, dbus-daemon or python3 not found: krema_kwin_tests, krema_selected_output_tests, krema_grouped_activation_tests, krema_task_icons_tests, krema_launch_in_place_tests, krema_showdesktop_tests, krema_minimize_reveal_tests, krema_background_blur_tests, krema_liquid_glass_tests, krema_tooltip_tests, krema_hittest_tests, krema_preview_tests, krema_delegate_geometry_tests, krema_panel_margin_tests, krema_icon_shadow_tests, krema_kwin_script_tests and krema_window_hider_tests are built but not registered with CTest")

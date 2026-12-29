@@ -12,6 +12,7 @@
 // Must run under run-with-kwin.sh.
 
 #include "../isolatedsession.h"
+#include "../waitlimit.h"
 #include "kwineffects.h"
 
 #include "style/backgroundstyle.h"
@@ -32,7 +33,7 @@ using krema::test::blurRequests;
 namespace
 {
 
-constexpr int kTimeoutMs = 10000;
+using krema::test::kTimeoutMs;
 
 bool blurEffect(const QString &method)
 {

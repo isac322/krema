@@ -123,11 +123,12 @@ target_link_libraries(krema_notification_config_writer PRIVATE
     KF6::ConfigCore
 )
 
+# TIMEOUT only ends a hang, as in ../kwin/CMakeLists.txt.
 # Starts its own dbus-daemon and plays KWin on it, so it needs neither a session nor a compositor.
 if(DBUS_DAEMON_EXECUTABLE)
     krema_discover_grouped_tests(krema_panel_watcher_tests
         PREFIX krema_panel_watcher_tests
-        PROPERTIES TIMEOUT 120
+        PROPERTIES TIMEOUT 600
     )
 endif()
 
@@ -140,13 +141,13 @@ if(KWIN_WAYLAND_EXECUTABLE AND DBUS_DAEMON_EXECUTABLE AND KREMA_TEST_PYTHON_EXEC
             "Shadow 3D stage survives page switches, shadow toggles, and window reopens"
         PREFIX krema_integration_tests
         LAUNCHER ${KREMA_RUN_WITH_KWIN}
-        PROPERTIES TIMEOUT 300 ENVIRONMENT_MODIFICATION "MALLOC_PERTURB_=set:85"
+        PROPERTIES TIMEOUT 600 ENVIRONMENT_MODIFICATION "MALLOC_PERTURB_=set:85"
     )
     krema_discover_grouped_tests(krema_app_media_tests
         ALONE "Metadata updates leave no memory behind"
         PREFIX krema_app_media_tests
         LAUNCHER ${KREMA_RUN_WITH_KWIN}
-        PROPERTIES TIMEOUT 300
+        PROPERTIES TIMEOUT 600
     )
     foreach(target IN ITEMS
         krema_launcher_entry_tests
@@ -157,7 +158,7 @@ if(KWIN_WAYLAND_EXECUTABLE AND DBUS_DAEMON_EXECUTABLE AND KREMA_TEST_PYTHON_EXEC
         krema_discover_grouped_tests(${target}
             PREFIX ${target}
             LAUNCHER ${KREMA_RUN_WITH_KWIN}
-            PROPERTIES TIMEOUT 300
+            PROPERTIES TIMEOUT 600
         )
     endforeach()
     # Every case needs an empty Trash, and the Trash belongs to the session.

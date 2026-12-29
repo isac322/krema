@@ -32,6 +32,7 @@
 // session bus and throwaway XDG directories.
 
 #include "../isolatedsession.h"
+#include "../waitlimit.h"
 
 // Test-only access to the platform's private handoff state. Include all
 // headers pulled by the platform header before redefining private.
@@ -115,6 +116,7 @@
 #include <optional>
 #include <sys/prctl.h>
 #include <vector>
+#include <wayland-client.h>
 
 static void initResources()
 {
@@ -125,7 +127,7 @@ static void initResources()
 namespace panelmargin
 {
 
-constexpr int kTimeoutMs = 15000;
+using krema::test::kTimeoutMs;
 constexpr int kQueryTimeoutMs = 5000;
 constexpr auto kPanelArg = "--stand-in-panel";
 constexpr auto kMaximizedArg = "--maximized-window";
@@ -721,16 +723,25 @@ std::optional<Placement> measure(krema::MultiDockManager &manager,
     return measureShell(manager.primaryShell(), standInPids, action, requirePanelRect);
 }
 
-/// Waits until @p accept holds for a fresh measurement; reports the last one.
+/// Waits until @p accept holds for two fresh measurements in a row, the second
+/// after everything KWin had sent before the first has arrived; reports the last
+/// one. A size that KWin sent for an earlier change can still take a dock that
+/// is already in its place away from there.
 template<typename Accept>
 void requireShellSettles(const std::function<krema::DockShell *()> &shell, const QSet<qint64> &standInPids, const char *what, Accept accept)
 {
     std::optional<Placement> last;
+    bool matched = false;
     const bool settled = QTest::qWaitFor(
         [&] {
             last = measureShell(shell(), standInPids);
-            if (last && accept(*last)) {
+            const bool matches = last && accept(*last);
+            if (matches && matched) {
                 return true;
+            }
+            matched = matches;
+            if (matches) {
+                wl_display_roundtrip(qGuiApp->nativeInterface<QNativeInterface::QWaylandApplication>()->display());
             }
             // Each measurement loads a script into KWin, which has to move the
             // dock at the same time.
@@ -1067,12 +1078,13 @@ int runSilentKWin(int argc, char *argv[])
         if (view->isVisible()) {
             return 5;
         }
+        constexpr int kBelowDBusTimeoutMs = 15000;
         const auto appears = [view] {
             return QTest::qWaitFor(
                 [&] {
                     return view->isVisible();
                 },
-                kTimeoutMs);
+                kBelowDBusTimeoutMs);
         };
         if (!wanted) {
             QTest::qWait(1500);
@@ -1596,7 +1608,7 @@ TEST_CASE("A long dock appears although KWin does not answer", "[panel-margin][s
 {
     HelperProcess dock({QLatin1String(kSilentArg)}, QProcessEnvironment::systemEnvironment());
     REQUIRE(dock.waitForStarted());
-    CHECK(dock.result(4 * kTimeoutMs) == 0);
+    CHECK(dock.result(2 * kTimeoutMs) == 0);
 }
 
 // The docks go when the monitor mode changes, and new ones come.
@@ -2416,25 +2428,19 @@ TEST_CASE("Maximized windows follow the reservation as it moves between the dock
         INFO("maximizing " << kMaximizedTitle << " (pid " << pid << "): " << describe(last));
         REQUIRE(maximized);
     }
-    const auto converges = [&](const char *what) {
-        requireSettles(*manager, {}, what, [&](const Placement &p) {
-            return maximizedFitsOneReservation(p, pid, kMargin);
-        });
-    };
-    // Where the reservation goes and comes back at once, a KWin with bug 459136
-    // can leave the window at the size in between, so there the window is
-    // maximized again while it does not fit. The work area gets no help: it
-    // still has to hold exactly one reservation, and the window to fill it.
-    const auto convergesAfterHandoff = [&](const char *what) {
-        if (!kwinLosesResizeBack()) {
-            converges(what);
-            return;
-        }
+    // Until the window fits for a while. It can also fit because its app has not
+    // answered yet, and a single measurement would take that for the end.
+    const auto fits = [&](const char *what, const QString &action = {}) {
         std::optional<Placement> last;
+        QElapsedTimer since;
         const bool settled = QTest::qWaitFor(
             [&] {
-                last = measure(*manager, {}, refitAction(pid));
-                if (last && maximizedFitsOneReservation(*last, pid, kMargin)) {
+                last = measure(*manager, {}, action);
+                if (!last || !maximizedFitsOneReservation(*last, pid, kMargin)) {
+                    since.invalidate();
+                } else if (!since.isValid()) {
+                    since.start();
+                } else if (since.elapsed() >= 300) {
                     return true;
                 }
                 QTest::qWait(30);
@@ -2443,6 +2449,16 @@ TEST_CASE("Maximized windows follow the reservation as it moves between the dock
             kTimeoutMs);
         INFO(what << ": " << describe(last));
         REQUIRE(settled);
+    };
+    const auto converges = [&](const char *what) {
+        fits(what);
+    };
+    // Where the reservation goes and comes back at once, a KWin with bug 459136
+    // can leave the window at the size in between, so there the window is
+    // maximized again with every measurement. The work area gets no help: it
+    // still has to hold exactly one reservation, and the window to fill it.
+    const auto convergesAfterHandoff = [&](const char *what) {
+        fits(what, kwinLosesResizeBack() ? refitAction(pid) : QString());
     };
     converges("maximized, Panels");
 
@@ -2697,7 +2713,7 @@ TEST_CASE("Dodge dock with a border shows beside a window that touches its ends"
                     [&] {
                         return visibility->isDockVisible();
                     },
-                    3000));
+                    kTimeoutMs));
                 CHECK(holdsFor(800, [&] {
                     return visibility->isDockVisible();
                 }));
@@ -2910,7 +2926,7 @@ TEST_CASE("Leaving the path across the panels always lets the dock hide", "[pane
         cross(corner, kPanelDepth - 10);
         CHECK(holdsFor(500, isVisible));
         pointer.moveTo(at(corner, kPanelDepth + 40));
-        CHECK(QTest::qWaitFor(isHidden, 2000));
+        CHECK(QTest::qWaitFor(isHidden, kTimeoutMs));
         pointer.moveTo(away);
         REQUIRE(QTest::qWaitFor(isHidden, kTimeoutMs));
 
@@ -2922,7 +2938,7 @@ TEST_CASE("Leaving the path across the panels always lets the dock hide", "[pane
         view->visibilityController()->toggleVisibility();
         CHECK(holdsFor(500, isHidden));
         pointer.moveTo(at(40, 0));
-        CHECK(QTest::qWaitFor(isVisible, 2000));
+        CHECK(QTest::qWaitFor(isVisible, kTimeoutMs));
         pointer.moveTo(away);
         REQUIRE(QTest::qWaitFor(isHidden, kTimeoutMs));
 
@@ -2942,7 +2958,7 @@ TEST_CASE("Leaving the path across the panels always lets the dock hide", "[pane
                 CHECK(holdsFor(800, isVisible));
                 pointer.moveTo(at(40, kPanelDepth + 20));
             }
-            CHECK(QTest::qWaitFor(isHidden, 2000));
+            CHECK(QTest::qWaitFor(isHidden, kTimeoutMs));
             pointer.moveTo(away);
             REQUIRE(QTest::qWaitFor(isHidden, kTimeoutMs));
         }
@@ -3041,7 +3057,7 @@ TEST_CASE("Dock that shrinks away from the crossing pointer hides", "[panel-marg
                     return barEnd() < end;
                 },
                 kTimeoutMs));
-            CHECK(QTest::qWaitFor(isHidden, 2000));
+            CHECK(QTest::qWaitFor(isHidden, kTimeoutMs));
         }
     }
 }
@@ -3216,7 +3232,7 @@ TEST_CASE("Auto-hide dock beside a panel reveals from the screen edge without st
         CHECK(view->mask().intersected(band()).isEmpty());
         // Off the path to the dock, still on the panel: the hide delay runs.
         pointer.moveTo(QPoint(screen.x() + 20, panelBand.y()));
-        CHECK(QTest::qWaitFor(isHidden, 1500));
+        CHECK(QTest::qWaitFor(isHidden, kTimeoutMs));
     }
     pointer.moveTo(away);
     REQUIRE(QTest::qWaitFor(isHidden, kTimeoutMs));

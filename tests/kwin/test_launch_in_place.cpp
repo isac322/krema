@@ -10,6 +10,7 @@
 // Must run under run-with-kwin.sh.
 
 #include "../isolatedsession.h"
+#include "../waitlimit.h"
 
 #include "fakepointer.h"
 #include "models/dockmodel.h"
@@ -62,8 +63,7 @@
 namespace
 {
 
-
-constexpr int kTimeoutMs = 15000;
+using krema::test::kTimeoutMs;
 // WaylandStartupTasksModel's unchanged default startup-feedback lifetime.
 constexpr int kStartupFeedbackLifetimeMs = 5000;
 QMainWindow *g_launcherSurface = nullptr;
@@ -1867,9 +1867,11 @@ TEST_CASE("A closed app keeps its place and gives it to its next window", "[laun
         configure(separate);
         model().setPinnedLaunchers({launcher(kAppIds[0])});
         // The apps of the round before have quit.
-        REQUIRE(QTest::qWaitFor([] {
-            return windowRows() == 0;
-        }));
+        REQUIRE(QTest::qWaitFor(
+            [] {
+                return windowRows() == 0;
+            },
+            kTimeoutMs));
         model().recentApps()->setApps({});
         REQUIRE(awaitOrder(QStringLiteral("A")));
 
@@ -1913,9 +1915,11 @@ TEST_CASE("A closed app keeps its place and gives it to its next window", "[laun
 
         // The pinned app starts and stays in front.
         REQUIRE(children.start(kAppIds[0]));
-        REQUIRE(QTest::qWaitFor([] {
-            return windowRows() == 4;
-        }));
+        REQUIRE(QTest::qWaitFor(
+            [] {
+                return windowRows() == 4;
+            },
+            kTimeoutMs));
         CHECK(awaitOrder(QStringLiteral("Avb(u)c")));
 
         // Dropped on the pinned app it is pinned there.
@@ -1961,9 +1965,11 @@ TEST_CASE("Closed apps are pinned while the task model hides their launchers for
     // Before Plasma 6.7 a running pinned app is enough for that, inside
     // syncLaunchers(). Later versions need help at the same point.
     REQUIRE(children.start(kAppIds[0]));
-    REQUIRE(QTest::qWaitFor([] {
-        return windowRows() == 1;
-    }));
+    REQUIRE(QTest::qWaitFor(
+        [] {
+            return windowRows() == 1;
+        },
+        kTimeoutMs));
     model().recentApps()->setApps({launcher(u), launcher(v)});
     model().recentApps()->setEnabled(true);
     REQUIRE(awaitOrder(QStringLiteral("AB(u)(v)")));
@@ -2118,9 +2124,11 @@ TEST_CASE("Closed apps take no place but their own", "[launch-in-place][recent]"
     Children children;
     for (const QString &app : {u, v, kAppIds[0]}) {
         REQUIRE(children.start(app));
-        REQUIRE(QTest::qWaitFor([&app] {
-            return dockOrder().endsWith(app.right(1));
-        }));
+        REQUIRE(QTest::qWaitFor(
+            [&app] {
+                return dockOrder().endsWith(app.right(1));
+            },
+            kTimeoutMs));
     }
     REQUIRE(awaitOrder(QStringLiteral("BCuva")));
     children.close(0);

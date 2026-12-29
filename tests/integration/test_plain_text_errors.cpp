@@ -4,6 +4,7 @@
 // Errors of Trash jobs carry file names, which anyone can choose.
 
 #include "../isolatedsession.h"
+#include "../waitlimit.h"
 
 #include "utils/plaintexterrors.h"
 
@@ -37,6 +38,7 @@ public Q_SLOTS:
 
 namespace
 {
+using krema::test::kTimeoutMs;
 class FailingJob : public KJob
 {
 public:
@@ -60,9 +62,11 @@ TEST_CASE("A file name in an error notification is no markup", "[trash][notifica
     job->setUiDelegate(new krema::PlainTextErrors);
     job->start();
 
-    REQUIRE(QTest::qWaitFor([&] {
-        return !server.bodies.isEmpty();
-    }));
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            return !server.bodies.isEmpty();
+        },
+        kTimeoutMs));
     CHECK(server.bodies.size() == 1);
     CHECK(server.bodies.first().contains(QLatin1String("/home/me/&lt;a href=&quot;x&quot;&gt;Report&lt;/a&gt; &amp; more")));
     CHECK_FALSE(server.bodies.first().contains(QLatin1Char('<')));

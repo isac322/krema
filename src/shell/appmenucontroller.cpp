@@ -25,6 +25,8 @@
 #include <QQuickItem>
 #include <QQuickView>
 #include <QScreen>
+#include <qpa/qplatformwindow.h>
+#include <qpa/qwindowsysteminterface.h>
 
 Q_LOGGING_CATEGORY(lcAppMenu, "krema.shell.appmenu", QtInfoMsg)
 
@@ -362,6 +364,11 @@ void AppMenuController::awaitFocusReturn()
         this,
         [this]() {
             afterCompositorCaughtUp(this, [this]() {
+                // QtWayland loses this change if Qt has not handled the one before
+                // it yet: the menu has the keyboard, but Qt has no focus window.
+                if (const auto *surface = m_view->handle(); surface && surface->isActive() && !m_view->isActive()) {
+                    QWindowSystemInterface::handleFocusWindowChanged<QWindowSystemInterface::SynchronousDelivery>(m_view.get());
+                }
                 --m_focusReturns;
                 closeIfFocusLost();
             });

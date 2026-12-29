@@ -49,6 +49,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Fixed files and folders sometimes missing from the Trash after they were moved there, by Krema or another program, so that they could not be restored; it happened mostly with very large folders (#248)
 - Fixed a rare crash, mostly while a Settings page opened, on systems with a Qt older than 6.10.3 (#271)
 - Fixed Krema sometimes quitting when the screen was unlocked or a monitor changed while the system was busy, on systems with Qt 6.8 or 6.9 (#293)
+- Fixed the app menu sometimes closing by itself after you chose an entry of its right-click menu, such as "Pin to Dock", while the system was busy (#300)
 - Fixed a dock that could end up too thick and away from its place after it was moved to another screen edge
 
 ## [0.15.0] - 2026-12-27

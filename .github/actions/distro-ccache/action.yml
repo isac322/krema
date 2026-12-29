@@ -57,8 +57,10 @@ runs:
         tests/distro/build-package.sh "$TARGET" "$RUNNER_TEMP/packages"
         echo "built=true" >>"$GITHUB_OUTPUT"
 
+    # Saving is an optimisation: it never fails the job.
     - name: Save ccache
       if: steps.build.outputs.built == 'true'
+      continue-on-error: true
       uses: actions/cache/save@v6
       with:
         path: ${{ runner.temp }}/ccache

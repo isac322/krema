@@ -28,7 +28,7 @@ Item {
         name: "DockItemZoom"
         when: windowShown
 
-        // Gaussian spread as a multiple of the icon size (krema::kDefaultZoomSigmaFactor).
+        // Gaussian spread as a multiple of the icon size (krema::kDefaultZoomSpread).
         readonly property real sigmaFactor: 1.2
 
         Component {

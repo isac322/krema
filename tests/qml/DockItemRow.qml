@@ -58,7 +58,8 @@ Item {
         -1, 0,
         0, row.width,
         1.0 + (DockSettings.maxZoomFactor - 1.0) * zoomAmount,
-        zoomStyle, DockSettings.zoomSpreadFactor,
+        zoomStyle, DockSettings.zoomSpreadFactor, DockSettings.zoomShape,
+        DockSettings.zoomCurve,
         zoomAmount > 0,
         zoomCursor, -Infinity, Infinity)
 

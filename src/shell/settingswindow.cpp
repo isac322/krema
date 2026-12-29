@@ -855,6 +855,8 @@ QVariantMap SettingsWindow::zoomLayout(int count,
                                        qreal maxZoomFactor,
                                        int style,
                                        qreal spread,
+                                       int shape,
+                                       const QList<int> &points,
                                        bool active,
                                        qreal cursor,
                                        qreal minEdge,
@@ -873,12 +875,124 @@ QVariantMap SettingsWindow::zoomLayout(int count,
                              maxZoomFactor,
                              style,
                              spread,
+                             shape,
+                             points,
                              active,
                              cursor,
                              minEdge,
                              maxEdge,
                              endBoundary,
                              endGap);
+}
+
+void SettingsWindow::endStep()
+{
+    m_history->endStep();
+}
+
+qreal SettingsWindow::zoomCurveHeight(qreal distance, int shape, const QList<int> &points) const
+{
+    return zoomCurveFor(shape, points).height(distance);
+}
+
+QList<qreal> SettingsWindow::zoomCurveHeights(qreal end, int steps, int shape, const QList<int> &points) const
+{
+    const ZoomCurve &curve = zoomCurveFor(shape, points);
+    QList<qreal> heights;
+    heights.reserve(steps + 1);
+    for (int i = 0; i <= steps; ++i) {
+        heights.append(curve.height(end * i / steps));
+    }
+    return heights;
+}
+
+qreal SettingsWindow::zoomCurveDistance(qreal height, int shape, const QList<int> &points) const
+{
+    return zoomCurveFor(shape, points).distanceAt(height);
+}
+
+namespace
+{
+
+/// SettingsWindow::zoomCurveReach() of one curve.
+class CurveReach
+{
+public:
+    CurveReach(const ZoomCurve &curve, qreal iconSize, qreal spacing, qreal maxZoomFactor, int style, qreal spread)
+        : m_curve(curve)
+        , m_width(curve.widthFor(spread, iconSize, spacing))
+        , m_push(style == static_cast<int>(ZoomStyle::InPlace) ? 0.0 : (maxZoomFactor - 1.0) * iconSize / (iconSize + spacing) * curve.sideArea())
+    {
+    }
+
+    [[nodiscard]] qreal at(qreal distance) const
+    {
+        return m_width * (distance + m_push * m_curve.areaShare(distance));
+    }
+
+private:
+    const ZoomCurve &m_curve;
+    qreal m_width;
+    qreal m_push;
+};
+
+} // namespace
+
+qreal SettingsWindow::zoomCurveReach(qreal distance,
+                                     qreal iconSize,
+                                     qreal spacing,
+                                     qreal maxZoomFactor,
+                                     int style,
+                                     qreal spread,
+                                     int shape,
+                                     const QList<int> &points) const
+{
+    return CurveReach(zoomCurveFor(shape, points), iconSize, spacing, maxZoomFactor, style, spread).at(distance);
+}
+
+qreal SettingsWindow::zoomCurveDepth(qreal reach,
+                                     qreal iconSize,
+                                     qreal spacing,
+                                     qreal maxZoomFactor,
+                                     int style,
+                                     qreal spread,
+                                     int shape,
+                                     const QList<int> &points) const
+{
+    const CurveReach curve(zoomCurveFor(shape, points), iconSize, spacing, maxZoomFactor, style, spread);
+    qreal low = 0.0;
+    qreal high = 8.0;
+    for (int i = 0; i < 24; ++i) {
+        const qreal middle = (low + high) / 2.0;
+        (curve.at(middle) < reach ? low : high) = middle;
+    }
+    return low;
+}
+
+QList<QPointF> SettingsWindow::zoomCurveSide(qreal end,
+                                             int steps,
+                                             qreal iconSize,
+                                             qreal spacing,
+                                             qreal maxZoomFactor,
+                                             int style,
+                                             qreal spread,
+                                             int shape,
+                                             const QList<int> &points) const
+{
+    const ZoomCurve &curve = zoomCurveFor(shape, points);
+    const CurveReach reach(curve, iconSize, spacing, maxZoomFactor, style, spread);
+    QList<QPointF> side;
+    side.reserve(steps + 1);
+    for (int i = 0; i <= steps; ++i) {
+        const qreal distance = end * i / steps;
+        side.append(QPointF(reach.at(distance), curve.height(distance)));
+    }
+    return side;
+}
+
+QList<int> SettingsWindow::fittedZoomPoints(int shape, qreal iconSize, qreal spacing) const
+{
+    return zoomCurvePercent(zoomCurveFor(shape, {}).fittedPoints(iconSize, spacing));
 }
 
 void SettingsWindow::show()

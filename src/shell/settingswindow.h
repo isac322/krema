@@ -8,6 +8,7 @@
 #include <QColor>
 #include <QList>
 #include <QObject>
+#include <QPointF>
 #include <QPointer>
 #include <QSize>
 #include <QSizeF>
@@ -176,8 +177,8 @@ public:
     /// Zoom layout for settings previews (MiniDock), identical to
     /// DockView::zoomLayout (see krema::computeDockZoom).
     /// @p style is a krema::ZoomStyle int (0=Parabolic, 1=InPlace);
-    /// unknown values fall back to Parabolic. @p spread is the Gaussian width
-    /// of the zoom curve in icon sizes. @p boundary is the first item
+    /// unknown values fall back to Parabolic. @p spread, @p shape and
+    /// @p points are the zoom curve, see zoomCurveFor(). @p boundary is the first item
     /// in the second zone, or -1 when no separator is present. @p boundaryGap
     /// is the fixed extra primary-axis gap inserted before it, and @p endGap that
     /// before @p endBoundary, for a second divider.
@@ -196,12 +197,38 @@ public:
                                        qreal maxZoomFactor,
                                        int style,
                                        qreal spread,
+                                       int shape,
+                                       const QList<int> &points,
                                        bool active,
                                        qreal cursor,
                                        qreal minEdge,
                                        qreal maxEdge,
                                        int endBoundary = -1,
                                        qreal endGap = 0.0) const;
+
+    /// What changed last is an undo step of its own.
+    Q_INVOKABLE void endStep();
+
+    /// The zoom curve for pictures of it, see krema::ZoomCurve and
+    /// krema::zoomCurveFor(). Distances from the pointer count in widths.
+    Q_INVOKABLE qreal zoomCurveHeight(qreal distance, int shape, const QList<int> &points) const;
+    /// Heights at @p steps + 1 even distances from 0 to @p end.
+    Q_INVOKABLE QList<qreal> zoomCurveHeights(qreal end, int steps, int shape, const QList<int> &points) const;
+    /// Where the curve has fallen to @p height.
+    Q_INVOKABLE qreal zoomCurveDistance(qreal height, int shape, const QList<int> &points) const;
+    /// How many pixels from the pointer the zoomed dock shows what rests at
+    /// @p distance: neighbours that move aside stretch the curve.
+    Q_INVOKABLE qreal
+    zoomCurveReach(qreal distance, qreal iconSize, qreal spacing, qreal maxZoomFactor, int style, qreal spread, int shape, const QList<int> &points) const;
+    /// Inverse of zoomCurveReach().
+    Q_INVOKABLE qreal
+    zoomCurveDepth(qreal reach, qreal iconSize, qreal spacing, qreal maxZoomFactor, int style, qreal spread, int shape, const QList<int> &points) const;
+    /// One side of the curve over the zoomed dock at @p steps + 1 even distances
+    /// from 0 to @p end: x is zoomCurveReach(), y the height.
+    Q_INVOKABLE QList<QPointF>
+    zoomCurveSide(qreal end, int steps, qreal iconSize, qreal spacing, qreal maxZoomFactor, int style, qreal spread, int shape, const QList<int> &points) const;
+    /// The control points of the Custom curve that comes closest to a shape.
+    Q_INVOKABLE QList<int> fittedZoomPoints(int shape, qreal iconSize, qreal spacing) const;
 
 Q_SIGNALS:
     void visibleChanged(bool visible);

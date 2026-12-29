@@ -376,7 +376,8 @@ void DockView::updateMaterialPlace()
     }
     place.depth = krema::panelBarHeight(iconSize(), s_padding, std::max(m_surfaceFloatingPadding, 0));
     if (m_settings->zoomStyle() == static_cast<int>(ZoomStyle::Parabolic)) {
-        place.growth = maxZoomGrowth(iconSize(), maxZoomFactor(), m_settings->zoomSpreadFactor());
+        const ZoomCurve &curve = zoomCurveFor(m_settings->zoomShape(), m_settings->zoomCurve());
+        place.growth = maxZoomGrowth(iconSize(), maxZoomFactor(), m_settings->zoomSpreadFactor(), curve);
     }
     m_material->setPlace(place);
 }
@@ -850,6 +851,8 @@ QVariantMap DockView::zoomLayout(int count,
                                  qreal maxZoomFactor,
                                  int style,
                                  qreal spread,
+                                 int shape,
+                                 const QList<int> &points,
                                  bool active,
                                  qreal cursor,
                                  qreal minEdge,
@@ -868,6 +871,8 @@ QVariantMap DockView::zoomLayout(int count,
                              maxZoomFactor,
                              style,
                              spread,
+                             shape,
+                             points,
                              active,
                              cursor,
                              minEdge,

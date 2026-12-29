@@ -60,15 +60,37 @@ TEST_CASE("The material has room for every zoom of the panel", "[material]")
     constexpr int kSpacing = 6;
     for (const double zoom : {1.0, 1.2, 1.6, 2.0, 3.0}) {
         for (const double spread : {0.6, 1.2, 2.4}) {
-            const int room = krema::maxZoomGrowth(kIcon, zoom, spread);
-            for (const int count : {1, 4, 25}) {
-                const double end = count * (kIcon + kSpacing) - kSpacing;
-                for (double cursor = -kIcon; cursor <= end + kIcon; cursor += 3) {
-                    const auto layout = krema::
-                        computeDockZoom(count, 0, kIcon, kSpacing, -1, 0, -8, end + 8, zoom, krema::ZoomStyle::Parabolic, true, cursor, -1e6, 1e6, spread);
-                    CAPTURE(zoom, spread, count, cursor, room);
-                    CHECK(layout.leadingGrowth <= room);
-                    CHECK(layout.trailingGrowth <= room);
+            const krema::ZoomCurve curves[] = {krema::ZoomCurve(),
+                                               krema::ZoomCurve(krema::ZoomCurve::Shape::Dome),
+                                               krema::ZoomCurve(krema::ZoomCurve::Shape::Straight),
+                                               krema::ZoomCurve(krema::ZoomCurve::Points{1.0, 1.0, 1.0, 1.0}),
+                                               krema::ZoomCurve(krema::ZoomCurve::Points{0.0, 0.0, 0.0, 0.0})};
+            for (const krema::ZoomCurve &curve : curves) {
+                const int room = krema::maxZoomGrowth(kIcon, zoom, spread, curve);
+                for (const int count : {1, 4, 25}) {
+                    const double end = count * (kIcon + kSpacing) - kSpacing;
+                    for (double cursor = -kIcon; cursor <= end + kIcon; cursor += 3) {
+                        const auto layout = krema::computeDockZoom(count,
+                                                                   0,
+                                                                   kIcon,
+                                                                   kSpacing,
+                                                                   -1,
+                                                                   0,
+                                                                   -8,
+                                                                   end + 8,
+                                                                   zoom,
+                                                                   krema::ZoomStyle::Parabolic,
+                                                                   true,
+                                                                   cursor,
+                                                                   -1e6,
+                                                                   1e6,
+                                                                   spread,
+                                                                   {},
+                                                                   curve);
+                        CAPTURE(zoom, spread, count, cursor, room);
+                        CHECK(layout.leadingGrowth <= room);
+                        CHECK(layout.trailingGrowth <= room);
+                    }
                 }
             }
         }

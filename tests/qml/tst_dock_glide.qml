@@ -422,6 +422,21 @@ Item {
             compare(mini.hovered, true)
         }
 
+        // The dock ends where it is drawn, also in a small picture of it.
+        function test_miniDockEndsWhereItsPoseEnds() {
+            let comp = Qt.createComponent(Qt.resolvedUrl("../../src/qml/settings/MiniDock.qml"))
+            let mini = createTemporaryObject(comp, stage, { hoveredIndex: 2, posesZoomed: true, unit: 0.5, maxZoomFactor: 3 })
+            verify(mini)
+            tryCompare(mini, "zoomAmount", 1)
+            const end = mini.x + mini.panelItem.x
+            verify(end < mini.x - 10, "the pose does not reach past the resting panel")
+            const y = mini.y + mini.height / 2
+            mouseMove(stage, end + 2, y)
+            compare(mini.hovered, true)
+            mouseMove(stage, end - 4, y)
+            compare(mini.hovered, false)
+        }
+
         Component {
             id: cursorSpyComponent
             SignalSpy { signalName: "zoomCursorChanged" }

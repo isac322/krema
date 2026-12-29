@@ -361,7 +361,7 @@ initial and post-close Settings opens use the keyboard path described above.
 
 **Precondition:** Settings dialog open, Size & Zoom page. Dock visible with multiple items. Zoom factor > 1.0.
 **Steps:**
-1. Find the "Zoom style" group in the AT-SPI tree
+1. Open "Fine-tune the curve" and find the "Making room" group in the AT-SPI tree
 2. Verify it holds exactly two radio cards, "Parabolic - neighbors move aside" and "In place - icons overlap", and "Parabolic - neighbors move aside" is checked by default
 3. Move the pointer to a middle dock item, wait 200ms, take a screenshot — neighbours are pushed aside and the dock background grows
 4. Click the "In place - icons overlap" card, wait 500ms
@@ -369,7 +369,7 @@ initial and post-close Settings opens use the keyboard path described above.
 6. Screenshot and AT-SPI bounding boxes — icons magnify in place without moving; bounding-box centres unchanged, magnified icons may overlap
 7. Check `~/.config/kremarc` (or the cards after reopening Settings) — `ZoomStyle=1` persisted
 8. Click the "Parabolic - neighbors move aside" card, verify `ZoomStyle=0` persisted (or the key is removed as the default)
-9. Set the "Zoom factor" handle to 1.0 — verify the zoom style cards and the "Zoom animation" controls become disabled
+9. Set the "Zoom factor" handle to 1.0 — verify these cards and the "Zoom animation" controls become disabled
 10. Restore zoom factor > 1.0
 
 **Expected:**
@@ -377,7 +377,7 @@ initial and post-close Settings opens use the keyboard path described above.
 - "In place - icons overlap" restores in-place zoom: icons scale in place (positions unchanged, overlap allowed)
 - "Parabolic - neighbors move aside" pushes neighbours aside and grows the dock background
 - Setting persists to `kremarc` as `ZoomStyle` (0 = Parabolic, 1 = In place)
-- Zoom style cards and "Zoom animation" controls are disabled while zoom factor is 1.0 (no zoom to lay out); the selected zoom animation preset is preserved
+- The cards and "Zoom animation" controls are disabled while zoom factor is 1.0 (no zoom to lay out); the selected zoom animation preset is preserved
 
 **Verification:** AT-SPI (card checked/enabled state, item bounding-box centres), screenshot (Parabolic vs In place zoom), kremarc (`ZoomStyle` key)
 **Automated:** tests/appium/test_06_settings.py::test_set010_zoom_style_cards_switch_zoom_live_and_persists
@@ -1185,15 +1185,17 @@ rendering, and accessible tooltip descriptions.
 1. Drag the "Icon size" handle outwards through several values and release it.
 2. Press Ctrl+Z.
 3. Press Ctrl+Shift+Z.
+4. Drag the handle again and quit Krema (SIGTERM) before letting go.
 
 **Expected:**
 - The dock follows the drag, and "Undo" becomes enabled
 - One Ctrl+Z restores 48 px and leaves nothing to undo
 - One Ctrl+Shift+Z restores the dragged size and leaves nothing to redo
-- The handle, `kremarc`, and the dock agree after every step
+- The handle, `kremarc`, and the dock agree after every step. A drag is saved when the value rests or the button is let go, not at each of its steps
+- Step 4: `kremarc` has the size the drag had reached
 
 **Verification:** AT-SPI (handle value, button states, dock item width), `kremarc` (`IconSize`)
-**Automated:** `tests/appium/test_06_settings.py::test_set026_stage_drag_is_one_undo_step`; `tests/unit/test_settings_history.cpp` covers the history itself.
+**Automated:** `tests/appium/test_06_settings.py::test_set026_stage_drag_is_one_undo_step`, `test_set026_quitting_during_a_drag_keeps_its_value`; `tests/unit/test_settings_history.cpp` covers the history itself, `tests/integration/test_settings_lifecycle.cpp` the other ways a drag can end.
 
 ---
 
@@ -1664,3 +1666,31 @@ rest are manual checks; see
 - Steps 9 and 10: your own entries stay
 
 **Automated:** `tests/appium/test_06_settings.py::test_set039_right_click_menu_is_arranged_on_the_stage`; `tests/qml/tst_settings_menu.qml`; `tests/unit/test_menu_layout.cpp`
+
+## TC SET-040: Zoom Presets and a Curve of Your Own
+
+**Precondition:** Default configuration, at least five dock items, Settings open on Size & Zoom.
+
+**Steps:**
+1. Hover the dock with "Krema", "Like macOS" and "One at a time" chosen in turn. Press Ctrl+Z after the last.
+2. Point at each preset card.
+3. Open "Fine-tune the curve" and choose Bell, Dome, Straight and Custom.
+4. Drag the outer point above the inner one, and both into every corner. Press Escape during a drag. Press Ctrl+Z, then Ctrl+Shift+Z.
+5. Focus a point and use the arrow keys, Home and End. Open Exact Values.
+6. Choose "Krema", then "Custom" again. Restart Krema and open the page.
+7. Fold the area, then search for "bezier" and for "making room".
+8. Pull the curve on the stage, then use the Spread track.
+9. Press Restore Defaults.
+
+**Expected:**
+- Step 1: the presets look clearly different on the dock; zoom factor, icon size and spacing stay. A preset is one undo step, and the area stays folded
+- Step 2: the zoom runs along the icons of the card once, not with animations turned off
+- Step 3: every shape reaches equally far, and the neighbors get different sizes; the first Custom curve looks like the shape that was chosen before. No preset is checked while the values match none, and "Your own" stands beside the title
+- Step 4: the other side of the curve, the stage and the dock follow. The curve never rises away from the pointer: the other point is taken along. A drag is one undo step; Escape takes it back
+- Step 5: Left and Right change the distance, Up and Down the size. Exact Values lists the four numbers while Custom is chosen
+- Step 6: the points are as they were left; the area is open, because no preset matches
+- Step 7: the area opens and the control is marked
+- Step 8: both change the same value
+- Step 9: "Krema" is checked
+
+**Automated:** `tests/appium/test_06_settings.py::test_set040_zoom_presets_and_a_curve_of_your_own`; `tests/unit/test_zoom_calculator.cpp`; `tests/unit/test_settings_migration.cpp`; `tests/integration/test_settings_lifecycle.cpp` ("The fine-tuning of the zoom unfolds when something in it matters")

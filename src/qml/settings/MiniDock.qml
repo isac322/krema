@@ -45,6 +45,9 @@ Item {
     /// 0 Parabolic, 1 In place.
     property int zoomStyle: DockSettings.zoomStyle
     property real zoomSpreadFactor: DockSettings.zoomSpreadFactor
+    /// 0 Bell, 1 Dome, 2 Straight, 3 Custom, with its control points (percent).
+    property int zoomShape: DockSettings.zoomShape
+    property list<int> zoomPoints: DockSettings.zoomCurve
     property real iconScale: DockSettings.iconScale
     property bool iconNormalization: DockSettings.iconNormalization
     /// Radius of an outline around the panel, in real pixels. Liquid Glass
@@ -337,7 +340,10 @@ Item {
     }
     /// The dividers' space in front of an icon; part of one between two icons.
     function zoneGapsBefore(slot) {
-        return _gaps.reduce((sum, gap) => sum + gap.extra * unit * Math.max(0, Math.min(1, slot - gap.boundary + 1)), 0)
+        return _gapsBefore(slot) * unit
+    }
+    function _gapsBefore(slot) {
+        return _gaps.reduce((sum, gap) => sum + gap.extra * Math.max(0, Math.min(1, slot - gap.boundary + 1)), 0)
     }
     // Inverse of _positionOf(); a divider's gap lies between two slots.
     function _slotAt(position) {
@@ -369,18 +375,24 @@ Item {
     // (0 = leading edge of the first icon; the panel's rest edges are the
     // background bounds). The growth is split between both ends, so far
     // icons and the background edges stay still while the pointer moves.
-    readonly property var zoomLayout: _layoutAt(cursor, zoomAmount)
-    function _layoutAt(position, amount) {
+    //
+    // In real pixels: a layout scales with its sizes, so `unit` needs no new
+    // one. A stage that rescales while it is dragged changes it all the time.
+    readonly property var zoomLayout: _layoutAt(cursorSlot, zoomAmount)
+    function _layoutAt(slot, amount) {
+        const content = count * iconSize + Math.max(0, count - 1) * iconSpacing + _gaps.reduce((sum, gap) => sum + gap.extra, 0)
+        const start = (restLengthReal - content) / 2
+        const cursor = slot * (iconSize + iconSpacing) + iconSize / 2 + _gapsBefore(slot)
         return SettingsWindow.zoomLayout(
             count, 0,
-            iconPx, gapPx,
-            _gaps[0]?.boundary ?? -1, (_gaps[0]?.extra ?? 0) * unit,
-            -restStart, restContentLength + restStart,
+            iconSize, iconSpacing,
+            _gaps[0]?.boundary ?? -1, _gaps[0]?.extra ?? 0,
+            -start, content + start,
             1.0 + (maxZoomFactor - 1.0) * amount,
-            zoomStyle, zoomSpreadFactor,
+            zoomStyle, zoomSpreadFactor, zoomShape, zoomShape === 3 ? zoomPoints : [],
             amount > 0,
-            position, -Infinity, Infinity,
-            _gaps[1]?.boundary ?? -1, (_gaps[1]?.extra ?? 0) * unit)
+            cursor, -Infinity, Infinity,
+            _gaps[1]?.boundary ?? -1, _gaps[1]?.extra ?? 0)
     }
 
     SequentialAnimation {
@@ -509,8 +521,8 @@ Item {
 
         // Rests on the panel extent and grows by the zoom layout's growth
         // on each side (Parabolic only; In place never grows it).
-        readonly property real leadingGrowth: dock.zoomLayout.leadingGrowth ?? 0
-        readonly property real trailingGrowth: dock.zoomLayout.trailingGrowth ?? 0
+        readonly property real leadingGrowth: (dock.zoomLayout.leadingGrowth ?? 0) * dock.unit
+        readonly property real trailingGrowth: (dock.zoomLayout.trailingGrowth ?? 0) * dock.unit
 
         x: dock.vertical ? 0 : -leadingGrowth
         y: dock.vertical ? -leadingGrowth : 0
@@ -639,7 +651,9 @@ Item {
                 required property int index
 
                 readonly property real zoomScale: dock.zoomLayout.scales?.[index] ?? 1.0
-                readonly property real zoomOffset: dock.zoomLayout.offsets?.[index] ?? 0.0
+                readonly property real zoomOffset: (dock.zoomLayout.offsets?.[index] ?? 0.0) * dock.unit
+                // Kept, because the zoom moves the icon in every frame.
+                readonly property real gapsBefore: dock.zoneGapsBefore(index)
                 // Parabolic: the slot covers the zoomed icon's positional
                 // extent; neighbours are pushed aside through zoomOffset.
                 // In place: the slot keeps its rest size and the icon
@@ -647,7 +661,7 @@ Item {
                 readonly property real slotLength: dock.zoomStyle === 1 ? dock.iconPx : dock.iconPx * zoomScale
                 // Slot centre = rest centre + the layout's centre shift.
                 readonly property real primaryCenter: index * dock.pitch + dock.iconPx / 2 + zoomOffset
-                    + dock.zoneGapsBefore(index)
+                    + gapsBefore
                 readonly property bool emphasized: dock.opaqueFocus && index === dock.focusIndex
                     && (dock.hoveredIndex >= 0 || dock.pulse)
                 readonly property string windowState: {
@@ -839,9 +853,9 @@ Item {
         id: hoverArea
 
         readonly property var pose: dock.posesZoomed && dock.maxZoomFactor > 1.0
-            ? dock._layoutAt(dock._positionOf(dock.middleIndex), 1) : null
-        readonly property real leading: pose?.leadingGrowth ?? 0
-        readonly property real trailing: pose?.trailingGrowth ?? 0
+            ? dock._layoutAt(dock.middleIndex, 1) : null
+        readonly property real leading: (pose?.leadingGrowth ?? 0) * dock.unit
+        readonly property real trailing: (pose?.trailingGrowth ?? 0) * dock.unit
 
         x: dock.vertical ? (dock.edge === 3 ? -dock.zoomOverflow : 0) : -leading
         y: dock.vertical ? -leading : (dock.edge === 1 ? -dock.zoomOverflow : 0)

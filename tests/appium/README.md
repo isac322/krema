@@ -202,7 +202,7 @@ skip `Build & tests`. `CI gate` still reports for them.
 | `session.log` | KWin, D-Bus, AT-SPI and WebDriver stderr, and how `kwin_wayland` ended (`[e2e] kwin_wayland exited with status N` / `killed by signal N`, also printed to the console when the session fails) |
 | `<test id>/krema-N.log` | krema stdout/stderr for the N-th start in that test |
 | `<test id>/failure.png`, `atspi-tree.xml`, `kwin-windows.json`, `kremarc` | written when a test fails |
-| `<test id>/slide-samples.txt` | VIS-002/VIS-003: time and y of every dock item sample taken while the panel slid |
+| `<test id>/slide-frames.txt` | VIS-002/VIS-003: time in ms and y of the dock item in every frame while the panel slid |
 | `<test id>/thumbnail-focus.txt` | KBD-006: focus ring vs other thumbnail blue pixel counts, one line per screenshot until the ring was painted |
 | `<test id>/reservation-geometry.jsonl` | VIS-009: observed KWin fixture ID/frame/workarea/full-output bounds and resting AT-SPI icon/dock-surface bounds for reserved states |
 | `test-windows.log` | fixture window output, including received key presses |
@@ -720,6 +720,10 @@ Rules:
 
 * Every assertion waits for a condition with a timeout (`wait_until`,
   `wait_stable`, `krema.wait_for_item`). Never assert after a fixed sleep.
+* Never depend on acting or looking within a time of krema's (hide delay, reveal
+  time, press and hold). Set the delay longer than any wait, read what krema drew
+  (`krema.watch`), or measure from before the event, so that a stall only makes
+  the time longer.
 * Each test gets its own krema, XDG directories, and fixture windows; nothing
   leaks between tests. Tests run serially: they share one KWin, one pointer,
   and one keyboard.
@@ -761,6 +765,9 @@ Lifecycle and config:
 | `restart()` | `stop()` + `start()`; XDG dirs and kremarc are kept. |
 | `is_running() -> bool`, `pid`, `process`, `driver` | `driver` is a raw Appium `webdriver.Remote` on krema's AT-SPI tree, attached on first use (implicit wait 50 ms, one lookup pass per call). |
 | `at_rest() -> bool` | Krema has handled everything that KWin sent it, runs no animation, and has no frame, layout or timer (within 300 ms) to do. |
+| `watch(element)`, `frames() -> [(ms, showing, rect)]` | Krema records the element at every frame it draws; `frames()` returns its different states so far. For what is on screen only for a moment: a busy machine looks too late. |
+| `pointer_moved() -> ms` | When krema first got a motion or leave of the pointer after `watch`; -1 if not yet. |
+| `set_press_and_hold(ms)` | How long a still press takes to open an item's menu. `start()` makes it 10 minutes, so that a stall between press and motion cannot open the menu. |
 | `config_path`, `write_config(settings)`, `read_config() -> {group: {key: str}}` | kremarc. `write_config` takes effect on the next (re)start. |
 | `environment() -> dict` | Environment krema is started with. |
 
@@ -823,6 +830,7 @@ Component, the original error propagates.
 | `to_screen(rect, surface="dock") -> Rect`, `screen_rect(element, surface="dock") -> Rect` | Surface-local to screen coordinates. |
 | `screen_rects(elements, surface="dock") -> list[Rect]`, `item_rects(names=None) -> dict[str, Rect]` | The same for several elements with one lookup of the surface: use them instead of `screen_rect` in a loop. |
 | `item_center(name) -> (x, y)` | Screen centre of a dock item. |
+| `wait_for_windows()` | Wait until the dock shows every window that KWin lists: a later item moves the others. `settled_item_center` and `open_dock_context_menu` begin with it. |
 | `settled_item_center(name) -> (x, y)` | `item_center` once it has stopped moving for 0.3 s (adding/removing an item animates the panel width and shifts its neighbours). `hover_item`, `click_item` and `scroll_item` aim with it. |
 
 Input and UI flows:

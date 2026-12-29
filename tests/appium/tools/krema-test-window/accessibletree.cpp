@@ -16,13 +16,19 @@
 //   node <id>                       one element without children; empty if gone
 //   focus <id>                      its SetFocus action; "1" if it has one
 //   rest                            "1" if nothing on screen is about to change
+//   watch <id>                      records one element at every frame from now on
+//   watched                         its different states so far, with their time in ms,
+//                                   and when the pointer first moved or left (or -1)
+//   hold <ms>                       how long a still press takes to open a menu
 
 #include <QAccessible>
+#include <QElapsedTimer>
 #include <QGenericPlugin>
 #include <QGuiApplication>
 #include <QHash>
 #include <QPointer>
 #include <QSocketNotifier>
+#include <QStyleHints>
 #include <QTimer>
 #include <QXmlStreamWriter>
 #include <QtCore/private/qabstractanimation_p.h>
@@ -164,6 +170,7 @@ bool atRest()
 
 class AccessibleTree : public QObject
 {
+    Q_OBJECT
 public:
     explicit AccessibleTree(const QByteArray &path)
     {
@@ -228,6 +235,12 @@ private:
             m_tags.insert(int(argument), QString::fromUtf8(words.value(2)));
         } else if (words.first() == "tree") {
             write(xml, QAccessible::queryAccessibleInterface(qApp), argument == 0 ? -1 : int(argument));
+        } else if (words.first() == "watch") {
+            watch(argument);
+        } else if (words.first() == "watched") {
+            data = "<watched pointer=\"" + QByteArray::number(m_pointerMoved) + "\">" + m_frames + "</watched>";
+        } else if (words.first() == "hold") {
+            QGuiApplication::styleHints()->setMousePressAndHoldInterval(int(argument));
         } else if (QAccessibleInterface *node = QAccessible::accessibleInterface(argument); node && node->isValid()) {
             if (words.first() == "node") {
                 write(xml, node, 0);
@@ -237,6 +250,46 @@ private:
             }
         }
         return data;
+    }
+
+    /// A test that looks from outside can miss what is on screen for a moment.
+    void watch(uint id)
+    {
+        m_watched = id;
+        m_frames.clear();
+        m_lastFrame.clear();
+        m_pointerMoved = -1;
+        m_clock.start();
+        qApp->installEventFilter(this);
+        for (QWindow *window : QGuiApplication::allWindows()) {
+            // Of QQuickWindow: the items are as this frame will show them.
+            if (window->metaObject()->indexOfSignal("afterAnimating()") >= 0) {
+                connect(window, SIGNAL(afterAnimating()), this, SLOT(recordFrame()), Qt::UniqueConnection);
+            }
+        }
+    }
+
+    bool eventFilter(QObject *receiver, QEvent *event) override
+    {
+        if (m_pointerMoved < 0 && receiver->isWindowType() && (event->type() == QEvent::MouseMove || event->type() == QEvent::Leave)) {
+            m_pointerMoved = m_clock.elapsed();
+        }
+        return false;
+    }
+
+    Q_SLOT void recordFrame()
+    {
+        QAccessibleInterface *node = QAccessible::accessibleInterface(m_watched);
+        if (!node || !node->isValid()) {
+            return;
+        }
+        QByteArray frame;
+        QXmlStreamWriter xml(&frame);
+        write(xml, node, 0);
+        if (frame != m_lastFrame) {
+            m_lastFrame = frame;
+            m_frames += "<frame ms=\"" + QByteArray::number(m_clock.elapsed()) + "\">" + frame + "</frame>";
+        }
     }
 
     void write(QXmlStreamWriter &xml, QAccessibleInterface *node, int levels)
@@ -264,6 +317,11 @@ private:
     }
 
     QHash<int, QString> m_tags;
+    uint m_watched = 0;
+    QByteArray m_frames;
+    QByteArray m_lastFrame;
+    QElapsedTimer m_clock;
+    qint64 m_pointerMoved = -1;
 };
 
 } // namespace

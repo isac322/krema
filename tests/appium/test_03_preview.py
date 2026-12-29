@@ -280,14 +280,12 @@ def test_prev005_close_on_leave_is_delayed(krema: Krema, apps: TestWindows) -> N
     pv.wait_on_screen(krema, popup)
     pv.glide_into(krema, _thumb_center(krema, pv.thumb_titles(krema)[0]))
 
-    t0 = time.monotonic()
+    krema.at_rest()  # answers after the glide
+    krema.watch(popup)
     inp.move(env.SCREEN_WIDTH // 2, 300)
-    assert krema.preview_visible(), "preview closed instantly instead of after the hide delay"
-    wait_until(lambda: not krema.preview_visible(), message="preview to close after the hide delay")
     # PreviewController's hide timer is a default (Qt::CoarseTimer) QTimer,
-    # which may fire up to 5% early: 1500 ms can elapse as 1425 ms. t0 is
-    # taken before the move, so it never overstates the delay.
-    elapsed = time.monotonic() - t0
+    # which may fire up to 5% early: 1500 ms can elapse as 1425 ms.
+    elapsed = pv.closed_after(krema)
     assert elapsed >= 1.5 * 0.95, f"preview closed {elapsed:.3f}s after leaving, before the 1.5 s hide delay"
 
 
@@ -466,7 +464,9 @@ def test_prev009_explicit_group_pending_hide_retargets_after_reenter(
 ) -> None:
     """An explicit second-group click cancels a pending first-group hide."""
     _require_capture()
-    _configure_explicit_preview(krema, hide_delay=1000, max_zoom=1.0)
+    # Longer than any wait: the popup is certain to be open when the pointer
+    # reaches the second group. The end of the test uses a delay that passes.
+    _configure_explicit_preview(krema, hide_delay=600_000, max_zoom=1.0)
     _open_group(apps, ["Alpha", "Beta"])
     other = apps.open("Other A", app_id=env.TEST_APP2_ID)
     apps.open("Other B", app_id=env.TEST_APP2_ID)
@@ -478,23 +478,20 @@ def test_prev009_explicit_group_pending_hide_retargets_after_reenter(
     wait_until(lambda: set(pv.thumb_titles(krema)) == {"Alpha", "Beta"}, message="first-group thumbnails")
     pv.wait_on_screen(krema, krema.preview_popup())
 
-    # Re-enter along the bottom edge, below the preview surface. Resolve the
-    # target geometry before leaving the popup: once the pointer leaves the
-    # first group, the configured hide timer is already running, so a
-    # settled_item_center() lookup here would consume that budget on a slow
-    # AT-SPI session.
-    target_x, target_y = krema.item_center(env.TEST_APP2_NAME)
-    edge_y = env.SCREEN_HEIGHT - 1
-    reentry_started = time.monotonic()
-    inp.move_path(
-        [
-            *inp.line((env.SCREEN_WIDTH // 2, edge_y), (target_x, edge_y), 3),
-            *inp.line((target_x, edge_y), (target_x, target_y), 3),
-        ],
-        step_ms=40,
-    )
-    reentry_elapsed = time.monotonic() - reentry_started
-    assert reentry_elapsed < 1.0, f"re-entry path exceeded the configured 1000 ms hide delay ({reentry_elapsed:.3f}s)"
+    # Re-enter along the bottom edge, below the preview surface.
+    def reenter() -> None:
+        target_x, target_y = krema.item_center(env.TEST_APP2_NAME)
+        edge_y = env.SCREEN_HEIGHT - 1
+        inp.move_path(
+            [
+                *inp.line((env.SCREEN_WIDTH // 2, edge_y), (target_x, edge_y), 3),
+                *inp.line((target_x, edge_y), (target_x, target_y), 3),
+            ],
+            step_ms=40,
+        )
+
+    reenter()
+    krema.at_rest()  # answers after the last motion
     assert krema.preview_visible(), "first popup closed before the configured hide delay"
     assert set(pv.thumb_titles(krema)) == {"Alpha", "Beta"}, "hover disabled must not retarget the popup"
     inp.click()
@@ -502,12 +499,38 @@ def test_prev009_explicit_group_pending_hide_retargets_after_reenter(
         lambda: krema.preview_visible() and set(pv.thumb_titles(krema)) == {"Other A", "Other B"},
         message="explicit click to retarget the second group",
     )
-    pv.wait_on_screen(krema, krema.preview_popup())
+
+    # The same with a hide that would come. Only a click before it tells
+    # something: again, if the machine stalled and the popup closed first.
+    _configure_explicit_preview(krema, hide_delay=1000, max_zoom=1.0)
+    krema.wait_for_item(APP)
+    krema.wait_for_item(env.TEST_APP2_NAME)
+
+    def clicked_before_hide() -> bool:
+        krema.move_away()
+        krema.click_item(APP)
+        wait_until(lambda: set(pv.thumb_titles(krema)) == {"Alpha", "Beta"}, message="first-group thumbnails after the restart")
+        popup = krema.preview_popup()
+        assert popup is not None
+        pv.wait_on_screen(krema, popup)
+        krema.watch(popup)
+        reenter()
+        inp.click()
+        krema.at_rest()  # answers after the click
+        return all(f.showing for f in krema.frames())
+
+    wait_until(clicked_before_hide, message="a click on the second group before the first popup hides")
+    wait_until(
+        lambda: krema.preview_visible() and set(pv.thumb_titles(krema)) == {"Other A", "Other B"},
+        message="explicit click to retarget the second group",
+    )
     _assert_stays(
         lambda: krema.preview_visible() and set(pv.thumb_titles(krema)) == {"Other A", "Other B"},
         1.2,
         "pending first-group hide dismissed or retargeted the second-group popup",
     )
+    assert all(f.showing for f in krema.frames()), f"pending first-group hide closed the popup: {krema.frames()}"
+    pv.wait_on_screen(krema, krema.preview_popup())
     pv.glide_into(krema, _thumb_center(krema, "Other A"))
     inp.click()
     wait_until(other.is_active, message="retargeted second-group thumbnail to activate its child")

@@ -4,7 +4,8 @@
 dock items with a real press-move-release pointer drag.
 
 main.qml picks an item up once the pointer moves the system drag distance
-(10 px) with the left button down. Holding still for 800 ms opens the menu.
+(10 px) with the left button down. Holding still opens the menu, but not in
+these tests (``Krema.set_press_and_hold``).
 Every drag here is ONE action chain for the session's persistent
 ``inputsynth --stdin`` process: a button held across separate chains lasts
 only as long as that process (a crash or a timeout restarts it and drops the
@@ -79,11 +80,7 @@ def _pause(ms: int, interruptible: bool = False) -> dict:
 def held_drag_actions(start: tuple[int, int], legs: Sequence[tuple[int, int] | int], steps: int = 8) -> list[dict]:
     """Hover ``start``, press, then for each leg glide to the point in
     ``steps`` motion events or (for an int) pause up to that many ms (until
-    :func:`dragging`'s body ends). The button stays down.
-
-    The motion that picks the item up follows the press without a pause: a
-    press that rests for 800 ms, also because the machine stalls, opens the
-    menu instead."""
+    :func:`dragging`'s body ends). The button stays down."""
     x, y = start
     actions = [_move(x, y - 30), _pause(100), _move(x, y), _pause(150)]
     actions.append({"type": "pointerDown", "button": 0})
@@ -798,13 +795,14 @@ def test_dnd008_drag_on_a_busy_machine_moves_the_pressed_item(krema: Krema) -> N
     scene = Scene.capture(krema, [TW, TW2, KWRITE, KFIND])
     start, end = scene.rects[KFIND].center, scene.rects[TW].center
     path = inp.line(start, end, 10)
+    krema.set_press_and_hold(4000)
     inp.move(*start)
     inp.press("left", *start)
     try:
-        time.sleep(0.1)  # krema handles the press, not yet the hold
+        krema.at_rest()  # answers after the press, long before the hold
         os.kill(krema.pid, signal.SIGSTOP)
         try:
-            time.sleep(1)  # > 800 ms
+            time.sleep(4.2)
             inp.move_path(path[:4], step_ms=STEP_MS)
             wait_cursor(path[3])
         finally:

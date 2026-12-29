@@ -280,6 +280,8 @@ def test_ctx001_right_click_opens_native_menu_at_the_item(krema: Krema, apps: Te
 
 def test_ctx010_about_krema_is_the_second_dock_entry(krema: Krema, apps: TestWindows) -> None:
     apps.open("Alpha")
+    # An icon that arrives later takes the middle of the empty dock, where the click goes.
+    krema.wait_for_item("Alpha")
     krema.open_dock_context_menu()
     krema.choose_context_menu_entry("About Krema", DOCK_CONTEXT_MENU_ENTRIES)
 
@@ -296,6 +298,7 @@ def test_ctx010_about_krema_is_the_second_dock_entry(krema: Krema, apps: TestWin
 def test_ctx010_quit_krema_is_in_the_dock_menu(krema: Krema, apps: TestWindows, with_app: bool) -> None:
     if with_app:
         apps.open("Alpha")
+        krema.wait_for_item("Alpha")
     process = krema.process
     assert process is not None
     krema.open_dock_context_menu()

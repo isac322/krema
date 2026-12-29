@@ -174,6 +174,12 @@ void Application::connectSettingsAutoSave(KremaSettings *settings, QObject *cont
     connect(settings, &KremaSettings::DividerMarginsSetChanged, context, saveSettings);
     connect(settings, &KremaSettings::LaunchersDividerMarginChanged, context, saveSettings);
     connect(settings, &KremaSettings::RestDividerMarginChanged, context, saveSettings);
+    connect(settings, &KremaSettings::MenuGroupsChanged, context, saveSettings);
+    connect(settings, &KremaSettings::MenuHiddenChanged, context, saveSettings);
+    connect(settings, &KremaSettings::MenuOrderChanged, context, saveSettings);
+    connect(settings, &KremaSettings::MenuInlineChanged, context, saveSettings);
+    connect(settings, &KremaSettings::MenuRecentCountChanged, context, saveSettings);
+    connect(settings, &KremaSettings::MenuOwnChanged, context, saveSettings);
     connect(settings, &KremaSettings::AppMenuEnabledChanged, context, saveSettings);
     connect(settings, &KremaSettings::AppMenuPositionChanged, context, saveSettings);
 }

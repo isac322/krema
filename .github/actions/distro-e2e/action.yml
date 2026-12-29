@@ -58,6 +58,17 @@ runs:
           ${{ steps.ccache.outputs.prefix }}
           ${{ steps.ccache.outputs.target_prefix }}
 
+    # The package that the default branch built last (distro-ccache). A pull
+    # request that builds from the same sources, with the same packages
+    # installed, takes it. Every other event builds.
+    - name: Restore the package
+      if: github.event_name == 'pull_request'
+      uses: actions/cache/restore@v6
+      with:
+        path: ${{ runner.temp }}/package
+        key: distro-package-${{ inputs.target }}-${{ github.run_id }}-${{ github.run_attempt }}
+        restore-keys: distro-package-${{ inputs.target }}-
+
     # Test durations and compiled test files of earlier runs: they only decide
     # how fast the pool gets through the suite, never what it runs.
     - name: Restore suite cache
@@ -119,6 +130,7 @@ runs:
         KREMA_E2E_SHARDS: auto
         KREMA_E2E_MULTI_OUTPUTS: "1"
         KREMA_CCACHE_DIR: ${{ runner.temp }}/ccache
+        KREMA_PACKAGE_REUSE: ${{ github.event_name == 'pull_request' && format('{0}/package', runner.temp) || '' }}
         KREMA_CI_ROOTFS: ${{ runner.temp }}/rootfs
         KREMA_E2E_DURATIONS: ${{ runner.temp }}/suite-cache/durations.tsv
         KREMA_E2E_PYCACHE: ${{ runner.temp }}/suite-cache/pycache
@@ -215,7 +227,7 @@ runs:
       if: always()
       shell: bash
       run: |
-        sudo rm -rf "$RUNNER_TEMP/ccache" "$RUNNER_TEMP/suite-cache" "$RUNNER_TEMP/passed" "$RUNNER_TEMP/passed-other"
+        sudo rm -rf "$RUNNER_TEMP/ccache" "$RUNNER_TEMP/package" "$RUNNER_TEMP/suite-cache" "$RUNNER_TEMP/passed" "$RUNNER_TEMP/passed-other"
         tests/distro/rootfs.sh release "$RUNNER_TEMP/rootfs.installed"
         tests/distro/rootfs.sh release "$RUNNER_TEMP/rootfs"
         docker buildx prune -af >/dev/null

@@ -211,7 +211,7 @@ pkg_dir="$here/.cache/packages/$target"
 shopt -s nullglob
 pkgs=("$pkg_dir"/*.rpm "$pkg_dir"/*.deb "$pkg_dir"/*.pkg.tar.zst)
 shopt -u nullglob
-if [[ "${KREMA_DISTRO_REBUILD_PACKAGE:-0}" == 1 || ${#pkgs[@]} -eq 0 || ! -f "$pkg_dir/build-environment.txt" ]]; then
+if [[ "${KREMA_DISTRO_REBUILD_PACKAGE:-0}" == 1 || ${#pkgs[@]} -eq 0 || ! -f "$pkg_dir/build-inputs.txt" ]]; then
     t0=$(now)
     rm -rf "$pkg_dir"
     KREMA_DOCKER_PLATFORM="${KREMA_E2E_PLATFORM:-}" \
@@ -242,14 +242,11 @@ if [[ "$skip_image" != 1 ]]; then
     echo "[distro] package-install: $(($(now) - t0))s"
 
     if [[ -n "${KREMA_E2E_PASSED:-}" ]]; then
-        # What a test can depend on besides tests/appium: Krema's sources and
-        # packaging, the packages it is built with, and those of the system.
+        # What a test can depend on besides tests/appium: what the package is
+        # built from, these scripts, and the packages of the system.
         inputs="$(mktemp -t krema-distro-inputs.XXXXXX)"
-        (cd "$repo" && {
-            git ls-files -z -- . ':!tests' ':!docs' ':!website' ':!marketing' ':!.github' ':!.agents' ':!*.md'
-            git ls-files -z -- tests/distro ':!*.md'
-        } | LC_ALL=C sort -z | xargs -0 sha256sum) >"$inputs"
-        cat "$pkg_dir/build-environment.txt" >>"$inputs"
+        cat "$pkg_dir/build-inputs.txt" >"$inputs"
+        (cd "$repo" && git ls-files -z -- tests/distro ':!*.md' | LC_ALL=C sort -z | xargs -0 sha256sum) >>"$inputs"
         "${docker[@]}" exec "$prep_ctr" sh "$packages" installed | grep -v '^krema' | LC_ALL=C sort >>"$inputs"
     fi
 

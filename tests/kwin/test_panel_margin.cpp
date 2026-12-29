@@ -114,6 +114,7 @@
 
 #include <memory>
 #include <optional>
+#include <source_location>
 #include <sys/prctl.h>
 #include <vector>
 #include <wayland-client.h>
@@ -642,10 +643,13 @@ struct Placement {
     }
 };
 
+/// Why the last measurement of measureShell() has no result.
+QString s_noMeasurement;
+
 std::string describe(const std::optional<Placement> &p)
 {
     if (!p) {
-        return "no measurement (dock not mapped, no panel rect, or KWin did not answer)";
+        return "no measurement: " + s_noMeasurement.toStdString();
     }
     const auto rect = [](const QRect &r) {
         return QStringLiteral("[%1,%2 %3x%4]").arg(r.x()).arg(r.y()).arg(r.width()).arg(r.height());
@@ -674,26 +678,40 @@ std::optional<Placement> measureShell(krema::DockShell *shell,
                                       bool requirePanelRect = true)
 {
     if (!shell || !shell->view()->screen() || !shell->view()->isExposed()) {
+        s_noMeasurement = !shell       ? QStringLiteral("no dock")
+            : !shell->view()->screen() ? QStringLiteral("the dock has no screen")
+                                       : QStringLiteral("the dock is not exposed");
         return std::nullopt;
     }
     auto *view = shell->view();
     const QRect panelRect = view->visibilityController()->panelRect();
     if (requirePanelRect && (panelRect.width() <= 0 || panelRect.height() <= 0)) {
+        s_noMeasurement = QStringLiteral("the dock has no panel rect");
         return std::nullopt;
     }
     const auto snapshot = KWinQuery::instance().snapshot(action);
     if (!snapshot) {
+        s_noMeasurement = QStringLiteral("KWin did not answer");
         return std::nullopt;
     }
     Placement p;
     p.outputName = view->screen()->name();
     if (!snapshot->outputs.contains(p.outputName)) {
+        s_noMeasurement = QStringLiteral("KWin has no output %1").arg(p.outputName);
         return std::nullopt;
     }
     p.output = snapshot->outputs.value(p.outputName).geometry;
     p.maximizeArea = snapshot->outputs.value(p.outputName).maximizeArea;
     const qint64 kremaPid = QCoreApplication::applicationPid();
+    QString frames;
     for (const DockWindow &w : snapshot->docks) {
+        frames += QStringLiteral(" %1x%2 at %3,%4 on %5 (pid %6)")
+                      .arg(w.frame.width())
+                      .arg(w.frame.height())
+                      .arg(w.frame.x())
+                      .arg(w.frame.y())
+                      .arg(w.output)
+                      .arg(w.pid);
         if (w.output != p.outputName) {
             continue;
         }
@@ -704,6 +722,12 @@ std::optional<Placement> measureShell(krema::DockShell *shell,
         }
     }
     if (p.dockFrame.isNull()) {
+        s_noMeasurement = QStringLiteral("KWin has no dock of %1x%2 on %3 for pid %4, only:%5")
+                              .arg(view->width())
+                              .arg(view->height())
+                              .arg(p.outputName)
+                              .arg(kremaPid)
+                              .arg(frames);
         return std::nullopt;
     }
     for (const NormalWindow &w : snapshot->normals) {
@@ -1774,6 +1798,14 @@ TEST_CASE("Floating margin animates the native dock bar on every edge", "[panel-
                 return gap;
             };
 
+            // Slow, so that a late frame is not the end of the way.
+            auto *units = view->engine()->singletonInstance<Kirigami::Platform::Units *>("org.kde.kirigami.platform", "Units");
+            REQUIRE(units);
+            const int longDuration = units->longDuration();
+            const auto restoreUnits = qScopeGuard([units, longDuration] {
+                units->setLongDuration(longDuration);
+            });
+            units->setLongDuration(2000);
             settings->setFloatingMargin(kTargetMargin);
             bool sawForwardIntermediate = false;
             int forwardStableSamples = 0;
@@ -1786,6 +1818,7 @@ TEST_CASE("Floating margin animates the native dock bar on every edge", "[panel-
             REQUIRE(foundIntermediate);
             REQUIRE(largestSurfaceExtent > (edge < 2 ? initialSurfaceSize.height() : initialSurfaceSize.width()));
 
+            units->setLongDuration(longDuration);
             settings->setFloatingMargin(kStartMargin);
             // Exercise a same-event-loop retarget: the final state must still
             // return to the exact bar gap and native surface extent from 8.
@@ -1817,6 +1850,7 @@ TEST_CASE("Floating margin animates the native dock bar on every edge", "[panel-
 
             bool sawFinalIntermediate = false;
             int finalStableSamples = 0;
+            units->setLongDuration(2000);
             settings->setFloatingMargin(kTargetMargin);
             const bool converged = QTest::qWaitFor(
                 [&] {
@@ -2883,6 +2917,39 @@ TEST_CASE("Leaving the path across the panels always lets the dock hide", "[pane
         const auto isHidden = [&] {
             return !visibility->isDockVisible();
         };
+        // What the dock knew and did, for a check that fails.
+        QStringList history;
+        QElapsedTimer clock;
+        clock.start();
+        const auto watcher = krema::KWinPanelWatcher::acquire();
+        const auto note = [&](const char *event) {
+            const QPoint pos = watcher->cursorPos().value_or(QPoint(-1, -1));
+            history += QStringLiteral("%1 ms: %2, pointer %3,%4, gap %5, %6")
+                           .arg(clock.elapsed())
+                           .arg(QLatin1String(event))
+                           .arg(pos.x())
+                           .arg(pos.y())
+                           .arg(view->floatingPadding())
+                           .arg(isVisible() ? QLatin1String("visible") : QLatin1String("hidden"));
+        };
+        const QObject context;
+        QObject::connect(watcher.get(), &krema::KWinPanelWatcher::panelsChanged, &context, [&] {
+            note("panels");
+        });
+        QObject::connect(watcher.get(), &krema::KWinPanelWatcher::cursorMoved, &context, [&] {
+            note("pointer");
+        });
+        QObject::connect(visibility, &krema::DockVisibilityController::dockVisibleChanged, &context, [&] {
+            note("dock");
+        });
+        const auto checkStays = [&](int ms, const auto &condition, const std::source_location &where = std::source_location::current()) {
+            const bool stayed = holdsFor(ms, condition);
+            if (!stayed) {
+                note("failed");
+            }
+            INFO("line " << where.line() << ":\n" << history.join(QLatin1Char('\n')).toStdString());
+            CHECK(stayed);
+        };
         // A point @p depth px off the dock's edge, @p along px down that edge.
         const auto at = [&](int along, int depth) {
             switch (edge) {
@@ -2915,6 +2982,13 @@ TEST_CASE("Leaving the path across the panels always lets the dock hide", "[pane
         auto outer = std::make_unique<StandInPanel>(kPanelZone, view->screen()->name(), QString(), edge);
         REQUIRE(outer->waitForStarted());
         REQUIRE(bandIs(kPanelDepth));
+        // The first panel makes Krema load the script that follows the pointer;
+        // a crossing before that script has started goes unseen.
+        REQUIRE(QTest::qWaitFor(
+            [&] {
+                return watcher->cursorPos() == away;
+            },
+            kTimeoutMs));
         REQUIRE(QTest::qWaitFor(isHidden, kTimeoutMs));
 
         // Along the perpendicular screen edge the pointer never leaves its strip.
@@ -2924,7 +2998,7 @@ TEST_CASE("Leaving the path across the panels always lets the dock hide", "[pane
         pointer.moveTo(at(corner, 0));
         REQUIRE(QTest::qWaitFor(isVisible, kTimeoutMs));
         cross(corner, kPanelDepth - 10);
-        CHECK(holdsFor(500, isVisible));
+        checkStays(500, isVisible);
         pointer.moveTo(at(corner, kPanelDepth + 40));
         CHECK(QTest::qWaitFor(isHidden, kTimeoutMs));
         pointer.moveTo(away);
@@ -2934,9 +3008,9 @@ TEST_CASE("Leaving the path across the panels always lets the dock hide", "[pane
         pointer.moveTo(at(40, 0));
         REQUIRE(QTest::qWaitFor(isVisible, kTimeoutMs));
         cross(40, kPanelDepth / 2);
-        REQUIRE(holdsFor(300, isVisible));
+        checkStays(300, isVisible);
         view->visibilityController()->toggleVisibility();
-        CHECK(holdsFor(500, isHidden));
+        checkStays(500, isHidden);
         pointer.moveTo(at(40, 0));
         CHECK(QTest::qWaitFor(isVisible, kTimeoutMs));
         pointer.moveTo(away);
@@ -2951,11 +3025,11 @@ TEST_CASE("Leaving the path across the panels always lets the dock hide", "[pane
             pointer.moveTo(at(40, 0));
             REQUIRE(QTest::qWaitFor(isVisible, kTimeoutMs));
             cross(40, staysInBand ? 30 : kPanelDepth + 20);
-            REQUIRE(holdsFor(300, isVisible));
+            checkStays(300, isVisible);
             inner.reset();
             REQUIRE(bandIs(kPanelDepth));
             if (staysInBand) {
-                CHECK(holdsFor(800, isVisible));
+                checkStays(800, isVisible);
                 pointer.moveTo(at(40, kPanelDepth + 20));
             }
             CHECK(QTest::qWaitFor(isHidden, kTimeoutMs));
@@ -3551,7 +3625,9 @@ TEST_CASE("A new output geometry re-evaluates the resting pointer for the reveal
         kTimeoutMs));
 
     const auto watcher = krema::KWinPanelWatcher::acquire();
+    int reported = 0;
     const auto report = [&](int height, const QPoint &cursor) {
+        reported = height;
         const QRect g = view->screen()->geometry();
         const QJsonObject output{
             {QStringLiteral("geometry"), QJsonArray{g.x(), g.y(), g.width(), height}},
@@ -3564,6 +3640,19 @@ TEST_CASE("A new output geometry re-evaluates the resting pointer for the reveal
     };
     const QRect g = view->screen()->geometry();
     const QPoint resting(g.x() + 100, g.y() + 599);
+    // KWin can still report the real output, for example when a late frame has
+    // changed the dock. That must not end the new geometry.
+    const QObject context;
+    QObject::connect(
+        watcher.get(),
+        &krema::KWinPanelWatcher::panelsChanged,
+        &context,
+        [&] {
+            if (watcher->output(view->screen()->name()).geometry.height() != reported) {
+                report(reported, resting);
+            }
+        },
+        Qt::QueuedConnection);
 
     report(g.height(), resting);
     REQUIRE(holdsFor(300, [&] {

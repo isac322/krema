@@ -8,6 +8,7 @@
 #include <QPointer>
 #include <QQuickWindow>
 #include <QRunnable>
+#include <qpa/qplatformwindow.h>
 
 #include <utility>
 
@@ -81,6 +82,13 @@ bool WindowHider::eventFilter(QObject *watched, QEvent *event)
 {
     if (m_pending && watched == m_window && event->type() == QEvent::UpdateRequest) {
         m_heldFrame = true;
+        return true;
+    }
+    // Qt queues expose events. One of the surface before a hide can arrive after
+    // the next show(), and Qt Quick would draw before the compositor has
+    // configured the new surface, which is a fatal protocol error. The new
+    // surface gets an expose event of its own.
+    if (watched == m_window && event->type() == QEvent::Expose && m_window->isExposed() && m_window->handle() && !m_window->handle()->isExposed()) {
         return true;
     }
     return QObject::eventFilter(watched, event);

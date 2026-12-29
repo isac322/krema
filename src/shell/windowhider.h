@@ -23,6 +23,9 @@ namespace krema
  * The render thread can itself wait for the compositor, so the GUI thread does
  * not wait for it: the window stays visible until the frame is out. It starts
  * no other one meanwhile.
+ *
+ * It also keeps the window from drawing on its next surface too early, because
+ * of an event that was meant for the last one.
  */
 class WindowHider : public QObject
 {

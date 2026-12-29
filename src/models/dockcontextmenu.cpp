@@ -231,7 +231,7 @@ void DockContextMenu::addEntry(QMenu *menu, const QString &entry, const App &app
             closeWindows(m_model, windows);
         });
         if (app.task.data(tasks::roles().IsGroupParent).toBool()) {
-            close->setText(i18nc("@action:inmenu", "&Close All"));
+            close->setText(MenuLayout::entryText(entry, true));
         }
         close->setEnabled(tasks::roles().IsClosable < 0 || app.task.data(tasks::roles().IsClosable).toBool());
     } else {
@@ -469,15 +469,13 @@ void DockContextMenu::addDesktopActions(QMenu *menu, const QUrl &launcherUrl)
 
 void DockContextMenu::addPinAction(QMenu *menu, bool pinned, const QUrl &launcherUrl)
 {
-    if (pinned) {
-        menu->addAction(QIcon::fromTheme(QStringLiteral("window-unpin")), i18nc("@action:inmenu", "Unpin from Dock"), this, [this, launcherUrl]() {
+    menu->addAction(QIcon::fromTheme(MenuLayout::entryIcon(u"pin"_s, pinned)), MenuLayout::entryText(u"pin"_s, pinned), this, [this, pinned, launcherUrl] {
+        if (pinned) {
             m_actions->removeLauncher(launcherUrl);
-        });
-    } else {
-        menu->addAction(QIcon::fromTheme(MenuLayout::entryIcon(u"pin"_s)), MenuLayout::entryText(u"pin"_s), this, [this, launcherUrl]() {
+        } else {
             m_actions->addLauncher(launcherUrl);
-        });
-    }
+        }
+    });
 }
 
 void DockContextMenu::showForDock()

@@ -101,6 +101,20 @@ TEST_CASE_METHOD(Fixture, "The default menu has its groups in order, told apart 
                          u"close-windows"_s});
 }
 
+TEST_CASE_METHOD(Fixture, "The picture says what the menu of that app says", "[menu-layout]")
+{
+    const auto textOf = [this](const QString &launcher, const QString &group) {
+        return layout.picture({group}, {{u"launcher"_s, launcher}}).constLast().toMap().value(u"text"_s).toString();
+    };
+    settings.setPinnedLaunchers({u"applications:a.desktop"_s});
+    layout.setEnabled(u"remove-recent"_s, false);
+    layout.setEnabled(u"never-keep"_s, false);
+    CHECK(textOf(u"applications:a.desktop"_s, u"dock"_s) == u"Unpin from Dock"_s);
+    CHECK(textOf(u"applications:b.desktop"_s, u"dock"_s) == u"Pin to Dock"_s);
+    // It has two windows.
+    CHECK(textOf({}, u"close"_s) == u"Close All"_s);
+}
+
 TEST_CASE_METHOD(Fixture, "A menu without anything keeps Krema Settings", "[menu-layout]")
 {
     for (const QString &id : groupIds()) {

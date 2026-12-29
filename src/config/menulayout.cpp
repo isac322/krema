@@ -49,6 +49,8 @@ struct Entry {
     bool underMore = false;
     /// Role that tells whether the running Plasma has it; null if all have.
     int tasks::Roles::*needs = nullptr;
+    KLazyLocalizedString otherText = {};
+    QLatin1StringView otherIcon = {};
 };
 
 // In the order of Plasma's task manager (ContextMenu.qml); it has neither the
@@ -141,7 +143,13 @@ const Entry kEntries[] = {
      .text = kli18nc("@action:inmenu", "Show in &Activities"),
      .icon = "activities"_L1,
      .note = kli18nc("@info when a menu entry appears", "With several activities")},
-    {.id = "pin"_L1, .group = "dock"_L1, .text = kli18nc("@action:inmenu", "Pin to Dock"), .icon = "window-pin"_L1, .note = {}},
+    {.id = "pin"_L1,
+     .group = "dock"_L1,
+     .text = kli18nc("@action:inmenu", "Pin to Dock"),
+     .icon = "window-pin"_L1,
+     .note = {},
+     .otherText = kli18nc("@action:inmenu", "Unpin from Dock"),
+     .otherIcon = "window-unpin"_L1},
     {.id = "remove-recent"_L1,
      .group = "dock"_L1,
      .text = kli18nc("@action:inmenu", "Remove from Dock"),
@@ -199,7 +207,8 @@ const Entry kEntries[] = {
      .group = "close"_L1,
      .text = kli18nc("@action:inmenu", "&Close"),
      .icon = "window-close"_L1,
-     .note = kli18nc("@info when a menu entry appears", "While it has a window")},
+     .note = kli18nc("@info when a menu entry appears", "While it has a window"),
+     .otherText = kli18nc("@action:inmenu", "&Close All")},
 };
 
 constexpr auto kOwnGroup = "own"_L1;
@@ -810,16 +819,22 @@ void MenuLayout::chooseIcon(const QString &current, QWindow *window)
     dialog->show();
 }
 
-QString MenuLayout::entryText(const QString &entry)
+QString MenuLayout::entryText(const QString &entry, bool other)
 {
     const Entry *known = entryOf(entry);
-    return known ? known->text.toString() : QString();
+    if (!known) {
+        return {};
+    }
+    return (other && !known->otherText.isEmpty() ? known->otherText : known->text).toString();
 }
 
-QString MenuLayout::entryIcon(const QString &entry)
+QString MenuLayout::entryIcon(const QString &entry, bool other)
 {
     const Entry *known = entryOf(entry);
-    return known ? QString(known->icon) : QString();
+    if (!known) {
+        return {};
+    }
+    return other && !known->otherIcon.isEmpty() ? known->otherIcon : known->icon;
 }
 
 QString MenuLayout::moreText()
@@ -868,7 +883,7 @@ QList<MenuLayout::Lead> MenuLayout::leads(const QList<Shown> &groups)
     return leads;
 }
 
-QVariantList MenuLayout::picture(const State &state, QStringList groups, const QVariantMap &app)
+QVariantList MenuLayout::picture(const State &state, QStringList groups, const QVariantMap &app) const
 {
     const bool wholeMenu = groups.isEmpty();
     if (wholeMenu) {
@@ -881,8 +896,10 @@ QVariantList MenuLayout::picture(const State &state, QStringList groups, const Q
     const auto separator = [&row](const QString &key) {
         return row(u"separator:"_s + key, u"separator"_s, {}, {}, {}, {});
     };
-    const auto standard = [&row](const QString &group, const QString &entry) {
-        return row(entry, u"entry"_s, group, entry, plain(entryOf(entry)->text), entryOf(entry)->icon);
+    const bool pinned = m_settings->pinnedLaunchers().contains(app.value(u"launcher"_s).toString());
+    const auto standard = [&row, pinned](const QString &group, const QString &entry) {
+        const bool other = entry != u"pin"_s || pinned; // the example has two windows
+        return row(entry, u"entry"_s, group, entry, KLocalizedString::removeAcceleratorMarker(entryText(entry, other)), entryIcon(entry, other));
     };
 
     // The rows of one entry: some stand for a list.

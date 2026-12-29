@@ -98,9 +98,10 @@ public:
     void setRecentCount(int count);
     [[nodiscard]] std::optional<OwnEntry> own(const QString &id) const;
 
-    /// Text of an entry as in the menu, with its mnemonic.
-    [[nodiscard]] static QString entryText(const QString &entry);
-    [[nodiscard]] static QString entryIcon(const QString &entry);
+    /// Text of an entry as in the menu, with its mnemonic. @p other is the one
+    /// that "pin" has for a pinned app and "close-windows" for several windows.
+    [[nodiscard]] static QString entryText(const QString &entry, bool other = false);
+    [[nodiscard]] static QString entryIcon(const QString &entry, bool other = false);
     /// The submenu of the entries that are not inline.
     [[nodiscard]] static QString moreText();
     [[nodiscard]] static QString moreIcon();
@@ -173,7 +174,7 @@ private:
     explicit MenuLayout(KremaSettings *settings);
 
     [[nodiscard]] State presetState(const QStringList &hidden) const;
-    [[nodiscard]] static QVariantList picture(const State &state, QStringList groups, const QVariantMap &app);
+    [[nodiscard]] QVariantList picture(const State &state, QStringList groups, const QVariantMap &app) const;
     void read();
     /// Store @p state and report it as one change.
     void write(const State &state);

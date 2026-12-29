@@ -2568,13 +2568,12 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             dock._dragItem = items(dock)[data.index]
             dividerFrames.start()
             // Slow, so that no late frame ends a move: it is seen on its way.
-            AnimationSpeed.set(shortDuration, 10000)
+            AnimationSpeed.set(shortDuration, 5000)
             const panel = last.parent.parent
-            for (const outside of [true, false]) {
-                const from = panel.closedGap
-                dock._dragOutside = outside
-                tryVerify(() => Math.abs(panel.closedGap - from) > 5, T.hangLimit)
-            }
+            dock._dragOutside = true
+            tryVerify(() => panel.closedGap > dock._slotPitch * 0.5, T.hangLimit)
+            dock._dragOutside = false
+            tryVerify(() => panel.closedGap < dock._slotPitch * 0.1, T.hangLimit)
             AnimationSpeed.set(shortDuration, longDuration)
             dock._dragOutside = true
             tryVerify(() => panel.closedGap === panel._extent - Math.max(panel._extent - dock._slotPitch, Kirigami.Units.gridUnit * 6), T.hangLimit)
@@ -3781,6 +3780,7 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             // no-op detection ends the feedback after the launch feedback timeout.
             wait(3000)
             verify(item.launching)
+            // Long before the safety net for a window that never comes (30 s).
             tryCompare(item, "launching", false, 5000)
         }
 

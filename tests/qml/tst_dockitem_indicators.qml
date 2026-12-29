@@ -1882,6 +1882,7 @@ Item {
             let item = makeItem({ IsWindow: true })
             DockModel.tasksModel.setTaskData(0, "IsDemandingAttention", true)
             tryCompare(item, "_showAttentionAnim", true)
+            // Before the default of 5 s would end it.
             tryCompare(item, "_showAttentionAnim", false, 3000)
         }
 

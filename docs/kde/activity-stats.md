@@ -27,7 +27,7 @@ KActivities::Stats::forgetResources(query);   // <PlasmaActivities/Stats/Cleanin
   Plasma's task manager makes this call for all its "Forget Recent ..." entries. Krema calls `DeleteStatsForResource` for each
   entry instead, waits for the answer, and then registers the title and MIME type again for files that another application
   still has. The resource is a pattern: `*` matches anything. Do not escape: `kactivitymanagerd` 6.8 escapes `\` itself, 6.3
-  does not. Krema sends `*` for a `\`.
+  does not. Krema sends `*` for a `\` when it forgets all files of an application.
 - `kactivitymanagerd` cannot write after another program has written to its database. Tests must make their history with
   `RegisterResourceEvent` and `RegisterResourceMimetype` on `/ActivityManager/Resources`.
 - `KIO::iconNameForUrl()` and the start of `KIO::ApplicationLauncherJob` look at a local file in the calling thread. On a mount

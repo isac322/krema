@@ -3472,6 +3472,15 @@ def test_set039_right_click_menu_is_arranged_on_the_stage(krema: Krema, apps: Te
         el = krema.wait_for(group(name))
         return wait_stable(lambda: krema.screen_rect(el, "settings"), duration=0.3, at_rest=krema.at_rest).center
 
+    def click_group(name: str, *, selects: bool) -> None:
+        """Click a group and wait until that selected it or took the selection
+        back. Either moves the menu on the stage, and with it the other groups."""
+        inp.click(*center(name))
+        wait_until(
+            lambda: ("Its entries are shown below" in (krema.wait_for(group(name)).get_attribute("description") or "")) == selects,
+            message=f"{name} {'selected' if selects else 'no longer selected'}",
+        )
+
     def saved(key: str) -> list[str]:
         return kcfg.as_list(config_value(krema, key) or "")
 

@@ -268,7 +268,7 @@ the migrated Settings and reservation entry paths are pending.
 - The stage shows the miniature dock on the top edge and only the "Top" radio is checked
 
 **Verification:** screenshot (dock at top), AT-SPI (radio checked state), and the separate Appium Settings-frame geometry oracle.
-**Automated:** tests/appium/test_06_settings.py::test_set006_screen_edge_top_moves_dock_to_top drives the real Settings Top-edge switch and asserts `y < 140`; the primary transient probe expose-loss and maximized-consumer top-inset oracle is native `tests/kwin/test_panel_margin.cpp` `[issue-135]`, asserting `<= 72 px` and never `144 px`.
+**Automated:** tests/appium/test_06_settings.py::test_set006_screen_edge_top_moves_dock_to_top drives the real Settings Top-edge switch and asserts `y < 140`; the primary transient probe expose-loss and maximized-consumer top-inset oracle is native `tests/kwin/test_panel_margin.cpp` `[issue-135]`, asserting `<= 72 px` and never `144 px`. The case "A turned dock keeps its depth when KWin answers in between" in the same file covers a late answer of KWin on a turn to the left and right edges and back.
 ---
 
 ## TC SET-007: Tint Color Selection

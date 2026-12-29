@@ -12,6 +12,7 @@
 #include "platform/dragfiles.h"
 #include "platform/kwinpanelwatcher.h"
 #include "platform/pointerfocustracker.h"
+#include "platform/waylanddockplatform.h"
 #include "style/iconshadow.h"
 #include "style/systemcolors.h"
 #include "utils/pointerglide.h"
@@ -639,6 +640,32 @@ void DockView::resizeEvent(QResizeEvent *event)
         m_grantedLength = length;
         scheduleFit();
     }
+    checkDepth();
+}
+
+void DockView::checkDepth()
+{
+    const auto isWrong = [this] {
+        return !m_depthRestored && (isVertical() ? width() : height()) != m_askedDepth;
+    };
+    if (m_depthCheckPending || !isWrong()) {
+        return;
+    }
+    // A change of the edge asks for a size in between. KWin's answer to that one
+    // can be the last: it sends none for a size the dock already has. Usually
+    // the right one follows, so look again once it had the time to arrive.
+    m_depthCheckPending = true;
+    afterCompositorCaughtUp(this, [this, isWrong] {
+        m_depthCheckPending = false;
+        // Not mapped: looked at again when it is exposed.
+        if (!isWrong() || !screen() || !isExposed()) {
+            return;
+        }
+        // Only once for each turn and each depth: a compositor that insists on
+        // another one would answer the same again, without end.
+        m_depthRestored = true;
+        updateSize();
+    });
 }
 
 void DockView::setRow(int slots, int spacing, const QList<int> &dividers)
@@ -683,6 +710,11 @@ bool DockView::event(QEvent *event)
         Q_EMIT displayScaleChanged();
         if (iconShadowOverflow() > 0) {
             updateSize();
+        }
+        break;
+    case QEvent::Expose:
+        if (isExposed()) {
+            checkDepth();
         }
         break;
     case QEvent::ApplicationPaletteChange:
@@ -744,6 +776,7 @@ void DockView::setEdge(DockPlatform::Edge edge)
     if (isVertical() != wasVertical) {
         m_grantedLength = 0;
     }
+    m_depthRestored = false;
     fitIcons();
     updateSize();
     // The inset is per edge; this may resize again and emit floatingPaddingChanged.
@@ -849,6 +882,11 @@ void DockView::updateSize()
     // is never seen, but would cost graphics memory.
     if (const int screenDepth = isVertical() ? screenGeo.width() : screenGeo.height(); screenDepth > 0) {
         h = std::min(h, screenDepth);
+    }
+
+    if (m_askedDepth != h) {
+        m_askedDepth = h;
+        m_depthRestored = false;
     }
 
     if (isVertical()) {

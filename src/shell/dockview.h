@@ -315,12 +315,18 @@ private:
     void watchPanelsForFit();
     [[nodiscard]] int fittedIconSize() const;
     void fitIcons();
+    /// Restore the depth of the last updateSize() if the compositor left the
+    /// surface with another one.
+    void checkDepth();
     void endPanelWait();
 
     // Set once it was needed, see watchPanelsForFit().
     std::shared_ptr<KWinPanelWatcher> m_fitWatcher;
     int m_iconSize = 0;
     int m_grantedLength = 0; // 0: not known yet
+    int m_askedDepth = 0; // of the last updateSize()
+    bool m_depthCheckPending = false;
+    bool m_depthRestored = false; // see checkDepth(); once for each edge and m_askedDepth
     bool m_fitScheduled = false;
     bool m_fitHeld = false;
     int m_rowSlots = 0;

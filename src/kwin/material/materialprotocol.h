@@ -43,6 +43,7 @@ struct Material {
 struct MaterialState {
     MaterialShape shape;
     Material material;
+    bool smoothCorners = true;
 
     bool operator==(const MaterialState &) const = default;
 };
@@ -55,6 +56,7 @@ struct MaterialCommit final : public KWin::RawSurfaceAttachedState {
 
     std::optional<MaterialShape> shape;
     std::optional<Material> material;
+    std::optional<bool> smoothCorners;
 };
 
 class MaterialManager;
@@ -80,6 +82,7 @@ protected:
     void krema_material_v1_set_liquid_glass(Resource *resource, uint32_t appearance, wl_fixed_t diffusion, wl_fixed_t opacity) override;
     void
     krema_material_v1_set_acrylic(Resource *resource, uint32_t tint, wl_fixed_t luminosity, wl_fixed_t color, wl_fixed_t blur, wl_fixed_t opacity) override;
+    void krema_material_v1_set_corners(Resource *resource, uint32_t corners) override;
 
 private:
     MaterialManager *const m_manager;

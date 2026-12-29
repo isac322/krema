@@ -46,18 +46,10 @@ vec3 acrylicMaterial(vec3 blurred, Acrylic acrylic, vec2 pixel)
     return clamp(c + acrylicGrain(pixel), 0.0, 1.0);
 }
 
-// Coverage of a pixel by a panel around the origin. `scale` is device pixels per
-// unit of the lengths.
-float acrylicCoverage(vec2 pos, vec2 halfSize, float radius, float scale)
-{
-    vec2 d = abs(pos) - halfSize + radius;
-    float dist = min(max(d.x, d.y), 0.0) + length(max(d, 0.0)) - radius;
-    return clamp(0.5 - dist * scale, 0.0, 1.0);
-}
-
 #ifdef ACRYLIC_PYRAMID
 // The including shader defines vec3 backdropBlurred(vec2 pos, float level) and
-// vec3 backdropSharp(vec2 pos), as for liquid_glass.glsl. `pos` is in logical pixels.
+// vec3 backdropSharp(vec2 pos), as for liquid_glass.glsl, and includes corner.glsl.
+// `pos` is in logical pixels.
 
 // A level of the pyramid through a cubic B-spline. The texels of the levels that
 // Acrylic needs are up to 32 pixels wide and would show with a linear filter.
@@ -94,9 +86,9 @@ vec3 acrylicBlurred(vec2 pos, float blur)
 
 // What a device pixel shows, premultiplied. `scale` is device pixels per logical
 // pixel, `pixel` the position of the pixel on the screen.
-vec4 acrylicPixel(vec2 pos, vec2 center, vec2 halfSize, float radius, float scale, Acrylic acrylic, vec2 pixel)
+vec4 acrylicPixel(vec2 pos, vec2 center, vec2 halfSize, float radius, bool smoothCorners, float scale, Acrylic acrylic, vec2 pixel)
 {
-    float cover = acrylicCoverage(pos - center, halfSize, radius, scale);
+    float cover = edgeCoverage(panelShape(pos - center, halfSize, radius, smoothCorners).x, scale);
     return cover > 0.0 ? vec4(acrylicMaterial(acrylicBlurred(pos, acrylic.blur), acrylic, floor(pixel)), 1.0) * cover : vec4(0.0);
 }
 #endif

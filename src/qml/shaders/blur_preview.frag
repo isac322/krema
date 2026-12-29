@@ -18,6 +18,7 @@ layout(std140, binding = 0) uniform buf {
     float panelWidth;
     float panelHeight;
     float cornerRadius;
+    float smoothCorners;
     float blurRadius; // standard deviation in item pixels
     float saturation;
 };
@@ -28,12 +29,7 @@ layout(binding = 1) uniform sampler2D backdrop; // the panel's part, mipmapped
 #define BLUR_TEXEL 0.55
 #define BLUR_WRAP(uv) (uv)
 #include "preview_blur.glsl"
-
-float roundedBoxSDF(vec2 pos, vec2 halfSize, float radius)
-{
-    vec2 d = abs(pos) - halfSize + radius;
-    return min(max(d.x, d.y), 0.0) + length(max(d, 0.0)) - radius;
-}
+#include "corner.glsl"
 
 void main()
 {
@@ -46,6 +42,6 @@ void main()
     float grey = dot(color, vec3(0.2126, 0.7152, 0.0722));
     color = clamp(mix(vec3(grey), color, saturation), 0.0, 1.0);
 
-    float coverage = clamp(0.5 - roundedBoxSDF(pos, 0.5 * size, cornerRadius) / pixel, 0.0, 1.0);
+    float coverage = edgeCoverage(panelShape(pos, 0.5 * size, cornerRadius, smoothCorners > 0.5).x, 1.0 / pixel);
     fragColor = vec4(color, 1.0) * coverage * qt_Opacity;
 }

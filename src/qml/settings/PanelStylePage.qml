@@ -17,7 +17,7 @@ SettingsPage {
     hint: borderShown ? i18n("Pull the corner to round it, the edge to thicken its border")
         : i18n("Pull the corner to round it")
     settingKeys: [
-        "CornerRadius", "GlassCornerRadius", "BackgroundStyle", "BackgroundOpacity", "AcrylicBlur", "GlassDiffusion", "UseAccentColor", "UseSystemColor", "TintColor",
+        "CornerRadius", "GlassCornerRadius", "CornerShape", "GlassCornerShape", "BackgroundStyle", "BackgroundOpacity", "AcrylicBlur", "GlassDiffusion", "UseAccentColor", "UseSystemColor", "TintColor",
         "BorderEnabled", "BorderWidth", "BorderColorSource", "BorderColor",
         "IconOpacityActive", "IconOpacityInactive", "IconOpacityMinimized", "IconScale", "IconNormalization"
     ]
@@ -68,12 +68,13 @@ SettingsPage {
     /// The panel is filled with a colour of a chosen opacity.
     readonly property bool fillShown: !transparentStyle && !glassStyle
     readonly property bool borderShown: DockSettings.borderEnabled && !glassStyle
-    // Liquid Glass has a radius of its own: its corners are of another shape, and
-    // until one is chosen they are those of the macOS Dock.
+    // Liquid Glass has corners of its own: until others are chosen they are those
+    // of the macOS Dock.
     readonly property string cornerKey: glassStyle ? "glassCornerRadius" : "cornerRadius"
-    readonly property real cornerRadius: PanelShape.panelRadius(DockSettings, DockSettings.backgroundStyle,
-                                                                DockSettings.iconSize + 2 * Kirigami.Units.largeSpacing)
-    readonly property int maxCornerRadius: glassStyle ? PanelShape.maxGlassRadius : 24
+    readonly property real panelThickness: DockSettings.iconSize + 2 * Kirigami.Units.largeSpacing
+    readonly property real cornerRadius: PanelShape.panelRadius(DockSettings, DockSettings.backgroundStyle, panelThickness)
+    readonly property real maxCornerRadius: PanelShape.maxRadius(panelThickness)
+    readonly property string cornerShapeKey: glassStyle ? "glassCornerShape" : "cornerShape"
     // Why a setting does not apply.
     readonly property string noFill: glassStyle ? i18n("Liquid Glass takes its color from what is behind")
         : i18n("Transparent has no background")
@@ -131,7 +132,8 @@ SettingsPage {
         return radius < 2 ? i18nc("@label corner shape", "Square")
             : radius < 9 ? i18nc("@label corner shape", "Slightly rounded")
             : radius < 17 ? i18nc("@label corner shape", "Rounded")
-            : i18nc("@label corner shape", "Very round")
+            : radius < maxCornerRadius ? i18nc("@label corner shape", "Very round")
+            : i18nc("@label corner shape", "Half circle")
     }
 
     function widthWords(width) {
@@ -171,6 +173,10 @@ SettingsPage {
                 // The page draws its hint over the bottom of the stage.
                 readonly property real freeHeight: height - page.hintInset
                 readonly property real dockThickness: dock.iconSize + 2 * Kirigami.Units.largeSpacing
+                // With the roundest ends, so that pulling the corner does not
+                // change the scale.
+                readonly property real dockLength: dock.restLengthReal
+                    + 2 * (PanelShape.endPadding(page.maxCornerRadius, Kirigami.Units.largeSpacing) - dock.endPadding)
 
                 anchors.fill: parent
                 elevated: false
@@ -180,7 +186,7 @@ SettingsPage {
                 // out of the stage, which is too low to show it whole.
                 unit: Math.max(coverUnit, dock.vertical
                     ? Math.min(4, 0.55 * freeHeight / dockThickness, 0.3 * width / dockThickness)
-                    : Math.min(4, (width - 2 * margin) / dock.restLengthReal,
+                    : Math.min(4, (width - 2 * margin) / dockLength,
                         (freeHeight - 2 * margin) / dockThickness))
 
                 Accessible.role: Accessible.Graphic
@@ -229,9 +235,13 @@ SettingsPage {
                 // stays exactly under the pointer.
                 readonly property real arcInset: arc * (1 - Math.SQRT1_2)
                 readonly property real restInset: Kirigami.Units.gridUnit * 0.6
-                readonly property real fullArc: page.glassStyle ? PanelShape.circleRadius(page.maxCornerRadius) : page.maxCornerRadius
+                readonly property real fullArc: dock.smoothCorners ? PanelShape.circleRadius(page.maxCornerRadius) : page.maxCornerRadius
                 readonly property real insetPerUnit: (fullArc * dock.unit - restInset) / page.maxCornerRadius
                 readonly property real handleInset: restInset + page.cornerRadius * insetPerUnit
+                // Very round ends make a centered dock longer. The handle does
+                // not go along.
+                readonly property real endGrowth: dock.vertical ? 0 : (dock.endPadding - Kirigami.Units.largeSpacing) * dock.unit
+                readonly property real handleX: tipX - outX * (handleInset + endGrowth)
 
                 anchors.fill: parent
 
@@ -259,7 +269,7 @@ SettingsPage {
                         strokeColor: Kirigami.Theme.highlightColor
                         strokeWidth: 1.5
                         fillColor: "transparent"
-                        startX: corner.tipX - corner.outX * corner.handleInset
+                        startX: corner.handleX
                         startY: corner.tipY - corner.outY * corner.handleInset
 
                         PathLine {
@@ -309,7 +319,7 @@ SettingsPage {
                     stepSize: 1
                     valueText: page.cornerWords(value)
                     suffix: i18n("px")
-                    centerX: corner.tipX - corner.outX * corner.handleInset
+                    centerX: corner.handleX
                     centerY: corner.tipY - corner.outY * corner.handleInset
                     axis: Qt.vector2d(-corner.outX, -corner.outY)
                     // Diagonal travel of the handle per radius unit.
@@ -748,7 +758,36 @@ SettingsPage {
 
     // --- Border ---
 
-    // The panel's corner up close, without and with its border.
+    // The panel's corner up close.
+    component CornerCloseUp: Item {
+        id: closeUp
+
+        property alias dock: closeUpDock
+
+        WallpaperCrop {
+            id: closeUpGround
+            anchors.fill: parent
+            closeness: 1.5
+        }
+        MiniDock {
+            id: closeUpDock
+            // The rest of the dock runs out of the tile.
+            x: vertical ? (closeUp.width - width) / 2 : Kirigami.Units.gridUnit * 2
+            y: edge === 0 ? closeUp.height - height - Kirigami.Units.gridUnit * 1.5 : Kirigami.Units.gridUnit * 1.5
+            unit: 1.6
+            iconSize: 48
+            iconSpacing: 8
+            maxZoomFactor: 1.0
+            floating: false
+            badges: false
+            opacityActive: 1.0
+            opacityInactive: 1.0
+            opacityMinimized: 1.0
+            backdrop: closeUpGround
+            active: page.windowActive
+        }
+    }
+
     component BorderCard: ChoiceCard {
         id: borderCard
 
@@ -764,32 +803,9 @@ SettingsPage {
             value: DockSettings.borderEnabled === borderCard.bordered
         }
 
-        Item {
-            id: closeUp
+        CornerCloseUp {
             anchors.fill: parent
-
-            WallpaperCrop {
-                id: closeUpGround
-                anchors.fill: parent
-                closeness: 1.5
-            }
-            MiniDock {
-                // The rest of the dock runs out of the tile.
-                x: vertical ? (closeUp.width - width) / 2 : Kirigami.Units.gridUnit * 2
-                y: edge === 0 ? closeUp.height - height - Kirigami.Units.gridUnit * 1.5 : Kirigami.Units.gridUnit * 1.5
-                unit: 1.6
-                iconSize: 48
-                iconSpacing: 8
-                maxZoomFactor: 1.0
-                floating: false
-                badges: false
-                opacityActive: 1.0
-                opacityInactive: 1.0
-                opacityMinimized: 1.0
-                backdrop: closeUpGround
-                active: page.windowActive
-                borderEnabled: borderCard.bordered
-            }
+            dock.borderEnabled: borderCard.bordered
         }
     }
 
@@ -850,6 +866,56 @@ SettingsPage {
                     DockSettings.borderColor = color.toString()
                     DockSettings.borderColorSource = 2
                 }
+            }
+        }
+    }
+
+    // --- Corners ---
+
+    component ShapeCard: ChoiceCard {
+        id: shapeCard
+
+        required property int shape
+
+        previewHeight: Kirigami.Units.gridUnit * 5.5
+        badgeCorner: Qt.TopRightCorner
+        onChosen: DockSettings[page.cornerShapeKey] = shape
+
+        Binding {
+            target: shapeCard
+            property: "checked"
+            value: DockSettings[page.cornerShapeKey] === shapeCard.shape
+        }
+
+        CornerCloseUp {
+            anchors.fill: parent
+            dock.unit: 3
+            dock.smoothCorners: shapeCard.shape === 1
+            // Both shapes look alike with small corners, and nearly so with the
+            // largest ones.
+            dock.panelRadius: 28
+            // Transparent has nothing else to show corners on.
+            dock.borderEnabled: page.borderShown || page.transparentStyle
+        }
+    }
+
+    SettingsGroup {
+        title: i18n("Corners")
+
+        ChoiceRow {
+            Layout.fillWidth: true
+            name: i18n("Corner shape")
+            columns: 2
+
+            ShapeCard {
+                shape: 0
+                text: i18nc("@option:radio corner shape", "Round")
+                description: i18n("Part of a circle")
+            }
+            ShapeCard {
+                shape: 1
+                text: i18nc("@option:radio corner shape", "Smooth")
+                description: i18n("Eases into the sides, as on macOS")
             }
         }
     }

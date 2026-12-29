@@ -19,6 +19,7 @@ namespace krema
 
 /// What a panel is made of: Liquid Glass or, if set, Acrylic.
 struct MaterialLook {
+    bool smoothCorners = true; ///< as on macOS, else parts of a circle
     double diffusion = 0.5;
     bool light = false;
 

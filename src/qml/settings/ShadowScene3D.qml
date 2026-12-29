@@ -404,8 +404,9 @@ FocusScope {
     readonly property vector3d dockPoint: project(0, lift + bodyThickness, 0)
     readonly property var dockCorners: cornersAt(panelW, panelH, lift + bodyThickness)
     // The icons without the padding around them.
-    readonly property var iconCorners: cornersAt(panelW - 2 * Kirigami.Units.largeSpacing,
-                                                 panelH - 2 * Kirigami.Units.largeSpacing, iconTop)
+    readonly property real iconInsetX: dockMiniature.vertical ? Kirigami.Units.largeSpacing : dockMiniature.endPadding
+    readonly property real iconInsetY: dockMiniature.vertical ? dockMiniature.endPadding : Kirigami.Units.largeSpacing
+    readonly property var iconCorners: cornersAt(panelW - 2 * iconInsetX, panelH - 2 * iconInsetY, iconTop)
     function cornersAt(w, h, top) {
         const hw = w / 2
         const hd = h / 2
@@ -421,9 +422,8 @@ FocusScope {
     readonly property var rayCorners: raysToIcons ? iconCorners : dockCorners
     readonly property var shadowCorners: {
         const onIcons = raysToIcons
-        const inset = onIcons ? Kirigami.Units.largeSpacing : 0
-        const hw = panelW / 2 - inset
-        const hd = panelH / 2 - inset
+        const hw = panelW / 2 - (onIcons ? iconInsetX : 0)
+        const hd = panelH / 2 - (onIcons ? iconInsetY : 0)
         const lampHeight = shownZ - shownElevation
         const coordinate = onIcons
             ? (c, light) => light + (c - light) * lampHeight / Math.max(1, lampHeight - shownIconElevation)
@@ -615,6 +615,7 @@ FocusScope {
         property real panelWidth: discRadius * 2
         property real panelHeight: discRadius * 2
         property real cornerRadius: discRadius
+        property real smoothCorners: 0
         property real elevation: 0
         property real lightX: 0
         property real lightY: 0
@@ -625,7 +626,7 @@ FocusScope {
         property real shadowB: discColor.b
         property real shadowA: strength
         property real margin: Math.ceil(softness * 3 + 2)
-        property real maskPanel: 0
+        property real panelAlpha: -1
 
         width: panelWidth + margin * 2
         height: panelHeight + margin * 2
@@ -971,6 +972,7 @@ FocusScope {
             property real panelWidth: root.panelW
             property real panelHeight: root.panelH
             property real cornerRadius: root.panelRadius
+            property real smoothCorners: 0
             visible: root.shownElevation > 0
             property real elevation: root.shownElevation
             property real lightX: root.shownX
@@ -984,7 +986,7 @@ FocusScope {
             property real margin: ShadowGeometry.projectedMargin(
                 panelWidth, panelHeight, elevation, lightX, lightY, lightZ, lightRadius)
             // The dock floats here: the floor under it shows its shadow.
-            property real maskPanel: 0
+            property real panelAlpha: -1
 
             width: panelWidth + margin * 2
             height: panelHeight + margin * 2

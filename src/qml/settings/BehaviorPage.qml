@@ -536,7 +536,7 @@ SettingsPage {
         /// Length in real pixels with the middle icon magnified.
         readonly property real grownLengthReal: {
             const content = count * iconSize + Math.max(0, count - 1) * iconSpacing
-            const padding = Kirigami.Units.largeSpacing
+            const padding = endPadding
             const grown = SettingsWindow.zoomLayout(count, 0, iconSize, iconSpacing, -1, 0, -padding, content + padding,
                                                     maxZoomFactor, zoomStyle, zoomSpreadFactor, zoomShape, zoomShape === 3 ? zoomPoints : [], maxZoomFactor > 1,
                                                     middleIndex * (iconSize + iconSpacing) + iconSize / 2,

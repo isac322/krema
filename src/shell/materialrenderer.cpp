@@ -366,8 +366,8 @@ public:
         GLint texel, content, mirrorEdge;
     } pyramidPass;
     struct : Program {
-        GLint backdropSize, pyramidSize, pyramidOrigin, surface, panelBox, panelRadius, deviceScale, diffusion, light, opacity, isAcrylic, acrylicTint,
-            acrylicBlend, acrylicBlur;
+        GLint backdropSize, pyramidSize, pyramidOrigin, surface, panelBox, panelRadius, smoothCorners, deviceScale, diffusion, light, opacity, isAcrylic,
+            acrylicTint, acrylicBlend, acrylicBlur;
     } materialPass;
 
 private:
@@ -513,6 +513,7 @@ private:
         materialPass.surface = materialPass["surface"];
         materialPass.panelBox = materialPass["panelBox"];
         materialPass.panelRadius = materialPass["panelRadius"];
+        materialPass.smoothCorners = materialPass["smoothCorners"];
         materialPass.deviceScale = materialPass["deviceScale"];
         materialPass.diffusion = materialPass["diffusion"];
         materialPass.light = materialPass["light"];
@@ -1221,6 +1222,7 @@ private:
         glUniform3f(pass.surface, float(origin.x()), float(origin.y()), float(surface.height()));
         glUniform4f(pass.panelBox, float(center.x()), float(center.y()), float(material.panel.width() / 2), float(material.panel.height() / 2));
         glUniform1f(pass.panelRadius, float(material.radius));
+        glUniform1i(pass.smoothCorners, material.look.smoothCorners ? 1 : 0);
         glUniform1f(pass.deviceScale, float(scale));
         glUniform1f(pass.diffusion, float(material.look.diffusion));
         glUniform1f(pass.light, material.look.light ? 1.0F : 0.0F);

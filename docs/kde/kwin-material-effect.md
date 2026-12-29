@@ -79,6 +79,7 @@ With a still backdrop, all of them cost nothing.
   which way to draw. There is no polling and no timer.
 - `krema_material_v1` belongs to one `wl_surface`. `set_panel` gives the geometry and the corner radius. `set_liquid_glass`
   makes it Liquid Glass and gives the light or dark appearance, the diffusion and the opacity; `set_acrylic` makes it Acrylic.
+  `set_corners` chooses between continuous corners and parts of a circle, whatever the material (`corner.glsl`).
 - **KWin keeps the effect of an earlier Krema until the next login** after an update of the package. An unknown request would
   end Krema's connection, so `MaterialManager` does not use a global older than `MaterialExtension::s_neededVersion` and Krema draws
   itself until then. Raise it with every new request.

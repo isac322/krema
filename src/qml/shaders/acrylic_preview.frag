@@ -17,6 +17,7 @@ layout(std140, binding = 0) uniform buf {
     float panelWidth;
     float panelHeight;
     float cornerRadius;
+    float smoothCorners;
     float unit; // item pixels per dock pixel
     float backdropMargin; // item pixels of the backdrop around the panel
     float luminosity;
@@ -33,6 +34,7 @@ layout(binding = 1) uniform sampler2D backdrop; // mipmapped
 #include "mirror.glsl"
 #define BLUR_WRAP(uv) mirrored(uv, vec2(0.0), vec2(1.0))
 #include "preview_blur.glsl"
+#include "corner.glsl"
 #include "acrylic.glsl"
 
 void main()
@@ -46,5 +48,6 @@ void main()
     vec3 blurred = previewBlur(0.5 + pos / backdropSize, backdropSize / pixel, radius * radius);
     vec3 color = acrylicMaterial(blurred, Acrylic(tint.rgb, luminosity, colorBlend, blur), floor(gl_FragCoord.xy));
 
-    fragColor = vec4(color, 1.0) * acrylicCoverage(pos, 0.5 * size, cornerRadius, 1.0 / pixel) * qt_Opacity;
+    float coverage = edgeCoverage(panelShape(pos, 0.5 * size, cornerRadius, smoothCorners > 0.5).x, 1.0 / pixel);
+    fragColor = vec4(color, 1.0) * coverage * qt_Opacity;
 }

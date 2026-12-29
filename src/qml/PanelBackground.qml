@@ -15,7 +15,7 @@ import com.bhyoo.krema 1.0
 // number of device pixels and align the item to the device pixel grid.
 //
 // Liquid Glass (`glassMode`) replaces fill and border: the material has its own
-// tones and rim, and `cornerRadius` is then the radius of continuous corners.
+// tones and rim.
 Rectangle {
     id: panel
 
@@ -34,12 +34,19 @@ Rectangle {
     /// reaches 24 dock pixels past it on each side.
     property Item glassBackdrop: null
     readonly property bool _glass: glassMode !== PanelBackground.NoGlass
+    // What a Rectangle cannot draw. Without a GPU the corners stay round.
+    readonly property bool _shaded: !_glass && (acrylic || (smoothCorners && GraphicsInfo.api !== GraphicsInfo.Software))
 
     /// Panel color including the background opacity (transparent for none).
     property color fillColor: "transparent"
     /// Draw the acrylic tint + noise instead of a plain fill.
     property bool acrylic: false
     property real cornerRadius: 0
+    /// Continuous corners, as on macOS, instead of parts of a circle.
+    property bool smoothCorners: false
+
+    /// Opacity of what this item draws at its edge.
+    readonly property real edgeOpacity: _glass ? 0 : borderEnabled ? border.color.a : fillColor.a
 
     property bool borderEnabled: DockSettings.borderEnabled
     property real borderWidth: DockSettings.borderWidth
@@ -62,30 +69,32 @@ Rectangle {
 
     // The shader needs a radius that fits for an even border line.
     radius: borderEnabled && !_glass ? Math.min(cornerRadius, width / 2, height / 2) : cornerRadius
-    color: acrylic || _glass ? "transparent" : fillColor
-    border.width: borderEnabled && !acrylic && !_glass ? borderWidth : 0
+    color: _shaded || _glass ? "transparent" : fillColor
+    border.width: borderEnabled && !_shaded && !_glass ? borderWidth : 0
     border.color: _over(borderColor, fillColor)
     border.pixelAligned: false
 
-    // Acrylic overlay: tint + noise + border via GPU shader, composited over
-    // KWin blur. The shader handles rounded corners via an SDF mask - no clip
-    // wrapper needed.
+    // Fill, grain of Acrylic and border in one shader, over KWin's blur. It also
+    // cuts the corners, so no clip is needed.
     ShaderEffect {
-        anchors.fill: parent
-        visible: panel.acrylic && !panel._glass
-
+        // Room for the antialiased edge.
+        readonly property real overhang: 1
+        anchors { fill: parent; margins: -overhang }
+        visible: panel._shaded
         property real tintR: panel.fillColor.r
         property real tintG: panel.fillColor.g
         property real tintB: panel.fillColor.b
         property real tintOpacity: panel.fillColor.a
-        property real noiseStrength: 0.02
-        property real resX: width
-        property real resY: height
+        property real noiseStrength: panel.acrylic ? 0.02 : 0
+        property real panelWidth: panel.width
+        property real panelHeight: panel.height
+        property real margin: overhang
         property real cornerRadius: panel.radius
+        property real smoothCorners: panel.smoothCorners ? 1 : 0
         property real borderWidth: panel.borderEnabled ? panel.borderWidth : 0
         property color borderColor: panel.borderColor
 
-        fragmentShader: "qrc:/qml/shaders/acrylic_overlay.frag.qsb"
+        fragmentShader: "qrc:/qml/shaders/panel_fill.frag.qsb"
     }
 
     Loader {
@@ -102,6 +111,7 @@ Rectangle {
         property real panelHeight: panel.height
         property real margin: glassLoader.overhang
         property real cornerRadius: panel.cornerRadius
+        property real smoothCorners: panel.smoothCorners ? 1 : 0
         property real unit: panel.glassUnit
         property real light: panel.glassLight ? 1 : 0
     }

@@ -18,6 +18,12 @@ enum class BackgroundStyleType : int {
     LiquidGlass = 4, // like Acrylic drawn by KWin or Krema, else a toned blur
 };
 
+/// Values of CornerShape and GlassCornerShape (see krema.kcfg).
+enum class CornerShape : int {
+    Round = 0, ///< part of a circle
+    Smooth = 1, ///< the continuous corners of macOS (corner.glsl)
+};
+
 /// Apply compositor effects (blur, contrast) to @p window for the given style.
 /// Removes any previous effects first.
 /// @param region The region to apply blur/contrast to. Empty = whole window (avoid!).
@@ -33,13 +39,13 @@ enum class BorderColorSource : int {
     Custom = 2,
 };
 
-/// Compositor effect region of a rounded panel without a border.
+/// Compositor effect region of a panel without a border and with round corners.
 QRegion computePanelRegion(const QRect &panel, int cornerRadius);
 
-/// Compositor effect region of the @p fill inside a panel border or of a Liquid Glass
-/// panel, in logical pixels. Rounded inward everywhere: nothing under the border
-/// or outside the glass is included.
-QRegion computeInnerRegion(const QRectF &fill, qreal cornerRadius);
+/// Compositor effect region of the @p fill inside a panel border, of a Liquid Glass
+/// panel or of one with smooth corners, in logical pixels. Rounded inward
+/// everywhere: nothing under the border or outside the panel is included.
+QRegion computeInnerRegion(const QRectF &fill, qreal cornerRadius, CornerShape shape);
 
 /// Compute the color of the panel border. It does not depend on the background
 /// style or its opacity.

@@ -766,6 +766,7 @@ Lifecycle and config:
 | `is_running() -> bool`, `pid`, `process`, `driver` | `driver` is a raw Appium `webdriver.Remote` on krema's AT-SPI tree, attached on first use (implicit wait 50 ms, one lookup pass per call). |
 | `at_rest() -> bool` | Krema has handled everything that KWin sent it, runs no animation, and has no frame, layout or timer (within 300 ms) to do. |
 | `watch(element)`, `frames() -> [(ms, showing, rect)]` | Krema records the element at every frame it draws; `frames()` returns its different states so far. For what is on screen only for a moment: a busy machine looks too late. |
+| `pointer_moved() -> ms` | When krema first got a motion or leave of the pointer after `watch`; -1 if not yet. |
 | `set_press_and_hold(ms)` | How long a still press takes to open an item's menu. `start()` makes it 10 minutes, so that a stall between press and motion cannot open the menu. |
 | `config_path`, `write_config(settings)`, `read_config() -> {group: {key: str}}` | kremarc. `write_config` takes effect on the next (re)start. |
 | `environment() -> dict` | Environment krema is started with. |

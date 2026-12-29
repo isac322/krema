@@ -376,9 +376,13 @@ class Announcements:
 
 def closed_after(krema: Krema) -> float:
     """Wait until the popup, watched with ``krema.watch``, is closed; seconds
-    from ``watch`` to krema's first frame without it."""
+    from the first motion of the pointer that krema got to its first frame
+    without the popup."""
 
-    def closed() -> float | None:
-        return next((f.ms / 1000 for f in krema.frames() if not f.showing), None)
+    def closed() -> int | None:
+        return next((f.ms for f in krema.frames() if not f.showing), None)
 
-    return wait_until(closed, message="a frame without the preview popup")
+    ms = wait_until(closed, message="a frame without the preview popup")
+    moved = krema.pointer_moved()
+    assert 0 <= moved <= ms, f"popup closed at {ms} ms, before the pointer moved ({moved})"
+    return (ms - moved) / 1000

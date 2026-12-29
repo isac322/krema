@@ -999,6 +999,7 @@ def test_mouse013_group_preview_clears_tooltip_and_restores_it_after_close(
     edge_y = env.SCREEN_HEIGHT - 1
     popup = krema.preview_popup()
     assert popup is not None
+    krema.at_rest()  # answers after the motion of the click
     krema.watch(popup)
     inp.move_path(
         [

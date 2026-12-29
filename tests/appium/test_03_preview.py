@@ -280,6 +280,7 @@ def test_prev005_close_on_leave_is_delayed(krema: Krema, apps: TestWindows) -> N
     pv.wait_on_screen(krema, popup)
     pv.glide_into(krema, _thumb_center(krema, pv.thumb_titles(krema)[0]))
 
+    krema.at_rest()  # answers after the glide
     krema.watch(popup)
     inp.move(env.SCREEN_WIDTH // 2, 300)
     # PreviewController's hide timer is a default (Qt::CoarseTimer) QTimer,

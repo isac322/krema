@@ -154,10 +154,12 @@ class Tree:
         """Record the element at every frame krema draws from now on."""
         self.ask(f"watch {node_id}")
 
-    def watched(self) -> list[tuple[int, etree._Element]]:
-        """What :meth:`watch` recorded: (ms since then, element), without
-        frames that did not change the element."""
-        return [(int(frame.get("ms")), frame[0]) for frame in etree.fromstring(self.ask("watched"))]
+    def watched(self) -> tuple[int, list[tuple[int, etree._Element]]]:
+        """What :meth:`watch` recorded, in ms since then: when krema first got
+        a motion or leave of the pointer (-1: not yet), and (ms, element) of
+        every frame that changed the element."""
+        root = etree.fromstring(self.ask("watched"))
+        return int(root.get("pointer")), [(int(frame.get("ms")), frame[0]) for frame in root]
 
     def _learn_tag(self, role: int, node_id: str) -> None:
         """Ask AT-SPI for the role of a node that has QAccessible role ``role``."""

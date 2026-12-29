@@ -272,8 +272,15 @@ class Krema:
         assert self.tree is not None
         return [
             Frame(ms, "showing" in node.get("states").split(", "), Rect(*(int(node.get(k)) for k in ("x", "y", "width", "height"))))
-            for ms, node in self.tree.watched()
+            for ms, node in self.tree.watched()[1]
         ]
+
+    def pointer_moved(self) -> int:
+        """When krema first got a motion or leave of the pointer, in ms after
+        :meth:`watch`; -1 if not yet. Call :meth:`at_rest` before ``watch``,
+        so that earlier motion is over."""
+        assert self.tree is not None
+        return self.tree.watched()[0]
 
     def set_press_and_hold(self, ms: int) -> None:
         """How long the left button has to rest on an item to open its menu

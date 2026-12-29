@@ -114,6 +114,7 @@
 
 #include <memory>
 #include <optional>
+#include <source_location>
 #include <sys/prctl.h>
 #include <vector>
 #include <wayland-client.h>
@@ -2916,6 +2917,39 @@ TEST_CASE("Leaving the path across the panels always lets the dock hide", "[pane
         const auto isHidden = [&] {
             return !visibility->isDockVisible();
         };
+        // What the dock knew and did, for a check that fails.
+        QStringList history;
+        QElapsedTimer clock;
+        clock.start();
+        const auto watcher = krema::KWinPanelWatcher::acquire();
+        const auto note = [&](const char *event) {
+            const QPoint pos = watcher->cursorPos().value_or(QPoint(-1, -1));
+            history += QStringLiteral("%1 ms: %2, pointer %3,%4, gap %5, %6")
+                           .arg(clock.elapsed())
+                           .arg(QLatin1String(event))
+                           .arg(pos.x())
+                           .arg(pos.y())
+                           .arg(view->floatingPadding())
+                           .arg(isVisible() ? QLatin1String("visible") : QLatin1String("hidden"));
+        };
+        const QObject context;
+        QObject::connect(watcher.get(), &krema::KWinPanelWatcher::panelsChanged, &context, [&] {
+            note("panels");
+        });
+        QObject::connect(watcher.get(), &krema::KWinPanelWatcher::cursorMoved, &context, [&] {
+            note("pointer");
+        });
+        QObject::connect(visibility, &krema::DockVisibilityController::dockVisibleChanged, &context, [&] {
+            note("dock");
+        });
+        const auto checkStays = [&](int ms, const auto &condition, const std::source_location &where = std::source_location::current()) {
+            const bool stayed = holdsFor(ms, condition);
+            if (!stayed) {
+                note("failed");
+            }
+            INFO("line " << where.line() << ":\n" << history.join(QLatin1Char('\n')).toStdString());
+            CHECK(stayed);
+        };
         // A point @p depth px off the dock's edge, @p along px down that edge.
         const auto at = [&](int along, int depth) {
             switch (edge) {
@@ -2957,7 +2991,7 @@ TEST_CASE("Leaving the path across the panels always lets the dock hide", "[pane
         pointer.moveTo(at(corner, 0));
         REQUIRE(QTest::qWaitFor(isVisible, kTimeoutMs));
         cross(corner, kPanelDepth - 10);
-        CHECK(holdsFor(500, isVisible));
+        checkStays(500, isVisible);
         pointer.moveTo(at(corner, kPanelDepth + 40));
         CHECK(QTest::qWaitFor(isHidden, kTimeoutMs));
         pointer.moveTo(away);
@@ -2967,9 +3001,9 @@ TEST_CASE("Leaving the path across the panels always lets the dock hide", "[pane
         pointer.moveTo(at(40, 0));
         REQUIRE(QTest::qWaitFor(isVisible, kTimeoutMs));
         cross(40, kPanelDepth / 2);
-        REQUIRE(holdsFor(300, isVisible));
+        checkStays(300, isVisible);
         view->visibilityController()->toggleVisibility();
-        CHECK(holdsFor(500, isHidden));
+        checkStays(500, isHidden);
         pointer.moveTo(at(40, 0));
         CHECK(QTest::qWaitFor(isVisible, kTimeoutMs));
         pointer.moveTo(away);
@@ -2984,11 +3018,11 @@ TEST_CASE("Leaving the path across the panels always lets the dock hide", "[pane
             pointer.moveTo(at(40, 0));
             REQUIRE(QTest::qWaitFor(isVisible, kTimeoutMs));
             cross(40, staysInBand ? 30 : kPanelDepth + 20);
-            REQUIRE(holdsFor(300, isVisible));
+            checkStays(300, isVisible);
             inner.reset();
             REQUIRE(bandIs(kPanelDepth));
             if (staysInBand) {
-                CHECK(holdsFor(800, isVisible));
+                checkStays(800, isVisible);
                 pointer.moveTo(at(40, kPanelDepth + 20));
             }
             CHECK(QTest::qWaitFor(isHidden, kTimeoutMs));

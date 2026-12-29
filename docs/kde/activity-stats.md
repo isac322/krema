@@ -11,7 +11,7 @@ using KActivities::Stats::operator|;          // a template, not found through t
 const auto query = Terms::UsedResources | Terms::RecentlyUsedFirst | Terms::Agent(app) | Terms::Type::any()
     | Terms::Activity(id) | Terms::Limit(20);
 for (const auto &result : KActivities::Stats::ResultSet(query)) { result.url(); result.mimetype(); }
-KActivities::Stats::forgetResources(query);   // <PlasmaActivities/Stats/Cleaning>, an asynchronous D-Bus call
+KActivities::Stats::forgetResources(query);   // <PlasmaActivities/Stats/Cleaning>, a D-Bus call that ignores errors
 ```
 
 - `Agent` is the desktop entry name without `.desktop`.
@@ -24,9 +24,12 @@ KActivities::Stats::forgetResources(query);   // <PlasmaActivities/Stats/Cleanin
 - Entries of deleted files stay in the database.
 - `forgetResources()` sends the URL filter of the query, `*` without one. `kactivitymanagerd` then deletes the scores and events
   of that application and activity, but the matching `ResourceInfo` rows (title and MIME type) of **every** application.
-  Plasma's task manager makes this call for all its "Forget Recent ..." entries. Krema calls `forgetResource()` for each entry
-  instead, so only files that another application used, too, lose their row. The resource is a pattern: `*` matches anything.
-  Do not escape: `kactivitymanagerd` 6.8 escapes `\` itself, 6.3 does not.
+  Plasma's task manager makes this call for all its "Forget Recent ..." entries. Krema calls `DeleteStatsForResource` for each
+  entry instead, waits for the answer, and then registers the title and MIME type again for files that another application
+  still has. The resource is a pattern: `*` matches anything. Do not escape: `kactivitymanagerd` 6.8 escapes `\` itself, 6.3
+  does not. Krema sends `*` for a `\`.
+- `kactivitymanagerd` cannot write after another program has written to its database. Tests must make their history with
+  `RegisterResourceEvent` and `RegisterResourceMimetype` on `/ActivityManager/Resources`.
 - `KIO::iconNameForUrl()` and the start of `KIO::ApplicationLauncherJob` look at a local file in the calling thread. On a mount
   that does not answer they block.
 

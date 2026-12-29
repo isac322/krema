@@ -14,14 +14,16 @@
 #include <KProtocolInfo>
 
 #ifdef KREMA_HAVE_ACTIVITIES_STATS
-#include <PlasmaActivities/Stats/Cleaning>
 #include <PlasmaActivities/Stats/Query>
 #include <PlasmaActivities/Stats/ResultSet>
 #include <PlasmaActivities/Stats/Terms>
 #endif
 
 #include <QCoreApplication>
+#include <QDBusConnection>
+#include <QDBusMessage>
 #include <QFile>
+#include <QHash>
 #include <QMimeDatabase>
 #include <QMutex>
 #include <QPointer>
@@ -132,6 +134,47 @@ QList<RecentFile> readHistory(const QString &agent, const QString &activity, int
         });
     }
     return files;
+}
+
+/// What the history knows about a file, once for all apps.
+struct Details {
+    QString title;
+    QString mimeType;
+};
+
+/// Of everything that any app has in its history.
+QHash<QString, Details> allDetails()
+{
+    QHash<QString, Details> details;
+    const Stats::ResultSet results(Terms::AllResources | Terms::Agent::any() | Terms::Type::any() | Terms::Activity::any() | Terms::Limit(0));
+    for (const auto &result : results) {
+        details.insert(result.resource(), {.title = result.title(), .mimeType = result.mimetype()});
+    }
+    return details;
+}
+
+/// Wait for the answer of the service that keeps the history.
+bool callHistory(const QString &path, const QString &interface, const QString &method, const QVariantList &arguments)
+{
+    QDBusMessage message = QDBusMessage::createMethodCall(QStringLiteral("org.kde.ActivityManager"), path, interface, method);
+    message.setArguments(arguments);
+    return QDBusConnection::sessionBus().call(message, QDBus::Block, 5000).type() == QDBusMessage::ReplyMessage;
+}
+
+/// Put back what is gone from @p before and an app still has in its history.
+void restoreDetails(const QHash<QString, Details> &before)
+{
+    const auto left = allDetails();
+    for (const auto &[resource, details] : left.asKeyValueRange()) {
+        const Details old = before.value(resource);
+        if (!details.mimeType.isEmpty() || old.mimeType.isEmpty()) {
+            continue;
+        }
+        const QString path = QStringLiteral("/ActivityManager/Resources");
+        const QString interface = QStringLiteral("org.kde.ActivityManager.Resources");
+        callHistory(path, interface, QStringLiteral("RegisterResourceMimetype"), {resource, old.mimeType});
+        callHistory(path, interface, QStringLiteral("RegisterResourceTitle"), {resource, old.title});
+    }
 }
 
 /// Lives in the thread that reads the database. Always the same one: the
@@ -321,11 +364,23 @@ void forgetRecentFiles(const QString &agent, const QString &activity, RecentKind
     // kinds, though the list shows only the last few entries and older ones may
     // be of another kind than the title says.
     QMetaObject::invokeMethod(historyReader(), [agent, activity, kind] {
+        const auto before = allDetails();
         const QStringList resources = resourcesOfKind(agent, activity, kind);
-        for (const QString &resource : resources) {
-            // Taken as a pattern. Versions of the daemon differ in how to
-            // escape a "*", so it may match similar names of this app, too.
-            Stats::forgetResource(Terms::Activity(activity), Terms::Agent(agent), resource);
+        const bool forgotten = std::ranges::all_of(resources, [&](QString resource) {
+            // Taken as a pattern. Versions of the service differ in how to
+            // escape a "*" or "\", so it may match similar names of this app, too.
+            resource.replace(QLatin1Char('\\'), QLatin1Char('*'));
+            return callHistory(QStringLiteral("/ActivityManager/Resources/Scoring"),
+                               QStringLiteral("org.kde.ActivityManager.ResourcesScoring"),
+                               QStringLiteral("DeleteStatsForResource"),
+                               {activity, agent, resource});
+        });
+        // Deleting an entry takes the details of the file from the other apps.
+        restoreDetails(before);
+        if (!forgotten) {
+            QMetaObject::invokeMethod(qApp, [] {
+                showPlainTextError(i18nc("@info:status", "Not all entries could be forgotten: the service that keeps the history does not answer."));
+            });
         }
     });
 #else

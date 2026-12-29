@@ -524,6 +524,12 @@ def mean(px: list[tuple[int, int, int]]) -> tuple[float, float, float]:
     return tuple(sum(p[i] for p in px) / len(px) for i in range(3))  # type: ignore[return-value]
 
 
+def is_grainy(px: list[tuple[int, int, int]]) -> bool:
+    """Whether noise spreads a flat colour over several levels. How many depends
+    on the tint: the three channels of a grey one round alike."""
+    return max(px.count(colour) for colour in set(px)) < len(px) / 2
+
+
 def requires_capture() -> None:
     if not kwin.can_capture():
         pytest.fail("screenshot oracle needs KWin OpenGL (/dev/dri); run in the Lima VM with vgem")
@@ -689,7 +695,7 @@ def test_set004_acrylic_background_applies_live(krema: Krema, apps: TestWindows)
     # Acrylic = KWin blur + translucent tint + per-pixel noise grain (acrylic_overlay.frag).
     def grainy():
         px = panel_band(krema, "style-acrylic")
-        return px if len(set(px)) >= 8 else None
+        return px if is_grainy(px) else None
 
     after = wait_until(
         grainy,
@@ -873,7 +879,7 @@ def test_set005_changed_settings_persist_across_restart(krema: Krema, apps: Test
     reveal_dock(krema, "Alpha")
     assert wait_stable(lambda: item_width(krema, "Alpha"), at_rest=krema.at_rest) == 64
     band = panel_band(krema, "restored-acrylic")
-    assert len(set(band)) >= 8, "restored panel should show the acrylic grain"
+    assert is_grainy(band), f"restored panel should show the acrylic grain: {sorted(set(band))}"
 
     open_settings(krema)
     assert current_page(krema) == "Size & Zoom"

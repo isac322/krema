@@ -794,7 +794,7 @@ def test_set_liquid_glass_applies_live(krema: Krema, apps: TestWindows) -> None:
     wait_until(lambda: config_value(krema, "BackgroundStyle") == "4", message="kremarc BackgroundStyle=4")
     if supported:
         wait_until(lambda: effect in kwin.loaded_effects(), message="Krema to load its KWin effect")
-    assert look_controls(krema, controls) == {"diffusion"}
+    assert look_controls(krema, controls) == {"diffusion", "corner radius"}
 
     # Black shows through as 13 (dark) or 38 (light glass), whoever draws it, and
     # with the blur that stands in for it.

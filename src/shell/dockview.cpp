@@ -588,13 +588,33 @@ int DockView::clearLength() const
     return length - 2 * (isVertical() ? std::max(reserved.top(), reserved.bottom()) : std::max(reserved.left(), reserved.right()));
 }
 
+int DockView::fitLength() const
+{
+    return m_fitLength;
+}
+
+int DockView::wantedIconSize() const
+{
+    return m_screenSettings ? m_screenSettings->iconSize() : m_settings->iconSize();
+}
+
 int DockView::fittedIconSize() const
 {
-    const int wanted = m_screenSettings ? m_screenSettings->iconSize() : m_settings->iconSize();
-    if (!m_settings->shrinkToFit() || m_rowSlots == 0) {
-        return wanted;
+    return iconSizeFor(m_rowSlots, m_rowSpacing, m_rowDividers);
+}
+
+int DockView::iconSizeFor(int slots, int spacing, const QList<int> &dividers) const
+{
+    if (!m_settings->shrinkToFit() || slots == 0) {
+        return wantedIconSize();
     }
-    return krema::fittingIconSize(wanted, m_rowSlots, m_rowSpacing, m_rowDividers, s_padding, clearLength());
+    return krema::fittingIconSize(wantedIconSize(), slots, spacing, dividers, s_padding, clearLength());
+}
+
+int DockView::rowCapacity(int spacing, const QList<int> &dividers) const
+{
+    const int smallest = m_settings->shrinkToFit() ? std::min(krema::smallestFittedIcon, wantedIconSize()) : wantedIconSize();
+    return krema::fittingSlots(smallest, spacing, dividers, s_padding, clearLength());
 }
 
 bool DockView::ignoresPanels() const
@@ -606,7 +626,7 @@ void DockView::watchPanelsForFit()
 {
     // A dock over no more than half of its edge has room beside panels up to a
     // quarter of the screen thick.
-    const int wantedSize = m_screenSettings ? m_screenSettings->iconSize() : m_settings->iconSize();
+    const int wantedSize = wantedIconSize();
     const bool wanted = m_settings->shrinkToFit() && ignoresPanels() && m_rowSlots > 0
         && krema::fittingIconSize(wantedSize, m_rowSlots, m_rowSpacing, m_rowDividers, s_padding, surfaceLength() / 2) < wantedSize;
     if (wanted && !m_fitWatcher) {
@@ -625,6 +645,10 @@ void DockView::fitIcons()
         m_iconSize = size;
         updateSize();
         Q_EMIT iconSizeChanged();
+    }
+    if (const int length = clearLength(); m_fitLength != length) {
+        m_fitLength = length;
+        Q_EMIT fitLengthChanged();
     }
 }
 

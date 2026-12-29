@@ -160,7 +160,9 @@ TestCase {
         const panel = panelOf(dock)
         const preset = DockSettings.zoomAnimationPreset
         DockSettings.zoomAnimationPreset = 3
-        tryCompare(panel, "zoomAmount", 1)
+        // Exactly 1: tryCompare takes the last step before it for 1 too, and the
+        // edge of an icon can be right at the pointer.
+        tryVerify(() => panel.zoomAmount === 1)
         tryVerify(() => Math.abs(panel.zoomCursor - panel.mouseX) < 1e-6, 3000)
         DockSettings.zoomAnimationPreset = preset
         dock.updateHoveredItem()

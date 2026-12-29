@@ -81,7 +81,8 @@ Item {
             } while (dock.hoveredIndex === 7 && past < 200)
 
             let tested = 0
-            for (let i = past; i < past + 10 && !tested; i += 2) {
+            // A pixel farther: right on the edge, rounding decides.
+            for (let i = past + 1; i < past + 11 && !tested; i += 2) {
                 goTo(start)
                 settle(dock)
                 PreviewController.visible = false

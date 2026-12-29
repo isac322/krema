@@ -21,8 +21,8 @@ SettingsPage {
     subtitle: i18n("Drag an item to its place, or off the dock to remove it")
     hint: DockSettings.separateLaunchers && DockSettings.separateRest ? i18n("Pull at the space around a divider to change it")
         : i18n("Click between two groups to add a divider")
-    // PinnedLaunchers is not among them: Restore Defaults must not take the
-    // user's apps away.
+    // PinnedLaunchers and DockFolders are not among them: Restore Defaults must not
+    // take the user's apps and folders away.
     settingKeys: ["AppMenuEnabled", "AppMenuPosition", "ShowRecentApps", "RecentAppsCount", "RecentAppsExcluded", "BackgroundPlayers",
                   "ShowTrash", "TrashSlot", "SeparateLaunchers", "SeparateRest", "DividerMargin", "DividerMarginsSeparate", "DividerMarginsSet",
                   "LaunchersDividerMargin", "RestDividerMargin"]
@@ -33,6 +33,7 @@ SettingsPage {
         const recent = { group: i18n("Recent apps"), text: i18n("Applies while recent apps stay in the dock") }
         const margin = { group: i18n("Dividers"), text: i18n("Applies while the dock has a divider") }
         return {
+            [i18n("Folder view")]: { group: i18n("Add a folder…"), text: i18n("Applies to folders in the dock") },
             [i18n("Number of recent apps")]: recent,
             [i18n("Apps not to keep")]: recent,
             [i18n("Set each divider separately")]: margin,
@@ -40,6 +41,8 @@ SettingsPage {
         }
     }
 
+    /// Item of the folder whose options are shown.
+    readonly property var _folder: stageItem?.folder ?? null
     readonly property bool hasDivider: DockSettings.separateLaunchers || DockSettings.separateRest
 
     /// The kinds of items that can be turned on and off. `setting` is the
@@ -184,6 +187,108 @@ SettingsPage {
         }
     }
 
+    component SketchPanel: Rectangle {
+        radius: Kirigami.Units.cornerRadius
+        color: Kirigami.Theme.backgroundColor
+        border.width: 1
+        border.color: Qt.alpha(Kirigami.Theme.textColor, 0.25)
+    }
+
+    // A folder popup over a dock, in the form of FolderStacks.View.
+    component StackViewTile: Item {
+        id: viewTile
+
+        property int view: 0
+        readonly property real cell: height / 8
+        readonly property color ink: Qt.alpha(Kirigami.Theme.textColor, 0.35)
+
+        anchors.fill: parent
+
+        SketchPanel {
+            id: bar
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: parent.height - height - viewTile.cell * 0.5
+            width: viewTile.cell * 5.2
+            height: viewTile.cell * 1.5
+
+            Row {
+                anchors.centerIn: parent
+                spacing: viewTile.cell * 0.4
+                Repeater {
+                    model: 3
+                    Rectangle {
+                        required property int index
+                        width: viewTile.cell
+                        height: width
+                        radius: 3
+                        color: index === 1 ? Kirigami.Theme.highlightColor : viewTile.ink
+                    }
+                }
+            }
+        }
+        // The fan, small beside the grid for "Automatic".
+        Repeater {
+            model: viewTile.view < 2 ? 4 : 0
+            Rectangle {
+                id: leaf
+                required property int index
+                readonly property real middle: viewTile.width / 2 - (viewTile.view === 0 ? viewTile.cell * 2.2 : 0)
+                x: middle - width / 2 + index * index * viewTile.cell * 0.09
+                y: bar.y - (index + 1) * viewTile.cell * 1.3
+                width: viewTile.cell
+                height: width
+                radius: 3
+                color: Kirigami.Theme.highlightColor
+                Rectangle {
+                    anchors.right: parent.left
+                    anchors.rightMargin: viewTile.cell * 0.35
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: viewTile.cell * (viewTile.view === 0 ? 1.6 : 2.6 - leaf.index % 2 * 0.7)
+                    height: viewTile.cell * 0.5
+                    radius: height / 2
+                    color: viewTile.ink
+                }
+            }
+        }
+        SketchPanel {
+            readonly property bool list: viewTile.view === 3
+            visible: viewTile.view !== 1
+            x: viewTile.view === 0 ? viewTile.width / 2 + viewTile.cell * 0.4 : (viewTile.width - width) / 2
+            y: bar.y - height - viewTile.cell * 0.4
+            width: sketch.width + viewTile.cell
+            height: viewTile.cell * 5
+
+            Grid {
+                id: sketch
+                anchors.centerIn: parent
+                columns: parent.list ? 1 : viewTile.view === 0 ? 3 : 5
+                spacing: viewTile.cell * (parent.list ? 0.45 : 0.4)
+                Repeater {
+                    model: sketch.columns === 1 ? 4 : sketch.columns * 3
+                    Row {
+                        id: line
+                        required property int index
+                        spacing: viewTile.cell * 0.35
+                        Rectangle {
+                            width: viewTile.cell * (sketch.columns === 1 ? 0.65 : 1)
+                            height: width
+                            radius: 3
+                            color: Kirigami.Theme.highlightColor
+                        }
+                        Rectangle {
+                            visible: sketch.columns === 1
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: viewTile.cell * (3.4 - line.index % 2)
+                            height: viewTile.cell * 0.35
+                            radius: height / 2
+                            color: viewTile.ink
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     readonly property var _ownApps: (SettingsWindow.dockApps ?? []).slice(0, 2)
     readonly property real _tileHeight: Kirigami.Units.gridUnit * 4
 
@@ -268,6 +373,99 @@ SettingsPage {
                             color: Kirigami.Theme.textColor
                             isMask: true
                         }
+                    }
+                }
+            }
+
+            ChoiceCard {
+                id: folderCard
+
+                isButton: true
+                text: i18n("Add a folder…")
+                description: i18n("Opens over the dock to show what is in it")
+                available: SettingsWindow.trashAvailable
+                unavailableReason: i18n("Not available in the Flatpak package, which has no access to your files.")
+                previewHeight: page._tileHeight
+                onChosen: folderMenu.visible ? folderMenu.close() : folderMenu.open()
+
+                QQC2.Menu {
+                    id: folderMenu
+                    y: parent.height
+                    closePolicy: QQC2.Popup.CloseOnEscape | QQC2.Popup.CloseOnPressOutsideParent
+
+                    QQC2.MenuItem {
+                        text: i18nc("@action:inmenu", "Folder…")
+                        icon.name: "folder"
+                        onTriggered: SettingsWindow.pickForDock(true)
+                    }
+                    QQC2.MenuItem {
+                        text: i18nc("@action:inmenu", "Single File…")
+                        icon.name: "document-open"
+                        onTriggered: SettingsWindow.pickForDock(false)
+                    }
+                }
+
+                Strip {
+                    icons: page._ownApps.map(app => ({ icon: app.icon, fallback: app.fallback })).concat([{ icon: "folder", shown: true }])
+                }
+            }
+        }
+    }
+
+    Connections {
+        target: SettingsWindow
+        function onPickedForDock(url, isFolder) {
+            const before = DockModel.stacks.items.map(item => item.key)
+            DockSettings.dockFolders = DockModel.stacks.withUrl(url, isFolder)
+            const added = DockModel.stacks.items.find(item => !before.includes(item.key))
+            if (added?.isFolder) page.stageItem.chooseFolder(added.key)
+        }
+    }
+
+    SettingsGroup {
+        visible: page._folder !== null
+        title: i18n("Folders")
+
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: Kirigami.Units.largeSpacing
+
+            QQC2.Label {
+                Layout.fillWidth: true
+                text: i18nc("@label above the choice of a view, %1 is a folder", "How “%1” opens. Click another folder above to choose for that one.", page._folder?.name ?? "")
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
+                Accessible.ignored: true
+            }
+            ChoiceRow {
+                name: i18n("Folder view")
+                columns: 4
+
+                Repeater {
+                    model: [
+                        { text: i18nc("@option:radio folder view", "Automatic"), description: i18n("Fan for a few files, else Grid") },
+                        { text: i18nc("@option:radio folder view", "Fan"),
+                          description: DockSettings.edge >= 2 ? i18n("Grid while the dock is at the side") : i18n("The first files in an arc") },
+                        { text: i18nc("@option:radio folder view", "Grid"), description: i18n("Large previews") },
+                        { text: i18nc("@option:radio folder view", "List"), description: i18n("Names in a column") }
+                    ]
+                    ChoiceCard {
+                        id: viewCard
+
+                        required property int index
+                        required property var modelData
+
+                        text: modelData.text
+                        description: modelData.description
+                        previewHeight: Kirigami.Units.gridUnit * 5
+                        onChosen: DockSettings.dockFolders = DockModel.stacks.withView(DockModel.stacks.items.findIndex(item => "stack:" + item.key === page._folder.key), index)
+
+                        Binding {
+                            target: viewCard
+                            property: "checked"
+                            value: page._folder?.view === viewCard.index
+                        }
+                        StackViewTile { view: viewCard.index }
                     }
                 }
             }
@@ -356,7 +554,8 @@ SettingsPage {
 
                 toggle: true
                 text: i18n("Divider before the end")
-                description: DockSettings.showTrash && DockSettings.trashSlot < 0 || DockSettings.appMenuEnabled && DockSettings.appMenuPosition === 1
+                description: DockModel.stacks.count > 0 ? i18n("In front of your folders, the Trash and the app menu at the end")
+                    : DockSettings.showTrash && DockSettings.trashSlot < 0 || DockSettings.appMenuEnabled && DockSettings.appMenuPosition === 1
                     ? i18n("In front of the Trash or the app menu at the end")
                     : i18n("Shows once the Trash or the app menu is at the end")
                 previewHeight: page._tileHeight

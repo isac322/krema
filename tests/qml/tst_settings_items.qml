@@ -548,6 +548,77 @@ Item {
             verify(!card(data.tag).checked)
         }
 
+        // --- Folders ---
+
+        // As MultiDockManager does with the real settings.
+        Connections {
+            target: DockSettings
+            function onDockFoldersChanged() { DockModel.stacks.fill(DockSettings.dockFolders) }
+        }
+
+        function test_foldersAreArrangedOnTheStage() {
+            DockSettings.showTrash = true
+            DockSettings.dockFolders = ["file:///a", "file:///b view=list", "file:///c.txt file"]
+            tryVerify(() => order().slice(-4).join() === "a,b,c.txt,Trash")
+            awaitStill()
+
+            // Among each other, never past the Trash or among the apps.
+            drag(centre(item("a")), Qt.point(centre(item("Trash")).x, centre(item("a")).y))
+            compare(DockSettings.dockFolders, ["file:///b view=list", "file:///c.txt file", "file:///a"])
+            awaitStill()
+            drag(centre(item("a")), Qt.point(centre(item("dolphin") ?? item("pinned")).x, centre(item("a")).y))
+            compare(DockSettings.dockFolders, ["file:///a", "file:///b view=list", "file:///c.txt file"])
+            awaitStill()
+            // The Trash stays behind them.
+            drag(centre(item("Trash")), Qt.point(centre(item("b")).x, centre(item("b")).y))
+            compare(DockSettings.trashSlot, -1)
+            awaitStill()
+
+            item("c.txt").forceActiveFocus()
+            keyClick(Qt.Key_Left, Qt.ControlModifier)
+            compare(DockSettings.dockFolders, ["file:///a", "file:///c.txt file", "file:///b view=list"])
+            keyClick(Qt.Key_Delete)
+            compare(DockSettings.dockFolders, ["file:///a", "file:///b view=list"])
+            awaitStill()
+            const off = centre(item("a"))
+            drag(off, Qt.point(off.x, off.y - 120))
+            compare(DockSettings.dockFolders, ["file:///b view=list"])
+            compare(DockSettings.pinnedLaunchers, urls(pins))
+        }
+
+        // The options follow the folder, not its place.
+        function test_viewIsThatOfTheChosenFolder() {
+            verify(!card("List").visible)
+            DockSettings.dockFolders = ["file:///a", "file:///b view=list", "file:///c.txt file"]
+            tryVerify(() => card("Automatic").visible && card("Automatic").checked, 1000, "the first folder")
+            item("b").forceActiveFocus()
+            tryVerify(() => card("List").checked)
+            item("c.txt").forceActiveFocus()
+            verify(card("List").checked, "a file has no view")
+            DockSettings.dockFolders = ["file:///b view=list", "file:///a"]
+            tryVerify(() => card("List").checked)
+            card("Grid").activate()
+            compare(DockSettings.dockFolders, ["file:///b view=grid", "file:///a"])
+            tryVerify(() => card("Grid").checked)
+            DockSettings.dockFolders = []
+            tryVerify(() => !card("Grid").visible)
+        }
+
+        function test_pickedFolderIsAddedAndChosen() {
+            DockSettings.dockFolders = ["file:///a"]
+            SettingsWindow.pickedForDock("file:///b", true)
+            compare(DockSettings.dockFolders, ["file:///a", "file:///b"])
+            compare(stage.folder.name, "b")
+            SettingsWindow.pickedForDock("file:///b", true)
+            compare(DockSettings.dockFolders.length, 2)
+            SettingsWindow.pickedForDock("file:///c.txt", false)
+            compare(DockSettings.dockFolders[2], "file:///c.txt file")
+            compare(stage.folder.name, "b")
+
+            SettingsWindow.trashAvailable = false
+            verify(!card("Add a folder…").available)
+        }
+
         function test_pickerPinsAnApp() {
             DockSettings.pinnedLaunchers = ["applications:org.kde.dolphin.desktop"]
             card("Pin an app…").activate()

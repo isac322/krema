@@ -165,7 +165,7 @@ Quick reference: which scenarios to re-run when a source file changes.
 
 | Changed File | Re-run Scenarios |
 |---|---|
-| `src/qml/main.qml` (including the drag ghost) | 01, 02, 03, 04, 05, 06 (SET-021), 07 (VIS-004, VIS-009, VIS-010), 08 |
+| `src/qml/main.qml` (including the drag ghost) | 01, 02, 03, 04, 05, 06 (SET-021), 07 (VIS-004, VIS-009, VIS-010), 08, 09 |
 | `src/qml/DockItem.qml` | 01, 02, 05, 06 |
 | `src/qml/DockCell.qml` | 01, 02, 05, 06, 08 |
 | `src/qml/DockIcon.qml` | 01, 02, 05, 06, 08 |
@@ -178,7 +178,11 @@ Quick reference: which scenarios to re-run when a source file changes.
 | `src/utils/zoomcalculator.h` | 01, 02, 05, 06, 07 |
 | `src/utils/pointerglide.h/cpp` | 02, 06 |
 | `src/qml/AppMenuButton.qml`, `AppMenuPopup.qml` | 08 |
-| `src/shell/appmenucontroller.*`, `src/models/appmenumodel.*`, `src/utils/popupplacement.h` | 08 |
+| `src/shell/appmenucontroller.*`, `src/models/appmenumodel.*` | 08 |
+| `src/shell/dockpopup.*`, `src/utils/popupplacement.h` | 08, 09 |
+| `src/shell/stackpopupcontroller.*`, `src/qml/StackPopup.qml`, `StackFan.qml`, `StackGrid.qml`, `StackIcon.qml`, `StackMouse.qml` | 09 |
+| `src/models/folderstacks.*`, `src/models/foldercontents.*`, `src/models/filepreviewprovider.*`, `src/models/openpath.*`, `src/utils/fileid.h` | 09 |
+| `src/qml/externaldrop.js` | 05, 09 |
 | `src/qml/PreviewPopup.qml` | 01, 03 |
 | `src/qml/MediaControls.qml` | 03 (PREV-012, PREV-013), 06 (SET-032) |
 | `src/qml/PreviewThumbnail.qml` (including the fallback icon) | 01, 03 |
@@ -189,7 +193,7 @@ Quick reference: which scenarios to re-run when a source file changes.
 | `src/shell/minimizewatcher.*` | 06 (SET-035), 07 (VIS-013) |
 | `src/models/dockactions.*` | 02, 03, 04, 05, 06, 08 |
 | `src/models/dockcontextmenu.*` | 04, 08 |
-| `src/models/trashmanager.*` | 04, 05, 06 |
+| `src/models/trashmanager.*` | 04, 05, 06, 09 |
 | `src/models/trashundo.*` | 04 |
 | `src/models/desktopactions.*` | 04, 08 |
 | `src/models/windowactions.*`, `src/models/recentfiles.*` | 04 |
@@ -210,7 +214,7 @@ Quick reference: which scenarios to re-run when a source file changes.
 | `src/qml/settings/LayoutPage.qml` | 06, 07 |
 | `src/qml/settings/BehaviorPage.qml` | 06, 07 |
 | `src/qml/settings/ExcludedApps.qml` | 06 (SET-RECENT) |
-| `src/qml/settings/ItemsPage.qml`, `ItemsStage.qml`, `dockitems.js`, `AppPicker.qml` | 05, 06 |
+| `src/qml/settings/ItemsPage.qml`, `ItemsStage.qml`, `dockitems.js`, `AppPicker.qml` | 05, 06, 09 |
 | `src/models/recentapps.*` | 05 (DND-RECENT), 06 (SET-RECENT) |
 | `src/qml/settings/PanelStylePage.qml`, `ShadowPage.qml`, `AnimationsPage.qml`, `MonitorsPage.qml`, `PreviewPage.qml` | 06 |
 | `src/config/krema.kcfg` | 02, 03, 05, 06, 07, 08 |
@@ -230,14 +234,14 @@ Quick reference: which scenarios to re-run when a source file changes.
 | `src/shell/dockview.*` | 02, 05, 06 (SET-021), 07 (VIS-004, VIS-009, VIS-010) |
 | `src/shell/draglayer.*` | 05 |
 | `src/models/dockmodel.*` | 01, 02, 03, 04, 05, 06 |
-| `src/models/dockitemsmodel.*`, `src/models/dockitemsource.h` | 01, 02, 03, 04, 05, 06 |
+| `src/models/dockitemsmodel.*`, `src/models/dockitemsource.h` | 01, 02, 03, 04, 05, 06, 09 |
 | `src/models/taskiconprovider.*` | 01, 03, 05 |
 | `src/shell/multidockmanager.*` | 02, 03, 06, 07 |
 | `src/shell/edgetrigger.*` | 06 |
 | `src/shell/outputordermonitor.*` | 02, 03, 06, 07 |
 | `src/platform/dockplatform.*` | 01, 07 |
 
-`src/qml/main.qml` maps to all eight scenario files because it owns the dock
+`src/qml/main.qml` maps to all nine scenario files because it owns the dock
 input dispatch. Issue 54 changes only the left-click policy branch. Keyboard
 activation, context-menu actions, middle/right clicks, wheel cycling, drag
 handling, visibility, and settings lifecycle keep their existing contracts;

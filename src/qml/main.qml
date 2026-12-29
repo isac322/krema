@@ -155,6 +155,20 @@ Item {
         hoveredName = ""
     }
 
+    // A popup of this dock has the keyboard.
+    readonly property bool _popupOpen: AppMenu.open || DockStack.open
+    // Show the folder at @p index next to its icon.
+    function _openStack(index) {
+        const item = dockRepeater.itemAt(index)
+        if (!item) return
+        const id = DockModel.itemId(index)
+        // The popup takes the keyboard over from the dock.
+        if (keyboardNavigating) endKeyboardNavigation(false)
+        tooltipTimer.stop()
+        tooltipItem.show = false
+        DockStack.show(id, _restCentre(item))
+    }
+
     // Also called by DockShell for the global shortcut.
     function toggleAppMenu() {
         if (!appMenuButton) return
@@ -703,7 +717,7 @@ Item {
         }
     }
 
-    // Letting go too early puts the icon back instead of removing the app.
+    // Letting go too early puts the icon back instead of removing it.
     Timer {
         id: removeTimer
         interval: 400
@@ -960,11 +974,50 @@ Item {
     function computeExternalDropIndex(pos) {
         for (let i = 0; i < dockRepeater.count; i++) {
             let item = dockRepeater.itemAt(i)
-            if (!item || item.extraKind) continue
+            // Of the items that are no tasks, only folders take files.
+            if (!item || (item.extraKind && !item.isFolder)) continue
             let start = _primaryRestSlotStart(item)
             if (pos >= start && pos <= start + (DockView.isVertical ? item.height : item.width)) return i
         }
         return -1
+    }
+
+    // Between which items a new folder or file can go: the places in front of
+    // and behind each of those there are, else the one behind the running apps.
+    // On the primary axis, in dockPanel coordinates.
+    function _stackEdges() {
+        const vertical = DockView.isVertical
+        const half = DockSettings.iconSpacing / 2
+        const end = item => _primaryRestSlotStart(item) + (vertical ? item.height : item.width) + half
+        const edges = []
+        let last = null
+        for (let i = 0; i < dockRepeater.count; i++) {
+            const item = dockRepeater.itemAt(i)
+            if (item?.extraKind !== "stack") continue
+            edges.push(_primaryRestSlotStart(item) - half)
+            last = item
+        }
+        if (last) return edges.concat([end(last)])
+        last = dockRepeater.itemAt(dockRepeater.count - 1)
+        if (!last) return [(vertical ? dockPanel.height : dockPanel.width) / 2]
+        return [last.isTrash ? _primaryRestSlotStart(last) - half : end(last)]
+    }
+
+    // Which of these places files dragged over @p pos are for, or -1 when they
+    // are for the item there. The places themselves are only as wide as the
+    // spacing, so they take a quarter of the folders beside them, and of the
+    // last app once the files were @p held there: a drop opens them with it.
+    function stackPlaceAt(pos, held) {
+        const edges = _stackEdges()
+        let nearest = 0
+        for (let i = 1; i < edges.length; i++) {
+            if (Math.abs(edges[i] - pos) < Math.abs(edges[nearest] - pos)) nearest = i
+        }
+        // A divider in front of the end does not take the last app's part away.
+        const gap = nearest === 0 && pos < edges[0] && DockModel.restCount > 0 ? restGap : 0
+        const near = Math.abs(edges[nearest] - pos) - gap <= (_iconSize + DockSettings.iconSpacing * 2) / 4
+        const item = dockRepeater.itemAt(computeExternalDropIndex(pos))
+        return !item || (near && (item.isFolder || (held && !item.isTrash))) ? nearest : -1
     }
 
     function isDesktopFileUrl(url) {
@@ -1563,7 +1616,8 @@ Item {
                 root.toggleAppMenu()
                 return
             }
-            AppMenu.closeAny() // no dock takes the focus from a menu
+            const openStack = DockStack.itemId
+            AppMenu.closeAny() // no dock takes the focus from a popup
             if (mouse.button === Qt.LeftButton) {
                 // The pressed item, not the one under the pointer once it has
                 // moved: on a busy machine that is a neighbor.
@@ -1576,7 +1630,9 @@ Item {
                     x: mouse.x,
                     y: mouse.y,
                     id: DockModel.itemId(item.index),
-                    extra: item.extraKind !== ""
+                    extra: item.extraKind !== "",
+                    // The press closed its popup, so the click must not open it.
+                    closed: openStack !== "" && openStack === DockModel.itemId(item.index)
                 } : null
                 // A press on a speaker badge mutes; it never drags the icon.
                 if (item && !root._pressed.badge) root._pressItem(target, mouse.x, mouse.y)
@@ -1636,6 +1692,7 @@ Item {
                         item.toggleMute()
                         return
                     }
+                    if (pressed.closed) return
                 }
             }
             if (index < 0) return
@@ -1933,7 +1990,7 @@ Item {
         // prevents zoom flickering when crossing tiny gaps between icons.
         // Zoom eases out during a drag: the gap and its neighbours are rest-sized.
         property bool mouseInside: pointerInZone && root._zoomActive && !root._dragActive
-            && !AppMenu.open
+            && !root._popupOpen
 
         // --- Hover zoom ---
         // ZoomStyle (krema.kcfg): 0 = Parabolic (Gaussian magnification;
@@ -2399,10 +2456,10 @@ Item {
         id: externalDropArea
         objectName: "externalDropArea"
         enabled: DockView.shown
-        // With Trash, the whole surface: a hidden dock only has its reveal
-        // strip under the pointer.
-        readonly property bool withTrash: DockModel.trashIndex >= 0
-        parent: withTrash ? root : dockPanel
+        // With Trash or a folder, which act on files, the whole surface: a
+        // hidden dock only has its reveal strip under the pointer.
+        readonly property bool takesFiles: DockModel.trashIndex >= 0 || DockModel.stacks.count > 0
+        parent: takesFiles ? root : dockPanel
         anchors.fill: parent
         // DropArea `keys` match Drag.keys of the source, not MIME formats,
         // so no filter is set here; MIME URI lists are handled in normalizedUrls().
@@ -2410,13 +2467,27 @@ Item {
         // The highlighted item itself, not its index, because rows
         // can shift during a drag. Becomes null when the item goes away.
         property DockItem dropTarget: null
-        readonly property bool overTrash: containsDrag && (dropTarget?.isTrash ?? false)
+        // Where the dragged files would go into the dock, see stackPlaceAt().
+        property int place: -1
+        // What a drop does, where that is not plain to see.
+        readonly property string hint: {
+            if (!containsDrag) return ""
+            if (place >= 0) return i18nc("@info:tooltip while dragging files", "Keep in Dock")
+            if (dropTarget?.isTrash) return i18nc("@info:tooltip while dragging files", "Move to Trash")
+            if (!dropTarget?.isFolder) return ""
+            return DockModel.trash.heldModifiers & Qt.ControlModifier
+                ? i18nc("@info:tooltip while dragging files, %1 is a folder", "Copy to “%1”", dropTarget.displayName)
+                : i18nc("@info:tooltip while dragging files, %1 is a folder", "Put into “%1”", dropTarget.displayName)
+        }
         // What the drag offers, without its data: reading that asks the source
         // application, and a file transfer can often be read only once.
         property var _offer: null
         // The dragged files (krema::DragFiles), read past Qt: for a dragged link
         // Qt names the file behind it, and without the portal it names none.
         property var _files: null
+        // The files if they come from a popup of this Krema, which it knows
+        // without asking itself.
+        property var _own: []
         property bool _revealing: false
         // The answer to the last event. A resting pointer sends no other, so a
         // drag refused then stays refused.
@@ -2434,41 +2505,147 @@ Item {
         function _dockAt(x, y, isRelease) {
             const onPanel = x >= dockPanel.restX && x <= dockPanel.restX + dockPanel.width
                 && y >= dockPanel.restY && y <= dockPanel.restY + dockPanel.height
-            const item = onPanel ? _itemAt(x, y) : null
+            const place = onPanel ? _placeAt(DockView.isVertical ? y - dockPanel.restY : x - dockPanel.restX) : -1
+            const item = onPanel && place < 0 ? _itemAt(x, y) : null
             return {
                 item: item,
+                place: place,
                 settled: DockVisibility.dockVisible && dockPanel.revealFraction === 1,
-                target: !onPanel ? "" : !item ? "panel" : item.isTrash ? "trash" : "app",
-                highlighted: !isRelease || item === dropTarget,
+                target: !onPanel ? "" : !item ? "panel" : item.isTrash ? "trash" : item.isFolder ? "folder" : "app",
+                highlighted: !isRelease || (item === dropTarget && place === externalDropArea.place),
             }
+        }
+        function _isLauncher() {
+            const known = _own.length > 0 ? _own : (_files?.urls ?? [])
+            return known.length > 0 && DockModel.isDesktopFile(known[0])
+        }
+        // An application is pinned instead, once its .desktop file is known.
+        function _placeAt(pos) {
+            const files = _own.length > 0 || _files !== null
+            return files && !_isLauncher() && DockModel.stacks.available ? root.stackPlaceAt(pos, _held) : -1
+        }
+        // Along the dock, from the start of the panel.
+        function _along(x, y) {
+            const pos = DockView.isVertical ? y : x
+            return takesFiles ? pos - (DockView.isVertical ? dockPanel.restY : dockPanel.restX) : pos
+        }
+
+        // On the edge of the last app a drop opens the files with it, as on the
+        // rest of its icon. Held there for a moment, they stay in the dock.
+        property bool _held: false
+        property DockItem _heldOver: null // the app
+        function _watchHold(x, y) {
+            const pos = _along(x, y)
+            if (root.stackPlaceAt(pos, true) < 0 || root.stackPlaceAt(pos, false) >= 0) {
+                _held = false
+                holdTimer.stop()
+            } else if (!_held) {
+                holdTimer.start()
+            }
+        }
+        // Changes only from the app to that place: whatever else is under the
+        // pointer by now, the user did not aim at it.
+        function _hold(x, y) {
+            if (dropTarget === null)
+                return
+            _held = true
+            const dock = _dockAt(x, y, false)
+            const at = takesFiles ? dock.place : _placeAt(_along(x, y))
+            if (at < 0 || !(takesFiles ? _accepted && ExternalDrop.decide(_offerNow({ urls: 1, launcher: false }), dock) === "keep" : _keeps())) {
+                _held = false
+                return
+            }
+            _aimed = null
+            _heldOver = dropTarget
+            dropTarget = null
+            place = at
+        }
+        Timer {
+            id: holdTimer
+            interval: 500
+            onTriggered: externalDropArea._hold(externalDropArea.drag.x, externalDropArea.drag.y)
         }
         function _offerNow(data) {
             return Object.assign({ modifiers: DockModel.trash.heldModifiers }, _offer, data)
         }
         // Returns whether a drop here could do something.
         function _aim(x, y) {
+            _watchHold(x, y)
             const dock = _dockAt(x, y, false)
             const offer = _offerNow({ urls: 1, launcher: true })
             const possible = ExternalDrop.decide(offer, dock) !== "reject"
             _aimed = dock.settled ? dock.item : null
             dropTarget = possible ? dock.item : null
+            place = possible ? dock.place : -1
             // A resting pointer sends no event once the dock has slid in.
             return possible || (!dock.settled && ExternalDrop.hearsCopy(offer))
+        }
+        // The same for a dock that only opens files with its applications.
+        function _aimAtApp(x, y) {
+            _watchHold(x, y)
+            const pos = _along(x, y)
+            const at = _placeAt(pos)
+            dropTarget = at < 0 ? dockRepeater.itemAt(root.computeExternalDropIndex(pos)) : null
+            place = _keeps() ? at : -1
+        }
+        // Whether such a dock may keep the files: not with Shift, as elsewhere.
+        function _keeps() {
+            return _offer !== null && ExternalDrop.hearsCopy(_offerNow({}))
+        }
+        // Now it is known what is dragged, but the pointer did not move: go on
+        // to pinning an application, never to what has slid under the pointer.
+        function _urlsKnown(x, y) {
+            if (place < 0 || !_isLauncher())
+                return
+            if (!takesFiles) {
+                _aimAtApp(x, y)
+                return
+            }
+            const target = _dockAt(x, y, false).target
+            if (target === "app" || target === "panel") {
+                _aim(x, y)
+            } else {
+                _aimed = null
+                dropTarget = null
+                place = -1
+            }
+        }
+        // For such a dock: without the place, for one with Shift, the files are
+        // for the app again that they were held over.
+        function _recheckPlace(x, y) {
+            const pos = _along(x, y)
+            if (place < 0 || (place === _placeAt(pos) && _keeps()))
+                return
+            place = -1
+            _held = false
+            const item = dockRepeater.itemAt(root.computeExternalDropIndex(pos))
+            dropTarget = item === _heldOver ? item : null
         }
         // Items can move away from a resting pointer, or a key be pressed or
         // released, and no event follows: update the highlight, without which
         // nothing happens. Never move it to another item, which the user did
         // not aim at.
         function recheck() {
-            if (!withTrash || !containsDrag || !_offer)
+            if (!containsDrag || !_offer)
                 return
+            if (!takesFiles) {
+                _recheckPlace(drag.x, drag.y)
+                return
+            }
             const dock = _dockAt(drag.x, drag.y, false)
-            const possible = _accepted && dock.item === _aimed
+            const possible = _accepted && dock.item === _aimed && dock.place === place
                 && ExternalDrop.decide(_offerNow({ urls: 1, launcher: true }), dock) !== "reject"
             dropTarget = possible ? dock.item : null
+            if (!possible) place = -1
         }
         function _finish() {
+            holdTimer.stop()
+            _held = false
+            _heldOver = null
+            DockModel.setFilesDragged(false)
             dropTarget = null
+            place = -1
+            _own = []
             _aimed = null
             _accepted = false
             _offer = null
@@ -2482,26 +2659,49 @@ Item {
             }
         }
         function _awaitListed() {
-            return _files ? _files.awaitUrls() : []
+            return _own.length > 0 ? _own : _files ? _files.awaitUrls() : []
+        }
+        // Which files these are is known only after a check that takes a moment.
+        // It names all of them or none, for @p act. Start it before the drop
+        // handler returns: then the source ends the file transfer.
+        function _release(act) {
+            if (_own.length > 0) {
+                act(_own)
+                return true
+            }
+            const files = _files
+            _files = null
+            files.released.connect(urls => {
+                if (urls.length > 0)
+                    act(urls)
+            })
+            return files.release()
+        }
+        // Put the files into the dock, by the names they were dragged with: Qt
+        // names the file behind a link.
+        function _keep(urls, place) {
+            const listed = _awaitListed()
+            const files = listed.length > 0 ? listed : urls
+            if (files.length > 0)
+                DockModel.stacks.add(files, place)
+            return files.length > 0
         }
         // Returns whether the drop did something.
-        function _dropWithTrash(drop) {
+        function _dropFiles(drop) {
             const dock = _dockAt(drop.x, drop.y, true)
             const first = ExternalDrop.decide(_offerNow({ urls: 1, launcher: true }), dock)
-            if (first === "trash") {
-                // Which files these are is known only after a check that takes
-                // a moment. It names all of them or none. Start it before this
-                // handler returns: then the source ends the file transfer.
-                const files = _files
-                _files = null
-                files.released.connect(urls => {
-                    if (urls.length > 0)
-                        DockModel.trash.trashUrls(urls)
-                })
-                return files.release()
-            }
-            if (first === "reject")
+            switch (first) {
+            case "reject":
                 return false
+            case "trash":
+                return _release(urls => DockModel.trash.trashUrls(urls))
+            case "move":
+            case "copy": {
+                // The folder that was aimed at, wherever it is by then.
+                const folder = DockModel.itemId(dock.item.index).slice("stack:".length)
+                return _release(urls => DockModel.stacks.drop(folder, urls, first === "copy"))
+            }
+            }
             const urls = ExternalDrop.normalizedUrls(drop, _awaitListed)
             const offer = _offerNow({ urls: urls.length, launcher: urls.length > 0 && DockModel.isDesktopFile(urls[0]) })
             switch (ExternalDrop.decide(offer, dock)) {
@@ -2510,10 +2710,16 @@ Item {
             case "open":
                 DockActions.openUrlsWithTask(dock.item.index, urls)
                 return true
+            case "keep":
+                return _keep(urls, dock.place)
             }
             return false
         }
 
+        Connections {
+            target: externalDropArea._files
+            function onUrlsChanged() { externalDropArea._urlsKnown(externalDropArea.drag.x, externalDropArea.drag.y) }
+        }
         Connections {
             target: DockModel.trash
             function onHeldModifiersChanged() { externalDropArea.recheck() }
@@ -2521,7 +2727,7 @@ Item {
         Connections {
             target: dockPanel
             function onRevealFractionChanged() {
-                if (externalDropArea.withTrash && externalDropArea.containsDrag && dockPanel.revealFraction === 1)
+                if (externalDropArea.takesFiles && externalDropArea.containsDrag && dockPanel.revealFraction === 1)
                     externalDropArea._aim(externalDropArea.drag.x, externalDropArea.drag.y)
             }
         }
@@ -2529,22 +2735,24 @@ Item {
         onEntered: function(drag) {
             // Text and other data are not for the dock. An editor may delete the
             // text when it hears "moved", so do not even take the drag.
-            if (withTrash && !drag.hasUrls) {
+            if (takesFiles && !drag.hasUrls) {
                 drag.accepted = false
                 return
             }
             drag.accepted = true
             // Browsers offer links and images as URLs too, next to HTML.
             const files = drag.hasUrls && !drag.formats.some(format => format === "text/html" || format === "text/x-moz-url")
-            if (files)
+            _own = Array.from(DockStack.draggedUrls())
+            if (files && _own.length === 0)
                 _files = DockView.readDrag()
-            if (withTrash) {
+            _offer = {
+                copy: !!(drag.supportedActions & Qt.CopyAction),
+                move: !!(drag.supportedActions & Qt.MoveAction),
+                files: files,
+            }
+            DockModel.setFilesDragged(files)
+            if (takesFiles) {
                 _accepted = true
-                _offer = {
-                    copy: !!(drag.supportedActions & Qt.CopyAction),
-                    move: !!(drag.supportedActions & Qt.MoveAction),
-                    files: files,
-                }
                 // The compositor sends no pointer events during a drag, so this
                 // is the only sign that a hidden dock has to come up.
                 _revealing = true
@@ -2553,8 +2761,8 @@ Item {
         }
 
         onPositionChanged: function(drag) {
-            if (!withTrash)
-                dropTarget = dockRepeater.itemAt(root.computeExternalDropIndex(DockView.isVertical ? drag.y : drag.x))
+            if (!takesFiles)
+                _aimAtApp(drag.x, drag.y)
             else if ((_accepted = _aim(drag.x, drag.y)))
                 drag.accept(Qt.CopyAction)
             else
@@ -2567,11 +2775,16 @@ Item {
                 _finish()
                 return
             }
-            if (withTrash) {
-                if (_offer && _dropWithTrash(drop))
+            if (takesFiles) {
+                if (_offer && _dropFiles(drop))
                     drop.accept(Qt.CopyAction)
                 else
                     drop.accepted = false
+                _finish()
+                return
+            }
+            if (place >= 0) {
+                drop.accepted = _keeps() && _keep([], place)
                 _finish()
                 return
             }
@@ -2593,14 +2806,44 @@ Item {
             } else if (dropTarget) {
                 // Regular file(s) on an app icon -> open with that app
                 DockActions.openUrlsWithTask(dropTarget.index, urls)
+            } else {
+                // nothing to do with a file there
+                drop.accepted = false
+                _finish()
+                return
             }
-            // else: regular file on dock background -> no action
 
             drop.accepted = true
             _finish()
         }
 
         onExited: _finish()
+    }
+
+    // Where dragged files would go into the dock.
+    Rectangle {
+        id: placeMark
+        objectName: "dockPlaceMark"
+        parent: dockPanel
+        // Keeps its place while it fades out.
+        property real centre: 0
+        readonly property int place: externalDropArea.place
+        onPlaceChanged: {
+            const edge = place >= 0 ? root._stackEdges()[place] : undefined
+            if (edge !== undefined) centre = edge
+        }
+        readonly property real across: dockPanel.restThickness - Kirigami.Units.largeSpacing * 2
+        z: 50
+        width: DockView.isVertical ? across : 3
+        height: DockView.isVertical ? 3 : across
+        x: DockView.isVertical ? (parent.width - width) / 2 : Math.round(centre - 1.5)
+        y: DockView.isVertical ? Math.round(centre - 1.5) : (parent.height - height) / 2
+        radius: 1.5
+        color: Kirigami.Theme.focusColor
+        opacity: place >= 0 ? 1 : 0
+        visible: opacity > 0
+        Accessible.ignored: true
+        Behavior on opacity { NumberAnimation { duration: Kirigami.Units.shortDuration } }
     }
 
     // The dragged icon
@@ -2658,6 +2901,7 @@ Item {
     // on via IsStartup, or by the app's window.
     Connections {
         target: DockActions
+        function onPopupRequested(index) { root._openStack(index) }
         function onTaskLaunching(index) {
             let item = dockRepeater.itemAt(index)
             if (!item) return
@@ -2717,7 +2961,7 @@ Item {
         id: tooltipTimer
         interval: DockSettings.previewHoverDelay
         onTriggered: {
-            if (root._hoverHeld || AppMenu.open) return
+            if (root._hoverHeld || root._popupOpen) return
             if (root.appMenuHovered) {
                 tooltipItem.show = !PreviewController.visible
                 return
@@ -2751,10 +2995,17 @@ Item {
         objectName: "dockTooltip"
         Accessible.ignored: true
         property bool show: false
-        // A file dragged onto Trash names what the drop will do.
-        readonly property bool dropHint: externalDropArea.overTrash
-        readonly property Item anchorItem: dropHint ? dropAnchor : root.hoveredItem
-        readonly property real anchorOffset: anchorItem ? root._geometryOf(anchorItem).offset : 0
+        // Files dragged onto Trash, a folder or between items name what the
+        // drop will do.
+        readonly property bool dropHint: externalDropArea.hint !== ""
+        readonly property bool placeHint: externalDropArea.place >= 0
+        readonly property Item anchorItem: placeHint ? placeMark : dropHint ? dropAnchor : root.hoveredItem
+        // Visual centre in dockPanel: rest centre plus the animated zoom offset
+        // (Scale keeps the centre).
+        readonly property real anchorCentre: placeHint ? placeMark.centre
+            : !anchorItem ? 0
+            : root._primaryRestSlotStart(anchorItem) + (DockView.isVertical ? anchorItem.height : anchorItem.width) / 2
+                + root._geometryOf(anchorItem).offset
         readonly property Item dropAnchor: externalDropArea.dropTarget
         // Rows can go away before the hover is re-tested; there is no item to
         // point at then.
@@ -2779,8 +3030,7 @@ Item {
             if (!anchorItem) return 0
             if (DockView.edge === 2) return dockPanel.x + dockPanel.width + gap  // Left → right
             if (DockView.edge === 3) return dockPanel.x - width - gap            // Right → left
-            // Visual centre: rest centre plus the animated zoom offset (Scale keeps the centre)
-            let centred = dockPanel.x + root._primaryRestSlotStart(anchorItem) + anchorItem.width / 2 + anchorOffset - width / 2
+            let centred = dockPanel.x + anchorCentre - width / 2
             // Long names at the end of a crowded row stay on screen
             return Math.max(0, Math.min(centred, root.width - width))
         }
@@ -2788,7 +3038,7 @@ Item {
             if (!anchorItem) return 0
             if (DockView.edge === 0) return dockPanel.y + dockPanel.height + gap  // Top → below
             if (DockView.edge === 1) return dockPanel.y - height - gap            // Bottom → above
-            return dockPanel.y + root._primaryRestSlotStart(anchorItem) + anchorItem.height / 2 + anchorOffset - height / 2
+            return dockPanel.y + anchorCentre - height / 2
         }
 
         Kirigami.Theme.colorSet: Kirigami.Theme.Tooltip
@@ -2813,7 +3063,7 @@ Item {
             elide: Text.ElideRight
             // Window titles are chosen by the apps.
             textFormat: Text.PlainText
-            text: tooltipItem.dropHint ? i18nc("@info:tooltip while dragging files", "Move to Trash") : root.hoveredName
+            text: tooltipItem.dropHint ? externalDropArea.hint : root.hoveredName
             maximumLineCount: 1
             Accessible.ignored: true
         }

@@ -158,6 +158,9 @@ public:
     /// @p launchers (as PinnedLaunchers stores them) in the form installedApps()
     /// has: different launchers of one app become the same.
     Q_INVOKABLE QStringList resolvedLaunchers(const QStringList &launchers) const;
+    /// Ask for a folder or a file to put into the dock; pickedForDock() answers.
+    Q_INVOKABLE void pickForDock(bool folder);
+
     /// Stores a setting changed on the dock itself (see SettingsHistory::adopt).
     void adoptFromDock(const QString &key, const QVariant &value);
     Q_INVOKABLE void undo();
@@ -231,6 +234,7 @@ public:
     Q_INVOKABLE QList<int> fittedZoomPoints(int shape, qreal iconSize, qreal spacing) const;
 
 Q_SIGNALS:
+    void pickedForDock(const QUrl &url, bool isFolder);
     void visibleChanged(bool visible);
     void availableScreensChanged();
     void zoomOverridesChanged();

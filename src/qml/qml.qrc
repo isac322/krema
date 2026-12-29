@@ -25,6 +25,11 @@
         <file>PreviewPopup.qml</file>
         <file>AppMenuButton.qml</file>
         <file>AppMenuPopup.qml</file>
+        <file>StackPopup.qml</file>
+        <file>StackFan.qml</file>
+        <file>StackGrid.qml</file>
+        <file>StackIcon.qml</file>
+        <file>StackMouse.qml</file>
         <file>SpeakerBadge.qml</file>
         <file>PreviewThumbnail.qml</file>
         <file>MediaControls.qml</file>

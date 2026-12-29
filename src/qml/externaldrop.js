@@ -43,7 +43,8 @@ function hearsCopy(offer) {
 //        urls        - number of URLs     (1 until they are read)
 //        launcher    - a .desktop file    (true until they are read)
 // dock:  settled     - fully shown; nothing lands on icons still sliding in
-//        target      - under the pointer now: "trash", "app", "panel" or "" (outside)
+//        target      - under the pointer now: "trash", "folder", "app", "panel" or "" (outside)
+//        place       - where files can go into the dock, -1 where they cannot
 //        highlighted - on release: that target is the one the user was shown
 function decide(offer, dock) {
     if (!hearsCopy(offer) || offer.urls === 0 || !dock.settled || dock.target === "" || !dock.highlighted)
@@ -54,7 +55,16 @@ function decide(offer, dock) {
         const keeps = offer.modifiers & (Qt.ControlModifier | Qt.AltModifier)
         return offer.files && offer.move && !keeps ? "trash" : "reject"
     }
+    if (dock.target === "folder") {
+        // As in Dolphin, files are moved, which within a drive takes no time
+        // and no space. FolderStacks copies them from one drive to another.
+        if (!offer.files || (offer.modifiers & Qt.AltModifier))
+            return "reject"
+        return offer.move && !(offer.modifiers & Qt.ControlModifier) ? "move" : "copy"
+    }
     if (offer.launcher)
         return "pin"
-    return dock.target === "app" ? "open" : "reject"
+    if (dock.target === "app")
+        return "open"
+    return offer.files && dock.place >= 0 ? "keep" : "reject"
 }

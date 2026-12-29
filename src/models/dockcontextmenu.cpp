@@ -398,6 +398,10 @@ void DockContextMenu::showForExtra(int index)
 {
     QMenu *menu = createMenu(m_model->items()->index(index, 0).data().toString());
     menu->addSeparator();
+    if (const auto extra = m_model->extraAt(index)) {
+        extra.source->addActions(menu, extra.row);
+        menu->addSeparator();
+    }
     addSettingsAction(menu);
     popup(menu, QCursor::pos(), [this, id = m_model->itemId(index)]() {
         return m_model->findItem({}, {}, id) >= 0;

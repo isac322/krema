@@ -56,6 +56,8 @@ add_library(krema_lib STATIC
     shell/edgetrigger.cpp
     shell/dockpopup.h
     shell/dockpopup.cpp
+    shell/stackpopupcontroller.h
+    shell/stackpopupcontroller.cpp
     shell/appmenucontroller.h
     shell/appmenucontroller.cpp
     shell/previewcontroller.h
@@ -97,6 +99,14 @@ add_library(krema_lib STATIC
     models/backgroundapps.cpp
     models/recentapps.h
     models/recentapps.cpp
+    models/folderstacks.h
+    models/folderstacks.cpp
+    models/foldercontents.h
+    models/foldercontents.cpp
+    models/filepreviewprovider.h
+    models/filepreviewprovider.cpp
+    models/openpath.h
+    models/openpath.cpp
     models/appmedia.h
     models/appmedia.cpp
     models/mediasession.h
@@ -134,6 +144,7 @@ add_library(krema_lib STATIC
     utils/zoomcurve.h
     utils/zoomlayoutvariant.h
     utils/offthread.h
+    utils/fileid.h
     utils/plaintexterrors.h
     utils/qmlenginesingleton.h
     utils/processinfo.h

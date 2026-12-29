@@ -14,6 +14,8 @@
 
 #include <Kirigami/Platform/Units>
 
+#include <QDir>
+#include <QFile>
 #include <QMetaEnum>
 #include <QQmlEngine>
 
@@ -37,6 +39,7 @@ MockTasksModel::MockTasksModel(QObject *parent)
     m_roleNames.insert(ExtraKindRole, QByteArrayLiteral("ExtraKind"));
     m_roleNames.insert(FaceRole, QByteArrayLiteral("Face"));
     m_roleNames.insert(CanReorderRole, QByteArrayLiteral("CanReorder"));
+    m_roleNames.insert(krema::FolderStacks::IsFolderRole, QByteArrayLiteral("IsFolder"));
     const QMetaEnum roles = QMetaEnum::fromType<MockAbstractTasksModel::AdditionalRoles>();
     for (int i = 0; i < roles.keyCount(); ++i) {
         m_roleNames.insert(roles.value(i), QByteArray(roles.key(i)));
@@ -277,6 +280,68 @@ void MenuStore::reset()
     m_settings->setMenuRecentCount(m_settings->defaultMenuRecentCountValue());
 }
 
+void TestFolder::fill(const QStringList &names)
+{
+    m_dir = std::make_unique<QTemporaryDir>();
+    const QDir dir(m_dir->path());
+    for (const QString &name : names) {
+        if (name.endsWith(QLatin1Char('/'))) {
+            dir.mkpath(name);
+        } else {
+            QFile file(dir.filePath(name));
+            [[maybe_unused]] const bool written = file.open(QIODevice::WriteOnly);
+        }
+    }
+    open(m_dir->path(), krema::FolderSort::Name);
+}
+
+void TestFolder::addFile(const QString &name)
+{
+    QFile file(m_dir->filePath(name));
+    [[maybe_unused]] const bool written = file.open(QIODevice::WriteOnly);
+}
+
+void TestFolder::openMissing()
+{
+    open(QStringLiteral("/nonexistent/folder"), krema::FolderSort::Name);
+}
+
+void TestStacks::fill(const QStringList &entries)
+{
+    setEntries(entries);
+}
+
+QStringList TestStacks::list() const
+{
+    return entries();
+}
+
+void TestStacks::add(const QList<QUrl> &urls, int row)
+{
+    setCalls(QVariantList(m_calls) << QVariantMap{{QStringLiteral("name"), QStringLiteral("add")},
+                                                  {QStringLiteral("urls"), QUrl::toStringList(urls)},
+                                                  {QStringLiteral("row"), row}});
+}
+
+void TestStacks::drop(const QString &key, const QList<QUrl> &urls, bool copy)
+{
+    setCalls(QVariantList(m_calls) << QVariantMap{{QStringLiteral("name"), QStringLiteral("drop")},
+                                                  {QStringLiteral("urls"), QUrl::toStringList(urls)},
+                                                  {QStringLiteral("key"), key},
+                                                  {QStringLiteral("copy"), copy}});
+}
+
+QVariantList TestStacks::calls() const
+{
+    return m_calls;
+}
+
+void TestStacks::setCalls(const QVariantList &calls)
+{
+    m_calls = calls;
+    Q_EMIT callsChanged();
+}
+
 void registerMockTypes()
 {
     // The mocks/ import path carries a type-less qmldir for these URIs, which
@@ -294,6 +359,8 @@ void registerMockTypes()
         return new MenuStore(&menuSettings);
     });
     qmlRegisterType<MockTasksModel>("krema.test", 1, 0, "MockTasksModel");
+    qmlRegisterType<TestFolder>("krema.test", 1, 0, "TestFolder");
+    qmlRegisterType<TestStacks>("krema.test", 1, 0, "TestStacks");
     qmlRegisterSingletonType<AnimationSpeed>("krema.test", 1, 0, "AnimationSpeed", [](QQmlEngine *, QJSEngine *) -> QObject * {
         return new AnimationSpeed;
     });

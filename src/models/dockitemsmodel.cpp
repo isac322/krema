@@ -4,6 +4,7 @@
 #include "dockitemsmodel.h"
 
 #include "dockitemsource.h"
+#include "folderstacks.h"
 #include "taskbackend.h"
 #include "trashmanager.h"
 
@@ -506,6 +507,7 @@ QHash<int, QByteArray> DockItemsModel::roleNames() const
     names.insert(ExtraKindRole, QByteArrayLiteral("ExtraKind"));
     names.insert(FaceRole, QByteArrayLiteral("Face"));
     names.insert(CanReorderRole, QByteArrayLiteral("CanReorder"));
+    names.insert(FolderStacks::IsFolderRole, QByteArrayLiteral("IsFolder"));
     return names;
 }
 

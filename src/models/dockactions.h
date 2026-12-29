@@ -55,6 +55,8 @@ public:
 
 Q_SIGNALS:
     void taskLaunching(int index);
+    /// The item at @p index was activated and shows a popup next to itself.
+    void popupRequested(int index);
     void pinnedLaunchersChanged();
 
 private:

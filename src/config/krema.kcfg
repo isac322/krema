@@ -492,6 +492,11 @@
       <label>Launcher URLs of the recently closed applications, oldest first</label>
     </entry>
 
+    <entry name="DockFolders" type="StringList">
+      <label>Folders and files in the dock: URL, then "file" or "view=fan|grid|list" and "sort=modified|created|type|size"</label>
+      <default></default>
+    </entry>
+
     <entry name="ShowTrash" type="Bool">
       <label>Show a Trash item in the dock</label>
       <default>false</default>

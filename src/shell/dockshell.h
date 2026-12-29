@@ -23,6 +23,7 @@ class NotificationTracker;
 class PreviewController;
 class ScreenSettings;
 class SettingsWindow;
+class StackPopupController;
 
 /**
  * Encapsulates all objects for a single dock instance.
@@ -76,6 +77,7 @@ private:
     // shares the dock's QML engine and binds to its "DockView" context property.
     std::unique_ptr<PreviewController> m_previewController;
     std::unique_ptr<AppMenuController> m_appMenu; // shares the engine as well
+    std::unique_ptr<StackPopupController> m_stackPopup; // likewise
 };
 
 } // namespace krema

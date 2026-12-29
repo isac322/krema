@@ -304,6 +304,17 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
                 row("launcher on an app", { launcher: true }, { target: "app" }, "pin"),
                 row("launcher outside the panel", { launcher: true }, { target: "" }, "reject"),
                 row("files outside the panel", {}, { target: "" }, "reject"),
+                row("files on a place for them", {}, { target: "panel", place: 0 }, "keep"),
+                row("Shift, on a place", { modifiers: Qt.ShiftModifier }, { target: "panel", place: 0 }, "reject"),
+                row("a web link on a place", { files: false }, { target: "panel", place: 0 }, "reject"),
+                row("a launcher on a place", { launcher: true }, { target: "panel", place: 0 }, "pin"),
+                row("files on a folder", {}, { target: "folder" }, "move"),
+                row("Ctrl, folder", { modifiers: Qt.ControlModifier }, { target: "folder" }, "copy"),
+                row("Copy only, folder", { move: false }, { target: "folder" }, "copy"),
+                row("Shift asks for Move, folder", { modifiers: Qt.ShiftModifier }, { target: "folder" }, "reject"),
+                row("Alt asks for a link, folder", { modifiers: Qt.AltModifier }, { target: "folder" }, "reject"),
+                row("a web link on a folder", { files: false }, { target: "folder" }, "reject"),
+                row("folder slid under the pointer", {}, { target: "folder", highlighted: false }, "reject"),
             ]
         }
         function test_dropDecision(data) {
@@ -314,9 +325,11 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             id: dragFilesMock
             QtObject {
                 property bool redeemable: true
+                property var urls: []
                 signal released(var urls)
                 function release() { return redeemable }
                 function discard() {}
+                function awaitUrls() { return urls }
             }
         }
 
@@ -333,12 +346,236 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
                 let files = dragFilesMock.createObject(area, { redeemable: redeemable })
                 area._files = files
                 tryVerify(() => area._aim(at.x, at.y) && area.dropTarget === trash)
-                compare(area._dropWithTrash({ x: at.x, y: at.y }), redeemable)
+                compare(area._dropFiles({ x: at.x, y: at.y }), redeemable)
                 compare(DockModel.trash.trashed.length, 0, "nothing before the check")
                 files.released(redeemable ? ["file:///tmp/a.txt"] : [])
                 compare(DockModel.trash.trashed.map(String), redeemable ? ["file:///tmp/a.txt"] : [])
                 area._finish()
             }
+        }
+
+        // --- The user's folders and files ---
+
+        function addStack(name, isFolder = true) {
+            DockModel.tasksModel.addTask({ display: name, IsWindow: false, ExtraKind: "stack", CanReorder: true, IsFolder: isFolder })
+            DockModel.stacks.fill(DockModel.stacks.list().concat(["file:///" + name + (isFolder ? "" : " file")]))
+        }
+
+        function startFileDrag(area, files) {
+            area._offer = { copy: true, move: true, files: true }
+            area._files = dragFilesMock.createObject(area, { urls: files })
+            return area._files
+        }
+
+        function test_filesGoIntoTheFolderTheyAreDroppedOn() {
+            addTasks(["A"])
+            addStack("folder")
+            const dock = makeDock(2)
+            const area = findChild(dock, "externalDropArea")
+            const folder = items(dock)[1]
+            const at = folder.mapToItem(area, folder.width / 2, folder.height / 2)
+            for (const modifiers of [0, Qt.ControlModifier]) {
+                DockModel.stacks.calls = []
+                DockModel.trash.heldModifiers = modifiers
+                const files = startFileDrag(area, ["file:///tmp/a.txt"])
+                tryVerify(() => area._aim(at.x, at.y) && area.dropTarget === folder)
+                compare(area.place, -1)
+                verify(area._dropFiles({ x: at.x, y: at.y }))
+                compare(DockModel.stacks.calls.length, 0, "nothing before the check")
+                files.released(["file:///tmp/a.txt"])
+                compare(DockModel.stacks.calls.length, 1)
+                compare(DockModel.stacks.calls[0].name, "drop")
+                compare(DockModel.stacks.calls[0].copy, modifiers !== 0)
+                area._finish()
+            }
+            DockModel.trash.heldModifiers = 0
+        }
+
+        function test_filesGoBetweenFolders_data() {
+            return [0, 1, 2, 3].map(edge => ({ tag: "edge-" + edge, edge: edge }))
+        }
+        function test_filesGoBetweenFolders(data) {
+            DockView.edge = data.edge
+            addTasks(["A", "B"])
+            addStack("one")
+            addStack("two")
+            const dock = makeDock(4)
+            const area = findChild(dock, "externalDropArea")
+            const its = items(dock)
+            // The edges of a folder's icon belong to the places beside it.
+            const near = (item, share) => DockView.isVertical
+                ? item.mapToItem(area, item.width / 2, item.height * share) : item.mapToItem(area, item.width * share, item.height / 2)
+            const cases = [[its[2], 0.1, 0], [its[2], 0.9, 1], [its[3], 0.1, 1], [its[3], 0.95, 2]]
+            for (const [item, share, place] of cases) {
+                DockModel.stacks.calls = []
+                startFileDrag(area, ["file:///tmp/new"])
+                const at = near(item, share)
+                tryVerify(() => area._aim(at.x, at.y) && area.place === place, 1000, item.displayName + " " + share)
+                compare(area.dropTarget, null)
+                verify(findChild(dock, "dockPlaceMark").visible || place >= 0)
+                verify(area._dropFiles({ x: at.x, y: at.y, hasUrls: true, urls: ["file:///tmp/new"] }))
+                compare(DockModel.stacks.calls[0].name, "add")
+                compare(DockModel.stacks.calls[0].row, place)
+                area._finish()
+            }
+            // An app away from the folders keeps its whole icon.
+            startFileDrag(area, ["file:///tmp/new"])
+            const app = near(its[0], 0.95)
+            tryVerify(() => area._aim(app.x, app.y) && area.dropTarget === its[0])
+            area._finish()
+        }
+
+        // On the last app a drop opens the files, as without this feature, until
+        // they are held at its edge.
+        function test_lastAppGivesItsEdgeOnlyToFilesHeldThere_data() {
+            return [{ tag: "alone", trash: false }, { tag: "with trash", trash: true },
+                    { tag: "with a divider", trash: true, divider: true }]
+        }
+        function test_lastAppGivesItsEdgeOnlyToFilesHeldThere(data) {
+            if (data.divider) {
+                DockSettings.separateRest = true
+                DockSettings.dividerMargin = 100
+            }
+            addTasks(["A", "B"])
+            if (data.trash) DockModel.showTrash(2)
+            const dock = makeDock(data.trash ? 3 : 2)
+            const area = findChild(dock, "externalDropArea")
+            const app = items(dock)[1]
+            const at = app.mapToItem(area, app.width * 0.95, app.height / 2)
+            const aim = () => area.takesFiles ? area._accepted = area._aim(at.x, at.y) : area._aimAtApp(at.x, at.y)
+            startFileDrag(area, ["file:///tmp/a.txt"])
+            tryVerify(() => { aim(); return area.dropTarget === app })
+            compare(area.place, -1)
+            area._hold(at.x, at.y)
+            compare(area.place, 0)
+            compare(area.dropTarget, null)
+            aim() // moving within the edge keeps it
+            compare(area.place, 0)
+
+            // The source would delete the files after a drop with Shift.
+            DockModel.trash.heldModifiers = Qt.ShiftModifier
+            if (!data.trash) {
+                // No event follows the key: the app takes them again.
+                area._recheckPlace(at.x, at.y)
+                compare(area.place, -1)
+                compare(area.dropTarget, app)
+            }
+            aim()
+            compare(area.place, -1)
+            area._finish()
+            if (!data.trash) return
+            const trash = items(dock)[2]
+            const edge = trash.mapToItem(area, trash.width * 0.05, trash.height / 2)
+            DockModel.trash.heldModifiers = 0
+            startFileDrag(area, ["file:///tmp/a.txt"])
+            tryVerify(() => area._aim(edge.x, edge.y) && area.dropTarget === trash)
+            area._finish()
+        }
+
+        // Icons can move under a resting pointer before the source has told what
+        // it drags.
+        function test_lateUrlsNeverAimAtAFolder() {
+            addTasks(["A"])
+            addStack("folder")
+            const dock = makeDock(2)
+            const area = findChild(dock, "externalDropArea")
+            const [app, folder] = items(dock)
+            const centre = item => item.mapToItem(area, item.width / 2, item.height / 2)
+            const beside = folder.mapToItem(area, folder.width * 0.1, folder.height / 2)
+            for (const url of ["file:///tmp/a.txt", "file:///tmp/a.desktop"]) {
+                DockModel.stacks.calls = []
+                const files = startFileDrag(area, [])
+                tryVerify(() => area._aim(beside.x, beside.y) && area.place === 0)
+                files.urls = [url]
+                const at = centre(folder)
+                area._urlsKnown(at.x, at.y)
+                verify(area.dropTarget !== folder)
+                verify(!area._dropFiles({ x: at.x, y: at.y, hasUrls: true, urls: [url] }))
+                compare(DockModel.stacks.calls.length, 0)
+                area._finish()
+            }
+            // An application is pinned where it is.
+            const files = startFileDrag(area, [])
+            tryVerify(() => area._aim(beside.x, beside.y) && area.place === 0)
+            files.urls = ["file:///tmp/a.desktop"]
+            area.place = 0 // there is no real drag, which has a position
+            const at = centre(app)
+            area._urlsKnown(at.x, at.y)
+            compare(area.dropTarget, app)
+            area._finish()
+        }
+
+        function test_firstFolderGoesBehindTheAppsAndBeforeTrash() {
+            addTasks(["A", "B"])
+            DockModel.showTrash(2)
+            const dock = makeDock(3)
+            const its = items(dock)
+            const edges = dock._stackEdges()
+            compare(edges.length, 1)
+            verify(edges[0] > its[1].itemCenterX && edges[0] < its[2].itemCenterX)
+            // Never where Krema has no access to files.
+            compare(dock.stackPlaceAt(edges[0]), 0)
+            compare(dock.stackPlaceAt(its[0].itemCenterX), -1)
+            compare(dock.stackPlaceAt(its[2].itemCenterX), -1)
+        }
+
+        function test_ownFilesNeedNoTransfer() {
+            addTasks(["A"])
+            addStack("folder")
+            const dock = makeDock(2)
+            const area = findChild(dock, "externalDropArea")
+            const folder = items(dock)[1]
+            const at = folder.mapToItem(area, folder.width / 2, folder.height / 2)
+            area._offer = { copy: true, move: true, files: true }
+            area._own = ["file:///tmp/own.txt"]
+            tryVerify(() => area._aim(at.x, at.y))
+            verify(area._dropFiles({ x: at.x, y: at.y }))
+            compare(DockModel.stacks.calls[0].urls, ["file:///tmp/own.txt"])
+            area._finish()
+        }
+
+        function test_clickOpensAFolderAndClosesItAgain() {
+            addTasks(["A"])
+            addStack("folder")
+            const dock = makeDock(2)
+            const folder = items(dock)[1]
+            const p = hoverItem(folder)
+            mouseClick(stage, p.x, p.y, Qt.LeftButton)
+            compare(DockStack.callsTo("show").length, 1)
+            compare(DockStack.itemId, DockModel.itemId(1))
+            fuzzyCompare(DockStack.callsTo("show")[0].args[1], dock._restCentre(folder), 1)
+            // The press closes the popup; the release must not open it again.
+            mouseClick(stage, p.x, p.y, Qt.LeftButton)
+            verify(!DockStack.open)
+            compare(DockStack.callsTo("show").length, 1)
+            mouseClick(stage, p.x, p.y, Qt.LeftButton)
+            verify(DockStack.open)
+        }
+
+        function test_keyboardHandsOverToTheFolder() {
+            addTasks(["A"])
+            addStack("folder")
+            const dock = makeDock(2)
+            dock.startKeyboardNavigation()
+            dock.navigateItem(1)
+            keyClick(Qt.Key_Return)
+            verify(DockStack.open)
+            verify(!dock.keyboardNavigating)
+        }
+
+        function test_draggingAFolderOffTheDockRemovesOnlyTheEntry() {
+            addTasks(["A"])
+            addStack("folder")
+            const dock = makeDock(2)
+            const p = hoverItem(items(dock)[1])
+            mousePress(stage, p.x, p.y, Qt.LeftButton)
+            for (let i = 1; i <= 10; ++i) mouseMove(stage, p.x, p.y - i * 20)
+            const ghost = T.findFirst(dock, o => o.objectName === "dragGhostInDock")
+            verify(ghost)
+            wait(600) // held out there until it says so
+            mouseRelease(stage, p.x, p.y - 200, Qt.LeftButton)
+            compare(DockActions.callsTo("removeItem").length, 1)
+            compare(DockActions.callsTo("removeLauncher").length, 0)
         }
 
         function addGroupTask(name = "Grouped") {

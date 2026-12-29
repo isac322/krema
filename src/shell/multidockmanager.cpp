@@ -16,6 +16,7 @@
 #include "minimizewatcher.h"
 #include "models/dockactions.h"
 #include "models/dockmodel.h"
+#include "models/folderstacks.h"
 #include "models/recentapps.h"
 #include "platform/dockplatform.h"
 #include "platform/dockplatformfactory.h"
@@ -114,6 +115,15 @@ MultiDockManager::MultiDockManager(KremaSettings *settings, DockModel *model, No
     connect(m_settings, &KremaSettings::TrashSlotChanged, this, [this] {
         m_model->setTrashSlot(m_settings->trashSlot());
     });
+    // So are folders and files.
+    if (FolderStacks::isAvailable()) {
+        connect(m_model->stacks(), &FolderStacks::entriesChanged, this, [this] {
+            m_settingsWindow->adoptFromDock(QStringLiteral("DockFolders"), m_model->stacks()->entries());
+        });
+        connect(m_settings, &KremaSettings::DockFoldersChanged, this, [this] {
+            m_model->stacks()->setEntries(m_settings->dockFolders());
+        });
+    }
 }
 
 MultiDockManager::~MultiDockManager() = default;

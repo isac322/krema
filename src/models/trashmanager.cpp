@@ -99,7 +99,7 @@ bool isInTrashDirectory(const QString &path, const QString &homeTrash)
 }
 
 // The path of @p url if it is exactly one existing entry of the local file
-// system and no symbolic link, else empty. KIO works on path() alone:
+// system, which can be a symbolic link, else empty. KIO works on path() alone:
 // file://other-host/x would hit the local /x.
 QString localEntry(const QUrl &url)
 {
@@ -112,7 +112,7 @@ QString localEntry(const QUrl &url)
         path.chop(1);
     }
     const QFileInfo entry(path);
-    if (!QDir::isAbsolutePath(path) || QDir::cleanPath(path) != path || entry.fileName().isEmpty() || entry.isSymbolicLink() || !entry.exists()) {
+    if (!QDir::isAbsolutePath(path) || QDir::cleanPath(path) != path || entry.fileName().isEmpty() || (!entry.isSymbolicLink() && !entry.exists())) {
         return {};
     }
     return path;
@@ -156,20 +156,12 @@ void TrashManager::setActive(bool active)
     if (!active) {
         delete std::exchange(m_watch, nullptr);
         delete std::exchange(m_dirNotify, nullptr);
-        delete std::exchange(m_keys, nullptr);
         return;
     }
 
     // Before any worker of ours can start. Not again later: the directory that
     // holds the trash may be on a drive that is away.
     createHomeTrash();
-
-    m_keys = new KModifierKeyInfo(this);
-    connect(m_keys, &KModifierKeyInfo::keyPressed, this, [this](Qt::Key key) {
-        if (key == Qt::Key_Control || key == Qt::Key_Shift || key == Qt::Key_Alt) {
-            Q_EMIT heldModifiersChanged();
-        }
-    });
 
     m_watch = new KDirWatch(this);
     // Works for a trash that does not exist yet, too.
@@ -206,6 +198,23 @@ void TrashManager::setActive(bool active)
     refresh();
 }
 
+void TrashManager::watchModifiers(bool watch)
+{
+    if (watch == (m_keys != nullptr)) {
+        return;
+    }
+    if (!watch) {
+        delete std::exchange(m_keys, nullptr);
+        return;
+    }
+    m_keys = new KModifierKeyInfo(this);
+    connect(m_keys, &KModifierKeyInfo::keyPressed, this, [this](Qt::Key key) {
+        if (key == Qt::Key_Control || key == Qt::Key_Shift || key == Qt::Key_Alt) {
+            Q_EMIT heldModifiersChanged();
+        }
+    });
+}
+
 bool TrashManager::isAvailable()
 {
     return !KSandbox::isFlatpak();
@@ -235,8 +244,15 @@ QString TrashManager::iconName() const
 
 bool TrashManager::canTrash(const QList<QUrl> &urls)
 {
+    return canMove(urls) && std::ranges::none_of(urls, [](const QUrl &url) {
+               return QFileInfo(localEntry(url)).isSymbolicLink();
+           });
+}
+
+bool TrashManager::canMove(const QList<QUrl> &urls)
+{
     // Dolphin's Trash view drags the stored files (file:///.../Trash/files/x),
-    // and trashing those again would lose where they came from.
+    // and moving those would lose where they came from.
     const QString trash = homeTrash();
     QSet<QString> directories;
     for (const QUrl &url : urls) {

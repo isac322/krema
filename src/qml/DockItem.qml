@@ -26,6 +26,8 @@ DockCell {
     /// Drawn in place of the icon, see DockIcon.face.
     readonly property url face: model.Face ?? ""
     readonly property bool isTrash: model.IsTrash ?? false
+    /// One of the user's folders, which opens and takes files.
+    readonly property bool isFolder: model.IsFolder ?? false
 
     // Display name for tooltip (readable by parent)
     readonly property string displayName: model.display || ""
@@ -34,6 +36,7 @@ DockCell {
     readonly property string accessibleDescription: {
         let parts = []
         if (isTrash) parts.push(DockModel.trash.empty ? i18nc("@info trash state", "Empty") : i18nc("@info trash state", "Contains items"))
+        if (extraKind === "stack") parts.push(isFolder ? i18nc("@info kind of dock item", "Folder") : i18nc("@info kind of dock item", "File"))
         if (DockModel.isPinned(index)) parts.push(i18n("Pinned"))
         if (isRecent) parts.push(i18nc("@info state of an app in the dock", "Recently closed"))
         if (model.IsActive) parts.push(i18n("Active"))
@@ -545,7 +548,7 @@ DockCell {
     // animates or retargets per mouse move.
     currentScale: zoomScale * dropScale
     // Trash rises towards files about to be dropped on it.
-    property real dropScale: isTrash && isExternalDropTarget ? 1.25 : 1.0
+    property real dropScale: (isTrash || isFolder) && isExternalDropTarget ? 1.25 : 1.0
     Behavior on dropScale {
         NumberAnimation { duration: Kirigami.Units.shortDuration; easing.type: Easing.OutCubic }
     }

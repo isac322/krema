@@ -11,6 +11,7 @@
 #include "models/backgroundapps.h"
 #include "models/dockactions.h"
 #include "models/dockmodel.h"
+#include "models/folderstacks.h"
 #include "models/launcherentrytracker.h"
 #include "models/notificationtracker.h"
 #include "models/recentapps.h"
@@ -243,6 +244,7 @@ void Application::connectSettingsAutoSave(KremaSettings *settings, QObject *cont
     connect(settings, &KremaSettings::PinnedLaunchersChanged, context, saveSettings);
     connect(settings, &KremaSettings::ShowTrashChanged, context, saveSettings);
     connect(settings, &KremaSettings::TrashSlotChanged, context, saveSettings);
+    connect(settings, &KremaSettings::DockFoldersChanged, context, saveSettings);
     connect(settings, &KremaSettings::SeparateLaunchersChanged, context, saveSettings);
     connect(settings, &KremaSettings::SeparateRestChanged, context, saveSettings);
     connect(settings, &KremaSettings::DividerMarginChanged, context, saveSettings);
@@ -435,6 +437,9 @@ int Application::run(const KAboutData &aboutData)
     m_dockModel->setPinnedLaunchers(m_settings->pinnedLaunchers());
     m_dockModel->setSeparateLaunchers(m_settings->separateLaunchers());
     setupRecentApps();
+    if (FolderStacks::isAvailable()) {
+        m_dockModel->stacks()->setEntries(m_settings->dockFolders());
+    }
     m_dockModel->setTrashSlot(m_settings->trashSlot());
     m_dockModel->setTrashVisible(m_settings->showTrash());
 

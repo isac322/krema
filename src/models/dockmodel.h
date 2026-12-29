@@ -10,6 +10,7 @@
 #include <QUrl>
 
 #include "appmedia.h"
+#include "folderstacks.h"
 #include "taskbackend.h"
 #include "trashmanager.h"
 
@@ -40,6 +41,8 @@ class DockModel : public QObject
     /// Index of Trash, or -1 while it is hidden.
     Q_PROPERTY(int trashIndex READ trashIndex NOTIFY trashIndexChanged)
     Q_PROPERTY(krema::AppMedia *media READ media CONSTANT)
+    /// The user's folders and files among the items.
+    Q_PROPERTY(krema::FolderStacks *stacks READ stacks CONSTANT)
     Q_PROPERTY(QStringList pinnedLaunchers READ pinnedLaunchers WRITE setPinnedLaunchers NOTIFY pinnedLaunchersChanged)
     Q_PROPERTY(int pinnedTaskCount READ pinnedTaskCount NOTIFY pinnedTaskCountChanged)
     /// Number of items behind all applications: those of the sources in
@@ -59,6 +62,7 @@ public:
     [[nodiscard]] BackgroundApps *backgroundApps() const;
     /// Null without a usable Plasma task model.
     [[nodiscard]] RecentApps *recentApps() const;
+    [[nodiscard]] FolderStacks *stacks() const;
     /// The source and the row there of an item that is neither a task nor Trash.
     struct Extra {
         DockItemSource *source = nullptr;
@@ -91,6 +95,10 @@ public:
     /// Move the item at @p from to @p to as an explicit user reorder and save
     /// the new launcher order and Trash position. Returns true on success.
     bool moveTask(int from, int to);
+
+    /// Files are dragged over a dock: follow the held keys, also without Trash
+    /// and folders.
+    Q_INVOKABLE void setFilesDragged(bool dragged);
 
     /// Keep the rows where they are while something is dragged over the dock:
     /// repairs of the order wait for the last hold to end. Calls nest.
@@ -223,6 +231,9 @@ private:
         QUrl url;
     };
 
+    /// A drop on Trash or a folder asks for the held keys.
+    void watchModifiers();
+    bool m_filesDragged = false;
     /// Put Trash where its slot says: as close to @p row as the slot allows.
     void placeTrash(int row);
     /// Put Trash where its slot says, moving it only when it has to.
@@ -298,6 +309,7 @@ private:
     QAbstractItemModel *m_tasksModel; ///< null without a usable Plasma task model
     AppMedia *m_media;
     BackgroundApps *m_background;
+    FolderStacks *m_stacks;
     DockItemsModel *m_items;
     RecentApps *m_recent = nullptr;
     /// Tasks of every desktop, for m_media; exists while the dock filters.

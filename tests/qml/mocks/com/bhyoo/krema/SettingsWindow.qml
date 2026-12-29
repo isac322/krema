@@ -61,6 +61,7 @@ QtObject {
         const app = previewApps.concat([markupApp]).find(app => launcher === "applications:" + app.icon + ".desktop")
         return { launcher: launcher, name: app?.name ?? launcher, icon: app?.icon ?? "" }
     }
+    signal pickedForDock(url url, bool isFolder)
 
     function isDefault(keys) {
         return true

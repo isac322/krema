@@ -34,7 +34,9 @@ void DockActions::activate(int index)
     }
 
     if (const auto extra = m_model->extraAt(index)) {
-        if (extra.source->open(extra.row)) {
+        if (extra.source->opensPopup(extra.row)) {
+            Q_EMIT popupRequested(index);
+        } else if (extra.source->open(extra.row)) {
             Q_EMIT taskLaunching(index);
         }
         return;

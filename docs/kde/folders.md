@@ -1,0 +1,67 @@
+# Folders in the Dock (KIO, inotify)
+
+Verified against the KF 6 headers and a running KWin 6.8 session, partly with a FUSE
+file system that stops answering. Krema uses it in `src/models/foldercontents.cpp`,
+`folderstacks.cpp`, `filepreviewprovider.cpp` and `openpath.cpp`.
+
+## A mount that does not answer
+
+- Any `stat()` on it blocks. `KCoreDirLister` and `KDirWatch` look the folder up in the
+  calling thread, so a dock that used them would stand still. Krema reads and watches
+  with plain calls inside `offThread()`; `inotify_add_watch()` blocks as well and
+  belongs there, while reading the events does not.
+- `offThread()` allows 8 threads. A stuck one never returns, so every user of it limits
+  how many it can lose: two per folder, two for the icons of all entries.
+- `KIO::OpenUrlJob` with a MIME type does not have to look at the file. Ask for the type
+  in another thread first; its answer also proves that the mount is alive.
+- `KFileSystemType::fileSystemType()` tells disks from network mounts. `Fuse` can be both
+  (NTFS-3G, sshfs), so it counts as slow: no previews, types by name only.
+- `statx()` with `AT_SYMLINK_NOFOLLOW | AT_NO_AUTOMOUNT | AT_STATX_DONT_SYNC` describes the
+  entries of a folder without asking what is mounted on them or behind a link.
+  `QDirIterator` and `KIO::iconNameForUrl()` can follow both, the latter to read a folder's
+  own `.directory`, so it is asked only for folders on the same device. What a link leads
+  to is looked up when it is opened.
+- An `int` model of a `Repeater` creates all delegates again when it changes, which cancels
+  a press; a model of rows keeps them.
+- A thread that waits for a FUSE server keeps the process in the table after it has
+  quit, until the server answers. Its windows and D-Bus names are gone at once.
+
+## Opening
+
+- `OpenUrlJob::setShowOpenOrExecuteDialog()` asks unless the user chose "always run" for
+  scripts in Dolphin (`behaviourOnLaunch` in kiorc), which counts here too.
+
+## Previews
+
+- `KIO::PreviewJob` belongs to the GUI thread, a `QQuickImageResponse` is created in
+  another one: move it. `cancel()` comes from that thread too, and `finished()` has to
+  follow all the same.
+- The plugins the user chose in Dolphin are in the group `PreviewSettings` of
+  kdeglobals, which `KSharedConfig::openConfig()` includes. Without the entry Dolphin
+  uses `PreviewJob::defaultPlugins()`; the job itself would use only three.
+
+## Moving, copying, undo
+
+- `KIO::move()` and `KIO::copy()` without `Overwrite` ask when a name is taken, through
+  the delegate that KIOWidgets installs.
+- `KIO::FileUndoManager` keeps its history per process: Dolphin cannot undo a drop on the
+  dock. `currentCommandSerialNumber()` identifies the latest job once its `result` has
+  been delivered to the manager, which connects first (`recordCopyJob()`).
+  Compare it with the one before: a job of which everything was skipped succeeds and
+  records nothing. If only some files were skipped, the others can be undone.
+- Undo goes by name: of a move it takes back whatever has the name by then, and it deletes
+  copied links without a look. Only for copied files it compares the time and asks. So
+  Krema notes inode and time of birth of each file in `copyingDone()` and
+  `copyingLinkDone()`, and checks them before an undo. A rename keeps both, which proves
+  that a moved file is the one that was dropped. If a move merged folders, or the folder is
+  not on a local disk, no undo is offered.
+- KIO moves file by file and asks at the first name that is taken: canceled there, the
+  files before it are moved already, and KIO records nothing to undo (observed with KF
+  6.33). Dolphin does the same.
+
+## Qt Quick
+
+- A `GridView` with `reuseItems` whose model is set to null and back showed entries over the
+  rows of others (Qt 6.12.1): a click opened another file than the one it named.
+- The highlight color of `Kirigami.Theme` is dim in a window without the focus, as the dock
+  is during a drag. `focusColor` keeps its strength.

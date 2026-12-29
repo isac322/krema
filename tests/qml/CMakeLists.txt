@@ -7,25 +7,10 @@
 
 find_package(Qt6 ${QT_MIN_VERSION} REQUIRED COMPONENTS QuickTest)
 
-kconfig_add_kcfg_files(KREMA_QML_TEST_KCFG_SRCS GENERATE_MOC ${CMAKE_SOURCE_DIR}/src/config/krema.kcfgc)
-
 add_executable(krema_qml_tests
-    ${KREMA_QML_TEST_KCFG_SRCS}
     main.cpp
     qmltestmocks.cpp
     qmltestmocks.h
-    ${CMAKE_SOURCE_DIR}/src/utils/pointerglide.h
-    ${CMAKE_SOURCE_DIR}/src/utils/pointerglide.cpp
-    ${CMAKE_SOURCE_DIR}/src/style/iconshadow.h
-    ${CMAKE_SOURCE_DIR}/src/style/iconshadow.cpp
-    ${CMAKE_SOURCE_DIR}/src/config/decorations.h
-    ${CMAKE_SOURCE_DIR}/src/config/decorations.cpp
-    ${CMAKE_SOURCE_DIR}/src/config/menulayout.h
-    ${CMAKE_SOURCE_DIR}/src/config/menulayout.cpp
-    ${CMAKE_SOURCE_DIR}/src/models/desktopactions.h
-    ${CMAKE_SOURCE_DIR}/src/models/desktopactions.cpp
-    ${CMAKE_SOURCE_DIR}/src/models/taskbackend.h
-    ${CMAKE_SOURCE_DIR}/src/models/taskbackend.cpp
 )
 
 target_compile_definitions(krema_qml_tests PRIVATE
@@ -45,12 +30,7 @@ target_link_libraries(krema_qml_tests PRIVATE
     KF6::I18n
     KF6::I18nQml
     KF6::KirigamiPlatform
-    KF6::ConfigGui
-    KF6::IconThemes
-    KF6::IconWidgets
-    KF6::JobWidgets
-    KF6::KIOGui
-    KF6::Service
+    krema_lib
 )
 
 # Each file with the number of processes its functions are spread over, more for
@@ -71,6 +51,7 @@ set(KREMA_QML_TEST_FILES
     tst_panel_background=1
     tst_preview_popup=1
     tst_shadow_geometry=1
+    tst_stack_popup=1
     tst_settings_behavior=1
     tst_settings_items=2
     tst_settings_menu=1

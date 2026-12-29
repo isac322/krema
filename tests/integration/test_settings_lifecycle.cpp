@@ -83,7 +83,11 @@ namespace
 using krema::DockShell;
 using krema::MultiDockManager;
 
-constexpr int kTimeoutMs = 10000;
+// Only ends a wait for something that never comes. It says nothing about speed:
+// a page needs about ten frames to come to rest, and on a busy machine without
+// a GPU one frame can take seconds. Shorter than the limit of CTest, which ends
+// the program without saying what was missing.
+constexpr int kTimeoutMs = 60000;
 constexpr int kHideDelayMs = 50;
 
 // QML runtime errors (TypeError, ReferenceError, ...) raised by Krema's own
@@ -483,19 +487,22 @@ bool laidOut(QQuickWindow *window)
 
 // Waits until the page of the settings window @p dialog has its final place, so
 // that a position read from it is still right when it is pressed.
-bool pageAtRest(QQuickWindow *dialog)
+void waitForPageAtRest(QQuickWindow *dialog)
 {
     const auto *loader = dialog->findChild<QQuickItem *>(QStringLiteral("settingsPageLoader"));
+    REQUIRE(loader);
     // KWin fits a new window to the screen, and activates it last.
-    return loader
-        && QTest::qWaitForWindowActive(dialog, kTimeoutMs)
-        // The page fades in while it slides to its place.
-        && QTest::qWaitFor(
-               [loader] {
-                   return loader->opacity() == 1.0;
-               },
-               kTimeoutMs)
-        && laidOut(dialog);
+    const bool active = QTest::qWaitForWindowActive(dialog, kTimeoutMs);
+    const auto *focused = QGuiApplication::focusWindow();
+    INFO("exposed: " << dialog->isExposed() << ", keyboard focus: " << (focused ? focused->title().toStdString() : "no window"));
+    REQUIRE(active);
+    // The page fades in while it slides to its place.
+    REQUIRE(QTest::qWaitFor(
+        [loader] {
+            return loader->opacity() == 1.0;
+        },
+        kTimeoutMs));
+    REQUIRE(laidOut(dialog));
 }
 
 DockShell *shellForOutput(const QString &name)
@@ -1442,7 +1449,7 @@ TEST_CASE("The shadow of the light scene keeps its resolution during a drag", "[
         },
         kTimeoutMs));
     // The grip moves with the window's size, farther than a press may miss it.
-    REQUIRE(pageAtRest(dialog));
+    waitForPageAtRest(dialog);
     const QPointer<QQuickItem> shadow = findItem(scene, [](QQuickItem *item) {
         return item->property("neededMargin").isValid();
     });
@@ -1657,7 +1664,7 @@ TEST_CASE("Parabolic zoom in a settings preview keeps the panel still under a mo
             return loader->property("status").toInt() == 1 /* Loader.Ready */ && loader->property("item").value<QQuickItem *>();
         },
         kTimeoutMs));
-    REQUIRE(pageAtRest(dialog));
+    waitForPageAtRest(dialog);
 
     // The stage's miniature: the largest visible MiniDock in the page's
     // visual tree that zooms. The one on the "Background players" card does not.
@@ -2019,9 +2026,11 @@ TEST_CASE("Per-screen icon size and zoom apply to the whole dock and to Settings
     const int globalDepth = view->height();
     screen->setIconSize(96);
     screen->setMaxZoomFactor(4.0);
-    REQUIRE(QTest::qWaitFor([&] {
-        return view->iconSize() == 96;
-    }));
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            return view->iconSize() == 96;
+        },
+        kTimeoutMs));
     CHECK(view->maxZoomFactor() == 4.0);
     CHECK(view->height() > globalDepth + 288);
 
@@ -2445,7 +2454,7 @@ TEST_CASE("App menus offer Settings but no other dock-wide action", "[context-me
     restartDocks();
     auto *shell = app().manager->primaryShell();
     auto *view = shell->view();
-    REQUIRE(QTest::qWaitForWindowExposed(view));
+    REQUIRE(QTest::qWaitForWindowExposed(view, kTimeoutMs));
     auto *item = findItem(view->contentItem(), [](QQuickItem *candidate) {
         return candidate->property("displayName").isValid() && candidate->property("index").toInt() == 0;
     });
@@ -2510,7 +2519,7 @@ TEST_CASE("An idle empty dock receives compositor keyboard focus", "[context-men
     restartDocks();
     auto *shell = app().manager->primaryShell();
     auto *view = shell->view();
-    REQUIRE(QTest::qWaitForWindowExposed(view));
+    REQUIRE(QTest::qWaitForWindowExposed(view, kTimeoutMs));
     // Let startup rendering settle: no icon animation may commit focus for us.
     QTest::qWait(200);
     shell->focusDock();
@@ -2544,7 +2553,7 @@ TEST_CASE("Settings choice cards support keyboard navigation, Escape clears the 
     openSettingsFrom(app().manager->primaryShell());
     auto *window = settingsWindow();
     REQUIRE(window);
-    REQUIRE(QTest::qWaitForWindowExposed(window));
+    REQUIRE(QTest::qWaitForWindowExposed(window, kTimeoutMs));
 
     // U1: SearchField suppresses ActionTextField's floating "Ctrl+F" tooltip
     // when hovered while preserving Ctrl+F focus.

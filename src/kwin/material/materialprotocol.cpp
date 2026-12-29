@@ -19,7 +19,6 @@ namespace krema
 
 namespace
 {
-constexpr int s_version = 1;
 // Beyond any output; keeps the arithmetic on hostile input small.
 constexpr double s_maxSize = 32767.0;
 }
@@ -32,6 +31,9 @@ void MaterialCommit::mergeInto(KWin::RawSurfaceAttachedState *target)
     }
     if (material) {
         other->material = std::exchange(material, std::nullopt);
+    }
+    if (smoothCorners) {
+        other->smoothCorners = std::exchange(smoothCorners, std::nullopt);
     }
 }
 
@@ -46,6 +48,7 @@ void MaterialSurface::apply(MaterialCommit *commit)
     const MaterialState next{
         .shape = std::exchange(commit->shape, std::nullopt).value_or(m_state.shape),
         .material = std::exchange(commit->material, std::nullopt).value_or(m_state.material),
+        .smoothCorners = std::exchange(commit->smoothCorners, std::nullopt).value_or(m_state.smoothCorners),
     };
     if (next != m_state) {
         m_state = next;
@@ -57,6 +60,7 @@ void MaterialSurface::krema_material_v1_destroy_resource(Resource *)
 {
     pending->shape = MaterialShape{};
     pending->material = Material{};
+    pending->smoothCorners = MaterialState{}.smoothCorners;
 }
 
 void MaterialSurface::krema_material_v1_destroy(Resource *resource)
@@ -95,13 +99,18 @@ void MaterialSurface::krema_material_v1_set_acrylic(Resource *, uint32_t tint, w
     };
 }
 
+void MaterialSurface::krema_material_v1_set_corners(Resource *, uint32_t corners)
+{
+    pending->smoothCorners = corners != corners_round;
+}
+
 MaterialManager::MaterialManager()
     : QObject(KWin::waylandServer()->display())
 {
     const auto bind = [](wl_client *client, void *data, uint32_t version, uint32_t id) {
         static_cast<MaterialManager *>(data)->add(client, id, int(version));
     };
-    m_global = wl_global_create(*KWin::waylandServer()->display(), interface(), s_version, this, bind);
+    m_global = wl_global_create(*KWin::waylandServer()->display(), interface(), interface()->version, this, bind);
 }
 
 const MaterialState *MaterialManager::state(KWin::SurfaceInterface *surface) const

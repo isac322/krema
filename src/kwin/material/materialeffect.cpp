@@ -230,6 +230,7 @@ bool MaterialEffect::loadShaders()
     m_materialPass.pyramidOrigin = material->uniformLocation("pyramidOrigin");
     m_materialPass.panelBox = material->uniformLocation("panelBox");
     m_materialPass.panelRadius = material->uniformLocation("panelRadius");
+    m_materialPass.smoothCorners = material->uniformLocation("smoothCorners");
     m_materialPass.deviceScale = material->uniformLocation("deviceScale");
     m_materialPass.diffusion = material->uniformLocation("diffusion");
     m_materialPass.light = material->uniformLocation("light");
@@ -415,7 +416,7 @@ void MaterialEffect::drawMaterial(const RenderTarget &renderTarget,
         return;
     }
     Window &window = it->second;
-    const auto &[shape, material] = window.state;
+    const auto &[shape, material, smoothCorners] = window.state;
 
     const double opacity = w->opacity() * data.opacity() * material.opacity;
     if (opacity <= 0.0) {
@@ -578,6 +579,7 @@ void MaterialEffect::drawMaterial(const RenderTarget &renderTarget,
         shader->setUniform(m_materialPass.pyramidOrigin, pyramidOrigin);
         shader->setUniform(m_materialPass.panelBox, QVector4D(center.x(), center.y(), panel.width() / scale / 2, panel.height() / scale / 2));
         shader->setUniform(m_materialPass.panelRadius, float(shape.radius * std::min(data.xScale(), data.yScale())));
+        shader->setUniform(m_materialPass.smoothCorners, smoothCorners ? 1 : 0);
         shader->setUniform(m_materialPass.deviceScale, float(scale));
         shader->setUniform(m_materialPass.diffusion, float(material.diffusion));
         shader->setUniform(m_materialPass.light, material.light ? 1.0f : 0.0f);

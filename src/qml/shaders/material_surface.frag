@@ -12,6 +12,7 @@ uniform vec2 pyramidOrigin; // in the backdrop
 uniform vec3 surface; // origin in the backdrop, height
 uniform vec4 panelBox; // centre and half size
 uniform float panelRadius;
+uniform bool smoothCorners;
 uniform float deviceScale;
 uniform float diffusion;
 uniform float light;
@@ -37,6 +38,7 @@ vec3 backdropSharp(vec2 pos)
     return materialFromStream(texelFetch(backdrop, clamp(texel, ivec2(0), ivec2(backdropSize) - 1), 0).rgb);
 }
 
+#include "corner.glsl"
 #include "liquid_glass.glsl"
 #define ACRYLIC_PYRAMID
 #include "acrylic.glsl"
@@ -47,6 +49,7 @@ void main()
     panel.center = panelBox.xy;
     panel.halfSize = panelBox.zw;
     panel.radius = panelRadius;
+    panel.smoothCorners = smoothCorners;
     panel.scale = deviceScale;
     panel.diffusion = diffusion;
     panel.light = light;
@@ -56,7 +59,7 @@ void main()
     vec4 pixel;
     if (isAcrylic) {
         Acrylic acrylic = Acrylic(materialFromStream(acrylicTint), acrylicBlend.x, acrylicBlend.y, acrylicBlur);
-        pixel = acrylicPixel(pos, panel.center, panel.halfSize, panel.radius, panel.scale, acrylic, gl_FragCoord.xy);
+        pixel = acrylicPixel(pos, panel.center, panel.halfSize, panel.radius, panel.smoothCorners, panel.scale, acrylic, gl_FragCoord.xy);
     } else {
         pixel = clamp(glassPixel(pos, panel), 0.0, 1.0);
     }

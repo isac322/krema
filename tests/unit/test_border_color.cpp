@@ -92,7 +92,7 @@ TEST_CASE("The blurred area never reaches under the border", "[border]")
     const qreal radius = GENERATE(0.0, 6.5, 11.0, 28.0);
     INFO("fill x " << fill.x() << " radius " << radius);
 
-    const QRegion region = krema::computeInnerRegion(fill, radius);
+    const QRegion region = krema::computeInnerRegion(fill, radius, krema::CornerShape::Round);
     REQUIRE_FALSE(region.isEmpty());
     const QRect bounds = region.boundingRect();
     // Inward, by less than one logical pixel.
@@ -115,9 +115,30 @@ TEST_CASE("The blurred area never reaches under the border", "[border]")
     }
 }
 
+TEST_CASE("The blurred area has the corners of the panel", "[border]")
+{
+    // A smooth corner of 28 px leaves the sides after 1.53 radii instead of one. On
+    // the diagonal it meets the circle, 8.2 px from both sides.
+    const auto [shape, start] = GENERATE(std::pair(krema::CornerShape::Round, 28), std::pair(krema::CornerShape::Smooth, 43));
+    const QRegion region = krema::computeInnerRegion(QRectF(0, 0, 400, 100), 28, shape);
+    const auto left = [&region](int row) {
+        return (region & QRect(0, row, 400, 1)).boundingRect().left();
+    };
+    CHECK(left(0) == start);
+    CHECK(left(8) == 9);
+    CHECK(left(start - 1) <= 1);
+    CHECK(left(start) == 0);
+    // The other corners mirror it.
+    CHECK((region & QRect(0, 99, 400, 1)).boundingRect() == QRect(start, 99, 400 - 2 * start, 1));
+
+    // No room for smooth corners: the ends are half circles in both shapes.
+    CHECK(krema::computeInnerRegion(QRectF(0, 0, 40, 40), 20, shape) == krema::computeInnerRegion(QRectF(0, 0, 40, 40), 20, krema::CornerShape::Round));
+}
+
 TEST_CASE("No blur region without a drawn panel", "[border]")
 {
-    CHECK(krema::computeInnerRegion(QRectF(), 12).isEmpty());
-    CHECK(krema::computeInnerRegion(QRectF(5, 5, 0.6, 40), 0).isEmpty());
+    const auto shape = GENERATE(krema::CornerShape::Round, krema::CornerShape::Smooth);
+    CHECK(krema::computeInnerRegion(QRectF(), 12, shape).isEmpty());
+    CHECK(krema::computeInnerRegion(QRectF(5, 5, 0.6, 40), 0, shape).isEmpty());
     CHECK(krema::computePanelRegion(QRect(), 12).isEmpty());
 }

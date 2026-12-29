@@ -1721,6 +1721,7 @@ Item {
         property real panelWidth: dockBackground.width
         property real panelHeight: dockBackground.height
         property real cornerRadius: dockBackground.radius
+        property real smoothCorners: dockBackground.smoothCorners ? 1 : 0
         // Transparent has no panel to cast a shadow (DockView::panelElevation()).
         property real elevation: DockView.backgroundStyleType === 1 ? 0 : DockSettings.shadowElevation
         property real lightX: DockSettings.shadowLightX
@@ -1733,7 +1734,7 @@ Item {
         property real shadowB: _shadowColor.b
         property real shadowA: DockSettings.shadowIntensity
         property real margin: _margin
-        property real maskPanel: dockBackground.glass ? 3 : DockSettings.borderEnabled ? 2 : 1
+        property real panelAlpha: dockBackground.edgeOpacity
 
         // Compute shadow margin: how far the shadow can extend beyond the panel
         // The panel dimensions are part of the projective overhang, so this
@@ -1863,6 +1864,7 @@ Item {
             width: _right - _left
             height: _bottom - _top
             cornerRadius: PanelShape.panelRadius(DockSettings, DockView.backgroundStyleType, dockPanel.restThickness)
+            smoothCorners: PanelShape.smoothCorners(DockSettings, DockView.backgroundStyleType)
             fillColor: acrylicBelow ? "transparent" : DockView.backgroundColor
             acrylic: DockView.backgroundStyleType === 3 && !acrylicBelow
             glassMode: !glass ? PanelBackground.NoGlass
@@ -2104,8 +2106,7 @@ Item {
             let stroke = dockBackground.borderEnabled ? dockBackground.borderWidth : 0
             DockView.setFillRect(Qt.rect(x + dockBackground.x + stroke, y + dockBackground.y + stroke,
                                          dockBackground.width - 2 * stroke, dockBackground.height - 2 * stroke),
-                                 dockBackground.glass ? PanelShape.circleRadius(dockBackground.radius)
-                                                      : Math.max(0, dockBackground.radius - stroke))
+                                 Math.max(0, dockBackground.radius - stroke))
             DockVisibility.setPanelRect(left, top, right - left, bottom - top,
                     root._magnifiedRects().concat(root._previewCorridor))
         }
@@ -2160,7 +2161,7 @@ Item {
             sourceComponent: IconShadowLayer {
                 panel: Qt.rect(dockBackground.x - dockRow.x, dockBackground.y - dockRow.y,
                                dockBackground.width, dockBackground.height)
-                cornerRadius: dockBackground.radius
+                cornerRadius: dockBackground.smoothCorners ? PanelShape.circleRadius(dockBackground.radius) : dockBackground.radius
                 panelCatches: dockBackground.glass || dockBackground.acrylicBelow || dockBackground.fillColor.a > 0
                 lightX: DockSettings.shadowLightX
                 lightY: DockSettings.shadowLightY

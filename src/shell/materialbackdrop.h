@@ -119,7 +119,7 @@ public:
     void setEnabled(bool enabled);
 
     /// The item whose place the material takes. Its `cornerRadius` property is the
-    /// radius of the corners, which are continuous ones with Liquid Glass.
+    /// radius of the corners.
     void setPanelItem(QQuickItem *panel);
 
     /// The edge of the material is @p inset inside that of the panel item.

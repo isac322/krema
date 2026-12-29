@@ -168,7 +168,7 @@ qt6_generate_wayland_protocol_client_sources(krema_lib
 qt6_add_shaders(krema_lib "acrylic_shaders"
     BATCHABLE PRECOMPILE OPTIMIZED
     PREFIX "/"
-    FILES qml/shaders/acrylic_overlay.frag
+    FILES qml/shaders/panel_fill.frag
           qml/shaders/glass_overlay.frag
           qml/shaders/glass_preview.frag
           qml/shaders/blur_preview.frag

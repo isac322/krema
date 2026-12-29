@@ -18,6 +18,7 @@ layout(std140, binding = 0) uniform buf {
     float panelHeight;
     float margin;
     float cornerRadius;
+    float smoothCorners;
     float unit; // item pixels per dock pixel
     float light;
     float diffusion;
@@ -46,6 +47,7 @@ vec3 backdropBlurred(vec2 pos, float level)
 
 vec3 backdropSharp(vec2 pos) { return textureLod(backdrop, backdropUv(pos), 0.0).rgb; }
 
+#include "corner.glsl"
 #include "liquid_glass.glsl"
 
 void main() {
@@ -55,6 +57,6 @@ void main() {
     backdropSize = size + 2.0 * backdropMargin;
     backdropTexels = backdropSize * deviceScale / unit;
 
-    GlassPanel panel = GlassPanel(vec2(0.0), 0.5 * size / unit, cornerRadius / unit, deviceScale, diffusion, light);
+    GlassPanel panel = GlassPanel(vec2(0.0), 0.5 * size / unit, cornerRadius / unit, smoothCorners > 0.5, deviceScale, diffusion, light);
     fragColor = glassPixel(pos, panel) * qt_Opacity;
 }

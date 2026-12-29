@@ -77,6 +77,17 @@ Item {
             }
         }
 
+        // Liquid Glass has the corners of macOS, the other styles round ones, until
+        // the user chooses. Neither choice touches the other.
+        function test_cornerShapeIsChosenApartFromTheOtherStyles() {
+            const shapes = () => [0, 1, 2, 3, 4].map(style => PanelShape.smoothCorners(DockSettings, style))
+            compare(shapes(), [false, false, false, false, true])
+            DockSettings.cornerShape = 1
+            compare(shapes(), [true, true, true, true, true])
+            DockSettings.glassCornerShape = 0
+            compare(shapes(), [true, true, true, true, false])
+        }
+
         function test_otherStylesKeepTheChosenRadius() {
             for (let style = 0; style < 4; ++style) {
                 DockSettings.cornerRadius = 7

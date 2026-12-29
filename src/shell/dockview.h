@@ -215,7 +215,8 @@ public:
                                        qreal endGap = 0.0) const;
 
     /// Report the panel fill inside the border as drawn (surface frame,
-    /// logical pixels). With a border or Liquid Glass it is the blur region.
+    /// logical pixels). With a border, Liquid Glass or smooth corners it is
+    /// the blur region.
     Q_INVOKABLE void setFillRect(const QRectF &rect, qreal cornerRadius);
 
     /// See the pointerInside property.
@@ -262,6 +263,7 @@ protected:
 
 private:
     void updateCompositorEffects();
+    [[nodiscard]] CornerShape cornerShape() const;
     /// Whether the blur region is the reported fill rather than the panel rect.
     [[nodiscard]] bool blursFill() const;
     /// Whether the background style needs KWin's blur.

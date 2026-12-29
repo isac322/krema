@@ -615,6 +615,7 @@ FocusScope {
         property real panelWidth: discRadius * 2
         property real panelHeight: discRadius * 2
         property real cornerRadius: discRadius
+        property real smoothCorners: 0
         property real elevation: 0
         property real lightX: 0
         property real lightY: 0
@@ -625,7 +626,7 @@ FocusScope {
         property real shadowB: discColor.b
         property real shadowA: strength
         property real margin: Math.ceil(softness * 3 + 2)
-        property real maskPanel: 0
+        property real panelAlpha: -1
 
         width: panelWidth + margin * 2
         height: panelHeight + margin * 2
@@ -971,6 +972,7 @@ FocusScope {
             property real panelWidth: root.panelW
             property real panelHeight: root.panelH
             property real cornerRadius: root.panelRadius
+            property real smoothCorners: 0
             visible: root.shownElevation > 0
             property real elevation: root.shownElevation
             property real lightX: root.shownX
@@ -984,7 +986,7 @@ FocusScope {
             property real margin: ShadowGeometry.projectedMargin(
                 panelWidth, panelHeight, elevation, lightX, lightY, lightZ, lightRadius)
             // The dock floats here: the floor under it shows its shadow.
-            property real maskPanel: 0
+            property real panelAlpha: -1
 
             width: panelWidth + margin * 2
             height: panelHeight + margin * 2

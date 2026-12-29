@@ -125,7 +125,14 @@
       <label>Panel corner radius</label>
       <default>12</default>
       <min>0</min>
-      <max>24</max>
+      <max>28</max>
+    </entry>
+
+    <entry name="CornerShape" type="Int">
+      <label>Corners of the panel (0=Round, part of a circle, 1=Smooth, as on macOS)</label>
+      <default>0</default>
+      <min>0</min>
+      <max>1</max>
     </entry>
 
     <entry name="Floating" type="Bool">
@@ -233,6 +240,13 @@
       <default>-1</default>
       <min>-1</min>
       <max>28</max>
+    </entry>
+
+    <entry name="GlassCornerShape" type="Int">
+      <label>Corners of Liquid Glass (0=Round, part of a circle, 1=Smooth, as on macOS)</label>
+      <default>1</default>
+      <min>0</min>
+      <max>1</max>
     </entry>
 
     <entry name="UseAccentColor" type="Bool">

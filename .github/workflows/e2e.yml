@@ -133,6 +133,7 @@ jobs:
               # installs the ECM pre-commit hook into .git/hooks.
               rsync -a --exclude /.git/ --exclude /.ccache/ /src/ /work/
               ccache -z
+              started=$(date +%s)
               cmake -S /work -B /tmp/build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DBUILD_TESTING=ON \
                 -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
                 >/results/cmake-configure.log 2>&1 || { tail -n 80 /results/cmake-configure.log; exit 1; }
@@ -147,6 +148,9 @@ jobs:
                 -j"$((4 * $(nproc)))" --output-junit /results/junit.xml || rc=$?
               cp /tmp/build/$costs /ccache/ctest-costs.txt || true
               ccache -s
+              # Save only what this build used: the caches of the repository
+              # share 10 GB. A hit renews the time stamp of an entry.
+              ccache --evict-older-than "$(($(date +%s) - started))s"
               exit $rc'
 
       - name: JUnit summary

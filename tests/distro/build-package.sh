@@ -37,6 +37,7 @@
 #                          tests/distro/.cache/ccache/<target-id>); given back
 #                          to the invoking user after the build
 #   CCACHE_MAXSIZE         ccache size limit (default 500M)
+#   KREMA_CCACHE_TRIM=1    keep only what this build used in the ccache
 #   KREMA_CI_REGISTRY      see tests/distro/image-ref.sh
 #   KREMA_CI_ROOTFS        see tests/distro/run-distro-e2e.sh
 
@@ -187,6 +188,7 @@ run_build() {
         -e "HOST_GID=$(id -g)"
     )
     [[ -z "${CCACHE_MAXSIZE:-}" ]] || args+=(-e "CCACHE_MAXSIZE=$CCACHE_MAXSIZE")
+    [[ -z "${KREMA_CCACHE_TRIM:-}" ]] || args+=(-e "KREMA_CCACHE_TRIM=$KREMA_CCACHE_TRIM")
     [[ -n "$platform" ]] && args+=(--platform "$platform")
     args+=("${image[@]}" "/pkg/bin/in-container.sh")
 

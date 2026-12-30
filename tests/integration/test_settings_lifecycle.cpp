@@ -2530,6 +2530,79 @@ TEST_CASE("A dock too long for its screen shrinks its icons unless they keep the
     CHECK(view->height() == depth);
 }
 
+// The ends of a dock are as round as its thickness allows, and rounder ends need
+// more room. That thickness is the one on this screen.
+TEST_CASE("A crowded dock with round ends fits its icon size on this screen", "[settings][shrink-to-fit][per-screen]")
+{
+    auto *settings = app().settings.get();
+    QPointer<krema::ScreenSettings> screen;
+    const auto restore =
+        qScopeGuard([settings, &screen, size = settings->iconSize(), radius = settings->cornerRadius(), launchers = app().model->pinnedLaunchers()] {
+            if (screen) {
+                screen->clearOverrides();
+            }
+            settings->setIconSize(size);
+            settings->setCornerRadius(radius);
+            settings->setShrinkToFit(settings->defaultShrinkToFitValue());
+            app().model->setPinnedLaunchers(launchers);
+        });
+    QTemporaryDir dir;
+    settings->setShrinkToFit(true);
+    settings->setCornerRadius(56);
+    resetTo(MultiDockManager::PrimaryOnly);
+    QPointer<DockShell> shell = app().manager->primaryShell();
+    REQUIRE(shell);
+    screen = shell->findChild<krema::ScreenSettings *>();
+    REQUIRE(screen);
+    auto *view = shell->view();
+    const int screenLength = view->screen()->geometry().width();
+    const int spacing = settings->iconSpacing();
+    // Icons of @p size beside the free 44 px and the least padding of 8 px.
+    const auto fitting = [&](int size) {
+        return (screenLength - 2 * (44 + 8) + spacing) / (size + spacing);
+    };
+
+    SECTION("larger than on the others: the ends stay clear of the screen edges")
+    {
+        settings->setIconSize(32);
+        const int slots = fitting(96) + 1;
+        app().model->setPinnedLaunchers(crowd(dir, slots));
+        REQUIRE(rowBecomes(view, slots));
+        REQUIRE(sizeBecomes(view, 32));
+
+        screen->setIconSize(96);
+        REQUIRE(QTest::qWaitFor(
+            [&] {
+                return view->iconSize() > 64;
+            },
+            kTimeoutMs));
+        auto *panel = view->rootObject()->findChild<QQuickItem *>(QStringLiteral("dockBackground"));
+        REQUIRE(panel);
+        qreal length = 0; // it grows in an animation
+        REQUIRE(QTest::qWaitFor(
+            [&] {
+                const qreal before = std::exchange(length, panel->width());
+                QTest::qWait(300);
+                return before == length && panel->width() == length;
+            },
+            kTimeoutMs));
+        CAPTURE(slots, view->iconSize(), screenLength);
+        CHECK(length > slots * view->iconSize());
+        CHECK(length <= screenLength - 2 * 44);
+    }
+
+    SECTION("smaller than on the others: icons that fit keep their size")
+    {
+        settings->setIconSize(96);
+        const int slots = fitting(40);
+        app().model->setPinnedLaunchers(crowd(dir, slots));
+        REQUIRE(rowBecomes(view, slots));
+
+        screen->setIconSize(40);
+        CHECK(sizeBecomes(view, 40));
+    }
+}
+
 // Restore Defaults and its undo change the icon size, the spacing and the
 // option one after the other. A maximized window beside the dock must not
 // follow every step.

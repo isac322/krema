@@ -105,7 +105,7 @@ Item {
     on_IconSpacingChanged: _reportRow()
     // At the size the icons would like to have, or the size would depend on itself.
     readonly property int _endPadding: PanelShape.endPadding(
-        PanelShape.panelRadius(DockSettings, DockView.backgroundStyleType, DockSettings.iconSize + 2 * Kirigami.Units.largeSpacing),
+        PanelShape.panelRadius(DockSettings, DockView.backgroundStyleType, DockView.wantedIconSize + 2 * Kirigami.Units.largeSpacing),
         Kirigami.Units.largeSpacing)
     on_EndPaddingChanged: _reportRow()
     function _reportRow() {

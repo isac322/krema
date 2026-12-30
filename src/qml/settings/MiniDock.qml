@@ -624,6 +624,7 @@ Item {
             anchors.fill: parent
             fillColor: background.acrylicDrawn ? "transparent" : background.panelColor
             acrylic: dock.backgroundStyle === 3 && !background.acrylicDrawn
+            materialColor: background.acrylicDrawn ? background.panelColor : "transparent"
             glassMode: !dock.glass ? PanelBackground.NoGlass
                 : background.refracting ? PanelBackground.Preview : PanelBackground.Overlay
             glassBackdrop: backdropSource

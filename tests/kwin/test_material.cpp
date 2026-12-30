@@ -45,6 +45,7 @@
 #include <QFileInfo>
 #include <QImage>
 #include <QPainter>
+#include <QPointer>
 #include <QProcess>
 #include <QQuickItem>
 #include <QQuickStyle>
@@ -61,7 +62,9 @@
 #include <wayland-client.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cerrno>
+#include <cmath>
 #include <cstdlib>
 #include <fcntl.h>
 #include <memory>
@@ -737,11 +740,66 @@ public:
                 return hasMaterial();
             },
             kTimeoutMs));
+        const QRectF rect = onScreen();
+        const QPoint padding = QPointF(rect.left() + 4, rect.center().y()).toPoint();
+        waitForGrey(QRect(padding - QPoint(2, 2), QSize(5, 5)), QPoint(2, 2), grey, acrylic ? kGrain : 2);
+    }
+
+    /// Until the screen shows the dock without the panel that it draws itself while
+    /// it has no material below: that one has the same greys.
+    void waitForOwnPanelToGo() const
+    {
+        std::atomic_int frames = 0;
+        QPointer<krema::DockView> window;
+        QMetaObject::Connection connection;
+        const auto disconnect = qScopeGuard([&connection] {
+            QObject::disconnect(connection);
+        });
+        REQUIRE(QTest::qWaitFor(
+            [&] {
+                if (!hasMaterial()) {
+                    return false;
+                }
+                if (window != view()) {
+                    QObject::disconnect(connection);
+                    window = view();
+                    frames = 0;
+                    connection = QObject::connect(
+                        window,
+                        &QQuickWindow::frameSwapped,
+                        window,
+                        [&frames] {
+                            ++frames;
+                        },
+                        Qt::DirectConnection);
+                }
+                window->update();
+                // KWin lets the third one begin only after it has shown the first.
+                return frames >= 3;
+            },
+            kTimeoutMs));
+    }
+
+    /// Strongest pixel that the dock itself draws in the top left corner of the panel.
+    [[nodiscard]] int drawnInCorner(int size) const
+    {
+        const QPoint corner = panel()->mapToScene(QPointF()).toPoint();
+        const QImage image = view()->grabWindow().convertToFormat(QImage::Format_ARGB32);
+        int strongest = 0;
+        for (int y = 0; y < size; ++y) {
+            for (int x = 0; x < size; ++x) {
+                strongest = std::max(strongest, qAlpha(image.pixel(corner + QPoint(x, y))));
+            }
+        }
+        return strongest;
+    }
+
+    /// The panel, its border included.
+    [[nodiscard]] QRectF onScreen() const
+    {
         const QRect screen = QGuiApplication::primaryScreen()->geometry();
         const QPoint surface(screen.left(), screen.bottom() + 1 - view()->height());
-        const QRectF rect = panel()->mapRectToScene(QRectF(QPointF(), panel()->size()));
-        const QPoint padding = surface + QPointF(rect.left() + 4, rect.center().y()).toPoint();
-        waitForGrey(QRect(padding - QPoint(2, 2), QSize(5, 5)), QPoint(2, 2), grey, acrylic ? kGrain : 2);
+        return panel()->mapRectToScene(QRectF(QPointF(), panel()->size())).translated(surface);
     }
 
 private:
@@ -975,37 +1033,58 @@ public:
     }
 };
 
-TEST_CASE("Krema draws the same material while KWin has no effect", "[kwin][material]")
+/// What KWin needs to stream the screen to Krema.
+class ScreenStreaming
 {
-    if (QStandardPaths::findExecutable(u"pipewire"_s).isEmpty() || QStandardPaths::findExecutable(u"wireplumber"_s).isEmpty()) {
-        SKIP("PipeWire and WirePlumber are not installed");
+public:
+    ScreenStreaming()
+    {
+        REQUIRE(QTest::qWaitFor(
+            [] {
+                return QFileInfo::exists(qEnvironmentVariable("XDG_RUNTIME_DIR") + u"/pipewire-0"_s);
+            },
+            kTimeoutMs));
+        m_wireplumber = std::make_unique<Program>(u"wireplumber"_s);
     }
-    startWithoutEffect();
-    const Program pipewire(u"pipewire"_s);
+
+    static void requireInstalled()
+    {
+        if (QStandardPaths::findExecutable(u"pipewire"_s).isEmpty() || QStandardPaths::findExecutable(u"wireplumber"_s).isEmpty()) {
+            SKIP("PipeWire and WirePlumber are not installed");
+        }
+    }
+
+private:
+    Program m_pipewire{u"pipewire"_s};
+    std::unique_ptr<Program> m_wireplumber;
+};
+
+/// Takes the effect away and waits until Krema draws the material of @p dock.
+void letKremaDraw(const MaterialDock &dock)
+{
+    const auto *manager = krema::MaterialManager::instance();
+    materialEffect(u"unloadEffect"_s);
     REQUIRE(QTest::qWaitFor(
-        [] {
-            return QFileInfo::exists(qEnvironmentVariable("XDG_RUNTIME_DIR") + u"/pipewire-0"_s);
+        [&] {
+            return !manager->isEffectActive() && (dock.hasMaterial() || manager->drawer() == krema::MaterialManager::Drawer::Nobody);
         },
         kTimeoutMs));
-    const Program wireplumber(u"wireplumber"_s);
+    if (manager->drawer() == krema::MaterialManager::Drawer::Nobody) {
+        SKIP("KWin cannot stream buffers of the GPU here");
+    }
+}
+
+TEST_CASE("Krema draws the same material while KWin has no effect", "[kwin][material]")
+{
+    ScreenStreaming::requireInstalled();
+    startWithoutEffect();
+    const ScreenStreaming streaming;
 
     const ForeignBackdrop white(255);
     const MaterialDock dock(GENERATE(krema::BackgroundStyleType::LiquidGlass, krema::BackgroundStyleType::Acrylic));
     dock.waitForMaterialOver(255);
 
-    const auto *manager = krema::MaterialManager::instance();
-    const auto takesOver = [&] {
-        materialEffect(u"unloadEffect"_s);
-        REQUIRE(QTest::qWaitFor(
-            [&] {
-                return !manager->isEffectActive() && (dock.hasMaterial() || manager->drawer() == krema::MaterialManager::Drawer::Nobody);
-            },
-            kTimeoutMs));
-    };
-    takesOver();
-    if (manager->drawer() == krema::MaterialManager::Drawer::Nobody) {
-        SKIP("KWin cannot stream buffers of the GPU here");
-    }
+    letKremaDraw(dock);
     dock.waitForMaterialOver(255);
 
     // What changes behind the dock changes in the panel.
@@ -1014,13 +1093,99 @@ TEST_CASE("Krema draws the same material while KWin has no effect", "[kwin][mate
 
     materialEffect(u"loadEffect"_s);
     REQUIRE(QTest::qWaitFor(
-        [&] {
-            return manager->isEffectActive();
+        [] {
+            return krema::MaterialManager::instance()->isEffectActive();
         },
         kTimeoutMs));
     dock.waitForMaterialOver(0);
-    takesOver();
+    letKremaDraw(dock);
     dock.waitForMaterialOver(0);
+}
+
+/// Checks the border of Acrylic, while the effect draws the panel or Krema does.
+void checkAcrylicBorder(bool translucent, bool kremaDraws)
+{
+    constexpr int radius = 16;
+    constexpr int width = 3;
+    // Whatever the color scheme, the panel stands out from the ground.
+    const int tint = krema::SystemColors::acrylic().red();
+    const int ground = tint > 127 ? 0 : 255;
+    // Translucent: far from the ground, so that a gap below the line shows. Opaque:
+    // the color of the ground, so that what sticks out from under the line shows.
+    const int line = translucent ? 255 - ground : ground;
+
+    auto *settings = app().settings.get();
+    settings->setCornerRadius(radius);
+    settings->setBorderEnabled(true);
+    settings->setBorderWidth(width);
+    settings->setBorderColorSource(static_cast<int>(krema::BorderColorSource::Custom));
+    settings->setBorderColor(QColor(line, line, line, translucent ? 128 : 255).name(QColor::HexArgb));
+
+    const ForeignBackdrop backdrop(ground);
+    const MaterialDock dock(krema::BackgroundStyleType::Acrylic);
+    dock.waitForMaterialOver(ground);
+    if (kremaDraws) {
+        letKremaDraw(dock);
+        dock.waitForMaterialOver(ground);
+    }
+
+    dock.waitForOwnPanelToGo();
+    const QRect panel = dock.onScreen().toRect();
+    const QImage image = capture(panel);
+    REQUIRE(image.size() == panel.size());
+    if (translucent) {
+        const double opacity = settings->backgroundOpacity();
+        const double fill = opacity * tint + (1 - opacity) * ground;
+        const int expected = qRound((128 * line + 127 * fill) / 255);
+        // Every pixel from the edge to the fill, on all four sides.
+        for (int depth = 0; depth < width; ++depth) {
+            for (const QPoint &point : {QPoint(image.width() / 2, depth),
+                                        QPoint(image.width() / 2, image.height() - 1 - depth),
+                                        QPoint(depth, image.height() / 2),
+                                        QPoint(image.width() - 1 - depth, image.height() / 2)}) {
+                INFO("at " << point.x() << "," << point.y() << ": " << image.pixelColor(point).name().toStdString() << ", expected grey " << expected);
+                CHECK(isGrey(image.pixelColor(point), expected, kGrain));
+            }
+        }
+        return;
+    }
+    // The line and what is around it in a corner, but not its antialiased inside.
+    // The half pixel that the material ends inside leaves a sixteenth of it at most;
+    // two edges in the same place would leave a quarter.
+    int brightest = 0;
+    for (int y = 0; y < radius; ++y) {
+        for (int x = 0; x < radius; ++x) {
+            if (std::hypot(radius - x - 0.5, radius - y - 0.5) > radius - width + 1) {
+                brightest = std::max(brightest, std::abs(image.pixelColor(x, y).red() - ground));
+            }
+        }
+    }
+    CHECK(brightest <= 16);
+}
+
+TEST_CASE("The border of Acrylic is even and hides the edge below it", "[kwin][material]")
+{
+    startWithoutEffect();
+    checkAcrylicBorder(GENERATE(true, false), false);
+}
+
+TEST_CASE("Without a border the dock draws nothing over Acrylic", "[kwin][material]")
+{
+    startWithoutEffect();
+    app().settings->setCornerRadius(16);
+    app().settings->setCornerShape(GENERATE(0, 1));
+    const MaterialDock dock(krema::BackgroundStyleType::Acrylic);
+    dock.waitForOwnPanelToGo();
+    // Up to the icon.
+    CHECK(dock.drawnInCorner(8) == 0);
+}
+
+TEST_CASE("The border is the same on Acrylic that Krema draws", "[kwin][material]")
+{
+    ScreenStreaming::requireInstalled();
+    startWithoutEffect();
+    const ScreenStreaming streaming;
+    checkAcrylicBorder(GENERATE(true, false), true);
 }
 
 int main(int argc, char *argv[])

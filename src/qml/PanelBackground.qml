@@ -35,12 +35,17 @@ Rectangle {
     property Item glassBackdrop: null
     readonly property bool _glass: glassMode !== PanelBackground.NoGlass
     // What a Rectangle cannot draw. Without a GPU the corners stay round.
-    readonly property bool _shaded: !_glass && (acrylic || (smoothCorners && GraphicsInfo.api !== GraphicsInfo.Software))
+    readonly property bool _shaded: !_glass && (acrylic || ((smoothCorners || (borderEnabled && materialColor.a > 0))
+        && GraphicsInfo.api !== GraphicsInfo.Software))
 
     /// Panel color including the background opacity (transparent for none).
     property color fillColor: "transparent"
     /// Draw the acrylic tint + noise instead of a plain fill.
     property bool acrylic: false
+    /// Color of the Acrylic that is drawn below this item, transparent for none. It
+    /// ends half a device pixel inside the edge if there is a border; the border
+    /// makes up for that half.
+    property color materialColor: "transparent"
     property real cornerRadius: 0
     /// Continuous corners, as on macOS, instead of parts of a circle.
     property bool smoothCorners: false
@@ -93,6 +98,7 @@ Rectangle {
         property real smoothCorners: panel.smoothCorners ? 1 : 0
         property real borderWidth: panel.borderEnabled ? panel.borderWidth : 0
         property color borderColor: panel.borderColor
+        property color materialColor: panel.materialColor
 
         fragmentShader: "qrc:/qml/shaders/panel_fill.frag.qsb"
     }

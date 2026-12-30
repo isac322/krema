@@ -1272,7 +1272,7 @@ rendering, and accessible tooltip descriptions.
 
 **Verification:** AT-SPI (controls), `kremarc` (`BorderEnabled`, `BorderWidth`, `BorderColorSource`, `BorderColor`), dock surface screenshot, process identity.
 
-**Automated:** `tests/appium/test_06_settings.py::test_set029_panel_border_applies_live_and_persists` covers steps 1-6 except the stage and tile previews. `tests/qml/tst_dock_main.qml` checks the device-pixel alignment for every edge and five scales, `tests/qml/tst_panel_background.qml` how the border is blended over the fill, and `tests/unit/test_border_color.cpp` the color sources. `tests/qml/tst_dockitem_indicators.qml` checks that the indicators keep clear of the border and of the badge for every edge and width. Steps 7 to 12 are manual.
+**Automated:** `tests/appium/test_06_settings.py::test_set029_panel_border_applies_live_and_persists` covers steps 1-6 except the stage and tile previews. `tests/qml/tst_dock_main.qml` checks the device-pixel alignment for every edge and five scales, `tests/qml/tst_panel_background.qml` how the border is blended over the fill, and `tests/unit/test_border_color.cpp` the color sources. `tests/kwin/test_material.cpp` checks that the line is even and has no halo on Acrylic. `tests/qml/tst_dockitem_indicators.qml` checks that the indicators keep clear of the border and of the badge for every edge and width. Steps 7 to 12 are manual.
 
 ---
 

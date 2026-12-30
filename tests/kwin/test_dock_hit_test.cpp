@@ -929,55 +929,70 @@ TEST_CASE("Drags in quick succession give the focus back to the window that had 
     const auto startDrag = [&icon] {
         g_pointer->moveTo(icon);
         g_pointer->press();
-        for (int x = 6; x <= 30; x += 6) {
-            g_pointer->moveTo(icon + QPoint(x, 0));
+        for (int y = 6; y <= 30; y += 6) {
+            g_pointer->moveTo(icon - QPoint(0, y));
         }
     };
     QObject context;
     QList<bool> drags;
     krema::tasks::connectNotify(view->rootObject(), "_dragActive", &context, [&] {
         drags.append(view->rootObject()->property("_dragActive").toBool());
-        // KWin activates the dock again only if it has seen the dock let go of the
-        // keyboard. This is the frame that happens to come between the drags.
-        if (!drags.constLast()) {
-            krema::commitSurfaceNow(view);
-        }
+        // KWin has to see that the dock lets go of the keyboard and takes it again.
+        // These are the frames that happen to come at the right time.
+        krema::commitSurfaceNow(view);
     });
+    // Turns true once KWin has answered everything until now.
+    const auto askKWin = [&context] {
+        const auto answered = std::make_shared<bool>(false);
+        krema::afterCompositorCaughtUp(&context, [answered] {
+            *answered = true;
+        });
+        return answered;
+    };
 
-    startDrag();
-    REQUIRE(QTest::qWaitFor(
-        [&] {
-            return view->isActive() && !windowIsActive();
-        },
-        kTimeoutMs));
-    REQUIRE(drags == QList<bool>{true});
+    // KWin's answer can come between the press and the motion. The dock loses the
+    // focus then, Qt Quick drops the press, and no second drag begins: try again.
+    bool overlapped = false;
+    for (int i = 0; i < 10 && !overlapped; ++i) {
+        INFO("attempt " << i);
+        drags.clear();
+        startDrag();
+        REQUIRE(QTest::qWaitFor(
+            [&] {
+                return view->isActive() && !windowIsActive();
+            },
+            kTimeoutMs));
+        REQUIRE(drags == QList<bool>{true});
 
-    // Without the event loop, as in a busy dock: the end of this drag and the
-    // whole start of the next are there when it goes on.
-    g_pointer->release();
-    startDrag();
-    REQUIRE(QTest::qWaitFor(
-        [&] {
-            return drags.size() >= 3;
-        },
-        kTimeoutMs));
-    g_pointer->release();
-    REQUIRE(QTest::qWaitFor(
-        [&] {
-            return drags.size() == 4;
-        },
-        kTimeoutMs));
-    // The window may still look active from the first return.
-    bool answered = false;
-    krema::afterCompositorCaughtUp(&context, [&answered] {
-        answered = true;
-    });
-    REQUIRE(QTest::qWaitFor(
-        [&answered] {
-            return answered;
-        },
-        kTimeoutMs));
-    CHECK(QTest::qWaitFor(windowIsActive, kTimeoutMs));
+        // Without the event loop, as in a busy dock: the end of this drag and the
+        // whole start of the next are there when it goes on.
+        g_pointer->release();
+        startDrag();
+        const auto answered = askKWin();
+        REQUIRE(QTest::qWaitFor(
+            [&] {
+                return drags.size() > 2 || *answered;
+            },
+            kTimeoutMs));
+        overlapped = drags.size() > 2;
+        g_pointer->release();
+        REQUIRE(QTest::qWaitFor(
+            [&] {
+                return !drags.constLast();
+            },
+            kTimeoutMs));
+        // The window can look active from the first return before the dock takes
+        // the focus for the second drag.
+        const auto settled = askKWin();
+        REQUIRE(QTest::qWaitFor(
+            [&settled] {
+                return *settled;
+            },
+            kTimeoutMs));
+        QTest::qWait(500);
+        REQUIRE(QTest::qWaitFor(windowIsActive, kTimeoutMs));
+    }
+    CHECK(overlapped);
 }
 
 TEST_CASE("A context menu is not shown for a dock or an item that went away", "[app-menu]")

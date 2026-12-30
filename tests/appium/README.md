@@ -1067,10 +1067,8 @@ be exercised there.
 Screenshots of an area: `krema.screenshot(name, area)` and
 `kwin.screenshot(path, area)` take an optional `(x, y, width, height)` in
 screen coordinates (a `Rect`, or `kwin.bounds(...)` of several). KWin then
-renders and reads back only that area (ScreenShot2.CaptureArea through the
-screenshotter helper, `tools/screenshot-area.patch`). A dock item
-costs 13 ms instead of 52 ms on fedora-43 and 29 ms instead of 180 ms on
-debian-13. Both functions return a PIL image, not a path. It stays
+renders and reads back only that area (ScreenShot2.CaptureArea), which is
+several times cheaper. Both functions return a PIL image, not a path. It stays
 screen-sized and black outside the area, so checks index it with screen
 coordinates, and inside the area it has the same pixels as a full capture
 (compared for the areas the tests use on both targets). The PNG in

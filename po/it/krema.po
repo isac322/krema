@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: krema\n"
 "Report-Msgid-Bugs-To: https://github.com/isac322/krema/issues\n"
-"POT-Creation-Date: 2026-12-30 12:40+0900\n"
+"POT-Creation-Date: 2026-12-30 13:17+0900\n"
 "PO-Revision-Date: 2026-12-29 13:01+0000\n"
 "Last-Translator: Krema Contributors\n"
 "Language-Team: Italian\n"
@@ -692,13 +692,13 @@ msgctxt "@action:inmenu"
 msgid "Open Containing Folder"
 msgstr "Apri la cartella contenitore"
 
-#: src/models/minimizedwindows.cpp:569
+#: src/models/minimizedwindows.cpp:579
 #, kde-format
 msgctxt "@action:inmenu"
 msgid "Restore"
 msgstr "Ripristina"
 
-#: src/models/minimizedwindows.cpp:572
+#: src/models/minimizedwindows.cpp:582
 #, kde-format
 msgctxt "@action:inmenu"
 msgid "Close"

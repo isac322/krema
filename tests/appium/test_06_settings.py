@@ -1560,8 +1560,9 @@ def test_set040_zoom_presets_and_a_curve_of_your_own(krema: Krema, apps: TestWin
     outer = point_slider("Outer", "size")
     x, y = wait_stable(lambda: krema.screen_rect(scroll_into_view(krema, outer), "settings"), duration=0.5, at_rest=krema.at_rest).center
     inp.drag((x, y), (x + 40, y - 400))
-    # Values are also saved while the drag goes on, when it rests for a moment.
-    dragged = wait_stable(points, accept=lambda values: values[1::2] == [100, 100])
+    wait_until(lambda: points()[1::2] == [100, 100], message="both points at the full zoom")
+    # Krema also saves in the middle of a drag, when a step takes long.
+    dragged = wait_stable(points, at_rest=krema.at_rest)
     assert neighbour() > wave, "a broader curve magnifies the neighbour more"
     inp.key("ctrl", "z")
     wait_until(lambda: points() == fitted, message="one undo step for the drag of a point")

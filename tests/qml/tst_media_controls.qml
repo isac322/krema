@@ -96,7 +96,7 @@ Item {
             const ids = []
             for (let i = 0; i < 4; ++i) {
                 ids.push("m-" + i)
-                DockModel.tasksModel.addChildTask(0, { display: "Window " + i })
+                DockModel.tasksModel.addChildTask(0, { display: "Window " + i, WinIdList: ["m-" + i] })
             }
             DockModel.tasksModel.setTaskData(0, "WinIdList", ids)
             const popup = openPopup()
@@ -341,7 +341,7 @@ Item {
                 const ids = []
                 for (let i = 0; i < data.windows; ++i) {
                     ids.push("m-" + i)
-                    DockModel.tasksModel.addChildTask(0, { display: "Window " + i })
+                    DockModel.tasksModel.addChildTask(0, { display: "Window " + i, WinIdList: ["m-" + i] })
                 }
                 DockModel.tasksModel.setTaskData(0, "WinIdList", ids)
             }

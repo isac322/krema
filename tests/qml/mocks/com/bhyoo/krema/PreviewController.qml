@@ -86,7 +86,8 @@ QtObject {
     function followItem() { if (followedIndex >= 0) parentIndex = followedIndex }
     function cancelHide() { _record("cancelHide", arguments) }
     function setPreviewHovered(v) { previewHovered = v }
-    function setContentSize(w, h) { contentWidth = w; contentHeight = h }
+    property real reportedPointer: -1
+    function setContentSize(w, h, pointer) { contentWidth = w; contentHeight = h; reportedPointer = pointer }
     function startPreviewKeyboardNav() { _record("startPreviewKeyboardNav", arguments); previewKeyboardActive = true; focusedThumbnailIndex = 0 }
     function endPreviewKeyboardNav() { _record("endPreviewKeyboardNav", arguments); previewKeyboardActive = false }
     function navigatePreviewThumbnail(d) { _record("navigatePreviewThumbnail", arguments) }
@@ -100,7 +101,7 @@ QtObject {
 
     // Restores every property listed in _resettable to its declared value.
     readonly property var _resettable: ["calls", "followedIndex", "visible", "parentIndex", "appName", "contentX", "contentY", "contentWidth", "contentHeight", "maxContentLength", "maxContentDepth", "popupDistance", "previewHovered", "previewKeyboardActive", "focusedThumbnailIndex",
-        "frosted", "cornerRadius", "thumbnailCount"]
+        "frosted", "cornerRadius", "reportedPointer", "thumbnailCount"]
     property var _defaults: ({})
     Component.onCompleted: {
         for (const k of _resettable) _defaults[k] = this[k]

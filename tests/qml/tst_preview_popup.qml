@@ -38,9 +38,9 @@ Item {
             // Row 0: single-window app. Row 1: grouped app with three windows.
             DockModel.tasksModel.addTask({ display: "Kate", IsWindow: true, IsActive: true, WinIdList: ["kate-1"] })
             DockModel.tasksModel.addTask({ display: "Konsole", IsWindow: true, WinIdList: ["k-1", "k-2", "k-3"] })
-            DockModel.tasksModel.addChildTask(1, { display: "Konsole 1", IsActive: true })
-            DockModel.tasksModel.addChildTask(1, { display: "Konsole 2" })
-            DockModel.tasksModel.addChildTask(1, { display: "Konsole 3", IsMinimized: true })
+            DockModel.tasksModel.addChildTask(1, { display: "Konsole 1", IsActive: true, WinIdList: ["k-1"] })
+            DockModel.tasksModel.addChildTask(1, { display: "Konsole 2", WinIdList: ["k-2"] })
+            DockModel.tasksModel.addChildTask(1, { display: "Konsole 3", IsMinimized: true, WinIdList: ["k-3"] })
             // Row 2: launcher without windows.
             DockModel.tasksModel.addTask({ display: "Okular", IsWindow: false })
         }
@@ -146,7 +146,7 @@ Item {
             const row = DockModel.tasksModel.addTask({ display: "Many", IsWindow: true })
             for (let i = 0; i < count; ++i) {
                 ids.push("m-" + i)
-                DockModel.tasksModel.addChildTask(row, { display: "Window " + i, IsMinimized: true })
+                DockModel.tasksModel.addChildTask(row, { display: "Window " + i, IsMinimized: true, WinIdList: ["m-" + i] })
             }
             DockModel.tasksModel.setTaskData(row, "WinIdList", ids)
             const popup = makePopup()
@@ -230,7 +230,7 @@ Item {
             tryVerify(() => thumb.capturing)
             streams(popup)[0].setReady(true)
             thumb.live = false
-            const still = () => T.findFirst(thumb, o => o.sourceItem !== undefined && o.scheduleUpdate !== undefined)
+            const still = () => T.findFirst(popup, o => o.sourceItem !== undefined && o.scheduleUpdate !== undefined)
             tryVerify(() => still() !== null)
             DockModel.tasksModel.setTaskData(0, "WinIdList", ["kate-2"])
             tryVerify(() => still() === null)
@@ -302,13 +302,37 @@ Item {
             tryVerify(() => thumbs(popup).length === 0)
         }
 
-        function test_winIdListLagLimitsThumbnails() {
-            let popup = makePopup()
+        // The windows that stay keep their live pictures, also while the
+        // group's own list of windows still names the closed one.
+        function test_closedWindowTakesOnlyItsOwnThumbnail() {
+            const popup = makePopup()
+            show(1, "Konsole")
+            const before = waitThumbs(popup, 3)
+            const widths = []
+            PreviewController.contentWidthChanged.connect(() => widths.push(PreviewController.contentWidth))
+            DockModel.tasksModel.removeChildTask(1, 0)
+            const after = waitThumbs(popup, 2)
+            verify(after[0] === before[1] && after[1] === before[2], "delegates and their streams were recreated")
+            compare(after.map(t => t.winId), ["k-2", "k-3"])
+            compare(after.map(t => t.childIndex), [0, 1])
+            compare(widths.length, 1, "the popup went through " + widths)
+            DockModel.tasksModel.setTaskData(1, "WinIdList", ["k-2", "k-3"])
+            compare(waitThumbs(popup, 2), after)
+        }
+
+        // The controller keeps a shrinking popup under the pointer.
+        function test_sizeIsReportedWithThePointer() {
+            const popup = makePopup()
             show(1, "Konsole")
             waitThumbs(popup, 3)
-            // KWin updated the child rows before WinIdList: show only windows with an id.
-            DockModel.tasksModel.setTaskData(1, "WinIdList", ["k-1", "k-2"])
+            const c = container(popup)
+            const x = c.x + c.width - 30
+            mouseMove(popup, x, c.y + c.height / 2)
+            tryCompare(PreviewController, "previewHovered", true)
+            DockModel.tasksModel.removeChildTask(1, 2)
             waitThumbs(popup, 2)
+            fuzzyCompare(PreviewController.reportedPointer, x, 1)
+            mouseMove(stage, -1, -1)
         }
 
         function test_incrementalUpdatePreservesDelegates() {
@@ -316,7 +340,7 @@ Item {
             show(1, "Konsole")
             waitThumbs(popup, 3)
             let first = thumbs(popup)[0]
-            DockModel.tasksModel.addChildTask(1, { display: "Konsole 4" })
+            DockModel.tasksModel.addChildTask(1, { display: "Konsole 4", WinIdList: ["k-4"] })
             DockModel.tasksModel.setTaskData(1, "WinIdList", ["k-1", "k-2", "k-3", "k-4"])
             waitThumbs(popup, 4)
             // Existing delegates (and their PipeWire streams) survive the update.

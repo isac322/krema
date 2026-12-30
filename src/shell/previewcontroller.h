@@ -129,8 +129,11 @@ public:
     /// the hold; QML re-shows the preview through its normal hover pipeline.
     void setHeld(bool held);
 
-    /// Update the content size from QML (after layout).
-    Q_INVOKABLE void setContentSize(qreal width, qreal height);
+    /// Update the content size from QML (after layout). @p pointer is where the
+    /// pointer rests on the popup along the dock (surface-local), -1 for nowhere:
+    /// a popup that shrinks around it, as when one of its windows is closed,
+    /// stays under it and keeps the room it gave up until the pointer leaves.
+    Q_INVOKABLE void setContentSize(qreal width, qreal height, qreal pointer = -1);
 
     /// Where the popup's panel is drawn at the moment, for the blurred region;
     /// empty for none.
@@ -190,6 +193,7 @@ private:
     void refreshPopupGeometry();
 
     void recalcContentPosition();
+    [[nodiscard]] bool isVertical() const;
     void doShow();
     void doHide();
 
@@ -219,6 +223,9 @@ private:
     qreal m_contentY = 0;
     qreal m_contentWidth = 280;
     qreal m_contentHeight = 200;
+    /// What the popup covered since the pointer came onto it and it changed
+    /// its size: x and width along the dock, height away from it. Else null.
+    QRectF m_occupied;
     qreal m_maxContentLength = 0;
     qreal m_maxContentDepth = 0;
     qreal m_popupDistance = 0;

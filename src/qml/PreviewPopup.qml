@@ -149,77 +149,48 @@ Item {
         let allWinIds = DockModel.windowIds(parentIdx)
         parentWinIds = allWinIds
 
-        let childCount = DockModel.childCount(parentIdx)
+        const entries = []
         const shapes = []
-        const shapeOf = index => {
-            const geometry = DockModel.tasksModel.data(index, TaskManager.AbstractTasksModel.Geometry)
-            return geometry && geometry.width > 0 && geometry.height > 0 ? geometry.width / geometry.height : 0
+        const add = (index, winId, childIndex) => {
+            if (!winId) return // KWin has not told it yet
+            const data = role => DockModel.tasksModel.data(index, role)
+            entries.push({
+                winId: String(winId),
+                title: data(Qt.DisplayRole) || "",
+                isMinimized: data(TaskManager.AbstractTasksModel.IsMinimized) || false,
+                isActive: data(TaskManager.AbstractTasksModel.IsActive) || false,
+                childIndex: childIndex
+            })
+            const geometry = data(TaskManager.AbstractTasksModel.Geometry)
+            shapes.push(geometry && geometry.width > 0 && geometry.height > 0 ? geometry.width / geometry.height : 0)
+        }
+        // A window on its own is the parent row itself (childIndex -1); two or
+        // more are its children. Each child knows its window: the parent's list
+        // follows a closed window only later.
+        const childCount = DockModel.childCount(parentIdx)
+        // A group on its way to a single window names the closed one, too, and
+        // maybe first. It changes once more at once.
+        if (childCount === 0 && allWinIds.length > 1) return
+        if (childCount === 0)
+            add(parentModelIdx, allWinIds[0], -1)
+        for (let i = 0; i < childCount; i++) {
+            const child = DockModel.tasksModel.makeModelIndex(DockModel.taskRow(parentIdx), i)
+            add(child, DockModel.tasksModel.data(child, TaskManager.AbstractTasksModel.WinIdList)?.[0], i)
         }
 
-        // === Single window (not grouped): parent row IS the window ===
-        // KDE TasksModel tree: single window → rowCount(idx) = 0 (no children)
-        // Group (2+ windows) → rowCount(idx) = N (N children)
-        if (childCount === 0) {
-            if (allWinIds.length > 0) {
-                let entry = {
-                    title: DockModel.tasksModel.data(
-                        parentModelIdx, Qt.DisplayRole) || "",
-                    isMinimized: DockModel.tasksModel.data(
-                        parentModelIdx,
-                        TaskManager.AbstractTasksModel.IsMinimized) || false,
-                    isActive: DockModel.tasksModel.data(
-                        parentModelIdx,
-                        TaskManager.AbstractTasksModel.IsActive) || false,
-                    childIndex: -1  // sentinel: use parent row directly
-                }
-                shapes.push(shapeOf(parentModelIdx))
-                if (childWindowModel.count > 0) {
-                    childWindowModel.set(0, entry)
-                } else {
-                    childWindowModel.append(entry)
-                }
-                while (childWindowModel.count > 1) {
-                    childWindowModel.remove(childWindowModel.count - 1)
-                }
+        // Every window keeps its delegate, and with it its PipeWire stream.
+        entries.forEach((entry, i) => {
+            let from = i
+            while (from < childWindowModel.count && childWindowModel.get(from).winId !== entry.winId) ++from
+            if (from === childWindowModel.count) {
+                childWindowModel.insert(i, entry)
             } else {
-                // Launcher only (no windows) — clear model
-                while (childWindowModel.count > 0) {
-                    childWindowModel.remove(childWindowModel.count - 1)
-                }
+                if (from !== i) childWindowModel.move(from, i, 1)
+                childWindowModel.set(i, entry)
             }
-        } else {
-            // === Grouped (2+ windows): use child rows ===
-            // Use the lesser of childCount and winId count to avoid undefined winIds
-            // when WinIdList hasn't been updated yet (async mismatch).
-            // dataChanged signal will fire when WinIdList updates, triggering another rebuild.
-            let maxCount = Math.min(childCount, allWinIds.length)
-
-            // Incremental update: set() preserves existing delegates (and their
-            // PipeWire streams), append() adds new ones, remove() trims excess.
-            for (let i = 0; i < maxCount; i++) {
-                let childModelIndex = DockModel.tasksModel.makeModelIndex(DockModel.taskRow(parentIdx), i)
-                let entry = {
-                    title: DockModel.tasksModel.data(childModelIndex, Qt.DisplayRole) || "",
-                    isMinimized: DockModel.tasksModel.data(
-                        childModelIndex, TaskManager.AbstractTasksModel.IsMinimized) || false,
-                    isActive: DockModel.tasksModel.data(
-                        childModelIndex, TaskManager.AbstractTasksModel.IsActive) || false,
-                    childIndex: i
-                }
-                shapes.push(shapeOf(childModelIndex))
-
-                if (i < childWindowModel.count) {
-                    childWindowModel.set(i, entry)
-                } else {
-                    childWindowModel.append(entry)
-                }
-            }
-
-            // Remove excess items from the end
-            while (childWindowModel.count > maxCount) {
-                childWindowModel.remove(childWindowModel.count - 1)
-            }
-        }
+        })
+        while (childWindowModel.count > entries.length)
+            childWindowModel.remove(childWindowModel.count - 1)
 
         if (shapes.length !== windowShapes.length || shapes.some((shape, i) => shape !== windowShapes[i]))
             windowShapes = shapes
@@ -343,14 +314,15 @@ Item {
     readonly property real lineHeight: Math.max(Kirigami.Units.iconSizes.medium, Math.ceil(titleMetrics.height) + 2 * Kirigami.Units.smallSpacing) + Kirigami.Units.smallSpacing
     FontMetrics { id: titleMetrics; font: Kirigami.Theme.defaultFont }
 
-    /// Width / height of each window.
+    /// Width / height of each window. Set once the model is complete, so that the
+    /// popup goes from one size straight to the next.
     property var windowShapes: []
 
     readonly property var arrangement: {
         const vertical = DockView.isVertical
         const floating = root.look === 1
-        const count = childWindowModel.count
         const shapes = root.windowShapes
+        const count = shapes.length
         const mediaHeight = root.mediaShown ? mediaLoader.implicitHeight + 2 * Kirigami.Units.largeSpacing : 0
         const depth = PreviewController.maxContentDepth
         const length = PreviewController.maxContentLength
@@ -452,8 +424,13 @@ Item {
             + (root.mediaShown ? mediaGap + mediaLoader.implicitHeight + (arrangement.panel && hasWindows ? 1 : 2) * mediaPad : 0)
 
         // Report size to controller for input region + positioning
-        onTargetWidthChanged: PreviewController.setContentSize(targetWidth, targetHeight)
-        onTargetHeightChanged: PreviewController.setContentSize(targetWidth, targetHeight)
+        onTargetWidthChanged: _reportSize()
+        onTargetHeightChanged: _reportSize()
+        function _reportSize() {
+            const pointer = surfaceHover.point.position
+            PreviewController.setContentSize(targetWidth, targetHeight,
+                !surfaceHover.hovered ? -1 : DockView.isVertical ? pointer.y : pointer.x)
+        }
 
         /// Between the surface's edge at the dock and the popup.
         readonly property real room: PreviewController.shadowRoom
@@ -630,9 +607,7 @@ Item {
                         smoothCorners: root.smoothCorners
                         iconName: root.shownIcon
 
-                        // Get winId from QVariantList to preserve QVariant type
-                        winId: (index >= 0 && index < root.parentWinIds.length)
-                            ? root.parentWinIds[index] : undefined
+                        winId: model.winId
                         title: model.title
                         isMinimized: model.isMinimized
                         isActive: model.isActive

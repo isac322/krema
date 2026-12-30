@@ -234,6 +234,7 @@ void PreviewController::showPreview(int index, qreal itemGlobalPos, qreal itemEx
     }
 
     m_hideTimer.stop();
+    m_occupied = {};
 
     const bool indexChanged = (m_parentIndex != index);
     m_parentIndex = index;
@@ -324,6 +325,10 @@ void PreviewController::setPreviewHovered(bool hovered)
         if (m_visible && !m_held) {
             m_hideTimer.start();
         }
+        if (!m_occupied.isNull()) {
+            m_occupied = {};
+            updateInputRegion();
+        }
     }
 }
 
@@ -339,8 +344,18 @@ void PreviewController::setHeld(bool held)
     }
 }
 
-void PreviewController::setContentSize(qreal width, qreal height)
+bool PreviewController::isVertical() const
 {
+    const auto edge = m_dockView->platform()->edge();
+    return edge == DockPlatform::Edge::Left || edge == DockPlatform::Edge::Right;
+}
+
+void PreviewController::setContentSize(qreal width, qreal height, qreal pointer)
+{
+    const bool vertical = isVertical();
+    const qreal oldLength = vertical ? m_contentHeight : m_contentWidth;
+    const QRectF covered(vertical ? m_contentY : m_contentX, 0, oldLength, vertical ? m_contentWidth : m_contentHeight);
+
     bool changed = false;
     if (!qFuzzyCompare(m_contentWidth, width)) {
         m_contentWidth = width;
@@ -351,6 +366,16 @@ void PreviewController::setContentSize(qreal width, qreal height)
         changed = true;
     }
     if (changed) {
+        if (m_visible && m_previewHovered) {
+            m_occupied = m_occupied.united(covered);
+            // The windows behind a closed one move up to the pointer. Behind
+            // the last one there are none: the ones before it do.
+            const qreal length = vertical ? height : width;
+            if (pointer > covered.x() + length) {
+                (vertical ? m_contentY : m_contentX) += oldLength - length;
+            }
+        }
+
         // The popup reports its laid-out extent after QML completes the
         // thumbnail row. Resize the native surface before recalculating the
         // popup position and publishing the corresponding input region.
@@ -404,6 +429,7 @@ void PreviewController::doHide()
 
     m_visible = false;
     m_previewHovered = false;
+    m_occupied = {};
     m_parentIndex = -1;
 
     // End preview keyboard nav if active
@@ -576,6 +602,7 @@ void PreviewController::updateEdge()
     if (!m_previewView) {
         return;
     }
+    m_occupied = {};
     applyEdgeLayout();
     refreshPopupGeometry();
     if (m_previewView->isVisible()) {
@@ -617,7 +644,7 @@ void PreviewController::applyEdgeLayout()
     const int nativeReservedBehind = dockReservesPanelBar ? m_dockView->panelBarHeight() : otherPanels;
     const QRect screenGeo = m_dockView->screen() ? m_dockView->screen()->geometry() : QRect(0, 0, 1920, 1080);
     const int screenDepth = vertical ? screenGeo.width() : screenGeo.height();
-    const int contentExtent = static_cast<int>(std::ceil(vertical ? m_contentWidth : m_contentHeight));
+    const int contentExtent = static_cast<int>(std::ceil(std::max(vertical ? m_contentWidth : m_contentHeight, m_occupied.height())));
 
     // Where a strong zoom leaves too little depth, the popup gives up the room
     // for bouncing icons first and shrinks its thumbnails to what is left past
@@ -716,38 +743,18 @@ void PreviewController::recalcContentPosition()
         return;
     }
 
-    const auto edge = m_dockView->platform()->edge();
-    const bool vertical = (edge == DockPlatform::Edge::Left || edge == DockPlatform::Edge::Right);
+    // Centered on the icon and inside the screen along the dock. Away from the
+    // dock QML places the popup, at the surface's edge.
+    const bool vertical = isVertical();
+    const qreal length = vertical ? m_contentHeight : m_contentWidth;
+    qreal &start = vertical ? m_contentY : m_contentX;
+    if (m_occupied.isNull()) {
+        start = m_itemPos + m_itemExtent / 2.0 - length / 2.0;
+    }
 
     constexpr qreal pad = 8;
-
-    if (vertical) {
-        // Vertical dock: center popup vertically on the icon
-        const qreal popupCenter = m_itemPos + m_itemExtent / 2.0;
-        m_contentY = popupCenter - m_contentHeight / 2.0;
-
-        const int screenH = m_previewView->height();
-        if (m_contentY < pad) {
-            m_contentY = pad;
-        }
-        if (m_contentY + m_contentHeight > screenH - pad) {
-            m_contentY = screenH - pad - m_contentHeight;
-        }
-        // contentX is determined by QML based on edge (left=0 or right=parent.width-width)
-    } else {
-        // Horizontal dock: center popup horizontally on the icon
-        const qreal popupCenter = m_itemPos + m_itemExtent / 2.0;
-        m_contentX = popupCenter - m_contentWidth / 2.0;
-
-        const int screenW = m_previewView->width();
-        if (m_contentX < pad) {
-            m_contentX = pad;
-        }
-        if (m_contentX + m_contentWidth > screenW - pad) {
-            m_contentX = screenW - pad - m_contentWidth;
-        }
-        // contentY is determined by QML based on edge (top=0 or bottom=parent.height-height)
-    }
+    const int room = vertical ? m_previewView->height() : m_previewView->width();
+    start = std::min(std::max(start, pad), room - pad - length);
 }
 
 void PreviewController::updateInputRegion()
@@ -779,6 +786,13 @@ void PreviewController::updateInputRegion()
         params.edge = static_cast<int>(m_dockView->platform()->edge());
         params.inset = kShadowRoom;
         inputRegion = computePreviewInputRegion(params);
+        if (!m_occupied.isNull()) {
+            const bool vertical = isVertical();
+            (vertical ? params.contentY : params.contentX) = m_occupied.x();
+            params.contentWidth = vertical ? m_occupied.height() : m_occupied.width();
+            params.contentHeight = vertical ? m_occupied.width() : m_occupied.height();
+            inputRegion += computePreviewInputRegion(params);
+        }
     }
 
     updateFrost();

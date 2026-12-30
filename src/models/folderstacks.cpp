@@ -267,7 +267,10 @@ QStringList FolderStacks::withView(int row, int view) const
 void FolderStacks::add(const QList<QUrl> &urls, int row)
 {
     if (urls.size() > MaxAdded) {
-        showPlainTextError(i18nc("@info", "Nothing was added to the dock: more than %1 files at once.", MaxAdded));
+        showPlainTextError(i18ncp("@info",
+                                  "Nothing was added to the dock: more than %1 file at once.",
+                                  "Nothing was added to the dock: more than %1 files at once.",
+                                  MaxAdded));
         return;
     }
     const auto look = [urls]() {

@@ -150,7 +150,7 @@ Item {
         row: fan.shown
         current: fan.popup.managerSelected
         name: fan.popup.contents.cut ? i18nc("@action:button", "More in File Manager")
-            : hidden > 0 ? i18np("%1 More in File Manager", "%1 More in File Manager", hidden)
+            : hidden > 0 ? i18ncp("@action:button files that do not fit", "%1 More in File Manager", "%1 More in File Manager", hidden)
                          : i18nc("@action:button", "Open in File Manager")
 
         Rectangle {

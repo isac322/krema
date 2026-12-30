@@ -104,7 +104,8 @@ Kirigami.ShadowedRectangle {
             visible: panel.popup.contents.cut
             Layout.fillWidth: true
             Layout.leftMargin: Kirigami.Units.smallSpacing
-            text: i18nc("@info", "Only %1 items of this folder are shown. Open it in the file manager to see all.", panel.count)
+            text: i18ncp("@info", "Only %1 item of this folder is shown. Open it in the file manager to see all.",
+                "Only %1 items of this folder are shown. Open it in the file manager to see all.", panel.count)
             textFormat: Text.PlainText
             wrapMode: Text.Wrap
             font: Kirigami.Theme.smallFont

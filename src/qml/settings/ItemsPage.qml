@@ -33,7 +33,7 @@ SettingsPage {
         const recent = { group: i18n("Recent apps"), text: i18n("Applies while recent apps stay in the dock") }
         const margin = { group: i18n("Dividers"), text: i18n("Applies while the dock has a divider") }
         return {
-            [i18n("Folder view")]: { group: i18n("Add a folder…"), text: i18n("Applies to folders in the dock") },
+            [i18nc("@title:group how a folder of the dock opens", "Folder view")]: { group: i18n("Add a folder…"), text: i18n("Applies to folders in the dock") },
             [i18n("Number of recent apps")]: recent,
             [i18n("Apps not to keep")]: recent,
             [i18n("Set each divider separately")]: margin,
@@ -424,7 +424,7 @@ SettingsPage {
 
     SettingsGroup {
         visible: page._folder !== null
-        title: i18n("Folders")
+        title: i18nc("@title:group folders in the dock", "Folders")
 
         ColumnLayout {
             Layout.fillWidth: true
@@ -438,7 +438,7 @@ SettingsPage {
                 Accessible.ignored: true
             }
             ChoiceRow {
-                name: i18n("Folder view")
+                name: i18nc("@title:group how a folder of the dock opens", "Folder view")
                 columns: 4
 
                 Repeater {
@@ -446,8 +446,8 @@ SettingsPage {
                         { text: i18nc("@option:radio folder view", "Automatic"), description: i18n("Fan for a few files, else Grid") },
                         { text: i18nc("@option:radio folder view", "Fan"),
                           description: DockSettings.edge >= 2 ? i18n("Grid while the dock is at the side") : i18n("The first files in an arc") },
-                        { text: i18nc("@option:radio folder view", "Grid"), description: i18n("Large previews") },
-                        { text: i18nc("@option:radio folder view", "List"), description: i18n("Names in a column") }
+                        { text: i18nc("@option:radio folder view", "Grid"), description: i18nc("@info folder view: Grid", "Large previews") },
+                        { text: i18nc("@option:radio folder view", "List"), description: i18nc("@info folder view: List", "Names in a column") }
                     ]
                     ChoiceCard {
                         id: viewCard

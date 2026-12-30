@@ -628,7 +628,8 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             for (let i = 1; i <= 10; ++i) mouseMove(stage, p.x, p.y - i * 20)
             const ghost = T.findFirst(dock, o => o.objectName === "dragGhostInDock")
             verify(ghost)
-            wait(600) // held out there until it says so
+            const label = T.findFirst(ghost, o => o.objectName === "dragRemoveLabel")
+            tryCompare(label, "visible", true, T.hangLimit)
             mouseRelease(stage, p.x, p.y - 200, Qt.LeftButton)
             compare(DockActions.callsTo("removeItem").length, 1)
             compare(DockActions.callsTo("removeLauncher").length, 0)
@@ -3021,9 +3022,9 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             if (data.late) {
                 addFolder()
                 tryVerify(() => items(dock).length === 3 && dock.restBoundary === 2)
-                wait(500) // the dock grows around its centre
-                tryVerify(() => its[0].currentScale > DockSettings.maxZoomFactor - 0.001)
             }
+            // The dock has grown around its centre, and the icon in it.
+            tryVerify(() => T.atRest(dock, false) && its[0].currentScale > DockSettings.maxZoomFactor - 0.001, T.hangLimit)
             const centre = () => its[0].mapToItem(dock, its[0].width / 2, 0).x
             const before = centre()
             tryVerify(() => DockModel.tileGeometryRequests.length > 0)

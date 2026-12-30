@@ -156,6 +156,17 @@ TEST_CASE("Items follow the order of minimizing", "[minimized-windows]")
     }
 }
 
+TEST_CASE("Windows minimized in quick succession keep their order", "[minimized-windows]")
+{
+    Fixture f;
+    // Both before the dock gets to look, as on a busy system.
+    for (const QString &window : {u"c"_s, u"a"_s}) {
+        f.windows.findItems(window).constFirst()->setData(true, krema::tasks::roles().IsMinimized);
+    }
+    QCoreApplication::processEvents();
+    CHECK(f.shown() == u"ca"_s);
+}
+
 TEST_CASE("A full dock keeps later windows at the icon of their app", "[minimized-windows]")
 {
     Fixture f;

@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: krema\n"
 "Report-Msgid-Bugs-To: https://github.com/isac322/krema/issues\n"
-"POT-Creation-Date: 2026-12-30 13:17+0900\n"
+"POT-Creation-Date: 2026-12-30 23:35+0900\n"
 "PO-Revision-Date: 2026-12-29 13:01+0000\n"
 "Last-Translator: Krema Contributors\n"
 "Language-Team: Italian\n"
@@ -31,7 +31,7 @@ msgid "English"
 msgstr "Italiano"
 
 #: src/app/application.cpp:87 src/qml/SettingsDialog.qml:143
-#: src/qml/SettingsDialog.qml:249 src/qml/SettingsDialog.qml:345
+#: src/qml/SettingsDialog.qml:249 src/qml/SettingsDialog.qml:354
 #: src/qml/settings/IconsPage.qml:1304
 #, kde-format
 msgid "Krema"
@@ -47,31 +47,31 @@ msgstr "Un dock per KDE Plasma 6"
 msgid "Byeonghoon Yoo"
 msgstr "Byeonghoon Yoo"
 
-#: src/app/application.cpp:645
+#: src/app/application.cpp:651
 #, kde-format
 msgctxt "@action global shortcut"
 msgid "Toggle Dock"
 msgstr "Mostra/nascondi il dock"
 
-#: src/app/application.cpp:659
+#: src/app/application.cpp:665
 #, kde-format
 msgctxt "@action global shortcut"
 msgid "Focus Dock"
 msgstr "Sposta il fuoco sul dock"
 
-#: src/app/application.cpp:680
+#: src/app/application.cpp:686
 #, kde-format
 msgctxt "@action global shortcut"
 msgid "Activate Entry %1"
 msgstr "Attiva la voce %1"
 
-#: src/app/application.cpp:694
+#: src/app/application.cpp:700
 #, kde-format
 msgctxt "@action global shortcut"
 msgid "New Instance of Entry %1"
 msgstr "Nuova istanza della voce %1"
 
-#: src/app/application.cpp:728
+#: src/app/application.cpp:734
 #, kde-format
 msgctxt "@action global shortcut"
 msgid "Open App Menu"
@@ -231,7 +231,7 @@ msgctxt "@action:inmenu"
 msgid "Unpin from Dock"
 msgstr "Sblocca dal dock"
 
-#: src/config/menulayout.cpp:156 src/models/folderstacks.cpp:687
+#: src/config/menulayout.cpp:156 src/models/folderstacks.cpp:690
 #, kde-format
 msgctxt "@action:inmenu"
 msgid "Remove from Dock"
@@ -526,7 +526,7 @@ msgctxt "@title:menu"
 msgid "Trash"
 msgstr "Cestino"
 
-#: src/models/dockcontextmenu.cpp:422 src/models/folderstacks.cpp:667
+#: src/models/dockcontextmenu.cpp:422 src/models/folderstacks.cpp:670
 #, kde-format
 msgctxt "@action:inmenu"
 msgid "Open"
@@ -562,25 +562,25 @@ msgctxt "@label dock item"
 msgid "Trash"
 msgstr "Cestino"
 
-#: src/models/foldercontents.cpp:316 src/models/foldercontents.cpp:342
+#: src/models/foldercontents.cpp:324 src/models/foldercontents.cpp:350
 #, kde-format
 msgctxt "@info"
 msgid "This folder does not respond"
 msgstr "Questa cartella non risponde"
 
-#: src/models/foldercontents.cpp:351
+#: src/models/foldercontents.cpp:359
 #, kde-format
 msgctxt "@info"
 msgid "This folder is not there at the moment"
 msgstr "Questa cartella al momento non è presente"
 
-#: src/models/foldercontents.cpp:354
+#: src/models/foldercontents.cpp:362
 #, kde-format
 msgctxt "@info"
 msgid "You are not allowed to open this folder"
 msgstr "Non hai il permesso di aprire questa cartella"
 
-#: src/models/folderstacks.cpp:299
+#: src/models/folderstacks.cpp:302
 #, kde-format
 msgctxt "@info"
 msgid "Nothing was added to the dock: more than %1 file at once."
@@ -588,7 +588,7 @@ msgid_plural "Nothing was added to the dock: more than %1 files at once."
 msgstr[0] "Non è stato aggiunto nulla al dock: più di %1 file alla volta."
 msgstr[1] "Non è stato aggiunto nulla al dock: più di %1 file alla volta."
 
-#: src/models/folderstacks.cpp:321
+#: src/models/folderstacks.cpp:324
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -598,7 +598,7 @@ msgstr ""
 "Non è stato aggiunto nulla al dock: sono ammessi solo file e cartelle di "
 "questo computer."
 
-#: src/models/folderstacks.cpp:353
+#: src/models/folderstacks.cpp:356
 #, kde-format
 msgctxt "@info %1 is a folder name"
 msgid ""
@@ -608,97 +608,97 @@ msgstr ""
 "Non è stato spostato o copiato nulla in «%1». La cartella potrebbe essere di "
 "sola lettura o non disponibile."
 
-#: src/models/folderstacks.cpp:483
+#: src/models/folderstacks.cpp:486
 #, kde-format
 msgctxt "@info"
 msgid "Nothing was undone: the files do not respond."
 msgstr "Non è stato annullato nulla: i file non rispondono."
 
-#: src/models/folderstacks.cpp:638
+#: src/models/folderstacks.cpp:641
 #, kde-format
 msgctxt "@title:menu how a folder is shown"
 msgid "View"
 msgstr "Vista"
 
-#: src/models/folderstacks.cpp:640
+#: src/models/folderstacks.cpp:643
 #, kde-format
 msgctxt "@item:inmenu folder view"
 msgid "Automatic"
 msgstr "Automatico"
 
-#: src/models/folderstacks.cpp:641
+#: src/models/folderstacks.cpp:644
 #, kde-format
 msgctxt "@item:inmenu folder view"
 msgid "Fan"
 msgstr "Ventaglio"
 
-#: src/models/folderstacks.cpp:642
+#: src/models/folderstacks.cpp:645
 #, kde-format
 msgctxt "@item:inmenu folder view"
 msgid "Grid"
 msgstr "Griglia"
 
-#: src/models/folderstacks.cpp:643
+#: src/models/folderstacks.cpp:646
 #, kde-format
 msgctxt "@item:inmenu folder view"
 msgid "List"
 msgstr "Elenco"
 
-#: src/models/folderstacks.cpp:650
+#: src/models/folderstacks.cpp:653
 #, kde-format
 msgctxt "@title:menu"
 msgid "Sort By"
 msgstr "Ordina per"
 
-#: src/models/folderstacks.cpp:652
+#: src/models/folderstacks.cpp:655
 #, kde-format
 msgctxt "@item:inmenu sort by"
 msgid "Name"
 msgstr "Nome"
 
-#: src/models/folderstacks.cpp:653
+#: src/models/folderstacks.cpp:656
 #, kde-format
 msgctxt "@item:inmenu sort by"
 msgid "Date Modified"
 msgstr "Data di modifica"
 
-#: src/models/folderstacks.cpp:654
+#: src/models/folderstacks.cpp:657
 #, kde-format
 msgctxt "@item:inmenu sort by"
 msgid "Date Created"
 msgstr "Data di creazione"
 
-#: src/models/folderstacks.cpp:655
+#: src/models/folderstacks.cpp:658
 #, kde-format
 msgctxt "@item:inmenu sort by"
 msgid "Type"
 msgstr "Tipo"
 
-#: src/models/folderstacks.cpp:656
+#: src/models/folderstacks.cpp:659
 #, kde-format
 msgctxt "@item:inmenu sort by"
 msgid "Size"
 msgstr "Dimensione"
 
-#: src/models/folderstacks.cpp:667
+#: src/models/folderstacks.cpp:670
 #, kde-format
 msgctxt "@action:inmenu"
 msgid "Open in File Manager"
 msgstr "Apri nel gestore dei file"
 
-#: src/models/folderstacks.cpp:674
+#: src/models/folderstacks.cpp:677
 #, kde-format
 msgctxt "@action:inmenu"
 msgid "Open Containing Folder"
 msgstr "Apri la cartella contenitore"
 
-#: src/models/minimizedwindows.cpp:579
+#: src/models/minimizedwindows.cpp:601
 #, kde-format
 msgctxt "@action:inmenu"
 msgid "Restore"
 msgstr "Ripristina"
 
-#: src/models/minimizedwindows.cpp:582
+#: src/models/minimizedwindows.cpp:604
 #, kde-format
 msgctxt "@action:inmenu"
 msgid "Close"
@@ -1032,13 +1032,13 @@ msgctxt "@info state of an app in the dock"
 msgid "Recently closed"
 msgstr "Chiusa di recente"
 
-#: src/qml/DockItem.qml:42 src/qml/PreviewThumbnail.qml:71 src/qml/main.qml:562
+#: src/qml/DockItem.qml:42 src/qml/PreviewThumbnail.qml:97 src/qml/main.qml:562
 #, kde-format
 msgctxt "@info state of an app in the dock"
 msgid "Active"
 msgstr "Attiva"
 
-#: src/qml/DockItem.qml:43 src/qml/PreviewThumbnail.qml:72 src/qml/main.qml:564
+#: src/qml/DockItem.qml:43 src/qml/PreviewThumbnail.qml:98 src/qml/main.qml:564
 #, kde-format
 msgctxt "@info state of an app in the dock"
 msgid "Minimized"
@@ -1106,8 +1106,8 @@ msgctxt ""
 msgid "Remove"
 msgstr "Rimuovi"
 
-#: src/qml/MediaControls.qml:47 src/qml/SettingsDialog.qml:328
-#: src/qml/settings/PreviewPage.qml:748
+#: src/qml/MediaControls.qml:47 src/qml/SettingsDialog.qml:337
+#: src/qml/settings/PreviewPage.qml:1085
 #, kde-format
 msgid "Media controls"
 msgstr "Controlli multimediali"
@@ -1198,24 +1198,24 @@ msgctxt "@action:button media player"
 msgid "Next track"
 msgstr "Traccia successiva"
 
-#: src/qml/PreviewPopup.qml:48
+#: src/qml/PreviewPopup.qml:49
 #, kde-format
 msgid "Preview for %2, %1 window"
 msgid_plural "Preview for %2, %1 windows"
 msgstr[0] "Anteprima di %2, %1 finestra"
 msgstr[1] "Anteprima di %2, %1 finestre"
 
-#: src/qml/PreviewPopup.qml:48
+#: src/qml/PreviewPopup.qml:49
 #, kde-format
 msgid "Media controls for %1"
 msgstr "Controlli multimediali per %1"
 
-#: src/qml/PreviewPopup.qml:318
+#: src/qml/PreviewPopup.qml:544
 #, kde-format
 msgid "Preview for %1"
 msgstr "Anteprima di %1"
 
-#: src/qml/PreviewThumbnail.qml:261
+#: src/qml/PreviewThumbnail.qml:398
 #, kde-format
 msgctxt "@action:button window"
 msgid "Close %1"
@@ -2496,48 +2496,48 @@ msgstr "colore, tinta"
 msgid "Attention & Badges"
 msgstr "Avvisi e simboli"
 
-#: src/qml/SettingsDialog.qml:243 src/qml/settings/AnimationsPage.qml:643
+#: src/qml/SettingsDialog.qml:243 src/qml/settings/AnimationsPage.qml:644
 #, kde-format
 msgid "Attention animation"
 msgstr "Animazione di avviso"
 
-#: src/qml/SettingsDialog.qml:244 src/qml/settings/AnimationsPage.qml:648
+#: src/qml/SettingsDialog.qml:244 src/qml/settings/AnimationsPage.qml:649
 #, kde-format
 msgctxt "@option:radio attention animation, noun"
 msgid "None"
 msgstr "Nessuna"
 
-#: src/qml/SettingsDialog.qml:244 src/qml/settings/AnimationsPage.qml:649
+#: src/qml/SettingsDialog.qml:244 src/qml/settings/AnimationsPage.qml:650
 #, kde-format
 msgctxt "@option:radio attention animation, noun"
 msgid "Bounce"
 msgstr "Rimbalzo"
 
-#: src/qml/SettingsDialog.qml:244 src/qml/settings/AnimationsPage.qml:650
+#: src/qml/SettingsDialog.qml:244 src/qml/settings/AnimationsPage.qml:651
 #, kde-format
 msgctxt "@option:radio attention animation, noun"
 msgid "Wiggle"
 msgstr "Oscillazione"
 
-#: src/qml/SettingsDialog.qml:244 src/qml/settings/AnimationsPage.qml:651
+#: src/qml/SettingsDialog.qml:244 src/qml/settings/AnimationsPage.qml:652
 #, kde-format
 msgctxt "@option:radio attention animation, noun"
 msgid "Pulse"
 msgstr "Pulsazione"
 
-#: src/qml/SettingsDialog.qml:244 src/qml/settings/AnimationsPage.qml:652
+#: src/qml/SettingsDialog.qml:244 src/qml/settings/AnimationsPage.qml:653
 #, kde-format
 msgctxt "@option:radio attention animation, noun"
 msgid "Glow"
 msgstr "Bagliore"
 
-#: src/qml/SettingsDialog.qml:244 src/qml/settings/AnimationsPage.qml:655
+#: src/qml/SettingsDialog.qml:244 src/qml/settings/AnimationsPage.qml:656
 #, kde-format
 msgctxt "@option:radio attention animation, noun"
 msgid "Dot color"
 msgstr "Colore del punto"
 
-#: src/qml/SettingsDialog.qml:244 src/qml/settings/AnimationsPage.qml:659
+#: src/qml/SettingsDialog.qml:244 src/qml/settings/AnimationsPage.qml:660
 #, kde-format
 msgctxt "@option:radio attention animation, noun"
 msgid "Blink"
@@ -2550,12 +2550,12 @@ msgid "notifications, urgent, alert, shake, flash"
 msgstr "notifiche, urgente, avviso, attenzione, scuotere, lampeggiare"
 
 #: src/qml/SettingsDialog.qml:246 src/qml/settings/AnimationsPage.qml:23
-#: src/qml/settings/AnimationsPage.qml:680
+#: src/qml/settings/AnimationsPage.qml:681
 #, kde-format
 msgid "Attention duration"
 msgstr "Durata dell'avviso"
 
-#: src/qml/SettingsDialog.qml:247 src/qml/settings/AnimationsPage.qml:684
+#: src/qml/SettingsDialog.qml:247 src/qml/settings/AnimationsPage.qml:685
 #, kde-format
 msgctxt "@title:group moment when the attention animation ends"
 msgid "Dock calms down"
@@ -2567,8 +2567,8 @@ msgctxt "search keywords"
 msgid "time, how long, notifications, seconds"
 msgstr "tempo, quanto a lungo, notifiche, attenzione, secondi"
 
-#: src/qml/SettingsDialog.qml:248 src/qml/settings/AnimationsPage.qml:619
-#: src/qml/settings/AnimationsPage.qml:623
+#: src/qml/SettingsDialog.qml:248 src/qml/settings/AnimationsPage.qml:620
+#: src/qml/settings/AnimationsPage.qml:624
 #, kde-format
 msgctxt "@title:group presets for the badges, noun"
 msgid "Looks"
@@ -2838,8 +2838,8 @@ msgid "Show delay"
 msgstr "Ritardo di comparsa"
 
 #: src/qml/SettingsDialog.qml:281 src/qml/SettingsDialog.qml:282
-#: src/qml/SettingsDialog.qml:330 src/qml/SettingsDialog.qml:331
-#: src/qml/settings/BehaviorPage.qml:2175 src/qml/settings/PreviewPage.qml:782
+#: src/qml/SettingsDialog.qml:339 src/qml/SettingsDialog.qml:340
+#: src/qml/settings/BehaviorPage.qml:2175 src/qml/settings/PreviewPage.qml:1119
 #, kde-format
 msgctxt "@title:group delays, noun"
 msgid "Timing"
@@ -2851,10 +2851,10 @@ msgctxt "search keywords"
 msgid "time, speed, wait, reveal, appear"
 msgstr "tempo, velocità, attesa, mostrare, comparire"
 
-#: src/qml/SettingsDialog.qml:282 src/qml/SettingsDialog.qml:331
+#: src/qml/SettingsDialog.qml:282 src/qml/SettingsDialog.qml:340
 #: src/qml/settings/BehaviorPage.qml:36 src/qml/settings/BehaviorPage.qml:86
-#: src/qml/settings/BehaviorPage.qml:2204 src/qml/settings/PreviewPage.qml:41
-#: src/qml/settings/PreviewPage.qml:812
+#: src/qml/settings/BehaviorPage.qml:2204 src/qml/settings/PreviewPage.qml:45
+#: src/qml/settings/PreviewPage.qml:1149
 #, kde-format
 msgid "Hide delay"
 msgstr "Ritardo di scomparsa"
@@ -3160,12 +3160,12 @@ msgctxt "search keywords"
 msgid "transparent, transparency, dim, fade, workspaces"
 msgstr "trasparente, trasparenza, attenuare, dissolvere, spazi di lavoro"
 
-#: src/qml/SettingsDialog.qml:320 src/qml/settings/PreviewPage.qml:14
+#: src/qml/SettingsDialog.qml:320 src/qml/settings/PreviewPage.qml:15
 #, kde-format
 msgid "Window Previews"
 msgstr "Anteprime delle finestre"
 
-#: src/qml/SettingsDialog.qml:325 src/qml/settings/PreviewPage.qml:25
+#: src/qml/SettingsDialog.qml:325 src/qml/settings/PreviewPage.qml:26
 #, kde-format
 msgid "Show window previews on hover"
 msgstr "Mostra le anteprime delle finestre al passaggio del mouse"
@@ -3176,19 +3176,154 @@ msgctxt "search keywords"
 msgid "thumbnails, popup, tooltip, turn on, turn off"
 msgstr "miniature, finestra a comparsa, suggerimento, attivare, disattivare"
 
-#: src/qml/SettingsDialog.qml:327 src/qml/settings/PreviewPage.qml:35
-#: src/qml/settings/PreviewPage.qml:662
+#: src/qml/SettingsDialog.qml:327 src/qml/settings/PreviewPage.qml:817
+#, kde-format
+msgid "Preview style"
+msgstr "Stile delle anteprime"
+
+#: src/qml/SettingsDialog.qml:327
+#, kde-format
+msgctxt "search keywords"
+msgid "cards, floating, look, design, panel"
+msgstr "schede, fluttuante, aspetto, design, pannello"
+
+#: src/qml/SettingsDialog.qml:328 src/qml/settings/PreviewPage.qml:943
+#, kde-format
+msgid "Preview animation"
+msgstr "Animazione delle anteprime"
+
+#: src/qml/SettingsDialog.qml:329 src/qml/settings/PreviewPage.qml:936
+#, kde-format
+msgctxt "@title:group motion of the window preview"
+msgid "Animation"
+msgstr "Animazione"
+
+#: src/qml/SettingsDialog.qml:329 src/qml/settings/PreviewPage.qml:948
+#: src/qml/settings/PreviewPage.qml:978
+#, kde-format
+msgctxt "@option:radio animation of the window preview"
+msgid "Slide"
+msgstr "Scorrimento"
+
+#: src/qml/SettingsDialog.qml:329 src/qml/settings/PreviewPage.qml:953
+#: src/qml/settings/PreviewPage.qml:978
+#, kde-format
+msgctxt "@option:radio animation of the window preview"
+msgid "Grow"
+msgstr "Crescita"
+
+#: src/qml/SettingsDialog.qml:330 src/qml/settings/PreviewPage.qml:958
+#: src/qml/settings/PreviewPage.qml:979 src/qml/settings/PreviewPage.qml:985
+#: src/qml/settings/PreviewPage.qml:992 src/qml/settings/PreviewPage.qml:999
+#, kde-format
+msgctxt "@option:radio animation of the window preview"
+msgid "Fade"
+msgstr "Dissolvenza"
+
+#: src/qml/SettingsDialog.qml:330
+#, kde-format
+msgctxt "search keywords"
+msgid "preset, motion, effect, transition, turn off"
+msgstr "preimpostazione, movimento, effetto, transizione, disattivare"
+
+#: src/qml/SettingsDialog.qml:331 src/qml/settings/PreviewPage.qml:80
+#: src/qml/settings/PreviewPage.qml:975
+#, kde-format
+msgid "Opening and closing"
+msgstr "Apertura e chiusura"
+
+#: src/qml/SettingsDialog.qml:331 src/qml/SettingsDialog.qml:332
+#: src/qml/SettingsDialog.qml:333 src/qml/SettingsDialog.qml:334
+#: src/qml/SettingsDialog.qml:335 src/qml/settings/PreviewPage.qml:970
+#, kde-format
+msgid "Fine-tune the animation"
+msgstr "Regola l'animazione"
+
+#: src/qml/SettingsDialog.qml:331
+#, kde-format
+msgctxt "search keywords"
+msgid "preview animation, motion, appear, disappear"
+msgstr "animazione delle anteprime, movimento, apparire, scomparire"
+
+#: src/qml/SettingsDialog.qml:332 src/qml/settings/PreviewPage.qml:80
+#: src/qml/settings/PreviewPage.qml:982
+#, kde-format
+msgid "Moving to another app"
+msgstr "Passaggio a un'altra applicazione"
+
+#: src/qml/SettingsDialog.qml:332 src/qml/settings/PreviewPage.qml:985
+#, kde-format
+msgctxt "@option:radio animation of the window preview"
+msgid "Glide"
+msgstr "Scivolamento"
+
+#: src/qml/SettingsDialog.qml:332
+#, kde-format
+msgctxt "search keywords"
+msgid "preview animation, motion, glide, switch"
+msgstr "animazione delle anteprime, movimento, scivolare, cambiare"
+
+#: src/qml/SettingsDialog.qml:333 src/qml/settings/PreviewPage.qml:80
+#: src/qml/settings/PreviewPage.qml:989
+#, kde-format
+msgid "A window opens or closes"
+msgstr "Una finestra si apre o si chiude"
+
+#: src/qml/SettingsDialog.qml:333 src/qml/settings/PreviewPage.qml:992
+#, kde-format
+msgctxt "@option:radio animation of the window preview"
+msgid "Make room"
+msgstr "Fare spazio"
+
+#: src/qml/SettingsDialog.qml:333
+#, kde-format
+msgctxt "search keywords"
+msgid "preview animation, motion, new window, close"
+msgstr "animazione delle anteprime, movimento, nuova finestra, chiudere"
+
+#: src/qml/SettingsDialog.qml:334 src/qml/settings/PreviewPage.qml:80
+#: src/qml/settings/PreviewPage.qml:996
+#, kde-format
+msgid "Choosing a window"
+msgstr "Scelta di una finestra"
+
+#: src/qml/SettingsDialog.qml:334 src/qml/settings/PreviewPage.qml:999
+#, kde-format
+msgctxt "@option:radio animation of the window preview"
+msgid "Come forward"
+msgstr "In primo piano"
+
+#: src/qml/SettingsDialog.qml:334
+#, kde-format
+msgctxt "search keywords"
+msgid "preview animation, motion, click, activate, raise"
+msgstr "animazione delle anteprime, movimento, clic, attivare, primo piano"
+
+#: src/qml/SettingsDialog.qml:335 src/qml/settings/PreviewPage.qml:39
+#: src/qml/settings/PreviewPage.qml:80 src/qml/settings/PreviewPage.qml:1039
+#, kde-format
+msgid "Animation speed"
+msgstr "Velocità dell'animazione"
+
+#: src/qml/SettingsDialog.qml:335
+#, kde-format
+msgctxt "search keywords"
+msgid "preview animation, fast, slow, duration"
+msgstr "animazione delle anteprime, veloce, lento, durata"
+
+#: src/qml/SettingsDialog.qml:336 src/qml/settings/PreviewPage.qml:36
+#: src/qml/settings/PreviewPage.qml:718
 #, kde-format
 msgid "Thumbnail width"
 msgstr "Larghezza delle miniature"
 
-#: src/qml/SettingsDialog.qml:327
+#: src/qml/SettingsDialog.qml:336
 #, kde-format
 msgctxt "search keywords"
 msgid "preview size, bigger, smaller, large"
 msgstr "dimensione dell'anteprima, più grande, più piccola, grande"
 
-#: src/qml/SettingsDialog.qml:329
+#: src/qml/SettingsDialog.qml:338
 #, kde-format
 msgctxt "search keywords"
 msgid "sound, audio, music, video, player, play, pause, skip, seek, volume"
@@ -3196,99 +3331,99 @@ msgstr ""
 "suono, audio, musica, video, lettore, riproduzione, pausa, saltare, "
 "posizione, volume"
 
-#: src/qml/SettingsDialog.qml:330 src/qml/settings/PreviewPage.qml:38
-#: src/qml/settings/PreviewPage.qml:790
+#: src/qml/SettingsDialog.qml:339 src/qml/settings/PreviewPage.qml:42
+#: src/qml/settings/PreviewPage.qml:1127
 #, kde-format
 msgid "Hover delay"
 msgstr "Ritardo al passaggio del mouse"
 
-#: src/qml/SettingsDialog.qml:330
+#: src/qml/SettingsDialog.qml:339
 #, kde-format
 msgctxt "search keywords"
 msgid "time, speed, wait, open"
 msgstr "tempo, velocità, attesa, aprire"
 
-#: src/qml/SettingsDialog.qml:331
+#: src/qml/SettingsDialog.qml:340
 #, kde-format
 msgctxt "search keywords"
 msgid "time, speed, wait, close"
 msgstr "tempo, velocità, attesa, chiudere"
 
-#: src/qml/SettingsDialog.qml:336 src/qml/settings/AboutPage.qml:47
+#: src/qml/SettingsDialog.qml:345 src/qml/settings/AboutPage.qml:47
 #, kde-format
 msgctxt "@title page of settings, noun"
 msgid "About"
 msgstr "Informazioni"
 
-#: src/qml/SettingsDialog.qml:341 src/qml/settings/AboutPage.qml:122
+#: src/qml/SettingsDialog.qml:350 src/qml/settings/AboutPage.qml:122
 #, kde-format
 msgctxt "@title:group people"
 msgid "Credits"
 msgstr "Riconoscimenti"
 
-#: src/qml/SettingsDialog.qml:341
+#: src/qml/SettingsDialog.qml:350
 #, kde-format
 msgctxt "search keywords"
 msgid "authors, translators, developers"
 msgstr "autori, traduttori, sviluppatori"
 
-#: src/qml/SettingsDialog.qml:342 src/qml/settings/AboutPage.qml:164
+#: src/qml/SettingsDialog.qml:351 src/qml/settings/AboutPage.qml:164
 #: src/qml/settings/AboutPage.qml:175
 #, kde-format
 msgctxt "@label:listbox"
 msgid "Language of Krema"
 msgstr "Lingua di Krema"
 
-#: src/qml/SettingsDialog.qml:343
+#: src/qml/SettingsDialog.qml:352
 #, kde-format
 msgctxt "search keywords"
 msgid "translation, locale, translate, correction"
 msgstr "lingua, localizzazione, tradurre, correzione"
 
-#: src/qml/SettingsDialog.qml:344 src/qml/settings/AboutPage.qml:248
+#: src/qml/SettingsDialog.qml:353 src/qml/settings/AboutPage.qml:248
 #, kde-format
 msgid "KDE"
 msgstr "KDE"
 
-#: src/qml/SettingsDialog.qml:344 src/qml/settings/AboutPage.qml:267
+#: src/qml/SettingsDialog.qml:353 src/qml/settings/AboutPage.qml:267
 #, kde-format
 msgctxt "@action:button"
 msgid "Get Involved"
 msgstr "Partecipa"
 
-#: src/qml/SettingsDialog.qml:345 src/qml/settings/AboutPage.qml:111
+#: src/qml/SettingsDialog.qml:354 src/qml/settings/AboutPage.qml:111
 #, kde-format
 msgid "License"
 msgstr "Licenza"
 
-#: src/qml/SettingsDialog.qml:345
+#: src/qml/SettingsDialog.qml:354
 #, kde-format
 msgctxt "search keywords"
 msgid "version, homepage, report bug, help"
 msgstr "versione, sito web, pagina iniziale, segnalare bug, errore, aiuto"
 
-#: src/qml/SettingsDialog.qml:703
+#: src/qml/SettingsDialog.qml:712
 #, kde-format
 msgid "Search settings"
 msgstr "Cerca nelle impostazioni"
 
-#: src/qml/SettingsDialog.qml:754
+#: src/qml/SettingsDialog.qml:763
 #, kde-format
 msgid "No results"
 msgstr "Nessun risultato"
 
-#: src/qml/SettingsDialog.qml:791
+#: src/qml/SettingsDialog.qml:800
 #, kde-format
 msgid "Settings pages"
 msgstr "Pagine delle impostazioni"
 
-#: src/qml/SettingsDialog.qml:852
+#: src/qml/SettingsDialog.qml:861
 #, kde-format
 msgctxt "@info %1 is a page, %2 a setting found on it"
 msgid "Settings page: %1, %2"
 msgstr "Pagina delle impostazioni: %1, %2"
 
-#: src/qml/SettingsDialog.qml:853
+#: src/qml/SettingsDialog.qml:862
 #, kde-format
 msgid "Settings page: %1"
 msgstr "Pagina delle impostazioni: %1"
@@ -3378,41 +3513,41 @@ msgctxt "@info media state"
 msgid "Paused"
 msgstr "In pausa"
 
-#: src/qml/main.qml:942 src/qml/settings/ItemsStage.qml:252
+#: src/qml/main.qml:954 src/qml/settings/ItemsStage.qml:252
 #: src/qml/settings/MenuEntries.qml:80 src/qml/settings/MenuStage.qml:185
 #, kde-format
 msgid "Moved %1 to position %2"
 msgstr "%1 ora è in posizione %2"
 
-#: src/qml/main.qml:2594
+#: src/qml/main.qml:2606
 #, kde-format
 msgid "Pinned and running apps separator"
 msgstr "Separatore tra applicazioni bloccate e in esecuzione"
 
-#: src/qml/main.qml:2605
+#: src/qml/main.qml:2617
 #, kde-format
 msgid "Apps and other items separator"
 msgstr "Separatore tra applicazioni e altri elementi"
 
-#: src/qml/main.qml:2636
+#: src/qml/main.qml:2648
 #, kde-format
 msgctxt "@info:tooltip while dragging files"
 msgid "Keep in Dock"
 msgstr "Mantieni nel dock"
 
-#: src/qml/main.qml:2637
+#: src/qml/main.qml:2649
 #, kde-format
 msgctxt "@info:tooltip while dragging files"
 msgid "Move to Trash"
 msgstr "Cestina"
 
-#: src/qml/main.qml:2640
+#: src/qml/main.qml:2652
 #, kde-format
 msgctxt "@info:tooltip while dragging files, %1 is a folder"
 msgid "Copy to “%1”"
 msgstr "Copia in «%1»"
 
-#: src/qml/main.qml:2641
+#: src/qml/main.qml:2653
 #, kde-format
 msgctxt "@info:tooltip while dragging files, %1 is a folder"
 msgid "Put into “%1”"
@@ -3568,14 +3703,14 @@ msgid "0 = until seen"
 msgstr "0 = finché non vedi l'avviso"
 
 #: src/qml/settings/AnimationsPage.qml:25
-#: src/qml/settings/AnimationsPage.qml:691 src/qml/settings/BehaviorPage.qml:89
+#: src/qml/settings/AnimationsPage.qml:692 src/qml/settings/BehaviorPage.qml:89
 #: src/qml/settings/BehaviorPage.qml:2310
 #, kde-format
 msgctxt "@label unit, seconds"
 msgid "s"
 msgstr "s"
 
-#: src/qml/settings/AnimationsPage.qml:26
+#: src/qml/settings/AnimationsPage.qml:26 src/qml/settings/PreviewPage.qml:41
 #, kde-format
 msgid "Choose an animation to edit"
 msgstr "Scegli un'animazione per modificare"
@@ -3647,91 +3782,91 @@ msgstr "L'applicazione riproduce audio; fai clic sul simbolo per silenziarla"
 msgid "Attention and badges preview"
 msgstr "Anteprima di avvisi e simboli"
 
-#: src/qml/settings/AnimationsPage.qml:512
+#: src/qml/settings/AnimationsPage.qml:513
 #, kde-format
 msgctxt "@label group of hidden badges"
 msgid "Hidden"
 msgstr "Nascosti"
 
-#: src/qml/settings/AnimationsPage.qml:532
+#: src/qml/settings/AnimationsPage.qml:533
 #, kde-format
 msgctxt "@action:button %1 is a kind of badge"
 msgid "Show %1"
 msgstr "Mostra %1"
 
-#: src/qml/settings/AnimationsPage.qml:533
+#: src/qml/settings/AnimationsPage.qml:534
 #, kde-format
 msgid "Hidden. Click to bring it back."
 msgstr "Nascosto. Fai clic per mostrarlo di nuovo."
 
-#: src/qml/settings/AnimationsPage.qml:586
+#: src/qml/settings/AnimationsPage.qml:587
 #, kde-format
 msgctxt "@action:button stop the attention preview"
 msgid "Stop"
 msgstr "Ferma"
 
-#: src/qml/settings/AnimationsPage.qml:587
+#: src/qml/settings/AnimationsPage.qml:588
 #, kde-format
 msgctxt "@action:button play the attention preview"
 msgid "Play"
 msgstr "Riproduci"
 
-#: src/qml/settings/AnimationsPage.qml:625
+#: src/qml/settings/AnimationsPage.qml:626
 #, kde-format
 msgctxt "@option:radio look of the badges"
 msgid "Krema"
 msgstr "Krema"
 
-#: src/qml/settings/AnimationsPage.qml:625
+#: src/qml/settings/AnimationsPage.qml:626
 #, kde-format
 msgid "Dots and round badges"
 msgstr "Punti e simboli rotondi"
 
-#: src/qml/settings/AnimationsPage.qml:626
+#: src/qml/settings/AnimationsPage.qml:627
 #, kde-format
 msgctxt "@option:radio look of the badges"
 msgid "Numbers"
 msgstr "Numeri"
 
-#: src/qml/settings/AnimationsPage.qml:626
+#: src/qml/settings/AnimationsPage.qml:627
 #, kde-format
 msgid "Counts and percentages"
 msgstr "Conteggi e percentuali"
 
-#: src/qml/settings/AnimationsPage.qml:627
+#: src/qml/settings/AnimationsPage.qml:628
 #, kde-format
 msgctxt "@option:radio look of the badges"
 msgid "Calm"
 msgstr "Discreto"
 
-#: src/qml/settings/AnimationsPage.qml:627
+#: src/qml/settings/AnimationsPage.qml:628
 #, kde-format
 msgid "Small marks, no counts"
 msgstr "Segni piccoli, nessun conteggio"
 
-#: src/qml/settings/AnimationsPage.qml:628
+#: src/qml/settings/AnimationsPage.qml:629
 #, kde-format
 msgctxt "@option:radio look of the badges"
 msgid "Large"
 msgstr "Grande"
 
-#: src/qml/settings/AnimationsPage.qml:628
+#: src/qml/settings/AnimationsPage.qml:629
 #, kde-format
 msgid "Easy to read from afar"
 msgstr "Facile da leggere da lontano"
 
-#: src/qml/settings/AnimationsPage.qml:639
+#: src/qml/settings/AnimationsPage.qml:640
 #, kde-format
 msgctxt "@title:group animation when an app needs attention"
 msgid "Attention"
 msgstr "Avviso"
 
-#: src/qml/settings/AnimationsPage.qml:657
+#: src/qml/settings/AnimationsPage.qml:658
 #, kde-format
 msgid "Open windows are hidden"
 msgstr "Le finestre aperte sono nascoste"
 
-#: src/qml/settings/AnimationsPage.qml:667
+#: src/qml/settings/AnimationsPage.qml:668
 #, kde-format
 msgid ""
 "An app that calls does not stand out: Dot color blinks the open windows, and "
@@ -3740,13 +3875,13 @@ msgstr ""
 "Le applicazioni che richiedono attenzione non si notano: «Colore del punto» "
 "fa lampeggiare i punti di «Finestre aperte», che però sono nascosti."
 
-#: src/qml/settings/AnimationsPage.qml:669
+#: src/qml/settings/AnimationsPage.qml:670
 #, kde-format
 msgctxt "@action:button"
 msgid "Show Open Windows"
 msgstr "Mostra «Finestre aperte»"
 
-#: src/qml/settings/AnimationsPage.qml:682
+#: src/qml/settings/AnimationsPage.qml:683
 #: src/qml/settings/BehaviorPage.qml:2299
 #, kde-format
 msgctxt "@label moment on a timeline: an app needs attention"
@@ -3795,8 +3930,8 @@ msgstr "Si applica a «Sempre visibile»"
 
 #: src/qml/settings/BehaviorPage.qml:85 src/qml/settings/BehaviorPage.qml:87
 #: src/qml/settings/IconsPage.qml:170 src/qml/settings/IconsPage.qml:171
-#: src/qml/settings/IconsPage.qml:172 src/qml/settings/PreviewPage.qml:39
-#: src/qml/settings/PreviewPage.qml:42 src/qml/settings/ZoomCurveEditor.qml:722
+#: src/qml/settings/IconsPage.qml:172 src/qml/settings/PreviewPage.qml:43
+#: src/qml/settings/PreviewPage.qml:46 src/qml/settings/ZoomCurveEditor.qml:722
 #: src/qml/settings/ZoomCurveEditor.qml:765
 #: src/qml/settings/ZoomCurveEditor.qml:784
 #, kde-format
@@ -4404,8 +4539,8 @@ msgstr "Attiva lo zoom per modificare"
 #: src/qml/settings/PanelStylePage.qml:35
 #: src/qml/settings/PanelStylePage.qml:321
 #: src/qml/settings/PanelStylePage.qml:375
-#: src/qml/settings/PanelStylePage.qml:663 src/qml/settings/PreviewPage.qml:36
-#: src/qml/settings/PreviewPage.qml:664 src/qml/settings/ShadowPage.qml:26
+#: src/qml/settings/PanelStylePage.qml:663 src/qml/settings/PreviewPage.qml:37
+#: src/qml/settings/PreviewPage.qml:720 src/qml/settings/ShadowPage.qml:26
 #: src/qml/settings/ShadowPage.qml:27 src/qml/settings/ShadowPage.qml:28
 #: src/qml/settings/ShadowPage.qml:29 src/qml/settings/ShadowPage.qml:30
 #: src/qml/settings/ShadowPage.qml:32
@@ -4431,19 +4566,19 @@ msgstr "icone"
 msgid "Choose the Custom animation to edit"
 msgstr "Scegli l'animazione «Personalizzata» per modificare"
 
-#: src/qml/settings/IconsPage.qml:187 src/qml/settings/PreviewPage.qml:669
+#: src/qml/settings/IconsPage.qml:187 src/qml/settings/PreviewPage.qml:725
 #, kde-format
 msgctxt "@label size of an item"
 msgid "Small"
 msgstr "Piccola"
 
-#: src/qml/settings/IconsPage.qml:188 src/qml/settings/PreviewPage.qml:669
+#: src/qml/settings/IconsPage.qml:188 src/qml/settings/PreviewPage.qml:725
 #, kde-format
 msgctxt "@label size of an item"
 msgid "Medium"
 msgstr "Media"
 
-#: src/qml/settings/IconsPage.qml:189 src/qml/settings/PreviewPage.qml:669
+#: src/qml/settings/IconsPage.qml:189 src/qml/settings/PreviewPage.qml:725
 #, kde-format
 msgctxt "@label size of an item"
 msgid "Large"
@@ -5882,102 +6017,205 @@ msgctxt "@label window state"
 msgid "Minimized"
 msgstr "Minimizzata"
 
-#: src/qml/settings/PreviewPage.qml:15
+#: src/qml/settings/PreviewPage.qml:16
 #, kde-format
 msgid "Rest on an app to see its windows"
 msgstr "Fermati su un'applicazione per vedere le sue finestre"
 
-#: src/qml/settings/PreviewPage.qml:17
+#: src/qml/settings/PreviewPage.qml:18
 #, kde-format
 msgid "Drag the preview's corner to resize it"
 msgstr "Trascina l'angolo dell'anteprima per ridimensionarla"
 
-#: src/qml/settings/PreviewPage.qml:17
+#: src/qml/settings/PreviewPage.qml:18
 #, kde-format
 msgid "Previews are off"
 msgstr "Le anteprime sono disattivate"
 
-#: src/qml/settings/PreviewPage.qml:26
+#: src/qml/settings/PreviewPage.qml:27
 #, kde-format
 msgid "Show window thumbnails when hovering dock items"
 msgstr ""
 "Mostra le miniature delle finestre al passaggio del mouse sugli elementi del "
 "dock"
 
-#: src/qml/settings/PreviewPage.qml:37 src/qml/settings/PreviewPage.qml:40
-#: src/qml/settings/PreviewPage.qml:43
+#: src/qml/settings/PreviewPage.qml:38 src/qml/settings/PreviewPage.qml:44
+#: src/qml/settings/PreviewPage.qml:47
 #, kde-format
 msgid "Turn on previews to edit"
 msgstr "Attiva le anteprime per modificare"
 
-#: src/qml/settings/PreviewPage.qml:64
+#: src/qml/settings/PreviewPage.qml:40 src/qml/settings/PreviewPage.qml:1041
+#, kde-format
+msgctxt "@label percent"
+msgid "%"
+msgstr "%"
+
+#: src/qml/settings/PreviewPage.qml:110
 #, kde-format
 msgctxt "@label sample song in a picture of the media controls"
 msgid "Song title"
 msgstr "Titolo del brano"
 
-#: src/qml/settings/PreviewPage.qml:65
+#: src/qml/settings/PreviewPage.qml:111
 #, kde-format
 msgctxt "@label sample artist in a picture of the media controls"
 msgid "Artist"
 msgstr "Artista"
 
-#: src/qml/settings/PreviewPage.qml:541
+#: src/qml/settings/PreviewPage.qml:596
 #, kde-format
 msgid "Dock with a window preview"
 msgstr "Dock con l'anteprima di una finestra"
 
-#: src/qml/settings/PreviewPage.qml:542
+#: src/qml/settings/PreviewPage.qml:597
 #, kde-format
 msgid "Sample desktop showing the preview popup above a hovered dock icon"
 msgstr ""
 "Desktop di esempio con la finestra di anteprima sopra un'icona del dock su "
 "cui si trova il puntatore"
 
-#: src/qml/settings/PreviewPage.qml:669
+#: src/qml/settings/PreviewPage.qml:725
 #, kde-format
 msgctxt "@label size of an item"
 msgid "Extra large"
 msgstr "Enorme"
 
-#: src/qml/settings/PreviewPage.qml:733
+#: src/qml/settings/PreviewPage.qml:789
 #, kde-format
 msgid "Previews still open on click"
 msgstr "Le anteprime si aprono comunque con un clic"
 
-#: src/qml/settings/PreviewPage.qml:734
+#: src/qml/settings/PreviewPage.qml:790
 #, kde-format
 msgid "Clicking an app with several windows shows its previews"
 msgstr "Un clic su un'applicazione con più finestre ne mostra le anteprime"
 
-#: src/qml/settings/PreviewPage.qml:739 src/qml/settings/PreviewPage.qml:743
+#: src/qml/settings/PreviewPage.qml:812
+#, kde-format
+msgctxt "@title:group look of the window preview"
+msgid "Style"
+msgstr "Stile"
+
+#: src/qml/settings/PreviewPage.qml:822
+#, kde-format
+msgctxt "@option:radio look of the window preview"
+msgid "Cards"
+msgstr "Schede"
+
+#: src/qml/settings/PreviewPage.qml:823
+#, kde-format
+msgid "Icon and title above each window"
+msgstr "Icona e titolo sopra ogni finestra"
+
+#: src/qml/settings/PreviewPage.qml:832
+#, kde-format
+msgctxt "@option:radio look of the window preview"
+msgid "Floating windows"
+msgstr "Finestre fluttuanti"
+
+#: src/qml/settings/PreviewPage.qml:833
+#, kde-format
+msgid "Only the windows; the title shows under the pointer"
+msgstr "Solo le finestre; il titolo appare sotto il puntatore"
+
+#: src/qml/settings/PreviewPage.qml:937
+#, kde-format
+msgctxt "@info"
+msgid "Animations are off in Plasma"
+msgstr "Le animazioni sono disattivate in Plasma"
+
+#: src/qml/settings/PreviewPage.qml:938
+#, kde-format
+msgctxt "@info the animations match none of the presets"
+msgid "Your own"
+msgstr "Impostazione tua"
+
+#: src/qml/settings/PreviewPage.qml:949
+#, kde-format
+msgid "Comes out of the dock"
+msgstr "Esce dalla dock"
+
+#: src/qml/settings/PreviewPage.qml:954
+#, kde-format
+msgid "Unfolds from the icon"
+msgstr "Si apre dall'icona"
+
+#: src/qml/settings/PreviewPage.qml:959
+#, kde-format
+msgid "Nothing moves"
+msgstr "Niente si muove"
+
+#: src/qml/settings/PreviewPage.qml:963 src/qml/settings/PreviewPage.qml:979
+#: src/qml/settings/PreviewPage.qml:986 src/qml/settings/PreviewPage.qml:993
+#: src/qml/settings/PreviewPage.qml:1000
+#, kde-format
+msgctxt "@option:radio animation of the window preview"
+msgid "None"
+msgstr "Nessuna"
+
+#: src/qml/settings/PreviewPage.qml:964
+#, kde-format
+msgid "Everything at once"
+msgstr "Tutto in una volta"
+
+#: src/qml/settings/PreviewPage.qml:971
+#, kde-format
+msgid "Each moment on its own, and the speed"
+msgstr "Ogni momento per conto suo, e la velocità"
+
+#: src/qml/settings/PreviewPage.qml:1008
+#, kde-format
+msgctxt "@label speed of the animations, noun"
+msgid "Speed"
+msgstr "Velocità"
+
+#: src/qml/settings/PreviewPage.qml:1046 src/qml/settings/PreviewPage.qml:1047
+#, kde-format
+msgctxt "@label speed"
+msgid "Slow"
+msgstr "Lenta"
+
+#: src/qml/settings/PreviewPage.qml:1046
+#, kde-format
+msgctxt "@label speed"
+msgid "Normal"
+msgstr "Normale"
+
+#: src/qml/settings/PreviewPage.qml:1046 src/qml/settings/PreviewPage.qml:1048
+#, kde-format
+msgctxt "@label speed"
+msgid "Fast"
+msgstr "Veloce"
+
+#: src/qml/settings/PreviewPage.qml:1076 src/qml/settings/PreviewPage.qml:1080
 #, kde-format
 msgid "Sound and media"
 msgstr "Audio e contenuti multimediali"
 
-#: src/qml/settings/PreviewPage.qml:749
+#: src/qml/settings/PreviewPage.qml:1086
 #, kde-format
 msgid "Play, skip and set the volume below the preview"
 msgstr "Riproduci, salta e regola il volume sotto l'anteprima"
 
-#: src/qml/settings/PreviewPage.qml:787
+#: src/qml/settings/PreviewPage.qml:1124
 #, kde-format
 msgid "Pointer rests on an app"
 msgstr "Il puntatore si ferma su un'applicazione"
 
-#: src/qml/settings/PreviewPage.qml:789
+#: src/qml/settings/PreviewPage.qml:1126
 #, kde-format
 msgctxt "@label moment on a timeline"
 msgid "Preview opens"
 msgstr "L'anteprima si apre"
 
-#: src/qml/settings/PreviewPage.qml:809
+#: src/qml/settings/PreviewPage.qml:1146
 #, kde-format
 msgctxt "@label moment on a timeline"
 msgid "Pointer leaves"
 msgstr "Il puntatore si allontana"
 
-#: src/qml/settings/PreviewPage.qml:811
+#: src/qml/settings/PreviewPage.qml:1148
 #, kde-format
 msgctxt "@label moment on a timeline"
 msgid "Preview closes"

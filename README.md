@@ -77,6 +77,8 @@ Krema brings back the beloved dock experience for KDE Plasma users who miss Latt
 - **Multi-Window List** — All windows of grouped apps shown together; the optional grouped click action opens this list even with hover previews off
 - **Click-to-Activate** — Click a preview to switch to that window
 - **Preview Close Button** — Close windows directly from the preview popup
+- **Two Looks** *(planned)* — Cards with icon and title, or nothing but the windows
+- **Preview Animations** *(planned)* — Slide, Grow, Fade or None, or each moment and the speed on its own
 - **Media Controls** — Play, pause, seek, skip and set the volume of the app from its preview
 - **Background Players** — An app that keeps playing from the system tray stays within reach: badge and controls on its pinned icon, or an icon of its own while it plays
 - **Minimized Windows** — Previews of minimized windows stay live

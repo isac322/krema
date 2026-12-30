@@ -1796,3 +1796,25 @@ covers steps 1 to 4 with a small catalog of its own; it needs the locale
 - Step 4: the window is shown again
 
 **Automated:** `tests/appium/test_15_minimized_windows.py::test_set043_minimized_windows_card`; `tests/qml/tst_settings_items.qml` (`test_cardsTurnItemsOnAndOff`, `test_minimizedWindowsAreInFrontOfTheTrash`)
+
+---
+
+## TC SET-044: Look and Animation of the Window Preview
+
+**Precondition:** An app with three windows; Settings open on Window Previews.
+
+**Steps:**
+1. Click **Floating windows**, then **Cards**, and hover the app after each.
+2. Click **Grow**, **Fade** and **None** under Animation, and undo once.
+3. Choose **Slide**, open **Fine-tune the animation** and choose **Fade** for "Moving to another app" with everything else on **Slide**.
+4. Drag **Speed** to both ends and hover the app after each.
+5. With the preview open, close its windows one after the other without moving the pointer; also in a list (seven or more windows) and with the dock at a side.
+
+**Expected:**
+- Step 1: `PreviewStyle` is saved, and an open preview changes at once.
+- Step 2: each preset sets `PreviewOpenMotion`, `PreviewSwitchMotion`, `PreviewWindowMotion` and `PreviewPickMotion`; one undo takes back a whole preset.
+- Step 3: no preset is marked, and "Your own" stands beside the title.
+- Step 4: `PreviewMotionSpeed` is saved, the picture beside the slider plays at the speed being set, and so does the real preview.
+- Step 5: the preview stays open, and the close button of the next window comes to the pointer, also if the windows are not equally wide. Where the dock or the screen edge is in the way, a click without moving the pointer does nothing.
+
+**Automated:** `tests/qml/tst_preview_popup.qml` (`test_floatingWindowsHaveNoPanel`, `test_speedChangesTheMotion`, `test_closedWindowLeavesInItsPlace`, `test_nextCloseButtonComesToThePointer`, `test_chosenWindowComesForward`), `tests/kwin/test_preview_setting.cpp` ("The preview stays open under the pointer while its windows are closed"). Settings: manual.

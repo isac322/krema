@@ -280,6 +280,12 @@ class DockSettings : public QObject {
 | `ShowMinimizedWindows` | bool | false | Show each minimized window as an item of its own with a still picture |
 | `TrashSlot` | int | -1 | Number of pinned launchers in front of the Trash item; -1 keeps it at the end of the dock. Written when Trash is dragged on the dock or in Settings |
 | `HideDelay` | int | 500 | Hide delay in ms |
+| `PreviewStyle` | int | `0` | Look of the window preview: 0 = Cards (icon and title above each window, on a panel), 1 = Floating windows |
+| `PreviewOpenMotion` | int | `0` | How the preview opens and closes: 0 = Slide, 1 = Grow, 2 = Fade, 3 = None. The presets in Settings are combinations of this and the next three and are not stored |
+| `PreviewSwitchMotion` | int | `0` | How the preview moves on to another app: 0 = Glide, 1 = Fade, 2 = None |
+| `PreviewWindowMotion` | int | `0` | What a window that opens or closes does in an open preview: 0 = Make room, 1 = Fade, 2 = None |
+| `PreviewPickMotion` | int | `0` | What happens when a window in the preview is chosen: 0 = Come forward, 1 = Fade, 2 = None |
+| `PreviewMotionSpeed` | int | `100` | Speed of these animations in percent of Plasma's animation speed (25 to 200) |
 | `SingleWindowClickAction` | int | `0` | Left-click action (0 to 1): 0 = Activate window; 1 = Minimize active window (restore a minimized window or focus a background window) |
 | `GroupedWindowClickAction` | int | `0` | Grouped left-click action (0 to 2): 0 = Cycle through windows; 1 = Show window previews; 2 = Minimize only the currently active child (activate or restore the most recently used child when none is active) |
 

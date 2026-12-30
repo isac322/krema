@@ -7,6 +7,7 @@
 import QtQuick
 import QtQuick.Window
 import QtTest
+import org.kde.kirigami as Kirigami
 import com.bhyoo.krema 1.0
 import "../../src/qml" as Krema
 import "TestUtils.js" as T
@@ -38,13 +39,15 @@ Item {
             // Row 0: single-window app. Row 1: grouped app with three windows.
             DockModel.tasksModel.addTask({ display: "Kate", IsWindow: true, IsActive: true, WinIdList: ["kate-1"] })
             DockModel.tasksModel.addTask({ display: "Konsole", IsWindow: true, WinIdList: ["k-1", "k-2", "k-3"] })
-            DockModel.tasksModel.addChildTask(1, { display: "Konsole 1", IsActive: true })
-            DockModel.tasksModel.addChildTask(1, { display: "Konsole 2" })
-            DockModel.tasksModel.addChildTask(1, { display: "Konsole 3", IsMinimized: true })
+            DockModel.tasksModel.addChildTask(1, { display: "Konsole 1", IsActive: true, WinIdList: ["k-1"] })
+            DockModel.tasksModel.addChildTask(1, { display: "Konsole 2", WinIdList: ["k-2"] })
+            DockModel.tasksModel.addChildTask(1, { display: "Konsole 3", IsMinimized: true, WinIdList: ["k-3"] })
             // Row 2: launcher without windows.
             DockModel.tasksModel.addTask({ display: "Okular", IsWindow: false })
         }
 
+
+        function cleanup() { mouseMove(stage, -1, -1) }
 
         function makePopup() {
             let popup = createTemporaryObject(popupComponent, stage)
@@ -64,18 +67,19 @@ Item {
                     .sort((a, b) => a.childIndex - b.childIndex)
         }
 
-        // Waits for `n` thumbnails laid out left-to-right by the popup's Row
-        // (new delegates sit at x=0 until the Row polishes).
+        // Waits for `n` thumbnails, each after the one before in reading order.
         function waitThumbs(popup, n) {
             tryVerify(() => {
                 let ts = thumbs(popup)
                 if (ts.length !== n) return false
                 for (let i = 1; i < ts.length; i++)
-                    if (ts[i].x <= ts[i - 1].x) return false
+                    if (ts[i].y < ts[i - 1].y || (ts[i].y === ts[i - 1].y && ts[i].x <= ts[i - 1].x)) return false
                 return true
             }, T.hangLimit, "expected " + n + " laid-out thumbnails, have " + thumbs(popup).length)
             // A single delegate has no sibling x-order check to wait for layout.
             verify(waitForPolish(stage.Window.window))
+            // The popup slides out of the dock.
+            tryVerify(() => popup.presence === 1)
             return thumbs(popup)
         }
 
@@ -115,8 +119,6 @@ Item {
             compare(ts.map(t => t.winId), ["k-1", "k-2", "k-3"])
             compare(ts.map(t => t.isActive), [true, false, false])
             compare(ts.map(t => t.isMinimized), [false, false, true])
-            let header = T.findFirst(popup, o => o.text === "Konsole" && o.font !== undefined)
-            verify(header && header.visible, "app name header missing")
         }
 
         // A web page chooses the title of its window.
@@ -127,7 +129,7 @@ Item {
             show(0, title)
             waitThumbs(popup, 1)
             const labels = T.findAll(popup, o => o.text === title && o.textFormat !== undefined)
-            compare(labels.length, 2, "header and thumbnail title")
+            compare(labels.length, 1)
             for (const label of labels) {
                 compare(label.textFormat, Text.PlainText)
                 compare(label.lineCount, 1)
@@ -147,7 +149,7 @@ Item {
             const row = DockModel.tasksModel.addTask({ display: "Many", IsWindow: true })
             for (let i = 0; i < count; ++i) {
                 ids.push("m-" + i)
-                DockModel.tasksModel.addChildTask(row, { display: "Window " + i, IsMinimized: true })
+                DockModel.tasksModel.addChildTask(row, { display: "Window " + i, IsMinimized: true, WinIdList: ["m-" + i] })
             }
             DockModel.tasksModel.setTaskData(row, "WinIdList", ids)
             const popup = makePopup()
@@ -231,28 +233,44 @@ Item {
             tryVerify(() => thumb.capturing)
             streams(popup)[0].setReady(true)
             thumb.live = false
-            const still = () => T.findFirst(thumb, o => o.sourceItem !== undefined && o.scheduleUpdate !== undefined)
+            const still = () => T.findFirst(popup, o => o.sourceItem !== undefined && o.scheduleUpdate !== undefined)
             tryVerify(() => still() !== null)
             DockModel.tasksModel.setTaskData(0, "WinIdList", ["kate-2"])
             tryVerify(() => still() === null)
         }
 
-        function test_thumbnailsOutsideTheScreenAreNotCaptured() {
-            const popup = openMany(8) // 8 x 200 px on a 900 px stage
-            const seen = new Set()
-            for (let i = 0; i < 40; ++i) {
-                for (const child of capturing(popup)) {
-                    seen.add(child)
-                    streams(popup)[child].setReady(true)
-                }
-                wait(20)
-            }
-            for (const t of thumbs(popup)) {
-                const x = t.mapToItem(popup, 0, 0).x
-                if (x >= popup.width || x + t.width <= 0)
-                    verify(!seen.has(t.childIndex), "captured off screen: " + t.childIndex)
-            }
-            verify(seen.size > 0)
+        // Many windows are a list of titles, which captures nothing.
+        function test_manyWindowsAreAList() {
+            PreviewController.maxContentDepth = 200
+            const popup = openMany(12)
+            verify(PreviewController.listed)
+            const lines = thumbs(popup)
+            compare(new Set(lines.map(t => t.x)).size, 1)
+            wait(100)
+            compare(capturing(popup).length, 0)
+            verify(container(popup).height <= 200, "height " + container(popup).height)
+
+            // The keyboard brings the last window into view.
+            PreviewController.previewKeyboardActive = true
+            PreviewController.focusedThumbnailIndex = 11
+            const box = container(popup)
+            const bottom = lines[11].mapToItem(box, 0, lines[11].height).y
+            verify(bottom <= box.height, "last line ends at " + bottom + " of " + box.height)
+        }
+
+        // Both looks at once: the choice applies to an open popup.
+        function test_floatingWindowsHaveNoPanel() {
+            const popup = makePopup()
+            show(1, "Konsole")
+            const cards = waitThumbs(popup, 3)
+            const card = cards[0]
+            tryVerify(() => PreviewController.panelRect.width > 0)
+            verify(card.height > card.thumbnailHeight + 20, "no line with the title")
+            DockSettings.previewStyle = 1
+            compare(card.height, card.thumbnailHeight)
+            compare(PreviewController.panelRect.width, 0)
+            verify(thumbs(popup)[0] === card, "delegate and its stream were recreated")
+            compare(PreviewController.contentHeight, card.height)
         }
 
         function test_rowShiftKeepsTheSameThumbnails() {
@@ -287,13 +305,196 @@ Item {
             tryVerify(() => thumbs(popup).length === 0)
         }
 
-        function test_winIdListLagLimitsThumbnails() {
-            let popup = makePopup()
+        // The windows that stay keep their live pictures, also while the
+        // group's own list of windows still names the closed one.
+        function test_closedWindowTakesOnlyItsOwnThumbnail() {
+            const popup = makePopup()
+            show(1, "Konsole")
+            const before = waitThumbs(popup, 3)
+            const widths = []
+            PreviewController.contentWidthChanged.connect(() => widths.push(PreviewController.contentWidth))
+            DockModel.tasksModel.removeChildTask(1, 0)
+            const after = waitThumbs(popup, 2)
+            verify(after[0] === before[1] && after[1] === before[2], "delegates and their streams were recreated")
+            compare(after.map(t => t.winId), ["k-2", "k-3"])
+            compare(after.map(t => t.childIndex), [0, 1])
+            compare(widths.length, 1, "the popup went through " + widths)
+            DockModel.tasksModel.setTaskData(1, "WinIdList", ["k-2", "k-3"])
+            compare(waitThumbs(popup, 2), after)
+        }
+
+        // The card of a closed window stays where it was until it has left, and
+        // takes no clicks meanwhile.
+        function test_closedWindowLeavesInItsPlace_data() {
+            return [{ tag: "make room", motion: 0 }, { tag: "fade", motion: 1 }, { tag: "none", motion: 2 }]
+        }
+
+        function test_closedWindowLeavesInItsPlace(data) {
+            DockSettings.previewWindowMotion = data.motion
+            DockSettings.previewMotionSpeed = 5
+            const popup = makePopup()
+            show(1, "Konsole")
+            const before = waitThumbs(popup, 3)
+            const closing = before[0]
+            const place = closing.mapToItem(popup, 0, 0).x
+            DockModel.tasksModel.removeChildTask(1, 0)
+            compare(PreviewController.contentWidth < 3 * 240, true)
+            if (data.motion === 2) {
+                compare(thumbs(popup).length, 2)
+                return
+            }
+            verify(closing.leaving)
+            verify(!closing.enabled)
+            tryVerify(() => closing.share < 0.9)
+            // Scaled around its middle.
+            const moved = closing.mapToItem(popup, closing.width / 2, 0).x - closing.width / 2 - place
+            verify(Math.abs(moved) < 2, "moved by " + moved)
+            compare(thumbs(popup).filter(t => !t.leaving).map(t => t.winId), ["k-2", "k-3"])
+            DockSettings.previewMotionSpeed = 100
+            tryVerify(() => thumbs(popup).length === 2)
+        }
+
+        // Only a new window in an open popup arrives; the first ones are there.
+        function test_newWindowArrives() {
+            DockSettings.previewMotionSpeed = 5
+            const popup = makePopup()
+            show(1, "Konsole")
+            tryVerify(() => thumbs(popup).length === 3)
+            verify(thumbs(popup).every(t => t.share === 1))
+            tryVerify(() => popup.presence > 0.2)
+            DockModel.tasksModel.addChildTask(1, { display: "Konsole 4", WinIdList: ["k-4"] })
+            DockModel.tasksModel.setTaskData(1, "WinIdList", ["k-1", "k-2", "k-3", "k-4"])
+            tryVerify(() => thumbs(popup).length === 4)
+            const shares = thumbs(popup).map(t => t.share)
+            compare(shares.slice(0, 3), [1, 1, 1])
+            verify(shares[3] < 1)
+            DockSettings.previewMotionSpeed = 100
+        }
+
+        function test_keyboardMeansTheWindowItMarks() {
+            // KWin has not told the first window's id yet.
+            const row = DockModel.tasksModel.addTask({ display: "App", IsWindow: true, WinIdList: ["b", "c"] })
+            DockModel.tasksModel.addChildTask(row, { display: "a" })
+            DockModel.tasksModel.addChildTask(row, { display: "b", WinIdList: ["b"] })
+            DockModel.tasksModel.addChildTask(row, { display: "c", WinIdList: ["c"] })
+            const popup = makePopup()
+            show(row, "App")
+            waitThumbs(popup, 2)
+            const marked = () => thumbs(popup).filter(t => t.isKeyboardFocused).map(t => t.title)
+            PreviewController.startPreviewKeyboardNav()
+            compare(marked(), ["b"])
+            PreviewController.focusedThumbnailIndex = 1
+            compare(marked(), ["c"])
+            PreviewController.thumbnailChosen(1)
+            compare(popup.chosen, "c")
+        }
+
+        function test_windowsLeaveTogether() {
+            const popup = makePopup()
             show(1, "Konsole")
             waitThumbs(popup, 3)
-            // KWin updated the child rows before WinIdList: show only windows with an id.
-            DockModel.tasksModel.setTaskData(1, "WinIdList", ["k-1", "k-2"])
-            waitThumbs(popup, 2)
+            DockModel.tasksModel.removeChildTask(1, 0)
+            DockModel.tasksModel.removeChildTask(1, 0)
+            tryVerify(() => T.findAll(popup, o => o.retryScreencast !== undefined).length === 1)
+        }
+
+        // Changed while the popup exists, as with the slider in the settings.
+        function test_speedChangesTheMotion() {
+            const popup = makePopup()
+            const opening = speed => {
+                DockSettings.previewMotionSpeed = speed
+                const start = Date.now()
+                show(1, "Konsole")
+                tryVerify(() => popup.presence === 1)
+                const took = Date.now() - start
+                PreviewController.visible = false
+                PreviewController.parentIndex = -1
+                tryVerify(() => popup.presence === 0)
+                return took
+            }
+            const unit = Kirigami.Units.shortDuration / 100
+            verify(unit > 0)
+            verify(opening(25) >= 0.9 * 640 * unit) // four times 160 ms
+            const slow = popup.pace
+            opening(200)
+            fuzzyCompare(slow / popup.pace, 8, 0.001)
+        }
+
+        function test_withoutMotionEverythingIsThereAtOnce() {
+            DockSettings.previewOpenMotion = 3
+            DockSettings.previewSwitchMotion = 2
+            const popup = makePopup()
+            show(1, "Konsole")
+            compare(popup.presence, 1)
+            const wide = container(popup).width
+            verify(wide > 0)
+            show(0, "Kate")
+            compare(container(popup).width, PreviewController.contentWidth)
+            verify(container(popup).width < wide)
+            PreviewController.visible = false
+            compare(popup.presence, 0)
+        }
+
+        function test_chosenWindowComesForward() {
+            DockSettings.previewMotionSpeed = 5
+            DockSettings.previewOpenMotion = 3
+            const popup = makePopup()
+            show(1, "Konsole")
+            const cards = waitThumbs(popup, 3)
+            mouseClick(cards[1], 20, cards[1].height - 20)
+            tryVerify(() => popup.presence < 0.9)
+            verify(cards[1].scale > 1)
+            verify(cards[1].opacity > cards[0].opacity)
+            compare(cards[0].scale, 1)
+            // The next popup opens as always.
+            show(0, "Kate")
+            compare(popup.chosen, "")
+            compare(popup.presence, 1)
+        }
+
+        // Whichever window goes, a click at the same spot closes the next one
+        // or, where the dock is in the way of a wider one, does nothing.
+        function test_nextCloseButtonComesToThePointer_data() {
+            const rows = []
+            for (const look of [0, 1])
+                for (const edge of [0, 1, 2, 3])
+                    for (const place of [0, 1, 2])
+                        rows.push({ tag: `look ${look} edge ${edge} window ${place}`, look: look, edge: edge, place: place })
+            return rows
+        }
+        function test_nextCloseButtonComesToThePointer(data) {
+            DockSettings.previewStyle = data.look
+            DockSettings.previewWindowMotion = 2
+            DockView.edge = data.edge
+            const sizes = [Qt.rect(0, 0, 1600, 900), Qt.rect(0, 0, 500, 900), Qt.rect(0, 0, 900, 900)]
+            const row = DockModel.tasksModel.addTask({ display: "App", IsWindow: true, WinIdList: ["a-0", "a-1", "a-2"] })
+            sizes.forEach((size, i) => DockModel.tasksModel.addChildTask(row, { display: "App", WinIdList: ["a-" + i], Geometry: size }))
+            const popup = makePopup()
+            if (DockView.isVertical) PreviewController.contentY = 60
+            else PreviewController.contentX = 60
+            show(row, "App")
+            const closing = waitThumbs(popup, 3)[data.place]
+            const spot = closing.mapToItem(popup, closing.closeSpot())
+            mouseMove(popup, spot.x, spot.y)
+            tryCompare(PreviewController, "previewHovered", true)
+            mouseClick(popup, spot.x, spot.y)
+            compare(DockModel.tasksModel.closeRequests, 1)
+            DockModel.tasksModel.removeChildTask(row, data.place)
+            const next = waitThumbs(popup, 2)[Math.min(data.place, 1)]
+            const now = next.mapToItem(popup, next.closeSpot())
+            fuzzyCompare(now.y, spot.y, 1)
+            const blocked = data.edge === 2 ? now.x > spot.x + 1 : data.edge === 3 && now.x < spot.x - 1
+            if (blocked) compare(PreviewController.lift, 0)
+            else fuzzyCompare(now.x, spot.x, 1)
+            tryCompare(next, "wanted", true)
+            failOnWarning(/Binding loop/)
+            mouseClick(popup, spot.x, spot.y)
+            if (!blocked) compare(DockModel.tasksModel.closeRequests, 2)
+            compare(DockModel.tasksModel.activateRequests, 0)
+            // It is a click like any other once the pointer has moved.
+            mouseMove(popup, now.x - 60, now.y + 60)
+            mouseClick(popup, now.x - 60, now.y + 60)
+            compare(DockModel.tasksModel.activateRequests, 1)
         }
 
         function test_incrementalUpdatePreservesDelegates() {
@@ -301,7 +502,7 @@ Item {
             show(1, "Konsole")
             waitThumbs(popup, 3)
             let first = thumbs(popup)[0]
-            DockModel.tasksModel.addChildTask(1, { display: "Konsole 4" })
+            DockModel.tasksModel.addChildTask(1, { display: "Konsole 4", WinIdList: ["k-4"] })
             DockModel.tasksModel.setTaskData(1, "WinIdList", ["k-1", "k-2", "k-3", "k-4"])
             waitThumbs(popup, 4)
             // Existing delegates (and their PipeWire streams) survive the update.
@@ -353,6 +554,10 @@ Item {
             let t = thumbs(popup)[2]
             let close = T.findFirst(t, o => o.icon !== undefined && o.icon.name === "window-close")
             verify(close, "close button not found")
+            // Hidden, it is not there for a tap.
+            verify(!close.enabled)
+            mouseMove(t, t.width / 2, t.height / 2)
+            tryVerify(() => close.enabled)
             mouseClick(close)
             tryCompare(DockModel.tasksModel, "closeRequests", 1)
             compare(DockModel.tasksModel.lastRequestRow, 1)
@@ -365,12 +570,12 @@ Item {
             show(1, "Konsole")
             waitThumbs(popup, 3)
             let t = thumbs(popup)[0]
-            compare(t.thumbnailWidth, 200)
-            compare(t.thumbnailHeight, 140)
+            compare(t.thumbnailWidth, 240)
+            compare(t.thumbnailHeight, 150)
             let before = container(popup).width
             DockSettings.previewThumbnailSize = 300
             compare(t.thumbnailWidth, 300)
-            compare(t.thumbnailHeight, 210)
+            compare(t.thumbnailHeight, 187)
             tryVerify(() => container(popup).width > before)
             // The popup reports its size for the input region.
             tryVerify(() => PreviewController.contentWidth === container(popup).width)
@@ -406,10 +611,11 @@ Item {
             waitThumbs(popup, 3)
             let c = container(popup)
             switch (data.edge) {
-            case 0: compare(c.y, 0); compare(c.x, 123); break
-            case 1: tryCompare(c, "y", popup.height - c.height); compare(c.x, 123); break
-            case 2: compare(c.x, 0); compare(c.y, 45); break
-            case 3: tryCompare(c, "x", popup.width - c.width); compare(c.y, 45); break
+            // Beside the dock there is room for the shadow.
+            case 0: compare(c.y, 20); compare(c.x, 123); break
+            case 1: tryVerify(() => c.y === popup.height - 20 - c.height); compare(c.x, 123); break
+            case 2: compare(c.x, 20); compare(c.y, 45); break
+            case 3: tryVerify(() => c.x === popup.width - 20 - c.width); compare(c.y, 45); break
             }
         }
 
@@ -450,7 +656,7 @@ Item {
             verify(box.width <= (vertical ? data.depth : data.length), "width " + box.width)
             verify(box.height <= (vertical ? data.length : data.depth), "height " + box.height)
             for (const t of thumbs(popup)) {
-                verify(t.thumbnailWidth >= 40, "thumbnail " + t.thumbnailWidth)
+                verify(PreviewController.listed || t.thumbnailWidth >= 40, "thumbnail " + t.thumbnailWidth)
                 if (data.full) compare(t.thumbnailWidth, DockSettings.previewThumbnailSize)
             }
         }
@@ -464,7 +670,7 @@ Item {
             DockModel.tasksModel.setTaskData(0, "WinIdList", [])
             tryCompare(PreviewController, "visible", false)
             compare(PreviewController.previewKeyboardActive, false)
-            compare(container(popup).visible, false)
+            tryVerify(() => !container(popup).visible)
         }
 
         function test_pendingWinIdListDoesNotPrematurelyCloseWindowPreview() {

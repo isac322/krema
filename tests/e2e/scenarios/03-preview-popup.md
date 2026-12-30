@@ -103,7 +103,7 @@ the configured hide delay and dismisses the preview.
 **Expected:**
 - Preview popup appears above dock (dock is bottom-positioned)
 - AT-SPI: `[popup menu] "Preview for <AppName>"` with `showing`, `visible` states
-- Contains: `[label] "<AppName>"`, `[separator]`, `[button] "<Title>"` per window
+- Contains: `[button] "<Title>"` per window
 - Each thumbnail button contains: `[button] "Close <Title>"`, `[label] "<Title>"]`
 - Live PipeWire thumbnails visible in screenshot
 
@@ -163,8 +163,8 @@ the configured hide delay and dismisses the preview.
 **Note:** Close button is small (22x22); the click needs precise coordinate
 conversion. The keyboard path (TC KBD-007) is an alternative.
 **Steps (mouse):**
-1. Find the "Close <title>" button in the AT-SPI tree (22x22) and convert its center to screen coordinates
-2. Move the pointer from the dock onto the preview gradually (README pattern 8)
+1. Move the pointer from the dock onto the thumbnail gradually (README pattern 8): the close button is there only under the pointer
+2. Find the "Close <title>" button in the AT-SPI tree and move on to its center
 3. Click the close button center
 4. Wait 500ms
 5. Check the window list — window count decreased

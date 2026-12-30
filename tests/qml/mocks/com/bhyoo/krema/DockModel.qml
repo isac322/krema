@@ -127,7 +127,10 @@ QtObject {
         const ofApp = url === "" ? [] : rows.filter(i => String(launcherUrl(i)) === url)
         return ofApp.find(i => windowIds(i).length === 0) ?? (known.length === 0 ? ofApp[0] : undefined) ?? -1
     }
-    function childCount(i) { return tasksModel.rowCount(taskModelIndex(i)) }
+    function childCount(i) {
+        const index = taskModelIndex(i)
+        return index.valid ? tasksModel.rowCount(index) : 0 // not of the root
+    }
     function isDesktopFile(url) { return url.toString().endsWith(".desktop") }
     // Presentation fixtures provide title-classifier output as roles, including
     // independent maxima across grouped children.

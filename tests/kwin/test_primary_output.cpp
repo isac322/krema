@@ -491,10 +491,10 @@ TEST_CASE("Preview popup centers on its icon on an output not at the desktop ori
         constexpr qreal iconExtent = 48;
         constexpr qreal contentWidth = 300;
         constexpr qreal contentHeight = 200;
-        preview->setContentSize(contentWidth, contentHeight);
         // Same call main.qml makes: item.mapToGlobal(0, 0) on the icon.
         const QPointF iconGlobal = view->contentItem()->mapToGlobal(vertical ? QPointF(0, iconLocal) : QPointF(iconLocal, 0));
         preview->showPreview(0, vertical ? iconGlobal.y() : iconGlobal.x(), iconExtent);
+        preview->setContentSize(contentWidth, contentHeight, 0, 0);
 
         INFO("output " << target->name().toStdString() << " at " << target->geometry().x() << "," << target->geometry().y() << ", edge "
                        << static_cast<int>(edge));

@@ -7,13 +7,14 @@ import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import com.bhyoo.krema 1.0
 import ".."
+import "../previewmotion.js" as Motion
 
 SettingsPage {
     id: page
 
     title: i18n("Window Previews")
     subtitle: i18n("Rest on an app to see its windows")
-    settingKeys: ["PreviewEnabled", "PreviewThumbnailSize", "PreviewMediaControls", "PreviewHoverDelay", "PreviewHideDelay"]
+    settingKeys: ["PreviewEnabled", "PreviewStyle", "PreviewOpenMotion", "PreviewSwitchMotion", "PreviewWindowMotion", "PreviewPickMotion", "PreviewMotionSpeed", "PreviewThumbnailSize", "PreviewMediaControls", "PreviewHoverDelay", "PreviewHideDelay"]
     hint: popupInUse ? i18n("Drag the preview's corner to resize it") : i18n("Previews are off")
 
     mainSwitch: Component {
@@ -35,6 +36,9 @@ SettingsPage {
         { key: "previewThumbnailSize", label: i18n("Thumbnail width"), from: 120, to: 320, step: 20, decimals: 0,
           scale: 1, suffix: i18n("px"), enabled: page.popupInUse,
           disabledReason: i18n("Turn on previews to edit") },
+        { key: "previewMotionSpeed", label: i18n("Animation speed"), from: 25, to: 200, step: 5, decimals: 0,
+          scale: 1, suffix: i18nc("@label percent", "%"), enabled: page.popupInUse && page.motionPreset !== page.stillPreset,
+          disabledReason: i18n("Choose an animation to edit") },
         { key: "previewHoverDelay", label: i18n("Hover delay"), from: 0, to: 2000, step: 50, decimals: 0,
           scale: 1, suffix: i18n("ms"), enabled: DockSettings.previewEnabled,
           disabledReason: i18n("Turn on previews to edit") },
@@ -48,8 +52,50 @@ SettingsPage {
     // stay meaningful in that case.
     readonly property bool groupedClickShowsPreviews: DockSettings.groupedWindowClickAction === 1
     readonly property bool popupInUse: DockSettings.previewEnabled || groupedClickShowsPreviews
+    /// Height of a preview by its width (PreviewThumbnail.qml).
+    readonly property real pictureShape: 0.625
     /// Time the ghost pointer takes to its place before a delay starts.
     readonly property int ghostTravel: windowActive && Kirigami.Units.longDuration > 0 ? 800 : 0
+
+    // The presets are combinations of the four motions and are not stored.
+    readonly property var motionPresets: [
+        { open: Motion.SLIDE, change: Motion.MOVE, window: Motion.MOVE, pick: Motion.MOVE },
+        { open: Motion.GROW, change: Motion.MOVE, window: Motion.MOVE, pick: Motion.MOVE },
+        { open: Motion.FADE, change: Motion.DISSOLVE, window: Motion.DISSOLVE, pick: Motion.DISSOLVE },
+        { open: Motion.AT_ONCE, change: Motion.NONE, window: Motion.NONE, pick: Motion.NONE }
+    ]
+    readonly property int stillPreset: 3
+    /// The preset in use, -1 for a combination of the user's own.
+    readonly property int motionPreset: motionPresets.findIndex(preset =>
+        preset.open === DockSettings.previewOpenMotion && preset.change === DockSettings.previewSwitchMotion
+        && preset.window === DockSettings.previewWindowMotion && preset.pick === DockSettings.previewPickMotion)
+    // The fine-tuning opens by itself for a combination of the user's own, and
+    // when the search leads to something in it.
+    Component.onCompleted: if (motionPreset < 0) motionTuning.openAtOnce()
+    onMotionPresetChanged: Qt.callLater(_showOwnMotion)
+    function _showOwnMotion() {
+        if (motionPreset < 0) motionTuning.expanded = true
+    }
+    onHighlightRequested: name => {
+        if ([i18n("Opening and closing"), i18n("Moving to another app"), i18n("A window opens or closes"), i18n("Choosing a window"), i18n("Animation speed")].includes(name))
+            motionTuning.openAtOnce()
+    }
+    onHistoryStepping: keys => {
+        const inside = ["PreviewOpenMotion", "PreviewSwitchMotion", "PreviewWindowMotion", "PreviewPickMotion"]
+        // A step from one preset to another shows on the cards.
+        const before = motionPreset
+        Qt.callLater(() => {
+            if (keys.includes("PreviewMotionSpeed") || (keys.some(key => inside.includes(key)) && (before < 0 || page.motionPreset < 0)))
+                motionTuning.expanded = true
+        })
+    }
+    readonly property bool plasmaIsStill: Kirigami.Units.longDuration <= 1
+
+    /// Three running apps for the small docks in the pictures.
+    readonly property var pictureApps: {
+        const apps = (stageItem?.apps ?? []).filter(app => !app.isTrash && app.icon)
+        return apps.slice(0, 3)
+    }
 
     readonly property var playingApp: {
         const stage = stageItem
@@ -81,8 +127,8 @@ SettingsPage {
 
     // The preview popup drawn on the stage: a miniature of PreviewPopup.qml /
     // PreviewThumbnail.qml — a rounded popup in theme colors with a header
-    // (app icon, window title, close button), a thumbnail showing a miniature
-    // app window and the real media controls below it. Every length is `unit` preview pixels per real
+    // (app icon, window title), a thumbnail showing a miniature app window and
+    // the real media controls below it, or only the window. Every length is `unit` preview pixels per real
     // pixel, so the thumbnail is as wide as the configured size at the stage's
     // scale.
     component MiniPreviewPopup: Item {
@@ -90,6 +136,9 @@ SettingsPage {
 
         /// Preview pixels per real pixel.
         property real unit: 0.1
+        /// 0 card on a panel, 1 the window alone (DockSettings.previewStyle)
+        property int look: DockSettings.previewStyle
+        readonly property bool floating: look === 1
         /// Looping transitions may run (pause while the window is hidden).
         property bool active: true
         /// 0 Top, 1 Bottom, 2 Left, 3 Right (DesktopStage.edge).
@@ -129,7 +178,7 @@ SettingsPage {
         readonly property real spacing: Kirigami.Units.smallSpacing * unit
         // Same aspect as the real thumbnail (PreviewThumbnail.qml).
         readonly property real thumbWidth: thumbnailSize * unit
-        readonly property real thumbHeight: thumbWidth * 0.7
+        readonly property real thumbHeight: thumbWidth * page.pictureShape
         // Gap between the popup and the zoomed icon.
         readonly property real edgeGap: Kirigami.Units.smallSpacing * unit
 
@@ -151,12 +200,31 @@ SettingsPage {
             return popup._iconOk ? y + popup.anchorIcon.height / 2 : (popup.parent ? popup.parent.height / 2 : 0)
         }
 
-        opacity: shown ? 1 : 0
-        visible: opacity > 0
-        Behavior on opacity {
-            enabled: popup.active
-            NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.InOutQuad }
+        property real presence: shown ? 1 : 0
+        opacity: presence
+        visible: presence > 0
+        Behavior on presence {
+            enabled: popup.active && DockSettings.previewOpenMotion !== Motion.AT_ONCE
+            NumberAnimation {
+                duration: Kirigami.Units.shortDuration / Math.max(1, DockSettings.previewMotionSpeed)
+                    * (popup.shown ? Motion.openTime : Motion.closeTime)
+                easing.type: Easing.OutCubic
+            }
         }
+        readonly property real _zoom: Motion.size(DockSettings.previewOpenMotion, presence)
+        readonly property real _way: Motion.way(DockSettings.previewOpenMotion, presence) * Kirigami.Units.largeSpacing * 1.5 * unit
+        transform: [
+            Scale {
+                origin.x: popup.edge === 2 ? 0 : popup.edge === 3 ? popup.width : popup._iconCX - popup.x
+                origin.y: popup.edge === 0 ? 0 : popup.edge === 1 ? popup.height : popup._iconCY - popup.y
+                xScale: popup._zoom
+                yScale: popup._zoom
+            },
+            Translate {
+                x: popup.edge === 2 ? -popup._way : popup.edge === 3 ? popup._way : 0
+                y: popup.edge === 0 ? -popup._way : popup.edge === 1 ? popup._way : 0
+            }
+        ]
 
         implicitWidth: box.width
         implicitHeight: box.height
@@ -188,11 +256,11 @@ SettingsPage {
             id: box
             width: popupLayout.implicitWidth + popup.pad * 2
             height: popupLayout.implicitHeight + popup.pad * 2
-            radius: Kirigami.Units.cornerRadius
-            color: Kirigami.Theme.backgroundColor
-            border.width: 1
-            border.color: Qt.alpha(Kirigami.Theme.textColor, 0.25)
-            shadow.size: Kirigami.Units.gridUnit * 0.4
+            radius: Math.min(16, DockSettings.cornerRadius) * popup.unit
+            color: popup.floating ? "transparent" : Kirigami.Theme.backgroundColor
+            border.width: popup.floating ? 0 : 1
+            border.color: Qt.alpha(Kirigami.Theme.textColor, 0.15)
+            shadow.size: popup.floating ? 0 : Kirigami.Units.gridUnit * 0.4
             shadow.yOffset: 1
             shadow.color: Qt.alpha(Qt.darker(Kirigami.Theme.backgroundColor, 4.0), 0.35)
 
@@ -205,10 +273,11 @@ SettingsPage {
                 anchors.margins: popup.pad
                 spacing: popup.spacing
 
-                // Header: app icon + window title + close button.
+                // Header: app icon + window title.
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: popup.spacing
+                    visible: !popup.floating
 
                     Kirigami.Icon {
                         source: popup.appIcon
@@ -223,29 +292,9 @@ SettingsPage {
                         text: popup.windowTitle
                         textFormat: Text.PlainText
                         font.pixelSize: Math.max(4, Kirigami.Theme.defaultFont.pixelSize * popup.unit)
-                        font.weight: Font.Bold
                         elide: Text.ElideRight
                         Accessible.ignored: true
                     }
-                    // Close button: circle with the real window-close icon.
-                    Rectangle {
-                        readonly property real d: Math.max(4, Kirigami.Units.iconSizes.small * popup.unit)
-                        implicitWidth: d
-                        implicitHeight: d
-                        radius: d / 2
-                        color: Qt.alpha(Kirigami.Theme.textColor, 0.12)
-
-                        Kirigami.Icon {
-                            anchors.centerIn: parent
-                            width: parent.width * 0.7
-                            height: width
-                            source: "window-close"
-                        }
-                    }
-                }
-
-                Kirigami.Separator {
-                    Layout.fillWidth: true
                 }
 
                 BehaviorPage.SceneWindow {
@@ -254,8 +303,8 @@ SettingsPage {
                     Layout.preferredHeight: popup.thumbHeight
                     Layout.alignment: Qt.AlignHCenter
                     unit: popup.unit
-                    // Fills the thumbnail: no frame or shadow of its own.
-                    maximized: true
+                    // On a card it has no frame or shadow of its own.
+                    maximized: !popup.floating
                     appIcon: popup.appIcon
                     // No title: the popup's header has it.
                     appFallback: popup.appFallback
@@ -271,8 +320,14 @@ SettingsPage {
                     opacity: popup.mediaShare
                     visible: popup.mediaShare > 0
 
-                    Kirigami.Separator {
-                        width: parent.width
+                    // The controls stand on the card, or on a panel of their own.
+                    Rectangle {
+                        anchors.fill: parent
+                        visible: popup.floating
+                        radius: box.radius
+                        color: Kirigami.Theme.backgroundColor
+                        border.width: 1
+                        border.color: Qt.alpha(Kirigami.Theme.textColor, 0.15)
                     }
                     MediaControls {
                         id: controls
@@ -306,7 +361,7 @@ SettingsPage {
             // The scale fits the largest popup, so nothing refits while the
             // popup is resized and its corner stays under the pointer.
             readonly property real _largestWidthReal: 320 + 2 * Kirigami.Units.largeSpacing
-            readonly property real _largestHeightReal: 320 * 0.7 + 2 * Kirigami.Units.largeSpacing
+            readonly property real _largestHeightReal: 320 * page.pictureShape + 2 * Kirigami.Units.largeSpacing
                 + Kirigami.Units.iconSizes.small + 2 * Kirigami.Units.smallSpacing + 1
                 + popup.mediaHeightReal * _mediaRoom
             // Room for the media controls, whether or not the app shown plays.
@@ -633,7 +688,8 @@ SettingsPage {
                     // How far the corner travels per thumbnail pixel.
                     readonly property real travelX: narrow ? (stage.edge === 3 ? -0.5 : 0.5)
                         : stage.sideways ? (stage.edge === 2 ? 1 : -1) : popup.farShare
-                    readonly property real travelY: stage.sideways ? -0.7 * (1 - popup.farShare) : (stage.edge === 0 ? 0.7 : -0.7)
+                    readonly property real travelY: stage.sideways ? -page.pictureShape * (1 - popup.farShare)
+                        : (stage.edge === 0 ? page.pictureShape : -page.pictureShape)
                     readonly property real travel: Math.hypot(travelX, travelY)
 
                     readonly property real cornerX: travelX >= 0 ? popup.width : 0
@@ -651,7 +707,7 @@ SettingsPage {
                         const outwards = stage.edge === 3 ? -1 : 1
                         // From the popup's near side to the thumbnail's far one.
                         const side = outwards * (inner + value) / 2 * unit
-                        const growth = 0.7 * (value - popup.thumbnailSize) * unit
+                        const growth = page.pictureShape * (value - popup.thumbnailSize) * unit
                         return stage.sideways
                             ? Qt.point(side, popup.alongFor(popup.height + growth))
                             : Qt.point(popup.alongFor(inner * unit + 2 * popup.pad) + side, stage.edge === 0 ? growth : -growth)
@@ -732,6 +788,287 @@ SettingsPage {
         SettingRow {
             text: i18n("Previews still open on click")
             description: i18n("Clicking an app with several windows shows its previews")
+        }
+    }
+
+    // The preview of one app, as large as the tile allows.
+    component StyleTile: Item {
+        id: tile
+        property int look
+        MiniPreviewPopup {
+            x: Math.round((tile.width - width) / 2)
+            y: Math.round((tile.height - height) / 2)
+            look: tile.look
+            thumbnailSize: 200
+            unit: Math.min(tile.width / 260, tile.height / 190)
+            active: page.windowActive
+            appIcon: page.playingApp.icon ?? "org.kde.dolphin"
+            appFallback: page.playingApp.fallback ?? "system-file-manager"
+            windowTitle: page.playingApp.name ?? ""
+        }
+    }
+
+    SettingsGroup {
+        title: i18nc("@title:group look of the window preview", "Style")
+        enabled: page.popupInUse
+
+        ChoiceRow {
+            Layout.fillWidth: true
+            name: i18n("Preview style")
+            columns: 2
+
+            ChoiceCard {
+                id: cardsCard
+                text: i18nc("@option:radio look of the window preview", "Cards")
+                description: i18n("Icon and title above each window")
+                previewHeight: Kirigami.Units.gridUnit * 8
+                onChosen: DockSettings.previewStyle = 0
+
+                Binding { target: cardsCard; property: "checked"; value: DockSettings.previewStyle === 0 }
+                StyleTile { anchors.fill: parent; look: 0 }
+            }
+            ChoiceCard {
+                id: floatingCard
+                text: i18nc("@option:radio look of the window preview", "Floating windows")
+                description: i18n("Only the windows; the title shows under the pointer")
+                previewHeight: Kirigami.Units.gridUnit * 8
+                onChosen: DockSettings.previewStyle = 1
+
+                Binding { target: floatingCard; property: "checked"; value: DockSettings.previewStyle === 1 }
+                StyleTile { anchors.fill: parent; look: 1 }
+            }
+        }
+    }
+
+    // The motions of one preset, one after the other.
+    component MotionPresetCard: ChoiceCard {
+        id: motionPresetCard
+        required property int preset
+        readonly property var values: page.motionPresets[preset]
+
+        previewHeight: Kirigami.Units.gridUnit * 6
+        Binding { target: motionPresetCard; property: "checked"; value: page.motionPreset === motionPresetCard.preset }
+        // One undo step, as the presets of the zoom.
+        onChosen: {
+            SettingsWindow.endStep()
+            DockSettings.previewOpenMotion = values.open
+            DockSettings.previewSwitchMotion = values.change
+            DockSettings.previewWindowMotion = values.window
+            DockSettings.previewPickMotion = values.pick
+            SettingsWindow.endStep()
+        }
+
+        PreviewMotionPicture {
+            anchors.fill: parent
+            anchors.margins: Kirigami.Units.smallSpacing
+            openMotion: motionPresetCard.values.open
+            switchMotion: motionPresetCard.values.change
+            windowMotion: motionPresetCard.values.window
+            pickMotion: motionPresetCard.values.pick
+            icons: page.pictureApps
+            playing: motionPresetCard.previewActive && page.windowActive
+        }
+    }
+
+    // One motion of one moment.
+    component MotionCard: ChoiceCard {
+        id: motionCard
+        required property int scene
+        required property int motion
+        /// The setting's name in DockSettings.
+        required property string key
+
+        previewHeight: Kirigami.Units.gridUnit * 5
+        Binding { target: motionCard; property: "checked"; value: DockSettings[motionCard.key] === motionCard.motion }
+        onChosen: DockSettings[key] = motion
+
+        PreviewMotionPicture {
+            anchors.fill: parent
+            anchors.margins: Kirigami.Units.smallSpacing
+            scene: motionCard.scene
+            openMotion: motionCard.motion
+            switchMotion: motionCard.motion
+            windowMotion: motionCard.motion
+            pickMotion: motionCard.motion
+            icons: page.pictureApps
+            playing: motionCard.previewActive && page.windowActive
+        }
+    }
+
+    component PartLabel: QQC2.Label {
+        Layout.fillWidth: true
+        Layout.bottomMargin: Kirigami.Units.smallSpacing
+        wrapMode: Text.Wrap
+        Accessible.ignored: true
+    }
+
+    // The choices for one moment.
+    component MotionPart: ColumnLayout {
+        id: part
+        required property string name
+        required property int scene
+        required property string key
+        /// Names of the motions, by their number.
+        required property var motions
+        Layout.fillWidth: true
+        spacing: Kirigami.Units.smallSpacing
+
+        PartLabel { text: part.name }
+        ChoiceRow {
+            Layout.fillWidth: true
+            name: part.name
+            columns: 4
+            Repeater {
+                model: part.motions
+                MotionCard {
+                    required property int index
+                    required property string modelData
+                    motion: index
+                    text: modelData
+                    scene: part.scene
+                    key: part.key
+                }
+            }
+        }
+    }
+
+    SettingsGroup {
+        title: i18nc("@title:group motion of the window preview", "Animation")
+        note: !page.popupInUse ? "" : page.plasmaIsStill ? i18nc("@info", "Animations are off in Plasma")
+            : page.motionPreset < 0 ? i18nc("@info the animations match none of the presets", "Your own") : ""
+        enabled: page.popupInUse
+
+        ChoiceRow {
+            Layout.fillWidth: true
+            name: i18n("Preview animation")
+            columns: 4
+
+            MotionPresetCard {
+                preset: 0
+                text: i18nc("@option:radio animation of the window preview", "Slide")
+                description: i18n("Comes out of the dock")
+            }
+            MotionPresetCard {
+                preset: 1
+                text: i18nc("@option:radio animation of the window preview", "Grow")
+                description: i18n("Unfolds from the icon")
+            }
+            MotionPresetCard {
+                preset: 2
+                text: i18nc("@option:radio animation of the window preview", "Fade")
+                description: i18n("Nothing moves")
+            }
+            MotionPresetCard {
+                preset: page.stillPreset
+                text: i18nc("@option:radio animation of the window preview", "None")
+                description: i18n("Everything at once")
+            }
+        }
+
+        Disclosure {
+            id: motionTuning
+            text: i18n("Fine-tune the animation")
+            description: i18n("Each moment on its own, and the speed")
+            onUnfolding: page.reveal(motionTuning)
+
+            MotionPart {
+                name: i18n("Opening and closing")
+                scene: PreviewMotionPicture.Open
+                key: "previewOpenMotion"
+                motions: [i18nc("@option:radio animation of the window preview", "Slide"), i18nc("@option:radio animation of the window preview", "Grow"),
+                    i18nc("@option:radio animation of the window preview", "Fade"), i18nc("@option:radio animation of the window preview", "None")]
+            }
+            MotionPart {
+                name: i18n("Moving to another app")
+                scene: PreviewMotionPicture.Switch
+                key: "previewSwitchMotion"
+                motions: [i18nc("@option:radio animation of the window preview", "Glide"), i18nc("@option:radio animation of the window preview", "Fade"),
+                    i18nc("@option:radio animation of the window preview", "None")]
+            }
+            MotionPart {
+                name: i18n("A window opens or closes")
+                scene: PreviewMotionPicture.Window
+                key: "previewWindowMotion"
+                motions: [i18nc("@option:radio animation of the window preview", "Make room"), i18nc("@option:radio animation of the window preview", "Fade"),
+                    i18nc("@option:radio animation of the window preview", "None")]
+            }
+            MotionPart {
+                name: i18n("Choosing a window")
+                scene: PreviewMotionPicture.Pick
+                key: "previewPickMotion"
+                motions: [i18nc("@option:radio animation of the window preview", "Come forward"), i18nc("@option:radio animation of the window preview", "Fade"),
+                    i18nc("@option:radio animation of the window preview", "None")]
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: Kirigami.Units.smallSpacing
+                enabled: page.motionPreset !== page.stillPreset
+
+                PartLabel { text: i18nc("@label speed of the animations, noun", "Speed") }
+RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Kirigami.Units.largeSpacing * 2
+
+                    // The animations chosen above, at the speed being set.
+                    Rectangle {
+                        Layout.preferredWidth: Kirigami.Units.gridUnit * 11
+                        Layout.preferredHeight: Kirigami.Units.gridUnit * 5.5
+                        radius: 12
+                        color: Kirigami.Theme.alternateBackgroundColor
+                        border.width: 1
+                        border.color: Qt.alpha(Kirigami.Theme.textColor, 0.12)
+                        opacity: enabled ? 1 : 0.5
+                        Accessible.ignored: true
+
+                        HoverHandler { id: speedPicture }
+                        PreviewMotionPicture {
+                            anchors.fill: parent
+                            anchors.margins: Kirigami.Units.smallSpacing
+                            openMotion: DockSettings.previewOpenMotion
+                            switchMotion: DockSettings.previewSwitchMotion
+                            windowMotion: DockSettings.previewWindowMotion
+                            pickMotion: DockSettings.previewPickMotion
+                            icons: page.pictureApps
+                            playing: enabled && page.windowActive && !page.plasmaIsStill && (speedTrack.active || speedPicture.hovered)
+                        }
+                    }
+                    VisualTrack {
+                        id: speedTrack
+                        Layout.alignment: Qt.AlignVCenter
+                        settingName: i18n("Animation speed")
+                        exactKey: "previewMotionSpeed"
+                        suffix: i18nc("@label percent", "%")
+                        value: DockSettings.previewMotionSpeed
+                        from: 25
+                        to: 200
+                        stepSize: 5
+                        valueText: value < 85 ? i18nc("@label speed", "Slow") : value <= 115 ? i18nc("@label speed", "Normal") : i18nc("@label speed", "Fast")
+                        startLabel: i18nc("@label speed", "Slow")
+                        endLabel: i18nc("@label speed", "Fast")
+                        onMoved: value => DockSettings.previewMotionSpeed = Math.round(value)
+                        // Footsteps that get longer.
+                        track: Component {
+                            Item {
+                                id: steps
+                                Repeater {
+                                    model: 12
+                                    Rectangle {
+                                        required property int index
+                                        readonly property real from: Math.pow(index / 12, 1.6)
+                                        x: steps.width * (0.03 + 0.94 * from)
+                                        anchors.verticalCenter: parent?.verticalCenter
+                                        width: steps.width * 0.94 * (Math.pow((index + 1) / 12, 1.6) - from) * 0.6
+                                        height: steps.height * 0.3
+                                        radius: height / 2
+                                        color: Qt.alpha(Kirigami.Theme.highlightColor, 0.55)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 

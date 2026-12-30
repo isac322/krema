@@ -166,6 +166,12 @@ Item {
     property real playedSlot: NaN
     /// Zoom in and out on `focusIndex` in a loop (picker previews).
     property bool pulse: false
+    /// For a panel that stands still while something moves on it: keeps the
+    /// backdrop that KWin would blur as a picture, instead of blurring it for
+    /// every frame. Without a GPU the blur is the most expensive part of one. A
+    /// panel that moves or changes size gains nothing and pays for the extra
+    /// texture. Not for Acrylic, whose grain belongs to the pixels of the window.
+    property bool backdropCached: false
     /// Draw the focus icon as a running app at full opacity while the page
     /// magnifies it (`hoveredIndex` or `pulse`), so that the panel's edge
     /// does not show through the enlarged icon.
@@ -571,20 +577,44 @@ Item {
         }
 
         // What KWin's blur makes of the wallpaper.
-        Loader {
-            anchors.fill: parent
-            anchors.margins: -background.backdropMargin
-            active: background.blurred
-            sourceComponent: ShaderEffect {
-                property real panelWidth: width
-                property real panelHeight: height
-                property real cornerRadius: Math.max(0, background.radius + background.backdropMargin)
-                property real smoothCorners: dock.smoothCorners ? 1 : 0
-                property real blurRadius: SettingsWindow.blurRadius * dock.unit
-                property real saturation: SettingsWindow.blurSaturation
-                property Item backdrop: backdropSource
-                fragmentShader: "qrc:/qml/shaders/blur_preview.frag.qsb"
-                Accessible.ignored: true
+        Item {
+            id: blurFrame
+
+            // Whole pixels of the stage, or the kept picture would be resampled
+            // where it is drawn.
+            readonly property real ratio: Screen.devicePixelRatio
+            readonly property real startX: dock.x + background.x - background.backdropMargin
+            readonly property real startY: dock.y + background.y - background.backdropMargin
+            x: Math.floor(startX * ratio) / ratio - dock.x - background.x
+            y: Math.floor(startY * ratio) / ratio - dock.y - background.y
+            width: Math.ceil((startX + blur.width) * ratio) / ratio - Math.floor(startX * ratio) / ratio
+            height: Math.ceil((startY + blur.height) * ratio) / ratio - Math.floor(startY * ratio) / ratio
+
+            // An item of its own: Qt stretches a layer by a pixel when the x or
+            // y of its item is not whole.
+            Item {
+                anchors.fill: parent
+                layer.enabled: dock.backdropCached && background.blurred
+
+                Loader {
+                    id: blur
+                    x: -background.backdropMargin - blurFrame.x
+                    y: -background.backdropMargin - blurFrame.y
+                    width: background.width + 2 * background.backdropMargin
+                    height: background.height + 2 * background.backdropMargin
+                    active: background.blurred
+                    sourceComponent: ShaderEffect {
+                        property real panelWidth: width
+                        property real panelHeight: height
+                        property real cornerRadius: Math.max(0, background.radius + background.backdropMargin)
+                        property real smoothCorners: dock.smoothCorners ? 1 : 0
+                        property real blurRadius: SettingsWindow.blurRadius * dock.unit
+                        property real saturation: SettingsWindow.blurSaturation
+                        property Item backdrop: backdropSource
+                        fragmentShader: "qrc:/qml/shaders/blur_preview.frag.qsb"
+                        Accessible.ignored: true
+                    }
+                }
             }
         }
 

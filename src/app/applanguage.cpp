@@ -80,7 +80,10 @@ void applyStored()
     const QString language = config.group(QStringLiteral("General")).readEntry("Language", QString());
     if (!language.isEmpty() && KLocalizedString::isApplicationTranslatedInto(language)) {
         chosenLanguage() = language;
-        differsFromPlasma() = current() != language;
+        // Plasma's may be one that Krema is not translated into. It can name a
+        // country, an encoding or a variant, as in "de_AT.UTF-8" for "de".
+        const QString plasma = KLocalizedString::languages().value(0);
+        differsFromPlasma() = !plasma.startsWith(language) || (plasma.size() > language.size() && plasma.at(language.size()).isLetter());
         KLocalizedString::setLanguages({language});
     }
 }

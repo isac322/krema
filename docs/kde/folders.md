@@ -14,6 +14,8 @@ file system that stops answering. Krema uses it in `src/models/foldercontents.cp
   how many it can lose: two per folder, two for the icons of all entries, and one for
   each file that is clicked, dragged or dropped (`offThreadOnce()`). A folder that
   files are dropped on is looked at first and by itself, so it holds one, too.
+- Left open: a FUSE mount that answers `stat()` but stalls on `access(W_OK)` passes the
+  check of the destination, and then holds a thread for each different file dropped on it.
 - `KIO::OpenUrlJob` with a MIME type does not have to look at the file. Ask for the type
   in another thread first; its answer also proves that the mount is alive.
 - `KFileSystemType::fileSystemType()` tells disks from network mounts. `Fuse` can be both

@@ -7,6 +7,7 @@
 #include "style/backgroundstyle.h"
 #include "utils/panelinset.h"
 
+#include <QJSValue>
 #include <QList>
 #include <QQuickItem>
 #include <QQuickView>
@@ -179,6 +180,9 @@ public:
     /// Start reading the files of the drag that has entered the dock. The
     /// krema::DragFiles deletes itself after release() or discard().
     Q_INVOKABLE QObject *readDrag();
+
+    /// See krema::grabItemImage(): use it instead of Item.grabToImage().
+    Q_INVOKABLE bool grabItemImage(QQuickItem *item, const QJSValue &callback, const QSize &size = {});
 
     /// Apply the FloatingMarginReference setting: measure the gap from the
     /// screen edge, or from the always-visible panels on the dock's edge

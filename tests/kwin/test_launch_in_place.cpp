@@ -2148,6 +2148,42 @@ TEST_CASE("Closed apps take no place but their own", "[launch-in-place][recent]"
     CHECK(awaitOrder(QStringLiteral("BCa(u)(v)")));
 }
 
+TEST_CASE("A pinned app closes while the dock shows one desktop", "[launch-in-place][recent]")
+{
+    const auto cleanup = qScopeGuard([] {
+        model().setVirtualDesktopMode(0);
+        model().recentApps()->setEnabled(false);
+        model().recentApps()->setApps({});
+        configure(false);
+        CHECK(awaitLayout({QStringLiteral("L0"), QStringLiteral("L1"), QStringLiteral("L2")}));
+    });
+    REQUIRE(installDesktopEntries());
+    configure(false);
+    model().setPinnedLaunchers({launcher(kAppIds[0])});
+    model().recentApps()->setEnabled(true);
+    model().setVirtualDesktopMode(2);
+    const auto awaitWindows = [](int count) {
+        return QTest::qWaitFor(
+            [count] {
+                return windowRows() == count;
+            },
+            kTimeoutMs);
+    };
+    REQUIRE(awaitWindows(0)); // the apps of the test before have quit
+    Children children;
+    REQUIRE(children.start(kAppIds[0]));
+    REQUIRE(awaitWindows(1));
+    REQUIRE(children.start(QStringLiteral("krema-inplace-unpinned-u")));
+    REQUIRE(awaitOrder(QStringLiteral("Au")));
+    // Its launcher comes back while the other task models have yet to hear of
+    // the closed window.
+    children.close(0);
+    REQUIRE(awaitWindows(1));
+    CHECK(awaitOrder(QStringLiteral("Au")));
+    children.close(1);
+    CHECK(awaitOrder(QStringLiteral("A(u)")));
+}
+
 TEST_CASE("Closed apps behind the pinned zone and on other desktops", "[launch-in-place][recent]")
 {
     QDBusInterface desktops(QStringLiteral("org.kde.KWin"), QStringLiteral("/VirtualDesktopManager"), QStringLiteral("org.kde.KWin.VirtualDesktopManager"));
@@ -2169,6 +2205,12 @@ TEST_CASE("Closed apps behind the pinned zone and on other desktops", "[launch-i
     const QString u = QStringLiteral("krema-inplace-unpinned-u");
     const QString v = QStringLiteral("krema-inplace-unpinned-v");
     model().setPinnedLaunchers({launcher(kAppIds[0]), launcher(kAppIds[1])});
+    // The apps of the test before have quit.
+    REQUIRE(QTest::qWaitFor(
+        [] {
+            return windowRows() == 0;
+        },
+        kTimeoutMs));
     model().recentApps()->setEnabled(true);
     Children children;
     REQUIRE(children.start(u));

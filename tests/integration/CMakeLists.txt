@@ -123,6 +123,16 @@ target_link_libraries(krema_panel_watcher_tests PRIVATE
     krema_lib
 )
 
+add_executable(krema_item_grab_tests
+    test_item_grab.cpp
+)
+kde_target_enable_exceptions(krema_item_grab_tests PRIVATE)
+target_link_libraries(krema_item_grab_tests PRIVATE
+    Catch2::Catch2
+    Qt6::Test
+    krema_lib
+)
+
 add_executable(krema_notification_config_writer
     ../notification/config-writer.cpp
 )
@@ -134,6 +144,12 @@ target_link_libraries(krema_notification_config_writer PRIVATE
 )
 
 # TIMEOUT only ends a hang, as in ../kwin/CMakeLists.txt.
+# Needs no compositor. Freed memory is overwritten, or a use of it can go unseen.
+krema_discover_grouped_tests(krema_item_grab_tests
+    PREFIX krema_item_grab_tests
+    PROPERTIES TIMEOUT 600 ENVIRONMENT_MODIFICATION "MALLOC_PERTURB_=set:85"
+)
+
 # Starts its own dbus-daemon and plays KWin on it, so it needs neither a session nor a compositor.
 if(DBUS_DAEMON_EXECUTABLE)
     krema_discover_grouped_tests(krema_panel_watcher_tests

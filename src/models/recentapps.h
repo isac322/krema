@@ -86,6 +86,8 @@ private:
     };
 
     void watch(QAbstractItemModel *tasks);
+    /// @p tasks reported a change.
+    void onTasksChanged(const QAbstractItemModel *tasks);
     void forget(const QString &launcher);
     /// The names the application of @p task may have in the list.
     [[nodiscard]] QStringList launchersOf(const QModelIndex &task) const;
@@ -105,6 +107,7 @@ private:
     bool m_enabled = false;
     int m_holds = 0;
     bool m_updateHeld = false;
+    bool m_updateQueued = false;
     int m_limit = 3;
     QStringList m_excluded;
     QStringList m_apps; ///< launchers, newest last

@@ -161,7 +161,7 @@ Item {
     property bool _dragging: false
     function dragOut(token, picture, hotSpot) {
         const spot = Qt.point(Math.max(0, Math.min(picture.width, hotSpot.x)), Math.max(0, Math.min(picture.height, hotSpot.y)))
-        picture.grabToImage(result => DockStack.dragOut(token, result.image, spot))
+        DockView.grabItemImage(picture, image => DockStack.dragOut(token, image, spot))
     }
 
     // --- Keyboard ---

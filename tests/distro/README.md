@@ -105,6 +105,12 @@ What it does (each phase prints `[distro] <phase>: <seconds>s`):
    package-manager cache, installing nothing), so the install mostly runs
    the transaction.
 
+   `check-kwin-effect.sh` then fails the run if the package lacks the KWin
+   effect for this distro's KWin, or if a library or symbol that the effect
+   needs is missing. The suite would not notice: krema then draws Acrylic and
+   Liquid Glass itself. The supported KWin versions are read from
+   `CMakeLists.txt`; `fedora-42` is exempt, as in `krema.spec`.
+
    On Slowroll, this install allows dependency downgrades. Its Plasma/KPipeWire
    packages can require an older FFmpeg provider than the upgraded runtime
    image has installed. `zypper install --allow-downgrade` lets the solver

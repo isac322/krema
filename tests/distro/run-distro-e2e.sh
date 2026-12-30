@@ -19,7 +19,8 @@
 #    tests/distro/.cache/packages/<target>/ unless one is already there.
 # 3. Installs the package into that container through the distro package
 #    manager (packages.sh krema: its Requires/Depends must pull in krema's
-#    runtime) and commits it as krema-e2e-distro:<target>.
+#    runtime), checks that it has the KWin effect (check-kwin-effect.sh) and
+#    commits it as krema-e2e-distro:<target>.
 # 4. Runs tests/appium/run-e2e.sh with that image and KREMA_E2E_BINARY, so
 #    the session setup is exactly Tier 2's.
 #
@@ -241,6 +242,14 @@ if [[ "$skip_image" != 1 ]]; then
     rm -f "$install_log"
     echo "[distro] package-install: $(($(now) - t0))s"
 
+    # Rolling targets were upgraded above.
+    versions="$("${docker[@]}" exec -i "$prep_ctr" sh <"$here/pkg/versions.sh")"
+    read -r first_kwin end_kwin < <(
+        sed -n 's/^ *find_package(KWin \([0-9.]*\)\.\.\.<\([0-9.]*\) .*/\1 \2/p' "$repo/CMakeLists.txt") ||
+        { echo "error: no find_package(KWin <first>...<<end>) in CMakeLists.txt" >&2; exit 1; }
+    "${docker[@]}" exec -i "$prep_ctr" sh -s "$target" "${versions% *}" "$first_kwin" "$end_kwin" \
+        <"$here/check-kwin-effect.sh"
+
     if [[ -n "${KREMA_E2E_PASSED:-}" ]]; then
         # What a test can depend on besides tests/appium: what the package is
         # built from, these scripts, and the packages of the system.
@@ -251,9 +260,7 @@ if [[ "$skip_image" != 1 ]]; then
     fi
 
     if [[ "$scope" != full && -n "${KREMA_E2E_PLANNED:-}" ]]; then
-        # The distro may have moved on since its versions were published, and a
-        # rolling one was upgraded above.
-        versions="$("${docker[@]}" exec -i "$prep_ctr" sh <"$here/pkg/versions.sh" || echo unknown)"
+        # The distro may have moved on since its versions were published.
         if [[ "$(sed -E 's/([0-9]+\.[0-9]+)[^ ]*/\1/g' <<<"$versions")" != "$KREMA_E2E_PLANNED" ]]; then
             echo "::warning::$target has KWin and Qt $versions, not $KREMA_E2E_PLANNED: running every test"
             scope=full

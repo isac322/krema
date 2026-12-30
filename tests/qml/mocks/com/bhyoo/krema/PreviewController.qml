@@ -89,8 +89,14 @@ QtObject {
     function followItem() { if (followedIndex >= 0) parentIndex = followedIndex }
     function cancelHide() { _record("cancelHide", arguments) }
     function setPreviewHovered(v) { previewHovered = v }
-    property point reportedPointer
-    function setContentSize(w, h, pointer) { contentWidth = w; contentHeight = h; reportedPointer = pointer }
+    function setContentSize(w, h, along, up) {
+        contentWidth = w
+        contentHeight = h
+        if (!previewHovered) return
+        if (DockView.isVertical) contentY = along
+        else contentX = along
+        lift = up
+    }
     function startPreviewKeyboardNav() { _record("startPreviewKeyboardNav", arguments); previewKeyboardActive = true; focusedThumbnailIndex = 0 }
     function endPreviewKeyboardNav() { _record("endPreviewKeyboardNav", arguments); previewKeyboardActive = false }
     function navigatePreviewThumbnail(d) { _record("navigatePreviewThumbnail", arguments) }

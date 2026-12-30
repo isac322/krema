@@ -135,11 +135,11 @@ public:
     /// the hold; QML re-shows the preview through its normal hover pipeline.
     void setHeld(bool held);
 
-    /// Update the content size from QML (after layout). @p pointer is where the
-    /// pointer rests on the popup (surface-local): a popup that shrinks around
-    /// it, as when one of its windows is closed, stays under it and keeps the
-    /// room it gave up until the pointer leaves.
-    Q_INVOKABLE void setContentSize(qreal width, qreal height, const QPointF &pointer = {});
+    /// Update the content size from QML (after layout). While the pointer is on
+    /// the popup, @p along (contentX or contentY) and @p lift are where it goes
+    /// so that the window under the pointer stays there, and the popup keeps
+    /// the room it gave up until the pointer leaves.
+    Q_INVOKABLE void setContentSize(qreal width, qreal height, qreal along, qreal lift);
 
     /// Where the popup's panel is drawn at the moment, for the blurred region;
     /// empty for none.
@@ -206,6 +206,7 @@ private:
     void doHide();
 
     /// Get the model index for the currently focused thumbnail.
+    void focusThumbnail(int index);
     /// The windows in the popup, in its order.
     [[nodiscard]] QList<QModelIndex> shownWindows() const;
     [[nodiscard]] QModelIndex focusedThumbnailModelIndex() const;
@@ -247,6 +248,7 @@ private:
     // Preview keyboard navigation state
     bool m_previewKeyboardActive = false;
     int m_focusedThumbnailIndex = -1;
+    QString m_focusedWindow;
 
     QTimer m_hideTimer;
 };

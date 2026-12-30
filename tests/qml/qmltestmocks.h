@@ -55,6 +55,7 @@ public:
         IsOnAllVirtualDesktops,
         ChatUnreadState,
         ChatMentionCount,
+        Geometry,
     };
     Q_ENUM(AdditionalRoles)
 };

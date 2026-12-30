@@ -220,9 +220,14 @@ def test_prev004_delete_key_closes_focused_thumbnail_window(krema: Krema, apps: 
 
     ordered = pv.thumb_titles(krema)
     wait_until(lambda: focused_thumb() == ordered[1], message=lambda: f"second thumbnail focused (focused: {focused_thumb()})")
+
+    # The focus stays on its window when another one closes.
+    apps.close(next(w for w in apps.open_windows if w.title == ordered[0]))
+    wait_until(lambda: len(krema.thumbnails()) == 2, message="two thumbnails")
+    assert focused_thumb() == ordered[1]
     inp.key("Delete")
 
-    remaining = set(ordered) - {ordered[1]}
+    remaining = {ordered[2]}
     wait_until(lambda: _app_window_titles() == remaining, message=lambda: f"{ordered[1]!r} to close (windows: {_app_window_titles()})")
     wait_until(lambda: set(pv.thumb_titles(krema)) == remaining, message=lambda: f"thumbnail removed ({pv.thumb_titles(krema)})")
     assert krema.preview_visible(), "preview must stay open while windows remain"

@@ -452,19 +452,35 @@ Item {
             compare(popup.presence, 1)
         }
 
-        // The controller keeps a shrinking popup under the pointer.
-        function test_sizeIsReportedWithThePointer() {
+        // Whichever window goes, a click at the same spot closes the next one.
+        function test_nextCloseButtonComesToThePointer_data() {
+            const rows = []
+            for (const look of [0, 1])
+                for (const edge of [0, 1, 2, 3])
+                    for (const place of [0, 1, 2])
+                        rows.push({ tag: `look ${look} edge ${edge} window ${place}`, look: look, edge: edge, place: place })
+            return rows
+        }
+        function test_nextCloseButtonComesToThePointer(data) {
+            DockSettings.previewStyle = data.look
+            DockSettings.previewWindowMotion = 2
+            DockView.edge = data.edge
+            const sizes = [Qt.rect(0, 0, 1600, 900), Qt.rect(0, 0, 500, 900), Qt.rect(0, 0, 900, 900)]
+            const row = DockModel.tasksModel.addTask({ display: "App", IsWindow: true, WinIdList: ["a-0", "a-1", "a-2"] })
+            sizes.forEach((size, i) => DockModel.tasksModel.addChildTask(row, { display: "App", WinIdList: ["a-" + i], Geometry: size }))
             const popup = makePopup()
-            show(1, "Konsole")
-            waitThumbs(popup, 3)
-            const c = container(popup)
-            const x = c.x + c.width - 30
-            mouseMove(popup, x, c.y + c.height / 2)
+            if (DockView.isVertical) PreviewController.contentY = 60
+            else PreviewController.contentX = 60
+            show(row, "App")
+            const closing = waitThumbs(popup, 3)[data.place]
+            const spot = closing.mapToItem(popup, closing.closeSpot())
+            mouseMove(popup, spot.x, spot.y)
             tryCompare(PreviewController, "previewHovered", true)
-            DockModel.tasksModel.removeChildTask(1, 2)
-            waitThumbs(popup, 2)
-            fuzzyCompare(PreviewController.reportedPointer.x, x, 1)
-            mouseMove(stage, -1, -1)
+            DockModel.tasksModel.removeChildTask(row, data.place)
+            const next = waitThumbs(popup, 2)[Math.min(data.place, 1)]
+            const now = next.mapToItem(popup, next.closeSpot())
+            fuzzyCompare(now.x, spot.x, 1)
+            fuzzyCompare(now.y, spot.y, 1)
         }
 
         function test_incrementalUpdatePreservesDelegates() {

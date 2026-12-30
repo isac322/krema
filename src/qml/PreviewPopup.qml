@@ -182,6 +182,13 @@ Item {
         }
 
         // A window that is gone leaves, and stands behind the others meanwhile.
+        // The window under the pointer stays there. If it was closed, the next
+        // one comes with its close button to where that of the closed one was.
+        const held = popup.windowUnderPointer()
+        const heldId = childWindowModel.get(held)?.winId
+        const spot = held < 0 ? null : popup.closeSpot(held)
+        _rebuilding = true
+
         const animated = gliding && windowMotion !== Motion.NONE && pace > 0 && childWindowModel.count > 0
         for (let i = childWindowModel.count - 1; i >= 0; --i) {
             const window = childWindowModel.get(i)
@@ -209,6 +216,10 @@ Item {
 
         if (shapes.length !== windowShapes.length || shapes.some((shape, i) => shape !== windowShapes[i]))
             windowShapes = shapes
+
+        _rebuilding = false
+        const same = entries.findIndex(entry => entry.winId === heldId)
+        popup.reportSize(spot, same < 0 ? Math.min(held, entries.length - 1) : same)
 
         // Retry screencast for delegates where KWin hadn't registered the window yet.
         // Called on each KDE model event (dataChanged, rowsInserted, etc.),
@@ -330,6 +341,7 @@ Item {
     /// The window that was chosen, until the popup is gone.
     property string chosen: ""
     property bool _arriving: false
+    property bool _rebuilding: false
 
     onOnScreenChanged: {
         if (!onScreen) {
@@ -480,10 +492,46 @@ Item {
             + (root.mediaShown ? mediaGap + mediaLoader.implicitHeight + (arrangement.panel && hasWindows ? 1 : 2) * mediaPad : 0)
 
         // Report size to controller for input region + positioning
-        onTargetWidthChanged: _reportSize()
-        onTargetHeightChanged: _reportSize()
-        function _reportSize() {
-            PreviewController.setContentSize(targetWidth, targetHeight, surfaceHover.point.position)
+        onTargetWidthChanged: reportSize(null, -1)
+        onTargetHeightChanged: reportSize(null, -1)
+        /// With a \a spot, the popup goes to where the close button of the
+        /// window at \a row is there.
+        function reportSize(spot, row) {
+            if (root._rebuilding) return
+            let along = DockView.isVertical ? PreviewController.contentY : PreviewController.contentX
+            let lift = PreviewController.lift
+            if (spot && row >= 0) {
+                const now = closeSpot(row)
+                const x = spot.x - now.x
+                const y = spot.y - now.y
+                along += DockView.isVertical ? y : x
+                lift += DockView.edge === 0 ? y : DockView.edge === 2 ? x
+                    : DockView.edge === 1 ? PreviewController.contentHeight - targetHeight - y
+                    : PreviewController.contentWidth - targetWidth - x
+            }
+            PreviewController.setContentSize(targetWidth, targetHeight, along, lift)
+        }
+
+        // Both in the popup at rest, not where it glides at the moment.
+        readonly property real rowX: pad + Math.round((targetWidth - 2 * pad - arrangement.width) / 2)
+        function closeSpot(row) {
+            const thumbnail = thumbnailRepeater.itemAt(row)
+            const spot = thumbnail.closeSpot()
+            return Qt.point(rowX + thumbnail.cell.x + spot.x, pad + thumbnail.cell.y - windowArea.contentY + spot.y)
+        }
+        function windowUnderPointer() {
+            if (!surfaceHover.hovered) return -1
+            const pointer = surfaceHover.point.position
+            const inset = room + PreviewController.lift
+            const x = pointer.x - (DockView.edge === 2 ? inset
+                : DockView.edge === 3 ? root.width - inset - PreviewController.contentWidth : PreviewController.contentX)
+            const y = pointer.y - (DockView.edge === 0 ? inset
+                : DockView.edge === 1 ? root.height - inset - PreviewController.contentHeight : PreviewController.contentY)
+            return arrangement.cells.findIndex((cell, row) => {
+                const left = x - rowX - cell.x
+                const top = y - pad + windowArea.contentY - cell.y
+                return left >= 0 && left < cell.width && top >= 0 && top < cell.height && row < childWindowModel.count
+            })
         }
 
         /// Between the surface's edge at the dock and the popup.

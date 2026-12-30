@@ -16,6 +16,7 @@
 #include <KWindowEffects>
 #include <LayerShellQt/Window>
 
+#include <algorithm>
 #include <cmath>
 
 #include <QAbstractItemModel>
@@ -34,6 +35,11 @@ namespace
 {
 /// The reach of PreviewShadow.qml.
 constexpr int kShadowRoom = 20;
+
+QString windowId(const QModelIndex &index)
+{
+    return index.data(tasks::roles().WinIdList).toList().value(0).toString();
+}
 }
 
 PreviewController::PreviewController(DockModel *model, DockView *dockView, KremaSettings *settings, QObject *parent)
@@ -304,6 +310,13 @@ void PreviewController::followItem()
         m_parentIndex = row;
         Q_EMIT parentIndexChanged();
     }
+    if (m_previewKeyboardActive) {
+        // The focus stays on its window. One that was closed leaves it to the next.
+        const auto windows = shownWindows();
+        const auto focused = std::ranges::find(windows, m_focusedWindow, windowId);
+        const int last = std::max(0, static_cast<int>(windows.size()) - 1);
+        focusThumbnail(focused != windows.end() ? static_cast<int>(focused - windows.begin()) : std::min(m_focusedThumbnailIndex, last));
+    }
 }
 
 void PreviewController::hidePreview()
@@ -360,14 +373,14 @@ bool PreviewController::isVertical() const
     return edge == DockPlatform::Edge::Left || edge == DockPlatform::Edge::Right;
 }
 
-void PreviewController::setContentSize(qreal width, qreal height, const QPointF &pointer)
+void PreviewController::setContentSize(qreal width, qreal height, qreal along, qreal lift)
 {
     const bool vertical = isVertical();
-    const qreal oldLength = vertical ? m_contentHeight : m_contentWidth;
-    const qreal oldDepth = vertical ? m_contentWidth : m_contentHeight;
-    const QRectF covered(vertical ? m_contentY : m_contentX, 0, oldLength, m_lift + oldDepth);
+    qreal &start = vertical ? m_contentY : m_contentX;
+    const QRectF covered(start, 0, vertical ? m_contentHeight : m_contentWidth, m_lift + (vertical ? m_contentWidth : m_contentHeight));
+    const bool held = m_visible && m_previewHovered;
 
-    bool changed = false;
+    bool changed = held && (along != start || lift != m_lift);
     if (!qFuzzyCompare(m_contentWidth, width)) {
         m_contentWidth = width;
         changed = true;
@@ -377,27 +390,10 @@ void PreviewController::setContentSize(qreal width, qreal height, const QPointF 
         changed = true;
     }
     if (changed) {
-        if (m_visible && m_previewHovered) {
+        if (held) {
             m_occupied = m_occupied.united(covered);
-            // The windows behind a closed one move up to the pointer. Behind
-            // the last one there are none: the ones before it do.
-            const qreal length = vertical ? height : width;
-            if ((vertical ? pointer.y() : pointer.x()) > covered.x() + length) {
-                (vertical ? m_contentY : m_contentX) += oldLength - length;
-            }
-            // The same away from the dock, where the popup leaves its place
-            // only for a list or if the pointer would be off it.
-            const qreal depth = vertical ? width : height;
-            const auto edge = m_dockView->platform()->edge();
-            const bool startsAtDock = edge == DockPlatform::Edge::Top || edge == DockPlatform::Edge::Left;
-            const qreal across = (vertical ? pointer.x() : pointer.y()) - kShadowRoom;
-            const qreal distance = startsAtDock ? across : (vertical ? m_previewView->width() : m_previewView->height()) - 2 * kShadowRoom - across;
-            const qreal lifted = m_lift + oldDepth - depth;
-            if (distance > m_lift + depth || (m_listed && !startsAtDock && distance >= lifted)) {
-                m_lift = lifted;
-            }
-            // One that grows again needs the room for itself.
-            m_lift = std::max(0.0, std::min(m_lift, m_maxContentDepth - depth));
+            start = along;
+            m_lift = std::max(0.0, std::min(lift, m_maxContentDepth - (vertical ? width : height)));
         }
 
         // The popup reports its laid-out extent after QML completes the
@@ -498,9 +494,18 @@ void PreviewController::startPreviewKeyboardNav()
         return;
     }
     m_previewKeyboardActive = true;
-    m_focusedThumbnailIndex = 0;
+    m_focusedThumbnailIndex = -1;
+    focusThumbnail(0);
     Q_EMIT previewKeyboardActiveChanged();
-    Q_EMIT focusedThumbnailIndexChanged();
+}
+
+void PreviewController::focusThumbnail(int index)
+{
+    m_focusedWindow = windowId(shownWindows().value(index));
+    if (index != m_focusedThumbnailIndex) {
+        m_focusedThumbnailIndex = index;
+        Q_EMIT focusedThumbnailIndexChanged();
+    }
 }
 
 void PreviewController::endPreviewKeyboardNav()
@@ -523,12 +528,7 @@ void PreviewController::navigatePreviewThumbnail(int delta)
     if (count == 0) {
         return;
     }
-    int newIndex = m_focusedThumbnailIndex + delta;
-    newIndex = qBound(0, newIndex, count - 1);
-    if (newIndex != m_focusedThumbnailIndex) {
-        m_focusedThumbnailIndex = newIndex;
-        Q_EMIT focusedThumbnailIndexChanged();
-    }
+    focusThumbnail(qBound(0, m_focusedThumbnailIndex + delta, count - 1));
 }
 
 void PreviewController::activatePreviewThumbnail()
@@ -553,8 +553,7 @@ void PreviewController::closePreviewThumbnail()
     // Adjust focus index if needed
     const int count = previewThumbnailCount();
     if (m_focusedThumbnailIndex >= count - 1) {
-        m_focusedThumbnailIndex = qMax(0, count - 2);
-        Q_EMIT focusedThumbnailIndexChanged();
+        focusThumbnail(qMax(0, count - 2));
     }
 }
 
@@ -566,7 +565,7 @@ QList<QModelIndex> PreviewController::shownWindows() const
     }
     // The popup leaves out a window as long as KWin has not told its id.
     const auto add = [&windows](const QModelIndex &index) {
-        if (!index.data(tasks::roles().WinIdList).toList().value(0).toString().isEmpty()) {
+        if (!windowId(index).isEmpty()) {
             windows.append(index);
         }
     };

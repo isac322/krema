@@ -119,6 +119,11 @@ Item {
         }
     }
 
+    /// Middle of the close button.
+    function closeSpot() {
+        return closeButton.mapToItem(root, closeButton.width / 2, closeButton.height / 2)
+    }
+
     // Retry screencast when nodeId is 0 (KWin hadn't registered the window yet).
     // Called from PreviewPopup.rebuildChildModel() on each KDE model event.
     function retryScreencast() {

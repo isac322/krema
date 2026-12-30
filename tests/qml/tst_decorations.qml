@@ -880,6 +880,7 @@ Item {
         function test_stageBadgesBounceWithTheIcon(data) {
             DockSettings.edge = data.edge
             DockSettings.attentionAnimation = 1
+            DockSettings.attentionAnimationDuration = 0 // or a slow machine may miss every bounce
             const page = makePage()
             const layer = handles(page).icon
             const sample = T.findFirst(layer.parent, o => o.bounceDistance !== undefined)

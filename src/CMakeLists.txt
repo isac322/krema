@@ -8,6 +8,10 @@ kconfig_add_kcfg_files(KREMA_KCFG_SRCS GENERATE_MOC config/krema.kcfgc)
 add_library(krema_lib STATIC
     app/application.cpp
     app/application.h
+    app/applanguage.h
+    app/applanguage.cpp
+    app/restart.h
+    app/restart.cpp
 
     platform/dockplatform.h
     platform/dragfiles.h

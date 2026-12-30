@@ -66,7 +66,7 @@ def test_mouse021_minimized_windows_come_and_go(krema: Krema, apps: TestWindows)
 
 
 @pytest.mark.kremarc({**CONFIG, "ShowMinimizedWindows": False})
-def test_set042_minimized_windows_card(krema: Krema, apps: TestWindows) -> None:
+def test_set043_minimized_windows_card(krema: Krema, apps: TestWindows) -> None:
     window = apps.open("Notes")
     minimize(krema, window)
     assert "Notes" not in items(krema)

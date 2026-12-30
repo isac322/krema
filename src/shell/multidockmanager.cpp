@@ -208,6 +208,11 @@ void MultiDockManager::showSettings()
     m_settingsWindow->show();
 }
 
+void MultiDockManager::showSettingsPage(const QString &page)
+{
+    m_settingsWindow->show(page);
+}
+
 DockShell *MultiDockManager::primaryShell() const
 {
     auto *primary = OutputOrderMonitor::instance()->primaryScreen();

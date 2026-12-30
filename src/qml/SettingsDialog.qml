@@ -339,8 +339,8 @@ Kirigami.AbstractApplicationWindow {
             tile: "gray",
             settings: [
                 { name: i18nc("@title:group people", "Credits"), keys: [], words: [i18nc("search keywords", "authors, translators, developers")] },
-                { name: i18nc("@title:group the language of the app", "Translation"), keys: [],
-                    words: [i18nc("search keywords", "language, locale, translate, correction")] },
+                { name: i18nc("@label:listbox", "Language of Krema"), keys: ["Language"],
+                    words: [i18nc("search keywords", "translation, locale, translate, correction")] },
                 { name: i18n("KDE"), keys: [], words: [i18nc("@action:button", "Get Involved")] },
                 { name: i18n("License"), keys: [], words: [i18n("Krema"), i18nc("search keywords", "version, homepage, report bug, help")] }
             ]

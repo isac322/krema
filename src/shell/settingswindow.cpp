@@ -3,6 +3,8 @@
 
 #include "settingswindow.h"
 
+#include "app/applanguage.h"
+#include "app/restart.h"
 #include "config/screensettings.h"
 #include "krema.h"
 #include "materialbackdrop.h"
@@ -849,6 +851,34 @@ void SettingsWindow::updateZoomOverrides()
     }
 }
 
+QVariantList SettingsWindow::languages() const
+{
+    QVariantList languages;
+    for (const AppLanguage::Translation &translation : AppLanguage::available()) {
+        languages.append(QVariantMap{
+            {QStringLiteral("code"), translation.code},
+            {QStringLiteral("name"), translation.name},
+            {QStringLiteral("level"), translation.level},
+        });
+    }
+    return languages;
+}
+
+QString SettingsWindow::chosenLanguage() const
+{
+    return AppLanguage::chosen();
+}
+
+QString SettingsWindow::currentLanguage() const
+{
+    return AppLanguage::current();
+}
+
+void SettingsWindow::restartKrema(const QString &page)
+{
+    Restart::request(page);
+}
+
 bool SettingsWindow::isStyleAvailable(int styleType) const
 {
     return krema::isStyleAvailable(static_cast<BackgroundStyleType>(styleType));
@@ -1088,6 +1118,7 @@ QQuickWindow *SettingsWindow::createWindow(const QString &defaultModule)
         return nullptr;
     }
 
+    AppLanguage::applyToKirigami();
     QObject *object = m_component->createWithInitialProperties({{QStringLiteral("defaultModule"), defaultModule}});
     if (!object) {
         qCWarning(lcSettingsWindow) << "Failed to create SettingsDialog.qml:" << m_component->errorString();

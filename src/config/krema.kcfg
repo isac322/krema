@@ -594,5 +594,9 @@
       <min>0</min>
       <max>100</max>
     </entry>
+    <entry name="Language" type="String">
+      <label>Language of Krema as in po/, such as "de" or "en_US" for English; empty follows Plasma. Read when Krema starts</label>
+      <default></default>
+    </entry>
   </group>
 </kcfg>

@@ -1,6 +1,6 @@
 # Translations
 
-Krema uses [KI18n](https://api.kde.org/ki18n-index.html), KDE's translation framework. The language follows **System Settings > Region & Language**. A text without a translation is shown in English.
+Krema uses [KI18n](https://api.kde.org/ki18n-index.html), KDE's translation framework. The language follows **System Settings > Region & Language**, unless another one is chosen in Krema's **Settings > About**. A text without a translation is shown in English.
 
 - `krema.pot`: every text of Krema, extracted from the source.
 - `<language>/krema.po`: the translation, for example `ko/krema.po` or `pt_BR/krema.po`.
@@ -18,15 +18,19 @@ Each translation states how well it is checked. **Settings > About** shows it to
 
 The level is the translation of the message `source` in the `.po` file (its context starts with "NOT SHOWN, level of this translation"). Raise it to `reviewed` in the pull request in which you, as a native speaker, have checked the whole file, and change the row in the main README with it.
 
+## Check a translation
+
+Native speakers are very welcome: the `machine` translations wait for someone who reads them with a trained ear.
+
+1. Choose the language in **Settings > About** and restart Krema with the button there.
+2. Go through the pages of Settings, the right-click menus and the previews of the dock.
+3. Correct what reads wrong as described below, or [open an issue](https://github.com/isac322/krema/issues/new?template=translation.yml) with your corrections. If nothing is wrong, say that too.
+
 ## Correct a translation
 
-Edit `<language>/krema.po` with [Lokalize](https://apps.kde.org/lokalize/), [Poedit](https://poedit.net/) or a text editor and open a pull request. If you would rather not touch the file, [open an issue](https://github.com/isac322/krema/issues/new) with the text and your suggestion.
+Edit `<language>/krema.po` with [Lokalize](https://apps.kde.org/lokalize/), [Poedit](https://poedit.net/) or a text editor and open a pull request. If you would rather not touch the file, [open an issue](https://github.com/isac322/krema/issues/new?template=translation.yml) with the text and your suggestion.
 
-To see your change, build and install Krema and start it in your language:
-
-```sh
-LANGUAGE=de krema
-```
+To see your change, build and install Krema and choose the language in **Settings > About**.
 
 ## Add a language
 

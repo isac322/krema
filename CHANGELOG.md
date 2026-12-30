@@ -26,9 +26,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - The right-click menu of an app with several windows lists them, to switch to one (#169)
 - The right-click menu of an app that plays sound can mute it, as long as the speaker badge or the media controls of previews are on (#169)
 - Added folders and files to the dock: hold one over the end of your apps until "Keep in Dock" shows, or add it on the Dock Items page of Settings. A folder opens as a fan, a grid or a list with previews, takes files you drop on it, and lets you drag files out. Packagers: the previews need `kio-extras` at runtime (#169)
+- Window previews have a new look, and you choose it in Settings > Window Previews. **Cards** shows the icon and title above each window and is the default; **Floating windows** shows nothing but the windows, with the title under the pointer. An app with more than six windows opens as a list of titles.
+- Added animations for window previews: **Slide** (the default), **Grow**, **Fade** or **None**. **Fine-tune the animation** sets each moment on its own, that is opening and closing, moving to another app, a window that opens or closes, and choosing a window, and how fast it all goes.
 
 ### Changed
 
+- Previews follow the shape of each window, are easier to read, and are a little larger: 240 px wide by default instead of 200. A size you set yourself stays.
 - Dragging the handles in Settings is smoother, because they no longer wait for the disk at every step. On Size & Zoom, a mouse with a high polling rate no longer slows them down either.
 - The Transparent material shows only the icons now, without the shadow of a panel that is not there. If you use it with the light on, that shadow is gone after the update; lift the icons in Settings > Light & Shadow to give them shadows of their own. A border you turned on stays, but casts no shadow. Another material brings the panel's shadow back at the height you had set.
 - **Acrylic** now looks like the Acrylic of Windows 11: near white with a light color scheme, dark grey with a dark one, instead of the color of the Plasma panel. Its blur is that of Windows too, whatever strength you set for the blur of KWin; Match Plasma still follows that setting. **Blur** in the same place takes it down to clear. Both need KWin 6.6 or newer, an older one gives Acrylic the blur of KWin. It lets 40 % of what is behind through by default. To make it as opaque as the menus of Windows, set **Settings > Look > Opacity** to 85 % (light) or 96 % (dark). With the accent color as the panel color, the tint stays as it is
@@ -41,6 +44,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Fixed the preview disappearing when you closed one of several windows in it. The next window now takes the place of the closed one, so you can close several without moving the pointer.
 - Fixed Undo in Settings taking back two quick drags or clicks at once
 - Fixed a thin dark line along the edge of a translucent panel, and a light one in the corners of a panel with a border, where the shadow of the panel begins
 - The dock in the settings previews now looks like the real one: it blurs the wallpaper as strongly as the dock blurs what is behind it, with the same richer colors, and casts the shadow of its panel. Before, much more of the wallpaper showed through in the preview than in the dock.

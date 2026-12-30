@@ -73,15 +73,36 @@ core_gdb() {
         -iex "set debug-file-directory $debug/usr/lib/debug" "$@" 2>&1 || true
 }
 
+# fault <signal> <root> <debug> <program> <core>: the address that the crash
+# accessed, whether it was mapped, the instruction and the registers.
+fault() {
+    local signal="$1" root="$2" debug="$3" text address code start size flags where="in no mapping"
+    # shellcheck disable=SC2016 # variables of gdb
+    text="$(core_gdb 120 "$root" "$debug" -iex 'set debuginfod enabled off' -ex 'echo fault:\n' \
+        -ex 'printf "%d %#lx\n", $_siginfo.si_code, $_siginfo._sifields._sigfault.si_addr' \
+        -ex 'x/i $pc' -ex 'info registers' "$4" "$5" | sed '1,/^fault:$/d')"
+    read -r code address <<<"$text"
+    # Another process or abort() sends a signal without an address.
+    if [[ "$signal" =~ ^SIG(SEGV|BUS)$ && "$code" =~ ^[1-9] && "$address" =~ ^0x[0-9a-f]+$ ]]; then
+        # Unlike `info proc mappings`, these also have the memory of no file.
+        while read -r start size flags; do
+            ((address - start >= 0 && address - start < size)) || continue
+            where="in the mapping $start, size $size, flags $flags"
+        done < <(readelf -lW "$5" | awk '$1 == "LOAD" { print $3, $6, $7 $8 $9 }' | sed 's/0x[0-9a-f]*$//')
+        echo "Fault address $address, si_code $code: $where"
+    fi
+    sed 1d <<<"$text"
+}
+
 # pack <file> <root> <debug> <list>: the files of <root> in <list>, and the debug
 # info of krema and of what gdb has downloaded.
 pack() {
     local file="$1" root="$2" debug="$3" list="$4" dir id
     dir="$(mktemp -d)"
     mkdir -p "$dir"/crash-files/{root,debug}
-    # The software renderer is half of all libraries. A missing file is no reason
-    # to lose the others.
-    grep -vE '/lib(LLVM|gallium)[^/]*$' "$list" | sort -u | sudo tar -C "$root" -chf - -T - |
+    # LLVM is a third of all libraries. A missing file is no reason to lose the
+    # others.
+    grep -vE '/libLLVM[^/]*$' "$list" | sort -u | sudo tar -C "$root" -chf - -T - |
         tar -C "$dir/crash-files/root" -xf - || true
     cp -R "$debug/usr/lib/debug/." "$dir/crash-files/debug"
     while read -r id; do
@@ -93,7 +114,7 @@ pack() {
 }
 
 report() {
-    local out="$1" root="$2" debug="$3" dir name signal log file stack detailed files n=0
+    local out="$1" root="$2" debug="$3" dir name signal log file stack detailed access files n=0
     local -a kept libs qml
     shopt -s nullglob
     kept=("$cores"/*/core)
@@ -124,18 +145,26 @@ report() {
         [[ "$detailed" != *complete ]] || stack="${detailed%complete}"
         # The last frame that gdb prints on its own comes before the stack.
         stack="$(awk '/^#0 / { text = "" } { text = text $0 "\n" } END { printf "%s", text }' <<<"$stack")"
+        access="$(fault "$signal" "$root" "$debug" "$root/usr/bin/$name" "$dir/core")"
         {
             echo "$name crashed with $signal, log: $log"
             echo
             echo "$stack"
             echo
+            echo "$access"
+            echo
             echo "All threads, without the debug info of the distro:"
             core_gdb 120 "$root" "$debug" -iex 'set debuginfod enabled off' \
                 -ex 'thread apply all bt 40' "$root/usr/bin/$name" "$dir/core" |
                 sed '/file-backed mapping note processing$/d' | cat -s
+            echo
+            echo "Mappings of files:"
+            core_gdb 120 "$root" "$debug" -iex 'set debuginfod enabled off' \
+                -ex 'info proc mappings' "$root/usr/bin/$name" "$dir/core" | sed '1,/^Mapped address spaces/d'
         } >"$file"
         echo "[distro] $name crashed with $signal, log: $log, all threads: $file"
         echo "$stack"
+        echo "$access"
         if [[ "$name" == krema ]]; then
             # A core holds the memory and the environment of the process, and
             # anyone can download the artifacts. Krema gets no secret:

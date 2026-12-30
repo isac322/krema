@@ -30,6 +30,10 @@ if [ "${1:-}" = "--inner" ]; then
     : >"$KREMA_E2E_STATE/inner-started"
     # Clients (krema, fixtures) render with llvmpipe, like kwin --virtual.
     export LIBGL_ALWAYS_SOFTWARE=1
+    # The icon theme of Plasma, which nothing else sets here. Qt would take
+    # hicolor and look for every icon in the copy inside KIconThemes first,
+    # some hundred paths and 4 ms on a fast CPU.
+    export QT_QPA_SYSTEM_ICON_THEME=breeze
     # Like Plasma, which starts kactivitymanagerd as a session service
     # (plasma-kactivitymanagerd.service, with the session's environment), run
     # it inside the kwin session when it is installed (Tier 3: krema's

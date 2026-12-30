@@ -86,7 +86,7 @@ ColumnLayout {
         icon.name: root.media.muted ? "audio-volume-muted-symbolic"
             : root.media.volume < 34 ? "audio-volume-low-symbolic"
             : root.media.volume < 67 ? "audio-volume-medium-symbolic" : "audio-volume-high-symbolic"
-        text: root.media.muted ? i18n("Unmute application") : i18n("Mute application")
+        text: root.media.muted ? i18nc("@action:button sound of an app", "Unmute application") : i18nc("@action:button sound of an app", "Mute application")
         Accessible.description: i18nc("@info:status volume in percent", "Volume %1%", root.media.volume)
         onClicked: root.media.toggleMute()
 
@@ -256,7 +256,7 @@ ColumnLayout {
                 Layout.fillHeight: true
                 icon.width: Kirigami.Units.iconSizes.small
                 icon.height: Kirigami.Units.iconSizes.small
-                text: i18n("Previous player")
+                text: i18nc("@action:button media player", "Previous player")
                 onClicked: root.media.cyclePlayer(-1)
             }
             MediaLabel {
@@ -270,7 +270,7 @@ ColumnLayout {
                 Layout.fillHeight: true
                 icon.width: Kirigami.Units.iconSizes.small
                 icon.height: Kirigami.Units.iconSizes.small
-                text: i18n("Next player")
+                text: i18nc("@action:button media player", "Next player")
                 onClicked: root.media.cyclePlayer(1)
             }
         }
@@ -355,7 +355,7 @@ ColumnLayout {
                 visible: root.media.canGoPrevious || root.media.canGoNext
                 enabled: root.media.canGoPrevious
                 icon.name: "media-skip-backward-symbolic"
-                text: i18n("Previous track")
+                text: i18nc("@action:button media player", "Previous track")
                 onActivated: root.media.previous()
             }
             PlayerButton {
@@ -371,7 +371,7 @@ ColumnLayout {
                 icon.name: root.media.playing ? "media-playback-pause-symbolic" : "media-playback-start-symbolic"
                 icon.width: Kirigami.Units.iconSizes.medium
                 icon.height: Kirigami.Units.iconSizes.medium
-                text: root.media.playing ? i18n("Pause") : i18n("Play")
+                text: root.media.playing ? i18nc("@action:button media player", "Pause") : i18nc("@action:button media player", "Play")
                 onActivated: root.media.playPause()
             }
             PlayerButton {
@@ -386,7 +386,7 @@ ColumnLayout {
                 visible: root.media.canGoPrevious || root.media.canGoNext
                 enabled: root.media.canGoNext
                 icon.name: "media-skip-forward-symbolic"
-                text: i18n("Next track")
+                text: i18nc("@action:button media player", "Next track")
                 onActivated: root.media.next()
             }
         }

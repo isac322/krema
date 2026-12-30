@@ -273,7 +273,7 @@ QQC2.Page {
                     id: undoButton
                     visible: page.settingKeys.length > 0
                     enabled: SettingsWindow.canUndo
-                    text: i18n("Undo")
+                    text: i18nc("@action:button", "Undo")
                     icon.name: "edit-undo-symbolic"
                     hoverText: {
                         const title = page._titleOfKeys(SettingsWindow.undoKeys)
@@ -285,7 +285,7 @@ QQC2.Page {
                 HeaderButton {
                     visible: page.settingKeys.length > 0
                     enabled: SettingsWindow.canRedo
-                    text: i18n("Redo")
+                    text: i18nc("@action:button", "Redo")
                     icon.name: "edit-redo-symbolic"
                     hoverText: {
                         const title = page._titleOfKeys(SettingsWindow.redoKeys)
@@ -303,7 +303,7 @@ QQC2.Page {
                     visible: page.settingKeys.length > 0
                     // The revision is read to evaluate this again after a change.
                     enabled: page._settingsRevision >= 0 && !SettingsWindow.isDefault(page.settingKeys)
-                    Accessible.name: i18n("Restore Defaults")
+                    Accessible.name: i18nc("@action:button", "Restore Defaults")
                     hoverText: i18nc("@info:tooltip", "Restore this page's defaults")
                     onClicked: SettingsWindow.restoreDefaults(page.settingKeys)
 

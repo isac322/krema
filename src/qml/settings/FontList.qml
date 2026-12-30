@@ -37,7 +37,7 @@ QQC2.Popup {
         model: root.visible ? Qt.fontFamilies().filter(family => family.length <= 64 && !/[;=]/.test(family)) : []
         QQC2.ScrollBar.vertical: QuietScrollBar {}
         Accessible.role: Accessible.List
-        Accessible.name: i18n("Font")
+        Accessible.name: i18nc("@label typeface", "Font")
 
         Keys.onReturnPressed: choose(currentIndex)
         Keys.onEnterPressed: choose(currentIndex)

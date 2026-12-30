@@ -29,13 +29,13 @@ SettingsGroup {
     readonly property var _palette: ["#e93a40", "#f67400", { color: "#fdbc4b", name: i18nc("@item color", "Yellow") }, "#27ae60", "#1d99f3", "#9b59b6", "#31363b", "#fcfcfc"]
 
     readonly property var _styles: [
-        { value: Decoration.Dots, text: i18n("Dots"), about: i18n("One per window, up to three") },
-        { value: Decoration.Bar, text: i18n("Bar"), about: i18n("Fills up") },
-        { value: Decoration.Number, text: i18n("Number"),
+        { value: Decoration.Dots, text: i18nc("@option:radio style of a badge", "Dots"), about: i18n("One per window, up to three") },
+        { value: Decoration.Bar, text: i18nc("@option:radio style of a badge", "Bar"), about: i18nc("@info style of a badge: the bar fills", "Fills up") },
+        { value: Decoration.Number, text: i18nc("@option:radio style of a badge", "Number"),
           about: kind === Decoration.Windows ? i18n("Counts every window") : kind === Decoration.Progress ? i18n("Percent done") : "" },
-        { value: Decoration.Dot, text: i18n("Dot"), about: i18n("Without the count") },
-        { value: Decoration.Icon, text: i18n("Icon"), about: i18n("Whatever the app reports") },
-        { value: Decoration.Urgent, text: i18n("Only when urgent"), about: i18n("When the app calls for you") }
+        { value: Decoration.Dot, text: i18nc("@option:radio style of a badge", "Dot"), about: i18nc("@info style of a badge: a dot", "Without the count") },
+        { value: Decoration.Icon, text: i18nc("@option:radio style of a badge", "Icon"), about: i18n("Whatever the app reports") },
+        { value: Decoration.Urgent, text: i18nc("@option:radio style of a badge", "Only when urgent"), about: i18n("When the app calls for you") }
     ].filter(option => decoration.allowsStyle(option.value))
 
     // By itself: `decoration.style` notifies of every change, and new cards
@@ -163,9 +163,9 @@ SettingsGroup {
         Layout.fillWidth: true
         spacing: Kirigami.Units.smallSpacing
 
-        Caption { text: i18n("Background") }
+        Caption { text: i18nc("@label shape behind a badge, noun", "Background") }
         ChoiceRow {
-            name: i18n("Background")
+            name: i18nc("@label shape behind a badge, noun", "Background")
             maximumCardWidth: Kirigami.Units.gridUnit * 12
 
             Repeater {
@@ -189,7 +189,7 @@ SettingsGroup {
         SwatchRow {
             id: backgroundSwatches
             settingName: root.dot ? i18nc("@label of a badge", "Color")
-                : root.kind === Decoration.Progress && !root.textual ? i18n("Track color") : i18n("Background color")
+                : root.kind === Decoration.Progress && !root.textual ? i18nc("@label unfilled part of a progress bar", "Track color") : i18n("Background color")
             dialogTitle: i18n("Choose a color")
             options: [{ id: "auto", text: i18nc("@option:radio color", "Automatic"),
                 color: root.kind === Decoration.Badge || (root.kind === Decoration.Progress && root.textual)
@@ -212,7 +212,7 @@ SettingsGroup {
         Caption { text: contentSwatches.settingName }
         SwatchRow {
             id: contentSwatches
-            settingName: root.textual ? i18n("Text color") : root.kind === Decoration.Windows ? i18n("Dot color")
+            settingName: root.textual ? i18n("Text color") : root.kind === Decoration.Windows ? i18nc("@label color of a dot", "Dot color")
                 : root.kind === Decoration.Progress ? i18n("Bar color") : i18n("Symbol color")
             dialogTitle: i18n("Choose a color")
             options: [{ id: "auto", text: root.textual ? i18nc("@option:radio text color", "Always readable") : i18nc("@option:radio color", "Automatic"),
@@ -319,9 +319,9 @@ SettingsGroup {
             Layout.fillWidth: true
             spacing: Kirigami.Units.smallSpacing
 
-            Caption { text: i18n("Font") }
+            Caption { text: i18nc("@label typeface", "Font") }
             ChoiceRow {
-                name: i18n("Font")
+                name: i18nc("@label typeface", "Font")
                 maximumCardWidth: Kirigami.Units.gridUnit * 9
 
                 Repeater {
@@ -379,9 +379,9 @@ SettingsGroup {
             Layout.fillWidth: true
             spacing: Kirigami.Units.smallSpacing
 
-            Caption { text: i18n("Weight") }
+            Caption { text: i18nc("@label thickness of the letters, noun", "Weight") }
             ChoiceRow {
-                name: i18n("Weight")
+                name: i18nc("@label thickness of the letters, noun", "Weight")
                 maximumCardWidth: Kirigami.Units.gridUnit * 9
 
                 Repeater {
@@ -406,9 +406,9 @@ SettingsGroup {
             Layout.fillWidth: true
             spacing: Kirigami.Units.smallSpacing
 
-            Caption { text: i18n("Alignment") }
+            Caption { text: i18nc("@label side of the text, noun", "Alignment") }
             ChoiceRow {
-                name: i18n("Alignment")
+                name: i18nc("@label side of the text, noun", "Alignment")
                 maximumCardWidth: Kirigami.Units.gridUnit * 9
 
                 Repeater {

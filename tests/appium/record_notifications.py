@@ -263,12 +263,12 @@ def test_record_notifications(krema: Krema, apps: TestWindows, tmp_path: Path) -
         time.sleep(2.0)
 
         _close(first)
-        wait_until(lambda: "1 notifications" in _description(krema), message="badge count 1")
+        wait_until(lambda: "1 notification" in _description(krema), message="badge count 1")
         mark("badge-1")
         time.sleep(2.0)
 
         _close(second)
-        wait_until(lambda: "notifications" not in _description(krema), message="badge count 0")
+        wait_until(lambda: "notification" not in _description(krema), message="badge count 0")
         mark("badge-0")
         time.sleep(2.0)
 
@@ -278,11 +278,11 @@ def test_record_notifications(krema: Krema, apps: TestWindows, tmp_path: Path) -
         mark("notification-server-reconnected")
         reconnect_id = _notify(token, "reconnected")
         tracked.append(reconnect_id)
-        wait_until(lambda: "1 notifications" in _description(krema), message="badge after server reconnect")
+        wait_until(lambda: "1 notification" in _description(krema), message="badge after server reconnect")
         mark("reconnected-badge-1")
         time.sleep(2.0)
         _close(reconnect_id)
-        wait_until(lambda: "notifications" not in _description(krema), message="reconnected badge closed")
+        wait_until(lambda: "notification" not in _description(krema), message="reconnected badge closed")
         mark("reconnected-badge-0")
 
         DBusGMainLoop(set_as_default=True)
@@ -315,11 +315,11 @@ def test_record_notifications(krema: Krema, apps: TestWindows, tmp_path: Path) -
             owner_receiver.remove()
         handover_id = _notify(token, "handover")
         tracked.append(handover_id)
-        wait_until(lambda: "1 notifications" in _description(krema), message="badge after atomic owner handover")
+        wait_until(lambda: "1 notification" in _description(krema), message="badge after atomic owner handover")
         mark("handover-badge-1")
         time.sleep(2.0)
         _close(handover_id)
-        wait_until(lambda: "notifications" not in _description(krema), message="handover badge closed")
+        wait_until(lambda: "notification" not in _description(krema), message="handover badge closed")
         registrations = (tmp_path / "server-3" / "notification-watcher.ready").read_text().splitlines()
         assert len(registrations) == 1, registrations
         mark("handover-badge-0", watcher_registrations=len(registrations))

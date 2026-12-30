@@ -34,28 +34,28 @@ DockCell {
     readonly property string accessibleDescription: {
         let parts = []
         if (isTrash) parts.push(DockModel.trash.empty ? i18nc("@info trash state", "Empty") : i18nc("@info trash state", "Contains items"))
-        if (DockModel.isPinned(index)) parts.push(i18n("Pinned"))
+        if (DockModel.isPinned(index)) parts.push(i18nc("@info state of an app in the dock", "Pinned"))
         if (isRecent) parts.push(i18nc("@info state of an app in the dock", "Recently closed"))
-        if (model.IsActive) parts.push(i18n("Active"))
-        if (model.IsMinimized) parts.push(i18n("Minimized"))
+        if (model.IsActive) parts.push(i18nc("@info state of an app in the dock", "Active"))
+        if (model.IsMinimized) parts.push(i18nc("@info state of an app in the dock", "Minimized"))
         // A lone window is announced only where the dock shows its count.
         if (_windowCount > (_countsWindows ? 0 : 1))
             parts.push(i18np("%1 window", "%1 windows", _windowCount))
-        if (launching) parts.push(i18n("Starting"))
-        if (_isDemandingAttention) parts.push(i18n("Attention requested"))
+        if (launching) parts.push(i18nc("@info state of an app in the dock", "Starting"))
+        if (_isDemandingAttention) parts.push(i18nc("@info state of an app in the dock", "Attention requested"))
         if (_badgeCount > 0) {
-            parts.push(i18n("%1 notifications", _badgeCount))
+            parts.push(i18np("%1 notification", "%1 notifications", _badgeCount))
         } else if (_chatUnreadState === 2) {
-            parts.push(i18n("Mention notification"))
+            parts.push(i18nc("@info state of an app in the dock", "Mention notification"))
         } else if (_chatUnreadState === 1) {
-            parts.push(i18n("Unread messages"))
+            parts.push(i18nc("@info state of an app in the dock", "Unread messages"))
         }
         if (_sniToolTipTitle.length > 0 && _sniToolTipTitle !== displayName)
             parts.push(_sniToolTipTitle)
         if (_sniToolTipSubTitle.length > 0)
             parts.push(_sniToolTipSubTitle)
         if (_audioState !== 0)
-            parts.push(_audioState === 2 ? i18n("Audio muted") : i18n("Playing audio"))
+            parts.push(_audioState === 2 ? i18nc("@info state of an app in the dock", "Audio muted") : i18nc("@info state of an app in the dock", "Playing audio"))
         return parts.join(", ")
     }
 
@@ -174,7 +174,7 @@ DockCell {
     /// Mute or unmute the application. False when there is nothing to mute.
     function toggleMute() {
         if (_audioState === 0) return false
-        const message = _audioState === 2 ? i18n("Audio unmuted") : i18n("Audio muted")
+        const message = _audioState === 2 ? i18n("Audio unmuted") : i18nc("@info state of an app in the dock", "Audio muted")
         DockModel.media.toggleMute(DockModel.windowIds(index), DockModel.launcherUrl(index))
         Accessible.announce(message, Accessible.Polite)
         return true

@@ -26,4 +26,7 @@ description: "Apply when building settings or other Kirigami UI, choosing colors
 - `qmlRegisterSingletonInstance` is reachable from one QML engine only (a second engine gets `null`). With multiple engines (dock + settings window) use `qmlRegisterSingletonType` with a factory callback and `CppOwnership`.
 
 ## Translation
-- Wrap every user-facing string in `i18n()`.
+- Wrap every user-facing string in `i18n()`. Short texts (a word or two) take `i18nc()` with a context that says what they are, for example `i18nc("@option:radio screen edge", "Top")`: translators see only the text and the context.
+- A number of things uses `i18np()`/`i18ncp()`. Never build a sentence from separately translated parts.
+- The settings search in `SettingsDialog.qml` repeats texts of the pages: use the same context there.
+- After changing texts, run `./Messages.sh` and translate the new messages in `po/*/krema.po`. Levels, checks and new languages: `po/README.md`.

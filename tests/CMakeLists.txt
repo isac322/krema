@@ -19,6 +19,12 @@ add_test(NAME krema_desktop_entries
         -P ${CMAKE_CURRENT_SOURCE_DIR}/check_desktop_entries.cmake
 )
 
+# Every catalog compiles, keeps its placeholders and states its level.
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+add_test(NAME krema_translations
+    COMMAND Python3::Interpreter ${CMAKE_SOURCE_DIR}/scripts/check_translations.py
+)
+
 # CLI contract (issue #59): `krema --version` prints "krema <version>" and
 # `krema --help`/`--author`/`--license` their text, exiting 0 without a
 # display or a running instance. These run headless (display env unset), like

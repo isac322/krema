@@ -13,7 +13,7 @@ import ".."
 SettingsPage {
     id: page
 
-    title: i18n("Behavior")
+    title: i18nc("@title page of settings, noun", "Behavior")
     // Coaches here rather than in `hint`, which would cover the dock and the
     // edge the pointer has to reach.
     subtitle: [
@@ -2123,7 +2123,7 @@ SettingsPage {
 
             ChoiceCard {
                 id: alwaysCard
-                text: i18n("Always visible")
+                text: i18nc("@option:radio visibility", "Always visible")
                 description: i18n("Stays on screen")
                 previewHeight: page.dockTileHeight
                 badgeCorner: page.tileBadgeCorner
@@ -2133,7 +2133,7 @@ SettingsPage {
             }
             ChoiceCard {
                 id: autoHideCard
-                text: i18n("Auto hide")
+                text: i18nc("@option:radio visibility", "Auto hide")
                 description: i18n("Shows at the screen edge")
                 previewHeight: page.dockTileHeight
                 badgeCorner: page.tileBadgeCorner
@@ -2143,7 +2143,7 @@ SettingsPage {
             }
             ChoiceCard {
                 id: dodgeCard
-                text: i18n("Dodge windows")
+                text: i18nc("@option:radio visibility: hides when a window covers it", "Dodge windows")
                 description: i18n("Hides under windows")
                 previewHeight: page.dockTileHeight
                 badgeCorner: page.tileBadgeCorner
@@ -2172,13 +2172,13 @@ SettingsPage {
 
     SettingsGroup {
         visible: page.canHide
-        title: i18n("Timing")
+        title: i18nc("@title:group delays, noun", "Timing")
 
         Timeline {
             id: showDelayTimeline
             startLabel: i18n("Pointer reaches the edge")
             startIcon: "input-mouse"
-            endLabel: i18n("Dock appears")
+            endLabel: i18nc("@label moment on a timeline", "Dock appears")
             settingName: i18n("Show delay")
             exactKey: "showDelay"
             from: 0
@@ -2198,9 +2198,9 @@ SettingsPage {
 
         Timeline {
             id: hideDelayTimeline
-            startLabel: i18n("Pointer leaves the dock")
+            startLabel: i18nc("@label moment on a timeline", "Pointer leaves the dock")
             startIcon: "input-mouse"
-            endLabel: i18n("Dock hides")
+            endLabel: i18nc("@label moment on a timeline", "Dock hides")
             settingName: i18n("Hide delay")
             exactKey: "hideDelay"
             from: 0
@@ -2296,16 +2296,16 @@ SettingsPage {
         Timeline {
             id: attentionTimeline
             enabled: DockSettings.revealOnAttention
-            startLabel: i18n("App calls")
+            startLabel: i18nc("@label moment on a timeline: an app needs attention", "App calls")
             startIcon: "notifications-symbolic"
-            endLabel: i18n("Dock hides again")
+            endLabel: i18nc("@label moment on a timeline", "Dock hides again")
             settingName: i18n("Reveal duration")
             exactKey: "attentionRevealDuration"
             from: 0
             to: 60
             stepSize: 1
             infiniteAtZero: true
-            infiniteText: i18n("Once I answer")
+            infiniteText: i18nc("@label moment on a timeline", "Once I answer")
             millisecondsPerUnit: 1000
             suffix: i18nc("@label unit, seconds", "s")
             words: value => lastingWords(value)
@@ -2326,13 +2326,13 @@ SettingsPage {
         title: i18n("Clicking an app")
 
         CaptionedChoices {
-            caption: i18n("With one window")
+            caption: i18nc("@title:group clicking an app that has", "With one window")
             name: i18n("Single window click action")
             columns: 2
 
             ChoiceCard {
                 id: activateCard
-                text: i18n("Activate window")
+                text: i18nc("@option:radio click action", "Activate window")
                 previewHeight: Kirigami.Units.gridUnit * 5
                 Binding { target: activateCard; property: "checked"; value: DockSettings.singleWindowClickAction === 0 }
                 onChosen: {
@@ -2346,7 +2346,7 @@ SettingsPage {
             }
             ChoiceCard {
                 id: minimizeSingleCard
-                text: i18n("Minimize active window")
+                text: i18nc("@option:radio click action", "Minimize active window")
                 previewHeight: Kirigami.Units.gridUnit * 5
                 Binding { target: minimizeSingleCard; property: "checked"; value: DockSettings.singleWindowClickAction === 1 }
                 onChosen: {
@@ -2361,13 +2361,13 @@ SettingsPage {
         }
 
         CaptionedChoices {
-            caption: i18n("With several windows")
+            caption: i18nc("@title:group clicking an app that has", "With several windows")
             name: i18n("Grouped window click action")
             columns: 3
 
             ChoiceCard {
                 id: cycleCard
-                text: i18n("Cycle through windows")
+                text: i18nc("@option:radio click action", "Cycle through windows")
                 previewHeight: Kirigami.Units.gridUnit * 5
                 Binding { target: cycleCard; property: "checked"; value: DockSettings.groupedWindowClickAction === 0 }
                 onChosen: {
@@ -2382,7 +2382,7 @@ SettingsPage {
             }
             ChoiceCard {
                 id: previewsCard
-                text: i18n("Show window previews")
+                text: i18nc("@option:radio click action", "Show window previews")
                 previewHeight: Kirigami.Units.gridUnit * 5
                 Binding { target: previewsCard; property: "checked"; value: DockSettings.groupedWindowClickAction === 1 }
                 onChosen: {
@@ -2397,7 +2397,7 @@ SettingsPage {
             }
             ChoiceCard {
                 id: minimizeGroupedCard
-                text: i18n("Minimize active window")
+                text: i18nc("@option:radio click action", "Minimize active window")
                 previewHeight: Kirigami.Units.gridUnit * 5
                 Binding { target: minimizeGroupedCard; property: "checked"; value: DockSettings.groupedWindowClickAction === 2 }
                 onChosen: {

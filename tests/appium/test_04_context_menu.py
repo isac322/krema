@@ -51,6 +51,7 @@ from krema_e2e.waits import KWIN_POLL_INTERVAL, wait_stable, wait_until
 from krema_e2e.shortcuts import invoke_shortcut
 from krema_e2e.tree import Element
 from krema_e2e.windows import TestWindows
+from test_01_keyboard_nav import thumbnail_title
 from test_02_mouse import ZOOM_KREMARC, _require_capture
 
 import pytest
@@ -529,7 +530,15 @@ def test_ctx015_group_menu_activates_the_chosen_window(krema: Krema, apps: TestW
     alpha = apps.open("Alpha")
     beta = apps.open("Beta")
     krema.wait_for_item(APP_NAME)
-    entries = context_menu_entries(pinned=False, is_window=True, windows=("Alpha", "Beta"))
+    # Plasma adds a window to the group once it no longer asks for attention, so
+    # the one that was opened first can be the second. The preview has the order.
+    krema.hover_item(APP_NAME)
+    titles = wait_until(
+        lambda: (t := [thumbnail_title(e.get_attribute("name")) for e in krema.thumbnails()]) and sorted(t) == ["Alpha", "Beta"] and t,
+        message="both windows in the preview",
+    )
+    krema.move_away()
+    entries = context_menu_entries(pinned=False, is_window=True, windows=titles)
     for title, window in (("Alpha", alpha), ("Beta", beta)):
         krema.open_context_menu(APP_NAME)
         krema.choose_context_menu_entry(title, entries)

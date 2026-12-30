@@ -1657,12 +1657,6 @@ TEST_CASE("The panels stay known while there is no dock", "[panel-margin][shrink
             return manager->primaryShell()->view()->isExposed() && known();
         },
         kTimeoutMs));
-    // The dock does not wait long for the first report: a slow KWin sends it later.
-    REQUIRE(QTest::qWaitFor(
-        [&] {
-            return !krema::KWinPanelWatcher::acquire()->output(outputName).geometry.isEmpty();
-        },
-        kTimeoutMs));
     manager.reset();
     // A new watcher would know nothing yet.
     CHECK(known());

@@ -18,6 +18,7 @@
 #include <QThread>
 #include <QTimer>
 #include <qpa/qplatformnativeinterface.h>
+#include <qpa/qplatformwindow.h>
 #include <qpa/qwindowsysteminterface.h>
 
 #include <wayland-client.h>
@@ -325,6 +326,16 @@ void afterCompositorCaughtUp(QObject *context, std::function<void()> done)
             },
     };
     sync(new Request{waylandApp->display(), context, std::move(done)}, &listener);
+}
+
+void restoreLostFocus(QWindow *window)
+{
+    // QtWayland loses this change if Qt has not handled the one before it yet:
+    // the window has the keyboard, but Qt has no focus window, or the closed
+    // context menu, which makes isActive() true.
+    if (const auto *surface = window->handle(); surface && surface->isActive() && QGuiApplication::focusWindow() != window) {
+        QWindowSystemInterface::handleFocusWindowChanged<QWindowSystemInterface::SynchronousDelivery>(window);
+    }
 }
 
 WaylandDockPlatform::WaylandDockPlatform() = default;

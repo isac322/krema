@@ -24,7 +24,7 @@ SettingsPage {
         const entries = { group: i18n("Groups in the menu"), text: i18n("Click a group in the menu for its entries") }
         const recent = groups.find(group => group.id === "recent")
         return {
-            [i18n("Entries")]: entries,
+            [i18nc("@title:group menu entries", "Entries")]: entries,
             [i18n("Number of recent files")]: {
                 group: recent.title,
                 text: recent.enabled ? i18n("Click %1 in the menu above", recent.title)
@@ -69,7 +69,7 @@ SettingsPage {
         }
         SettingRow {
             visible: page._selected === "recent"
-            text: i18n("How many")
+            text: i18nc("@label number of recent files", "How many")
             description: i18n("The files you opened last")
             VisualTrack {
                 implicitWidth: Kirigami.Units.gridUnit * 16
@@ -113,12 +113,12 @@ SettingsPage {
     }
 
     SettingsGroup {
-        title: i18n("Start from")
+        title: i18nc("@title:group menu to start from, a preset", "Start from")
         description: page.groups.some(group => group.id === "own" && group.entries.length > 0) ? i18n("Your own entries stay as they are") : ""
 
         ChoiceRow {
             Layout.fillWidth: true
-            name: i18n("Start from")
+            name: i18nc("@title:group menu to start from, a preset", "Start from")
             Repeater {
                 model: MenuLayout.presets
                 ChoiceCard {

@@ -43,30 +43,30 @@ Item {
     readonly property int maximumDuration: 1000
     readonly property int maximumFollowDelay: 1000
     readonly property var easingNames: [
-        i18n("Linear"),
-        i18n("Ease in"),
-        i18n("Ease out"),
-        i18n("Ease in and out"),
-        i18n("Gentle ease in and out")
+        i18nc("@option easing curve", "Linear"),
+        i18nc("@option easing curve", "Ease in"),
+        i18nc("@option easing curve", "Ease out"),
+        i18nc("@option easing curve", "Ease in and out"),
+        i18nc("@option easing curve", "Gentle ease in and out")
     ]
     // Easings from the latest to the earliest halfway point: the order in
     // which dragging a knob to the left passes them.
     readonly property var _dragOrder: [1, 0, 4, 3, 2]
 
     function durationWords(ms) {
-        return ms <= 0 ? i18n("Immediately")
-            : ms <= 140 ? i18n("Quick")
-            : ms <= 280 ? i18n("Moderate")
-            : ms <= 600 ? i18n("Relaxed")
-            : i18n("Slow")
+        return ms <= 0 ? i18nc("@label duration", "Immediately")
+            : ms <= 140 ? i18nc("@label duration", "Quick")
+            : ms <= 280 ? i18nc("@label duration", "Moderate")
+            : ms <= 600 ? i18nc("@label duration", "Relaxed")
+            : i18nc("@label duration", "Slow")
     }
 
     function followWords(ms) {
-        return ms <= 0 ? i18n("With the pointer")
-            : ms <= 40 ? i18n("Close behind")
-            : ms <= 100 ? i18n("Gliding behind")
-            : ms <= 300 ? i18n("Trailing")
-            : i18n("Far behind")
+        return ms <= 0 ? i18nc("@label how far the zoom lags behind the pointer", "With the pointer")
+            : ms <= 40 ? i18nc("@label how far the zoom lags behind the pointer", "Close behind")
+            : ms <= 100 ? i18nc("@label how far the zoom lags behind the pointer", "Gliding behind")
+            : ms <= 300 ? i18nc("@label how far the zoom lags behind the pointer", "Trailing")
+            : i18nc("@label how far the zoom lags behind the pointer", "Far behind")
     }
 
     // The hold: the pointer moves on to the next icon and stops _pointerStop
@@ -801,7 +801,7 @@ Item {
                 EasingPicker {
                     Layout.fillWidth: true
                     Layout.preferredWidth: 1
-                    title: i18n("Growing")
+                    title: i18nc("@label phase of the zoom animation, noun", "Growing")
                     settingName: i18n("Zoom-in easing")
                     easing: editor.inEasing
                     onPicked: index => editor.inEasingPicked(index)
@@ -809,7 +809,7 @@ Item {
                 EasingPicker {
                     Layout.fillWidth: true
                     Layout.preferredWidth: 1
-                    title: i18n("Shrinking")
+                    title: i18nc("@label phase of the zoom animation, noun", "Shrinking")
                     settingName: i18n("Zoom-out easing")
                     easing: editor.outEasing
                     rising: false

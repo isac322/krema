@@ -1049,7 +1049,7 @@ test-owned `tests/notification/notify.py serve` process, which owns
    test window's desktop entry and unique run markers.
 3. Verify the `Alpha` dock item's AT-SPI description reports `2 notifications`.
 4. Close the first ID through the external stimulus and verify the
-   description reports `1 notifications`; close the second ID and verify the
+   description reports `1 notification`; close the second ID and verify the
    notification count is absent.
 5. Stop and restart the test-owned notification server. Verify a new
    notification reaches the `Alpha` dock item, then close it.
@@ -1065,7 +1065,7 @@ test-owned `tests/notification/notify.py serve` process, which owns
 8. Pin a `discord.desktop` launcher and open a `discord` test window. Host a
    chat-app StatusNotifierItem with Id `discord_status_icon_1`. Set a red
    top-right tray badge and verify `Unread messages`. Send a notification with
-   desktop entry `discord` and verify `1 notifications`. Time the popup out
+   desktop entry `discord` and verify `1 notification`. Time the popup out
    (`NotificationClosed` reason 1 only, as Plasma does) and verify the count
    stays. Return the tray icon to rest and verify the count and unread state
    clear.
@@ -1076,7 +1076,7 @@ test-owned `tests/notification/notify.py serve` process, which owns
 10. Pin a `mattermost.desktop` launcher and open a `mattermost` window. Host a
     StatusNotifierItem with Id `mattermost`. Set a red lower-right tray badge and
     verify `Mention notification`; send a `mattermost` notification and verify
-    `1 notifications`; time the popup out and verify the count stays. Switch the
+    `1 notification`; time the popup out and verify the count stays. Switch the
     tray badge to blue (unread only) and verify the count clears while
     `Unread messages` remains; return the tray icon to rest and verify both clear.
 11. Pin an `org.telegram.desktop.desktop` launcher with no window. Host a

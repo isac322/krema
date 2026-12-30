@@ -30,13 +30,13 @@ SettingsPage {
             rows.push({ key: part.id + ".size", target: decoration, property: "size",
                 label: i18nc("@label %1 is a kind of badge", "%1: size", part.name),
                 from: 0.7, to: 1.6, step: 0.05, decimals: 0, scale: 100, suffix: i18n("%"),
-                enabled: decoration.shown, disabledReason: i18n("Hidden") })
+                enabled: decoration.shown, disabledReason: i18nc("@info why a value cannot be changed: the badge is hidden", "Hidden") })
             if (decoration.allowsStyle(Decoration.Number)) {
                 rows.push({ key: part.id + ".weight", target: decoration, property: "weight",
                     label: i18nc("@label %1 is a kind of badge", "%1: font weight", part.name),
                     from: 100, to: 900, step: 100, decimals: 0, scale: 1,
                     enabled: decoration.shown && decoration.style === Decoration.Number,
-                    disabledReason: decoration.shown ? i18n("Choose Number to edit") : i18n("Hidden") })
+                    disabledReason: decoration.shown ? i18n("Choose Number to edit") : i18nc("@info why a value cannot be changed: the badge is hidden", "Hidden") })
             }
         }
         return rows
@@ -616,11 +616,11 @@ SettingsPage {
     }
 
     SettingsGroup {
-        title: i18n("Looks")
+        title: i18nc("@title:group presets for the badges, noun", "Looks")
 
         ChoiceRow {
             Layout.fillWidth: true
-            name: i18n("Looks")
+            name: i18nc("@title:group presets for the badges, noun", "Looks")
 
             LookCard { look: standardLook; text: i18nc("@option:radio look of the badges", "Krema"); description: i18n("Dots and round badges") }
             LookCard { look: countingLook; text: i18nc("@option:radio look of the badges", "Numbers"); description: i18n("Counts and percentages") }
@@ -636,7 +636,7 @@ SettingsPage {
     }
 
     SettingsGroup {
-        title: i18n("Attention")
+        title: i18nc("@title:group animation when an app needs attention", "Attention")
 
         ChoiceRow {
             Layout.fillWidth: true
@@ -645,18 +645,18 @@ SettingsPage {
             minimumCardWidth: Kirigami.Units.gridUnit * 5
 
             // animationType follows the AttentionAnimation kcfg enum (0..6).
-            AttentionCard { animationType: 0; text: i18n("None") }
-            AttentionCard { animationType: 1; text: i18n("Bounce") }
-            AttentionCard { animationType: 2; text: i18n("Wiggle") }
-            AttentionCard { animationType: 3; text: i18n("Pulse") }
-            AttentionCard { animationType: 4; text: i18n("Glow") }
+            AttentionCard { animationType: 0; text: i18nc("@option:radio attention animation, noun", "None") }
+            AttentionCard { animationType: 1; text: i18nc("@option:radio attention animation, noun", "Bounce") }
+            AttentionCard { animationType: 2; text: i18nc("@option:radio attention animation, noun", "Wiggle") }
+            AttentionCard { animationType: 3; text: i18nc("@option:radio attention animation, noun", "Pulse") }
+            AttentionCard { animationType: 4; text: i18nc("@option:radio attention animation, noun", "Glow") }
             AttentionCard {
                 animationType: 5
-                text: i18n("Dot color")
+                text: i18nc("@option:radio attention animation, noun", "Dot color")
                 available: Decorations.windows.shown
                 unavailableReason: i18n("Open windows are hidden")
             }
-            AttentionCard { animationType: 6; text: i18n("Blink") }
+            AttentionCard { animationType: 6; text: i18nc("@option:radio attention animation, noun", "Blink") }
         }
 
         Kirigami.InlineMessage {
@@ -679,9 +679,9 @@ SettingsPage {
             visible: page.attentionType > 0
             settingName: i18n("Attention duration")
             exactKey: "attentionAnimationDuration"
-            startLabel: i18n("App calls")
+            startLabel: i18nc("@label moment on a timeline: an app needs attention", "App calls")
             startIcon: "notifications-symbolic"
-            endLabel: i18n("Dock calms down")
+            endLabel: i18nc("@title:group moment when the attention animation ends", "Dock calms down")
             value: DockSettings.attentionAnimationDuration
             from: 0
             to: 60

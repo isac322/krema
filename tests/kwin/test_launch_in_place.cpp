@@ -2205,6 +2205,12 @@ TEST_CASE("Closed apps behind the pinned zone and on other desktops", "[launch-i
     const QString u = QStringLiteral("krema-inplace-unpinned-u");
     const QString v = QStringLiteral("krema-inplace-unpinned-v");
     model().setPinnedLaunchers({launcher(kAppIds[0]), launcher(kAppIds[1])});
+    // The apps of the test before have quit.
+    REQUIRE(QTest::qWaitFor(
+        [] {
+            return windowRows() == 0;
+        },
+        kTimeoutMs));
     model().recentApps()->setEnabled(true);
     Children children;
     REQUIRE(children.start(u));

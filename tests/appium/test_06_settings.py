@@ -41,7 +41,11 @@ SET-013 also has a two-output shared-dock case; SET-012's subset test uses
 
 from __future__ import annotations
 
+import locale
 import math
+import os
+import signal
+import struct
 import subprocess
 import time
 from pathlib import Path
@@ -68,6 +72,7 @@ from krema_e2e.krema import (
     painted_rect,
 )
 from krema_e2e.shortcuts import invoke_shortcut
+from krema_e2e.tree import Tree
 from krema_e2e.waits import WAIT_LIMIT, WaitTimeout, wait_stable, wait_until
 from krema_e2e.windows import TestWindow, TestWindows
 
@@ -3556,3 +3561,97 @@ def test_set039_right_click_menu_is_arranged_on_the_stage(krema: Krema, apps: Te
     krema.restart()
     krema.wait_for_item("Alpha")
     assert real_height() < full
+
+
+# -------------------------------------------------------------------- SET-042
+def write_catalog(path: Path, messages: dict[tuple[str, str], str]) -> None:
+    """Write a gettext catalog; the keys are (context, text)."""
+    entries = {b"": b"Content-Type: text/plain; charset=UTF-8\n"}
+    entries |= {f"{context}\4{text}".encode(): translation.encode() for (context, text), translation in messages.items()}
+    originals = sorted(entries)
+    count = len(originals)
+    data, tables = b"", ([], [])
+    for table, strings in zip(tables, (originals, [entries[key] for key in originals])):
+        for string in strings:
+            table += [len(string), 28 + 16 * count + len(data)]
+            data += string + b"\0"
+    header = struct.pack("<7I", 0x950412DE, 0, count, 28, 28 + 8 * count, 0, 28 + 16 * count)
+    path.parent.mkdir(parents=True)
+    path.write_bytes(header + struct.pack(f"<{4 * count}I", *tables[0], *tables[1]) + data)
+
+
+def has_locale(name: str) -> bool:
+    before = locale.setlocale(locale.LC_MESSAGES)
+    try:
+        locale.setlocale(locale.LC_MESSAGES, name)
+    except locale.Error:
+        return False
+    locale.setlocale(locale.LC_MESSAGES, before)
+    return True
+
+
+@pytest.mark.no_krema_autostart
+@pytest.mark.skipif(not has_locale("en_US.UTF-8"), reason="gettext translates nothing in the C locale")
+def test_set042_language_is_chosen_and_applied_by_a_restart(
+    krema: Krema, apps: TestWindows, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("LANG", "en_US.UTF-8")
+    monkeypatch.delenv("LC_ALL", raising=False)
+    monkeypatch.delenv("LANGUAGE", raising=False)
+    # A language that no package brings along: krema may come without its catalogs.
+    write_catalog(
+        krema.home / "data/locale/eo/LC_MESSAGES/krema.mo",
+        {
+            ("NOT SHOWN, level of this translation: maintained, reviewed or machine, see po/README.md", "source"): "machine",
+            ("the name of your language, in your language", "English"): "Esperanto",
+            ("@title:window", "Settings"): "Agordoj",
+            ("@title page of settings, noun", "About"): "Pri",
+        },
+    )
+    krema.start()
+    apps.open("Alpha")
+    open_settings(krema)
+    open_page(krema, "About")
+    krema.wait_for(f"{SETTINGS}//*[@name='The original text']")
+
+    box = f"{SETTINGS}//combo_box[@name='Language of Krema']"
+    restart = f"{SETTINGS}//button[@name='Restart Krema']"
+
+    def offered() -> bool:
+        button = krema.find(restart)
+        return button is not None and has_state(button, "visible")
+
+    assert not offered()
+    click_el(krema, scroll_into_view(krema, box))
+    entry = krema.wait_for("//list_item[@name='Esperanto']")
+    assert entry.get_attribute("description") == "AI-translated"
+    wait_stable(lambda: krema.screen_rect(entry, "settings"), duration=0.3, at_rest=krema.at_rest)
+    click_el(krema, entry)
+    wait_until(lambda: config_value(krema, "Language") == "eo", message="the language saved")
+    wait_until(offered, message="the restart offered")
+    inp.key("ctrl", "z")
+    wait_until(lambda: not offered() and not config_value(krema, "Language"), message="the choice undone")
+    inp.key("ctrl", "shift", "z")
+    wait_until(offered, message="the choice redone")
+
+    pid, old = krema.pid, krema.tree
+    click_el(krema, scroll_into_view(krema, restart))
+    wait_until(lambda: any(w.title == "Agordoj — Krema" for w in krema.windows()), message="Settings in the new language")
+    assert krema.is_running() and krema.pid == pid
+    old.close()
+    krema.tree = Tree(pid, krema.home / "tree.sock")
+    krema.wait_for("//frame[@name='Agordoj']//*[@name='Pri']")
+    krema.wait_for("//frame[@name='Agordoj']//*[@name='Esperanto']")
+
+    # Applications keep the language of Plasma. KI18n leaves an empty LANGUAGE,
+    # which counts as none.
+    before = {w.pid for w in kwin.app_windows()}
+    krema.click_item("Alpha", button="middle")
+    launched = wait_until(
+        lambda: next((w for w in kwin.app_windows() if w.app_id == env.TEST_APP_ID and w.pid not in before), None),
+        message="window of the new instance",
+    )
+    environment = Path(f"/proc/{launched.pid}/environ").read_bytes()
+    os.kill(launched.pid, signal.SIGTERM)
+    variables = dict(entry.split(b"=", 1) for entry in environment.split(b"\0") if entry)
+    assert not variables.get(b"LANGUAGE") and b"KREMA_SETTINGS_PAGE" not in variables

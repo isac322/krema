@@ -117,7 +117,7 @@ In `kremarc`, `MonitorMode=3` means `SelectedScreens`; `SelectedOutputs` is a st
 
 ### Languages
 
-*(planned)* Krema speaks the language of your Plasma session. Settings → About shows how well your translation is checked:
+*(planned)* Krema speaks the language of your Plasma session, or another one that you choose in Settings → About. Each translation says how well it is checked:
 
 - **Maintained** — the maintainer speaks the language and checks every text in the app
 - **Reviewed** — a native speaker has checked the texts
@@ -140,7 +140,7 @@ In `kremarc`, `MonitorMode=3` means `SelectedScreens`; `SelectedOutputs` is a st
 | 简体中文 (`zh_CN`) | AI-translated |
 | 繁體中文 (`zh_TW`) | AI-translated |
 
-Something reads wrong? [Suggest a correction](https://github.com/isac322/krema/issues/new) or edit the file: [po/README.md](po/README.md).
+**Native speakers wanted.** Most of these translations are the work of an AI, and every improvement is welcome, down to a single word. [Suggest a correction](https://github.com/isac322/krema/issues/new?template=translation.yml), or check a whole language and make it *Reviewed*: [po/README.md](po/README.md) says how, and how to add a language.
 
 ### Keyboard Shortcuts
 

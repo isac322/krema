@@ -204,6 +204,7 @@ Quick reference: which scenarios to re-run when a source file changes.
 | `src/qml/settings/DecorationHandles.qml`, `DecorationControls.qml`, `SampleDecorations.qml`, `FontList.qml` | 06 (SET-022) |
 | `src/qml/settings/ZoomCurveEditor.qml` | 02, 06 |
 | `src/qml/settings/AboutPage.qml` | 04, 06 |
+| `src/app/applanguage.*`, `src/app/restart.*` | 06 (SET-042) |
 | `src/qml/settings/ShadowScene3D.qml` | 06 |
 | `src/qml/settings/AttentionIconSample.qml` | 06 |
 | `src/qml/settings/IconsPage.qml` | 02, 06, 07 |

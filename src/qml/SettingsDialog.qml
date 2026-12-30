@@ -324,6 +324,7 @@ Kirigami.AbstractApplicationWindow {
             settings: [
                 { name: i18n("Show window previews on hover"), keys: ["PreviewEnabled"],
                     words: [i18nc("search keywords", "thumbnails, popup, tooltip, turn on, turn off")] },
+                { name: i18n("Preview style"), keys: ["PreviewStyle"], words: [i18nc("search keywords", "cards, floating, look, design, panel")] },
                 { name: i18n("Thumbnail width"), keys: ["PreviewThumbnailSize"], words: [i18nc("search keywords", "preview size, bigger, smaller, large")] },
                 { name: i18n("Media controls"), keys: ["PreviewMediaControls"],
                     words: [i18nc("search keywords", "sound, audio, music, video, player, play, pause, skip, seek, volume")] },

@@ -25,6 +25,10 @@ QtObject {
     property bool frosted: false
     property real cornerRadius: 0
     function setCornerRadius(r) { cornerRadius = r }
+    property rect panelRect: Qt.rect(0, 0, 0, 0)
+    function setPanelRect(r) { panelRect = r }
+    readonly property int shadowRoom: 20
+    property bool listed: false
 
     // Mock of MediaSession; invokables are recorded in `calls` as "media.<name>".
     readonly property QtObject media: QtObject {

@@ -205,6 +205,7 @@ void Application::connectSettingsAutoSave(KremaSettings *settings, QObject *cont
     connect(settings, &KremaSettings::PreviewEnabledChanged, context, saveSettings);
     connect(settings, &KremaSettings::SingleWindowClickActionChanged, context, saveSettings);
     connect(settings, &KremaSettings::PreviewThumbnailSizeChanged, context, saveSettings);
+    connect(settings, &KremaSettings::PreviewStyleChanged, context, saveSettings);
     connect(settings, &KremaSettings::PreviewHoverDelayChanged, context, saveSettings);
     connect(settings, &KremaSettings::PreviewHideDelayChanged, context, saveSettings);
     connect(settings, &KremaSettings::ShadowEnabledChanged, context, saveSettings);

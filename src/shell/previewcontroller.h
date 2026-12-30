@@ -7,6 +7,7 @@
 
 #include <QModelIndex>
 #include <QObject>
+#include <QRectF>
 #include <QRegion>
 #include <QTimer>
 #include <QUrl>
@@ -59,8 +60,12 @@ class PreviewController : public QObject
     Q_PROPERTY(bool previewKeyboardActive READ isPreviewKeyboardActive NOTIFY previewKeyboardActiveChanged)
     /// Media controls of the previewed application.
     Q_PROPERTY(krema::MediaSession *media READ media CONSTANT)
-    /// Whether KWin blurs what is behind the popup (Acrylic dock style).
+    /// Whether KWin blurs what is behind the popup (Acrylic and Liquid Glass).
     Q_PROPERTY(bool frosted READ isFrosted NOTIFY frostedChanged)
+    /// Room for the popup's shadow between it and the surface's edge at the dock.
+    Q_PROPERTY(int shadowRoom READ shadowRoom CONSTANT)
+    /// The windows are a list, one below the other. Set by the popup.
+    Q_PROPERTY(bool listed MEMBER m_listed NOTIFY listedChanged)
     Q_PROPERTY(int focusedThumbnailIndex READ focusedThumbnailIndex NOTIFY focusedThumbnailIndexChanged)
 
 public:
@@ -88,6 +93,7 @@ public:
     [[nodiscard]] int focusedThumbnailIndex() const;
     [[nodiscard]] MediaSession *media() const;
     [[nodiscard]] bool isFrosted() const;
+    [[nodiscard]] int shadowRoom() const;
 
     /// Show preview for the task at @p index, positioned near the icon.
     /// @p itemGlobalPos is the icon's global X (horizontal) or Y (vertical),
@@ -125,6 +131,10 @@ public:
 
     /// Update the content size from QML (after layout).
     Q_INVOKABLE void setContentSize(qreal width, qreal height);
+
+    /// Where the popup's panel is drawn at the moment, for the blurred region;
+    /// empty for none.
+    Q_INVOKABLE void setPanelRect(const QRectF &rect);
 
     /// Corner radius of the popup, for the blurred region.
     Q_INVOKABLE void setCornerRadius(qreal radius);
@@ -169,11 +179,12 @@ Q_SIGNALS:
     void previewKeyboardActiveChanged();
     void focusedThumbnailIndexChanged();
     void frostedChanged();
+    void listedChanged();
 
 private:
     void setItemGeometry(qreal globalPos, qreal extent);
     void updateInputRegion();
-    /// Blur behind the popup while it is open and the dock style is Acrylic.
+    /// Blur behind the popup's panel if the dock style has a blurred one.
     void updateFrost();
     void applyEdgeLayout();
     void refreshPopupGeometry();
@@ -191,7 +202,9 @@ private:
     std::unique_ptr<QQuickView> m_previewView;
     QRegion m_inputRegion;
     QRegion m_blurRegion;
+    QRectF m_panelRect;
     qreal m_cornerRadius = 0;
+    bool m_listed = false;
     bool m_frosted = false;
     MediaSession *m_media;
 

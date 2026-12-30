@@ -132,21 +132,21 @@ QRect computeDockScreenRect(const DockScreenRectParams &p)
 
 QRegion computePreviewInputRegion(const PreviewInputRegionParams &p)
 {
-    // Mirror PreviewPopup.qml's popup placement: flush with the surface edge
-    // facing the dock, positioned along the dock axis by contentX/contentY.
+    // Mirror PreviewPopup.qml's popup placement: at the surface edge facing
+    // the dock, positioned along the dock axis by contentX/contentY.
     QRectF popup(0, 0, p.contentWidth, p.contentHeight);
     switch (p.edge) {
     case 0: // Top: popup at the top of the surface
-        popup.moveTopLeft(QPointF(p.contentX, 0));
+        popup.moveTopLeft(QPointF(p.contentX, p.inset));
         break;
     case 1: // Bottom: popup at the bottom of the surface
-        popup.moveTopLeft(QPointF(p.contentX, p.surfaceHeight - p.contentHeight));
+        popup.moveTopLeft(QPointF(p.contentX, p.surfaceHeight - p.contentHeight - p.inset));
         break;
     case 2: // Left: popup at the left of the surface
-        popup.moveTopLeft(QPointF(0, p.contentY));
+        popup.moveTopLeft(QPointF(p.inset, p.contentY));
         break;
     case 3: // Right: popup at the right of the surface
-        popup.moveTopLeft(QPointF(p.surfaceWidth - p.contentWidth, p.contentY));
+        popup.moveTopLeft(QPointF(p.surfaceWidth - p.contentWidth - p.inset, p.contentY));
         break;
     }
 

@@ -143,6 +143,7 @@ class MockPipeWireSourceItem : public QQuickItem
     Q_OBJECT
     Q_PROPERTY(quint32 nodeId MEMBER m_nodeId NOTIFY nodeIdChanged)
     Q_PROPERTY(bool allowDmaBuf MEMBER m_allowDmaBuf NOTIFY allowDmaBufChanged)
+    Q_PROPERTY(QSize streamSize MEMBER m_streamSize CONSTANT)
     Q_PROPERTY(bool ready READ ready NOTIFY readyChanged)
     Q_PROPERTY(int state READ state NOTIFY stateChanged)
 public:
@@ -171,6 +172,7 @@ Q_SIGNALS:
 private:
     quint32 m_nodeId = 0;
     bool m_allowDmaBuf = false;
+    QSize m_streamSize;
     bool m_ready = false;
 };
 

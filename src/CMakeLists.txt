@@ -195,6 +195,7 @@ qt6_add_shaders(krema_lib "acrylic_shaders"
           qml/shaders/blur_preview.frag
           qml/shaders/acrylic_preview.frag
           qml/shaders/outer_shadow.frag
+          qml/shaders/rounded_picture.frag
           qml/shaders/icon_shadow.vert
           qml/shaders/icon_shadow.frag
 )

@@ -847,7 +847,8 @@ TEST_CASE("Preview margins follow the visible panel gap and animation reserve on
                     break;
                 }
                 expectedGap = dock->floatingPadding();
-                expectedMargin = depth + dock->animationOverflowHeight();
+                // The surface starts nearer: it has room for the popup's shadow.
+                expectedMargin = depth + dock->animationOverflowHeight() - 20;
                 // QML publishes its panel rectangle asynchronously. Do not accept
                 // the previous rectangle and margin immediately after a toggle.
                 if (gap != expectedGap) {

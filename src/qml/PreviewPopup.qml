@@ -3,10 +3,10 @@
 
 import QtQuick
 import QtQuick.Controls as QQC2
-import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import org.kde.taskmanager as TaskManager
 import com.bhyoo.krema 1.0
+import "panelshape.js" as PanelShape
 
 /**
  * Preview popup root component.
@@ -36,7 +36,7 @@ Item {
                 parentModelIdx, TaskManager.AbstractTasksModel.IsWindow))
             || DockModel.childCount(parentIdx) > 0
         )
-        if (!isWindowOrGroup && !root.hasWindowContent && !mediaLoader.wanted) {
+        if (!isWindowOrGroup && !root.hasWindowContent && !root.mediaWanted) {
             if (PreviewController.previewKeyboardActive)
                 PreviewController.endPreviewKeyboardNav()
             PreviewController.hidePreview()
@@ -65,8 +65,8 @@ Item {
     function scheduleStreams() { Qt.callLater(_assignStreams) }
 
     function _assignStreams() {
-        if (!PreviewController.visible) {
-            // Nothing is captured or kept for a closed popup.
+        if (!root.onScreen || root.arrangement.list) {
+            // Nothing is captured or kept for a closed popup or a list.
             for (let i = 0; i < thumbnailRepeater.count; ++i)
                 thumbnailRepeater.itemAt(i)?.release()
             return
@@ -126,6 +126,8 @@ Item {
     // On Wayland these are UUID strings matching Plasma's WinIdList format.
     // Kept as a direct QVariantList from the model (like Plasma's approach).
     property var parentWinIds: []
+    /// The popup moved on with the same windows, only their row changed.
+    property bool sameApp: false
 
     // Child window model for grouped preview.
     // Uses ListModel instead of JS array so Repeater preserves delegates
@@ -136,13 +138,9 @@ Item {
 
     function rebuildChildModel() {
         let parentIdx = PreviewController.parentIndex
-        if (parentIdx < 0) {
-            // Keep delegates alive so PipeWire streams pause/resume naturally
-            // via visibility cascade. Destroying delegates triggers
-            // ScreencastingRequest race conditions on reopen.
-            parentWinIds = []
-            return
-        }
+        // A closed popup keeps its windows until it has faded, and its
+        // delegates for the next time.
+        if (parentIdx < 0) return
 
         // Get ALL window IDs from the parent task (like Plasma does).
         let parentModelIdx = DockModel.taskModelIndex(parentIdx)
@@ -152,6 +150,11 @@ Item {
         parentWinIds = allWinIds
 
         let childCount = DockModel.childCount(parentIdx)
+        const shapes = []
+        const shapeOf = index => {
+            const geometry = DockModel.tasksModel.data(index, TaskManager.AbstractTasksModel.Geometry)
+            return geometry && geometry.width > 0 && geometry.height > 0 ? geometry.width / geometry.height : 0
+        }
 
         // === Single window (not grouped): parent row IS the window ===
         // KDE TasksModel tree: single window → rowCount(idx) = 0 (no children)
@@ -169,6 +172,7 @@ Item {
                         TaskManager.AbstractTasksModel.IsActive) || false,
                     childIndex: -1  // sentinel: use parent row directly
                 }
+                shapes.push(shapeOf(parentModelIdx))
                 if (childWindowModel.count > 0) {
                     childWindowModel.set(0, entry)
                 } else {
@@ -202,6 +206,7 @@ Item {
                         childModelIndex, TaskManager.AbstractTasksModel.IsActive) || false,
                     childIndex: i
                 }
+                shapes.push(shapeOf(childModelIndex))
 
                 if (i < childWindowModel.count) {
                     childWindowModel.set(i, entry)
@@ -215,6 +220,9 @@ Item {
                 childWindowModel.remove(childWindowModel.count - 1)
             }
         }
+
+        if (shapes.length !== windowShapes.length || shapes.some((shape, i) => shape !== windowShapes[i]))
+            windowShapes = shapes
 
         // Retry screencast for delegates where KWin hadn't registered the window yet.
         // Called on each KDE model event (dataChanged, rowsInserted, etc.),
@@ -233,7 +241,8 @@ Item {
                 // The same app at another row keeps them.
                 const known = root.parentWinIds
                 const ids = DockModel.windowIds(PreviewController.parentIndex)
-                if (!ids.some(id => known.some(other => String(other) === String(id))))
+                root.sameApp = ids.some(id => known.some(other => String(other) === String(id)))
+                if (!root.sameApp)
                     childWindowModel.clear()
             }
             root.rebuildChildModel()
@@ -275,123 +284,317 @@ Item {
         }
     }
 
-    // Columns and thumbnail width with which the windows fit the space beside
-    // the dock: one row at the size from the settings where there is room, else
-    // the arrangement with the largest thumbnails.
-    readonly property var thumbnailLayout: {
-        const small = Kirigami.Units.smallSpacing
-        const frame = 2 * Kirigami.Units.largeSpacing
-        const width = (DockView.isVertical ? PreviewController.maxContentDepth : PreviewController.maxContentLength) - frame
-        // Below the app name and the separator, above the media controls. Where
-        // those would leave no room for windows, the popup grows over the icon.
-        const available = DockView.isVertical ? PreviewController.maxContentLength : PreviewController.maxContentDepth
-        const media = mediaLoader.wanted ? mediaLoader.implicitHeight + 1 + 2 * small : 0
-        const height = Math.max(available - media, Math.min(available, 160))
-            - frame - Math.ceil(titleMetrics.height) - 1 - 2 * small
-        const count = Math.max(1, childWindowModel.count)
-        let best = { columns: count, thumbnailWidth: 0 }
-        for (let columns = count; columns > 0; --columns) {
-            const rows = Math.ceil(count / columns)
-            const cellWidth = (width - (columns - 1) * small) / columns
-            const cellHeight = (height - (rows - 1) * small) / rows
-            // A thumbnail's margins and the title below it.
-            const size = Math.floor(Math.min(DockSettings.previewThumbnailSize, cellWidth - 2 * small,
-                (cellHeight - Math.ceil(smallMetrics.height) - 3 * small) / 0.7))
-            if (size > best.thumbnailWidth) {
-                best = { columns: columns, thumbnailWidth: size }
-            }
-        }
-        return best
-    }
-    FontMetrics { id: titleMetrics; font.family: Kirigami.Theme.defaultFont.family; font.pointSize: Kirigami.Theme.defaultFont.pointSize; font.weight: Font.Bold }
-    FontMetrics { id: smallMetrics; font: Kirigami.Theme.smallFont }
+    // --- What is shown ---
+    // The controller forgets its item at once when the popup closes. The popup
+    // keeps what it shows until it has faded.
 
-    // The visible popup container
-    Rectangle {
+    readonly property int look: DockSettings.previewStyle
+    readonly property bool mediaWanted: DockSettings.previewMediaControls && PreviewController.media.hasMedia
+    property bool mediaShown: false
+    property string shownIcon: "application-x-executable"
+    readonly property bool wanted: PreviewController.visible && PreviewController.parentIndex >= 0
+        && (hasWindowContent || mediaWanted)
+    /// 0 closed .. 1 open
+    property real presence: wanted ? 1 : 0
+    readonly property bool onScreen: wanted || presence > 0
+    /// An open popup glides to the next app and to its new size.
+    readonly property bool gliding: wanted && presence > 0
+    Behavior on presence {
+        NumberAnimation {
+            duration: root.wanted ? Kirigami.Units.shortDuration * 1.6 : Kirigami.Units.shortDuration
+            easing.type: Easing.OutCubic
+        }
+    }
+    onOnScreenChanged: {
+        if (!onScreen) {
+            parentWinIds = []
+            _updateMedia()
+        }
+        scheduleStreams()
+    }
+    onMediaWantedChanged: {
+        _updateMedia()
+        if (!mediaWanted) // the last thing a popup without windows showed
+            Qt.callLater(checkPopupStillHasContent)
+    }
+    Component.onCompleted: _updateMedia()
+    function _updateMedia() {
+        if (mediaWanted || PreviewController.visible || !onScreen)
+            mediaShown = mediaWanted
+    }
+
+    readonly property string _currentIcon: {
+        // iconName() is invokable, so track the model's artwork revision.
+        const revision = DockView.iconCacheVersion
+        return PreviewController.parentIndex >= 0
+            ? DockModel.iconName(PreviewController.parentIndex) || "application-x-executable" : ""
+    }
+    on_CurrentIconChanged: if (_currentIcon) shownIcon = _currentIcon
+
+    // --- Arrangement ---
+
+    /// More windows than this are a list of titles.
+    readonly property int maxPictures: 6
+    readonly property int maxPerRow: 4
+    readonly property real cornerRadius: Math.min(16, PanelShape.panelRadius(DockSettings, DockView.backgroundStyleType, DockView.iconSize))
+    readonly property bool smoothCorners: PanelShape.smoothCorners(DockSettings, DockView.backgroundStyleType)
+    readonly property real cardPadding: Kirigami.Units.smallSpacing + 2
+    readonly property real headerHeight: Math.max(Kirigami.Units.iconSizes.smallMedium, Math.ceil(titleMetrics.height)) + cardPadding
+    readonly property real lineHeight: Math.max(Kirigami.Units.iconSizes.medium, Math.ceil(titleMetrics.height) + 2 * Kirigami.Units.smallSpacing) + Kirigami.Units.smallSpacing
+    FontMetrics { id: titleMetrics; font: Kirigami.Theme.defaultFont }
+
+    /// Width / height of each window.
+    property var windowShapes: []
+
+    readonly property var arrangement: {
+        const vertical = DockView.isVertical
+        const floating = root.look === 1
+        const count = childWindowModel.count
+        const shapes = root.windowShapes
+        const mediaHeight = root.mediaShown ? mediaLoader.implicitHeight + 2 * Kirigami.Units.largeSpacing : 0
+        const depth = PreviewController.maxContentDepth
+        const length = PreviewController.maxContentLength
+        // Where media controls would leave no room for windows, the popup grows
+        // over the icon.
+        const tallest = vertical ? length : depth
+        const room = {
+            width: vertical ? depth : length,
+            height: Math.max(tallest - mediaHeight, Math.min(tallest, 160))
+        }
+        const pictures = count <= root.maxPictures ? root._arrangePictures(count, shapes, room, floating) : null
+        // Pictures too small to tell apart are no better than their titles.
+        if (pictures && (count === 1 || pictures.scale * DockSettings.previewThumbnailSize >= 110))
+            return pictures
+        return root._arrangeList(count, room)
+    }
+
+    function _arrangePictures(count, shapes, room, floating) {
+        const pad = floating ? 0 : cardPadding
+        const gap = floating ? Kirigami.Units.largeSpacing + 2 : 2
+        const inner = floating ? 0 : 2 * cardPadding
+        const header = floating ? 0 : headerHeight
+        const width = DockSettings.previewThumbnailSize
+        const height = width * 0.625
+        // All windows are equally high, and as wide as their shape asks for.
+        // A narrow one keeps a card with room for its title.
+        const sizes = []
+        for (let i = 0; i < count; ++i) {
+            const shape = shapes[i] > 0 ? shapes[i] : 1.6
+            const picture = Math.min(width * 1.2, height * shape)
+            sizes.push({ picture: picture, height: picture / shape, cell: Math.max(picture, width * 0.6) })
+        }
+        let best = null
+        for (let rows = Math.max(1, Math.ceil(count / maxPerRow)); rows <= Math.max(1, count); ++rows) {
+            const perRow = Math.ceil(count / rows)
+            let scale = Math.min(1, (room.height - 2 * pad - (rows - 1) * gap - rows * (inner + header)) / (rows * height))
+            for (let first = 0; first < count; first += perRow) {
+                const row = sizes.slice(first, first + perRow)
+                const cells = row.reduce((sum, size) => sum + size.cell, 0)
+                scale = Math.min(scale, (room.width - 2 * pad - (row.length - 1) * gap - row.length * inner) / cells)
+            }
+            if (!best || scale > best.scale)
+                best = { rows: rows, perRow: perRow, scale: scale }
+            if (scale >= 1) break
+        }
+        const scale = Math.max(0.05, best.scale)
+        const cells = []
+        let total = 0
+        const rowWidths = []
+        for (let i = 0; i < count; ++i) {
+            const row = Math.floor(i / best.perRow)
+            const cellWidth = Math.floor(sizes[i].cell * scale) + inner
+            const x = rowWidths[row] === undefined ? 0 : rowWidths[row] + gap
+            rowWidths[row] = x + cellWidth
+            total = Math.max(total, rowWidths[row])
+            cells.push({ x: x, y: row * (Math.floor(height * scale) + inner + header + gap), row: row,
+                width: cellWidth, height: Math.floor(height * scale) + inner + header,
+                pictureWidth: Math.floor(sizes[i].picture * scale), pictureHeight: Math.floor(sizes[i].height * scale) })
+        }
+        for (const cell of cells)
+            cell.x += Math.floor((total - rowWidths[cell.row]) / 2)
+        const last = cells[cells.length - 1]
+        return { list: false, panel: !floating, pad: pad, scale: scale, cells: cells, width: total,
+            height: last ? last.y + last.height : 0, fullHeight: last ? last.y + last.height : 0 }
+    }
+
+    function _arrangeList(count, room) {
+        const pad = cardPadding
+        const width = Math.min(room.width - 2 * pad, Kirigami.Units.gridUnit * 18)
+        const cells = []
+        for (let i = 0; i < count; ++i)
+            cells.push({ x: 0, y: i * lineHeight, width: width, height: lineHeight, pictureWidth: 0, pictureHeight: 0 })
+        const fullHeight = count * lineHeight
+        return { list: true, panel: true, pad: pad, scale: 1, cells: cells, width: width, fullHeight: fullHeight,
+            height: Math.min(fullHeight, Math.max(lineHeight, room.height - 2 * pad)) }
+    }
+
+    Binding {
+        target: PreviewController
+        property: "listed"
+        value: root.arrangement.list
+    }
+
+    // The visible popup: a panel with the windows on it, or just the windows.
+    Item {
         id: popup
-        visible: PreviewController.visible
-            && PreviewController.parentIndex >= 0
-            && (root.hasWindowContent || mediaLoader.wanted)
+
+        readonly property var arrangement: root.arrangement
+        readonly property real pad: arrangement.pad
+        readonly property bool hasWindows: childWindowModel.count > 0
+        // The media controls stand on the panel, or on one of their own.
+        readonly property real mediaPad: Kirigami.Units.largeSpacing
+        readonly property real mediaGap: !hasWindows ? 0 : arrangement.panel ? 0 : Kirigami.Units.largeSpacing + 2
+        readonly property real mediaWidth: root.mediaShown
+            ? Math.min(Math.max(arrangement.width + 2 * pad, Kirigami.Units.gridUnit * 15 + 2 * mediaPad),
+                DockView.isVertical ? PreviewController.maxContentDepth : PreviewController.maxContentLength) : 0
+        readonly property real targetWidth: Math.max(hasWindows ? arrangement.width + 2 * pad : 0, mediaWidth)
+        readonly property real targetHeight: (hasWindows ? arrangement.height + 2 * pad : 0)
+            + (root.mediaShown ? mediaGap + mediaLoader.implicitHeight + (arrangement.panel && hasWindows ? 1 : 2) * mediaPad : 0)
+
+        // Report size to controller for input region + positioning
+        onTargetWidthChanged: PreviewController.setContentSize(targetWidth, targetHeight)
+        onTargetHeightChanged: PreviewController.setContentSize(targetWidth, targetHeight)
+
+        /// Between the surface's edge at the dock and the popup.
+        readonly property real room: PreviewController.shadowRoom
+        property real along: DockView.isVertical ? PreviewController.contentY : PreviewController.contentX
+        property real radius: root.cornerRadius
+        /// Out of the dock when it opens.
+        readonly property real slide: (1 - root.presence) * Kirigami.Units.largeSpacing * 1.5
+        readonly property real slideX: DockView.edge === 2 ? -slide : DockView.edge === 3 ? slide : 0
+        readonly property real slideY: DockView.edge === 0 ? -slide : DockView.edge === 1 ? slide : 0
+
+        // Attached to the dock's side whatever its size is at the moment.
+        x: DockView.edge === 2 ? room : DockView.edge === 3 ? root.width - room - width : along
+        y: DockView.edge === 0 ? room : DockView.edge === 1 ? root.height - room - height : along
+        width: targetWidth
+        height: targetHeight
+        visible: root.presence > 0
+        opacity: root.presence
+        transform: Translate { x: popup.slideX; y: popup.slideY }
+
+        component Glide: NumberAnimation {
+            duration: Kirigami.Units.shortDuration * 1.8
+            easing.type: Easing.OutCubic
+        }
+        Behavior on along { enabled: root.gliding; Glide {} }
+        Behavior on width { enabled: root.gliding; Glide {} }
+        Behavior on height { enabled: root.gliding; Glide {} }
+
+        onXChanged: root.scheduleStreams()
 
         Accessible.role: Accessible.PopupMenu
         Accessible.name: PreviewController.appName
             ? i18n("Preview for %1", PreviewController.appName)
             : ""
-        x: {
-            if (DockView.edge === 2) return 0                            // Left → left edge
-            if (DockView.edge === 3) return parent.width - width         // Right → right edge
-            return PreviewController.contentX                            // Top/Bottom → centered
-        }
-        width: popupContent.implicitWidth + 2 * Kirigami.Units.largeSpacing
-        height: popupContent.implicitHeight + 2 * Kirigami.Units.largeSpacing
-        y: {
-            if (DockView.edge === 0) return 0                            // Top → top edge
-            if (DockView.edge === 1) return parent.height - height       // Bottom → bottom edge
-            return PreviewController.contentY                            // Left/Right → centered
-        }
-        radius: Kirigami.Units.cornerRadius
-        color: PreviewController.frosted ? "transparent" : Kirigami.Theme.backgroundColor
-        onRadiusChanged: PreviewController.setCornerRadius(radius)
-        Component.onCompleted: PreviewController.setCornerRadius(radius)
 
         Kirigami.Theme.colorSet: Kirigami.Theme.Window
         Kirigami.Theme.inherit: false
 
-        border.color: Kirigami.ColorUtils.linearInterpolation(
-            Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, Kirigami.Theme.frameContrast)
-        border.width: 1
-
-        // The dock's own Acrylic tint and grain over KWin's blur. Text needs
-        // more backing than icons do, hence the floor under the dock's opacity.
-        PanelBackground {
-            anchors { fill: parent; margins: popup.border.width }
-            visible: PreviewController.frosted
-            acrylic: true
-            borderEnabled: false
-            fillColor: Qt.alpha(DockView.backgroundColor, Math.max(0.8, DockView.backgroundColor.a))
-            cornerRadius: popup.radius - popup.border.width
+        // Kept while it fades.
+        property bool frosted: false
+        Binding on frosted {
+            when: PreviewController.visible
+            value: PreviewController.frosted
+            restoreMode: Binding.RestoreNone
         }
 
-        // Report size to controller for input region + positioning
-        onWidthChanged: PreviewController.setContentSize(width, height)
-        onXChanged: root.scheduleStreams()
-        onHeightChanged: PreviewController.setContentSize(width, height)
+        // KWin blurs behind this rect. Blur cannot be faded, so it waits until
+        // the panel is there to cover it.
+        readonly property rect panelRect: arrangement.panel && root.presence > 0.3
+            ? Qt.rect(x + slideX, y + slideY, width, height) : Qt.rect(0, 0, 0, 0)
+        onPanelRectChanged: PreviewController.setPanelRect(panelRect)
+        readonly property real blurRadius: root.smoothCorners ? PanelShape.circleRadius(radius) : radius
+        onBlurRadiusChanged: PreviewController.setCornerRadius(blurRadius)
+        Component.onCompleted: PreviewController.setCornerRadius(blurRadius)
 
-        ColumnLayout {
-            id: popupContent
+        component Panel: Item {
+            id: panel
+            property bool frosted: false
+            PreviewShadow {
+                anchors.fill: parent
+                cornerRadius: popup.radius
+                smoothCorners: root.smoothCorners
+                coverAlpha: panelFill.fillColor.a
+            }
+            // The dock's own Acrylic tint and grain over KWin's blur. Text
+            // needs more backing than icons do, hence the floor under the
+            // dock's opacity.
+            PanelBackground {
+                id: panelFill
+                readonly property color tint: DockView.backgroundStyleType === 3 ? DockView.backgroundColor : Kirigami.Theme.backgroundColor
+                anchors.fill: parent
+                acrylic: panel.frosted
+                fillColor: panel.frosted ? Qt.alpha(tint, Math.max(0.8, DockView.backgroundStyleType === 3 ? tint.a : 0)) : Kirigami.Theme.backgroundColor
+                cornerRadius: popup.radius
+                smoothCorners: root.smoothCorners
+                borderEnabled: true
+                borderWidth: 1
+                borderColor: Qt.alpha(Kirigami.Theme.textColor, 0.15)
+            }
+        }
+
+        Panel {
             anchors.fill: parent
-            anchors.margins: Kirigami.Units.largeSpacing
-            spacing: Kirigami.Units.smallSpacing
+            visible: popup.arrangement.panel
+            frosted: popup.frosted
+        }
 
-            // App name header (width capped to thumbnail row)
-            QQC2.Label {
-                Layout.fillWidth: true
-                Layout.maximumWidth: mediaArea.visible ? Math.max(groupedRow.implicitWidth, mediaArea.Layout.preferredWidth) : groupedRow.implicitWidth
-                textFormat: Text.PlainText
-                text: PreviewController.appName
-                maximumLineCount: 1
-                font.weight: Font.Bold
-                elide: Text.ElideRight
-                horizontalAlignment: Text.AlignHCenter
+        // New windows appear in the gliding popup, which hides what does not
+        // fit into it yet.
+        Flickable {
+            id: windowArea
+
+            property real freshness: 1
+
+            x: popup.pad
+            y: popup.pad
+            width: popup.width - 2 * popup.pad
+            height: popup.arrangement.height
+            contentWidth: width
+            contentHeight: popup.arrangement.fullHeight
+            interactive: popup.arrangement.list && contentHeight > height
+            boundsBehavior: Flickable.StopAtBounds
+            clip: interactive || (popup.arrangement.panel && popup.width < popup.targetWidth - 0.5)
+            opacity: freshness
+            // Not tied to the popup's visibility: collapsed while hidden, it
+            // would shrink and grow back whenever it moves on to another app.
+            visible: popup.hasWindows
+
+            QQC2.ScrollBar.vertical: QQC2.ScrollBar {
+                visible: windowArea.interactive
             }
 
-            // Separator
-            Kirigami.Separator {
-                Layout.fillWidth: true
+            NumberAnimation {
+                id: refresh
+                target: windowArea
+                property: "freshness"
+                from: 0
+                to: 1
+                duration: Kirigami.Units.shortDuration * 1.8
+                easing.type: Easing.OutCubic
+            }
+            Connections {
+                target: PreviewController
+                function onParentIndexChanged() {
+                    if (PreviewController.parentIndex < 0) return
+                    windowArea.contentY = 0
+                    if (childWindowModel.count === 0 || !root.sameApp) {
+                        if (root.presence > 0) refresh.restart()
+                    }
+                }
+                function onFocusedThumbnailIndexChanged() {
+                    const cell = popup.arrangement.cells[PreviewController.focusedThumbnailIndex]
+                    if (cell && windowArea.interactive)
+                        windowArea.contentY = Math.max(cell.y + cell.height - windowArea.height, Math.min(cell.y, windowArea.contentY))
+                }
             }
 
-            // Grouped windows: a row of thumbnails, or several where it is
-            // too long
-            Grid {
-                id: groupedRow
-                Layout.alignment: Qt.AlignHCenter
-                columns: root.thumbnailLayout.columns
-                spacing: Kirigami.Units.smallSpacing
-                // Not tied to the popup's visibility: collapsed while hidden, it
-                // would shrink and grow back whenever it moves on to another
-                // app, and KWin leaves a surface that asks for that quickly at
-                // the small size.
-                visible: root.hasWindowContent
+            Item {
+                id: windowRow
+                width: popup.arrangement.width
+                height: popup.arrangement.fullHeight
+                x: Math.round((windowArea.width - width) / 2)
 
                 Repeater {
                     id: thumbnailRepeater
@@ -403,7 +606,30 @@ Item {
                     }
 
                     PreviewThumbnail {
-                        thumbnailWidth: root.thumbnailLayout.thumbnailWidth
+                        id: thumbnail
+
+                        readonly property var cell: popup.arrangement.cells[index] ?? { x: 0, y: 0, width: 0, height: 0, pictureWidth: 0, pictureHeight: 0 }
+                        /// Moves only from a place it already had.
+                        property bool placed: false
+                        Component.onCompleted: Qt.callLater(() => { placed = true })
+
+                        x: cell.x
+                        y: cell.y
+                        width: cell.width
+                        height: cell.height
+                        Behavior on x { enabled: thumbnail.placed && root.gliding; Glide {} }
+                        Behavior on y { enabled: thumbnail.placed && root.gliding; Glide {} }
+
+                        look: popup.arrangement.list ? PreviewThumbnail.Line
+                            : popup.arrangement.panel ? PreviewThumbnail.Card : PreviewThumbnail.Floating
+                        thumbnailWidth: cell.pictureWidth
+                        thumbnailHeight: cell.pictureHeight
+                        padding: popup.arrangement.panel ? root.cardPadding : 0
+                        headerHeight: popup.arrangement.panel ? root.headerHeight : 0
+                        cornerRadius: popup.arrangement.panel ? Math.max(0, root.cornerRadius - popup.pad) : Math.min(root.cornerRadius, 12)
+                        smoothCorners: root.smoothCorners
+                        iconName: root.shownIcon
+
                         // Get winId from QVariantList to preserve QVariant type
                         winId: (index >= 0 && index < root.parentWinIds.length)
                             ? root.parentWinIds[index] : undefined
@@ -418,56 +644,54 @@ Item {
                         onWantedChanged: root.scheduleStreams()
                         onVisitedChanged: root.scheduleStreams()
                         onCapturingChanged: root.scheduleStreams()
+                        onLookChanged: root.scheduleStreams()
                         onXChanged: root.scheduleStreams()
                     }
                 }
             }
+        }
 
-            Kirigami.Separator {
-                Layout.fillWidth: true
-                visible: mediaArea.visible && root.hasWindowContent
+        // The row of windows can be longer than the screen; the controls stay
+        // in the part of the popup that is on it.
+        Item {
+            id: mediaArea
+
+            readonly property real visibleStart: Math.max(0, -popup.x - x)
+            readonly property real visibleEnd: Math.min(width, root.width - popup.x - x)
+
+            x: popup.mediaPad
+            width: popup.width - 2 * popup.mediaPad
+            y: popup.height - popup.mediaPad - height
+            height: mediaLoader.implicitHeight
+            visible: root.mediaShown
+
+            Panel {
+                anchors { fill: parent; margins: -popup.mediaPad }
+                visible: !popup.arrangement.panel
             }
 
-            // The row of thumbnails can be longer than the screen; the
-            // controls stay in the part of the popup that is on it.
-            Item {
-                id: mediaArea
+            // Created with the first media to control, then kept.
+            Loader {
+                id: mediaLoader
+                readonly property bool dragging: item?.dragging ?? false
 
-                readonly property real visibleStart: Math.max(0, -popup.x)
-                readonly property real visibleEnd: Math.min(width, root.width - popup.x - 2 * popupContent.anchors.margins)
+                x: mediaArea.visibleStart
+                width: Math.max(0, mediaArea.visibleEnd - mediaArea.visibleStart)
+                active: false
+                Binding on active {
+                    when: root.mediaShown
+                    value: true
+                    restoreMode: Binding.RestoreNone
+                }
+                onDraggingChanged: root.updateHovered()
 
-                Layout.fillWidth: true
-                Layout.preferredWidth: Kirigami.Units.gridUnit * 15
-                Layout.preferredHeight: mediaLoader.implicitHeight
-                visible: mediaLoader.wanted
-
-                // Created with the first media to control, then kept.
-                Loader {
-                    id: mediaLoader
-                    readonly property bool wanted: DockSettings.previewMediaControls
-                        && PreviewController.media.hasMedia
-                    readonly property bool dragging: item?.dragging ?? false
-
-                    x: mediaArea.visibleStart
-                    width: Math.max(0, mediaArea.visibleEnd - mediaArea.visibleStart)
-                    active: false
-                    onWantedChanged: {
-                        if (wanted)
-                            active = true
-                        else // the last thing a popup without windows showed
-                            Qt.callLater(root.checkPopupStillHasContent)
-                    }
-                    Component.onCompleted: if (wanted) active = true
-                    onDraggingChanged: root.updateHovered()
-
-                    sourceComponent: MediaControls {
-                        media: PreviewController.media
-                        active: PreviewController.visible
-                        keyboard: PreviewController.previewKeyboardActive
-                        popoverParent: popup
-                        popoverOrigin: Qt.point(popupContent.x + mediaArea.x + mediaLoader.x, popupContent.y + mediaArea.y)
-                        pointer: surfaceHover
-                    }
+                sourceComponent: MediaControls {
+                    media: PreviewController.media
+                    active: PreviewController.visible
+                    keyboard: PreviewController.previewKeyboardActive
+                    popoverParent: popup
+                    popoverOrigin: Qt.point(mediaArea.x + mediaLoader.x, mediaArea.y)
+                    pointer: surfaceHover
                 }
             }
         }

@@ -364,9 +364,16 @@
 
     <entry name="PreviewThumbnailSize" type="Int">
       <label>Preview thumbnail width</label>
-      <default>200</default>
+      <default>240</default>
       <min>120</min>
       <max>320</max>
+    </entry>
+
+    <entry name="PreviewStyle" type="Int">
+      <label>Look of the window preview (0 = cards on a panel, 1 = the windows alone)</label>
+      <default>0</default>
+      <min>0</min>
+      <max>1</max>
     </entry>
 
     <entry name="PreviewMediaControls" type="Bool">

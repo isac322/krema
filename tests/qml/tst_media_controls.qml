@@ -44,6 +44,8 @@ Item {
             PreviewController.parentIndex = 0
             PreviewController.visible = true
             verify(waitForPolish(stage.Window.window))
+            // It slides out of the dock.
+            tryVerify(() => popup.presence === (popup.wanted ? 1 : 0))
             return popup
         }
 
@@ -92,14 +94,14 @@ Item {
             DockView.edge = data.edge
             DockSettings.previewThumbnailSize = 320
             const ids = []
-            for (let i = 0; i < 8; ++i) {
+            for (let i = 0; i < 4; ++i) {
                 ids.push("m-" + i)
                 DockModel.tasksModel.addChildTask(0, { display: "Window " + i })
             }
             DockModel.tasksModel.setTaskData(0, "WinIdList", ids)
             const popup = openPopup()
             play()
-            tryVerify(() => PreviewController.contentWidth > 8 * 320)
+            tryVerify(() => PreviewController.contentWidth > 4 * 320)
             PreviewController.contentX = stage.width - 8 - PreviewController.contentWidth
             for (const name of ["muteButton", "seekSlider", "playPauseButton"]) {
                 const item = named(popup, name)

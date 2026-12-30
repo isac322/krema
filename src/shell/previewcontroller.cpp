@@ -21,7 +21,6 @@
 #include <QAbstractItemModel>
 #include <QGuiApplication>
 #include <QLoggingCategory>
-#include <QPainterPath>
 #include <QQmlEngine>
 #include <QQuickView>
 #include <QScreen>
@@ -30,6 +29,12 @@ Q_LOGGING_CATEGORY(lcPreview, "krema.shell.preview", QtInfoMsg)
 
 namespace krema
 {
+
+namespace
+{
+/// The reach of PreviewShadow.qml.
+constexpr int kShadowRoom = 20;
+}
 
 PreviewController::PreviewController(DockModel *model, DockView *dockView, KremaSettings *settings, QObject *parent)
     : QObject(parent)
@@ -351,8 +356,9 @@ void PreviewController::setContentSize(qreal width, qreal height)
         // popup position and publishing the corresponding input region.
         applyEdgeLayout();
 
-        // Recalculate position to stay centered on the icon
-        if (m_visible && m_parentIndex >= 0) {
+        // Recalculate position to stay centered on the icon, also for a popup
+        // that is about to open.
+        if (m_parentIndex >= 0) {
             recalcContentPosition();
             Q_EMIT positionChanged();
         }
@@ -625,7 +631,7 @@ void PreviewController::applyEdgeLayout()
     const int distance = std::clamp(screenDepth - kScreenPadding - contentExtent, displayedPanelBar, displayedPanelBar + animationOverflow);
     // The native reservation moves immediately, so compensate for its target
     // position to follow the displayed bar.
-    const int dockMargin = distance - nativeReservedBehind;
+    const int dockMargin = distance - kShadowRoom - nativeReservedBehind;
 
     // Anchors: same edge as dock + stretch along that edge
     LayerShellQt::Window::Anchors anchors;
@@ -666,8 +672,8 @@ void PreviewController::applyEdgeLayout()
     // perpendicular extent from the popup's actual laid-out size. The
     // available extent excludes the dock-side margin imposed by the anchor.
     constexpr int previewDepth = 400;
-    const int availableExtent = screenDepth - distance;
-    const int depth = qBound(1, qMax(previewDepth, contentExtent), qMax(1, availableExtent));
+    const int availableExtent = screenDepth - distance + kShadowRoom;
+    const int depth = qBound(1, qMax(previewDepth, contentExtent + 2 * kShadowRoom), qMax(1, availableExtent));
     QSize size;
     if (vertical) {
         size = QSize(depth, screenGeo.height());
@@ -771,11 +777,12 @@ void PreviewController::updateInputRegion()
         params.contentWidth = m_contentWidth;
         params.contentHeight = m_contentHeight;
         params.edge = static_cast<int>(m_dockView->platform()->edge());
+        params.inset = kShadowRoom;
         inputRegion = computePreviewInputRegion(params);
     }
 
+    updateFrost();
     if (inputRegion == m_inputRegion) {
-        updateFrost();
         return;
     }
 
@@ -785,7 +792,6 @@ void PreviewController::updateInputRegion()
     m_previewView->setMask(inputRegion);
     m_inputRegion = inputRegion;
     commitSurfaceNow(m_previewView.get());
-    updateFrost();
 }
 
 void PreviewController::updateFrost()
@@ -794,24 +800,36 @@ void PreviewController::updateFrost()
         return;
     }
     // Without KWin's blur a translucent popup would be unreadable, so it stays opaque.
-    const bool frosted = m_visible && m_dockView->backgroundStyleType() == static_cast<int>(BackgroundStyleType::Acrylic)
-        && m_dockView->backgroundColor().alpha() > 0 && KWindowEffects::isEffectAvailable(KWindowEffects::BlurBehind);
+    const auto style = static_cast<BackgroundStyleType>(m_dockView->backgroundStyleType());
+    const bool frosted = (style == BackgroundStyleType::LiquidGlass || (style == BackgroundStyleType::Acrylic && m_dockView->backgroundColor().alpha() > 0))
+        && KWindowEffects::isEffectAvailable(KWindowEffects::BlurBehind);
     QRegion region;
-    if (frosted) {
-        // Only the popup: the surface spans the whole dock axis.
-        QPainterPath path;
-        path.addRoundedRect(m_inputRegion.boundingRect(), m_cornerRadius, m_cornerRadius);
-        region = QRegion(path.toFillPolygon().toPolygon());
+    if (frosted && !m_panelRect.isEmpty()) {
+        // Only the panel: the surface spans the whole dock axis.
+        region = computePanelRegion(m_panelRect.toRect(), qRound(m_cornerRadius));
     }
     if (region != m_blurRegion) {
         m_blurRegion = region;
-        KWindowEffects::enableBlurBehind(m_previewView.get(), frosted, region);
+        KWindowEffects::enableBlurBehind(m_previewView.get(), !region.isEmpty(), region);
         m_previewView->update();
     }
     if (frosted != m_frosted) {
         m_frosted = frosted;
         Q_EMIT frostedChanged();
     }
+}
+
+void PreviewController::setPanelRect(const QRectF &rect)
+{
+    if (rect != m_panelRect) {
+        m_panelRect = rect;
+        updateFrost();
+    }
+}
+
+int PreviewController::shadowRoom() const
+{
+    return kShadowRoom;
 }
 
 void PreviewController::setCornerRadius(qreal radius)

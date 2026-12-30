@@ -645,6 +645,18 @@ Item {
                 ? (DockView.edge === 2 ? Qt.Key_Left : Qt.Key_Right)
                 : (DockView.edge === 0 ? Qt.Key_Up : Qt.Key_Down)
 
+            // A list goes up and down; past its end the key leads back to the dock.
+            if (PreviewController.listed && (event.key === Qt.Key_Up || event.key === Qt.Key_Down)) {
+                const step = event.key === Qt.Key_Up ? -1 : 1
+                const next = PreviewController.focusedThumbnailIndex + step
+                if (next >= 0 && next < PreviewController.previewThumbnailCount()) {
+                    PreviewController.navigatePreviewThumbnail(step)
+                    announcePreviewThumbnail()
+                    event.accepted = true
+                    return
+                }
+            }
+
             switch (event.key) {
             case thumbPrev:
                 PreviewController.navigatePreviewThumbnail(-1)

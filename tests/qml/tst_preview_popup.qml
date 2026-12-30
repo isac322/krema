@@ -64,18 +64,19 @@ Item {
                     .sort((a, b) => a.childIndex - b.childIndex)
         }
 
-        // Waits for `n` thumbnails laid out left-to-right by the popup's Row
-        // (new delegates sit at x=0 until the Row polishes).
+        // Waits for `n` thumbnails, each after the one before in reading order.
         function waitThumbs(popup, n) {
             tryVerify(() => {
                 let ts = thumbs(popup)
                 if (ts.length !== n) return false
                 for (let i = 1; i < ts.length; i++)
-                    if (ts[i].x <= ts[i - 1].x) return false
+                    if (ts[i].y < ts[i - 1].y || (ts[i].y === ts[i - 1].y && ts[i].x <= ts[i - 1].x)) return false
                 return true
             }, T.hangLimit, "expected " + n + " laid-out thumbnails, have " + thumbs(popup).length)
             // A single delegate has no sibling x-order check to wait for layout.
             verify(waitForPolish(stage.Window.window))
+            // The popup slides out of the dock.
+            tryVerify(() => popup.presence === 1)
             return thumbs(popup)
         }
 
@@ -115,8 +116,6 @@ Item {
             compare(ts.map(t => t.winId), ["k-1", "k-2", "k-3"])
             compare(ts.map(t => t.isActive), [true, false, false])
             compare(ts.map(t => t.isMinimized), [false, false, true])
-            let header = T.findFirst(popup, o => o.text === "Konsole" && o.font !== undefined)
-            verify(header && header.visible, "app name header missing")
         }
 
         // A web page chooses the title of its window.
@@ -127,7 +126,7 @@ Item {
             show(0, title)
             waitThumbs(popup, 1)
             const labels = T.findAll(popup, o => o.text === title && o.textFormat !== undefined)
-            compare(labels.length, 2, "header and thumbnail title")
+            compare(labels.length, 1)
             for (const label of labels) {
                 compare(label.textFormat, Text.PlainText)
                 compare(label.lineCount, 1)
@@ -237,22 +236,38 @@ Item {
             tryVerify(() => still() === null)
         }
 
-        function test_thumbnailsOutsideTheScreenAreNotCaptured() {
-            const popup = openMany(8) // 8 x 200 px on a 900 px stage
-            const seen = new Set()
-            for (let i = 0; i < 40; ++i) {
-                for (const child of capturing(popup)) {
-                    seen.add(child)
-                    streams(popup)[child].setReady(true)
-                }
-                wait(20)
-            }
-            for (const t of thumbs(popup)) {
-                const x = t.mapToItem(popup, 0, 0).x
-                if (x >= popup.width || x + t.width <= 0)
-                    verify(!seen.has(t.childIndex), "captured off screen: " + t.childIndex)
-            }
-            verify(seen.size > 0)
+        // Many windows are a list of titles, which captures nothing.
+        function test_manyWindowsAreAList() {
+            PreviewController.maxContentDepth = 200
+            const popup = openMany(12)
+            verify(PreviewController.listed)
+            const lines = thumbs(popup)
+            compare(new Set(lines.map(t => t.x)).size, 1)
+            wait(100)
+            compare(capturing(popup).length, 0)
+            verify(container(popup).height <= 200, "height " + container(popup).height)
+
+            // The keyboard brings the last window into view.
+            PreviewController.previewKeyboardActive = true
+            PreviewController.focusedThumbnailIndex = 11
+            const box = container(popup)
+            const bottom = lines[11].mapToItem(box, 0, lines[11].height).y
+            verify(bottom <= box.height, "last line ends at " + bottom + " of " + box.height)
+        }
+
+        // Both looks at once: the choice applies to an open popup.
+        function test_floatingWindowsHaveNoPanel() {
+            const popup = makePopup()
+            show(1, "Konsole")
+            const cards = waitThumbs(popup, 3)
+            const card = cards[0]
+            tryVerify(() => PreviewController.panelRect.width > 0)
+            verify(card.height > card.thumbnailHeight + 20, "no line with the title")
+            DockSettings.previewStyle = 1
+            compare(card.height, card.thumbnailHeight)
+            compare(PreviewController.panelRect.width, 0)
+            verify(thumbs(popup)[0] === card, "delegate and its stream were recreated")
+            compare(PreviewController.contentHeight, card.height)
         }
 
         function test_rowShiftKeepsTheSameThumbnails() {
@@ -365,12 +380,12 @@ Item {
             show(1, "Konsole")
             waitThumbs(popup, 3)
             let t = thumbs(popup)[0]
-            compare(t.thumbnailWidth, 200)
-            compare(t.thumbnailHeight, 140)
+            compare(t.thumbnailWidth, 240)
+            compare(t.thumbnailHeight, 150)
             let before = container(popup).width
             DockSettings.previewThumbnailSize = 300
             compare(t.thumbnailWidth, 300)
-            compare(t.thumbnailHeight, 210)
+            compare(t.thumbnailHeight, 187)
             tryVerify(() => container(popup).width > before)
             // The popup reports its size for the input region.
             tryVerify(() => PreviewController.contentWidth === container(popup).width)
@@ -406,10 +421,11 @@ Item {
             waitThumbs(popup, 3)
             let c = container(popup)
             switch (data.edge) {
-            case 0: compare(c.y, 0); compare(c.x, 123); break
-            case 1: tryCompare(c, "y", popup.height - c.height); compare(c.x, 123); break
-            case 2: compare(c.x, 0); compare(c.y, 45); break
-            case 3: tryCompare(c, "x", popup.width - c.width); compare(c.y, 45); break
+            // Beside the dock there is room for the shadow.
+            case 0: compare(c.y, 20); compare(c.x, 123); break
+            case 1: tryVerify(() => c.y === popup.height - 20 - c.height); compare(c.x, 123); break
+            case 2: compare(c.x, 20); compare(c.y, 45); break
+            case 3: tryVerify(() => c.x === popup.width - 20 - c.width); compare(c.y, 45); break
             }
         }
 
@@ -450,7 +466,7 @@ Item {
             verify(box.width <= (vertical ? data.depth : data.length), "width " + box.width)
             verify(box.height <= (vertical ? data.length : data.depth), "height " + box.height)
             for (const t of thumbs(popup)) {
-                verify(t.thumbnailWidth >= 40, "thumbnail " + t.thumbnailWidth)
+                verify(PreviewController.listed || t.thumbnailWidth >= 40, "thumbnail " + t.thumbnailWidth)
                 if (data.full) compare(t.thumbnailWidth, DockSettings.previewThumbnailSize)
             }
         }
@@ -464,7 +480,7 @@ Item {
             DockModel.tasksModel.setTaskData(0, "WinIdList", [])
             tryCompare(PreviewController, "visible", false)
             compare(PreviewController.previewKeyboardActive, false)
-            compare(container(popup).visible, false)
+            tryVerify(() => !container(popup).visible)
         }
 
         function test_pendingWinIdListDoesNotPrematurelyCloseWindowPreview() {

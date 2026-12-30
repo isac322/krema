@@ -13,7 +13,7 @@ SettingsPage {
 
     title: i18n("Window Previews")
     subtitle: i18n("Rest on an app to see its windows")
-    settingKeys: ["PreviewEnabled", "PreviewThumbnailSize", "PreviewMediaControls", "PreviewHoverDelay", "PreviewHideDelay"]
+    settingKeys: ["PreviewEnabled", "PreviewStyle", "PreviewThumbnailSize", "PreviewMediaControls", "PreviewHoverDelay", "PreviewHideDelay"]
     hint: popupInUse ? i18n("Drag the preview's corner to resize it") : i18n("Previews are off")
 
     mainSwitch: Component {
@@ -48,6 +48,8 @@ SettingsPage {
     // stay meaningful in that case.
     readonly property bool groupedClickShowsPreviews: DockSettings.groupedWindowClickAction === 1
     readonly property bool popupInUse: DockSettings.previewEnabled || groupedClickShowsPreviews
+    /// Height of a preview by its width (PreviewThumbnail.qml).
+    readonly property real pictureShape: 0.625
     /// Time the ghost pointer takes to its place before a delay starts.
     readonly property int ghostTravel: windowActive && Kirigami.Units.longDuration > 0 ? 800 : 0
 
@@ -81,8 +83,8 @@ SettingsPage {
 
     // The preview popup drawn on the stage: a miniature of PreviewPopup.qml /
     // PreviewThumbnail.qml — a rounded popup in theme colors with a header
-    // (app icon, window title, close button), a thumbnail showing a miniature
-    // app window and the real media controls below it. Every length is `unit` preview pixels per real
+    // (app icon, window title), a thumbnail showing a miniature app window and
+    // the real media controls below it, or only the window. Every length is `unit` preview pixels per real
     // pixel, so the thumbnail is as wide as the configured size at the stage's
     // scale.
     component MiniPreviewPopup: Item {
@@ -90,6 +92,9 @@ SettingsPage {
 
         /// Preview pixels per real pixel.
         property real unit: 0.1
+        /// 0 card on a panel, 1 the window alone (DockSettings.previewStyle)
+        property int look: DockSettings.previewStyle
+        readonly property bool floating: look === 1
         /// Looping transitions may run (pause while the window is hidden).
         property bool active: true
         /// 0 Top, 1 Bottom, 2 Left, 3 Right (DesktopStage.edge).
@@ -129,7 +134,7 @@ SettingsPage {
         readonly property real spacing: Kirigami.Units.smallSpacing * unit
         // Same aspect as the real thumbnail (PreviewThumbnail.qml).
         readonly property real thumbWidth: thumbnailSize * unit
-        readonly property real thumbHeight: thumbWidth * 0.7
+        readonly property real thumbHeight: thumbWidth * page.pictureShape
         // Gap between the popup and the zoomed icon.
         readonly property real edgeGap: Kirigami.Units.smallSpacing * unit
 
@@ -188,11 +193,11 @@ SettingsPage {
             id: box
             width: popupLayout.implicitWidth + popup.pad * 2
             height: popupLayout.implicitHeight + popup.pad * 2
-            radius: Kirigami.Units.cornerRadius
-            color: Kirigami.Theme.backgroundColor
-            border.width: 1
-            border.color: Qt.alpha(Kirigami.Theme.textColor, 0.25)
-            shadow.size: Kirigami.Units.gridUnit * 0.4
+            radius: Math.min(16, DockSettings.cornerRadius) * popup.unit
+            color: popup.floating ? "transparent" : Kirigami.Theme.backgroundColor
+            border.width: popup.floating ? 0 : 1
+            border.color: Qt.alpha(Kirigami.Theme.textColor, 0.15)
+            shadow.size: popup.floating ? 0 : Kirigami.Units.gridUnit * 0.4
             shadow.yOffset: 1
             shadow.color: Qt.alpha(Qt.darker(Kirigami.Theme.backgroundColor, 4.0), 0.35)
 
@@ -205,10 +210,11 @@ SettingsPage {
                 anchors.margins: popup.pad
                 spacing: popup.spacing
 
-                // Header: app icon + window title + close button.
+                // Header: app icon + window title.
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: popup.spacing
+                    visible: !popup.floating
 
                     Kirigami.Icon {
                         source: popup.appIcon
@@ -223,29 +229,9 @@ SettingsPage {
                         text: popup.windowTitle
                         textFormat: Text.PlainText
                         font.pixelSize: Math.max(4, Kirigami.Theme.defaultFont.pixelSize * popup.unit)
-                        font.weight: Font.Bold
                         elide: Text.ElideRight
                         Accessible.ignored: true
                     }
-                    // Close button: circle with the real window-close icon.
-                    Rectangle {
-                        readonly property real d: Math.max(4, Kirigami.Units.iconSizes.small * popup.unit)
-                        implicitWidth: d
-                        implicitHeight: d
-                        radius: d / 2
-                        color: Qt.alpha(Kirigami.Theme.textColor, 0.12)
-
-                        Kirigami.Icon {
-                            anchors.centerIn: parent
-                            width: parent.width * 0.7
-                            height: width
-                            source: "window-close"
-                        }
-                    }
-                }
-
-                Kirigami.Separator {
-                    Layout.fillWidth: true
                 }
 
                 BehaviorPage.SceneWindow {
@@ -254,8 +240,8 @@ SettingsPage {
                     Layout.preferredHeight: popup.thumbHeight
                     Layout.alignment: Qt.AlignHCenter
                     unit: popup.unit
-                    // Fills the thumbnail: no frame or shadow of its own.
-                    maximized: true
+                    // On a card it has no frame or shadow of its own.
+                    maximized: !popup.floating
                     appIcon: popup.appIcon
                     // No title: the popup's header has it.
                     appFallback: popup.appFallback
@@ -271,8 +257,14 @@ SettingsPage {
                     opacity: popup.mediaShare
                     visible: popup.mediaShare > 0
 
-                    Kirigami.Separator {
-                        width: parent.width
+                    // The controls stand on the card, or on a panel of their own.
+                    Rectangle {
+                        anchors.fill: parent
+                        visible: popup.floating
+                        radius: box.radius
+                        color: Kirigami.Theme.backgroundColor
+                        border.width: 1
+                        border.color: Qt.alpha(Kirigami.Theme.textColor, 0.15)
                     }
                     MediaControls {
                         id: controls
@@ -306,7 +298,7 @@ SettingsPage {
             // The scale fits the largest popup, so nothing refits while the
             // popup is resized and its corner stays under the pointer.
             readonly property real _largestWidthReal: 320 + 2 * Kirigami.Units.largeSpacing
-            readonly property real _largestHeightReal: 320 * 0.7 + 2 * Kirigami.Units.largeSpacing
+            readonly property real _largestHeightReal: 320 * page.pictureShape + 2 * Kirigami.Units.largeSpacing
                 + Kirigami.Units.iconSizes.small + 2 * Kirigami.Units.smallSpacing + 1
                 + popup.mediaHeightReal * _mediaRoom
             // Room for the media controls, whether or not the app shown plays.
@@ -633,7 +625,8 @@ SettingsPage {
                     // How far the corner travels per thumbnail pixel.
                     readonly property real travelX: narrow ? (stage.edge === 3 ? -0.5 : 0.5)
                         : stage.sideways ? (stage.edge === 2 ? 1 : -1) : popup.farShare
-                    readonly property real travelY: stage.sideways ? -0.7 * (1 - popup.farShare) : (stage.edge === 0 ? 0.7 : -0.7)
+                    readonly property real travelY: stage.sideways ? -page.pictureShape * (1 - popup.farShare)
+                        : (stage.edge === 0 ? page.pictureShape : -page.pictureShape)
                     readonly property real travel: Math.hypot(travelX, travelY)
 
                     readonly property real cornerX: travelX >= 0 ? popup.width : 0
@@ -651,7 +644,7 @@ SettingsPage {
                         const outwards = stage.edge === 3 ? -1 : 1
                         // From the popup's near side to the thumbnail's far one.
                         const side = outwards * (inner + value) / 2 * unit
-                        const growth = 0.7 * (value - popup.thumbnailSize) * unit
+                        const growth = page.pictureShape * (value - popup.thumbnailSize) * unit
                         return stage.sideways
                             ? Qt.point(side, popup.alongFor(popup.height + growth))
                             : Qt.point(popup.alongFor(inner * unit + 2 * popup.pad) + side, stage.edge === 0 ? growth : -growth)
@@ -732,6 +725,55 @@ SettingsPage {
         SettingRow {
             text: i18n("Previews still open on click")
             description: i18n("Clicking an app with several windows shows its previews")
+        }
+    }
+
+    // The preview of one app, as large as the tile allows.
+    component StyleTile: Item {
+        id: tile
+        property int look
+        MiniPreviewPopup {
+            x: Math.round((tile.width - width) / 2)
+            y: Math.round((tile.height - height) / 2)
+            look: tile.look
+            thumbnailSize: 200
+            unit: Math.min(tile.width / 260, tile.height / 190)
+            active: page.windowActive
+            appIcon: page.playingApp.icon ?? "org.kde.dolphin"
+            appFallback: page.playingApp.fallback ?? "system-file-manager"
+            windowTitle: page.playingApp.name ?? ""
+        }
+    }
+
+    SettingsGroup {
+        title: i18nc("@title:group look of the window preview", "Style")
+        enabled: page.popupInUse
+
+        ChoiceRow {
+            Layout.fillWidth: true
+            name: i18n("Preview style")
+            columns: 2
+
+            ChoiceCard {
+                id: cardsCard
+                text: i18nc("@option:radio look of the window preview", "Cards")
+                description: i18n("Icon and title above each window")
+                previewHeight: Kirigami.Units.gridUnit * 8
+                onChosen: DockSettings.previewStyle = 0
+
+                Binding { target: cardsCard; property: "checked"; value: DockSettings.previewStyle === 0 }
+                StyleTile { anchors.fill: parent; look: 0 }
+            }
+            ChoiceCard {
+                id: floatingCard
+                text: i18nc("@option:radio look of the window preview", "Floating windows")
+                description: i18n("Only the windows; the title shows under the pointer")
+                previewHeight: Kirigami.Units.gridUnit * 8
+                onChosen: DockSettings.previewStyle = 1
+
+                Binding { target: floatingCard; property: "checked"; value: DockSettings.previewStyle === 1 }
+                StyleTile { anchors.fill: parent; look: 1 }
+            }
         }
     }
 

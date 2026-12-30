@@ -34,6 +34,7 @@
         <file>StackMouse.qml</file>
         <file>SpeakerBadge.qml</file>
         <file>PreviewThumbnail.qml</file>
+        <file>PreviewShadow.qml</file>
         <file>MediaControls.qml</file>
         <file>settings/ChoiceCard.qml</file>
         <file>settings/ChoiceRow.qml</file>

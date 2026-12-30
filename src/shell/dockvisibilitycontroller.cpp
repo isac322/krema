@@ -628,6 +628,11 @@ void DockVisibilityController::updateEdgeTriggerWatcher()
     }
 }
 
+bool DockVisibilityController::isKeyboardActive() const
+{
+    return m_keyboardActive;
+}
+
 void DockVisibilityController::setKeyboardActive(bool active, bool restoreFocus)
 {
     if (m_keyboardActive == active) {

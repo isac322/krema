@@ -18,6 +18,9 @@ file system that stops answering. Krema uses it in `src/models/foldercontents.cp
   check of the destination, and then holds a thread for each different file dropped on it.
 - `KIO::OpenUrlJob` with a MIME type does not have to look at the file. Ask for the type
   in another thread first; its answer also proves that the mount is alive.
+- On an overlay file system (containers, live systems, our CI) a file can have another
+  `st_dev` than its folder, and a rename still works. Compare folders, and ask
+  `STATX_ATTR_MOUNT_ROOT` whether something is mounted on a file.
 - `KFileSystemType::fileSystemType()` tells disks from network mounts. `Fuse` can be both
   (NTFS-3G, sshfs), so it counts as slow: no previews, types by name only.
 - `statx()` with `AT_SYMLINK_NOFOLLOW | AT_NO_AUTOMOUNT | AT_STATX_DONT_SYNC` describes the

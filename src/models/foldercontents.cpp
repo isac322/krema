@@ -137,7 +137,15 @@ FolderListing readFolder(const QString &path, FolderSort sort, const std::atomic
         listing.state = FolderListing::State::Missing;
         return listing;
     }
+    // Not by the device number: on an overlay file system files have another one
+    // than the folder they are in. Linux 5.8 and later knows.
     const quint64 device = FileId::of(info).device;
+    const auto isMounted = [&info, device]() {
+        if (info.stx_attributes_mask & STATX_ATTR_MOUNT_ROOT) {
+            return (info.stx_attributes & STATX_ATTR_MOUNT_ROOT) != 0;
+        }
+        return FileId::of(info).device != device;
+    };
     const bool localDisk = isLocalDisk(path);
     const QString prefix = path.endsWith(QLatin1Char('/')) ? path : path + QLatin1Char('/');
     const QMimeDatabase types;
@@ -173,7 +181,7 @@ FolderListing readFolder(const QString &path, FolderSort sort, const std::atomic
         entry.isLink = isLink;
         entry.modified = time(info.stx_mtime);
         entry.created = info.stx_mask & STATX_BTIME ? time(info.stx_btime) : 0;
-        const bool here = localDisk && id.device == device;
+        const bool here = localDisk && !isMounted();
         if (entry.isDir) {
             const QMimeType type = types.mimeTypeForName(QStringLiteral("inode/directory"));
             entry.mimeType = type.name();

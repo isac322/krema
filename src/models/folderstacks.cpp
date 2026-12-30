@@ -117,7 +117,10 @@ DropFacts lookAtDrop(const QList<QUrl> &urls, const QString &folder)
         facts.urls.append(QUrl::fromLocalFile(file.filePath()));
         const std::optional<FileId> id = FileId::at(file.filePath());
         const std::optional<FileId> parent = FileId::ofFolder(file.path());
-        facts.sameDrive = facts.sameDrive && drive && id && id->device == drive->device;
+        // By the folder a file is in: on an overlay file system (containers, live
+        // systems) files have another device number than the folders around them.
+        const std::optional<FileId> &place = id && S_ISDIR(id->type) ? id : parent;
+        facts.sameDrive = facts.sameDrive && drive && id && place && place->device == drive->device;
         if (id && parent) {
             facts.origins.insert(file.filePath(), {.file = *id, .folder = *parent});
         }

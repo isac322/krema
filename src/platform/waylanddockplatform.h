@@ -58,6 +58,12 @@ void commitSurfaceNow(QWindow *window);
 void afterCompositorCaughtUp(QObject *context, std::function<void()> done);
 
 /**
+ * Tell Qt that @p window has the keyboard, if KWin gave it back when a context
+ * menu closed and Qt does not know. Call it once the compositor caught up.
+ */
+void restoreLostFocus(QWindow *window);
+
+/**
  * Wayland implementation of DockPlatform using LayerShellQt.
  *
  * Uses the wlr-layer-shell protocol to position the dock at a screen edge,

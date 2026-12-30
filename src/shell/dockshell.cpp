@@ -12,6 +12,7 @@
 #include "models/dockcontextmenu.h"
 #include "models/dockmodel.h"
 #include "models/taskiconprovider.h"
+#include "platform/waylanddockplatform.h"
 #include "previewcontroller.h"
 #include "settingswindow.h"
 #include "utils/qmlenginesingleton.h"
@@ -275,6 +276,20 @@ void DockShell::connectMenuSignals()
     connect(m_contextMenu.get(), &DockContextMenu::openChanged, this, [this, holdPreview]() {
         m_view->visibilityController()->setInteracting(m_contextMenu->isOpen());
         holdPreview();
+        if (!m_contextMenu->isOpen()) {
+            // Queued: the action of the menu runs first and can end keyboard
+            // navigation. KWin gives the keyboard back after that.
+            QMetaObject::invokeMethod(
+                this,
+                [this]() {
+                    afterCompositorCaughtUp(this, [this]() {
+                        if (m_view->visibilityController()->isKeyboardActive()) {
+                            restoreLostFocus(m_view.get());
+                        }
+                    });
+                },
+                Qt::QueuedConnection);
+        }
     });
     connect(m_appMenu.get(), &AppMenuController::openChanged, this, [this, holdPreview]() {
         m_view->visibilityController()->setInteracting(m_appMenu->isOpen());

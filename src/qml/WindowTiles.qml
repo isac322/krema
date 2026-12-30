@@ -102,7 +102,7 @@ Item {
                     const size = Qt.size(Math.max(1, Math.round(from.width * scale)), Math.max(1, Math.round(from.height * scale)))
                     // The capture may have moved on to another picture by then.
                     const serial = capture.serial
-                    if (!half.grabToImage(result => DockModel.minimizedWindows.setPicture(serial, result.image), size)) shot.skip()
+                    if (!DockView.grabItemImage(half, image => DockModel.minimizedWindows.setPicture(serial, image), size)) shot.skip()
                 }
             }
 

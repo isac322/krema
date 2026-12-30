@@ -939,6 +939,8 @@ def test_mouse013_group_preview_clears_tooltip_and_restores_it_after_close(
         grouped=1,
         PreviewHoverDelay=hover_delay,
         PreviewHideDelay=1000,
+        # The tooltip may come while the popup fades out, but not before.
+        PreviewOpenMotion=3,
         PinnedLaunchers=[config.launcher("org.kde.kfind")],
         MaxZoomFactor=1.0,
     )

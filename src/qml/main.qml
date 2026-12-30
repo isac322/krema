@@ -314,8 +314,9 @@ Item {
         : _iconSlot(DockModel.nextTileIndex, dockRepeater.count + 1, _shiftFor(dockRepeater.count + 1))
     on_NextTileSlotChanged: tileTargetTimer.restart()
 
-    // Rows and places stay put under the pointer.
-    readonly property bool _itemsHeld: (_pointerOnDock || _menuHeld) && !keyboardNavigating
+    // Rows and places stay put under the pointer, and under dragged files, for
+    // which the compositor reports no pointer.
+    readonly property bool _itemsHeld: ((_pointerOnDock || _menuHeld) && !keyboardNavigating) || externalDropArea.containsDrag
     on_ItemsHeldChanged: if (!_itemsHeld) _heldShift = 0
     /// How far the held dock is off centre, once it has come to rest.
     property real _heldShift: 0

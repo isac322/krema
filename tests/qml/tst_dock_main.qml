@@ -2767,6 +2767,16 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             tryVerify(() => last().holds)
             dock._pointerExited()
             tryVerify(() => !last().holds)
+
+            // Dragged files, which come without pointer events.
+            const area = findChild(dock, "externalDropArea")
+            const files = createTemporaryQmlObject("import QtQuick; Item { width: 1; height: 1 }", area)
+            files.x = area.width / 2
+            files.y = area.height / 2
+            files.Drag.active = true
+            tryVerify(() => last().holds)
+            files.Drag.active = false
+            tryVerify(() => !last().holds)
         }
 
         // The first tile brings the divider before the end. Were its place not

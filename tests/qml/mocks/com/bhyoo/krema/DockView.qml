@@ -53,6 +53,7 @@ QtObject {
     property var row: null
     function setRow(slots, spacing, dividers, endPadding) { row = { slots: slots, spacing: spacing, dividers: dividers, endPadding: endPadding } }
     function readDrag() { return null }
+    function grabItemImage(item, callback, size) { return item.grabToImage(result => callback(result.image), size ?? Qt.size(-1, -1)) }
 
     // Production DockView::zoomLayout (krema::computeDockZoom), not a copy.
     function zoomLayout(count, restStart, iconSize, spacing, boundary, boundaryGap,

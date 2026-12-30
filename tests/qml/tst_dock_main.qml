@@ -973,9 +973,9 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             DockModel.showTrash(3)
             makeDock(4)
             tryVerify(() => DockView.row?.slots === 5)
-            compare(DockView.row, { slots: 5, spacing: 4, dividers: [27] })
+            compare(DockView.row, { slots: 5, spacing: 4, dividers: [27], endPadding: 8 })
             DockSettings.iconSpacing = 10
-            compare(DockView.row, { slots: 5, spacing: 10, dividers: [27] })
+            compare(DockView.row, { slots: 5, spacing: 10, dividers: [27], endPadding: 8 })
         }
 
         // The icons change size at once, so the panel's thickness does too: on
@@ -2761,7 +2761,7 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             const dock = makeDock(2)
             tryVerify(() => DockModel.minimizedWindows.docks.length > 0)
             const last = () => DockModel.minimizedWindows.docks[DockModel.minimizedWindows.docks.length - 1]
-            compare(last().capacity, DockView.rowCapacity(DockSettings.iconSpacing, []))
+            compare(last().capacity, DockView.rowCapacity(DockSettings.iconSpacing, [], 0))
             verify(!last().holds)
             hoverItem(items(dock)[0])
             tryVerify(() => last().holds)

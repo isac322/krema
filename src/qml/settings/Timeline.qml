@@ -36,7 +36,7 @@ FocusScope {
     property real stepSize: 50
     /// The value 0 means "never on its own" and sits at the far right.
     property bool infiniteAtZero: false
-    property string infiniteText: i18n("Until I look")
+    property string infiniteText: i18nc("@label moment on a timeline", "Until I look")
     /// Real milliseconds per value unit (1000 for seconds) and its name.
     property real millisecondsPerUnit: 1
     property string suffix: i18nc("@label milliseconds", "ms")
@@ -72,18 +72,18 @@ FocusScope {
 
     function defaultWords(v) {
         const ms = v * millisecondsPerUnit
-        return ms <= 0 ? i18n("Immediately")
-            : ms <= 250 ? i18n("Quick")
-            : ms <= 800 ? i18n("Relaxed")
-            : i18n("Slow")
+        return ms <= 0 ? i18nc("@label duration", "Immediately")
+            : ms <= 250 ? i18nc("@label duration", "Quick")
+            : ms <= 800 ? i18nc("@label duration", "Relaxed")
+            : i18nc("@label duration", "Slow")
     }
 
     /// `words` for how long something lasts, up to a minute.
     function lastingWords(v) {
         const ms = v * millisecondsPerUnit
-        return ms <= 5000 ? i18n("A moment")
-            : ms <= 25000 ? i18n("A while")
-            : i18n("A long while")
+        return ms <= 5000 ? i18nc("@label duration", "A moment")
+            : ms <= 25000 ? i18nc("@label duration", "A while")
+            : i18nc("@label duration", "A long while")
     }
 
     /// Plays the delay, or stops it while it is playing.

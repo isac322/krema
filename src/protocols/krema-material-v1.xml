@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<protocol name="krema_material_v1">
+  <copyright>
+    SPDX-FileCopyrightText: 2026 Krema Contributors
+    SPDX-License-Identifier: GPL-3.0-or-later
+  </copyright>
+
+  <description summary="panel of a material drawn by the compositor behind a surface">
+    Private protocol between Krema and its KWin effect. The materials show what
+    is behind the panel, which a Wayland client cannot see. So the effect draws
+    the panel and the client says where. The global exists while the effect is
+    loaded.
+  </description>
+
+  <interface name="krema_material_manager_v1" version="2">
+    <description summary="creates panels">
+      The compositor removes this global when the effect is unloaded.
+    </description>
+
+    <enum name="error">
+      <entry name="material_exists" value="0" summary="the surface already has a material object"/>
+    </enum>
+
+    <request name="destroy" type="destructor">
+      <description summary="unbind; existing material objects stay valid"/>
+    </request>
+
+    <request name="get_material">
+      <description summary="attach a panel to a surface">
+        The panel is not drawn before the first set_panel is committed.
+      </description>
+      <arg name="id" type="new_id" interface="krema_material_v1"/>
+      <arg name="surface" type="object" interface="wl_surface"/>
+    </request>
+  </interface>
+
+  <interface name="krema_material_v1" version="2">
+    <description summary="panel of one surface">
+      The state set here is double-buffered: it applies with the next
+      wl_surface.commit, together with the buffer of that commit. Requests on an
+      object whose surface was destroyed are ignored.
+    </description>
+
+    <enum name="appearance">
+      <entry name="dark" value="0"/>
+      <entry name="light" value="1"/>
+    </enum>
+
+    <request name="destroy" type="destructor">
+      <description summary="remove the panel at the next wl_surface.commit"/>
+    </request>
+
+    <request name="set_panel">
+      <description summary="set the panel geometry">
+        In surface-local coordinates. An empty size removes the panel. The part
+        outside the surface is not drawn. See set_corners for the radius.
+      </description>
+      <arg name="x" type="fixed"/>
+      <arg name="y" type="fixed"/>
+      <arg name="width" type="fixed"/>
+      <arg name="height" type="fixed"/>
+      <arg name="radius" type="fixed"/>
+    </request>
+
+    <request name="set_liquid_glass">
+      <description summary="make the panel Liquid Glass">
+        Diffusion runs from 0 (clear) over 0.5 (default) to 1 (frosted). Opacity
+        fades the whole panel, for a dock that hides. Both are clamped to 0..1.
+      </description>
+      <arg name="appearance" type="uint" enum="appearance"/>
+      <arg name="diffusion" type="fixed"/>
+      <arg name="opacity" type="fixed"/>
+    </request>
+
+    <request name="set_acrylic">
+      <description summary="make the panel Acrylic">
+        The Acrylic of Windows 11. It takes nothing from what is beside the
+        panel. The tint is
+        sRGB, 0xRRGGBB. Luminosity and color say how much of its lightness and
+        of its hue and saturation the panel takes. Opacity fades the whole
+        panel. All three are clamped to 0..1. Blur is a standard deviation in
+        surface-local units, clamped to 0..30. The later one of
+        set_liquid_glass and set_acrylic applies.
+      </description>
+      <arg name="tint" type="uint"/>
+      <arg name="luminosity" type="fixed"/>
+      <arg name="color" type="fixed"/>
+      <arg name="blur" type="fixed"/>
+      <arg name="opacity" type="fixed"/>
+    </request>
+
+    <enum name="corners" since="2">
+      <entry name="round" value="0" summary="parts of a circle"/>
+      <entry name="smooth" value="1" summary="continuous corners, as on macOS"/>
+    </enum>
+
+    <request name="set_corners" since="2">
+      <description summary="set the shape of the corners">
+        Smooth corners, the initial ones, reach 1.528665 radii along each side.
+      </description>
+      <arg name="corners" type="uint" enum="corners"/>
+    </request>
+  </interface>
+</protocol>

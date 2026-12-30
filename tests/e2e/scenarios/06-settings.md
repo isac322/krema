@@ -19,6 +19,7 @@
 - settings-open-windows: Dots or number of open windows at the screen edge, applied live and saved
 - settings-tint-color: Custom tint color selection through the Tint color swatch row
 - settings-background-style: Style cards (Match Plasma, Transparent, Tinted, Acrylic, Liquid Glass) with live previews; Blur track of Acrylic
+- settings-corner-shape: Round and Smooth cards, for Liquid Glass apart from the other styles
 - settings-liquid-glass: Liquid Glass card, Diffusion track, note where the glass cannot refract
 - settings-border: Optional panel border: None and Outline tiles, width handle on the stage, color swatches with opacity
 - settings-shadow: 3D light-source scene (drag lamp, wheel height, Shift+wheel softness, drag dock elevation), real shadow on the live dock, Exact Values for every number, shadow color
@@ -74,11 +75,13 @@
 - src/qml/main.qml
 - src/qml/PanelBackground.qml
 - src/qml/panelshape.js
+- src/qml/shaders/corner.glsl
 - src/qml/shaders/liquid_glass.glsl
-- src/protocols/krema-liquid-glass-v1.xml
-- src/shell/glassbackdrop.h
-- src/shell/glassbackdrop.cpp
-- src/kwin/liquidglass/*
+- src/qml/shaders/panel_fill.frag
+- src/protocols/krema-material-v1.xml
+- src/shell/materialbackdrop.h
+- src/shell/materialbackdrop.cpp
+- src/kwin/material/*
 - src/qml/ZoomAnimationProfile.qml
 - src/app/application.cpp
 - src/models/dockactions.h
@@ -237,7 +240,7 @@ the migrated Settings and reservation entry paths are pending.
   again
 
 **Verification:** screenshot comparison (background style changed), AT-SPI (card checked state)
-**Automated:** tests/appium/test_06_settings.py::test_set004_acrylic_background_applies_live (pixel oracle: the Match Plasma panel is flat, the Acrylic panel shows the acrylic shader's per-pixel noise grain over the same black background); tests/kwin/test_liquid_glass.cpp for the blur at 0 %
+**Automated:** tests/appium/test_06_settings.py::test_set004_acrylic_background_applies_live (pixel oracle: the Match Plasma panel is flat, the Acrylic panel shows the acrylic shader's per-pixel noise grain over the same black background); tests/kwin/test_material.cpp for the blur at 0 %
 
 ---
 
@@ -259,6 +262,11 @@ the migrated Settings and reservation entry paths are pending.
 
 **Verification:** AT-SPI (control values), screenshot (visual match)
 **Automated:** tests/appium/test_06_settings.py::test_set005_changed_settings_persist_across_restart
+changes these settings through Settings. Before the restart it adds what the
+tests of SET-018, SET-021, SET-022, SET-023, SET-030, SET-034 and SET-035 see
+Krema save (`SAVED`), and checks that their pages show it too. Those tests
+check that the values are still in `kremarc` once Krema has ended, and do not
+open Settings again after a restart.
 
 ---
 
@@ -1041,7 +1049,7 @@ test-owned `tests/notification/notify.py serve` process, which owns
    test window's desktop entry and unique run markers.
 3. Verify the `Alpha` dock item's AT-SPI description reports `2 notifications`.
 4. Close the first ID through the external stimulus and verify the
-   description reports `1 notifications`; close the second ID and verify the
+   description reports `1 notification`; close the second ID and verify the
    notification count is absent.
 5. Stop and restart the test-owned notification server. Verify a new
    notification reaches the `Alpha` dock item, then close it.
@@ -1057,7 +1065,7 @@ test-owned `tests/notification/notify.py serve` process, which owns
 8. Pin a `discord.desktop` launcher and open a `discord` test window. Host a
    chat-app StatusNotifierItem with Id `discord_status_icon_1`. Set a red
    top-right tray badge and verify `Unread messages`. Send a notification with
-   desktop entry `discord` and verify `1 notifications`. Time the popup out
+   desktop entry `discord` and verify `1 notification`. Time the popup out
    (`NotificationClosed` reason 1 only, as Plasma does) and verify the count
    stays. Return the tray icon to rest and verify the count and unread state
    clear.
@@ -1068,7 +1076,7 @@ test-owned `tests/notification/notify.py serve` process, which owns
 10. Pin a `mattermost.desktop` launcher and open a `mattermost` window. Host a
     StatusNotifierItem with Id `mattermost`. Set a red lower-right tray badge and
     verify `Mention notification`; send a `mattermost` notification and verify
-    `1 notifications`; time the popup out and verify the count stays. Switch the
+    `1 notification`; time the popup out and verify the count stays. Switch the
     tray badge to blue (unread only) and verify the count clears while
     `Unread messages` remains; return the tray icon to rest and verify both clear.
 11. Pin an `org.telegram.desktop.desktop` launcher with no window. Host a
@@ -1566,7 +1574,7 @@ a corner radius, an opacity and the "Outline" border.
   radius of the macOS Dock: 22 px for icons of 48 px, 28 px for 64 px.
 - Step 3: only the blur changes, not the bend, the colors or the rim.
   `GlassDiffusion` is saved; a drag is one undo step. The corner's handle stays
-  under the pointer, the dock's corners follow it from square to 28 px, and
+  under the pointer, the dock's corners follow it from square to half circles, and
   `GlassCornerRadius` is saved. Undo brings the macOS radius back.
 - Step 4: hovering changes nothing in the glass. The dock slides out and in
   without fading, the glass with it, and leaves nothing behind when hidden.
@@ -1600,11 +1608,11 @@ no note; otherwise the note and the disabled track of step 11.
 `test_set_liquid_glass_needs_kwin_6_6` covers step 12 without the tooltip, on the
 distributions with an older KWin.
 `tests/qml/tst_dock_main.qml` covers the slide without a fade of step 4.
-`tests/kwin/test_liquid_glass.cpp` covers the greys of the effect, step 10 with the
+`tests/kwin/test_material.cpp` covers the greys of the effect, step 10 with the
 same greys by Krema, the switch to the blur when nobody can draw the glass, and
 what Krema remembers for step 13. The
 rest are manual checks; see
-`docs/kde/kwin-liquid-glass.md` for how to run them.
+`docs/kde/kwin-material-effect.md` for how to run them.
 
 ---
 
@@ -1667,6 +1675,8 @@ rest are manual checks; see
 
 **Automated:** `tests/appium/test_06_settings.py::test_set039_right_click_menu_is_arranged_on_the_stage`; `tests/qml/tst_settings_menu.qml`; `tests/unit/test_menu_layout.cpp`
 
+---
+
 ## TC SET-040: Zoom Presets and a Curve of Your Own
 
 **Precondition:** Default configuration, at least five dock items, Settings open on Size & Zoom.
@@ -1697,7 +1707,44 @@ rest are manual checks; see
 
 ---
 
-## TC SET-041: Minimized Windows in the Dock
+## TC SET-041: Corner Shape
+
+**Precondition:** A fresh configuration, a wallpaper with detail behind the dock,
+Settings open on Look with the corner radius at its largest.
+
+**Steps:**
+1. With each card of the "Style" group, choose "Smooth" and then "Round" in the
+   "Corners" group, with and without the "Outline" border.
+2. Pull the panel's corner on the stage from end to end in both shapes.
+3. Choose "Round" with "Liquid Glass" and "Smooth" with "Acrylic", switch between
+   the two styles, then restart Krema.
+4. Repeat step 1 with "Liquid Glass" and "Acrylic" while Krema draws them, without
+   its KWin effect.
+5. Search for "corner shape". Press Ctrl+Z after a choice.
+
+**Expected:**
+- Step 1: dock and stage change at once. Smooth corners start earlier on the sides,
+  without a visible begin. Border, blur, tint and shadow follow the same line, and
+  nothing of the blur shows outside it.
+- Step 2: the handle stays under the pointer. At its end the ends of the dock are
+  half circles, with more space beside the outer icons, so that square ones stay on
+  the panel.
+- Step 3: `GlassCornerShape` and `CornerShape` are saved apart, and each style has
+  its own after the restart.
+- Step 4: the same pictures as with the effect.
+- Step 5: the search leads to the group; undo brings the other shape back.
+
+**Verification:** AT-SPI (cards), `kremarc` (`CornerShape`, `GlassCornerShape`),
+dock screenshots.
+**Automated:** `tests/appium/test_06_settings.py::test_set_liquid_glass_applies_live`
+covers the choices and what is saved in step 3. `tests/kwin/test_material.cpp`
+covers both shapes in KWin's effect, `tests/unit/test_border_color.cpp` the blur
+region, and `tests/qml/tst_liquid_glass.qml` which style has which shape. The rest
+are manual checks.
+
+---
+
+## TC SET-042: Minimized Windows in the Dock
 
 **Precondition:** One minimized window; Settings open on Dock Items.
 
@@ -1713,4 +1760,4 @@ rest are manual checks; see
 - Step 3: the small window stays in front of the Trash
 - Step 4: the window is shown again
 
-**Automated:** `tests/appium/test_15_minimized_windows.py::test_set041_minimized_windows_card`; `tests/qml/tst_settings_items.qml` (`test_cardsTurnItemsOnAndOff`, `test_minimizedWindowsAreInFrontOfTheTrash`)
+**Automated:** `tests/appium/test_15_minimized_windows.py::test_set042_minimized_windows_card`; `tests/qml/tst_settings_items.qml` (`test_cardsTurnItemsOnAndOff`, `test_minimizedWindowsAreInFrontOfTheTrash`)

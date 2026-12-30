@@ -11,19 +11,19 @@
 %global krema_qt_release %(v='%{krema_qt_version}'; if [ -n "$v" ]; then printf '.qt%%s' "${v#*:}"; fi)
 %endif
 
-# The Liquid Glass effect needs KWin 6.6.4. Leap 16.0 has an older KWin, and so
-# has Fedora 42 on OBS.
+# The KWin effect for Acrylic and Liquid Glass needs KWin 6.6.4. Leap 16.0 has an
+# older KWin, and so has Fedora 42 on OBS.
 # The effect covers the patch releases of the KWin minor version that it was built
-# for. With another one krema draws the glass itself until the rebuild. The
+# for. With another one krema draws the styles itself until the rebuild. The
 # package must never require a KWin version: that would block upgrades of KWin or
 # of krema. The effect needs no requirements of its own, as KWin loads it and
 # has all of its libraries.
 %if 0%{?suse_version} >= 1610 || 0%{?fedora} >= 43
-%global krema_liquid_glass 1
+%global krema_material_effect 1
 %global __requires_exclude_from ^%{_libdir}/qt6/plugins/kwin/effects/plugins/.*$
 %endif
 # As for Qt: makes the COPR rebuild for a new KWin minor a newer package.
-%if 0%{?krema_liquid_glass} && ! 0%{?suse_version}
+%if 0%{?krema_material_effect} && ! 0%{?suse_version}
 %global krema_kwin_release %(rpm -q --whatprovides 'cmake(KWin)' --qf '%%{VERSION} ' 2>/dev/null | xargs -n1 | grep -E '^[0-9]+([.][0-9]+)+$' | head -n1 | cut -d. -f1,2 | sed 's/^/.kwin/')
 %endif
 
@@ -95,8 +95,8 @@ BuildRequires:  pkgconfig(wayland-egl)
 BuildRequires:  cmake(KF6PulseAudioQt)
 BuildRequires:  cmake(PlasmaActivitiesStats)
 BuildRequires:  pkgconfig(wayland-client) >= 1.22
-%if 0%{?krema_liquid_glass}
-# Liquid Glass effect. KWin's headers and CMake files use these libraries, but
+%if 0%{?krema_material_effect}
+# KWin effect for Acrylic and Liquid Glass. KWin's headers and CMake files use these libraries, but
 # its development package does not require all of them.
 BuildRequires:  cmake(KWin) >= 6.6.4
 BuildRequires:  pkgconfig(libdrm)
@@ -108,7 +108,7 @@ BuildRequires:  vulkan-headers
 # Owns the hicolor icon theme directories used by the installed app icons
 BuildRequires:  hicolor-icon-theme
 Requires:       hicolor-icon-theme
-# libepoxy opens it for the glass that krema draws itself.
+# libepoxy opens it for what krema draws itself.
 Requires:       libGLESv2.so.2()(64bit)
 
 %if 0%{?suse_version}
@@ -155,20 +155,21 @@ rm -f /builddir/build/SRPMS/%{name}-%{version}-%{krema_base_release}%{?krema_qt_
 
 %build
 %if 0%{?suse_version}
-%cmake -DBUILD_TESTING=OFF -DKREMA_LIQUID_GLASS=%{?krema_liquid_glass:ON}%{!?krema_liquid_glass:OFF}
+%cmake -DBUILD_TESTING=OFF -DKREMA_MATERIAL_EFFECT=%{?krema_material_effect:ON}%{!?krema_material_effect:OFF}
 %else
-%cmake -G Ninja -DBUILD_TESTING=OFF -DKREMA_LIQUID_GLASS=%{?krema_liquid_glass:ON}%{!?krema_liquid_glass:OFF}
+%cmake -G Ninja -DBUILD_TESTING=OFF -DKREMA_MATERIAL_EFFECT=%{?krema_material_effect:ON}%{!?krema_material_effect:OFF}
 %endif
 %cmake_build
 
 %install
 %cmake_install
-%if 0%{?krema_liquid_glass}
+%find_lang krema
+%if 0%{?krema_material_effect}
 # Stays empty when KWin is too new for the effect of this krema.
 mkdir -p %{buildroot}%{_libdir}/qt6/plugins/kwin/effects/plugins
 %endif
 
-%files
+%files -f krema.lang
 %license LICENSES/GPL-3.0-or-later.txt
 %license LICENSES/LGPL-2.1-or-later.txt
 %license LICENSES/MIT.txt
@@ -186,7 +187,7 @@ mkdir -p %{buildroot}%{_libdir}/qt6/plugins/kwin/effects/plugins
 %{_prefix}/lib/systemd/user/app-com.bhyoo.krema@.service.d/10-restart.conf
 %{_datadir}/metainfo/com.bhyoo.krema.metainfo.xml
 %{_datadir}/icons/hicolor/*/apps/com.bhyoo.krema.*
-%if 0%{?krema_liquid_glass}
+%if 0%{?krema_material_effect}
 # KWin links its own effects in, so no package owns this directory.
 %{_libdir}/qt6/plugins/kwin/effects/plugins
 %endif

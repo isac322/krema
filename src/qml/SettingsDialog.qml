@@ -18,7 +18,7 @@ import org.kde.kirigami as Kirigami
 Kirigami.AbstractApplicationWindow {
     id: root
 
-    title: i18n("Settings")
+    title: i18nc("@title:window", "Settings")
     width: Kirigami.Units.gridUnit * 60
     height: Kirigami.Units.gridUnit * 44
     minimumWidth: Kirigami.Units.gridUnit * 46
@@ -72,7 +72,7 @@ Kirigami.AbstractApplicationWindow {
                 { name: i18n("Pinned apps"), control: i18n("Pin an app…"), keys: ["PinnedLaunchers"],
                   words: [i18nc("search keywords", "add app, pin, unpin, remove, reorder, launchers, favorites, order")] },
                 { name: i18n("App menu"), keys: ["AppMenuEnabled", "AppMenuPosition"],
-                  words: [i18n("App menu button"), i18n("Off"), i18n("At the start"), i18n("At the end"),
+                  words: [i18n("App menu button"), i18nc("@option:radio place of the app menu button", "Off"), i18nc("@option:radio place of the app menu button", "At the start"), i18nc("@option:radio place of the app menu button", "At the end"),
                           i18nc("search keywords", "launcher, start menu, application launcher, app drawer, search apps")] },
                 { name: i18n("Recent apps"), keys: ["ShowRecentApps"],
                   words: [i18n("Keep recently closed apps"), i18n("Items in the dock"),
@@ -81,10 +81,10 @@ Kirigami.AbstractApplicationWindow {
                   words: [i18n("Number of closed apps"), i18nc("search keywords", "recent, how many, count, limit")] },
                 { name: i18n("Apps not to keep"), keys: ["RecentAppsExcluded"],
                   words: [i18n("Items in the dock"), i18nc("search keywords", "recent, exclude, ignore, never, blacklist")] },
-                { name: i18n("Players"), keys: ["BackgroundPlayers"],
+                { name: i18nc("@label an app that plays media", "Players"), keys: ["BackgroundPlayers"],
                   words: [i18n("Background players"),
                           i18nc("search keywords", "sound, audio, music, tray, closed, minimized, window, playing, temporary icon")] },
-                { name: i18n("Minimized windows"), keys: ["ShowMinimizedWindows"],
+                { name: i18nc("@option:check windows shown in the dock, plural", "Minimized windows"), keys: ["ShowMinimizedWindows"],
                   words: [i18n("Items in the dock"),
                           i18nc("search keywords", "minimize, thumbnail, picture, tile, restore, mac")] },
                 { name: i18n("Trash"), keys: ["ShowTrash", "TrashSlot"],
@@ -109,16 +109,16 @@ Kirigami.AbstractApplicationWindow {
             tile: "coral",
             settings: [
                 { name: i18n("Groups in the menu"), keys: ["MenuGroups", "MenuHidden"],
-                  words: [i18n("Show in the menu"), i18n("Windows"), i18n("Recent Files"), i18n("Sound"), i18n("Notifications"), i18n("Close"),
+                  words: [i18n("Show in the menu"), i18nc("@title:group menu entries", "Windows"), i18nc("@title:group menu entries", "Recent Files"), i18nc("@title:group menu entries", "Sound"), i18nc("@title:group menu entries", "Notifications"), i18nc("@title:group menu entries", "Close"),
                           i18nc("search keywords", "context menu, right click, popup, reorder, order, remove, hide, mute, pin, jump list")] },
-                { name: i18n("Entries"), keys: ["MenuOrder", "MenuInline"],
-                  words: [i18n("Under More"), i18n("In the menu itself"),
+                { name: i18nc("@title:group menu entries", "Entries"), keys: ["MenuOrder", "MenuInline"],
+                  words: [i18nc("@option where a menu entry is: in the submenu More", "Under More"), i18nc("@option where a menu entry is", "In the menu itself"),
                           i18nc("search keywords", "context menu, move, resize, maximize, minimize, keep above, keep below, fullscreen, titlebar, screencast, new window, desktop, activities")] },
                 { name: i18n("Number of recent files"), keys: ["MenuRecentCount"],
                   words: [i18nc("search keywords", "documents, history, last opened, how many")] },
                 { name: i18n("Your own entries"), control: i18n("Add an entry..."), keys: ["MenuOwn"],
                   words: [i18nc("search keywords", "custom, command, script, run, launch, action, process id, app id")] },
-                { name: i18n("Start from"), keys: [],
+                { name: i18nc("@title:group menu to start from, a preset", "Start from"), keys: [],
                   words: [i18nc("search keywords", "preset, short, simple, plasma, task manager, reset")] }
             ]
         },
@@ -132,34 +132,34 @@ Kirigami.AbstractApplicationWindow {
                 { name: i18n("Icon size"), keys: ["IconSize"], words: [i18nc("search keywords", "bigger, smaller, large, small, dock size, height")] },
                 { name: i18n("Icon spacing"), keys: ["IconSpacing"], words: [i18nc("search keywords", "gap, distance, padding, between icons")] },
                 { name: i18n("Too many icons"), keys: ["ShrinkToFit"],
-                    words: [i18n("Keep their size"), i18n("Shrink to fit the screen"),
+                    words: [i18nc("@option:radio icons when there are too many", "Keep their size"), i18nc("@option:radio icons when there are too many", "Shrink to fit the screen"),
                         i18nc("search keywords", "full, crowded, long, overflow, cut off, automatic icon size")] },
                 { name: i18n("Zoom factor"), keys: ["MaxZoomFactor"], words: [i18nc("search keywords", "magnification, magnify, hover, enlarge")] },
                 { name: i18n("Zoom style"), keys: [],
                     words: [i18n("Krema"), i18n("Like macOS"), i18n("One at a time"), i18nc("search keywords", "preset, fisheye")] },
-                { name: i18n("Curve"), keys: ["ZoomShape", "ZoomCurve"],
-                    words: [i18n("Fine-tune the curve"), i18n("Bell"), i18n("Dome"), i18n("Straight"), i18n("Custom"),
+                { name: i18nc("@title:group shape of the zoom, noun", "Curve"), keys: ["ZoomShape", "ZoomCurve"],
+                    words: [i18n("Fine-tune the curve"), i18nc("@option:radio shape of the zoom curve", "Bell"), i18nc("@option:radio shape of the zoom curve", "Dome"), i18nc("@option:radio shape of the zoom curve", "Straight"), i18nc("@option:radio shape of the zoom curve", "Custom"),
                         i18nc("search keywords", "zoom shape, bezier, cosine, gaussian, linear, wave, control points")] },
-                { name: i18n("Making room"), keys: ["ZoomStyle"],
+                { name: i18nc("@title:group what the neighbors do when an icon zooms", "Making room"), keys: ["ZoomStyle"],
                     words: [i18n("Neighbors move aside"), i18n("Icons overlap"), i18nc("search keywords", "parabolic, in place, magnification")] },
-                { name: i18n("Zoom spread"), control: i18n("Spread"), keys: ["ZoomSpreadFactor"],
+                { name: i18n("Zoom spread"), control: i18nc("@label how many neighbors zoom too, noun", "Spread"), keys: ["ZoomSpreadFactor"],
                     words: [i18nc("search keywords", "curve, wave, width, reach, range, neighbors, narrow, wide")] },
                 { name: i18n("Zoom animation"), keys: ["ZoomAnimationPreset", "ZoomInDuration", "ZoomOutDuration", "ZoomInEasing", "ZoomOutEasing", "ZoomFollowDelay"],
-                    words: [i18n("Natural"), i18n("Quick"), i18n("Relaxed"), i18n("Instant"), i18n("Custom"), i18n("Zoom-in duration"),
+                    words: [i18nc("@option:radio zoom animation", "Natural"), i18nc("@option:radio zoom animation", "Quick"), i18nc("@option:radio zoom animation", "Relaxed"), i18nc("@option:radio zoom animation", "Instant"), i18nc("@option:radio zoom animation", "Custom"), i18n("Zoom-in duration"),
                         i18n("Zoom-out duration"), i18n("Follow delay"), i18nc("search keywords", "speed, fast, slow, easing, curve, glide, smooth, follow the pointer, lag, trail")] }
             ]
         },
         {
             moduleId: "layout",
-            text: i18n("Position"),
+            text: i18nc("@title page of settings, noun", "Position"),
             iconName: "transform-move-symbolic",
             iconFallback: "transform-move",
             tile: "green",
             settings: [
                 { name: i18n("Screen edge"), keys: ["Edge"],
-                    words: [i18n("Top"), i18n("Bottom"), i18n("Left"), i18n("Right"),
+                    words: [i18nc("@option:radio screen edge", "Top"), i18nc("@option:radio screen edge", "Bottom"), i18nc("@option:radio screen edge", "Left"), i18nc("@option:radio screen edge", "Right"),
                         i18nc("search keywords", "side, location, place, move, orientation, vertical, horizontal")] },
-                { name: i18n("Floating"), keys: ["Floating"], words: [i18nc("search keywords", "attached, detached, lift, hover")] },
+                { name: i18nc("@label the dock keeps a gap to the screen edge", "Floating"), keys: ["Floating"], words: [i18nc("search keywords", "attached, detached, lift, hover")] },
                 { name: i18n("Floating margin"), keys: ["FloatingMargin"], words: [i18nc("search keywords", "gap, distance, offset, lift")] },
                 { name: i18n("Measure gap from"), keys: ["FloatingMarginReference"],
                     words: [i18n("Ignores panels"), i18n("Shares the edge with panels"), i18n("Keeps clear of an always-visible panel"),
@@ -168,41 +168,44 @@ Kirigami.AbstractApplicationWindow {
         },
         {
             moduleId: "panelstyle",
-            text: i18n("Look"),
+            text: i18nc("@title page of settings, noun", "Look"),
             iconName: "color-fill-symbolic",
             iconFallback: "color-fill",
             tile: "purple",
             settings: [
-                { name: i18n("Material"), control: i18n("Style"), keys: ["BackgroundStyle"],
-                    words: [i18n("Match Plasma"), i18n("Smooth blur, like the Plasma panel"), i18n("Transparent"), i18n("Only the icons"),
-                        i18n("Tinted"), i18n("Colored glass without blur"), i18n("Acrylic"), i18n("Blur with a fine grain"),
+                { name: i18nc("@title:group background of the dock", "Material"), control: i18nc("@title:group background of the dock", "Style"), keys: ["BackgroundStyle"],
+                    words: [i18nc("@option:radio material of the dock", "Match Plasma"), i18n("Smooth blur, like the Plasma panel"), i18nc("@option:radio material of the dock", "Transparent"), i18n("Only the icons"),
+                        i18nc("@option:radio material of the dock", "Tinted"), i18n("Colored glass without blur"), i18nc("@option:radio material of the dock", "Acrylic"), i18n("Blur with a fine grain"),
                         i18n("Liquid Glass"), i18n("Bends what is behind"),
                         i18nc("search keywords", "panel style, background, theme, translucent, frosted, appearance"),
                         i18nc("search keywords", "refraction, refract, lens, macOS")] },
-                { name: i18n("Blur"), keys: ["AcrylicBlur"],
-                    words: [i18n("Acrylic"), i18nc("search keywords", "blur, frost, frosted, clear, sharp, see-through, glass")] },
-                { name: i18n("Diffusion"), keys: ["GlassDiffusion"],
+                { name: i18nc("@label strength of the blur, noun", "Blur"), keys: ["AcrylicBlur"],
+                    words: [i18nc("@option:radio material of the dock", "Acrylic"), i18nc("search keywords", "blur, frost, frosted, clear, sharp, see-through, glass")] },
+                { name: i18nc("@label how much the glass scatters light", "Diffusion"), keys: ["GlassDiffusion"],
                     words: [i18n("Liquid Glass"), i18nc("search keywords", "blur, diffuse, frost, frosted, clear, glass")] },
                 { name: i18n("Corner radius"), keys: ["CornerRadius", "GlassCornerRadius"], words: [i18nc("search keywords", "rounded, round, square, shape")] },
+                { name: i18n("Corner shape"), keys: ["CornerShape", "GlassCornerShape"],
+                    words: [i18nc("@option:radio corner shape", "Round"), i18nc("@option:radio corner shape", "Smooth"),
+                        i18nc("search keywords", "rounded, circle, curve, continuous, squircle, macOS")] },
                 { name: i18n("Opacity"), keys: ["BackgroundOpacity"],
                     words: [i18nc("search keywords", "transparent, transparency, translucent, see-through, alpha, solid, clear")] },
                 { name: i18n("Panel color"), keys: ["UseSystemColor", "UseAccentColor", "TintColor"],
                     words: [i18n("Tint color"), i18n("Use system color"), i18n("Use accent color"), i18nc("search keywords", "system, accent, colour, background, dark, light")] },
-                { name: i18n("Border"), control: i18n("Panel border"), keys: ["BorderEnabled"],
+                { name: i18nc("@title:group outline of the dock, noun", "Border"), control: i18n("Panel border"), keys: ["BorderEnabled"],
                     words: [i18nc("@option:radio panel border", "Outline"), i18nc("search keywords", "frame, line, stroke, edge, contour")] },
                 { name: i18n("Border width"), keys: ["BorderWidth"], words: [i18nc("search keywords", "outline, stroke, thickness, thick, thin, frame")] },
                 { name: i18n("Border color"), keys: ["BorderColorSource", "BorderColor"],
                     words: [i18nc("search keywords", "outline, stroke, colour, accent, system, header, custom, transparent, alpha, frame")] },
                 { name: i18n("Active window icon opacity"), keys: ["IconOpacityActive"],
-                    words: [i18n("Icon presence"), i18nc("search keywords", "transparent, transparency, fade, dim")] },
+                    words: [i18nc("@label how strongly the icons are drawn", "Icon presence"), i18nc("search keywords", "transparent, transparency, fade, dim")] },
                 { name: i18n("Inactive window and launcher icon opacity"), keys: ["IconOpacityInactive"],
-                    words: [i18n("Icon presence"), i18nc("search keywords", "transparent, transparency, fade, dim, background")] },
+                    words: [i18nc("@label how strongly the icons are drawn", "Icon presence"), i18nc("search keywords", "transparent, transparency, fade, dim, background")] },
                 { name: i18n("Minimized window icon opacity"), keys: ["IconOpacityMinimized"],
-                    words: [i18n("Icon presence"), i18nc("search keywords", "transparent, transparency, fade, dim")] },
-                { name: i18n("Icon fit"), control: i18n("Icon size normalization"), keys: ["IconNormalization"],
+                    words: [i18nc("@label how strongly the icons are drawn", "Icon presence"), i18nc("search keywords", "transparent, transparency, fade, dim")] },
+                { name: i18nc("@label how the icon fills its place, noun", "Icon fit"), control: i18n("Icon size normalization"), keys: ["IconNormalization"],
                     words: [i18nc("@option:radio icon sizes", "As shipped"), i18nc("@option:radio icon sizes", "Evened out"),
                         i18n("Keeps built-in margins"), i18n("Removes built-in margins"), i18nc("search keywords", "normalize, padding, uneven")] },
-                { name: i18n("Icon scale"), keys: ["IconScale"], words: [i18n("Icon fit"), i18nc("search keywords", "size, padding, margin")] }
+                { name: i18n("Icon scale"), keys: ["IconScale"], words: [i18nc("@label how the icon fills its place, noun", "Icon fit"), i18nc("search keywords", "size, padding, margin")] }
             ]
         },
         {
@@ -220,9 +223,9 @@ Kirigami.AbstractApplicationWindow {
                 { name: i18n("Panel elevation"), keys: ["ShadowElevation"], words: [i18nc("search keywords", "lift, depth, height, raise")] },
                 { name: i18n("Icon elevation"), keys: ["ShadowIconElevation"], words: [i18n("Icon shadow"), i18nc("search keywords", "icon drop shadow, lift, depth, height, raise")] },
                 { name: i18n("Shadow intensity"), keys: ["ShadowIntensity"],
-                    words: [i18n("Strength"), i18nc("search keywords", "dark, faint, opacity, strong")] },
+                    words: [i18nc("@title:group strength of the shadow, noun", "Strength"), i18nc("search keywords", "dark, faint, opacity, strong")] },
                 { name: i18n("Light mood"), keys: [],
-                    words: [i18n("Noon"), i18n("Morning"), i18n("Evening"), i18n("Studio"), i18n("Night"), i18nc("search keywords", "preset, lamp")] },
+                    words: [i18nc("@option:radio light mood", "Noon"), i18nc("@option:radio light mood", "Morning"), i18nc("@option:radio light mood", "Evening"), i18nc("@option:radio light mood", "Studio"), i18nc("@option:radio light mood", "Night"), i18nc("search keywords", "preset, lamp")] },
                 { name: i18n("Shadow color"), keys: ["ShadowColor"], words: [i18nc("search keywords", "colour, tint")] }
             ]
         },
@@ -234,45 +237,45 @@ Kirigami.AbstractApplicationWindow {
             tile: "red",
             settings: [
                 { name: i18n("Attention animation"), keys: ["AttentionAnimation"],
-                    words: [i18n("None"), i18n("Bounce"), i18n("Wiggle"), i18n("Pulse"), i18n("Glow"), i18n("Dot color"), i18n("Blink"),
+                    words: [i18nc("@option:radio attention animation, noun", "None"), i18nc("@option:radio attention animation, noun", "Bounce"), i18nc("@option:radio attention animation, noun", "Wiggle"), i18nc("@option:radio attention animation, noun", "Pulse"), i18nc("@option:radio attention animation, noun", "Glow"), i18nc("@option:radio attention animation, noun", "Dot color"), i18nc("@option:radio attention animation, noun", "Blink"),
                         i18nc("search keywords", "notifications, urgent, alert, shake, flash")] },
                 { name: i18n("Attention duration"), keys: ["AttentionAnimationDuration"],
-                    words: [i18n("Dock calms down"), i18nc("search keywords", "time, how long, notifications, seconds")] },
-                { name: i18n("Looks"), keys: [],
-                  words: [i18n("Krema"), i18n("Numbers"), i18n("Calm"), i18n("Large"), i18nc("search keywords", "preset, badges, theme")] },
+                    words: [i18nc("@title:group moment when the attention animation ends", "Dock calms down"), i18nc("search keywords", "time, how long, notifications, seconds")] },
+                { name: i18nc("@title:group presets for the badges, noun", "Looks"), keys: [],
+                  words: [i18n("Krema"), i18nc("@info search word, look of the badges", "Numbers"), i18nc("@info search word, look of the badges", "Calm"), i18nc("@info search word, look of the badges", "Large"), i18nc("search keywords", "preset, badges, theme")] },
                 { name: i18n("Notification badge"), keys: ["BadgeDecoration"],
-                  words: [i18n("Number"), i18n("Dot"), i18n("Only when urgent"), i18n("Badges"), badgeWords,
+                  words: [i18nc("@option:radio style of a badge", "Number"), i18nc("@option:radio style of a badge", "Dot"), i18nc("@option:radio style of a badge", "Only when urgent"), i18n("Badges"), badgeWords,
                           // The names these settings had in earlier releases
-                          i18n("Badge display"), i18n("Badge position"), i18n("Badge color"), i18n("Off"),
-                          i18n("Accent"), i18n("Use accent color"), i18n("Top-Right"), i18n("Top-Left"), i18n("Auto (edge-aware)"),
+                          i18n("Badge display"), i18n("Badge position"), i18n("Badge color"), i18nc("@info search word, a badge that is not shown", "Off"),
+                          i18nc("@info search word, color of a badge", "Accent"), i18n("Use accent color"), i18nc("@info search word, place of a badge", "Top-Right"), i18nc("@info search word, place of a badge", "Top-Left"), i18nc("@info search word, place of a badge", "Auto (edge-aware)"),
                           i18nc("search keywords", "notifications, unread, count, counter")] },
                 { name: i18n("Open windows"), keys: ["WindowDecoration"],
-                  words: [i18n("Dots"), i18n("Number"), i18n("One per window, up to three"), i18n("Counts every window"), badgeWords,
+                  words: [i18nc("@option:radio style of a badge", "Dots"), i18nc("@option:radio style of a badge", "Number"), i18n("One per window, up to three"), i18n("Counts every window"), badgeWords,
                           i18nc("search keywords", "running indicator, dot, count, counter, window count")] },
                 { name: i18n("Tray icon"), keys: ["StatusDecoration"],
-                  words: [i18n("Only when urgent"), badgeWords, i18nc("search keywords", "system tray, status, overlay")] },
+                  words: [i18nc("@option:radio style of a badge", "Only when urgent"), badgeWords, i18nc("search keywords", "system tray, status, overlay")] },
                 { name: i18n("Task progress"), keys: ["ProgressDecoration"],
-                  words: [i18n("Bar"), i18n("Number"), badgeWords, i18nc("search keywords", "download, copy, percent")] },
+                  words: [i18nc("@option:radio style of a badge", "Bar"), i18nc("@option:radio style of a badge", "Number"), badgeWords, i18nc("search keywords", "download, copy, percent")] },
                 { name: i18n("Speaker badge"), keys: ["AudioDecoration"],
                   words: [badgeWords, i18nc("search keywords", "sound, audio, music, playing, volume, mute, indicator")] }
             ]
         },
         {
             moduleId: "behavior",
-            text: i18n("Behavior"),
+            text: i18nc("@title page of settings, noun", "Behavior"),
             iconName: "configure-symbolic",
             iconFallback: "configure",
             tile: "pink",
             settings: [
                 { name: i18n("Visibility"), control: i18n("Visibility mode"), keys: ["VisibilityMode"],
-                    words: [i18n("Always visible"), i18n("Stays on screen"), i18n("Auto hide"), i18n("Shows at the screen edge"),
-                        i18n("Dodge windows"), i18n("Hides under windows"), i18nc("search keywords", "autohide, hidden, disappear, show")] },
+                    words: [i18nc("@option:radio visibility", "Always visible"), i18n("Stays on screen"), i18nc("@option:radio visibility", "Auto hide"), i18n("Shows at the screen edge"),
+                        i18nc("@option:radio visibility: hides when a window covers it", "Dodge windows"), i18n("Hides under windows"), i18nc("search keywords", "autohide, hidden, disappear, show")] },
                 { name: i18n("Reserve screen space"), keys: ["ReserveScreenSpace"],
                     words: [i18n("Maximized windows avoid the dock"), i18nc("search keywords", "maximize, strut, cover")] },
                 { name: i18n("Only dodge active window"), keys: ["DodgeActiveOnly"],
                     words: [i18n("When off, hides for any overlapping window")] },
-                { name: i18n("Show delay"), keys: ["ShowDelay"], words: [i18n("Timing"), i18nc("search keywords", "time, speed, wait, reveal, appear")] },
-                { name: i18n("Hide delay"), keys: ["HideDelay"], words: [i18n("Timing"), i18nc("search keywords", "time, speed, wait, autohide")] },
+                { name: i18n("Show delay"), keys: ["ShowDelay"], words: [i18nc("@title:group delays, noun", "Timing"), i18nc("search keywords", "time, speed, wait, reveal, appear")] },
+                { name: i18n("Hide delay"), keys: ["HideDelay"], words: [i18nc("@title:group delays, noun", "Timing"), i18nc("search keywords", "time, speed, wait, autohide")] },
                 { name: i18n("Reveal trigger"), keys: ["RevealTriggerLocation"],
                     words: [i18n("Screen edge"), i18n("Dock position"), i18n("When a panel shares the dock's edge"), i18nc("search keywords", "autohide, show")] },
                 { name: i18n("Show the dock when a window is minimized"), keys: ["RevealOnMinimize"],
@@ -280,11 +283,11 @@ Kirigami.AbstractApplicationWindow {
                 { name: i18n("Show the dock when an app calls"), keys: ["RevealOnAttention"],
                     words: [i18n("When an app calls"), i18nc("search keywords", "attention, notification, urgent, demand, alert, reveal, autohide, do not disturb")] },
                 { name: i18n("Reveal duration"), keys: ["AttentionRevealDuration"],
-                    words: [i18n("When an app calls"), i18n("Dock hides again"), i18n("Once I answer"), i18nc("search keywords", "attention, notification, time, how long, seconds")] },
+                    words: [i18n("When an app calls"), i18nc("@label moment on a timeline", "Dock hides again"), i18nc("@label moment on a timeline", "Once I answer"), i18nc("search keywords", "attention, notification, time, how long, seconds")] },
                 { name: i18n("Single window click action"), keys: ["SingleWindowClickAction"],
-                    words: [i18n("Clicking an app"), i18n("Activate window"), i18n("Minimize active window"), i18nc("search keywords", "mouse, focus")] },
+                    words: [i18n("Clicking an app"), i18nc("@option:radio click action", "Activate window"), i18nc("@option:radio click action", "Minimize active window"), i18nc("search keywords", "mouse, focus")] },
                 { name: i18n("Grouped window click action"), keys: ["GroupedWindowClickAction"],
-                    words: [i18n("Clicking an app"), i18n("Cycle through windows"), i18n("Show window previews"), i18n("Minimize active window"),
+                    words: [i18n("Clicking an app"), i18nc("@option:radio click action", "Cycle through windows"), i18nc("@option:radio click action", "Show window previews"), i18nc("@option:radio click action", "Minimize active window"),
                         i18nc("search keywords", "mouse, several windows, group")] }
             ]
         },
@@ -295,15 +298,15 @@ Kirigami.AbstractApplicationWindow {
             iconFallback: "video-display",
             tile: "indigo",
             settings: [
-                { name: i18n("Displays"), control: i18n("Monitor mode"), keys: ["MonitorMode", "SelectedOutputs"],
+                { name: i18nc("@title:group monitors", "Displays"), control: i18n("Monitor mode"), keys: ["MonitorMode", "SelectedOutputs"],
                     words: [i18n("Primary display only"), i18n("All displays"), i18n("Follow active display"), i18n("Selected displays"),
                         i18nc("search keywords", "monitors, screens, multiple")] },
                 { name: i18n("What the dock follows"), control: i18n("Follow trigger"), keys: ["FollowActiveTrigger"],
-                    words: [i18n("Mouse position"), i18n("Active window focus"), i18nc("search keywords", "pointer, monitor, screen")] },
+                    words: [i18nc("@option:radio what the dock follows", "Mouse position"), i18nc("@option:radio what the dock follows", "Active window focus"), i18nc("search keywords", "pointer, monitor, screen")] },
                 { name: i18n("How it travels"), control: i18n("Screen transition"), keys: ["ScreenTransition"],
-                    words: [i18n("Fade"), i18n("Slide"), i18n("Instant"), i18nc("search keywords", "animation, speed, monitor")] },
+                    words: [i18nc("@option:radio how the dock moves to another display", "Fade"), i18nc("@option:radio how the dock moves to another display", "Slide"), i18nc("@option:radio how the dock moves to another display", "Instant"), i18nc("search keywords", "animation, speed, monitor")] },
                 { name: i18n("Virtual desktops"), control: i18n("Display mode"), keys: ["VirtualDesktopMode"],
-                    words: [i18n("Show all windows"), i18n("Dim other desktops"), i18n("Current desktop only"), i18nc("search keywords", "workspaces")] },
+                    words: [i18nc("@option:radio windows of other desktops", "Show all windows"), i18nc("@option:radio windows of other desktops", "Dim other desktops"), i18nc("@option:radio windows of other desktops", "Current desktop only"), i18nc("search keywords", "workspaces")] },
                 { name: i18n("Other desktop opacity"), keys: ["OtherDesktopOpacity"],
                     words: [i18n("Other desktops"), i18nc("search keywords", "transparent, transparency, dim, fade, workspaces")] }
             ]
@@ -320,19 +323,21 @@ Kirigami.AbstractApplicationWindow {
                 { name: i18n("Thumbnail width"), keys: ["PreviewThumbnailSize"], words: [i18nc("search keywords", "preview size, bigger, smaller, large")] },
                 { name: i18n("Media controls"), keys: ["PreviewMediaControls"],
                     words: [i18nc("search keywords", "sound, audio, music, video, player, play, pause, skip, seek, volume")] },
-                { name: i18n("Hover delay"), keys: ["PreviewHoverDelay"], words: [i18n("Timing"), i18nc("search keywords", "time, speed, wait, open")] },
-                { name: i18n("Hide delay"), keys: ["PreviewHideDelay"], words: [i18n("Timing"), i18nc("search keywords", "time, speed, wait, close")] }
+                { name: i18n("Hover delay"), keys: ["PreviewHoverDelay"], words: [i18nc("@title:group delays, noun", "Timing"), i18nc("search keywords", "time, speed, wait, open")] },
+                { name: i18n("Hide delay"), keys: ["PreviewHideDelay"], words: [i18nc("@title:group delays, noun", "Timing"), i18nc("search keywords", "time, speed, wait, close")] }
             ]
         },
         {
             moduleId: "about",
-            text: i18n("About"),
+            text: i18nc("@title page of settings, noun", "About"),
             iconName: "help-about-symbolic",
             iconFallback: "help-about",
             tile: "gray",
             settings: [
-                { name: i18n("Credits"), keys: [], words: [i18nc("search keywords", "authors, translators, developers")] },
-                { name: i18n("KDE"), keys: [], words: [i18n("Get Involved")] },
+                { name: i18nc("@title:group people", "Credits"), keys: [], words: [i18nc("search keywords", "authors, translators, developers")] },
+                { name: i18nc("@title:group the language of the app", "Translation"), keys: [],
+                    words: [i18nc("search keywords", "language, locale, translate, correction")] },
+                { name: i18n("KDE"), keys: [], words: [i18nc("@action:button", "Get Involved")] },
                 { name: i18n("License"), keys: [], words: [i18n("Krema"), i18nc("search keywords", "version, homepage, report bug, help")] }
             ]
         }
@@ -660,9 +665,19 @@ Kirigami.AbstractApplicationWindow {
         // Sidebar: search pill on top, then one entry per page, the selected
         // one filled with the accent color.
         Rectangle {
-            Layout.preferredWidth: Kirigami.Units.gridUnit * 13
+            // Wider for the longer page names of some languages.
+            Layout.preferredWidth: {
+                const names = root.modules.map(entry => entryMetrics.advanceWidth(entry.text));
+                const around = Kirigami.Units.iconSizes.smallMedium + Kirigami.Units.smallSpacing + Kirigami.Units.largeSpacing * 5;
+                return Math.min(Kirigami.Units.gridUnit * 16, Math.max(Kirigami.Units.gridUnit * 13, Math.ceil(Math.max(...names)) + around));
+            }
             Layout.fillHeight: true
             color: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.03)
+
+            FontMetrics {
+                id: entryMetrics
+                font: Kirigami.Theme.defaultFont
+            }
 
             // Breeze moves the window on presses nothing accepts.
             MouseArea {

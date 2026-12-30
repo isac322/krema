@@ -45,7 +45,7 @@ Item {
 
     function announcePreviewOpen(appName, count) {
         Accessible.announce(
-            count > 0 ? i18n("Preview for %1, %2 windows", appName, count) : i18n("Media controls for %1", appName),
+            count > 0 ? i18np("Preview for %2, %1 window", "Preview for %2, %1 windows", count, appName) : i18n("Media controls for %1", appName),
             Accessible.Polite)
     }
 

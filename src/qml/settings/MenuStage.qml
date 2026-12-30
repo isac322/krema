@@ -33,7 +33,7 @@ DesktopStage {
     readonly property var _apps: (SettingsWindow.previewApps ?? []).slice(0, 5)
     readonly property int _appIndex: Math.floor(_apps.length / 2)
     readonly property var app: {
-        const app = _apps[_appIndex] ?? { name: i18n("App"), icon: "application-x-executable", launcher: -1 }
+        const app = _apps[_appIndex] ?? { name: i18nc("@label name of an example app", "App"), icon: "application-x-executable", launcher: -1 }
         // The address, without the activities it is pinned for.
         const launcher = DockSettings.pinnedLaunchers[app.launcher] ?? ""
         return { name: app.name, icon: app.icon, launcher: launcher.split("\n").pop() }
@@ -280,7 +280,7 @@ DesktopStage {
                 width: icons.width + stage._iconSize * 0.5
                 height: Math.round(stage._iconSize * 1.4)
                 radius: Math.min(height / 2, stage._iconSize / DockSettings.iconSize
-                    * PanelShape.pictureRadius(DockSettings.backgroundStyle, DockSettings.cornerRadius, DockSettings.iconSize + 2 * Kirigami.Units.largeSpacing))
+                    * PanelShape.pictureRadius(DockSettings, DockSettings.iconSize + 2 * Kirigami.Units.largeSpacing))
                 color: Qt.alpha(base, Math.max(0.75, DockSettings.backgroundOpacity))
                 border.width: 1
                 border.color: Qt.alpha(ink, 0.15)

@@ -11,6 +11,7 @@ layout(std140, binding = 0) uniform buf {
     float panelWidth;
     float panelHeight;
     float cornerRadius;
+    float smoothCorners;
     float elevation;
     float lightX;
     float lightY;
@@ -21,23 +22,12 @@ layout(std140, binding = 0) uniform buf {
     float shadowB;
     float shadowA;
     float margin;
-    float maskPanel;
+    float panelAlpha;
 };
 
-// Only the outline of the glass is used here.
-vec3 glassBlurred(vec2 pos, float level) { return vec3(0.0); }
-vec3 glassSharp(vec2 pos) { return vec3(0.0); }
+#include "corner.glsl"
 
-#include "liquid_glass.glsl"
-
-float roundedBoxSDF(vec2 center, vec2 halfSize, float radius) {
-    vec2 d = abs(center) - halfSize + vec2(radius);
-    return min(max(d.x, d.y), 0.0) + length(max(d, 0.0)) - radius;
-}
-
-float panelSDF(vec2 pos, vec2 halfSize) {
-    return maskPanel > 2.5 ? glassShape(pos, halfSize, cornerRadius).x : roundedBoxSDF(pos, halfSize, cornerRadius);
-}
+float panelSDF(vec2 pos, vec2 halfSize) { return panelShape(pos, halfSize, cornerRadius, smoothCorners > 0.5).x; }
 
 // erf approximation (Abramowitz & Stegun, max error ~5e-4)
 float erf_approx(float x) {
@@ -73,20 +63,14 @@ void main() {
     // erf(d / (sigma * sqrt(2))) gives exact Gaussian blur for straight edges
     float shadow = 0.5 - 0.5 * erf_approx(d / (sigma * 1.4142135));
 
-    // Mask out shadow inside the panel body (prevents dark overlay on panel);
-    // maskPanel 0 keeps it, for a panel drawn floating above the ground.
-    // maskPanel 2 cuts it exactly at the panel edge, so none of it shows
-    // through a panel border.
-    // maskPanel 3 is a Liquid Glass panel: cornerRadius is that of continuous
-    // corners, and the shadow takes exactly what the glass leaves of a pixel.
-    float panelDist = panelSDF(groundPos, halfSize);
-    if (maskPanel > 2.5) {
-        shadow *= 1.0 - glassCoverage(panelDist, 1.0 / length(vec2(dFdx(groundPos.x), dFdy(groundPos.x))));
-    } else if (maskPanel > 1.5) {
-        float px = max(length(vec2(dFdx(panelDist), dFdy(panelDist))), 1e-4);
-        shadow *= clamp(0.5 + panelDist / px, 0.0, 1.0);
-    } else if (maskPanel > 0.5) {
-        shadow *= smoothstep(-1.5, 0.5, panelDist);
+    // No shadow under the panel, which is drawn over it. The panel covers only a part
+    // of a pixel at its edge and hides `panelAlpha` of what is below that part, so
+    // more shadow than the rest of the pixel asks for has to be there.
+    // A panel floating above the ground (panelAlpha < 0) keeps the shadow under it.
+    if (panelAlpha >= 0.0) {
+        float scale = 1.0 / length(vec2(dFdx(groundPos.x), dFdy(groundPos.x)));
+        float covered = edgeCoverage(panelSDF(groundPos, halfSize), scale);
+        shadow *= (1.0 - covered) / max(1.0 - covered * panelAlpha, 1e-3);
     }
 
     float alpha = shadow * shadowA * qt_Opacity;

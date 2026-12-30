@@ -614,7 +614,8 @@ DesktopStage {
                     readonly property bool held: stage.dragged?.key === key
                     readonly property bool isMovable: DockItems.places(stage.zones, dockItem).length > 0
                     readonly property string label: dockItem.name || (dockItem.kind === "recent" ? i18n("Recent app")
-                        : dockItem.kind === "player" ? i18n("Player") : dockItem.kind === "window" ? i18n("Minimized window") : "")
+                        : dockItem.kind === "player" ? i18nc("@label an app that plays media", "Player")
+                        : dockItem.kind === "window" ? i18nc("@label an item in the dock", "Minimized window") : "")
                     readonly property string note: {
                         switch (dockItem.kind) {
                         case "running": return i18n("An example. Running apps come and go here.")

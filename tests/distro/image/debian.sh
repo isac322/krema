@@ -71,7 +71,7 @@ family_toolchain() {
 # installed through a generated metapackage (handles virtual packages such as
 # debhelper-compat and arch-qualified deps).
 #
-# The Liquid Glass effect works in the KWin minor version it was built for. The
+# Krema's KWin effect works in the KWin minor version it was built for. The
 # builder and the runtime image of a target therefore need the same one: kwin-dev
 # belongs in the builder image. Installed at job time, it can be newer than the
 # KWin of the runtime image.

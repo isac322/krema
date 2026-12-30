@@ -119,7 +119,8 @@ inline constexpr int smallestFittedIcon = 16;
 /// A row that would come closer shrinks too, although it would fit: on 1920 px,
 /// 36 icons of 48 px with 4 px between them get 46 px. Below 16 px it stops.
 /// @p dividers are the margins of the dividers in the row (see dividerSpace()),
-/// each of which takes the place of a spacing.
+/// each of which takes the place of a spacing. @p padding is the space between
+/// the row and each end of the panel.
 inline int fittingIconSize(int iconSize, int slots, int spacing, const QList<int> &dividers, int padding, int screenLength)
 {
     if (slots <= 0 || screenLength <= 0) {

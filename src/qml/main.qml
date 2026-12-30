@@ -103,8 +103,13 @@ Item {
     on_RowMarginsChanged: _reportRow()
     readonly property int _iconSpacing: DockSettings.iconSpacing
     on_IconSpacingChanged: _reportRow()
+    // At the size the icons would like to have, or the size would depend on itself.
+    readonly property int _endPadding: PanelShape.endPadding(
+        PanelShape.panelRadius(DockSettings, DockView.backgroundStyleType, DockSettings.iconSize + 2 * Kirigami.Units.largeSpacing),
+        Kirigami.Units.largeSpacing)
+    on_EndPaddingChanged: _reportRow()
     function _reportRow() {
-        DockView.setRow(_slotCount, _iconSpacing, _rowMargins)
+        DockView.setRow(_slotCount, _iconSpacing, _rowMargins, _endPadding)
     }
 
     // --- App menu button ---
@@ -321,7 +326,7 @@ Item {
     function _sizeFor(count) {
         // The answer depends on these as well.
         const inputs = [DockView.fitLength, DockSettings.shrinkToFit, DockSettings.iconSize, _iconSize]
-        return DockView.iconSizeFor(count + (appMenuButton ? 1 : 0), DockSettings.iconSpacing, _tileMargins)
+        return DockView.iconSizeFor(count + (appMenuButton ? 1 : 0), DockSettings.iconSpacing, _tileMargins, _endPadding)
     }
     function _dividerGap(size, margin) {
         return Dividers.space(size, margin) - DockSettings.iconSpacing
@@ -333,7 +338,7 @@ Item {
         if (!_itemsHeld || size < _sizeFor(1)) return 0
         const pitch = size + DockSettings.iconSpacing
         const extent = DockView.isVertical ? root.height : root.width
-        const length = (count + (appMenuButton ? 1 : 0)) * pitch + Kirigami.Units.largeSpacing * 2
+        const length = (count + (appMenuButton ? 1 : 0)) * pitch + _endPadding * 2
             + _tileMargins.reduce((sum, margin) => sum + _dividerGap(size, margin), 0)
         return Math.max(0, Math.min(_heldShift + pitch / 2, (extent - length) / 2))
     }
@@ -398,7 +403,7 @@ Item {
             // Counted with the smallest icons if the dock may shrink.
             capacity: {
                 const inputs = [DockView.fitLength, DockSettings.shrinkToFit, root._iconSize]
-                return DockView.rowCapacity(DockSettings.iconSpacing, root._tileMargins) - (root.appMenuButton ? 1 : 0)
+                return DockView.rowCapacity(DockSettings.iconSpacing, root._tileMargins, root._endPadding) - (root.appMenuButton ? 1 : 0)
             }
             iconSize: root._iconSize * root._maxZoomFactor
             held: root._itemsHeld
@@ -520,7 +525,7 @@ Item {
             if (item.accessibleDescription)
                 msg += ", " + item.accessibleDescription
             if (!appMenuHovered)
-                msg += ", " + i18n("%1 of %2", hoveredIndex + 1, count)
+                msg += ", " + i18nc("@info:whatsthis item in a list: position and count", "%1 of %2", hoveredIndex + 1, count)
             Accessible.announce(msg, Accessible.Polite)
         }
     }
@@ -531,10 +536,10 @@ Item {
         if (!title) return
         let msg = title
         if (PreviewController.focusedThumbnailIsActive())
-            msg += ", " + i18n("Active")
+            msg += ", " + i18nc("@info state of an app in the dock", "Active")
         if (PreviewController.focusedThumbnailIsMinimized())
-            msg += ", " + i18n("Minimized")
-        msg += ", " + i18n("%1 of %2",
+            msg += ", " + i18nc("@info state of an app in the dock", "Minimized")
+        msg += ", " + i18nc("@info:whatsthis item in a list: position and count", "%1 of %2",
             PreviewController.focusedThumbnailIndex + 1,
             PreviewController.previewThumbnailCount())
         Accessible.announce(msg, Accessible.Polite)
@@ -546,7 +551,7 @@ Item {
         const media = PreviewController.media
         const playback = (run, plays) => ({
             possible: media.canPlayPause, run: run,
-            message: plays ? i18n("Playing") : i18n("Paused")
+            message: plays ? i18nc("@info media state", "Playing") : i18nc("@info media state", "Paused")
         })
         const skip = seconds => ({ possible: media.canSeek, run: () => media.seekBy(seconds) })
         const louder = percent => ({
@@ -565,7 +570,7 @@ Item {
             [[Qt.Key_Plus, Qt.Key_Equal, Qt.Key_VolumeUp], () => louder(5)],
             [[Qt.Key_M, Qt.Key_VolumeMute], () => ({
                 possible: media.hasAudio, run: () => media.toggleMute(),
-                message: media.muted ? i18n("Audio unmuted") : i18n("Audio muted")
+                message: media.muted ? i18n("Audio unmuted") : i18nc("@info state of an app in the dock", "Audio muted")
             })],
         ]
         const found = commands.find(([keys]) => keys.includes(key))
@@ -1826,6 +1831,7 @@ Item {
         property real panelWidth: dockBackground.width
         property real panelHeight: dockBackground.height
         property real cornerRadius: dockBackground.radius
+        property real smoothCorners: dockBackground.smoothCorners ? 1 : 0
         // Transparent has no panel to cast a shadow (DockView::panelElevation()).
         property real elevation: DockView.backgroundStyleType === 1 ? 0 : DockSettings.shadowElevation
         property real lightX: DockSettings.shadowLightX
@@ -1838,7 +1844,7 @@ Item {
         property real shadowB: _shadowColor.b
         property real shadowA: DockSettings.shadowIntensity
         property real margin: _margin
-        property real maskPanel: dockBackground.glass ? 3 : DockSettings.borderEnabled ? 2 : 1
+        property real panelAlpha: dockBackground.edgeOpacity
 
         // Compute shadow margin: how far the shadow can extend beyond the panel
         // The panel dimensions are part of the projective overhang, so this
@@ -1863,7 +1869,7 @@ Item {
         // Panel size: primary axis stretches to content, secondary axis = icon + padding
         // Without the animations of width and height and the zoom growth.
         readonly property real restLength: Math.max((DockView.isVertical ? dockRow.implicitHeight : dockRow.implicitWidth)
-            + root._zoneGaps + Kirigami.Units.largeSpacing * 2, Kirigami.Units.gridUnit * 6)
+            + root._zoneGaps + 2 * PanelShape.endPadding(dockBackground.cornerRadius, Kirigami.Units.largeSpacing), Kirigami.Units.gridUnit * 6)
         readonly property real restThickness: root._iconSize + Kirigami.Units.largeSpacing * 2
         width: DockView.isVertical ? restThickness : restLength
         height: DockView.isVertical ? restLength : restThickness
@@ -1936,7 +1942,7 @@ Item {
             objectName: "dockBackground" // DockView looks it up
             z: -1
             readonly property bool glass: DockView.backgroundStyleType === 4
-            readonly property bool acrylicBelow: DockView.backgroundStyleType === 3 && DockView.glassBelow
+            readonly property bool acrylicBelow: DockView.backgroundStyleType === 3 && DockView.materialBelow
             readonly property real leadingGrowth: (dockPanel.zoomLayout.leadingGrowth ?? 0)
                 - dockPanel.closedGap / 2
             readonly property real trailingGrowth: (dockPanel.zoomLayout.trailingGrowth ?? 0)
@@ -1968,10 +1974,11 @@ Item {
             width: _right - _left
             height: _bottom - _top
             cornerRadius: PanelShape.panelRadius(DockSettings, DockView.backgroundStyleType, dockPanel.restThickness)
+            smoothCorners: PanelShape.smoothCorners(DockSettings, DockView.backgroundStyleType)
             fillColor: acrylicBelow ? "transparent" : DockView.backgroundColor
             acrylic: DockView.backgroundStyleType === 3 && !acrylicBelow
             glassMode: !glass ? PanelBackground.NoGlass
-                : DockView.glassBelow ? PanelBackground.Below : PanelBackground.Overlay
+                : DockView.materialBelow ? PanelBackground.Below : PanelBackground.Overlay
             glassLight: DockView.glassLight
             borderEnabled: DockSettings.borderEnabled && !glass
             borderColor: DockView.borderColor
@@ -2234,8 +2241,7 @@ Item {
             let stroke = dockBackground.borderEnabled ? dockBackground.borderWidth : 0
             DockView.setFillRect(Qt.rect(x + dockBackground.x + stroke, y + dockBackground.y + stroke,
                                          dockBackground.width - 2 * stroke, dockBackground.height - 2 * stroke),
-                                 dockBackground.glass ? PanelShape.circleRadius(dockBackground.radius)
-                                                      : Math.max(0, dockBackground.radius - stroke))
+                                 Math.max(0, dockBackground.radius - stroke))
             DockVisibility.setPanelRect(left, top, right - left, bottom - top,
                     root._magnifiedRects().concat(root._previewCorridor))
         }
@@ -2290,7 +2296,7 @@ Item {
             sourceComponent: IconShadowLayer {
                 panel: Qt.rect(dockBackground.x - dockRow.x, dockBackground.y - dockRow.y,
                                dockBackground.width, dockBackground.height)
-                cornerRadius: dockBackground.radius
+                cornerRadius: dockBackground.smoothCorners ? PanelShape.circleRadius(dockBackground.radius) : dockBackground.radius
                 panelCatches: dockBackground.glass || dockBackground.acrylicBelow || dockBackground.fillColor.a > 0
                 lightX: DockSettings.shadowLightX
                 lightY: DockSettings.shadowLightY

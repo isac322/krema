@@ -17,7 +17,7 @@ add_executable(krema_unit_tests
     test_background_opacity.cpp
     test_border_color.cpp
     test_kwin_blur.cpp
-    test_liquid_glass.cpp
+    test_material.cpp
     test_decorations.cpp
     test_menu_layout.cpp
     test_settings_autosave.cpp

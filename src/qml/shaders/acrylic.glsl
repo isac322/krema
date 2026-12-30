@@ -3,7 +3,7 @@
 
 // The Acrylic of Windows 11, after AcrylicBrush of WinUI: a wide blur, a blend that
 // takes the lightness from the tint, one that takes its hue and saturation, and a
-// grain. Shared by the KWin effect (src/kwin/liquidglass) and Krema's own shaders,
+// grain. Shared by the KWin effect (src/kwin/material) and Krema's own shaders,
 // so it uses only GLSL that both 1.40 / ES 3.00 and qsb accept. The colour maths
 // runs on gamma-encoded values, as on Windows.
 
@@ -46,18 +46,10 @@ vec3 acrylicMaterial(vec3 blurred, Acrylic acrylic, vec2 pixel)
     return clamp(c + acrylicGrain(pixel), 0.0, 1.0);
 }
 
-// Coverage of a pixel by a panel around the origin. `scale` is device pixels per
-// unit of the lengths.
-float acrylicCoverage(vec2 pos, vec2 halfSize, float radius, float scale)
-{
-    vec2 d = abs(pos) - halfSize + radius;
-    float dist = min(max(d.x, d.y), 0.0) + length(max(d, 0.0)) - radius;
-    return clamp(0.5 - dist * scale, 0.0, 1.0);
-}
-
 #ifdef ACRYLIC_PYRAMID
-// The including shader defines vec3 glassBlurred(vec2 pos, float level) and
-// vec3 glassSharp(vec2 pos), as for liquid_glass.glsl. `pos` is in logical pixels.
+// The including shader defines vec3 backdropBlurred(vec2 pos, float level) and
+// vec3 backdropSharp(vec2 pos), as for liquid_glass.glsl, and includes corner.glsl.
+// `pos` is in logical pixels.
 
 // A level of the pyramid through a cubic B-spline. The texels of the levels that
 // Acrylic needs are up to 32 pixels wide and would show with a linear filter.
@@ -75,8 +67,8 @@ vec3 acrylicLevel(vec2 pos, float level)
     // Each read takes two texels at once, in the ratio of their weights.
     vec2 a = (center - 1.0 + w1 / (w0 + w1)) * texel;
     vec2 b = (center + 1.0 + w3 / high) * texel;
-    return mix(mix(glassBlurred(a, level), glassBlurred(vec2(b.x, a.y), level), high.x),
-               mix(glassBlurred(vec2(a.x, b.y), level), glassBlurred(b, level), high.x), high.y);
+    return mix(mix(backdropBlurred(a, level), backdropBlurred(vec2(b.x, a.y), level), high.x),
+               mix(backdropBlurred(vec2(a.x, b.y), level), backdropBlurred(b, level), high.x), high.y);
 }
 
 // With the B-spline, level n has a variance of 1.619 * 4^n - 1.2. The two levels
@@ -85,7 +77,7 @@ vec3 acrylicBlurred(vec2 pos, float blur)
 {
     float variance = blur * blur;
     if (variance < 0.419) {
-        return mix(glassSharp(pos), acrylicLevel(pos, 0.0), variance / 0.419);
+        return mix(backdropSharp(pos), acrylicLevel(pos, 0.0), variance / 0.419);
     }
     float level = 0.5 * log2((variance + 1.2) / 1.619);
     float lower = floor(level);
@@ -94,9 +86,9 @@ vec3 acrylicBlurred(vec2 pos, float blur)
 
 // What a device pixel shows, premultiplied. `scale` is device pixels per logical
 // pixel, `pixel` the position of the pixel on the screen.
-vec4 acrylicPixel(vec2 pos, vec2 center, vec2 halfSize, float radius, float scale, Acrylic acrylic, vec2 pixel)
+vec4 acrylicPixel(vec2 pos, vec2 center, vec2 halfSize, float radius, bool smoothCorners, float scale, Acrylic acrylic, vec2 pixel)
 {
-    float cover = acrylicCoverage(pos - center, halfSize, radius, scale);
+    float cover = edgeCoverage(panelShape(pos - center, halfSize, radius, smoothCorners).x, scale);
     return cover > 0.0 ? vec4(acrylicMaterial(acrylicBlurred(pos, acrylic.blur), acrylic, floor(pixel)), 1.0) * cover : vec4(0.0);
 }
 #endif

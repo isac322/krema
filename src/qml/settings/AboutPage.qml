@@ -25,7 +25,10 @@ SettingsPage {
     }
     property bool creditsShown: false
 
-    title: i18n("About")
+    // Every catalog states how well it is checked (see po/README.md).
+    readonly property string translationLevel: i18nc("NOT SHOWN, level of this translation: maintained, reviewed or machine, see po/README.md", "source")
+
+    title: i18nc("@title page of settings, noun", "About")
 
     ColumnLayout {
         Layout.fillWidth: true
@@ -73,7 +76,7 @@ SettingsPage {
 
             QQC2.ToolButton {
                 visible: page.about.homepage.length > 0
-                text: i18n("Homepage")
+                text: i18nc("@action:button", "Homepage")
                 icon.name: "globe-symbolic"
                 onClicked: Qt.openUrlExternally(page.about.homepage)
             }
@@ -81,7 +84,7 @@ SettingsPage {
             QQC2.ToolButton {
                 // An e-mail address is not a page to open.
                 visible: page.about.bugAddress.startsWith("http")
-                text: i18n("Report Bug")
+                text: i18nc("@action:button", "Report Bug")
                 icon.name: "tools-report-bug-symbolic"
                 onClicked: Qt.openUrlExternally(page.about.bugAddress)
             }
@@ -99,12 +102,12 @@ SettingsPage {
         visible: page.people.length > 0
 
         SettingRow {
-            text: i18n("Credits")
+            text: i18nc("@title:group people", "Credits")
             clickable: true
             onClicked: page.creditsShown = !page.creditsShown
 
             QQC2.ToolButton {
-                text: page.creditsShown ? i18n("Hide Credits") : i18n("Show Credits")
+                text: page.creditsShown ? i18nc("@action:button", "Hide Credits") : i18nc("@action:button", "Show Credits")
                 icon.name: page.creditsShown ? "go-up-symbolic" : "go-down-symbolic"
                 display: QQC2.AbstractButton.IconOnly
                 onClicked: page.creditsShown = !page.creditsShown
@@ -137,6 +140,29 @@ SettingsPage {
     }
 
     SettingsGroup {
+        title: i18nc("@title:group the language of the app", "Translation")
+
+        SettingRow {
+            text: i18nc("the name of your language, in your language", "English")
+            description: {
+                switch (page.translationLevel) {
+                case "source": return i18n("The original text");
+                case "maintained": return i18n("Checked by the maintainer of Krema");
+                case "reviewed": return i18n("Checked by a native speaker");
+                default: return i18n("Translated by AI, not checked by a native speaker yet");
+                }
+            }
+
+            QQC2.ToolButton {
+                visible: page.about.bugAddress.startsWith("http")
+                text: i18nc("@action:button", "Suggest a Correction")
+                icon.name: "document-edit-symbolic"
+                onClicked: Qt.openUrlExternally(page.about.bugAddress + "/new")
+            }
+        }
+    }
+
+    SettingsGroup {
         title: i18n("KDE")
 
         QQC2.Label {
@@ -156,7 +182,7 @@ SettingsPage {
             }
 
             QQC2.ToolButton {
-                text: i18n("Get Involved")
+                text: i18nc("@action:button", "Get Involved")
                 icon.name: "applications-development-symbolic"
                 onClicked: Qt.openUrlExternally("https://community.kde.org/Get_Involved")
             }

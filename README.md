@@ -116,6 +116,33 @@ In `kremarc`, `MonitorMode=3` means `SelectedScreens`; `SelectedOutputs` is a st
 - **Settings UI** — Kirigami-based settings window where you shape a live preview of your dock by hand, with exact numeric values one click away; right-click any icon or launch Krema again to open it
 - **Keyboard Accessibility** — Full keyboard navigation with AT-SPI screen reader support
 
+### Languages
+
+*(planned)* Krema speaks the language of your Plasma session. Settings → About shows how well your translation is checked:
+
+- **Maintained** — the maintainer speaks the language and checks every text in the app
+- **Reviewed** — a native speaker has checked the texts
+- **AI-translated** — complete, but not checked by a native speaker yet
+
+| Language | Level |
+|---|---|
+| English (`en`) | Original |
+| Deutsch (`de`) | AI-translated |
+| Español (`es`) | AI-translated |
+| Français (`fr`) | AI-translated |
+| Italiano (`it`) | AI-translated |
+| 日本語 (`ja`) | AI-translated |
+| 한국어 (`ko`) | Maintained |
+| Polski (`pl`) | AI-translated |
+| Português do Brasil (`pt_BR`) | AI-translated |
+| Русский (`ru`) | AI-translated |
+| Türkçe (`tr`) | AI-translated |
+| Українська (`uk`) | AI-translated |
+| 简体中文 (`zh_CN`) | AI-translated |
+| 繁體中文 (`zh_TW`) | AI-translated |
+
+Something reads wrong? [Suggest a correction](https://github.com/isac322/krema/issues/new) or edit the file: [po/README.md](po/README.md).
+
 ### Keyboard Shortcuts
 
 | Shortcut | Action |
@@ -236,8 +263,8 @@ install `qt6-base-private-dev` and `qt6-wayland-private-dev` (Debian/Ubuntu), `q
 (Fedora), or `qt6-gui-private-devel` and `qt6-waylandclient-private-devel` (openSUSE).
 
 The KWin effect behind Liquid Glass and Acrylic *(planned)* is built when the development files of KWin 6.6.4 or newer and the
-Vulkan headers are installed. Otherwise CMake says so and builds Krema without it. `-DKREMA_LIQUID_GLASS=OFF` leaves it out,
-`-DKREMA_LIQUID_GLASS=ON` stops with an error when only the headers of a supported KWin's dependencies are missing.
+Vulkan headers are installed. Otherwise CMake says so and builds Krema without it. `-DKREMA_MATERIAL_EFFECT=OFF` leaves it out,
+`-DKREMA_MATERIAL_EFFECT=ON` stops with an error when only the headers of a supported KWin's dependencies are missing.
 
 ### Minimum Versions
 

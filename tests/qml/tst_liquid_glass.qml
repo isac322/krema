@@ -3,7 +3,7 @@
 
 // The dock panel while its style is Liquid Glass: its corners, and that the
 // panel's own fill and border stay away. The glass itself needs a GPU; see
-// tests/kwin/test_liquid_glass.cpp.
+// tests/kwin/test_material.cpp.
 
 import QtQuick
 import QtTest
@@ -67,14 +67,40 @@ Item {
             }
         }
 
-        // At every size, down to square corners.
+        // At every size, from square corners to ends that are half circles.
         function test_chosenCornersReplaceThoseOfTheDock() {
-            for (const radius of [0, 9, 28]) {
-                DockSettings.glassCornerRadius = radius
-                for (const thickness of [43, 64, 116]) {
-                    compare(PanelShape.panelRadius(DockSettings, 4, thickness), radius)
+            for (const [thickness, largest] of [[43, 22], [64, 32], [112, 56]]) {
+                for (const radius of [0, 9, 56]) {
+                    DockSettings.glassCornerRadius = radius
+                    compare(PanelShape.panelRadius(DockSettings, 4, thickness), Math.min(radius, largest))
+                    DockSettings.cornerRadius = radius
+                    compare(PanelShape.panelRadius(DockSettings, 0, thickness), Math.min(radius, largest))
                 }
             }
+        }
+
+        // A square icon 8 px from the long sides keeps its corners on the panel,
+        // to half a pixel. Up to the radius of the macOS Dock nothing moves.
+        function test_roundEndsKeepSquareIconsOnThePanel() {
+            for (let radius = 0; radius <= 56; ++radius) {
+                const end = PanelShape.endPadding(radius, 8)
+                if (radius <= 28) {
+                    compare(end, 8)
+                }
+                const past = Math.hypot(Math.max(0, radius - end), Math.max(0, radius - 8)) - radius
+                verify(past <= 0.5, "radius " + radius + ": " + past + " px past the edge")
+            }
+        }
+
+        // Liquid Glass has the corners of macOS, the other styles round ones, until
+        // the user chooses. Neither choice touches the other.
+        function test_cornerShapeIsChosenApartFromTheOtherStyles() {
+            const shapes = () => [0, 1, 2, 3, 4].map(style => PanelShape.smoothCorners(DockSettings, style))
+            compare(shapes(), [false, false, false, false, true])
+            DockSettings.cornerShape = 1
+            compare(shapes(), [true, true, true, true, true])
+            DockSettings.glassCornerShape = 0
+            compare(shapes(), [true, true, true, true, false])
         }
 
         function test_otherStylesKeepTheChosenRadius() {

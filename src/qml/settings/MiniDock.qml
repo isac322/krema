@@ -50,14 +50,18 @@ Item {
     property list<int> zoomPoints: DockSettings.zoomCurve
     property real iconScale: DockSettings.iconScale
     property bool iconNormalization: DockSettings.iconNormalization
-    /// Radius of an outline around the panel, in real pixels. Liquid Glass
-    /// has smoother corners than a Rectangle can draw; this comes closest.
-    property real cornerRadius: glass ? PanelShape.circleRadius(glassRadius) : DockSettings.cornerRadius
+    /// Corner radius of the panel, in real pixels, and whether the corners are
+    /// smooth instead of round.
+    property real panelRadius: PanelShape.panelRadius(DockSettings, backgroundStyle, iconSize + 2 * Kirigami.Units.largeSpacing)
+    property bool smoothCorners: PanelShape.smoothCorners(DockSettings, backgroundStyle)
+    /// Radius of an outline around the panel, in real pixels. A Rectangle cannot
+    /// draw smooth corners; this comes closest.
+    readonly property real cornerRadius: smoothCorners ? PanelShape.circleRadius(panelRadius) : panelRadius
     /// Liquid Glass and Acrylic are drawn from what is behind them. Where that
     /// is not possible the dock only has a tone over KWin's blur; until the
     /// style is chosen, its preview shows what it normally becomes, since KWin
     /// loads the effect then.
-    property bool glassRefracts: SettingsWindow.glassRefracts || DockSettings.backgroundStyle !== backgroundStyle
+    property bool materialDrawn: SettingsWindow.materialDrawn || DockSettings.backgroundStyle !== backgroundStyle
     property bool floating: DockSettings.floating
     property int floatingMargin: DockSettings.floatingMargin
     /// 0 Panel Inherit, 1 Transparent, 2 Tinted, 3 Acrylic, 4 Liquid Glass.
@@ -196,8 +200,6 @@ Item {
 
     readonly property bool vertical: edge === 2 || edge === 3
     readonly property bool glass: backgroundStyle === 4
-    /// Radius of the continuous corners of Liquid Glass, in real pixels.
-    readonly property real glassRadius: PanelShape.glassRadius(DockSettings.glassCornerRadius, iconSize + 2 * Kirigami.Units.largeSpacing)
     readonly property int count: _icons.length
     readonly property int middleIndex: Math.floor(count / 2)
     /// Icon the measurement markers refer to.
@@ -205,9 +207,12 @@ Item {
     /// The pointer is over the miniature.
     readonly property bool hovered: hoverArea.containsMouse
 
+    /// Space between the icons and each end of the panel, in real pixels.
+    readonly property real endPadding: PanelShape.endPadding(
+        Math.min(panelRadius, iconSize / 2 + Kirigami.Units.largeSpacing), Kirigami.Units.largeSpacing)
     /// Length of the resting dock along its edge in real pixels.
     readonly property real restLengthReal: Math.max(
-        count * iconSize + Math.max(0, count - 1) * iconSpacing + _gaps.reduce((sum, gap) => sum + gap.extra, 0) + 2 * Kirigami.Units.largeSpacing,
+        count * iconSize + Math.max(0, count - 1) * iconSpacing + _gaps.reduce((sum, gap) => sum + gap.extra, 0) + 2 * endPadding,
         Kirigami.Units.gridUnit * 6)
 
     /// Bounds of the focus icon at its current zoom.
@@ -474,6 +479,7 @@ Item {
             property real panelWidth: background.width / dock.unit
             property real panelHeight: background.height / dock.unit
             property real cornerRadius: background.radius / dock.unit
+            property real smoothCorners: dock.smoothCorners ? 1 : 0
             property real elevation: dock.panelElevation
             property real lightX: dock.lightX
             property real lightY: dock.lightY
@@ -485,7 +491,7 @@ Item {
             property real shadowA: dock.shadowIntensity
             property real margin: ShadowGeometry.projectedMargin(
                 panelWidth, panelHeight, elevation, lightX, lightY, lightZ, lightRadius)
-            property real maskPanel: dock.glass ? 3 : dock.borderEnabled ? 2 : 1
+            property real panelAlpha: background.edgeOpacity
 
             width: panelWidth + margin * 2
             height: panelHeight + margin * 2
@@ -499,10 +505,10 @@ Item {
         id: background
         opacity: dock.panelShown ? 1 : 0
 
-        readonly property bool refracting: dock.glass && dock.glassRefracts && dock.backdrop !== null
-        readonly property bool acrylicDrawn: dock.backgroundStyle === 3 && dock.glassRefracts && dock.backdrop !== null
+        readonly property bool refracting: dock.glass && dock.materialDrawn && dock.backdrop !== null
+        readonly property bool acrylicDrawn: dock.backgroundStyle === 3 && dock.materialDrawn && dock.backdrop !== null
         /// KWin's blur is behind the panel.
-        readonly property bool blurred: (dock.backgroundStyle === 0 || ((dock.backgroundStyle === 3 || dock.glass) && !dock.glassRefracts))
+        readonly property bool blurred: (dock.backgroundStyle === 0 || ((dock.backgroundStyle === 3 || dock.glass) && !dock.materialDrawn))
             && dock.backdrop !== null
         readonly property color baseColor: dock.backgroundStyle === 2 && !dock.useSystemColor
             ? dock.tintColor
@@ -510,12 +516,14 @@ Item {
             : dock.backgroundStyle === 3 ? SettingsWindow.acrylicPanelColor
             : SettingsWindow.systemPanelColor
         readonly property color panelColor: Qt.alpha(baseColor, dock.backgroundStyle === 1 || dock.glass ? 0.0 : dock.backgroundOpacity)
-        readonly property real radius: Math.min(dock.thickness / 2, (dock.glass ? dock.glassRadius : dock.cornerRadius) * dock.unit)
+        readonly property real radius: Math.min(dock.thickness / 2, dock.panelRadius * dock.unit)
         // How far around the panel the backdrop is read. The glass bends in
         // what lies there; KWin's blur leaves out what shows through a
         // translucent border (computeInnerRegion() in the dock).
         readonly property real backdropMargin: refracting ? 24 * dock.unit
             : dock.borderEnabled && !acrylicDrawn ? -strokeWidth : 0
+        // Material and blur are drawn over the shadow here, unlike in the dock.
+        readonly property real edgeOpacity: refracting || acrylicDrawn || (blurred && !dock.borderEnabled) ? 1 : surface.edgeOpacity
         // At least one pixel, so the border stays visible in small previews.
         readonly property real strokeWidth: Math.max(1, dock.borderWidth * dock.unit)
 
@@ -540,7 +548,7 @@ Item {
         }
 
         Loader {
-            // Like the inset of DockView::updateGlassMaterial().
+            // Like the inset of DockView::updateMaterial().
             readonly property real inset: dock.borderEnabled ? 0.5 / Screen.devicePixelRatio : 0
             anchors.fill: parent
             anchors.margins: inset
@@ -549,6 +557,7 @@ Item {
                 property real panelWidth: width
                 property real panelHeight: height
                 property real cornerRadius: Math.max(0, background.radius - parent.inset)
+                property real smoothCorners: dock.smoothCorners ? 1 : 0
                 property real unit: dock.unit
                 property real backdropMargin: background.backdropMargin + parent.inset
                 property color tint: background.baseColor
@@ -569,7 +578,8 @@ Item {
             sourceComponent: ShaderEffect {
                 property real panelWidth: width
                 property real panelHeight: height
-                property real cornerRadius: Math.max(0, Math.min(dock.thickness / 2, dock.cornerRadius * dock.unit) + background.backdropMargin)
+                property real cornerRadius: Math.max(0, background.radius + background.backdropMargin)
+                property real smoothCorners: dock.smoothCorners ? 1 : 0
                 property real blurRadius: SettingsWindow.blurRadius * dock.unit
                 property real saturation: SettingsWindow.blurSaturation
                 property Item backdrop: backdropSource
@@ -580,6 +590,7 @@ Item {
 
         // The dock's own surface.
         PanelBackground {
+            id: surface
             anchors.fill: parent
             fillColor: background.acrylicDrawn ? "transparent" : background.panelColor
             acrylic: dock.backgroundStyle === 3 && !background.acrylicDrawn
@@ -590,6 +601,7 @@ Item {
             glassDiffusion: DockSettings.glassDiffusion
             glassUnit: dock.unit
             cornerRadius: background.radius
+            smoothCorners: dock.smoothCorners
             borderEnabled: dock.borderEnabled
             borderWidth: background.strokeWidth
             // Mirrors computeBorderColor().
@@ -613,7 +625,7 @@ Item {
             scale: dock.unit
             panel: Qt.rect((background.x - row.x) / dock.unit, (background.y - row.y) / dock.unit,
                            background.width / dock.unit, background.height / dock.unit)
-            cornerRadius: background.radius / dock.unit
+            cornerRadius: Math.min(dock.thickness / 2 / dock.unit, dock.cornerRadius)
             panelCatches: dock.panelCatches
             desktopCatches: dock.desktopCatches
             footprintShown: dock.footprintShown

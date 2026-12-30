@@ -75,8 +75,8 @@ def sandbox(env: dict[str, str], gpu: str = "auto", nvenc: bool = False) -> list
     cmd += ["--ro-bind", git_dir, git_dir, "--bind", str(REPO), str(REPO)]
     libraries = {path.resolve() for path in [Path("/usr/lib"), Path("/usr/lib64"), *Path("/usr/lib").glob("*-linux-gnu")]}
     for library in libraries:
-        for effect in library.glob("qt6/plugins/kwin/effects/plugins/krema_liquidglass*.so"):
-            cmd += ["--ro-bind", "/dev/null", str(effect)]
+        for effect in library.glob("qt6/plugins/kwin/effects/plugins/krema_material*.so"):
+            cmd += ["--ro-bind", "/dev/null", str(effect.resolve())]
     cmd += ["--bind", str(STATE), "/home/qa/share", "--bind", str(STATE / "cache"), "/home/qa/.cache"]
     cmd += ["--unshare-pid", "--unshare-ipc", "--unshare-net", "--unshare-uts", "--new-session", "--clearenv"]
     env = {

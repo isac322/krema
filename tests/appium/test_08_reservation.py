@@ -22,6 +22,7 @@ from krema_e2e.windows import TestWindow, TestWindows
 from test_06_settings import (
     ICON_SIZE_SLIDER,
     RESERVE_SWITCH,
+    SAVED,
     SETTINGS,
     card_xpath,
     click_el,
@@ -321,7 +322,9 @@ def test_vis009_reservation_off_and_on_persist_and_reflow_existing_window_after_
     maximize(win)  # Remains maximized across both dock restarts.
     initial = _geometry(krema, win, config.EDGE_BOTTOM, True, "before-restarts")
     for reserved in (False, True):
+        # The second time this is what the restart before has restored.
         _behavior(krema)
+        assert has_state(scroll_into_view(krema, RESERVE_SWITCH), "checked") != reserved
         _reserve(krema, reserved)
         close_settings(krema)
         _park()
@@ -333,11 +336,7 @@ def test_vis009_reservation_off_and_on_persist_and_reflow_existing_window_after_
         _park()
         restored = _geometry(krema, win, config.EDGE_BOTTOM, reserved, f"restarted-{reserved}")
         assert restored["window"] == initial["window"], "consumer window must survive dock restart unchanged"
-        _behavior(krema)
-        assert has_state(scroll_into_view(krema, RESERVE_SWITCH), "checked") == reserved
         assert config.as_bool(config_value(krema, "ReserveScreenSpace") or "true") == reserved
-        close_settings(krema)
-        _park()
 
 
 @pytest.mark.every_case
@@ -632,10 +631,8 @@ def test_set021_floating_margin_reference_choice_autosaves_live_and_persists(kre
     restarted = _geometry(krema, win, edge, True, "reference-screen-edge-restarted")
     assert _reserved_depth(restarted, edge) == _reserved_depth(widest, edge), (widest, restarted)
     assert restarted["window"] == panels["window"], "consumer window must survive dock restart unchanged"
-    _behavior(krema, edge=edge)
-    open_page(krema, "Position")
-    assert current_card(krema, GAP_REFERENCE) == SCREEN_EDGE_REFERENCE, "the gap reference survives restart"
-    close_settings(krema)
+    # test_set005 checks that Settings shows it after a start.
+    assert config_value(krema, "FloatingMarginReference") == SAVED["FloatingMarginReference"]
 
 
 @pytest.mark.parametrize(
@@ -672,19 +669,22 @@ def test_vis009_visibility_policy_ignores_and_retains_reservation_preference(
         pick(krema, "Visibility mode", label)
         wait_until(lambda: config_value(krema, "VisibilityMode") == str(mode), message=f"visibility policy {label} saved")
         _geometry(krema, win, edge, False, f"{label}-settings-open")
+        if mode == config.DODGE_WINDOWS:
+            # To Always visible and back in the same Settings window. That the
+            # dock stays when Settings closes in that mode: test_set015.
+            pick(krema, "Visibility mode", "Always visible")
+            assert has_state(scroll_into_view(krema, RESERVE_SWITCH), "checked") == reserved
+            _park()
+            _wait_shown_at_edge(krema, "Alpha")
+            _geometry(krema, win, edge, reserved, "always-restored")
+            pick(krema, "Visibility mode", label)
+            wait_until(lambda: config_value(krema, "VisibilityMode") == str(mode), message=f"visibility policy {label} saved again")
         close_settings(krema)
         kwin.activate(win.internal_id)
         _park()
         _wait_hidden_at_edge(krema, "Alpha", edge, why=f"{label}-maximized-consumer")
         _geometry(krema, win, edge, False, f"{label}-hidden")
         assert config.as_bool(config_value(krema, "ReserveScreenSpace") or "true") == reserved
-    _behavior(krema, edge=edge)
-    pick(krema, "Visibility mode", "Always visible")
-    assert has_state(scroll_into_view(krema, RESERVE_SWITCH), "checked") == reserved
-    close_settings(krema)
-    _park()
-    _wait_shown_at_edge(krema, "Alpha")
-    _geometry(krema, win, edge, reserved, "always-restored")
     assert krema.pid == pid
 
 

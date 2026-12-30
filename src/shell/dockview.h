@@ -23,7 +23,7 @@ namespace krema
 class DockVisibilityController;
 class KWinPanelWatcher;
 class DragLayer;
-class GlassBackdrop;
+class MaterialBackdrop;
 class PointerFocusTracker;
 class ScreenSettings;
 class TaskIconProvider;
@@ -46,8 +46,8 @@ class DockView : public QQuickView
     /// Whether Liquid Glass is light, after the color scheme.
     Q_PROPERTY(bool glassLight READ glassLight NOTIFY glassLightChanged)
     /// Whether Liquid Glass or Acrylic is below the surface, drawn by KWin or by Krema (see
-    /// GlassBackdrop). Else QML draws its tones.
-    Q_PROPERTY(bool glassBelow READ glassBelow NOTIFY glassBelowChanged)
+    /// MaterialBackdrop). Else QML draws its tones.
+    Q_PROPERTY(bool materialBelow READ materialBelow NOTIFY materialBelowChanged)
     Q_PROPERTY(int floatingPadding READ floatingPadding NOTIFY floatingPaddingChanged)
     Q_PROPERTY(qreal displayedEdgeDistance READ displayedEdgeDistance WRITE setDisplayedEdgeDistance NOTIFY displayedEdgeDistanceChanged)
     Q_PROPERTY(int shadowOverflow READ shadowOverflow NOTIFY shadowOverflowChanged)
@@ -101,9 +101,9 @@ public:
     /// Height of the panel above the desktop as its shadow shows it: 0 for Transparent.
     [[nodiscard]] int panelElevation() const;
     [[nodiscard]] bool glassLight() const;
-    [[nodiscard]] bool glassBelow() const;
-    /// Whether the style is Liquid Glass or Acrylic, which GlassBackdrop shows.
-    [[nodiscard]] bool hasGlass() const;
+    [[nodiscard]] bool materialBelow() const;
+    /// Whether the style is Liquid Glass or Acrylic, which MaterialBackdrop shows.
+    [[nodiscard]] bool hasMaterial() const;
     [[nodiscard]] int floatingPadding() const;
     [[nodiscard]] qreal displayedEdgeDistance() const;
     void setDisplayedEdgeDistance(qreal distance);
@@ -157,12 +157,13 @@ public:
     void holdFit(bool hold);
 
     /// The row that has to fit on the screen: its icons, the spacing between
-    /// them and the margins of its dividers in percent of the icon size.
-    Q_INVOKABLE void setRow(int slots, int spacing, const QList<int> &dividers);
+    /// them, the margins of its dividers in percent of the icon size and the
+    /// space between its ends and those of the panel.
+    Q_INVOKABLE void setRow(int slots, int spacing, const QList<int> &dividers, int endPadding);
     /// Icon size that such a row would get.
-    Q_INVOKABLE int iconSizeFor(int slots, int spacing, const QList<int> &dividers) const;
-    /// How many icons a row with these @p dividers can show, shrunk as far as they may.
-    Q_INVOKABLE int rowCapacity(int spacing, const QList<int> &dividers) const;
+    Q_INVOKABLE int iconSizeFor(int slots, int spacing, const QList<int> &dividers, int endPadding) const;
+    /// How many icons such a row can show, shrunk as far as they may.
+    Q_INVOKABLE int rowCapacity(int spacing, const QList<int> &dividers, int endPadding) const;
 
     /// Re-apply a changed floating gap (Floating, margin, or panel inset):
     /// resize the surface, reflow the input region and reservation, and emit
@@ -226,7 +227,8 @@ public:
                                        qreal endGap = 0.0) const;
 
     /// Report the panel fill inside the border as drawn (surface frame,
-    /// logical pixels). With a border or Liquid Glass it is the blur region.
+    /// logical pixels). With a border, Liquid Glass or smooth corners it is
+    /// the blur region.
     Q_INVOKABLE void setFillRect(const QRectF &rect, qreal cornerRadius);
 
     /// See the pointerInside property.
@@ -241,9 +243,9 @@ public Q_SLOTS:
     void applyBackgroundStyle();
     /// Move the blur behind the panel after the panel rect changed.
     void updateBackgroundRegion();
-    void updateGlassMaterial();
-    /// Tell the glass where the panel can go.
-    void updateGlassPlace();
+    void updateMaterial();
+    /// Tell the material where the panel can go.
+    void updateMaterialPlace();
     void bumpIconCacheVersion();
 
 Q_SIGNALS:
@@ -251,7 +253,7 @@ Q_SIGNALS:
     void borderColorChanged();
     void backgroundStyleTypeChanged();
     void glassLightChanged();
-    void glassBelowChanged();
+    void materialBelowChanged();
     void floatingPaddingChanged();
     void shadowOverflowChanged();
     void iconCacheVersionChanged();
@@ -274,6 +276,7 @@ protected:
 
 private:
     void updateCompositorEffects();
+    [[nodiscard]] CornerShape cornerShape() const;
     /// Whether the blur region is the reported fill rather than the panel rect.
     [[nodiscard]] bool blursFill() const;
     /// Whether the background style needs KWin's blur.
@@ -301,7 +304,7 @@ private Q_SLOTS:
 private:
     std::unique_ptr<DockPlatform> m_platform;
     WindowHider *m_hider;
-    GlassBackdrop *m_glass;
+    MaterialBackdrop *m_material;
     bool m_shown = true;
     bool m_recreating = false;
     bool m_awaitingPanels = false; // not shown yet, see initialize()
@@ -345,9 +348,10 @@ private:
     int m_rowSlots = 0;
     int m_rowSpacing = 0;
     QList<int> m_rowDividers;
+    int m_rowEndPadding = s_padding;
     DockPlatform::Edge m_edge = DockPlatform::Edge::Bottom;
     std::shared_ptr<KWinPanelWatcher> m_panelWatcher;
-    /// Set while Krema draws the glass, which needs the place of the surface.
+    /// Set while Krema draws the material, which needs the place of the surface.
     std::shared_ptr<KWinPanelWatcher> m_placeWatcher;
     QMetaObject::Connection m_screenGeometryConnection;
     PanelInset m_panelInset;

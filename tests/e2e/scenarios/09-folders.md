@@ -72,6 +72,7 @@ Entries are kept in `DockFolders`. Without one the dock is as before, except tha
 4. Remove the folder on the disk while it is open.
 5. Press a file in the open folder, let another one arrive in front of it, then release.
 6. Open a folder with more than 5000 files.
+7. Open a folder that holds links to a folder, to a file and to nothing, and one that leads to a drive that does not answer.
 
 **Expected:**
 - Step 1: the files rise from the icon as a fan; the second click closes it and the window is active again
@@ -80,6 +81,7 @@ Entries are kept in `DockFolders`. Without one the dock is as before, except tha
 - Step 4: the popup says that the folder is not there; the icon stays in the dock
 - Step 5: the pressed file opens, or nothing
 - Step 6: 5000 items show, with a note that there are more and the way to the file manager
+- Step 7: the popup opens at once; the link to a folder has the icon of a folder and stands among the folders, the others stand among the files
 
 **Verification:** AT-SPI (popup entries), KWin active window
 

@@ -43,7 +43,8 @@ struct FolderEntry {
     qint64 created = 0;
     FileId id;
     bool isDir = false;
-    /// Where it leads is looked up only when it is opened.
+    /// readFolder() does not look where it leads. FolderContents does later, and
+    /// sets isDir as well if that is a folder.
     bool isLink = false;
     /// A preview may be made: a file on a disk of this computer. As in Dolphin,
     /// none are made of files that have to come over the network first, and none
@@ -162,6 +163,7 @@ private:
     void go(const QStringList &trail, const QString &from = {});
     void read();
     void show(const QString &path, FolderListing &&listing);
+    void lookBehindLinks(const QList<FolderEntry> &entries);
     void setEntries(QList<FolderEntry> &&entries, bool cut);
     void stopReading();
     void fail(const QString &problem);
@@ -171,6 +173,7 @@ private:
     QString m_cameFrom;
     FolderSort m_sort = FolderSort::Name;
     QList<FolderEntry> m_entries;
+    QSet<QString> m_folderLinks; ///< names of the links here that lead to a folder
     QString m_problem;
     int m_revision = 0;
     int m_request = 0;

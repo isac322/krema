@@ -736,7 +736,8 @@ Rules:
 * The dock's order is the order in which krema learned of the apps, and the
   launch feedback of an app counts: it can arrive before the window that was
   opened earlier. If a test needs an order, call `krema.wait_for_settled_item`
-  for each window before opening the next one.
+  for each window before opening the next one. This does not order the windows
+  of a group: read their order from the preview.
 * Each test gets its own krema, XDG directories, and fixture windows; nothing
   leaks between tests. Tests run serially: they share one KWin, one pointer,
   and one keyboard.

@@ -143,7 +143,8 @@ org.kde.KWin  /Effects  org.kde.kwin.Effects.loadEffect("krema_material_6_8_4") 
   Krema or KWin has another version (`EffectOnTrial` in `~/.local/state/kremastaterc`).
 - **Packages do not depend on a KWin version.** `libkwin.so.6` keeps its name, so package managers do not see a mismatch. An
   exact dependency would make them hold back KWin or Krema. The packaging files also drop the automatic dependencies of
-  the plugins, because KWin has all of their libraries loaded.
+  the plugins, because KWin has all of their libraries loaded. `tests/distro/check-kwin-effect.sh` checks in CI that
+  every package has the effect for the KWin of its distribution, and that its libraries and symbols are there.
 - **Packages must be built against the KWin that users run.** The OBS project therefore uses the update repositories of
   Fedora and Ubuntu.
 - **After a KWin upgrade the old KWin runs until the next login.** Krema goes by the running one.

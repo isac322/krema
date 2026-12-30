@@ -14,9 +14,11 @@
 #include <QAbstractItemModelTester>
 #include <QDateTime>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QGuiApplication>
 #include <QPersistentModelIndex>
+#include <QScopeGuard>
 #include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTemporaryDir>
@@ -38,11 +40,13 @@ namespace
 {
 std::atomic_bool s_noBirthTime = false;
 std::atomic_bool s_stalled = false; ///< paths with "stalled" in them do not answer
+std::atomic_bool s_waiting = false; ///< somebody waits for such a path
 }
 extern "C" __attribute__((visibility("default"))) int
 statx(int dir, const char *__restrict path, int flags, unsigned int mask, struct statx *__restrict info) noexcept
 {
     while (s_stalled && path && std::strstr(path, "stalled")) {
+        s_waiting = true;
         ::usleep(1000);
     }
     const int result = static_cast<int>(::syscall(SYS_statx, dir, path, flags, mask, info));
@@ -735,23 +739,81 @@ TEST_CASE("A huge folder is cut, and a scan nobody waits for stops", "[stacks]")
     CHECK(krema::readFolder(folder.path(), FolderSort::Name, &stop).entries.isEmpty());
 }
 
+// How long it takes from a change until the folder is read again. A slow machine
+// makes that longer, never shorter, so only the least time is checked.
 TEST_CASE("A folder that changes all the time is read less and less often", "[stacks]")
 {
     guiApplication();
     const Folder folder;
     FolderContents contents;
+    QElapsedTimer sinceRead;
+    QObject::connect(&contents, &FolderContents::changed, &contents, [&]() {
+        sinceRead.start();
+    });
     contents.open(folder.path(), FolderSort::Name);
     REQUIRE(shows(contents, {}));
-    const int before = contents.revision();
-    for (int i = 0; i < 100; ++i) {
+    qint64 pause = 250;
+    for (int i = 1; i <= 3; ++i) {
+        QElapsedTimer sinceChange;
+        sinceChange.start();
         folder.write(QString::number(i));
-        QTest::qWait(20);
+        QCoreApplication::processEvents(); // the change is noticed
+        // On a machine that stood still, the folder did not change for a while.
+        pause = sinceRead.elapsed() < pause ? 2 * pause : 250;
+        CAPTURE(i, pause);
+        REQUIRE(QTest::qWaitFor(
+            [&]() {
+                return contents.count() == i;
+            },
+            30000));
+        CHECK(sinceChange.elapsed() > pause * 9 / 10); // timers can be 5 % early
     }
-    // Every 250 ms it would be 8 times.
-    CHECK(contents.revision() - before <= 4);
-    CHECK(QTest::qWaitFor([&]() {
-        return contents.count() == 100;
-    }));
+}
+
+TEST_CASE("A folder that changes while it is read is read less and less often, too", "[stacks]")
+{
+    guiApplication();
+    const Folder folder;
+    folder.write(u"stalled"_s);
+    FolderContents contents;
+    contents.open(folder.path(), FolderSort::Name);
+    REQUIRE(shows(contents, {u"stalled"_s}));
+    const auto release = qScopeGuard([] {
+        s_stalled = false;
+    });
+    // Before the next read can start: every read waits until it is let go.
+    const auto hold = [] {
+        s_waiting = false;
+        s_stalled = true;
+    };
+    QObject::connect(&contents, &FolderContents::changed, &contents, hold);
+    const auto isRead = [] {
+        return QTest::qWaitFor(
+            []() {
+                return s_waiting.load();
+            },
+            30000);
+    };
+    hold();
+    folder.write(u"0"_s);
+    REQUIRE(isRead());
+    for (const int pause : {500, 1000}) {
+        CAPTURE(pause);
+        QTest::qSleep(100); // so the read before is longer ago than the pause, however early the timer was
+        QElapsedTimer sinceChange;
+        sinceChange.start();
+        folder.write(QString::number(pause));
+        QCoreApplication::processEvents(); // the change is noticed
+        s_stalled = false;
+        const int count = contents.count();
+        REQUIRE(QTest::qWaitFor(
+            [&]() {
+                return contents.count() > count;
+            },
+            30000));
+        REQUIRE(isRead());
+        CHECK(sinceChange.elapsed() > pause * 9 / 10);
+    }
 }
 
 TEST_CASE("A file is known by more than its name and row", "[stacks]")

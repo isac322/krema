@@ -11,14 +11,18 @@ QtObject {
     function _record(name, args) { calls = calls.concat([{ name: name, args: Array.from(args) }]) }
     function callsTo(name) { return calls.filter(c => c.name === name) }
     signal taskLaunching(int index)
-    function activate(i) { _record("activate", arguments) }
+    signal popupRequested(int index)
+    function activate(i) {
+        _record("activate", arguments)
+        if (DockModel.isFolder(i)) popupRequested(i)
+    }
     function activateOrMinimize(i) { _record("activateOrMinimize", arguments) }
     function newInstance(i) { _record("newInstance", arguments) }
     function cycleWindows(i, forward) { _record("cycleWindows", arguments) }
     function moveTask(from, to) { _record("moveTask", arguments) }
     function addLauncher(url) { _record("addLauncher", arguments); return true }
+    function removeItem(i) { _record("removeItem", arguments); return true }
     function removeLauncher(url) { _record("removeLauncher", arguments) }
-    function removeItem(i) { _record("removeItem", arguments) }
     function openUrlsWithTask(i, urls) { _record("openUrlsWithTask", arguments) }
 
     // Restores every property listed in _resettable to its declared value.

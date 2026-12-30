@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - The right-click menu of an app has the window actions of Plasma's task manager: move to another desktop or activity, move, resize, maximize, minimize, keep above or below others, fullscreen, no titlebar and hide from screencast (#169)
 - The right-click menu of an app with several windows lists them, to switch to one (#169)
 - The right-click menu of an app that plays sound can mute it, as long as the speaker badge or the media controls of previews are on (#169)
+- Added folders and files to the dock: hold one over the end of your apps until "Keep in Dock" shows, or add it on the Dock Items page of Settings. A folder opens as a fan, a grid or a list with previews, takes files you drop on it, and lets you drag files out. Packagers: the previews need `kio-extras` at runtime (#169)
 
 ### Changed
 

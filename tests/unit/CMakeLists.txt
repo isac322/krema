@@ -31,6 +31,7 @@ add_executable(krema_unit_tests
     test_offthread.cpp
     test_trash.cpp
     test_dock_item_sources.cpp
+    test_folder_stacks.cpp
     test_popup_placement.cpp
     test_app_menu_model.cpp
     test_media_owner.cpp

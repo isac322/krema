@@ -89,6 +89,50 @@ TEST_CASE("A stalled file check gives up at its deadline and leaves the caller r
     REQUIRE(calls == 1);
 }
 
+TEST_CASE("However often a stalled place is asked for, it holds one thread", "[offthread]")
+{
+    ensureApplication();
+    QObject context;
+    StalledMount mount;
+    int unanswered = 0;
+    const auto count = [&](std::optional<int> value) {
+        unanswered += value ? 0 : 1;
+    };
+    REQUIRE(krema::offThreadOnce(&context, QStringLiteral("nas"), 100ms, mount.stat(), count));
+    for (int i = 0; i < 20; ++i) {
+        CHECK_FALSE(krema::offThreadOnce(&context, QStringLiteral("nas"), 100ms, mount.stat(), count));
+    }
+    REQUIRE(waitFor([&] {
+        return unanswered == 1;
+    }));
+    // From now on the user is told each time.
+    for (int i = 0; i < 20; ++i) {
+        CHECK(krema::offThreadOnce(&context, QStringLiteral("nas"), 100ms, mount.stat(), count));
+    }
+    REQUIRE(waitFor([&] {
+        return unanswered == 21;
+    }));
+    CHECK(krema::offThreadRunning == 1);
+
+    int answer = 0;
+    const auto store = [&](std::optional<int> value) {
+        answer = value.value_or(-1);
+    };
+    const auto two = [] {
+        return 2;
+    };
+    CHECK(krema::offThreadOnce(&context, QStringLiteral("disk"), 5s, two, store));
+    CHECK(waitFor([&] {
+        return answer == 2;
+    }));
+    mount.resume();
+    answer = 0;
+    CHECK(krema::offThreadOnce(&context, QStringLiteral("nas"), 5s, two, store));
+    CHECK(waitFor([&] {
+        return answer == 2;
+    }));
+}
+
 TEST_CASE("A file check delivers its result once, and none after its context is gone", "[offthread]")
 {
     ensureApplication();

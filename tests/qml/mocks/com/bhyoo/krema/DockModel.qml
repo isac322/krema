@@ -24,6 +24,8 @@ QtObject {
         property var trashed: []
         function trashUrls(urls) { trashed = trashed.concat(urls) }
     }
+    readonly property TestStacks stacks: TestStacks {}
+    function setFilesDragged(dragged) {}
     readonly property ListModel _itemsWithTrash: ListModel {}
     // Rebuilds the item rows from the current tasks, with Trash at @p index.
     function showTrash(index) {
@@ -31,10 +33,11 @@ QtObject {
         const count = tasksModel.rowCount()
         for (let i = 0; i <= count; ++i) {
             if (i === index)
-                _itemsWithTrash.append({ display: "Trash", IsTrash: true, ExtraKind: "" })
+                _itemsWithTrash.append({ display: "Trash", IsTrash: true, ExtraKind: "", IsFolder: false })
             if (i < count)
                 _itemsWithTrash.append({ display: String(tasksModel.get(i, "display")), IsTrash: false,
-                                         ExtraKind: String(tasksModel.get(i, "ExtraKind")) })
+                                         ExtraKind: String(tasksModel.get(i, "ExtraKind")),
+                                         IsFolder: !!tasksModel.get(i, "IsFolder") })
         }
         trashIndex = index
         restCount = index === count ? 1 : 0
@@ -101,7 +104,8 @@ QtObject {
 
     function _role(i, name) { return tasksModel.get(taskRow(i), name) }
     function isPinned(i) { return !!_role(i, "IsLauncher") }
-    function isRemovable(i) { return isPinned(i) || _role(i, "ExtraKind") === "recent" }
+    function isFolder(i) { return !!_role(i, "IsFolder") }
+    function isRemovable(i) { return isPinned(i) || ["recent", "stack"].includes(_role(i, "ExtraKind")) }
     function appId(i) { return _role(i, "AppId") || "" }
     function iconName(i) { return _role(i, "IconName") || "" }
     function launcherUrl(i) { return _role(i, "LauncherUrl") || "" }
@@ -178,6 +182,8 @@ QtObject {
         rowHolds = 0
         onSettle = null
         trash.empty = true
+        stacks.fill([])
+        stacks.calls = []
         trash.heldModifiers = 0
         trash.trashed = []
         tasksModel.reset()

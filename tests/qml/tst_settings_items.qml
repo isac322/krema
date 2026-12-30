@@ -549,6 +549,77 @@ Item {
             verify(!card(data.tag).checked)
         }
 
+        // --- Folders ---
+
+        // As MultiDockManager does with the real settings.
+        Connections {
+            target: DockSettings
+            function onDockFoldersChanged() { DockModel.stacks.fill(DockSettings.dockFolders) }
+        }
+
+        function test_foldersAreArrangedOnTheStage() {
+            DockSettings.showTrash = true
+            DockSettings.dockFolders = ["file:///a", "file:///b view=list", "file:///c.txt file"]
+            tryVerify(() => order().slice(-4).join() === "a,b,c.txt,Trash")
+            awaitStill()
+
+            // Among each other, never past the Trash or among the apps.
+            drag(centre(item("a")), Qt.point(centre(item("Trash")).x, centre(item("a")).y))
+            compare(DockSettings.dockFolders, ["file:///b view=list", "file:///c.txt file", "file:///a"])
+            awaitStill()
+            drag(centre(item("a")), Qt.point(centre(item("dolphin") ?? item("pinned")).x, centre(item("a")).y))
+            compare(DockSettings.dockFolders, ["file:///a", "file:///b view=list", "file:///c.txt file"])
+            awaitStill()
+            // The Trash stays behind them.
+            drag(centre(item("Trash")), Qt.point(centre(item("b")).x, centre(item("b")).y))
+            compare(DockSettings.trashSlot, -1)
+            awaitStill()
+
+            item("c.txt").forceActiveFocus()
+            keyClick(Qt.Key_Left, Qt.ControlModifier)
+            compare(DockSettings.dockFolders, ["file:///a", "file:///c.txt file", "file:///b view=list"])
+            keyClick(Qt.Key_Delete)
+            compare(DockSettings.dockFolders, ["file:///a", "file:///b view=list"])
+            awaitStill()
+            const off = centre(item("a"))
+            drag(off, Qt.point(off.x, off.y - 120))
+            compare(DockSettings.dockFolders, ["file:///b view=list"])
+            compare(DockSettings.pinnedLaunchers, urls(pins))
+        }
+
+        // The options follow the folder, not its place.
+        function test_viewIsThatOfTheChosenFolder() {
+            verify(!card("List").visible)
+            DockSettings.dockFolders = ["file:///a", "file:///b view=list", "file:///c.txt file"]
+            tryVerify(() => card("Automatic").visible && card("Automatic").checked, 1000, "the first folder")
+            item("b").forceActiveFocus()
+            tryVerify(() => card("List").checked)
+            item("c.txt").forceActiveFocus()
+            verify(card("List").checked, "a file has no view")
+            DockSettings.dockFolders = ["file:///b view=list", "file:///a"]
+            tryVerify(() => card("List").checked)
+            card("Grid").activate()
+            compare(DockSettings.dockFolders, ["file:///b view=grid", "file:///a"])
+            tryVerify(() => card("Grid").checked)
+            DockSettings.dockFolders = []
+            tryVerify(() => !card("Grid").visible)
+        }
+
+        function test_pickedFolderIsAddedAndChosen() {
+            DockSettings.dockFolders = ["file:///a"]
+            SettingsWindow.pickedForDock("file:///b", true)
+            compare(DockSettings.dockFolders, ["file:///a", "file:///b"])
+            compare(stage.folder.name, "b")
+            SettingsWindow.pickedForDock("file:///b", true)
+            compare(DockSettings.dockFolders.length, 2)
+            SettingsWindow.pickedForDock("file:///c.txt", false)
+            compare(DockSettings.dockFolders[2], "file:///c.txt file")
+            compare(stage.folder.name, "b")
+
+            SettingsWindow.trashAvailable = false
+            verify(!card("Add a folder…").available)
+}
+
         // Minimized windows stand in front of the Trash wherever that is put.
         function test_minimizedWindowsAreInFrontOfTheTrash() {
             Object.assign(DockSettings, { showTrash: true, appMenuEnabled: true, appMenuPosition: 1, showMinimizedWindows: true, separateRest: true })
@@ -562,6 +633,29 @@ Item {
             stage.step(stage.zones.pinned.find(o => o.kind === "trash"), 1)
             compare(DockSettings.trashSlot, -1)
             compare(stage.zones.end.map(o => o.kind), ["window", "trash", "menu"])
+        }
+
+        function test_foldersAreInFrontOfMinimizedWindows() {
+            Object.assign(DockSettings, { showTrash: true, appMenuEnabled: true, appMenuPosition: 1, showMinimizedWindows: true })
+            DockSettings.dockFolders = ["file:///a", "file:///b"]
+            awaitStill()
+            const kinds = () => stage.zones.end.map(o => o.kind)
+            compare(kinds(), ["stack", "stack", "window", "trash", "menu"])
+            // No further than the last folder.
+            const b = stage.zones.end[1]
+            verify(!stage.canStep(b, 1))
+            stage.step(b, -1)
+            compare(DockSettings.dockFolders, ["file:///b", "file:///a"])
+            // Trash comes back behind both.
+            stage.step(stage.zones.end.find(o => o.kind === "trash"), -1)
+            verify(DockSettings.trashSlot >= 0)
+            compare(kinds(), ["stack", "stack", "window", "menu"])
+            stage.step(stage.zones.pinned.find(o => o.kind === "trash"), 1)
+            compare(kinds(), ["stack", "stack", "window", "trash", "menu"])
+            // Each goes by itself.
+            card("Minimized windows").activate()
+            compare(kinds(), ["stack", "stack", "trash", "menu"])
+            compare(DockSettings.dockFolders, ["file:///b", "file:///a"])
         }
 
         function test_pickerPinsAnApp() {

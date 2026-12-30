@@ -11,10 +11,12 @@
 #include "models/dockactions.h"
 #include "models/dockcontextmenu.h"
 #include "models/dockmodel.h"
+#include "models/folderstacks.h"
 #include "models/taskiconprovider.h"
 #include "platform/waylanddockplatform.h"
 #include "previewcontroller.h"
 #include "settingswindow.h"
+#include "stackpopupcontroller.h"
 #include "utils/qmlenginesingleton.h"
 
 #include <QQuickItem>
@@ -39,7 +41,8 @@ DockShell::DockShell(KremaSettings *globalSettings,
     , m_actions(std::make_unique<DockActions>(model, this))
     , m_contextMenu(std::make_unique<DockContextMenu>(model, m_actions.get(), tracker, MenuLayout::of(globalSettings), this))
     , m_previewController(std::make_unique<PreviewController>(model, m_view.get(), globalSettings))
-    , m_appMenu(std::make_unique<AppMenuController>(m_view.get(), m_actions.get(), m_contextMenu.get()))
+    , m_appMenu(std::make_unique<AppMenuController>(m_view.get(), m_contextMenu.get()))
+    , m_stackPopup(std::make_unique<StackPopupController>(m_view.get(), model, m_contextMenu.get()))
 {
 }
 
@@ -63,11 +66,19 @@ void DockShell::initialize(DockPlatform::Edge edge, DockPlatform::VisibilityMode
     setEngineSingleton(engine, "DockContextMenu", m_contextMenu.get());
     setEngineSingleton(engine, "PreviewController", m_previewController.get());
     setEngineSingleton(engine, "AppMenu", m_appMenu.get());
+    // Not "StackPopup", which is a QML file next to those that use it.
+    setEngineSingleton(engine, "DockStack", m_stackPopup.get());
 
     engine->addImageProvider(QStringLiteral("window"), new WindowPictureProvider(m_model->minimizedWindows()));
 
     // Initialize dock view (creates DockVisibility, registers it, loads QML, shows window)
     m_view->initialize(m_model->tasksModel(), m_model->virtualDesktopInfo(), m_model->activityInfo(), edge, visibilityMode);
+    // Not before the dock is there: a saved folder can be on a mount that does not answer.
+    connect(m_view.get(),
+            &QQuickWindow::frameSwapped,
+            m_model->stacks(),
+            &FolderStacks::lookUpIcons,
+            Qt::ConnectionType(Qt::QueuedConnection | Qt::SingleShotConnection));
 
     // Configure and initialize preview surface (needs dock height for margins)
     m_previewController->setHideDelay(m_settings->previewHideDelay());
@@ -121,6 +132,7 @@ void DockShell::focusDock()
 {
     // One surface asks for the keyboard at a time.
     m_appMenu->close();
+    m_stackPopup->close();
 
     // Enable layer-shell keyboard interactivity so key events reach the surface
     m_view->platform()->setKeyboardInteractivity(true);
@@ -267,15 +279,19 @@ void DockShell::connectSettingsSignals()
 
 void DockShell::connectMenuSignals()
 {
-    // Menu interaction lock: dock stays visible while the context menu or the
-    // app menu is open, and the preview (an Overlay surface above popups)
-    // stays hidden.
-    const auto holdPreview = [this]() {
-        m_previewController->setHeld(m_contextMenu->isOpen() || m_appMenu->isOpen());
+    // Menu interaction lock: dock stays visible while the context menu or a
+    // popup is open, and the preview (an Overlay surface above popups) stays
+    // hidden.
+    const auto follow = [this](const auto *menu) {
+        connect(menu, &std::remove_pointer_t<decltype(menu)>::openChanged, this, [this, menu]() {
+            m_view->visibilityController()->setInteracting(menu->isOpen());
+            m_previewController->setHeld(m_contextMenu->isOpen() || m_appMenu->isOpen() || m_stackPopup->isOpen());
+        });
     };
-    connect(m_contextMenu.get(), &DockContextMenu::openChanged, this, [this, holdPreview]() {
-        m_view->visibilityController()->setInteracting(m_contextMenu->isOpen());
-        holdPreview();
+    follow(m_contextMenu.get());
+    follow(static_cast<const DockPopup *>(m_appMenu.get()));
+    follow(static_cast<const DockPopup *>(m_stackPopup.get()));
+    connect(m_contextMenu.get(), &DockContextMenu::openChanged, this, [this]() {
         if (!m_contextMenu->isOpen()) {
             // Queued: the action of the menu runs first and can end keyboard
             // navigation. KWin gives the keyboard back after that.
@@ -291,13 +307,10 @@ void DockShell::connectMenuSignals()
                 Qt::QueuedConnection);
         }
     });
-    connect(m_appMenu.get(), &AppMenuController::openChanged, this, [this, holdPreview]() {
-        m_view->visibilityController()->setInteracting(m_appMenu->isOpen());
-        holdPreview();
-    });
     connect(m_view->visibilityController(), &DockVisibilityController::dockVisibleChanged, this, [this]() {
         if (!m_view->visibilityController()->isDockVisible()) {
             m_appMenu->close();
+            m_stackPopup->close();
         }
     });
     // Follow Active moved the dock to another screen.

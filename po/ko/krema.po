@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: krema\n"
 "Report-Msgid-Bugs-To: https://github.com/isac322/krema/issues\n"
-"POT-Creation-Date: 2026-12-30 12:34+0900\n"
+"POT-Creation-Date: 2026-12-30 13:17+0900\n"
 "PO-Revision-Date: 2026-12-29 13:01+0000\n"
 "Last-Translator: Krema Contributors\n"
 "Language-Team: Korean\n"
@@ -30,48 +30,48 @@ msgctxt "the name of your language, in your language"
 msgid "English"
 msgstr "한국어"
 
-#: src/app/application.cpp:86 src/qml/SettingsDialog.qml:139
-#: src/qml/SettingsDialog.qml:245 src/qml/SettingsDialog.qml:341
+#: src/app/application.cpp:87 src/qml/SettingsDialog.qml:143
+#: src/qml/SettingsDialog.qml:249 src/qml/SettingsDialog.qml:345
 #: src/qml/settings/IconsPage.qml:1304
 #, kde-format
 msgid "Krema"
 msgstr "Krema"
 
-#: src/app/application.cpp:86
+#: src/app/application.cpp:87
 #, kde-format
 msgid "A dock for KDE Plasma 6"
 msgstr "KDE Plasma 6용 독"
 
-#: src/app/application.cpp:87
+#: src/app/application.cpp:88
 #, kde-format
 msgid "Byeonghoon Yoo"
 msgstr "Byeonghoon Yoo"
 
-#: src/app/application.cpp:640
+#: src/app/application.cpp:645
 #, kde-format
 msgctxt "@action global shortcut"
 msgid "Toggle Dock"
 msgstr "독 표시/숨기기"
 
-#: src/app/application.cpp:654
+#: src/app/application.cpp:659
 #, kde-format
 msgctxt "@action global shortcut"
 msgid "Focus Dock"
 msgstr "독으로 포커스 이동"
 
-#: src/app/application.cpp:675
+#: src/app/application.cpp:680
 #, kde-format
 msgctxt "@action global shortcut"
 msgid "Activate Entry %1"
 msgstr "%1번 항목 활성화"
 
-#: src/app/application.cpp:689
+#: src/app/application.cpp:694
 #, kde-format
 msgctxt "@action global shortcut"
 msgid "New Instance of Entry %1"
 msgstr "%1번 항목을 새로 실행"
 
-#: src/app/application.cpp:723
+#: src/app/application.cpp:728
 #, kde-format
 msgctxt "@action global shortcut"
 msgid "Open App Menu"
@@ -231,7 +231,8 @@ msgctxt "@action:inmenu"
 msgid "Unpin from Dock"
 msgstr "독에서 고정 해제"
 
-#: src/config/menulayout.cpp:156
+#: src/config/menulayout.cpp:156 src/models/folderstacks.cpp:687
+#, kde-format
 msgctxt "@action:inmenu"
 msgid "Remove from Dock"
 msgstr "독에서 제거"
@@ -525,7 +526,7 @@ msgctxt "@title:menu"
 msgid "Trash"
 msgstr "휴지통"
 
-#: src/models/dockcontextmenu.cpp:422
+#: src/models/dockcontextmenu.cpp:422 src/models/folderstacks.cpp:667
 #, kde-format
 msgctxt "@action:inmenu"
 msgid "Open"
@@ -555,23 +556,163 @@ msgctxt "@action:inmenu"
 msgid "Quit Krema"
 msgstr "Krema 끝내기"
 
-#: src/models/dockitemsmodel.cpp:495
+#: src/models/dockitemsmodel.cpp:496
 #, kde-format
 msgctxt "@label dock item"
 msgid "Trash"
 msgstr "휴지통"
 
-#: src/models/minimizedwindows.cpp:569
+#: src/models/foldercontents.cpp:316 src/models/foldercontents.cpp:342
+#, kde-format
+msgctxt "@info"
+msgid "This folder does not respond"
+msgstr "이 폴더가 응답하지 않습니다"
+
+#: src/models/foldercontents.cpp:351
+#, kde-format
+msgctxt "@info"
+msgid "This folder is not there at the moment"
+msgstr "이 폴더를 지금 찾을 수 없습니다"
+
+#: src/models/foldercontents.cpp:354
+#, kde-format
+msgctxt "@info"
+msgid "You are not allowed to open this folder"
+msgstr "이 폴더를 열 권한이 없습니다"
+
+#: src/models/folderstacks.cpp:299
+#, kde-format
+msgctxt "@info"
+msgid "Nothing was added to the dock: more than %1 file at once."
+msgid_plural "Nothing was added to the dock: more than %1 files at once."
+msgstr[0] "독에 추가하지 않았습니다. 한 번에 %1개까지만 추가할 수 있습니다."
+
+#: src/models/folderstacks.cpp:321
+#, kde-format
+msgctxt "@info"
+msgid ""
+"Nothing was added to the dock: only files and folders of this computer can "
+"be."
+msgstr ""
+"독에 추가하지 않았습니다. 이 컴퓨터에 있는 파일과 폴더만 추가할 수 있습니다."
+
+#: src/models/folderstacks.cpp:353
+#, kde-format
+msgctxt "@info %1 is a folder name"
+msgid ""
+"Nothing was moved or copied to “%1”. The folder may be read-only or not "
+"available."
+msgstr ""
+"\"%1\" 폴더로 옮기거나 복사하지 못했습니다. 읽기 전용이거나 사용할 수 없는 폴"
+"더일 수 있습니다."
+
+#: src/models/folderstacks.cpp:483
+#, kde-format
+msgctxt "@info"
+msgid "Nothing was undone: the files do not respond."
+msgstr "되돌리지 않았습니다. 파일이 응답하지 않습니다."
+
+#: src/models/folderstacks.cpp:638
+#, kde-format
+msgctxt "@title:menu how a folder is shown"
+msgid "View"
+msgstr "보기"
+
+#: src/models/folderstacks.cpp:640
+#, kde-format
+msgctxt "@item:inmenu folder view"
+msgid "Automatic"
+msgstr "자동"
+
+#: src/models/folderstacks.cpp:641
+#, kde-format
+msgctxt "@item:inmenu folder view"
+msgid "Fan"
+msgstr "부채꼴"
+
+#: src/models/folderstacks.cpp:642
+#, kde-format
+msgctxt "@item:inmenu folder view"
+msgid "Grid"
+msgstr "격자"
+
+#: src/models/folderstacks.cpp:643
+#, kde-format
+msgctxt "@item:inmenu folder view"
+msgid "List"
+msgstr "목록"
+
+#: src/models/folderstacks.cpp:650
+#, kde-format
+msgctxt "@title:menu"
+msgid "Sort By"
+msgstr "정렬 기준"
+
+#: src/models/folderstacks.cpp:652
+#, kde-format
+msgctxt "@item:inmenu sort by"
+msgid "Name"
+msgstr "이름"
+
+#: src/models/folderstacks.cpp:653
+#, kde-format
+msgctxt "@item:inmenu sort by"
+msgid "Date Modified"
+msgstr "수정한 날짜"
+
+#: src/models/folderstacks.cpp:654
+#, kde-format
+msgctxt "@item:inmenu sort by"
+msgid "Date Created"
+msgstr "만든 날짜"
+
+#: src/models/folderstacks.cpp:655
+#, kde-format
+msgctxt "@item:inmenu sort by"
+msgid "Type"
+msgstr "종류"
+
+#: src/models/folderstacks.cpp:656
+#, kde-format
+msgctxt "@item:inmenu sort by"
+msgid "Size"
+msgstr "크기"
+
+#: src/models/folderstacks.cpp:667
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Open in File Manager"
+msgstr "파일 관리자에서 열기"
+
+#: src/models/folderstacks.cpp:674
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Open Containing Folder"
+msgstr "들어 있는 폴더 열기"
+
+#: src/models/minimizedwindows.cpp:579
 #, kde-format
 msgctxt "@action:inmenu"
 msgid "Restore"
 msgstr "복원"
 
-#: src/models/minimizedwindows.cpp:572
+#: src/models/minimizedwindows.cpp:582
 #, kde-format
 msgctxt "@action:inmenu"
 msgid "Close"
 msgstr "닫기"
+
+#: src/models/openpath.cpp:27
+#, kde-format
+msgctxt "@info %1 is a file name"
+msgid "“%1” does not exist at the moment."
+msgstr "\"%1\" 항목을 지금 찾을 수 없습니다."
+
+#: src/models/openpath.cpp:28
+#, kde-format
+msgctxt "@info %1 is a file name"
+msgid "“%1” does not respond."
+msgstr "\"%1\" 항목이 응답하지 않습니다."
 
 #: src/models/recentfiles.cpp:286
 #, kde-format
@@ -600,13 +741,13 @@ msgctxt "@info:status %1 is a file name"
 msgid "“%1” no longer exists."
 msgstr "“%1” 파일이 더 이상 존재하지 않습니다."
 
-#: src/models/trashundo.cpp:331
+#: src/models/trashundo.cpp:319
 #, kde-format
 msgctxt "@info %1 is a file name"
 msgid "Nothing was restored: \"%1\" is no longer in the Trash."
 msgstr "복원하지 못했습니다. “%1” 항목이 이제 휴지통에 없습니다."
 
-#: src/models/trashundo.cpp:333
+#: src/models/trashundo.cpp:321
 #, kde-format
 msgctxt "@info %1 is a file name"
 msgid "Nothing was restored: \"%1\" was changed or replaced in the Trash."
@@ -614,7 +755,7 @@ msgstr ""
 "복원하지 못했습니다. 휴지통에 있는 “%1” 항목이 변경되었거나 다른 항목으로 바"
 "뀌었습니다."
 
-#: src/models/trashundo.cpp:336
+#: src/models/trashundo.cpp:324
 #, kde-format
 msgctxt "@info %1 is a file name"
 msgid ""
@@ -624,7 +765,7 @@ msgstr ""
 "복원하지 못했습니다. 지금은 “%1” 항목에 접근할 수 없습니다. 드라이브 연결이 "
 "끊어졌다면 다시 연결한 다음 실행 취소를 다시 시도하십시오."
 
-#: src/models/trashundo.cpp:340
+#: src/models/trashundo.cpp:328
 #, kde-format
 msgctxt "@info %1 is a file name"
 msgid ""
@@ -634,7 +775,7 @@ msgstr ""
 "복원하지 못했습니다. 그 사이에 “%1” 항목이 있는 드라이브의 연결이 끊어졌습니"
 "다. 휴지통에서 직접 복원하십시오."
 
-#: src/models/trashundo.cpp:344
+#: src/models/trashundo.cpp:332
 #, kde-format
 msgctxt "@info %1 is a file name"
 msgid ""
@@ -645,7 +786,7 @@ msgstr ""
 "하지 못했습니다. 5분 후에 실행 취소를 다시 시도하거나 휴지통에서 직접 복원하"
 "십시오."
 
-#: src/models/trashundo.cpp:348
+#: src/models/trashundo.cpp:336
 #, kde-format
 msgctxt "@info %1 is a file name"
 msgid ""
@@ -655,7 +796,7 @@ msgstr ""
 "복원하지 못했습니다. “%1” 항목 다음에 휴지통으로 이동한 다른 파일이 있습니"
 "다. 그 작업을 먼저 실행 취소하십시오."
 
-#: src/models/trashundo.cpp:350
+#: src/models/trashundo.cpp:338
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -665,7 +806,7 @@ msgstr ""
 "복원하지 못했습니다. 다른 실행 취소 작업이 아직 진행 중입니다. 작업이 끝나면 "
 "다시 시도하십시오."
 
-#: src/models/trashundo.cpp:352
+#: src/models/trashundo.cpp:340
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -675,7 +816,7 @@ msgstr ""
 "복원하지 못했습니다. 지금 휴지통의 내용이 바뀌고 있습니다. 잠시 후 실행 취소"
 "를 다시 시도하십시오."
 
-#: src/models/trashundo.cpp:354
+#: src/models/trashundo.cpp:342
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -685,7 +826,7 @@ msgstr ""
 "복원하지 못했습니다. 파일을 확인하는 데 시간이 너무 오래 걸렸습니다. 잠시 후 "
 "실행 취소를 다시 시도하십시오."
 
-#: src/models/trashundo.cpp:357
+#: src/models/trashundo.cpp:345
 #, kde-format
 msgctxt "@info %1 is a file name, %2 a folder"
 msgid ""
@@ -695,7 +836,7 @@ msgstr ""
 "복원하지 못했습니다. %2에 이름이 같은 “%1” 항목이 이미 있습니다. 그 항목을 옮"
 "기거나 이름을 바꾼 다음 실행 취소를 다시 시도하십시오."
 
-#: src/models/trashundo.cpp:362
+#: src/models/trashundo.cpp:350
 #, kde-format
 msgctxt "@info %1 is a file name, %2 a folder"
 msgid ""
@@ -705,7 +846,7 @@ msgstr ""
 "복원하지 못했습니다. “%1” 항목이 있던 %2 폴더가 더 이상 존재하지 않습니다. 파"
 "일은 휴지통에 그대로 있습니다."
 
-#: src/models/trashundo.cpp:367
+#: src/models/trashundo.cpp:355
 #, kde-format
 msgctxt "@info %1 is a file name, %2 a folder"
 msgid ""
@@ -715,7 +856,7 @@ msgstr ""
 "복원하지 못했습니다. “%1” 항목이 있던 %2 폴더가 이제 다른 폴더입니다. 파일은 "
 "휴지통에 그대로 있습니다."
 
-#: src/models/trashundo.cpp:372
+#: src/models/trashundo.cpp:360
 #, kde-format
 msgctxt "@info %1 is a file name, %2 a folder"
 msgid ""
@@ -725,13 +866,13 @@ msgstr ""
 "복원하지 못했습니다. “%1” 항목이 있던 %2 폴더에 쓰기 권한이 없습니다. 파일은 "
 "휴지통에 그대로 있습니다."
 
-#: src/models/trashundo.cpp:548
+#: src/models/trashundo.cpp:534
 #, kde-format
 msgctxt "@action:inmenu %1 is a file name"
 msgid "Undo: Move \"%1\" to Trash"
 msgstr "실행 취소: “%1” 항목을 휴지통으로 이동"
 
-#: src/models/trashundo.cpp:550
+#: src/models/trashundo.cpp:536
 #, kde-format
 msgctxt "@action:inmenu"
 msgid "Undo: Move %1 Item to Trash"
@@ -798,12 +939,12 @@ msgctxt "@action:button the app launcher"
 msgid "Open"
 msgstr "열기"
 
-#: src/qml/AppMenuPopup.qml:64
+#: src/qml/AppMenuPopup.qml:64 src/qml/StackPopup.qml:182
 #, kde-format
 msgid "%1, %2 of %3"
 msgstr "%1, %3개 중 %2번째"
 
-#: src/qml/AppMenuPopup.qml:71 src/qml/main.qml:429
+#: src/qml/AppMenuPopup.qml:71 src/qml/main.qml:443
 #, kde-format
 msgid "Starting %1"
 msgstr "%1 시작 중"
@@ -851,91 +992,103 @@ msgctxt "@action:button sound of an app"
 msgid "Mute %1"
 msgstr "%1 음소거"
 
-#: src/qml/DockItem.qml:36
+#: src/qml/DockItem.qml:38
 #, kde-format
 msgctxt "@info trash state"
 msgid "Empty"
 msgstr "비어 있음"
 
-#: src/qml/DockItem.qml:36
+#: src/qml/DockItem.qml:38
 #, kde-format
 msgctxt "@info trash state"
 msgid "Contains items"
 msgstr "항목 있음"
 
-#: src/qml/DockItem.qml:37
+#: src/qml/DockItem.qml:39
+#, kde-format
+msgctxt "@info kind of dock item"
+msgid "Folder"
+msgstr "폴더"
+
+#: src/qml/DockItem.qml:39
+#, kde-format
+msgctxt "@info kind of dock item"
+msgid "File"
+msgstr "파일"
+
+#: src/qml/DockItem.qml:40
 #, kde-format
 msgctxt "@info state of an app in the dock"
 msgid "Pinned"
 msgstr "고정됨"
 
-#: src/qml/DockItem.qml:38
+#: src/qml/DockItem.qml:41
 #, kde-format
 msgctxt "@info state of an app in the dock"
 msgid "Recently closed"
 msgstr "최근에 닫음"
 
-#: src/qml/DockItem.qml:39 src/qml/PreviewThumbnail.qml:71 src/qml/main.qml:548
+#: src/qml/DockItem.qml:42 src/qml/PreviewThumbnail.qml:71 src/qml/main.qml:562
 #, kde-format
 msgctxt "@info state of an app in the dock"
 msgid "Active"
 msgstr "활성"
 
-#: src/qml/DockItem.qml:40 src/qml/PreviewThumbnail.qml:72 src/qml/main.qml:550
+#: src/qml/DockItem.qml:43 src/qml/PreviewThumbnail.qml:72 src/qml/main.qml:564
 #, kde-format
 msgctxt "@info state of an app in the dock"
 msgid "Minimized"
 msgstr "최소화됨"
 
-#: src/qml/DockItem.qml:43
+#: src/qml/DockItem.qml:46
 #, kde-format
 msgid "%1 window"
 msgid_plural "%1 windows"
 msgstr[0] "창 %1개"
 
-#: src/qml/DockItem.qml:44
+#: src/qml/DockItem.qml:47
 #, kde-format
 msgctxt "@info state of an app in the dock"
 msgid "Starting"
 msgstr "시작 중"
 
-#: src/qml/DockItem.qml:45
+#: src/qml/DockItem.qml:48
 #, kde-format
 msgctxt "@info state of an app in the dock"
 msgid "Attention requested"
 msgstr "주의 요청"
 
-#: src/qml/DockItem.qml:47
+#: src/qml/DockItem.qml:50
 #, kde-format
 msgid "%1 notification"
 msgid_plural "%1 notifications"
 msgstr[0] "알림 %1개"
 
-#: src/qml/DockItem.qml:49
+#: src/qml/DockItem.qml:52
 #, kde-format
 msgctxt "@info state of an app in the dock"
 msgid "Mention notification"
 msgstr "멘션 알림"
 
-#: src/qml/DockItem.qml:51
+#: src/qml/DockItem.qml:54
 #, kde-format
 msgctxt "@info state of an app in the dock"
 msgid "Unread messages"
 msgstr "읽지 않은 메시지"
 
-#: src/qml/DockItem.qml:58 src/qml/DockItem.qml:180 src/qml/main.qml:582
+#: src/qml/DockItem.qml:61 src/qml/DockItem.qml:183 src/qml/main.qml:596
 #, kde-format
 msgctxt "@info state of an app in the dock"
 msgid "Audio muted"
 msgstr "음소거됨"
 
-#: src/qml/DockItem.qml:58
+#: src/qml/DockItem.qml:61
 #, kde-format
 msgctxt "@info state of an app in the dock"
 msgid "Playing audio"
 msgstr "소리 재생 중"
 
-#: src/qml/DockItem.qml:180 src/qml/main.qml:582
+#: src/qml/DockItem.qml:183 src/qml/main.qml:596
 #, kde-format
 msgid "Audio unmuted"
 msgstr "음소거 해제됨"
@@ -947,7 +1100,7 @@ msgctxt ""
 msgid "Remove"
 msgstr "제거"
 
-#: src/qml/MediaControls.qml:47 src/qml/SettingsDialog.qml:324
+#: src/qml/MediaControls.qml:47 src/qml/SettingsDialog.qml:328
 #: src/qml/settings/PreviewPage.qml:748
 #, kde-format
 msgid "Media controls"
@@ -965,7 +1118,7 @@ msgctxt "@action:button sound of an app"
 msgid "Mute application"
 msgstr "앱 음소거"
 
-#: src/qml/MediaControls.qml:90 src/qml/main.qml:568
+#: src/qml/MediaControls.qml:90 src/qml/main.qml:582
 #, kde-format
 msgctxt "@info:status volume in percent"
 msgid "Volume %1%"
@@ -1087,7 +1240,7 @@ msgstr "독 항목"
 msgid "Pinned apps"
 msgstr "고정한 앱"
 
-#: src/qml/SettingsDialog.qml:72 src/qml/settings/ItemsPage.qml:247
+#: src/qml/SettingsDialog.qml:72 src/qml/settings/ItemsPage.qml:352
 #, kde-format
 msgid "Pin an app…"
 msgstr "앱 고정…"
@@ -1099,8 +1252,8 @@ msgid "add app, pin, unpin, remove, reorder, launchers, favorites, order"
 msgstr ""
 "앱 추가, 고정, 고정 해제, 제거, 삭제, 순서 변경, 실행기, 즐겨찾기, 순서"
 
-#: src/qml/SettingsDialog.qml:74 src/qml/settings/ItemsPage.qml:48
-#: src/qml/settings/ItemsStage.qml:58
+#: src/qml/SettingsDialog.qml:74 src/qml/settings/ItemsPage.qml:51
+#: src/qml/settings/ItemsStage.qml:61
 #, kde-format
 msgid "App menu"
 msgstr "앱 메뉴"
@@ -1135,7 +1288,7 @@ msgid "launcher, start menu, application launcher, app drawer, search apps"
 msgstr "실행기, 시작 메뉴, 앱 실행기, 프로그램 실행기, 앱 서랍, 앱 검색"
 
 #: src/qml/SettingsDialog.qml:77 src/qml/settings/ItemsPage.qml:33
-#: src/qml/settings/ItemsPage.qml:50 src/qml/settings/ItemsPage.qml:292
+#: src/qml/settings/ItemsPage.qml:53 src/qml/settings/ItemsPage.qml:490
 #, kde-format
 msgid "Recent apps"
 msgstr "최근 앱"
@@ -1147,7 +1300,7 @@ msgstr "최근에 닫은 앱 유지"
 
 #: src/qml/SettingsDialog.qml:78 src/qml/SettingsDialog.qml:83
 #: src/qml/SettingsDialog.qml:88 src/qml/SettingsDialog.qml:91
-#: src/qml/settings/ItemsStage.qml:389
+#: src/qml/SettingsDialog.qml:94 src/qml/settings/ItemsStage.qml:409
 #, kde-format
 msgid "Items in the dock"
 msgstr "독에 표시할 항목"
@@ -1158,8 +1311,8 @@ msgctxt "search keywords"
 msgid "recent, history, closed, quit, reopen"
 msgstr "최근, 기록, 닫은 앱, 종료, 다시 열기"
 
-#: src/qml/SettingsDialog.qml:80 src/qml/settings/ItemsPage.qml:36
-#: src/qml/settings/ItemsPage.qml:75 src/qml/settings/ItemsPage.qml:301
+#: src/qml/SettingsDialog.qml:80 src/qml/settings/ItemsPage.qml:37
+#: src/qml/settings/ItemsPage.qml:78 src/qml/settings/ItemsPage.qml:499
 #, kde-format
 msgid "Number of recent apps"
 msgstr "최근 앱 개수"
@@ -1176,7 +1329,7 @@ msgid "recent, how many, count, limit"
 msgstr "최근, 몇 개, 개수, 제한, 최대"
 
 #: src/qml/SettingsDialog.qml:82 src/qml/settings/ExcludedApps.qml:16
-#: src/qml/settings/ItemsPage.qml:37
+#: src/qml/settings/ItemsPage.qml:38
 #, kde-format
 msgid "Apps not to keep"
 msgstr "유지하지 않을 앱"
@@ -1187,7 +1340,7 @@ msgctxt "search keywords"
 msgid "recent, exclude, ignore, never, blacklist"
 msgstr "최근, 제외, 무시, 안 함, 차단 목록, 블랙리스트"
 
-#: src/qml/SettingsDialog.qml:84 src/qml/settings/ItemsPage.qml:52
+#: src/qml/SettingsDialog.qml:84 src/qml/settings/ItemsPage.qml:55
 #, kde-format
 msgctxt "@label an app that plays media"
 msgid "Players"
@@ -1205,7 +1358,7 @@ msgid ""
 "sound, audio, music, tray, closed, minimized, window, playing, temporary icon"
 msgstr "소리, 오디오, 음악, 트레이, 닫힘, 최소화, 창, 재생 중, 임시 아이콘"
 
-#: src/qml/SettingsDialog.qml:87 src/qml/settings/ItemsPage.qml:54
+#: src/qml/SettingsDialog.qml:87 src/qml/settings/ItemsPage.qml:57
 #, kde-format
 msgctxt "@option:check windows shown in the dock, plural"
 msgid "Minimized windows"
@@ -1217,8 +1370,8 @@ msgctxt "search keywords"
 msgid "minimize, thumbnail, picture, tile, restore, mac"
 msgstr "최소화, 썸네일, 미리보기, 그림, 타일, 복원, 맥"
 
-#: src/qml/SettingsDialog.qml:90 src/qml/settings/ItemsPage.qml:58
-#: src/qml/settings/ItemsStage.qml:51
+#: src/qml/SettingsDialog.qml:90 src/qml/settings/ItemsPage.qml:61
+#: src/qml/settings/ItemsStage.qml:54
 #, kde-format
 msgid "Trash"
 msgstr "휴지통"
@@ -1240,120 +1393,168 @@ msgid ""
 "recycle bin, wastebasket, rubbish, delete files, drop, move, order, place"
 msgstr "쓰레기통, 파일 삭제, 지우기, 끌어다 놓기, 이동, 순서, 위치"
 
-#: src/qml/SettingsDialog.qml:93 src/qml/settings/ItemsPage.qml:350
-#: src/qml/settings/ItemsStage.qml:458
+#: src/qml/SettingsDialog.qml:93
+#, kde-format
+msgid "Folders and files"
+msgstr "폴더와 파일"
+
+#: src/qml/SettingsDialog.qml:93 src/qml/settings/ItemsPage.qml:36
+#: src/qml/settings/ItemsPage.qml:397
+#, kde-format
+msgid "Add a folder…"
+msgstr "폴더 추가…"
+
+#: src/qml/SettingsDialog.qml:94
+#, kde-format
+msgctxt "search keywords"
+msgid "stack, downloads, documents, directory, add"
+msgstr "스택, 다운로드, 문서, 디렉터리, 추가"
+
+#: src/qml/SettingsDialog.qml:95 src/qml/settings/ItemsPage.qml:36
+#: src/qml/settings/ItemsPage.qml:454
+#, kde-format
+msgctxt "@title:group how a folder of the dock opens"
+msgid "Folder view"
+msgstr "폴더 보기"
+
+#: src/qml/SettingsDialog.qml:96 src/qml/settings/ItemsPage.qml:460
+#, kde-format
+msgctxt "@option:radio folder view"
+msgid "Fan"
+msgstr "부채꼴"
+
+#: src/qml/SettingsDialog.qml:96 src/qml/settings/ItemsPage.qml:462
+#, kde-format
+msgctxt "@option:radio folder view"
+msgid "Grid"
+msgstr "격자"
+
+#: src/qml/SettingsDialog.qml:96 src/qml/settings/ItemsPage.qml:463
+#, kde-format
+msgctxt "@option:radio folder view"
+msgid "List"
+msgstr "목록"
+
+#: src/qml/SettingsDialog.qml:96
+#, kde-format
+msgctxt "search keywords"
+msgid "stack, downloads, preview"
+msgstr "스택, 다운로드, 미리보기"
+
+#: src/qml/SettingsDialog.qml:97 src/qml/settings/ItemsPage.qml:548
+#: src/qml/settings/ItemsStage.qml:478
 #, kde-format
 msgid "Divider after pinned apps"
 msgstr "고정한 앱 뒤 구분선"
 
-#: src/qml/SettingsDialog.qml:94
+#: src/qml/SettingsDialog.qml:98
 #, kde-format
 msgid "Separate pinned and running apps"
 msgstr "고정한 앱과 실행 중인 앱 구분"
 
-#: src/qml/SettingsDialog.qml:94
+#: src/qml/SettingsDialog.qml:98
 #, kde-format
 msgid "Apps that are only running follow after a divider"
 msgstr "고정하지 않은 실행 중인 앱은 구분선 뒤에 표시됩니다"
 
-#: src/qml/SettingsDialog.qml:94 src/qml/SettingsDialog.qml:97
-#: src/qml/SettingsDialog.qml:99 src/qml/SettingsDialog.qml:101
-#: src/qml/settings/ItemsPage.qml:34 src/qml/settings/ItemsPage.qml:339
-#: src/qml/settings/ItemsPage.qml:343
+#: src/qml/SettingsDialog.qml:98 src/qml/SettingsDialog.qml:101
+#: src/qml/SettingsDialog.qml:103 src/qml/SettingsDialog.qml:105
+#: src/qml/settings/ItemsPage.qml:34 src/qml/settings/ItemsPage.qml:537
+#: src/qml/settings/ItemsPage.qml:541
 #, kde-format
 msgid "Dividers"
 msgstr "구분선"
 
-#: src/qml/SettingsDialog.qml:95
+#: src/qml/SettingsDialog.qml:99
 #, kde-format
 msgctxt "search keywords"
 msgid "launchers, favorites, separator, line, section"
 msgstr "실행기, 즐겨찾기, 분리, 선, 영역, 구역"
 
-#: src/qml/SettingsDialog.qml:96 src/qml/settings/ItemsPage.qml:371
-#: src/qml/settings/ItemsStage.qml:458
+#: src/qml/SettingsDialog.qml:100 src/qml/settings/ItemsPage.qml:569
+#: src/qml/settings/ItemsStage.qml:478
 #, kde-format
 msgid "Divider before the end"
 msgstr "맨 뒤 항목 앞 구분선"
 
-#: src/qml/SettingsDialog.qml:97
+#: src/qml/SettingsDialog.qml:101
 #, kde-format
 msgctxt "search keywords"
 msgid "trash, separator, line, section"
 msgstr "휴지통, 분리, 선, 영역, 구역"
 
-#: src/qml/SettingsDialog.qml:98 src/qml/settings/ItemsPage.qml:39
-#: src/qml/settings/ItemsPage.qml:77 src/qml/settings/ItemsStage.qml:344
+#: src/qml/SettingsDialog.qml:102 src/qml/settings/ItemsPage.qml:40
+#: src/qml/settings/ItemsPage.qml:80 src/qml/settings/ItemsStage.qml:364
 #, kde-format
 msgid "Space around dividers"
 msgstr "구분선 여백"
 
-#: src/qml/SettingsDialog.qml:99
+#: src/qml/SettingsDialog.qml:103
 #, kde-format
 msgctxt "search keywords"
 msgid "separator, margin, gap, distance, padding"
 msgstr "구분선, 여백, 간격, 거리, 안쪽 여백"
 
-#: src/qml/SettingsDialog.qml:100 src/qml/settings/ItemsPage.qml:38
-#: src/qml/settings/ItemsPage.qml:393
+#: src/qml/SettingsDialog.qml:104 src/qml/settings/ItemsPage.qml:39
+#: src/qml/settings/ItemsPage.qml:592
 #, kde-format
 msgid "Set each divider separately"
 msgstr "구분선마다 따로 설정"
 
-#: src/qml/SettingsDialog.qml:101
+#: src/qml/SettingsDialog.qml:105
 #, kde-format
 msgctxt "search keywords"
 msgid "separator, margin, gap, individual"
 msgstr "구분선, 여백, 간격, 개별, 각각"
 
-#: src/qml/SettingsDialog.qml:106 src/qml/settings/MenuPage.qml:16
+#: src/qml/SettingsDialog.qml:110 src/qml/settings/MenuPage.qml:16
 #, kde-format
 msgid "Right-Click Menu"
 msgstr "오른쪽 클릭 메뉴"
 
-#: src/qml/SettingsDialog.qml:111 src/qml/settings/MenuPage.qml:24
+#: src/qml/SettingsDialog.qml:115 src/qml/settings/MenuPage.qml:24
 #: src/qml/settings/MenuStage.qml:332
 #, kde-format
 msgid "Groups in the menu"
 msgstr "메뉴 그룹"
 
-#: src/qml/SettingsDialog.qml:112 src/qml/settings/MenuPage.qml:145
+#: src/qml/SettingsDialog.qml:116 src/qml/settings/MenuPage.qml:145
 #: src/qml/settings/MenuPage.qml:158
 #, kde-format
 msgid "Show in the menu"
 msgstr "메뉴에 표시"
 
-#: src/qml/SettingsDialog.qml:112
+#: src/qml/SettingsDialog.qml:116
 #, kde-format
 msgctxt "@title:group menu entries"
 msgid "Windows"
 msgstr "창"
 
-#: src/qml/SettingsDialog.qml:112
+#: src/qml/SettingsDialog.qml:116
 #, kde-format
 msgctxt "@title:group menu entries"
 msgid "Recent Files"
 msgstr "최근 파일"
 
-#: src/qml/SettingsDialog.qml:112
+#: src/qml/SettingsDialog.qml:116
 #, kde-format
 msgctxt "@title:group menu entries"
 msgid "Sound"
 msgstr "소리"
 
-#: src/qml/SettingsDialog.qml:112
+#: src/qml/SettingsDialog.qml:116
 #, kde-format
 msgctxt "@title:group menu entries"
 msgid "Notifications"
 msgstr "알림"
 
-#: src/qml/SettingsDialog.qml:112
+#: src/qml/SettingsDialog.qml:116
 #, kde-format
 msgctxt "@title:group menu entries"
 msgid "Close"
 msgstr "닫기"
 
-#: src/qml/SettingsDialog.qml:113
+#: src/qml/SettingsDialog.qml:117
 #, kde-format
 msgctxt "search keywords"
 msgid ""
@@ -1363,26 +1564,26 @@ msgstr ""
 "콘텍스트 메뉴, 컨텍스트 메뉴, 상황에 맞는 메뉴, 우클릭, 마우스 오른쪽, 팝업, "
 "순서 변경, 순서, 제거, 숨기기, 음소거, 고정, 점프 목록"
 
-#: src/qml/SettingsDialog.qml:114 src/qml/settings/MenuEntries.qml:30
+#: src/qml/SettingsDialog.qml:118 src/qml/settings/MenuEntries.qml:30
 #: src/qml/settings/MenuPage.qml:27
 #, kde-format
 msgctxt "@title:group menu entries"
 msgid "Entries"
 msgstr "항목"
 
-#: src/qml/SettingsDialog.qml:115 src/qml/settings/MenuEntries.qml:122
+#: src/qml/SettingsDialog.qml:119 src/qml/settings/MenuEntries.qml:122
 #, kde-format
 msgctxt "@option where a menu entry is: in the submenu More"
 msgid "Under More"
 msgstr "“더 보기”에 표시"
 
-#: src/qml/SettingsDialog.qml:115 src/qml/settings/MenuEntries.qml:121
+#: src/qml/SettingsDialog.qml:119 src/qml/settings/MenuEntries.qml:121
 #, kde-format
 msgctxt "@option where a menu entry is"
 msgid "In the menu itself"
 msgstr "메뉴에 바로 표시"
 
-#: src/qml/SettingsDialog.qml:116
+#: src/qml/SettingsDialog.qml:120
 #, kde-format
 msgctxt "search keywords"
 msgid ""
@@ -1393,274 +1594,274 @@ msgstr ""
 "위, 항상 아래, 전체 화면, 제목 표시줄, 스크린캐스트, 화면 녹화, 새 창, 바탕 "
 "화면, 데스크톱, 활동"
 
-#: src/qml/SettingsDialog.qml:117 src/qml/settings/MenuPage.qml:28
+#: src/qml/SettingsDialog.qml:121 src/qml/settings/MenuPage.qml:28
 #: src/qml/settings/MenuPage.qml:37 src/qml/settings/MenuPage.qml:77
 #, kde-format
 msgid "Number of recent files"
 msgstr "최근 파일 개수"
 
-#: src/qml/SettingsDialog.qml:118
+#: src/qml/SettingsDialog.qml:122
 #, kde-format
 msgctxt "search keywords"
 msgid "documents, history, last opened, how many"
 msgstr "문서, 기록, 마지막으로 연 파일, 몇 개, 개수"
 
-#: src/qml/SettingsDialog.qml:119
+#: src/qml/SettingsDialog.qml:123
 #, kde-format
 msgid "Your own entries"
 msgstr "사용자 정의 항목"
 
-#: src/qml/SettingsDialog.qml:119 src/qml/settings/MenuPage.qml:204
+#: src/qml/SettingsDialog.qml:123 src/qml/settings/MenuPage.qml:204
 #, kde-format
 msgid "Add an entry..."
 msgstr "항목 추가..."
 
-#: src/qml/SettingsDialog.qml:120
+#: src/qml/SettingsDialog.qml:124
 #, kde-format
 msgctxt "search keywords"
 msgid "custom, command, script, run, launch, action, process id, app id"
 msgstr ""
 "사용자 정의, 명령, 명령어, 스크립트, 실행, 시작, 동작, 프로세스 id, 앱 id"
 
-#: src/qml/SettingsDialog.qml:121 src/qml/settings/MenuPage.qml:116
+#: src/qml/SettingsDialog.qml:125 src/qml/settings/MenuPage.qml:116
 #: src/qml/settings/MenuPage.qml:121
 #, kde-format
 msgctxt "@title:group menu to start from, a preset"
 msgid "Start from"
 msgstr "기본 구성"
 
-#: src/qml/SettingsDialog.qml:122
+#: src/qml/SettingsDialog.qml:126
 #, kde-format
 msgctxt "search keywords"
 msgid "preset, short, simple, plasma, task manager, reset"
 msgstr "프리셋, 사전 설정, 간단히, 단순, plasma, 작업 관리자, 초기화"
 
-#: src/qml/SettingsDialog.qml:127 src/qml/settings/IconsPage.qml:16
+#: src/qml/SettingsDialog.qml:131 src/qml/settings/IconsPage.qml:16
 #, kde-format
 msgid "Size & Zoom"
 msgstr "크기 및 확대"
 
-#: src/qml/SettingsDialog.qml:132 src/qml/settings/IconsPage.qml:165
+#: src/qml/SettingsDialog.qml:136 src/qml/settings/IconsPage.qml:165
 #: src/qml/settings/IconsPage.qml:819
 #, kde-format
 msgid "Icon size"
 msgstr "아이콘 크기"
 
-#: src/qml/SettingsDialog.qml:132
+#: src/qml/SettingsDialog.qml:136
 #, kde-format
 msgctxt "search keywords"
 msgid "bigger, smaller, large, small, dock size, height"
 msgstr "더 크게, 더 작게, 크게, 작게, 독 크기, 높이"
 
-#: src/qml/SettingsDialog.qml:133 src/qml/settings/IconsPage.qml:166
+#: src/qml/SettingsDialog.qml:137 src/qml/settings/IconsPage.qml:166
 #: src/qml/settings/IconsPage.qml:859
 #, kde-format
 msgid "Icon spacing"
 msgstr "아이콘 간격"
 
-#: src/qml/SettingsDialog.qml:133
+#: src/qml/SettingsDialog.qml:137
 #, kde-format
 msgctxt "search keywords"
 msgid "gap, distance, padding, between icons"
 msgstr "간격, 거리, 여백, 아이콘 사이"
 
-#: src/qml/SettingsDialog.qml:134 src/qml/settings/IconsPage.qml:1537
+#: src/qml/SettingsDialog.qml:138 src/qml/settings/IconsPage.qml:1537
 #: src/qml/settings/IconsPage.qml:1541
 #, kde-format
 msgid "Too many icons"
 msgstr "아이콘이 너무 많을 때"
 
-#: src/qml/SettingsDialog.qml:135 src/qml/settings/IconsPage.qml:1560
+#: src/qml/SettingsDialog.qml:139 src/qml/settings/IconsPage.qml:1560
 #, kde-format
 msgctxt "@option:radio icons when there are too many"
 msgid "Keep their size"
 msgstr "크기 유지"
 
-#: src/qml/SettingsDialog.qml:135 src/qml/settings/IconsPage.qml:1546
+#: src/qml/SettingsDialog.qml:139 src/qml/settings/IconsPage.qml:1546
 #, kde-format
 msgctxt "@option:radio icons when there are too many"
 msgid "Shrink to fit the screen"
 msgstr "화면에 맞게 축소"
 
-#: src/qml/SettingsDialog.qml:136
+#: src/qml/SettingsDialog.qml:140
 #, kde-format
 msgctxt "search keywords"
 msgid "full, crowded, long, overflow, cut off, automatic icon size"
 msgstr "가득 참, 꽉 참, 길이, 넘침, 잘림, 자동 아이콘 크기"
 
-#: src/qml/SettingsDialog.qml:137 src/qml/settings/IconsPage.qml:167
+#: src/qml/SettingsDialog.qml:141 src/qml/settings/IconsPage.qml:167
 #: src/qml/settings/IconsPage.qml:898
 #, kde-format
 msgid "Zoom factor"
 msgstr "확대 배율"
 
-#: src/qml/SettingsDialog.qml:137
+#: src/qml/SettingsDialog.qml:141
 #, kde-format
 msgctxt "search keywords"
 msgid "magnification, magnify, hover, enlarge"
 msgstr "확대, 돋보기, 줌, 마우스 올리기, 호버, 크게"
 
-#: src/qml/SettingsDialog.qml:138 src/qml/settings/IconsPage.qml:1293
+#: src/qml/SettingsDialog.qml:142 src/qml/settings/IconsPage.qml:1293
 #: src/qml/settings/IconsPage.qml:1299
 #, kde-format
 msgid "Zoom style"
 msgstr "확대 방식"
 
-#: src/qml/SettingsDialog.qml:139 src/qml/settings/IconsPage.qml:1309
+#: src/qml/SettingsDialog.qml:143 src/qml/settings/IconsPage.qml:1309
 #, kde-format
 msgid "Like macOS"
 msgstr "macOS처럼"
 
-#: src/qml/SettingsDialog.qml:139 src/qml/settings/IconsPage.qml:1314
+#: src/qml/SettingsDialog.qml:143 src/qml/settings/IconsPage.qml:1314
 #, kde-format
 msgid "One at a time"
 msgstr "하나씩"
 
-#: src/qml/SettingsDialog.qml:139
+#: src/qml/SettingsDialog.qml:143
 #, kde-format
 msgctxt "search keywords"
 msgid "preset, fisheye"
 msgstr "프리셋, 기본 구성, 어안"
 
-#: src/qml/SettingsDialog.qml:140 src/qml/settings/IconsPage.qml:135
+#: src/qml/SettingsDialog.qml:144 src/qml/settings/IconsPage.qml:135
 #: src/qml/settings/IconsPage.qml:1329 src/qml/settings/IconsPage.qml:1332
 #, kde-format
 msgctxt "@title:group shape of the zoom, noun"
 msgid "Curve"
 msgstr "곡선"
 
-#: src/qml/SettingsDialog.qml:141 src/qml/settings/IconsPage.qml:1321
+#: src/qml/SettingsDialog.qml:145 src/qml/settings/IconsPage.qml:1321
 #, kde-format
 msgid "Fine-tune the curve"
 msgstr "곡선 세부 조정"
 
-#: src/qml/SettingsDialog.qml:141 src/qml/settings/IconsPage.qml:1335
+#: src/qml/SettingsDialog.qml:145 src/qml/settings/IconsPage.qml:1335
 #, kde-format
 msgctxt "@option:radio shape of the zoom curve"
 msgid "Bell"
 msgstr "종 모양"
 
-#: src/qml/SettingsDialog.qml:141 src/qml/settings/IconsPage.qml:1336
+#: src/qml/SettingsDialog.qml:145 src/qml/settings/IconsPage.qml:1336
 #, kde-format
 msgctxt "@option:radio shape of the zoom curve"
 msgid "Dome"
 msgstr "돔 모양"
 
-#: src/qml/SettingsDialog.qml:141 src/qml/settings/IconsPage.qml:1337
+#: src/qml/SettingsDialog.qml:145 src/qml/settings/IconsPage.qml:1337
 #, kde-format
 msgctxt "@option:radio shape of the zoom curve"
 msgid "Straight"
 msgstr "직선"
 
-#: src/qml/SettingsDialog.qml:141 src/qml/settings/IconsPage.qml:1340
+#: src/qml/SettingsDialog.qml:145 src/qml/settings/IconsPage.qml:1340
 #, kde-format
 msgctxt "@option:radio shape of the zoom curve"
 msgid "Custom"
 msgstr "사용자 정의"
 
-#: src/qml/SettingsDialog.qml:142
+#: src/qml/SettingsDialog.qml:146
 #, kde-format
 msgctxt "search keywords"
 msgid "zoom shape, bezier, cosine, gaussian, linear, wave, control points"
 msgstr "확대 모양, 베지에, 코사인, 가우시안, 선형, 물결, 제어점"
 
-#: src/qml/SettingsDialog.qml:143 src/qml/settings/IconsPage.qml:135
+#: src/qml/SettingsDialog.qml:147 src/qml/settings/IconsPage.qml:135
 #: src/qml/settings/IconsPage.qml:1435 src/qml/settings/IconsPage.qml:1438
 #, kde-format
 msgctxt "@title:group what the neighbors do when an icon zooms"
 msgid "Making room"
 msgstr "자리 만들기"
 
-#: src/qml/SettingsDialog.qml:144 src/qml/settings/IconsPage.qml:1443
+#: src/qml/SettingsDialog.qml:148 src/qml/settings/IconsPage.qml:1443
 #, kde-format
 msgid "Neighbors move aside"
 msgstr "주변 아이콘이 비켜남"
 
-#: src/qml/SettingsDialog.qml:144 src/qml/settings/IconsPage.qml:1453
+#: src/qml/SettingsDialog.qml:148 src/qml/settings/IconsPage.qml:1453
 #, kde-format
 msgid "Icons overlap"
 msgstr "아이콘이 겹침"
 
-#: src/qml/SettingsDialog.qml:144
+#: src/qml/SettingsDialog.qml:148
 #, kde-format
 msgctxt "search keywords"
 msgid "parabolic, in place, magnification"
 msgstr "포물선, 제자리, 확대, 줌"
 
-#: src/qml/SettingsDialog.qml:145 src/qml/settings/IconsPage.qml:168
+#: src/qml/SettingsDialog.qml:149 src/qml/settings/IconsPage.qml:168
 #: src/qml/settings/IconsPage.qml:941
 #, kde-format
 msgid "Zoom spread"
 msgstr "확대 범위"
 
-#: src/qml/SettingsDialog.qml:145 src/qml/settings/IconsPage.qml:135
+#: src/qml/SettingsDialog.qml:149 src/qml/settings/IconsPage.qml:135
 #: src/qml/settings/IconsPage.qml:1388 src/qml/settings/IconsPage.qml:1390
 #, kde-format
 msgctxt "@label how many neighbors zoom too, noun"
 msgid "Spread"
 msgstr "범위"
 
-#: src/qml/SettingsDialog.qml:146
+#: src/qml/SettingsDialog.qml:150
 #, kde-format
 msgctxt "search keywords"
 msgid "curve, wave, width, reach, range, neighbors, narrow, wide"
 msgstr "곡선, 물결, 너비, 폭, 범위, 주변 아이콘, 좁게, 넓게"
 
-#: src/qml/SettingsDialog.qml:147 src/qml/settings/IconsPage.qml:1467
+#: src/qml/SettingsDialog.qml:151 src/qml/settings/IconsPage.qml:1467
 #: src/qml/settings/IconsPage.qml:1472
 #, kde-format
 msgid "Zoom animation"
 msgstr "확대 애니메이션"
 
-#: src/qml/SettingsDialog.qml:148 src/qml/settings/IconsPage.qml:1477
+#: src/qml/SettingsDialog.qml:152 src/qml/settings/IconsPage.qml:1477
 #, kde-format
 msgctxt "@option:radio zoom animation"
 msgid "Natural"
 msgstr "자연스럽게"
 
-#: src/qml/SettingsDialog.qml:148 src/qml/settings/IconsPage.qml:1482
+#: src/qml/SettingsDialog.qml:152 src/qml/settings/IconsPage.qml:1482
 #, kde-format
 msgctxt "@option:radio zoom animation"
 msgid "Quick"
 msgstr "빠르게"
 
-#: src/qml/SettingsDialog.qml:148 src/qml/settings/IconsPage.qml:1486
+#: src/qml/SettingsDialog.qml:152 src/qml/settings/IconsPage.qml:1486
 #, kde-format
 msgctxt "@option:radio zoom animation"
 msgid "Relaxed"
 msgstr "느긋하게"
 
-#: src/qml/SettingsDialog.qml:148 src/qml/settings/IconsPage.qml:1490
+#: src/qml/SettingsDialog.qml:152 src/qml/settings/IconsPage.qml:1490
 #, kde-format
 msgctxt "@option:radio zoom animation"
 msgid "Instant"
 msgstr "즉시"
 
-#: src/qml/SettingsDialog.qml:148 src/qml/settings/IconsPage.qml:1494
+#: src/qml/SettingsDialog.qml:152 src/qml/settings/IconsPage.qml:1494
 #, kde-format
 msgctxt "@option:radio zoom animation"
 msgid "Custom"
 msgstr "사용자 정의"
 
-#: src/qml/SettingsDialog.qml:148 src/qml/settings/IconsPage.qml:170
+#: src/qml/SettingsDialog.qml:152 src/qml/settings/IconsPage.qml:170
 #: src/qml/settings/ZoomCurveEditor.qml:720
 #, kde-format
 msgid "Zoom-in duration"
 msgstr "확대 시간"
 
-#: src/qml/SettingsDialog.qml:149 src/qml/settings/IconsPage.qml:171
+#: src/qml/SettingsDialog.qml:153 src/qml/settings/IconsPage.qml:171
 #: src/qml/settings/ZoomCurveEditor.qml:782
 #, kde-format
 msgid "Zoom-out duration"
 msgstr "축소 시간"
 
-#: src/qml/SettingsDialog.qml:149 src/qml/settings/IconsPage.qml:172
+#: src/qml/SettingsDialog.qml:153 src/qml/settings/IconsPage.qml:172
 #: src/qml/settings/ZoomCurveEditor.qml:763
 #, kde-format
 msgid "Follow delay"
 msgstr "따라가기 지연"
 
-#: src/qml/SettingsDialog.qml:149
+#: src/qml/SettingsDialog.qml:153
 #, kde-format
 msgctxt "search keywords"
 msgid ""
@@ -1670,189 +1871,189 @@ msgstr ""
 "속도, 빠르게, 느리게, 가속, 이징, 곡선, 미끄러짐, 부드럽게, 포인터 따라가기, "
 "지연, 잔상"
 
-#: src/qml/SettingsDialog.qml:154 src/qml/settings/LayoutPage.qml:14
+#: src/qml/SettingsDialog.qml:158 src/qml/settings/LayoutPage.qml:14
 #, kde-format
 msgctxt "@title page of settings, noun"
 msgid "Position"
 msgstr "위치"
 
-#: src/qml/SettingsDialog.qml:159 src/qml/SettingsDialog.qml:280
+#: src/qml/SettingsDialog.qml:163 src/qml/SettingsDialog.qml:284
 #: src/qml/settings/BehaviorPage.qml:2233 src/qml/settings/LayoutPage.qml:143
 #: src/qml/settings/LayoutPage.qml:1199
 #, kde-format
 msgid "Screen edge"
 msgstr "화면 가장자리"
 
-#: src/qml/SettingsDialog.qml:160 src/qml/settings/LayoutPage.qml:22
+#: src/qml/SettingsDialog.qml:164 src/qml/settings/LayoutPage.qml:22
 #, kde-format
 msgctxt "@option:radio screen edge"
 msgid "Top"
 msgstr "위쪽"
 
-#: src/qml/SettingsDialog.qml:160 src/qml/settings/LayoutPage.qml:23
+#: src/qml/SettingsDialog.qml:164 src/qml/settings/LayoutPage.qml:23
 #, kde-format
 msgctxt "@option:radio screen edge"
 msgid "Bottom"
 msgstr "아래쪽"
 
-#: src/qml/SettingsDialog.qml:160 src/qml/settings/LayoutPage.qml:24
+#: src/qml/SettingsDialog.qml:164 src/qml/settings/LayoutPage.qml:24
 #, kde-format
 msgctxt "@option:radio screen edge"
 msgid "Left"
 msgstr "왼쪽"
 
-#: src/qml/SettingsDialog.qml:160 src/qml/settings/LayoutPage.qml:25
+#: src/qml/SettingsDialog.qml:164 src/qml/settings/LayoutPage.qml:25
 #, kde-format
 msgctxt "@option:radio screen edge"
 msgid "Right"
 msgstr "오른쪽"
 
-#: src/qml/SettingsDialog.qml:161
+#: src/qml/SettingsDialog.qml:165
 #, kde-format
 msgctxt "search keywords"
 msgid "side, location, place, move, orientation, vertical, horizontal"
 msgstr "방향, 위치, 자리, 이동, 옮기기, 세로, 가로"
 
-#: src/qml/SettingsDialog.qml:162 src/qml/settings/LayoutPage.qml:979
+#: src/qml/SettingsDialog.qml:166 src/qml/settings/LayoutPage.qml:979
 #: src/qml/settings/LayoutPage.qml:1027
 #, kde-format
 msgctxt "@label the dock keeps a gap to the screen edge"
 msgid "Floating"
 msgstr "떠다님"
 
-#: src/qml/SettingsDialog.qml:162
+#: src/qml/SettingsDialog.qml:166
 #, kde-format
 msgctxt "search keywords"
 msgid "attached, detached, lift, hover"
 msgstr "붙이기, 떼기, 분리, 띄우기, 떠 있는, 플로팅"
 
-#: src/qml/SettingsDialog.qml:163 src/qml/settings/LayoutPage.qml:55
+#: src/qml/SettingsDialog.qml:167 src/qml/settings/LayoutPage.qml:55
 #: src/qml/settings/LayoutPage.qml:884
 #, kde-format
 msgid "Floating margin"
 msgstr "띄우는 간격"
 
-#: src/qml/SettingsDialog.qml:163
+#: src/qml/SettingsDialog.qml:167
 #, kde-format
 msgctxt "search keywords"
 msgid "gap, distance, offset, lift"
 msgstr "간격, 거리, 오프셋, 띄우기, 여백"
 
-#: src/qml/SettingsDialog.qml:164 src/qml/settings/LayoutPage.qml:1187
+#: src/qml/SettingsDialog.qml:168 src/qml/settings/LayoutPage.qml:1187
 #: src/qml/settings/LayoutPage.qml:1193
 #, kde-format
 msgid "Measure gap from"
 msgstr "간격 기준"
 
-#: src/qml/SettingsDialog.qml:165 src/qml/settings/LayoutPage.qml:1203
+#: src/qml/SettingsDialog.qml:169 src/qml/settings/LayoutPage.qml:1203
 #, kde-format
 msgid "Ignores panels"
 msgstr "패널 무시"
 
-#: src/qml/SettingsDialog.qml:165 src/qml/settings/LayoutPage.qml:1203
+#: src/qml/SettingsDialog.qml:169 src/qml/settings/LayoutPage.qml:1203
 #, kde-format
 msgid "Shares the edge with panels"
 msgstr "패널과 가장자리를 함께 사용"
 
-#: src/qml/SettingsDialog.qml:165 src/qml/settings/LayoutPage.qml:1222
+#: src/qml/SettingsDialog.qml:169 src/qml/settings/LayoutPage.qml:1222
 #, kde-format
 msgid "Keeps clear of an always-visible panel"
 msgstr "항상 표시되는 패널을 피함"
 
-#: src/qml/SettingsDialog.qml:166
+#: src/qml/SettingsDialog.qml:170
 #, kde-format
 msgctxt "search keywords"
 msgid "taskbar, margin"
 msgstr "작업 표시줄, 여백"
 
-#: src/qml/SettingsDialog.qml:171 src/qml/settings/PanelStylePage.qml:15
+#: src/qml/SettingsDialog.qml:175 src/qml/settings/PanelStylePage.qml:15
 #, kde-format
 msgctxt "@title page of settings, noun"
 msgid "Look"
 msgstr "모양"
 
-#: src/qml/SettingsDialog.qml:176 src/qml/settings/PanelStylePage.qml:601
+#: src/qml/SettingsDialog.qml:180 src/qml/settings/PanelStylePage.qml:601
 #, kde-format
 msgctxt "@title:group background of the dock"
 msgid "Material"
 msgstr "재질"
 
-#: src/qml/SettingsDialog.qml:176 src/qml/settings/PanelStylePage.qml:44
+#: src/qml/SettingsDialog.qml:180 src/qml/settings/PanelStylePage.qml:44
 #: src/qml/settings/PanelStylePage.qml:605
 #, kde-format
 msgctxt "@title:group background of the dock"
 msgid "Style"
 msgstr "스타일"
 
-#: src/qml/SettingsDialog.qml:177 src/qml/settings/PanelStylePage.qml:610
+#: src/qml/SettingsDialog.qml:181 src/qml/settings/PanelStylePage.qml:610
 #, kde-format
 msgctxt "@option:radio material of the dock"
 msgid "Match Plasma"
 msgstr "Plasma에 맞춤"
 
-#: src/qml/SettingsDialog.qml:177
+#: src/qml/SettingsDialog.qml:181
 #, kde-format
 msgid "Smooth blur, like the Plasma panel"
 msgstr "Plasma 패널처럼 매끄러운 흐림"
 
-#: src/qml/SettingsDialog.qml:177 src/qml/settings/PanelStylePage.qml:615
+#: src/qml/SettingsDialog.qml:181 src/qml/settings/PanelStylePage.qml:615
 #, kde-format
 msgctxt "@option:radio material of the dock"
 msgid "Transparent"
 msgstr "투명"
 
-#: src/qml/SettingsDialog.qml:177 src/qml/settings/PanelStylePage.qml:616
+#: src/qml/SettingsDialog.qml:181 src/qml/settings/PanelStylePage.qml:616
 #, kde-format
 msgid "Only the icons"
 msgstr "아이콘만 표시"
 
-#: src/qml/SettingsDialog.qml:178 src/qml/settings/PanelStylePage.qml:620
+#: src/qml/SettingsDialog.qml:182 src/qml/settings/PanelStylePage.qml:620
 #, kde-format
 msgctxt "@option:radio material of the dock"
 msgid "Tinted"
 msgstr "틴트"
 
-#: src/qml/SettingsDialog.qml:178 src/qml/settings/PanelStylePage.qml:621
+#: src/qml/SettingsDialog.qml:182 src/qml/settings/PanelStylePage.qml:621
 #, kde-format
 msgid "Colored glass without blur"
 msgstr "흐림 없는 색유리"
 
-#: src/qml/SettingsDialog.qml:178 src/qml/SettingsDialog.qml:183
+#: src/qml/SettingsDialog.qml:182 src/qml/SettingsDialog.qml:187
 #: src/qml/settings/PanelStylePage.qml:625
 #, kde-format
 msgctxt "@option:radio material of the dock"
 msgid "Acrylic"
 msgstr "아크릴"
 
-#: src/qml/SettingsDialog.qml:178
+#: src/qml/SettingsDialog.qml:182
 #, kde-format
 msgid "Blur with a fine grain"
 msgstr "고운 입자가 섞인 흐림"
 
-#: src/qml/SettingsDialog.qml:179 src/qml/SettingsDialog.qml:185
+#: src/qml/SettingsDialog.qml:183 src/qml/SettingsDialog.qml:189
 #: src/qml/settings/PanelStylePage.qml:630
 #, kde-format
 msgid "Liquid Glass"
 msgstr "Liquid Glass"
 
-#: src/qml/SettingsDialog.qml:179 src/qml/settings/PanelStylePage.qml:632
+#: src/qml/SettingsDialog.qml:183 src/qml/settings/PanelStylePage.qml:632
 #, kde-format
 msgid "Bends what is behind"
 msgstr "뒤쪽 화면이 휘어 보임"
 
-#: src/qml/SettingsDialog.qml:180
+#: src/qml/SettingsDialog.qml:184
 #, kde-format
 msgctxt "search keywords"
 msgid "panel style, background, theme, translucent, frosted, appearance"
 msgstr "패널 스타일, 배경, 테마, 반투명, 뿌연 유리, 겉모습, 외관"
 
-#: src/qml/SettingsDialog.qml:181
+#: src/qml/SettingsDialog.qml:185
 #, kde-format
 msgctxt "search keywords"
 msgid "refraction, refract, lens, macOS"
 msgstr "굴절, 렌즈, 리퀴드 글래스, macos, 맥"
 
-#: src/qml/SettingsDialog.qml:182 src/qml/settings/PanelStylePage.qml:29
+#: src/qml/SettingsDialog.qml:186 src/qml/settings/PanelStylePage.qml:29
 #: src/qml/settings/PanelStylePage.qml:49
 #: src/qml/settings/PanelStylePage.qml:658
 #, kde-format
@@ -1860,13 +2061,13 @@ msgctxt "@label strength of the blur, noun"
 msgid "Blur"
 msgstr "흐림"
 
-#: src/qml/SettingsDialog.qml:183
+#: src/qml/SettingsDialog.qml:187
 #, kde-format
 msgctxt "search keywords"
 msgid "blur, frost, frosted, clear, sharp, see-through, glass"
 msgstr "흐림, 블러, 서리, 뿌옇게, 선명, 또렷하게, 비침, 유리"
 
-#: src/qml/SettingsDialog.qml:184 src/qml/settings/PanelStylePage.qml:32
+#: src/qml/SettingsDialog.qml:188 src/qml/settings/PanelStylePage.qml:32
 #: src/qml/settings/PanelStylePage.qml:50
 #: src/qml/settings/PanelStylePage.qml:647
 #, kde-format
@@ -1874,48 +2075,48 @@ msgctxt "@label how much the glass scatters light"
 msgid "Diffusion"
 msgstr "확산"
 
-#: src/qml/SettingsDialog.qml:185
+#: src/qml/SettingsDialog.qml:189
 #, kde-format
 msgctxt "search keywords"
 msgid "blur, diffuse, frost, frosted, clear, glass"
 msgstr "흐림, 블러, 확산, 서리, 뿌옇게, 투명, 유리"
 
-#: src/qml/SettingsDialog.qml:186 src/qml/settings/PanelStylePage.qml:25
+#: src/qml/SettingsDialog.qml:190 src/qml/settings/PanelStylePage.qml:25
 #: src/qml/settings/PanelStylePage.qml:313
 #, kde-format
 msgid "Corner radius"
 msgstr "모서리 반지름"
 
-#: src/qml/SettingsDialog.qml:186
+#: src/qml/SettingsDialog.qml:190
 #, kde-format
 msgctxt "search keywords"
 msgid "rounded, round, square, shape"
 msgstr "둥근 모서리, 둥글게, 각지게, 사각형, 모양"
 
-#: src/qml/SettingsDialog.qml:187 src/qml/settings/PanelStylePage.qml:907
+#: src/qml/SettingsDialog.qml:191 src/qml/settings/PanelStylePage.qml:907
 #, kde-format
 msgid "Corner shape"
 msgstr "모서리 모양"
 
-#: src/qml/SettingsDialog.qml:188 src/qml/settings/PanelStylePage.qml:912
+#: src/qml/SettingsDialog.qml:192 src/qml/settings/PanelStylePage.qml:912
 #, kde-format
 msgctxt "@option:radio corner shape"
 msgid "Round"
 msgstr "둥글게"
 
-#: src/qml/SettingsDialog.qml:188 src/qml/settings/PanelStylePage.qml:917
+#: src/qml/SettingsDialog.qml:192 src/qml/settings/PanelStylePage.qml:917
 #, kde-format
 msgctxt "@option:radio corner shape"
 msgid "Smooth"
 msgstr "매끄럽게"
 
-#: src/qml/SettingsDialog.qml:189
+#: src/qml/SettingsDialog.qml:193
 #, kde-format
 msgctxt "search keywords"
 msgid "rounded, circle, curve, continuous, squircle, macOS"
 msgstr "둥근, 원, 곡선, 연속, 스쿼클, macos, 맥"
 
-#: src/qml/SettingsDialog.qml:190 src/qml/settings/PanelStylePage.qml:27
+#: src/qml/SettingsDialog.qml:194 src/qml/settings/PanelStylePage.qml:27
 #: src/qml/settings/PanelStylePage.qml:48
 #: src/qml/settings/PanelStylePage.qml:674
 #: src/qml/settings/PanelStylePage.qml:681
@@ -1923,87 +2124,87 @@ msgstr "둥근, 원, 곡선, 연속, 스쿼클, macos, 맥"
 msgid "Opacity"
 msgstr "불투명도"
 
-#: src/qml/SettingsDialog.qml:191
+#: src/qml/SettingsDialog.qml:195
 #, kde-format
 msgctxt "search keywords"
 msgid ""
 "transparent, transparency, translucent, see-through, alpha, solid, clear"
 msgstr "투명, 투명도, 반투명, 비침, 알파, 불투명"
 
-#: src/qml/SettingsDialog.qml:192 src/qml/settings/PanelStylePage.qml:57
+#: src/qml/SettingsDialog.qml:196 src/qml/settings/PanelStylePage.qml:57
 #: src/qml/settings/PanelStylePage.qml:717
 #: src/qml/settings/PanelStylePage.qml:723
 #, kde-format
 msgid "Panel color"
 msgstr "패널 색상"
 
-#: src/qml/SettingsDialog.qml:193 src/qml/settings/PanelStylePage.qml:723
+#: src/qml/SettingsDialog.qml:197 src/qml/settings/PanelStylePage.qml:723
 #, kde-format
 msgid "Tint color"
 msgstr "틴트 색상"
 
-#: src/qml/SettingsDialog.qml:193
+#: src/qml/SettingsDialog.qml:197
 #, kde-format
 msgid "Use system color"
 msgstr "시스템 색상 사용"
 
-#: src/qml/SettingsDialog.qml:193 src/qml/SettingsDialog.qml:250
+#: src/qml/SettingsDialog.qml:197 src/qml/SettingsDialog.qml:254
 #, kde-format
 msgid "Use accent color"
 msgstr "강조 색상 사용"
 
-#: src/qml/SettingsDialog.qml:193
+#: src/qml/SettingsDialog.qml:197
 #, kde-format
 msgctxt "search keywords"
 msgid "system, accent, colour, background, dark, light"
 msgstr "시스템, 강조, 색, 색깔, 배경, 어둡게, 밝게"
 
-#: src/qml/SettingsDialog.qml:194 src/qml/settings/PanelStylePage.qml:813
+#: src/qml/SettingsDialog.qml:198 src/qml/settings/PanelStylePage.qml:813
 #, kde-format
 msgctxt "@title:group outline of the dock, noun"
 msgid "Border"
 msgstr "테두리"
 
-#: src/qml/SettingsDialog.qml:194 src/qml/settings/PanelStylePage.qml:46
+#: src/qml/SettingsDialog.qml:198 src/qml/settings/PanelStylePage.qml:46
 #: src/qml/settings/PanelStylePage.qml:51
 #: src/qml/settings/PanelStylePage.qml:818
 #, kde-format
 msgid "Panel border"
 msgstr "패널 테두리"
 
-#: src/qml/SettingsDialog.qml:195 src/qml/settings/PanelStylePage.qml:828
+#: src/qml/SettingsDialog.qml:199 src/qml/settings/PanelStylePage.qml:828
 #, kde-format
 msgctxt "@option:radio panel border"
 msgid "Outline"
 msgstr "외곽선"
 
-#: src/qml/SettingsDialog.qml:195
+#: src/qml/SettingsDialog.qml:199
 #, kde-format
 msgctxt "search keywords"
 msgid "frame, line, stroke, edge, contour"
 msgstr "틀, 선, 외곽선, 가장자리, 윤곽"
 
-#: src/qml/SettingsDialog.qml:196 src/qml/settings/PanelStylePage.qml:35
+#: src/qml/SettingsDialog.qml:200 src/qml/settings/PanelStylePage.qml:35
 #: src/qml/settings/PanelStylePage.qml:52
 #: src/qml/settings/PanelStylePage.qml:367
 #, kde-format
 msgid "Border width"
 msgstr "테두리 두께"
 
-#: src/qml/SettingsDialog.qml:196
+#: src/qml/SettingsDialog.qml:200
 #, kde-format
 msgctxt "search keywords"
 msgid "outline, stroke, thickness, thick, thin, frame"
 msgstr "윤곽선, 외곽선, 선, 두께, 굵게, 가늘게, 틀"
 
-#: src/qml/SettingsDialog.qml:197 src/qml/settings/PanelStylePage.qml:53
+#: src/qml/SettingsDialog.qml:201 src/qml/settings/PanelStylePage.qml:53
 #: src/qml/settings/PanelStylePage.qml:840
 #: src/qml/settings/PanelStylePage.qml:846
 #, kde-format
 msgid "Border color"
 msgstr "테두리 색상"
 
-#: src/qml/SettingsDialog.qml:198
+#: src/qml/SettingsDialog.qml:202
 #, kde-format
 msgctxt "search keywords"
 msgid ""
@@ -2011,619 +2212,619 @@ msgid ""
 "frame"
 msgstr "윤곽선, 외곽선, 색, 강조, 시스템, 머리글, 사용자 정의, 투명, 알파, 틀"
 
-#: src/qml/SettingsDialog.qml:199 src/qml/settings/PanelStylePage.qml:37
+#: src/qml/SettingsDialog.qml:203 src/qml/settings/PanelStylePage.qml:37
 #: src/qml/settings/PanelStylePage.qml:1061
 #, kde-format
 msgid "Active window icon opacity"
 msgstr "활성 창 아이콘 불투명도"
 
-#: src/qml/SettingsDialog.qml:200 src/qml/SettingsDialog.qml:202
-#: src/qml/SettingsDialog.qml:204 src/qml/settings/PanelStylePage.qml:1052
+#: src/qml/SettingsDialog.qml:204 src/qml/SettingsDialog.qml:206
+#: src/qml/SettingsDialog.qml:208 src/qml/settings/PanelStylePage.qml:1052
 #, kde-format
 msgctxt "@label how strongly the icons are drawn"
 msgid "Icon presence"
 msgstr "아이콘 진하기"
 
-#: src/qml/SettingsDialog.qml:200 src/qml/SettingsDialog.qml:204
+#: src/qml/SettingsDialog.qml:204 src/qml/SettingsDialog.qml:208
 #, kde-format
 msgctxt "search keywords"
 msgid "transparent, transparency, fade, dim"
 msgstr "투명, 투명도, 흐리게, 어둡게"
 
-#: src/qml/SettingsDialog.qml:201 src/qml/settings/PanelStylePage.qml:38
+#: src/qml/SettingsDialog.qml:205 src/qml/settings/PanelStylePage.qml:38
 #: src/qml/settings/PanelStylePage.qml:1069
 #, kde-format
 msgid "Inactive window and launcher icon opacity"
 msgstr "비활성 창과 실행기 아이콘 불투명도"
 
-#: src/qml/SettingsDialog.qml:202
+#: src/qml/SettingsDialog.qml:206
 #, kde-format
 msgctxt "search keywords"
 msgid "transparent, transparency, fade, dim, background"
 msgstr "투명, 투명도, 흐리게, 어둡게, 백그라운드"
 
-#: src/qml/SettingsDialog.qml:203 src/qml/settings/PanelStylePage.qml:39
+#: src/qml/SettingsDialog.qml:207 src/qml/settings/PanelStylePage.qml:39
 #: src/qml/settings/PanelStylePage.qml:1077
 #, kde-format
 msgid "Minimized window icon opacity"
 msgstr "최소화된 창 아이콘 불투명도"
 
-#: src/qml/SettingsDialog.qml:205 src/qml/SettingsDialog.qml:208
+#: src/qml/SettingsDialog.qml:209 src/qml/SettingsDialog.qml:212
 #: src/qml/settings/PanelStylePage.qml:1151
 #, kde-format
 msgctxt "@label how the icon fills its place, noun"
 msgid "Icon fit"
 msgstr "아이콘 맞춤"
 
-#: src/qml/SettingsDialog.qml:205 src/qml/settings/PanelStylePage.qml:1234
+#: src/qml/SettingsDialog.qml:209 src/qml/settings/PanelStylePage.qml:1234
 #, kde-format
 msgid "Icon size normalization"
 msgstr "아이콘 크기 통일"
 
-#: src/qml/SettingsDialog.qml:206 src/qml/settings/PanelStylePage.qml:1239
+#: src/qml/SettingsDialog.qml:210 src/qml/settings/PanelStylePage.qml:1239
 #, kde-format
 msgctxt "@option:radio icon sizes"
 msgid "As shipped"
 msgstr "원본대로"
 
-#: src/qml/SettingsDialog.qml:206 src/qml/settings/PanelStylePage.qml:1244
+#: src/qml/SettingsDialog.qml:210 src/qml/settings/PanelStylePage.qml:1244
 #, kde-format
 msgctxt "@option:radio icon sizes"
 msgid "Evened out"
 msgstr "고르게"
 
-#: src/qml/SettingsDialog.qml:207 src/qml/settings/PanelStylePage.qml:1240
+#: src/qml/SettingsDialog.qml:211 src/qml/settings/PanelStylePage.qml:1240
 #, kde-format
 msgid "Keeps built-in margins"
 msgstr "아이콘 자체 여백 유지"
 
-#: src/qml/SettingsDialog.qml:207 src/qml/settings/PanelStylePage.qml:1245
+#: src/qml/SettingsDialog.qml:211 src/qml/settings/PanelStylePage.qml:1245
 #, kde-format
 msgid "Removes built-in margins"
 msgstr "아이콘 자체 여백 제거"
 
-#: src/qml/SettingsDialog.qml:207
+#: src/qml/SettingsDialog.qml:211
 #, kde-format
 msgctxt "search keywords"
 msgid "normalize, padding, uneven"
 msgstr "정규화, 균일, 여백, 들쭉날쭉"
 
-#: src/qml/SettingsDialog.qml:208 src/qml/settings/PanelStylePage.qml:40
+#: src/qml/SettingsDialog.qml:212 src/qml/settings/PanelStylePage.qml:40
 #: src/qml/settings/PanelStylePage.qml:1197
 #: src/qml/settings/PanelStylePage.qml:1219
 #, kde-format
 msgid "Icon scale"
 msgstr "아이콘 비율"
 
-#: src/qml/SettingsDialog.qml:208
+#: src/qml/SettingsDialog.qml:212
 #, kde-format
 msgctxt "search keywords"
 msgid "size, padding, margin"
 msgstr "크기, 여백, 안쪽 여백, 배율"
 
-#: src/qml/SettingsDialog.qml:213 src/qml/settings/ShadowPage.qml:13
+#: src/qml/SettingsDialog.qml:217 src/qml/settings/ShadowPage.qml:13
 #, kde-format
 msgid "Light & Shadow"
 msgstr "조명 및 그림자"
 
-#: src/qml/SettingsDialog.qml:218 src/qml/settings/ShadowPage.qml:39
+#: src/qml/SettingsDialog.qml:222 src/qml/settings/ShadowPage.qml:39
 #, kde-format
 msgid "Enable shadow"
 msgstr "그림자 사용"
 
-#: src/qml/SettingsDialog.qml:218
+#: src/qml/SettingsDialog.qml:222
 #, kde-format
 msgctxt "search keywords"
 msgid "drop shadow, turn on, turn off"
 msgstr "그림자, 켜기, 끄기"
 
-#: src/qml/SettingsDialog.qml:219 src/qml/settings/ShadowScene3D.qml:1860
+#: src/qml/SettingsDialog.qml:223 src/qml/settings/ShadowScene3D.qml:1860
 #, kde-format
 msgid "Light position"
 msgstr "조명 위치"
 
-#: src/qml/SettingsDialog.qml:220 src/qml/settings/ShadowPage.qml:26
+#: src/qml/SettingsDialog.qml:224 src/qml/settings/ShadowPage.qml:26
 #: src/qml/settings/ShadowScene3D.qml:1867
 #, kde-format
 msgid "Light X"
 msgstr "조명 X"
 
-#: src/qml/SettingsDialog.qml:220 src/qml/settings/ShadowPage.qml:27
+#: src/qml/SettingsDialog.qml:224 src/qml/settings/ShadowPage.qml:27
 #: src/qml/settings/ShadowScene3D.qml:1888
 #, kde-format
 msgid "Light Y"
 msgstr "조명 Y"
 
-#: src/qml/SettingsDialog.qml:220
+#: src/qml/SettingsDialog.qml:224
 #, kde-format
 msgctxt "search keywords"
 msgid "lamp, sun, direction, angle"
 msgstr "전등, 램프, 태양, 해, 빛, 방향, 각도"
 
-#: src/qml/SettingsDialog.qml:221 src/qml/settings/ShadowPage.qml:28
+#: src/qml/SettingsDialog.qml:225 src/qml/settings/ShadowPage.qml:28
 #: src/qml/settings/ShadowScene3D.qml:1904
 #, kde-format
 msgid "Light height"
 msgstr "조명 높이"
 
-#: src/qml/SettingsDialog.qml:221
+#: src/qml/SettingsDialog.qml:225
 #, kde-format
 msgctxt "search keywords"
 msgid "lamp, sun, distance"
 msgstr "전등, 램프, 태양, 해, 빛, 거리"
 
-#: src/qml/SettingsDialog.qml:222 src/qml/settings/ShadowPage.qml:29
+#: src/qml/SettingsDialog.qml:226 src/qml/settings/ShadowPage.qml:29
 #: src/qml/settings/ShadowScene3D.qml:1918
 #, kde-format
 msgid "Light radius"
 msgstr "조명 반지름"
 
-#: src/qml/SettingsDialog.qml:222
+#: src/qml/SettingsDialog.qml:226
 #, kde-format
 msgctxt "search keywords"
 msgid "lamp, soft, softness, blur, sharp"
 msgstr "전등, 램프, 부드럽게, 부드러움, 흐림, 선명"
 
-#: src/qml/SettingsDialog.qml:223 src/qml/settings/ShadowPage.qml:30
+#: src/qml/SettingsDialog.qml:227 src/qml/settings/ShadowPage.qml:30
 #: src/qml/settings/ShadowScene3D.qml:1934
 #, kde-format
 msgid "Panel elevation"
 msgstr "패널 띄움 높이"
 
-#: src/qml/SettingsDialog.qml:223
+#: src/qml/SettingsDialog.qml:227
 #, kde-format
 msgctxt "search keywords"
 msgid "lift, depth, height, raise"
 msgstr "띄우기, 깊이, 높이, 올리기"
 
-#: src/qml/SettingsDialog.qml:224 src/qml/settings/ShadowPage.qml:32
+#: src/qml/SettingsDialog.qml:228 src/qml/settings/ShadowPage.qml:32
 #: src/qml/settings/ShadowScene3D.qml:1949
 #, kde-format
 msgid "Icon elevation"
 msgstr "아이콘 띄움 높이"
 
-#: src/qml/SettingsDialog.qml:224
+#: src/qml/SettingsDialog.qml:228
 #, kde-format
 msgid "Icon shadow"
 msgstr "아이콘 그림자"
 
-#: src/qml/SettingsDialog.qml:224
+#: src/qml/SettingsDialog.qml:228
 #, kde-format
 msgctxt "search keywords"
 msgid "icon drop shadow, lift, depth, height, raise"
 msgstr "아이콘 그림자, 띄우기, 깊이, 높이, 올리기"
 
-#: src/qml/SettingsDialog.qml:225 src/qml/settings/ShadowPage.qml:33
+#: src/qml/SettingsDialog.qml:229 src/qml/settings/ShadowPage.qml:33
 #: src/qml/settings/ShadowPage.qml:127 src/qml/settings/ShadowScene3D.qml:1963
 #, kde-format
 msgid "Shadow intensity"
 msgstr "그림자 세기"
 
-#: src/qml/SettingsDialog.qml:226 src/qml/settings/ShadowPage.qml:123
+#: src/qml/SettingsDialog.qml:230 src/qml/settings/ShadowPage.qml:123
 #, kde-format
 msgctxt "@title:group strength of the shadow, noun"
 msgid "Strength"
 msgstr "세기"
 
-#: src/qml/SettingsDialog.qml:226
+#: src/qml/SettingsDialog.qml:230
 #, kde-format
 msgctxt "search keywords"
 msgid "dark, faint, opacity, strong"
 msgstr "진하게, 연하게, 불투명도, 강하게, 강도"
 
-#: src/qml/SettingsDialog.qml:227 src/qml/settings/ShadowPage.qml:287
+#: src/qml/SettingsDialog.qml:231 src/qml/settings/ShadowPage.qml:287
 #: src/qml/settings/ShadowPage.qml:290
 #, kde-format
 msgid "Light mood"
 msgstr "조명 분위기"
 
-#: src/qml/SettingsDialog.qml:228 src/qml/settings/ShadowPage.qml:296
+#: src/qml/SettingsDialog.qml:232 src/qml/settings/ShadowPage.qml:296
 #, kde-format
 msgctxt "@option:radio light mood"
 msgid "Noon"
 msgstr "정오"
 
-#: src/qml/SettingsDialog.qml:228 src/qml/settings/ShadowPage.qml:306
+#: src/qml/SettingsDialog.qml:232 src/qml/settings/ShadowPage.qml:306
 #, kde-format
 msgctxt "@option:radio light mood"
 msgid "Morning"
 msgstr "아침"
 
-#: src/qml/SettingsDialog.qml:228 src/qml/settings/ShadowPage.qml:316
+#: src/qml/SettingsDialog.qml:232 src/qml/settings/ShadowPage.qml:316
 #, kde-format
 msgctxt "@option:radio light mood"
 msgid "Evening"
 msgstr "저녁"
 
-#: src/qml/SettingsDialog.qml:228 src/qml/settings/ShadowPage.qml:326
+#: src/qml/SettingsDialog.qml:232 src/qml/settings/ShadowPage.qml:326
 #, kde-format
 msgctxt "@option:radio light mood"
 msgid "Studio"
 msgstr "스튜디오"
 
-#: src/qml/SettingsDialog.qml:228 src/qml/settings/ShadowPage.qml:336
+#: src/qml/SettingsDialog.qml:232 src/qml/settings/ShadowPage.qml:336
 #, kde-format
 msgctxt "@option:radio light mood"
 msgid "Night"
 msgstr "밤"
 
-#: src/qml/SettingsDialog.qml:228
+#: src/qml/SettingsDialog.qml:232
 #, kde-format
 msgctxt "search keywords"
 msgid "preset, lamp"
 msgstr "프리셋, 사전 설정, 전등, 램프"
 
-#: src/qml/SettingsDialog.qml:229 src/qml/settings/ShadowPage.qml:354
+#: src/qml/SettingsDialog.qml:233 src/qml/settings/ShadowPage.qml:354
 #: src/qml/settings/ShadowPage.qml:357
 #, kde-format
 msgid "Shadow color"
 msgstr "그림자 색상"
 
-#: src/qml/SettingsDialog.qml:229
+#: src/qml/SettingsDialog.qml:233
 #, kde-format
 msgctxt "search keywords"
 msgid "colour, tint"
 msgstr "색, 색깔, 색조"
 
-#: src/qml/SettingsDialog.qml:234 src/qml/settings/AnimationsPage.qml:16
+#: src/qml/SettingsDialog.qml:238 src/qml/settings/AnimationsPage.qml:16
 #, kde-format
 msgid "Attention & Badges"
 msgstr "주의 요청 및 배지"
 
-#: src/qml/SettingsDialog.qml:239 src/qml/settings/AnimationsPage.qml:643
+#: src/qml/SettingsDialog.qml:243 src/qml/settings/AnimationsPage.qml:643
 #, kde-format
 msgid "Attention animation"
 msgstr "주의 요청 애니메이션"
 
-#: src/qml/SettingsDialog.qml:240 src/qml/settings/AnimationsPage.qml:648
+#: src/qml/SettingsDialog.qml:244 src/qml/settings/AnimationsPage.qml:648
 #, kde-format
 msgctxt "@option:radio attention animation, noun"
 msgid "None"
 msgstr "없음"
 
-#: src/qml/SettingsDialog.qml:240 src/qml/settings/AnimationsPage.qml:649
+#: src/qml/SettingsDialog.qml:244 src/qml/settings/AnimationsPage.qml:649
 #, kde-format
 msgctxt "@option:radio attention animation, noun"
 msgid "Bounce"
 msgstr "튀어 오름"
 
-#: src/qml/SettingsDialog.qml:240 src/qml/settings/AnimationsPage.qml:650
+#: src/qml/SettingsDialog.qml:244 src/qml/settings/AnimationsPage.qml:650
 #, kde-format
 msgctxt "@option:radio attention animation, noun"
 msgid "Wiggle"
 msgstr "흔들림"
 
-#: src/qml/SettingsDialog.qml:240 src/qml/settings/AnimationsPage.qml:651
+#: src/qml/SettingsDialog.qml:244 src/qml/settings/AnimationsPage.qml:651
 #, kde-format
 msgctxt "@option:radio attention animation, noun"
 msgid "Pulse"
 msgstr "두근거림"
 
-#: src/qml/SettingsDialog.qml:240 src/qml/settings/AnimationsPage.qml:652
+#: src/qml/SettingsDialog.qml:244 src/qml/settings/AnimationsPage.qml:652
 #, kde-format
 msgctxt "@option:radio attention animation, noun"
 msgid "Glow"
 msgstr "빛남"
 
-#: src/qml/SettingsDialog.qml:240 src/qml/settings/AnimationsPage.qml:655
+#: src/qml/SettingsDialog.qml:244 src/qml/settings/AnimationsPage.qml:655
 #, kde-format
 msgctxt "@option:radio attention animation, noun"
 msgid "Dot color"
 msgstr "점 색상"
 
-#: src/qml/SettingsDialog.qml:240 src/qml/settings/AnimationsPage.qml:659
+#: src/qml/SettingsDialog.qml:244 src/qml/settings/AnimationsPage.qml:659
 #, kde-format
 msgctxt "@option:radio attention animation, noun"
 msgid "Blink"
 msgstr "깜박임"
 
-#: src/qml/SettingsDialog.qml:241
+#: src/qml/SettingsDialog.qml:245
 #, kde-format
 msgctxt "search keywords"
 msgid "notifications, urgent, alert, shake, flash"
 msgstr "알림, 긴급, 경고, 흔들기, 깜빡임, 번쩍임"
 
-#: src/qml/SettingsDialog.qml:242 src/qml/settings/AnimationsPage.qml:23
+#: src/qml/SettingsDialog.qml:246 src/qml/settings/AnimationsPage.qml:23
 #: src/qml/settings/AnimationsPage.qml:680
 #, kde-format
 msgid "Attention duration"
 msgstr "주의 요청 지속 시간"
 
-#: src/qml/SettingsDialog.qml:243 src/qml/settings/AnimationsPage.qml:684
+#: src/qml/SettingsDialog.qml:247 src/qml/settings/AnimationsPage.qml:684
 #, kde-format
 msgctxt "@title:group moment when the attention animation ends"
 msgid "Dock calms down"
 msgstr "애니메이션 멈춤"
 
-#: src/qml/SettingsDialog.qml:243
+#: src/qml/SettingsDialog.qml:247
 #, kde-format
 msgctxt "search keywords"
 msgid "time, how long, notifications, seconds"
 msgstr "시간, 얼마나, 알림, 초"
 
-#: src/qml/SettingsDialog.qml:244 src/qml/settings/AnimationsPage.qml:619
+#: src/qml/SettingsDialog.qml:248 src/qml/settings/AnimationsPage.qml:619
 #: src/qml/settings/AnimationsPage.qml:623
 #, kde-format
 msgctxt "@title:group presets for the badges, noun"
 msgid "Looks"
 msgstr "배지 모양"
 
-#: src/qml/SettingsDialog.qml:245
+#: src/qml/SettingsDialog.qml:249
 #, kde-format
 msgctxt "@info search word, look of the badges"
 msgid "Numbers"
 msgstr "숫자"
 
-#: src/qml/SettingsDialog.qml:245
+#: src/qml/SettingsDialog.qml:249
 #, kde-format
 msgctxt "@info search word, look of the badges"
 msgid "Calm"
 msgstr "차분하게"
 
-#: src/qml/SettingsDialog.qml:245
+#: src/qml/SettingsDialog.qml:249
 #, kde-format
 msgctxt "@info search word, look of the badges"
 msgid "Large"
 msgstr "크게"
 
-#: src/qml/SettingsDialog.qml:245
+#: src/qml/SettingsDialog.qml:249
 #, kde-format
 msgctxt "search keywords"
 msgid "preset, badges, theme"
 msgstr "프리셋, 사전 설정, 배지, 뱃지, 테마"
 
-#: src/qml/SettingsDialog.qml:246 src/qml/settings/AnimationsPage.qml:48
+#: src/qml/SettingsDialog.qml:250 src/qml/settings/AnimationsPage.qml:48
 #, kde-format
 msgid "Notification badge"
 msgstr "알림 배지"
 
-#: src/qml/SettingsDialog.qml:247 src/qml/SettingsDialog.qml:253
-#: src/qml/SettingsDialog.qml:258 src/qml/settings/DecorationControls.qml:34
+#: src/qml/SettingsDialog.qml:251 src/qml/SettingsDialog.qml:257
+#: src/qml/SettingsDialog.qml:262 src/qml/settings/DecorationControls.qml:34
 #, kde-format
 msgctxt "@option:radio style of a badge"
 msgid "Number"
 msgstr "숫자"
 
-#: src/qml/SettingsDialog.qml:247 src/qml/settings/DecorationControls.qml:36
+#: src/qml/SettingsDialog.qml:251 src/qml/settings/DecorationControls.qml:36
 #, kde-format
 msgctxt "@option:radio style of a badge"
 msgid "Dot"
 msgstr "점"
 
-#: src/qml/SettingsDialog.qml:247 src/qml/SettingsDialog.qml:256
+#: src/qml/SettingsDialog.qml:251 src/qml/SettingsDialog.qml:260
 #: src/qml/settings/DecorationControls.qml:38
 #, kde-format
 msgctxt "@option:radio style of a badge"
 msgid "Only when urgent"
 msgstr "긴급할 때만"
 
-#: src/qml/SettingsDialog.qml:247
+#: src/qml/SettingsDialog.qml:251
 #, kde-format
 msgid "Badges"
 msgstr "배지"
 
-#: src/qml/SettingsDialog.qml:249
+#: src/qml/SettingsDialog.qml:253
 #, kde-format
 msgid "Badge display"
 msgstr "배지 표시"
 
-#: src/qml/SettingsDialog.qml:249
+#: src/qml/SettingsDialog.qml:253
 #, kde-format
 msgid "Badge position"
 msgstr "배지 위치"
 
-#: src/qml/SettingsDialog.qml:249
+#: src/qml/SettingsDialog.qml:253
 #, kde-format
 msgid "Badge color"
 msgstr "배지 색상"
 
-#: src/qml/SettingsDialog.qml:249
+#: src/qml/SettingsDialog.qml:253
 #, kde-format
 msgctxt "@info search word, a badge that is not shown"
 msgid "Off"
 msgstr "꺼짐"
 
-#: src/qml/SettingsDialog.qml:250
+#: src/qml/SettingsDialog.qml:254
 #, kde-format
 msgctxt "@info search word, color of a badge"
 msgid "Accent"
 msgstr "강조 색상"
 
-#: src/qml/SettingsDialog.qml:250
+#: src/qml/SettingsDialog.qml:254
 #, kde-format
 msgctxt "@info search word, place of a badge"
 msgid "Top-Right"
 msgstr "오른쪽 위"
 
-#: src/qml/SettingsDialog.qml:250
+#: src/qml/SettingsDialog.qml:254
 #, kde-format
 msgctxt "@info search word, place of a badge"
 msgid "Top-Left"
 msgstr "왼쪽 위"
 
-#: src/qml/SettingsDialog.qml:250
+#: src/qml/SettingsDialog.qml:254
 #, kde-format
 msgctxt "@info search word, place of a badge"
 msgid "Auto (edge-aware)"
 msgstr "자동(화면 가장자리에 맞춤)"
 
-#: src/qml/SettingsDialog.qml:251
+#: src/qml/SettingsDialog.qml:255
 #, kde-format
 msgctxt "search keywords"
 msgid "notifications, unread, count, counter"
 msgstr "알림, 읽지 않음, 안 읽음, 개수, 숫자"
 
-#: src/qml/SettingsDialog.qml:252 src/qml/settings/AnimationsPage.qml:50
+#: src/qml/SettingsDialog.qml:256 src/qml/settings/AnimationsPage.qml:50
 #, kde-format
 msgid "Open windows"
 msgstr "열린 창"
 
-#: src/qml/SettingsDialog.qml:253 src/qml/settings/DecorationControls.qml:32
+#: src/qml/SettingsDialog.qml:257 src/qml/settings/DecorationControls.qml:32
 #, kde-format
 msgctxt "@option:radio style of a badge"
 msgid "Dots"
 msgstr "점"
 
-#: src/qml/SettingsDialog.qml:253 src/qml/settings/DecorationControls.qml:32
+#: src/qml/SettingsDialog.qml:257 src/qml/settings/DecorationControls.qml:32
 #, kde-format
 msgid "One per window, up to three"
 msgstr "창마다 하나, 최대 세 개"
 
-#: src/qml/SettingsDialog.qml:253 src/qml/settings/DecorationControls.qml:35
+#: src/qml/SettingsDialog.qml:257 src/qml/settings/DecorationControls.qml:35
 #, kde-format
 msgid "Counts every window"
 msgstr "모든 창의 개수를 표시"
 
-#: src/qml/SettingsDialog.qml:254
+#: src/qml/SettingsDialog.qml:258
 #, kde-format
 msgctxt "search keywords"
 msgid "running indicator, dot, count, counter, window count"
 msgstr "실행 표시, 점, 개수, 숫자, 창 개수"
 
-#: src/qml/SettingsDialog.qml:255 src/qml/settings/AnimationsPage.qml:52
+#: src/qml/SettingsDialog.qml:259 src/qml/settings/AnimationsPage.qml:52
 #, kde-format
 msgid "Tray icon"
 msgstr "트레이 아이콘"
 
-#: src/qml/SettingsDialog.qml:256
+#: src/qml/SettingsDialog.qml:260
 #, kde-format
 msgctxt "search keywords"
 msgid "system tray, status, overlay"
 msgstr "시스템 트레이, 상태, 오버레이"
 
-#: src/qml/SettingsDialog.qml:257 src/qml/settings/AnimationsPage.qml:54
+#: src/qml/SettingsDialog.qml:261 src/qml/settings/AnimationsPage.qml:54
 #, kde-format
 msgid "Task progress"
 msgstr "작업 진행률"
 
-#: src/qml/SettingsDialog.qml:258 src/qml/settings/DecorationControls.qml:33
+#: src/qml/SettingsDialog.qml:262 src/qml/settings/DecorationControls.qml:33
 #, kde-format
 msgctxt "@option:radio style of a badge"
 msgid "Bar"
 msgstr "막대"
 
-#: src/qml/SettingsDialog.qml:258
+#: src/qml/SettingsDialog.qml:262
 #, kde-format
 msgctxt "search keywords"
 msgid "download, copy, percent"
 msgstr "다운로드, 복사, 퍼센트, 백분율"
 
-#: src/qml/SettingsDialog.qml:259 src/qml/settings/AnimationsPage.qml:56
+#: src/qml/SettingsDialog.qml:263 src/qml/settings/AnimationsPage.qml:56
 #, kde-format
 msgid "Speaker badge"
 msgstr "스피커 배지"
 
-#: src/qml/SettingsDialog.qml:260
+#: src/qml/SettingsDialog.qml:264
 #, kde-format
 msgctxt "search keywords"
 msgid "sound, audio, music, playing, volume, mute, indicator"
 msgstr "소리, 오디오, 음악, 재생 중, 음량, 볼륨, 음소거, 표시"
 
-#: src/qml/SettingsDialog.qml:265 src/qml/settings/BehaviorPage.qml:16
+#: src/qml/SettingsDialog.qml:269 src/qml/settings/BehaviorPage.qml:16
 #, kde-format
 msgctxt "@title page of settings, noun"
 msgid "Behavior"
 msgstr "동작"
 
-#: src/qml/SettingsDialog.qml:270 src/qml/settings/BehaviorPage.qml:32
+#: src/qml/SettingsDialog.qml:274 src/qml/settings/BehaviorPage.qml:32
 #: src/qml/settings/BehaviorPage.qml:2118
 #, kde-format
 msgid "Visibility"
 msgstr "표시 방식"
 
-#: src/qml/SettingsDialog.qml:270 src/qml/settings/BehaviorPage.qml:2121
+#: src/qml/SettingsDialog.qml:274 src/qml/settings/BehaviorPage.qml:2121
 #, kde-format
 msgid "Visibility mode"
 msgstr "표시 모드"
 
-#: src/qml/SettingsDialog.qml:271 src/qml/settings/BehaviorPage.qml:2126
+#: src/qml/SettingsDialog.qml:275 src/qml/settings/BehaviorPage.qml:2126
 #, kde-format
 msgctxt "@option:radio visibility"
 msgid "Always visible"
 msgstr "항상 표시"
 
-#: src/qml/SettingsDialog.qml:271 src/qml/settings/BehaviorPage.qml:2127
+#: src/qml/SettingsDialog.qml:275 src/qml/settings/BehaviorPage.qml:2127
 #, kde-format
 msgid "Stays on screen"
 msgstr "화면에 계속 표시됨"
 
-#: src/qml/SettingsDialog.qml:271 src/qml/settings/BehaviorPage.qml:2136
+#: src/qml/SettingsDialog.qml:275 src/qml/settings/BehaviorPage.qml:2136
 #, kde-format
 msgctxt "@option:radio visibility"
 msgid "Auto hide"
 msgstr "자동 숨기기"
 
-#: src/qml/SettingsDialog.qml:271 src/qml/settings/BehaviorPage.qml:2137
+#: src/qml/SettingsDialog.qml:275 src/qml/settings/BehaviorPage.qml:2137
 #, kde-format
 msgid "Shows at the screen edge"
 msgstr "화면 가장자리에서 나타남"
 
-#: src/qml/SettingsDialog.qml:272 src/qml/settings/BehaviorPage.qml:2146
+#: src/qml/SettingsDialog.qml:276 src/qml/settings/BehaviorPage.qml:2146
 #, kde-format
 msgctxt "@option:radio visibility: hides when a window covers it"
 msgid "Dodge windows"
 msgstr "창이 있을 때 숨기기"
 
-#: src/qml/SettingsDialog.qml:272 src/qml/settings/BehaviorPage.qml:2147
+#: src/qml/SettingsDialog.qml:276 src/qml/settings/BehaviorPage.qml:2147
 #, kde-format
 msgid "Hides under windows"
 msgstr "창에 가려지면 숨음"
 
-#: src/qml/SettingsDialog.qml:272
+#: src/qml/SettingsDialog.qml:276
 #, kde-format
 msgctxt "search keywords"
 msgid "autohide, hidden, disappear, show"
 msgstr "자동 숨김, 숨김, 사라짐, 보이기, 표시"
 
-#: src/qml/SettingsDialog.qml:273 src/qml/settings/BehaviorPage.qml:39
+#: src/qml/SettingsDialog.qml:277 src/qml/settings/BehaviorPage.qml:39
 #: src/qml/settings/BehaviorPage.qml:2158
 #, kde-format
 msgid "Reserve screen space"
 msgstr "화면 공간 확보"
 
-#: src/qml/SettingsDialog.qml:274 src/qml/settings/BehaviorPage.qml:2159
+#: src/qml/SettingsDialog.qml:278 src/qml/settings/BehaviorPage.qml:2159
 #, kde-format
 msgid "Maximized windows avoid the dock"
 msgstr "최대화한 창이 독을 가리지 않습니다"
 
-#: src/qml/SettingsDialog.qml:274
+#: src/qml/SettingsDialog.qml:278
 #, kde-format
 msgctxt "search keywords"
 msgid "maximize, strut, cover"
 msgstr "최대화, 예약 영역, 가리기, 덮기"
 
-#: src/qml/SettingsDialog.qml:275 src/qml/settings/BehaviorPage.qml:38
+#: src/qml/SettingsDialog.qml:279 src/qml/settings/BehaviorPage.qml:38
 #: src/qml/settings/BehaviorPage.qml:2166
 #, kde-format
 msgid "Only dodge active window"
 msgstr "활성 창이 가릴 때만 숨기기"
 
-#: src/qml/SettingsDialog.qml:276 src/qml/settings/BehaviorPage.qml:2167
+#: src/qml/SettingsDialog.qml:280 src/qml/settings/BehaviorPage.qml:2167
 #, kde-format
 msgid "When off, hides for any overlapping window"
 msgstr "끄면 어떤 창이든 독과 겹칠 때 숨깁니다"
 
-#: src/qml/SettingsDialog.qml:277 src/qml/settings/BehaviorPage.qml:35
+#: src/qml/SettingsDialog.qml:281 src/qml/settings/BehaviorPage.qml:35
 #: src/qml/settings/BehaviorPage.qml:84 src/qml/settings/BehaviorPage.qml:2182
 #, kde-format
 msgid "Show delay"
 msgstr "표시 지연"
 
-#: src/qml/SettingsDialog.qml:277 src/qml/SettingsDialog.qml:278
-#: src/qml/SettingsDialog.qml:326 src/qml/SettingsDialog.qml:327
+#: src/qml/SettingsDialog.qml:281 src/qml/SettingsDialog.qml:282
+#: src/qml/SettingsDialog.qml:330 src/qml/SettingsDialog.qml:331
 #: src/qml/settings/BehaviorPage.qml:2175 src/qml/settings/PreviewPage.qml:782
 #, kde-format
 msgctxt "@title:group delays, noun"
 msgid "Timing"
 msgstr "지연 시간"
 
-#: src/qml/SettingsDialog.qml:277
+#: src/qml/SettingsDialog.qml:281
 #, kde-format
 msgctxt "search keywords"
 msgid "time, speed, wait, reveal, appear"
 msgstr "시간, 속도, 대기, 나타나기, 표시"
 
-#: src/qml/SettingsDialog.qml:278 src/qml/SettingsDialog.qml:327
+#: src/qml/SettingsDialog.qml:282 src/qml/SettingsDialog.qml:331
 #: src/qml/settings/BehaviorPage.qml:36 src/qml/settings/BehaviorPage.qml:86
 #: src/qml/settings/BehaviorPage.qml:2204 src/qml/settings/PreviewPage.qml:41
 #: src/qml/settings/PreviewPage.qml:812
@@ -2631,63 +2832,63 @@ msgstr "시간, 속도, 대기, 나타나기, 표시"
 msgid "Hide delay"
 msgstr "숨기기 지연"
 
-#: src/qml/SettingsDialog.qml:278
+#: src/qml/SettingsDialog.qml:282
 #, kde-format
 msgctxt "search keywords"
 msgid "time, speed, wait, autohide"
 msgstr "시간, 속도, 대기, 자동 숨기기"
 
-#: src/qml/SettingsDialog.qml:279 src/qml/settings/BehaviorPage.qml:37
+#: src/qml/SettingsDialog.qml:283 src/qml/settings/BehaviorPage.qml:37
 #: src/qml/settings/BehaviorPage.qml:2224
 #: src/qml/settings/BehaviorPage.qml:2228
 #, kde-format
 msgid "Reveal trigger"
 msgstr "독을 불러내는 위치"
 
-#: src/qml/SettingsDialog.qml:280 src/qml/settings/BehaviorPage.qml:2242
+#: src/qml/SettingsDialog.qml:284 src/qml/settings/BehaviorPage.qml:2242
 #, kde-format
 msgid "Dock position"
 msgstr "독 위치"
 
-#: src/qml/SettingsDialog.qml:280 src/qml/settings/BehaviorPage.qml:2225
+#: src/qml/SettingsDialog.qml:284 src/qml/settings/BehaviorPage.qml:2225
 #, kde-format
 msgid "When a panel shares the dock's edge"
 msgstr "패널이 독과 같은 가장자리에 있을 때"
 
-#: src/qml/SettingsDialog.qml:280
+#: src/qml/SettingsDialog.qml:284
 #, kde-format
 msgctxt "search keywords"
 msgid "autohide, show"
 msgstr "자동 숨기기, 표시"
 
-#: src/qml/SettingsDialog.qml:281 src/qml/settings/BehaviorPage.qml:2258
+#: src/qml/SettingsDialog.qml:285 src/qml/settings/BehaviorPage.qml:2258
 #, kde-format
 msgid "Show the dock when a window is minimized"
 msgstr "창을 최소화할 때 독 표시"
 
-#: src/qml/SettingsDialog.qml:282 src/qml/settings/BehaviorPage.qml:2254
+#: src/qml/SettingsDialog.qml:286 src/qml/settings/BehaviorPage.qml:2254
 #, kde-format
 msgid "When a window is minimized"
 msgstr "창을 최소화할 때"
 
-#: src/qml/SettingsDialog.qml:282
+#: src/qml/SettingsDialog.qml:286
 #, kde-format
 msgctxt "search keywords"
 msgid "minimize, animation, magic lamp, squash, reveal, autohide"
 msgstr "최소화, 애니메이션, 요술 램프, 지니, 찌그러짐, 나타나기, 자동 숨기기"
 
-#: src/qml/SettingsDialog.qml:283 src/qml/settings/BehaviorPage.qml:2286
+#: src/qml/SettingsDialog.qml:287 src/qml/settings/BehaviorPage.qml:2286
 #, kde-format
 msgid "Show the dock when an app calls"
 msgstr "앱이 주의를 요청하면 독 표시"
 
-#: src/qml/SettingsDialog.qml:284 src/qml/SettingsDialog.qml:286
+#: src/qml/SettingsDialog.qml:288 src/qml/SettingsDialog.qml:290
 #: src/qml/settings/BehaviorPage.qml:2282
 #, kde-format
 msgid "When an app calls"
 msgstr "앱이 주의를 요청할 때"
 
-#: src/qml/SettingsDialog.qml:284
+#: src/qml/SettingsDialog.qml:288
 #, kde-format
 msgctxt "search keywords"
 msgid ""
@@ -2695,48 +2896,48 @@ msgid ""
 "disturb"
 msgstr "주의, 알림, 긴급, 요청, 경고, 나타나기, 자동 숨기기, 방해 금지"
 
-#: src/qml/SettingsDialog.qml:285 src/qml/settings/BehaviorPage.qml:88
+#: src/qml/SettingsDialog.qml:289 src/qml/settings/BehaviorPage.qml:88
 #: src/qml/settings/BehaviorPage.qml:2302
 #, kde-format
 msgid "Reveal duration"
 msgstr "표시 지속 시간"
 
-#: src/qml/SettingsDialog.qml:286 src/qml/settings/BehaviorPage.qml:2301
+#: src/qml/SettingsDialog.qml:290 src/qml/settings/BehaviorPage.qml:2301
 #, kde-format
 msgctxt "@label moment on a timeline"
 msgid "Dock hides again"
 msgstr "독이 다시 숨음"
 
-#: src/qml/SettingsDialog.qml:286 src/qml/settings/BehaviorPage.qml:2308
+#: src/qml/SettingsDialog.qml:290 src/qml/settings/BehaviorPage.qml:2308
 #, kde-format
 msgctxt "@label moment on a timeline"
 msgid "Once I answer"
 msgstr "내가 응답하면"
 
-#: src/qml/SettingsDialog.qml:286
+#: src/qml/SettingsDialog.qml:290
 #, kde-format
 msgctxt "search keywords"
 msgid "attention, notification, time, how long, seconds"
 msgstr "주의, 알림, 시간, 얼마나, 초"
 
-#: src/qml/SettingsDialog.qml:287 src/qml/settings/BehaviorPage.qml:2330
+#: src/qml/SettingsDialog.qml:291 src/qml/settings/BehaviorPage.qml:2330
 #, kde-format
 msgid "Single window click action"
 msgstr "창이 하나일 때 클릭 동작"
 
-#: src/qml/SettingsDialog.qml:288 src/qml/SettingsDialog.qml:290
+#: src/qml/SettingsDialog.qml:292 src/qml/SettingsDialog.qml:294
 #: src/qml/settings/BehaviorPage.qml:2326
 #, kde-format
 msgid "Clicking an app"
 msgstr "앱을 클릭할 때"
 
-#: src/qml/SettingsDialog.qml:288 src/qml/settings/BehaviorPage.qml:2335
+#: src/qml/SettingsDialog.qml:292 src/qml/settings/BehaviorPage.qml:2335
 #, kde-format
 msgctxt "@option:radio click action"
 msgid "Activate window"
 msgstr "창 활성화"
 
-#: src/qml/SettingsDialog.qml:288 src/qml/SettingsDialog.qml:290
+#: src/qml/SettingsDialog.qml:292 src/qml/SettingsDialog.qml:294
 #: src/qml/settings/BehaviorPage.qml:2349
 #: src/qml/settings/BehaviorPage.qml:2400
 #, kde-format
@@ -2744,219 +2945,219 @@ msgctxt "@option:radio click action"
 msgid "Minimize active window"
 msgstr "활성 창 최소화"
 
-#: src/qml/SettingsDialog.qml:288
+#: src/qml/SettingsDialog.qml:292
 #, kde-format
 msgctxt "search keywords"
 msgid "mouse, focus"
 msgstr "마우스, 포커스"
 
-#: src/qml/SettingsDialog.qml:289 src/qml/settings/BehaviorPage.qml:2365
+#: src/qml/SettingsDialog.qml:293 src/qml/settings/BehaviorPage.qml:2365
 #, kde-format
 msgid "Grouped window click action"
 msgstr "창이 여러 개일 때 클릭 동작"
 
-#: src/qml/SettingsDialog.qml:290 src/qml/settings/BehaviorPage.qml:2370
+#: src/qml/SettingsDialog.qml:294 src/qml/settings/BehaviorPage.qml:2370
 #, kde-format
 msgctxt "@option:radio click action"
 msgid "Cycle through windows"
 msgstr "창을 차례로 전환"
 
-#: src/qml/SettingsDialog.qml:290 src/qml/settings/BehaviorPage.qml:2385
+#: src/qml/SettingsDialog.qml:294 src/qml/settings/BehaviorPage.qml:2385
 #, kde-format
 msgctxt "@option:radio click action"
 msgid "Show window previews"
 msgstr "창 미리 보기 표시"
 
-#: src/qml/SettingsDialog.qml:291
+#: src/qml/SettingsDialog.qml:295
 #, kde-format
 msgctxt "search keywords"
 msgid "mouse, several windows, group"
 msgstr "마우스, 여러 창, 그룹, 묶음"
 
-#: src/qml/SettingsDialog.qml:296 src/qml/settings/MonitorsPage.qml:14
+#: src/qml/SettingsDialog.qml:300 src/qml/settings/MonitorsPage.qml:14
 #, kde-format
 msgid "Displays & Desktops"
 msgstr "디스플레이 및 바탕 화면"
 
-#: src/qml/SettingsDialog.qml:301 src/qml/settings/MonitorsPage.qml:851
+#: src/qml/SettingsDialog.qml:305 src/qml/settings/MonitorsPage.qml:851
 #, kde-format
 msgctxt "@title:group monitors"
 msgid "Displays"
 msgstr "디스플레이"
 
-#: src/qml/SettingsDialog.qml:301 src/qml/settings/MonitorsPage.qml:855
+#: src/qml/SettingsDialog.qml:305 src/qml/settings/MonitorsPage.qml:855
 #, kde-format
 msgid "Monitor mode"
 msgstr "모니터 모드"
 
-#: src/qml/SettingsDialog.qml:302 src/qml/settings/MonitorsPage.qml:860
+#: src/qml/SettingsDialog.qml:306 src/qml/settings/MonitorsPage.qml:860
 #, kde-format
 msgid "Primary display only"
 msgstr "주 디스플레이만"
 
-#: src/qml/SettingsDialog.qml:302 src/qml/settings/MonitorsPage.qml:866
+#: src/qml/SettingsDialog.qml:306 src/qml/settings/MonitorsPage.qml:866
 #, kde-format
 msgid "All displays"
 msgstr "모든 디스플레이"
 
-#: src/qml/SettingsDialog.qml:302 src/qml/settings/MonitorsPage.qml:873
+#: src/qml/SettingsDialog.qml:306 src/qml/settings/MonitorsPage.qml:873
 #, kde-format
 msgid "Follow active display"
 msgstr "활성 디스플레이 따라가기"
 
-#: src/qml/SettingsDialog.qml:302 src/qml/settings/MonitorsPage.qml:884
+#: src/qml/SettingsDialog.qml:306 src/qml/settings/MonitorsPage.qml:884
 #, kde-format
 msgid "Selected displays"
 msgstr "선택한 디스플레이"
 
-#: src/qml/SettingsDialog.qml:303
+#: src/qml/SettingsDialog.qml:307
 #, kde-format
 msgctxt "search keywords"
 msgid "monitors, screens, multiple"
 msgstr "모니터, 화면, 다중 모니터, 듀얼 모니터, 여러 개"
 
-#: src/qml/SettingsDialog.qml:304 src/qml/settings/MonitorsPage.qml:958
+#: src/qml/SettingsDialog.qml:308 src/qml/settings/MonitorsPage.qml:958
 #, kde-format
 msgid "What the dock follows"
 msgstr "독이 따라가는 대상"
 
-#: src/qml/SettingsDialog.qml:304 src/qml/settings/MonitorsPage.qml:962
+#: src/qml/SettingsDialog.qml:308 src/qml/settings/MonitorsPage.qml:962
 #, kde-format
 msgid "Follow trigger"
 msgstr "따라가기 기준"
 
-#: src/qml/SettingsDialog.qml:305 src/qml/settings/MonitorsPage.qml:967
+#: src/qml/SettingsDialog.qml:309 src/qml/settings/MonitorsPage.qml:967
 #, kde-format
 msgctxt "@option:radio what the dock follows"
 msgid "Mouse position"
 msgstr "마우스 위치"
 
-#: src/qml/SettingsDialog.qml:305 src/qml/settings/MonitorsPage.qml:972
+#: src/qml/SettingsDialog.qml:309 src/qml/settings/MonitorsPage.qml:972
 #, kde-format
 msgctxt "@option:radio what the dock follows"
 msgid "Active window focus"
 msgstr "활성 창 포커스"
 
-#: src/qml/SettingsDialog.qml:305
+#: src/qml/SettingsDialog.qml:309
 #, kde-format
 msgctxt "search keywords"
 msgid "pointer, monitor, screen"
 msgstr "포인터, 모니터, 화면"
 
-#: src/qml/SettingsDialog.qml:306 src/qml/settings/MonitorsPage.qml:986
+#: src/qml/SettingsDialog.qml:310 src/qml/settings/MonitorsPage.qml:986
 #, kde-format
 msgid "How it travels"
 msgstr "이동 방식"
 
-#: src/qml/SettingsDialog.qml:306 src/qml/settings/MonitorsPage.qml:990
+#: src/qml/SettingsDialog.qml:310 src/qml/settings/MonitorsPage.qml:990
 #, kde-format
 msgid "Screen transition"
 msgstr "화면 전환 효과"
 
-#: src/qml/SettingsDialog.qml:307 src/qml/settings/MonitorsPage.qml:995
+#: src/qml/SettingsDialog.qml:311 src/qml/settings/MonitorsPage.qml:995
 #, kde-format
 msgctxt "@option:radio how the dock moves to another display"
 msgid "Fade"
 msgstr "페이드"
 
-#: src/qml/SettingsDialog.qml:307 src/qml/settings/MonitorsPage.qml:999
+#: src/qml/SettingsDialog.qml:311 src/qml/settings/MonitorsPage.qml:999
 #, kde-format
 msgctxt "@option:radio how the dock moves to another display"
 msgid "Slide"
 msgstr "슬라이드"
 
-#: src/qml/SettingsDialog.qml:307 src/qml/settings/MonitorsPage.qml:1003
+#: src/qml/SettingsDialog.qml:311 src/qml/settings/MonitorsPage.qml:1003
 #, kde-format
 msgctxt "@option:radio how the dock moves to another display"
 msgid "Instant"
 msgstr "즉시"
 
-#: src/qml/SettingsDialog.qml:307
+#: src/qml/SettingsDialog.qml:311
 #, kde-format
 msgctxt "search keywords"
 msgid "animation, speed, monitor"
 msgstr "애니메이션, 속도, 모니터"
 
-#: src/qml/SettingsDialog.qml:308 src/qml/settings/MonitorsPage.qml:1016
+#: src/qml/SettingsDialog.qml:312 src/qml/settings/MonitorsPage.qml:1016
 #, kde-format
 msgid "Virtual desktops"
 msgstr "가상 바탕 화면"
 
-#: src/qml/SettingsDialog.qml:308 src/qml/settings/MonitorsPage.qml:1020
+#: src/qml/SettingsDialog.qml:312 src/qml/settings/MonitorsPage.qml:1020
 #, kde-format
 msgid "Display mode"
 msgstr "창 표시 범위"
 
-#: src/qml/SettingsDialog.qml:309 src/qml/settings/MonitorsPage.qml:1025
+#: src/qml/SettingsDialog.qml:313 src/qml/settings/MonitorsPage.qml:1025
 #, kde-format
 msgctxt "@option:radio windows of other desktops"
 msgid "Show all windows"
 msgstr "모든 창 표시"
 
-#: src/qml/SettingsDialog.qml:309 src/qml/settings/MonitorsPage.qml:1029
+#: src/qml/SettingsDialog.qml:313 src/qml/settings/MonitorsPage.qml:1029
 #, kde-format
 msgctxt "@option:radio windows of other desktops"
 msgid "Dim other desktops"
 msgstr "다른 바탕 화면 흐리게"
 
-#: src/qml/SettingsDialog.qml:309 src/qml/settings/MonitorsPage.qml:1033
+#: src/qml/SettingsDialog.qml:313 src/qml/settings/MonitorsPage.qml:1033
 #, kde-format
 msgctxt "@option:radio windows of other desktops"
 msgid "Current desktop only"
 msgstr "현재 바탕 화면만"
 
-#: src/qml/SettingsDialog.qml:309
+#: src/qml/SettingsDialog.qml:313
 #, kde-format
 msgctxt "search keywords"
 msgid "workspaces"
 msgstr "가상 데스크톱, 데스크톱, 작업 공간, 워크스페이스"
 
-#: src/qml/SettingsDialog.qml:310 src/qml/settings/MonitorsPage.qml:34
+#: src/qml/SettingsDialog.qml:314 src/qml/settings/MonitorsPage.qml:34
 #: src/qml/settings/MonitorsPage.qml:1053
 #, kde-format
 msgid "Other desktop opacity"
 msgstr "다른 바탕 화면 불투명도"
 
-#: src/qml/SettingsDialog.qml:311 src/qml/settings/MonitorsPage.qml:1044
+#: src/qml/SettingsDialog.qml:315 src/qml/settings/MonitorsPage.qml:1044
 #, kde-format
 msgid "Other desktops"
 msgstr "다른 바탕 화면"
 
-#: src/qml/SettingsDialog.qml:311
+#: src/qml/SettingsDialog.qml:315
 #, kde-format
 msgctxt "search keywords"
 msgid "transparent, transparency, dim, fade, workspaces"
 msgstr "투명, 투명도, 어둡게, 흐리게, 작업 공간, 워크스페이스"
 
-#: src/qml/SettingsDialog.qml:316 src/qml/settings/PreviewPage.qml:14
+#: src/qml/SettingsDialog.qml:320 src/qml/settings/PreviewPage.qml:14
 #, kde-format
 msgid "Window Previews"
 msgstr "창 미리 보기"
 
-#: src/qml/SettingsDialog.qml:321 src/qml/settings/PreviewPage.qml:25
+#: src/qml/SettingsDialog.qml:325 src/qml/settings/PreviewPage.qml:25
 #, kde-format
 msgid "Show window previews on hover"
 msgstr "마우스를 올리면 창 미리 보기 표시"
 
-#: src/qml/SettingsDialog.qml:322
+#: src/qml/SettingsDialog.qml:326
 #, kde-format
 msgctxt "search keywords"
 msgid "thumbnails, popup, tooltip, turn on, turn off"
 msgstr "섬네일, 축소판, 팝업, 툴팁, 풍선 도움말, 켜기, 끄기"
 
-#: src/qml/SettingsDialog.qml:323 src/qml/settings/PreviewPage.qml:35
+#: src/qml/SettingsDialog.qml:327 src/qml/settings/PreviewPage.qml:35
 #: src/qml/settings/PreviewPage.qml:662
 #, kde-format
 msgid "Thumbnail width"
 msgstr "섬네일 너비"
 
-#: src/qml/SettingsDialog.qml:323
+#: src/qml/SettingsDialog.qml:327
 #, kde-format
 msgctxt "search keywords"
 msgid "preview size, bigger, smaller, large"
 msgstr "미리 보기 크기, 더 크게, 더 작게, 크게"
 
-#: src/qml/SettingsDialog.qml:325
+#: src/qml/SettingsDialog.qml:329
 #, kde-format
 msgctxt "search keywords"
 msgid "sound, audio, music, video, player, play, pause, skip, seek, volume"
@@ -2964,102 +3165,150 @@ msgstr ""
 "소리, 오디오, 음악, 동영상, 비디오, 플레이어, 재생, 일시 정지, 건너뛰기, 탐"
 "색, 음량, 볼륨"
 
-#: src/qml/SettingsDialog.qml:326 src/qml/settings/PreviewPage.qml:38
+#: src/qml/SettingsDialog.qml:330 src/qml/settings/PreviewPage.qml:38
 #: src/qml/settings/PreviewPage.qml:790
 #, kde-format
 msgid "Hover delay"
 msgstr "미리 보기 표시 지연"
 
-#: src/qml/SettingsDialog.qml:326
+#: src/qml/SettingsDialog.qml:330
 #, kde-format
 msgctxt "search keywords"
 msgid "time, speed, wait, open"
 msgstr "시간, 속도, 대기, 열기"
 
-#: src/qml/SettingsDialog.qml:327
+#: src/qml/SettingsDialog.qml:331
 #, kde-format
 msgctxt "search keywords"
 msgid "time, speed, wait, close"
 msgstr "시간, 속도, 대기, 닫기"
 
-#: src/qml/SettingsDialog.qml:332 src/qml/settings/AboutPage.qml:47
+#: src/qml/SettingsDialog.qml:336 src/qml/settings/AboutPage.qml:47
 #, kde-format
 msgctxt "@title page of settings, noun"
 msgid "About"
 msgstr "정보"
 
-#: src/qml/SettingsDialog.qml:337 src/qml/settings/AboutPage.qml:122
+#: src/qml/SettingsDialog.qml:341 src/qml/settings/AboutPage.qml:122
 #, kde-format
 msgctxt "@title:group people"
 msgid "Credits"
 msgstr "제작진"
 
-#: src/qml/SettingsDialog.qml:337
+#: src/qml/SettingsDialog.qml:341
 #, kde-format
 msgctxt "search keywords"
 msgid "authors, translators, developers"
 msgstr "작성자, 저자, 번역자, 개발자"
 
-#: src/qml/SettingsDialog.qml:338 src/qml/settings/AboutPage.qml:164
+#: src/qml/SettingsDialog.qml:342 src/qml/settings/AboutPage.qml:164
 #: src/qml/settings/AboutPage.qml:175
 #, kde-format
 msgctxt "@label:listbox"
 msgid "Language of Krema"
 msgstr "Krema 언어"
 
-#: src/qml/SettingsDialog.qml:339
+#: src/qml/SettingsDialog.qml:343
 #, kde-format
 msgctxt "search keywords"
 msgid "translation, locale, translate, correction"
 msgstr "언어, 로캘, 번역, 수정, 교정, 한국어"
 
-#: src/qml/SettingsDialog.qml:340 src/qml/settings/AboutPage.qml:248
+#: src/qml/SettingsDialog.qml:344 src/qml/settings/AboutPage.qml:248
 #, kde-format
 msgid "KDE"
 msgstr "KDE"
 
-#: src/qml/SettingsDialog.qml:340 src/qml/settings/AboutPage.qml:267
+#: src/qml/SettingsDialog.qml:344 src/qml/settings/AboutPage.qml:267
 #, kde-format
 msgctxt "@action:button"
 msgid "Get Involved"
 msgstr "참여하기"
 
-#: src/qml/SettingsDialog.qml:341 src/qml/settings/AboutPage.qml:111
+#: src/qml/SettingsDialog.qml:345 src/qml/settings/AboutPage.qml:111
 #, kde-format
 msgid "License"
 msgstr "라이선스"
 
-#: src/qml/SettingsDialog.qml:341
+#: src/qml/SettingsDialog.qml:345
 #, kde-format
 msgctxt "search keywords"
 msgid "version, homepage, report bug, help"
 msgstr "버전, 홈페이지, 버그 보고, 버그 신고, 도움말"
 
-#: src/qml/SettingsDialog.qml:699
+#: src/qml/SettingsDialog.qml:703
 #, kde-format
 msgid "Search settings"
 msgstr "설정 검색"
 
-#: src/qml/SettingsDialog.qml:750
+#: src/qml/SettingsDialog.qml:754
 #, kde-format
 msgid "No results"
 msgstr "결과 없음"
 
-#: src/qml/SettingsDialog.qml:787
+#: src/qml/SettingsDialog.qml:791
 #, kde-format
 msgid "Settings pages"
 msgstr "설정 페이지"
 
-#: src/qml/SettingsDialog.qml:848
+#: src/qml/SettingsDialog.qml:852
 #, kde-format
 msgctxt "@info %1 is a page, %2 a setting found on it"
 msgid "Settings page: %1, %2"
 msgstr "설정 페이지: %1, %2"
 
-#: src/qml/SettingsDialog.qml:849
+#: src/qml/SettingsDialog.qml:853
 #, kde-format
 msgid "Settings page: %1"
 msgstr "설정 페이지: %1"
+
+#: src/qml/StackFan.qml:152
+#, kde-format
+msgctxt "@action:button"
+msgid "More in File Manager"
+msgstr "파일 관리자에서 더 보기"
+
+#: src/qml/StackFan.qml:153
+#, kde-format
+msgctxt "@action:button files that do not fit"
+msgid "%1 More in File Manager"
+msgid_plural "%1 More in File Manager"
+msgstr[0] "파일 관리자에서 %1개 더 보기"
+
+#: src/qml/StackFan.qml:154 src/qml/StackGrid.qml:93 src/qml/StackPopup.qml:180
+#, kde-format
+msgctxt "@action:button"
+msgid "Open in File Manager"
+msgstr "파일 관리자에서 열기"
+
+#: src/qml/StackGrid.qml:78
+#, kde-format
+msgctxt "@action:button"
+msgid "Back"
+msgstr "뒤로"
+
+#: src/qml/StackGrid.qml:107
+#, kde-format
+msgctxt "@info"
+msgid ""
+"Only %1 item of this folder is shown. Open it in the file manager to see all."
+msgid_plural ""
+"Only %1 items of this folder are shown. Open it in the file manager to see "
+"all."
+msgstr[0] ""
+"이 폴더의 항목을 %1개만 표시했습니다. 모두 보려면 파일 관리자에서 여십시오."
+
+#: src/qml/StackGrid.qml:157
+#, kde-format
+msgctxt "@info:whatsthis"
+msgid "Folder"
+msgstr "폴더"
+
+#: src/qml/StackGrid.qml:229
+#, kde-format
+msgctxt "@info"
+msgid "This folder is empty"
+msgstr "이 폴더는 비어 있습니다"
 
 #: src/qml/main.qml:26
 #, kde-format
@@ -3074,45 +3323,63 @@ msgid ""
 msgstr ""
 "메뉴 키를 누르면 앱 동작이, Shift+F10을 누르면 독 설정과 동작이 열립니다."
 
-#: src/qml/main.qml:537 src/qml/main.qml:551
+#: src/qml/main.qml:551 src/qml/main.qml:565
 #, kde-format
 msgctxt "@info:whatsthis item in a list: position and count"
 msgid "%1 of %2"
 msgstr "%2개 중 %1번째"
 
-#: src/qml/main.qml:563
+#: src/qml/main.qml:577
 #, kde-format
 msgctxt "@info media state"
 msgid "Playing"
 msgstr "재생 중"
 
-#: src/qml/main.qml:563
+#: src/qml/main.qml:577
 #, kde-format
 msgctxt "@info media state"
 msgid "Paused"
 msgstr "일시 정지됨"
 
-#: src/qml/main.qml:928 src/qml/settings/ItemsStage.qml:232
+#: src/qml/main.qml:942 src/qml/settings/ItemsStage.qml:252
 #: src/qml/settings/MenuEntries.qml:80 src/qml/settings/MenuStage.qml:185
 #, kde-format
 msgid "Moved %1 to position %2"
 msgstr "%1을(를) %2번째 위치로 옮겼습니다"
 
-#: src/qml/main.qml:2535
+#: src/qml/main.qml:2594
 #, kde-format
 msgid "Pinned and running apps separator"
 msgstr "고정한 앱과 실행 중인 앱 사이 구분선"
 
-#: src/qml/main.qml:2546
+#: src/qml/main.qml:2605
 #, kde-format
 msgid "Apps and other items separator"
 msgstr "앱과 다른 항목 사이 구분선"
 
-#: src/qml/main.qml:2975
+#: src/qml/main.qml:2636
+#, kde-format
+msgctxt "@info:tooltip while dragging files"
+msgid "Keep in Dock"
+msgstr "독에 두기"
+
+#: src/qml/main.qml:2637
 #, kde-format
 msgctxt "@info:tooltip while dragging files"
 msgid "Move to Trash"
 msgstr "휴지통으로 이동"
+
+#: src/qml/main.qml:2640
+#, kde-format
+msgctxt "@info:tooltip while dragging files, %1 is a folder"
+msgid "Copy to “%1”"
+msgstr "\"%1\"에 복사"
+
+#: src/qml/main.qml:2641
+#, kde-format
+msgctxt "@info:tooltip while dragging files, %1 is a folder"
+msgid "Put into “%1”"
+msgstr "\"%1\"에 넣기"
 
 #: src/qml/settings/AboutPage.qml:33
 #, kde-format
@@ -4339,300 +4606,372 @@ msgstr "최근 앱을 독에 유지할 때 적용됩니다"
 msgid "Applies while the dock has a divider"
 msgstr "독에 구분선이 있을 때 적용됩니다"
 
-#: src/qml/settings/ItemsPage.qml:48
+#: src/qml/settings/ItemsPage.qml:36
+#, kde-format
+msgid "Applies to folders in the dock"
+msgstr "독에 있는 폴더에 적용됩니다"
+
+#: src/qml/settings/ItemsPage.qml:51
 #, kde-format
 msgid "Opens a searchable menu of all your apps"
 msgstr "모든 앱을 검색할 수 있는 메뉴를 엽니다"
 
-#: src/qml/settings/ItemsPage.qml:50
+#: src/qml/settings/ItemsPage.qml:53
 #, kde-format
 msgid "Apps you did not pin stay a while after you close them"
 msgstr "고정하지 않은 앱을 닫은 뒤에도 한동안 유지합니다"
 
-#: src/qml/settings/ItemsPage.qml:52
+#: src/qml/settings/ItemsPage.qml:55
 #, kde-format
 msgid "Apps that play without a window"
 msgstr "창 없이 재생 중인 앱"
 
-#: src/qml/settings/ItemsPage.qml:55
+#: src/qml/settings/ItemsPage.qml:58
 #, kde-format
 msgctxt "@info minimized windows in the dock"
 msgid "One small picture for each, besides its app's icon"
 msgstr "앱 아이콘과 별도로 창마다 작은 그림 하나"
 
-#: src/qml/settings/ItemsPage.qml:58
+#: src/qml/settings/ItemsPage.qml:61
 #, kde-format
 msgid "Moves files dropped on it to the Trash"
 msgstr "여기에 끌어다 놓은 파일을 휴지통으로 옮깁니다"
 
-#: src/qml/settings/ItemsPage.qml:60
+#: src/qml/settings/ItemsPage.qml:63 src/qml/settings/ItemsPage.qml:400
 #, kde-format
 msgid ""
 "Not available in the Flatpak package, which has no access to your files."
 msgstr "사용자 파일에 접근할 수 없는 Flatpak 패키지에서는 사용할 수 없습니다."
 
-#: src/qml/settings/ItemsPage.qml:76
+#: src/qml/settings/ItemsPage.qml:79
 #, kde-format
 msgid "Turn on Recent apps"
 msgstr "“최근 앱”을 켜십시오"
 
-#: src/qml/settings/ItemsPage.qml:77
+#: src/qml/settings/ItemsPage.qml:80
 #, kde-format
 msgid "On each side, in percent of the icon size"
 msgstr "양쪽 각각, 아이콘 크기 대비 백분율"
 
-#: src/qml/settings/ItemsPage.qml:78 src/qml/settings/ItemsPage.qml:82
-#: src/qml/settings/ItemsPage.qml:86 src/qml/settings/ItemsStage.qml:348
+#: src/qml/settings/ItemsPage.qml:81 src/qml/settings/ItemsPage.qml:85
+#: src/qml/settings/ItemsPage.qml:89 src/qml/settings/ItemsStage.qml:368
 #, kde-format
 msgctxt "@label unit, percent of the icon size"
 msgid "%"
 msgstr "%"
 
-#: src/qml/settings/ItemsPage.qml:80
+#: src/qml/settings/ItemsPage.qml:83
 #, kde-format
 msgid "Turn off Set each divider separately"
 msgstr "“구분선마다 따로 설정”을 끄십시오"
 
-#: src/qml/settings/ItemsPage.qml:80
+#: src/qml/settings/ItemsPage.qml:83
 #, kde-format
 msgid "Add a divider"
 msgstr "구분선을 추가하십시오"
 
-#: src/qml/settings/ItemsPage.qml:81 src/qml/settings/ItemsStage.qml:345
+#: src/qml/settings/ItemsPage.qml:84 src/qml/settings/ItemsStage.qml:365
 #, kde-format
 msgid "Space around the divider after pinned apps"
 msgstr "고정한 앱 뒤 구분선 여백"
 
-#: src/qml/settings/ItemsPage.qml:84 src/qml/settings/ItemsPage.qml:88
+#: src/qml/settings/ItemsPage.qml:87 src/qml/settings/ItemsPage.qml:91
 #, kde-format
 msgid "Turn on Set each divider separately"
 msgstr "“구분선마다 따로 설정”을 켜십시오"
 
-#: src/qml/settings/ItemsPage.qml:84 src/qml/settings/ItemsPage.qml:88
+#: src/qml/settings/ItemsPage.qml:87 src/qml/settings/ItemsPage.qml:91
 #, kde-format
 msgid "Add this divider"
 msgstr "이 구분선을 추가하십시오"
 
-#: src/qml/settings/ItemsPage.qml:85 src/qml/settings/ItemsStage.qml:345
+#: src/qml/settings/ItemsPage.qml:88 src/qml/settings/ItemsStage.qml:365
 #, kde-format
 msgid "Space around the divider before the end"
 msgstr "맨 뒤 항목 앞 구분선 여백"
 
-#: src/qml/settings/ItemsPage.qml:204 src/qml/settings/ItemsPage.qml:208
+#: src/qml/settings/ItemsPage.qml:309 src/qml/settings/ItemsPage.qml:313
 #, kde-format
 msgid "Show in the dock"
 msgstr "독에 표시"
 
-#: src/qml/settings/ItemsPage.qml:248
+#: src/qml/settings/ItemsPage.qml:353
 #, kde-format
 msgid "Always in the dock, running or not"
 msgstr "실행 여부와 관계없이 항상 독에 표시합니다"
 
-#: src/qml/settings/ItemsPage.qml:295
+#: src/qml/settings/ItemsPage.qml:398
+#, kde-format
+msgid "Opens over the dock to show what is in it"
+msgstr "독 위에 펼쳐서 안에 든 것을 보여 줍니다"
+
+#: src/qml/settings/ItemsPage.qml:410
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Folder…"
+msgstr "폴더…"
+
+#: src/qml/settings/ItemsPage.qml:415
+#, kde-format
+msgctxt "@action:inmenu"
+msgid "Single File…"
+msgstr "파일 하나…"
+
+#: src/qml/settings/ItemsPage.qml:440
+#, kde-format
+msgctxt "@title:group folders in the dock"
+msgid "Folders"
+msgstr "폴더"
+
+#: src/qml/settings/ItemsPage.qml:448
+#, kde-format
+msgctxt "@label above the choice of a view, %1 is a folder"
+msgid "How “%1” opens. Click another folder above to choose for that one."
+msgstr ""
+"\"%1\" 폴더를 여는 방식입니다. 다른 폴더의 방식을 고르려면 위에서 그 폴더를 "
+"누르십시오."
+
+#: src/qml/settings/ItemsPage.qml:459
+#, kde-format
+msgctxt "@option:radio folder view"
+msgid "Automatic"
+msgstr "자동"
+
+#: src/qml/settings/ItemsPage.qml:459
+#, kde-format
+msgid "Fan for a few files, else Grid"
+msgstr "파일이 적으면 부채꼴, 많으면 격자"
+
+#: src/qml/settings/ItemsPage.qml:461
+#, kde-format
+msgid "Grid while the dock is at the side"
+msgstr "독이 옆에 있을 때는 격자"
+
+#: src/qml/settings/ItemsPage.qml:461
+#, kde-format
+msgid "The first files in an arc"
+msgstr "앞쪽 파일을 둥글게 펼침"
+
+#: src/qml/settings/ItemsPage.qml:462
+#, kde-format
+msgctxt "@info folder view: Grid"
+msgid "Large previews"
+msgstr "큰 미리보기"
+
+#: src/qml/settings/ItemsPage.qml:463
+#, kde-format
+msgctxt "@info folder view: List"
+msgid "Names in a column"
+msgstr "이름을 한 줄로 나열"
+
+#: src/qml/settings/ItemsPage.qml:493
 #, kde-format
 msgctxt "@label number of recent apps that stay"
 msgid "How many stay"
 msgstr "유지할 개수"
 
-#: src/qml/settings/ItemsPage.qml:296
+#: src/qml/settings/ItemsPage.qml:494
 #, kde-format
 msgid "Newer ones take the place of older ones"
 msgstr "새로 닫은 앱이 오래된 앱을 대신합니다"
 
-#: src/qml/settings/ItemsPage.qml:351
+#: src/qml/settings/ItemsPage.qml:549
 #, kde-format
 msgid "Apps that are only running follow after it"
 msgstr "고정하지 않은 실행 중인 앱이 그 뒤에 옵니다"
 
-#: src/qml/settings/ItemsPage.qml:373
+#: src/qml/settings/ItemsPage.qml:572
 #, kde-format
-msgid "In front of minimized windows, the Trash and the app menu at the end"
-msgstr "맨 뒤에 있는 최소화한 창, 휴지통, 앱 메뉴의 앞"
+msgid ""
+"In front of folders, minimized windows, the Trash and the app menu at the end"
+msgstr "맨 뒤에 있는 폴더, 최소화한 창, 휴지통, 앱 메뉴의 앞"
 
-#: src/qml/settings/ItemsPage.qml:374
+#: src/qml/settings/ItemsPage.qml:573
 #, kde-format
-msgid "Shows once minimized windows, the Trash or the app menu are at the end"
-msgstr "최소화한 창, 휴지통이나 앱 메뉴가 맨 뒤에 있을 때 나타납니다"
+msgid ""
+"Shows once folders, minimized windows, the Trash or the app menu are at the "
+"end"
+msgstr "폴더, 최소화한 창, 휴지통이나 앱 메뉴가 맨 뒤에 있을 때 나타납니다"
 
-#: src/qml/settings/ItemsPage.qml:394
+#: src/qml/settings/ItemsPage.qml:593
 #, kde-format
 msgid "Pull at the space around a divider in the picture above to change it"
 msgstr "위 그림에서 구분선 옆 공간을 끌어 여백을 바꿉니다"
 
-#: src/qml/settings/ItemsStage.qml:196 src/qml/settings/MenuStage.qml:175
+#: src/qml/settings/ItemsStage.qml:215 src/qml/settings/MenuStage.qml:175
 #, kde-format
 msgid "Removed %1"
 msgstr "%1 제거됨"
 
-#: src/qml/settings/ItemsStage.qml:356
+#: src/qml/settings/ItemsStage.qml:376
 #, kde-format
 msgctxt "@info space around a divider"
 msgid "Tight"
 msgstr "빽빽하게"
 
-#: src/qml/settings/ItemsStage.qml:356
+#: src/qml/settings/ItemsStage.qml:376
 #, kde-format
 msgctxt "@info space around a divider"
 msgid "Narrow"
 msgstr "좁게"
 
-#: src/qml/settings/ItemsStage.qml:357
+#: src/qml/settings/ItemsStage.qml:377
 #, kde-format
 msgctxt "@info space around a divider"
 msgid "Comfortable"
 msgstr "편안하게"
 
-#: src/qml/settings/ItemsStage.qml:357
+#: src/qml/settings/ItemsStage.qml:377
 #, kde-format
 msgctxt "@info space around a divider"
 msgid "Wide"
 msgstr "넓게"
 
-#: src/qml/settings/ItemsStage.qml:416
+#: src/qml/settings/ItemsStage.qml:436
 #, kde-format
 msgctxt "@label part of the dock"
 msgid "Pinned"
 msgstr "고정한 앱"
 
-#: src/qml/settings/ItemsStage.qml:417
+#: src/qml/settings/ItemsStage.qml:437
 #, kde-format
 msgctxt "@label part of the dock"
 msgid "Running"
 msgstr "실행 중"
 
-#: src/qml/settings/ItemsStage.qml:418
+#: src/qml/settings/ItemsStage.qml:438
 #, kde-format
 msgctxt "@label part of the dock"
 msgid "End"
 msgstr "맨 뒤"
 
-#: src/qml/settings/ItemsStage.qml:479
+#: src/qml/settings/ItemsStage.qml:499
 #, kde-format
 msgid "Press to remove the divider"
 msgstr "누르면 구분선을 제거합니다"
 
-#: src/qml/settings/ItemsStage.qml:479
+#: src/qml/settings/ItemsStage.qml:499
 #, kde-format
 msgid "Press to add a divider"
 msgstr "누르면 구분선을 추가합니다"
 
-#: src/qml/settings/ItemsStage.qml:594
+#: src/qml/settings/ItemsStage.qml:614
 #, kde-format
 msgid "Click to remove the divider, pull to change the space around it"
 msgstr "클릭하면 구분선을 제거하고, 끌면 여백을 바꿉니다"
 
-#: src/qml/settings/ItemsStage.qml:594
+#: src/qml/settings/ItemsStage.qml:614
 #, kde-format
 msgid "Click to add a divider"
 msgstr "클릭하면 구분선을 추가합니다"
 
-#: src/qml/settings/ItemsStage.qml:616
+#: src/qml/settings/ItemsStage.qml:636
 #, kde-format
 msgid "Recent app"
 msgstr "최근 앱"
 
-#: src/qml/settings/ItemsStage.qml:617
+#: src/qml/settings/ItemsStage.qml:637
 #, kde-format
 msgctxt "@label an app that plays media"
 msgid "Player"
 msgstr "플레이어"
 
-#: src/qml/settings/ItemsStage.qml:618
+#: src/qml/settings/ItemsStage.qml:638
 #, kde-format
 msgctxt "@label an item in the dock"
 msgid "Minimized window"
 msgstr "최소화한 창"
 
-#: src/qml/settings/ItemsStage.qml:621
+#: src/qml/settings/ItemsStage.qml:641
 #, kde-format
 msgid "An example. Running apps come and go here."
 msgstr "예시입니다. 실행 중인 앱은 여기에 나타났다가 사라집니다."
 
-#: src/qml/settings/ItemsStage.qml:622
+#: src/qml/settings/ItemsStage.qml:642
 #, kde-format
 msgid "Always behind the running apps"
 msgstr "항상 실행 중인 앱 뒤에 표시됩니다"
 
-#: src/qml/settings/ItemsStage.qml:623
+#: src/qml/settings/ItemsStage.qml:643
 #, kde-format
 msgid "Always behind the other apps"
 msgstr "항상 다른 앱 뒤에 표시됩니다"
 
-#: src/qml/settings/ItemsStage.qml:624
+#: src/qml/settings/ItemsStage.qml:644
 #, kde-format
 msgid "Always behind the apps, one for each minimized window"
 msgstr "항상 앱 뒤에, 최소화한 창마다 하나씩 나타납니다"
 
-#: src/qml/settings/ItemsStage.qml:667
+#: src/qml/settings/ItemsStage.qml:688
 #, kde-format
 msgid "Pinned app. Ctrl with an arrow key moves it, Delete removes it."
 msgstr "고정한 앱입니다. Ctrl+화살표 키로 옮기고 Delete 키로 제거합니다."
 
-#: src/qml/settings/ItemsStage.qml:668
+#: src/qml/settings/ItemsStage.qml:689
 #, kde-format
 msgid "Ctrl with an arrow key moves it, Delete removes it."
 msgstr "Ctrl+화살표 키로 옮기고 Delete 키로 제거합니다."
 
-#: src/qml/settings/ItemsStage.qml:787
+#: src/qml/settings/ItemsStage.qml:816
 #, kde-format
 msgid "Recent apps to keep"
 msgstr "유지할 최근 앱"
 
-#: src/qml/settings/ItemsStage.qml:794
+#: src/qml/settings/ItemsStage.qml:823
 #, kde-format
 msgctxt "@info how many closed apps stay in the dock"
 msgid "Only the last one"
 msgstr "마지막 하나만"
 
-#: src/qml/settings/ItemsStage.qml:795
+#: src/qml/settings/ItemsStage.qml:824
 #, kde-format
 msgctxt "@info how many closed apps stay in the dock"
 msgid "A few"
 msgstr "몇 개"
 
-#: src/qml/settings/ItemsStage.qml:796
+#: src/qml/settings/ItemsStage.qml:825
 #, kde-format
 msgctxt "@info how many closed apps stay in the dock"
 msgid "Several"
 msgstr "여러 개"
 
-#: src/qml/settings/ItemsStage.qml:797
+#: src/qml/settings/ItemsStage.qml:826
 #, kde-format
 msgctxt "@info how many closed apps stay in the dock"
 msgid "Many"
 msgstr "많이"
 
-#: src/qml/settings/ItemsStage.qml:835
+#: src/qml/settings/ItemsStage.qml:864
 #, kde-format
 msgctxt "@action:button"
 msgid "Scroll left"
 msgstr "왼쪽으로 스크롤"
 
-#: src/qml/settings/ItemsStage.qml:836
+#: src/qml/settings/ItemsStage.qml:865
 #, kde-format
 msgctxt "@action:button"
 msgid "Scroll right"
 msgstr "오른쪽으로 스크롤"
 
-#: src/qml/settings/ItemsStage.qml:890
+#: src/qml/settings/ItemsStage.qml:919
 #, kde-format
 msgctxt "@action:button"
 msgid "Move left"
 msgstr "왼쪽으로 이동"
 
-#: src/qml/settings/ItemsStage.qml:897
+#: src/qml/settings/ItemsStage.qml:926
 #, kde-format
 msgctxt "@action:button"
 msgid "Move right"
 msgstr "오른쪽으로 이동"
 
-#: src/qml/settings/ItemsStage.qml:903
+#: src/qml/settings/ItemsStage.qml:932
 #, kde-format
 msgctxt "@action:button"
 msgid "Remove from the dock"
 msgstr "독에서 제거"
 
-#: src/qml/settings/ItemsStage.qml:923
+#: src/qml/settings/ItemsStage.qml:952
 #, kde-format
 msgctxt "@info an item dragged off the dock"
 msgid "Remove"
@@ -6134,57 +6473,79 @@ msgstr "작아질 때"
 msgid "Zoom-out easing"
 msgstr "축소 가속 곡선"
 
-#: src/shell/settingswindow.cpp:229
+#: src/shell/settingswindow.cpp:230
 msgctxt "@label application name"
 msgid "Dolphin"
 msgstr "Dolphin"
 
-#: src/shell/settingswindow.cpp:230
+#: src/shell/settingswindow.cpp:231
 msgctxt "@label application name"
 msgid "Konsole"
 msgstr "Konsole"
 
-#: src/shell/settingswindow.cpp:231
+#: src/shell/settingswindow.cpp:232
 msgctxt "@label application name"
 msgid "Kate"
 msgstr "Kate"
 
-#: src/shell/settingswindow.cpp:232
+#: src/shell/settingswindow.cpp:233
 msgctxt "@label application name"
 msgid "Firefox"
 msgstr "Firefox"
 
-#: src/shell/settingswindow.cpp:233
+#: src/shell/settingswindow.cpp:234
 msgctxt "@label application name"
 msgid "System Settings"
 msgstr "시스템 설정"
 
-#: src/shell/settingswindow.cpp:234
+#: src/shell/settingswindow.cpp:235
 msgctxt "@label application name"
 msgid "Discover"
 msgstr "Discover"
 
-#: src/shell/settingswindow.cpp:235
+#: src/shell/settingswindow.cpp:236
 msgctxt "@label application name"
 msgid "Okular"
 msgstr "Okular"
 
-#: src/shell/settingswindow.cpp:236
+#: src/shell/settingswindow.cpp:237
 msgctxt "@label application name"
 msgid "Gwenview"
 msgstr "Gwenview"
 
-#: src/shell/settingswindow.cpp:238
+#: src/shell/settingswindow.cpp:239
 msgctxt "@label application name"
 msgid "Media Player"
 msgstr "미디어 플레이어"
 
-#: src/shell/settingswindow.cpp:239
+#: src/shell/settingswindow.cpp:240
 msgctxt "@label application name"
 msgid "Image Editor"
 msgstr "이미지 편집기"
 
-#: src/shell/settingswindow.cpp:874
+#: src/shell/settingswindow.cpp:729
+#, kde-format
+msgctxt "@title:window"
+msgid "Add a Folder to the Dock"
+msgstr "독에 폴더 추가"
+
+#: src/shell/settingswindow.cpp:729
+#, kde-format
+msgctxt "@title:window"
+msgid "Add a File to the Dock"
+msgstr "독에 파일 추가"
+
+#: src/shell/settingswindow.cpp:893
 #, kde-format
 msgid "Needs KWin %1 or newer. This is KWin %2."
 msgstr "KWin %1 이상이 필요합니다. 현재 버전은 KWin %2입니다."
+
+#: src/utils/plaintextundo.h:51
+#, kde-format
+msgctxt "@info %1 is a file name"
+msgid ""
+"Nothing was undone: “%1” is no longer the file that was dropped, or its old "
+"place is taken or gone."
+msgstr ""
+"되돌리지 않았습니다. \"%1\" 항목이 놓았던 그 파일이 아니거나, 원래 자리에 다"
+"른 파일이 있거나 자리가 없어졌습니다."

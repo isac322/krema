@@ -15,9 +15,13 @@
 //    the app does.
 // The com.bhyoo.krema singletons are plain QML files under mocks/.
 
+#include "models/foldercontents.h"
+#include "models/folderstacks.h"
+
 #include <QList>
 #include <QQuickItem>
 #include <QStandardItemModel>
+#include <QTemporaryDir>
 #include <QVariantMap>
 
 class KremaSettings;
@@ -221,6 +225,48 @@ public:
     using QObject::QObject;
 
     Q_INVOKABLE void set(int shortDuration, int longDuration);
+};
+
+// The production model of a folder popup on a temporary folder.
+class TestFolder : public krema::FolderContents
+{
+    Q_OBJECT
+
+public:
+    using FolderContents::FolderContents;
+
+    // Fill a new folder with empty files, or folders where a name ends with a
+    // slash, and open it.
+    Q_INVOKABLE void fill(const QStringList &names);
+    // As another application does while the folder is open.
+    Q_INVOKABLE void addFile(const QString &name);
+    Q_INVOKABLE void openMissing();
+
+private:
+    std::unique_ptr<QTemporaryDir> m_dir;
+};
+
+// The production entries, but what is dropped is only written down.
+class TestStacks : public krema::FolderStacks
+{
+    Q_OBJECT
+    Q_PROPERTY(QVariantList calls READ calls WRITE setCalls NOTIFY callsChanged)
+
+public:
+    using FolderStacks::FolderStacks;
+
+    Q_INVOKABLE void fill(const QStringList &entries);
+    Q_INVOKABLE QStringList list() const;
+    Q_INVOKABLE void add(const QList<QUrl> &urls, int row);
+    Q_INVOKABLE void drop(const QString &key, const QList<QUrl> &urls, bool copy);
+    [[nodiscard]] QVariantList calls() const;
+    void setCalls(const QVariantList &calls);
+
+Q_SIGNALS:
+    void callsChanged();
+
+private:
+    QVariantList m_calls;
 };
 
 void registerMockTypes();

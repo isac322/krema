@@ -86,6 +86,7 @@ Verified API documentation from actual KDE headers (`/usr/include/`).
 
 | Document | Description |
 |----------|-------------|
+| [folders.md](folders.md) | Folders in the dock - dead mounts, previews, moving and undo |
 | [trash.md](trash.md) | KIO Trash — empty/full state of `trash:/`, DeleteOrTrashJob, OpenUrlJob, icons, drops |
 
 ### Reference

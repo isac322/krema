@@ -266,9 +266,12 @@ DockModel::DockModel(QObject *parent)
     , m_tasksModel(createTasksModel())
     , m_media(new AppMedia(m_tasksModel, this))
     , m_background(new BackgroundApps(m_media, this))
+    , m_stacks(new FolderStacks(this))
     , m_minimized(new MinimizedWindows(this))
     , m_items(new DockItemsModel(m_tasksModel, m_background, m_trash, this))
 {
+    m_items->addSource(m_stacks);
+    connect(m_stacks, &FolderStacks::countChanged, this, &DockModel::watchModifiers);
     m_items->addSource(m_minimized);
     if (!m_tasksModel) {
         return;
@@ -387,6 +390,11 @@ BackgroundApps *DockModel::backgroundApps() const
 RecentApps *DockModel::recentApps() const
 {
     return m_recent;
+}
+
+FolderStacks *DockModel::stacks() const
+{
+    return m_stacks;
 }
 
 MinimizedWindows *DockModel::minimizedWindows() const
@@ -572,7 +580,19 @@ void DockModel::setTrashVisible(bool visible)
     rememberTrashPlace();
     m_trashVisible = visible;
     m_trash->setActive(visible);
+    watchModifiers();
     returnTrash();
+}
+
+void DockModel::watchModifiers()
+{
+    m_trash->watchModifiers(m_trashVisible || m_stacks->count() > 0 || m_filesDragged);
+}
+
+void DockModel::setFilesDragged(bool dragged)
+{
+    m_filesDragged = dragged;
+    watchModifiers();
 }
 
 int DockModel::trashSlot() const

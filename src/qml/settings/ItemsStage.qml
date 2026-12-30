@@ -42,7 +42,10 @@ DesktopStage {
             ? DockApps.recents(apps, DockSettings.recentAppsCount).map((app, index) => item("recent", app, index)) : []
         const player = DockSettings.backgroundPlayers
             ? [item("player", { icon: "applications-multimedia", fallback: "multimedia-player" }, "")] : []
-        const result = { lead: [], pinned: pinned, running: running.concat(recent, player), end: [] }
+        const result = { lead: [], pinned: pinned, running: running.concat(recent, player),
+                         end: DockModel.stacks.items.map(stack => Object.assign(
+                             item("stack", { icon: stack.icon, fallback: stack.isFolder ? "folder" : "unknown", name: stack.name }, stack.key), stack,
+                             { key: "stack:" + stack.key })) }
         if (DockSettings.showMinimizedWindows) {
             const app = running[0] ?? pinned[0]
             result.end.push(item("window", { icon: app?.icon ?? "org.kde.konsole", fallback: app?.fallback ?? "utilities-terminal" }, ""))
@@ -167,6 +170,19 @@ DesktopStage {
         }, _room, Kirigami.Units.iconSizes.large, _spacing)
     }
 
+    /// The folder whose options the page shows: the one used last, or else the
+    /// first. Null without folders.
+    readonly property var folder: {
+        const folders = zones.end.filter(item => item.isFolder)
+        return folders.find(item => item.key === _folderKey) ?? folders[0] ?? null
+    }
+    property string _folderKey
+    /// Shows a folder that was just added, by its key in FolderStacks.
+    function chooseFolder(key) {
+        _folderKey = "stack:" + key
+        _revealItem(_folderKey)
+    }
+
     // --- Changes ---
 
     function _write(zones) {
@@ -177,6 +193,9 @@ DesktopStage {
             DockSettings.pinnedLaunchers = launchers
         if (DockSettings.trashSlot !== slot)
             DockSettings.trashSlot = slot
+        const stacks = zones.end.filter(item => item.kind === "stack").map(item => item.entry)
+        if (stacks.join("\n") !== DockModel.stacks.items.map(item => item.entry).join("\n"))
+            DockSettings.dockFolders = stacks
         if (DockSettings.appMenuEnabled) {
             const position = zones.lead.length > 0 ? 0 : 1
             if (DockSettings.appMenuPosition !== position)
@@ -196,6 +215,7 @@ DesktopStage {
         const removed = item.name.length > 0 ? i18n("Removed %1", item.name) : ""
         switch (item.kind) {
         case "pinned":
+        case "stack": // only the item: what it stands for stays on the disk
             _write(DockItems.without(zones, item.key))
             break
         case "trash":
@@ -657,6 +677,7 @@ DesktopStage {
                     onActiveFocusChanged: {
                         if (!activeFocus) return
                         stage.currentKey = key
+                        if (dockItem.isFolder) stage._folderKey = key
                         stage._revealItem(key)
                     }
 
@@ -687,6 +708,14 @@ DesktopStage {
                         color: Qt.alpha(panel.ink, slotMouse.containsMouse && !stage.dragged ? 0.1 : 0)
                         border.width: slot.activeFocus && !slot.held ? 2 : 0
                         border.color: Kirigami.Theme.focusColor
+                    }
+                    // Its options are below the stage.
+                    Rectangle {
+                        visible: stage.folder?.key === slot.key && !slot.held
+                        anchors.fill: parent
+                        anchors.margins: -3
+                        radius: 6
+                        color: Qt.alpha(Kirigami.Theme.highlightColor, 0.25)
                     }
                     Kirigami.Icon {
                         anchors.fill: parent

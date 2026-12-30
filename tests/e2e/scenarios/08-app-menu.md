@@ -11,6 +11,8 @@
 - src/qml/AppMenuButton.qml
 - src/qml/DockCell.qml
 - src/qml/AppMenuPopup.qml
+- src/shell/dockpopup.h
+- src/shell/dockpopup.cpp
 - src/shell/appmenucontroller.h
 - src/shell/appmenucontroller.cpp
 - src/shell/dockshell.h

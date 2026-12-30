@@ -66,6 +66,12 @@ public:
 
     /// Click or Enter. True when it launched an application, which the item then shows.
     virtual bool open(int row) = 0;
+    /// Whether a click opens a popup of the clicked dock instead, see
+    /// DockActions::popupRequested().
+    [[nodiscard]] virtual bool opensPopup([[maybe_unused]] int row) const
+    {
+        return false;
+    }
     /// Add everything that the context menu of the item offers. Only asked of
     /// an item without a launcher; the user's MenuLayout is for applications.
     virtual void addActions([[maybe_unused]] QMenu *menu, [[maybe_unused]] int row)

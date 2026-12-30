@@ -31,6 +31,7 @@
 
 #include <QDir>
 #include <QEvent>
+#include <QFileDialog>
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QImageReader>
@@ -720,6 +721,24 @@ QStringList SettingsWindow::resolvedLaunchers(const QStringList &launchers) cons
                                                                 : launcher.sliced(launcher.lastIndexOf(QLatin1Char('\n')) + 1));
     }
     return resolved;
+}
+
+void SettingsWindow::pickForDock(bool folder)
+{
+    auto *dialog = new QFileDialog(nullptr,
+                                   folder ? i18nc("@title:window", "Add a Folder to the Dock") : i18nc("@title:window", "Add a File to the Dock"),
+                                   QDir::homePath());
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
+    dialog->setFileMode(folder ? QFileDialog::Directory : QFileDialog::ExistingFile);
+    dialog->setOption(QFileDialog::ShowDirsOnly, folder);
+    dialog->setSupportedSchemes({QStringLiteral("file")});
+    dialog->setWindowModality(Qt::WindowModal);
+    dialog->winId();
+    dialog->windowHandle()->setTransientParent(m_configWindow);
+    connect(dialog, &QFileDialog::urlSelected, this, [this, folder](const QUrl &url) {
+        Q_EMIT pickedForDock(url, folder);
+    });
+    dialog->open();
 }
 
 void SettingsWindow::adoptFromDock(const QString &key, const QVariant &value)

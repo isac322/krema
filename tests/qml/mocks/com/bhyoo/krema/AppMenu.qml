@@ -16,7 +16,8 @@ QtObject {
     function close() { _record("close", arguments); open = false }
 
     function mayMissSearch() { return false }
-    function closeAny() { _record("closeAny", arguments); open = false }
+    // Whichever popup is open, as in production.
+    function closeAny() { _record("closeAny", arguments); open = false; if (DockStack.open) DockStack.close() }
 
     // Restores every property listed in _resettable to its declared value.
     readonly property var _resettable: ["calls", "open"]

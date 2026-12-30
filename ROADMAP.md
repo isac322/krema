@@ -191,6 +191,7 @@ Extensible widget architecture.
 - [x] Liquid Glass background style (KWin 6.6 or newer, drawn by a KWin effect or by Krema itself)
 - [x] App menu
 - [x] Trash item
+- [x] Folders and files in the dock
 - [x] Translations (13 languages, each with a level that says how well it is checked)
 - [x] CI pipeline (GitHub Actions)
 - [x] Comprehensive test suite (Catch2 unit/integration/KWin, Qt Quick Test QML, selenium-webdriver-at-spi E2E)

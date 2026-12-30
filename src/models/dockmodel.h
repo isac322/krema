@@ -11,6 +11,7 @@
 #include <QUrl>
 
 #include "appmedia.h"
+#include "folderstacks.h"
 #include "minimizedwindows.h"
 #include "taskbackend.h"
 #include "trashmanager.h"
@@ -46,6 +47,8 @@ class DockModel : public QObject
     /// Index of Trash, or -1 while it is hidden.
     Q_PROPERTY(int trashIndex READ trashIndex NOTIFY trashIndexChanged)
     Q_PROPERTY(krema::AppMedia *media READ media CONSTANT)
+    /// The user's folders and files among the items.
+    Q_PROPERTY(krema::FolderStacks *stacks READ stacks CONSTANT)
     Q_PROPERTY(krema::MinimizedWindows *minimizedWindows READ minimizedWindows CONSTANT)
     /// Index the next minimized window will get; -1 when it gets no item.
     Q_PROPERTY(int nextTileIndex READ nextTileIndex NOTIFY nextTileIndexChanged)
@@ -68,6 +71,7 @@ public:
     [[nodiscard]] BackgroundApps *backgroundApps() const;
     /// Null without a usable Plasma task model.
     [[nodiscard]] RecentApps *recentApps() const;
+    [[nodiscard]] FolderStacks *stacks() const;
     [[nodiscard]] MinimizedWindows *minimizedWindows() const;
     /// Give each minimized window an item of its own.
     void setMinimizedWindowsShown(bool shown);
@@ -104,6 +108,10 @@ public:
     /// Move the item at @p from to @p to as an explicit user reorder and save
     /// the new launcher order and Trash position. Returns true on success.
     bool moveTask(int from, int to);
+
+    /// Files are dragged over a dock: follow the held keys, also without Trash
+    /// and folders.
+    Q_INVOKABLE void setFilesDragged(bool dragged);
 
     /// Keep the rows where they are while something is dragged over the dock:
     /// repairs of the order wait for the last hold to end. Calls nest.
@@ -244,6 +252,9 @@ private:
         QUrl url;
     };
 
+    /// A drop on Trash or a folder asks for the held keys.
+    void watchModifiers();
+    bool m_filesDragged = false;
     /// Put Trash where its slot says: as close to @p row as the slot allows.
     void placeTrash(int row);
     /// Put Trash where its slot says, moving it only when it has to.
@@ -322,6 +333,7 @@ private:
     QAbstractItemModel *m_tasksModel; ///< null without a usable Plasma task model
     AppMedia *m_media;
     BackgroundApps *m_background;
+    FolderStacks *m_stacks;
     MinimizedWindows *m_minimized;
     int m_nextTileIndex = -1;
     DockItemsModel *m_items;

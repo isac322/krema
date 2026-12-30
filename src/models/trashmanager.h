@@ -29,8 +29,8 @@ class TrashManager : public QObject
 {
     Q_OBJECT
     Q_PROPERTY(bool empty READ isEmpty NOTIFY emptyChanged)
-    /// Ctrl, Shift and Alt as Qt::KeyboardModifiers. Watched as long as Trash is
-    /// shown, because an external drag gives the dock no keyboard focus and
+    /// Ctrl, Shift and Alt as Qt::KeyboardModifiers. Watched as long as Trash or
+    /// a folder is shown, because an external drag gives the dock no keyboard focus and
     /// asking only then could answer too late.
     Q_PROPERTY(int heldModifiers READ heldModifiers NOTIFY heldModifiersChanged)
 
@@ -39,6 +39,8 @@ public:
     ~TrashManager() override;
 
     void setActive(bool active);
+    /// Follow heldModifiers.
+    void watchModifiers(bool watch);
 
     /// False inside a Flatpak: neither the user's files nor their trash are
     /// there, and the trash portal can only take files, not list or empty.
@@ -59,6 +61,11 @@ public:
     /// link and not in the trash yet.
     /// Slow on a slow mount.
     [[nodiscard]] static bool canTrash(const QList<QUrl> &urls);
+
+    /// Whether every one of @p urls is an existing local entry, which can be a
+    /// symbolic link, and not in the trash.
+    /// Slow on a slow mount.
+    [[nodiscard]] static bool canMove(const QList<QUrl> &urls);
 
     /// Open trash:/ in the file manager.
     void openTrash();

@@ -10,6 +10,7 @@
 
 #include <catch2/catch_session.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <QDBusConnection>
 #include <QGuiApplication>
@@ -49,17 +50,74 @@ public:
         emitResult();
     }
 };
+/// Shows errors itself, as KIO's delegate does.
+class Questions : public KJobUiDelegate
+{
+public:
+    Questions()
+        : KJobUiDelegate(AutoHandlingEnabled)
+    {
+    }
+    void showErrorMessage() override
+    {
+        FAIL_CHECK("shown by the delegate");
+    }
+};
 } // namespace
+
+TEST_CASE("A file name in a warning is no markup", "[notification]")
+{
+    auto bus = QDBusConnection::connectToBus(QDBusConnection::SessionBus, QStringLiteral("notification-server"));
+    NotificationServer server;
+    REQUIRE(bus.registerObject(QStringLiteral("/org/freedesktop/Notifications"), &server, QDBusConnection::ExportAllSlots));
+    REQUIRE(bus.registerService(QStringLiteral("org.freedesktop.Notifications")));
+    FailingJob job;
+    job.setAutoDelete(false);
+    auto *delegate = new Questions;
+    job.setUiDelegate(delegate);
+    krema::showErrorInPlainText(&job);
+    CHECK_FALSE(delegate->isAutoWarningHandlingEnabled());
+    Q_EMIT job.warning(&job, QStringLiteral("Skipped <h1>Text"));
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            return !server.bodies.isEmpty();
+        },
+        kTimeoutMs));
+    CHECK(server.bodies.first().contains(QLatin1String("Skipped &lt;h1&gt;Text")));
+}
+
+TEST_CASE("A canceled job shows no error", "[notification]")
+{
+    auto bus = QDBusConnection::connectToBus(QDBusConnection::SessionBus, QStringLiteral("notification-server"));
+    NotificationServer server;
+    REQUIRE(bus.registerObject(QStringLiteral("/org/freedesktop/Notifications"), &server, QDBusConnection::ExportAllSlots));
+    REQUIRE(bus.registerService(QStringLiteral("org.freedesktop.Notifications")));
+    auto *job = new FailingJob;
+    krema::showErrorInPlainText(job);
+    job->kill(KJob::EmitResult);
+    QTest::qWait(300);
+    CHECK(server.bodies.isEmpty());
+}
 
 TEST_CASE("A file name in an error notification is no markup", "[trash][notification]")
 {
+    // Of a job that has another delegate for its questions, too.
+    const bool keepsDelegate = GENERATE(false, true);
+    CAPTURE(keepsDelegate);
     auto bus = QDBusConnection::connectToBus(QDBusConnection::SessionBus, QStringLiteral("notification-server"));
     NotificationServer server;
     REQUIRE(bus.registerObject(QStringLiteral("/org/freedesktop/Notifications"), &server, QDBusConnection::ExportAllSlots));
     REQUIRE(bus.registerService(QStringLiteral("org.freedesktop.Notifications")));
 
     auto *job = new FailingJob;
-    job->setUiDelegate(new krema::PlainTextErrors);
+    auto *delegate = new Questions;
+    if (keepsDelegate) {
+        job->setUiDelegate(delegate);
+        krema::showErrorInPlainText(job);
+    } else {
+        delete delegate;
+        job->setUiDelegate(new krema::PlainTextErrors);
+    }
     job->start();
 
     REQUIRE(QTest::qWaitFor(

@@ -60,6 +60,7 @@ Depends: ${shlibs:Depends},
          ${krema:AbiDepends},
          libgles2,
          liblayershellqtinterface6
+Recommends: kio-extras
 Description: A lightweight dock for KDE Plasma 6
  Krema is a lightweight dock for KDE Plasma 6, designed as a spiritual
  successor to Latte Dock. It features parabolic zoom animations, window

@@ -110,6 +110,8 @@ BuildRequires:  hicolor-icon-theme
 Requires:       hicolor-icon-theme
 # libepoxy opens it for what krema draws itself.
 Requires:       libGLESv2.so.2()(64bit)
+# KIO's previews of the files in a folder of the dock.
+Recommends:     kio-extras
 
 %if 0%{?suse_version}
 Requires:       kf6-kirigami%{?_isa}

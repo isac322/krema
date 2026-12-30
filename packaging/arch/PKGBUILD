@@ -38,6 +38,7 @@ depends=(
     'plasma-activities-stats'
     'wayland>=1.22'
 )
+optdepends=('kio-extras: previews of the files in folders')
 makedepends=(
     'cmake>=3.22'
     'ninja'

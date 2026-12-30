@@ -184,9 +184,16 @@ Item {
         // A window that is gone leaves, and stands behind the others meanwhile.
         // The window under the pointer stays there. If it was closed, the next
         // one comes with its close button to where that of the closed one was.
-        const held = popup.windowUnderPointer()
+        let held = popup.windowUnderPointer()
+        let spot = held < 0 ? null : popup.closeSpot(held)
+        if (resting && !entries.some(entry => entry.winId === closing.winId)) {
+            for (let i = 0; i < popup.arrangement.cells.length; ++i) {
+                if (childWindowModel.get(i)?.winId !== closing.winId) continue
+                held = i
+                spot = popup.atRest(closing.at)
+            }
+        }
         const heldId = childWindowModel.get(held)?.winId
-        const spot = held < 0 ? null : popup.closeSpot(held)
         _rebuilding = true
 
         const animated = gliding && windowMotion !== Motion.NONE && pace > 0 && childWindowModel.count > 0
@@ -220,6 +227,7 @@ Item {
         _rebuilding = false
         const same = entries.findIndex(entry => entry.winId === heldId)
         popup.reportSize(spot, same < 0 ? Math.min(held, entries.length - 1) : same)
+        popup.showFocused()
 
         // Retry screencast for delegates where KWin hadn't registered the window yet.
         // Called on each KDE model event (dataChanged, rowsInserted, etc.),
@@ -342,6 +350,15 @@ Item {
     property string chosen: ""
     property bool _arriving: false
     property bool _rebuilding: false
+
+    /// The window whose close button was clicked, and where. As long as the
+    /// pointer rests there, a further click is meant for the next close button.
+    /// Where that cannot come to the pointer, the click must not choose a window.
+    property var closing: null
+    readonly property bool resting: closing !== null && wanted && surfaceHover.hovered
+        && Math.abs(surfaceHover.point.position.x - closing.at.x) <= Kirigami.Units.smallSpacing
+        && Math.abs(surfaceHover.point.position.y - closing.at.y) <= Kirigami.Units.smallSpacing
+    onRestingChanged: if (!resting) closing = null
 
     onOnScreenChanged: {
         if (!onScreen) {
@@ -519,19 +536,29 @@ Item {
             const spot = thumbnail.closeSpot()
             return Qt.point(rowX + thumbnail.cell.x + spot.x, pad + thumbnail.cell.y - windowArea.contentY + spot.y)
         }
+        /// \a point of the surface in the popup.
+        function atRest(point) {
+            const inset = room + PreviewController.lift
+            return Qt.point(point.x - (DockView.edge === 2 ? inset
+                    : DockView.edge === 3 ? root.width - inset - PreviewController.contentWidth : PreviewController.contentX),
+                point.y - (DockView.edge === 0 ? inset
+                    : DockView.edge === 1 ? root.height - inset - PreviewController.contentHeight : PreviewController.contentY))
+        }
         function windowUnderPointer() {
             if (!surfaceHover.hovered) return -1
-            const pointer = surfaceHover.point.position
-            const inset = room + PreviewController.lift
-            const x = pointer.x - (DockView.edge === 2 ? inset
-                : DockView.edge === 3 ? root.width - inset - PreviewController.contentWidth : PreviewController.contentX)
-            const y = pointer.y - (DockView.edge === 0 ? inset
-                : DockView.edge === 1 ? root.height - inset - PreviewController.contentHeight : PreviewController.contentY)
+            const pointer = atRest(surfaceHover.point.position)
             return arrangement.cells.findIndex((cell, row) => {
-                const left = x - rowX - cell.x
-                const top = y - pad + windowArea.contentY - cell.y
+                const left = pointer.x - rowX - cell.x
+                const top = pointer.y - pad + windowArea.contentY - cell.y
                 return left >= 0 && left < cell.width && top >= 0 && top < cell.height && row < childWindowModel.count
             })
+        }
+
+        /// Scrolls the list to the window with the keyboard focus.
+        function showFocused() {
+            const cell = arrangement.cells[root.rowOf(PreviewController.focusedThumbnailIndex)]
+            if (cell && windowArea.interactive)
+                windowArea.contentY = Math.max(cell.y + cell.height - windowArea.height, Math.min(cell.y, windowArea.contentY))
         }
 
         /// Between the surface's edge at the dock and the popup.
@@ -692,11 +719,7 @@ Item {
                     else if (root.switchMotion === Motion.DISSOLVE)
                         arrive.restart()
                 }
-                function onFocusedThumbnailIndexChanged() {
-                    const cell = popup.arrangement.cells[root.rowOf(PreviewController.focusedThumbnailIndex)]
-                    if (cell && windowArea.interactive)
-                        windowArea.contentY = Math.max(cell.y + cell.height - windowArea.height, Math.min(cell.y, windowArea.contentY))
-                }
+                function onFocusedThumbnailIndexChanged() { popup.showFocused() }
             }
 
             Item {
@@ -766,6 +789,8 @@ Item {
                         Behavior on x { enabled: thumbnail.placed && !thumbnail.leaving && root.glides; Glide {} }
                         Behavior on y { enabled: thumbnail.placed && !thumbnail.leaving && root.glides; Glide {} }
                         onChosen: root.chosen = winId
+                        onClosing: root.closing = surfaceHover.hovered ? { winId: winId, at: surfaceHover.point.position } : null
+                        inert: root.resting
 
                         look: popup.arrangement.list ? PreviewThumbnail.Line
                             : popup.arrangement.panel ? PreviewThumbnail.Card : PreviewThumbnail.Floating

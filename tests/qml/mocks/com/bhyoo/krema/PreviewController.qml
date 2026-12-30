@@ -95,7 +95,8 @@ QtObject {
         if (!previewHovered) return
         if (DockView.isVertical) contentY = along
         else contentX = along
-        lift = up
+        // Not into the dock.
+        lift = Math.max(0, up)
     }
     function startPreviewKeyboardNav() { _record("startPreviewKeyboardNav", arguments); previewKeyboardActive = true; focusedThumbnailIndex = 0 }
     function endPreviewKeyboardNav() { _record("endPreviewKeyboardNav", arguments); previewKeyboardActive = false }

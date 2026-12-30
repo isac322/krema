@@ -452,7 +452,8 @@ Item {
             compare(popup.presence, 1)
         }
 
-        // Whichever window goes, a click at the same spot closes the next one.
+        // Whichever window goes, a click at the same spot closes the next one
+        // or, where the dock is in the way of a wider one, does nothing.
         function test_nextCloseButtonComesToThePointer_data() {
             const rows = []
             for (const look of [0, 1])
@@ -476,11 +477,23 @@ Item {
             const spot = closing.mapToItem(popup, closing.closeSpot())
             mouseMove(popup, spot.x, spot.y)
             tryCompare(PreviewController, "previewHovered", true)
+            mouseClick(popup, spot.x, spot.y)
+            compare(DockModel.tasksModel.closeRequests, 1)
             DockModel.tasksModel.removeChildTask(row, data.place)
             const next = waitThumbs(popup, 2)[Math.min(data.place, 1)]
             const now = next.mapToItem(popup, next.closeSpot())
-            fuzzyCompare(now.x, spot.x, 1)
             fuzzyCompare(now.y, spot.y, 1)
+            const blocked = data.edge === 2 ? now.x > spot.x + 1 : data.edge === 3 && now.x < spot.x - 1
+            if (blocked) compare(PreviewController.lift, 0)
+            else fuzzyCompare(now.x, spot.x, 1)
+            tryCompare(next, "wanted", true)
+            mouseClick(popup, spot.x, spot.y)
+            if (!blocked) compare(DockModel.tasksModel.closeRequests, 2)
+            compare(DockModel.tasksModel.activateRequests, 0)
+            // It is a click like any other once the pointer has moved.
+            mouseMove(popup, now.x - 60, now.y + 60)
+            mouseClick(popup, now.x - 60, now.y + 60)
+            compare(DockModel.tasksModel.activateRequests, 1)
         }
 
         function test_incrementalUpdatePreservesDelegates() {

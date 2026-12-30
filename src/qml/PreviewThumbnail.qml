@@ -38,6 +38,10 @@ Item {
 
     /// The user chose this window; the popup is about to close.
     signal chosen()
+    /// The close button was clicked.
+    signal closing()
+    /// Clicks on the window do not choose it.
+    property bool inert: false
 
     /// Icon of the app: a name, or "raw:" and a key of the icon provider.
     property string iconName: "application-x-executable"
@@ -162,7 +166,9 @@ Item {
         acceptedButtons: Qt.LeftButton
         Accessible.ignored: true
 
-        onClicked: {
+        onClicked: mouse => {
+            // Without a mouse it is a screen reader.
+            if (mouse && root.inert) return
             DockModel.tasksModel.requestActivate(root._modelIndex())
             root.chosen()
             PreviewController.hidePreview()
@@ -402,7 +408,10 @@ Item {
 
             Accessible.name: i18nc("@action:button window", "Close %1", root.title)
 
-            onClicked: DockModel.tasksModel.requestClose(root._modelIndex())
+            onClicked: {
+                root.closing()
+                DockModel.tasksModel.requestClose(root._modelIndex())
+            }
 
             background: Rectangle {
                 radius: width / 2

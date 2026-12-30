@@ -36,8 +36,9 @@ void applyStored();
 [[nodiscard]] QList<Translation> available();
 
 /// Puts the chosen language in front of the one that Kirigami loaded for its
-/// own texts, which are translated by Qt and follow Plasma only. Call when
-/// Kirigami is loaded, before its items are created.
+/// own texts, which are translated by Qt and follow Plasma only. Does nothing
+/// if the two are the same. Call when Kirigami is loaded, before its items are
+/// created.
 void applyToKirigami();
 
 } // namespace krema::AppLanguage

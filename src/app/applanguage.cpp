@@ -33,7 +33,16 @@ QString &chosenLanguage()
     return language;
 }
 
-/// Kirigami's texts in the chosen language, in English where it has none.
+/// Whether the chosen language is another one than that of Plasma.
+bool &differsFromPlasma()
+{
+    static bool differs = false;
+    return differs;
+}
+
+/// Kirigami's texts in the chosen language. It answers for every text that Qt
+/// translates: one without a translation is shown in English, like Krema's own,
+/// and not in the language of Plasma.
 class KirigamiTranslator : public QTranslator
 {
 public:
@@ -71,6 +80,7 @@ void applyStored()
     const QString language = config.group(QStringLiteral("General")).readEntry("Language", QString());
     if (!language.isEmpty() && KLocalizedString::isApplicationTranslatedInto(language)) {
         chosenLanguage() = language;
+        differsFromPlasma() = current() != language;
         KLocalizedString::setLanguages({language});
     }
 }
@@ -107,7 +117,7 @@ QList<Translation> available()
 
 void applyToKirigami()
 {
-    if (chosenLanguage().isEmpty()) {
+    if (!differsFromPlasma()) {
         return;
     }
     static QTranslator *translator = nullptr;

@@ -560,6 +560,11 @@ int DockView::tooltipReserve() const
     return isVertical() ? std::max(s_tooltipReserve, m_sideTooltipReserve) : s_tooltipReserve;
 }
 
+int DockView::wantedIconSize() const
+{
+    return m_screenSettings ? m_screenSettings->iconSize() : m_settings->iconSize();
+}
+
 int DockView::iconSize() const
 {
     return m_iconSize;
@@ -591,7 +596,7 @@ int DockView::clearLength() const
 
 int DockView::fittedIconSize() const
 {
-    const int wanted = m_screenSettings ? m_screenSettings->iconSize() : m_settings->iconSize();
+    const int wanted = wantedIconSize();
     if (!m_settings->shrinkToFit() || m_rowSlots == 0) {
         return wanted;
     }
@@ -607,7 +612,7 @@ void DockView::watchPanelsForFit()
 {
     // A dock over no more than half of its edge has room beside panels up to a
     // quarter of the screen thick.
-    const int wantedSize = m_screenSettings ? m_screenSettings->iconSize() : m_settings->iconSize();
+    const int wantedSize = wantedIconSize();
     const bool wanted = m_settings->shrinkToFit() && ignoresPanels() && m_rowSlots > 0
         && krema::fittingIconSize(wantedSize, m_rowSlots, m_rowSpacing, m_rowDividers, m_rowEndPadding, surfaceLength() / 2) < wantedSize;
     if (wanted && !m_fitWatcher) {

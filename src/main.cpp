@@ -12,6 +12,8 @@
 #include <QCoreApplication>
 #include <QStringList>
 
+#include <clocale>
+
 #ifdef __GLIBC__
 #include <malloc.h>
 #endif
@@ -27,6 +29,9 @@ int main(int argc, char *argv[])
     mallopt(M_MMAP_THRESHOLD, 128 * 1024);
 #endif
     krema::prepareWholeGc(); // before QApplication starts threads
+    // QApplication would do this too late for the texts below: gettext translates
+    // nothing in the "C" locale that a program starts with.
+    std::setlocale(LC_ALL, "");
     KLocalizedString::setApplicationDomain(QByteArrayLiteral("krema"));
 
     KAboutData aboutData = krema::Application::makeAboutData();

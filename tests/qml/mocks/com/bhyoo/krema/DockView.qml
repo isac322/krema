@@ -16,8 +16,8 @@ QtObject {
     readonly property bool isVertical: edge === 2 || edge === 3
     property int backgroundStyleType: 0
     property bool glassLight: false
-    // KWin draws the glass (the effect's global is bound).
-    property bool glassBelow: false
+    // KWin or Krema draws Liquid Glass or Acrylic below the surface.
+    property bool materialBelow: false
     property color backgroundColor: "#99000000"
     property color borderColor: "#80ffffff"
     property int floatingPadding: 8
@@ -42,7 +42,7 @@ QtObject {
     function releaseFloatingPaddingEnvelope() {}
 
     property var row: null
-    function setRow(slots, spacing, dividers) { row = { slots: slots, spacing: spacing, dividers: dividers } }
+    function setRow(slots, spacing, dividers, endPadding) { row = { slots: slots, spacing: spacing, dividers: dividers, endPadding: endPadding } }
     function readDrag() { return null }
 
     // Production DockView::zoomLayout (krema::computeDockZoom), not a copy.
@@ -65,7 +65,7 @@ QtObject {
     }
 
     // Restores every property listed in _resettable to its declared value.
-    readonly property var _resettable: ["edge", "fittedIconSize", "backgroundStyleType", "glassLight", "glassBelow", "backgroundColor", "borderColor", "floatingPadding", "displayedEdgeDistance", "shadowOverflow", "iconCacheVersion", "displayScale", "fillRect", "fillRadius", "pointerInside", "shown"]
+    readonly property var _resettable: ["edge", "fittedIconSize", "backgroundStyleType", "glassLight", "materialBelow", "backgroundColor", "borderColor", "floatingPadding", "displayedEdgeDistance", "shadowOverflow", "iconCacheVersion", "displayScale", "fillRect", "fillRadius", "pointerInside", "shown"]
     property var _defaults: ({})
     Component.onCompleted: {
         for (const k of _resettable) _defaults[k] = this[k]

@@ -21,7 +21,7 @@
 #include "shell/dockshell.h"
 #include "shell/dockview.h"
 #include "shell/dockvisibilitycontroller.h"
-#include "shell/glassbackdrop.h"
+#include "shell/materialbackdrop.h"
 #include "shell/multidockmanager.h"
 #include "shell/outputordermonitor.h"
 #include "style/backgroundstyle.h"
@@ -181,6 +181,7 @@ void Application::connectSettingsAutoSave(KremaSettings *settings, QObject *cont
     connect(settings, &KremaSettings::ZoomOutEasingChanged, context, saveSettings);
     connect(settings, &KremaSettings::ZoomFollowDelayChanged, context, saveSettings);
     connect(settings, &KremaSettings::CornerRadiusChanged, context, saveSettings);
+    connect(settings, &KremaSettings::CornerShapeChanged, context, saveSettings);
     connect(settings, &KremaSettings::FloatingChanged, context, saveSettings);
     connect(settings, &KremaSettings::FloatingMarginChanged, context, saveSettings);
     connect(settings, &KremaSettings::FloatingMarginReferenceChanged, context, saveSettings);
@@ -189,6 +190,7 @@ void Application::connectSettingsAutoSave(KremaSettings *settings, QObject *cont
     connect(settings, &KremaSettings::AcrylicBlurChanged, context, saveSettings);
     connect(settings, &KremaSettings::GlassDiffusionChanged, context, saveSettings);
     connect(settings, &KremaSettings::GlassCornerRadiusChanged, context, saveSettings);
+    connect(settings, &KremaSettings::GlassCornerShapeChanged, context, saveSettings);
     connect(settings, &KremaSettings::TintColorChanged, context, saveSettings);
     connect(settings, &KremaSettings::BorderEnabledChanged, context, saveSettings);
     connect(settings, &KremaSettings::BorderWidthChanged, context, saveSettings);
@@ -424,8 +426,8 @@ int Application::run(const KAboutData &aboutData)
     migrateLegacySettings(m_settings.get());
 
     // KWin loads the effect while the docks are built, so that the first frame
-    // already has the glass.
-    GlassManager::instance()->setWanted(nullptr, styleReadsBackdrop(static_cast<BackgroundStyleType>(m_settings->backgroundStyle())));
+    // already has the material.
+    MaterialManager::instance()->setWanted(nullptr, styleReadsBackdrop(static_cast<BackgroundStyleType>(m_settings->backgroundStyle())));
 
     // Create data model
     if (!tasks::Backend::instance().ensureLoaded()) {

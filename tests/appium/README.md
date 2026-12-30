@@ -210,6 +210,7 @@ skip `Build & tests`. `CI gate` still reports for them.
 | `kactivitymanagerd.log` | activity manager output, only when the image has it (Tier 3; see below) |
 | `startup-crash/` | logs of a session whose KWin crashed before pytest started (see below) |
 | `crash-<n>-<name>.txt` | CI only: the stacks of a krema or kwin_wayland that crashed (`tests/distro/README.md`, CI) |
+| `crash-<n>-krema.core.zst`, `crash-files.tar.zst` | CI only: the core of that krema and what gdb needs to open it (`tests/distro/README.md`, CI) |
 | `[startup-crash-]backtrace-<core>.txt` | gdb backtrace of a KWin core, only when the host's `core_pattern` is a path mounted into the container and the image has gdb |
 
 **KWin startup crash.** `kwin_wayland` occasionally dies from SIGSEGV (in
@@ -468,7 +469,7 @@ Tier 3 runs the Tier 2 Appium scenarios against installed distro packages.
 | SET-002 | `test_06_settings.py::test_set002_icon_size_slider_resizes_dock_live_and_keeps_zoom_proportion` | AT-SPI, kremarc | pass |
 | SET-003 | `test_06_settings.py::test_set003_auto_hide_applies_immediately_and_persists` | AT-SPI, kremarc | pass |
 | SET-004 | `test_06_settings.py::test_set004_acrylic_background_applies_live` | screenshot, kremarc | pass |
-| SET-005 | `test_06_settings.py::test_set005_changed_settings_persist_across_restart` | AT-SPI, kremarc, screenshot | pass |
+| SET-005 | `test_06_settings.py::test_set005_changed_settings_persist_across_restart` (also what the tests of SET-018, SET-021, SET-022, SET-023, SET-030, SET-034 and SET-035 see Krema save) | AT-SPI, kremarc, screenshot | pass |
 | SET-006 | `test_06_settings.py::test_set006_screen_edge_top_moves_dock_to_top` | KWin, kremarc, screenshot | pass |
 | SET-007 | `test_06_settings.py::test_set007_custom_tint_color_is_applied_and_saved` | AT-SPI, kremarc, screenshot | pass |
 | SET-008 | `test_06_settings.py::test_set008_monitor_mode_all_monitors_from_open_settings`, `test_set008_follow_active_mouse_opening_settings_keeps_dock_on_its_screen`, `test_set008_follow_active_shortcuts_act_on_the_shown_dock`, `test_set008_follow_active_mouse_trigger_moves_dock_to_the_pointer_screen`, `test_set008_follow_active_unlock_brings_back_only_the_shown_dock` | KWin, AT-SPI, kremarc | pass |
@@ -526,7 +527,8 @@ Tier 3 runs the Tier 2 Appium scenarios against installed distro packages.
 | SET-033 | `test_06_settings.py::test_set033_pulling_the_curve_changes_the_spread_live_and_persists`; pictures and stage handles at the extremes in `krema_integration_tests` | AT-SPI, kremarc | pass |
 | SET-034 | `test_06_settings.py::test_set034_open_windows_number_is_live_and_persists`, `tests/qml/tst_dockitem_indicators.qml` | AT-SPI card selection, item description window count, `kremarc` `WindowDecoration`, undo, Restore Defaults, restart persistence, QML rendering | pass |
 | SET-035 | `test_06_settings.py::test_set035_minimize_reveal_applies_to_hiding_modes_autosaves_and_persists`; stage scene in `tests/qml/tst_settings_behavior.qml` | AT-SPI switch state, `kremarc`, undo/redo, real dock, restart | pass |
-| SET-036 | `test_06_settings.py::test_set_liquid_glass_applies_live`, `test_set_liquid_glass_needs_kwin_6_6`; KWin effect in `tests/kwin/test_liquid_glass.cpp`, corner radius in `tests/qml/tst_liquid_glass.qml` | AT-SPI, `kremarc`, dock screenshot | pass |
+| SET-036 | `test_06_settings.py::test_set_liquid_glass_applies_live`, `test_set_liquid_glass_needs_kwin_6_6`; KWin effect in `tests/kwin/test_material.cpp`, corner radius in `tests/qml/tst_liquid_glass.qml` | AT-SPI, `kremarc`, dock screenshot | pass |
+| SET-041 | `test_06_settings.py::test_set_liquid_glass_applies_live`; both shapes in `tests/kwin/test_material.cpp`, blur region in `tests/unit/test_border_color.cpp` | AT-SPI, `kremarc`, pixels of KWin's effect | pass |
 | VIS-013 | `test_07_visibility.py::test_vis013_minimizing_a_window_shows_the_hidden_dock_for_a_moment` (Auto hide, Dodge windows); `tests/kwin/test_minimize_reveal.cpp` ctest `krema_minimize_reveal_tests` (two outputs, current desktop only, attention, minimized from the start) | KWin minimize, AT-SPI dock state, KWin icon geometry | pass |
 | VIS-010 | `tests/kwin/test_panel_margin.cpp` ctest `krema_panel_margin_tests` (Auto hide, bottom edge, stand-in panel logging its clicks, real pointer through KWin fake-input: with Screen edge the hidden dock keeps a 1x1 input region, the panel band does not reveal it, the outer edge does, and clicks on the band and at the edge reach the panel; with Dock position the outer edge leaves it hidden, a click there reaches the panel, and the panel's inner edge reveals it; also rebuilds the dock shell via Monitor mode while external reveal is active) | Dock visibility, dock surface input mask, panel click log, KWin stand-in frame | pass |
 | CTX-007 | `test_09_task_zones.py::test_tzone003_grouped_instances_keep_one_pinned_slot_and_close_differently`, `test_tzone004_pin_and_unpin_use_real_context_menu_and_preserve_membership`; TZONE-002 for empty-section divider state | Real fixture windows/context menu input, ordered AT-SPI app names, separator state, saved pinned membership | native Tier 2 coverage; no DRM; installed Tier 3 unverified |

@@ -45,8 +45,8 @@ makedepends=(
     'gcc>=14'
     'qt6-shadertools'
     'qt6-base'
-    # Liquid Glass effect. It covers the patch releases of the KWin minor version
-    # that it was built for. With another one krema draws the glass itself until it
+    # KWin effect for Acrylic and Liquid Glass. It covers the patch releases of the KWin minor version
+    # that it was built for. With another one krema draws both itself until it
     # is rebuilt; a versioned kwin in depends would block KWin upgrades instead.
     'kwin>=6.6.4'
     'vulkan-headers'
@@ -60,7 +60,7 @@ build() {
         -DCMAKE_BUILD_TYPE=Release \
         -DCMAKE_INSTALL_PREFIX=/usr \
         -DBUILD_TESTING=OFF \
-        -DKREMA_LIQUID_GLASS=ON
+        -DKREMA_MATERIAL_EFFECT=ON
     cmake --build build
 }
 

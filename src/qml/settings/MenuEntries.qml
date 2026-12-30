@@ -27,7 +27,7 @@ Item {
     Layout.fillWidth: true
     implicitHeight: _drawn.height
     Accessible.role: Accessible.List
-    Accessible.name: i18n("Entries")
+    Accessible.name: i18nc("@title:group menu entries", "Entries")
 
     // --- Order ---
 
@@ -118,8 +118,8 @@ Item {
 
     Repeater {
         model: list._hasPlaces ? [
-            { place: "menu", text: i18n("In the menu itself"), empty: i18n("Drag an entry here to have it one click closer") },
-            { place: "more", text: i18n("Under More"), empty: i18n("Without an entry here there is no More in the menu") }
+            { place: "menu", text: i18nc("@option where a menu entry is", "In the menu itself"), empty: i18n("Drag an entry here to have it one click closer") },
+            { place: "more", text: i18nc("@option where a menu entry is: in the submenu More", "Under More"), empty: i18n("Without an entry here there is no More in the menu") }
         ] : []
         Item {
             id: section

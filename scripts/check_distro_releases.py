@@ -29,7 +29,7 @@ Qt gaps on COPR:
     issue. A build whose KWin effect is for an older KWin minor gets one too.
 
 KWin versions the effect does not support:
-    The effect behind Liquid Glass is written for the KWin minors that
+    The effect for Acrylic and Liquid Glass is written for the KWin minors that
     CMakeLists.txt accepts. The next one gets an issue as soon as Fedora
     Rawhide has it, betas included.
 
@@ -372,8 +372,8 @@ class RebuildGap:
             "does not accept it. Users cannot install krema, and dnf holds "
             "back their Qt update, until it is rebuilt."
             if self.dependency == "Qt"
-            else "its Liquid Glass effect does not load there. Krema draws the "
-            "glass itself, which costs more CPU time, until it is rebuilt."
+            else "its KWin effect does not load there. Krema draws "
+            "Acrylic and Liquid Glass itself, which costs more CPU time, until it is rebuilt."
         )
         lines = [
             f"Fedora {self.release} now ships **{self.dependency} {self.minor}**, "
@@ -418,7 +418,7 @@ def rebuild_gaps(stale: list[StaleChroot]) -> list[RebuildGap]:
 
 @dataclass
 class KWinGap:
-    """A KWin minor that the Liquid Glass effect does not support."""
+    """A KWin minor that Krema's KWin effect does not support."""
 
     minor: str  # e.g. "6.9"
 
@@ -428,7 +428,7 @@ class KWinGap:
 
     @property
     def title(self) -> str:
-        return f"Support KWin {self.minor} in the Liquid Glass effect"
+        return f"Support KWin {self.minor} in Krema's KWin effect"
 
     @property
     def marker(self) -> str:
@@ -439,10 +439,10 @@ class KWinGap:
         return "\n".join(
             [
                 f"Fedora Rawhide has **KWin {self.minor}**, which the effect in "
-                "`src/kwin/liquidglass/` does not support. Packages built there "
-                "come without it, and Krema draws the glass itself.",
+                "`src/kwin/material/` does not support. Packages built there "
+                "come without it, and Krema draws Acrylic and Liquid Glass itself.",
                 "",
-                "- Action: adapt the effect (`docs/kde/kwin-liquid-glass.md`, "
+                "- Action: adapt the effect (`docs/kde/kwin-material-effect.md`, "
                 "section *Supported versions*), raise the upper limit in "
                 "`CMakeLists.txt`, then publish a new release.",
                 "- Check that Krema's own renderer still works on this KWin.",

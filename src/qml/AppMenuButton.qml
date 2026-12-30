@@ -31,7 +31,7 @@ DockCell {
 
     Accessible.role: Accessible.Button
     Accessible.name: displayName
-    Accessible.description: AppMenu.open ? i18n("Open") : ""
+    Accessible.description: AppMenu.open ? i18nc("@action:button the app launcher", "Open") : ""
     Accessible.focusable: true
     Accessible.focused: isKeyboardFocused
     Accessible.onPressAction: button.activated()

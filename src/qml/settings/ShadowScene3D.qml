@@ -404,8 +404,9 @@ FocusScope {
     readonly property vector3d dockPoint: project(0, lift + bodyThickness, 0)
     readonly property var dockCorners: cornersAt(panelW, panelH, lift + bodyThickness)
     // The icons without the padding around them.
-    readonly property var iconCorners: cornersAt(panelW - 2 * Kirigami.Units.largeSpacing,
-                                                 panelH - 2 * Kirigami.Units.largeSpacing, iconTop)
+    readonly property real iconInsetX: dockMiniature.vertical ? Kirigami.Units.largeSpacing : dockMiniature.endPadding
+    readonly property real iconInsetY: dockMiniature.vertical ? dockMiniature.endPadding : Kirigami.Units.largeSpacing
+    readonly property var iconCorners: cornersAt(panelW - 2 * iconInsetX, panelH - 2 * iconInsetY, iconTop)
     function cornersAt(w, h, top) {
         const hw = w / 2
         const hd = h / 2
@@ -421,9 +422,8 @@ FocusScope {
     readonly property var rayCorners: raysToIcons ? iconCorners : dockCorners
     readonly property var shadowCorners: {
         const onIcons = raysToIcons
-        const inset = onIcons ? Kirigami.Units.largeSpacing : 0
-        const hw = panelW / 2 - inset
-        const hd = panelH / 2 - inset
+        const hw = panelW / 2 - (onIcons ? iconInsetX : 0)
+        const hd = panelH / 2 - (onIcons ? iconInsetY : 0)
         const lampHeight = shownZ - shownElevation
         const coordinate = onIcons
             ? (c, light) => light + (c - light) * lampHeight / Math.max(1, lampHeight - shownIconElevation)
@@ -549,31 +549,31 @@ FocusScope {
                 : directionWords()
         case "height":
             return exactValuesShown ? pixels(z)
-                : z < 250 ? i18n("Low light") : z < 700 ? i18n("Medium height") : z < 1400 ? i18n("High light") : i18n("Very high light")
+                : z < 250 ? i18nc("@label height of the light", "Low light") : z < 700 ? i18nc("@label height of the light", "Medium height") : z < 1400 ? i18nc("@label height of the light", "High light") : i18nc("@label height of the light", "Very high light")
         case "softness":
-            return exactValuesShown ? pixels(r.toFixed(1))
-                : r < 3 ? i18n("Crisp") : r < 8 ? i18n("Soft") : r < 14 ? i18n("Very soft") : i18n("Hazy")
+            return exactValuesShown ? pixels(r.toLocaleString(Qt.locale(), "f", 1))
+                : r < 3 ? i18nc("@label edge of the shadow", "Crisp") : r < 8 ? i18nc("@label edge of the shadow", "Soft") : r < 14 ? i18nc("@label edge of the shadow", "Very soft") : i18nc("@label edge of the shadow", "Hazy")
         case "elevation":
             return exactValuesShown ? pixels(e)
-                : e === 0 ? i18n("Flat on the desktop") : e < 8 ? i18n("Close to the desktop") : e < 25 ? i18n("Floating") : i18n("High above the desktop")
+                : e === 0 ? i18n("Flat on the desktop") : e < 8 ? i18n("Close to the desktop") : e < 25 ? i18nc("@label height above what is below", "Floating") : i18n("High above the desktop")
         case "icons":
             return exactValuesShown ? pixels(icons)
                 : icons === 0 ? i18n("Flat on the dock") : icons < 6 ? i18n("Close to the dock")
-                : icons < 16 ? i18n("Floating") : i18n("High above the dock")
+                : icons < 16 ? i18nc("@label height above what is below", "Floating") : i18n("High above the dock")
         case "strength":
             return exactValuesShown ? percent(i)
-                : i < 0.02 ? i18n("No shadow") : i < 0.2 ? i18n("Faint") : i < 0.45 ? i18n("Gentle") : i < 0.75 ? i18n("Strong") : i18n("Dark")
+                : i < 0.02 ? i18nc("@label strength of the shadow", "No shadow") : i < 0.2 ? i18nc("@label strength of the shadow", "Faint") : i < 0.45 ? i18nc("@label strength of the shadow", "Gentle") : i < 0.75 ? i18nc("@label strength of the shadow", "Strong") : i18nc("@label strength of the shadow", "Dark")
         }
         return ""
     }
     function actionText(target) {
         switch (target) {
-        case "light": return i18n("Move the light")
-        case "height": return i18n("Raise the light")
-        case "softness": return i18n("Soften")
-        case "elevation": return i18n("Lift the dock")
+        case "light": return i18nc("@action drag the handle", "Move the light")
+        case "height": return i18nc("@action drag the handle", "Raise the light")
+        case "softness": return i18nc("@action drag the handle", "Soften")
+        case "elevation": return i18nc("@action drag the handle", "Lift the dock")
         case "noPanel": return i18n("Transparent has no panel")
-        case "icons": return i18n("Lift the icons")
+        case "icons": return i18nc("@action drag the handle", "Lift the icons")
         case "power": return i18n("Turn on the light")
         }
         return ""
@@ -615,6 +615,7 @@ FocusScope {
         property real panelWidth: discRadius * 2
         property real panelHeight: discRadius * 2
         property real cornerRadius: discRadius
+        property real smoothCorners: 0
         property real elevation: 0
         property real lightX: 0
         property real lightY: 0
@@ -625,7 +626,7 @@ FocusScope {
         property real shadowB: discColor.b
         property real shadowA: strength
         property real margin: Math.ceil(softness * 3 + 2)
-        property real maskPanel: 0
+        property real panelAlpha: -1
 
         width: panelWidth + margin * 2
         height: panelHeight + margin * 2
@@ -971,6 +972,7 @@ FocusScope {
             property real panelWidth: root.panelW
             property real panelHeight: root.panelH
             property real cornerRadius: root.panelRadius
+            property real smoothCorners: 0
             visible: root.shownElevation > 0
             property real elevation: root.shownElevation
             property real lightX: root.shownX
@@ -984,7 +986,7 @@ FocusScope {
             property real margin: ShadowGeometry.projectedMargin(
                 panelWidth, panelHeight, elevation, lightX, lightY, lightZ, lightRadius)
             // The dock floats here: the floor under it shows its shadow.
-            property real maskPanel: 0
+            property real panelAlpha: -1
 
             width: panelWidth + margin * 2
             height: panelHeight + margin * 2
@@ -1858,7 +1860,7 @@ FocusScope {
         Accessible.name: i18n("Light position")
         Accessible.description: i18nc("@info light source state", "X %1, Y %2, height %3, radius %4",
                                       DockSettings.shadowLightX, DockSettings.shadowLightY,
-                                      DockSettings.shadowLightZ, DockSettings.shadowLightRadius.toFixed(1))
+                                      DockSettings.shadowLightZ, DockSettings.shadowLightRadius.toLocaleString(Qt.locale(), "f", 1))
 
         SceneSlider {
             id: lightXSlider
@@ -1916,7 +1918,7 @@ FocusScope {
             settingName: i18n("Light radius")
             exactKey: "shadowLightRadius"
             source: DockSettings.shadowLightRadius
-            description: root.pixels(DockSettings.shadowLightRadius.toFixed(1))
+            description: root.pixels(DockSettings.shadowLightRadius.toLocaleString(Qt.locale(), "f", 1))
             minimumValue: 0.5
             maximumValue: 20
             stepSize: 0.5

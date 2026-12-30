@@ -68,8 +68,8 @@ Item {
     Accessible.role: Accessible.Button
     Accessible.name: {
         let parts = [title]
-        if (isActive) parts.push(i18n("Active"))
-        if (isMinimized) parts.push(i18n("Minimized"))
+        if (isActive) parts.push(i18nc("@info state of an app in the dock", "Active"))
+        if (isMinimized) parts.push(i18nc("@info state of an app in the dock", "Minimized"))
         return parts.join(", ")
     }
     Accessible.focusable: true
@@ -258,7 +258,7 @@ Item {
                 color: closeButton.hovered ? Kirigami.Theme.backgroundColor : Kirigami.Theme.textColor
             }
 
-            Accessible.name: i18n("Close %1", root.title)
+            Accessible.name: i18nc("@action:button window", "Close %1", root.title)
 
             onClicked: {
                 // childIndex < 0 = single window (parent row IS the window)

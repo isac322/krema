@@ -499,7 +499,7 @@ Item {
             muted: audioLoader.shownAudio === 2
             Accessible.ignored: !root.audioInteractive
             Accessible.role: Accessible.Button
-            Accessible.name: root.audio === 2 ? i18n("Unmute %1", root.audioName) : i18n("Mute %1", root.audioName)
+            Accessible.name: root.audio === 2 ? i18nc("@action:button sound of an app", "Unmute %1", root.audioName) : i18nc("@action:button sound of an app", "Mute %1", root.audioName)
             Accessible.onPressAction: root.audioPressed()
         }
     }

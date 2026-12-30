@@ -52,7 +52,7 @@ SettingsPage {
           icon: "applications-all", fallback: "start-here-kde", first: true },
         { setting: "showRecentApps", text: i18n("Recent apps"), description: i18n("Apps you did not pin stay a while after you close them"),
           icon: "okular", fallback: "x-office-document" },
-        { setting: "backgroundPlayers", text: i18n("Players"), description: i18n("Apps that play without a window"),
+        { setting: "backgroundPlayers", text: i18nc("@label an app that plays media", "Players"), description: i18n("Apps that play without a window"),
           icon: "applications-multimedia", fallback: "multimedia-player", plays: true },
         { setting: "showTrash", text: i18n("Trash"), description: i18n("Moves files dropped on it to the Trash"),
           icon: "user-trash", fallback: "user-trash", available: SettingsWindow.trashAvailable,
@@ -477,7 +477,7 @@ SettingsPage {
         title: i18n("Recent apps")
 
         SettingRow {
-            text: i18n("How many stay")
+            text: i18nc("@label number of recent apps that stay", "How many stay")
             description: i18n("Newer ones take the place of older ones")
 
             VisualTrack {

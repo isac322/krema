@@ -36,7 +36,7 @@ SettingsPage {
         { key: "previewThumbnailSize", label: i18n("Thumbnail width"), from: 120, to: 320, step: 20, decimals: 0,
           scale: 1, suffix: i18n("px"), enabled: page.popupInUse,
           disabledReason: i18n("Turn on previews to edit") },
-        { key: "previewMotionSpeed", label: i18n("Animation speed"), from: 50, to: 200, step: 5, decimals: 0,
+        { key: "previewMotionSpeed", label: i18n("Animation speed"), from: 25, to: 200, step: 5, decimals: 0,
           scale: 1, suffix: i18nc("@label percent", "%"), enabled: page.popupInUse && page.motionPreset !== page.stillPreset,
           disabledReason: i18n("Choose an animation to edit") },
         { key: "previewHoverDelay", label: i18n("Hover delay"), from: 0, to: 2000, step: 50, decimals: 0,
@@ -997,33 +997,63 @@ SettingsPage {
                 enabled: page.motionPreset !== page.stillPreset
 
                 PartLabel { text: i18nc("@label speed of the animations, noun", "Speed") }
-                VisualTrack {
-                    settingName: i18n("Animation speed")
-                    exactKey: "previewMotionSpeed"
-                    suffix: i18nc("@label percent", "%")
-                    value: DockSettings.previewMotionSpeed
-                    from: 50
-                    to: 200
-                    stepSize: 5
-                    valueText: value < 85 ? i18nc("@label speed", "Slow") : value <= 115 ? i18nc("@label speed", "Normal") : i18nc("@label speed", "Fast")
-                    startLabel: i18nc("@label speed", "Slow")
-                    endLabel: i18nc("@label speed", "Fast")
-                    onMoved: value => DockSettings.previewMotionSpeed = Math.round(value)
-                    // Footsteps that get longer.
-                    track: Component {
-                        Item {
-                            id: steps
-                            Repeater {
-                                model: 12
-                                Rectangle {
-                                    required property int index
-                                    readonly property real from: Math.pow(index / 12, 1.6)
-                                    x: steps.width * (0.03 + 0.94 * from)
-                                    anchors.verticalCenter: parent?.verticalCenter
-                                    width: steps.width * 0.94 * (Math.pow((index + 1) / 12, 1.6) - from) * 0.6
-                                    height: steps.height * 0.3
-                                    radius: height / 2
-                                    color: Qt.alpha(Kirigami.Theme.highlightColor, 0.55)
+RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Kirigami.Units.largeSpacing * 2
+
+                    // The animations chosen above, at the speed being set.
+                    Rectangle {
+                        Layout.preferredWidth: Kirigami.Units.gridUnit * 11
+                        Layout.preferredHeight: Kirigami.Units.gridUnit * 5.5
+                        radius: 12
+                        color: Kirigami.Theme.alternateBackgroundColor
+                        border.width: 1
+                        border.color: Qt.alpha(Kirigami.Theme.textColor, 0.12)
+                        opacity: enabled ? 1 : 0.5
+                        Accessible.ignored: true
+
+                        HoverHandler { id: speedPicture }
+                        PreviewMotionPicture {
+                            anchors.fill: parent
+                            anchors.margins: Kirigami.Units.smallSpacing
+                            openMotion: DockSettings.previewOpenMotion
+                            switchMotion: DockSettings.previewSwitchMotion
+                            windowMotion: DockSettings.previewWindowMotion
+                            pickMotion: DockSettings.previewPickMotion
+                            icons: page.pictureApps
+                            playing: enabled && page.windowActive && !page.plasmaIsStill && (speedTrack.active || speedPicture.hovered)
+                        }
+                    }
+                    VisualTrack {
+                        id: speedTrack
+                        Layout.alignment: Qt.AlignVCenter
+                        settingName: i18n("Animation speed")
+                        exactKey: "previewMotionSpeed"
+                        suffix: i18nc("@label percent", "%")
+                        value: DockSettings.previewMotionSpeed
+                        from: 25
+                        to: 200
+                        stepSize: 5
+                        valueText: value < 85 ? i18nc("@label speed", "Slow") : value <= 115 ? i18nc("@label speed", "Normal") : i18nc("@label speed", "Fast")
+                        startLabel: i18nc("@label speed", "Slow")
+                        endLabel: i18nc("@label speed", "Fast")
+                        onMoved: value => DockSettings.previewMotionSpeed = Math.round(value)
+                        // Footsteps that get longer.
+                        track: Component {
+                            Item {
+                                id: steps
+                                Repeater {
+                                    model: 12
+                                    Rectangle {
+                                        required property int index
+                                        readonly property real from: Math.pow(index / 12, 1.6)
+                                        x: steps.width * (0.03 + 0.94 * from)
+                                        anchors.verticalCenter: parent?.verticalCenter
+                                        width: steps.width * 0.94 * (Math.pow((index + 1) / 12, 1.6) - from) * 0.6
+                                        height: steps.height * 0.3
+                                        radius: height / 2
+                                        color: Qt.alpha(Kirigami.Theme.highlightColor, 0.55)
+                                    }
                                 }
                             }
                         }

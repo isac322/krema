@@ -407,7 +407,7 @@
     <entry name="PreviewMotionSpeed" type="Int">
       <label>Speed of the window preview's animations in percent of Plasma's animation speed</label>
       <default>100</default>
-      <min>50</min>
+      <min>25</min>
       <max>200</max>
     </entry>
 

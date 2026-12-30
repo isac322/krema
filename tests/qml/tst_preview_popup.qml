@@ -368,6 +368,26 @@ Item {
             DockSettings.previewMotionSpeed = 100
         }
 
+        // Changed while the popup exists, as with the slider in the settings.
+        function test_speedChangesTheMotion() {
+            const popup = makePopup()
+            const opening = speed => {
+                DockSettings.previewMotionSpeed = speed
+                const start = Date.now()
+                show(1, "Konsole")
+                tryVerify(() => popup.presence === 1)
+                const took = Date.now() - start
+                PreviewController.visible = false
+                PreviewController.parentIndex = -1
+                tryVerify(() => popup.presence === 0)
+                return took
+            }
+            const slow = opening(25), normal = opening(100), fast = opening(200)
+            console.info("opening took", slow, normal, fast, "ms")
+            verify(slow >= 600, "slow " + slow) // four times 160 ms
+            verify(slow > 2 * normal && normal > fast, [slow, normal, fast].join(" "))
+        }
+
         function test_withoutMotionEverythingIsThereAtOnce() {
             DockSettings.previewOpenMotion = 3
             DockSettings.previewSwitchMotion = 2

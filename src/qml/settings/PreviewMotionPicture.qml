@@ -25,16 +25,22 @@ Item {
     property var icons: []
     property bool playing: false
 
-    /// When something happens, in milliseconds; -1 for never.
+    /// From one thing that happens to the next, in milliseconds: the longest
+    /// motion and a moment to look at the result.
+    readonly property real beat: 500 + Motion.pickTime * pace
+    /// When something happens.
     readonly property var plot: [
-        { opens: 400, closes: 1300, length: 1900 },
-        { moves: 500, returns: 1500, length: 2100 },
-        { leaves: 500, arrives: 1500, length: 2300 },
-        { picks: 500, reopens: 1300, length: 2100 },
-        { opens: 400, moves: 1200, leaves: 2000, picks: 2900, length: 3700 }
+        { opens: 0.4 * beat, closes: 1.4 * beat, length: 2.1 * beat },
+        { moves: 0.6 * beat, returns: 1.6 * beat, length: 2.6 * beat },
+        { leaves: 0.6 * beat, arrives: 1.6 * beat, length: 2.6 * beat },
+        { picks: 0.6 * beat, reopens: 1.6 * beat, length: 2.6 * beat },
+        { opens: 0.4 * beat, moves: 1.4 * beat, leaves: 2.4 * beat, picks: 3.4 * beat, length: 4.4 * beat }
     ][scene]
+    // Another speed shows from the start.
+    onBeatChanged: if (playing) play.restart()
     property real time: 0
     NumberAnimation on time {
+        id: play
         running: root.playing
         from: 0
         to: root.plot.length
@@ -182,6 +188,8 @@ Item {
 
         Rectangle {
             anchors.fill: parent
+            // Under a window that leaves, too.
+            z: -2
             visible: !root.floating
             opacity: popup.rest
             radius: 4 * root.unit

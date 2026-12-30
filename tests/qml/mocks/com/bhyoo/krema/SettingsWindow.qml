@@ -63,6 +63,8 @@ QtObject {
     }
     signal pickedForDock(url url, bool isFolder)
 
+    function isStyleAvailable(style) { return true }
+    function unmetKWin(minimum) { return "" }
     function isDefault(keys) {
         return true
     }

@@ -33,6 +33,8 @@ FocusScope {
 
     property string settingName
     property real value: 0
+    /// The setting itself, where it is not always `value` (see ValueControl).
+    property real storedValue: value
     property real minimumValue: 0
     property real maximumValue: 1
     property real stepSize: 0
@@ -134,6 +136,7 @@ FocusScope {
         anchors.fill: parent
         settingName: root.settingName
         currentValue: root.value
+        storedValue: root.storedValue
         minimumValue: root.minimumValue
         maximumValue: root.maximumValue
         stepSize: root.stepSize

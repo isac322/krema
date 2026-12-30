@@ -1577,7 +1577,8 @@ a corner radius, an opacity and the "Outline" border.
 - Step 3: only the blur changes, not the bend, the colors or the rim.
   `GlassDiffusion` is saved; a drag is one undo step. The corner's handle stays
   under the pointer, the dock's corners follow it from square to half circles, and
-  `GlassCornerRadius` is saved. Undo brings the macOS radius back.
+  `GlassCornerRadius` is saved. Undo brings the macOS radius back, and so does
+  Escape during the drag, which saves nothing.
 - Step 4: hovering changes nothing in the glass. The dock slides out and in
   without fading, the glass with it, and leaves nothing behind when hidden.
 - Step 5: the glass is light or dark after the color scheme, never after the
@@ -1603,7 +1604,7 @@ a corner radius, an opacity and the "Outline" border.
 **Verification:** AT-SPI (cards, slider, hidden rows, note), `kremarc`
 (`BackgroundStyle`, `GlassDiffusion`), dock screenshots over a striped backdrop,
 loaded effects of KWin.
-**Automated:** `tests/appium/test_06_settings.py::test_set_liquid_glass_applies_live`
+**Automated:** `tests/appium/test_06_settings.py::test_set_liquid_glass_applies_live`; `tests/qml/tst_settings_look.qml`
 covers the card, the hidden controls and the return of the other controls. When
 the glass bends, it also checks one keyboard step of Diffusion and that there is
 no note; otherwise the note and the disabled track of step 11.

@@ -314,6 +314,7 @@ SettingsPage {
                     exactKey: page.cornerKey
                     kind: StageHandle.Dot
                     value: page.cornerRadius
+                    storedValue: DockSettings[page.cornerKey]
                     minimumValue: 0
                     maximumValue: page.maxCornerRadius
                     stepSize: 1

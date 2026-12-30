@@ -16,6 +16,9 @@ T.Control {
     required property string settingName
     /// The setting; `value` follows it.
     required property real currentValue
+    /// The setting itself, where `currentValue` is what it amounts to: a negative
+    /// one for "automatic", or one beyond what fits. Escape brings it back.
+    property real storedValue: currentValue
     property real minimumValue: 0
     property real maximumValue: 1
     property real stepSize: 0
@@ -65,6 +68,7 @@ T.Control {
     readonly property bool exactValuesShown: Window.window ? Window.window.exactValuesShown === true : false
     property bool dragging: false
     property real pressValue: 0
+    property real _pressStoredValue: 0
 
     /// The user asks for `value` (clamped and snapped).
     signal requested(real value)
@@ -104,6 +108,7 @@ T.Control {
     function beginDrag() {
         forceActiveFocus(Qt.MouseFocusReason)
         pressValue = currentValue
+        _pressStoredValue = storedValue
         dragging = true
     }
 
@@ -114,8 +119,8 @@ T.Control {
     function cancelDrag() {
         dragging = false
         // Unsnapped: the value at the press may lie between two steps.
-        if (!same(pressValue, currentValue)) {
-            requested(pressValue)
+        if (!same(_pressStoredValue, storedValue)) {
+            requested(_pressStoredValue)
         }
     }
 

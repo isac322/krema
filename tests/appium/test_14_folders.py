@@ -24,6 +24,8 @@ from test_13_trash import (  # noqa: F401 - the fixtures run by themselves
     drag_from_source,
     file_transfer_portal,
     general,
+    label_pixels,
+    wait_label,
 )
 
 APPS = [env.TEST_APP_NAME, env.TEST_APP2_NAME]
@@ -85,18 +87,17 @@ def behind_apps(krema: Krema) -> tuple[int, int]:
     return x + Rect.of(krema.item(apps[-1])).width // 2 - 3, y
 
 
-def hold() -> None:
-    time.sleep(1)
-
-
 @pytest.mark.kremarc(CONFIG)
 def test_fold001_dropped_beside_the_apps_it_stays(krema: Krema, folder: Path, close_opened_apps) -> None:
+    def held() -> None:
+        wait_label(krema, "Keep in Dock")
+
     assert krema.item_names() == APPS
     # Released at once, or with Shift held, the app opens it as elsewhere on its icon.
-    drag_from_source(krema, folder, behind_apps, key="Shift", before_release=hold, after=close_opened_apps)
+    drag_from_source(krema, folder, behind_apps, key="Shift", before_release=lambda: time.sleep(1), after=close_opened_apps)
     assert wait_stable(krema.item_names) == APPS
     assert "DockFolders" not in general(krema)
-    assert drag_from_source(krema, folder, behind_apps, before_release=hold) == COPY
+    assert drag_from_source(krema, folder, behind_apps, before_release=held, accepted=True) == COPY
     wait_until(lambda: krema.item_names() == [*APPS, FOLDER], message="folder in the dock")
     wait_until(lambda: general(krema).get("DockFolders") == f"file://{folder}", message="DockFolders saved")
     assert (folder / "alpha.txt").exists()
@@ -107,7 +108,7 @@ def test_fold001_dropped_beside_the_apps_it_stays(krema: Krema, folder: Path, cl
     # A file goes in front of or behind it, and stays a file.
     note = ROOT / "note.txt"
     note.write_text("note")
-    assert drag_from_source(krema, note, behind_apps, before_release=hold) == COPY
+    assert drag_from_source(krema, note, behind_apps, before_release=held, accepted=True) == COPY
     wait_until(lambda: krema.item_names() == [*APPS, "note.txt", FOLDER], message="file in front of the folder")
     assert note.exists()
 
@@ -173,9 +174,9 @@ def test_fold004_files_dropped_on_it_move_or_copy(krema: Krema, folder: Path) ->
         path.write_text(path.stem)
 
     # Told "copied" either way: only Krema moves the file.
-    assert drag_from_source(krema, moved, on_folder) == COPY
+    assert drag_from_source(krema, moved, on_folder, accepted=True) == COPY
     wait_until(lambda: not moved.exists() and (folder / "moved.txt").read_text() == "moved", message="file moved")
-    drag_from_source(krema, copied, on_folder, key="Control")
+    drag_from_source(krema, copied, on_folder, key="Control", accepted=True)
     wait_until(lambda: (folder / "copied.txt").exists(), message="file copied")
     assert copied.exists()
 
@@ -187,7 +188,7 @@ def test_fold004_files_dropped_on_it_move_or_copy(krema: Krema, folder: Path) ->
     # A name that is taken: ask, and change nothing meanwhile.
     clash = ROOT / "alpha.txt"
     clash.write_text("another alpha")
-    drag_from_source(krema, clash, on_folder)
+    drag_from_source(krema, clash, on_folder, accepted=True)
     dialog = wait_until(
         lambda: next((w for w in kwin.app_windows() if w.pid == krema.pid), None), message="KDE's question about the name"
     )
@@ -219,9 +220,10 @@ def test_fold005_order_view_and_removal(krema: Krema, folder: Path) -> None:
 
     # Off the dock: the entry goes, the folder stays.
     x, y = krema.settled_item_center("inner")
+    before = label_pixels(krema, (x, y - 300))
     inp.press("left", x, y)
     inp.move_path(inp.line((x, y), (x, y - 300), 12), step_ms=30)
-    time.sleep(0.8)  # until "Remove" shows
+    wait_label(krema, "Remove", before)
     inp.release()
     wait_until(lambda: "inner" not in krema.item_names(), message="folder taken off the dock")
     assert (folder / "inner" / "deep.txt").exists()
@@ -246,13 +248,13 @@ def test_fold007_with_minimized_windows(krema: Krema, folder: Path, apps: TestWi
         (x, y), (trash, _) = on_folder(krema), krema.settled_item_center("Trash")
         return (x + trash) // 2, y
 
-    assert drag_from_source(krema, note, on_window) == COPY
+    assert drag_from_source(krema, note, on_window, accepted=True) == COPY
     wait_until(lambda: end() == [FOLDER, "note.txt", "Alpha", "Trash"], message="file between folder and window")
     assert note.exists()
 
     # The window opens and leaves the row while a file is held over the folder.
     moved = ROOT / "moved.txt"
     moved.write_text("moved")
-    drag_from_source(krema, moved, on_folder, before_release=lambda: (kwin.set_minimized(window.internal_id, False), hold()))
+    drag_from_source(krema, moved, on_folder, before_release=lambda: (kwin.set_minimized(window.internal_id, False), time.sleep(1)), accepted=True)
     wait_until(lambda: (folder / "moved.txt").exists(), message="file in the folder it was held over")
     wait_until(lambda: end()[1:] == [FOLDER, "note.txt", "Trash"], message="window gone from the end")

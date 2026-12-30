@@ -15,12 +15,13 @@ import time
 from pathlib import Path
 from xml.etree import ElementTree
 
+import numpy as np
 import pytest
 from gi.repository import GLib
 
 from krema_e2e import config, dbus, env, kwin
 from krema_e2e import input as inp
-from krema_e2e.krema import Krema, has_state
+from krema_e2e.krema import Krema, Rect, has_state
 from krema_e2e.waits import WAIT_LIMIT, wait_stable, wait_until
 from krema_e2e.windows import TestWindows
 from test_06_settings import SETTINGS, button_enabled, item_card, mapped_dock_xs, open_page, scroll_into_view, stage_item, stage_order
@@ -215,6 +216,22 @@ def drag_from_source(krema, path, aim, *, actions="both", key=None, payload="por
         wait_until(lambda: not any(w.pid == source.pid for w in kwin.windows()), message="drag source gone")
         wait_stable(krema.item_names, at_rest=krema.at_rest)
         krema.move_away()
+
+
+def label_pixels(krema: Krema, pointer: tuple[int, int]) -> int:
+    """Pixels as light as the label with which the dock says what letting go
+    does, above ``pointer``. The accessibility tree leaves that label out."""
+    x, y = pointer
+    shot = np.asarray(krema.screenshot("label", Rect(x - 20, y - 110, 40, 80)))  # black around it
+    return int((shot.min(axis=2) >= 243).sum())
+
+
+def wait_label(krema: Krema, says: str, before: int = 0) -> None:
+    """With the button still down, wait until the dock says ``says``: its own
+    clock decides when, and that can be late. ``before`` are the light pixels
+    that were there without the label."""
+    pointer = kwin.cursor_pos()
+    wait_until(lambda: label_pixels(krema, pointer) > before + 300, message=f"the dock to say {says!r}")
 
 
 def wait_app_closed(krema: Krema, close_opened_apps, items: list[str]) -> None:
@@ -554,8 +571,9 @@ def test_trash_takes_a_file_from_a_resting_pointer(krema: Krema) -> None:
     def edge(krema: Krema) -> tuple[int, int]:
         return krema.settled_item_center(TRASH)[0], env.SCREEN_HEIGHT - 1
 
-    settle = lambda: time.sleep(1)  # noqa: E731 - show delay and slide
-    assert drag_from_source(krema, path, edge, jump=True, before_release=settle, accepted=True) == COPY
+    # Accepted before the dock is there, which then aims at what slid in.
+    aimed = lambda: wait_label(krema, "Move to Trash")  # noqa: E731
+    assert drag_from_source(krema, path, edge, jump=True, before_release=aimed, accepted=True) == COPY
     wait_until(lambda: trashed(krema) == ["trash-resting.txt"], message="file trashed")
 
 
@@ -591,7 +609,8 @@ def test_trash_slipping_away_before_the_release_takes_nothing(krema: Krema, apps
 @pytest.mark.parametrize("actions,key", [("both", None), ("both", "Shift"), ("move", None)])
 def test_drops_beside_trash_never_report_move(krema: Krema, target, actions: str, key: str | None) -> None:
     path = home_file(f"plain-{target.__name__}-{actions}-{key}.txt")
-    action = drag_from_source(krema, path, target, actions=actions, key=key)
+    opens = target is on_app and actions == "both" and key is None
+    action = drag_from_source(krema, path, target, actions=actions, key=key, accepted=opens)
     if actions == "both" and key is None:
         assert action == COPY if target is on_app else action != MOVE
     else:

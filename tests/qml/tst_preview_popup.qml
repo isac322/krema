@@ -380,10 +380,12 @@ Item {
             const popup = makePopup()
             show(row, "App")
             waitThumbs(popup, 2)
-            PreviewController.previewKeyboardActive = true
+            const marked = () => thumbs(popup).filter(t => t.isKeyboardFocused).map(t => t.title)
+            PreviewController.startPreviewKeyboardNav()
+            compare(marked(), ["b"])
             PreviewController.focusedThumbnailIndex = 1
-            compare(thumbs(popup).filter(t => t.isKeyboardFocused).map(t => t.title), ["b"])
-            PreviewController.thumbnailChosen(2)
+            compare(marked(), ["c"])
+            PreviewController.thumbnailChosen(1)
             compare(popup.chosen, "c")
         }
 

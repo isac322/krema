@@ -161,6 +161,7 @@ Item {
                 isMinimized: data(TaskManager.AbstractTasksModel.IsMinimized) || false,
                 isActive: data(TaskManager.AbstractTasksModel.IsActive) || false,
                 childIndex: childIndex,
+                place: entries.length,
                 leaving: false
             })
             const geometry = data(TaskManager.AbstractTasksModel.Geometry)
@@ -225,19 +226,18 @@ Item {
         }
     }
 
-    /// Place in the popup of the window that the keyboard calls \a thumbnail,
-    /// its row in the group. A window KWin has not told the id of is not here.
-    function placeOf(thumbnail) {
+    /// Row in the model of the window at \a place, not counting those that leave.
+    function rowOf(place) {
         for (let i = 0; i < childWindowModel.count; ++i) {
             const window = childWindowModel.get(i)
-            if (!window.leaving && Math.max(0, window.childIndex) === thumbnail) return i
+            if (!window.leaving && window.place === place) return i
         }
         return -1
     }
 
     Connections {
         target: PreviewController
-        function onThumbnailChosen(thumbnail) { root.chosen = childWindowModel.get(root.placeOf(thumbnail))?.winId ?? "" }
+        function onThumbnailChosen(thumbnail) { root.chosen = childWindowModel.get(root.rowOf(thumbnail))?.winId ?? "" }
         function onParentIndexChanged() {
             if (PreviewController.parentIndex >= 0) {
                 root.chosen = ""
@@ -645,7 +645,7 @@ Item {
                         arrive.restart()
                 }
                 function onFocusedThumbnailIndexChanged() {
-                    const cell = popup.arrangement.cells[root.placeOf(PreviewController.focusedThumbnailIndex)]
+                    const cell = popup.arrangement.cells[root.rowOf(PreviewController.focusedThumbnailIndex)]
                     if (cell && windowArea.interactive)
                         windowArea.contentY = Math.max(cell.y + cell.height - windowArea.height, Math.min(cell.y, windowArea.contentY))
                 }
@@ -737,7 +737,7 @@ Item {
                         childIndex: model.childIndex
                         // Focus ring driven by C++ PreviewController state
                         isKeyboardFocused: PreviewController.previewKeyboardActive
-                            && !leaving && PreviewController.focusedThumbnailIndex === Math.max(0, model.childIndex)
+                            && !leaving && PreviewController.focusedThumbnailIndex === model.place
                         onWantedChanged: root.scheduleStreams()
                         onVisitedChanged: root.scheduleStreams()
                         onCapturingChanged: root.scheduleStreams()

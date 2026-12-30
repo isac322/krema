@@ -106,8 +106,6 @@ def test_prev001_hover_opens_preview_above_dock_with_live_thumbnails(krema: Krem
 
     assert popup.get_attribute("name") == f"Preview for {APP}"
     assert has_state(popup, "showing") and has_state(popup, "visible")
-    assert krema.find(pv.HEADER_XPATH).get_attribute("name") == APP
-    assert krema.find(pv.SEPARATOR_XPATH) is not None
     wait_until(lambda: sorted(pv.thumb_titles(krema)) == ["Blue", "Red"], message="one thumbnail per window")
     for title in ("Red", "Blue"):
         assert krema.find(pv.close_xpath(title)) is not None, f"close button of {title!r}"
@@ -194,8 +192,7 @@ def test_prev004_close_button_closes_that_window(krema: Krema, apps: TestWindows
     wait_until(lambda: len(krema.thumbnails()) == 3, message="three thumbnails")
 
     pv.wait_on_screen(krema, popup)
-    close = pv.screen_rect(krema, krema.wait_for(pv.close_xpath("Beta")))
-    pv.glide_into(krema, close.center)
+    pv.glide_to_close_button(krema, "Beta")
     assert krema.preview_visible(), "preview closed while moving the pointer into it"
     inp.click()
 

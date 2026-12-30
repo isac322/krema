@@ -217,8 +217,6 @@ def test_kbd003_down_opens_preview_with_first_thumbnail_focused(krema: Krema, ap
     popup = krema.preview_popup()
     assert popup.get_attribute("name") == f"Preview for {env.TEST_APP2_NAME}"
     assert has_state(popup, "showing") and has_state(popup, "visible")
-    assert krema.find(f"//popup_menu/label[@name='{env.TEST_APP2_NAME}']") is not None, "app name label"
-    assert krema.find("//popup_menu/separator") is not None, "separator"
     thumbs = krema.thumbnails()
     assert len(thumbs) == 1
     assert thumbnail_title(thumbs[0].get_attribute("name")) == "Calc"

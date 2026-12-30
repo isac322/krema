@@ -358,7 +358,7 @@ def _preview(krema: Krema, edge: int, names: tuple[str, ...], item: str, header:
         pv.open_by_hover(krema, item)
     popup = krema.preview_popup()
     assert popup is not None and has_state(popup, "showing") and has_state(popup, "visible")
-    wait_until(lambda: krema.find(pv.HEADER_XPATH).get_attribute("name") == header, message=f"application header {header!r}")
+    wait_until(lambda: krema.preview_popup().get_attribute("name") == f"Preview for {header}", message=f"preview for {header!r}")
     by_title = {window.title: window for window in windows}
     assert len(by_title) == len(windows), "thumbnail titles must identify fixture windows uniquely"
     wait_until(

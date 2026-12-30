@@ -206,6 +206,8 @@ private:
     void doHide();
 
     /// Get the model index for the currently focused thumbnail.
+    /// The windows in the popup, in its order.
+    [[nodiscard]] QList<QModelIndex> shownWindows() const;
     [[nodiscard]] QModelIndex focusedThumbnailModelIndex() const;
 
     DockModel *m_model;
@@ -234,8 +236,7 @@ private:
     /// How far the popup is from its place at the dock.
     qreal m_lift = 0;
     /// What the popup covered since the pointer came onto it and it changed
-    /// its size: x and width along the dock, y and height away from its place
-    /// at the dock. Else null.
+    /// its size: x and width along the dock, height away from it. Else null.
     QRectF m_occupied;
     qreal m_maxContentLength = 0;
     qreal m_maxContentDepth = 0;

@@ -365,7 +365,7 @@ void PreviewController::setContentSize(qreal width, qreal height, const QPointF 
     const bool vertical = isVertical();
     const qreal oldLength = vertical ? m_contentHeight : m_contentWidth;
     const qreal oldDepth = vertical ? m_contentWidth : m_contentHeight;
-    const QRectF covered(vertical ? m_contentY : m_contentX, m_lift, oldLength, oldDepth);
+    const QRectF covered(vertical ? m_contentY : m_contentX, 0, oldLength, m_lift + oldDepth);
 
     bool changed = false;
     if (!qFuzzyCompare(m_contentWidth, width)) {
@@ -394,8 +394,10 @@ void PreviewController::setContentSize(qreal width, qreal height, const QPointF 
             const qreal distance = startsAtDock ? across : (vertical ? m_previewView->width() : m_previewView->height()) - 2 * kShadowRoom - across;
             const qreal lifted = m_lift + oldDepth - depth;
             if (distance > m_lift + depth || (m_listed && !startsAtDock && distance >= lifted)) {
-                m_lift = std::max(0.0, lifted);
+                m_lift = lifted;
             }
+            // One that grows again needs the room for itself.
+            m_lift = std::max(0.0, std::min(m_lift, m_maxContentDepth - depth));
         }
 
         // The popup reports its laid-out extent after QML completes the
@@ -556,20 +558,35 @@ void PreviewController::closePreviewThumbnail()
     }
 }
 
+QList<QModelIndex> PreviewController::shownWindows() const
+{
+    QList<QModelIndex> windows;
+    if (m_parentIndex < 0) {
+        return windows;
+    }
+    // The popup leaves out a window as long as KWin has not told its id.
+    const auto add = [&windows](const QModelIndex &index) {
+        if (!index.data(tasks::roles().WinIdList).toList().value(0).toString().isEmpty()) {
+            windows.append(index);
+        }
+    };
+    const int childCount = m_model->childCount(m_parentIndex);
+    if (childCount == 0) {
+        // A window on its own is the row itself, which may also be a launcher.
+        const QModelIndex index = m_model->taskModelIndex(m_parentIndex);
+        if (index.data(tasks::roles().IsWindow).toBool()) {
+            add(index);
+        }
+    }
+    for (int child = 0; child < childCount; ++child) {
+        add(m_model->tasks().makeModelIndex(m_model->taskRow(m_parentIndex), child));
+    }
+    return windows;
+}
+
 int PreviewController::previewThumbnailCount() const
 {
-    if (m_parentIndex < 0) {
-        return 0;
-    }
-    // Single window (no children) counts as 1 thumbnail
-    int childCount = m_model->childCount(m_parentIndex);
-    if (childCount == 0) {
-        // Check if it's a window (not just a launcher)
-        const QModelIndex parentIdx = m_model->taskModelIndex(m_parentIndex);
-        bool isWindow = parentIdx.data(tasks::roles().IsWindow).toBool();
-        return isWindow ? 1 : 0;
-    }
-    return childCount;
+    return static_cast<int>(shownWindows().size());
 }
 
 QString PreviewController::focusedThumbnailTitle() const
@@ -601,18 +618,7 @@ bool PreviewController::focusedThumbnailIsMinimized() const
 
 QModelIndex PreviewController::focusedThumbnailModelIndex() const
 {
-    if (m_parentIndex < 0 || m_focusedThumbnailIndex < 0) {
-        return {};
-    }
-    int childCount = m_model->childCount(m_parentIndex);
-    if (childCount == 0) {
-        // Single window: use parent row directly
-        return m_model->taskModelIndex(m_parentIndex);
-    }
-    if (m_focusedThumbnailIndex >= childCount) {
-        return {};
-    }
-    return m_model->tasks().makeModelIndex(m_model->taskRow(m_parentIndex), m_focusedThumbnailIndex);
+    return shownWindows().value(m_focusedThumbnailIndex);
 }
 
 void PreviewController::setHideDelay(int ms)
@@ -667,7 +673,7 @@ void PreviewController::applyEdgeLayout()
     const int nativeReservedBehind = dockReservesPanelBar ? m_dockView->panelBarHeight() : otherPanels;
     const QRect screenGeo = m_dockView->screen() ? m_dockView->screen()->geometry() : QRect(0, 0, 1920, 1080);
     const int screenDepth = vertical ? screenGeo.width() : screenGeo.height();
-    const int contentExtent = static_cast<int>(std::ceil(std::max((vertical ? m_contentWidth : m_contentHeight) + m_lift, m_occupied.bottom())));
+    const int contentExtent = static_cast<int>(std::ceil(std::max((vertical ? m_contentWidth : m_contentHeight) + m_lift, m_occupied.height())));
 
     // Where a strong zoom leaves too little depth, the popup gives up the room
     // for bouncing icons first and shrinks its thumbnails to what is left past
@@ -800,6 +806,7 @@ void PreviewController::updateInputRegion()
         // would take pointer focus (e.g. when KWin re-picks focus after a
         // window closes) and the surface HoverHandler would then end preview
         // keyboard navigation.
+        const bool vertical = isVertical();
         PreviewInputRegionParams params{};
         params.surfaceWidth = m_previewView->width();
         params.surfaceHeight = m_previewView->height();
@@ -808,14 +815,14 @@ void PreviewController::updateInputRegion()
         params.contentWidth = m_contentWidth;
         params.contentHeight = m_contentHeight;
         params.edge = static_cast<int>(m_dockView->platform()->edge());
-        params.inset = kShadowRoom + m_lift;
+        // The way from the dock to a popup that is not at its place belongs to it.
+        (vertical ? params.contentWidth : params.contentHeight) += m_lift;
+        params.inset = kShadowRoom;
         inputRegion = computePreviewInputRegion(params);
         if (!m_occupied.isNull()) {
-            const bool vertical = isVertical();
             (vertical ? params.contentY : params.contentX) = m_occupied.x();
             params.contentWidth = vertical ? m_occupied.height() : m_occupied.width();
             params.contentHeight = vertical ? m_occupied.width() : m_occupied.height();
-            params.inset = kShadowRoom + m_occupied.y();
             inputRegion += computePreviewInputRegion(params);
         }
     }

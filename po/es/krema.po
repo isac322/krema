@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: krema\n"
 "Report-Msgid-Bugs-To: https://github.com/isac322/krema/issues\n"
-"POT-Creation-Date: 2026-12-30 10:18+0900\n"
+"POT-Creation-Date: 2026-12-30 11:53+0900\n"
 "PO-Revision-Date: 2026-12-29 13:01+0000\n"
 "Last-Translator: Krema Contributors\n"
 "Language-Team: Spanish\n"
@@ -217,7 +217,7 @@ msgctxt "@action:inmenu"
 msgid "Unpin from Dock"
 msgstr "Liberar del dock"
 
-#: src/config/menulayout.cpp:156 src/models/folderstacks.cpp:625
+#: src/config/menulayout.cpp:156 src/models/folderstacks.cpp:673
 #, kde-format
 msgctxt "@action:inmenu"
 msgid "Remove from Dock"
@@ -512,7 +512,7 @@ msgctxt "@title:menu"
 msgid "Trash"
 msgstr "Papelera"
 
-#: src/models/dockcontextmenu.cpp:422 src/models/folderstacks.cpp:605
+#: src/models/dockcontextmenu.cpp:422 src/models/folderstacks.cpp:653
 #, kde-format
 msgctxt "@action:inmenu"
 msgid "Open"
@@ -548,25 +548,25 @@ msgctxt "@label dock item"
 msgid "Trash"
 msgstr "Papelera"
 
-#: src/models/foldercontents.cpp:300 src/models/foldercontents.cpp:326
+#: src/models/foldercontents.cpp:316 src/models/foldercontents.cpp:342
 #, kde-format
 msgctxt "@info"
 msgid "This folder does not respond"
 msgstr "Esta carpeta no responde"
 
-#: src/models/foldercontents.cpp:335
+#: src/models/foldercontents.cpp:351
 #, kde-format
 msgctxt "@info"
 msgid "This folder is not there at the moment"
 msgstr "Esta carpeta no está disponible en este momento"
 
-#: src/models/foldercontents.cpp:338
+#: src/models/foldercontents.cpp:354
 #, kde-format
 msgctxt "@info"
 msgid "You are not allowed to open this folder"
 msgstr "No tiene permiso para abrir esta carpeta"
 
-#: src/models/folderstacks.cpp:271
+#: src/models/folderstacks.cpp:299
 #, kde-format
 msgctxt "@info"
 msgid "Nothing was added to the dock: more than %1 file at once."
@@ -574,7 +574,7 @@ msgid_plural "Nothing was added to the dock: more than %1 files at once."
 msgstr[0] "No se ha añadido nada al dock: más de %1 archivo a la vez."
 msgstr[1] "No se ha añadido nada al dock: más de %1 archivos a la vez."
 
-#: src/models/folderstacks.cpp:293
+#: src/models/folderstacks.cpp:321
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -584,7 +584,7 @@ msgstr ""
 "No se ha añadido nada al dock: solo se admiten archivos y carpetas de este "
 "equipo."
 
-#: src/models/folderstacks.cpp:326
+#: src/models/folderstacks.cpp:357
 #, kde-format
 msgctxt "@info %1 is a folder name"
 msgid ""
@@ -594,95 +594,85 @@ msgstr ""
 "No se ha movido ni copiado nada a «%1». Puede que la carpeta sea de solo "
 "lectura o no esté disponible."
 
-#: src/models/folderstacks.cpp:420
+#: src/models/folderstacks.cpp:469
 #, kde-format
 msgctxt "@info"
 msgid "Nothing was undone: the files do not respond."
 msgstr "No se ha deshecho nada: los archivos no responden."
 
-#: src/models/folderstacks.cpp:424
-#, kde-format
-msgctxt "@info %1 is a file name"
-msgid ""
-"Nothing was undone: “%1” is no longer the file that was dropped, or its old "
-"place is taken or gone."
-msgstr ""
-"No se ha deshecho nada: «%1» ya no es el archivo que se soltó, o su lugar "
-"anterior está ocupado o ya no existe."
-
-#: src/models/folderstacks.cpp:576
+#: src/models/folderstacks.cpp:624
 #, kde-format
 msgctxt "@title:menu how a folder is shown"
 msgid "View"
 msgstr "Vista"
 
-#: src/models/folderstacks.cpp:578
+#: src/models/folderstacks.cpp:626
 #, kde-format
 msgctxt "@item:inmenu folder view"
 msgid "Automatic"
 msgstr "Automático"
 
-#: src/models/folderstacks.cpp:579
+#: src/models/folderstacks.cpp:627
 #, kde-format
 msgctxt "@item:inmenu folder view"
 msgid "Fan"
 msgstr "Abanico"
 
-#: src/models/folderstacks.cpp:580
+#: src/models/folderstacks.cpp:628
 #, kde-format
 msgctxt "@item:inmenu folder view"
 msgid "Grid"
 msgstr "Cuadrícula"
 
-#: src/models/folderstacks.cpp:581
+#: src/models/folderstacks.cpp:629
 #, kde-format
 msgctxt "@item:inmenu folder view"
 msgid "List"
 msgstr "Lista"
 
-#: src/models/folderstacks.cpp:588
+#: src/models/folderstacks.cpp:636
 #, kde-format
 msgctxt "@title:menu"
 msgid "Sort By"
 msgstr "Ordenar por"
 
-#: src/models/folderstacks.cpp:590
+#: src/models/folderstacks.cpp:638
 #, kde-format
 msgctxt "@item:inmenu sort by"
 msgid "Name"
 msgstr "Nombre"
 
-#: src/models/folderstacks.cpp:591
+#: src/models/folderstacks.cpp:639
 #, kde-format
 msgctxt "@item:inmenu sort by"
 msgid "Date Modified"
 msgstr "Fecha de modificación"
 
-#: src/models/folderstacks.cpp:592
+#: src/models/folderstacks.cpp:640
 #, kde-format
 msgctxt "@item:inmenu sort by"
 msgid "Date Created"
 msgstr "Fecha de creación"
 
-#: src/models/folderstacks.cpp:593
+#: src/models/folderstacks.cpp:641
 #, kde-format
 msgctxt "@item:inmenu sort by"
 msgid "Type"
 msgstr "Tipo"
 
-#: src/models/folderstacks.cpp:594
+#: src/models/folderstacks.cpp:642
 #, kde-format
 msgctxt "@item:inmenu sort by"
 msgid "Size"
 msgstr "Tamaño"
 
-#: src/models/folderstacks.cpp:605
+#: src/models/folderstacks.cpp:653
 #, kde-format
 msgctxt "@action:inmenu"
 msgid "Open in File Manager"
 msgstr "Abrir en el gestor de archivos"
 
-#: src/models/folderstacks.cpp:612
+#: src/models/folderstacks.cpp:660
 #, kde-format
 msgctxt "@action:inmenu"
 msgid "Open Containing Folder"
@@ -700,13 +690,13 @@ msgctxt "@action:inmenu"
 msgid "Close"
 msgstr "Cerrar"
 
-#: src/models/openpath.cpp:30
+#: src/models/openpath.cpp:27
 #, kde-format
 msgctxt "@info %1 is a file name"
 msgid "“%1” does not exist at the moment."
 msgstr "«%1» no existe en este momento."
 
-#: src/models/openpath.cpp:31
+#: src/models/openpath.cpp:28
 #, kde-format
 msgctxt "@info %1 is a file name"
 msgid "“%1” does not respond."
@@ -740,20 +730,20 @@ msgctxt "@info:status %1 is a file name"
 msgid "“%1” no longer exists."
 msgstr "«%1» ya no existe."
 
-#: src/models/trashundo.cpp:331
+#: src/models/trashundo.cpp:319
 #, kde-format
 msgctxt "@info %1 is a file name"
 msgid "Nothing was restored: \"%1\" is no longer in the Trash."
 msgstr "No se ha restaurado nada: «%1» ya no está en la papelera."
 
-#: src/models/trashundo.cpp:333
+#: src/models/trashundo.cpp:321
 #, kde-format
 msgctxt "@info %1 is a file name"
 msgid "Nothing was restored: \"%1\" was changed or replaced in the Trash."
 msgstr ""
 "No se ha restaurado nada: «%1» se ha modificado o sustituido en la papelera."
 
-#: src/models/trashundo.cpp:336
+#: src/models/trashundo.cpp:324
 #, kde-format
 msgctxt "@info %1 is a file name"
 msgid ""
@@ -763,7 +753,7 @@ msgstr ""
 "No se ha restaurado nada: ahora no se puede acceder a «%1». Si su unidad "
 "está desconectada, conéctela y vuelva a deshacer."
 
-#: src/models/trashundo.cpp:340
+#: src/models/trashundo.cpp:328
 #, kde-format
 msgctxt "@info %1 is a file name"
 msgid ""
@@ -773,7 +763,7 @@ msgstr ""
 "No se ha restaurado nada: la unidad de «%1» se ha desconectado entretanto. "
 "Restaure el archivo desde la papelera."
 
-#: src/models/trashundo.cpp:344
+#: src/models/trashundo.cpp:332
 #, kde-format
 msgctxt "@info %1 is a file name"
 msgid ""
@@ -784,7 +774,7 @@ msgstr ""
 "unidad de «%1». Vuelva a deshacer dentro de cinco minutos o restaure el "
 "archivo desde la papelera."
 
-#: src/models/trashundo.cpp:348
+#: src/models/trashundo.cpp:336
 #, kde-format
 msgctxt "@info %1 is a file name"
 msgid ""
@@ -794,7 +784,7 @@ msgstr ""
 "No se ha restaurado nada: se han movido otros archivos a la papelera después "
 "de «%1». Deshaga eso primero."
 
-#: src/models/trashundo.cpp:350
+#: src/models/trashundo.cpp:338
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -804,7 +794,7 @@ msgstr ""
 "No se ha restaurado nada: todavía se está deshaciendo otra acción. Vuelva a "
 "deshacer cuando termine."
 
-#: src/models/trashundo.cpp:352
+#: src/models/trashundo.cpp:340
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -814,7 +804,7 @@ msgstr ""
 "No se ha restaurado nada: la papelera está cambiando en este momento. Vuelva "
 "a deshacer dentro de un momento."
 
-#: src/models/trashundo.cpp:354
+#: src/models/trashundo.cpp:342
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -824,7 +814,7 @@ msgstr ""
 "No se ha restaurado nada: la comprobación de los archivos ha tardado "
 "demasiado. Vuelva a deshacer dentro de un momento."
 
-#: src/models/trashundo.cpp:357
+#: src/models/trashundo.cpp:345
 #, kde-format
 msgctxt "@info %1 is a file name, %2 a folder"
 msgid ""
@@ -834,7 +824,7 @@ msgstr ""
 "No se ha restaurado nada: ahora hay otro «%1» en %2. Muévalo o cámbiele el "
 "nombre y vuelva a deshacer."
 
-#: src/models/trashundo.cpp:362
+#: src/models/trashundo.cpp:350
 #, kde-format
 msgctxt "@info %1 is a file name, %2 a folder"
 msgid ""
@@ -844,7 +834,7 @@ msgstr ""
 "No se ha restaurado nada: «%1» estaba en %2, que ya no existe. El archivo "
 "sigue en la papelera."
 
-#: src/models/trashundo.cpp:367
+#: src/models/trashundo.cpp:355
 #, kde-format
 msgctxt "@info %1 is a file name, %2 a folder"
 msgid ""
@@ -854,7 +844,7 @@ msgstr ""
 "No se ha restaurado nada: «%1» estaba en %2, que ahora es otra carpeta. El "
 "archivo sigue en la papelera."
 
-#: src/models/trashundo.cpp:372
+#: src/models/trashundo.cpp:360
 #, kde-format
 msgctxt "@info %1 is a file name, %2 a folder"
 msgid ""
@@ -864,13 +854,13 @@ msgstr ""
 "No se ha restaurado nada: «%1» estaba en %2, donde usted no puede escribir. "
 "El archivo sigue en la papelera."
 
-#: src/models/trashundo.cpp:548
+#: src/models/trashundo.cpp:534
 #, kde-format
 msgctxt "@action:inmenu %1 is a file name"
 msgid "Undo: Move \"%1\" to Trash"
 msgstr "Deshacer: Mover «%1» a la papelera"
 
-#: src/models/trashundo.cpp:550
+#: src/models/trashundo.cpp:536
 #, kde-format
 msgctxt "@action:inmenu"
 msgid "Undo: Move %1 Item to Trash"
@@ -6561,3 +6551,13 @@ msgstr "Añadir un archivo al dock"
 #, kde-format
 msgid "Needs KWin %1 or newer. This is KWin %2."
 msgstr "Necesita KWin %1 o posterior. Este es KWin %2."
+
+#: src/utils/plaintextundo.h:51
+#, kde-format
+msgctxt "@info %1 is a file name"
+msgid ""
+"Nothing was undone: “%1” is no longer the file that was dropped, or its old "
+"place is taken or gone."
+msgstr ""
+"No se ha deshecho nada: «%1» ya no es el archivo que se soltó, o su lugar "
+"anterior está ocupado o ya no existe."

@@ -19,4 +19,8 @@ namespace krema
 /// nothing opens if another file has its name by now.
 void openPath(QObject *context, const QString &path, const std::function<void()> &done = {}, const std::optional<FileId> &chosen = {});
 
+/// Call @p act if the file at @p path is still @p chosen; else tell the user that
+/// it is not there.
+void withUnchanged(QObject *context, const QString &path, const FileId &chosen, const std::function<void()> &act);
+
 } // namespace krema

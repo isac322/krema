@@ -132,6 +132,7 @@ private:
         FileId home; ///< the folder of @a from
         QString to;
         FileId file;
+        qint64 modified = 0; ///< modifiedAt(); 0 unless it is a copied file
     };
     struct Drop {
         quint64 id = 0;

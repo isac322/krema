@@ -7,6 +7,7 @@
 #include "models/foldercontents.h"
 
 #include <QImage>
+#include <QJSValue>
 #include <QList>
 #include <QPointF>
 #include <QSize>
@@ -64,6 +65,9 @@ public:
     /// What is dragged out of the popup of any dock now. The dock knows its own
     /// files without asking itself for them.
     Q_INVOKABLE QList<QUrl> draggedUrls() const;
+    /// They were dropped on this dock: call @p act with them, unless another file
+    /// has taken the name since the drag began. Call from the drop handler.
+    Q_INVOKABLE void releaseDragged(const QJSValue &act);
 
 Q_SIGNALS:
     /// The file is on its way: get out of the way of what is below.

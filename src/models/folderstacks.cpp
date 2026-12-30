@@ -6,16 +6,16 @@
 #include "openpath.h"
 #include "trashmanager.h"
 #include "utils/offthread.h"
-#include "utils/plaintexterrors.h"
+#include "utils/plaintextundo.h"
 
 #include <KIO/CopyJob>
 #include <KIO/FileUndoManager>
-#include <KIO/Global>
 #include <KJobUiDelegate>
 #include <KLocalizedString>
 #include <KSandbox>
 
 #include <QActionGroup>
+#include <QDateTime>
 #include <QFile>
 #include <QFileInfo>
 #include <QIcon>
@@ -23,7 +23,9 @@
 
 #include <algorithm>
 #include <array>
+#include <ctime>
 #include <memory>
+#include <utility>
 
 namespace krema
 {
@@ -53,6 +55,32 @@ QUrl normalized(const QUrl &url)
         return {};
     }
     return QUrl::fromLocalFile(url.toLocalFile()).adjusted(QUrl::StripTrailingSlash | QUrl::NormalizePathSegments);
+}
+
+/// Names what a look-up touches, for offThreadOnce().
+QString placeOf(const QString &what, const QList<QUrl> &urls)
+{
+    return what + QLatin1Char(' ') + QUrl::toStringList(urls, QUrl::FullyEncoded).join(QLatin1Char(' '));
+}
+
+qint64 nanoseconds(const timespec &time)
+{
+    return qint64(time.tv_sec) * 1'000'000'000 + time.tv_nsec;
+}
+
+/// Time of the last change in ns, 0 if there is no such file.
+qint64 modifiedAt(const QString &path)
+{
+    struct stat info{};
+    return ::lstat(QFile::encodeName(path).constData(), &info) == 0 ? nanoseconds(info.st_mtim) : 0;
+}
+
+/// The clock that file systems take the time of birth from.
+qint64 fileClock()
+{
+    timespec now{};
+    ::clock_gettime(CLOCK_REALTIME_COARSE, &now);
+    return nanoseconds(now);
 }
 
 struct DropFacts {
@@ -220,7 +248,7 @@ void FolderStacks::lookUpIcons()
     m_lookingUp = true;
     const QUrl url = unknown->url;
     const auto look = [url]() {
-        return QFileInfo::exists(url.toLocalFile()) ? KIO::iconNameForUrl(url) : QString();
+        return QFileInfo::exists(url.toLocalFile()) ? themeIconFor(url.toLocalFile()) : QString();
     };
     offThread(this, Patience, look, [this, url](const std::optional<QString> &iconName) {
         m_lookingUp = false;
@@ -282,13 +310,13 @@ void FolderStacks::add(const QList<QUrl> &urls, int row)
                 continue;
             }
             Entry entry = Entry::fromString(clean.toString(QUrl::FullyEncoded) + (info.isDir() ? QString() : QStringLiteral(" file")));
-            entry.iconName = KIO::iconNameForUrl(clean);
+            entry.iconName = themeIconFor(clean.toLocalFile());
             entry.iconKnown = true;
             found.append(entry);
         }
         return found;
     };
-    offThread(this, Patience, look, [this, row](const std::optional<QList<Entry>> &found) {
+    const auto done = [this, row](const std::optional<QList<Entry>> &found) {
         if (!found || found->isEmpty()) {
             showPlainTextError(i18nc("@info", "Nothing was added to the dock: only files and folders of this computer can be."));
             return;
@@ -308,7 +336,10 @@ void FolderStacks::add(const QList<QUrl> &urls, int row)
         }
         apply(wanted);
         Q_EMIT entriesChanged();
-    });
+    };
+    if (!offThreadOnce(this, placeOf(QStringLiteral("add"), urls), Patience, look, done)) {
+        done(std::nullopt);
+    }
 }
 
 void FolderStacks::drop(const QString &key, const QList<QUrl> &urls, bool copy)
@@ -320,7 +351,7 @@ void FolderStacks::drop(const QString &key, const QList<QUrl> &urls, bool copy)
     const auto look = [urls, folder = path(row)]() {
         return lookAtDrop(urls, folder);
     };
-    offThread(this, Patience, look, [this, key, copy, folder = m_entries.at(row).url](const std::optional<DropFacts> &facts) {
+    const auto done = [this, key, copy, folder = m_entries.at(row).url](const std::optional<DropFacts> &facts) {
         if (!facts || !facts->possible) {
             showPlainTextError(i18nc("@info %1 is a folder name",
                                      "Nothing was moved or copied to “%1”. The folder may be read-only or not available.",
@@ -333,19 +364,26 @@ void FolderStacks::drop(const QString &key, const QList<QUrl> &urls, bool copy)
         // Without the Overwrite flag KIO asks when a name is taken.
         const bool moves = !copy && facts->sameDrive;
         KIO::CopyJob *job = moves ? KIO::move(facts->urls, folder) : KIO::copy(facts->urls, folder);
-        if (KJobUiDelegate *delegate = job->uiDelegate()) {
-            delegate->setAutoErrorHandlingEnabled(true);
-        }
+        showErrorInPlainText(job);
         if (facts->undoable) {
             follow(job, key, facts->origins);
         }
-    });
+    };
+    if (!offThreadOnce(this, placeOf(QStringLiteral("drop:") + path(row), urls), Patience, look, done)) {
+        done(std::nullopt);
+    }
 }
 
 void FolderStacks::follow(KIO::CopyJob *job, const QString &key, const QHash<QString, Origin> &origins)
 {
+    enum class What {
+        File,
+        Directory,
+        Link,
+    };
     struct Seen {
         quint64 before = 0;
+        qint64 lastStep = fileClock();
         QList<Transfer> files;
         bool certain = true;
     };
@@ -353,25 +391,36 @@ void FolderStacks::follow(KIO::CopyJob *job, const QString &key, const QHash<QSt
     const bool moves = job->operationMode() == KIO::CopyJob::Move;
     // KIO undoes by name, and checks only copied files, not links. So know each
     // file as soon as it is there: later, another one may have its name.
-    const auto note = [seen, moves, origins](const QUrl &from, const QUrl &to) {
+    const auto note = [seen, moves, origins](const QUrl &from, const QUrl &to, What what, const QDateTime &modified) {
+        const qint64 lastStep = std::exchange(seen->lastStep, fileClock());
         const auto path = [](const QUrl &url) {
             return url.adjusted(QUrl::StripTrailingSlash).toLocalFile();
         };
         const std::optional<FileId> file = FileId::at(path(to));
         const auto origin = origins.constFind(path(from));
-        if (!file || (moves && (origin == origins.cend() || origin->file != *file))) {
+        const qint64 now = !moves && what == What::File ? modifiedAt(path(to)) : 0;
+        if (!file) {
+            seen->certain = false;
+        } else if (!moves && what == What::Directory && file->born < lastStep) {
+            // KIO tells no difference between a directory that it made and one
+            // that was there and got the files. It would remove the latter, too.
+            seen->certain = false;
+        } else if (!moves && what == What::File && now / 1'000'000'000 != modified.toSecsSinceEpoch()) {
+            // This disk keeps the time less exactly, which KIO takes for a change.
+            seen->certain = false;
+        } else if (moves && (origin == origins.cend() || origin->file != *file)) {
             seen->certain = false;
         } else if (moves) {
             seen->files.append({.from = path(from), .home = origin->folder, .to = path(to), .file = *file});
         } else {
-            seen->files.append({.from = {}, .home = {}, .to = path(to), .file = *file});
+            seen->files.append({.from = {}, .home = {}, .to = path(to), .file = *file, .modified = now});
         }
     };
-    connect(job, &KIO::CopyJob::copyingDone, this, [note](KIO::Job *, const QUrl &from, const QUrl &to) {
-        note(from, to);
+    connect(job, &KIO::CopyJob::copyingDone, this, [note](KIO::Job *, const QUrl &from, const QUrl &to, const QDateTime &modified, bool directory) {
+        note(from, to, directory ? What::Directory : What::File, modified);
     });
     connect(job, &KIO::CopyJob::copyingLinkDone, this, [note](KIO::Job *, const QUrl &from, const QString &, const QUrl &to) {
-        note(from, to);
+        note(from, to, What::Link, {});
     });
 
     // KIO records no command for a job of which everything was skipped, nor for
@@ -408,7 +457,7 @@ void FolderStacks::undo(quint64 id)
     const auto look = [files = m_drop.files]() {
         for (const Transfer &transfer : files) {
             const bool returns = !transfer.from.isEmpty();
-            if (FileId::at(transfer.to) != transfer.file
+            if (FileId::at(transfer.to) != transfer.file || (transfer.modified != 0 && modifiedAt(transfer.to) != transfer.modified)
                 || (returns && (FileId::at(transfer.from) || FileId::ofFolder(QFileInfo(transfer.from).path()) != transfer.home))) {
                 return transfer.to;
             }
@@ -420,11 +469,10 @@ void FolderStacks::undo(quint64 id)
             showPlainTextError(i18nc("@info", "Nothing was undone: the files do not respond."));
             Q_EMIT undoRefused();
         } else if (!wrong->isEmpty()) {
-            showPlainTextError(i18nc("@info %1 is a file name",
-                                     "Nothing was undone: “%1” is no longer the file that was dropped, or its old place is taken or gone.",
-                                     QFileInfo(*wrong).fileName()));
+            showPlainTextError(PlainTextUndo::notTheSame(*wrong));
             Q_EMIT undoRefused();
         } else if (undoableDrop(m_drop.key) == id) {
+            PlainTextUndo::install();
             KIO::FileUndoManager::self()->undo();
         }
     });

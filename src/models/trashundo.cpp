@@ -5,7 +5,7 @@
 
 #include "trashmanager.h"
 #include "utils/offthread.h"
-#include "utils/plaintexterrors.h"
+#include "utils/plaintextundo.h"
 
 #include <KIO/CopyJob>
 #include <KIO/DeleteOrTrashJob>
@@ -46,18 +46,6 @@ constexpr std::chrono::seconds Patience{3};
 /// folder began, however slow the drive or this program is. Another program can
 /// go unnoticed for that long, and until KIO gets to the file.
 constexpr std::chrono::milliseconds LastLook{500};
-
-/// The default one opens a message box.
-class UndoErrors : public FileUndoManager::UiInterface
-{
-public:
-    void jobError(KIO::Job *job) override
-    {
-        auto *delegate = new PlainTextErrors;
-        job->setUiDelegate(delegate); // owns it
-        delegate->showErrorMessage();
-    }
-};
 
 /// ID and NAME of trash:/ID-NAME.
 std::pair<QString, QString> splitTrashUrl(const QUrl &url)
@@ -460,10 +448,8 @@ TrashUndo::Listing TrashUndo::listing(const Item &item, const Volumes &volumes)
 void TrashUndo::follow(KIO::DeleteOrTrashJob *job, const QList<Source> &sources)
 {
     auto *manager = FileUndoManager::self();
-    if (!dynamic_cast<UndoErrors *>(manager->uiInterface())) {
-        manager->setUiInterface(new UndoErrors);
-        connect(manager, &FileUndoManager::undoJobFinished, this, &TrashUndo::refresh);
-    }
+    PlainTextUndo::install();
+    connect(manager, &FileUndoManager::undoJobFinished, this, &TrashUndo::refresh, Qt::UniqueConnection);
 
     // The job that moves the files exists only once the user has confirmed. KIO
     // announces it just before it becomes a child of @p job, hence the queued

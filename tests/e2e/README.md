@@ -181,7 +181,7 @@ Quick reference: which scenarios to re-run when a source file changes.
 | `src/shell/appmenucontroller.*`, `src/models/appmenumodel.*` | 08 |
 | `src/shell/dockpopup.*`, `src/utils/popupplacement.h` | 08, 09 |
 | `src/shell/stackpopupcontroller.*`, `src/qml/StackPopup.qml`, `StackFan.qml`, `StackGrid.qml`, `StackIcon.qml`, `StackMouse.qml` | 09 |
-| `src/models/folderstacks.*`, `src/models/foldercontents.*`, `src/models/filepreviewprovider.*`, `src/models/openpath.*`, `src/utils/fileid.h` | 09 |
+| `src/models/folderstacks.*`, `src/models/foldercontents.*`, `src/models/filepreviewprovider.*`, `src/models/openpath.*`, `src/utils/fileid.h`, `src/utils/plaintextundo.h` | 09 |
 | `src/qml/externaldrop.js` | 05, 09 |
 | `src/qml/PreviewPopup.qml` | 01, 03 |
 | `src/qml/MediaControls.qml` | 03 (PREV-012, PREV-013), 06 (SET-032) |

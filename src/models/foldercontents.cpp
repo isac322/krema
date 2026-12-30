@@ -98,6 +98,16 @@ void sortEntries(QList<FolderEntry> &entries, FolderSort sort)
 
 } // namespace
 
+QString themeIconFor(const QString &path)
+{
+    const QString name = KIO::iconNameForUrl(QUrl::fromLocalFile(path));
+    // Neither a path nor a URL.
+    if (!name.isEmpty() && !name.contains(QLatin1Char('/')) && !name.contains(QLatin1Char(':'))) {
+        return name;
+    }
+    return QMimeDatabase().mimeTypeForFile(path).iconName();
+}
+
 QString folderName(const QString &path)
 {
     const QString name = path.section(QLatin1Char('/'), -1, -1, QString::SectionSkipEmpty);
@@ -138,6 +148,12 @@ FolderListing readFolder(const QString &path, FolderSort sort, const std::atomic
         if (child->d_name[0] == '.' || !look(child->d_name)) {
             continue;
         }
+        // Qt cannot name such a file: another one may read the same, and neither
+        // can be opened.
+        const QString name = QFile::decodeName(child->d_name);
+        if (QFile::encodeName(name) != child->d_name) {
+            continue;
+        }
         const FileId id = FileId::of(info);
         const bool isLink = id.type == S_IFLNK;
         if (!isLink && id.type != S_IFREG && id.type != S_IFDIR) {
@@ -151,7 +167,7 @@ FolderListing readFolder(const QString &path, FolderSort sort, const std::atomic
             return qint64(stamp.tv_sec) * 1000 + stamp.tv_nsec / 1'000'000;
         };
         FolderEntry entry;
-        entry.name = QFile::decodeName(child->d_name);
+        entry.name = name;
         entry.id = id;
         entry.isDir = id.type == S_IFDIR;
         entry.isLink = isLink;
@@ -163,7 +179,7 @@ FolderListing readFolder(const QString &path, FolderSort sort, const std::atomic
             entry.mimeType = type.name();
             entry.type = type.comment();
             // Looks into the folder for its own icon.
-            entry.iconName = here ? KIO::iconNameForUrl(QUrl::fromLocalFile(prefix + entry.name)) : type.iconName();
+            entry.iconName = here ? themeIconFor(prefix + entry.name) : type.iconName();
         } else {
             // Reading into files with an ambiguous name is only fast on a disk.
             QMimeType type = types.mimeTypeForFile(prefix + entry.name, here && !isLink ? QMimeDatabase::MatchDefault : QMimeDatabase::MatchExtension);
@@ -427,7 +443,8 @@ void FolderContents::setEntries(QList<FolderEntry> &&entries, bool cut)
 
 void FolderContents::enter(int row)
 {
-    if (isDir(row) || at(row).isLink) {
+    // While another folder loads, the rows are still those of the last one.
+    if (!m_loading && (isDir(row) || at(row).isLink)) {
         const QString path = entryPath(row);
         go(QStringList(m_trail) << path);
     }

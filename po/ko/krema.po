@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: krema\n"
 "Report-Msgid-Bugs-To: https://github.com/isac322/krema/issues\n"
-"POT-Creation-Date: 2026-12-30 10:18+0900\n"
+"POT-Creation-Date: 2026-12-30 11:53+0900\n"
 "PO-Revision-Date: 2026-12-29 13:01+0000\n"
 "Last-Translator: Krema Contributors\n"
 "Language-Team: Korean\n"
@@ -217,7 +217,7 @@ msgctxt "@action:inmenu"
 msgid "Unpin from Dock"
 msgstr "독에서 고정 해제"
 
-#: src/config/menulayout.cpp:156 src/models/folderstacks.cpp:625
+#: src/config/menulayout.cpp:156 src/models/folderstacks.cpp:673
 #, kde-format
 msgctxt "@action:inmenu"
 msgid "Remove from Dock"
@@ -512,7 +512,7 @@ msgctxt "@title:menu"
 msgid "Trash"
 msgstr "휴지통"
 
-#: src/models/dockcontextmenu.cpp:422 src/models/folderstacks.cpp:605
+#: src/models/dockcontextmenu.cpp:422 src/models/folderstacks.cpp:653
 #, kde-format
 msgctxt "@action:inmenu"
 msgid "Open"
@@ -548,32 +548,32 @@ msgctxt "@label dock item"
 msgid "Trash"
 msgstr "휴지통"
 
-#: src/models/foldercontents.cpp:300 src/models/foldercontents.cpp:326
+#: src/models/foldercontents.cpp:316 src/models/foldercontents.cpp:342
 #, kde-format
 msgctxt "@info"
 msgid "This folder does not respond"
 msgstr "이 폴더가 응답하지 않습니다"
 
-#: src/models/foldercontents.cpp:335
+#: src/models/foldercontents.cpp:351
 #, kde-format
 msgctxt "@info"
 msgid "This folder is not there at the moment"
 msgstr "이 폴더를 지금 찾을 수 없습니다"
 
-#: src/models/foldercontents.cpp:338
+#: src/models/foldercontents.cpp:354
 #, kde-format
 msgctxt "@info"
 msgid "You are not allowed to open this folder"
 msgstr "이 폴더를 열 권한이 없습니다"
 
-#: src/models/folderstacks.cpp:271
+#: src/models/folderstacks.cpp:299
 #, kde-format
 msgctxt "@info"
 msgid "Nothing was added to the dock: more than %1 file at once."
 msgid_plural "Nothing was added to the dock: more than %1 files at once."
 msgstr[0] "독에 추가하지 않았습니다. 한 번에 %1개까지만 추가할 수 있습니다."
 
-#: src/models/folderstacks.cpp:293
+#: src/models/folderstacks.cpp:321
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -582,7 +582,7 @@ msgid ""
 msgstr ""
 "독에 추가하지 않았습니다. 이 컴퓨터에 있는 파일과 폴더만 추가할 수 있습니다."
 
-#: src/models/folderstacks.cpp:326
+#: src/models/folderstacks.cpp:357
 #, kde-format
 msgctxt "@info %1 is a folder name"
 msgid ""
@@ -592,95 +592,85 @@ msgstr ""
 "\"%1\" 폴더로 옮기거나 복사하지 못했습니다. 읽기 전용이거나 사용할 수 없는 폴"
 "더일 수 있습니다."
 
-#: src/models/folderstacks.cpp:420
+#: src/models/folderstacks.cpp:469
 #, kde-format
 msgctxt "@info"
 msgid "Nothing was undone: the files do not respond."
 msgstr "되돌리지 않았습니다. 파일이 응답하지 않습니다."
 
-#: src/models/folderstacks.cpp:424
-#, kde-format
-msgctxt "@info %1 is a file name"
-msgid ""
-"Nothing was undone: “%1” is no longer the file that was dropped, or its old "
-"place is taken or gone."
-msgstr ""
-"되돌리지 않았습니다. \"%1\" 항목이 놓았던 그 파일이 아니거나, 원래 자리에 다"
-"른 파일이 있거나 자리가 없어졌습니다."
-
-#: src/models/folderstacks.cpp:576
+#: src/models/folderstacks.cpp:624
 #, kde-format
 msgctxt "@title:menu how a folder is shown"
 msgid "View"
 msgstr "보기"
 
-#: src/models/folderstacks.cpp:578
+#: src/models/folderstacks.cpp:626
 #, kde-format
 msgctxt "@item:inmenu folder view"
 msgid "Automatic"
 msgstr "자동"
 
-#: src/models/folderstacks.cpp:579
+#: src/models/folderstacks.cpp:627
 #, kde-format
 msgctxt "@item:inmenu folder view"
 msgid "Fan"
 msgstr "부채꼴"
 
-#: src/models/folderstacks.cpp:580
+#: src/models/folderstacks.cpp:628
 #, kde-format
 msgctxt "@item:inmenu folder view"
 msgid "Grid"
 msgstr "격자"
 
-#: src/models/folderstacks.cpp:581
+#: src/models/folderstacks.cpp:629
 #, kde-format
 msgctxt "@item:inmenu folder view"
 msgid "List"
 msgstr "목록"
 
-#: src/models/folderstacks.cpp:588
+#: src/models/folderstacks.cpp:636
 #, kde-format
 msgctxt "@title:menu"
 msgid "Sort By"
 msgstr "정렬 기준"
 
-#: src/models/folderstacks.cpp:590
+#: src/models/folderstacks.cpp:638
 #, kde-format
 msgctxt "@item:inmenu sort by"
 msgid "Name"
 msgstr "이름"
 
-#: src/models/folderstacks.cpp:591
+#: src/models/folderstacks.cpp:639
 #, kde-format
 msgctxt "@item:inmenu sort by"
 msgid "Date Modified"
 msgstr "수정한 날짜"
 
-#: src/models/folderstacks.cpp:592
+#: src/models/folderstacks.cpp:640
 #, kde-format
 msgctxt "@item:inmenu sort by"
 msgid "Date Created"
 msgstr "만든 날짜"
 
-#: src/models/folderstacks.cpp:593
+#: src/models/folderstacks.cpp:641
 #, kde-format
 msgctxt "@item:inmenu sort by"
 msgid "Type"
 msgstr "종류"
 
-#: src/models/folderstacks.cpp:594
+#: src/models/folderstacks.cpp:642
 #, kde-format
 msgctxt "@item:inmenu sort by"
 msgid "Size"
 msgstr "크기"
 
-#: src/models/folderstacks.cpp:605
+#: src/models/folderstacks.cpp:653
 #, kde-format
 msgctxt "@action:inmenu"
 msgid "Open in File Manager"
 msgstr "파일 관리자에서 열기"
 
-#: src/models/folderstacks.cpp:612
+#: src/models/folderstacks.cpp:660
 #, kde-format
 msgctxt "@action:inmenu"
 msgid "Open Containing Folder"
@@ -698,13 +688,13 @@ msgctxt "@action:inmenu"
 msgid "Close"
 msgstr "닫기"
 
-#: src/models/openpath.cpp:30
+#: src/models/openpath.cpp:27
 #, kde-format
 msgctxt "@info %1 is a file name"
 msgid "“%1” does not exist at the moment."
 msgstr "\"%1\" 항목을 지금 찾을 수 없습니다."
 
-#: src/models/openpath.cpp:31
+#: src/models/openpath.cpp:28
 #, kde-format
 msgctxt "@info %1 is a file name"
 msgid "“%1” does not respond."
@@ -737,13 +727,13 @@ msgctxt "@info:status %1 is a file name"
 msgid "“%1” no longer exists."
 msgstr "“%1” 파일이 더 이상 존재하지 않습니다."
 
-#: src/models/trashundo.cpp:331
+#: src/models/trashundo.cpp:319
 #, kde-format
 msgctxt "@info %1 is a file name"
 msgid "Nothing was restored: \"%1\" is no longer in the Trash."
 msgstr "복원하지 못했습니다. “%1” 항목이 이제 휴지통에 없습니다."
 
-#: src/models/trashundo.cpp:333
+#: src/models/trashundo.cpp:321
 #, kde-format
 msgctxt "@info %1 is a file name"
 msgid "Nothing was restored: \"%1\" was changed or replaced in the Trash."
@@ -751,7 +741,7 @@ msgstr ""
 "복원하지 못했습니다. 휴지통에 있는 “%1” 항목이 변경되었거나 다른 항목으로 바"
 "뀌었습니다."
 
-#: src/models/trashundo.cpp:336
+#: src/models/trashundo.cpp:324
 #, kde-format
 msgctxt "@info %1 is a file name"
 msgid ""
@@ -761,7 +751,7 @@ msgstr ""
 "복원하지 못했습니다. 지금은 “%1” 항목에 접근할 수 없습니다. 드라이브 연결이 "
 "끊어졌다면 다시 연결한 다음 실행 취소를 다시 시도하십시오."
 
-#: src/models/trashundo.cpp:340
+#: src/models/trashundo.cpp:328
 #, kde-format
 msgctxt "@info %1 is a file name"
 msgid ""
@@ -771,7 +761,7 @@ msgstr ""
 "복원하지 못했습니다. 그 사이에 “%1” 항목이 있는 드라이브의 연결이 끊어졌습니"
 "다. 휴지통에서 직접 복원하십시오."
 
-#: src/models/trashundo.cpp:344
+#: src/models/trashundo.cpp:332
 #, kde-format
 msgctxt "@info %1 is a file name"
 msgid ""
@@ -782,7 +772,7 @@ msgstr ""
 "하지 못했습니다. 5분 후에 실행 취소를 다시 시도하거나 휴지통에서 직접 복원하"
 "십시오."
 
-#: src/models/trashundo.cpp:348
+#: src/models/trashundo.cpp:336
 #, kde-format
 msgctxt "@info %1 is a file name"
 msgid ""
@@ -792,7 +782,7 @@ msgstr ""
 "복원하지 못했습니다. “%1” 항목 다음에 휴지통으로 이동한 다른 파일이 있습니"
 "다. 그 작업을 먼저 실행 취소하십시오."
 
-#: src/models/trashundo.cpp:350
+#: src/models/trashundo.cpp:338
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -802,7 +792,7 @@ msgstr ""
 "복원하지 못했습니다. 다른 실행 취소 작업이 아직 진행 중입니다. 작업이 끝나면 "
 "다시 시도하십시오."
 
-#: src/models/trashundo.cpp:352
+#: src/models/trashundo.cpp:340
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -812,7 +802,7 @@ msgstr ""
 "복원하지 못했습니다. 지금 휴지통의 내용이 바뀌고 있습니다. 잠시 후 실행 취소"
 "를 다시 시도하십시오."
 
-#: src/models/trashundo.cpp:354
+#: src/models/trashundo.cpp:342
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -822,7 +812,7 @@ msgstr ""
 "복원하지 못했습니다. 파일을 확인하는 데 시간이 너무 오래 걸렸습니다. 잠시 후 "
 "실행 취소를 다시 시도하십시오."
 
-#: src/models/trashundo.cpp:357
+#: src/models/trashundo.cpp:345
 #, kde-format
 msgctxt "@info %1 is a file name, %2 a folder"
 msgid ""
@@ -832,7 +822,7 @@ msgstr ""
 "복원하지 못했습니다. %2에 이름이 같은 “%1” 항목이 이미 있습니다. 그 항목을 옮"
 "기거나 이름을 바꾼 다음 실행 취소를 다시 시도하십시오."
 
-#: src/models/trashundo.cpp:362
+#: src/models/trashundo.cpp:350
 #, kde-format
 msgctxt "@info %1 is a file name, %2 a folder"
 msgid ""
@@ -842,7 +832,7 @@ msgstr ""
 "복원하지 못했습니다. “%1” 항목이 있던 %2 폴더가 더 이상 존재하지 않습니다. 파"
 "일은 휴지통에 그대로 있습니다."
 
-#: src/models/trashundo.cpp:367
+#: src/models/trashundo.cpp:355
 #, kde-format
 msgctxt "@info %1 is a file name, %2 a folder"
 msgid ""
@@ -852,7 +842,7 @@ msgstr ""
 "복원하지 못했습니다. “%1” 항목이 있던 %2 폴더가 이제 다른 폴더입니다. 파일은 "
 "휴지통에 그대로 있습니다."
 
-#: src/models/trashundo.cpp:372
+#: src/models/trashundo.cpp:360
 #, kde-format
 msgctxt "@info %1 is a file name, %2 a folder"
 msgid ""
@@ -862,13 +852,13 @@ msgstr ""
 "복원하지 못했습니다. “%1” 항목이 있던 %2 폴더에 쓰기 권한이 없습니다. 파일은 "
 "휴지통에 그대로 있습니다."
 
-#: src/models/trashundo.cpp:548
+#: src/models/trashundo.cpp:534
 #, kde-format
 msgctxt "@action:inmenu %1 is a file name"
 msgid "Undo: Move \"%1\" to Trash"
 msgstr "실행 취소: “%1” 항목을 휴지통으로 이동"
 
-#: src/models/trashundo.cpp:550
+#: src/models/trashundo.cpp:536
 #, kde-format
 msgctxt "@action:inmenu"
 msgid "Undo: Move %1 Item to Trash"
@@ -6496,3 +6486,13 @@ msgstr "독에 파일 추가"
 #, kde-format
 msgid "Needs KWin %1 or newer. This is KWin %2."
 msgstr "KWin %1 이상이 필요합니다. 현재 버전은 KWin %2입니다."
+
+#: src/utils/plaintextundo.h:51
+#, kde-format
+msgctxt "@info %1 is a file name"
+msgid ""
+"Nothing was undone: “%1” is no longer the file that was dropped, or its old "
+"place is taken or gone."
+msgstr ""
+"되돌리지 않았습니다. \"%1\" 항목이 놓았던 그 파일이 아니거나, 원래 자리에 다"
+"른 파일이 있거나 자리가 없어졌습니다."

@@ -28,7 +28,8 @@ namespace
 {
 constexpr std::chrono::seconds Patience{3};
 
-QList<QUrl> s_dragged;
+QList<QUrl> s_dragged; // one file at most
+FileId s_draggedId;
 }
 
 StackPopupController::StackPopupController(DockView *dockView, DockModel *model, DockContextMenu *contextMenu, QObject *parent)
@@ -142,17 +143,21 @@ void StackPopupController::activate(const QString &token)
         const auto look = [path]() {
             return QFileInfo(path).isDir();
         };
-        offThread(this, Patience, look, [this, token, path, id = entry.id, showing = m_showing](const std::optional<bool> &isFolder) {
-            const int row = m_contents->rowOf(token);
-            if (!isOpen() || m_showing != showing || row < 0) {
-                return;
-            }
-            if (isFolder.value_or(false)) {
-                m_contents->enter(row);
-            } else {
-                openAndClose(path, id); // says so if the target does not respond
-            }
-        });
+        offThreadOnce(this,
+                      QStringLiteral("enter:") + path,
+                      Patience,
+                      look,
+                      [this, token, path, id = entry.id, showing = m_showing](const std::optional<bool> &isFolder) {
+                          const int row = m_contents->rowOf(token);
+                          if (!isOpen() || m_showing != showing || row < 0) {
+                              return;
+                          }
+                          if (isFolder.value_or(false)) {
+                              m_contents->enter(row);
+                          } else {
+                              openAndClose(path, id); // says so if the target does not respond
+                          }
+                      });
     }
 }
 
@@ -180,6 +185,16 @@ QList<QUrl> StackPopupController::draggedUrls() const
     return s_dragged;
 }
 
+void StackPopupController::releaseDragged(const QJSValue &act)
+{
+    if (s_dragged.isEmpty()) {
+        return;
+    }
+    withUnchanged(this, s_dragged.constFirst().toLocalFile(), s_draggedId, [this, act, urls = s_dragged]() {
+        act.call({m_dockView->engine()->toScriptValue(urls)});
+    });
+}
+
 void StackPopupController::dragOut(const QString &token, const QImage &picture, QPointF hotSpot)
 {
     const int row = m_contents->rowOf(token);
@@ -187,36 +202,42 @@ void StackPopupController::dragOut(const QString &token, const QImage &picture, 
         return;
     }
     const QString path = m_contents->entryPath(row);
-    const auto look = [path, id = m_contents->at(row).id]() {
+    const FileId id = m_contents->at(row).id;
+    const auto look = [path, id]() {
         return FileId::at(path) == id;
     };
-    offThread(this, Patience, look, [this, path, picture, hotSpot, showing = m_showing](const std::optional<bool> &same) {
-        if (!same.value_or(false) || !isOpen() || m_showing != showing || !s_dragged.isEmpty()) {
-            return;
-        }
-        s_dragged = {QUrl::fromLocalFile(path)};
-        setDragging(true);
-        Q_EMIT dragStarted();
-        // QDrag::exec() runs its own event loop: not from inside a handler.
-        const auto drag = [this, picture, hotSpot]() {
-            const QPointer<StackPopupController> self(this);
-            auto *drag = new QDrag(view());
-            auto *data = new QMimeData;
-            data->setUrls(s_dragged);
-            drag->setMimeData(data);
-            if (!picture.isNull()) {
-                drag->setPixmap(QPixmap::fromImage(picture));
-                drag->setHotSpot(hotSpot.toPoint());
-            }
-            // The target does what it does to files; nothing is removed here.
-            drag->exec(Qt::CopyAction | Qt::MoveAction | Qt::LinkAction, Qt::CopyAction);
-            s_dragged.clear();
-            if (self) {
-                setDragging(false);
-            }
-        };
-        QMetaObject::invokeMethod(this, drag, Qt::QueuedConnection);
-    });
+    offThreadOnce(this,
+                  QStringLiteral("drag:") + path,
+                  Patience,
+                  look,
+                  [this, path, id, picture, hotSpot, showing = m_showing](const std::optional<bool> &same) {
+                      if (!same.value_or(false) || !isOpen() || m_showing != showing || !s_dragged.isEmpty()) {
+                          return;
+                      }
+                      s_dragged = {QUrl::fromLocalFile(path)};
+                      s_draggedId = id;
+                      setDragging(true);
+                      Q_EMIT dragStarted();
+                      // QDrag::exec() runs its own event loop: not from inside a handler.
+                      const auto drag = [this, picture, hotSpot]() {
+                          const QPointer<StackPopupController> self(this);
+                          auto *drag = new QDrag(view());
+                          auto *data = new QMimeData;
+                          data->setUrls(s_dragged);
+                          drag->setMimeData(data);
+                          if (!picture.isNull()) {
+                              drag->setPixmap(QPixmap::fromImage(picture));
+                              drag->setHotSpot(hotSpot.toPoint());
+                          }
+                          // The target does what it does to files; nothing is removed here.
+                          drag->exec(Qt::CopyAction | Qt::MoveAction | Qt::LinkAction, Qt::CopyAction);
+                          s_dragged.clear();
+                          if (self) {
+                              setDragging(false);
+                          }
+                      };
+                      QMetaObject::invokeMethod(this, drag, Qt::QueuedConnection);
+                  });
 }
 
 } // namespace krema

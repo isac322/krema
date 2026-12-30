@@ -148,6 +148,7 @@ add_library(krema_lib STATIC
     utils/offthread.h
     utils/fileid.h
     utils/plaintexterrors.h
+    utils/plaintextundo.h
     utils/qmlenginesingleton.h
     utils/processinfo.h
     utils/processinfo.cpp

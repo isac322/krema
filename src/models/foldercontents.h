@@ -64,6 +64,11 @@ struct FolderListing {
     bool cut = false; ///< there are more
 };
 
+/// Theme icon of the file or folder @p path, which exists. The user or whoever
+/// made the folder can name an image instead; the dock would load that itself, and
+/// wait for whatever it is, so then it is the icon of the type. Slow on a slow mount.
+[[nodiscard]] QString themeIconFor(const QString &path);
+
 /// Name of the folder @p path for people.
 [[nodiscard]] QString folderName(const QString &path);
 

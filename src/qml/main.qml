@@ -2815,7 +2815,7 @@ Item {
         // handler returns: then the source ends the file transfer.
         function _release(act) {
             if (_own.length > 0) {
-                act(_own)
+                DockStack.releaseDragged(act)
                 return true
             }
             const files = _files

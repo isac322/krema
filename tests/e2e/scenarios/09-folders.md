@@ -110,7 +110,9 @@ Entries are kept in `DockFolders`. Without one the dock is as before, except tha
 3. Drop one with Shift held, and one from a source that offers only Move.
 4. Drop a file whose name is taken in the folder.
 5. Right-click the folder after step 1 and choose "Undo". Repeat, but first replace the moved file by another one of that name.
-6. Drag a file out of the open popup onto another folder of the dock, and onto Trash.
+6. Drag a file out of the open popup onto another folder of the dock, and onto Trash. Repeat, but replace the file by another one of that name before releasing.
+7. Copy a file onto the folder with Ctrl, change the copy and choose "Undo".
+8. Copy a folder with Ctrl, choose to write into the one of that name that is there, and right-click the folder.
 
 **Expected:**
 - Step 1: "Put into" and the folder's name show; the file is moved
@@ -118,11 +120,13 @@ Entries are kept in `DockFolders`. Without one the dock is as before, except tha
 - Step 3: nothing happens
 - Step 4: KDE asks about the name; until then both files stay as they are
 - Step 5: the file is back where it was; the other file stays in the folder and a notification says why
-- Step 6: the popup makes way for the drag; the file goes into that folder, or into the Trash
+- Step 6: the popup makes way for the drag; the file goes into that folder, or into the Trash. The other file stays, and a notification says so
+- Step 7: the copy stays, and a notification says why; no question opens
+- Step 8: there is no "Undo"
 
 **Verification:** file system, the action the source was told
 
-**Automated:** `tests/appium/test_14_folders.py::test_fold004_files_dropped_on_it_move_or_copy`; `tests/qml/tst_dock_main.qml` (`test_dropDecision`, `test_filesGoIntoTheFolderTheyAreDroppedOn`, `test_ownFilesNeedNoTransfer`); `tests/unit/test_folder_stacks.cpp`. Step 6: by hand
+**Automated:** `tests/appium/test_14_folders.py::test_fold004_files_dropped_on_it_move_or_copy`; `tests/qml/tst_dock_main.qml` (`test_dropDecision`, `test_filesGoIntoTheFolderTheyAreDroppedOn`, `test_ownFilesNeedNoTransfer`, `test_ownFileReplacedDuringTheDragStays`); `tests/unit/test_folder_stacks.cpp`. Step 6: by hand
 
 ---
 

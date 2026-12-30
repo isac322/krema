@@ -55,8 +55,11 @@ QtObject {
     function openInFileManager() { _record("openInFileManager", arguments) }
     function dragOut(token, picture, hotSpot) { _record("dragOut", [token]); dragStarted() }
     function draggedUrls() { return dragged }
+    // Another file has the name of the dragged one by the time of the drop.
+    property bool replaced: false
+    function releaseDragged(act) { _record("releaseDragged", []); if (!replaced) act(dragged) }
 
-    readonly property var _resettable: ["calls", "open", "revealed", "itemId", "view", "room", "anchor", "dragged"]
+    readonly property var _resettable: ["calls", "open", "revealed", "itemId", "view", "room", "anchor", "dragged", "replaced"]
     property var _defaults: ({})
     Component.onCompleted: {
         for (const k of _resettable) _defaults[k] = this[k]

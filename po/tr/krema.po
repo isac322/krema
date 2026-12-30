@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: krema\n"
 "Report-Msgid-Bugs-To: https://github.com/isac322/krema/issues\n"
-"POT-Creation-Date: 2026-12-30 10:18+0900\n"
+"POT-Creation-Date: 2026-12-30 11:53+0900\n"
 "PO-Revision-Date: 2026-12-29 13:01+0000\n"
 "Last-Translator: Krema Contributors\n"
 "Language-Team: Turkish\n"
@@ -217,7 +217,7 @@ msgctxt "@action:inmenu"
 msgid "Unpin from Dock"
 msgstr "Rıhtım Sabitlemesini Kaldır"
 
-#: src/config/menulayout.cpp:156 src/models/folderstacks.cpp:625
+#: src/config/menulayout.cpp:156 src/models/folderstacks.cpp:673
 #, kde-format
 msgctxt "@action:inmenu"
 msgid "Remove from Dock"
@@ -512,7 +512,7 @@ msgctxt "@title:menu"
 msgid "Trash"
 msgstr "Çöp Kutusu"
 
-#: src/models/dockcontextmenu.cpp:422 src/models/folderstacks.cpp:605
+#: src/models/dockcontextmenu.cpp:422 src/models/folderstacks.cpp:653
 #, kde-format
 msgctxt "@action:inmenu"
 msgid "Open"
@@ -548,25 +548,25 @@ msgctxt "@label dock item"
 msgid "Trash"
 msgstr "Çöp Kutusu"
 
-#: src/models/foldercontents.cpp:300 src/models/foldercontents.cpp:326
+#: src/models/foldercontents.cpp:316 src/models/foldercontents.cpp:342
 #, kde-format
 msgctxt "@info"
 msgid "This folder does not respond"
 msgstr "Bu klasör yanıt vermiyor"
 
-#: src/models/foldercontents.cpp:335
+#: src/models/foldercontents.cpp:351
 #, kde-format
 msgctxt "@info"
 msgid "This folder is not there at the moment"
 msgstr "Bu klasör şu anda yok"
 
-#: src/models/foldercontents.cpp:338
+#: src/models/foldercontents.cpp:354
 #, kde-format
 msgctxt "@info"
 msgid "You are not allowed to open this folder"
 msgstr "Bu klasörü açma izniniz yok"
 
-#: src/models/folderstacks.cpp:271
+#: src/models/folderstacks.cpp:299
 #, kde-format
 msgctxt "@info"
 msgid "Nothing was added to the dock: more than %1 file at once."
@@ -574,7 +574,7 @@ msgid_plural "Nothing was added to the dock: more than %1 files at once."
 msgstr[0] "Rıhtıma hiçbir şey eklenmedi: aynı anda %1 dosyadan fazla."
 msgstr[1] "Rıhtıma hiçbir şey eklenmedi: aynı anda %1 dosyadan fazla."
 
-#: src/models/folderstacks.cpp:293
+#: src/models/folderstacks.cpp:321
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -584,7 +584,7 @@ msgstr ""
 "Rıhtıma hiçbir şey eklenmedi: yalnızca bu bilgisayardaki dosya ve klasörler "
 "eklenebilir."
 
-#: src/models/folderstacks.cpp:326
+#: src/models/folderstacks.cpp:357
 #, kde-format
 msgctxt "@info %1 is a folder name"
 msgid ""
@@ -594,95 +594,85 @@ msgstr ""
 "\"%1\" klasörüne hiçbir şey taşınmadı veya kopyalanmadı. Klasör salt okunur "
 "olabilir veya kullanılamıyor olabilir."
 
-#: src/models/folderstacks.cpp:420
+#: src/models/folderstacks.cpp:469
 #, kde-format
 msgctxt "@info"
 msgid "Nothing was undone: the files do not respond."
 msgstr "Hiçbir şey geri alınmadı: dosyalar yanıt vermiyor."
 
-#: src/models/folderstacks.cpp:424
-#, kde-format
-msgctxt "@info %1 is a file name"
-msgid ""
-"Nothing was undone: “%1” is no longer the file that was dropped, or its old "
-"place is taken or gone."
-msgstr ""
-"Hiçbir şey geri alınmadı: \"%1\" artık bırakılan dosya değil ya da eski yeri "
-"dolu veya artık yok."
-
-#: src/models/folderstacks.cpp:576
+#: src/models/folderstacks.cpp:624
 #, kde-format
 msgctxt "@title:menu how a folder is shown"
 msgid "View"
 msgstr "Görünüm"
 
-#: src/models/folderstacks.cpp:578
+#: src/models/folderstacks.cpp:626
 #, kde-format
 msgctxt "@item:inmenu folder view"
 msgid "Automatic"
 msgstr "Otomatik"
 
-#: src/models/folderstacks.cpp:579
+#: src/models/folderstacks.cpp:627
 #, kde-format
 msgctxt "@item:inmenu folder view"
 msgid "Fan"
 msgstr "Yelpaze"
 
-#: src/models/folderstacks.cpp:580
+#: src/models/folderstacks.cpp:628
 #, kde-format
 msgctxt "@item:inmenu folder view"
 msgid "Grid"
 msgstr "Izgara"
 
-#: src/models/folderstacks.cpp:581
+#: src/models/folderstacks.cpp:629
 #, kde-format
 msgctxt "@item:inmenu folder view"
 msgid "List"
 msgstr "Liste"
 
-#: src/models/folderstacks.cpp:588
+#: src/models/folderstacks.cpp:636
 #, kde-format
 msgctxt "@title:menu"
 msgid "Sort By"
 msgstr "Sıralama Ölçütü"
 
-#: src/models/folderstacks.cpp:590
+#: src/models/folderstacks.cpp:638
 #, kde-format
 msgctxt "@item:inmenu sort by"
 msgid "Name"
 msgstr "Ad"
 
-#: src/models/folderstacks.cpp:591
+#: src/models/folderstacks.cpp:639
 #, kde-format
 msgctxt "@item:inmenu sort by"
 msgid "Date Modified"
 msgstr "Değiştirilme Tarihi"
 
-#: src/models/folderstacks.cpp:592
+#: src/models/folderstacks.cpp:640
 #, kde-format
 msgctxt "@item:inmenu sort by"
 msgid "Date Created"
 msgstr "Oluşturulma Tarihi"
 
-#: src/models/folderstacks.cpp:593
+#: src/models/folderstacks.cpp:641
 #, kde-format
 msgctxt "@item:inmenu sort by"
 msgid "Type"
 msgstr "Tür"
 
-#: src/models/folderstacks.cpp:594
+#: src/models/folderstacks.cpp:642
 #, kde-format
 msgctxt "@item:inmenu sort by"
 msgid "Size"
 msgstr "Boyut"
 
-#: src/models/folderstacks.cpp:605
+#: src/models/folderstacks.cpp:653
 #, kde-format
 msgctxt "@action:inmenu"
 msgid "Open in File Manager"
 msgstr "Dosya Yöneticisinde Aç"
 
-#: src/models/folderstacks.cpp:612
+#: src/models/folderstacks.cpp:660
 #, kde-format
 msgctxt "@action:inmenu"
 msgid "Open Containing Folder"
@@ -700,13 +690,13 @@ msgctxt "@action:inmenu"
 msgid "Close"
 msgstr "Kapat"
 
-#: src/models/openpath.cpp:30
+#: src/models/openpath.cpp:27
 #, kde-format
 msgctxt "@info %1 is a file name"
 msgid "“%1” does not exist at the moment."
 msgstr "\"%1\" şu anda yok."
 
-#: src/models/openpath.cpp:31
+#: src/models/openpath.cpp:28
 #, kde-format
 msgctxt "@info %1 is a file name"
 msgid "“%1” does not respond."
@@ -740,13 +730,13 @@ msgctxt "@info:status %1 is a file name"
 msgid "“%1” no longer exists."
 msgstr "“%1” artık yok."
 
-#: src/models/trashundo.cpp:331
+#: src/models/trashundo.cpp:319
 #, kde-format
 msgctxt "@info %1 is a file name"
 msgid "Nothing was restored: \"%1\" is no longer in the Trash."
 msgstr "Hiçbir şey geri yüklenmedi: “%1” artık Çöp Kutusunda değil."
 
-#: src/models/trashundo.cpp:333
+#: src/models/trashundo.cpp:321
 #, kde-format
 msgctxt "@info %1 is a file name"
 msgid "Nothing was restored: \"%1\" was changed or replaced in the Trash."
@@ -754,7 +744,7 @@ msgstr ""
 "Hiçbir şey geri yüklenmedi: “%1” Çöp Kutusunda değiştirilmiş veya yerine "
 "başka bir dosya konmuş."
 
-#: src/models/trashundo.cpp:336
+#: src/models/trashundo.cpp:324
 #, kde-format
 msgctxt "@info %1 is a file name"
 msgid ""
@@ -764,7 +754,7 @@ msgstr ""
 "Hiçbir şey geri yüklenmedi: “%1” dosyasına şu anda erişilemiyor. Sürücüsü "
 "bağlı değilse bağlayın ve yeniden geri alın."
 
-#: src/models/trashundo.cpp:340
+#: src/models/trashundo.cpp:328
 #, kde-format
 msgctxt "@info %1 is a file name"
 msgid ""
@@ -774,7 +764,7 @@ msgstr ""
 "Hiçbir şey geri yüklenmedi: “%1” dosyasının sürücüsünün bağlantısı bu arada "
 "kesilmiş. Dosyayı Çöp Kutusundan geri yükleyin."
 
-#: src/models/trashundo.cpp:344
+#: src/models/trashundo.cpp:332
 #, kde-format
 msgctxt "@info %1 is a file name"
 msgid ""
@@ -785,7 +775,7 @@ msgstr ""
 "Kutusunu henüz tanımıyor. Beş dakika sonra yeniden geri alın veya dosyayı "
 "Çöp Kutusundan geri yükleyin."
 
-#: src/models/trashundo.cpp:348
+#: src/models/trashundo.cpp:336
 #, kde-format
 msgctxt "@info %1 is a file name"
 msgid ""
@@ -795,7 +785,7 @@ msgstr ""
 "Hiçbir şey geri yüklenmedi: “%1” dosyasından sonra Çöp Kutusuna başka "
 "dosyalar taşındı. Önce o işlemi geri alın."
 
-#: src/models/trashundo.cpp:350
+#: src/models/trashundo.cpp:338
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -805,7 +795,7 @@ msgstr ""
 "Hiçbir şey geri yüklenmedi: Başka bir geri alma işlemi sürüyor. Bittiğinde "
 "yeniden geri alın."
 
-#: src/models/trashundo.cpp:352
+#: src/models/trashundo.cpp:340
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -815,7 +805,7 @@ msgstr ""
 "Hiçbir şey geri yüklenmedi: Çöp Kutusunun içeriği şu anda değişiyor. "
 "Birazdan yeniden geri alın."
 
-#: src/models/trashundo.cpp:354
+#: src/models/trashundo.cpp:342
 #, kde-format
 msgctxt "@info"
 msgid ""
@@ -825,7 +815,7 @@ msgstr ""
 "Hiçbir şey geri yüklenmedi: Dosyaların denetlenmesi çok uzun sürdü. Birazdan "
 "yeniden geri alın."
 
-#: src/models/trashundo.cpp:357
+#: src/models/trashundo.cpp:345
 #, kde-format
 msgctxt "@info %1 is a file name, %2 a folder"
 msgid ""
@@ -835,7 +825,7 @@ msgstr ""
 "Hiçbir şey geri yüklenmedi: %2 konumunda artık başka bir “%1” var. Onu "
 "taşıyın veya yeniden adlandırın, ardından yeniden geri alın."
 
-#: src/models/trashundo.cpp:362
+#: src/models/trashundo.cpp:350
 #, kde-format
 msgctxt "@info %1 is a file name, %2 a folder"
 msgid ""
@@ -845,7 +835,7 @@ msgstr ""
 "Hiçbir şey geri yüklenmedi: “%1”, artık var olmayan %2 klasöründeydi. Dosya "
 "hâlâ Çöp Kutusunda."
 
-#: src/models/trashundo.cpp:367
+#: src/models/trashundo.cpp:355
 #, kde-format
 msgctxt "@info %1 is a file name, %2 a folder"
 msgid ""
@@ -855,7 +845,7 @@ msgstr ""
 "Hiçbir şey geri yüklenmedi: “%1” dosyasının bulunduğu %2 artık başka bir "
 "klasör. Dosya hâlâ Çöp Kutusunda."
 
-#: src/models/trashundo.cpp:372
+#: src/models/trashundo.cpp:360
 #, kde-format
 msgctxt "@info %1 is a file name, %2 a folder"
 msgid ""
@@ -865,13 +855,13 @@ msgstr ""
 "Hiçbir şey geri yüklenmedi: “%1”, yazma izninizin olmadığı %2 klasöründeydi. "
 "Dosya hâlâ Çöp Kutusunda."
 
-#: src/models/trashundo.cpp:548
+#: src/models/trashundo.cpp:534
 #, kde-format
 msgctxt "@action:inmenu %1 is a file name"
 msgid "Undo: Move \"%1\" to Trash"
 msgstr "Geri Al: “%1” Ögesini Çöp Kutusuna Taşı"
 
-#: src/models/trashundo.cpp:550
+#: src/models/trashundo.cpp:536
 #, kde-format
 msgctxt "@action:inmenu"
 msgid "Undo: Move %1 Item to Trash"
@@ -6543,3 +6533,13 @@ msgstr "Rıhtıma Dosya Ekle"
 #, kde-format
 msgid "Needs KWin %1 or newer. This is KWin %2."
 msgstr "KWin %1 veya daha yenisi gerekir. Bu sürüm: KWin %2."
+
+#: src/utils/plaintextundo.h:51
+#, kde-format
+msgctxt "@info %1 is a file name"
+msgid ""
+"Nothing was undone: “%1” is no longer the file that was dropped, or its old "
+"place is taken or gone."
+msgstr ""
+"Hiçbir şey geri alınmadı: \"%1\" artık bırakılan dosya değil ya da eski yeri "
+"dolu veya artık yok."

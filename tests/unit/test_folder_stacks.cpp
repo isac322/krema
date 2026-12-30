@@ -3,8 +3,10 @@
 
 #include "models/foldercontents.h"
 #include "models/folderstacks.h"
+#include "models/openpath.h"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <KIO/CopyJob>
 
@@ -20,6 +22,7 @@
 #include <QTest>
 
 #include <atomic>
+#include <cstdio>
 
 #include <sys/stat.h>
 
@@ -200,8 +203,88 @@ TEST_CASE("Subfolders are entered and left", "[stacks]")
     CHECK(entered.last().first().toInt() == 1); // the folder just left
     CHECK_FALSE(contents.back());
 
+    // Again before the subfolder is there: its rows are not shown yet.
+    contents.enter(1);
+    contents.enter(1);
+    REQUIRE(shows(contents, {u"inner"_s}));
+    CHECK(contents.depth() == 1);
+    REQUIRE(contents.back());
+    REQUIRE(shows(contents, {u"one"_s, u"two"_s, u"file"_s}));
+
     contents.clear();
     CHECK(contents.rowCount() == 0);
+}
+
+TEST_CASE("Names that Qt cannot spell are left out", "[stacks]")
+{
+    guiApplication();
+    const Folder folder;
+    folder.write(u"file"_s);
+    // Both read as the same replacement character.
+    for (const char *name : {"\xff", "\xfe"}) {
+        const QByteArray path = QFile::encodeName(folder.path()) + '/' + name;
+        FILE *raw = ::fopen(path.constData(), "w");
+        REQUIRE(raw);
+        ::fclose(raw);
+    }
+    CHECK(namesBy(folder, FolderSort::Name) == QStringList{u"file"_s});
+}
+
+TEST_CASE("An icon that is an image and not from the theme is not used", "[stacks]")
+{
+    guiApplication();
+    const Folder folder;
+    const QByteArray icon = GENERATE(QByteArray("/mnt/nas/picture.png"), QByteArray("./picture.png"), QByteArray("file:///mnt/nas/picture.png"));
+    CAPTURE(icon.toStdString());
+    folder.mkdir(u"dir"_s);
+    folder.write(u"dir/.directory"_s, "[Desktop Entry]\nIcon=" + icon + "\n");
+    folder.write(u"app.desktop"_s, "[Desktop Entry]\nType=Application\nName=App\nExec=true\nIcon=" + icon + "\n");
+    CHECK(krema::readFolder(folder.path(), FolderSort::Name).entries.at(0).iconName == u"inode-directory");
+
+    const auto isThemeIcon = [](const QString &name) {
+        return !name.isEmpty() && !name.contains(u'/') && !name.contains(u':');
+    };
+    FolderStacks added;
+    added.add({folder.url(u"dir"_s), folder.url(u"app.desktop"_s)}, 0);
+    REQUIRE(QTest::qWaitFor([&]() {
+        return added.count() == 2;
+    }));
+    CHECK(added.iconName(0) == u"inode-directory");
+    CHECK(isThemeIcon(added.iconName(1)));
+
+    // Kept from the last time.
+    FolderStacks saved;
+    saved.setEntries(added.entries());
+    saved.lookUpIcons();
+    REQUIRE(QTest::qWaitFor([&]() {
+        return saved.iconName(0) != u"folder" && saved.iconName(1) != u"unknown";
+    }));
+    CHECK(saved.iconName(0) == u"inode-directory");
+    CHECK(isThemeIcon(saved.iconName(1)));
+}
+
+TEST_CASE("Only the file that was dragged is dropped", "[stacks]")
+{
+    guiApplication();
+    const Folder folder;
+    folder.write(u"file"_s);
+    const FileId dragged = *FileId::at(folder.path(u"file"_s));
+    QObject context;
+    int acted = 0;
+    const auto act = [&acted]() {
+        ++acted;
+    };
+    krema::withUnchanged(&context, folder.path(u"file"_s), dragged, act);
+    REQUIRE(QTest::qWaitFor([&]() {
+        return acted == 1;
+    }));
+
+    folder.write(u"other"_s);
+    REQUIRE(QFile::rename(folder.path(u"file"_s), folder.path(u"away"_s)));
+    REQUIRE(QFile::rename(folder.path(u"other"_s), folder.path(u"file"_s)));
+    krema::withUnchanged(&context, folder.path(u"file"_s), dragged, act);
+    QTest::qWait(300);
+    CHECK(acted == 1);
 }
 
 TEST_CASE("Typing finds the next name that begins so", "[stacks]")
@@ -427,6 +510,46 @@ TEST_CASE("Undo takes back the drop it was offered for, and nothing else", "[sta
         CHECK(folder.read(u"two/second.txt"_s) == "other");
         CHECK(folder.has(u"two/third.txt"_s));
         CHECK(!folder.has(u"second.txt"_s));
+    }
+
+    // KIO would ask in the middle, and then go on by name.
+    SECTION("a copy that was changed stays, and so do the others")
+    {
+        folder.write(u"third.txt"_s, "third");
+        stacks.drop(two, {folder.url(u"second.txt"_s), folder.url(u"third.txt"_s)}, true);
+        REQUIRE(undoable(two));
+        folder.write(u"two/third.txt"_s, "changed");
+        QSignalSpy refused(&stacks, &FolderStacks::undoRefused);
+        stacks.undo(stacks.undoableDrop(two));
+        REQUIRE(refused.wait());
+        CHECK(folder.read(u"two/third.txt"_s) == "changed");
+        CHECK(folder.has(u"two/second.txt"_s));
+    }
+
+    SECTION("a copied folder is removed again, but not one that was there")
+    {
+        folder.mkdir(u"tree/inner"_s);
+        folder.write(u"tree/inner/file"_s);
+        const bool wasThere = GENERATE(false, true);
+        CAPTURE(wasThere);
+        if (wasThere) {
+            folder.mkdir(u"two/tree/inner"_s);
+            QTest::qWait(50);
+        }
+        // As after "Write Into All" in KDE's dialog.
+        KIO::CopyJob *job = KIO::copy({folder.url(u"tree"_s)}, folder.url(u"two"_s), KIO::HideProgressInfo);
+        job->setWriteIntoExistingDirectories(true);
+        QSignalSpy finished(job, &KJob::result);
+        stacks.follow(job, two);
+        REQUIRE(finished.wait());
+        REQUIRE(folder.has(u"two/tree/inner/file"_s));
+        REQUIRE((stacks.undoableDrop(two) != 0) != wasThere);
+        if (!wasThere) {
+            stacks.undo(stacks.undoableDrop(two));
+            CHECK(QTest::qWaitFor([&]() {
+                return !folder.has(u"two/tree"_s);
+            }));
+        }
     }
 
     SECTION("a file that took the place of a copied link stays")

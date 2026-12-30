@@ -563,11 +563,31 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             const folder = items(dock)[1]
             const at = folder.mapToItem(area, folder.width / 2, folder.height / 2)
             area._offer = { copy: true, move: true, files: true }
-            area._own = ["file:///tmp/own.txt"]
+            area._own = DockStack.dragged = ["file:///tmp/own.txt"]
             tryVerify(() => area._aim(at.x, at.y))
             verify(area._dropFiles({ x: at.x, y: at.y }))
             compare(DockModel.stacks.calls[0].urls, ["file:///tmp/own.txt"])
             area._finish()
+        }
+
+        function test_ownFileReplacedDuringTheDragStays() {
+            addTasks(["A"])
+            addStack("folder")
+            DockModel.showTrash(2)
+            const dock = makeDock(3)
+            const area = findChild(dock, "externalDropArea")
+            DockStack.replaced = true
+            for (const target of [items(dock)[1], items(dock)[2]]) {
+                const at = target.mapToItem(area, target.width / 2, target.height / 2)
+                area._offer = { copy: true, move: true, files: true }
+                area._own = DockStack.dragged = ["file:///tmp/own.txt"]
+                tryVerify(() => area._aim(at.x, at.y) && area.dropTarget === target)
+                area._dropFiles({ x: at.x, y: at.y })
+                area._finish()
+            }
+            compare(DockStack.callsTo("releaseDragged").length, 2)
+            compare(DockModel.stacks.calls.length, 0)
+            compare(DockModel.trash.trashed, [])
         }
 
         function test_clickOpensAFolderAndClosesItAgain() {

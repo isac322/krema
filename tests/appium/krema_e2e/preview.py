@@ -40,8 +40,6 @@ UNTYPED_BUFFER_WARNING = "invalid buffer type"
 #: Direct thumbnail buttons of the popup (their close buttons are nested
 #: one level deeper, so ``//popup_menu/button`` does not match them).
 THUMB_XPATH = PREVIEW_XPATH + "/button"
-HEADER_XPATH = PREVIEW_XPATH + "/label"
-SEPARATOR_XPATH = PREVIEW_XPATH + "/separator"
 
 
 def thumb_xpath(title: str) -> str:
@@ -178,6 +176,19 @@ def glide_into(krema: Krema, target: tuple[int, int], steps: int = 6, step_ms: i
     inp.move_path(inp.line(start, target, steps), step_ms=step_ms)
 
 
+def glide_to_close_button(krema: Krema, title: str) -> None:
+    """Move the pointer from the dock item onto the thumbnail of ``title`` and
+    on to its close button, which is there only while the pointer is on the
+    thumbnail."""
+    glide_into(krema, screen_rect(krema, krema.wait_for(thumb_xpath(title))).center)
+
+    def shown() -> Rect | None:
+        rect = Rect.of(krema.wait_for(close_xpath(title)))
+        return screen_rect(krema, krema.wait_for(close_xpath(title))) if rect.width > 0 else None
+
+    glide_into(krema, wait_until(shown, message=f"close button of {title!r} under the pointer").center)
+
+
 #: Brightest channel of a screenshot pixel that still counts as the empty
 #: desktop: kwin.screenshot() flattens KWin's transparent desktop onto black.
 DESKTOP_MAX_CHANNEL = 16
@@ -297,11 +308,10 @@ def dominant_fraction(image: Image.Image, rect: Rect, matches: Callable[[tuple[i
 
 def thumbnail_image_rect(thumb: Rect) -> Rect:
     """Central part of a thumbnail's window image (screen coordinates): away
-    from the scaled title bar, the close button, the fixture's label/Quit
-    button and the title label below the image (the image is the top
-    ``0.7 * width`` of the button)."""
-    image_h = int(thumb.width * 0.7)
-    return Rect(thumb.x + thumb.width // 4, thumb.y + image_h * 3 // 10, thumb.width // 2, image_h * 4 // 10)
+    from the scaled title bar and the fixture's label/Quit button. A card has
+    its icon and title in the 36 px above the image and 10 px below it."""
+    image_h = thumb.height - 46
+    return Rect(thumb.x + thumb.width // 4, thumb.y + 36 + image_h * 3 // 10, thumb.width // 2, image_h * 4 // 10)
 
 
 def is_red(p: tuple[int, int, int]) -> bool:

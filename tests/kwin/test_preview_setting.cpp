@@ -33,7 +33,6 @@
 #include "shell/outputordermonitor.h"
 #include "shell/previewcontroller.h"
 
-
 #include <KAboutData>
 #include <LayerShellQt/Window>
 #include <catch2/catch_session.hpp>
@@ -60,6 +59,7 @@
 #include <QtQml>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <iostream>
 #include <memory>
@@ -76,6 +76,7 @@ namespace
 using krema::test::kTimeoutMs;
 const QString kHoveredTitle = QStringLiteral("krema-preview-hovered");
 const QString kOtherTitle = QStringLiteral("krema-preview-other");
+const QString kManyApp = QStringLiteral("krema-testmany");
 
 struct App {
     std::unique_ptr<KremaSettings> settings;
@@ -134,6 +135,20 @@ int windowMain(int argc, char *argv[], const QString &desktopFileName, const QSt
     window.setWindowTitle(title);
     window.resize(200, 200);
     window.show();
+    return application.exec();
+}
+
+/// An app with three windows.
+int windowsMain(int argc, char *argv[])
+{
+    QApplication::setDesktopFileName(kManyApp);
+    QApplication application(argc, argv);
+    std::array<QWidget, 3> windows;
+    for (QWidget &window : windows) {
+        window.setWindowTitle(kManyApp);
+        window.resize(320, 200);
+        window.show();
+    }
     return application.exec();
 }
 
@@ -847,7 +862,8 @@ TEST_CASE("Preview margins follow the visible panel gap and animation reserve on
                     break;
                 }
                 expectedGap = dock->floatingPadding();
-                expectedMargin = depth + dock->animationOverflowHeight();
+                // The surface starts nearer: it has room for the popup's shadow.
+                expectedMargin = depth + dock->animationOverflowHeight() - 20;
                 // QML publishes its panel rectangle asynchronously. Do not accept
                 // the previous rectangle and margin immediately after a toggle.
                 if (gap != expectedGap) {
@@ -857,15 +873,7 @@ TEST_CASE("Preview margins follow the visible panel gap and animation reserve on
                 return margin() >= expectedMargin && margin() <= expectedMargin + 4;
             },
             kTimeoutMs);
-        CAPTURE(edge,
-                shadow,
-                depth,
-                gap,
-                expectedGap,
-                margin(),
-                expectedMargin,
-                dock->shadowOverflow(),
-                dock->animationOverflowHeight());
+        CAPTURE(edge, shadow, depth, gap, expectedGap, margin(), expectedMargin, dock->shadowOverflow(), dock->animationOverflowHeight());
         REQUIRE(followsPanel);
     }
 }
@@ -1130,12 +1138,132 @@ TEST_CASE("The pointer can enter the preview before its first frame", "[preview]
     controller->hidePreview();
 }
 
+TEST_CASE("The preview stays open under the pointer while its windows are closed", "[preview][pointer]")
+{
+    const bool last = GENERATE(false, true);
+    INFO("closing the last window " << last);
+    auto *settings = app().settings.get();
+    const auto restore =
+        qScopeGuard([settings, visibility = settings->visibilityMode(), reserve = settings->reserveScreenSpace(), hoverDelay = settings->previewHoverDelay()] {
+            settings->setVisibilityMode(visibility);
+            settings->setReserveScreenSpace(reserve);
+            settings->setPreviewHoverDelay(hoverDelay);
+        });
+    settings->setVisibilityMode(0);
+    settings->setReserveScreenSpace(false);
+    settings->setPreviewHoverDelay(10 * kTimeoutMs);
+
+    krema::test::FakePointer pointer("krema_preview_tests", "rest on the preview");
+    REQUIRE(pointer.isValid());
+    const QRect screen = QGuiApplication::primaryScreen()->geometry();
+    const QPoint away = screen.topLeft() + QPoint(10, 10);
+    pointer.moveTo(away);
+
+    auto *model = app().model.get();
+    // Row of the app if it has that many windows.
+    const auto rowWith = [model](int windows) {
+        for (int row = 0; row < model->tasksModel()->rowCount(); ++row) {
+            if (model->windowIds(row).size() == windows && model->childCount(row) == (windows > 1 ? windows : 0)) {
+                return row;
+            }
+        }
+        return -1;
+    };
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            return krema::OutputOrderMonitor::instance()->orderReady() && rowWith(1) < 0 && rowWith(2) < 0 && rowWith(3) < 0;
+        },
+        kTimeoutMs));
+    krema::MultiDockManager manager(settings, model, app().tracker.get());
+    manager.initialize();
+    QProcess child;
+    const auto stopChild = startChild(child, QStringLiteral("--many"));
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            auto *shell = manager.primaryShell();
+            return rowWith(3) >= 0 && shell && shell->view()->isExposed() && shell->view()->rootObject();
+        },
+        kTimeoutMs));
+    auto *dock = manager.primaryShell()->view();
+    auto *controller = manager.primaryShell()->previewController();
+    const auto windows = QGuiApplication::topLevelWindows();
+    const auto found = std::ranges::find_if(windows, [](QWindow *window) {
+        auto *view = qobject_cast<QQuickView *>(window);
+        return view && view->source() == QUrl(QStringLiteral("qrc:/qml/PreviewPopup.qml"));
+    });
+    REQUIRE(found != windows.end());
+    QWindow *preview = *found;
+
+    struct Watcher : QObject {
+        int moves = 0;
+        bool eventFilter(QObject *, QEvent *event) override
+        {
+            moves += event->type() == QEvent::MouseMove || event->type() == QEvent::HoverMove;
+            return false;
+        }
+    } watcher;
+    preview->installEventFilter(&watcher);
+
+    controller->showPreview(rowWith(3), dock->x() + dock->width() / 2, 48);
+    QRect popup;
+    int stablePolls = 0;
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            const QRect now = preview->mask().boundingRect();
+            stablePolls = now == popup && now.width() > 300 ? stablePolls + 1 : 0;
+            popup = now;
+            return stablePolls > 20;
+        },
+        kTimeoutMs));
+    const int bottom = screen.bottom() + 1 - LayerShellQt::Window::get(preview)->margins().bottom();
+    const QPoint spot(last ? popup.right() - 20 : popup.left() + 20, popup.center().y());
+    const QPoint surface(screen.x(), bottom - preview->height());
+    pointer.moveTo(surface + spot + QPoint(0, 5));
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            pointer.moveTo(surface + spot + QPoint(0, watcher.moves % 2));
+            return watcher.moves > 2;
+        },
+        kTimeoutMs));
+    REQUIRE(controller->isVisible());
+
+    const int hideDelay = settings->previewHideDelay();
+    for (int left = 2; left > 0; --left) {
+        const QModelIndex task = controller->rootModelIndex();
+        model->tasks().requestClose(model->tasks().makeModelIndex(task.row(), last ? left : 0));
+        REQUIRE(QTest::qWaitFor(
+            [&] {
+                return rowWith(left) >= 0;
+            },
+            kTimeoutMs));
+        QTest::qWait(hideDelay + 500);
+        INFO("windows left " << left);
+        REQUIRE(controller->isVisible());
+        CHECK(controller->contentWidth() < popup.width() * (left + 0.5) / 3);
+        // Along the dock the remaining windows are where the closed one was.
+        CHECK(controller->contentX() <= spot.x());
+        CHECK(controller->contentX() + controller->contentWidth() >= spot.x());
+        CHECK(preview->mask().contains(spot));
+    }
+
+    pointer.moveTo(away);
+    CHECK(QTest::qWaitFor(
+        [&] {
+            return !controller->isVisible();
+        },
+        kTimeoutMs));
+    CHECK(preview->mask() == QRegion(0, 0, 1, 1));
+}
+
 int main(int argc, char *argv[])
 {
     krema::test::requireIsolatedSession();
 
     if (argc > 1 && qstrcmp(argv[1], "--child") == 0) {
         return windowMain(argc, argv, QStringLiteral("krema-previewtest"), kHoveredTitle);
+    }
+    if (argc > 1 && qstrcmp(argv[1], "--many") == 0) {
+        return windowsMain(argc, argv);
     }
     if (argc > 1 && qstrcmp(argv[1], "--player") == 0) {
         return playerMain(argc, argv, kPlayerApp);
@@ -1150,7 +1278,7 @@ int main(int argc, char *argv[])
     // Installed applications, in the private data directory of run-with-kwin.sh.
     const QString applications = QStandardPaths::writableLocation(QStandardPaths::ApplicationsLocation);
     QDir().mkpath(applications);
-    for (const QString &id : {kPlayerApp, kSecondPlayerApp, kPinnedApp}) {
+    for (const QString &id : {kPlayerApp, kSecondPlayerApp, kPinnedApp, kManyApp}) {
         QFile entry(QStringLiteral("%1/%2.desktop").arg(applications, id));
         if (!entry.open(QIODevice::WriteOnly) || entry.write("[Desktop Entry]\nType=Application\nName=Test\nIcon=multimedia-player\nExec=true\n") < 0) {
             return 1;

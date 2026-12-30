@@ -25,6 +25,13 @@ QtObject {
     property bool frosted: false
     property real cornerRadius: 0
     function setCornerRadius(r) { cornerRadius = r }
+    property rect panelRect: Qt.rect(0, 0, 0, 0)
+    function setPanelRect(r) { panelRect = r }
+    readonly property int shadowRoom: 20
+    property bool listed: false
+    property real itemCenter: 0
+    property real lift: 0
+    signal thumbnailChosen(int thumbnail)
 
     // Mock of MediaSession; invokables are recorded in `calls` as "media.<name>".
     readonly property QtObject media: QtObject {
@@ -82,7 +89,15 @@ QtObject {
     function followItem() { if (followedIndex >= 0) parentIndex = followedIndex }
     function cancelHide() { _record("cancelHide", arguments) }
     function setPreviewHovered(v) { previewHovered = v }
-    function setContentSize(w, h) { contentWidth = w; contentHeight = h }
+    function setContentSize(w, h, along, up) {
+        contentWidth = w
+        contentHeight = h
+        if (!previewHovered) return
+        if (DockView.isVertical) contentY = along
+        else contentX = along
+        // Not into the dock.
+        lift = Math.max(0, up)
+    }
     function startPreviewKeyboardNav() { _record("startPreviewKeyboardNav", arguments); previewKeyboardActive = true; focusedThumbnailIndex = 0 }
     function endPreviewKeyboardNav() { _record("endPreviewKeyboardNav", arguments); previewKeyboardActive = false }
     function navigatePreviewThumbnail(d) { _record("navigatePreviewThumbnail", arguments) }
@@ -96,7 +111,7 @@ QtObject {
 
     // Restores every property listed in _resettable to its declared value.
     readonly property var _resettable: ["calls", "followedIndex", "visible", "parentIndex", "appName", "contentX", "contentY", "contentWidth", "contentHeight", "maxContentLength", "maxContentDepth", "popupDistance", "previewHovered", "previewKeyboardActive", "focusedThumbnailIndex",
-        "frosted", "cornerRadius", "thumbnailCount"]
+        "frosted", "cornerRadius", "lift", "thumbnailCount"]
     property var _defaults: ({})
     Component.onCompleted: {
         for (const k of _resettable) _defaults[k] = this[k]

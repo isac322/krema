@@ -2066,8 +2066,9 @@ def test_clk011_preview_controls_follow_hover_and_explicit_group_choice(
         krema.click_item(env.TEST_APP_NAME)
     wait_until(krema.preview_visible, message="preview opens through the enabled interaction")
     wait_until(lambda: set(pv.thumb_titles(krema)) == {"Alpha", "Beta"}, message="group preview children")
-    width = wait_stable(lambda: Rect.of(krema.wait_for(pv.thumb_xpath("Alpha") + "/label")).width, at_rest=krema.at_rest)
-    assert width == 220, f"UI-selected thumbnail width was not applied to the real popup: {width}"
+    # Pictures are as high as a 16:10 window of the chosen width. The card adds 40 px.
+    height = wait_stable(lambda: Rect.of(krema.wait_for(pv.thumb_xpath("Alpha"))).height, at_rest=krema.at_rest)
+    assert height == 220 * 10 // 16 + 40, f"UI-selected thumbnail width was not applied to the real popup: {height}"
     started = time.monotonic()
     inp.move(W // 2, 20)
     wait_until(lambda: not krema.preview_visible(), message="popup closes using its UI-selected hide delay")
@@ -3389,13 +3390,13 @@ def test_set032_thumbnail_handle_follows_the_pointer(krema: Krema, apps: TestWin
         return krema.screen_rect(krema.wait_for(xpath), "settings").center
 
     start = wait_stable(handle, at_rest=krema.at_rest)
-    assert slider_value(krema.wait_for(xpath)) == 200
+    assert slider_value(krema.wait_for(xpath)) == 240
     focus_slider(krema, xpath)
     inp.key("End")
     wait_until(lambda: slider_value(krema.wait_for(xpath)) == 320, message="largest preview")
     end = wait_stable(handle, at_rest=krema.at_rest)
     inp.key("ctrl", "z")
-    wait_until(lambda: slider_value(krema.wait_for(xpath)) == 200, message="back at the start")
+    wait_until(lambda: slider_value(krema.wait_for(xpath)) == 240, message="back at the start")
     wait_stable(handle, at_rest=krema.at_rest)
 
     inp.press("left", *start)
@@ -3407,7 +3408,7 @@ def test_set032_thumbnail_handle_follows_the_pointer(krema: Krema, apps: TestWin
     finally:
         inp.release("left")
     inp.key("ctrl", "z")
-    wait_until(lambda: slider_value(krema.wait_for(xpath)) == 200, message="the drag is one undo step")
+    wait_until(lambda: slider_value(krema.wait_for(xpath)) == 240, message="the drag is one undo step")
 
 
 # --------------------------------------------------------------------- SET-038

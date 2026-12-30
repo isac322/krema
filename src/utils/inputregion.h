@@ -66,6 +66,7 @@ struct PreviewInputRegionParams {
     qreal contentY; // popup y along a vertical dock (surface-local)
     qreal contentWidth;
     qreal contentHeight;
+    qreal inset = 0; // between the popup and the surface's edge at the dock
     int edge; // 0=Top, 1=Bottom, 2=Left, 3=Right
 };
 

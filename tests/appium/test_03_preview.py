@@ -106,8 +106,6 @@ def test_prev001_hover_opens_preview_above_dock_with_live_thumbnails(krema: Krem
 
     assert popup.get_attribute("name") == f"Preview for {APP}"
     assert has_state(popup, "showing") and has_state(popup, "visible")
-    assert krema.find(pv.HEADER_XPATH).get_attribute("name") == APP
-    assert krema.find(pv.SEPARATOR_XPATH) is not None
     wait_until(lambda: sorted(pv.thumb_titles(krema)) == ["Blue", "Red"], message="one thumbnail per window")
     for title in ("Red", "Blue"):
         assert krema.find(pv.close_xpath(title)) is not None, f"close button of {title!r}"
@@ -147,7 +145,8 @@ def test_prev002_grouped_app_shows_one_thumbnail_per_window_in_a_row(krema: Krem
     assert windows == {"Alpha", "Beta", "Gamma"}
     wait_until(lambda: len(krema.thumbnails()) == len(windows), message="thumbnail count == window count")
     assert set(pv.thumb_titles(krema)) == windows
-    rects = sorted((Rect.of(krema.find(pv.thumb_xpath(t))) for t in windows), key=lambda r: r.x)
+    # Each is a read of its own, and the popup slides in.
+    rects = wait_stable(lambda: sorted((Rect.of(krema.find(pv.thumb_xpath(t))) for t in windows), key=lambda r: r.x), at_rest=krema.at_rest)
     assert len({r.y for r in rects}) == 1, f"thumbnails not in one row: {rects}"
     for left, right in zip(rects, rects[1:]):
         assert left.x + left.width <= right.x, f"thumbnails overlap: {rects}"
@@ -194,8 +193,7 @@ def test_prev004_close_button_closes_that_window(krema: Krema, apps: TestWindows
     wait_until(lambda: len(krema.thumbnails()) == 3, message="three thumbnails")
 
     pv.wait_on_screen(krema, popup)
-    close = pv.screen_rect(krema, krema.wait_for(pv.close_xpath("Beta")))
-    pv.glide_into(krema, close.center)
+    pv.glide_to_close_button(krema, "Beta")
     assert krema.preview_visible(), "preview closed while moving the pointer into it"
     inp.click()
 
@@ -223,9 +221,14 @@ def test_prev004_delete_key_closes_focused_thumbnail_window(krema: Krema, apps: 
 
     ordered = pv.thumb_titles(krema)
     wait_until(lambda: focused_thumb() == ordered[1], message=lambda: f"second thumbnail focused (focused: {focused_thumb()})")
+
+    # The focus stays on its window when another one closes.
+    apps.close(next(w for w in apps.open_windows if w.title == ordered[0]))
+    wait_until(lambda: len(krema.thumbnails()) == 2, message="two thumbnails")
+    assert focused_thumb() == ordered[1]
     inp.key("Delete")
 
-    remaining = set(ordered) - {ordered[1]}
+    remaining = {ordered[2]}
     wait_until(lambda: _app_window_titles() == remaining, message=lambda: f"{ordered[1]!r} to close (windows: {_app_window_titles()})")
     wait_until(lambda: set(pv.thumb_titles(krema)) == remaining, message=lambda: f"thumbnail removed ({pv.thumb_titles(krema)})")
     assert krema.preview_visible(), "preview must stay open while windows remain"

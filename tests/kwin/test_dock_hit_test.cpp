@@ -27,6 +27,8 @@
 #include "models/dockmodel.h"
 #include "models/launcherentrytracker.h"
 #include "models/notificationtracker.h"
+#include "models/taskbackend.h"
+#include "platform/waylanddockplatform.h"
 #include "shell/dockshell.h"
 #include "shell/dockview.h"
 #include "shell/dockvisibilitycontroller.h"
@@ -894,6 +896,103 @@ TEST_CASE("A press on the dock of another screen cancels a context menu that is 
         kTimeoutMs));
     REQUIRE(launching.size() == 1);
     CHECK(launching.first().first().toInt() == kOther);
+}
+
+// The dock takes the keyboard for a drag, so that Escape can cancel it. In a busy
+// dock the next drag starts before KWin has given the focus back after the last.
+TEST_CASE("Drags in quick succession give the focus back to the window that had it", "[hit-test]")
+{
+    pinLaunchers();
+    const auto manager = settledDock();
+    auto *shell = manager->primaryShell();
+    auto *view = shell->view();
+    REQUIRE(g_pointer->isValid());
+
+    auto env = QProcessEnvironment::systemEnvironment();
+    env.remove(QStringLiteral("QT_WAYLAND_SHELL_INTEGRATION"));
+    QProcess process;
+    process.setProcessEnvironment(env);
+    const auto kill = qScopeGuard([&] {
+        g_pointer->release();
+        process.kill();
+        process.waitForFinished();
+    });
+    const krema::tasks::TasksModel tasks(app().model->tasksModel());
+    const auto windowIsActive = [&tasks] {
+        return tasks.activeTask().isValid();
+    };
+    process.start(QCoreApplication::applicationFilePath(), {QStringLiteral("--window")});
+    REQUIRE(QTest::qWaitFor(windowIsActive, kTimeoutMs));
+    QTest::qWait(500);
+
+    const QPoint icon = MenuDuringFocusLoss::onScreen(shell, MenuDuringFocusLoss::icon(shell, 2));
+    const auto startDrag = [&icon] {
+        g_pointer->moveTo(icon);
+        g_pointer->press();
+        for (int y = 6; y <= 30; y += 6) {
+            g_pointer->moveTo(icon - QPoint(0, y));
+        }
+    };
+    QObject context;
+    QList<bool> drags;
+    krema::tasks::connectNotify(view->rootObject(), "_dragActive", &context, [&] {
+        drags.append(view->rootObject()->property("_dragActive").toBool());
+        // KWin has to see that the dock lets go of the keyboard and takes it again.
+        // These are the frames that happen to come at the right time.
+        krema::commitSurfaceNow(view);
+    });
+    // Turns true once KWin has answered everything until now.
+    const auto askKWin = [&context] {
+        const auto answered = std::make_shared<bool>(false);
+        krema::afterCompositorCaughtUp(&context, [answered] {
+            *answered = true;
+        });
+        return answered;
+    };
+
+    // KWin's answer can come between the press and the motion. The dock loses the
+    // focus then, Qt Quick drops the press, and no second drag begins: try again.
+    bool overlapped = false;
+    for (int i = 0; i < 10 && !overlapped; ++i) {
+        INFO("attempt " << i);
+        drags.clear();
+        startDrag();
+        REQUIRE(QTest::qWaitFor(
+            [&] {
+                return view->isActive() && !windowIsActive();
+            },
+            kTimeoutMs));
+        REQUIRE(drags == QList<bool>{true});
+
+        // Without the event loop, as in a busy dock: the end of this drag and the
+        // whole start of the next are there when it goes on.
+        g_pointer->release();
+        startDrag();
+        const auto answered = askKWin();
+        REQUIRE(QTest::qWaitFor(
+            [&] {
+                return drags.size() > 2 || *answered;
+            },
+            kTimeoutMs));
+        overlapped = drags.size() > 2;
+        g_pointer->release();
+        REQUIRE(QTest::qWaitFor(
+            [&] {
+                return !drags.constLast();
+            },
+            kTimeoutMs));
+        // The window can look active from the first return before the dock takes
+        // the focus for the second drag.
+        const auto settled = askKWin();
+        REQUIRE(QTest::qWaitFor(
+            [&settled] {
+                return *settled;
+            },
+            kTimeoutMs));
+        QTest::qWait(500);
+        REQUIRE(QTest::qWaitFor(windowIsActive, kTimeoutMs));
+    }
+    CHECK(overlapped);
 }
 
 TEST_CASE("A context menu is not shown for a dock or an item that went away", "[app-menu]")

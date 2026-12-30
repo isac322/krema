@@ -62,6 +62,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Fixed the app menu sometimes closing by itself after you chose an entry of its right-click menu, such as "Pin to Dock", while the system was busy (#300)
 - Fixed the dock sometimes ignoring the keyboard after you closed its right-click menu during keyboard navigation, while the system was busy (#302)
 - Fixed a dock that could end up too thick and away from its place after it was moved to another screen edge
+- Fixed the keyboard staying with the dock instead of going back to your window after icons were dragged in quick succession while the system was busy
 
 ## [0.15.0] - 2026-12-27
 

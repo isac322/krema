@@ -19,8 +19,11 @@
 
 #include <QAbstractItemModelTester>
 #include <QApplication>
+#include <QConcatenateTablesProxyModel>
+#include <QIcon>
 #include <QImage>
 #include <QSignalSpy>
+#include <QSortFilterProxyModel>
 #include <QStandardItemModel>
 #include <QStringListModel>
 #include <QTest>
@@ -429,6 +432,52 @@ TEST_CASE("A window tells when it moves to another desktop", "[minimized-windows
         CHECK(changed.first().at(0).toModelIndex().row() == 1);
         CHECK(changed.first().at(2).value<QList<int>>().contains(role));
     }
+}
+
+TEST_CASE("Items are read while the windows have yet to hear of a closed one", "[minimized-windows]")
+{
+    // All task models of Plasma share the list of windows and hear of a change
+    // one after the other: here the reader does before the windows.
+    const auto &roles = krema::tasks::roles();
+    Fixture f;
+    f.minimized.setWindows(nullptr);
+    QStringList read;
+    QObject::connect(&f.windows, &QAbstractItemModel::rowsRemoved, &f.dock, [&] {
+        const QModelIndex item = f.items.index(1, 0);
+        read.append(item.data().toString());
+        read.append(item.data(MinimizedWindows::AppIconRole).toString());
+        read.append(item.data(roles.VirtualDesktops).toStringList());
+    });
+    QStandardItem *next = f.windows.item(1);
+    next->setData(QIcon::fromTheme(u"folder"_s), Qt::DecorationRole);
+    next->setData(QStringList{u"two"_s}, roles.VirtualDesktops);
+    QConcatenateTablesProxyModel all;
+    all.addSourceModel(&f.windows);
+    QSortFilterProxyModel windows;
+    windows.setSourceModel(&all);
+    f.minimized.setWindows(&windows);
+    f.set(u"b"_s, true);
+    REQUIRE(f.shown() == u"b"_s);
+    const QString icon = f.items.index(1, 0).data(MinimizedWindows::AppIconRole).toString();
+
+    f.windows.removeRow(0);
+    CHECK(read == QStringList{u"b"_s, icon, u"two"_s});
+    f.minimized.setWindows(nullptr);
+}
+
+TEST_CASE("A window that was away comes back with its new title", "[minimized-windows]")
+{
+    Fixture f;
+    f.setDock(true);
+    f.set(u"a"_s, true);
+    QSignalSpy changed(&f.minimized, &MinimizedWindows::dataChanged);
+    // Away and back before the dock gets to look, as when switching desktops.
+    const QList<QStandardItem *> window = f.windows.takeRow(0);
+    window.constFirst()->setText(u"A"_s);
+    f.windows.insertRow(0, window);
+    QCoreApplication::processEvents();
+    CHECK(f.shown() == u"A"_s);
+    CHECK(changed.size() == 1);
 }
 
 TEST_CASE("Targets are published again only for new proportions", "[minimized-windows]")

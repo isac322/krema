@@ -121,8 +121,20 @@ Q_SIGNALS:
     void targetsOutdated();
 
 private:
+    /// What data() tells of a window. Not looked up there: QML also reads it
+    /// while the dock's task model reports a change that windows() has yet to
+    /// hear of, and a TasksModel must not be read then.
+    struct Facts {
+        QString title;
+        QString icon;
+        QVariant desktops;
+        QVariant onAllDesktops;
+
+        bool operator==(const Facts &) const = default;
+    };
     struct Tile {
         QString window;
+        Facts facts;
         qreal aspect = 0;
         QImage picture;
         int serial = 0;
@@ -147,6 +159,7 @@ private:
     void sync();
     [[nodiscard]] int room() const;
     [[nodiscard]] int rowOf(const QString &window) const;
+    [[nodiscard]] static Facts factsOf(const QModelIndex &window);
     /// Whether the content of @p window, a row of windows(), may be seen in the dock now.
     [[nodiscard]] bool mayPicture(const QModelIndex &window) const;
     /// Drop or take the picture of the item @p row after mayPicture() may have changed.

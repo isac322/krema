@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <limits>
+#include <utility>
 
 using namespace Qt::StringLiterals;
 
@@ -166,6 +167,7 @@ void MinimizedWindows::onDataChanged(const QModelIndex &first, const QModelIndex
         const QModelIndex window = first.siblingAtRow(row);
         const QString id = windowId(window);
         if (const int tile = forwarded.isEmpty() ? -1 : rowOf(id); tile >= 0) {
+            m_tiles[tile].facts = factsOf(window);
             Q_EMIT dataChanged(index(tile), index(tile), forwarded);
         }
         if (!geometry) {
@@ -257,8 +259,12 @@ void MinimizedWindows::sync()
     for (int row = static_cast<int>(m_tiles.size()) - 1; row >= 0; --row) {
         Tile &tile = m_tiles[row];
         const bool leaving = !shown.contains(tile.window);
+        bool changed = leaving != tile.leaving;
         if (!leaving) {
-            updatePicture(row); // what it may show can change while its window is away
+            // What it shows and may show can change while its window is away.
+            updatePicture(row);
+            const Facts facts = factsOf(windowIndex(tile.window));
+            changed |= std::exchange(tile.facts, facts) != facts;
         }
         if (leaving != tile.leaving) {
             tile.leaving = leaving;
@@ -267,6 +273,8 @@ void MinimizedWindows::sync()
                 dropPicture(row); // shows the window as it was before
                 wantPicture(tile.window);
             }
+        }
+        if (changed) {
             Q_EMIT dataChanged(index(row), index(row));
         }
         if (!tile.leaving) {
@@ -294,7 +302,7 @@ void MinimizedWindows::sync()
             const int row = static_cast<int>(m_tiles.size());
             beginInsertRows({}, row, row);
             const QModelIndex window = windowIndex(id);
-            m_tiles.append({.window = id, .aspect = aspectOf(window), .pictured = mayPicture(window)});
+            m_tiles.append({.window = id, .facts = factsOf(window), .aspect = aspectOf(window), .pictured = mayPicture(window)});
             endInsertRows();
             wantPicture(id);
         }
@@ -328,6 +336,17 @@ int MinimizedWindows::rowOf(const QString &window) const
 {
     const auto tile = std::ranges::find(m_tiles, window, &Tile::window);
     return tile == m_tiles.cend() ? -1 : static_cast<int>(tile - m_tiles.cbegin());
+}
+
+MinimizedWindows::Facts MinimizedWindows::factsOf(const QModelIndex &window)
+{
+    const auto &roles = tasks::roles();
+    return {
+        .title = window.data().toString(),
+        .icon = taskIconName(window),
+        .desktops = window.data(roles.VirtualDesktops),
+        .onAllDesktops = window.data(roles.IsOnAllVirtualDesktops),
+    };
 }
 
 bool MinimizedWindows::mayPicture(const QModelIndex &window) const
@@ -516,14 +535,17 @@ QVariant MinimizedWindows::data(const QModelIndex &index, int role) const
     case LeavingRole:
         return tile.leaving;
     case AppIconRole:
-        return taskIconName(windowIndex(tile.window));
+        return tile.facts.icon;
     case Qt::DisplayRole:
-        return tile.leaving ? QString() : windowIndex(tile.window).data(role);
+        return tile.leaving ? QString() : tile.facts.title;
     default:
         break;
     }
-    if (role >= 0 && (role == roles.VirtualDesktops || role == roles.IsOnAllVirtualDesktops)) {
-        return windowIndex(tile.window).data(role);
+    if (role >= 0 && role == roles.VirtualDesktops) {
+        return tile.facts.desktops;
+    }
+    if (role >= 0 && role == roles.IsOnAllVirtualDesktops) {
+        return tile.facts.onAllDesktops;
     }
     return {};
 }

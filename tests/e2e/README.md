@@ -196,7 +196,7 @@ Quick reference: which scenarios to re-run when a source file changes.
 | `src/models/notificationtracker.*` | 01, 04, 06 |
 | `src/models/appmedia.*`, `src/models/mediasession.*`, `src/models/mprisplayers.*`, `src/utils/mediaowner.*`, `src/utils/processinfo.*` | 03 (PREV-012, PREV-013, PREV-015, PREV-016) |
 | `src/models/backgroundapps.*` | 01, 02, 03 (PREV-015), 05 |
-| `src/models/minimizedwindows.*`, `src/qml/WindowTile.qml`, `src/qml/WindowTiles.qml` | 02 (MOUSE-017, MOUSE-021), 06 (SET-042) |
+| `src/models/minimizedwindows.*`, `src/qml/WindowTile.qml`, `src/qml/WindowTiles.qml` | 02 (MOUSE-017, MOUSE-021), 06 (SET-043) |
 | `src/models/launcherentrytracker.*` | 01 |
 | `src/qml/settings/SettingsPage.qml`, `SettingsGroup.qml`, `SettingRow.qml`, `SwitchRow.qml`, `ChoiceRow.qml`, `ChoiceCard.qml` | 06, 07 |
 | `src/qml/settings/StageHandle.qml`, `ValueControl.qml`, `VisualTrack.qml`, `Timeline.qml`, `SwatchRow.qml`, `ExactValuesPanel.qml` | 06, 07 |
@@ -205,6 +205,7 @@ Quick reference: which scenarios to re-run when a source file changes.
 | `src/qml/settings/DecorationHandles.qml`, `DecorationControls.qml`, `SampleDecorations.qml`, `FontList.qml` | 06 (SET-022) |
 | `src/qml/settings/ZoomCurveEditor.qml` | 02, 06 |
 | `src/qml/settings/AboutPage.qml` | 04, 06 |
+| `src/app/applanguage.*`, `src/app/restart.*` | 06 (SET-042) |
 | `src/qml/settings/ShadowScene3D.qml` | 06 |
 | `src/qml/settings/AttentionIconSample.qml` | 06 |
 | `src/qml/settings/IconsPage.qml` | 02, 06, 07 |

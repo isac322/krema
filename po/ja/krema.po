@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: krema\n"
 "Report-Msgid-Bugs-To: https://github.com/isac322/krema/issues\n"
-"POT-Creation-Date: 2026-12-30 10:12+0900\n"
+"POT-Creation-Date: 2026-12-30 12:34+0900\n"
 "PO-Revision-Date: 2026-12-29 13:01+0000\n"
 "Last-Translator: Krema Contributors\n"
 "Language-Team: Japanese\n"
@@ -16,48 +16,62 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
-#: src/app/application.cpp:85 src/qml/SettingsDialog.qml:139
+#: src/app/applanguage.cpp:112 src/qml/settings/AboutPage.qml:30
+#, kde-format
+msgctxt ""
+"NOT SHOWN, level of this translation: maintained, reviewed or machine, see "
+"po/README.md"
+msgid "source"
+msgstr "machine"
+
+#: src/app/applanguage.cpp:114 src/qml/settings/AboutPage.qml:226
+#, kde-format
+msgctxt "the name of your language, in your language"
+msgid "English"
+msgstr "日本語"
+
+#: src/app/application.cpp:86 src/qml/SettingsDialog.qml:139
 #: src/qml/SettingsDialog.qml:245 src/qml/SettingsDialog.qml:341
 #: src/qml/settings/IconsPage.qml:1304
 #, kde-format
 msgid "Krema"
 msgstr "Krema"
 
-#: src/app/application.cpp:85
+#: src/app/application.cpp:86
 #, kde-format
 msgid "A dock for KDE Plasma 6"
 msgstr "KDE Plasma 6 用のドック"
 
-#: src/app/application.cpp:86
+#: src/app/application.cpp:87
 #, kde-format
 msgid "Byeonghoon Yoo"
 msgstr "Byeonghoon Yoo"
 
-#: src/app/application.cpp:627
+#: src/app/application.cpp:640
 #, kde-format
 msgctxt "@action global shortcut"
 msgid "Toggle Dock"
 msgstr "ドックの表示を切り替え"
 
-#: src/app/application.cpp:641
+#: src/app/application.cpp:654
 #, kde-format
 msgctxt "@action global shortcut"
 msgid "Focus Dock"
 msgstr "ドックにフォーカス"
 
-#: src/app/application.cpp:662
+#: src/app/application.cpp:675
 #, kde-format
 msgctxt "@action global shortcut"
 msgid "Activate Entry %1"
 msgstr "項目 %1 をアクティブにする"
 
-#: src/app/application.cpp:676
+#: src/app/application.cpp:689
 #, kde-format
 msgctxt "@action global shortcut"
 msgid "New Instance of Entry %1"
 msgstr "項目 %1 の新しいインスタンスを開く"
 
-#: src/app/application.cpp:710
+#: src/app/application.cpp:723
 #, kde-format
 msgctxt "@action global shortcut"
 msgid "Open App Menu"
@@ -548,13 +562,13 @@ msgctxt "@label dock item"
 msgid "Trash"
 msgstr "ごみ箱"
 
-#: src/models/minimizedwindows.cpp:564
+#: src/models/minimizedwindows.cpp:569
 #, kde-format
 msgctxt "@action:inmenu"
 msgid "Restore"
 msgstr "元に戻す"
 
-#: src/models/minimizedwindows.cpp:567
+#: src/models/minimizedwindows.cpp:572
 #, kde-format
 msgctxt "@action:inmenu"
 msgid "Close"
@@ -790,7 +804,7 @@ msgstr "開く"
 msgid "%1, %2 of %3"
 msgstr "%1、%3 個中 %2 番目"
 
-#: src/qml/AppMenuPopup.qml:71 src/qml/main.qml:420
+#: src/qml/AppMenuPopup.qml:71 src/qml/main.qml:429
 #, kde-format
 msgid "Starting %1"
 msgstr "%1 を起動中"
@@ -862,13 +876,13 @@ msgctxt "@info state of an app in the dock"
 msgid "Recently closed"
 msgstr "最近閉じたアプリ"
 
-#: src/qml/DockItem.qml:39 src/qml/PreviewThumbnail.qml:71 src/qml/main.qml:539
+#: src/qml/DockItem.qml:39 src/qml/PreviewThumbnail.qml:71 src/qml/main.qml:548
 #, kde-format
 msgctxt "@info state of an app in the dock"
 msgid "Active"
 msgstr "アクティブ"
 
-#: src/qml/DockItem.qml:40 src/qml/PreviewThumbnail.qml:72 src/qml/main.qml:541
+#: src/qml/DockItem.qml:40 src/qml/PreviewThumbnail.qml:72 src/qml/main.qml:550
 #, kde-format
 msgctxt "@info state of an app in the dock"
 msgid "Minimized"
@@ -910,7 +924,7 @@ msgctxt "@info state of an app in the dock"
 msgid "Unread messages"
 msgstr "未読メッセージ"
 
-#: src/qml/DockItem.qml:58 src/qml/DockItem.qml:178 src/qml/main.qml:573
+#: src/qml/DockItem.qml:58 src/qml/DockItem.qml:180 src/qml/main.qml:582
 #, kde-format
 msgctxt "@info state of an app in the dock"
 msgid "Audio muted"
@@ -922,7 +936,7 @@ msgctxt "@info state of an app in the dock"
 msgid "Playing audio"
 msgstr "音声を再生中"
 
-#: src/qml/DockItem.qml:178 src/qml/main.qml:573
+#: src/qml/DockItem.qml:180 src/qml/main.qml:582
 #, kde-format
 msgid "Audio unmuted"
 msgstr "ミュート解除済み"
@@ -952,7 +966,7 @@ msgctxt "@action:button sound of an app"
 msgid "Mute application"
 msgstr "アプリケーションをミュート"
 
-#: src/qml/MediaControls.qml:90 src/qml/main.qml:559
+#: src/qml/MediaControls.qml:90 src/qml/main.qml:568
 #, kde-format
 msgctxt "@info:status volume in percent"
 msgid "Volume %1%"
@@ -2985,13 +2999,13 @@ msgctxt "search keywords"
 msgid "time, speed, wait, close"
 msgstr "時間, 速度, 待つ, 遅延, 閉じる"
 
-#: src/qml/SettingsDialog.qml:332 src/qml/settings/AboutPage.qml:31
+#: src/qml/SettingsDialog.qml:332 src/qml/settings/AboutPage.qml:47
 #, kde-format
 msgctxt "@title page of settings, noun"
 msgid "About"
 msgstr "情報"
 
-#: src/qml/SettingsDialog.qml:337 src/qml/settings/AboutPage.qml:105
+#: src/qml/SettingsDialog.qml:337 src/qml/settings/AboutPage.qml:122
 #, kde-format
 msgctxt "@title:group people"
 msgid "Credits"
@@ -3003,30 +3017,31 @@ msgctxt "search keywords"
 msgid "authors, translators, developers"
 msgstr "作者, 翻訳者, 開発者, 貢献者"
 
-#: src/qml/SettingsDialog.qml:338 src/qml/settings/AboutPage.qml:143
+#: src/qml/SettingsDialog.qml:338 src/qml/settings/AboutPage.qml:164
+#: src/qml/settings/AboutPage.qml:175
 #, kde-format
-msgctxt "@title:group the language of the app"
-msgid "Translation"
-msgstr "翻訳"
+msgctxt "@label:listbox"
+msgid "Language of Krema"
+msgstr "Krema の言語"
 
 #: src/qml/SettingsDialog.qml:339
 #, kde-format
 msgctxt "search keywords"
-msgid "language, locale, translate, correction"
+msgid "translation, locale, translate, correction"
 msgstr "言語, ロケール, 日本語, 翻訳, 訂正, 修正"
 
-#: src/qml/SettingsDialog.qml:340 src/qml/settings/AboutPage.qml:166
+#: src/qml/SettingsDialog.qml:340 src/qml/settings/AboutPage.qml:248
 #, kde-format
 msgid "KDE"
 msgstr "KDE"
 
-#: src/qml/SettingsDialog.qml:340 src/qml/settings/AboutPage.qml:185
+#: src/qml/SettingsDialog.qml:340 src/qml/settings/AboutPage.qml:267
 #, kde-format
 msgctxt "@action:button"
 msgid "Get Involved"
 msgstr "参加する"
 
-#: src/qml/SettingsDialog.qml:341 src/qml/settings/AboutPage.qml:94
+#: src/qml/SettingsDialog.qml:341 src/qml/settings/AboutPage.qml:111
 #, kde-format
 msgid "License"
 msgstr "ライセンス"
@@ -3077,121 +3092,159 @@ msgstr ""
 "メニューキーでアプリケーションのアクション、Shift+F10 でドックの設定とアク"
 "ションを開きます。"
 
-#: src/qml/main.qml:528 src/qml/main.qml:542
+#: src/qml/main.qml:537 src/qml/main.qml:551
 #, kde-format
 msgctxt "@info:whatsthis item in a list: position and count"
 msgid "%1 of %2"
 msgstr "%2 個中 %1 番目"
 
-#: src/qml/main.qml:554
+#: src/qml/main.qml:563
 #, kde-format
 msgctxt "@info media state"
 msgid "Playing"
 msgstr "再生中"
 
-#: src/qml/main.qml:554
+#: src/qml/main.qml:563
 #, kde-format
 msgctxt "@info media state"
 msgid "Paused"
 msgstr "一時停止中"
 
-#: src/qml/main.qml:919 src/qml/settings/ItemsStage.qml:232
+#: src/qml/main.qml:928 src/qml/settings/ItemsStage.qml:232
 #: src/qml/settings/MenuEntries.qml:80 src/qml/settings/MenuStage.qml:185
 #, kde-format
 msgid "Moved %1 to position %2"
 msgstr "%1 を %2 番目に移動しました"
 
-#: src/qml/main.qml:2522
+#: src/qml/main.qml:2535
 #, kde-format
 msgid "Pinned and running apps separator"
 msgstr "ピン留めアプリと実行中のアプリの区切り線"
 
-#: src/qml/main.qml:2533
+#: src/qml/main.qml:2546
 #, kde-format
 msgid "Apps and other items separator"
 msgstr "アプリとその他のアイテムの区切り線"
 
-#: src/qml/main.qml:2962
+#: src/qml/main.qml:2975
 #, kde-format
 msgctxt "@info:tooltip while dragging files"
 msgid "Move to Trash"
 msgstr "ごみ箱に移動"
 
-#: src/qml/settings/AboutPage.qml:29
+#: src/qml/settings/AboutPage.qml:33
 #, kde-format
-msgctxt ""
-"NOT SHOWN, level of this translation: maintained, reviewed or machine, see "
-"po/README.md"
-msgid "source"
-msgstr "machine"
+msgctxt "@item:inlistbox"
+msgid "Same as Plasma"
+msgstr "Plasma と同じ"
 
-#: src/qml/settings/AboutPage.qml:57
+#: src/qml/settings/AboutPage.qml:33
+#, kde-format
+msgid "System Settings > Region & Language"
+msgstr "システム設定 > 地域と言語"
+
+#: src/qml/settings/AboutPage.qml:40
+#, kde-format
+msgctxt "@item level of a translation"
+msgid "Original text"
+msgstr "原文"
+
+#: src/qml/settings/AboutPage.qml:41
+#, kde-format
+msgctxt "@item level of a translation"
+msgid "Maintained"
+msgstr "メンテナーが確認済み"
+
+#: src/qml/settings/AboutPage.qml:42
+#, kde-format
+msgctxt "@item level of a translation"
+msgid "Reviewed"
+msgstr "ネイティブが確認済み"
+
+#: src/qml/settings/AboutPage.qml:43
+#, kde-format
+msgctxt "@item level of a translation"
+msgid "AI-translated"
+msgstr "AI 翻訳"
+
+#: src/qml/settings/AboutPage.qml:74
 #, kde-format
 msgid "Version %1"
 msgstr "バージョン %1"
 
-#: src/qml/settings/AboutPage.qml:79
+#: src/qml/settings/AboutPage.qml:96
 #, kde-format
 msgctxt "@action:button"
 msgid "Homepage"
 msgstr "ホームページ"
 
-#: src/qml/settings/AboutPage.qml:87
+#: src/qml/settings/AboutPage.qml:104
 #, kde-format
 msgctxt "@action:button"
 msgid "Report Bug"
 msgstr "バグを報告"
 
-#: src/qml/settings/AboutPage.qml:110
+#: src/qml/settings/AboutPage.qml:127
 #, kde-format
 msgctxt "@action:button"
 msgid "Hide Credits"
 msgstr "クレジットを隠す"
 
-#: src/qml/settings/AboutPage.qml:110
+#: src/qml/settings/AboutPage.qml:127
 #, kde-format
 msgctxt "@action:button"
 msgid "Show Credits"
 msgstr "クレジットを表示"
 
-#: src/qml/settings/AboutPage.qml:130
+#: src/qml/settings/AboutPage.qml:147
 #, kde-format
 msgid "Send an email to %1"
 msgstr "%1 にメールを送る"
 
-#: src/qml/settings/AboutPage.qml:146
+#: src/qml/settings/AboutPage.qml:160
 #, kde-format
-msgctxt "the name of your language, in your language"
-msgid "English"
-msgstr "日本語"
+msgctxt "@title:group the language of the app"
+msgid "Language"
+msgstr "言語"
 
-#: src/qml/settings/AboutPage.qml:149
+#: src/qml/settings/AboutPage.qml:216
+#, kde-format
+msgid "Krema changes its language when it starts again"
+msgstr "Krema の言語は次回の起動時に切り替わります"
+
+#: src/qml/settings/AboutPage.qml:219
+#, kde-format
+msgctxt "@action:button"
+msgid "Restart Krema"
+msgstr "Krema を再起動"
+
+#: src/qml/settings/AboutPage.qml:229
 #, kde-format
 msgid "The original text"
 msgstr "原文"
 
-#: src/qml/settings/AboutPage.qml:150
+#: src/qml/settings/AboutPage.qml:230
 #, kde-format
 msgid "Checked by the maintainer of Krema"
 msgstr "Krema のメンテナが確認済み"
 
-#: src/qml/settings/AboutPage.qml:151
+#: src/qml/settings/AboutPage.qml:231
 #, kde-format
 msgid "Checked by a native speaker"
 msgstr "ネイティブスピーカーが確認済み"
 
-#: src/qml/settings/AboutPage.qml:152
+#: src/qml/settings/AboutPage.qml:232
 #, kde-format
 msgid "Translated by AI, not checked by a native speaker yet"
 msgstr "AI による翻訳 (ネイティブスピーカーは未確認)"
 
-#: src/qml/settings/AboutPage.qml:158
+#: src/qml/settings/AboutPage.qml:238
 #, kde-format
 msgctxt "@action:button"
 msgid "Suggest a Correction"
 msgstr "訂正を提案"
 
-#: src/qml/settings/AboutPage.qml:170
+#: src/qml/settings/AboutPage.qml:252
 #, kde-format
 msgid ""
 "Krema is built for Plasma with KDE Frameworks. KDE is an international "
@@ -3202,12 +3255,12 @@ msgstr ""
 "イバシーを尊重し、ユーザー自身が管理できるフリーソフトウェアを作る人々の国際"
 "的なコミュニティです。"
 
-#: src/qml/settings/AboutPage.qml:176
+#: src/qml/settings/AboutPage.qml:258
 #, kde-format
 msgid "Be part of it"
 msgstr "あなたも参加しませんか"
 
-#: src/qml/settings/AboutPage.qml:179
+#: src/qml/settings/AboutPage.qml:261
 #, kde-format
 msgid "About KDE"
 msgstr "KDE について"
@@ -6104,57 +6157,57 @@ msgstr "縮小時"
 msgid "Zoom-out easing"
 msgstr "ズームアウトのイージング"
 
-#: src/shell/settingswindow.cpp:227
+#: src/shell/settingswindow.cpp:229
 msgctxt "@label application name"
 msgid "Dolphin"
 msgstr "Dolphin"
 
-#: src/shell/settingswindow.cpp:228
+#: src/shell/settingswindow.cpp:230
 msgctxt "@label application name"
 msgid "Konsole"
 msgstr "Konsole"
 
-#: src/shell/settingswindow.cpp:229
+#: src/shell/settingswindow.cpp:231
 msgctxt "@label application name"
 msgid "Kate"
 msgstr "Kate"
 
-#: src/shell/settingswindow.cpp:230
+#: src/shell/settingswindow.cpp:232
 msgctxt "@label application name"
 msgid "Firefox"
 msgstr "Firefox"
 
-#: src/shell/settingswindow.cpp:231
+#: src/shell/settingswindow.cpp:233
 msgctxt "@label application name"
 msgid "System Settings"
 msgstr "システム設定"
 
-#: src/shell/settingswindow.cpp:232
+#: src/shell/settingswindow.cpp:234
 msgctxt "@label application name"
 msgid "Discover"
 msgstr "Discover"
 
-#: src/shell/settingswindow.cpp:233
+#: src/shell/settingswindow.cpp:235
 msgctxt "@label application name"
 msgid "Okular"
 msgstr "Okular"
 
-#: src/shell/settingswindow.cpp:234
+#: src/shell/settingswindow.cpp:236
 msgctxt "@label application name"
 msgid "Gwenview"
 msgstr "Gwenview"
 
-#: src/shell/settingswindow.cpp:236
+#: src/shell/settingswindow.cpp:238
 msgctxt "@label application name"
 msgid "Media Player"
 msgstr "メディアプレーヤー"
 
-#: src/shell/settingswindow.cpp:237
+#: src/shell/settingswindow.cpp:239
 msgctxt "@label application name"
 msgid "Image Editor"
 msgstr "画像エディタ"
 
-#: src/shell/settingswindow.cpp:844
+#: src/shell/settingswindow.cpp:874
 #, kde-format
 msgid "Needs KWin %1 or newer. This is KWin %2."
 msgstr "KWin %1 以降が必要です。現在は KWin %2 です。"

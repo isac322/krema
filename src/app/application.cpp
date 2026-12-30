@@ -16,6 +16,7 @@
 #include "models/recentapps.h"
 #include "models/taskbackend.h"
 #include "models/taskiconprovider.h"
+#include "restart.h"
 #include "shell/attentionreveal.h"
 #include "shell/dockshell.h"
 #include "shell/dockview.h"
@@ -261,6 +262,7 @@ void Application::connectSettingsAutoSave(KremaSettings *settings, QObject *cont
     connect(settings, &KremaSettings::MenuOwnChanged, context, saveSettings);
     connect(settings, &KremaSettings::AppMenuEnabledChanged, context, saveSettings);
     connect(settings, &KremaSettings::AppMenuPositionChanged, context, saveSettings);
+    connect(settings, &KremaSettings::LanguageChanged, context, saveSettings);
 }
 
 void Application::migrateLegacySettings(KremaSettings *settings)
@@ -489,6 +491,12 @@ int Application::run(const KAboutData &aboutData)
             m_dockManager->initialize();
         });
     }
+    if (const QString page = Restart::takeSettingsPage(); !page.isEmpty()) {
+        // From the event loop, when the docks have been set up.
+        QTimer::singleShot(0, m_dockManager.get(), [this, page] {
+            m_dockManager->showSettingsPage(page);
+        });
+    }
 
     // Apply initial virtual desktop display mode
     m_dockModel->setVirtualDesktopMode(m_settings->virtualDesktopMode());
@@ -547,7 +555,12 @@ int Application::run(const KAboutData &aboutData)
         QCoreApplication::exit(0);
     });
 
-    return exec();
+    const int exitCode = exec();
+    if (Restart::isRequested()) {
+        // The next instance must find the name free.
+        service.unregister();
+    }
+    return exitCode;
 }
 
 void Application::setupRecentApps()

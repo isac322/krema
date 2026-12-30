@@ -80,6 +80,8 @@ public:
 
     /// Open the settings window, or raise it if it is open.
     void showSettings();
+    /// The same with the page called @p page, a module id of SettingsDialog.qml.
+    void showSettingsPage(const QString &page);
 
     /// Return all active shells.
     [[nodiscard]] QList<DockShell *> shells() const;

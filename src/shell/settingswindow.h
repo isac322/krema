@@ -101,6 +101,14 @@ class SettingsWindow : public QObject
     Q_PROPERTY(bool canRedo READ canRedo NOTIFY canRedoChanged)
     Q_PROPERTY(QStringList undoKeys READ undoKeys NOTIFY undoKeysChanged)
     Q_PROPERTY(QStringList redoKeys READ redoKeys NOTIFY redoKeysChanged)
+    /// The translations that can be chosen: maps with code, name (in the
+    /// language itself) and level (see po/README.md), sorted by name.
+    Q_PROPERTY(QVariantList languages READ languages CONSTANT)
+    /// The language chosen when Krema started, empty for that of Plasma. A
+    /// change of the setting needs a restart.
+    Q_PROPERTY(QString chosenLanguage READ chosenLanguage CONSTANT)
+    /// Code of the language the texts are in.
+    Q_PROPERTY(QString currentLanguage READ currentLanguage CONSTANT)
     /// Increments on every settings change; bind to it to re-evaluate
     /// isDefault().
     Q_PROPERTY(int revision READ revision NOTIFY revisionChanged)
@@ -147,6 +155,12 @@ public:
     [[nodiscard]] QStringList undoKeys() const;
     [[nodiscard]] QStringList redoKeys() const;
     [[nodiscard]] int revision() const;
+    [[nodiscard]] QVariantList languages() const;
+    [[nodiscard]] QString chosenLanguage() const;
+    [[nodiscard]] QString currentLanguage() const;
+
+    /// Starts Krema again, with this window open on @p page.
+    Q_INVOKABLE void restartKrema(const QString &page);
 
     /// Puts @p color in front of recentColors.
     Q_INVOKABLE void rememberColor(const QString &color);

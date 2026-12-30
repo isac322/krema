@@ -2058,6 +2058,7 @@ Item {
             smoothCorners: PanelShape.smoothCorners(DockSettings, DockView.backgroundStyleType)
             fillColor: acrylicBelow ? "transparent" : DockView.backgroundColor
             acrylic: DockView.backgroundStyleType === 3 && !acrylicBelow
+            materialColor: acrylicBelow ? DockView.backgroundColor : "transparent"
             glassMode: !glass ? PanelBackground.NoGlass
                 : DockView.materialBelow ? PanelBackground.Below : PanelBackground.Overlay
             glassLight: DockView.glassLight

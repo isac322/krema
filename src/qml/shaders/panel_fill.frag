@@ -30,6 +30,9 @@ layout(std140, binding = 0) uniform buf {
     // Border inside the panel edge (0 = none), premultiplied color
     float borderWidth;
     vec4 borderColor;
+
+    // Acrylic below this item, half a device pixel smaller; premultiplied color
+    vec4 materialColor;
 };
 
 // Hash-based noise (deterministic, no animation)
@@ -61,11 +64,25 @@ void main() {
 
     // Premultiplied alpha (Qt Quick uses GL_ONE, GL_ONE_MINUS_SRC_ALPHA)
     vec4 panel = vec4(clamp(result, 0.0, 1.0) * tintOpacity, tintOpacity);
+    vec4 line = vec4(0.0);
     if (borderWidth > 0.0) {
         // ShaderEffect passes colors premultiplied.
-        float line = 1.0 - edgeCoverage(dist + borderWidth, scale);
-        panel = mix(panel, borderColor + panel * (1.0 - borderColor.a), line);
+        line = borderColor * (1.0 - edgeCoverage(dist + borderWidth, scale));
+        panel = line + panel * (1.0 - line.a);
     }
 
-    fragColor = panel * edgeCoverage(dist, scale) * qt_Opacity;
+    float cover = edgeCoverage(dist, scale);
+    vec4 color = panel * cover;
+    float below = edgeCoverage(dist + 0.5 / scale, scale);
+    if (borderWidth > 0.0 && materialColor.a > 0.0 && below < 1.0) {
+        // Only at the edge. What the material leaves out there is added as its plain
+        // color, so that both together are one edge with one antialiasing.
+        float shown = 1.0 - cover * (1.0 - (1.0 - line.a) * (1.0 - materialColor.a));
+        float covered = below * materialColor.a;
+        float seen = shown / (1.0 - covered);
+        float missing = max(cover * (1.0 - line.a) * materialColor.a - seen * covered, 0.0);
+        color = line * cover + materialColor / materialColor.a * missing;
+    }
+
+    fragColor = color * qt_Opacity;
 }

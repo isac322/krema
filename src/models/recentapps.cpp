@@ -89,18 +89,42 @@ RecentApps::RecentApps(QAbstractItemModel *tasks, const DockItemSource *backgrou
 
 void RecentApps::watch(QAbstractItemModel *tasks)
 {
-    connect(tasks, &QAbstractItemModel::rowsInserted, this, &RecentApps::update);
-    connect(tasks, &QAbstractItemModel::rowsRemoved, this, &RecentApps::update);
-    connect(tasks, &QAbstractItemModel::modelReset, this, &RecentApps::update);
-    connect(tasks, &QAbstractItemModel::dataChanged, this, [this](const QModelIndex &, const QModelIndex &, const QList<int> &changed) {
+    const auto notify = [this, tasks] {
+        onTasksChanged(tasks);
+    };
+    connect(tasks, &QAbstractItemModel::rowsInserted, this, notify);
+    connect(tasks, &QAbstractItemModel::rowsRemoved, this, notify);
+    connect(tasks, &QAbstractItemModel::modelReset, this, notify);
+    connect(tasks, &QAbstractItemModel::dataChanged, this, [notify](const QModelIndex &, const QModelIndex &, const QList<int> &changed) {
         const auto &roles = tasks::roles();
         // Not for titles and the like, which change all the time.
         if (changed.isEmpty() || std::ranges::any_of(changed, [&roles](int role) {
                 return role == roles.LauncherUrlWithoutIcon || role == roles.AppId || role == roles.IsWindow || role == roles.WinIdList;
             })) {
-            update();
+            notify();
         }
     });
+}
+
+void RecentApps::onTasksChanged(const QAbstractItemModel *tasks)
+{
+    if (!m_allTasks || tasks == m_allTasks) {
+        update();
+        return;
+    }
+    // m_allTasks hears of the same windows after m_tasks and must not be read
+    // before that. It then calls for an update itself; this one is for changes
+    // of m_tasks alone, such as another desktop.
+    if (!m_updateQueued) {
+        m_updateQueued = true;
+        QMetaObject::invokeMethod(
+            this,
+            [this] {
+                m_updateQueued = false;
+                update();
+            },
+            Qt::QueuedConnection);
+    }
 }
 
 void RecentApps::setAllTasks(QAbstractItemModel *tasks)

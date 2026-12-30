@@ -29,6 +29,8 @@ QtObject {
     function setPanelRect(r) { panelRect = r }
     readonly property int shadowRoom: 20
     property bool listed: false
+    property real itemCenter: 0
+    signal thumbnailChosen(int thumbnail)
 
     // Mock of MediaSession; invokables are recorded in `calls` as "media.<name>".
     readonly property QtObject media: QtObject {

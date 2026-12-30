@@ -32,6 +32,13 @@ Item {
     property int parentIndex: -1
     property int childIndex: 0
     property bool isKeyboardFocused: false
+    /// Its window was closed: only the picture is left, for a moment.
+    property bool leaving: false
+    enabled: !leaving
+
+    /// The user chose this window; the popup is about to close.
+    signal chosen()
+
     /// Icon of the app: a name, or "raw:" and a key of the icon provider.
     property string iconName: "application-x-executable"
 
@@ -48,7 +55,7 @@ Item {
     /// Capture this window. PreviewPopup hands out a limited number of streams.
     property bool live: false
     /// The user looks at this window.
-    readonly property bool wanted: isKeyboardFocused || hover.hovered
+    readonly property bool wanted: !leaving && (isKeyboardFocused || hover.hovered)
     /// Was captured once, or gave no frame in time.
     property bool visited: false
     /// Window being captured, "" if none. Outlasts `live` until the last frame is kept.
@@ -152,6 +159,7 @@ Item {
 
         onClicked: {
             DockModel.tasksModel.requestActivate(root._modelIndex())
+            root.chosen()
             PreviewController.hidePreview()
         }
     }

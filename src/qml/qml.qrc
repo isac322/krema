@@ -5,6 +5,7 @@
         <file>externaldrop.js</file>
         <file>shadowgeometry.js</file>
         <file>panelshape.js</file>
+        <file>previewmotion.js</file>
         <file>DockItem.qml</file>
         <file>DockCell.qml</file>
         <file>DockDivider.qml</file>
@@ -86,6 +87,7 @@
         <file>settings/AnimationsPage.qml</file>
         <file>settings/BehaviorPage.qml</file>
         <file>settings/MonitorsPage.qml</file>
+        <file>settings/PreviewMotionPicture.qml</file>
         <file>settings/PreviewPage.qml</file>
         <!-- For MaterialRenderer, which compiles them itself. -->
         <file>shaders/corner.glsl</file>

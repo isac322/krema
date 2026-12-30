@@ -95,6 +95,11 @@ QtObject {
     property int groupedWindowClickAction: 0
     property int previewThumbnailSize: 240
     property int previewStyle: 0
+    property int previewOpenMotion: 0
+    property int previewSwitchMotion: 0
+    property int previewWindowMotion: 0
+    property int previewPickMotion: 0
+    property int previewMotionSpeed: 100
     property string language: ""
     property bool shadowEnabled: false
     property int shadowElevation: 15
@@ -108,7 +113,7 @@ QtObject {
 
     // Restores every property listed in _resettable to its declared value.
     readonly property var _resettable: ["language", "edge", "visibilityMode", "dodgeActiveOnly", "showDelay", "hideDelay", "revealTriggerLocation",
-        "revealOnMinimize", "revealOnAttention", "attentionRevealDuration", "floating", "floatingMargin", "backgroundStyle", "backgroundOpacity", "acrylicBlur", "glassDiffusion", "glassCornerRadius", "cornerShape", "glassCornerShape", "useAccentColor", "useSystemColor", "tintColor", "iconNormalization", "iconSize", "iconSpacing", "shrinkToFit", "maxZoomFactor", "zoomStyle", "zoomSpreadFactor", "zoomShape", "zoomCurve", "zoomAnimationPreset", "zoomInDuration", "zoomOutDuration", "zoomInEasing", "zoomOutEasing", "zoomFollowDelay", "iconOpacityActive", "iconOpacityInactive", "iconOpacityMinimized", "iconScale", "cornerRadius", "floatingMarginReference", "reserveScreenSpace", "pinnedLaunchers", "separateLaunchers", "separateRest", "dividerMargin", "dividerMarginsSeparate", "dividerMarginsSet", "launchersDividerMargin", "restDividerMargin", "showMinimizedWindows", "showRecentApps", "recentAppsCount", "recentAppsExcluded", "showTrash", "trashSlot", "dockFolders", "appMenuEnabled", "appMenuPosition", "attentionAnimation", "attentionAnimationDuration", "otherDesktopOpacity", "borderEnabled", "borderWidth", "borderColorSource", "borderColor", "previewEnabled", "previewHoverDelay", "previewHideDelay", "singleWindowClickAction", "groupedWindowClickAction", "previewThumbnailSize", "previewStyle", "previewMediaControls", "backgroundPlayers", "shadowEnabled", "shadowElevation", "shadowIconElevation", "shadowLightX", "shadowLightY", "shadowLightZ", "shadowLightRadius", "shadowColor", "shadowIntensity"]
+        "revealOnMinimize", "revealOnAttention", "attentionRevealDuration", "floating", "floatingMargin", "backgroundStyle", "backgroundOpacity", "acrylicBlur", "glassDiffusion", "glassCornerRadius", "cornerShape", "glassCornerShape", "useAccentColor", "useSystemColor", "tintColor", "iconNormalization", "iconSize", "iconSpacing", "shrinkToFit", "maxZoomFactor", "zoomStyle", "zoomSpreadFactor", "zoomShape", "zoomCurve", "zoomAnimationPreset", "zoomInDuration", "zoomOutDuration", "zoomInEasing", "zoomOutEasing", "zoomFollowDelay", "iconOpacityActive", "iconOpacityInactive", "iconOpacityMinimized", "iconScale", "cornerRadius", "floatingMarginReference", "reserveScreenSpace", "pinnedLaunchers", "separateLaunchers", "separateRest", "dividerMargin", "dividerMarginsSeparate", "dividerMarginsSet", "launchersDividerMargin", "restDividerMargin", "showMinimizedWindows", "showRecentApps", "recentAppsCount", "recentAppsExcluded", "showTrash", "trashSlot", "dockFolders", "appMenuEnabled", "appMenuPosition", "attentionAnimation", "attentionAnimationDuration", "otherDesktopOpacity", "borderEnabled", "borderWidth", "borderColorSource", "borderColor", "previewEnabled", "previewHoverDelay", "previewHideDelay", "singleWindowClickAction", "groupedWindowClickAction", "previewThumbnailSize", "previewStyle", "previewOpenMotion", "previewSwitchMotion", "previewWindowMotion", "previewPickMotion", "previewMotionSpeed", "previewMediaControls", "backgroundPlayers", "shadowEnabled", "shadowElevation", "shadowIconElevation", "shadowLightX", "shadowLightY", "shadowLightZ", "shadowLightRadius", "shadowColor", "shadowIntensity"]
     property var _defaults: ({})
     Component.onCompleted: {
         for (const k of _resettable) _defaults[k] = this[k]

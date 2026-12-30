@@ -7,6 +7,7 @@ import org.kde.kirigami as Kirigami
 import org.kde.taskmanager as TaskManager
 import com.bhyoo.krema 1.0
 import "panelshape.js" as PanelShape
+import "previewmotion.js" as Motion
 
 /**
  * Preview popup root component.
@@ -24,7 +25,7 @@ Item {
 
     // C++ singletons: PreviewController, DockModel
 
-    readonly property bool hasWindowContent: childWindowModel.count > 0
+    readonly property bool hasWindowContent: windowShapes.length > 0
 
     function checkPopupStillHasContent() {
         if (!PreviewController.visible || PreviewController.parentIndex < 0)
@@ -74,7 +75,7 @@ Item {
         const shown = []
         for (let i = 0; i < thumbnailRepeater.count; ++i) {
             const item = thumbnailRepeater.itemAt(i)
-            if (!item) continue
+            if (!item || item.leaving) continue
             const x = item.mapToItem(root, 0, 0).x
             if (x < root.width && x + item.width > 0) shown.push(i)
         }
@@ -159,7 +160,8 @@ Item {
                 title: data(Qt.DisplayRole) || "",
                 isMinimized: data(TaskManager.AbstractTasksModel.IsMinimized) || false,
                 isActive: data(TaskManager.AbstractTasksModel.IsActive) || false,
-                childIndex: childIndex
+                childIndex: childIndex,
+                leaving: false
             })
             const geometry = data(TaskManager.AbstractTasksModel.Geometry)
             shapes.push(geometry && geometry.width > 0 && geometry.height > 0 ? geometry.width / geometry.height : 0)
@@ -178,7 +180,20 @@ Item {
             add(child, DockModel.tasksModel.data(child, TaskManager.AbstractTasksModel.WinIdList)?.[0], i)
         }
 
-        // Every window keeps its delegate, and with it its PipeWire stream.
+        // A window that is gone leaves, and stands behind the others meanwhile.
+        const animated = gliding && windowMotion !== Motion.NONE && pace > 0 && childWindowModel.count > 0
+        for (let i = childWindowModel.count - 1; i >= 0; --i) {
+            const window = childWindowModel.get(i)
+            if (window.leaving || entries.some(entry => entry.winId === window.winId)) continue
+            if (animated) {
+                thumbnailRepeater.itemAt(i).hold()
+                childWindowModel.setProperty(i, "leaving", true)
+            } else {
+                childWindowModel.remove(i)
+            }
+        }
+        // The others keep their delegates, and with them their PipeWire streams.
+        _arriving = animated
         entries.forEach((entry, i) => {
             let from = i
             while (from < childWindowModel.count && childWindowModel.get(from).winId !== entry.winId) ++from
@@ -189,8 +204,7 @@ Item {
                 childWindowModel.set(i, entry)
             }
         })
-        while (childWindowModel.count > entries.length)
-            childWindowModel.remove(childWindowModel.count - 1)
+        _arriving = false
 
         if (shapes.length !== windowShapes.length || shapes.some((shape, i) => shape !== windowShapes[i]))
             windowShapes = shapes
@@ -204,15 +218,26 @@ Item {
         }
     }
 
+    /// A window that left is gone.
+    function forget(winId) {
+        for (let i = childWindowModel.count - 1; i >= 0; --i) {
+            const window = childWindowModel.get(i)
+            if (window.leaving && window.winId === winId) childWindowModel.remove(i)
+        }
+    }
+
     Connections {
         target: PreviewController
+        function onThumbnailChosen(thumbnail) { root.chosen = childWindowModel.get(thumbnail)?.winId ?? "" }
         function onParentIndexChanged() {
             if (PreviewController.parentIndex >= 0) {
+                root.chosen = ""
                 // Different app = different PipeWire streams, must recreate delegates.
                 // The same app at another row keeps them.
                 const known = root.parentWinIds
                 const ids = DockModel.windowIds(PreviewController.parentIndex)
                 root.sameApp = ids.some(id => known.some(other => String(other) === String(id)))
+                root.switching = !root.sameApp
                 if (!root.sameApp)
                     childWindowModel.clear()
             }
@@ -221,7 +246,7 @@ Item {
         function onVisibleChanged() {
             root.scheduleStreams()
             if (PreviewController.visible && PreviewController.parentIndex >= 0) {
-                let count = childWindowModel.count
+                let count = root.windowShapes.length
                 root.announcePreviewOpen(PreviewController.appName, count)
             }
         }
@@ -236,6 +261,7 @@ Item {
         function onDataChanged() {
             PreviewController.followItem()
             if (PreviewController.visible && PreviewController.parentIndex >= 0) {
+                root.switching = false
                 root.rebuildChildModel()
                 root.checkPopupStillHasContent()
             }
@@ -243,12 +269,14 @@ Item {
         function onRowsInserted() {
             PreviewController.followItem()
             if (PreviewController.visible && PreviewController.parentIndex >= 0) {
+                root.switching = false
                 root.rebuildChildModel()
             }
         }
         function onRowsRemoved() {
             PreviewController.followItem()
             if (PreviewController.visible && PreviewController.parentIndex >= 0) {
+                root.switching = false
                 root.rebuildChildModel()
                 root.checkPopupStillHasContent()
             }
@@ -271,13 +299,31 @@ Item {
     /// An open popup glides to the next app and to its new size.
     readonly property bool gliding: wanted && presence > 0
     Behavior on presence {
+        enabled: root.chosen ? root.pickMotion !== Motion.NONE : root.openMotion !== Motion.AT_ONCE
         NumberAnimation {
-            duration: root.wanted ? Kirigami.Units.shortDuration * 1.6 : Kirigami.Units.shortDuration
-            easing.type: Easing.OutCubic
+            duration: root.pace * (root.chosen ? Motion.pickTime : root.wanted ? Motion.openTime : Motion.closeTime)
+            easing.type: root.chosen ? Easing.OutQuad : Easing.OutCubic
         }
     }
+
+    // --- Motion (previewmotion.js) ---
+
+    readonly property int openMotion: DockSettings.previewOpenMotion
+    readonly property int switchMotion: DockSettings.previewSwitchMotion
+    readonly property int windowMotion: DockSettings.previewWindowMotion
+    readonly property int pickMotion: DockSettings.previewPickMotion
+    /// Length of the animations: Plasma's speed, 0 for none, and the user's.
+    readonly property real pace: Kirigami.Units.shortDuration / Math.max(1, DockSettings.previewMotionSpeed)
+    /// The popup is on its way to another app, not to a new size.
+    property bool switching: false
+    readonly property bool glides: gliding && (switching ? switchMotion : windowMotion) === Motion.MOVE
+    /// The window that was chosen, until the popup is gone.
+    property string chosen: ""
+    property bool _arriving: false
+
     onOnScreenChanged: {
         if (!onScreen) {
+            chosen = ""
             parentWinIds = []
             _updateMedia()
         }
@@ -412,7 +458,7 @@ Item {
 
         readonly property var arrangement: root.arrangement
         readonly property real pad: arrangement.pad
-        readonly property bool hasWindows: childWindowModel.count > 0
+        readonly property bool hasWindows: root.hasWindowContent
         // The media controls stand on the panel, or on one of their own.
         readonly property real mediaPad: Kirigami.Units.largeSpacing
         readonly property real mediaGap: !hasWindows ? 0 : arrangement.panel ? 0 : Kirigami.Units.largeSpacing + 2
@@ -437,7 +483,8 @@ Item {
         property real along: DockView.isVertical ? PreviewController.contentY : PreviewController.contentX
         property real radius: root.cornerRadius
         /// Out of the dock when it opens.
-        readonly property real slide: (1 - root.presence) * Kirigami.Units.largeSpacing * 1.5
+        readonly property int poseMotion: root.chosen ? Motion.FADE : root.openMotion
+        readonly property real slide: Motion.way(poseMotion, root.presence) * Kirigami.Units.largeSpacing * 1.5
         readonly property real slideX: DockView.edge === 2 ? -slide : DockView.edge === 3 ? slide : 0
         readonly property real slideY: DockView.edge === 0 ? -slide : DockView.edge === 1 ? slide : 0
 
@@ -447,16 +494,38 @@ Item {
         width: targetWidth
         height: targetHeight
         visible: root.presence > 0
-        opacity: root.presence
-        transform: Translate { x: popup.slideX; y: popup.slideY }
-
-        component Glide: NumberAnimation {
-            duration: Kirigami.Units.shortDuration * 1.8
+        opacity: root.chosen ? 1 : root.presence * arrival
+        /// Of everything but the chosen window.
+        readonly property real rest: root.chosen ? Motion.restShare(root.pickMotion, root.presence) : 1
+        // Grows from the side at the dock, where the icon is.
+        readonly property real zoom: Motion.size(poseMotion, root.presence)
+        readonly property real originX: DockView.edge === 2 ? 0 : DockView.edge === 3 ? width
+            : Math.max(0, Math.min(width, PreviewController.itemCenter - along))
+        readonly property real originY: DockView.edge === 0 ? 0 : DockView.edge === 1 ? height
+            : Math.max(0, Math.min(height, PreviewController.itemCenter - along))
+        transform: [
+            Scale { origin.x: popup.originX; origin.y: popup.originY; xScale: popup.zoom; yScale: popup.zoom },
+            Translate { x: popup.slideX; y: popup.slideY }
+        ]
+        /// Fades in at the next app.
+        property real arrival: 1
+        NumberAnimation {
+            id: arrive
+            target: popup
+            property: "arrival"
+            from: 0
+            to: 1
+            duration: root.pace * Motion.switchTime
             easing.type: Easing.OutCubic
         }
-        Behavior on along { enabled: root.gliding; Glide {} }
-        Behavior on width { enabled: root.gliding; Glide {} }
-        Behavior on height { enabled: root.gliding; Glide {} }
+
+        component Glide: NumberAnimation {
+            duration: root.pace * Motion.switchTime
+            easing.type: Easing.OutCubic
+        }
+        Behavior on along { enabled: root.glides; Glide {} }
+        Behavior on width { enabled: root.glides; Glide {} }
+        Behavior on height { enabled: root.glides; Glide {} }
 
         onXChanged: root.scheduleStreams()
 
@@ -478,8 +547,9 @@ Item {
 
         // KWin blurs behind this rect. Blur cannot be faded, so it waits until
         // the panel is there to cover it.
-        readonly property rect panelRect: arrangement.panel && root.presence > 0.3
-            ? Qt.rect(x + slideX, y + slideY, width, height) : Qt.rect(0, 0, 0, 0)
+        readonly property rect panelRect: arrangement.panel && opacity * rest > 0.3
+            ? Qt.rect(x + slideX + originX * (1 - zoom), y + slideY + originY * (1 - zoom), width * zoom, height * zoom)
+            : Qt.rect(0, 0, 0, 0)
         onPanelRectChanged: PreviewController.setPanelRect(panelRect)
         readonly property real blurRadius: root.smoothCorners ? PanelShape.circleRadius(radius) : radius
         onBlurRadiusChanged: PreviewController.setCornerRadius(blurRadius)
@@ -514,11 +584,12 @@ Item {
         Panel {
             anchors.fill: parent
             visible: popup.arrangement.panel
+            opacity: popup.rest
             frosted: popup.frosted
         }
 
-        // New windows appear in the gliding popup, which hides what does not
-        // fit into it yet.
+        // Windows appear and leave in the gliding popup, which hides what does
+        // not fit into it.
         Flickable {
             id: windowArea
 
@@ -532,7 +603,7 @@ Item {
             contentHeight: popup.arrangement.fullHeight
             interactive: popup.arrangement.list && contentHeight > height
             boundsBehavior: Flickable.StopAtBounds
-            clip: interactive || (popup.arrangement.panel && popup.width < popup.targetWidth - 0.5)
+            clip: interactive || (popup.arrangement.panel && Math.abs(popup.width - popup.targetWidth) > 0.5)
             opacity: freshness
             // Not tied to the popup's visibility: collapsed while hidden, it
             // would shrink and grow back whenever it moves on to another app.
@@ -548,7 +619,7 @@ Item {
                 property: "freshness"
                 from: 0
                 to: 1
-                duration: Kirigami.Units.shortDuration * 1.8
+                duration: root.pace * Motion.switchTime
                 easing.type: Easing.OutCubic
             }
             Connections {
@@ -556,9 +627,11 @@ Item {
                 function onParentIndexChanged() {
                     if (PreviewController.parentIndex < 0) return
                     windowArea.contentY = 0
-                    if (childWindowModel.count === 0 || !root.sameApp) {
-                        if (root.presence > 0) refresh.restart()
-                    }
+                    if (root.sameApp || root.presence === 0) return
+                    if (root.switchMotion === Motion.MOVE)
+                        refresh.restart()
+                    else if (root.switchMotion === Motion.DISSOLVE)
+                        arrive.restart()
                 }
                 function onFocusedThumbnailIndexChanged() {
                     const cell = popup.arrangement.cells[PreviewController.focusedThumbnailIndex]
@@ -585,17 +658,54 @@ Item {
                     PreviewThumbnail {
                         id: thumbnail
 
-                        readonly property var cell: popup.arrangement.cells[index] ?? { x: 0, y: 0, width: 0, height: 0, pictureWidth: 0, pictureHeight: 0 }
+                        readonly property var cell: leaving ? lastCell
+                            : popup.arrangement.cells[index] ?? { x: 0, y: 0, width: 0, height: 0, pictureWidth: 0, pictureHeight: 0 }
                         /// Moves only from a place it already had.
                         property bool placed: false
-                        Component.onCompleted: Qt.callLater(() => { placed = true })
 
-                        x: cell.x
-                        y: cell.y
+                        /// The window is gone. Its card stays where it was on the
+                        /// screen until it has left.
+                        leaving: model.leaving
+                        property var lastCell: null
+                        property point lastPlace
+                        function hold() {
+                            lastCell = cell
+                            lastPlace = Qt.point(popup.x + windowArea.x + windowRow.x + x, popup.y + windowArea.y + y - windowArea.contentY)
+                        }
+                        /// How much of the window is there.
+                        property real share: 1
+                        NumberAnimation on share {
+                            id: change
+                            running: false
+                            duration: root.pace * Motion.windowTime
+                            easing.type: Easing.OutCubic
+                            onFinished: if (thumbnail.leaving) Qt.callLater(root.forget, thumbnail.winId)
+                        }
+                        onLeavingChanged: {
+                            change.stop()
+                            change.to = leaving ? 0 : 1
+                            change.start()
+                        }
+                        Component.onCompleted: {
+                            Qt.callLater(() => { placed = true })
+                            if (root._arriving) {
+                                share = 0
+                                change.to = 1
+                                change.start()
+                            }
+                        }
+
+                        x: leaving ? lastPlace.x - popup.x - windowArea.x - windowRow.x : cell.x
+                        y: leaving ? lastPlace.y - popup.y - windowArea.y + windowArea.contentY : cell.y
+                        z: leaving ? -1 : root.chosen === winId ? 1 : 0
                         width: cell.width
                         height: cell.height
-                        Behavior on x { enabled: thumbnail.placed && root.gliding; Glide {} }
-                        Behavior on y { enabled: thumbnail.placed && root.gliding; Glide {} }
+                        opacity: share * (root.chosen === winId ? Motion.chosenShare(root.pickMotion, root.presence) : popup.rest)
+                        scale: Motion.windowSize(root.windowMotion, share)
+                            * (root.chosen === winId ? Motion.chosenSize(root.pickMotion, root.presence) : 1)
+                        Behavior on x { enabled: thumbnail.placed && !thumbnail.leaving && root.glides; Glide {} }
+                        Behavior on y { enabled: thumbnail.placed && !thumbnail.leaving && root.glides; Glide {} }
+                        onChosen: root.chosen = winId
 
                         look: popup.arrangement.list ? PreviewThumbnail.Line
                             : popup.arrangement.panel ? PreviewThumbnail.Card : PreviewThumbnail.Floating
@@ -639,6 +749,7 @@ Item {
             y: popup.height - popup.mediaPad - height
             height: mediaLoader.implicitHeight
             visible: root.mediaShown
+            opacity: popup.rest
 
             Panel {
                 anchors { fill: parent; margins: -popup.mediaPad }

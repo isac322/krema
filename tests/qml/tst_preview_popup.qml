@@ -320,6 +320,86 @@ Item {
             compare(waitThumbs(popup, 2), after)
         }
 
+        // The card of a closed window stays where it was until it has left, and
+        // takes no clicks meanwhile.
+        function test_closedWindowLeavesInItsPlace_data() {
+            return [{ tag: "make room", motion: 0 }, { tag: "fade", motion: 1 }, { tag: "none", motion: 2 }]
+        }
+
+        function test_closedWindowLeavesInItsPlace(data) {
+            DockSettings.previewWindowMotion = data.motion
+            DockSettings.previewMotionSpeed = 5
+            const popup = makePopup()
+            show(1, "Konsole")
+            const before = waitThumbs(popup, 3)
+            const closing = before[0]
+            const place = closing.mapToItem(popup, 0, 0).x
+            DockModel.tasksModel.removeChildTask(1, 0)
+            compare(PreviewController.contentWidth < 3 * 240, true)
+            if (data.motion === 2) {
+                compare(thumbs(popup).length, 2)
+                return
+            }
+            verify(closing.leaving)
+            verify(!closing.enabled)
+            tryVerify(() => closing.share < 0.9)
+            // Scaled around its middle.
+            const moved = closing.mapToItem(popup, closing.width / 2, 0).x - closing.width / 2 - place
+            verify(Math.abs(moved) < 2, "moved by " + moved)
+            compare(thumbs(popup).filter(t => !t.leaving).map(t => t.winId), ["k-2", "k-3"])
+            DockSettings.previewMotionSpeed = 100
+            tryVerify(() => thumbs(popup).length === 2)
+        }
+
+        // Only a new window in an open popup arrives; the first ones are there.
+        function test_newWindowArrives() {
+            DockSettings.previewMotionSpeed = 5
+            const popup = makePopup()
+            show(1, "Konsole")
+            tryVerify(() => thumbs(popup).length === 3)
+            verify(thumbs(popup).every(t => t.share === 1))
+            tryVerify(() => popup.presence > 0.2)
+            DockModel.tasksModel.addChildTask(1, { display: "Konsole 4", WinIdList: ["k-4"] })
+            DockModel.tasksModel.setTaskData(1, "WinIdList", ["k-1", "k-2", "k-3", "k-4"])
+            tryVerify(() => thumbs(popup).length === 4)
+            const shares = thumbs(popup).map(t => t.share)
+            compare(shares.slice(0, 3), [1, 1, 1])
+            verify(shares[3] < 1)
+            DockSettings.previewMotionSpeed = 100
+        }
+
+        function test_withoutMotionEverythingIsThereAtOnce() {
+            DockSettings.previewOpenMotion = 3
+            DockSettings.previewSwitchMotion = 2
+            const popup = makePopup()
+            show(1, "Konsole")
+            compare(popup.presence, 1)
+            const wide = container(popup).width
+            verify(wide > 0)
+            show(0, "Kate")
+            compare(container(popup).width, PreviewController.contentWidth)
+            verify(container(popup).width < wide)
+            PreviewController.visible = false
+            compare(popup.presence, 0)
+        }
+
+        function test_chosenWindowComesForward() {
+            DockSettings.previewMotionSpeed = 5
+            DockSettings.previewOpenMotion = 3
+            const popup = makePopup()
+            show(1, "Konsole")
+            const cards = waitThumbs(popup, 3)
+            mouseClick(cards[1], 20, cards[1].height - 20)
+            tryVerify(() => popup.presence < 0.9)
+            verify(cards[1].scale > 1)
+            verify(cards[1].opacity > cards[0].opacity)
+            compare(cards[0].scale, 1)
+            // The next popup opens as always.
+            show(0, "Kate")
+            compare(popup.chosen, "")
+            compare(popup.presence, 1)
+        }
+
         // The controller keeps a shrinking popup under the pointer.
         function test_sizeIsReportedWithThePointer() {
             const popup = makePopup()

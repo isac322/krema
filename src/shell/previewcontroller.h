@@ -64,6 +64,8 @@ class PreviewController : public QObject
     Q_PROPERTY(bool frosted READ isFrosted NOTIFY frostedChanged)
     /// Room for the popup's shadow between it and the surface's edge at the dock.
     Q_PROPERTY(int shadowRoom READ shadowRoom CONSTANT)
+    /// Centre of the previewed icon along the dock (surface-local).
+    Q_PROPERTY(qreal itemCenter READ itemCenter NOTIFY positionChanged)
     /// The windows are a list, one below the other. Set by the popup.
     Q_PROPERTY(bool listed MEMBER m_listed NOTIFY listedChanged)
     Q_PROPERTY(int focusedThumbnailIndex READ focusedThumbnailIndex NOTIFY focusedThumbnailIndexChanged)
@@ -94,6 +96,7 @@ public:
     [[nodiscard]] MediaSession *media() const;
     [[nodiscard]] bool isFrosted() const;
     [[nodiscard]] int shadowRoom() const;
+    [[nodiscard]] qreal itemCenter() const;
 
     /// Show preview for the task at @p index, positioned near the icon.
     /// @p itemGlobalPos is the icon's global X (horizontal) or Y (vertical),
@@ -174,6 +177,8 @@ public:
 
 Q_SIGNALS:
     void visibleChanged(bool visible);
+    /// The focused thumbnail's window was chosen; the popup is about to close.
+    void thumbnailChosen(int thumbnail);
     void parentIndexChanged();
     void positionChanged();
     void availableSizeChanged();

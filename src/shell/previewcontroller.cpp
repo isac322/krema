@@ -190,6 +190,11 @@ QString PreviewController::appName() const
     return m_model->appName(m_parentIndex);
 }
 
+qreal PreviewController::itemCenter() const
+{
+    return m_itemPos + m_itemExtent / 2.0;
+}
+
 qreal PreviewController::contentX() const
 {
     return m_contentX;
@@ -514,6 +519,7 @@ void PreviewController::activatePreviewThumbnail()
         return;
     }
     m_model->tasks().requestActivate(idx);
+    Q_EMIT thumbnailChosen(m_focusedThumbnailIndex);
     hidePreview();
 }
 
@@ -749,7 +755,7 @@ void PreviewController::recalcContentPosition()
     const qreal length = vertical ? m_contentHeight : m_contentWidth;
     qreal &start = vertical ? m_contentY : m_contentX;
     if (m_occupied.isNull()) {
-        start = m_itemPos + m_itemExtent / 2.0 - length / 2.0;
+        start = itemCenter() - length / 2.0;
     }
 
     constexpr qreal pad = 8;

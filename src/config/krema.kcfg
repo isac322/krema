@@ -376,6 +376,41 @@
       <max>1</max>
     </entry>
 
+    <entry name="PreviewOpenMotion" type="Int">
+      <label>How the window preview opens and closes (0 = slides out of the dock, 1 = grows out of the icon, 2 = fades, 3 = at once)</label>
+      <default>0</default>
+      <min>0</min>
+      <max>3</max>
+    </entry>
+
+    <entry name="PreviewSwitchMotion" type="Int">
+      <label>How the window preview moves on to another app (0 = glides, 1 = fades in at its new place, 2 = at once)</label>
+      <default>0</default>
+      <min>0</min>
+      <max>2</max>
+    </entry>
+
+    <entry name="PreviewWindowMotion" type="Int">
+      <label>What a window that opens or closes does in the preview (0 = grows or shrinks while the others make room, 1 = fades, 2 = nothing)</label>
+      <default>0</default>
+      <min>0</min>
+      <max>2</max>
+    </entry>
+
+    <entry name="PreviewPickMotion" type="Int">
+      <label>What the preview does when a window in it is chosen (0 = the window comes forward, 1 = fades, 2 = closes at once)</label>
+      <default>0</default>
+      <min>0</min>
+      <max>2</max>
+    </entry>
+
+    <entry name="PreviewMotionSpeed" type="Int">
+      <label>Speed of the window preview's animations in percent of Plasma's animation speed</label>
+      <default>100</default>
+      <min>50</min>
+      <max>200</max>
+    </entry>
+
     <entry name="PreviewMediaControls" type="Bool">
       <label>Show media and volume controls in window previews</label>
       <default>true</default>

@@ -44,7 +44,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
-- Fixed the preview disappearing when you closed one of several windows in it. The next window now takes the place of the closed one, so you can close several without moving the pointer.
+- Fixed the preview disappearing when you closed one of several windows in it. The preview now stays, and where there is room the next close button comes to the pointer, so you can close several windows in a row.
 - Fixed Undo in Settings taking back two quick drags or clicks at once
 - Fixed a thin dark line along the edge of a translucent panel, and a light one in the corners of a panel with a border, where the shadow of the panel begins
 - The dock in the settings previews now looks like the real one: it blurs the wallpaper as strongly as the dock blurs what is behind it, with the same richer colors, and casts the shadow of its panel. Before, much more of the wallpaper showed through in the preview than in the dock.

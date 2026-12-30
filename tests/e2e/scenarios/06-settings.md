@@ -1814,6 +1814,6 @@ covers steps 1 to 4 with a small catalog of its own; it needs the locale
 - Step 2: each preset sets `PreviewOpenMotion`, `PreviewSwitchMotion`, `PreviewWindowMotion` and `PreviewPickMotion`; one undo takes back a whole preset.
 - Step 3: no preset is marked, and "Your own" stands beside the title.
 - Step 4: `PreviewMotionSpeed` is saved, the picture beside the slider plays at the speed being set, and so does the real preview.
-- Step 5: the preview stays open, and the close button of the next window comes to the pointer, also if the windows are not equally wide.
+- Step 5: the preview stays open, and the close button of the next window comes to the pointer, also if the windows are not equally wide. Where the dock or the screen edge is in the way, a click without moving the pointer does nothing.
 
 **Automated:** `tests/qml/tst_preview_popup.qml` (`test_floatingWindowsHaveNoPanel`, `test_speedChangesTheMotion`, `test_closedWindowLeavesInItsPlace`, `test_nextCloseButtonComesToThePointer`, `test_chosenWindowComesForward`), `tests/kwin/test_preview_setting.cpp` ("The preview stays open under the pointer while its windows are closed"). Settings: manual.

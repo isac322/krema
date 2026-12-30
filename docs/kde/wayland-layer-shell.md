@@ -105,7 +105,9 @@ e.g. remember `TasksModel::activeTask()` before enabling interactivity and
 call `TasksModel::requestActivate()` on it afterwards (KWin honours that
 request with forced activation, `window.cpp` `activeRequested` →
 `activateWindow(this, true)`). Krema does this in
-`DockVisibilityController::setKeyboardActive()`.
+`DockVisibilityController::applyKeyboardInteractivity()`. Until KWin has
+answered that request, still no task is active: when the surface takes the
+keyboard again in that time, the window remembered last has to be kept.
 
 #### ScreenConfiguration (deprecated since 6.6)
 

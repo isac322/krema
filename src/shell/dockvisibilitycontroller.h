@@ -295,6 +295,8 @@ private:
     // Window ids of the task that was active when keyboard interactivity was
     // acquired (focus returns there)
     QVariantList m_returnWindowIds;
+    // Returns that KWin has not answered yet
+    int m_focusReturns = 0;
     // Reports pointer motion outside the dock surface while keyboard-navigating
     KWinPointerMotionWatcher m_pointerMotionWatcher;
 

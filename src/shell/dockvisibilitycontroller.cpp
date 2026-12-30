@@ -5,6 +5,7 @@
 
 #include "models/attentiontracker.h"
 #include "models/taskbackend.h"
+#include "platform/waylanddockplatform.h"
 #include "utils/inputregion.h"
 
 #include <QLoggingCategory>
@@ -690,6 +691,10 @@ void DockVisibilityController::restoreReturnTask()
     }
     qCDebug(lcVisibility) << "Returning focus to" << task.data(Qt::DisplayRole).toString();
     m_tasksModel.requestActivate(task);
+    ++m_focusReturns;
+    afterCompositorCaughtUp(this, [this]() {
+        --m_focusReturns;
+    });
 }
 
 QModelIndex DockVisibilityController::findTask(const QVariantList &windowIds) const
@@ -739,15 +744,18 @@ void DockVisibilityController::applyKeyboardInteractivity()
         // Remember the active window before the dock takes keyboard focus:
         // KWin activates the dock surface once it becomes keyboard-interactive
         // (keyboard navigation or a drag) and never hands focus back.
-        if (m_tasksModel.isValid()) {
-            m_returnWindowIds = m_tasksModel.activeTask().data(tasks::roles().WinIdList).toList();
+        // No task is active either while the focus is still on its way back to
+        // the window remembered last, as when a busy dock ends a drag and finds
+        // the next one waiting. That window stays the one to return to.
+        const QModelIndex active = m_tasksModel.isValid() ? m_tasksModel.activeTask() : QModelIndex();
+        if (active.isValid() || m_focusReturns == 0) {
+            m_returnWindowIds = active.data(tasks::roles().WinIdList).toList();
         }
     }
     m_interactivityActive = interactive;
     m_platform->setKeyboardInteractivity(interactive);
     if (!interactive) {
         restoreReturnTask();
-        m_returnWindowIds.clear();
     }
 }
 

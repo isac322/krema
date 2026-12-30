@@ -99,6 +99,9 @@ while [ ! -S "$XDG_RUNTIME_DIR/$socket" ]; do
     fi
     sleep 0.05
 done
+# Services that the bus starts from here on are clients of this KWin. Without a
+# display, Qt ones like xdg-desktop-portal-kde abort, once per attempt.
+dbus-update-activation-environment WAYLAND_DISPLAY="$socket" QT_QPA_PLATFORM=wayland
 
 test_status=0
 WAYLAND_DISPLAY="$socket" QT_QPA_PLATFORM=wayland "$@" || test_status=$?

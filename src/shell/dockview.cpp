@@ -15,6 +15,7 @@
 #include "platform/waylanddockplatform.h"
 #include "style/iconshadow.h"
 #include "style/systemcolors.h"
+#include "utils/itemgrab.h"
 #include "utils/pointerglide.h"
 #include "utils/qmlenginesingleton.h"
 #include "utils/surfacegeometry.h"
@@ -525,6 +526,11 @@ void DockView::refreshFloatingPadding()
     // Exclusive-zone state is double-buffered; publish it with a frame.
     update();
     Q_EMIT floatingPaddingChanged();
+}
+
+bool DockView::grabItemImage(QQuickItem *item, const QJSValue &callback, const QSize &size)
+{
+    return krema::grabItemImage(item, callback, size);
 }
 
 QObject *DockView::readDrag()

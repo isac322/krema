@@ -241,7 +241,12 @@ def test_fold007_with_minimized_windows(krema: Krema, folder: Path, apps: TestWi
     # A window takes no files: they stay in the dock, behind the folder.
     note = ROOT / "note.txt"
     note.write_text("note")
-    assert drag_from_source(krema, note, lambda krema: krema.settled_item_center("Alpha")) == COPY
+    def on_window(krema: Krema) -> tuple[int, int]:
+        # Its application's icon has the same name, so go by the item before it.
+        (x, y), (trash, _) = on_folder(krema), krema.settled_item_center("Trash")
+        return (x + trash) // 2, y
+
+    assert drag_from_source(krema, note, on_window) == COPY
     wait_until(lambda: end() == [FOLDER, "note.txt", "Alpha", "Trash"], message="file between folder and window")
     assert note.exists()
 

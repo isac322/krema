@@ -296,7 +296,7 @@ void FolderContents::go(const QStringList &trail, const QString &from)
             // of it does not matter.
             m_notifier->setEnabled(false);
             // A folder that changes all the time is read less and less often.
-            const bool goesOn = m_sinceRead.isValid() && m_sinceRead.durationElapsed() < m_readAgain.intervalAsDuration();
+            const bool goesOn = m_reading || (m_sinceRead.isValid() && m_sinceRead.durationElapsed() < m_readAgain.intervalAsDuration());
             m_readAgain.start(goesOn ? std::min(2 * m_readAgain.intervalAsDuration(), MaxReadInterval) : ReadInterval);
         });
     }

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Krema Contributors
 
-// The app menu's keyboard focus against a KWin virtual compositor.
+// The keyboard focus of the app menu and of the dock after their context menu
+// closed, against a KWin virtual compositor.
 // This binary started with --window is another application.
 //
 // Must run under run-with-kwin.sh.
@@ -12,12 +13,15 @@
 
 #include "config/decorations.h"
 #include "krema.h"
+#include "models/dockcontextmenu.h"
 #include "models/dockmodel.h"
 #include "models/launcherentrytracker.h"
 #include "models/notificationtracker.h"
+#include "platform/waylanddockplatform.h"
 #include "shell/appmenucontroller.h"
 #include "shell/dockshell.h"
 #include "shell/dockview.h"
+#include "shell/dockvisibilitycontroller.h"
 #include "shell/multidockmanager.h"
 #include "shell/outputordermonitor.h"
 
@@ -61,6 +65,8 @@ namespace
 using krema::test::kTimeoutMs;
 
 krema::test::FakePointer *g_input = nullptr;
+constexpr QPoint kAwayFromDock(500, 100); // on the first screen, outside of the app menu too
+constexpr uint32_t kKeyRight = 106; // KEY_RIGHT, linux/input-event-codes.h
 
 struct App {
     std::unique_ptr<KremaSettings> settings;
@@ -133,12 +139,13 @@ bool readUntil(QtWaylandClient::QWaylandDisplay *display, Condition condition)
     return true;
 }
 
-/// Calls @p action once after the first frame of @p watched.
-class AfterFirstPaint : public QObject
+/// Calls @p action once after the first event of @p type for @p watched.
+class AfterFirst : public QObject
 {
 public:
-    AfterFirstPaint(QObject *watched, std::function<void()> action)
+    AfterFirst(QEvent::Type type, QObject *watched, std::function<void()> action)
         : QObject(watched)
+        , m_type(type)
         , m_action(std::move(action))
     {
         watched->installEventFilter(this);
@@ -146,7 +153,7 @@ public:
 
     bool eventFilter(QObject *watched, QEvent *event) override
     {
-        if (event->type() == QEvent::Paint) {
+        if (event->type() == m_type) {
             watched->removeEventFilter(this);
             // Queued on the application: the action deletes the menu.
             QMetaObject::invokeMethod(qApp, m_action, Qt::QueuedConnection);
@@ -155,16 +162,19 @@ public:
     }
 
 private:
+    const QEvent::Type m_type;
     std::function<void()> m_action;
 };
 
-/// A dock whose app menu is open and has the keyboard.
-class OpenAppMenu
+/// A dock with a window that has the keyboard and opens a context menu.
+class KeyboardWindow
 {
 public:
-    OpenAppMenu()
+    KeyboardWindow()
     {
-        installApplication();
+        // A dock that appears under the pointer leaves keyboard navigation, and
+        // the test before this one can have left the pointer there.
+        g_input->moveTo(kAwayFromDock);
         // Else the dock is replaced once the output order is known.
         REQUIRE(QTest::qWaitFor(
             [] {
@@ -179,20 +189,9 @@ public:
                 return shell && shell->view()->isExposed();
             },
             kTimeoutMs));
-        auto *dock = m_manager->primaryShell()->view();
-        menu = dock->engine()->singletonInstance<krema::AppMenuController *>("com.bhyoo.krema", "AppMenu");
-        REQUIRE(menu);
-        menu->toggle(100);
-        REQUIRE(QTest::qWaitFor(
-            [this, dock] {
-                window = QGuiApplication::focusWindow();
-                return menu->isRevealed() && window && window != dock && !menu->mayMissSearch();
-            },
-            kTimeoutMs));
-        QObject::connect(qGuiApp, &QGuiApplication::focusWindowChanged, &m_context, [this](const QWindow *focus) {
-            m_focusMoved = m_focusMoved || focus != window;
-        });
+        shell = m_manager->primaryShell();
     }
+    virtual ~KeyboardWindow() = default;
 
     /// What Qt will hear of once it handles events again.
     struct Order {
@@ -202,8 +201,8 @@ public:
     };
 
     /// Opens and closes the context menu while Qt handles no events, then runs
-    /// @p then. KWin has given the keyboard back to the app menu by then, but
-    /// QtWayland did not tell Qt: for Qt, the app menu has never lost it.
+    /// @p then. KWin has given the keyboard back to the window by then, but
+    /// QtWayland did not tell Qt: for Qt, the window has never lost it.
     void useContextMenuWhileBusy(const Order &order, const std::function<void()> &then = {})
     {
         QElapsedTimer timer;
@@ -215,7 +214,7 @@ public:
         }
     }
 
-    /// The app menu has the focus again, after Qt has heard of the change.
+    /// The window has the focus again, after Qt has heard of the change.
     bool hasFocusBack() const
     {
         return m_focusMoved && QGuiApplication::focusWindow() == window;
@@ -224,13 +223,22 @@ public:
     std::string describe() const
     {
         QString text;
-        QDebug(&text) << "open:" << menu->isOpen() << "focus moved:" << m_focusMoved << "focus window:" << QGuiApplication::focusWindow()
-                      << "app menu:" << window << "has the keyboard:" << hasKeyboard(window);
+        QDebug(&text) << "focus moved:" << m_focusMoved << "focus window:" << QGuiApplication::focusWindow() << "expected:" << window
+                      << "has the keyboard:" << hasKeyboard(window);
         return text.toStdString();
     }
 
-    krema::AppMenuController *menu = nullptr;
+    krema::DockShell *shell = nullptr;
     QWindow *window = nullptr;
+
+protected:
+    virtual void openContextMenu() = 0;
+    void watchFocus()
+    {
+        QObject::connect(qGuiApp, &QGuiApplication::focusWindowChanged, &m_context, [this](const QWindow *focus) {
+            m_focusMoved = m_focusMoved || focus != window;
+        });
+    }
 
 private:
     bool tryContextMenuWhileBusy(const Order &order, const std::function<void()> &then)
@@ -240,7 +248,18 @@ private:
                 return QGuiApplication::focusWindow() == window;
             },
             kTimeoutMs));
-        menu->showContextMenu(0, 50, 50);
+        // A window opens a context menu only if it got the last input.
+        bool typed = false;
+        new AfterFirst(QEvent::KeyRelease, window, [&typed] {
+            typed = true;
+        });
+        g_input->type(kKeyRight);
+        REQUIRE(QTest::qWaitFor(
+            [&typed] {
+                return typed;
+            },
+            kTimeoutMs));
+        openContextMenu();
         auto *contextMenu = qobject_cast<QMenu *>(QApplication::activePopupWidget());
         REQUIRE(contextMenu);
         if (order.deletedLate) {
@@ -250,7 +269,7 @@ private:
         bool done = false;
         bool read = false;
         bool inOrder = false;
-        new AfterFirstPaint(contextMenu, [&] {
+        new AfterFirst(QEvent::Paint, contextMenu, [&] {
             auto *display = static_cast<QtWaylandClient::QWaylandWindow *>(window->handle())->display();
             read = readUntil(display, [&] {
                 return hasKeyboard(contextMenu->windowHandle());
@@ -288,10 +307,82 @@ private:
     QObject m_context;
 };
 
+/// The app menu is open and has the keyboard.
+class OpenAppMenu : public KeyboardWindow
+{
+public:
+    OpenAppMenu()
+    {
+        installApplication();
+        auto *dock = shell->view();
+        menu = dock->engine()->singletonInstance<krema::AppMenuController *>("com.bhyoo.krema", "AppMenu");
+        REQUIRE(menu);
+        menu->toggle(100);
+        REQUIRE(QTest::qWaitFor(
+            [this, dock] {
+                window = QGuiApplication::focusWindow();
+                return menu->isRevealed() && window && window != dock && !menu->mayMissSearch();
+            },
+            kTimeoutMs));
+        watchFocus();
+    }
+
+    krema::AppMenuController *menu = nullptr;
+
+protected:
+    void openContextMenu() override
+    {
+        menu->showContextMenu(0, 50, 50);
+    }
+};
+
+/// The dock is in keyboard navigation.
+class KeyboardDock : public KeyboardWindow
+{
+public:
+    KeyboardDock()
+    {
+        window = shell->view();
+        shell->focusDock();
+        REQUIRE(QTest::qWaitFor(
+            [this] {
+                return QGuiApplication::focusWindow() == window;
+            },
+            kTimeoutMs));
+        watchFocus();
+    }
+
+    /// Waits for what the dock does after its context menu closed.
+    void settle()
+    {
+        bool settled = false;
+        // Asked for after the dock asked for the same.
+        QMetaObject::invokeMethod(
+            window,
+            [&] {
+                krema::afterCompositorCaughtUp(window, [&] {
+                    settled = true;
+                });
+            },
+            Qt::QueuedConnection);
+        REQUIRE(QTest::qWaitFor(
+            [&] {
+                return settled;
+            },
+            kTimeoutMs));
+    }
+
+protected:
+    void openContextMenu() override
+    {
+        shell->contextMenu()->showForDock();
+    }
+};
+
 constexpr std::array kOrders{
-    OpenAppMenu::Order{.name = "Qt hears only that the focus is gone"},
-    OpenAppMenu::Order{.name = "Qt hears only of the context menu", .focusQueued = true},
-    OpenAppMenu::Order{.name = "Qt hears only of the context menu, which still exists", .focusQueued = true, .deletedLate = true},
+    KeyboardWindow::Order{.name = "Qt hears only that the focus is gone"},
+    KeyboardWindow::Order{.name = "Qt hears only of the context menu", .focusQueued = true},
+    KeyboardWindow::Order{.name = "Qt hears only of the context menu, which still exists", .focusQueued = true, .deletedLate = true},
 };
 } // namespace
 
@@ -341,6 +432,126 @@ TEST_CASE("The app menu closes for another window although Qt missed that it had
             return !open.menu->isOpen();
         },
         kTimeoutMs));
+}
+
+TEST_CASE("The dock keeps the keyboard when its context menu closes before Qt handled the focus", "[app-menu]")
+{
+    const auto order = GENERATE(from_range(kOrders));
+    INFO(order.name);
+    KeyboardDock dock;
+    dock.useContextMenuWhileBusy(order);
+
+    const bool back = QTest::qWaitFor(
+        [&] {
+            return dock.hasFocusBack();
+        },
+        kTimeoutMs);
+    INFO(dock.describe());
+    CHECK(back);
+}
+
+TEST_CASE("The dock leaves the keyboard alone when it hides after its context menu", "[app-menu]")
+{
+    const auto order = GENERATE(from_range(kOrders));
+    INFO(order.name);
+    KeyboardDock dock;
+    dock.useContextMenuWhileBusy(order, [&] {
+        dock.shell->view()->visibilityController()->setMode(krema::DockPlatform::VisibilityMode::AutoHide);
+        dock.shell->view()->visibilityController()->setKeyboardActive(false);
+    });
+
+    dock.settle();
+    CHECK(QTest::qWaitFor(
+        [&] {
+            return !dock.shell->view()->visibilityController()->isDockVisible();
+        },
+        kTimeoutMs));
+    INFO(dock.describe());
+    CHECK_FALSE(dock.hasFocusBack());
+}
+
+TEST_CASE("The dock leaves the keyboard to Settings opened from its context menu", "[app-menu]")
+{
+    const auto order = GENERATE(from_range(kOrders));
+    INFO(order.name);
+    KeyboardDock dock;
+    dock.useContextMenuWhileBusy(order, [&] {
+        Q_EMIT dock.shell->contextMenu()->settingsRequested();
+    });
+
+    const bool opened = QTest::qWaitFor(
+        [&] {
+            const QWindow *focus = QGuiApplication::focusWindow();
+            return focus && focus != dock.window && focus->type() == Qt::Window && hasKeyboard(focus);
+        },
+        kTimeoutMs);
+    dock.settle();
+    INFO(dock.describe());
+    CHECK(opened);
+    CHECK_FALSE(hasKeyboard(dock.window));
+    CHECK(QGuiApplication::focusWindow() != dock.window);
+}
+
+TEST_CASE("The dock leaves the keyboard to a window clicked after its context menu", "[app-menu]")
+{
+    const auto order = GENERATE(from_range(kOrders));
+    INFO(order.name);
+    QProcess other;
+    const auto quit = qScopeGuard([&other] {
+        other.kill();
+        other.waitForFinished();
+    });
+    other.start(QCoreApplication::applicationFilePath(), {QStringLiteral("--window")});
+    REQUIRE(QTest::qWaitFor(
+        [&other] {
+            return other.bytesAvailable() > 0;
+        },
+        kTimeoutMs));
+
+    KeyboardDock dock;
+    dock.useContextMenuWhileBusy(order, [&dock] {
+        const QRect screen = dock.window->screen()->geometry();
+        g_input->moveTo(screen.topRight() + QPoint(-20, 100));
+        g_input->click();
+    });
+
+    dock.settle();
+    INFO(dock.describe());
+    CHECK_FALSE(hasKeyboard(dock.window));
+    CHECK_FALSE(dock.hasFocusBack());
+}
+
+TEST_CASE("A context menu opened with the mouse does not give the dock the keyboard", "[app-menu]")
+{
+    KeyboardDock dock;
+    dock.shell->view()->visibilityController()->setKeyboardActive(false);
+    QProcess other;
+    const auto quit = qScopeGuard([&other] {
+        other.kill();
+        other.waitForFinished();
+    });
+    other.start(QCoreApplication::applicationFilePath(), {QStringLiteral("--window")});
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            return other.bytesAvailable() > 0 && !QGuiApplication::focusWindow();
+        },
+        kTimeoutMs));
+
+    const QRect screen = dock.window->screen()->geometry();
+    g_input->moveTo(QPoint(screen.center().x(), screen.bottom() - 20));
+    g_input->press(krema::test::kBtnRight);
+    g_input->release(krema::test::kBtnRight);
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            return QApplication::activePopupWidget() && QApplication::activePopupWidget()->windowHandle()->isExposed();
+        },
+        kTimeoutMs));
+    QApplication::activePopupWidget()->close();
+
+    dock.settle();
+    INFO(dock.describe());
+    CHECK_FALSE(hasKeyboard(dock.window));
+    CHECK(QGuiApplication::focusWindow() != dock.window);
 }
 
 /// A maximized window that writes a line once it is on the screen.

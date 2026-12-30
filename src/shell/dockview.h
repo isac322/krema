@@ -55,6 +55,9 @@ class DockView : public QQuickView
     /// The icon size of this dock's screen (per-screen override or global), or
     /// with ShrinkToFit as much of it as fits (krema::fittingIconSize()).
     Q_PROPERTY(int iconSize READ iconSize NOTIFY iconSizeChanged)
+    /// Length of the edge that the row is fitted to. After a change
+    /// iconSizeFor() and rowCapacity() can answer otherwise.
+    Q_PROPERTY(int fitLength READ fitLength NOTIFY fitLengthChanged)
     /// The zoom factor of this dock's screen (per-screen override or global),
     /// or as much of it as fits on the screen (krema::fittingZoomFactor()).
     Q_PROPERTY(qreal maxZoomFactor READ maxZoomFactor NOTIFY maxZoomFactorChanged)
@@ -111,6 +114,7 @@ public:
     void updateIconShadowRoom();
     [[nodiscard]] int iconCacheVersion() const;
     [[nodiscard]] int iconSize() const;
+    [[nodiscard]] int fitLength() const;
     [[nodiscard]] qreal maxZoomFactor() const;
     [[nodiscard]] int edge() const;
     [[nodiscard]] bool isVertical() const;
@@ -156,6 +160,10 @@ public:
     /// them, the margins of its dividers in percent of the icon size and the
     /// space between its ends and those of the panel.
     Q_INVOKABLE void setRow(int slots, int spacing, const QList<int> &dividers, int endPadding);
+    /// Icon size that such a row would get.
+    Q_INVOKABLE int iconSizeFor(int slots, int spacing, const QList<int> &dividers, int endPadding) const;
+    /// How many icons such a row can show, shrunk as far as they may.
+    Q_INVOKABLE int rowCapacity(int spacing, const QList<int> &dividers, int endPadding) const;
 
     /// Re-apply a changed floating gap (Floating, margin, or panel inset):
     /// resize the surface, reflow the input region and reservation, and emit
@@ -250,6 +258,7 @@ Q_SIGNALS:
     void shadowOverflowChanged();
     void iconCacheVersionChanged();
     void iconSizeChanged();
+    void fitLengthChanged();
     void maxZoomFactorChanged();
     void edgeChanged();
     void sideTooltipReserveChanged();
@@ -318,6 +327,7 @@ private:
     [[nodiscard]] bool ignoresPanels() const;
     /// Watch those panels only for a dock that they could make too long.
     void watchPanelsForFit();
+    [[nodiscard]] int wantedIconSize() const;
     [[nodiscard]] int fittedIconSize() const;
     void fitIcons();
     /// Restore the depth of the last updateSize() if the compositor left the
@@ -329,6 +339,7 @@ private:
     std::shared_ptr<KWinPanelWatcher> m_fitWatcher;
     int m_iconSize = 0;
     int m_grantedLength = 0; // 0: not known yet
+    int m_fitLength = 0;
     int m_askedDepth = 0; // of the last updateSize()
     bool m_depthCheckPending = false;
     bool m_depthRestored = false; // see checkDepth(); once for each edge and m_askedDepth

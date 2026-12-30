@@ -58,6 +58,8 @@ Krema brings back the beloved dock experience for KDE Plasma users who miss Latt
 - **Indicator Dots** — Visual markers for running applications
 - **Pin/Unpin** — Keep favorite apps in the dock
 - **Context Menu** — Right-click for pin, close, new instance, and the app's own actions like "New Private Window" (KDE Breeze native)
+- **Minimized windows** *(planned)* — Give each minimized window a small picture at the end of the dock, besides its app's icon; KWin's minimize effects such as Magic Lamp fly into it
+- **Folders and files** *(planned)* — Keep folders in the dock and open them as a fan, a grid or a list with previews; drop files on one to move or copy them, and drag files out
 - **Right-Click Menu page** *(planned)* — Choose what is in the menu of an app and in which order, with recent files, window actions, mute, and entries of your own
 - **Mouse Wheel Cycling** — Scroll to switch between windows of the same app
 - **Single-Window Click Action** — Activate by default; optionally minimize the active window with a left click, while clicking a minimized or background window still restores or focuses it

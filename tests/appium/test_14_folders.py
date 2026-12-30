@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 Krema Contributors
-"""tests/e2e/scenarios/09-folders.md (FOLD-001..FOLD-005): folders and files in
+"""tests/e2e/scenarios/09-folders.md (FOLD-001..FOLD-005, FOLD-007): folders and files in
 the dock, with real drags, clicks and keys in a KWin session."""
 
 from __future__ import annotations
@@ -225,3 +225,29 @@ def test_fold005_order_view_and_removal(krema: Krema, folder: Path) -> None:
     inp.release()
     wait_until(lambda: "inner" not in krema.item_names(), message="folder taken off the dock")
     assert (folder / "inner" / "deep.txt").exists()
+
+
+@pytest.mark.kremarc(with_folder(ShowTrash=True, ShowMinimizedWindows=True, SeparateRest=True))
+def test_fold007_with_minimized_windows(krema: Krema, folder: Path, apps: TestWindows) -> None:
+    window = apps.open("Alpha")
+    kwin.set_minimized(window.internal_id, True)
+    krema.move_away()
+
+    def end() -> list[str]:
+        return krema.item_names()[-4:]
+
+    wait_until(lambda: end()[1:] == [FOLDER, "Alpha", "Trash"], message="folder, window, Trash")
+
+    # A window takes no files: they stay in the dock, behind the folder.
+    note = ROOT / "note.txt"
+    note.write_text("note")
+    assert drag_from_source(krema, note, lambda krema: krema.settled_item_center("Alpha")) == COPY
+    wait_until(lambda: end() == [FOLDER, "note.txt", "Alpha", "Trash"], message="file between folder and window")
+    assert note.exists()
+
+    # The window opens and leaves the row while a file is held over the folder.
+    moved = ROOT / "moved.txt"
+    moved.write_text("moved")
+    drag_from_source(krema, moved, on_folder, before_release=lambda: (kwin.set_minimized(window.internal_id, False), hold()))
+    wait_until(lambda: (folder / "moved.txt").exists(), message="file in the folder it was held over")
+    wait_until(lambda: end()[1:] == [FOLDER, "note.txt", "Trash"], message="window gone from the end")

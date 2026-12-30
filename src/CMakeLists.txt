@@ -107,6 +107,8 @@ add_library(krema_lib STATIC
     models/filepreviewprovider.cpp
     models/openpath.h
     models/openpath.cpp
+    models/minimizedwindows.h
+    models/minimizedwindows.cpp
     models/appmedia.h
     models/appmedia.cpp
     models/mediasession.h

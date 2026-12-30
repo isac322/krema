@@ -68,6 +68,8 @@ void DockShell::initialize(DockPlatform::Edge edge, DockPlatform::VisibilityMode
     // Not "StackPopup", which is a QML file next to those that use it.
     setEngineSingleton(engine, "DockStack", m_stackPopup.get());
 
+    engine->addImageProvider(QStringLiteral("window"), new WindowPictureProvider(m_model->minimizedWindows()));
+
     // Initialize dock view (creates DockVisibility, registers it, loads QML, shows window)
     m_view->initialize(m_model->tasksModel(), m_model->virtualDesktopInfo(), m_model->activityInfo(), edge, visibilityMode);
     // Not before the dock is there: a saved folder can be on a mount that does not answer.

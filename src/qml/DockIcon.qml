@@ -27,6 +27,10 @@ Image {
     /// property it has to declare; null once that item is gone.
     property url face
     property Item faceOwner: null
+    /// Picture of the shape that casts the shadow: the icon, or what a face
+    /// names in its `outlineSource`. A face that fades takes its shadow along.
+    readonly property string outlineSource: faceLoader.item?.outlineSource ?? source
+    readonly property real solidity: faceLoader.item?.opacity ?? 1
 
     sourceSize: Qt.size(pixels, pixels)
     smooth: true

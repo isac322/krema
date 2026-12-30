@@ -72,8 +72,8 @@ public:
     {
         return false;
     }
-    /// Fill the context menu of an item without an application. Rows change while
-    /// the menu is open: its actions must keep the key, never @p row.
+    /// Add everything that the context menu of the item offers. Only asked of
+    /// an item without a launcher; the user's MenuLayout is for applications.
     virtual void addActions([[maybe_unused]] QMenu *menu, [[maybe_unused]] int row)
     {
     }

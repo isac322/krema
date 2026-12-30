@@ -240,6 +240,7 @@ void Application::connectSettingsAutoSave(KremaSettings *settings, QObject *cont
     connect(settings, &KremaSettings::AttentionRevealDurationChanged, context, saveSettings);
     connect(settings, &KremaSettings::RevealOnMinimizeChanged, context, saveSettings);
     connect(settings, &KremaSettings::ReserveScreenSpaceChanged, context, saveSettings);
+    connect(settings, &KremaSettings::ShowMinimizedWindowsChanged, context, saveSettings);
     connect(settings, &KremaSettings::ShowRecentAppsChanged, context, saveSettings);
     connect(settings, &KremaSettings::RecentAppsCountChanged, context, saveSettings);
     connect(settings, &KremaSettings::RecentAppsExcludedChanged, context, saveSettings);
@@ -442,6 +443,7 @@ int Application::run(const KAboutData &aboutData)
     if (FolderStacks::isAvailable()) {
         m_dockModel->stacks()->setEntries(m_settings->dockFolders());
     }
+    m_dockModel->setMinimizedWindowsShown(m_settings->showMinimizedWindows());
     m_dockModel->setTrashSlot(m_settings->trashSlot());
     m_dockModel->setTrashVisible(m_settings->showTrash());
 
@@ -510,6 +512,9 @@ int Application::run(const KAboutData &aboutData)
         m_dockModel->setSeparateLaunchers(m_settings->separateLaunchers());
     });
 
+    connect(s, &KremaSettings::ShowMinimizedWindowsChanged, this, [this]() {
+        m_dockModel->setMinimizedWindowsShown(m_settings->showMinimizedWindows());
+    });
     connect(s, &KremaSettings::ShowTrashChanged, this, [this]() {
         m_dockModel->setTrashVisible(m_settings->showTrash());
     });

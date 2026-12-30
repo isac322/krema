@@ -533,6 +533,7 @@ Item {
                 { tag: "App menu", key: "appMenuEnabled" },
                 { tag: "Recent apps", key: "showRecentApps", item: "recent" },
                 { tag: "Players", key: "backgroundPlayers", item: "player" },
+                { tag: "Minimized windows", key: "showMinimizedWindows", item: "window" },
                 { tag: "Trash", key: "showTrash" },
             ]
         }
@@ -617,6 +618,44 @@ Item {
 
             SettingsWindow.trashAvailable = false
             verify(!card("Add a folder…").available)
+}
+
+        // Minimized windows stand in front of the Trash wherever that is put.
+        function test_minimizedWindowsAreInFrontOfTheTrash() {
+            Object.assign(DockSettings, { showTrash: true, appMenuEnabled: true, appMenuPosition: 1, showMinimizedWindows: true, separateRest: true })
+            awaitStill()
+            compare(stage.zones.end.map(o => o.kind), ["window", "trash", "menu"])
+            const trash = stage.zones.end[1]
+            verify(!stage.canStep(trash, 1))
+            stage.step(trash, -1)
+            verify(DockSettings.trashSlot >= 0)
+            compare(stage.zones.end.map(o => o.kind), ["window", "menu"])
+            stage.step(stage.zones.pinned.find(o => o.kind === "trash"), 1)
+            compare(DockSettings.trashSlot, -1)
+            compare(stage.zones.end.map(o => o.kind), ["window", "trash", "menu"])
+        }
+
+        function test_foldersAreInFrontOfMinimizedWindows() {
+            Object.assign(DockSettings, { showTrash: true, appMenuEnabled: true, appMenuPosition: 1, showMinimizedWindows: true })
+            DockSettings.dockFolders = ["file:///a", "file:///b"]
+            awaitStill()
+            const kinds = () => stage.zones.end.map(o => o.kind)
+            compare(kinds(), ["stack", "stack", "window", "trash", "menu"])
+            // No further than the last folder.
+            const b = stage.zones.end[1]
+            verify(!stage.canStep(b, 1))
+            stage.step(b, -1)
+            compare(DockSettings.dockFolders, ["file:///b", "file:///a"])
+            // Trash comes back behind both.
+            stage.step(stage.zones.end.find(o => o.kind === "trash"), -1)
+            verify(DockSettings.trashSlot >= 0)
+            compare(kinds(), ["stack", "stack", "window", "menu"])
+            stage.step(stage.zones.pinned.find(o => o.kind === "trash"), 1)
+            compare(kinds(), ["stack", "stack", "window", "trash", "menu"])
+            // Each goes by itself.
+            card("Minimized windows").activate()
+            compare(kinds(), ["stack", "stack", "trash", "menu"])
+            compare(DockSettings.dockFolders, ["file:///b", "file:///a"])
         }
 
         function test_pickerPinsAnApp() {

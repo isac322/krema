@@ -226,3 +226,25 @@ TEST_CASE("Icons shrink until the whole dock fits on the screen", "[geometry]")
     REQUIRE(krema::fittingIconSize(64, 0, 6, {27}, 8, 1920) == 64);
     REQUIRE(krema::fittingIconSize(64, 50, 6, {27}, 8, 0) == 64);
 }
+
+TEST_CASE("The number of icons that a row has room for", "[surface-geometry]")
+{
+    for (const int size : {16, 48, 96}) {
+        for (const int spacing : {0, 4, 24}) {
+            for (const QList<int> &dividers : {QList<int>{}, QList<int>{27}, QList<int>{0, 100}}) {
+                const int screen = 1366;
+                const int slots = krema::fittingSlots(size, spacing, dividers, 8, screen);
+                const auto length = [&](int count) {
+                    int sum = count * size + (count - 1 - static_cast<int>(dividers.size())) * spacing + 16;
+                    for (const int percent : dividers) {
+                        sum += krema::dividerSpace(size, percent);
+                    }
+                    return sum;
+                };
+                CHECK(length(slots) <= screen - 88);
+                CHECK(length(slots + 1) > screen - 88);
+            }
+        }
+    }
+    CHECK(krema::fittingSlots(48, 4, {}, 8, 0) == 0);
+}

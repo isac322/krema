@@ -46,6 +46,10 @@ DesktopStage {
                          end: DockModel.stacks.items.map(stack => Object.assign(
                              item("stack", { icon: stack.icon, fallback: stack.isFolder ? "folder" : "unknown", name: stack.name }, stack.key), stack,
                              { key: "stack:" + stack.key })) }
+        if (DockSettings.showMinimizedWindows) {
+            const app = running[0] ?? pinned[0]
+            result.end.push(item("window", { icon: app?.icon ?? "org.kde.konsole", fallback: app?.fallback ?? "utilities-terminal" }, ""))
+        }
         if (DockSettings.showTrash && SettingsWindow.trashAvailable) {
             const trash = item("trash", { icon: "user-trash", fallback: "user-trash", name: i18n("Trash") }, "")
             if (DockSettings.trashSlot < 0)
@@ -225,6 +229,9 @@ DesktopStage {
             break
         case "player":
             DockSettings.backgroundPlayers = false
+            break
+        case "window":
+            DockSettings.showMinimizedWindows = false
             break
         }
         if (removed.length > 0) _announce(removed)
@@ -627,12 +634,14 @@ DesktopStage {
                     readonly property bool held: stage.dragged?.key === key
                     readonly property bool isMovable: DockItems.places(stage.zones, dockItem).length > 0
                     readonly property string label: dockItem.name || (dockItem.kind === "recent" ? i18n("Recent app")
-                        : dockItem.kind === "player" ? i18nc("@label an app that plays media", "Player") : "")
+                        : dockItem.kind === "player" ? i18nc("@label an app that plays media", "Player")
+                        : dockItem.kind === "window" ? i18nc("@label an item in the dock", "Minimized window") : "")
                     readonly property string note: {
                         switch (dockItem.kind) {
                         case "running": return i18n("An example. Running apps come and go here.")
                         case "recent": return i18n("Always behind the running apps")
                         case "player": return i18n("Always behind the other apps")
+                    case "window": return i18n("Always behind the apps, one for each minimized window")
                         }
                         return ""
                     }
@@ -710,9 +719,16 @@ DesktopStage {
                     }
                     Kirigami.Icon {
                         anchors.fill: parent
+                        visible: slot.dockItem.kind !== "window"
                         source: slot.dockItem.icon ?? ""
                         fallback: slot.dockItem.fallback ?? "application-x-executable"
                         opacity: slot.dockItem.kind === "running" || slot.dockItem.kind === "recent" ? 0.75 : 1
+                    }
+                    WindowSample {
+                        anchors.fill: parent
+                        visible: slot.dockItem.kind === "window"
+                        icon: slot.dockItem.icon ?? ""
+                        fallback: slot.dockItem.fallback ?? ""
                     }
                     Rectangle {
                         visible: slot.dockItem.kind === "running"

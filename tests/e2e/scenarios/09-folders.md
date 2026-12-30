@@ -149,6 +149,25 @@ Entries are kept in `DockFolders`. Without one the dock is as before, except tha
 
 ---
 
+## TC FOLD-007: Together with Minimized Windows
+
+**Precondition:** A folder in the dock, Trash, Minimized windows and the divider before the end on, one window minimized.
+
+**Steps:**
+1. Drop a file on the picture of the window.
+2. Hold a file over the folder and let the window open meanwhile. Then release.
+
+**Expected:**
+- Before step 1 the end of the dock has the folder, the window and Trash, in this order
+- Step 1: the file stays in the dock, between the folder and the window
+- Step 2: the folder does not move under the file; the file goes into it, and then the window leaves the end of the dock
+
+**Verification:** AT-SPI (dock item order), file system
+
+**Automated:** `tests/appium/test_14_folders.py::test_fold007_with_minimized_windows`; `tests/qml/tst_dock_main.qml` (`test_firstFolderGoesInFrontOfMinimizedWindows`, `test_newFolderNeverGoesBetweenMinimizedWindows`); `tests/qml/tst_settings_items.qml::test_foldersAreInFrontOfMinimizedWindows`
+
+---
+
 ## TC FOLD-006: A Mount That Does Not Answer
 
 **Precondition:** A folder on a network or FUSE mount in the dock.

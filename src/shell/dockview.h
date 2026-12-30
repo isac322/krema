@@ -52,8 +52,10 @@ class DockView : public QQuickView
     Q_PROPERTY(qreal displayedEdgeDistance READ displayedEdgeDistance WRITE setDisplayedEdgeDistance NOTIFY displayedEdgeDistanceChanged)
     Q_PROPERTY(int shadowOverflow READ shadowOverflow NOTIFY shadowOverflowChanged)
     Q_PROPERTY(int iconCacheVersion READ iconCacheVersion NOTIFY iconCacheVersionChanged)
-    /// The icon size of this dock's screen (per-screen override or global), or
-    /// with ShrinkToFit as much of it as fits (krema::fittingIconSize()).
+    /// The icon size of this dock's screen (per-screen override or global).
+    Q_PROPERTY(int wantedIconSize READ wantedIconSize NOTIFY wantedIconSizeChanged)
+    /// wantedIconSize, or with ShrinkToFit as much of it as fits
+    /// (krema::fittingIconSize()).
     Q_PROPERTY(int iconSize READ iconSize NOTIFY iconSizeChanged)
     /// Length of the edge that the row is fitted to. After a change
     /// iconSizeFor() and rowCapacity() can answer otherwise.
@@ -113,6 +115,7 @@ public:
     /// updateSize(), but only if that room changed.
     void updateIconShadowRoom();
     [[nodiscard]] int iconCacheVersion() const;
+    [[nodiscard]] int wantedIconSize() const;
     [[nodiscard]] int iconSize() const;
     [[nodiscard]] int fitLength() const;
     [[nodiscard]] qreal maxZoomFactor() const;
@@ -257,6 +260,7 @@ Q_SIGNALS:
     void floatingPaddingChanged();
     void shadowOverflowChanged();
     void iconCacheVersionChanged();
+    void wantedIconSizeChanged();
     void iconSizeChanged();
     void fitLengthChanged();
     void maxZoomFactorChanged();
@@ -327,7 +331,6 @@ private:
     [[nodiscard]] bool ignoresPanels() const;
     /// Watch those panels only for a dock that they could make too long.
     void watchPanelsForFit();
-    [[nodiscard]] int wantedIconSize() const;
     [[nodiscard]] int fittedIconSize() const;
     void fitIcons();
     /// Restore the depth of the last updateSize() if the compositor left the

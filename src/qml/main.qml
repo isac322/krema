@@ -105,7 +105,7 @@ Item {
     on_IconSpacingChanged: _reportRow()
     // At the size the icons would like to have, or the size would depend on itself.
     readonly property int _endPadding: PanelShape.endPadding(
-        PanelShape.panelRadius(DockSettings, DockView.backgroundStyleType, DockSettings.iconSize + 2 * Kirigami.Units.largeSpacing),
+        PanelShape.panelRadius(DockSettings, DockView.backgroundStyleType, DockView.wantedIconSize + 2 * Kirigami.Units.largeSpacing),
         Kirigami.Units.largeSpacing)
     on_EndPaddingChanged: _reportRow()
     function _reportRow() {
@@ -325,7 +325,7 @@ Item {
     /// Icon size in a dock of @p count items, minimized windows among them.
     function _sizeFor(count) {
         // The answer depends on these as well.
-        const inputs = [DockView.fitLength, DockSettings.shrinkToFit, DockSettings.iconSize, _iconSize]
+        const inputs = [DockView.fitLength, DockSettings.shrinkToFit, DockView.wantedIconSize, _iconSize]
         return DockView.iconSizeFor(count + (appMenuButton ? 1 : 0), DockSettings.iconSpacing, _tileMargins, _endPadding)
     }
     function _dividerGap(size, margin) {

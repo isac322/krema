@@ -228,6 +228,9 @@ QMenu *openContextMenu(QQuickItem *dockItem)
 {
     REQUIRE(dockItem);
     const int index = dockItem->property("index").toInt();
+    // Reading recent files would open the menu a moment later. KWin closes a menu
+    // that no input asked for, so it has to be found before events are processed.
+    krema::MenuLayout::of(app().settings.get())->setEnabled(QStringLiteral("recent"), false);
     app().manager->primaryShell()->contextMenu()->showForTask(index);
 
     QMenu *menu = nullptr;

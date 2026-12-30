@@ -560,6 +560,11 @@ int DockView::tooltipReserve() const
     return isVertical() ? std::max(s_tooltipReserve, m_sideTooltipReserve) : s_tooltipReserve;
 }
 
+int DockView::wantedIconSize() const
+{
+    return m_screenSettings ? m_screenSettings->iconSize() : m_settings->iconSize();
+}
+
 int DockView::iconSize() const
 {
     return m_iconSize;
@@ -592,11 +597,6 @@ int DockView::clearLength() const
 int DockView::fitLength() const
 {
     return m_fitLength;
-}
-
-int DockView::wantedIconSize() const
-{
-    return m_screenSettings ? m_screenSettings->iconSize() : m_settings->iconSize();
 }
 
 int DockView::fittedIconSize() const

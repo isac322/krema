@@ -11,7 +11,8 @@ QtObject {
     property int edge: 1
     // Production shrinks the icons of a dock that is too long; 0: it fits.
     property int fittedIconSize: 0
-    readonly property int iconSize: fittedIconSize || DockSettings.iconSize
+    readonly property int wantedIconSize: DockSettings.iconSize
+    readonly property int iconSize: fittedIconSize || wantedIconSize
     readonly property real maxZoomFactor: DockSettings.maxZoomFactor
     readonly property bool isVertical: edge === 2 || edge === 3
     property int backgroundStyleType: 0

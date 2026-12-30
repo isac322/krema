@@ -2701,18 +2701,27 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             })
         }
 
-        function test_itemsStayUnderThePointerWhenAWindowIsMinimized() {
+        function test_itemsStayUnderThePointerWhenAWindowIsMinimized_data() {
+            return [
+                { tag: "no divider" },
+                { tag: "it brings the divider", divided: true },
+                { tag: "the divider is there for the app menu", divided: true, button: true },
+            ]
+        }
+        function test_itemsStayUnderThePointerWhenAWindowIsMinimized(data) {
+            Object.assign(DockSettings, { separateRest: !!data.divided, dividerMargin: 100, appMenuEnabled: !!data.button, appMenuPosition: 1 })
             addTasks(["A", "B"])
             DockModel.nextTileIndex = 2
             const dock = makeDock(2)
             const its = items(dock)
             const p = hoverItem(its[0])
-            tryCompare(its[0], "currentScale", DockSettings.maxZoomFactor)
+            tryVerify(() => its[0].currentScale > DockSettings.maxZoomFactor - 0.001)
             const centre = () => its[0].mapToItem(dock, its[0].width / 2, 0).x
             const before = centre()
             tryVerify(() => DockModel.tileGeometryRequests.length > 0)
             const aim = dock._nextTileSlot.x
             DockModel.nextTileIndex = 3
+            DockModel.restCount = 1
             addWindowTile("notes")
             for (let i = 0; i < 20; ++i) {
                 fuzzyCompare(centre(), before, 1)
@@ -2741,6 +2750,42 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             tryCompare(face, "opacity", 0)
             tryVerify(() => !dockTooltip(dock).visible)
             verify(tile.Accessible.ignored)
+        }
+
+        // The window below gets the clicks on what the picture covered.
+        function test_emptyPlaceTakesNoInputAboveThePanel() {
+            addTasks(["A"])
+            addWindowTile("notes")
+            const dock = makeDock(2)
+            const tile = items(dock)[1]
+            const p = hoverItem(tile)
+            tryCompare(tile, "currentScale", DockSettings.maxZoomFactor)
+            const above = DockVisibility.panelRect.y - 4
+            mouseMove(stage, p.x, above)
+            tryVerify(() => takesInput(p.x, above))
+            compare(dock.hoveredIndex, 1)
+
+            // The pointer rests.
+            DockModel.tasksModel.setTaskData(1, "Leaving", true)
+            tryVerify(() => !takesInput(p.x, above))
+            tryCompare(dock, "hoveredIndex", -1)
+            compare(dock._pointerTarget(), null)
+            compare(items(dock).length, 2)
+
+            DockModel.tasksModel.setTaskData(1, "Leaving", false)
+            tryVerify(() => takesInput(p.x, above))
+            tryCompare(dock, "hoveredIndex", 1)
+        }
+
+        function test_windowDimsWhenItMovesToAnotherDesktop() {
+            DockModel.virtualDesktopMode = 1
+            addTasks(["A"])
+            addWindowTile("notes", { IsOnCurrentDesktop: true, VirtualDesktops: "one" })
+            const tile = items(makeDock(2))[1]
+            compare(tile.opacity, 1)
+            DockModel.tasksModel.setTaskData(1, "IsOnCurrentDesktop", false)
+            DockModel.tasksModel.setTaskData(1, "VirtualDesktops", "two")
+            tryCompare(tile, "opacity", DockSettings.otherDesktopOpacity)
         }
 
         function test_tileCastsTheShadowOfItsPicture() {

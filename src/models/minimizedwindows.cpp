@@ -144,6 +144,11 @@ void MinimizedWindows::onDataChanged(const QModelIndex &first, const QModelIndex
     if (changed(Qt::DecorationRole)) {
         forwarded.append(AppIconRole);
     }
+    for (const int role : {taskRoles.VirtualDesktops, taskRoles.IsOnAllVirtualDesktops}) {
+        if (changed(role)) {
+            forwarded.append(role);
+        }
+    }
     if (!geometry && forwarded.isEmpty()) {
         return;
     }
@@ -242,6 +247,9 @@ void MinimizedWindows::sync()
     for (int row = static_cast<int>(m_tiles.size()) - 1; row >= 0; --row) {
         Tile &tile = m_tiles[row];
         const bool leaving = !shown.contains(tile.window);
+        if (!leaving) {
+            updatePicture(row); // what it may show can change while its window is away
+        }
         if (leaving != tile.leaving) {
             tile.leaving = leaving;
             tile.leaves = QDeadlineTimer(flight);
@@ -326,10 +334,7 @@ void MinimizedWindows::updatePicture(int row)
 {
     Tile &tile = m_tiles[row];
     const QModelIndex window = windowIndex(tile.window);
-    if (!window.isValid()) {
-        return;
-    }
-    const bool may = mayPicture(window);
+    const bool may = window.isValid() && mayPicture(window);
     if (tile.pictured == may) {
         return;
     }

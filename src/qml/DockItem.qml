@@ -63,7 +63,9 @@ DockCell {
     property bool isKeyboardFocused: false
 
     Accessible.role: Accessible.Button
-    Accessible.ignored: model.Leaving ?? false
+    // Only the empty place of a window that is open again.
+    readonly property bool leaving: model.Leaving ?? false
+    Accessible.ignored: leaving
     Accessible.name: displayName
     Accessible.description: accessibleDescription
     Accessible.focusable: true
@@ -374,9 +376,9 @@ DockCell {
     readonly property int _windowCount: _isWindow ? (_childCount || 1) : _childCount
     readonly property bool _countsWindows: Decorations.windows.shown && Decorations.windows.style === Decoration.Number
     // Virtual desktop opacity: mode 1 (DimOtherDesktops) dims icons on other desktops
-    // DockModel.currentDesktop is a reactive dependency — triggers re-evaluation on desktop switch
+    // Reactive dependencies: the current desktop, and those of the window.
     readonly property bool _isOnCurrentDesktop: {
-        let _dep = DockModel.currentDesktop
+        const inputs = [DockModel.currentDesktop, model.VirtualDesktops, model.IsOnAllVirtualDesktops]
         return DockModel.isOnCurrentDesktop(index)
 
     }

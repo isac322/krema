@@ -1648,10 +1648,13 @@ TEST_CASE("The panels stay known while there is no dock", "[panel-margin][shrink
     settings->setIconSize(96);
     configure(1, 8);
     auto manager = startDock();
-    const QString outputName = manager->primaryShell()->view()->screen()->name();
+    const auto known = [outputName = manager->primaryShell()->view()->screen()->name()] {
+        return !krema::KWinPanelWatcher::acquire()->output(outputName).geometry.isEmpty();
+    };
+    // The dock appears without the first report if KWin takes long for it.
     REQUIRE(QTest::qWaitFor(
         [&] {
-            return manager->primaryShell()->view()->isExposed();
+            return manager->primaryShell()->view()->isExposed() && known();
         },
         kTimeoutMs));
     // The dock does not wait long for the first report: a slow KWin sends it later.
@@ -1662,7 +1665,7 @@ TEST_CASE("The panels stay known while there is no dock", "[panel-margin][shrink
         kTimeoutMs));
     manager.reset();
     // A new watcher would know nothing yet.
-    CHECK_FALSE(krema::KWinPanelWatcher::acquire()->output(outputName).geometry.isEmpty());
+    CHECK(known());
 }
 
 // The strip that notices reservations is only there for a dock that panels

@@ -357,6 +357,7 @@ public:
     EGLConfig config = nullptr;
     EGLContext context = EGL_NO_CONTEXT;
     PFNEGLSWAPBUFFERSWITHDAMAGEKHRPROC swapWithDamage = nullptr;
+    bool software = false; ///< Mesa's llvmpipe draws
     std::vector<uint64_t> modifiers;
 
     struct : Program {
@@ -475,6 +476,7 @@ private:
         if (context == EGL_NO_CONTEXT || !eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, context) || !epoxy_has_gl_extension("GL_OES_EGL_image")) {
             return false;
         }
+        software = QByteArrayView(reinterpret_cast<const char *>(glGetString(GL_RENDERER))).startsWith("llvmpipe");
         for (const char *name : {"KHR", "EXT"}) {
             if (!swapWithDamage && epoxy_has_egl_extension(display, QByteArray("EGL_").append(name).append("_swap_buffers_with_damage").constData())) {
                 swapWithDamage =
@@ -762,6 +764,7 @@ private:
                 for (pw_buffer *buffer : imported) {
                     delete static_cast<Buffer *>(std::exchange(buffer->user_data, nullptr));
                 }
+                glDeleteTextures(1, &copy);
                 pw_stream_destroy(stream);
             }
         }
@@ -788,8 +791,10 @@ private:
         QSize size;
         uint64_t modifier = s_implicitModifier;
         std::vector<pw_buffer *> imported;
-        /// The newest picture. The material is drawn right from it.
+        /// The newest picture. The material is drawn right from it, or from the copy
+        /// if there is one (see copyPicture()).
         pw_buffer *current = nullptr;
+        GLuint copy = 0;
         uint64_t sequence = 0;
     };
 
@@ -1031,6 +1036,40 @@ private:
         return imported->texture;
     }
 
+    /// Copy @p picture for the drawing. Mesa's llvmpipe maps a buffer of KWin again
+    /// for every draw from it: it never unmaps some of these, and can read another
+    /// one after it is gone, which crashes. Reading the buffer once does neither.
+    bool copyPicture(Stream *stream, GLuint picture)
+    {
+        const QSize size = stream->size;
+        const bool readable = attach(picture);
+        if (readable) {
+            m_pixels.resize(size_t(size.width()) * size.height());
+            glReadPixels(0, 0, size.width(), size.height(), GL_RGBA, GL_UNSIGNED_BYTE, m_pixels.data());
+            glActiveTexture(GL_TEXTURE0);
+            if (!stream->copy) {
+                glGenTextures(1, &stream->copy);
+            }
+            glBindTexture(GL_TEXTURE_2D, stream->copy);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, size.width(), size.height(), 0, GL_RGBA, GL_UNSIGNED_BYTE, m_pixels.data());
+        }
+        attach(0); // or it would keep KWin's buffer
+        return readable;
+    }
+
+    /// Let the framebuffer draw into @p texture, or read it.
+    bool attach(GLuint texture)
+    {
+        if (!m_framebuffer) {
+            glGenFramebuffers(1, &m_framebuffer);
+        }
+        glBindFramebuffer(GL_FRAMEBUFFER, m_framebuffer);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
+        return glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
+    }
+
     void process(Stream *stream)
     {
         pw_buffer *newest = nullptr;
@@ -1073,7 +1112,7 @@ private:
             pw_stream_queue_buffer(stream->stream, newest);
             return;
         }
-        if (!texture(stream, newest)) {
+        if (const GLuint picture = texture(stream, newest); !picture || (m_thread->software && !copyPicture(stream, picture))) {
             qCWarning(lcMaterialRenderer) << "Cannot read the buffers of KWin";
             pw_stream_queue_buffer(stream->stream, newest);
             post([](Painter *painter) {
@@ -1185,7 +1224,7 @@ private:
         const int before = mirrorEdge ? s_mirroredBefore : 0;
         const QPointF firstTexel((std::floor(area.x() / scale / grid) - before) * grid, (std::floor(area.y() / scale / grid) - before) * grid);
         const QPointF pyramidOrigin = firstTexel * scale - regionPos;
-        const GLuint backdrop = static_cast<Buffer *>(stream.current->user_data)->texture;
+        const GLuint backdrop = stream.copy ? stream.copy : static_cast<Buffer *>(stream.current->user_data)->texture;
 
         glDisable(GL_SCISSOR_TEST);
         const PyramidKey key{.area = area, .captured = captured, .levels = levels};
@@ -1274,14 +1313,9 @@ private:
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-            if (!m_framebuffer) {
-                glGenFramebuffers(1, &m_framebuffer);
-            }
         }
         glBindTexture(GL_TEXTURE_2D, m_pyramid);
-        glBindFramebuffer(GL_FRAMEBUFFER, m_framebuffer);
-        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, m_pyramid, 0);
-        if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+        if (!attach(m_pyramid)) {
             return false;
         }
 
@@ -1405,6 +1439,7 @@ private:
     QRect m_reads;
     GLuint m_pyramid = 0;
     GLuint m_framebuffer = 0;
+    std::vector<uint32_t> m_pixels; ///< for copyPicture()
     QSize m_pyramidSize = QSize(0, 0);
     int m_pyramidLevels = 0;
     std::optional<PyramidKey> m_pyramidKey;

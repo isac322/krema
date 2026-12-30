@@ -7,9 +7,11 @@
 #include <QDeadlineTimer>
 #include <QList>
 #include <QObject>
+#include <QQuickItem>
 #include <QUrl>
 
 #include "appmedia.h"
+#include "minimizedwindows.h"
 #include "taskbackend.h"
 #include "trashmanager.h"
 
@@ -20,6 +22,10 @@ class BackgroundApps;
 class DockItemsModel;
 class DockItemSource;
 class RecentApps;
+
+/// Theme name or opaque raw source key (see TaskIconProvider) for the icon of
+/// @p task, a row of a task model.
+[[nodiscard]] QString taskIconName(const QModelIndex &task);
 
 /**
  * Central model for the dock's task manager section.
@@ -40,6 +46,9 @@ class DockModel : public QObject
     /// Index of Trash, or -1 while it is hidden.
     Q_PROPERTY(int trashIndex READ trashIndex NOTIFY trashIndexChanged)
     Q_PROPERTY(krema::AppMedia *media READ media CONSTANT)
+    Q_PROPERTY(krema::MinimizedWindows *minimizedWindows READ minimizedWindows CONSTANT)
+    /// Index the next minimized window will get; -1 when it gets no item.
+    Q_PROPERTY(int nextTileIndex READ nextTileIndex NOTIFY nextTileIndexChanged)
     Q_PROPERTY(QStringList pinnedLaunchers READ pinnedLaunchers WRITE setPinnedLaunchers NOTIFY pinnedLaunchersChanged)
     Q_PROPERTY(int pinnedTaskCount READ pinnedTaskCount NOTIFY pinnedTaskCountChanged)
     /// Number of items behind all applications: those of the sources in
@@ -59,6 +68,10 @@ public:
     [[nodiscard]] BackgroundApps *backgroundApps() const;
     /// Null without a usable Plasma task model.
     [[nodiscard]] RecentApps *recentApps() const;
+    [[nodiscard]] MinimizedWindows *minimizedWindows() const;
+    /// Give each minimized window an item of its own.
+    void setMinimizedWindowsShown(bool shown);
+    [[nodiscard]] int nextTileIndex() const;
     /// The source and the row there of an item that is neither a task nor Trash.
     struct Extra {
         DockItemSource *source = nullptr;
@@ -165,7 +178,14 @@ public:
     Q_INVOKABLE QModelIndex taskModelIndex(int index) const;
 
     /// Publish the delegate geometry for a window task to KWin.
+    /// Leaves out windows that have an item of their own.
     Q_INVOKABLE void publishDelegateGeometry(int index, QObject *delegate);
+
+    /// Publish the place for its picture as the minimize target of each window
+    /// of the item at @p index: @p icon is the icon square of the window's own
+    /// item, or of the next one for a task. In coordinates of the parent of
+    /// @p target, an item that is moved there for each window.
+    Q_INVOKABLE void publishTileGeometry(int index, QQuickItem *target, const QRectF &icon);
 
     /// Return the service desktop-entry or executable identity for the task
     /// at @p index (not necessarily the raw Wayland app_id).
@@ -191,6 +211,7 @@ Q_SIGNALS:
     void virtualDesktopModeChanged();
     void rowsSettledChanged();
     void currentDesktopChanged();
+    void nextTileIndexChanged();
 
 private:
     /// Create the desktop and activity information and the model filtered by it.
@@ -273,6 +294,9 @@ private:
     /// it, unless it is behind a row that follows them.
     void settleHiddenSides();
     void snapshotSettledRows();
+    void updateNextTile();
+    /// The windows of @p task that keep to its icon.
+    [[nodiscard]] QModelIndexList windowsWithoutTile(const QModelIndex &task) const;
     [[nodiscard]] QStringList windowTitlesForRow(int row) const;
 
     bool m_separateLaunchers = false;
@@ -298,6 +322,8 @@ private:
     QAbstractItemModel *m_tasksModel; ///< null without a usable Plasma task model
     AppMedia *m_media;
     BackgroundApps *m_background;
+    MinimizedWindows *m_minimized;
+    int m_nextTileIndex = -1;
     DockItemsModel *m_items;
     RecentApps *m_recent = nullptr;
     /// Tasks of every desktop, for m_media; exists while the dock filters.

@@ -465,6 +465,7 @@ Tier 3 runs the Tier 2 Appium scenarios against installed distro packages.
 | DND-008 | `test_05_drag.py::test_dnd008_drag_on_a_busy_machine_moves_the_pressed_item` | Krema stopped with SIGSTOP between press and hold, real pointer drag, AT-SPI item order | automated |
 | DND-009, CTX-TRASH, CTX-TRASH-UNDO, SET-TRASH | `test_13_trash.py` | Real Qt `QDrag`, KIO trash directory, KWin (menu, confirmation dialog), AT-SPI item order and state, `kremarc`, restart | pass |
 | DND-RECENT | `test_14_recent_apps.py` | Pointer, AT-SPI item order and state, KWin windows, context menu, `kremarc`, restart | pass |
+| MOUSE-021, SET-043 | `test_15_minimized_windows.py` | KWin window state, AT-SPI item order, `kremarc`, restart | pass |
 | SET-001 | `test_06_settings.py::test_set001_settings_opens_once_with_labelled_controls_and_keeps_dock_shown` | KWin, AT-SPI | pass |
 | SET-002 | `test_06_settings.py::test_set002_icon_size_slider_resizes_dock_live_and_keeps_zoom_proportion` | AT-SPI, kremarc | pass |
 | SET-003 | `test_06_settings.py::test_set003_auto_hide_applies_immediately_and_persists` | AT-SPI, kremarc | pass |

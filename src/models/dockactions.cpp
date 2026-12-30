@@ -87,14 +87,32 @@ void DockActions::newInstance(int index)
 namespace
 {
 
-// Child of the group at @p index to enter when none of its windows is active,
-// following Plasma's task manager group-top behavior: the most recently
+// Children of the group at @p index that a click or the wheel goes through:
+// all, or only the open ones where minimized windows have items of their own.
+// That also goes for those a full dock has no item for: what a click does must
+// not depend on that.
+QList<int> openChildren(const DockModel &model, int index, int childCount)
+{
+    const auto tasksModel = model.tasks();
+    QList<int> all;
+    QList<int> open;
+    for (int i = 0; i < childCount; ++i) {
+        all.append(i);
+        if (!model.minimizedWindows()->isEnabled() || !tasksModel.makeModelIndex(index, i).data(tasks::roles().IsMinimized).toBool()) {
+            open.append(i);
+        }
+    }
+    return open.isEmpty() ? all : open;
+}
+
+// Of @p children of the group at @p index, the one to enter when none of its windows is
+// active, following Plasma's task manager group-top behavior: the most recently
 // activated window, else the topmost in the stacking order, else the first child.
-int entryChild(const tasks::TasksModel &tasksModel, int index, int childCount)
+int entryChild(const tasks::TasksModel &tasksModel, int index, const QList<int> &children)
 {
     int best = -1;
     QDateTime bestActivated;
-    for (int i = 0; i < childCount; ++i) {
+    for (const int i : children) {
         const QDateTime activated = tasksModel.makeModelIndex(index, i).data(tasks::roles().LastActivated).toDateTime();
         if (activated.isValid() && (!bestActivated.isValid() || activated > bestActivated)) {
             bestActivated = activated;
@@ -106,7 +124,7 @@ int entryChild(const tasks::TasksModel &tasksModel, int index, int childCount)
     }
 
     int bestStacking = -1;
-    for (int i = 0; i < childCount; ++i) {
+    for (const int i : children) {
         bool ok = false;
         const int stacking = tasksModel.makeModelIndex(index, i).data(tasks::roles().StackingOrder).toInt(&ok);
         if (ok && stacking > bestStacking) {
@@ -114,7 +132,7 @@ int entryChild(const tasks::TasksModel &tasksModel, int index, int childCount)
             best = i;
         }
     }
-    return best >= 0 ? best : 0;
+    return best >= 0 ? best : children.constFirst();
 }
 
 } // namespace
@@ -161,7 +179,7 @@ void DockActions::activateOrMinimize(int index)
     }
 
     if (activeChild < 0) {
-        const int target = entryChild(tasksModel, idx.row(), childCount);
+        const int target = entryChild(tasksModel, idx.row(), openChildren(*m_model, idx.row(), childCount));
         if (target < 0 || target >= childCount) {
             return;
         }
@@ -219,11 +237,14 @@ void DockActions::cycleWindows(int index, bool forward)
     // Cycle to next/previous child. Entering a group whose windows are all
     // inactive lands on the window the user left, in either wheel direction;
     // only moves within the group follow the direction.
+    const QList<int> children = openChildren(*m_model, idx.row(), childCount);
     int target;
     if (activeChild < 0) {
-        target = entryChild(tasksModel, idx.row(), childCount);
+        target = entryChild(tasksModel, idx.row(), children);
     } else {
-        target = forward ? (activeChild + 1) % childCount : (activeChild - 1 + childCount) % childCount;
+        const auto count = children.size();
+        const auto active = children.indexOf(activeChild);
+        target = children.at((active + (forward ? 1 : count - 1)) % count);
     }
 
     const QModelIndex targetIdx = tasksModel.makeModelIndex(idx.row(), target);

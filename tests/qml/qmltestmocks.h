@@ -47,6 +47,8 @@ public:
         LauncherUrlWithoutIcon,
         IconName,
         IsOnCurrentDesktop,
+        VirtualDesktops,
+        IsOnAllVirtualDesktops,
         ChatUnreadState,
         ChatMentionCount,
     };

@@ -64,6 +64,8 @@ void DockShell::initialize(DockPlatform::Edge edge, DockPlatform::VisibilityMode
     setEngineSingleton(engine, "PreviewController", m_previewController.get());
     setEngineSingleton(engine, "AppMenu", m_appMenu.get());
 
+    engine->addImageProvider(QStringLiteral("window"), new WindowPictureProvider(m_model->minimizedWindows()));
+
     // Initialize dock view (creates DockVisibility, registers it, loads QML, shows window)
     m_view->initialize(m_model->tasksModel(), m_model->virtualDesktopInfo(), m_model->activityInfo(), edge, visibilityMode);
 

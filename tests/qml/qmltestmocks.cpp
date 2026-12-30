@@ -27,6 +27,7 @@ constexpr int IsBackgroundRole = Qt::UserRole + 0x1100;
 constexpr int ExtraKindRole = Qt::UserRole + 0x1001;
 constexpr int FaceRole = Qt::UserRole + 0x1002;
 constexpr int CanReorderRole = Qt::UserRole + 0x1003;
+constexpr int PictureRole = Qt::UserRole + 0x1030;
 }
 
 MockTasksModel::MockTasksModel(QObject *parent)
@@ -37,6 +38,10 @@ MockTasksModel::MockTasksModel(QObject *parent)
     m_roleNames.insert(ExtraKindRole, QByteArrayLiteral("ExtraKind"));
     m_roleNames.insert(FaceRole, QByteArrayLiteral("Face"));
     m_roleNames.insert(CanReorderRole, QByteArrayLiteral("CanReorder"));
+    m_roleNames.insert(PictureRole, QByteArrayLiteral("Picture"));
+    m_roleNames.insert(PictureRole + 1, QByteArrayLiteral("AppIcon"));
+    m_roleNames.insert(PictureRole + 2, QByteArrayLiteral("Aspect"));
+    m_roleNames.insert(PictureRole + 3, QByteArrayLiteral("Leaving"));
     const QMetaEnum roles = QMetaEnum::fromType<MockAbstractTasksModel::AdditionalRoles>();
     for (int i = 0; i < roles.keyCount(); ++i) {
         m_roleNames.insert(roles.value(i), QByteArray(roles.key(i)));

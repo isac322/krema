@@ -266,8 +266,10 @@ DockModel::DockModel(QObject *parent)
     , m_tasksModel(createTasksModel())
     , m_media(new AppMedia(m_tasksModel, this))
     , m_background(new BackgroundApps(m_media, this))
+    , m_minimized(new MinimizedWindows(this))
     , m_items(new DockItemsModel(m_tasksModel, m_background, m_trash, this))
 {
+    m_items->addSource(m_minimized);
     if (!m_tasksModel) {
         return;
     }
@@ -279,6 +281,12 @@ DockModel::DockModel(QObject *parent)
     m_recent = new RecentApps(m_tasksModel, m_background, this);
     m_items->setPlacedSource(m_recent);
 
+    connect(m_items, &QAbstractItemModel::rowsInserted, this, &DockModel::updateNextTile);
+    connect(m_items, &QAbstractItemModel::rowsRemoved, this, &DockModel::updateNextTile);
+    connect(m_items, &QAbstractItemModel::modelReset, this, &DockModel::updateNextTile);
+    connect(m_items, &DockItemsModel::trashIndexChanged, this, &DockModel::updateNextTile);
+    connect(m_minimized, &MinimizedWindows::hasRoomChanged, this, &DockModel::updateNextTile);
+
     // Plasma's primary output can change independently of Qt's primary screen.
     connect(krema::OutputOrderMonitor::instance(), &krema::OutputOrderMonitor::primaryOutputChanged, this, [this] {
         if (auto *screen = krema::OutputOrderMonitor::instance()->primaryScreen()) {
@@ -289,11 +297,16 @@ DockModel::DockModel(QObject *parent)
     // Track desktop/activity changes so the model stays up to date.
     tasks::connectNotify(m_virtualDesktopInfo, "currentDesktop", this, [this]() {
         tasks().setProperty("virtualDesktop", m_virtualDesktopInfo->property("currentDesktop"));
+        if (m_minimized->isEnabled()) {
+            tasks::TasksModel(m_minimized->windows()).setProperty("virtualDesktop", currentDesktop());
+        }
         Q_EMIT currentDesktopChanged();
     });
     tasks::connectNotify(m_activityInfo, "currentActivity", this, [this]() {
         tasks().setProperty("activity", m_activityInfo->property("currentActivity"));
+        m_minimized->setCurrentActivity(m_activityInfo->property("currentActivity").toString());
     });
+    m_minimized->setCurrentActivity(m_activityInfo->property("currentActivity").toString());
 
     const auto bumpChatStateRevision = [this]() {
         ++m_chatStateRevision;
@@ -374,6 +387,50 @@ BackgroundApps *DockModel::backgroundApps() const
 RecentApps *DockModel::recentApps() const
 {
     return m_recent;
+}
+
+MinimizedWindows *DockModel::minimizedWindows() const
+{
+    return m_minimized;
+}
+
+void DockModel::setMinimizedWindowsShown(bool shown)
+{
+    if (!m_tasksModel || shown == m_minimized->isEnabled()) {
+        return;
+    }
+    if (!shown) {
+        QAbstractItemModel *windows = m_minimized->windows();
+        m_minimized->setWindows(nullptr);
+        delete windows;
+        return;
+    }
+    // Those the dock has an icon for, but each on a row of its own.
+    m_minimized->setWindows(tasks::Backend::instance().createTasksModel("groupMode: TasksModel.GroupDisabled\n",
+                                                                        {
+                                                                            {QStringLiteral("virtualDesktop"), currentDesktop()},
+                                                                            {QStringLiteral("filterByVirtualDesktop"), m_virtualDesktopMode == 2},
+                                                                            {QStringLiteral("filterByScreen"), false},
+                                                                            {QStringLiteral("filterByActivity"), false},
+                                                                            {QStringLiteral("filterHidden"), false},
+                                                                        },
+                                                                        m_minimized));
+}
+
+int DockModel::nextTileIndex() const
+{
+    return m_nextTileIndex;
+}
+
+void DockModel::updateNextTile()
+{
+    const int tiles = m_minimized->rowCount();
+    m_minimized->setOtherItems(m_items->rowCount() - tiles);
+    const int next = m_minimized->hasRoom() ? m_items->extraItemRow(m_minimized, tiles) : -1;
+    if (m_nextTileIndex != next) {
+        m_nextTileIndex = next;
+        Q_EMIT nextTileIndexChanged();
+    }
 }
 
 DockModel::Extra DockModel::extraAt(int index) const
@@ -1275,20 +1332,23 @@ QString DockModel::iconName(int index) const
     if (const Extra extra = extraAt(index)) {
         return extra.source->iconName(extra.row);
     }
-    const auto taskModel = tasks();
-    const QModelIndex idx = taskModelIndex(index);
-    if (!idx.isValid()) {
+    return taskIconName(taskModelIndex(index));
+}
+
+QString taskIconName(const QModelIndex &task)
+{
+    if (!task.isValid()) {
         return {};
     }
 
-    const QIcon icon = idx.data(Qt::DecorationRole).value<QIcon>();
+    const QIcon icon = task.data(Qt::DecorationRole).value<QIcon>();
     QString name = icon.name();
 
     // A nameless, non-null DecorationRole is authoritative artwork. Give it
     // an opaque task/content key so it outranks an unrelated AppId fallback,
     // remains stable when rows move, and changes when the artwork changes.
     if (name.isEmpty() && !icon.isNull()) {
-        name = rawIconKey(idx, appId(index), icon);
+        name = rawIconKey(task, task.data(tasks::roles().AppId).toString(), icon);
         TaskIconProvider::registerRawIcon(name, icon);
         return name;
     }
@@ -1298,7 +1358,7 @@ QString DockModel::iconName(int index) const
     // usable placeholder when no fallback exists.
     static const QSet<QString> genericPlaceholderIconNames{QStringLiteral("wayland"), QStringLiteral("unknown")};
     if (genericPlaceholderIconNames.contains(name)) {
-        const QString app = appId(index);
+        const QString app = task.data(tasks::roles().AppId).toString();
         if (!app.isEmpty() && !QIcon::fromTheme(app).isNull()) {
             return app;
         }
@@ -1308,7 +1368,7 @@ QString DockModel::iconName(int index) const
     // AppId is the service desktop-entry or executable identity, not a
     // promise that the raw Wayland app_id is a theme icon name.
     if (name.isEmpty() || QIcon::fromTheme(name).isNull()) {
-        const QString app = appId(index);
+        const QString app = task.data(tasks::roles().AppId).toString();
         if (!app.isEmpty() && !QIcon::fromTheme(app).isNull()) {
             return app;
         }
@@ -1423,7 +1483,58 @@ void DockModel::publishDelegateGeometry(int index, QObject *delegate)
         return;
     }
 
-    taskModel.requestPublishDelegateGeometry(idx, QRect{}, delegate);
+    if (m_minimized->rowCount() == 0) {
+        taskModel.requestPublishDelegateGeometry(idx, QRect{}, delegate);
+        return;
+    }
+    for (const QModelIndex &window : windowsWithoutTile(idx)) {
+        taskModel.requestPublishDelegateGeometry(window, QRect{}, delegate);
+    }
+}
+
+QModelIndexList DockModel::windowsWithoutTile(const QModelIndex &task) const
+{
+    QModelIndexList windows;
+    if (const int children = tasks().rowCount(task); children > 0) {
+        windows.reserve(children);
+        for (int child = 0; child < children; ++child) {
+            windows.append(tasks().index(child, 0, task));
+        }
+    } else if (task.data(tasks::roles().IsWindow).toBool()) {
+        windows.append(task);
+    }
+    windows.removeIf([this](const QModelIndex &window) {
+        return m_minimized->hasPlace(MinimizedWindows::windowId(window));
+    });
+    return windows;
+}
+
+void DockModel::publishTileGeometry(int index, QQuickItem *target, const QRectF &icon)
+{
+    if (!target || icon.isEmpty()) {
+        return;
+    }
+    const auto publish = [this, target, &icon](const tasks::TasksModel &model, const QModelIndex &window) {
+        const qreal aspect = MinimizedWindows::aspectOf(window);
+        const QRectF frame = MinimizedWindows::frame(icon, aspect);
+        target->setPosition(frame.topLeft());
+        target->setSize(frame.size());
+        model.requestPublishDelegateGeometry(window, QRect{}, target);
+        m_minimized->setPublished(MinimizedWindows::windowId(window), aspect);
+    };
+    if (const Extra extra = extraAt(index)) {
+        if (extra.source == m_minimized) {
+            if (const QModelIndex window = m_minimized->windowIndex(m_minimized->key(extra.row)); window.isValid()) {
+                publish(tasks::TasksModel(m_minimized->windows()), window);
+            }
+        }
+        return;
+    }
+    if (const QModelIndex task = taskModelIndex(index); task.isValid()) {
+        for (const QModelIndex &window : windowsWithoutTile(task)) {
+            publish(tasks(), window);
+        }
+    }
 }
 
 QString DockModel::appName(int index) const
@@ -1532,6 +1643,9 @@ void DockModel::setVirtualDesktopMode(int mode)
         m_recent->setAllTasks(m_allTasksModel);
     }
     tasks().setProperty("filterByVirtualDesktop", filtered);
+    if (m_minimized->isEnabled()) {
+        tasks::TasksModel(m_minimized->windows()).setProperty("filterByVirtualDesktop", filtered);
+    }
     if (!filtered && m_allTasksModel) {
         m_media->setAllTasks(nullptr);
         m_recent->setAllTasks(nullptr);
@@ -1547,14 +1661,14 @@ QVariant DockModel::currentDesktop() const
 
 bool DockModel::isOnCurrentDesktop(int index) const
 {
-    const auto taskModel = tasks();
-    const QModelIndex idx = taskModelIndex(index);
+    const bool isTile = extraAt(index).source == m_minimized;
+    const QModelIndex idx = isTile ? m_items->index(index, 0) : taskModelIndex(index);
     if (!idx.isValid()) {
         return true;
     }
 
     // Launchers (no window) are always considered "on current desktop"
-    if (!idx.data(tasks::roles().IsWindow).toBool()) {
+    if (!isTile && !idx.data(tasks::roles().IsWindow).toBool()) {
         return true;
     }
 

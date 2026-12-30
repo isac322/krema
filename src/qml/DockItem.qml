@@ -37,7 +37,7 @@ DockCell {
         if (DockModel.isPinned(index)) parts.push(i18nc("@info state of an app in the dock", "Pinned"))
         if (isRecent) parts.push(i18nc("@info state of an app in the dock", "Recently closed"))
         if (model.IsActive) parts.push(i18nc("@info state of an app in the dock", "Active"))
-        if (model.IsMinimized) parts.push(i18nc("@info state of an app in the dock", "Minimized"))
+        if (model.IsMinimized || extraKind === "window") parts.push(i18nc("@info state of an app in the dock", "Minimized"))
         // A lone window is announced only where the dock shows its count.
         if (_windowCount > (_countsWindows ? 0 : 1))
             parts.push(i18np("%1 window", "%1 windows", _windowCount))
@@ -63,6 +63,9 @@ DockCell {
     property bool isKeyboardFocused: false
 
     Accessible.role: Accessible.Button
+    // Only the empty place of a window that is open again.
+    readonly property bool leaving: model.Leaving ?? false
+    Accessible.ignored: leaving
     Accessible.name: displayName
     Accessible.description: accessibleDescription
     Accessible.focusable: true
@@ -364,7 +367,7 @@ DockCell {
     //   - maxLaunchTimer fires (30s absolute safety net)
 
     readonly property bool _isWindow: model.IsWindow ?? false
-    readonly property bool _canPublishDelegateGeometry: model.IsWindow || model.IsGroupParent || false
+    readonly property bool _canPublishDelegateGeometry: model.IsWindow || model.IsGroupParent || extraKind === "window"
     readonly property bool _isStartup: model.IsStartup ?? false
     readonly property bool _isActive: model.IsActive ?? false
     readonly property int _childCount: model.ChildCount || 0
@@ -373,9 +376,9 @@ DockCell {
     readonly property int _windowCount: _isWindow ? (_childCount || 1) : _childCount
     readonly property bool _countsWindows: Decorations.windows.shown && Decorations.windows.style === Decoration.Number
     // Virtual desktop opacity: mode 1 (DimOtherDesktops) dims icons on other desktops
-    // DockModel.currentDesktop is a reactive dependency — triggers re-evaluation on desktop switch
+    // Reactive dependencies: the current desktop, and those of the window.
     readonly property bool _isOnCurrentDesktop: {
-        let _dep = DockModel.currentDesktop
+        const inputs = [DockModel.currentDesktop, model.VirtualDesktops, model.IsOnAllVirtualDesktops]
         return DockModel.isOnCurrentDesktop(index)
 
     }
@@ -389,6 +392,11 @@ DockCell {
     // delegates replace the default with a nonvisual rest-slot proxy; keeping
     // the self default makes isolated DockItem fixtures representative.
     property Item delegateGeometryTarget: dockItem
+    // Icon square of the place minimized windows of this item go to, when they
+    // have items of their own; empty otherwise. In coordinates of the parent
+    // of tileTarget, the item to publish it with.
+    property rect tileSlot
+    property Item tileTarget: null
     // Publish only the stable layout slot, never the transient zoom transform.
     // Deferring lets the Flow finish placing this delegate before libtaskmanager
     // extracts its geometry from the QQuickItem.
@@ -396,7 +404,10 @@ DockCell {
         if (!_delegateGeometryReady || !_canPublishDelegateGeometry || !delegateGeometryTarget
                 || delegateGeometryTarget.width <= 0 || delegateGeometryTarget.height <= 0)
             return
-        DockModel.publishDelegateGeometry(index, delegateGeometryTarget)
+        if (tileTarget && tileSlot.width > 0)
+            DockModel.publishTileGeometry(index, tileTarget, tileSlot)
+        else
+            DockModel.publishDelegateGeometry(index, delegateGeometryTarget)
     }
 
     function scheduleDelegateGeometryPublication() {
@@ -554,7 +565,7 @@ DockCell {
 
     shadowedIcon: iconImage
     // Without a shadow these must not follow the animations.
-    shadowOpacity: shadowLayer ? opacity * iconImage.opacity : 1
+    shadowOpacity: shadowLayer ? opacity * iconImage.opacity * iconImage.solidity : 1
     iconShiftX: shadowLayer ? bounceTranslate.x + attentionBounceT.x : 0
     iconShiftY: shadowLayer ? bounceTranslate.y + attentionBounceT.y : 0
     iconSwell: shadowLayer ? attentionScaleT.xScale : 1
@@ -645,7 +656,8 @@ DockCell {
 
         // Highlight for active window (× blink for type 6)
         opacity: dockItem.opaqueWhenLarge(stateOpacity) * dockItem._blinkOpacity
-        property real stateOpacity: dockItem.model.IsActive ? DockSettings.iconOpacityActive
+        property real stateOpacity: dockItem.extraKind === "window" ? 1
+            : dockItem.model.IsActive ? DockSettings.iconOpacityActive
             : dockItem.model.IsMinimized ? DockSettings.iconOpacityMinimized
             : DockSettings.iconOpacityInactive
         Behavior on stateOpacity {

@@ -66,6 +66,11 @@ public:
 
     /// Click or Enter. True when it launched an application, which the item then shows.
     virtual bool open(int row) = 0;
+    /// Add everything that the context menu of the item offers. Only asked of
+    /// an item without a launcher; the user's MenuLayout is for applications.
+    virtual void addActions([[maybe_unused]] QMenu *menu, [[maybe_unused]] int row)
+    {
+    }
     /// Add the item's own @p entry of MenuLayout to its context menu. Rows change
     /// while the menu is open: its actions must keep the key, never @p row.
     virtual void addAction([[maybe_unused]] QMenu *menu, [[maybe_unused]] int row, [[maybe_unused]] const QString &entry)

@@ -15,7 +15,10 @@
 #include "../isolatedsession.h"
 #include "../waitlimit.h"
 
+#include "config/menulayout.h"
+#include "krema.h"
 #include "models/dockactions.h"
+#include "models/dockcontextmenu.h"
 #include "models/dockmodel.h"
 #include "models/windowactions.h"
 
@@ -1015,6 +1018,154 @@ TEST_CASE("Active grouped-window clicks minimize only the current child", "[grou
     INFO("after minimizing the active child:\n" << describeTasks());
     REQUIRE(windowIndex(kWindowB).isValid());
     CHECK(windowIndex(kWindowB).data(krema::tasks::roles().IsMinimized).toBool() == otherMinimized);
+}
+
+TEST_CASE("A minimized window with its own item is left out of the group's clicks", "[grouped-activation]")
+{
+    REQUIRE(noStaleTestWindows());
+    model().setMinimizedWindowsShown(true);
+    const auto switchOff = qScopeGuard([] {
+        model().setMinimizedWindowsShown(false);
+    });
+    QProcess group;
+    const auto stopGroup = startChild(group, QStringLiteral("--child"));
+    REQUIRE(group.waitForStarted(kTimeoutMs));
+    REQUIRE(QTest::qWaitFor(
+        [] {
+            return groupRow() >= 0 && !activeGroupWindow().isEmpty();
+        },
+        kTimeoutMs));
+    const auto minimized = [](const QString &title) {
+        return windowIndex(title).data(krema::tasks::roles().IsMinimized).toBool();
+    };
+    const auto *items = model().minimizedWindows();
+    krema::DockActions actions(&model());
+
+    model().tasks().requestToggleMinimized(windowIndex(kWindowB));
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            return minimized(kWindowB) && items->rowCount() == 1 && activeGroupWindow() == kWindowA;
+        },
+        kTimeoutMs));
+    for (int click = 0; click < 3; ++click) {
+        actions.activate(groupRow());
+        QTest::qWait(150);
+        CHECK(activeGroupWindow() == kWindowA);
+        CHECK(minimized(kWindowB));
+    }
+
+    // With all windows minimized the click restores one.
+    model().tasks().requestToggleMinimized(windowIndex(kWindowA));
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            return minimized(kWindowA) && items->rowCount() == 2;
+        },
+        kTimeoutMs));
+    actions.activate(groupRow());
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            return minimized(kWindowA) != minimized(kWindowB) && !activeGroupWindow().isEmpty();
+        },
+        kTimeoutMs));
+}
+
+TEST_CASE("The menu of a minimized window leaves it alone once it is open again", "[grouped-activation]")
+{
+    REQUIRE(noStaleTestWindows());
+    auto *items = model().minimizedWindows();
+    QObject dock;
+    const auto switchOff = qScopeGuard([items, &dock] {
+        items->removeDock(&dock);
+        model().setMinimizedWindowsShown(false);
+    });
+    model().setMinimizedWindowsShown(true);
+    // The pointer is on the dock: places stay.
+    items->setDock(&dock, 9, 64, 0, true);
+    QProcess group;
+    const auto stopGroup = startChild(group, QStringLiteral("--child"));
+    REQUIRE(group.waitForStarted(kTimeoutMs));
+    REQUIRE(QTest::qWaitFor(
+        [] {
+            return groupRow() >= 0 && !activeGroupWindow().isEmpty();
+        },
+        kTimeoutMs));
+    model().tasks().requestToggleMinimized(windowIndex(kWindowB));
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            return items->rowCount() == 1;
+        },
+        kTimeoutMs));
+    const int item = model().items()->rowCount() - 1;
+    REQUIRE(model().extraAt(item).source == items);
+
+    // Open the menu, restore the window by other means, then choose Close.
+    QMenu menu;
+    items->addActions(&menu, 0);
+    REQUIRE(menu.actions().size() == 2);
+    REQUIRE(items->open(0) == false);
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            return !windowIndex(kWindowB).data(krema::tasks::roles().IsMinimized).toBool() && !items->isShown(items->key(0));
+        },
+        kTimeoutMs));
+    REQUIRE(items->rowCount() == 1);
+    menu.actions().constLast()->trigger();
+    QTest::qWait(300);
+    CHECK(windowIndex(kWindowB).isValid());
+
+    // The empty place has the menu of the dock.
+    krema::DockActions actions(&model());
+    KremaSettings settings;
+    krema::DockContextMenu contextMenu(&model(), &actions, nullptr, krema::MenuLayout::of(&settings));
+    contextMenu.showForTask(item);
+    REQUIRE(QTest::qWaitFor(
+        [] {
+            return QApplication::activePopupWidget() != nullptr;
+        },
+        kTimeoutMs));
+    auto *open = qobject_cast<QMenu *>(QApplication::activePopupWidget());
+    REQUIRE(open);
+    CHECK(open->actions().constFirst()->text() == QStringLiteral("Settings..."));
+    open->close();
+}
+
+TEST_CASE("Group clicks skip a minimized window that a full dock has no item for", "[grouped-activation]")
+{
+    REQUIRE(noStaleTestWindows());
+    auto *items = model().minimizedWindows();
+    QObject dock;
+    const auto switchOff = qScopeGuard([items, &dock] {
+        items->removeDock(&dock);
+        model().setMinimizedWindowsShown(false);
+    });
+    model().setMinimizedWindowsShown(true);
+    items->setDock(&dock, 0, 64, 0, false);
+    QProcess group;
+    const auto stopGroup = startChild(group, QStringLiteral("--child"));
+    REQUIRE(group.waitForStarted(kTimeoutMs));
+    REQUIRE(QTest::qWaitFor(
+        [] {
+            return groupRow() >= 0 && !activeGroupWindow().isEmpty();
+        },
+        kTimeoutMs));
+    const auto minimized = [](const QString &title) {
+        return windowIndex(title).data(krema::tasks::roles().IsMinimized).toBool();
+    };
+    krema::DockActions actions(&model());
+
+    model().tasks().requestToggleMinimized(windowIndex(kWindowB));
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            return minimized(kWindowB) && activeGroupWindow() == kWindowA;
+        },
+        kTimeoutMs));
+    for (int click = 0; click < 3; ++click) {
+        actions.activate(groupRow());
+        QTest::qWait(150);
+        CHECK(activeGroupWindow() == kWindowA);
+        CHECK(minimized(kWindowB));
+    }
+    CHECK(items->rowCount() == 0);
 }
 
 TEST_CASE(

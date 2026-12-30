@@ -11,6 +11,8 @@
         <file>DockIcon.qml</file>
         <file>IconShadow.qml</file>
         <file>DragGhost.qml</file>
+        <file>WindowTile.qml</file>
+        <file>WindowTiles.qml</file>
         <file>PanelBackground.qml</file>
         <file>ZoomAnimationProfile.qml</file>
         <file>SettingsDialog.qml</file>
@@ -52,6 +54,7 @@
         <file>settings/StagePill.qml</file>
         <file>settings/StageButton.qml</file>
         <file>settings/ItemsStage.qml</file>
+        <file>settings/WindowSample.qml</file>
         <file>settings/SettingsGroup.qml</file>
         <file>settings/SettingRow.qml</file>
         <file>settings/SwitchRow.qml</file>

@@ -594,13 +594,28 @@ int DockView::clearLength() const
     return length - 2 * (isVertical() ? std::max(reserved.top(), reserved.bottom()) : std::max(reserved.left(), reserved.right()));
 }
 
+int DockView::fitLength() const
+{
+    return m_fitLength;
+}
+
 int DockView::fittedIconSize() const
 {
-    const int wanted = wantedIconSize();
-    if (!m_settings->shrinkToFit() || m_rowSlots == 0) {
-        return wanted;
+    return iconSizeFor(m_rowSlots, m_rowSpacing, m_rowDividers, m_rowEndPadding);
+}
+
+int DockView::iconSizeFor(int slots, int spacing, const QList<int> &dividers, int endPadding) const
+{
+    if (!m_settings->shrinkToFit() || slots == 0) {
+        return wantedIconSize();
     }
-    return krema::fittingIconSize(wanted, m_rowSlots, m_rowSpacing, m_rowDividers, m_rowEndPadding, clearLength());
+    return krema::fittingIconSize(wantedIconSize(), slots, spacing, dividers, endPadding, clearLength());
+}
+
+int DockView::rowCapacity(int spacing, const QList<int> &dividers, int endPadding) const
+{
+    const int smallest = m_settings->shrinkToFit() ? std::min(krema::smallestFittedIcon, wantedIconSize()) : wantedIconSize();
+    return krema::fittingSlots(smallest, spacing, dividers, endPadding, clearLength());
 }
 
 bool DockView::ignoresPanels() const
@@ -631,6 +646,10 @@ void DockView::fitIcons()
         m_iconSize = size;
         updateSize();
         Q_EMIT iconSizeChanged();
+    }
+    if (const int length = clearLength(); m_fitLength != length) {
+        m_fitLength = length;
+        Q_EMIT fitLengthChanged();
     }
 }
 

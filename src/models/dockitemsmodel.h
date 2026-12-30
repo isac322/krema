@@ -88,6 +88,9 @@ public:
     /// rows of the sources.
     [[nodiscard]] int itemRow(int other) const;
 
+    /// Row of the item at @p row of @p source, also of one yet to come.
+    [[nodiscard]] int extraItemRow(const QAbstractItemModel *source, int row) const;
+
 Q_SIGNALS:
     void trashIndexChanged();
 
@@ -117,8 +120,6 @@ private:
     void insertPlaced(Placed item, int to);
     /// Rows of all sources together.
     [[nodiscard]] int extraCount() const;
-    /// Row of the item at @p row of @p source, also of one yet to come.
-    [[nodiscard]] int extraItemRow(const QAbstractItemModel *source, int row) const;
     [[nodiscard]] int extraBaseRow(const QAbstractItemModel *source, int row) const;
     /// Place of @p item among the items without Trash, or -1 for Trash and invalid rows.
     [[nodiscard]] int otherRow(int item) const;

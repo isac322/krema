@@ -145,7 +145,7 @@ Item {
     // out of its slot is what the user sees there.
     function _hitEntryItem(entry) {
         const item = _entryItem(entry)
-        return item && item === appMenuButton && item.appearing ? null : item
+        return !item || item.leaving || (item === appMenuButton && item.appearing) ? null : item
     }
     function _setHoveredEntry(entry) {
         _selectionLost = false
@@ -302,6 +302,120 @@ Item {
         target: DockVisibility
         function onDockVisibleChanged() {
             root.scheduleDelegateGeometryRefresh()
+        }
+    }
+
+    // --- Minimized windows with an item of their own ---
+    // The item appears when its window is minimized, but the compositor's
+    // animation starts at once. So every open window has the place its item
+    // will get as its target beforehand, wherever the dock is now: both this
+    // and the items' own places are where the layout comes to rest.
+    readonly property rect _nextTileSlot: DockModel.nextTileIndex < 0 ? Qt.rect(0, 0, 0, 0)
+        : _iconSlot(DockModel.nextTileIndex, dockRepeater.count + 1, _shiftFor(dockRepeater.count + 1))
+    on_NextTileSlotChanged: tileTargetTimer.restart()
+
+    // Rows and places stay put under the pointer, and under dragged files, for
+    // which the compositor reports no pointer.
+    readonly property bool _itemsHeld: ((_pointerOnDock || _menuHeld) && !keyboardNavigating) || externalDropArea.containsDrag
+    on_ItemsHeldChanged: if (!_itemsHeld) _heldShift = 0
+    /// How far the held dock is off centre, once it has come to rest.
+    property real _heldShift: 0
+    // The dividers once a minimized window has an item, which is at the end.
+    readonly property var _tileMargins: (taskZoneBoundary < 0 ? [] : [_launchersMargin])
+        .concat(DockSettings.separateRest && dockRepeater.count > _restCount ? [_restMargin] : [])
+    /// Icon size in a dock of @p count items, minimized windows among them.
+    function _sizeFor(count) {
+        // The answer depends on these as well.
+        const inputs = [DockView.fitLength, DockSettings.shrinkToFit, DockView.wantedIconSize, _iconSize]
+        return DockView.iconSizeFor(count + (appMenuButton ? 1 : 0), DockSettings.iconSpacing, _tileMargins, _endPadding)
+    }
+    function _dividerGap(size, margin) {
+        return Dividers.space(size, margin) - DockSettings.iconSpacing
+    }
+    /// What the last of @p count items, a minimized window, adds to the length
+    /// of the row: as the first item at the end it brings the divider.
+    function _growthFor(count, size) {
+        const othersAtEnd = _restCount + count - dockRepeater.count - 1 + (appMenuButton && !_appMenuLeads ? 1 : 0)
+        const divides = DockSettings.separateRest && dockRepeater.count > _restCount && othersAtEnd <= 0
+        return size + DockSettings.iconSpacing + (divides ? _dividerGap(size, _restMargin) : 0)
+    }
+    /// How far off centre a held dock of @p count items is, the last of them new.
+    function _shiftFor(count) {
+        const size = _sizeFor(count)
+        // A dock that shrinks to fit moves its items anyway.
+        if (!_itemsHeld || size < _sizeFor(1)) return 0
+        const pitch = size + DockSettings.iconSpacing
+        const extent = DockView.isVertical ? root.height : root.width
+        const length = (count + (appMenuButton ? 1 : 0)) * pitch + _endPadding * 2
+            + _tileMargins.reduce((sum, margin) => sum + _dividerGap(size, margin), 0)
+        return Math.max(0, Math.min(_heldShift + _growthFor(count, size) / 2, (extent - length) / 2))
+    }
+    function _makeRoomFor(index) {
+        _heldShift = _shiftFor(dockRepeater.count)
+        // The Flow does not animate while the dock is zoomed.
+        if (!dockPanel.mouseInside) return
+        arrivalAnimation.from = _growthFor(dockRepeater.count, _iconSize)
+        arrivalAnimation.restart()
+        for (let i = index + 1; i < dockRepeater.count; ++i)
+            dockRepeater.itemAt(i)?.settleFrom(-_slotPitch)
+    }
+
+    /// Icon square of item @p index in a dock of @p count items that is
+    /// @p shift off centre, at rest, in root coordinates.
+    function _iconSlot(index, count, shift) {
+        const size = _sizeFor(count)
+        const pitch = size + DockSettings.iconSpacing
+        // The items at the end begin at the same place without the next one.
+        const restStart = DockSettings.separateRest && dockRepeater.count > _restCount ? dockRepeater.count - _restCount : -1
+        const launchersGap = taskZoneBoundary < 0 ? 0 : _dividerGap(size, _launchersMargin)
+        const restGap = restStart < 0 ? 0 : _dividerGap(size, _restMargin)
+        const extent = DockView.isVertical ? root.height : root.width
+        const content = (count + (appMenuButton ? 1 : 0)) * pitch - DockSettings.iconSpacing + launchersGap + restGap
+        const along = (extent - content) / 2 + shift + (index + _leadingSlots) * pitch
+            + (index >= taskZoneBoundary ? launchersGap : 0) + (index >= restStart ? restGap : 0)
+        // Indicators stand at the screen edge, and smaller icons beside them.
+        const indicators = 4 + Kirigami.Units.smallSpacing
+        const smaller = _iconSize - size
+        return DockView.isVertical
+            ? Qt.rect(dockPanel.restX + dockRow.x + (DockView.edge === 2 ? indicators : smaller), along, size, size)
+            : Qt.rect(along, dockPanel.restY + dockRow.y + (DockView.edge === 0 ? indicators : smaller), size, size)
+    }
+
+    Item {
+        id: tileTargetItem
+        visible: false
+    }
+
+    // After the row change that moved the place is through.
+    Timer {
+        id: tileTargetTimer
+        interval: 0
+        onTriggered: {
+            for (let i = 0; i < dockRepeater.count; ++i)
+                dockRepeater.itemAt(i)?.publishDelegateGeometry()
+        }
+    }
+
+    Connections {
+        target: DockModel.minimizedWindows
+        function onTargetsOutdated() {
+            root.scheduleDelegateGeometryRefresh()
+        }
+        function onEnabledChanged() {
+            root.scheduleDelegateGeometryRefresh()
+        }
+    }
+
+    Loader {
+        active: DockModel.minimizedWindows.enabled
+        sourceComponent: WindowTiles {
+            // Counted with the smallest icons if the dock may shrink.
+            capacity: {
+                const inputs = [DockView.fitLength, DockSettings.shrinkToFit, root._iconSize]
+                return DockView.rowCapacity(DockSettings.iconSpacing, root._tileMargins, root._endPadding) - (root.appMenuButton ? 1 : 0)
+            }
+            iconSize: root._iconSize * root._maxZoomFactor
+            held: root._itemsHeld
         }
     }
 
@@ -1145,7 +1259,7 @@ Item {
             const item = _entryItem(i)
             if (!item) continue
             const scale = item.currentScale
-            if (scale <= panelScale && item.drawnReach <= 0) {
+            if (item.leaving || (scale <= panelScale && item.drawnReach <= 0)) {
                 previousSpan = null
                 continue
             }
@@ -1789,8 +1903,8 @@ Item {
             }
             return 0
         }
-        readonly property real restX: DockView.isVertical ? restEdgePos : (parent.width - width) / 2
-        readonly property real restY: DockView.isVertical ? (parent.height - height) / 2 : restEdgePos
+        readonly property real restX: DockView.isVertical ? restEdgePos : (parent.width - width) / 2 + heldShift
+        readonly property real restY: DockView.isVertical ? (parent.height - height) / 2 + heldShift : restEdgePos
 
         // Position: center on the non-edge axis, slide on the edge axis
         x: DockView.isVertical ? _panelEdgePos : restX
@@ -1841,7 +1955,7 @@ Item {
             readonly property real leadingGrowth: (dockPanel.zoomLayout.leadingGrowth ?? 0)
                 - dockPanel.closedGap / 2
             readonly property real trailingGrowth: (dockPanel.zoomLayout.trailingGrowth ?? 0)
-                - dockPanel.closedGap / 2
+                - dockPanel.closedGap / 2 - dockPanel.arrivalGap
 
             // Device pixels per logical pixel on each axis. The buffer has a
             // whole number of pixels and the scene is stretched over it, so on
@@ -2010,6 +2124,30 @@ Item {
                     : zoomProfile.zoomOutEasingType
             }
         }
+        // What the panel has yet to grow for a minimized window that came
+        // while the dock is zoomed: the zoom layout has room for it at once.
+        property real arrivalGap: 0
+        NumberAnimation {
+            id: arrivalAnimation
+            target: dockPanel
+            property: "arrivalGap"
+            to: 0
+            duration: Kirigami.Units.longDuration
+            easing.type: Easing.OutCubic
+        }
+        onArrivalGapChanged: reportPanelRect()
+        // The other half of it: the dock is off centre until the pointer has
+        // left, so that the items stay where they are.
+        property real heldShift: root._heldShift
+        // Together with the panel's size.
+        Behavior on heldShift {
+            enabled: dockPanel.animationsReady && !root._dropping
+            NumberAnimation {
+                duration: Kirigami.Units.longDuration
+                easing.type: Easing.InOutQuad
+            }
+        }
+
         // How much shorter the panel is while the dragged icon is off the dock.
         readonly property real _extent: DockView.isVertical ? height : width
         property real closedGap: root._dragOutside
@@ -2250,8 +2388,10 @@ Item {
                 property int layoutRevision: 0
                 function relaidOut() { layoutRevision++ }
                 onCountChanged: root.scheduleDelegateGeometryRefresh()
-                onItemAdded: {
+                onItemAdded: (index, item) => {
                     layoutRevision++
+                    // The Flow does not animate while the dock is zoomed.
+                    if (item.extraKind === "window") root._makeRoomFor(index)
                     Qt.callLater(root._updateAnimationReach)
                     root.scheduleDelegateGeometryRefresh()
                 }
@@ -2287,6 +2427,14 @@ Item {
                     }
 
                     delegateGeometryTarget: delegateGeometryProxy
+                    tileTarget: tileTargetItem
+                    tileSlot: extraKind === "window" ? root._iconSlot(index, dockRepeater.count, root._heldShift) : root._nextTileSlot
+                    // An empty place has no name.
+                    onDisplayNameChanged: {
+                        if (extraKind !== "window" || root.hoveredIndex !== index) return
+                        if (displayName.length === 0) tooltipItem.show = false
+                        root.hoveredName = displayName
+                    }
                     z: root._stackingOrder(taskDelegate, root.hoveredIndex === index || dropScale > 1)
                     isKeyboardFocused: root.keyboardNavigating && root.hoveredIndex === index
                     iconSize: root._iconSize
@@ -2302,6 +2450,11 @@ Item {
                     itemCenterX: DockView.isVertical
                         ? root._primaryRestSlotStart(taskDelegate) + height / 2
                         : root._primaryRestSlotStart(taskDelegate) + width / 2
+                    // An empty place takes no input, also under a resting pointer.
+                    onLeavingChanged: {
+                        dockPanel.reportPanelRect()
+                        dockPanel.scheduleHoverUpdate()
+                    }
                     onCurrentOffsetChanged: dockPanel.scheduleHoverUpdate()
                     onCurrentScaleChanged: dockPanel.scheduleHoverUpdate()
                     onAnimationReachChanged: Qt.callLater(root._updateAnimationReach)

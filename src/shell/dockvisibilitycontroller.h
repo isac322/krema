@@ -143,6 +143,7 @@ public:
     /// keyboard interactivity is dropped. Pass false when leaving because a
     /// task was just activated (that activation already moves focus).
     Q_INVOKABLE void setKeyboardActive(bool active, bool restoreFocus = true);
+    [[nodiscard]] bool isKeyboardActive() const;
 
     /// Leave the focus where it is when keyboard navigation or a drag ends,
     /// because the dock itself just opened a window.

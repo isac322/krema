@@ -145,7 +145,7 @@ Item {
     // out of its slot is what the user sees there.
     function _hitEntryItem(entry) {
         const item = _entryItem(entry)
-        return item && item === appMenuButton && item.appearing ? null : item
+        return !item || item.leaving || (item === appMenuButton && item.appearing) ? null : item
     }
     function _setHoveredEntry(entry) {
         _selectionLost = false
@@ -346,7 +346,14 @@ Item {
     function _dividerGap(size, margin) {
         return Dividers.space(size, margin) - DockSettings.iconSpacing
     }
-    /// The same for @p count items, one more than now.
+    /// What the last of @p count items, a minimized window, adds to the length
+    /// of the row: as the first item at the end it brings the divider.
+    function _growthFor(count, size) {
+        const othersAtEnd = _restCount + count - dockRepeater.count - 1 + (appMenuButton && !_appMenuLeads ? 1 : 0)
+        const divides = DockSettings.separateRest && dockRepeater.count > _restCount && othersAtEnd <= 0
+        return size + DockSettings.iconSpacing + (divides ? _dividerGap(size, _restMargin) : 0)
+    }
+    /// How far off centre a held dock of @p count items is, the last of them new.
     function _shiftFor(count) {
         const size = _sizeFor(count)
         // A dock that shrinks to fit moves its items anyway.
@@ -355,12 +362,13 @@ Item {
         const extent = DockView.isVertical ? root.height : root.width
         const length = (count + (appMenuButton ? 1 : 0)) * pitch + _endPadding * 2
             + _tileMargins.reduce((sum, margin) => sum + _dividerGap(size, margin), 0)
-        return Math.max(0, Math.min(_heldShift + pitch / 2, (extent - length) / 2))
+        return Math.max(0, Math.min(_heldShift + _growthFor(count, size) / 2, (extent - length) / 2))
     }
     function _makeRoomFor(index) {
         _heldShift = _shiftFor(dockRepeater.count)
         // The Flow does not animate while the dock is zoomed.
         if (!dockPanel.mouseInside) return
+        arrivalAnimation.from = _growthFor(dockRepeater.count, _iconSize)
         arrivalAnimation.restart()
         for (let i = index + 1; i < dockRepeater.count; ++i)
             dockRepeater.itemAt(i)?.settleFrom(-_slotPitch)
@@ -1306,7 +1314,7 @@ Item {
             const item = _entryItem(i)
             if (!item) continue
             const scale = item.currentScale
-            if (scale <= panelScale && item.drawnReach <= 0) {
+            if (item.leaving || (scale <= panelScale && item.drawnReach <= 0)) {
                 previousSpan = null
                 continue
             }
@@ -2182,7 +2190,6 @@ Item {
             id: arrivalAnimation
             target: dockPanel
             property: "arrivalGap"
-            from: root._slotPitch
             to: 0
             duration: Kirigami.Units.longDuration
             easing.type: Easing.OutCubic
@@ -2502,6 +2509,11 @@ Item {
                     itemCenterX: DockView.isVertical
                         ? root._primaryRestSlotStart(taskDelegate) + height / 2
                         : root._primaryRestSlotStart(taskDelegate) + width / 2
+                    // An empty place takes no input, also under a resting pointer.
+                    onLeavingChanged: {
+                        dockPanel.reportPanelRect()
+                        dockPanel.scheduleHoverUpdate()
+                    }
                     onCurrentOffsetChanged: dockPanel.scheduleHoverUpdate()
                     onCurrentScaleChanged: dockPanel.scheduleHoverUpdate()
                     onAnimationReachChanged: Qt.callLater(root._updateAnimationReach)

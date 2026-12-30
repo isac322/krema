@@ -15,6 +15,7 @@
 
 #include <catch2/catch_session.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <QAbstractItemModelTester>
 #include <QApplication>
@@ -361,6 +362,61 @@ TEST_CASE("Windows that must not be seen have no picture", "[minimized-windows]"
 
         f.windows.item(1)->setData(QStringList{u"work"_s}, roles.Activities);
         CHECK_FALSE(pictured(1));
+    }
+}
+
+TEST_CASE("A window that was away shows only what it may now", "[minimized-windows]")
+{
+    Fixture f;
+    QImage red(100, 50, QImage::Format_RGB32);
+    red.fill(Qt::red);
+    const auto pictured = [&f] {
+        return !f.minimized.index(0).data(MinimizedWindows::PictureRole).toString().isEmpty();
+    };
+    f.minimized.setCurrentActivity(u"home"_s);
+    f.windows.item(0)->setData(QStringList{u"home"_s}, krema::tasks::roles().Activities);
+    f.setDock(true); // the pointer keeps the empty place
+    f.set(u"a"_s, true);
+    f.minimized.setPicture(f.minimized.captureSerial(), red);
+    REQUIRE(pictured());
+
+    // Another desktop, where the windows of this one are filtered out.
+    const bool seen = GENERATE(true, false); // whether the dock hears of it in between
+    const auto settle = [seen] {
+        if (seen) {
+            QCoreApplication::processEvents();
+        }
+    };
+    QList<QStandardItem *> window = f.windows.takeRow(0);
+    settle();
+    f.minimized.setCurrentActivity(u"work"_s);
+    f.windows.insertRow(0, window);
+    QCoreApplication::processEvents();
+    CHECK(f.shown() == u"a"_s);
+    CHECK_FALSE(pictured());
+    CHECK(f.minimized.captureWindow().isEmpty());
+
+    window = f.windows.takeRow(0);
+    settle();
+    f.minimized.setCurrentActivity(u"home"_s);
+    f.windows.insertRow(0, window);
+    QCoreApplication::processEvents();
+    CHECK(f.shown() == u"a"_s);
+    CHECK(f.minimized.captureWindow() == u"a"_s);
+}
+
+TEST_CASE("A window tells when it moves to another desktop", "[minimized-windows]")
+{
+    const auto &roles = krema::tasks::roles();
+    Fixture f;
+    f.set(u"a"_s, true);
+    QSignalSpy changed(&f.items, &QAbstractItemModel::dataChanged);
+    for (const int role : {roles.VirtualDesktops, roles.IsOnAllVirtualDesktops}) {
+        changed.clear();
+        f.windows.item(0)->setData(role == roles.VirtualDesktops ? QVariant(QVariantList{u"two"_s}) : QVariant(true), role);
+        REQUIRE(changed.count() == 1);
+        CHECK(changed.first().at(0).toModelIndex().row() == 1);
+        CHECK(changed.first().at(2).value<QList<int>>().contains(role));
     }
 }
 

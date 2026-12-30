@@ -2994,26 +2994,50 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             })
         }
 
-        function test_itemsStayUnderThePointerWhenAWindowIsMinimized() {
+        function test_itemsStayUnderThePointerWhenAWindowIsMinimized_data() {
+            return [
+                { tag: "no divider" },
+                { tag: "it brings the divider", divided: true },
+                { tag: "the divider is there for the app menu", divided: true, button: true },
+                { tag: "the divider is there for a folder", divided: true, folder: true },
+                { tag: "a folder has just brought the divider", divided: true, folder: true, late: true },
+            ]
+        }
+        function test_itemsStayUnderThePointerWhenAWindowIsMinimized(data) {
+            Object.assign(DockSettings, { separateRest: !!data.divided, dividerMargin: 100, appMenuEnabled: !!data.button, appMenuPosition: 1 })
             addTasks(["A", "B"])
-            DockModel.nextTileIndex = 2
-            const dock = makeDock(2)
+            const rest = data.folder ? 1 : 0
+            const place = 2 + rest
+            const addFolder = () => {
+                DockModel.restCount = 1
+                addStack("folder")
+            }
+            if (data.folder && !data.late) addFolder()
+            DockModel.nextTileIndex = place
+            const dock = makeDock(data.late ? 2 : place)
             const its = items(dock)
             const p = hoverItem(its[0])
-            tryCompare(its[0], "currentScale", DockSettings.maxZoomFactor)
+            tryVerify(() => its[0].currentScale > DockSettings.maxZoomFactor - 0.001)
+            if (data.late) {
+                addFolder()
+                tryVerify(() => items(dock).length === 3 && dock.restBoundary === 2)
+                wait(500) // the dock grows around its centre
+                tryVerify(() => its[0].currentScale > DockSettings.maxZoomFactor - 0.001)
+            }
             const centre = () => its[0].mapToItem(dock, its[0].width / 2, 0).x
             const before = centre()
             tryVerify(() => DockModel.tileGeometryRequests.length > 0)
             const aim = dock._nextTileSlot.x
-            DockModel.nextTileIndex = 3
+            DockModel.nextTileIndex = place + 1
+            DockModel.restCount = rest + 1
             addWindowTile("notes")
             for (let i = 0; i < 20; ++i) {
                 fuzzyCompare(centre(), before, 1)
                 wait(20)
             }
             compare(dock.hoveredIndex, 0)
-            tryVerify(() => items(dock).length === 3)
-            fuzzyCompare(items(dock)[2].tileSlot.x, aim, 0.01)
+            tryVerify(() => items(dock).length === place + 1)
+            fuzzyCompare(items(dock)[place].tileSlot.x, aim, 0.01)
             // Centred again without the pointer.
             dock._pointerExited()
             const panel = T.findFirst(dock, o => o.restLength !== undefined && o.heldShift !== undefined)
@@ -3034,6 +3058,74 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             tryCompare(face, "opacity", 0)
             tryVerify(() => !dockTooltip(dock).visible)
             verify(tile.Accessible.ignored)
+        }
+
+        // The window below gets the clicks on what the picture covered.
+        function test_emptyPlaceTakesNoInputAboveThePanel() {
+            addTasks(["A"])
+            addWindowTile("notes")
+            const dock = makeDock(2)
+            const tile = items(dock)[1]
+            const p = hoverItem(tile)
+            tryCompare(tile, "currentScale", DockSettings.maxZoomFactor)
+            const above = DockVisibility.panelRect.y - 4
+            mouseMove(stage, p.x, above)
+            tryVerify(() => takesInput(p.x, above))
+            compare(dock.hoveredIndex, 1)
+
+            // The pointer rests.
+            DockModel.tasksModel.setTaskData(1, "Leaving", true)
+            tryVerify(() => !takesInput(p.x, above))
+            tryCompare(dock, "hoveredIndex", -1)
+            compare(dock._pointerTarget(), null)
+            compare(items(dock).length, 2)
+
+            DockModel.tasksModel.setTaskData(1, "Leaving", false)
+            tryVerify(() => takesInput(p.x, above))
+            tryCompare(dock, "hoveredIndex", 1)
+        }
+
+        // Beside a folder: what is left of the picture is neither the folder nor in
+        // the way of it, for the pointer and for files.
+        function test_emptyPlaceBesideAFolder() {
+            addTasks(["A"])
+            addStack("folder")
+            addWindowTile("notes")
+            DockModel.restCount = 2
+            const dock = makeDock(3)
+            const [, folder, tile] = items(dock)
+            const p = hoverItem(tile)
+            tryCompare(dock, "hoveredIndex", 2)
+            DockModel.tasksModel.setTaskData(2, "Leaving", true)
+            tryCompare(dock, "hoveredIndex", -1)
+            mouseClick(stage, p.x, p.y, Qt.LeftButton)
+            compare(DockStack.callsTo("show").length, 0)
+            compare(DockActions.calls.length, 0)
+
+            const area = findChild(dock, "externalDropArea")
+            const over = item => item.mapToItem(area, item.width / 2, item.height / 2)
+            startFileDrag(area, ["file:///tmp/a.txt"])
+            tryVerify(() => area._aim(over(tile).x, over(tile).y) && area.place === 1)
+            compare(area.dropTarget, null)
+            tryVerify(() => area._aim(over(folder).x, over(folder).y) && area.dropTarget === folder)
+            compare(area.place, -1)
+            area._finish()
+
+            const q = hoverItem(folder)
+            tryCompare(dock, "hoveredIndex", 1)
+            mouseClick(stage, q.x, q.y, Qt.LeftButton)
+            compare(DockStack.callsTo("show").length, 1)
+        }
+
+        function test_windowDimsWhenItMovesToAnotherDesktop() {
+            DockModel.virtualDesktopMode = 1
+            addTasks(["A"])
+            addWindowTile("notes", { IsOnCurrentDesktop: true, VirtualDesktops: "one" })
+            const tile = items(makeDock(2))[1]
+            compare(tile.opacity, 1)
+            DockModel.tasksModel.setTaskData(1, "IsOnCurrentDesktop", false)
+            DockModel.tasksModel.setTaskData(1, "VirtualDesktops", "two")
+            tryCompare(tile, "opacity", DockSettings.otherDesktopOpacity)
         }
 
         function test_tileCastsTheShadowOfItsPicture() {

@@ -13,6 +13,7 @@
 #include "models/dockmodel.h"
 #include "models/folderstacks.h"
 #include "models/taskiconprovider.h"
+#include "platform/waylanddockplatform.h"
 #include "previewcontroller.h"
 #include "settingswindow.h"
 #include "stackpopupcontroller.h"
@@ -290,6 +291,22 @@ void DockShell::connectMenuSignals()
     follow(m_contextMenu.get());
     follow(static_cast<const DockPopup *>(m_appMenu.get()));
     follow(static_cast<const DockPopup *>(m_stackPopup.get()));
+    connect(m_contextMenu.get(), &DockContextMenu::openChanged, this, [this]() {
+        if (!m_contextMenu->isOpen()) {
+            // Queued: the action of the menu runs first and can end keyboard
+            // navigation. KWin gives the keyboard back after that.
+            QMetaObject::invokeMethod(
+                this,
+                [this]() {
+                    afterCompositorCaughtUp(this, [this]() {
+                        if (m_view->visibilityController()->isKeyboardActive()) {
+                            restoreLostFocus(m_view.get());
+                        }
+                    });
+                },
+                Qt::QueuedConnection);
+        }
+    });
     connect(m_view->visibilityController(), &DockVisibilityController::dockVisibleChanged, this, [this]() {
         if (!m_view->visibilityController()->isDockVisible()) {
             m_appMenu->close();

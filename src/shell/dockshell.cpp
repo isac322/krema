@@ -156,6 +156,7 @@ void DockShell::connectSettingsSignals()
     auto *ss = m_screenSettings;
 
     // Per-screen overrideable: iconSize, maxZoomFactor, floating → use ScreenSettings signals
+    connect(ss, &ScreenSettings::iconSizeChanged, m_view.get(), &DockView::wantedIconSizeChanged);
     connect(ss, &ScreenSettings::iconSizeChanged, m_view.get(), &DockView::scheduleFit);
     connect(s, &KremaSettings::ShrinkToFitChanged, m_view.get(), &DockView::scheduleFit);
     connect(m_model, &DockModel::rowsSettledChanged, m_view.get(), [this] {

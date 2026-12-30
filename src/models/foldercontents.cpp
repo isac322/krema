@@ -32,6 +32,8 @@ namespace
 
 // Long enough for a big folder on a slow drive. Nobody but the popup waits.
 constexpr std::chrono::seconds Patience{30};
+// The links stay without the icon of a folder if one of them takes longer.
+constexpr std::chrono::seconds LinkPatience{3};
 // A folder that is being filled is read this often at most.
 constexpr std::chrono::milliseconds ReadInterval{250};
 /// And less and less often while that goes on.
@@ -272,6 +274,7 @@ void FolderContents::clear()
     m_trail.clear();
     m_shownPath.clear();
     m_cameFrom.clear();
+    m_folderLinks.clear();
     m_problem.clear();
     m_loading = false;
     setEntries({}, false);
@@ -282,6 +285,7 @@ void FolderContents::clear()
 void FolderContents::go(const QStringList &trail, const QString &from)
 {
     m_trail = trail;
+    m_folderLinks.clear();
     m_cameFrom = from;
     ++m_request; // what is being read is not wanted any more
     stopReading();
@@ -364,6 +368,18 @@ void FolderContents::show(const QString &path, FolderListing &&listing)
     case FolderListing::State::Ready:
         break;
     }
+    if (!m_folderLinks.isEmpty()) {
+        const QMimeType type = QMimeDatabase().mimeTypeForName(QStringLiteral("inode/directory"));
+        for (FolderEntry &entry : listing.entries) {
+            if (entry.isLink && m_folderLinks.contains(entry.name)) {
+                entry.isDir = true;
+                entry.type = type.comment();
+                entry.iconName = type.iconName();
+            }
+        }
+        sortEntries(listing.entries, m_sort);
+    }
+    lookBehindLinks(listing.entries);
     const bool isNew = m_shownPath != path;
     if (isNew) {
         m_shownPath = path;
@@ -383,6 +399,38 @@ void FolderContents::show(const QString &path, FolderListing &&listing)
         const auto from = std::ranges::find(std::as_const(m_entries), m_cameFrom, &FolderEntry::name);
         Q_EMIT entered(from == m_entries.cend() ? 0 : static_cast<int>(from - m_entries.cbegin()));
     }
+}
+
+void FolderContents::lookBehindLinks(const QList<FolderEntry> &entries)
+{
+    QStringList links;
+    for (const FolderEntry &entry : entries) {
+        if (entry.isLink) {
+            links.append(entry.name);
+        }
+    }
+    if (links.isEmpty()) {
+        return;
+    }
+    // What is behind a link may not answer. So the folder is shown first, and
+    // however often it is opened, this holds one thread.
+    const QString path = m_trail.constLast();
+    const auto look = [path, links]() {
+        QSet<QString> folders;
+        for (const QString &link : links) {
+            if (QFileInfo(path + QLatin1Char('/') + link).isDir()) {
+                folders.insert(link);
+            }
+        }
+        return folders;
+    };
+    offThreadOnce(this, QStringLiteral("links:") + path, LinkPatience, look, [this, path](const std::optional<QSet<QString>> &folders) {
+        // Also for the same folder opened again meanwhile, which did not ask anew.
+        if (m_trail.value(m_trail.size() - 1) == path && folders && *folders != m_folderLinks) {
+            m_folderLinks = *folders;
+            read();
+        }
+    });
 }
 
 void FolderContents::fail(const QString &problem)

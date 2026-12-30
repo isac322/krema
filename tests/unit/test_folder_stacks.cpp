@@ -5,6 +5,7 @@
 #include "models/folderstacks.h"
 #include "models/openpath.h"
 #include "utils/offthread.h"
+#include "waitlimit.h"
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -45,7 +46,8 @@ std::atomic_bool s_waiting = false; ///< somebody waits for such a path
 extern "C" __attribute__((visibility("default"))) int
 statx(int dir, const char *__restrict path, int flags, unsigned int mask, struct statx *__restrict info) noexcept
 {
-    while (s_stalled && path && std::strstr(path, "stalled")) {
+    // Of an "unreachable" link only what is behind it does not answer.
+    while (s_stalled && path && (std::strstr(path, "stalled") || (std::strstr(path, "unreachable") && !(flags & AT_SYMLINK_NOFOLLOW)))) {
         s_waiting = true;
         ::usleep(1000);
     }
@@ -60,6 +62,7 @@ using krema::FolderContents;
 using krema::FolderListing;
 using krema::FolderSort;
 using krema::FolderStacks;
+using krema::test::kTimeoutMs;
 
 namespace
 {
@@ -717,9 +720,88 @@ TEST_CASE("Listing follows no links and reads only files and folders", "[stacks]
     folder.write(u"dir/inside"_s);
     FolderContents contents;
     contents.open(folder.path(), FolderSort::Name);
-    REQUIRE(shows(contents, {u"dir"_s, u"file.txt"_s, u"link"_s}));
-    contents.enter(2);
+    // Once it is known where it leads, it is among the folders.
+    REQUIRE(shows(contents, {u"dir"_s, u"link"_s, u"file.txt"_s}));
+    CHECK(contents.isDir(1));
+    contents.enter(1);
     CHECK(shows(contents, {u"inside"_s}));
+}
+
+TEST_CASE("A link to a folder is shown as one", "[stacks]")
+{
+    guiApplication();
+    const Folder folder;
+    folder.mkdir(u"dir"_s);
+    folder.write(u"file.txt"_s);
+    REQUIRE(QFile::link(folder.path(u"dir"_s), folder.path(u"to dir"_s)));
+    REQUIRE(QFile::link(folder.path(u"file.txt"_s), folder.path(u"to file"_s)));
+    REQUIRE(QFile::link(folder.path(u"gone"_s), folder.path(u"to nothing"_s)));
+
+    FolderContents contents;
+    const QAbstractItemModelTester tester(&contents, QAbstractItemModelTester::FailureReportingMode::Fatal);
+    contents.open(folder.path(), GENERATE(FolderSort::Name, FolderSort::Type));
+    CHECK(QTest::qWaitFor(
+        [&]() {
+            return names(contents) == QStringList{u"dir"_s, u"to dir"_s, u"file.txt"_s, u"to file"_s, u"to nothing"_s};
+        },
+        kTimeoutMs));
+    CHECK(contents.at(1).iconName == u"inode-directory"_s);
+    CHECK(contents.isDir(1));
+    CHECK_FALSE(contents.isDir(3));
+    CHECK_FALSE(contents.isDir(4));
+
+    // It leads to a file from now on.
+    REQUIRE(QFile::remove(folder.path(u"to dir"_s)));
+    REQUIRE(QFile::link(folder.path(u"file.txt"_s), folder.path(u"to dir"_s)));
+    CHECK(QTest::qWaitFor(
+        [&]() {
+            return contents.count() == 5 && names(contents).at(0) == u"dir"_s && !contents.isDir(1);
+        },
+        kTimeoutMs));
+}
+
+TEST_CASE("A link that does not answer does not hold up its folder", "[stacks]")
+{
+    guiApplication();
+    const Folder folder;
+    folder.mkdir(u"dir"_s);
+    folder.write(u"file.txt"_s);
+    REQUIRE(QFile::link(folder.path(u"dir"_s), folder.path(u"unreachable"_s)));
+    const QStringList asListed{u"dir"_s, u"file.txt"_s, u"unreachable"_s};
+    REQUIRE(QTest::qWaitFor(
+        []() {
+            return krema::offThreadRunning == 0;
+        },
+        kTimeoutMs));
+
+    FolderContents contents;
+    s_stalled = true;
+    for (int i = 0; i < krema::MaxOffThread + 2; ++i) {
+        contents.open(folder.path(), FolderSort::Name);
+        const bool shown = QTest::qWaitFor(
+            [&]() {
+                return !contents.isLoading();
+            },
+            kTimeoutMs);
+        CHECK(shown);
+        CHECK(names(contents) == asListed);
+    }
+    CHECK(krema::offThreadRunning == 1); // however often it was opened
+    contents.clear();
+    s_stalled = false;
+    REQUIRE(QTest::qWaitFor(
+        []() {
+            return krema::offThreadRunning == 0;
+        },
+        kTimeoutMs));
+
+    // The drive is back.
+    contents.open(folder.path(), FolderSort::Name);
+    CHECK(QTest::qWaitFor(
+        [&]() {
+            return names(contents) == QStringList{u"dir"_s, u"unreachable"_s, u"file.txt"_s};
+        },
+        kTimeoutMs));
 }
 
 TEST_CASE("A huge folder is cut, and a scan nobody waits for stops", "[stacks]")

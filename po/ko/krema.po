@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: krema\n"
 "Report-Msgid-Bugs-To: https://github.com/isac322/krema/issues\n"
-"POT-Creation-Date: 2026-12-29 16:07+0000\n"
+"POT-Creation-Date: 2026-12-30 01:18+0000\n"
 "PO-Revision-Date: 2026-12-29 13:01+0000\n"
 "Last-Translator: Krema Contributors\n"
 "Language-Team: Korean\n"
@@ -16,48 +16,62 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
-#: src/app/application.cpp:85 src/qml/SettingsDialog.qml:136
+#: src/app/applanguage.cpp:102 src/qml/settings/AboutPage.qml:30
+#, kde-format
+msgctxt ""
+"NOT SHOWN, level of this translation: maintained, reviewed or machine, see "
+"po/README.md"
+msgid "source"
+msgstr "maintained"
+
+#: src/app/applanguage.cpp:104 src/qml/settings/AboutPage.qml:225
+#, kde-format
+msgctxt "the name of your language, in your language"
+msgid "English"
+msgstr "한국어"
+
+#: src/app/application.cpp:86 src/qml/SettingsDialog.qml:136
 #: src/qml/SettingsDialog.qml:242 src/qml/SettingsDialog.qml:338
 #: src/qml/settings/IconsPage.qml:1304
 #, kde-format
 msgid "Krema"
 msgstr "Krema"
 
-#: src/app/application.cpp:85
+#: src/app/application.cpp:86
 #, kde-format
 msgid "A dock for KDE Plasma 6"
 msgstr "KDE Plasma 6용 독"
 
-#: src/app/application.cpp:86
+#: src/app/application.cpp:87
 #, kde-format
 msgid "Byeonghoon Yoo"
 msgstr "Byeonghoon Yoo"
 
-#: src/app/application.cpp:622
+#: src/app/application.cpp:635
 #, kde-format
 msgctxt "@action global shortcut"
 msgid "Toggle Dock"
 msgstr "독 표시/숨기기"
 
-#: src/app/application.cpp:636
+#: src/app/application.cpp:649
 #, kde-format
 msgctxt "@action global shortcut"
 msgid "Focus Dock"
 msgstr "독으로 포커스 이동"
 
-#: src/app/application.cpp:657
+#: src/app/application.cpp:670
 #, kde-format
 msgctxt "@action global shortcut"
 msgid "Activate Entry %1"
 msgstr "%1번 항목 활성화"
 
-#: src/app/application.cpp:671
+#: src/app/application.cpp:684
 #, kde-format
 msgctxt "@action global shortcut"
 msgid "New Instance of Entry %1"
 msgstr "%1번 항목을 새로 실행"
 
-#: src/app/application.cpp:705
+#: src/app/application.cpp:718
 #, kde-format
 msgctxt "@action global shortcut"
 msgid "Open App Menu"
@@ -2943,13 +2957,13 @@ msgctxt "search keywords"
 msgid "time, speed, wait, close"
 msgstr "시간, 속도, 대기, 닫기"
 
-#: src/qml/SettingsDialog.qml:329 src/qml/settings/AboutPage.qml:31
+#: src/qml/SettingsDialog.qml:329 src/qml/settings/AboutPage.qml:47
 #, kde-format
 msgctxt "@title page of settings, noun"
 msgid "About"
 msgstr "정보"
 
-#: src/qml/SettingsDialog.qml:334 src/qml/settings/AboutPage.qml:105
+#: src/qml/SettingsDialog.qml:334 src/qml/settings/AboutPage.qml:122
 #, kde-format
 msgctxt "@title:group people"
 msgid "Credits"
@@ -2961,30 +2975,31 @@ msgctxt "search keywords"
 msgid "authors, translators, developers"
 msgstr "작성자, 저자, 번역자, 개발자"
 
-#: src/qml/SettingsDialog.qml:335 src/qml/settings/AboutPage.qml:143
+#: src/qml/SettingsDialog.qml:335 src/qml/settings/AboutPage.qml:164
+#: src/qml/settings/AboutPage.qml:175
 #, kde-format
-msgctxt "@title:group the language of the app"
-msgid "Translation"
-msgstr "번역"
+msgctxt "@label:listbox"
+msgid "Language of Krema"
+msgstr "Krema 언어"
 
 #: src/qml/SettingsDialog.qml:336
 #, kde-format
 msgctxt "search keywords"
-msgid "language, locale, translate, correction"
+msgid "translation, locale, translate, correction"
 msgstr "언어, 로캘, 번역, 수정, 교정, 한국어"
 
-#: src/qml/SettingsDialog.qml:337 src/qml/settings/AboutPage.qml:166
+#: src/qml/SettingsDialog.qml:337 src/qml/settings/AboutPage.qml:247
 #, kde-format
 msgid "KDE"
 msgstr "KDE"
 
-#: src/qml/SettingsDialog.qml:337 src/qml/settings/AboutPage.qml:185
+#: src/qml/SettingsDialog.qml:337 src/qml/settings/AboutPage.qml:266
 #, kde-format
 msgctxt "@action:button"
 msgid "Get Involved"
 msgstr "참여하기"
 
-#: src/qml/SettingsDialog.qml:338 src/qml/settings/AboutPage.qml:94
+#: src/qml/SettingsDialog.qml:338 src/qml/settings/AboutPage.qml:111
 #, kde-format
 msgid "License"
 msgstr "라이선스"
@@ -3074,81 +3089,119 @@ msgctxt "@info:tooltip while dragging files"
 msgid "Move to Trash"
 msgstr "휴지통으로 이동"
 
-#: src/qml/settings/AboutPage.qml:29
+#: src/qml/settings/AboutPage.qml:33
 #, kde-format
-msgctxt ""
-"NOT SHOWN, level of this translation: maintained, reviewed or machine, see "
-"po/README.md"
-msgid "source"
-msgstr "maintained"
+msgctxt "@item:inlistbox"
+msgid "Same as Plasma"
+msgstr "Plasma와 같게"
 
-#: src/qml/settings/AboutPage.qml:57
+#: src/qml/settings/AboutPage.qml:33
+#, kde-format
+msgid "System Settings > Region & Language"
+msgstr "시스템 설정 > 지역 및 언어"
+
+#: src/qml/settings/AboutPage.qml:40
+#, kde-format
+msgctxt "@item level of a translation"
+msgid "Original text"
+msgstr "원문"
+
+#: src/qml/settings/AboutPage.qml:41
+#, kde-format
+msgctxt "@item level of a translation"
+msgid "Maintained"
+msgstr "관리자가 확인함"
+
+#: src/qml/settings/AboutPage.qml:42
+#, kde-format
+msgctxt "@item level of a translation"
+msgid "Reviewed"
+msgstr "원어민이 확인함"
+
+#: src/qml/settings/AboutPage.qml:43
+#, kde-format
+msgctxt "@item level of a translation"
+msgid "AI-translated"
+msgstr "AI 번역"
+
+#: src/qml/settings/AboutPage.qml:74
 #, kde-format
 msgid "Version %1"
 msgstr "버전 %1"
 
-#: src/qml/settings/AboutPage.qml:79
+#: src/qml/settings/AboutPage.qml:96
 #, kde-format
 msgctxt "@action:button"
 msgid "Homepage"
 msgstr "홈페이지"
 
-#: src/qml/settings/AboutPage.qml:87
+#: src/qml/settings/AboutPage.qml:104
 #, kde-format
 msgctxt "@action:button"
 msgid "Report Bug"
 msgstr "버그 보고"
 
-#: src/qml/settings/AboutPage.qml:110
+#: src/qml/settings/AboutPage.qml:127
 #, kde-format
 msgctxt "@action:button"
 msgid "Hide Credits"
 msgstr "제작진 숨기기"
 
-#: src/qml/settings/AboutPage.qml:110
+#: src/qml/settings/AboutPage.qml:127
 #, kde-format
 msgctxt "@action:button"
 msgid "Show Credits"
 msgstr "제작진 보기"
 
-#: src/qml/settings/AboutPage.qml:130
+#: src/qml/settings/AboutPage.qml:147
 #, kde-format
 msgid "Send an email to %1"
 msgstr "%1에게 이메일 보내기"
 
-#: src/qml/settings/AboutPage.qml:146
+#: src/qml/settings/AboutPage.qml:160
 #, kde-format
-msgctxt "the name of your language, in your language"
-msgid "English"
-msgstr "한국어"
+msgctxt "@title:group the language of the app"
+msgid "Language"
+msgstr "언어"
 
-#: src/qml/settings/AboutPage.qml:149
+#: src/qml/settings/AboutPage.qml:215
+#, kde-format
+msgid "Krema changes its language when it starts again"
+msgstr "Krema를 다시 시작하면 언어가 바뀝니다"
+
+#: src/qml/settings/AboutPage.qml:218
+#, kde-format
+msgctxt "@action:button"
+msgid "Restart Krema"
+msgstr "Krema 다시 시작"
+
+#: src/qml/settings/AboutPage.qml:228
 #, kde-format
 msgid "The original text"
 msgstr "원문"
 
-#: src/qml/settings/AboutPage.qml:150
+#: src/qml/settings/AboutPage.qml:229
 #, kde-format
 msgid "Checked by the maintainer of Krema"
 msgstr "Krema 관리자가 확인함"
 
-#: src/qml/settings/AboutPage.qml:151
+#: src/qml/settings/AboutPage.qml:230
 #, kde-format
 msgid "Checked by a native speaker"
 msgstr "원어민이 확인함"
 
-#: src/qml/settings/AboutPage.qml:152
+#: src/qml/settings/AboutPage.qml:231
 #, kde-format
 msgid "Translated by AI, not checked by a native speaker yet"
 msgstr "AI가 번역했으며 아직 원어민이 확인하지 않음"
 
-#: src/qml/settings/AboutPage.qml:158
+#: src/qml/settings/AboutPage.qml:237
 #, kde-format
 msgctxt "@action:button"
 msgid "Suggest a Correction"
 msgstr "번역 수정 제안"
 
-#: src/qml/settings/AboutPage.qml:170
+#: src/qml/settings/AboutPage.qml:251
 #, kde-format
 msgid ""
 "Krema is built for Plasma with KDE Frameworks. KDE is an international "
@@ -3159,12 +3212,12 @@ msgstr ""
 "를 존중하고 사용자가 직접 통제할 수 있는 자유 소프트웨어를 만드는 국제 커뮤니"
 "티입니다."
 
-#: src/qml/settings/AboutPage.qml:176
+#: src/qml/settings/AboutPage.qml:257
 #, kde-format
 msgid "Be part of it"
 msgstr "함께 만들어 가는 KDE"
 
-#: src/qml/settings/AboutPage.qml:179
+#: src/qml/settings/AboutPage.qml:260
 #, kde-format
 msgid "About KDE"
 msgstr "KDE 정보"
@@ -6039,57 +6092,57 @@ msgstr "작아질 때"
 msgid "Zoom-out easing"
 msgstr "축소 가속 곡선"
 
-#: src/shell/settingswindow.cpp:227
+#: src/shell/settingswindow.cpp:229
 msgctxt "@label application name"
 msgid "Dolphin"
 msgstr "Dolphin"
 
-#: src/shell/settingswindow.cpp:228
+#: src/shell/settingswindow.cpp:230
 msgctxt "@label application name"
 msgid "Konsole"
 msgstr "Konsole"
 
-#: src/shell/settingswindow.cpp:229
+#: src/shell/settingswindow.cpp:231
 msgctxt "@label application name"
 msgid "Kate"
 msgstr "Kate"
 
-#: src/shell/settingswindow.cpp:230
+#: src/shell/settingswindow.cpp:232
 msgctxt "@label application name"
 msgid "Firefox"
 msgstr "Firefox"
 
-#: src/shell/settingswindow.cpp:231
+#: src/shell/settingswindow.cpp:233
 msgctxt "@label application name"
 msgid "System Settings"
 msgstr "시스템 설정"
 
-#: src/shell/settingswindow.cpp:232
+#: src/shell/settingswindow.cpp:234
 msgctxt "@label application name"
 msgid "Discover"
 msgstr "Discover"
 
-#: src/shell/settingswindow.cpp:233
+#: src/shell/settingswindow.cpp:235
 msgctxt "@label application name"
 msgid "Okular"
 msgstr "Okular"
 
-#: src/shell/settingswindow.cpp:234
+#: src/shell/settingswindow.cpp:236
 msgctxt "@label application name"
 msgid "Gwenview"
 msgstr "Gwenview"
 
-#: src/shell/settingswindow.cpp:236
+#: src/shell/settingswindow.cpp:238
 msgctxt "@label application name"
 msgid "Media Player"
 msgstr "미디어 플레이어"
 
-#: src/shell/settingswindow.cpp:237
+#: src/shell/settingswindow.cpp:239
 msgctxt "@label application name"
 msgid "Image Editor"
 msgstr "이미지 편집기"
 
-#: src/shell/settingswindow.cpp:844
+#: src/shell/settingswindow.cpp:874
 #, kde-format
 msgid "Needs KWin %1 or newer. This is KWin %2."
 msgstr "KWin %1 이상이 필요합니다. 현재 버전은 KWin %2입니다."

@@ -1,0 +1,35 @@
+name: Translation
+description: Correct a text, or tell us that you have checked a whole translation as a native speaker
+title: "Translation: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for improving Krema's translations! If you would rather edit the file yourself, a pull request is just as welcome: see [po/README.md](https://github.com/isac322/krema/blob/master/po/README.md).
+  - type: input
+    id: language
+    attributes:
+      label: Language
+      description: Name or code, as in the [table of languages](https://github.com/isac322/krema#languages).
+      placeholder: "Deutsch (de)"
+    validations:
+      required: true
+  - type: textarea
+    id: corrections
+    attributes:
+      label: Corrections
+      description: One line for each text. Say where it is if it could be in several places. Leave this empty if you have checked everything and found nothing to correct.
+      placeholder: |
+        Settings > Look: "current text" -> "better text"
+  - type: checkboxes
+    id: review
+    attributes:
+      label: Review
+      options:
+        - label: I am a native speaker of this language
+        - label: I have gone through all texts of Krema in it
+  - type: input
+    id: version
+    attributes:
+      label: Krema version
+      description: See Settings > About.

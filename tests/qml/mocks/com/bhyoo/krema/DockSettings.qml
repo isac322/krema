@@ -92,6 +92,7 @@ QtObject {
     property int singleWindowClickAction: 0
     property int groupedWindowClickAction: 0
     property int previewThumbnailSize: 200
+    property string language: ""
     property bool shadowEnabled: false
     property int shadowElevation: 15
     property int shadowIconElevation: 0
@@ -103,7 +104,7 @@ QtObject {
     property real shadowIntensity: 0.3
 
     // Restores every property listed in _resettable to its declared value.
-    readonly property var _resettable: ["edge", "visibilityMode", "dodgeActiveOnly", "showDelay", "hideDelay", "revealTriggerLocation",
+    readonly property var _resettable: ["language", "edge", "visibilityMode", "dodgeActiveOnly", "showDelay", "hideDelay", "revealTriggerLocation",
         "revealOnMinimize", "revealOnAttention", "attentionRevealDuration", "floating", "floatingMargin", "backgroundStyle", "backgroundOpacity", "acrylicBlur", "glassDiffusion", "glassCornerRadius", "cornerShape", "glassCornerShape", "useAccentColor", "useSystemColor", "tintColor", "iconNormalization", "iconSize", "iconSpacing", "shrinkToFit", "maxZoomFactor", "zoomStyle", "zoomSpreadFactor", "zoomShape", "zoomCurve", "zoomAnimationPreset", "zoomInDuration", "zoomOutDuration", "zoomInEasing", "zoomOutEasing", "zoomFollowDelay", "iconOpacityActive", "iconOpacityInactive", "iconOpacityMinimized", "iconScale", "cornerRadius", "floatingMarginReference", "reserveScreenSpace", "pinnedLaunchers", "separateLaunchers", "separateRest", "dividerMargin", "dividerMarginsSeparate", "dividerMarginsSet", "launchersDividerMargin", "restDividerMargin", "showRecentApps", "recentAppsCount", "recentAppsExcluded", "showTrash", "trashSlot", "appMenuEnabled", "appMenuPosition", "attentionAnimation", "attentionAnimationDuration", "otherDesktopOpacity", "borderEnabled", "borderWidth", "borderColorSource", "borderColor", "previewEnabled", "previewHoverDelay", "previewHideDelay", "singleWindowClickAction", "groupedWindowClickAction", "previewThumbnailSize", "previewMediaControls", "backgroundPlayers", "shadowEnabled", "shadowElevation", "shadowIconElevation", "shadowLightX", "shadowLightY", "shadowLightZ", "shadowLightRadius", "shadowColor", "shadowIntensity"]
     property var _defaults: ({})
     Component.onCompleted: {

@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Krema Contributors
 
+#include "app/applanguage.h"
 #include "app/application.h"
+#include "app/restart.h"
 #include "utils/wholegc.h"
 
 #include <KAboutData>
@@ -20,6 +22,7 @@
 
 int main(int argc, char *argv[])
 {
+    krema::Restart::remember(argc, argv); // before anything changes the environment
 #ifdef __GLIBC__
     // Keep large buffers (decoded images, textures) in mappings of their own,
     // which go back to the system when freed. By default glibc raises this
@@ -33,6 +36,7 @@ int main(int argc, char *argv[])
     // nothing in the "C" locale that a program starts with.
     std::setlocale(LC_ALL, "");
     KLocalizedString::setApplicationDomain(QByteArrayLiteral("krema"));
+    krema::AppLanguage::applyStored();
 
     KAboutData aboutData = krema::Application::makeAboutData();
     // QCommandLineParser builds --version's output and its error prefix from
@@ -71,11 +75,19 @@ int main(int argc, char *argv[])
         aboutData.processCommandLine(&parser);
     }
 
-    krema::Application app(argc, argv);
-    // Pass 2: QApplication has removed its own options; anything left that
-    // the parser does not know is an error.
-    parser.setSingleDashWordOptionMode(QCommandLineParser::ParseAsCompactedShortOptions);
-    parser.process(app);
-    aboutData.processCommandLine(&parser); // applies --desktopfile to aboutData
-    return app.run(aboutData);
+    int exitCode = 0;
+    {
+        krema::Application app(argc, argv);
+        // Pass 2: QApplication has removed its own options; anything left that
+        // the parser does not know is an error.
+        parser.setSingleDashWordOptionMode(QCommandLineParser::ParseAsCompactedShortOptions);
+        parser.process(app);
+        aboutData.processCommandLine(&parser); // applies --desktopfile to aboutData
+        exitCode = app.run(aboutData);
+    }
+    if (krema::Restart::isRequested()) {
+        krema::Restart::execute();
+        return 1; // systemd starts it again (systemd/10-restart.conf)
+    }
+    return exitCode;
 }

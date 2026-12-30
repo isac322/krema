@@ -52,6 +52,8 @@
 - src/qml/settings/ExactValuesPanel.qml
 - src/qml/settings/ZoomCurveEditor.qml
 - src/qml/settings/AboutPage.qml
+- src/app/applanguage.h, src/app/applanguage.cpp
+- src/app/restart.h, src/app/restart.cpp
 - src/qml/settings/IconsPage.qml
 - src/qml/settings/LayoutPage.qml
 - src/qml/settings/PanelStylePage.qml
@@ -1741,3 +1743,35 @@ covers the choices and what is saved in step 3. `tests/kwin/test_material.cpp`
 covers both shapes in KWin's effect, `tests/unit/test_border_color.cpp` the blur
 region, and `tests/qml/tst_liquid_glass.qml` which style has which shape. The rest
 are manual checks.
+
+---
+
+## TC SET-042: Language of Krema
+
+**Precondition:** Krema's translations are installed. Plasma uses English and a
+locale other than `C`. An application is pinned.
+
+**Steps:**
+1. Open Settings > About and the list "Language of Krema".
+2. Choose "Deutsch".
+3. Click "Restart Krema".
+4. Start the pinned application from the dock.
+5. Choose "Wie Plasma" and restart again.
+6. With Plasma in Korean, choose "English" and restart. Repeat it with Plasma in
+   Dutch, a language that Krema lacks.
+
+**Expected:**
+- Step 1: "Same as Plasma" and every installed translation, by its own name and
+  with its level.
+- Step 2: `Language=de` is saved, and a row offers the restart. Undo takes both back.
+- Step 3: the dock comes back as the same process, and Settings opens on About in
+  German, also the texts of Kirigami such as the one in the search field.
+- Step 4: the application speaks the language of Plasma: its environment has no
+  `LANGUAGE`.
+- Step 5: English again.
+- Step 6: everything is in English, also the texts of Kirigami.
+
+**Verification:** AT-SPI, `kremarc` (`Language`), window title, `/proc/<pid>/environ`.
+**Automated:** `tests/appium/test_06_settings.py::test_set042_language_is_chosen_and_applied_by_a_restart`
+covers steps 1 to 4 with a small catalog of its own; it needs the locale
+`en_US.UTF-8`, which most of the distro images lack. The rest are manual checks.

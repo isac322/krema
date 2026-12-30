@@ -1757,7 +1757,8 @@ locale other than `C`. An application is pinned.
 3. Click "Restart Krema".
 4. Start the pinned application from the dock.
 5. Choose "Wie Plasma" and restart again.
-6. With Plasma in Korean, choose "English" and restart.
+6. With Plasma in Korean, choose "English" and restart. Repeat it with Plasma in
+   Dutch, a language that Krema lacks.
 
 **Expected:**
 - Step 1: "Same as Plasma" and every installed translation, by its own name and

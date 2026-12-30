@@ -413,6 +413,7 @@ SettingsPage {
                         unit: wholeUnit + Math.max(0, closeUnit - wholeUnit) * scene.closeUp
                         maxZoomFactor: 1.0
                         backdrop: desktopStage.backdrop
+                        backdropCached: true
                         active: desktopStage.active
                         apps: page.sampleApps
                         // Drawn by `attentionIcon` and `decorations`, so a

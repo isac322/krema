@@ -37,6 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - The divider between pinned and running apps now looks like that of the macOS Dock: it is as long as the icons, easier to see on every panel color, and has more space on both sides, so a dock with a divider gets a little longer. Zooming moves it aside and changes nothing else about it (#169)
 - The right-click menu of an app follows the order and wording of Plasma's task manager: "New Instance" is now "Open New Window", which is left out for an app that cannot open another one, and "Close" is the last entry, or "Close All" for several windows (#169)
 - Settings opens with your wallpaper already in its pictures instead of fading it in over a plain gradient, which also takes less work: about a fifth less CPU time without a GPU. A very large picture may still fade in.
+- The Attention & Badges page in Settings takes about a third less CPU time while its picture plays on a computer without a GPU.
 
 ### Fixed
 

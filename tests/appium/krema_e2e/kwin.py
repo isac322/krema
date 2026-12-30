@@ -11,20 +11,19 @@ reports the command result back to this process with ``callDBus()``.
 from __future__ import annotations
 
 import atexit
-import base64
-import io
+import functools
 import itertools
 import json
 import math
 import os
 import re
-import subprocess
 import tempfile
 import threading
 import time
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 from uuid import uuid4
 
 from PIL import Image
@@ -58,6 +57,22 @@ _KGLOBALACCEL_IFACE = "org.kde.KGlobalAccel"
 _KGLOBALACCEL_COMPONENT_IFACE = "org.kde.kglobalaccel.Component"
 _counter = itertools.count()
 
+#: Every window as a list, in the order of the fields of :class:`Window`.
+_WINDOWS_JS = """
+const active = workspace.activeWindow;
+return workspace.windowList().map(w => {
+  const frame = w.frameGeometry, client = w.clientGeometry;
+  return [
+    String(w.internalId), w.caption, w.desktopFileName || '', String(w.resourceClass || ''), w.pid,
+    w === active, !!w.minimized,
+    Math.round(frame.x), Math.round(frame.y), Math.round(frame.width), Math.round(frame.height),
+    Math.round(client.x), Math.round(client.y), Math.round(client.width), Math.round(client.height),
+    !!w.normalWindow, !!w.dock, !!w.specialWindow, !!w.skipTaskbar,
+    (w.desktops || []).map(d => String(d.id)), w.output ? String(w.output.name) : '',
+  ];
+});
+"""
+
 
 class _Oracle:
     def __init__(self) -> None:
@@ -71,6 +86,7 @@ class _Oracle:
         self.pending: tuple[str, str] | None = None
         self.current_token: str | None = None
         self.results: dict[str, str] = {}
+        self.windows_asked = 0
         self.startup: dict[str, Any] = {
             "numbers": [], "components": [], "matches": {}, "api_errors": {},
         }
@@ -230,10 +246,24 @@ class _Oracle:
             f"{json.dumps(_ORACLE_PATH)}, {json.dumps(_ORACLE_IFACE)}, "
             "'result', token, JSON.stringify(value === undefined ? null : value));\n"
             "    };\n"
-            "    try { new Function('report', source)(report); }\n"
-            "    catch (e) { report({__error__: String(e)}); }\n"
+            "    try {\n"
+            "      const query = queries[source] || (queries[source] = new Function('report', source));\n"
+            "      query(report);\n"
+            "    } catch (e) { report({__error__: String(e)}); }\n"
             "  });\n"
             "}\n"
+            "const queries = {};\n"
+            "let served = 0;\n"
+            f"function windows() {{\n{_WINDOWS_JS}\n}}\n"
+            "function answer(query) {\n"
+            "  try { return query(); } catch (e) { return {__error__: String(e)}; }\n"
+            "}\n"
+            # Before the other: _wait_until_ready() looks for that one.
+            "registerShortcut(plugin + '-windows', plugin + '-windows', '', function() {\n"
+            f"  callDBus({json.dumps(self.bus.get_unique_name())}, "
+            f"{json.dumps(_ORACLE_PATH)}, {json.dumps(_ORACLE_IFACE)}, "
+            "'result', 'windows' + ++served, JSON.stringify(answer(windows)));\n"
+            "});\n"
             "registerShortcut(plugin, plugin, '', function() { dispatch(); });\n"
             f"callDBus({json.dumps(self.bus.get_unique_name())}, "
             f"{json.dumps(_ORACLE_PATH)}, {json.dumps(_ORACLE_IFACE)}, 'ready', plugin);\n"
@@ -248,24 +278,49 @@ class _Oracle:
             self.close()
             raise
 
+    def _invoke(self, action: str) -> None:
+        """Trigger ``action``. Its answer is the reply: nobody waits for one to
+        this call, which would be another round trip."""
+        self.bus.call(
+            _KGLOBALACCEL_SERVICE,
+            self.component_path,
+            _KGLOBALACCEL_COMPONENT_IFACE,
+            "invokeShortcut",
+            GLib.Variant("(s)", (action,)),
+            None,
+            Gio.DBusCallFlags.NONE,
+            -1,
+            None,
+            None,
+        )
+
+    def windows(self, timeout: float) -> list[list[Any]]:
+        """What _WINDOWS_JS returns. The script holds this query, the most
+        frequent by far: one message there and one back."""
+        self.windows_asked += 1
+        token = f"windows{self.windows_asked}"
+        self.current_token = token
+        try:
+            self._invoke(f"{self.plugin}-windows")
+            return self._parse(self._pump_until(token, timeout))
+        finally:
+            self.current_token = None
+
     def evaluate(self, js: str, timeout: float) -> Any:
         token = f"t{os.getpid()}_{next(_counter)}"
         self.current_token = token
         self.pending = (token, js)
         try:
-            dbus.call(
-                _KGLOBALACCEL_SERVICE,
-                self.component_path,
-                _KGLOBALACCEL_COMPONENT_IFACE,
-                "invokeShortcut",
-                "s",
-                self.plugin,
-            )
+            self._invoke(self.plugin)
             payload = self._pump_until(token, timeout)
         finally:
             self.pending = None
             self.results.pop(token, None)
             self.current_token = None
+        return self._parse(payload)
+
+    @staticmethod
+    def _parse(payload: str) -> Any:
         value = json.loads(payload)
         if isinstance(value, dict) and "__error__" in value:
             raise RuntimeError(f"KWin script error: {value['__error__']}")
@@ -340,6 +395,16 @@ def _close_oracle() -> None:
 atexit.register(_close_oracle)
 
 
+@contextmanager
+def _oracle_gate() -> Iterator[None]:
+    if not _evaluation_lock.acquire(blocking=False):
+        raise RuntimeError("KWin oracle does not support overlapping evaluate calls")
+    try:
+        yield
+    finally:
+        _evaluation_lock.release()
+
+
 def evaluate(js: str, timeout: float = WAIT_LIMIT) -> Any:
     """Run ``js`` inside KWin's scripting engine and return what it reports.
 
@@ -347,12 +412,8 @@ def evaluate(js: str, timeout: float = WAIT_LIMIT) -> Any:
     with any JSON-serializable value. KWin's JS API (``workspace``,
     ``workspace.windowList()``, ``workspace.activeWindow`` ...) is available.
     """
-    if not _evaluation_lock.acquire(blocking=False):
-        raise RuntimeError("KWin oracle does not support overlapping evaluate calls")
-    try:
+    with _oracle_gate():
         return _ensure_oracle().evaluate(js, timeout)
-    finally:
-        _evaluation_lock.release()
 
 
 @dataclass(frozen=True)
@@ -396,33 +457,15 @@ class Window:
         return (self.client_x, self.client_y, self.client_width, self.client_height)
 
 
-_WINDOWS_JS = """
-const active = workspace.activeWindow;
-report(workspace.windowList().map(w => ({
-  internal_id: String(w.internalId),
-  title: w.caption,
-  app_id: w.desktopFileName || '',
-  resource_class: String(w.resourceClass || ''),
-  pid: w.pid,
-  active: w === active,
-  minimized: !!w.minimized,
-  x: Math.round(w.frameGeometry.x), y: Math.round(w.frameGeometry.y),
-  width: Math.round(w.frameGeometry.width), height: Math.round(w.frameGeometry.height),
-  client_x: Math.round(w.clientGeometry.x), client_y: Math.round(w.clientGeometry.y),
-  client_width: Math.round(w.clientGeometry.width), client_height: Math.round(w.clientGeometry.height),
-  normal_window: !!w.normalWindow,
-  dock: !!w.dock,
-  special_window: !!w.specialWindow,
-  skip_taskbar: !!w.skipTaskbar,
-  desktops: (w.desktops || []).map(d => String(d.id)),
-  output: w.output ? String(w.output.name) : '',
-})));
-"""
-
-
 def windows() -> list[Window]:
     """Every window KWin manages, in stacking order (bottom to top)."""
-    return [Window(**{**w, "desktops": tuple(w["desktops"])}) for w in evaluate(_WINDOWS_JS)]
+    with _oracle_gate():
+        try:
+            found = _ensure_oracle().windows(WAIT_LIMIT)
+        except TimeoutError:
+            _close_oracle()  # a late answer would be taken for that of the next call
+            raise
+    return [Window(*fields[:-2], tuple(fields[-2]), fields[-1]) for fields in found]
 
 
 def app_windows() -> list[Window]:
@@ -463,6 +506,7 @@ class ScreenshotUnavailable(RuntimeError):
     has no DRM render node (/dev/dri). See README "Screenshots and previews"."""
 
 
+@functools.cache  # fixed for the life of a KWin
 def compositing_type() -> str:
     """KWin's compositing type from supportInformation: "OpenGL" (render node
     available: screenshots and PipeWire screencasts work) or "QPainter"."""
@@ -525,17 +569,54 @@ def bounds(*rects: tuple[int, int, int, int]) -> tuple[int, int, int, int]:
     return (x0, y0, x1 - x0, y1 - y0)
 
 
+#: QImage::Format of what ScreenShot2 sends -> how Pillow reads it. With
+#: premultiplied or no alpha, the colours alone are the image on black.
+_RAW_MODES = {4: "BGRX", 5: "BGRA", 6: "BGRX", 16: "RGBX", 17: "RGBA", 18: "RGBX"}
+
+
+def _capture(box: tuple[int, int, int, int] | None) -> Image.Image:
+    """The active output, or ``box`` (left, top, right, bottom) of the screen, on black."""
+    reader, writer = os.pipe()
+    with open(reader, "rb") as pipe:
+        fds = Gio.UnixFDList.new_from_array([writer])  # takes the descriptor over
+        try:
+            if box is None:
+                method, params = "CaptureActiveScreen", GLib.Variant("(a{sv}h)", ({}, 0))
+            else:
+                area = (box[0], box[1], box[2] - box[0], box[3] - box[1])
+                method, params = "CaptureArea", GLib.Variant("(iiuua{sv}h)", (*area, {}, 0))
+            reply, _ = dbus.session_bus().call_with_unix_fd_list_sync(
+                "org.kde.KWin", "/org/kde/KWin/ScreenShot2", "org.kde.KWin.ScreenShot2", method, params, None,
+                Gio.DBusCallFlags.NONE, int(WAIT_LIMIT * 1000), fds, None)
+        finally:
+            for fd in fds.steal_fds():
+                os.close(fd)
+        (info,) = reply.unpack()
+        if info["type"] != "raw":
+            raise RuntimeError(f"screenshot failed: {info}")
+        # KWin answers first and then writes the pixels. It has the only writing
+        # end now, so the read ends even when KWin does not finish.
+        pixels = pipe.read()
+    size = (info["width"], info["height"])
+    raw = _RAW_MODES[info["format"]]
+    if raw.endswith("X"):
+        return Image.frombytes("RGB", size, pixels, "raw", raw, info["stride"], 1)
+    image = Image.frombytes("RGBA", size, pixels, "raw", raw, info["stride"], 1)
+    flat = Image.new("RGB", size)
+    flat.paste(image, mask=image.getchannel("A"))
+    return flat
+
+
 def screenshot(path: str | Path, area: tuple[int, int, int, int] | None = None) -> Image.Image:
-    """Capture the screen via KWin ScreenShot2 (through the webdriver's
-    screenshotter helper) and return it as an opaque RGB image in screen
-    coordinates. The captured pixels are also written as PNG to ``path``
+    """Capture the screen via KWin ScreenShot2 and return it as an opaque RGB
+    image in screen coordinates. The captured pixels are also written as PNG to ``path``
     (parents created). Raises ScreenshotUnavailable when KWin runs without
     OpenGL.
 
     Without ``area`` this is the whole active output (CaptureActiveScreen).
     With ``area`` (x, y, width, height, e.g. a Rect) KWin renders and reads
-    back only that part of the screen (CaptureArea; the helper takes the area
-    through tools/screenshot-area.patch), several times cheaper on llvmpipe.
+    back only that part of the screen (CaptureArea), several times cheaper on
+    llvmpipe.
     The result is still a full-screen image, black outside ``area``, so
     callers index it with screen coordinates. The PNG then holds only
     ``area``. Inside ``area`` the pixels equal a full capture's for the
@@ -559,14 +640,7 @@ def screenshot(path: str | Path, area: tuple[int, int, int, int] | None = None) 
         box = (max(0, area[0]), max(0, area[1]), min(env.SCREEN_WIDTH, area[0] + area[2]), min(env.SCREEN_HEIGHT, area[1] + area[3]))
     flat = None
     if box is None or (box[2] > box[0] and box[3] > box[1]):
-        # The helper's "0 0 0 0" means the active output.
-        args = (box[0], box[1], box[2] - box[0], box[3] - box[1]) if box else (0, 0, 0, 0)
-        proc = subprocess.run(["selenium-webdriver-at-spi-screenshotter", *map(str, args)], capture_output=True, timeout=WAIT_LIMIT)
-        if proc.returncode != 0 or not proc.stdout:
-            raise RuntimeError(f"screenshot failed: {proc.stderr.decode(errors='replace')[-2000:]}")
-        image = Image.open(io.BytesIO(base64.b64decode(proc.stdout))).convert("RGBA")
-        flat = Image.new("RGB", image.size, (0, 0, 0))
-        flat.paste(image, mask=image.getchannel("A"))
+        flat = _capture(box)
     out = Path(path)
     out.parent.mkdir(parents=True, exist_ok=True)
     if box is None:

@@ -65,12 +65,12 @@ FROM base AS swas-build
 # commit (master 2026-06-29, "Fix focus action name with Qt 6.12").
 # From KDE's GitHub mirror: invent.kde.org answers CI runners with 403.
 ARG SWAS_COMMIT=d45a21e8f1b3591dc921f0be85f1ecd834cbe413
-COPY tools/inputsynth-fixes.patch tools/run-output-count.patch tools/run-permission-checks.patch tools/component-interface-cache.patch tools/screenshot-area.patch /src/
+COPY tools/inputsynth-fixes.patch tools/run-output-count.patch tools/run-permission-checks.patch tools/component-interface-cache.patch /src/
 RUN git init /src/swas && cd /src/swas \
     && git remote add origin https://github.com/KDE/selenium-webdriver-at-spi.git \
     && git fetch --depth 1 origin "${SWAS_COMMIT}" \
     && git checkout --detach FETCH_HEAD \
-    && git apply /src/inputsynth-fixes.patch /src/run-output-count.patch /src/run-permission-checks.patch /src/component-interface-cache.patch /src/screenshot-area.patch \
+    && git apply /src/inputsynth-fixes.patch /src/run-output-count.patch /src/run-permission-checks.patch /src/component-interface-cache.patch \
     && cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DBUILD_TESTING=OFF \
     && cmake --build build \
     && DESTDIR=/out cmake --install build

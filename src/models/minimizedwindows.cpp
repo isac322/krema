@@ -125,6 +125,16 @@ void MinimizedWindows::onDataChanged(const QModelIndex &first, const QModelIndex
         return roles.isEmpty() || roles.contains(role);
     };
     if (changed(taskRoles.IsMinimized) || changed(taskRoles.WinIdList)) {
+        // Noted now: sync() sees several windows at once, in the order of the model.
+        for (int row = first.row(); row <= last.row(); ++row) {
+            const QModelIndex window = first.siblingAtRow(row);
+            const QString id = windowId(window);
+            if (!window.data(taskRoles.IsMinimized).toBool()) {
+                m_minimized.removeAll(id);
+            } else if (!id.isEmpty() && !m_minimized.contains(id)) {
+                m_minimized.append(id);
+            }
+        }
         scheduleSync();
     }
     // At once, as someone may be recording the screen.

@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: krema\n"
 "Report-Msgid-Bugs-To: https://github.com/isac322/krema/issues\n"
-"POT-Creation-Date: 2026-12-29 16:07+0000\n"
+"POT-Creation-Date: 2026-12-30 01:18+0000\n"
 "PO-Revision-Date: 2026-12-29 13:01+0000\n"
 "Last-Translator: Krema Contributors\n"
 "Language-Team: French\n"
@@ -16,48 +16,62 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n > 1);\n"
 
-#: src/app/application.cpp:85 src/qml/SettingsDialog.qml:136
+#: src/app/applanguage.cpp:102 src/qml/settings/AboutPage.qml:30
+#, kde-format
+msgctxt ""
+"NOT SHOWN, level of this translation: maintained, reviewed or machine, see "
+"po/README.md"
+msgid "source"
+msgstr "machine"
+
+#: src/app/applanguage.cpp:104 src/qml/settings/AboutPage.qml:225
+#, kde-format
+msgctxt "the name of your language, in your language"
+msgid "English"
+msgstr "Français"
+
+#: src/app/application.cpp:86 src/qml/SettingsDialog.qml:136
 #: src/qml/SettingsDialog.qml:242 src/qml/SettingsDialog.qml:338
 #: src/qml/settings/IconsPage.qml:1304
 #, kde-format
 msgid "Krema"
 msgstr "Krema"
 
-#: src/app/application.cpp:85
+#: src/app/application.cpp:86
 #, kde-format
 msgid "A dock for KDE Plasma 6"
 msgstr "Un dock pour KDE Plasma 6"
 
-#: src/app/application.cpp:86
+#: src/app/application.cpp:87
 #, kde-format
 msgid "Byeonghoon Yoo"
 msgstr "Byeonghoon Yoo"
 
-#: src/app/application.cpp:622
+#: src/app/application.cpp:635
 #, kde-format
 msgctxt "@action global shortcut"
 msgid "Toggle Dock"
 msgstr "Afficher ou masquer le dock"
 
-#: src/app/application.cpp:636
+#: src/app/application.cpp:649
 #, kde-format
 msgctxt "@action global shortcut"
 msgid "Focus Dock"
 msgstr "Donner le focus au dock"
 
-#: src/app/application.cpp:657
+#: src/app/application.cpp:670
 #, kde-format
 msgctxt "@action global shortcut"
 msgid "Activate Entry %1"
 msgstr "Activer l'entrée %1"
 
-#: src/app/application.cpp:671
+#: src/app/application.cpp:684
 #, kde-format
 msgctxt "@action global shortcut"
 msgid "New Instance of Entry %1"
 msgstr "Nouvelle instance de l'entrée %1"
 
-#: src/app/application.cpp:705
+#: src/app/application.cpp:718
 #, kde-format
 msgctxt "@action global shortcut"
 msgid "Open App Menu"
@@ -2976,13 +2990,13 @@ msgctxt "search keywords"
 msgid "time, speed, wait, close"
 msgstr "temps, vitesse, attente, fermer"
 
-#: src/qml/SettingsDialog.qml:329 src/qml/settings/AboutPage.qml:31
+#: src/qml/SettingsDialog.qml:329 src/qml/settings/AboutPage.qml:47
 #, kde-format
 msgctxt "@title page of settings, noun"
 msgid "About"
 msgstr "À propos"
 
-#: src/qml/SettingsDialog.qml:334 src/qml/settings/AboutPage.qml:105
+#: src/qml/SettingsDialog.qml:334 src/qml/settings/AboutPage.qml:122
 #, kde-format
 msgctxt "@title:group people"
 msgid "Credits"
@@ -2994,30 +3008,31 @@ msgctxt "search keywords"
 msgid "authors, translators, developers"
 msgstr "auteurs, traducteurs, développeurs, contributeurs"
 
-#: src/qml/SettingsDialog.qml:335 src/qml/settings/AboutPage.qml:143
+#: src/qml/SettingsDialog.qml:335 src/qml/settings/AboutPage.qml:164
+#: src/qml/settings/AboutPage.qml:175
 #, kde-format
-msgctxt "@title:group the language of the app"
-msgid "Translation"
-msgstr "Traduction"
+msgctxt "@label:listbox"
+msgid "Language of Krema"
+msgstr "Langue de Krema"
 
 #: src/qml/SettingsDialog.qml:336
 #, kde-format
 msgctxt "search keywords"
-msgid "language, locale, translate, correction"
+msgid "translation, locale, translate, correction"
 msgstr "langue, paramètres régionaux, traduire, correction"
 
-#: src/qml/SettingsDialog.qml:337 src/qml/settings/AboutPage.qml:166
+#: src/qml/SettingsDialog.qml:337 src/qml/settings/AboutPage.qml:247
 #, kde-format
 msgid "KDE"
 msgstr "KDE"
 
-#: src/qml/SettingsDialog.qml:337 src/qml/settings/AboutPage.qml:185
+#: src/qml/SettingsDialog.qml:337 src/qml/settings/AboutPage.qml:266
 #, kde-format
 msgctxt "@action:button"
 msgid "Get Involved"
 msgstr "Impliquez-vous"
 
-#: src/qml/SettingsDialog.qml:338 src/qml/settings/AboutPage.qml:94
+#: src/qml/SettingsDialog.qml:338 src/qml/settings/AboutPage.qml:111
 #, kde-format
 msgid "License"
 msgstr "Licence"
@@ -3108,81 +3123,119 @@ msgctxt "@info:tooltip while dragging files"
 msgid "Move to Trash"
 msgstr "Mettre à la corbeille"
 
-#: src/qml/settings/AboutPage.qml:29
+#: src/qml/settings/AboutPage.qml:33
 #, kde-format
-msgctxt ""
-"NOT SHOWN, level of this translation: maintained, reviewed or machine, see "
-"po/README.md"
-msgid "source"
-msgstr "machine"
+msgctxt "@item:inlistbox"
+msgid "Same as Plasma"
+msgstr "Identique à Plasma"
 
-#: src/qml/settings/AboutPage.qml:57
+#: src/qml/settings/AboutPage.qml:33
+#, kde-format
+msgid "System Settings > Region & Language"
+msgstr "Configuration du système > Région et langue"
+
+#: src/qml/settings/AboutPage.qml:40
+#, kde-format
+msgctxt "@item level of a translation"
+msgid "Original text"
+msgstr "Texte original"
+
+#: src/qml/settings/AboutPage.qml:41
+#, kde-format
+msgctxt "@item level of a translation"
+msgid "Maintained"
+msgstr "Vérifiée par le mainteneur"
+
+#: src/qml/settings/AboutPage.qml:42
+#, kde-format
+msgctxt "@item level of a translation"
+msgid "Reviewed"
+msgstr "Vérifiée par un natif"
+
+#: src/qml/settings/AboutPage.qml:43
+#, kde-format
+msgctxt "@item level of a translation"
+msgid "AI-translated"
+msgstr "Traduite par IA"
+
+#: src/qml/settings/AboutPage.qml:74
 #, kde-format
 msgid "Version %1"
 msgstr "Version %1"
 
-#: src/qml/settings/AboutPage.qml:79
+#: src/qml/settings/AboutPage.qml:96
 #, kde-format
 msgctxt "@action:button"
 msgid "Homepage"
 msgstr "Page d'accueil"
 
-#: src/qml/settings/AboutPage.qml:87
+#: src/qml/settings/AboutPage.qml:104
 #, kde-format
 msgctxt "@action:button"
 msgid "Report Bug"
 msgstr "Signaler un bogue"
 
-#: src/qml/settings/AboutPage.qml:110
+#: src/qml/settings/AboutPage.qml:127
 #, kde-format
 msgctxt "@action:button"
 msgid "Hide Credits"
 msgstr "Masquer les remerciements"
 
-#: src/qml/settings/AboutPage.qml:110
+#: src/qml/settings/AboutPage.qml:127
 #, kde-format
 msgctxt "@action:button"
 msgid "Show Credits"
 msgstr "Afficher les remerciements"
 
-#: src/qml/settings/AboutPage.qml:130
+#: src/qml/settings/AboutPage.qml:147
 #, kde-format
 msgid "Send an email to %1"
 msgstr "Envoyer un courriel à %1"
 
-#: src/qml/settings/AboutPage.qml:146
+#: src/qml/settings/AboutPage.qml:160
 #, kde-format
-msgctxt "the name of your language, in your language"
-msgid "English"
-msgstr "Français"
+msgctxt "@title:group the language of the app"
+msgid "Language"
+msgstr "Langue"
 
-#: src/qml/settings/AboutPage.qml:149
+#: src/qml/settings/AboutPage.qml:215
+#, kde-format
+msgid "Krema changes its language when it starts again"
+msgstr "Krema change de langue à son prochain démarrage"
+
+#: src/qml/settings/AboutPage.qml:218
+#, kde-format
+msgctxt "@action:button"
+msgid "Restart Krema"
+msgstr "Redémarrer Krema"
+
+#: src/qml/settings/AboutPage.qml:228
 #, kde-format
 msgid "The original text"
 msgstr "Le texte original"
 
-#: src/qml/settings/AboutPage.qml:150
+#: src/qml/settings/AboutPage.qml:229
 #, kde-format
 msgid "Checked by the maintainer of Krema"
 msgstr "Traduction vérifiée par le mainteneur de Krema"
 
-#: src/qml/settings/AboutPage.qml:151
+#: src/qml/settings/AboutPage.qml:230
 #, kde-format
 msgid "Checked by a native speaker"
 msgstr "Traduction vérifiée par un locuteur natif"
 
-#: src/qml/settings/AboutPage.qml:152
+#: src/qml/settings/AboutPage.qml:231
 #, kde-format
 msgid "Translated by AI, not checked by a native speaker yet"
 msgstr "Traduction par IA, pas encore vérifiée par un locuteur natif"
 
-#: src/qml/settings/AboutPage.qml:158
+#: src/qml/settings/AboutPage.qml:237
 #, kde-format
 msgctxt "@action:button"
 msgid "Suggest a Correction"
 msgstr "Proposer une correction"
 
-#: src/qml/settings/AboutPage.qml:170
+#: src/qml/settings/AboutPage.qml:251
 #, kde-format
 msgid ""
 "Krema is built for Plasma with KDE Frameworks. KDE is an international "
@@ -3193,12 +3246,12 @@ msgstr ""
 "internationale de personnes qui créent des logiciels libres respectueux de "
 "votre vie privée et dont vous gardez le contrôle."
 
-#: src/qml/settings/AboutPage.qml:176
+#: src/qml/settings/AboutPage.qml:257
 #, kde-format
 msgid "Be part of it"
 msgstr "Rejoignez-nous"
 
-#: src/qml/settings/AboutPage.qml:179
+#: src/qml/settings/AboutPage.qml:260
 #, kde-format
 msgid "About KDE"
 msgstr "À propos de KDE"
@@ -6101,57 +6154,57 @@ msgstr "Rétrécissement"
 msgid "Zoom-out easing"
 msgstr "Courbe du zoom arrière"
 
-#: src/shell/settingswindow.cpp:227
+#: src/shell/settingswindow.cpp:229
 msgctxt "@label application name"
 msgid "Dolphin"
 msgstr "Dolphin"
 
-#: src/shell/settingswindow.cpp:228
+#: src/shell/settingswindow.cpp:230
 msgctxt "@label application name"
 msgid "Konsole"
 msgstr "Konsole"
 
-#: src/shell/settingswindow.cpp:229
+#: src/shell/settingswindow.cpp:231
 msgctxt "@label application name"
 msgid "Kate"
 msgstr "Kate"
 
-#: src/shell/settingswindow.cpp:230
+#: src/shell/settingswindow.cpp:232
 msgctxt "@label application name"
 msgid "Firefox"
 msgstr "Firefox"
 
-#: src/shell/settingswindow.cpp:231
+#: src/shell/settingswindow.cpp:233
 msgctxt "@label application name"
 msgid "System Settings"
 msgstr "Configuration du système"
 
-#: src/shell/settingswindow.cpp:232
+#: src/shell/settingswindow.cpp:234
 msgctxt "@label application name"
 msgid "Discover"
 msgstr "Discover"
 
-#: src/shell/settingswindow.cpp:233
+#: src/shell/settingswindow.cpp:235
 msgctxt "@label application name"
 msgid "Okular"
 msgstr "Okular"
 
-#: src/shell/settingswindow.cpp:234
+#: src/shell/settingswindow.cpp:236
 msgctxt "@label application name"
 msgid "Gwenview"
 msgstr "Gwenview"
 
-#: src/shell/settingswindow.cpp:236
+#: src/shell/settingswindow.cpp:238
 msgctxt "@label application name"
 msgid "Media Player"
 msgstr "Lecteur multimédia"
 
-#: src/shell/settingswindow.cpp:237
+#: src/shell/settingswindow.cpp:239
 msgctxt "@label application name"
 msgid "Image Editor"
 msgstr "Éditeur d'images"
 
-#: src/shell/settingswindow.cpp:844
+#: src/shell/settingswindow.cpp:874
 #, kde-format
 msgid "Needs KWin %1 or newer. This is KWin %2."
 msgstr ""

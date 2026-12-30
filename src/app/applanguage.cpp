@@ -33,16 +33,15 @@ QString &chosenLanguage()
     return language;
 }
 
-/// Kirigami's texts in the chosen language.
+/// Kirigami's texts in the chosen language, in English where it has none.
 class KirigamiTranslator : public QTranslator
 {
 public:
     KirigamiTranslator(const QString &language, QObject *parent)
         : QTranslator(parent)
-        , m_isOriginal(language == originalCode())
     {
         // The English file has the plural forms only.
-        const QString directory = m_isOriginal ? QStringLiteral("en") : language;
+        const QString directory = language == originalCode() ? QStringLiteral("en") : language;
         const QString path =
             QStandardPaths::locate(QStandardPaths::GenericDataLocation, QStringLiteral("locale/%1/LC_MESSAGES/libkirigami6_qt.qm").arg(directory));
         if (!path.isEmpty()) {
@@ -52,18 +51,15 @@ public:
 
     [[nodiscard]] bool isEmpty() const override
     {
-        return !m_isOriginal && QTranslator::isEmpty();
+        return false;
     }
 
     [[nodiscard]] QString translate(const char *context, const char *sourceText, const char *disambiguation, int n) const override
     {
         const QString text = QTranslator::translate(context, sourceText, disambiguation, n);
         // Otherwise the translator of Plasma's language would be asked.
-        return text.isNull() && m_isOriginal && n < 0 ? QString::fromUtf8(sourceText) : text;
+        return text.isNull() && n < 0 ? QString::fromUtf8(sourceText) : text;
     }
-
-private:
-    bool m_isOriginal;
 };
 
 } // namespace

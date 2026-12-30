@@ -50,6 +50,10 @@ SETTINGS_PAGES_XPATH = SETTINGS_SIDEBAR_XPATH + "//list_item[starts-with(@descri
 #: Compiled QML and shaders, shared by every krema of the session.
 COMPILE_CACHE = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "krema-e2e"
 
+#: Path of the data home of every krema of the session: a link to its own. The
+#: database of desktop files is only valid for the paths it was built from.
+DATA_HOME = COMPILE_CACHE / "data"
+
 #: Default kremarc for tests: nothing pinned, so the dock shows only what the
 #: test opens. Override per test via Krema(config=...).
 DEFAULT_CONFIG: dict[str, Any] = {"PinnedLaunchers": []}
@@ -151,10 +155,17 @@ class Krema:
         return env.artifact_path(f"{self.name}/krema-{self._starts}.log")
 
     def environment(self) -> dict[str, str]:
+        """The environment of this krema, also for a tool that prepares its
+        data before the start (kbuildsycoca6)."""
+        COMPILE_CACHE.mkdir(parents=True, exist_ok=True)
+        data = self.home / "data"
+        if not DATA_HOME.is_symlink() or DATA_HOME.readlink() != data:
+            DATA_HOME.unlink(missing_ok=True)
+            DATA_HOME.symlink_to(data)
         e = dict(os.environ)
         e.update(
             XDG_CONFIG_HOME=str(self.home / "config"),
-            XDG_DATA_HOME=str(self.home / "data"),
+            XDG_DATA_HOME=str(DATA_HOME),
             XDG_CACHE_HOME=str(self.home / "cache"),
             XDG_STATE_HOME=str(self.home / "state"),
             QT_ACCESSIBILITY="1",
@@ -167,6 +178,10 @@ class Krema:
             QML_DISK_CACHE_PATH=str(COMPILE_CACHE / "qml"),
             MESA_SHADER_CACHE_DIR=str(COMPILE_CACHE / "mesa"),
         )
+        if not (data / "applications").exists():
+            # Without desktop files of its own it needs no database of its own
+            # either. KDE rebuilds a shared one that no longer fits.
+            e["KDESYCOCA"] = str(COMPILE_CACHE / "ksycoca")
         return e
 
     def start(self) -> None:

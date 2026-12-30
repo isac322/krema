@@ -7,6 +7,7 @@
 import QtQuick
 import QtQuick.Window
 import QtTest
+import org.kde.kirigami as Kirigami
 import com.bhyoo.krema 1.0
 import "../../src/qml" as Krema
 import "TestUtils.js" as T
@@ -45,6 +46,8 @@ Item {
             DockModel.tasksModel.addTask({ display: "Okular", IsWindow: false })
         }
 
+
+        function cleanup() { mouseMove(stage, -1, -1) }
 
         function makePopup() {
             let popup = createTemporaryObject(popupComponent, stage)
@@ -368,6 +371,31 @@ Item {
             DockSettings.previewMotionSpeed = 100
         }
 
+        function test_keyboardMeansTheWindowItMarks() {
+            // KWin has not told the first window's id yet.
+            const row = DockModel.tasksModel.addTask({ display: "App", IsWindow: true, WinIdList: ["b", "c"] })
+            DockModel.tasksModel.addChildTask(row, { display: "a" })
+            DockModel.tasksModel.addChildTask(row, { display: "b", WinIdList: ["b"] })
+            DockModel.tasksModel.addChildTask(row, { display: "c", WinIdList: ["c"] })
+            const popup = makePopup()
+            show(row, "App")
+            waitThumbs(popup, 2)
+            PreviewController.previewKeyboardActive = true
+            PreviewController.focusedThumbnailIndex = 1
+            compare(thumbs(popup).filter(t => t.isKeyboardFocused).map(t => t.title), ["b"])
+            PreviewController.thumbnailChosen(2)
+            compare(popup.chosen, "c")
+        }
+
+        function test_windowsLeaveTogether() {
+            const popup = makePopup()
+            show(1, "Konsole")
+            waitThumbs(popup, 3)
+            DockModel.tasksModel.removeChildTask(1, 0)
+            DockModel.tasksModel.removeChildTask(1, 0)
+            tryVerify(() => T.findAll(popup, o => o.retryScreencast !== undefined).length === 1)
+        }
+
         // Changed while the popup exists, as with the slider in the settings.
         function test_speedChangesTheMotion() {
             const popup = makePopup()
@@ -382,10 +410,12 @@ Item {
                 tryVerify(() => popup.presence === 0)
                 return took
             }
-            const slow = opening(25), normal = opening(100), fast = opening(200)
-            console.info("opening took", slow, normal, fast, "ms")
-            verify(slow >= 600, "slow " + slow) // four times 160 ms
-            verify(slow > 2 * normal && normal > fast, [slow, normal, fast].join(" "))
+            const unit = Kirigami.Units.shortDuration / 100
+            verify(unit > 0)
+            verify(opening(25) >= 0.9 * 640 * unit) // four times 160 ms
+            const slow = popup.pace
+            opening(200)
+            fuzzyCompare(slow / popup.pace, 8, 0.001)
         }
 
         function test_withoutMotionEverythingIsThereAtOnce() {
@@ -431,7 +461,7 @@ Item {
             tryCompare(PreviewController, "previewHovered", true)
             DockModel.tasksModel.removeChildTask(1, 2)
             waitThumbs(popup, 2)
-            fuzzyCompare(PreviewController.reportedPointer, x, 1)
+            fuzzyCompare(PreviewController.reportedPointer.x, x, 1)
             mouseMove(stage, -1, -1)
         }
 
@@ -492,6 +522,10 @@ Item {
             let t = thumbs(popup)[2]
             let close = T.findFirst(t, o => o.icon !== undefined && o.icon.name === "window-close")
             verify(close, "close button not found")
+            // Hidden, it is not there for a tap.
+            verify(!close.enabled)
+            mouseMove(t, t.width / 2, t.height / 2)
+            tryVerify(() => close.enabled)
             mouseClick(close)
             tryCompare(DockModel.tasksModel, "closeRequests", 1)
             compare(DockModel.tasksModel.lastRequestRow, 1)

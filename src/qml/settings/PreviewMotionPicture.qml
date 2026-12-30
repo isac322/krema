@@ -166,8 +166,9 @@ Item {
         readonly property int windows: root.plot.leaves !== undefined ? 3 : 2
         readonly property real zoom: Motion.size(root.pose, root.presence)
 
-        width: 2 * pad + (windows - 1) * cardWidth + (windows - 2) * gap
-            + (cardWidth + gap) * (windows === 3 ? root.middleRoom : 1)
+        readonly property real fullWidth: 2 * pad + windows * cardWidth + (windows - 1) * gap
+
+        width: fullWidth - (cardWidth + gap) * (windows === 3 ? 1 - root.middleRoom : 0)
         height: 23 * root.unit + 2 * pad
         x: root.iconCentre(0) + (root.iconCentre(2) - root.iconCentre(0)) * root.place - width / 2
         y: root.dockTop - 8 * root.unit - height
@@ -207,9 +208,10 @@ Item {
                 /// Cards before it, in rooms.
                 readonly property real before: popup.windows === 3 && index === 2 ? 1 + root.middleRoom : index
 
-                x: popup.pad + before * (popup.cardWidth + popup.gap)
+                // The one that leaves stays where it was.
+                x: popup.pad + before * (popup.cardWidth + popup.gap) + (changing ? (popup.width - popup.fullWidth) / 2 : 0)
                 y: popup.pad
-                z: chosen ? 1 : changing ? -1 : 0
+                z: chosen || (changing && root.windowMotion === Motion.DISSOLVE) ? 1 : changing ? -1 : 0
                 width: popup.cardWidth
                 height: popup.height - 2 * popup.pad
                 radius: 2.5 * root.unit

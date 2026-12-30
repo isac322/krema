@@ -195,6 +195,11 @@ qreal PreviewController::itemCenter() const
     return m_itemPos + m_itemExtent / 2.0;
 }
 
+qreal PreviewController::lift() const
+{
+    return m_lift;
+}
+
 qreal PreviewController::contentX() const
 {
     return m_contentX;
@@ -355,11 +360,12 @@ bool PreviewController::isVertical() const
     return edge == DockPlatform::Edge::Left || edge == DockPlatform::Edge::Right;
 }
 
-void PreviewController::setContentSize(qreal width, qreal height, qreal pointer)
+void PreviewController::setContentSize(qreal width, qreal height, const QPointF &pointer)
 {
     const bool vertical = isVertical();
     const qreal oldLength = vertical ? m_contentHeight : m_contentWidth;
-    const QRectF covered(vertical ? m_contentY : m_contentX, 0, oldLength, vertical ? m_contentWidth : m_contentHeight);
+    const qreal oldDepth = vertical ? m_contentWidth : m_contentHeight;
+    const QRectF covered(vertical ? m_contentY : m_contentX, m_lift, oldLength, oldDepth);
 
     bool changed = false;
     if (!qFuzzyCompare(m_contentWidth, width)) {
@@ -376,8 +382,19 @@ void PreviewController::setContentSize(qreal width, qreal height, qreal pointer)
             // The windows behind a closed one move up to the pointer. Behind
             // the last one there are none: the ones before it do.
             const qreal length = vertical ? height : width;
-            if (pointer > covered.x() + length) {
+            if ((vertical ? pointer.y() : pointer.x()) > covered.x() + length) {
                 (vertical ? m_contentY : m_contentX) += oldLength - length;
+            }
+            // The same away from the dock, where the popup leaves its place
+            // only for a list or if the pointer would be off it.
+            const qreal depth = vertical ? width : height;
+            const auto edge = m_dockView->platform()->edge();
+            const bool startsAtDock = edge == DockPlatform::Edge::Top || edge == DockPlatform::Edge::Left;
+            const qreal across = (vertical ? pointer.x() : pointer.y()) - kShadowRoom;
+            const qreal distance = startsAtDock ? across : (vertical ? m_previewView->width() : m_previewView->height()) - 2 * kShadowRoom - across;
+            const qreal lifted = m_lift + oldDepth - depth;
+            if (distance > m_lift + depth || (m_listed && !startsAtDock && distance >= lifted)) {
+                m_lift = std::max(0.0, lifted);
             }
         }
 
@@ -650,7 +667,7 @@ void PreviewController::applyEdgeLayout()
     const int nativeReservedBehind = dockReservesPanelBar ? m_dockView->panelBarHeight() : otherPanels;
     const QRect screenGeo = m_dockView->screen() ? m_dockView->screen()->geometry() : QRect(0, 0, 1920, 1080);
     const int screenDepth = vertical ? screenGeo.width() : screenGeo.height();
-    const int contentExtent = static_cast<int>(std::ceil(std::max(vertical ? m_contentWidth : m_contentHeight, m_occupied.height())));
+    const int contentExtent = static_cast<int>(std::ceil(std::max((vertical ? m_contentWidth : m_contentHeight) + m_lift, m_occupied.bottom())));
 
     // Where a strong zoom leaves too little depth, the popup gives up the room
     // for bouncing icons first and shrinks its thumbnails to what is left past
@@ -756,6 +773,7 @@ void PreviewController::recalcContentPosition()
     qreal &start = vertical ? m_contentY : m_contentX;
     if (m_occupied.isNull()) {
         start = itemCenter() - length / 2.0;
+        m_lift = 0;
     }
 
     constexpr qreal pad = 8;
@@ -790,13 +808,14 @@ void PreviewController::updateInputRegion()
         params.contentWidth = m_contentWidth;
         params.contentHeight = m_contentHeight;
         params.edge = static_cast<int>(m_dockView->platform()->edge());
-        params.inset = kShadowRoom;
+        params.inset = kShadowRoom + m_lift;
         inputRegion = computePreviewInputRegion(params);
         if (!m_occupied.isNull()) {
             const bool vertical = isVertical();
             (vertical ? params.contentY : params.contentX) = m_occupied.x();
             params.contentWidth = vertical ? m_occupied.height() : m_occupied.width();
             params.contentHeight = vertical ? m_occupied.width() : m_occupied.height();
+            params.inset = kShadowRoom + m_occupied.y();
             inputRegion += computePreviewInputRegion(params);
         }
     }

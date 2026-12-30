@@ -30,6 +30,7 @@ QtObject {
     readonly property int shadowRoom: 20
     property bool listed: false
     property real itemCenter: 0
+    property real lift: 0
     signal thumbnailChosen(int thumbnail)
 
     // Mock of MediaSession; invokables are recorded in `calls` as "media.<name>".
@@ -88,7 +89,7 @@ QtObject {
     function followItem() { if (followedIndex >= 0) parentIndex = followedIndex }
     function cancelHide() { _record("cancelHide", arguments) }
     function setPreviewHovered(v) { previewHovered = v }
-    property real reportedPointer: -1
+    property point reportedPointer
     function setContentSize(w, h, pointer) { contentWidth = w; contentHeight = h; reportedPointer = pointer }
     function startPreviewKeyboardNav() { _record("startPreviewKeyboardNav", arguments); previewKeyboardActive = true; focusedThumbnailIndex = 0 }
     function endPreviewKeyboardNav() { _record("endPreviewKeyboardNav", arguments); previewKeyboardActive = false }
@@ -103,7 +104,7 @@ QtObject {
 
     // Restores every property listed in _resettable to its declared value.
     readonly property var _resettable: ["calls", "followedIndex", "visible", "parentIndex", "appName", "contentX", "contentY", "contentWidth", "contentHeight", "maxContentLength", "maxContentDepth", "popupDistance", "previewHovered", "previewKeyboardActive", "focusedThumbnailIndex",
-        "frosted", "cornerRadius", "reportedPointer", "thumbnailCount"]
+        "frosted", "cornerRadius", "lift", "thumbnailCount"]
     property var _defaults: ({})
     Component.onCompleted: {
         for (const k of _resettable) _defaults[k] = this[k]

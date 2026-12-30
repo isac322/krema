@@ -381,6 +381,8 @@ Item {
             icon.height: Kirigami.Units.iconSizes.small
             padding: (width - icon.width) / 2
             opacity: root.wanted ? 1 : 0
+            // A tap where it would be chooses the window.
+            enabled: root.wanted
             Behavior on opacity {
                 NumberAnimation { duration: Kirigami.Units.shortDuration }
             }

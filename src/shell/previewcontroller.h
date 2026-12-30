@@ -66,6 +66,8 @@ class PreviewController : public QObject
     Q_PROPERTY(int shadowRoom READ shadowRoom CONSTANT)
     /// Centre of the previewed icon along the dock (surface-local).
     Q_PROPERTY(qreal itemCenter READ itemCenter NOTIFY positionChanged)
+    /// How far the popup is from its place at the dock, to stay under the pointer.
+    Q_PROPERTY(qreal lift READ lift NOTIFY positionChanged)
     /// The windows are a list, one below the other. Set by the popup.
     Q_PROPERTY(bool listed MEMBER m_listed NOTIFY listedChanged)
     Q_PROPERTY(int focusedThumbnailIndex READ focusedThumbnailIndex NOTIFY focusedThumbnailIndexChanged)
@@ -97,6 +99,7 @@ public:
     [[nodiscard]] bool isFrosted() const;
     [[nodiscard]] int shadowRoom() const;
     [[nodiscard]] qreal itemCenter() const;
+    [[nodiscard]] qreal lift() const;
 
     /// Show preview for the task at @p index, positioned near the icon.
     /// @p itemGlobalPos is the icon's global X (horizontal) or Y (vertical),
@@ -133,10 +136,10 @@ public:
     void setHeld(bool held);
 
     /// Update the content size from QML (after layout). @p pointer is where the
-    /// pointer rests on the popup along the dock (surface-local), -1 for nowhere:
-    /// a popup that shrinks around it, as when one of its windows is closed,
-    /// stays under it and keeps the room it gave up until the pointer leaves.
-    Q_INVOKABLE void setContentSize(qreal width, qreal height, qreal pointer = -1);
+    /// pointer rests on the popup (surface-local): a popup that shrinks around
+    /// it, as when one of its windows is closed, stays under it and keeps the
+    /// room it gave up until the pointer leaves.
+    Q_INVOKABLE void setContentSize(qreal width, qreal height, const QPointF &pointer = {});
 
     /// Where the popup's panel is drawn at the moment, for the blurred region;
     /// empty for none.
@@ -228,8 +231,11 @@ private:
     qreal m_contentY = 0;
     qreal m_contentWidth = 280;
     qreal m_contentHeight = 200;
+    /// How far the popup is from its place at the dock.
+    qreal m_lift = 0;
     /// What the popup covered since the pointer came onto it and it changed
-    /// its size: x and width along the dock, height away from it. Else null.
+    /// its size: x and width along the dock, y and height away from its place
+    /// at the dock. Else null.
     QRectF m_occupied;
     qreal m_maxContentLength = 0;
     qreal m_maxContentDepth = 0;

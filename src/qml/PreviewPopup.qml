@@ -218,17 +218,26 @@ Item {
         }
     }
 
-    /// A window that left is gone.
-    function forget(winId) {
+    /// Removes the windows that have left.
+    function sweep() {
         for (let i = childWindowModel.count - 1; i >= 0; --i) {
-            const window = childWindowModel.get(i)
-            if (window.leaving && window.winId === winId) childWindowModel.remove(i)
+            if (childWindowModel.get(i).leaving && thumbnailRepeater.itemAt(i)?.share === 0) childWindowModel.remove(i)
         }
+    }
+
+    /// Place in the popup of the window that the keyboard calls \a thumbnail,
+    /// its row in the group. A window KWin has not told the id of is not here.
+    function placeOf(thumbnail) {
+        for (let i = 0; i < childWindowModel.count; ++i) {
+            const window = childWindowModel.get(i)
+            if (!window.leaving && Math.max(0, window.childIndex) === thumbnail) return i
+        }
+        return -1
     }
 
     Connections {
         target: PreviewController
-        function onThumbnailChosen(thumbnail) { root.chosen = childWindowModel.get(thumbnail)?.winId ?? "" }
+        function onThumbnailChosen(thumbnail) { root.chosen = childWindowModel.get(root.placeOf(thumbnail))?.winId ?? "" }
         function onParentIndexChanged() {
             if (PreviewController.parentIndex >= 0) {
                 root.chosen = ""
@@ -245,6 +254,7 @@ Item {
         }
         function onVisibleChanged() {
             root.scheduleStreams()
+            root._updateMedia()
             if (PreviewController.visible && PreviewController.parentIndex >= 0) {
                 let count = root.windowShapes.length
                 root.announcePreviewOpen(PreviewController.appName, count)
@@ -473,13 +483,12 @@ Item {
         onTargetWidthChanged: _reportSize()
         onTargetHeightChanged: _reportSize()
         function _reportSize() {
-            const pointer = surfaceHover.point.position
-            PreviewController.setContentSize(targetWidth, targetHeight,
-                !surfaceHover.hovered ? -1 : DockView.isVertical ? pointer.y : pointer.x)
+            PreviewController.setContentSize(targetWidth, targetHeight, surfaceHover.point.position)
         }
 
         /// Between the surface's edge at the dock and the popup.
         readonly property real room: PreviewController.shadowRoom
+        property real lift: PreviewController.lift
         property real along: DockView.isVertical ? PreviewController.contentY : PreviewController.contentX
         property real radius: root.cornerRadius
         /// Out of the dock when it opens.
@@ -489,8 +498,8 @@ Item {
         readonly property real slideY: DockView.edge === 0 ? -slide : DockView.edge === 1 ? slide : 0
 
         // Attached to the dock's side whatever its size is at the moment.
-        x: DockView.edge === 2 ? room : DockView.edge === 3 ? root.width - room - width : along
-        y: DockView.edge === 0 ? room : DockView.edge === 1 ? root.height - room - height : along
+        x: DockView.edge === 2 ? room + lift : DockView.edge === 3 ? root.width - room - lift - width : along
+        y: DockView.edge === 0 ? room + lift : DockView.edge === 1 ? root.height - room - lift - height : along
         width: targetWidth
         height: targetHeight
         visible: root.presence > 0
@@ -524,6 +533,7 @@ Item {
             easing.type: Easing.OutCubic
         }
         Behavior on along { enabled: root.glides; Glide {} }
+        Behavior on lift { enabled: root.glides; Glide {} }
         Behavior on width { enabled: root.glides; Glide {} }
         Behavior on height { enabled: root.glides; Glide {} }
 
@@ -626,15 +636,16 @@ Item {
                 target: PreviewController
                 function onParentIndexChanged() {
                     if (PreviewController.parentIndex < 0) return
+                    if (root.sameApp && root.presence > 0) return
                     windowArea.contentY = 0
-                    if (root.sameApp || root.presence === 0) return
+                    if (root.presence === 0) return
                     if (root.switchMotion === Motion.MOVE)
                         refresh.restart()
                     else if (root.switchMotion === Motion.DISSOLVE)
                         arrive.restart()
                 }
                 function onFocusedThumbnailIndexChanged() {
-                    const cell = popup.arrangement.cells[PreviewController.focusedThumbnailIndex]
+                    const cell = popup.arrangement.cells[root.placeOf(PreviewController.focusedThumbnailIndex)]
                     if (cell && windowArea.interactive)
                         windowArea.contentY = Math.max(cell.y + cell.height - windowArea.height, Math.min(cell.y, windowArea.contentY))
                 }
@@ -679,7 +690,7 @@ Item {
                             running: false
                             duration: root.pace * Motion.windowTime
                             easing.type: Easing.OutCubic
-                            onFinished: if (thumbnail.leaving) Qt.callLater(root.forget, thumbnail.winId)
+                            onFinished: if (thumbnail.leaving) Qt.callLater(root.sweep)
                         }
                         onLeavingChanged: {
                             change.stop()
@@ -697,7 +708,8 @@ Item {
 
                         x: leaving ? lastPlace.x - popup.x - windowArea.x - windowRow.x : cell.x
                         y: leaving ? lastPlace.y - popup.y - windowArea.y + windowArea.contentY : cell.y
-                        z: leaving ? -1 : root.chosen === winId ? 1 : 0
+                        // One that fades uncovers the window that has its place now.
+                        z: leaving ? (root.windowMotion === Motion.DISSOLVE ? 1 : -1) : root.chosen === winId ? 1 : 0
                         width: cell.width
                         height: cell.height
                         opacity: share * (root.chosen === winId ? Motion.chosenShare(root.pickMotion, root.presence) : popup.rest)
@@ -725,7 +737,7 @@ Item {
                         childIndex: model.childIndex
                         // Focus ring driven by C++ PreviewController state
                         isKeyboardFocused: PreviewController.previewKeyboardActive
-                            && PreviewController.focusedThumbnailIndex === index
+                            && !leaving && PreviewController.focusedThumbnailIndex === Math.max(0, model.childIndex)
                         onWantedChanged: root.scheduleStreams()
                         onVisitedChanged: root.scheduleStreams()
                         onCapturingChanged: root.scheduleStreams()

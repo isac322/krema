@@ -1194,14 +1194,37 @@ TEST_CASE("The preview stays open under the pointer while its windows are closed
     REQUIRE(found != windows.end());
     QWindow *preview = *found;
 
+    struct Watcher : QObject {
+        int moves = 0;
+        bool eventFilter(QObject *, QEvent *event) override
+        {
+            moves += event->type() == QEvent::MouseMove || event->type() == QEvent::HoverMove;
+            return false;
+        }
+    } watcher;
+    preview->installEventFilter(&watcher);
+
     controller->showPreview(rowWith(3), dock->x() + dock->width() / 2, 48);
-    QTest::qWait(1000);
-    const QRect popup = preview->mask().boundingRect();
-    REQUIRE(popup.width() > 300);
+    QRect popup;
+    int stablePolls = 0;
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            const QRect now = preview->mask().boundingRect();
+            stablePolls = now == popup && now.width() > 300 ? stablePolls + 1 : 0;
+            popup = now;
+            return stablePolls > 20;
+        },
+        kTimeoutMs));
     const int bottom = screen.bottom() + 1 - LayerShellQt::Window::get(preview)->margins().bottom();
     const QPoint spot(last ? popup.right() - 20 : popup.left() + 20, popup.center().y());
-    pointer.moveTo(QPoint(screen.x(), bottom - preview->height()) + spot);
-    QTest::qWait(500);
+    const QPoint surface(screen.x(), bottom - preview->height());
+    pointer.moveTo(surface + spot + QPoint(0, 5));
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            pointer.moveTo(surface + spot + QPoint(0, watcher.moves % 2));
+            return watcher.moves > 2;
+        },
+        kTimeoutMs));
     REQUIRE(controller->isVisible());
 
     const int hideDelay = settings->previewHideDelay();

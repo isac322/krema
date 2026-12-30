@@ -80,6 +80,15 @@ SettingsPage {
         if ([i18n("Opening and closing"), i18n("Moving to another app"), i18n("A window opens or closes"), i18n("Choosing a window"), i18n("Animation speed")].includes(name))
             motionTuning.openAtOnce()
     }
+    onHistoryStepping: keys => {
+        const inside = ["PreviewOpenMotion", "PreviewSwitchMotion", "PreviewWindowMotion", "PreviewPickMotion"]
+        // A step from one preset to another shows on the cards.
+        const before = motionPreset
+        Qt.callLater(() => {
+            if (keys.includes("PreviewMotionSpeed") || (keys.some(key => inside.includes(key)) && (before < 0 || page.motionPreset < 0)))
+                motionTuning.expanded = true
+        })
+    }
     readonly property bool plasmaIsStill: Kirigami.Units.longDuration <= 1
 
     /// Three running apps for the small docks in the pictures.

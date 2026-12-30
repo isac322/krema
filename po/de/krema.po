@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: krema\n"
 "Report-Msgid-Bugs-To: https://github.com/isac322/krema/issues\n"
-"POT-Creation-Date: 2026-12-30 11:53+0900\n"
+"POT-Creation-Date: 2026-12-30 12:13+0900\n"
 "PO-Revision-Date: 2026-12-29 13:01+0000\n"
 "Last-Translator: Krema Contributors\n"
 "Language-Team: German\n"
@@ -218,7 +218,7 @@ msgctxt "@action:inmenu"
 msgid "Unpin from Dock"
 msgstr "Vom Dock lösen"
 
-#: src/config/menulayout.cpp:156 src/models/folderstacks.cpp:673
+#: src/config/menulayout.cpp:156 src/models/folderstacks.cpp:687
 #, kde-format
 msgctxt "@action:inmenu"
 msgid "Remove from Dock"
@@ -513,7 +513,7 @@ msgctxt "@title:menu"
 msgid "Trash"
 msgstr "Papierkorb"
 
-#: src/models/dockcontextmenu.cpp:422 src/models/folderstacks.cpp:653
+#: src/models/dockcontextmenu.cpp:422 src/models/folderstacks.cpp:667
 #, kde-format
 msgctxt "@action:inmenu"
 msgid "Open"
@@ -586,7 +586,7 @@ msgstr ""
 "Es wurde nichts zum Dock hinzugefügt: Möglich sind nur Dateien und Ordner "
 "dieses Computers."
 
-#: src/models/folderstacks.cpp:357
+#: src/models/folderstacks.cpp:353
 #, kde-format
 msgctxt "@info %1 is a folder name"
 msgid ""
@@ -596,97 +596,97 @@ msgstr ""
 "Es wurde nichts nach „%1“ verschoben oder kopiert. Der Ordner ist vielleicht "
 "schreibgeschützt oder nicht verfügbar."
 
-#: src/models/folderstacks.cpp:469
+#: src/models/folderstacks.cpp:483
 #, kde-format
 msgctxt "@info"
 msgid "Nothing was undone: the files do not respond."
 msgstr "Es wurde nichts rückgängig gemacht: Die Dateien antworten nicht."
 
-#: src/models/folderstacks.cpp:624
+#: src/models/folderstacks.cpp:638
 #, kde-format
 msgctxt "@title:menu how a folder is shown"
 msgid "View"
 msgstr "Ansicht"
 
-#: src/models/folderstacks.cpp:626
+#: src/models/folderstacks.cpp:640
 #, kde-format
 msgctxt "@item:inmenu folder view"
 msgid "Automatic"
 msgstr "Automatisch"
 
-#: src/models/folderstacks.cpp:627
+#: src/models/folderstacks.cpp:641
 #, kde-format
 msgctxt "@item:inmenu folder view"
 msgid "Fan"
 msgstr "Fächer"
 
-#: src/models/folderstacks.cpp:628
+#: src/models/folderstacks.cpp:642
 #, kde-format
 msgctxt "@item:inmenu folder view"
 msgid "Grid"
 msgstr "Raster"
 
-#: src/models/folderstacks.cpp:629
+#: src/models/folderstacks.cpp:643
 #, kde-format
 msgctxt "@item:inmenu folder view"
 msgid "List"
 msgstr "Liste"
 
-#: src/models/folderstacks.cpp:636
+#: src/models/folderstacks.cpp:650
 #, kde-format
 msgctxt "@title:menu"
 msgid "Sort By"
 msgstr "Sortieren nach"
 
-#: src/models/folderstacks.cpp:638
+#: src/models/folderstacks.cpp:652
 #, kde-format
 msgctxt "@item:inmenu sort by"
 msgid "Name"
 msgstr "Name"
 
-#: src/models/folderstacks.cpp:639
+#: src/models/folderstacks.cpp:653
 #, kde-format
 msgctxt "@item:inmenu sort by"
 msgid "Date Modified"
 msgstr "Änderungsdatum"
 
-#: src/models/folderstacks.cpp:640
+#: src/models/folderstacks.cpp:654
 #, kde-format
 msgctxt "@item:inmenu sort by"
 msgid "Date Created"
 msgstr "Erstellungsdatum"
 
-#: src/models/folderstacks.cpp:641
+#: src/models/folderstacks.cpp:655
 #, kde-format
 msgctxt "@item:inmenu sort by"
 msgid "Type"
 msgstr "Typ"
 
-#: src/models/folderstacks.cpp:642
+#: src/models/folderstacks.cpp:656
 #, kde-format
 msgctxt "@item:inmenu sort by"
 msgid "Size"
 msgstr "Größe"
 
-#: src/models/folderstacks.cpp:653
+#: src/models/folderstacks.cpp:667
 #, kde-format
 msgctxt "@action:inmenu"
 msgid "Open in File Manager"
 msgstr "In der Dateiverwaltung öffnen"
 
-#: src/models/folderstacks.cpp:660
+#: src/models/folderstacks.cpp:674
 #, kde-format
 msgctxt "@action:inmenu"
 msgid "Open Containing Folder"
 msgstr "Übergeordneten Ordner öffnen"
 
-#: src/models/minimizedwindows.cpp:564
+#: src/models/minimizedwindows.cpp:569
 #, kde-format
 msgctxt "@action:inmenu"
 msgid "Restore"
 msgstr "Wiederherstellen"
 
-#: src/models/minimizedwindows.cpp:567
+#: src/models/minimizedwindows.cpp:572
 #, kde-format
 msgctxt "@action:inmenu"
 msgid "Close"
@@ -940,7 +940,7 @@ msgstr "Öffnen"
 msgid "%1, %2 of %3"
 msgstr "%1, %2 von %3"
 
-#: src/qml/AppMenuPopup.qml:71 src/qml/main.qml:435
+#: src/qml/AppMenuPopup.qml:71 src/qml/main.qml:443
 #, kde-format
 msgid "Starting %1"
 msgstr "%1 wird gestartet"
@@ -1024,13 +1024,13 @@ msgctxt "@info state of an app in the dock"
 msgid "Recently closed"
 msgstr "Kürzlich geschlossen"
 
-#: src/qml/DockItem.qml:42 src/qml/PreviewThumbnail.qml:71 src/qml/main.qml:554
+#: src/qml/DockItem.qml:42 src/qml/PreviewThumbnail.qml:71 src/qml/main.qml:562
 #, kde-format
 msgctxt "@info state of an app in the dock"
 msgid "Active"
 msgstr "Aktiv"
 
-#: src/qml/DockItem.qml:43 src/qml/PreviewThumbnail.qml:72 src/qml/main.qml:556
+#: src/qml/DockItem.qml:43 src/qml/PreviewThumbnail.qml:72 src/qml/main.qml:564
 #, kde-format
 msgctxt "@info state of an app in the dock"
 msgid "Minimized"
@@ -1074,7 +1074,7 @@ msgctxt "@info state of an app in the dock"
 msgid "Unread messages"
 msgstr "Ungelesene Nachrichten"
 
-#: src/qml/DockItem.qml:61 src/qml/DockItem.qml:181 src/qml/main.qml:588
+#: src/qml/DockItem.qml:61 src/qml/DockItem.qml:183 src/qml/main.qml:596
 #, kde-format
 msgctxt "@info state of an app in the dock"
 msgid "Audio muted"
@@ -1086,7 +1086,7 @@ msgctxt "@info state of an app in the dock"
 msgid "Playing audio"
 msgstr "Audiowiedergabe läuft"
 
-#: src/qml/DockItem.qml:181 src/qml/main.qml:588
+#: src/qml/DockItem.qml:183 src/qml/main.qml:596
 #, kde-format
 msgid "Audio unmuted"
 msgstr "Stummschaltung aufgehoben"
@@ -1116,7 +1116,7 @@ msgctxt "@action:button sound of an app"
 msgid "Mute application"
 msgstr "Anwendung stummschalten"
 
-#: src/qml/MediaControls.qml:90 src/qml/main.qml:574
+#: src/qml/MediaControls.qml:90 src/qml/main.qml:582
 #, kde-format
 msgctxt "@info:status volume in percent"
 msgid "Volume %1%"
@@ -3364,59 +3364,59 @@ msgstr ""
 "Drücken Sie die Menü-Taste für Anwendungsaktionen oder Umschalt+F10 für "
 "Einstellungen und Aktionen des Docks."
 
-#: src/qml/main.qml:543 src/qml/main.qml:557
+#: src/qml/main.qml:551 src/qml/main.qml:565
 #, kde-format
 msgctxt "@info:whatsthis item in a list: position and count"
 msgid "%1 of %2"
 msgstr "%1 von %2"
 
-#: src/qml/main.qml:569
+#: src/qml/main.qml:577
 #, kde-format
 msgctxt "@info media state"
 msgid "Playing"
 msgstr "Wiedergabe läuft"
 
-#: src/qml/main.qml:569
+#: src/qml/main.qml:577
 #, kde-format
 msgctxt "@info media state"
 msgid "Paused"
 msgstr "Angehalten"
 
-#: src/qml/main.qml:934 src/qml/settings/ItemsStage.qml:252
+#: src/qml/main.qml:942 src/qml/settings/ItemsStage.qml:252
 #: src/qml/settings/MenuEntries.qml:80 src/qml/settings/MenuStage.qml:185
 #, kde-format
 msgid "Moved %1 to position %2"
 msgstr "%1 an Position %2 verschoben"
 
-#: src/qml/main.qml:2582
+#: src/qml/main.qml:2594
 #, kde-format
 msgid "Pinned and running apps separator"
 msgstr "Trennlinie zwischen angehefteten und laufenden Anwendungen"
 
-#: src/qml/main.qml:2593
+#: src/qml/main.qml:2605
 #, kde-format
 msgid "Apps and other items separator"
 msgstr "Trennlinie zwischen Anwendungen und anderen Elementen"
 
-#: src/qml/main.qml:2624
+#: src/qml/main.qml:2636
 #, kde-format
 msgctxt "@info:tooltip while dragging files"
 msgid "Keep in Dock"
 msgstr "Im Dock behalten"
 
-#: src/qml/main.qml:2625
+#: src/qml/main.qml:2637
 #, kde-format
 msgctxt "@info:tooltip while dragging files"
 msgid "Move to Trash"
 msgstr "In den Papierkorb verschieben"
 
-#: src/qml/main.qml:2628
+#: src/qml/main.qml:2640
 #, kde-format
 msgctxt "@info:tooltip while dragging files, %1 is a folder"
 msgid "Copy to “%1”"
 msgstr "Nach „%1“ kopieren"
 
-#: src/qml/main.qml:2629
+#: src/qml/main.qml:2641
 #, kde-format
 msgctxt "@info:tooltip while dragging files, %1 is a folder"
 msgid "Put into “%1”"

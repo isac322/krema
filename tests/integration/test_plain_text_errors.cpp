@@ -65,6 +65,27 @@ public:
 };
 } // namespace
 
+TEST_CASE("A file name in a warning is no markup", "[notification]")
+{
+    auto bus = QDBusConnection::connectToBus(QDBusConnection::SessionBus, QStringLiteral("notification-server"));
+    NotificationServer server;
+    REQUIRE(bus.registerObject(QStringLiteral("/org/freedesktop/Notifications"), &server, QDBusConnection::ExportAllSlots));
+    REQUIRE(bus.registerService(QStringLiteral("org.freedesktop.Notifications")));
+    FailingJob job;
+    job.setAutoDelete(false);
+    auto *delegate = new Questions;
+    job.setUiDelegate(delegate);
+    krema::showErrorInPlainText(&job);
+    CHECK_FALSE(delegate->isAutoWarningHandlingEnabled());
+    Q_EMIT job.warning(&job, QStringLiteral("Skipped <h1>Text"));
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            return !server.bodies.isEmpty();
+        },
+        kTimeoutMs));
+    CHECK(server.bodies.first().contains(QLatin1String("Skipped &lt;h1&gt;Text")));
+}
+
 TEST_CASE("A canceled job shows no error", "[notification]")
 {
     auto bus = QDBusConnection::connectToBus(QDBusConnection::SessionBus, QStringLiteral("notification-server"));

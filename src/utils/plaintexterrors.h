@@ -49,14 +49,18 @@ public:
     }
 };
 
-/// Shows the final error of @p job with showPlainTextError(). For a job that keeps
+/// Shows the warnings and the final error of @p job with showPlainTextError(). For a job that keeps
 /// the delegate it has for its questions, whose own message box takes file names
 /// for markup.
 inline void showErrorInPlainText(KJob *job)
 {
     if (KJobUiDelegate *delegate = job->uiDelegate()) {
         delegate->setAutoErrorHandlingEnabled(false);
+        delegate->setAutoWarningHandlingEnabled(false);
     }
+    QObject::connect(job, &KJob::warning, job, [](KJob *, const QString &message) {
+        showPlainTextError(message);
+    });
     QObject::connect(job, &KJob::result, job, [job]() {
         if (job->error() && job->error() != KJob::KilledJobError) { // not when the user canceled it
             showPlainTextError(job->errorString(), job->error());

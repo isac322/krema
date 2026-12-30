@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: krema\n"
 "Report-Msgid-Bugs-To: https://github.com/isac322/krema/issues\n"
-"POT-Creation-Date: 2026-12-30 11:53+0900\n"
+"POT-Creation-Date: 2026-12-30 12:13+0900\n"
 "PO-Revision-Date: 2026-12-29 13:01+0000\n"
 "Last-Translator: Krema Contributors\n"
 "Language-Team: Traditional Chinese\n"
@@ -217,7 +217,7 @@ msgctxt "@action:inmenu"
 msgid "Unpin from Dock"
 msgstr "從 Dock 取消釘選"
 
-#: src/config/menulayout.cpp:156 src/models/folderstacks.cpp:673
+#: src/config/menulayout.cpp:156 src/models/folderstacks.cpp:687
 #, kde-format
 msgctxt "@action:inmenu"
 msgid "Remove from Dock"
@@ -510,7 +510,7 @@ msgctxt "@title:menu"
 msgid "Trash"
 msgstr "垃圾桶"
 
-#: src/models/dockcontextmenu.cpp:422 src/models/folderstacks.cpp:653
+#: src/models/dockcontextmenu.cpp:422 src/models/folderstacks.cpp:667
 #, kde-format
 msgctxt "@action:inmenu"
 msgid "Open"
@@ -579,7 +579,7 @@ msgid ""
 "be."
 msgstr "未在 Dock 加入任何項目：只能加入這部電腦上的檔案和資料夾。"
 
-#: src/models/folderstacks.cpp:357
+#: src/models/folderstacks.cpp:353
 #, kde-format
 msgctxt "@info %1 is a folder name"
 msgid ""
@@ -587,97 +587,97 @@ msgid ""
 "available."
 msgstr "未將任何項目移動或複製到「%1」。該資料夾可能是唯讀或無法使用。"
 
-#: src/models/folderstacks.cpp:469
+#: src/models/folderstacks.cpp:483
 #, kde-format
 msgctxt "@info"
 msgid "Nothing was undone: the files do not respond."
 msgstr "未復原任何操作：檔案沒有回應。"
 
-#: src/models/folderstacks.cpp:624
+#: src/models/folderstacks.cpp:638
 #, kde-format
 msgctxt "@title:menu how a folder is shown"
 msgid "View"
 msgstr "檢視"
 
-#: src/models/folderstacks.cpp:626
+#: src/models/folderstacks.cpp:640
 #, kde-format
 msgctxt "@item:inmenu folder view"
 msgid "Automatic"
 msgstr "自動"
 
-#: src/models/folderstacks.cpp:627
+#: src/models/folderstacks.cpp:641
 #, kde-format
 msgctxt "@item:inmenu folder view"
 msgid "Fan"
 msgstr "扇狀"
 
-#: src/models/folderstacks.cpp:628
+#: src/models/folderstacks.cpp:642
 #, kde-format
 msgctxt "@item:inmenu folder view"
 msgid "Grid"
 msgstr "格狀"
 
-#: src/models/folderstacks.cpp:629
+#: src/models/folderstacks.cpp:643
 #, kde-format
 msgctxt "@item:inmenu folder view"
 msgid "List"
 msgstr "清單"
 
-#: src/models/folderstacks.cpp:636
+#: src/models/folderstacks.cpp:650
 #, kde-format
 msgctxt "@title:menu"
 msgid "Sort By"
 msgstr "排序方式"
 
-#: src/models/folderstacks.cpp:638
+#: src/models/folderstacks.cpp:652
 #, kde-format
 msgctxt "@item:inmenu sort by"
 msgid "Name"
 msgstr "名稱"
 
-#: src/models/folderstacks.cpp:639
+#: src/models/folderstacks.cpp:653
 #, kde-format
 msgctxt "@item:inmenu sort by"
 msgid "Date Modified"
 msgstr "修改日期"
 
-#: src/models/folderstacks.cpp:640
+#: src/models/folderstacks.cpp:654
 #, kde-format
 msgctxt "@item:inmenu sort by"
 msgid "Date Created"
 msgstr "建立日期"
 
-#: src/models/folderstacks.cpp:641
+#: src/models/folderstacks.cpp:655
 #, kde-format
 msgctxt "@item:inmenu sort by"
 msgid "Type"
 msgstr "類型"
 
-#: src/models/folderstacks.cpp:642
+#: src/models/folderstacks.cpp:656
 #, kde-format
 msgctxt "@item:inmenu sort by"
 msgid "Size"
 msgstr "大小"
 
-#: src/models/folderstacks.cpp:653
+#: src/models/folderstacks.cpp:667
 #, kde-format
 msgctxt "@action:inmenu"
 msgid "Open in File Manager"
 msgstr "在檔案管理員中開啟"
 
-#: src/models/folderstacks.cpp:660
+#: src/models/folderstacks.cpp:674
 #, kde-format
 msgctxt "@action:inmenu"
 msgid "Open Containing Folder"
 msgstr "開啟所在資料夾"
 
-#: src/models/minimizedwindows.cpp:564
+#: src/models/minimizedwindows.cpp:569
 #, kde-format
 msgctxt "@action:inmenu"
 msgid "Restore"
 msgstr "還原"
 
-#: src/models/minimizedwindows.cpp:567
+#: src/models/minimizedwindows.cpp:572
 #, kde-format
 msgctxt "@action:inmenu"
 msgid "Close"
@@ -910,7 +910,7 @@ msgstr "開啟"
 msgid "%1, %2 of %3"
 msgstr "%1，第 %2 個，共 %3 個"
 
-#: src/qml/AppMenuPopup.qml:71 src/qml/main.qml:435
+#: src/qml/AppMenuPopup.qml:71 src/qml/main.qml:443
 #, kde-format
 msgid "Starting %1"
 msgstr "正在啟動 %1"
@@ -994,13 +994,13 @@ msgctxt "@info state of an app in the dock"
 msgid "Recently closed"
 msgstr "最近關閉"
 
-#: src/qml/DockItem.qml:42 src/qml/PreviewThumbnail.qml:71 src/qml/main.qml:554
+#: src/qml/DockItem.qml:42 src/qml/PreviewThumbnail.qml:71 src/qml/main.qml:562
 #, kde-format
 msgctxt "@info state of an app in the dock"
 msgid "Active"
 msgstr "作用中"
 
-#: src/qml/DockItem.qml:43 src/qml/PreviewThumbnail.qml:72 src/qml/main.qml:556
+#: src/qml/DockItem.qml:43 src/qml/PreviewThumbnail.qml:72 src/qml/main.qml:564
 #, kde-format
 msgctxt "@info state of an app in the dock"
 msgid "Minimized"
@@ -1042,7 +1042,7 @@ msgctxt "@info state of an app in the dock"
 msgid "Unread messages"
 msgstr "未讀訊息"
 
-#: src/qml/DockItem.qml:61 src/qml/DockItem.qml:181 src/qml/main.qml:588
+#: src/qml/DockItem.qml:61 src/qml/DockItem.qml:183 src/qml/main.qml:596
 #, kde-format
 msgctxt "@info state of an app in the dock"
 msgid "Audio muted"
@@ -1054,7 +1054,7 @@ msgctxt "@info state of an app in the dock"
 msgid "Playing audio"
 msgstr "正在播放音訊"
 
-#: src/qml/DockItem.qml:181 src/qml/main.qml:588
+#: src/qml/DockItem.qml:183 src/qml/main.qml:596
 #, kde-format
 msgid "Audio unmuted"
 msgstr "已取消靜音"
@@ -1084,7 +1084,7 @@ msgctxt "@action:button sound of an app"
 msgid "Mute application"
 msgstr "將應用程式靜音"
 
-#: src/qml/MediaControls.qml:90 src/qml/main.qml:574
+#: src/qml/MediaControls.qml:90 src/qml/main.qml:582
 #, kde-format
 msgctxt "@info:status volume in percent"
 msgid "Volume %1%"
@@ -3282,59 +3282,59 @@ msgid ""
 "actions."
 msgstr "按選單鍵可開啟應用程式動作，按 Shift+F10 可開啟 Dock 的設定與動作。"
 
-#: src/qml/main.qml:543 src/qml/main.qml:557
+#: src/qml/main.qml:551 src/qml/main.qml:565
 #, kde-format
 msgctxt "@info:whatsthis item in a list: position and count"
 msgid "%1 of %2"
 msgstr "第 %1 個，共 %2 個"
 
-#: src/qml/main.qml:569
+#: src/qml/main.qml:577
 #, kde-format
 msgctxt "@info media state"
 msgid "Playing"
 msgstr "播放中"
 
-#: src/qml/main.qml:569
+#: src/qml/main.qml:577
 #, kde-format
 msgctxt "@info media state"
 msgid "Paused"
 msgstr "已暫停"
 
-#: src/qml/main.qml:934 src/qml/settings/ItemsStage.qml:252
+#: src/qml/main.qml:942 src/qml/settings/ItemsStage.qml:252
 #: src/qml/settings/MenuEntries.qml:80 src/qml/settings/MenuStage.qml:185
 #, kde-format
 msgid "Moved %1 to position %2"
 msgstr "已將 %1 移至第 %2 個位置"
 
-#: src/qml/main.qml:2582
+#: src/qml/main.qml:2594
 #, kde-format
 msgid "Pinned and running apps separator"
 msgstr "已釘選與執行中應用程式之間的分隔線"
 
-#: src/qml/main.qml:2593
+#: src/qml/main.qml:2605
 #, kde-format
 msgid "Apps and other items separator"
 msgstr "應用程式與其他項目之間的分隔線"
 
-#: src/qml/main.qml:2624
+#: src/qml/main.qml:2636
 #, kde-format
 msgctxt "@info:tooltip while dragging files"
 msgid "Keep in Dock"
 msgstr "保留在 Dock 中"
 
-#: src/qml/main.qml:2625
+#: src/qml/main.qml:2637
 #, kde-format
 msgctxt "@info:tooltip while dragging files"
 msgid "Move to Trash"
 msgstr "移到垃圾桶"
 
-#: src/qml/main.qml:2628
+#: src/qml/main.qml:2640
 #, kde-format
 msgctxt "@info:tooltip while dragging files, %1 is a folder"
 msgid "Copy to “%1”"
 msgstr "複製到「%1」"
 
-#: src/qml/main.qml:2629
+#: src/qml/main.qml:2641
 #, kde-format
 msgctxt "@info:tooltip while dragging files, %1 is a folder"
 msgid "Put into “%1”"

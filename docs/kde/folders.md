@@ -12,7 +12,8 @@ file system that stops answering. Krema uses it in `src/models/foldercontents.cp
   belongs there, while reading the events does not.
 - `offThread()` allows 8 threads. A stuck one never returns, so every user of it limits
   how many it can lose: two per folder, two for the icons of all entries, and one for
-  each file that is clicked, dragged or dropped (`offThreadOnce()`).
+  each file that is clicked, dragged or dropped (`offThreadOnce()`). A folder that
+  files are dropped on is looked at first and by itself, so it holds one, too.
 - `KIO::OpenUrlJob` with a MIME type does not have to look at the file. Ask for the type
   in another thread first; its answer also proves that the mount is alive.
 - `KFileSystemType::fileSystemType()` tells disks from network mounts. `Fuse` can be both
@@ -65,8 +66,15 @@ file system that stops answering. Krema uses it in `src/models/foldercontents.cp
   the undo, which then goes on by name: `PlainTextUndo` ends the undo there instead.
 - `copyingDone()` of a directory comes for one that KIO made and for one that was there
   and got the files, and undo removes both when they are empty. One that KIO made was born
-  after the step before it; with any other, no undo is offered. If a move merged folders, or the folder is
-  not on a local disk, no undo is offered.
+  after the step before it; with any other, no undo is offered. One that another program
+  makes at that moment looks the same: then an undo removes it, but only when it is
+  empty, as KIO uses `rmdir()` there and never deletes what is inside.
+- KIO compares the time of a copy in seconds: it could do so in milliseconds, but neither
+  its copy nor its undo asks for them (6.33). No undo is offered on a disk that did not
+  keep the time that exactly, such as FAT with its steps of two seconds.
+- A disk that tells no time of birth uses inode numbers again unnoticed: no undo there.
+  For a drag out of the popup the inode has to do.
+- If a move merged folders, or the folder is not on a local disk, no undo is offered.
 - KIO moves file by file and asks at the first name that is taken: canceled there, the
   files before it are moved already, and KIO records nothing to undo (observed with KF
   6.33). Dolphin does the same.

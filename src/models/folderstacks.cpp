@@ -348,14 +348,13 @@ void FolderStacks::drop(const QString &key, const QList<QUrl> &urls, bool copy)
     if (row < 0 || !m_entries.at(row).isFolder || urls.isEmpty()) {
         return;
     }
-    const auto look = [urls, folder = path(row)]() {
-        return lookAtDrop(urls, folder);
+    const auto refuse = [folder = path(row)]() {
+        showPlainTextError(
+            i18nc("@info %1 is a folder name", "Nothing was moved or copied to “%1”. The folder may be read-only or not available.", folderName(folder)));
     };
-    const auto done = [this, key, copy, folder = m_entries.at(row).url](const std::optional<DropFacts> &facts) {
+    const auto done = [this, refuse, key, copy, folder = m_entries.at(row).url](const std::optional<DropFacts> &facts) {
         if (!facts || !facts->possible) {
-            showPlainTextError(i18nc("@info %1 is a folder name",
-                                     "Nothing was moved or copied to “%1”. The folder may be read-only or not available.",
-                                     folderName(folder.toLocalFile())));
+            refuse();
             return;
         }
         if (facts->urls.isEmpty()) {
@@ -369,8 +368,21 @@ void FolderStacks::drop(const QString &key, const QList<QUrl> &urls, bool copy)
             follow(job, key, facts->origins);
         }
     };
-    if (!offThreadOnce(this, placeOf(QStringLiteral("drop:") + path(row), urls), Patience, look, done)) {
-        done(std::nullopt);
+    // First the folder alone: one that does not answer holds one thread, whatever
+    // is dropped on it, and files that do not answer keep no other out of it.
+    const auto answers = [folder = path(row)]() {
+        return QFileInfo(folder).isDir();
+    };
+    const auto lookAtFiles = [this, urls, refuse, done, folder = path(row)](const std::optional<bool> &answered) {
+        const auto look = [urls, folder]() {
+            return lookAtDrop(urls, folder);
+        };
+        if (!answered.value_or(false) || !offThreadOnce(this, placeOf(QStringLiteral("drop"), urls), Patience, look, done)) {
+            refuse();
+        }
+    };
+    if (!offThreadOnce(this, QStringLiteral("into:") + path(row), Patience, answers, lookAtFiles)) {
+        refuse();
     }
 }
 
@@ -399,7 +411,9 @@ void FolderStacks::follow(KIO::CopyJob *job, const QString &key, const QHash<QSt
         const std::optional<FileId> file = FileId::at(path(to));
         const auto origin = origins.constFind(path(from));
         const qint64 now = !moves && what == What::File ? modifiedAt(path(to)) : 0;
-        if (!file) {
+        if (!file || file->born == 0) {
+            // Without a time of birth, a new file with a used inode number passes
+            // for the old one.
             seen->certain = false;
         } else if (!moves && what == What::Directory && file->born < lastStep) {
             // KIO tells no difference between a directory that it made and one

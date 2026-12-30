@@ -4,6 +4,7 @@
 #include "models/foldercontents.h"
 #include "models/folderstacks.h"
 #include "models/openpath.h"
+#include "utils/offthread.h"
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -21,12 +22,35 @@
 #include <QTemporaryDir>
 #include <QTest>
 
+#include <array>
 #include <atomic>
 #include <cstdio>
+#include <cstring>
 
 #include <sys/stat.h>
+#include <sys/syscall.h>
+#include <unistd.h>
 
 using namespace Qt::StringLiterals;
+
+// In front of the one of the C library, also for Qt: disks that are hard to get.
+namespace
+{
+std::atomic_bool s_noBirthTime = false;
+std::atomic_bool s_stalled = false; ///< paths with "stalled" in them do not answer
+}
+extern "C" __attribute__((visibility("default"))) int
+statx(int dir, const char *__restrict path, int flags, unsigned int mask, struct statx *__restrict info) noexcept
+{
+    while (s_stalled && path && std::strstr(path, "stalled")) {
+        ::usleep(1000);
+    }
+    const int result = static_cast<int>(::syscall(SYS_statx, dir, path, flags, mask, info));
+    if (result == 0 && s_noBirthTime) {
+        info->stx_mask &= ~STATX_BTIME;
+    }
+    return result;
+}
 using krema::FileId;
 using krema::FolderContents;
 using krema::FolderListing;
@@ -391,6 +415,35 @@ TEST_CASE("Files dropped on a folder move within a drive, and copy with Ctrl", "
     QStandardPaths::setTestModeEnabled(false);
 }
 
+TEST_CASE("A folder that does not answer holds one thread, whatever is dropped on it", "[stacks]")
+{
+    guiApplication();
+    const Folder folder;
+    folder.mkdir(u"stalled"_s);
+    folder.mkdir(u"fine"_s);
+    FolderStacks stacks;
+    stacks.setEntries({folder.url(u"stalled"_s).toString(QUrl::FullyEncoded), folder.url(u"fine"_s).toString(QUrl::FullyEncoded)});
+    REQUIRE(QTest::qWaitFor([]() {
+        return krema::offThreadRunning == 0;
+    }));
+    s_stalled = true;
+    for (int i = 0; i < krema::MaxOffThread; ++i) {
+        const QString name = QString::number(i);
+        folder.write(name);
+        stacks.drop(stacks.key(0), {folder.url(name)}, true);
+    }
+    CHECK(krema::offThreadRunning == 1);
+    folder.write(u"file"_s);
+    stacks.drop(stacks.key(1), {folder.url(u"file"_s)}, true);
+    CHECK(QTest::qWaitFor([&]() {
+        return folder.has(u"fine/file"_s);
+    }));
+    s_stalled = false;
+    CHECK(QTest::qWaitFor([]() {
+        return krema::offThreadRunning == 0;
+    }));
+}
+
 TEST_CASE("Undo takes back the drop it was offered for, and nothing else", "[stacks]")
 {
     guiApplication();
@@ -524,6 +577,39 @@ TEST_CASE("Undo takes back the drop it was offered for, and nothing else", "[sta
         REQUIRE(refused.wait());
         CHECK(folder.read(u"two/third.txt"_s) == "changed");
         CHECK(folder.has(u"two/second.txt"_s));
+    }
+
+    SECTION("nothing on a disk that does not tell files apart")
+    {
+        s_noBirthTime = true;
+        const bool copies = GENERATE(false, true);
+        CAPTURE(copies);
+        stacks.drop(two, {folder.url(u"second.txt"_s)}, copies);
+        REQUIRE(QTest::qWaitFor([&]() {
+            return folder.has(u"two/second.txt"_s);
+        }));
+        QTest::qWait(300);
+        CHECK(stacks.undoableDrop(two) == 0);
+        s_noBirthTime = false;
+    }
+
+    SECTION("nothing on a disk that keeps the time in steps of two seconds")
+    {
+        {
+            QFile file(folder.path(u"second.txt"_s));
+            REQUIRE(file.open(QIODevice::ReadWrite));
+            REQUIRE(file.setFileTime(QDateTime::fromSecsSinceEpoch(1'700'000'001), QFileDevice::FileModificationTime));
+        }
+        KIO::CopyJob *job = KIO::copy({folder.url(u"second.txt"_s)}, folder.url(u"two"_s), KIO::HideProgressInfo);
+        // As FAT does. KIO's undo would take the difference for a change.
+        QObject::connect(job, &KIO::CopyJob::copyingDone, job, [](KIO::Job *, const QUrl &, const QUrl &to) {
+            const std::array<timespec, 2> times{timespec{.tv_sec = 0, .tv_nsec = UTIME_OMIT}, timespec{.tv_sec = 1'700'000'000, .tv_nsec = 0}};
+            CHECK(::utimensat(AT_FDCWD, QFile::encodeName(to.toLocalFile()).constData(), times.data(), 0) == 0);
+        });
+        QSignalSpy finished(job, &KJob::result);
+        stacks.follow(job, two);
+        REQUIRE(finished.wait());
+        CHECK(stacks.undoableDrop(two) == 0);
     }
 
     SECTION("a copied folder is removed again, but not one that was there")

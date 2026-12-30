@@ -40,8 +40,8 @@ Item {
     signal chosen()
     /// The close button was clicked.
     signal closing()
-    /// Clicks on the window do not choose it.
-    property bool inert: false
+    /// Whether a click at (x, y) does not choose the window.
+    property var ignoresClick: (x, y) => false
 
     /// Icon of the app: a name, or "raw:" and a key of the icon provider.
     property string iconName: "application-x-executable"
@@ -168,7 +168,7 @@ Item {
 
         onClicked: mouse => {
             // Without a mouse it is a screen reader.
-            if (mouse && root.inert) return
+            if (mouse && root.ignoresClick(mouse.x, mouse.y)) return
             DockModel.tasksModel.requestActivate(root._modelIndex())
             root.chosen()
             PreviewController.hidePreview()

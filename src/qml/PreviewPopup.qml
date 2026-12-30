@@ -114,6 +114,8 @@ Item {
     // on popup geometry, which can shift during layout.
     HoverHandler {
         id: surfaceHover
+        // Hover also ends for a moment when the item under the pointer goes.
+        onPointChanged: if (hovered && root.closing && !root.atClosing(point.position)) root.closing = null
         onHoveredChanged: {
             root.updateHovered()
             // Mouse movement cancels keyboard navigation in preview
@@ -186,7 +188,7 @@ Item {
         // one comes with its close button to where that of the closed one was.
         let held = popup.windowUnderPointer()
         let spot = held < 0 ? null : popup.closeSpot(held)
-        if (resting && !entries.some(entry => entry.winId === closing.winId)) {
+        if (surfaceHover.hovered && atClosing(surfaceHover.point.position) && !entries.some(entry => entry.winId === closing.winId)) {
             for (let i = 0; i < popup.arrangement.cells.length; ++i) {
                 if (childWindowModel.get(i)?.winId !== closing.winId) continue
                 held = i
@@ -355,10 +357,11 @@ Item {
     /// pointer rests there, a further click is meant for the next close button.
     /// Where that cannot come to the pointer, the click must not choose a window.
     property var closing: null
-    readonly property bool resting: closing !== null && wanted && surfaceHover.hovered
-        && Math.abs(surfaceHover.point.position.x - closing.at.x) <= Kirigami.Units.smallSpacing
-        && Math.abs(surfaceHover.point.position.y - closing.at.y) <= Kirigami.Units.smallSpacing
-    onRestingChanged: if (!resting) closing = null
+    function atClosing(point) {
+        return closing !== null && Math.abs(point.x - closing.at.x) <= Kirigami.Units.smallSpacing
+            && Math.abs(point.y - closing.at.y) <= Kirigami.Units.smallSpacing
+    }
+    onWantedChanged: closing = null
 
     onOnScreenChanged: {
         if (!onScreen) {
@@ -790,7 +793,7 @@ Item {
                         Behavior on y { enabled: thumbnail.placed && !thumbnail.leaving && root.glides; Glide {} }
                         onChosen: root.chosen = winId
                         onClosing: root.closing = surfaceHover.hovered ? { winId: winId, at: surfaceHover.point.position } : null
-                        inert: root.resting
+                        ignoresClick: (x, y) => root.atClosing(thumbnail.mapToItem(root, x, y))
 
                         look: popup.arrangement.list ? PreviewThumbnail.Line
                             : popup.arrangement.panel ? PreviewThumbnail.Card : PreviewThumbnail.Floating

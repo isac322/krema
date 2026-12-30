@@ -487,6 +487,7 @@ Item {
             if (blocked) compare(PreviewController.lift, 0)
             else fuzzyCompare(now.x, spot.x, 1)
             tryCompare(next, "wanted", true)
+            failOnWarning(/Binding loop/)
             mouseClick(popup, spot.x, spot.y)
             if (!blocked) compare(DockModel.tasksModel.closeRequests, 2)
             compare(DockModel.tasksModel.activateRequests, 0)

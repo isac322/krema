@@ -145,7 +145,8 @@ def test_prev002_grouped_app_shows_one_thumbnail_per_window_in_a_row(krema: Krem
     assert windows == {"Alpha", "Beta", "Gamma"}
     wait_until(lambda: len(krema.thumbnails()) == len(windows), message="thumbnail count == window count")
     assert set(pv.thumb_titles(krema)) == windows
-    rects = sorted((Rect.of(krema.find(pv.thumb_xpath(t))) for t in windows), key=lambda r: r.x)
+    # Each is a read of its own, and the popup slides in.
+    rects = wait_stable(lambda: sorted((Rect.of(krema.find(pv.thumb_xpath(t))) for t in windows), key=lambda r: r.x), at_rest=krema.at_rest)
     assert len({r.y for r in rects}) == 1, f"thumbnails not in one row: {rects}"
     for left, right in zip(rects, rects[1:]):
         assert left.x + left.width <= right.x, f"thumbnails overlap: {rects}"

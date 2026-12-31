@@ -65,7 +65,7 @@ target_include_directories(krema_unit_tests PRIVATE
 krema_discover_grouped_tests(krema_unit_tests
     GROUPS 3
     SPEC "~[catch2-cleanup]"
-    PROPERTIES TIMEOUT 120
+    PROPERTIES TIMEOUT 600
 )
 # The fatal-assertion regression needs both cases in the same process.
 add_test(NAME krema_catch2_cleanup

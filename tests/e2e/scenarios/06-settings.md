@@ -226,9 +226,9 @@ the migrated Settings and reservation entry paths are pending.
 5. Drag the "Blur" track to "Clear"
 
 **Expected:**
-- Dock background changes to the Acrylic of Windows 11: a blur with fine grain, tinted near white in a light color
+- Dock background changes to Acrylic: a blur with fine grain, tinted near white in a light color
   scheme and dark grey in a dark one, or with the accent color if that is chosen. Opacity (60 % by default) says how much
-  of it covers what is behind
+  of it covers what is behind; at 100 % nothing of that shows
 - Change applies in real-time
 - Only the "Acrylic" card is checked; each card's mini dock previews its own style
 - At 0 % Opacity the panel has no color left and still blurs what is behind it, as at 1 %

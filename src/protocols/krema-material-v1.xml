@@ -12,7 +12,7 @@
     loaded.
   </description>
 
-  <interface name="krema_material_manager_v1" version="2">
+  <interface name="krema_material_manager_v1" version="3">
     <description summary="creates panels">
       The compositor removes this global when the effect is unloaded.
     </description>
@@ -34,7 +34,7 @@
     </request>
   </interface>
 
-  <interface name="krema_material_v1" version="2">
+  <interface name="krema_material_v1" version="3">
     <description summary="panel of one surface">
       The state set here is double-buffered: it applies with the next
       wl_surface.commit, together with the buffer of that commit. Requests on an
@@ -74,17 +74,15 @@
 
     <request name="set_acrylic">
       <description summary="make the panel Acrylic">
-        The Acrylic of Windows 11. It takes nothing from what is beside the
-        panel. The tint is
-        sRGB, 0xRRGGBB. Luminosity and color say how much of its lightness and
-        of its hue and saturation the panel takes. Opacity fades the whole
-        panel. All three are clamped to 0..1. Blur is a standard deviation in
-        surface-local units, clamped to 0..30. The later one of
-        set_liquid_glass and set_acrylic applies.
+        A tint over a blur that takes nothing from what is beside the panel. The
+        tint is sRGB, 0xRRGGBB. Tint_opacity says how much of it covers the
+        blur. Opacity fades the whole panel. Both are clamped to 0..1. Blur is a
+        standard deviation in surface-local units, clamped to 0..30. The later
+        one of set_liquid_glass and set_acrylic applies. Before version 3 there
+        was one more argument.
       </description>
       <arg name="tint" type="uint"/>
-      <arg name="luminosity" type="fixed"/>
-      <arg name="color" type="fixed"/>
+      <arg name="tint_opacity" type="fixed"/>
       <arg name="blur" type="fixed"/>
       <arg name="opacity" type="fixed"/>
     </request>

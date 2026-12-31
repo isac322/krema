@@ -237,7 +237,7 @@ bool MaterialEffect::loadShaders()
     m_materialPass.opacity = material->uniformLocation("opacity");
     m_materialPass.isAcrylic = material->uniformLocation("isAcrylic");
     m_materialPass.acrylicTint = material->uniformLocation("acrylicTint");
-    m_materialPass.acrylicBlend = material->uniformLocation("acrylicBlend");
+    m_materialPass.acrylicTintOpacity = material->uniformLocation("acrylicTintOpacity");
     m_materialPass.acrylicBlur = material->uniformLocation("acrylicBlur");
 
     const ShaderBinder binder(material);
@@ -588,7 +588,7 @@ void MaterialEffect::drawMaterial(const RenderTarget &renderTarget,
         if (material.acrylic) {
             const QVector3D tint = QVector3D(material.tint >> 16 & 0xff, material.tint >> 8 & 0xff, material.tint & 0xff) / 255.0f;
             shader->setUniform(m_materialPass.acrylicTint, view.tintColor->mapTo(tint, *view.materialColor, RenderingIntent::RelativeColorimetric));
-            shader->setUniform(m_materialPass.acrylicBlend, QVector2D(material.luminosity, material.color));
+            shader->setUniform(m_materialPass.acrylicTintOpacity, float(material.tintOpacity));
             shader->setUniform(m_materialPass.acrylicBlur, float(material.blur));
         }
 

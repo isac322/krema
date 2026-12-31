@@ -165,25 +165,36 @@ QImage capture(const QRect &area)
 /// For Acrylic, whose grain adds up to 1 % in both directions.
 constexpr int kGrain = 4;
 
-bool isGrey(const QColor &color, int grey, int tolerance = 2)
+bool isColor(const QColor &color, const QColor &expected, int tolerance = 2)
 {
-    return std::max({std::abs(color.red() - grey), std::abs(color.green() - grey), std::abs(color.blue() - grey)}) <= tolerance;
+    return std::max({std::abs(color.red() - expected.red()), std::abs(color.green() - expected.green()), std::abs(color.blue() - expected.blue())})
+        <= tolerance;
 }
 
-/// Waits until KWin shows @p grey at @p point of @p area; returns that picture,
+bool isGrey(const QColor &color, int grey, int tolerance = 2)
+{
+    return isColor(color, QColor(grey, grey, grey), tolerance);
+}
+
+/// Waits until KWin shows @p color at @p point of @p area; returns that picture,
 /// or the last one.
-QImage waitForGrey(const QRect &area, const QPoint &point, int grey, int tolerance = 2)
+QImage waitForColor(const QRect &area, const QPoint &point, const QColor &color, int tolerance = 2)
 {
     QImage image;
     const bool shown = QTest::qWaitFor(
         [&] {
             image = capture(area);
-            return isGrey(image.pixelColor(point), grey, tolerance);
+            return isColor(image.pixelColor(point), color, tolerance);
         },
         kTimeoutMs);
-    INFO("expected grey " << grey << ", got " << image.pixelColor(point).name().toStdString());
+    INFO("expected " << color.name().toStdString() << ", got " << image.pixelColor(point).name().toStdString());
     CHECK(shown);
     return image;
+}
+
+QImage waitForGrey(const QRect &area, const QPoint &point, int grey, int tolerance = 2)
+{
+    return waitForColor(area, point, QColor(grey, grey, grey), tolerance);
 }
 
 class SolidWindow : public QRasterWindow
@@ -471,32 +482,23 @@ TEST_CASE("Liquid Glass has the greys of the macOS Dock", "[kwin][material]")
     waitForGrey(window.onScreen(), panel.center(), sample.backdrop);
 }
 
-TEST_CASE("Acrylic has the greys of Windows 11", "[kwin][material]")
+TEST_CASE("Acrylic covers a grey as much as the opacity of its tint says", "[kwin][material]")
 {
     loadMaterialEffect();
     struct Sample {
         uint32_t tint;
-        double luminosity, color;
+        double tintOpacity;
         int backdrop;
         int acrylic;
     };
-    // AcrylicBackgroundFillColorDefaultBrush of WinUI, light and dark: the tint
-    // covers as much of a grey backdrop as the luminosity says.
-    const auto sample = GENERATE(Sample{0xfcfcfc, 0.85, 0, 0, 214},
-                                 Sample{0xfcfcfc, 0.85, 0, 255, 252},
-                                 Sample{0x2c2c2c, 0.96, 0.15, 0, 42},
-                                 Sample{0x2c2c2c, 0.96, 0.15, 255, 52});
+    const auto sample =
+        GENERATE(Sample{0xfcfcfc, 0.85, 0, 214}, Sample{0xfcfcfc, 0.85, 255, 252}, Sample{0x2c2c2c, 0.96, 0, 42}, Sample{0x2c2c2c, 0.96, 255, 52});
     INFO("tint " << sample.tint << " over " << sample.backdrop);
 
     const Backdrop backdrop(sample.backdrop);
     const Globals globals(qtDisplay());
     MaterialWindow window(globals, KREMA_MATERIAL_V1_APPEARANCE_LIGHT);
-    krema_material_v1_set_acrylic(window.material,
-                                  sample.tint,
-                                  wl_fixed_from_double(sample.luminosity),
-                                  wl_fixed_from_double(sample.color),
-                                  wl_fixed_from_int(30),
-                                  wl_fixed_from_double(1));
+    krema_material_v1_set_acrylic(window.material, sample.tint, wl_fixed_from_double(sample.tintOpacity), wl_fixed_from_int(30), wl_fixed_from_double(1));
     window.update();
     const QRect panel = MaterialWindow::kPanel;
     const QImage image = waitForGrey(window.onScreen(), panel.center(), sample.acrylic, kGrain);
@@ -517,7 +519,7 @@ TEST_CASE("Corners are smooth or parts of a circle", "[kwin][material]")
     const Backdrop backdrop(0);
     const Globals globals(qtDisplay());
     MaterialWindow window(globals, KREMA_MATERIAL_V1_APPEARANCE_LIGHT);
-    krema_material_v1_set_acrylic(window.material, 0xffffff, wl_fixed_from_int(1), 0, 0, wl_fixed_from_int(1));
+    krema_material_v1_set_acrylic(window.material, 0xffffff, wl_fixed_from_int(1), 0, wl_fixed_from_int(1));
     // White on black shows how much of a pixel the panel covers. Here at its top
     // edge, 19 px from the corner, a circle has all but left the pixel.
     const QPoint edge = MaterialWindow::kPanel.topLeft() + QPoint(19, 0);
@@ -549,7 +551,7 @@ TEST_CASE("Acrylic blurs as far as it is asked to", "[kwin][material]")
     const Backdrop backdrop(0);
     const Globals globals(qtDisplay());
     MaterialWindow window(globals, KREMA_MATERIAL_V1_APPEARANCE_LIGHT);
-    krema_material_v1_set_acrylic(window.material, 0xfcfcfc, 0, 0, wl_fixed_from_int(sample.blur), wl_fixed_from_int(1));
+    krema_material_v1_set_acrylic(window.material, 0xfcfcfc, 0, wl_fixed_from_int(sample.blur), wl_fixed_from_int(1));
     window.update();
 
     const QRect panel = MaterialWindow::kPanel;
@@ -576,7 +578,7 @@ TEST_CASE("Acrylic shows nothing of what is beside it", "[kwin][material]")
     const Backdrop backdrop(0);
     const Globals globals(qtDisplay());
     MaterialWindow window(globals, KREMA_MATERIAL_V1_APPEARANCE_LIGHT);
-    krema_material_v1_set_acrylic(window.material, 0xfcfcfc, wl_fixed_from_double(0.6), 0, wl_fixed_from_int(30), wl_fixed_from_int(1));
+    krema_material_v1_set_acrylic(window.material, 0xfcfcfc, wl_fixed_from_double(0.6), wl_fixed_from_int(30), wl_fixed_from_int(1));
     window.update();
     const QRect panel = MaterialWindow::kPanel;
 
@@ -1013,15 +1015,20 @@ class ForeignBackdrop : public Program
 {
 public:
     explicit ForeignBackdrop(int grey)
-        : Program(QCoreApplication::applicationFilePath(), {u"--backdrop"_s, QString::number(grey)})
+        : ForeignBackdrop(QColor(grey, grey, grey))
     {
-        waitForGrey(QRect(QGuiApplication::primaryScreen()->geometry().topLeft(), QSize(8, 8)), QPoint(), grey);
     }
 
-    static int run(int argc, char *argv[], int grey)
+    explicit ForeignBackdrop(const QColor &color)
+        : Program(QCoreApplication::applicationFilePath(), {u"--backdrop"_s, color.name()})
+    {
+        waitForColor(QRect(QGuiApplication::primaryScreen()->geometry().topLeft(), QSize(8, 8)), QPoint(), color);
+    }
+
+    static int run(int argc, char *argv[], const QColor &color)
     {
         QGuiApplication application(argc, argv);
-        SolidWindow window(QColor(grey, grey, grey));
+        SolidWindow window(color);
         window.resize(window.screen()->size());
         auto *shell = LayerShellQt::Window::get(&window);
         shell->setLayer(LayerShellQt::Window::LayerBackground);
@@ -1100,6 +1107,79 @@ TEST_CASE("Krema draws the same material while KWin has no effect", "[kwin][mate
     dock.waitForMaterialOver(0);
     letKremaDraw(dock);
     dock.waitForMaterialOver(0);
+}
+
+struct OpacitySample {
+    QString scheme;
+    bool accent;
+    QColor ground; // strong: over a grey, other ways to blend look the same
+    double opacity;
+};
+
+/// Checks that Opacity is how much of an Acrylic panel is its tint, while the
+/// effect draws the panel or Krema does.
+void checkAcrylicOpacity(const OpacitySample &sample, bool kremaDraws)
+{
+    const char *const schemePath = "KDE_COLOR_SCHEME_PATH";
+    const QString scheme = QStandardPaths::locate(QStandardPaths::GenericDataLocation, u"color-schemes/%1.colors"_s.arg(sample.scheme));
+    if (scheme.isEmpty()) {
+        SKIP("The color schemes of Breeze are not installed");
+    }
+    auto *settings = app().settings.get();
+    const double opacityBefore = settings->backgroundOpacity();
+    const auto restore = qScopeGuard([&] {
+        qApp->setProperty(schemePath, QVariant());
+        settings->setBackgroundOpacity(opacityBefore);
+        settings->setUseAccentColor(false);
+    });
+    qApp->setProperty(schemePath, scheme);
+    settings->setBackgroundOpacity(sample.opacity);
+    settings->setBorderEnabled(false);
+    settings->setUseAccentColor(sample.accent);
+
+    const ForeignBackdrop backdrop(sample.ground);
+    const MaterialDock dock(krema::BackgroundStyleType::Acrylic);
+    if (kremaDraws) {
+        letKremaDraw(dock);
+    }
+    // That one is a plain layer of the tint in any case.
+    dock.waitForOwnPanelToGo();
+
+    const QColor tint = sample.accent ? krema::SystemColors::accent() : krema::SystemColors::acrylic();
+    const auto over = [&sample](int above, int below) {
+        return qRound(sample.opacity * above + (1 - sample.opacity) * below);
+    };
+    const QColor expected(over(tint.red(), sample.ground.red()), over(tint.green(), sample.ground.green()), over(tint.blue(), sample.ground.blue()));
+    // In the padding left of the first icon.
+    const QRectF panel = dock.onScreen();
+    const QPoint padding = QPointF(panel.left() + 4, panel.center().y()).toPoint();
+    INFO(sample.scheme.toStdString() << (sample.accent ? ", accent color" : "") << ", opacity " << sample.opacity);
+    waitForColor(QRect(padding - QPoint(2, 2), QSize(5, 5)), QPoint(2, 2), expected, kGrain);
+}
+
+TEST_CASE("Opacity is how much of Acrylic is its tint", "[kwin][material]")
+{
+    startWithoutEffect();
+    checkAcrylicOpacity(GENERATE(OpacitySample{u"BreezeDark"_s, false, QColor(0xc0, 0x20, 0x20), 0.3},
+                                 OpacitySample{u"BreezeDark"_s, false, QColor(0xc0, 0x20, 0x20), 0.6},
+                                 OpacitySample{u"BreezeDark"_s, false, QColor(0xc0, 0x20, 0x20), 1},
+                                 OpacitySample{u"BreezeLight"_s, false, Qt::yellow, 0.6},
+                                 OpacitySample{u"BreezeLight"_s, false, Qt::yellow, 1},
+                                 OpacitySample{u"BreezeDark"_s, true, Qt::blue, 0.3},
+                                 OpacitySample{u"BreezeLight"_s, true, Qt::blue, 0.6}),
+                        false);
+}
+
+TEST_CASE("Opacity is the same on Acrylic that Krema draws", "[kwin][material]")
+{
+    ScreenStreaming::requireInstalled();
+    startWithoutEffect();
+    const ScreenStreaming streaming;
+    checkAcrylicOpacity(GENERATE(OpacitySample{u"BreezeDark"_s, false, QColor(0xc0, 0x20, 0x20), 0.6},
+                                 OpacitySample{u"BreezeDark"_s, false, QColor(0xc0, 0x20, 0x20), 1},
+                                 OpacitySample{u"BreezeLight"_s, false, Qt::yellow, 1},
+                                 OpacitySample{u"BreezeDark"_s, true, Qt::blue, 0.6}),
+                        true);
 }
 
 /// Checks the border of Acrylic, while the effect draws the panel or Krema does.
@@ -1195,7 +1275,7 @@ int main(int argc, char *argv[])
     // Opt into the layer-shell platform plugin, as Application::run() does.
     qputenv("QT_WAYLAND_SHELL_INTEGRATION", "layer-shell");
     if (argc == 3 && qstrcmp(argv[1], "--backdrop") == 0) {
-        return ForeignBackdrop::run(argc, argv, QByteArray(argv[2]).toInt());
+        return ForeignBackdrop::run(argc, argv, QColor(QLatin1StringView(argv[2])));
     }
     return krema::test::runWithWaylandLog([&] {
         QApplication application(argc, argv);

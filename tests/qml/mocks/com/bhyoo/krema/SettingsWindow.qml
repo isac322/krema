@@ -31,7 +31,6 @@ QtObject {
     readonly property bool materialDrawn: false
     readonly property color systemPanelColor: "#31363b"
     readonly property color acrylicPanelColor: "#2c2c2c"
-    readonly property real acrylicColorRatio: 0.15625
     readonly property color accentPanelColor: "#3daee9"
     readonly property color customBorderColor: "#80ffffff"
 

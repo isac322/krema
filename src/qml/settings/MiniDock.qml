@@ -567,8 +567,7 @@ Item {
                 property real unit: dock.unit
                 property real backdropMargin: background.backdropMargin + parent.inset
                 property color tint: background.baseColor
-                property real luminosity: dock.backgroundOpacity
-                property real colorBlend: dock.backgroundOpacity * (dock.useAccentColor ? 1 : SettingsWindow.acrylicColorRatio)
+                property real tintOpacity: dock.backgroundOpacity
                 property real blur: dock.acrylicBlur
                 property Item backdrop: backdropSource
                 fragmentShader: "qrc:/qml/shaders/acrylic_preview.frag.qsb"

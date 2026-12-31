@@ -1215,16 +1215,24 @@ TEST_CASE("The preview stays open under the pointer while its windows are closed
             return stablePolls > 20;
         },
         kTimeoutMs));
-    const int bottom = screen.bottom() + 1 - LayerShellQt::Window::get(preview)->margins().bottom();
-    const QPoint spot(last ? popup.right() - 20 : popup.left() + 20, popup.center().y());
-    const QPoint surface(screen.x(), bottom - preview->height());
-    pointer.moveTo(surface + spot + QPoint(0, 5));
-    REQUIRE(QTest::qWaitFor(
+    QPoint spot;
+    // Each move goes to another place, or KWin does not pass it on. On a slow
+    // machine the popup can still get another size meanwhile.
+    int step = 0;
+    const bool rests = QTest::qWaitFor(
         [&] {
-            pointer.moveTo(surface + spot + QPoint(0, watcher.moves % 2));
-            return watcher.moves > 2;
+            if (watcher.moves > 2 && preview->mask().contains(spot)) {
+                return true;
+            }
+            popup = preview->mask().boundingRect();
+            spot = QPoint(last ? popup.right() - 20 : popup.left() + 20, popup.center().y());
+            const int bottom = screen.bottom() + 1 - LayerShellQt::Window::get(preview)->margins().bottom();
+            pointer.moveTo(QPoint(screen.x(), bottom - preview->height()) + spot + QPoint(0, ++step % 2));
+            return false;
         },
-        kTimeoutMs));
+        kTimeoutMs);
+    INFO("moves " << watcher.moves << ", preview " << (controller->isVisible() ? "open" : "closed") << ", at " << popup.x() << " to " << popup.right());
+    REQUIRE(rests);
     REQUIRE(controller->isVisible());
 
     const int hideDelay = settings->previewHideDelay();

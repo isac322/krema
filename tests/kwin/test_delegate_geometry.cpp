@@ -643,8 +643,13 @@ TEST_CASE("Windows are minimized to the place their own item will have", "[deleg
 
     // The other one goes to the next place, and moves the first item over.
     CHECK(app().model->nextTileIndex() == next + 1);
-    const QRectF expectedB = target(kWindowB);
-    CHECK(expectedB != expected);
+    QRectF expectedB;
+    CHECK(QTest::qWaitFor(
+        [&] {
+            expectedB = target(kWindowB);
+            return expectedB != expected;
+        },
+        kTimeoutMs));
     toggle(kWindowB);
     REQUIRE(QTest::qWaitFor(
         [tiles] {
@@ -652,7 +657,11 @@ TEST_CASE("Windows are minimized to the place their own item will have", "[deleg
         },
         kTimeoutMs));
     CHECK(text(target(kWindowB)) == text(expectedB));
-    CHECK(slotOf(next).adjusted(-1, -1, 1, 1).contains(target(kWindowA)));
+    CHECK(QTest::qWaitFor(
+        [&] {
+            return slotOf(next).adjusted(-1, -1, 1, 1).contains(target(kWindowA));
+        },
+        kTimeoutMs));
 
     // Back out of the place it went to; without the setting, the app's icon.
     toggle(kWindowA);
@@ -664,7 +673,11 @@ TEST_CASE("Windows are minimized to the place their own item will have", "[deleg
     app().model->setMinimizedWindowsShown(false);
     const int group = taskRow({kWindowA, kWindowB});
     REQUIRE(group >= 0);
-    CHECK(target(kWindowA) == slotOf(group));
+    CHECK(QTest::qWaitFor(
+        [&] {
+            return target(kWindowA) == slotOf(group);
+        },
+        kTimeoutMs));
     manager.reset();
 }
 

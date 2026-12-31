@@ -26,6 +26,13 @@ cp "$tarball" "$topdir/SOURCES/krema-${KREMA_VERSION}.tar.gz"
 rpmbuild -bb --define "_topdir $topdir" --define '_binary_payload w3.zstdio' \
     "$topdir/SPECS/krema.spec"
 
+# OBS rejects a package with a directory that nothing in the build root owns.
+# This is its check; it looks for the packages in $BUILD_ROOT/.build.packages.
+if [[ "$FAMILY" == suse ]]; then
+    ln -sfn "$topdir" /.build.packages
+    BUILD_ROOT=/ /usr/lib/build/checks/50-check-filelist
+fi
+
 # For the stack of a crash (crashes.sh); never installed.
 mkdir -p /out/debug
 rpm2cpio "$(find "$topdir/RPMS" -name 'krema-debuginfo-*.rpm')" | (cd /out/debug && cpio -idm --quiet)

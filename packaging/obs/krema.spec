@@ -23,15 +23,16 @@
 %global __requires_exclude_from ^%{_libdir}/qt6/plugins/kwin/effects/plugins/.*$
 %endif
 # As for Qt: makes the COPR rebuild for a new KWin minor a newer package.
+# mock writes the source package before and after it installs the build
+# dependencies, and fails before %%prep if the two have different names. So the
+# COPR chroots have qt6-qtbase-devel and kwin-devel from the start.
 %if 0%{?krema_material_effect} && ! 0%{?suse_version}
 %global krema_kwin_release %(rpm -q --whatprovides 'cmake(KWin)' --qf '%%{VERSION} ' 2>/dev/null | xargs -n1 | grep -E '^[0-9]+([.][0-9]+)+$' | head -n1 | cut -d. -f1,2 | sed 's/^/.kwin/')
 %endif
 
-%global krema_base_release 1%{?dist}
-
 Name:           krema
 Version:        0.16.0
-Release:        %{krema_base_release}%{?krema_qt_release}%{?krema_kwin_release}
+Release:        1%{?dist}%{?krema_qt_release}%{?krema_kwin_release}
 Summary:        A lightweight dock for KDE Plasma 6
 
 License:        GPL-3.0-or-later AND LGPL-2.1-or-later AND MIT AND MIT-CMU
@@ -143,16 +144,6 @@ successor to Latte Dock. It features parabolic zoom animations, window
 previews via PipeWire, and deep integration with KDE Plasma desktop.
 
 %prep
-%if "%{?krema_qt_release}%{?krema_kwin_release}" != ""
-# mock writes a source package before it installs Qt and KWin, so without their
-# suffixes, and another one after the build. It fails if it finds both. The path
-# is mock's own build directory, so other builds keep their source packages.
-rm -f /builddir/build/SRPMS/%{name}-%{version}-%{krema_base_release}.src.rpm
-%endif
-%if "%{?krema_kwin_release}" != ""
-# The COPR chroots have Qt from the start, but not KWin.
-rm -f /builddir/build/SRPMS/%{name}-%{version}-%{krema_base_release}%{?krema_qt_release}.src.rpm
-%endif
 %autosetup -p1
 
 %build
@@ -190,6 +181,13 @@ mkdir -p %{buildroot}%{_libdir}/qt6/plugins/kwin/effects/plugins
 %{_datadir}/metainfo/com.bhyoo.krema.metainfo.xml
 %{_datadir}/icons/hicolor/*/apps/com.bhyoo.krema.*
 %if 0%{?krema_material_effect}
+%if 0%{?suse_version}
+# kwin6 owns these two as well, but krema does not require it. OBS rejects a
+# package with a directory that nothing in the build root owns. On Fedora
+# plasma-workspace requires the owner.
+%dir %{_libdir}/qt6/plugins/kwin
+%dir %{_libdir}/qt6/plugins/kwin/effects
+%endif
 # KWin links its own effects in, so no package owns this directory.
 %{_libdir}/qt6/plugins/kwin/effects/plugins
 %endif

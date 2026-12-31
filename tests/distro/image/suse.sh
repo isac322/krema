@@ -104,7 +104,8 @@ family_build() {
 
 family_toolchain() {
     suse_repos
-    suse_install rpm-build tar gzip findutils grep sed gawk
+    # post-build-checks: what OBS runs on a finished package (pkg/rpm-build.sh).
+    suse_install rpm-build tar gzip findutils grep sed gawk post-build-checks
     # ccache only speeds the package build up; a distro without it still
     # builds the same package.
     suse_install ccache || echo "packages.sh: ccache not installable on $TARGET_ID, building without it"

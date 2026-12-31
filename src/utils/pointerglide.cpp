@@ -71,6 +71,13 @@ void PointerGlide::moveTo(qreal target)
     updateArriving();
 }
 
+void PointerGlide::translate(qreal distance)
+{
+    m_target += distance;
+    m_position += distance;
+    Q_EMIT positionChanged();
+}
+
 int PointerGlide::duration() const
 {
     return -1; // until it has arrived

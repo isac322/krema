@@ -2153,6 +2153,7 @@ Item {
             glide.position = position
         }
         onMouseXChanged: {
+            if (_translating) return
             if (root.keyboardNavigating) {
                 placeZoom(zoomCursor)
                 keyboardMove.to = mouseX
@@ -2172,10 +2173,12 @@ Item {
             const moved = _primaryPos - _lastPrimaryPos
             _lastPrimaryPos = _primaryPos
             if (root._heldShift === 0 || !pointerInZone) return
-            const gliding = zoomCursor !== mouseX
+            _translating = true
+            glide.translate(-moved)
             mouseX -= moved
-            if (!gliding) placeZoom(mouseX)
+            _translating = false
         }
+        property bool _translating: false
         onMouseInsideChanged: if (mouseInside && !root.keyboardNavigating) placeZoom(mouseX)
         // Nothing is left to see: do not glide on.
         onZoomAmountChanged: if (zoomAmount <= 0 && !root.keyboardNavigating) placeZoom(mouseX)

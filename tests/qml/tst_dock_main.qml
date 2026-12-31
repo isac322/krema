@@ -3058,6 +3058,38 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             tryVerify(() => Math.abs(panel.x + panel.width / 2 - dock.width / 2) < 0.6 && panel.width === panel.restLength)
         }
 
+        // With one item the panel grows to one side, and the zoom is measured
+        // from the panel's start.
+        function test_zoomGlidesOnWhileAWindowIsMinimized() {
+            Object.assign(DockSettings, { zoomAnimationPreset: 4, zoomFollowDelay: 1000 })
+            addTasks(["A"])
+            DockModel.nextTileIndex = 1
+            const dock = makeDock(1)
+            const its = items(dock)
+            const p = hoverItem(its[0])
+            tryVerify(() => its[0].currentScale > DockSettings.maxZoomFactor - 0.001)
+            const panel = its[0].parent.parent
+            const start = panel.x
+            const pointer = panel.x + panel.mouseX + 20
+            let way = 20
+            let wrong = 0
+            const look = () => {
+                const now = Math.abs(pointer - panel.x - panel.zoomCursor)
+                wrong = Math.max(wrong, now - way)
+                way = now
+            }
+            mouseMove(stage, p.x + 20, p.y)
+            tryVerify(() => panel.zoomCursor !== panel.mouseX)
+            dock.Window.window.afterAnimating.connect(look)
+            DockModel.nextTileIndex = 2
+            DockModel.restCount = 1
+            addWindowTile("notes")
+            verify(panel.zoomCursor !== panel.mouseX)
+            tryVerify(() => panel.x > start + 10 && way < 0.01, T.hangLimit)
+            dock.Window.window.afterAnimating.disconnect(look)
+            verify(wrong < 0.01, "moved " + wrong + " px away from the pointer")
+        }
+
         function test_placeOfARestoredWindowIsEmpty() {
             addTasks(["A"])
             addWindowTile("notes")

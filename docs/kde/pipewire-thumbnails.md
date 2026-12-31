@@ -24,7 +24,7 @@ QML-ready item that renders a PipeWire stream.
 | `state` | StreamState | R | Current stream state |
 | `streamSize` | QSize | R | Source dimensions (updated after first frame) |
 | `ready` | bool | R | True after first frame received |
-| `allowDmaBuf` | bool | RW | Enable DMA-buffer GPU transfers |
+| `allowDmaBuf` | bool | RW | Enable DMA-buffer GPU transfers. Read once, when the stream is created; bind it to `DockView.importsDmaBufs` |
 | `usingDmaBuf` | bool | R | Whether currently using DMA-buf |
 
 ### StreamState Enum
@@ -206,7 +206,7 @@ onVisibleChanged: {
 
 ## Design Notes
 
-1. **DMA-Buffer**: Hardware-accelerated GPU-to-GPU transfer; falls back to CPU if unavailable
+1. **DMA-Buffer**: Hardware-accelerated GPU-to-GPU transfer; falls back to CPU if unavailable. Not with Mesa's llvmpipe, which can crash on it ([lesson 32](lessons-learned.md))
 2. **Async**: Frame reception is asynchronous; use `ready` property to show content
 3. **Damage tracking**: Only dirty regions updated — efficient for live previews
 4. **Resource management**: Set `nodeId = 0` or `resetFd()` to stop the stream and free resources

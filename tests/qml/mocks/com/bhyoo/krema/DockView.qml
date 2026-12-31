@@ -32,6 +32,7 @@ QtObject {
     property bool shown: true
     // Never mapped here: the drag ghost stays on the dock surface.
     readonly property Item dragLayer: null
+    property bool importsDmaBufs: true
     signal dragLayerPainted()
     function showDragLayer() {}
     function hideDragLayer() {}

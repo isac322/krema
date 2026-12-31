@@ -6,7 +6,7 @@ description: "Apply when writing rendering, animation, window-preview/PipeWire, 
 
 Krema is a dock: visual smoothness and responsiveness are non-negotiable.
 
-- Use GPU-accelerated APIs (PipeWire: `allowDmaBuf: true`; Qt Quick: hardware QRhi backend).
+- Use GPU-accelerated APIs (PipeWire: `allowDmaBuf: DockView.importsDmaBufs`, true with every GPU; Qt Quick: hardware QRhi backend).
 - Avoid CPU→GPU texture copies; prefer GPU-native paths.
 - Fallback chain: GPU → CPU → placeholder. Never crash or freeze.
 - Release GPU resources when not visible; cap concurrent PipeWire streams at 4.

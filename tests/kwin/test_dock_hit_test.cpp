@@ -551,8 +551,23 @@ TEST_CASE("The app menu stays open after its context menu was used", "[app-menu]
     const auto *field = menu->activeFocusItem();
     REQUIRE(g_pointer->isValid());
     g_pointer->moveTo(origin + field->mapToScene(field->boundingRect().center()).toPoint());
+    // It moves the text cursor. On a busy machine it can come so late that it
+    // would do so between the letters typed below.
+    struct : QObject {
+        bool released = false;
+        bool eventFilter(QObject *, QEvent *event) override
+        {
+            released = released || event->type() == QEvent::MouseButtonRelease;
+            return false;
+        }
+    } click;
+    menu->installEventFilter(&click);
     g_pointer->click();
-    QTest::qWait(100);
+    REQUIRE(QTest::qWaitFor(
+        [&click] {
+            return click.released;
+        },
+        kTimeoutMs));
     REQUIRE(menu->isVisible());
 
     // The chosen action runs before the focus can come back. On a slow machine
@@ -589,8 +604,12 @@ TEST_CASE("The app menu stays open after its context menu was used", "[app-menu]
         QTest::keyClick(QApplication::activePopupWidget(), Qt::Key_Return);
         CHECK_FALSE(shell->contextMenu()->isOpen());
         QTest::qWait(500);
+        REQUIRE(QTest::qWaitFor(
+            [&] {
+                return menu->isActive();
+            },
+            kTimeoutMs));
         REQUIRE(menu->isVisible());
-        REQUIRE(menu->isActive());
 
         // The menu still takes keys: one Escape clears the search, no more.
         QTest::keyClick(menu, Qt::Key_Escape);

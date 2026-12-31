@@ -31,7 +31,7 @@
 %endif
 
 Name:           krema
-Version:        0.16.0
+Version:        0.16.1
 Release:        1%{?dist}%{?krema_qt_release}%{?krema_kwin_release}
 Summary:        A lightweight dock for KDE Plasma 6
 

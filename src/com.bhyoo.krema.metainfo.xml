@@ -164,6 +164,11 @@
     <color type="primary" scheme_preference="dark">#231A14</color>
   </branding>
   <releases>
+    <release version="0.16.1" date="2027-01-01">
+      <description>
+        <p>Krema v0.16.1 brings version 0.16 to openSUSE Tumbleweed, Slowroll and Leap 16.1, where the package of 0.16.0 could not be built. Nothing else changed.</p>
+      </description>
+    </release>
     <release version="0.16.0" date="2026-12-31">
       <description>
         <p>Krema v0.16.0 speaks 13 more languages, adds a Liquid Glass style, and keeps folders, files and minimized windows in the dock. New Settings pages arrange the dock and the right-click menu, window previews have two looks, and several crashes are fixed.</p>

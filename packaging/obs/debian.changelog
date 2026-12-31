@@ -1,3 +1,10 @@
+krema (0.16.1-1) unstable; urgency=medium
+
+  * New upstream release v0.16.1
+  * Fixed the packages for openSUSE; nothing changes on Debian and Ubuntu
+
+ -- Byeonghoon Yoo <isac322@gmail.com>  Fri, 01 Jan 2027 00:55:00 +0900
+
 krema (0.16.0-1) unstable; urgency=medium
 
   * New upstream release v0.16.0

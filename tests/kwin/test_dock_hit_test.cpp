@@ -920,10 +920,20 @@ TEST_CASE("The icon under the pointer stays while a window is minimized into the
     }
     app().settings->setEdge(static_cast<int>(edge));
     app().model->setMinimizedWindowsShown(true);
+    REQUIRE(g_pointer->isValid());
+    const QRect screen = QGuiApplication::primaryScreen()->geometry();
+    g_pointer->moveTo(screen.center());
     QProcess process;
     const auto cleanUp = qScopeGuard([&] {
         process.kill();
         process.waitForFinished();
+        // A dock keeps the empty place of a window that goes away under the
+        // pointer, so the next dock must not see this one any more.
+        (void)QTest::qWaitFor(
+            [] {
+                return app().model->windowIds(0).isEmpty();
+            },
+            kTimeoutMs);
         app().model->setMinimizedWindowsShown(false);
         app().settings->setEdge(static_cast<int>(Edge::Bottom));
     });
@@ -970,9 +980,13 @@ TEST_CASE("The icon under the pointer stays while a window is minimized into the
     };
     REQUIRE(settled(count));
     auto *icon = delegates(view).at(count == 1 ? 0 : 1);
-    // Qt sends no motion to where the pointer of the last section was.
-    QTest::mouseMove(view, QPoint(1, 1));
-    QTest::mouseMove(view, baseRect(icon).center().toPoint());
+    const QPoint surface(screen.left(), edge == Edge::Bottom ? screen.bottom() + 1 - view->height() : screen.top());
+    g_pointer->moveTo(surface + baseRect(icon).center().toPoint());
+    REQUIRE(QTest::qWaitFor(
+        [view, icon] {
+            return view->rootObject()->property("hoveredItem").value<QQuickItem *>() == icon;
+        },
+        kTimeoutMs));
     REQUIRE(settled(count));
     REQUIRE(icon->property("currentScale").toReal() > app().settings->maxZoomFactor() - 0.001);
 

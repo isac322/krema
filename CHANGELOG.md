@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.16.1] - 2027-01-01
+
+Krema 0.16 now reaches openSUSE Tumbleweed, Slowroll and Leap 16.1.
+
+### Fixed
+
+- The 0.16.0 package could not be built for openSUSE Tumbleweed, Slowroll and Leap 16.1, so these systems stayed on 0.15.0
+
+Nothing else changed. See [what is new in 0.16.0](https://github.com/isac322/krema/releases/tag/v0.16.0).
+
 ## [0.16.0] - 2026-12-31
 
 Krema now speaks 13 more languages, has a Liquid Glass style, and keeps folders in the dock.

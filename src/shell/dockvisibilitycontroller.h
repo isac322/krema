@@ -318,6 +318,8 @@ private:
 
     // Debounce timer for window state changes (fixed 300ms)
     QTimer m_evaluateTimer;
+    // Shows a dodging dock once no window is left to dodge
+    QTimer m_revealTimer;
 };
 
 } // namespace krema

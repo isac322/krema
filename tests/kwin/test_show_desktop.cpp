@@ -58,6 +58,7 @@
 #include <QScopeGuard>
 #include <QScreen>
 #include <QTest>
+#include <QTimer>
 #include <QtQml>
 
 #include <algorithm>
@@ -601,6 +602,45 @@ TEST_CASE("A dock created during Show Desktop is shown over covering windows", "
 
     REQUIRE(setShowingDesktop(false));
     CHECK(visibleBecomes(dock.controller, false));
+}
+
+TEST_CASE("A dodging dock is back at once when the window it dodges closes", "[dodge]")
+{
+    std::vector<std::unique_ptr<SurfacelessDock>> docks;
+    for (auto *screen : QGuiApplication::screens()) {
+        docks.push_back(std::make_unique<SurfacelessDock>(screen));
+    }
+    auto window = std::make_unique<CoveringWindow>();
+    const krema::DockVisibilityController *covered = nullptr;
+    REQUIRE(QTest::qWaitFor(
+        [&] {
+            const auto hidden = std::ranges::find_if(docks, [](const auto &dock) {
+                return !dock->controller.isDockVisible();
+            });
+            covered = hidden == docks.end() ? nullptr : &(*hidden)->controller;
+            return covered != nullptr;
+        },
+        kTimeoutMs));
+
+    // Started when the window leaves, it ends before the 300 ms the controller
+    // waits before it checks for windows again. The order of the two events
+    // counts, so a busy machine does not change the result.
+    QTimer debounce;
+    debounce.setSingleShot(true);
+    debounce.setInterval(250);
+    bool ended = false;
+    QObject::connect(&debounce, &QTimer::timeout, &debounce, [&] {
+        ended = true;
+    });
+    QObject::connect(app().model->tasksModel(), &QAbstractItemModel::rowsRemoved, &debounce, qOverload<>(&QTimer::start));
+    bool backInTime = false;
+    QObject::connect(covered, &krema::DockVisibilityController::dockVisibleChanged, &debounce, [&] {
+        backInTime = covered->isDockVisible() && !ended;
+    });
+
+    window.reset();
+    CHECK(visibleBecomes(*covered, true));
+    CHECK(backInTime);
 }
 
 int main(int argc, char *argv[])

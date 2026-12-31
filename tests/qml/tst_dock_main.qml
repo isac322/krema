@@ -41,7 +41,6 @@ Item {
         }
 
         function cleanup() {
-            FrameClock.stopFollowing()
             AnimationSpeed.set(shortDuration, longDuration)
             // Park the pointer outside the stage so the next test starts un-hovered.
             root.width = 800
@@ -2999,6 +2998,8 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
         function test_itemsStayUnderThePointerWhenAWindowIsMinimized_data() {
             return [
                 { tag: "no divider" },
+                { tag: "one item", alone: true },
+                { tag: "one item, without animations", alone: true, instant: true },
                 { tag: "it brings the divider", divided: true },
                 { tag: "the divider is there for the app menu", divided: true, button: true },
                 { tag: "the divider is there for a folder", divided: true, folder: true },
@@ -3007,9 +3008,9 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
         }
         function test_itemsStayUnderThePointerWhenAWindowIsMinimized(data) {
             Object.assign(DockSettings, { separateRest: !!data.divided, dividerMargin: 100, appMenuEnabled: !!data.button, appMenuPosition: 1 })
-            addTasks(["A", "B"])
+            addTasks(data.alone ? ["A"] : ["A", "B"])
             const rest = data.folder ? 1 : 0
-            const place = 2 + rest
+            const place = (data.alone ? 1 : 2) + rest
             const addFolder = () => {
                 DockModel.restCount = 1
                 addStack("folder")
@@ -3031,23 +3032,24 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             tryVerify(() => DockModel.tileGeometryRequests.length > 0)
             const aim = dock._nextTileSlot.x
             const panel = T.findFirst(dock, o => o.restLength !== undefined && o.heldShift !== undefined)
+            const length = panel.restLength
             let farthest = 0
-            let frames = 0
+            let seenOnTheWay = false
             const look = () => {
                 farthest = Math.max(farthest, Math.abs(centre() - before))
-                ++frames
+                seenOnTheWay = seenOnTheWay || (panel.heldShift > 0 && panel.heldShift < dock._heldShift)
             }
-            // This checks where the layout puts the icon in each step of the way.
-            // That a real dock is a few pixels off on the way is issue 357.
-            FrameClock.follow(dock)
-            FrameClock.ticked.connect(look)
+            // So slow that a late frame does not skip it.
+            AnimationSpeed.set(shortDuration, data.instant ? 0 : 600)
+            dock.Window.window.afterAnimating.connect(look)
             DockModel.nextTileIndex = place + 1
             DockModel.restCount = rest + 1
             addWindowTile("notes")
+            // A panel that grew only with the next frame would lag behind the shift.
+            verify(panel.restLength > length)
             tryVerify(() => items(dock).length === place + 1 && panel.heldShift === dock._heldShift && T.atRest(dock, false), T.hangLimit)
-            FrameClock.ticked.disconnect(look)
-            FrameClock.stopFollowing()
-            verify(frames > 5, frames + " frames")
+            dock.Window.window.afterAnimating.disconnect(look)
+            verify(seenOnTheWay || data.instant)
             verify(farthest < 1, "moved " + farthest + " px")
             compare(dock.hoveredIndex, 0)
             fuzzyCompare(items(dock)[place].tileSlot.x, aim, 0.01)

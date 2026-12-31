@@ -14,7 +14,6 @@
 
 #include <Kirigami/Platform/Units>
 
-#include <QCoreApplication>
 #include <QDir>
 #include <QFile>
 #include <QMetaEnum>
@@ -271,48 +270,6 @@ void AnimationSpeed::set(int shortDuration, int longDuration)
     units->setLongDuration(longDuration);
 }
 
-void FrameClock::follow(QQuickItem *item)
-{
-    m_window = item->window();
-    connect(m_window, &QQuickWindow::frameSwapped, this, &FrameClock::advance);
-    connect(this, &QAnimationDriver::started, m_window, &QQuickWindow::update);
-    install();
-}
-
-void FrameClock::stopFollowing()
-{
-    if (m_window) {
-        disconnect(m_window, nullptr, this, nullptr);
-        disconnect(this, nullptr, m_window, nullptr);
-        m_window.clear();
-        uninstall();
-    }
-}
-
-void FrameClock::start()
-{
-    m_elapsed = 0; // as Qt expects when the first animation begins
-    QAnimationDriver::start();
-}
-
-void FrameClock::advance()
-{
-    // Qt starts an animation with a queued call. All that began in this frame
-    // have to start before it moves on.
-    QCoreApplication::sendPostedEvents(nullptr, QEvent::MetaCall);
-    m_elapsed += 16;
-    if (isRunning()) {
-        advanceAnimation();
-        m_window->update();
-    }
-    Q_EMIT ticked();
-}
-
-qint64 FrameClock::elapsed() const
-{
-    return m_elapsed;
-}
-
 MenuStore::MenuStore(KremaSettings *settings)
     : m_settings(settings)
 {
@@ -411,9 +368,6 @@ void registerMockTypes()
     qmlRegisterType<TestStacks>("krema.test", 1, 0, "TestStacks");
     qmlRegisterSingletonType<AnimationSpeed>("krema.test", 1, 0, "AnimationSpeed", [](QQmlEngine *, QJSEngine *) -> QObject * {
         return new AnimationSpeed;
-    });
-    qmlRegisterSingletonType<FrameClock>("krema.test", 1, 0, "FrameClock", [](QQmlEngine *, QJSEngine *) -> QObject * {
-        return new FrameClock;
     });
     qmlRegisterSingletonType<ZoomLayoutEngine>("krema.test", 1, 0, "ZoomLayoutEngine", [](QQmlEngine *, QJSEngine *) -> QObject * {
         return new ZoomLayoutEngine;

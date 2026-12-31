@@ -164,6 +164,11 @@
     <color type="primary" scheme_preference="dark">#231A14</color>
   </branding>
   <releases>
+    <release version="0.16.0" date="2026-12-31">
+      <description>
+        <p>Krema v0.16.0 speaks 13 more languages, adds a Liquid Glass style, and keeps folders, files and minimized windows in the dock. New Settings pages arrange the dock and the right-click menu, window previews have two looks, and several crashes are fixed.</p>
+      </description>
+    </release>
     <release version="0.15.0" date="2026-12-27">
       <description>
         <p>Krema v0.15.0 added media controls and a speaker badge, an optional app menu and Trash, and free placement of the badges around an icon. It also added a panel border and a wider choice of zoom, and fixed several crashes, freezes and unsafe file drops.</p>

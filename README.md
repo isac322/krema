@@ -35,7 +35,7 @@ Krema brings back the beloved dock experience for KDE Plasma users who miss Latt
 - **Your dock is back** — Krema picks up where Latte Dock left off, purpose-built for Plasma 6
 - **A dock that speaks Plasma** — Uses KDE's own frameworks (Kirigami, KConfig, KColorScheme, KGlobalAccel) and respects your theme, shortcuts, and desktop conventions
 - **Lightweight by design** — GPU-accelerated rendering via QRhi, Wayland-native via Layer Shell, lazy resource allocation
-- **Make it yours** — 5 background styles including acrylic frosted glass and Liquid Glass *(planned)*, configurable zoom, spacing, and position
+- **Make it yours** — 5 background styles including acrylic frosted glass and Liquid Glass, configurable zoom, spacing, and position
 
 ## Screenshots
 
@@ -52,15 +52,19 @@ Krema brings back the beloved dock experience for KDE Plasma users who miss Latt
 
 ### Core Dock
 - **Parabolic Zoom** — macOS-style magnification on hover that pushes neighbouring icons aside, with an optional in-place style
-- **Zoom presets and curves** *(planned)* — Choose Krema, Like macOS or One at a time, or fine-tune the shape and spread of the zoom, down to a curve you draw with two points
+- **Zoom presets and curves** — Choose Krema, Like macOS or One at a time, or fine-tune the shape and spread of the zoom, down to a curve you draw with two points
 - **Zoom Animation** — Pick a hover zoom preset: Natural (default, eases in and out like the macOS Dock), Quick, Relaxed, or Instant; or switch to Custom to set zoom-in and zoom-out duration and easing separately, and how far the zoom trails the pointer
 - **Icon Size Normalization** — Auto-detects icon padding and scales for uniform appearance
 - **Indicator Dots** — Visual markers for running applications
 - **Pin/Unpin** — Keep favorite apps in the dock
-- **Context Menu** — Right-click for pin, close, new instance, and the app's own actions like "New Private Window" (KDE Breeze native)
-- **Minimized windows** *(planned)* — Give each minimized window a small picture at the end of the dock, besides its app's icon; KWin's minimize effects such as Magic Lamp fly into it
-- **Folders and files** *(planned)* — Keep folders in the dock and open them as a fan, a grid or a list with previews; drop files on one to move or copy them, and drag files out
-- **Right-Click Menu page** *(planned)* — Choose what is in the menu of an app and in which order, with recent files, window actions, mute, and entries of your own
+- **Context Menu** — Right-click for pin, close, a new window, and the app's own actions like "New Private Window" (KDE Breeze native)
+- **Dock Items page** — Arrange pinned apps, dividers, the Trash and the app menu button on a picture of your dock
+- **App menu and Trash** — Optional items: search all your apps from the dock, or drop files on the Trash and undo it from its menu
+- **Recent apps** — Optionally keep the icon of an app you closed, to open it again or pin it
+- **Auto-fit** — Icons get smaller when the dock is too long for its screen edge
+- **Minimized windows** — Show minimized windows as small still pictures at the end of the dock, besides their app's icon; KWin's minimize effects such as Magic Lamp fly into them
+- **Folders and files** — Keep folders in the dock and open them as a fan, a grid or a list with previews; drop files on one to move or copy them, and drag files out
+- **Right-Click Menu page** — Choose what is in the menu of an app and in which order, with recent files, window actions, mute, and entries of your own
 - **Mouse Wheel Cycling** — Scroll to switch between windows of the same app
 - **Single-Window Click Action** — Activate by default; optionally minimize the active window with a left click, while clicking a minimized or background window still restores or focuses it
 - **Grouped-Window Click Action** — Cycle through windows by default, or independently choose previews of all windows or minimize only the currently active window; with no active group window, the minimize choice restores or focuses the most recently used window
@@ -70,15 +74,16 @@ Krema brings back the beloved dock experience for KDE Plasma users who miss Latt
 - **Transparent** — Fully transparent dock background
 - **Tinted** — Custom color with adjustable opacity
 - **Acrylic / Frosted Glass** — Blur + noise texture effect
-- **Liquid Glass** *(planned)* — The glass of the macOS 27 Dock: what is behind the dock bends at its edges, and Diffusion takes it from clear to frosted. It needs KWin 6.6 or newer
+- **Corners and icon shadows** — Round or smooth corners up to half circles, and icons that float above the panel with shadows of their own
+- **Liquid Glass** — The glass of the macOS 27 Dock: what is behind the dock bends at its edges, and Diffusion takes it from clear to frosted. It needs KWin 6.6 or newer with OpenGL compositing
 
 ### Window Previews
 - **PipeWire Thumbnails** — Live GPU-efficient window previews on hover
 - **Multi-Window List** — All windows of grouped apps shown together; the optional grouped click action opens this list even with hover previews off
 - **Click-to-Activate** — Click a preview to switch to that window
 - **Preview Close Button** — Close windows directly from the preview popup
-- **Two Looks** *(planned)* — Cards with icon and title, or nothing but the windows
-- **Preview Animations** *(planned)* — Slide, Grow, Fade or None, or each moment and the speed on its own
+- **Two Looks** — Cards with icon and title, or nothing but the windows
+- **Preview Animations** — Slide, Grow, Fade or None, or each moment and the speed on its own
 - **Media Controls** — Play, pause, seek, skip and set the volume of the app from its preview
 - **Background Players** — An app that keeps playing from the system tray stays within reach: badge and controls on its pinned icon, or an icon of its own while it plays
 - **Minimized Windows** — Previews of minimized windows stay live
@@ -121,7 +126,7 @@ In `kremarc`, `MonitorMode=3` means `SelectedScreens`; `SelectedOutputs` is a st
 
 ### Languages
 
-*(planned)* Krema speaks the language of your Plasma session, or another one that you choose in Settings → About. Each translation says how well it is checked:
+Krema speaks the language of your Plasma session, or another one that you choose in Settings → About. Each translation says how well it is checked:
 
 - **Maintained** — the maintainer speaks the language and checks every text in the app
 - **Reviewed** — a native speaker has checked the texts
@@ -256,7 +261,7 @@ sudo pacman -S --needed \
     qt6-base qt6-declarative qt6-wayland qt6-shadertools \
     kwindowsystem kconfig kcoreaddons ki18n \
     kglobalaccel kcolorscheme kguiaddons kiconthemes kcrash kxmlgui kservice kio kjobwidgets \
-    kirigami layer-shell-qt wayland kpipewire libpipewire libepoxy pulseaudio-qt plasma-activities-stats plasma-workspace \
+    kirigami kirigami-addons qt6-quick3d layer-shell-qt wayland kpipewire libpipewire libepoxy pulseaudio-qt plasma-activities-stats plasma-workspace \
     kwin vulkan-headers catch2
 ```
 
@@ -265,7 +270,7 @@ The build also uses private Qt GUI and Wayland client headers (`Qt6::GuiPrivate`
 install `qt6-base-private-dev` and `qt6-wayland-private-dev` (Debian/Ubuntu), `qt6-qtbase-private-devel`
 (Fedora), or `qt6-gui-private-devel` and `qt6-waylandclient-private-devel` (openSUSE).
 
-The KWin effect behind Liquid Glass and Acrylic *(planned)* is built when the development files of KWin 6.6.4 or newer and the
+The KWin effect behind Liquid Glass and Acrylic is built when the development files of a supported KWin (6.6.4 to 6.8.x) and the
 Vulkan headers are installed. Otherwise CMake says so and builds Krema without it. `-DKREMA_MATERIAL_EFFECT=OFF` leaves it out,
 `-DKREMA_MATERIAL_EFFECT=ON` stops with an error when only the headers of a supported KWin's dependencies are missing.
 
@@ -294,7 +299,7 @@ just package      # Arch: build and install a package from this checkout
 
 After a system upgrade (Qt, KDE Frameworks, Plasma, the compiler, Catch2, ...), the next build recompiles everything once; ccache keeps that fast. A Krema binary built before a Qt minor upgrade can crash against the new Qt private/QPA libraries, so rebuild it. Plasma upgrades do not require a Krema rebuild: Krema loads Plasma's task manager and notification settings through their QML modules. Installed Krema packages require only the Qt minor release they were built against.
 
-The KWin effect behind Liquid Glass and Acrylic *(planned)* is the exception: it works in every patch release of the KWin minor version it was built for, such as 6.8.x. After an update to the next minor version Krema draws both itself, which looks the same and takes a little more of the GPU and the CPU while something moves behind the dock. The effect takes over again once Krema is rebuilt or its package is updated and you have logged in again. Krema never holds back a KWin update.
+The KWin effect behind Liquid Glass and Acrylic is the exception: it works in every patch release of the KWin minor version it was built for, such as 6.8.x. After an update to the next minor version Krema draws both itself, which looks the same and takes a little more of the GPU and the CPU while something moves behind the dock. The effect takes over again once Krema is rebuilt or its package is updated and you have logged in again. Krema never holds back a KWin update.
 
 </details>
 

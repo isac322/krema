@@ -4,6 +4,8 @@ Parabolic hover zoom enlarges the icon under the pointer and moves neighboring i
 
 On systems that play sound through PipeWire, you can set an app's volume from its preview, and a speaker badge shows which apps play audio and mutes them with a click. Notification badges and task progress keep other activity visible. In Settings you can move each badge around the icon, change its look, or hide it. An optional app menu lets you search all your apps from the dock, and an optional Trash item takes files you drop on it.
 
+You can keep folders and files in the dock, open a folder as a fan, a grid, or a list, and show minimized windows as small pictures. One Settings page arranges the items of the dock, another the right-click menu of your apps. Background styles range from fully transparent to Liquid Glass, which needs KWin 6.6 or newer with OpenGL. The interface is available in English and 13 other languages.
+
 For multi-monitor setups, choose Primary Only, All Screens, Follow Active Screen, or Selected monitors, with per-screen dock overrides and virtual desktop filtering. Independent single and grouped-window click actions, screen-space reservation for Always visible mode, and separate pinned and running app sections complement the Kirigami settings. Keyboard navigation and AT-SPI screen reader support provide ways to use the dock beyond the mouse.
 
 Krema is built with C++23, Qt 6, and KDE Frameworks 6. It is licensed under the GNU General Public License version 3 or later.

@@ -7,67 +7,98 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-### Added
+## [0.16.0] - 2026-12-31
 
-- Krema now speaks your language: German, Spanish, French, Italian, Japanese, Korean, Polish, Brazilian Portuguese, Russian, Turkish, Ukrainian, and Simplified and Traditional Chinese, besides English. The dock, its menus and Settings follow the language of Plasma, or the one you choose in **Settings > About**. That page also says how well each translation is checked and lets you suggest a correction (#60).
-- Added the **Liquid Glass** background style, modeled on the macOS 27 Dock: the dock bends what is behind it at its edges, and Diffusion takes the glass from clear to frosted. Its corners are as round as those of the macOS Dock until you pull them to another radius. It needs KWin 6.6 or newer; on an older one the style is shown in Settings but cannot be chosen, and hovering it says which KWin is running. A KWin effect that comes with Krema draws the glass at the lowest cost. Where it is missing, or after an update to a new KWin minor version until Krema is rebuilt, Krema draws the same glass itself.
-- Added **Corners** to Settings > Look: the panel can have the smooth corners of macOS, which ease into the sides, or round ones with every material. Liquid Glass keeps a choice of its own, smooth until you change it; the others stay round until you do. The corner can be pulled further with every material now, until the ends of the dock are half circles; before, it stopped at 24 px
-- Added **Show the dock when a window is minimized** to the Behavior settings for Auto hide and Dodge windows: the hidden dock comes out while the window flies to its icon, so effects like Magic Lamp no longer end at an empty spot, and hides again. With several docks only the one the window flies to comes out. Off by default (#204).
-- Icons can float above the panel and cast shadows of their own: lift them in Settings > Light & Shadow. The panel can also lie flat there, so that only the icons cast a shadow.
-- Added **Undo** to the right-click menu of the Trash: it names what was dropped last and puts it back where it came from. If a file cannot go back, for example because a new one has its name, nothing is moved and a notification says why.
-- Added the **Dock Items** page to Settings. It shows your dock with the apps you pinned: drag them, the Trash and the app menu button into place, or off the dock to remove them. Cards below turn each kind of item on and off, and **Pin an app** adds one. The settings for the app menu button, the Trash, separate pinned and running apps, and background players moved there from other pages (#169)
-- Added a second divider in front of the Trash or the app menu button at the end of the dock. Each divider is turned on by itself, with a click between two groups on the Dock Items page, and you can change the space around them, together or separately. Off by default (#169)
-- Added three zoom presets to Settings > Size & Zoom that differ at a glance: **Krema**, **Like macOS** with a wide, round wave over three icons on each side, and **One at a time**, where only the icon you point at grows. **Fine-tune the curve** below them opens the shape of the curve (Bell, Dome or Straight), its spread, and whether neighbors make room, or lets you draw a curve of your own with two points. Your zoom stays as it was until you pick something (#122, #169).
-- Added **Recent apps** to the new Dock Items page: an app you did not pin keeps its icon after you close it. Click the icon to open the app again in the same place, drag it among the pinned apps to pin it, or drag it off to remove it. You choose how many stay and which apps never do. Off by default.
-- Added **Minimized windows** to the new Dock Items page: each minimized window gets a small picture at the end of the dock, besides its app's icon. KWin's minimize effects like Magic Lamp fly into it, a click brings the window back, and the right-click menu restores or closes it. Windows hidden from screencasts and those of another activity show only a large icon. Off by default (#169)
-- Added the **Right-Click Menu** page to Settings: it shows the menu of an app and lets you turn groups or single entries off, change their order, bring window actions out of "More", choose how many recent files are listed, and add entries of your own that start an app or a command. Three complete menus to start from: Krema, Short and Like Plasma (#169)
-- The right-click menu of an app lists the files it opened last and opens or forgets them. It follows System Settings > Recent Files and leaves out files that no longer exist. Packagers: this needs the new optional build dependency PlasmaActivitiesStats (#169)
-- The right-click menu of an app has the window actions of Plasma's task manager: move to another desktop or activity, move, resize, maximize, minimize, keep above or below others, fullscreen, no titlebar and hide from screencast (#169)
-- The right-click menu of an app with several windows lists them, to switch to one (#169)
-- The right-click menu of an app that plays sound can mute it, as long as the speaker badge or the media controls of previews are on (#169)
-- Added folders and files to the dock: hold one over the end of your apps until "Keep in Dock" shows, or add it on the Dock Items page of Settings. A folder opens as a fan, a grid or a list with previews, takes files you drop on it, and lets you drag files out. Packagers: the previews need `kio-extras` at runtime (#169)
-- Window previews have a new look, and you choose it in Settings > Window Previews. **Cards** shows the icon and title above each window and is the default; **Floating windows** shows nothing but the windows, with the title under the pointer. An app with more than six windows opens as a list of titles.
-- Added animations for window previews: **Slide** (the default), **Grow**, **Fade** or **None**. **Fine-tune the animation** sets each moment on its own, that is opening and closing, moving to another app, a window that opens or closes, and choosing a window, and how fast it all goes.
+Krema now speaks 13 more languages, has a Liquid Glass style, and keeps folders in the dock.
+
+### Highlights
+
+![A Liquid Glass dock over a colorful picture, whose yellow lines bend at the edges of the dock](https://media.githubusercontent.com/media/isac322/krema/v0.16.0/branding/screenshots/v0.16.0/liquid-glass.webp)
+
+- **Liquid Glass:** a dock that bends what is behind it, like the Dock of macOS 27. It needs KWin 6.6 or newer with OpenGL.
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="https://media.githubusercontent.com/media/isac322/krema/v0.16.0/branding/screenshots/v0.16.0/folders.webp" alt="The Downloads folder in the Krema dock opened as a fan of files with their names"><br><b>Folders and files:</b> hold one over the end of your apps to keep it, and open folders as a fan, a grid or a list (#169)</td>
+<td width="50%" valign="top"><img src="https://media.githubusercontent.com/media/isac322/krema/v0.16.0/branding/screenshots/v0.16.0/language.webp" alt="Krema's settings in Korean, with the list of languages open and Korean highlighted"><br><b>Your language:</b> Krema follows Plasma, or choose a language in Settings &gt; About and restart Krema (#60)</td>
+</tr>
+</table>
+
+### New
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="https://media.githubusercontent.com/media/isac322/krema/v0.16.0/branding/screenshots/v0.16.0/dock-items.webp" alt="The Dock Items page with a picture of the dock: app menu, pinned apps, running apps and the Trash, separated by dividers"><br><b>Dock Items page:</b> arrange apps, dividers, Trash and app menu on a picture of your dock (#169)</td>
+<td width="50%" valign="top"><img src="https://media.githubusercontent.com/media/isac322/krema/v0.16.0/branding/screenshots/v0.16.0/right-click-menu.webp" alt="The Right-Click Menu page with one group of the menu selected and buttons beside it to move or remove the group"><br><b>Right-Click Menu page:</b> choose the entries and their order, and add your own (#169)</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="https://media.githubusercontent.com/media/isac322/krema/v0.16.0/branding/screenshots/v0.16.0/app-menu.webp" alt="Right-click menu of Kate in the Krema dock, listing its open windows and recent files"><br><b>App menus:</b> recent files and windows, move and resize, and mute for apps that play sound (#169)</td>
+<td width="50%" valign="top"><img src="https://media.githubusercontent.com/media/isac322/krema/v0.16.0/branding/screenshots/v0.16.0/previews.webp" alt="Window previews of three Okular windows above the Krema dock, each with its title, and the pointer on a close button"><br><b>Window previews:</b> cards or floating windows, with animations you choose</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="https://media.githubusercontent.com/media/isac322/krema/v0.16.0/branding/screenshots/v0.16.0/minimized.webp" alt="Three minimized windows shown as small pictures at the end of the Krema dock"><br><b>Minimized windows:</b> small pictures at the end of the dock, if you turn them on (#169)</td>
+<td width="50%" valign="top"><img src="https://media.githubusercontent.com/media/isac322/krema/v0.16.0/branding/screenshots/v0.16.0/zoom-curve.webp" alt="The Size and Zoom page with three zoom styles, four curve shapes and a custom zoom curve with two points to drag"><br><b>Zoom:</b> presets, and a curve you draw with two points (#169)</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="https://media.githubusercontent.com/media/isac322/krema/v0.16.0/branding/screenshots/v0.16.0/floating-icons.webp" alt="Large icons floating above the panel of the Krema dock, each casting its own soft shadow"><br><b>Floating icons:</b> lift them above the panel, with shadows of their own</td>
+<td width="50%" valign="top"><img src="https://media.githubusercontent.com/media/isac322/krema/v0.16.0/branding/screenshots/v0.16.0/corners.webp" alt="The Look page with the corner handle of the dock pulled until the ends of the dock are half circles"><br><b>Corners:</b> smooth or round, up to half circles</td>
+</tr>
+</table>
+
+- Recent apps: an app you did not pin can keep its icon after you close it
+- A hidden dock can come out when a window is minimized (#204)
+- A second divider, in front of the folders, minimized windows and Trash at the end (#169)
+- Undo in the menus of the Trash and of folders
 
 ### Changed
 
-- Previews follow the shape of each window, are easier to read, and are a little larger: 240 px wide by default instead of 200. A size you set yourself stays.
-- Dragging the handles in Settings is smoother, because they no longer wait for the disk at every step. On Size & Zoom, a mouse with a high polling rate no longer slows them down either.
-- The Transparent material shows only the icons now, without the shadow of a panel that is not there. If you use it with the light on, that shadow is gone after the update; lift the icons in Settings > Light & Shadow to give them shadows of their own. A border you turned on stays, but casts no shadow. Another material brings the panel's shadow back at the height you had set.
-- **Acrylic** now has the tint, the blur and the grain of the Acrylic of Windows 11: near white with a light color scheme, dark grey with a dark one, instead of the color of the Plasma panel. Its blur is that of Windows whatever strength you set for the blur of KWin; Match Plasma still follows that setting. **Blur** in the same place takes it down to clear. Both need KWin 6.6 or newer, an older one gives Acrylic the blur of KWin. **Opacity** is how much of the panel is its own color: at the default of 60 %, 40 % of what is behind shows through, and at 100 % nothing does. The Acrylic of Windows keeps more of a strong color behind it. The accent color works as the panel color too
-- With Match Plasma and Acrylic, **Opacity** at 0 % now only takes the color away and keeps the blur; before, the whole panel vanished between 1 % and 0 %. For a dock without a panel, choose the Transparent material
-- A dock that would come closer than 44 px to the ends of its screen edge now gets smaller icons, so that all of them fit and 44 px stay free on both sides; before, the ends of a dock that was too long left the screen. This also applies to a dock that only just fitted: on a 1920 px wide screen, 36 icons of 48 px with 4 px spacing now have 46 px. After the update such docks look smaller, all others stay as they are. To go back, choose **Settings > Size & Zoom > Too many icons > Keep their size** (#169)
-- The divider between pinned and running apps now looks like that of the macOS Dock: it is as long as the icons, easier to see on every panel color, and has more space on both sides, so a dock with a divider gets a little longer. Zooming moves it aside and changes nothing else about it (#169)
-- The right-click menu of an app follows the order and wording of Plasma's task manager: "New Instance" is now "Open New Window", which is left out for an app that cannot open another one, and "Close" is the last entry, or "Close All" for several windows (#169)
-- Settings opens with your wallpaper already in its pictures instead of fading it in over a plain gradient, which also takes less work: about a fifth less CPU time without a GPU. A very large picture may still fade in.
-- The Attention & Badges page in Settings takes about a third less CPU time while its picture plays on a computer without a GPU.
+- A dock that comes closer than 44 px to the ends of its screen edge gets smaller icons, down to 16 px. To go back: Settings > Size & Zoom > Too many icons > Keep their size (#169)
+- Acrylic has the tint and grain of Windows 11, and a blur of its own on KWin 6.6 or newer with OpenGL. Its Opacity is the real one: at 100 % nothing shows through
+- Transparent no longer casts the shadow of a panel; a border you turned on stays
+- Dividers are as long as the icons and have more space around them (#169)
+- App menus use the order and wording of Plasma: "New Instance" is now "Open New Window" (#169)
+- By default, previews show the title above each window and are 240 px wide instead of 200; a size you set stays
+- Previews of more than six windows, or of windows too small to tell apart, are a list of titles without pictures
+- Packagers: building needs PipeWire, libepoxy and Wayland EGL, and PlasmaActivitiesStats for recent files. Previews in folders need `kio-extras` at run time
 
 ### Fixed
 
-- Fixed the preview disappearing when you closed one of several windows in it. The preview now stays, and where there is room the next close button comes to the pointer, so you can close several windows in a row.
-- Fixed Undo in Settings taking back two quick drags or clicks at once
-- Fixed a thin dark line along the edge of a translucent panel, and a light one in the corners of a panel with a border, where the shadow of the panel begins
-- The dock in the settings previews now looks like the real one: it blurs the wallpaper as strongly as the dock blurs what is behind it, with the same richer colors, and casts the shadow of its panel. Before, much more of the wallpaper showed through in the preview than in the dock.
-- Fixed a neighbor being picked instead of the app under the pointer, near the divider and in a dock that nearly fills its screen
-- Fixed Krema being killed at random after showing a window preview, on systems without rtkit or whose desktop portal could not reach it
-- Kept the dock visible while Show Desktop (Meta+D) is active in Dodge windows; the windows it hid still counted as covering the dock.
-- Fixed "Close" in the menu of an app also closing a window that opened while the menu was open
-- Fixed right-click menus opening at the edge of the screen, over the icon, instead of at the pointer, in a dock that hides or reserves no space
-- Fixed a file dropped on an app opening a broken web address instead of the file while the system was busy (Qt 6.12.0 and 6.12.1)
-- Made "Toggle Dock" hide a dock that came out for an app that calls when the dock on the first monitor never hides; it did nothing before.
-- Kept the dock in "Follow active display" where it is when the focus moved to another monitor and right back.
-- Fixed a window preview opening by itself, and sometimes staying open, when a window opened while the dock was used with the keyboard
-- Fixed the keyboard selection in the dock disappearing right after "Focus Dock" when the pointer had just left the dock
-- Fixed the dock covering a panel, and the keyboard selection staying after the pointer moved, once another KWin script had been turned off.
-- Fixed the Trash refusing files, sometimes for minutes, when your home had no trash folder yet (#236)
-- Fixed a dock ignoring a material set for its screen alone (`BackgroundStyle` in a `[Screen-…]` group of `kremarc`) and showing the global one. If you have such an entry, that dock changes its look after the update.
-- Fixed files and folders sometimes missing from the Trash after they were moved there, by Krema or another program, so that they could not be restored; it happened mostly with very large folders (#248)
-- Fixed a rare crash, mostly while a Settings page opened, on systems with a Qt older than 6.10.3 (#271)
-- Fixed Krema sometimes quitting when the screen was unlocked or a monitor changed while the system was busy, on systems with Qt 6.8 or 6.9 (#293)
-- Fixed the app menu sometimes closing by itself after you chose an entry of its right-click menu, such as "Pin to Dock", while the system was busy (#300)
-- Fixed the dock sometimes ignoring the keyboard after you closed its right-click menu during keyboard navigation, while the system was busy (#302)
-- Fixed a dock that could end up too thick and away from its place after it was moved to another screen edge
-- Fixed the keyboard staying with the dock instead of going back to your window after icons were dragged in quick succession while the system was busy
+- Krema could be killed after showing a window preview, on systems where the desktop portal cannot reach rtkit
+- Krema could quit when the screen was unlocked or a monitor changed, with Qt 6.8 or 6.9 (#293)
+- A rare crash while a Settings page opened, with Qt older than 6.10.3 (#271)
+- Files moved to the Trash could be missing there and not be restorable (#248)
+- "Close" in the menu of an app could also close a window that opened meanwhile
+- The preview disappeared when you closed one of several windows. Now the next close button comes to the pointer where there is room
+
+<details>
+<summary><b>Small fixes and details</b></summary>
+
+- Dodge windows keeps the dock visible during Show Desktop (#199)
+- The Trash accepts files at once when your home had no trash folder yet (#236)
+- A file dropped on an app opens as a file while the system is busy (Qt 6.12.0 and 6.12.1)
+- The pointer picks the app under it near a divider and in a full dock
+- Right-click menus open at the pointer in a dock that hides or reserves no space
+- The app menu no longer closes by itself after an action in its context menu (#300)
+- No black corners around the context menu of an app in the app menu
+- Keyboard navigation goes on after a menu of the dock closes (#302), and the focus returns to your window after quick drags
+- Window previews no longer open by themselves during keyboard use
+- The keyboard selection stays when the pointer had just left the dock
+- "Toggle Dock" hides a dock that came out for an app that calls
+- "Follow active display" stays put when the focus leaves a monitor and comes right back
+- The dock keeps clear of panels, and the pointer ends keyboard navigation, also after another KWin script was turned off
+- The dock returns to its place and depth after a move to another screen edge
+- A material set for one screen in `kremarc` (`BackgroundStyle`) takes effect
+- Match Plasma and Acrylic keep their blur at an opacity of 0 %
+- No dark line around a translucent panel, and no light one in the corners of a border
+- Previews in Settings show the blur and shadow of the real dock
+- Handles in Settings move more smoothly, and Undo takes back one drag at a time
+- Settings shows your wallpaper sooner, and the moving picture in Attention & Badges needs less CPU time
+- Screen readers say "1 notification" instead of "1 notifications"
+- Turning Recent apps off forgets its list
+
+</details>
+
+Thanks to @mooseses for the ideas behind many of these features (#169), @bkorsedal for the dock that comes out for a minimized window (#204), and @MrFaviod for the Show Desktop fix (#199, #200).
 
 ## [0.15.0] - 2026-12-27
 

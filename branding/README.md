@@ -80,6 +80,7 @@ SVG is the editable, font-independent master.
 | `screenshots/dock-overview.png` | 1920×1080 | README + AppStream + website (copied by `pages.yml`) |
 | `screenshots/settings.png` | 1920×1080 | README + AppStream + website (copied by `pages.yml`) |
 | `screenshots/media-controls.png` | 1920×1080 | v0.15.0 release notes + KDE Store and AlternativeTo listings |
+| `screenshots/v0.16.0/*.webp` | 1600×1000, `liquid-glass` 1920×1080 | v0.16.0 release notes, one picture per new feature |
 
 These are captures of a real Plasma session — the blue you see is Breeze, the
 live desktop's theme, not the old brand palette. Same for `panel-ref/` and the

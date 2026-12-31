@@ -16,7 +16,7 @@
     "AlternativeTo Category": "OS & Utilities",
     "Developed by": "Byeonghoon Yoo",
     "Written in": "C++",
-    "Supported Languages": ["English"],
+    "Supported Languages": ["English", "Chinese (Simplified)", "Chinese (Traditional)", "French", "German", "Italian", "Japanese", "Korean", "Polish", "Portuguese (Brazil)", "Russian", "Spanish", "Turkish", "Ukrainian"],
     "Official Website": "https://krema.bhyoo.com/",
     "GitHub repository": "https://github.com/isac322/krema"
   },
@@ -88,7 +88,7 @@
       "Open the existing Krema listing at submission.entry_url. Review its current metadata and available contribution controls; do not create a duplicate application.",
       "Verify that Krema remains listed among the Latte Dock alternatives at relation.entry_url. Maintain the existing relationship rather than adding it again.",
       "Update the existing listing's name and summary only where needed using name and short_summary. Use alternativeto.txt for the full description without adding URLs, email addresses, postal addresses, or phone numbers.",
-      "Map the public catalog metadata in fields to the corresponding authenticated controls: Free and Open Source; GPL version 3 or later (GPL3+, represented here as GPL-3.0-or-later); Linux and KDE; Application Launcher; OS & Utilities; Byeonghoon Yoo; C++; and English. The authenticated control labels have not been verified.",
+      "Map the public catalog metadata in fields to the corresponding authenticated controls: Free and Open Source; GPL version 3 or later (GPL3+, represented here as GPL-3.0-or-later); Linux and KDE; Application Launcher; OS & Utilities; Byeonghoon Yoo; C++; and the languages in fields.Supported Languages. The authenticated control labels have not been verified.",
       "Enter fields.Official Website and fields.GitHub repository in their dedicated link controls only. Keep these links out of the summary, full description, and alternative rationale, and do not add tracking parameters.",
       "Review the existing icon and screenshots. Update media where needed with krema-avatar-400.png, krema-dock-overview.png, krema-dock-zoom.png, krema-media-controls.png, and krema-settings.png, using captions and alt text where controls are available. Avoid duplicate gallery images and review previews for clipping and readability.",
       "Use relation.rationale only if updating the existing Latte Dock relationship through an available explanation or opinion control. Do not create a duplicate relationship.",

@@ -8,8 +8,10 @@ Real captures of Krema running in a headless KDE Plasma 6 session. Nothing in th
 | `dock-zoom.png` | Parabolic zoom (default `MaxZoomFactor` 1.6) with the pointer over Okular, including the in-scene tooltip | 1920×1080 |
 | `settings.png` | The Krema settings window on the Light & Shadow page, with the lamp moved to the left of the dock; other windows are minimized. | 1920×1080 |
 | `media-controls.png` | The window preview of a playing app with media controls and the volume slider, and speaker badges on two dock icons, at scale 1.75. The player, its tracks and artist are made up. Used by the v0.15.0 release notes and the KDE Store and AlternativeTo listings. | 1920×1080 |
+| `v0.16.0/liquid-glass.webp` | The dock in the Liquid Glass style over a picture in Gwenview, at scale 2.5: the yellow lines of the picture bend at the edges of the dock. | 1920×1080 |
+| `v0.16.0/*.webp` | The ten other pictures of the v0.16.0 release notes, each of one new feature | 1600×1000 |
 
-All files are 8-bit RGB PNGs optimized with `nix shell nixpkgs#oxipng -c oxipng -o 4 --strip safe`.
+The PNGs are 8-bit RGB, optimized with `nix shell nixpkgs#oxipng -c oxipng -o 4 --strip safe`.
 
 The current PNGs come from `branding/clips/local.py` (see "Local session" in
 `branding/clips/NOTES.md`): Breeze Light, the Latte Contours wallpaper, Krema built from
@@ -21,6 +23,27 @@ tools/qa-session/qa-session up still --size 1920x1080 --bin build/release/bin/kr
 (cat branding/clips/local.py; echo 'setup(scale=1); stills()') | tools/qa-session/qa-session run still
 cp /tmp/krema-qa-sessions/still/stills/*.png branding/screenshots/
 nix shell nixpkgs#oxipng -c oxipng -o 4 --strip safe branding/screenshots/*.png
+```
+
+The pictures in `v0.16.0/` come from `branding/clips/features.py`, which runs after `local.py`. It
+needs Plasma's additional wallpapers (`plasma-workspace-wallpapers`); `language` also needs the locale
+`ko_KR.UTF-8` and a Korean font. The sample pictures in them are KDE wallpapers: Altai by Alesya
+Khoteeva and Scarlet Tree by axo1otl (CC-BY-SA 4.0), Colorful Cups by Dmitri Popov and Canopée by Ken
+Vermette (LGPLv3). To retake all of them from the repository root, or only some with
+`dock_pictures("folders")`:
+
+```sh
+tools/qa-session/qa-session build release
+tools/qa-session/qa-session up dock --size 1920x1080 --bin build/release/bin/krema --kwin-plugins build/release/bin
+(cat branding/clips/local.py branding/clips/features.py; echo 'dock_pictures()') | tools/qa-session/qa-session run dock
+tools/qa-session/qa-session down dock
+tools/qa-session/qa-session up settings --size 2880x1800 --bin build/release/bin/krema \
+    --env "XDG_DATA_DIRS=$PWD/build/release:/usr/local/share:/usr/share"
+(cat branding/clips/local.py branding/clips/features.py; echo 'settings_pictures()') | tools/qa-session/qa-session run settings
+tools/qa-session/qa-session down settings
+for f in /tmp/krema-qa-sessions/{dock,settings}/features/*.png; do
+    nix shell nixpkgs#libwebp -c cwebp -m 6 -sharp_yuv -q 90 "$f" -o "branding/screenshots/v0.16.0/$(basename "$f" .png).webp"
+done
 ```
 
 The rest of this file describes the older Xvfb pipeline in `regen/`.

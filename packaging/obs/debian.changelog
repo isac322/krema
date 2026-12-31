@@ -1,3 +1,15 @@
+krema (0.16.0-1) unstable; urgency=medium
+
+  * New upstream release v0.16.0
+  * Added translations into 13 languages
+  * Added the Liquid Glass style, and folders and files in the dock
+  * Added the Dock Items and Right-Click Menu pages to Settings
+  * Added recent apps, pictures of minimized windows, and zoom presets
+  * Added two looks and animations for window previews
+  * Fixed crashes after window previews, at screen unlock and in Settings
+
+ -- Byeonghoon Yoo <isac322@gmail.com>  Thu, 31 Dec 2026 00:20:00 +0900
+
 krema (0.15.0-1) unstable; urgency=medium
 
   * New upstream release v0.15.0

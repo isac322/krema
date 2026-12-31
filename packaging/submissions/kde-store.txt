@@ -6,6 +6,8 @@ Hover an app to see live previews of its windows through PipeWire, and scroll ov
 
 In Settings, drag the window count, notification, progress, and speaker badges to where you want them around an icon, change their look, or drag them off to hide them. You can also add an app menu button that opens a searchable list of all your apps, and a Trash item that you can drop files on. Keyboard navigation and AT-SPI screen reader support are built in.
 
+Keep folders and files beside your apps: a folder opens as a fan, a grid, or a list, and takes files you drop on it. Minimized windows can sit at the end of the dock as small pictures, and closed apps can keep their icon. Settings has a page to arrange all of this and another for the entries of the right-click menu. Choose from five background styles, including Liquid Glass, which needs KWin 6.6 or newer with OpenGL. Krema speaks 13 languages besides English.
+
 Krema supports Primary Only, All Screens, Follow Active Screen, and Selected monitors modes, with per-screen dock settings and virtual desktop filtering. Independent left-click actions for single and grouped windows, screen-space reservation in Always visible mode, and separate pinned and running app sections are available alongside the Kirigami settings for dock size, zoom, appearance, visibility, and behavior. Krema is built with C++23, Qt 6, and KDE Frameworks 6.
 
 Krema is a compiled desktop application for KDE Plasma 6 on Wayland. It is not a Plasmoid, widget, KPackage, or Get New Widgets add-on, so it cannot be installed through Plasma's widget installer.

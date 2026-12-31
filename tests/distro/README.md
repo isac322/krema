@@ -251,6 +251,10 @@ retry, also of a failed refresh, goes to `downloadcontent.opensuse.org`: the
 default hosts redirect to a mirror, and one that stalls or lacks a file does so
 again right away. A dependency conflict still fails the job.
 
+On openSUSE, `pkg/rpm-build.sh` also runs the check of OBS for directories that
+no package owns (`50-check-filelist` of `post-build-checks`), which fails the
+build here as it does there.
+
 Debug packages stay on. `rpmbuild` still produces debuginfo/debugsource,
 `dpkg-buildpackage` the dbgsym package and `makepkg` the `-debug` package,
 although CI installs only the binary package: splitting the debug info is

@@ -461,6 +461,7 @@ void DockContextMenu::showForApplication(const KService::Ptr &service, QWindow *
     }
 
     // The popup belongs to the window the application was picked in.
+    menu->ensurePolished(); // see popup()
     menu->winId();
     menu->windowHandle()->setTransientParent(parentWindow);
     popup(menu, pos);
@@ -523,6 +524,9 @@ void DockContextMenu::popup(QMenu *menu, const QPoint &pos, const std::function<
     // edge a dock sits on, that puts it over the icon, wherever the pointer is.
     // Flipped to the other side of the pointer it opens there: the sum is
     // xdg_positioner's slide_x, slide_y, flip_x and flip_y.
+    // Styles like Breeze make the menu translucent for its round corners. Only
+    // a window created after that has an alpha channel, else they are black.
+    menu->ensurePolished();
     menu->winId();
     menu->windowHandle()->setProperty("_q_waylandPopupConstraintAdjustment", 1u | 2u | 4u | 8u);
     // Open before popup(): the popup grab makes QtWayland send the dock a

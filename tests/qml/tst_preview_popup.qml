@@ -258,6 +258,26 @@ Item {
             verify(bottom <= box.height, "last line ends at " + bottom + " of " + box.height)
         }
 
+        function test_closeButtonBesideScrollBar() {
+            PreviewController.maxContentDepth = 200
+            const popup = openMany(20)
+            const bar = T.findFirst(popup, o => o.visualSize !== undefined && o.orientation === Qt.Vertical)
+            verify(bar && bar.visible)
+            const line = thumbs(popup)[1]
+            const close = T.findFirst(line, o => o.icon !== undefined && o.icon.name === "window-close")
+            verify(close)
+            const left = close.mapToItem(bar, 0, 0).x
+            verify(left + close.width <= 0 || left >= bar.width, "scroll bar overlaps the close button")
+            mouseMove(line, line.width / 2, line.height / 2)
+            tryVerify(() => close.enabled)
+            const spot = line.mapToItem(popup, line.closeSpot())
+            mouseMove(popup, spot.x, spot.y)
+            mouseClick(popup, spot.x, spot.y)
+            compare(DockModel.tasksModel.closeRequests, 1)
+            compare(DockModel.tasksModel.lastRequestChild, 1)
+            compare(DockModel.tasksModel.activateRequests, 0)
+        }
+
         // Both looks at once: the choice applies to an open popup.
         function test_floatingWindowsHaveNoPanel() {
             const popup = makePopup()

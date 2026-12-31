@@ -480,12 +480,15 @@ Item {
     function _arrangeList(count, room) {
         const pad = cardPadding
         const width = Math.min(room.width - 2 * pad, Kirigami.Units.gridUnit * 18)
+        const fullHeight = count * lineHeight
+        const height = Math.min(fullHeight, Math.max(lineHeight, room.height - 2 * pad))
+        // The attached scroll bar takes pointer events over the rows.
+        const gutter = fullHeight > height ? scrollBar.width : 0
+        const left = scrollBar.mirrored ? gutter : 0
         const cells = []
         for (let i = 0; i < count; ++i)
-            cells.push({ x: 0, y: i * lineHeight, width: width, height: lineHeight, pictureWidth: 0, pictureHeight: 0 })
-        const fullHeight = count * lineHeight
-        return { list: true, panel: true, pad: pad, scale: 1, cells: cells, width: width, fullHeight: fullHeight,
-            height: Math.min(fullHeight, Math.max(lineHeight, room.height - 2 * pad)) }
+            cells.push({ x: left, y: i * lineHeight, width: Math.max(0, width - gutter), height: lineHeight, pictureWidth: 0, pictureHeight: 0 })
+        return { list: true, panel: true, pad: pad, scale: 1, cells: cells, width: width, fullHeight: fullHeight, height: height }
     }
 
     Binding {
@@ -698,6 +701,7 @@ Item {
             visible: popup.hasWindows
 
             QQC2.ScrollBar.vertical: QQC2.ScrollBar {
+                id: scrollBar
                 visible: windowArea.interactive
             }
 

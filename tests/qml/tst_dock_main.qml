@@ -41,6 +41,7 @@ Item {
         }
 
         function cleanup() {
+            FrameClock.stopFollowing()
             AnimationSpeed.set(shortDuration, longDuration)
             // Park the pointer outside the stage so the next test starts un-hovered.
             root.width = 800
@@ -3029,19 +3030,27 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
             const before = centre()
             tryVerify(() => DockModel.tileGeometryRequests.length > 0)
             const aim = dock._nextTileSlot.x
+            const panel = T.findFirst(dock, o => o.restLength !== undefined && o.heldShift !== undefined)
+            let farthest = 0
+            let frames = 0
+            const look = () => {
+                farthest = Math.max(farthest, Math.abs(centre() - before))
+                ++frames
+            }
+            FrameClock.follow(dock)
+            FrameClock.ticked.connect(look)
             DockModel.nextTileIndex = place + 1
             DockModel.restCount = rest + 1
             addWindowTile("notes")
-            for (let i = 0; i < 20; ++i) {
-                fuzzyCompare(centre(), before, 1)
-                wait(20)
-            }
+            tryVerify(() => items(dock).length === place + 1 && panel.heldShift === dock._heldShift && T.atRest(dock, false), T.hangLimit)
+            FrameClock.ticked.disconnect(look)
+            FrameClock.stopFollowing()
+            verify(frames > 5, frames + " frames")
+            verify(farthest < 1, "moved " + farthest + " px")
             compare(dock.hoveredIndex, 0)
-            tryVerify(() => items(dock).length === place + 1)
             fuzzyCompare(items(dock)[place].tileSlot.x, aim, 0.01)
             // Centred again without the pointer.
             dock._pointerExited()
-            const panel = T.findFirst(dock, o => o.restLength !== undefined && o.heldShift !== undefined)
             tryVerify(() => Math.abs(panel.x + panel.width / 2 - dock.width / 2) < 0.6 && panel.width === panel.restLength)
         }
 

@@ -18,8 +18,11 @@
 #include "models/foldercontents.h"
 #include "models/folderstacks.h"
 
+#include <QAnimationDriver>
 #include <QList>
+#include <QPointer>
 #include <QQuickItem>
+#include <QQuickWindow>
 #include <QStandardItemModel>
 #include <QTemporaryDir>
 #include <QVariantMap>
@@ -228,6 +231,34 @@ public:
     using QObject::QObject;
 
     Q_INVOKABLE void set(int shortDuration, int longDuration);
+};
+
+// Moves the animations on by 16 ms with each frame, however long it took. On the
+// clock, two animations that begin in one frame are apart on a busy machine: the
+// first already runs while the frame is still being laid out.
+class FrameClock : public QAnimationDriver
+{
+    Q_OBJECT
+
+public:
+    using QAnimationDriver::QAnimationDriver;
+
+    /// Until stopFollowing(), with the frames of the window that shows @p item.
+    Q_INVOKABLE void follow(QQuickItem *item);
+    Q_INVOKABLE void stopFollowing();
+
+    void advance() override;
+    [[nodiscard]] qint64 elapsed() const override;
+
+Q_SIGNALS:
+    void ticked();
+
+protected:
+    void start() override;
+
+private:
+    QPointer<QQuickWindow> m_window;
+    qint64 m_elapsed = 0;
 };
 
 // The production model of a folder popup on a temporary folder.

@@ -190,11 +190,6 @@ bool styleReadsBackdrop(BackgroundStyleType type)
     return type == BackgroundStyleType::Acrylic || type == BackgroundStyleType::LiquidGlass;
 }
 
-qreal acrylicColorRatio(bool useAccentColor)
-{
-    return useAccentColor ? 1 : SystemColors::isLight() ? 0 : 0.15 / 0.96;
-}
-
 bool styleUsesBlur(BackgroundStyleType type, bool materialDrawn)
 {
     return type == BackgroundStyleType::PanelInherit || (styleReadsBackdrop(type) && !materialDrawn);

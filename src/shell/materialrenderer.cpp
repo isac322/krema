@@ -368,7 +368,7 @@ public:
     } pyramidPass;
     struct : Program {
         GLint backdropSize, pyramidSize, pyramidOrigin, surface, panelBox, panelRadius, smoothCorners, deviceScale, diffusion, light, opacity, isAcrylic,
-            acrylicTint, acrylicBlend, acrylicBlur;
+            acrylicTint, acrylicTintOpacity, acrylicBlur;
     } materialPass;
 
 private:
@@ -522,7 +522,7 @@ private:
         materialPass.opacity = materialPass["opacity"];
         materialPass.isAcrylic = materialPass["isAcrylic"];
         materialPass.acrylicTint = materialPass["acrylicTint"];
-        materialPass.acrylicBlend = materialPass["acrylicBlend"];
+        materialPass.acrylicTintOpacity = materialPass["acrylicTintOpacity"];
         materialPass.acrylicBlur = materialPass["acrylicBlur"];
         // The backdrop is always unit 0 and the pyramid unit 1.
         glUseProgram(materialPass.id);
@@ -1270,7 +1270,7 @@ private:
         glUniform1i(pass.isAcrylic, acrylic ? 1 : 0);
         if (acrylic) {
             glUniform3f(pass.acrylicTint, float(qRed(acrylic->tint)) / 255, float(qGreen(acrylic->tint)) / 255, float(qBlue(acrylic->tint)) / 255);
-            glUniform2f(pass.acrylicBlend, float(acrylic->luminosity), float(acrylic->color));
+            glUniform1f(pass.acrylicTintOpacity, float(acrylic->tintOpacity));
             glUniform1f(pass.acrylicBlur, float(acrylic->blur));
         }
         pass.setColors(m_conversion);

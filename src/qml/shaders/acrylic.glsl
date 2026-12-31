@@ -1,35 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Krema Contributors
 
-// The Acrylic of Windows 11, after AcrylicBrush of WinUI: a wide blur, a blend that
-// takes the lightness from the tint, one that takes its hue and saturation, and a
-// grain. Shared by the KWin effect (src/kwin/material) and Krema's own shaders,
+// Acrylic: the blur, the tint and the grain of Windows 11. The tint is a plain
+// layer over the blur, while Windows lets the hue of what is behind through.
+// Shared by the KWin effect (src/kwin/material) and Krema's own shaders,
 // so it uses only GLSL that both 1.40 / ES 3.00 and qsb accept. The colour maths
 // runs on gamma-encoded values, as on Windows.
 
 struct Acrylic {
     vec3 tint;
-    float luminosity; // opacity of the lightness blend
-    float color; // opacity of the hue and saturation blend
+    float tintOpacity;
     float blur; // standard deviation in logical pixels, 30 in WinUI
 };
-
-float acrylicLuminosity(vec3 c) { return dot(c, vec3(0.3, 0.59, 0.11)); }
-
-// `c` with another luminosity, as in the blend modes of Direct2D and CSS.
-vec3 acrylicWithLuminosity(vec3 c, float luminosity)
-{
-    c += luminosity - acrylicLuminosity(c);
-    float low = min(c.r, min(c.g, c.b));
-    float high = max(c.r, max(c.g, c.b));
-    if (low < 0.0) {
-        c = luminosity + (c - luminosity) * luminosity / (luminosity - low);
-    }
-    if (high > 1.0) {
-        c = luminosity + (c - luminosity) * (1.0 - luminosity) / (high - luminosity);
-    }
-    return c;
-}
 
 // Between -0.01 and 0.01, for whole pixels (hash without sine by Dave Hoskins).
 float acrylicGrain(vec2 pixel)
@@ -41,9 +23,7 @@ float acrylicGrain(vec2 pixel)
 
 vec3 acrylicMaterial(vec3 blurred, Acrylic acrylic, vec2 pixel)
 {
-    vec3 c = mix(blurred, acrylicWithLuminosity(blurred, acrylicLuminosity(acrylic.tint)), acrylic.luminosity);
-    c = mix(c, acrylicWithLuminosity(acrylic.tint, acrylicLuminosity(c)), acrylic.color);
-    return clamp(c + acrylicGrain(pixel), 0.0, 1.0);
+    return clamp(mix(blurred, acrylic.tint, acrylic.tintOpacity) + acrylicGrain(pixel), 0.0, 1.0);
 }
 
 #ifdef ACRYLIC_PYRAMID

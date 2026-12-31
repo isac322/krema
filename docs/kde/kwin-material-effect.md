@@ -8,8 +8,8 @@ Two panel styles show what is behind the dock in a way that KWin's blur cannot. 
 
 - **Liquid Glass** looks like the Dock of macOS 27. Its optics are in `src/qml/shaders/liquid_glass.glsl`, which everything that
   draws the glass shares. Names with `glass` are only about this style.
-- **Acrylic** looks like that of Windows 11 ([kwindow-effects.md](kwindow-effects.md#acrylic)), with `acrylic.glsl` in place of the
-  optics.
+- **Acrylic** has the tint and the blur of that of Windows 11 ([kwindow-effects.md](kwindow-effects.md#acrylic)), with
+  `acrylic.glsl` in place of the optics.
 
 Both take the same way: the same effect, the same renderer and the same blur pyramid. Everything below about who draws, the
 protocol and the supported versions applies to both, also where it says glass.
@@ -82,7 +82,7 @@ With a still backdrop, all of them cost nothing.
   `set_corners` chooses between continuous corners and parts of a circle, whatever the material (`corner.glsl`).
 - **KWin keeps the effect of an earlier Krema until the next login** after an update of the package. An unknown request would
   end Krema's connection, so `MaterialManager` does not use a global older than `MaterialExtension::s_neededVersion` and Krema draws
-  itself until then. Raise it with every new request.
+  itself until then. Raise it with every new or changed request.
 - The state is double-buffered with `wl_surface.commit`, so the glass and the icons move in the same frame. In KWin this is
   `SurfaceExtension<Self, State>` (`wayland/surface.h`). The `committed` signal comes too late for it.
 - KWin hides globals by a deny-list (`wayland_server.cpp`), so every client sees this one. The effect must not trust its input.

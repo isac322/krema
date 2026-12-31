@@ -23,11 +23,10 @@ struct MaterialLook {
     double diffusion = 0.5;
     bool light = false;
 
-    /// The Acrylic of Windows 11 (acrylic.glsl).
+    /// See acrylic.glsl.
     struct Acrylic {
         QRgb tint = 0;
-        double luminosity = 0; ///< how much of its lightness the panel takes
-        double color = 0; ///< how much of its hue and saturation
+        double tintOpacity = 0;
         double blur = 0; ///< standard deviation
         bool operator==(const Acrylic &) const = default;
     };

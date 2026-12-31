@@ -179,36 +179,28 @@ KWindowEffects::enableBlurBehind(dockWindow, true);
 
 ### Acrylic
 
-The Acrylic style is the Acrylic material of Windows 11 (`AcrylicBackgroundFillColorDefaultBrush` in
+The Acrylic style has the tint, the blur and the noise of the Acrylic material of Windows 11
+(`AcrylicBackgroundFillColorDefaultBrush` in
 [AcrylicBrush_themeresources.xaml](https://github.com/microsoft/microsoft-ui-xaml/blob/main/controls/dev/Materials/Acrylic/AcrylicBrush_themeresources.xaml)):
-a blur with a standard deviation of 30 px, a blend that takes the lightness from the tint, a blend that takes its hue and
-saturation, and noise.
+`#FCFCFC` in light and `#2C2C2C` in dark, a standard deviation of 30 px, and noise of 0.02.
 
-| | Light | Dark |
-|---|---|---|
-| Tint | `#FCFCFC` | `#2C2C2C` |
-| Opacity of the lightness blend | 0.85 | 0.96 |
-| Opacity of the color blend | 0 | 0.15 |
-| Noise | 0.02 | 0.02 |
+The tint is a plain layer over the blur, and the Opacity setting is its opacity: `(1 - opacity) * blurred + opacity * tint`. This
+holds for the accent color as the tint too. Windows blends the lightness (0.85 in light, 0.96 in dark) and the hue and saturation
+(0 and 0.15) apart. That keeps the hue of what is behind even at full opacity: a dark panel over a red window would be dark red at 100 %.
 
 **Acrylic does not follow KWin's blur settings**; Match Plasma is the style that does. Like Liquid Glass it is drawn from what
 is behind the dock, by Krema's KWin effect or else by Krema itself ([kwin-material-effect.md](kwin-material-effect.md)), with
 `src/qml/shaders/acrylic.glsl`. The Blur setting is the standard deviation, from 0 to the 30 px of Windows.
-The Opacity setting is the opacity of the lightness blend. The color blend has the same share
-of it as on Windows: 0.15 / 0.96 in dark, nothing in light. With the accent color as the tint it has all of it, as the accent
-Acrylic of Windows. The blur reads nothing from beside the panel and continues with the mirror image of what is behind it: WinUI sets
+The blur reads nothing from beside the panel and continues with the mirror image of what is behind it: WinUI sets
 `EffectBorderMode::Hard`
 ([AcrylicBrush.cpp](https://github.com/microsoft/microsoft-ui-xaml/blob/main/controls/dev/Materials/Acrylic/AcrylicBrush.cpp)),
 for which Direct2D uses a
 [mirror border](https://learn.microsoft.com/en-us/windows/win32/direct2d/gaussian-blur#border-modes).
 
-Where neither can draw it (KWin older than 6.6, QPainter, no PipeWire), the tint is a plain layer over KWin's blur, with the
-blur strength set there. The lightness is the same, `(1 - opacity) * backdrop + opacity * tint`; only colors differ.
-Calculated for the colors of a photo at 60 %, the mean difference is 6/255 in light and 9/255 in dark, where the original
-keeps more of a strong color. At 96 % in dark it is 26/255.
+Where neither can draw it (KWin older than 6.6, QPainter, no PipeWire), the same layer is over KWin's blur, with the blur strength
+set there.
 
-The default is 60 %, less than on Windows: a dock has icons, not text. 85 % in light and 96 % in dark cover as much as the
-menus of Windows 11 do.
+The default is 60 %, less than on Windows: a dock has icons, not text.
 
 ### Slide Animation
 

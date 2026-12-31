@@ -62,11 +62,6 @@ QColor computeBackgroundColor(BackgroundStyleType type, const QString &tintColor
 /// Whether the panel is drawn from what is behind it (see MaterialManager).
 bool styleReadsBackdrop(BackgroundStyleType type);
 
-/// How much of its opacity Acrylic also gives to the hue and saturation of the
-/// tint. As on Windows 11: 0.15 of 0.96 in a dark color scheme, nothing in a light
-/// one, and all of it for the accent color.
-qreal acrylicColorRatio(bool useAccentColor);
-
 /// Whether the given style uses KWin's blur behind.
 /// @param materialDrawn Liquid Glass and Acrylic are drawn, by KWin or by Krema, with a blur of their own
 bool styleUsesBlur(BackgroundStyleType type, bool materialDrawn = false);

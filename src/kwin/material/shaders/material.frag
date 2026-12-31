@@ -26,7 +26,7 @@ uniform float opacity;
 
 uniform bool isAcrylic;
 uniform vec3 acrylicTint; // encoded for the display
-uniform vec2 acrylicBlend; // luminosity, colour
+uniform float acrylicTintOpacity;
 uniform float acrylicBlur;
 
 in vec2 devicePos; // from the top left of the backdrop texture
@@ -66,7 +66,7 @@ void main()
     panel.light = light;
 
     vec2 pos = (devicePos - pyramidOrigin) / deviceScale;
-    Acrylic acrylic = Acrylic(acrylicTint, acrylicBlend.x, acrylicBlend.y, acrylicBlur);
+    Acrylic acrylic = Acrylic(acrylicTint, acrylicTintOpacity, acrylicBlur);
     vec4 pixel = isAcrylic ? acrylicPixel(pos, panel.center, panel.halfSize, panel.radius, panel.smoothCorners, panel.scale, acrylic, gl_FragCoord.xy)
                            : glassPixel(pos, panel);
     if (pixel.a <= 0.0) {

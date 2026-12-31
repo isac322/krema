@@ -87,7 +87,7 @@ class MaterialExtension : public QWaylandClientExtensionTemplate<MaterialExtensi
 {
 public:
     /// The first version that has every request Krema sends.
-    static constexpr int s_neededVersion = 2;
+    static constexpr int s_neededVersion = 3;
 
     MaterialExtension()
         : QWaylandClientExtensionTemplate(s_neededVersion)
@@ -485,8 +485,7 @@ void MaterialBackdrop::publishToKWin(const QRectF &rect, qreal opacity)
         if (const auto &acrylic = m_look.acrylic) {
             krema_material_v1_set_acrylic(m_material,
                                           acrylic->tint & RGB_MASK,
-                                          wl_fixed_from_double(acrylic->luminosity),
-                                          wl_fixed_from_double(acrylic->color),
+                                          wl_fixed_from_double(acrylic->tintOpacity),
                                           wl_fixed_from_double(acrylic->blur),
                                           material.opacity);
         } else {

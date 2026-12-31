@@ -87,8 +87,6 @@ class SettingsWindow : public QObject
     Q_PROPERTY(QColor systemPanelColor READ systemPanelColor NOTIFY panelColorsChanged)
     Q_PROPERTY(QColor acrylicPanelColor READ acrylicPanelColor NOTIFY panelColorsChanged)
     Q_PROPERTY(QColor accentPanelColor READ accentPanelColor NOTIFY panelColorsChanged)
-    /// acrylicColorRatio() without the accent color.
-    Q_PROPERTY(qreal acrylicColorRatio READ acrylicColorRatio NOTIFY panelColorsChanged)
     /// The custom border color as the dock draws it (Header color when the
     /// stored value is invalid).
     Q_PROPERTY(QColor customBorderColor READ customBorderColor NOTIFY panelColorsChanged)
@@ -147,7 +145,6 @@ public:
     [[nodiscard]] QColor systemPanelColor() const;
     [[nodiscard]] QColor acrylicPanelColor() const;
     [[nodiscard]] QColor accentPanelColor() const;
-    [[nodiscard]] qreal acrylicColorRatio() const;
     [[nodiscard]] QColor customBorderColor() const;
     [[nodiscard]] QStringList recentColors() const;
     [[nodiscard]] bool canUndo() const;

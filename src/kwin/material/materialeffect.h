@@ -172,7 +172,7 @@ private:
         int opacity;
         int isAcrylic;
         int acrylicTint;
-        int acrylicBlend;
+        int acrylicTintOpacity;
         int acrylicBlur;
     } m_materialPass;
 

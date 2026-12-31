@@ -955,12 +955,19 @@ TEST_CASE("The icon under the pointer stays while a window is minimized into the
     }
 
     // Nothing has moved for longer than the dock takes to look at a resting
-    // pointer again and to glide to it.
+    // pointer again and to glide to it. On a busy machine that time can pass
+    // before an animation takes its first step, so frames have to come as well.
     const auto settled = [&](int items) {
         QList<QVariant> last;
         QElapsedTimer unchanged;
+        int frames = 0;
+        QObject counting;
+        QObject::connect(view, &QQuickWindow::afterAnimating, &counting, [&frames] {
+            ++frames;
+        });
         return QTest::qWaitFor(
             [&] {
+                view->update();
                 const auto icons = delegates(view);
                 if (icons.size() != items) {
                     return false;
@@ -973,8 +980,9 @@ TEST_CASE("The icon under the pointer stays while a window is minimized into the
                 if (now != last) {
                     last = now;
                     unchanged.start();
+                    frames = 0;
                 }
-                return unchanged.elapsed() >= 500;
+                return unchanged.elapsed() >= 500 && frames >= 10;
             },
             kTimeoutMs);
     };

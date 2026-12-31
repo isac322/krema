@@ -900,6 +900,119 @@ TEST_CASE("A press on the dock of another screen cancels a context menu that is 
 
 // The dock takes the keyboard for a drag, so that Escape can cancel it. In a busy
 // dock the next drag starts before KWin has given the focus back after the last.
+TEST_CASE("The icon under the pointer stays while a window is minimized into the dock", "[hit-test]")
+{
+    pinLaunchers();
+    int count = kLauncherCount;
+    Edge edge = Edge::Bottom;
+    SECTION("among others")
+    {
+    }
+    // Its panel has the smallest length and moves to one side.
+    SECTION("the only one")
+    {
+        count = 1;
+    }
+    SECTION("the only one, on a side")
+    {
+        count = 1;
+        edge = Edge::Left;
+    }
+    app().settings->setEdge(static_cast<int>(edge));
+    app().model->setMinimizedWindowsShown(true);
+    REQUIRE(g_pointer->isValid());
+    const QRect screen = QGuiApplication::primaryScreen()->geometry();
+    g_pointer->moveTo(screen.center());
+    QProcess process;
+    const auto cleanUp = qScopeGuard([&] {
+        process.kill();
+        process.waitForFinished();
+        // A dock keeps the empty place of a window that goes away under the
+        // pointer, so the next dock must not see this one any more.
+        (void)QTest::qWaitFor(
+            [] {
+                return app().model->windowIds(0).isEmpty();
+            },
+            kTimeoutMs);
+        app().model->setMinimizedWindowsShown(false);
+        app().settings->setEdge(static_cast<int>(Edge::Bottom));
+    });
+    const auto manager = settledDock();
+    auto *view = manager->primaryShell()->view();
+
+    auto env = QProcessEnvironment::systemEnvironment();
+    env.remove(QStringLiteral("QT_WAYLAND_SHELL_INTEGRATION"));
+    process.setProcessEnvironment(env);
+    process.start(QCoreApplication::applicationFilePath(), {QStringLiteral("--window")});
+    krema::tasks::TasksModel tasks(app().model->tasksModel());
+    REQUIRE(QTest::qWaitFor(
+        [&tasks] {
+            return tasks.activeTask().isValid();
+        },
+        kTimeoutMs));
+    if (count == 1) {
+        app().model->setPinnedLaunchers({});
+    }
+
+    // Nothing has moved for longer than the dock takes to look at a resting
+    // pointer again and to glide to it. On a busy machine that time can pass
+    // before an animation takes its first step, so frames have to come as well.
+    const auto settled = [&](int items) {
+        QList<QVariant> last;
+        QElapsedTimer unchanged;
+        int frames = 0;
+        QObject counting;
+        QObject::connect(view, &QQuickWindow::afterAnimating, &counting, [&frames] {
+            ++frames;
+        });
+        return QTest::qWaitFor(
+            [&] {
+                view->update();
+                const auto icons = delegates(view);
+                if (icons.size() != items) {
+                    return false;
+                }
+                const auto *panel = icons.first()->parentItem()->parentItem();
+                QList<QVariant> now{panel->position(), panel->size(), panel->property("zoomCursor")};
+                for (const auto *item : icons) {
+                    now << item->property("itemCenterX") << item->property("currentScale") << item->property("currentOffset");
+                }
+                if (now != last) {
+                    last = now;
+                    unchanged.start();
+                    frames = 0;
+                }
+                return unchanged.elapsed() >= 500 && frames >= 10;
+            },
+            kTimeoutMs);
+    };
+    REQUIRE(settled(count));
+    auto *icon = delegates(view).at(count == 1 ? 0 : 1);
+    const QPoint surface(screen.left(), edge == Edge::Bottom ? screen.bottom() + 1 - view->height() : screen.top());
+    g_pointer->moveTo(surface + baseRect(icon).center().toPoint());
+    REQUIRE(QTest::qWaitFor(
+        [view, icon] {
+            return view->rootObject()->property("hoveredItem").value<QQuickItem *>() == icon;
+        },
+        kTimeoutMs));
+    REQUIRE(settled(count));
+    REQUIRE(icon->property("currentScale").toReal() > app().settings->maxZoomFactor() - 0.001);
+
+    const auto place = [icon, edge] {
+        const QPointF centre = icon->mapToScene(QPointF(icon->width() / 2, icon->height() / 2));
+        return edge == Edge::Bottom ? centre.x() : centre.y();
+    };
+    const qreal before = place();
+    qreal farthest = 0;
+    QObject context;
+    QObject::connect(view, &QQuickWindow::afterAnimating, &context, [&] {
+        farthest = std::max(farthest, std::abs(place() - before));
+    });
+    tasks.requestToggleMinimized(tasks.activeTask());
+    REQUIRE(settled(count + 1));
+    CHECK(farthest < 1);
+}
+
 TEST_CASE("Drags in quick succession give the focus back to the window that had it", "[hit-test]")
 {
     pinLaunchers();

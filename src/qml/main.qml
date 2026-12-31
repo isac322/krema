@@ -366,6 +366,9 @@ Item {
     }
     function _makeRoomFor(index) {
         _heldShift = _shiftFor(dockRepeater.count)
+        // The Flow would only grow with the next frame, and the panel then
+        // follow a frame behind the shift that keeps the items in place.
+        dockRow.forceLayout()
         // The Flow does not animate while the dock is zoomed.
         if (!dockPanel.mouseInside) return
         arrivalAnimation.from = _growthFor(dockRepeater.count, _iconSize)
@@ -2150,6 +2153,7 @@ Item {
             glide.position = position
         }
         onMouseXChanged: {
+            if (_translating) return
             if (root.keyboardNavigating) {
                 placeZoom(zoomCursor)
                 keyboardMove.to = mouseX
@@ -2161,6 +2165,20 @@ Item {
                 placeZoom(mouseX)
             }
         }
+        // The items are held where they are while the panel grows to one side.
+        // So is the zoom, which is measured from the panel's start.
+        readonly property real _primaryPos: DockView.isVertical ? restY : restX
+        property real _lastPrimaryPos: 0
+        on_PrimaryPosChanged: {
+            const moved = _primaryPos - _lastPrimaryPos
+            _lastPrimaryPos = _primaryPos
+            if (root._heldShift === 0 || !pointerInZone) return
+            _translating = true
+            glide.translate(-moved)
+            mouseX -= moved
+            _translating = false
+        }
+        property bool _translating: false
         onMouseInsideChanged: if (mouseInside && !root.keyboardNavigating) placeZoom(mouseX)
         // Nothing is left to see: do not glide on.
         onZoomAmountChanged: if (zoomAmount <= 0 && !root.keyboardNavigating) placeZoom(mouseX)

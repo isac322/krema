@@ -116,6 +116,27 @@ TEST_CASE("A glide ends at the target when the delay is turned off", "[glide]")
     CHECK_FALSE(player.glide.isArriving());
 }
 
+TEST_CASE("A glide goes on as before when all of it is moved", "[glide]")
+{
+    const int delay = GENERATE(70, 1000);
+    const auto pointer = [](int) {
+        return 400.0;
+    };
+    Player moved(delay, 60);
+    Player still(delay, 60);
+    moved.play(delay / 2, 1, pointer);
+    still.play(delay / 2, 1, pointer);
+    REQUIRE(moved.glide.position() < 390);
+    moved.glide.translate(-30);
+    CHECK(moved.glide.position() == Catch::Approx(still.glide.position() - 30));
+    const auto frames = moved.play(delay, 1, pointer);
+    const auto expected = still.play(delay, 1, pointer);
+    REQUIRE(frames.size() == expected.size());
+    for (std::size_t i = 0; i < frames.size(); ++i) {
+        CHECK(frames.at(i).position == Catch::Approx(expected.at(i).position - 30));
+    }
+}
+
 TEST_CASE("A glide after a steady pointer has a steady speed", "[glide]")
 {
     const int delay = GENERATE(70, 1000);

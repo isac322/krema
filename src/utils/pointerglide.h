@@ -38,6 +38,8 @@ public:
     void setDelay(int delay);
     [[nodiscard]] bool isArriving() const;
     Q_INVOKABLE void moveTo(qreal target);
+    /// Moves the position and the target alike; a glide goes on as before.
+    Q_INVOKABLE void translate(qreal distance);
 
     [[nodiscard]] int duration() const override;
 

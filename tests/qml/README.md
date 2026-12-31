@@ -107,8 +107,7 @@ properties they expose (for example, the indicator `Flow` or the badge's
   (`zoomAnimationPreset = 3`), or wait for the end (`glideArrived()`).
 - A late frame can skip a whole animation. A test that has to see one on its way
   sets its progress itself or makes it slow (`AnimationSpeed.set()`), and never
-  counts the frames that came in some time. To look at all of it, let
-  `FrameClock.follow()` move the animations on with each frame.
+  counts the frames that came in some time.
 - A wait with a limit of its own takes `T.hangLimit`, which only ends a hang. A
   shorter one is for a time that is itself under test; say so there.
 - A test only runs QML from `src/qml` plus the mocks. Do not copy application

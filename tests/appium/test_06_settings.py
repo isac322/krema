@@ -1320,7 +1320,9 @@ CURVE, MAKING_ROOM = "Curve", "Making room"
 
 
 def fine_tuning_open(krema: Krema) -> bool:
-    return any(has_state(el, "showing") for el in krema.find_all(card_xpath(CURVE)))
+    """Whether it is unfolded. Its cards can still be below the visible part of
+    the page, see :func:`scroll_into_view`."""
+    return has_state(krema.wait_for(FINE_TUNING), "checked")
 
 ZOOM_ANIMATION = "Zoom animation"
 PARABOLIC, IN_PLACE = "Parabolic - neighbors move aside", "In place - icons overlap"

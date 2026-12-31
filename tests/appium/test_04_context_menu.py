@@ -512,7 +512,10 @@ def test_ctx014_more_menu_changes_the_window(krema: Krema, apps: TestWindows) ->
         krema.open_context_menu("Alpha")
         for _ in range(UNPINNED_WINDOW.index("More") + 1):
             inp.key("Down")
+        before = {w.internal_id for w in krema.windows()}
         inp.key("Right")  # opens the submenu with its first entry selected
+        # Keys can get lost while the keyboard moves on to the submenu.
+        wait_until(lambda: {w.internal_id for w in krema.windows()} - before, message="submenu More")
         for _ in range(MORE_MENU_ENTRIES.index(entry)):
             inp.key("Down")
         inp.key("Return")

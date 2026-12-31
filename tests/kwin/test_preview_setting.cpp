@@ -1218,10 +1218,11 @@ TEST_CASE("The preview stays open under the pointer while its windows are closed
     const int bottom = screen.bottom() + 1 - LayerShellQt::Window::get(preview)->margins().bottom();
     const QPoint spot(last ? popup.right() - 20 : popup.left() + 20, popup.center().y());
     const QPoint surface(screen.x(), bottom - preview->height());
-    pointer.moveTo(surface + spot + QPoint(0, 5));
+    // Always to another place: KWin may not pass on the first moves yet.
+    int step = 0;
     REQUIRE(QTest::qWaitFor(
         [&] {
-            pointer.moveTo(surface + spot + QPoint(0, watcher.moves % 2));
+            pointer.moveTo(surface + spot + QPoint(0, ++step % 2));
             return watcher.moves > 2;
         },
         kTimeoutMs));

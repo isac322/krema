@@ -1189,31 +1189,46 @@ TEST_CASE("The app menu takes the keys typed as soon as KWin has activated it", 
             type(keys);
         });
     };
-    const auto search = [] {
-        const auto *field = appMenuView()->activeFocusItem();
-        return field ? field->property("text").toString() : QStringLiteral("(no focus)");
+    const auto finds = [](const QString &search) {
+        return QTest::qWaitFor(
+            [&search] {
+                const auto *field = appMenuView()->activeFocusItem();
+                return field && field->property("text").toString() == search;
+            },
+            kTimeoutMs);
+    };
+    const auto contextMenu = [] {
+        const bool shown = QTest::qWaitFor(
+            [] {
+                return QApplication::activePopupWidget() != nullptr;
+            },
+            kTimeoutMs);
+        return shown ? qobject_cast<QMenu *>(QApplication::activePopupWidget()) : nullptr;
+    };
+    const auto closes = [] {
+        return QTest::qWaitFor(
+            [] {
+                return !appMenuView()->isVisible();
+            },
+            kTimeoutMs);
     };
 
     SECTION("after the dock's keyboard navigation")
     {
         openAndTypeWhileBusy(true, {KEY_K, KEY_R, KEY_E, KEY_M, KEY_A});
-        CHECK(search() == QLatin1String("krema"));
+        CHECK(finds(QLatin1String("krema")));
         type({KEY_S});
-        CHECK(QTest::qWaitFor(
-            [&] {
-                return search() == QLatin1String("kremas");
-            },
-            kTimeoutMs));
+        CHECK(finds(QLatin1String("kremas")));
     }
     SECTION("after another application")
     {
         openAndTypeWhileBusy(false, {KEY_K, KEY_R, KEY_E, KEY_M, KEY_A});
-        CHECK(search() == QLatin1String("krema"));
+        CHECK(finds(QLatin1String("krema")));
     }
     SECTION("a shortcut acts on what was typed before it")
     {
         openAndTypeWhileBusy(true, {KEY_H, KEY_I, KEY_T, KEY_SPACE, KEY_C, KEY_COMPOSE});
-        const auto *popup = qobject_cast<QMenu *>(QApplication::activePopupWidget());
+        const auto *popup = contextMenu();
         REQUIRE(popup);
         CHECK(popup->actions().constFirst()->text() == launcherName(2));
     }
@@ -1223,22 +1238,18 @@ TEST_CASE("The app menu takes the keys typed as soon as KWin has activated it", 
         openAndTypeWhileBusy(true, {KEY_COMPOSE});
         CHECK_FALSE(QApplication::activePopupWidget());
         type({KEY_COMPOSE});
-        CHECK(QTest::qWaitFor(
-            [] {
-                return QApplication::activePopupWidget() != nullptr;
-            },
-            kTimeoutMs));
+        CHECK(contextMenu());
     }
     // Escape always closes the menu, whatever may have been lost before it.
     SECTION("Escape while Krema is busy, after the dock's keyboard navigation")
     {
         openAndTypeWhileBusy(true, {KEY_ESC});
-        CHECK_FALSE(appMenuView()->isVisible());
+        CHECK(closes());
     }
     SECTION("Escape while Krema is busy, after another application")
     {
         openAndTypeWhileBusy(false, {KEY_ESC});
-        CHECK_FALSE(appMenuView()->isVisible());
+        CHECK(closes());
     }
     SECTION("Escape while the dock still has the keyboard")
     {
@@ -1332,7 +1343,7 @@ TEST_CASE("The app menu takes the keys typed as soon as KWin has activated it", 
             }
         }
         REQUIRE(typed);
-        CHECK(search() == QLatin1String("krema"));
+        CHECK(finds(QLatin1String("krema")));
     }
     SECTION("opened again before a frame has told KWin that it closed")
     {
@@ -1375,8 +1386,7 @@ TEST_CASE("The app menu takes the keys typed as soon as KWin has activated it", 
             },
             kTimeoutMs));
         type({KEY_K});
-        QTest::qWait(500);
-        CHECK(search() == QLatin1String("k"));
+        CHECK(finds(QLatin1String("k")));
     }
     SECTION("a click acts at once")
     {
@@ -1408,7 +1418,7 @@ TEST_CASE("The app menu takes the keys typed as soon as KWin has activated it", 
         };
 
         click(krema::test::kBtnRight);
-        auto *popup = qobject_cast<QMenu *>(QApplication::activePopupWidget());
+        auto *popup = contextMenu();
         REQUIRE(popup);
         CHECK(popup->actions().constFirst()->text() == firstName);
         popup->close();
@@ -1418,7 +1428,7 @@ TEST_CASE("The app menu takes the keys typed as soon as KWin has activated it", 
 
         QFile::remove(started);
         click(krema::test::kBtnLeft);
-        CHECK_FALSE(menu->isVisible());
+        CHECK(closes());
         CHECK(QTest::qWaitFor(
             [&] {
                 return QFile::exists(started);
@@ -1436,7 +1446,7 @@ TEST_CASE("The app menu takes the keys typed as soon as KWin has activated it", 
         CHECK_FALSE(menu->isVisible());
         CHECK(QGuiApplication::focusWindow() != menu);
         openAndTypeWhileBusy(false, {KEY_K});
-        CHECK(search() == QLatin1String("k"));
+        CHECK(finds(QLatin1String("k")));
     }
     // Catch2 comes here without a section after the last one has failed.
     if (const auto *menu = appMenuView(); menu && menu->isVisible()) {

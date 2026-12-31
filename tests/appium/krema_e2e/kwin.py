@@ -597,7 +597,8 @@ def _capture(box: tuple[int, int, int, int] | None) -> Image.Image:
         # KWin answers first and then writes the pixels. It has the only writing
         # end now, so the read ends even when KWin does not finish. Each read has
         # to empty the pipe: a KWin without its commit 4788c6c1, such as 6.7.0,
-        # loses up to 16 KiB at the end if there is not enough room for it.
+        # loses up to 16 KiB at the end if there is not enough room for it. Linux
+        # locks the pipe during a read, so KWin only ever finds it full or empty.
         pixels = b"".join(iter(lambda: os.read(pipe.fileno(), 1 << 20), b""))
     size = (info["width"], info["height"])
     raw = _RAW_MODES[info["format"]]

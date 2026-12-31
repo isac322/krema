@@ -255,9 +255,11 @@ public:
         m_process.setProcessEnvironment(env);
         m_process.start(QCoreApplication::applicationFilePath(), {QLatin1String(kControlArg), m_id, state, app});
         REQUIRE(m_process.waitForStarted(kTimeoutMs));
+        // KWin activates it some time after it has appeared. That would undo what
+        // the test does to it until then, such as minimizing it.
         REQUIRE(QTest::qWaitFor(
-            [this] {
-                return task().isValid();
+            [&] {
+                return state.isEmpty() ? isActive() : task().isValid();
             },
             kTimeoutMs));
     }

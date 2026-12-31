@@ -657,13 +657,10 @@ bool settleEvents()
         kTimeoutMs);
 }
 
-/// Whether @p order becomes @p expected and still is once everything that was on
-/// its way then has arrived, such as the end of a window whose launcher is back.
-bool settles(const std::function<QString()> &order, const QString &expected)
+/// Whether @p reached becomes true and still is once everything that was on its
+/// way then has arrived, such as the end of a window whose launcher is back.
+bool settles(const std::function<bool()> &reached)
 {
-    const auto reached = [&] {
-        return order() == expected;
-    };
     QElapsedTimer waited;
     waited.start();
     while (waited.elapsed() < kTimeoutMs && QTest::qWaitFor(reached, kTimeoutMs) && settleEvents()) {
@@ -671,8 +668,18 @@ bool settles(const std::function<QString()> &order, const QString &expected)
             return true;
         }
     }
-    WARN("expected " << expected.toStdString() << ", have " << order().toStdString());
     return false;
+}
+
+bool settles(const std::function<QString()> &order, const QString &expected)
+{
+    const bool settled = settles([&] {
+        return order() == expected;
+    });
+    if (!settled) {
+        WARN("expected " << expected.toStdString() << ", have " << order().toStdString());
+    }
+    return settled;
 }
 
 bool awaitLayout(const QStringList &expected)
@@ -1302,19 +1309,20 @@ bool awaitWindows(const QString &expected, int windows)
         QStringLiteral("%1 with %2 windows").arg(expected).arg(windows));
 }
 
-/// A new window asks for attention until KWin has activated it, and until then
-/// the dock shows it on every desktop.
-bool awaitActivation()
+/// KWin activates a new window some time after it has appeared, and then goes to
+/// the desktop of that window. Wait for it before showing another desktop.
+bool awaitActivation(const QString &appId)
 {
     return QTest::qWaitFor(
-        [] {
+        [&appId] {
             const auto *tasks = model().tasksModel();
             for (int row = 0; row < tasks->rowCount(); ++row) {
-                if (tasks->index(row, 0).data(krema::tasks::roles().IsDemandingAttention).toBool()) {
-                    return false;
+                const QModelIndex task = tasks->index(row, 0);
+                if (task.data().toString() == title(appId) && task.data(krema::tasks::roles().IsActive).toBool()) {
+                    return true;
                 }
             }
-            return true;
+            return false;
         },
         kTimeoutMs);
 }
@@ -1481,7 +1489,7 @@ public:
         const auto reached = [&] {
             return m_model.rowsSettled() && m_shown.join(QLatin1Char(' ')) == expected && actual() == m_shown;
         };
-        if (QTest::qWaitFor(reached, kTimeoutMs) && settleEvents() && reached()) {
+        if (settles(reached)) {
             return expected.toStdString();
         }
         return QStringLiteral("shown: %1, in the model: %2, launchers: %3, settled: %4")
@@ -1652,7 +1660,7 @@ TEST_CASE("A running app keeps its side of Trash while another desktop is shown"
     REQUIRE(awaitWindows(QStringLiteral("L0 T L1 W-1"), 1));
     REQUIRE(model().moveTask(3, 1));
     REQUIRE(awaitItems(QStringLiteral("L0 W-1 T L1")));
-    REQUIRE(awaitActivation());
+    REQUIRE(awaitActivation(QStringLiteral("krema-inplace-unpinned-u")));
     REQUIRE(show(2));
     REQUIRE(awaitItems(QStringLiteral("L0 T L1")));
     REQUIRE(show(1));
@@ -2254,7 +2262,7 @@ TEST_CASE("Closed apps behind the pinned zone and on other desktops", "[launch-i
     model().setVirtualDesktopMode(2);
     REQUIRE(children.start(v));
     REQUIRE(awaitOrder(QStringLiteral("ABv(u)")));
-    REQUIRE(awaitActivation());
+    REQUIRE(awaitActivation(v));
     REQUIRE(show(2));
     CHECK(awaitOrder(QStringLiteral("AB(u)")));
     QTest::qWait(300);

@@ -3037,6 +3037,8 @@ row("Move only, Trash", { copy: false }, {}, "reject"),
                 farthest = Math.max(farthest, Math.abs(centre() - before))
                 ++frames
             }
+            // This checks where the layout puts the icon in each step of the way.
+            // That a real dock is a few pixels off on the way is issue 357.
             FrameClock.follow(dock)
             FrameClock.ticked.connect(look)
             DockModel.nextTileIndex = place + 1

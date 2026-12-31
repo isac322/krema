@@ -657,16 +657,31 @@ bool settleEvents()
         kTimeoutMs);
 }
 
+/// Whether @p order becomes @p expected and still is once everything that was on
+/// its way then has arrived, such as the end of a window whose launcher is back.
+bool settles(const std::function<QString()> &order, const QString &expected)
+{
+    const auto reached = [&] {
+        return order() == expected;
+    };
+    QElapsedTimer waited;
+    waited.start();
+    while (waited.elapsed() < kTimeoutMs && QTest::qWaitFor(reached, kTimeoutMs) && settleEvents()) {
+        if (reached()) {
+            return true;
+        }
+    }
+    WARN("expected " << expected.toStdString() << ", have " << order().toStdString());
+    return false;
+}
+
 bool awaitLayout(const QStringList &expected)
 {
-    const bool reached = QTest::qWaitFor(
-        [&expected] {
-            return layout() == expected;
+    return settles(
+        [] {
+            return layout().join(QLatin1Char(' '));
         },
-        kTimeoutMs);
-    const bool settled = reached && settleEvents();
-    UNSCOPED_INFO("expected " << expected.join(QLatin1Char(' ')).toStdString() << ", have " << layout().join(QLatin1Char(' ')).toStdString());
-    return settled && layout() == expected;
+        expected.join(QLatin1Char(' ')));
 }
 
 int windowRows(krema::DockModel &dock = model())
@@ -1256,12 +1271,11 @@ QStringList itemLayout()
 
 bool awaitItems(const QString &expected)
 {
-    const auto reached = [&expected] {
-        return itemLayout().join(QLatin1Char(' ')) == expected;
-    };
-    const bool settled = QTest::qWaitFor(reached, kTimeoutMs) && settleEvents() && reached();
-    UNSCOPED_INFO("expected " << expected.toStdString() << ", have " << itemLayout().join(QLatin1Char(' ')).toStdString());
-    return settled;
+    return settles(
+        [] {
+            return itemLayout().join(QLatin1Char(' '));
+        },
+        expected);
 }
 
 /// reaches() with Trash: the row of a new window can be replaced once more.
@@ -1281,13 +1295,28 @@ bool reachesItems(const QString &expected)
 /// startup notification goes away before that of the window comes.
 bool awaitWindows(const QString &expected, int windows)
 {
-    const auto reached = [&] {
-        return windowRows() == windows && itemLayout().join(QLatin1Char(' ')) == expected;
-    };
-    const bool settled = QTest::qWaitFor(reached, kTimeoutMs) && settleEvents() && reached();
-    UNSCOPED_INFO("expected " << expected.toStdString() << " with " << windows << " windows, have " << itemLayout().join(QLatin1Char(' ')).toStdString()
-                              << " with " << windowRows());
-    return settled;
+    return settles(
+        [] {
+            return QStringLiteral("%1 with %2 windows").arg(itemLayout().join(QLatin1Char(' '))).arg(windowRows());
+        },
+        QStringLiteral("%1 with %2 windows").arg(expected).arg(windows));
+}
+
+/// A new window asks for attention until KWin has activated it, and until then
+/// the dock shows it on every desktop.
+bool awaitActivation()
+{
+    return QTest::qWaitFor(
+        [] {
+            const auto *tasks = model().tasksModel();
+            for (int row = 0; row < tasks->rowCount(); ++row) {
+                if (tasks->index(row, 0).data(krema::tasks::roles().IsDemandingAttention).toBool()) {
+                    return false;
+                }
+            }
+            return true;
+        },
+        kTimeoutMs);
 }
 
 } // namespace
@@ -1623,6 +1652,7 @@ TEST_CASE("A running app keeps its side of Trash while another desktop is shown"
     REQUIRE(awaitWindows(QStringLiteral("L0 T L1 W-1"), 1));
     REQUIRE(model().moveTask(3, 1));
     REQUIRE(awaitItems(QStringLiteral("L0 W-1 T L1")));
+    REQUIRE(awaitActivation());
     REQUIRE(show(2));
     REQUIRE(awaitItems(QStringLiteral("L0 T L1")));
     REQUIRE(show(1));
@@ -1833,12 +1863,11 @@ QString dockOrder(krema::DockModel &dock = model())
 
 bool awaitOrder(const QString &expected, krema::DockModel &dock = model())
 {
-    const auto reached = [&] {
-        return dockOrder(dock) == expected;
-    };
-    const bool settled = QTest::qWaitFor(reached, kTimeoutMs) && settleEvents() && reached();
-    UNSCOPED_INFO("expected " << expected.toStdString() << ", have " << dockOrder(dock).toStdString());
-    return settled;
+    return settles(
+        [&dock] {
+            return dockOrder(dock);
+        },
+        expected);
 }
 
 } // namespace
@@ -2225,6 +2254,7 @@ TEST_CASE("Closed apps behind the pinned zone and on other desktops", "[launch-i
     model().setVirtualDesktopMode(2);
     REQUIRE(children.start(v));
     REQUIRE(awaitOrder(QStringLiteral("ABv(u)")));
+    REQUIRE(awaitActivation());
     REQUIRE(show(2));
     CHECK(awaitOrder(QStringLiteral("AB(u)")));
     QTest::qWait(300);

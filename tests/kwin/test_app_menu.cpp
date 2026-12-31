@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Krema Contributors
 
 // The keyboard focus of the app menu and of the dock after their context menu
-// closed, against a KWin virtual compositor.
+// closed, and the window of that menu, against a KWin virtual compositor.
 // This binary started with --window is another application.
 //
 // Must run under run-with-kwin.sh.
@@ -39,6 +39,7 @@
 #include <QFile>
 #include <QMenu>
 #include <QProcess>
+#include <QProxyStyle>
 #include <QQuickStyle>
 #include <QRasterWindow>
 #include <QScopeGuard>
@@ -552,6 +553,47 @@ TEST_CASE("A context menu opened with the mouse does not give the dock the keybo
     INFO(dock.describe());
     CHECK_FALSE(hasKeyboard(dock.window));
     CHECK(QGuiApplication::focusWindow() != dock.window);
+}
+
+TEST_CASE("The window of a context menu has the alpha channel that its style asks for", "[app-menu]")
+{
+    // Like Breeze, which may not be installed.
+    struct RoundMenus : QProxyStyle {
+        using QProxyStyle::polish;
+        void polish(QWidget *widget) override
+        {
+            QProxyStyle::polish(widget);
+            if (qobject_cast<QMenu *>(widget)) {
+                widget->setAttribute(Qt::WA_TranslucentBackground);
+            }
+        }
+    };
+    const QString style = QApplication::style()->name();
+    QApplication::setStyle(new RoundMenus);
+    const auto restore = qScopeGuard([&style] {
+        QApplication::setStyle(style);
+    });
+
+    const auto hasAlpha = [] {
+        const QWidget *menu = QApplication::activePopupWidget();
+        REQUIRE(qobject_cast<const QMenu *>(menu));
+        // What the window was created with, not what was asked for since.
+        return menu->windowHandle()->handle()->format().hasAlpha();
+    };
+    SECTION("of the dock")
+    {
+        KeyboardDock dock;
+        dock.shell->contextMenu()->showForDock();
+        CHECK(hasAlpha());
+        QApplication::activePopupWidget()->close();
+    }
+    SECTION("of an app in the app menu")
+    {
+        OpenAppMenu open;
+        open.menu->showContextMenu(0, 50, 50);
+        CHECK(hasAlpha());
+        QApplication::activePopupWidget()->close();
+    }
 }
 
 /// A maximized window that writes a line once it is on the screen.

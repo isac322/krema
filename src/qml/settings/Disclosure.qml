@@ -34,6 +34,15 @@ ColumnLayout {
         slide.enabled = true
     }
 
+    // Without the animation this is the only step, so the page has to be laid
+    // out before anyone scrolls it. It gets its new length after this item.
+    onHeightChanged: {
+        if (_opened) {
+            Qt.callLater(unfolding)
+            _opened = reveal.shown < 1
+        }
+    }
+
     Layout.fillWidth: true
     spacing: 0
 
@@ -94,13 +103,6 @@ ColumnLayout {
         Behavior on shown {
             id: slide
             NumberAnimation { duration: Kirigami.Units.longDuration; easing.type: Easing.OutCubic }
-        }
-
-        onHeightChanged: {
-            if (root._opened) {
-                root.unfolding()
-                root._opened = shown < 1
-            }
         }
 
         Layout.fillWidth: true

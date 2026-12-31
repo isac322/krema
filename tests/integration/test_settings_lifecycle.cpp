@@ -43,6 +43,7 @@
 #include <KLocalizedString>
 #include <KService>
 #include <KSycoca>
+#include <Kirigami/Platform/Units>
 
 #include <QAccessible>
 #include <QApplication>
@@ -2095,6 +2096,69 @@ TEST_CASE("The fine-tuning of the zoom unfolds when something in it matters", "[
     QMetaObject::invokeMethod(dialog, "undoChange");
     CHECK(QTest::qWaitFor(isOpen, kTimeoutMs));
     closeSettings();
+}
+
+TEST_CASE("The page scrolls to a section that unfolds, also without animations", "[settings][zoom]")
+{
+    auto *settings = app().settings.get();
+    const auto restore = qScopeGuard([settings, style = settings->zoomStyle(), shape = settings->zoomShape(), spread = settings->zoomSpreadFactor()] {
+        settings->setZoomStyle(style);
+        settings->setZoomShape(shape);
+        settings->setZoomSpreadFactor(spread);
+    });
+    // A preset, so that the section is folded.
+    settings->setZoomStyle(0);
+    settings->setZoomShape(0);
+    settings->setZoomSpreadFactor(1.2);
+    resetTo(MultiDockManager::PrimaryOnly);
+
+    // Where the page is once the section is open.
+    const auto unfold = [](bool animated) {
+        openSettingsFrom(app().manager->primaryShell());
+        QPointer<QQuickWindow> dialog = settingsWindow();
+        REQUIRE(dialog);
+        auto *units = qmlEngine(dialog)->singletonInstance<Kirigami::Platform::Units *>("org.kde.kirigami.platform", "Units");
+        REQUIRE(units);
+        const auto restoreUnits = qScopeGuard([units, duration = units->longDuration()] {
+            units->setLongDuration(duration);
+        });
+        units->setLongDuration(animated ? 250 : 0);
+        dialog->resize(1024, 700);
+        QMetaObject::invokeMethod(dialog, "openModule", Q_ARG(QVariant, QStringLiteral("icons")));
+        QQuickItem *section = nullptr;
+        REQUIRE(QTest::qWaitFor(
+            [&] {
+                section = findItem(dialog->findChild<QQuickItem *>(QStringLiteral("settingsPageLoader")), [](QQuickItem *item) {
+                    return item->metaObject()->indexOfMethod("openAtOnce()") >= 0;
+                });
+                return section != nullptr;
+            },
+            kTimeoutMs));
+        waitForPageAtRest(dialog);
+        auto *scrolled = section->parentItem();
+        while (scrolled && !scrolled->property("contentY").isValid()) {
+            scrolled = scrolled->parentItem();
+        }
+        REQUIRE(scrolled);
+        REQUIRE(scrolled->property("contentY").toDouble() == 0.0);
+
+        auto *content = section->childItems().last();
+        QMetaObject::invokeMethod(section->childItems().first(), "clicked");
+        REQUIRE(QTest::qWaitFor(
+            [content] {
+                return content->height() > 0 && content->opacity() == 1.0;
+            },
+            kTimeoutMs));
+        // The page scrolls after the layout, which shows with the next frame.
+        REQUIRE(laidOut(dialog));
+        REQUIRE(laidOut(dialog));
+        const double position = scrolled->property("contentY").toDouble();
+        closeSettings();
+        return position;
+    };
+    const double animated = unfold(true);
+    CHECK(animated > 100);
+    CHECK(unfold(false) == animated);
 }
 
 // Saving waits for the disk, so a drag does not save its steps. Nothing it

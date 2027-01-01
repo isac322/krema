@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Fixed a rare crash while a window preview was open on a computer that draws without a GPU
+
 ## [0.16.1] - 2027-01-01
 
 Krema 0.16 now reaches openSUSE Tumbleweed, Slowroll and Leap 16.1.

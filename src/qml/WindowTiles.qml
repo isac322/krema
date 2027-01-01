@@ -79,7 +79,7 @@ Item {
                 width: Math.max(1, Math.ceil(streamSize.width * _scale))
                 height: Math.max(1, Math.ceil(streamSize.height * _scale))
                 nodeId: request.nodeId
-                allowDmaBuf: true
+                allowDmaBuf: DockView.importsDmaBufs
                 onReadyChanged: if (ready) half.scheduleUpdate()
             }
 

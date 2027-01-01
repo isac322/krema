@@ -38,6 +38,8 @@
 #include <QTimer>
 #include <QtQml>
 
+#include <rhi/qrhi.h>
+
 #include <utility>
 
 Q_LOGGING_CATEGORY(lcDockView, "krema.shell.dockview", QtInfoMsg)
@@ -108,6 +110,25 @@ DockView::DockView(std::unique_ptr<DockPlatform> platform, KremaSettings *settin
     // the keyboard focus. The dock is clicked without ever having it, so a
     // popup or the settings window closing must not cancel a click here.
     disconnect(qGuiApp, &QGuiApplication::applicationStateChanged, this, nullptr);
+
+    // On the render thread. QQuickWindow::rhi() is still null at this point.
+    connect(
+        this,
+        &QQuickWindow::sceneGraphInitialized,
+        this,
+        [this] {
+            const auto *renderer = static_cast<QRhi *>(rendererInterface()->getResource(this, QSGRendererInterface::RhiResource));
+            const bool imports = renderer && !renderer->driverInfo().deviceName.contains("llvmpipe");
+            QMetaObject::invokeMethod(
+                this,
+                [this, imports] {
+                    if (std::exchange(m_importsDmaBufs, imports) != imports) {
+                        Q_EMIT importsDmaBufsChanged();
+                    }
+                },
+                Qt::QueuedConnection);
+        },
+        Qt::DirectConnection);
 }
 
 DockView::~DockView()
@@ -743,6 +764,11 @@ int DockView::sideTooltipReserve() const
 qreal DockView::displayScale() const
 {
     return devicePixelRatio();
+}
+
+bool DockView::importsDmaBufs() const
+{
+    return m_importsDmaBufs;
 }
 
 bool DockView::event(QEvent *event)

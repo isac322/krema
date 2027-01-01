@@ -740,3 +740,24 @@ instead.
   changing the tests. Test times rose evenly, which looked like slow runners.
 - A session that composites on a real GPU does not show this. Measure on the
   renderer CI uses.
+
+## 32. llvmpipe can crash on KWin's screencast buffers (2026-12, Mesa)
+
+**Symptom:** Krema crashed now and then in CI while it drew the Acrylic panel
+(#315) or an open window preview (#353). The top of the stack is a compiled
+shader, below it `lp_rast_shade_quads_mask_sample`.
+
+**Cause:** KWin's buffers are read-only. Mesa's software renderer maps such a
+dmabuf again for every draw from it, leaves some of these mappings behind, and
+can read one that it has just unmapped. GPU drivers do not use this code.
+
+**Fix:** Only with llvmpipe, no draw samples KWin's buffer. The panel reads each
+picture once into a texture of its own (`copyPicture()` in
+`materialrenderer.cpp`). Previews and the pictures of minimized windows get
+theirs through ordinary memory: `allowDmaBuf: DockView.importsDmaBufs`.
+
+**Key lessons:**
+- The crash is rare, the mappings are not. Count the lines with `dmabuf` in
+  `/proc/<pid>/maps` while a preview is open; there must be none with llvmpipe.
+- `QQuickWindow::rhi()` is still null in `sceneGraphInitialized`. Ask
+  `rendererInterface()->getResource()` for the `RhiResource` instead.

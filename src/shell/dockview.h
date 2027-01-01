@@ -80,6 +80,10 @@ class DockView : public QQuickView
     /// Where QML draws an icon dragged beyond the dock surface: the content item
     /// of a surface over the whole screen, null while no drag needs it.
     Q_PROPERTY(QQuickItem *dragLayer READ dragLayer NOTIFY dragLayerChanged)
+    /// Whether KWin's pictures of windows may be drawn right from its buffers.
+    /// False until the renderer is known, and with Mesa's llvmpipe, which can
+    /// read such a buffer after unmapping it and crash.
+    Q_PROPERTY(bool importsDmaBufs READ importsDmaBufs NOTIFY importsDmaBufsChanged)
 
 public:
     /// How long the first show of a long dock waits for KWin's report of the
@@ -124,6 +128,7 @@ public:
     [[nodiscard]] bool isVertical() const;
     [[nodiscard]] int sideTooltipReserve() const;
     [[nodiscard]] qreal displayScale() const;
+    [[nodiscard]] bool importsDmaBufs() const;
 
     /// Space the in-scene tooltip needs beside a vertical panel (gap + max tooltip width).
     /// Published by QML from the tooltip's font-derived max width; vertical docks size
@@ -276,6 +281,7 @@ Q_SIGNALS:
     /// The drag layer has drawn a frame.
     void dragLayerPainted();
     void displayScaleChanged();
+    void importsDmaBufsChanged();
     void displayedEdgeDistanceChanged();
 
 protected:
@@ -314,6 +320,7 @@ private:
     WindowHider *m_hider;
     MaterialBackdrop *m_material;
     bool m_shown = true;
+    bool m_importsDmaBufs = false;
     bool m_recreating = false;
     bool m_awaitingPanels = false; // not shown yet, see initialize()
     KremaSettings *m_settings = nullptr;

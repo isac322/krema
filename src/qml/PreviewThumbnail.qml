@@ -250,7 +250,7 @@ Item {
             width: picture.width * (_covers ? Math.max(1, _shape) : 1)
             height: picture.height * (_covers ? Math.max(1, 1 / _shape) : 1)
             nodeId: screencastRequest.nodeId
-            allowDmaBuf: true
+            allowDmaBuf: DockView.importsDmaBufs
             // KWin keeps rendering a minimized window while it is captured.
             Accessible.ignored: true
 
